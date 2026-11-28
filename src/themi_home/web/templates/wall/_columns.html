@@ -16,7 +16,7 @@
   {% endif %}
   <div class="wall-col-body">
   {% for sec in c.sections %}{% if sec.items or sec.empty or sec.folded %}
-    <h3>{{ sec.title }}</h3>
+    <h3{% if sec.sub %} class="wall-h-late"{% endif %}>{{ sec.title }}{% if sec.sub %} <span class="wall-h-sub">{{ sec.sub }}</span>{% endif %}</h3>
     {% if sec.items %}
     <ul>
       {% for i in sec.items %}

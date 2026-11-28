@@ -249,6 +249,14 @@ class WallTaps:
                 return await board.complete(int(rest), by, ticked_on=WHERE)
             task = await board.reopen(int(rest))
             return f"{task.title} is open again."
+        if kind == "late":  # F65m: a last-chance chore, for the round that ended that day
+            task_id, _, day = rest.partition("-")
+            if not done:
+                return "That round is done."
+            board = self.services.get(keys.taskboard)
+            return await board.complete(
+                int(task_id), by, ticked_on=WHERE, for_day=date.fromisoformat(day)
+            )
         if kind == "step":
             routines = self.services.get(keys.routines)
             item_id, _, day = rest.partition("-")

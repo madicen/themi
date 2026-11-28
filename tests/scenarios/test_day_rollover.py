@@ -128,3 +128,49 @@ async def test_a_habit_check_in_is_once_for_their_day(scenario: Scenario) -> Non
     michael = scenario.member("Husband")
     await at(scenario, SAT, 0, 40)
     assert habits._today(michael) == FRI
+
+
+# ----- F65l: a shared chore isn't missed until the household's day is over ---------------
+
+
+async def shared_kitchen(scenario: Scenario) -> Task:
+    erin = scenario.member("Erin")
+    task = await board(scenario).create(erin, "Clean the kitchen", "physical", 2, assignee=erin)
+    return await board(scenario).set_schedule(
+        task.id, erin, repeat=parse("every day", WED), either=True
+    )
+
+
+async def test_f65l_a_shared_chore_waits_for_the_latest_rollover(scenario: Scenario) -> None:
+    rollover(scenario, 4)  # the husband's day ends at 4 am, Erin's at midnight
+    await at(scenario, FRI, 9)
+    task = await shared_kitchen(scenario)
+    assert board(scenario).get(task.id).due_on == FRI
+    await at(scenario, SAT, 0, 30)
+    assert not any(r.missed for r in board(scenario).runs(task.id))
+    assert board(scenario).get(task.id).due_on == FRI
+    await at(scenario, SAT, 4, 1)
+    assert any(r.missed and r.due_on == FRI for r in board(scenario).runs(task.id))
+    assert board(scenario).get(task.id).due_on == SAT
+
+
+async def test_f65l_an_unassigned_chore_waits_too(scenario: Scenario) -> None:
+    rollover(scenario, 4)
+    await at(scenario, FRI, 9)
+    task = await kitchen(scenario, "Erin")
+    scenario.app.db.execute("UPDATE tasks SET assignee = NULL WHERE id = ?", (task.id,))
+    await at(scenario, SAT, 0, 30)
+    assert not any(r.missed for r in board(scenario).runs(task.id))
+    await at(scenario, SAT, 4, 1)
+    assert any(r.missed and r.due_on == FRI for r in board(scenario).runs(task.id))
+    assert board(scenario).get(task.id).due_on == SAT
+
+
+async def test_f65l_with_everyone_at_midnight_a_shared_chore_is_missed_at_midnight(
+    scenario: Scenario,
+) -> None:
+    await at(scenario, FRI, 9)
+    task = await shared_kitchen(scenario)
+    await at(scenario, SAT, 0, 30)
+    assert any(r.missed and r.due_on == FRI for r in board(scenario).runs(task.id))
+    assert board(scenario).get(task.id).due_on == SAT

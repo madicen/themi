@@ -208,9 +208,17 @@ def kitchen_alerts(
     rows: list[dict[str, Any]], now: datetime, tz: ZoneInfo, tones: dict[int, str]
 ) -> list[WallAlert]:
     """WA3: a card for the timer that's gone off longest ago and isn't tapped, and one for
-    the soonest still running, each naming the next timer to come."""
-    up = [r for r in rows if r["fired_at"]]
-    running = [r for r in rows if not r["fired_at"]]
+    the soonest still running, each naming the next timer to come. A timer past its end is
+    up from its end, before its job (on the scheduler's 15 s tick) writes fired_at."""
+
+    def gone_off(row: dict[str, Any]) -> datetime | None:
+        ends = datetime.fromisoformat(row["ends_at"])
+        if row["fired_at"]:  # its end, so the count doesn't jump back when the job runs
+            return min(ends, datetime.fromisoformat(row["fired_at"]))
+        return ends if ends <= now else None
+
+    up = [r for r in rows if gone_off(r) is not None]
+    running = [r for r in rows if gone_off(r) is None]
     out: list[WallAlert] = []
 
     def then(after: list[dict[str, Any]], word: str) -> tuple[str, datetime | None]:
@@ -219,8 +227,8 @@ def kitchen_alerts(
         return f"{word}: {timer_title(after[0])}", datetime.fromisoformat(after[0]["ends_at"])
 
     if up:
-        row = min(up, key=lambda r: r["fired_at"])
-        fired = datetime.fromisoformat(row["fired_at"])
+        row = min(up, key=lambda r: gone_off(r) or now)
+        fired = gone_off(row) or now
         line, at = then(running, "Next")
         minutes = float(row["minutes"])
         out.append(
