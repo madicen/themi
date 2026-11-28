@@ -603,6 +603,12 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | WA5 | Wall alerts: on the frame | Wall alerts | [~] |
 | WA6 | Wall alerts: a timer from chat | Wall alerts | [x] 2026-11-27 |
 | WA7 | Wall alerts: tucked into a strip while the wall is used | Wall alerts | [x] 2026-11-27 |
+| PD1 | Parcels: any carrier's number, the stored link, reading last month again | Parcel lookup | [ ] |
+| PD2 | Parcels: reading the tracking page | Parcel lookup | [ ] |
+| PD3 | Parcels: when Themi looks, and the monthly budget | Parcel lookup | [ ] |
+| PD4 | Parcels: the doorstep alert on the wall | Parcel lookup | [ ] |
+| PD5 | Parcels: Not there, Themi's follow-up | Parcel lookup | [ ] |
+| PD6 | Parcels: on the frame | Parcel lookup | [ ] |
 
 ## Fixed technical choices
 
@@ -28242,3 +28248,153 @@ Notes:
 - New: `tests/integration/test_wall_alerts_tuck_browser.py`.
 - Not looked at on the frame yet (with WA5's next try). The plan doesn't describe tucking;
   add it to the plan's "Taps" when it's next edited.
+
+## Parcel lookup
+
+Design source: the [Themi Parcel Lookup and Doorstep Plan](https://claude.ai/artifact/U4tSzd55jRRNPauAdyaFsN),
+with its mock-ups in the [Themi Doorstep Alert mockup](https://claude.ai/artifact/XWpq7o5fdZBemoZyf4RV6T).
+Read the plan with the Claude Docs tools, like the other plans. On 2026-11-28 a pair of Heavys
+headphones (UniUni) was due and Themi didn't know of it: its emails came before PT1, and
+UniUni isn't a carrier PT1 knows. A month of the Pi's mail run through the finder missed six
+parcels from other carriers; every one's email named the carrier and linked to a tracking
+page, and the UniUni page read plainly gave "In Transit" (Tavily's render added "Arriving
+today by 10pm"). Michael asked for one way that works for any carrier, and for a wall alert
+when a parcel is delivered: Themi going out of the door to find it, pleased, with Got it and
+Not there. The prefix is PD. The plan extends the Package Tracking Plan and wins where they
+differ (it stores one tracking link per parcel; it reads web pages).
+Rules every PD prompt keeps:
+
+- A fetched page is untrusted data: only the stored `tracking_url`, GET, at most 3 redirects
+  each checked again, public addresses only (no localhost, private, link-local), http(s) on
+  80/443, 2 MB, 15 s. Its text reaches the model only inside a delimited data block.
+- Tavily credits are counted on the usage card with scope `parcels`, and the plan's budget
+  (200 a month share, 75% slowdown, 900 account stop, 30 a day) is never passed.
+- The default test run makes no network calls: pages come from `tests/fakes/tracking_pages.py`
+  and fixtures in `tests/fixtures/tracking_pages/` (anonymised, each saying where its shape
+  came from); Tavily from a fake.
+- Messages go through the outbox; Remind me through `themi.autonomy.stage`; time from
+  `themi.clock`. The wall shows shop names only, never contents or numbers.
+- Wording (the alert, the note's new sentence, the Not there message) is checked with Michael
+  before a prompt is marked done.
+
+### PD1 · Parcels: any carrier's number, the stored link, reading last month again
+Status: [ ]
+Depends on: PT2
+Read first: the plan's "Any carrier: numbers from the email's own words";
+`themi_google/tracking.py`; `themi_google/connectors/gmail/parse.py` (`_TextOnly`,
+`html_links`); `themi_google/deliveries.py`; `themi_google/triage.py` (`parse`).
+- `tracking.find` also keeps labelled numbers ("tracking number", "tracking #", "tracking
+  code", "tracking no." then 8 to 40 letters and digits with at least 4 digits) and numbers in
+  tracking links (host or path holds "track"). The carrier is the label's leading words (cut
+  to 30) or the link's host; known patterns (UPS, USPS, FedEx, Amazon) still win and keep
+  their check digits. Order, invoice and phone numbers are dropped as today.
+- `Found` gains `link`: the decoded link that held the number, or the carrier link nearest a
+  labelled number; a mail-tracking redirect host is kept only without a decoded target.
+- Migration: `parcels.tracking_url`. Deliveries stores the link with the parcel; no other link
+  is stored.
+- `themi parcels reread --days 30`: the new finder over stored email text (link addresses are
+  in it, in parentheses); emails with a newly found number go through triage once more for
+  their parcels only (their category stays).
+Tests: the plan's "month's mail" table as fixtures (UniUni labelled, 57track link host, Veho
+link only, Pitney Bowes label, a UPS number as before); a redirect decoded; a mail-tracking
+host; one link kept; order and phone numbers still dropped; PT1's vendored test numbers all
+still pass; reread turns a Heavys-shaped shipped email into a UniUni parcel with its link and
+leaves the email's category alone.
+
+### PD2 · Parcels: reading the tracking page
+Status: [ ]
+Depends on: PD1, PT5
+Read first: the plan's "Reading the tracking page" and "Rules it keeps";
+`themi/connectors/carriers/base.py`; `themi/connectors/search.py` (`TavilySearch`);
+`themi_google/parcel_checks.py`; `themi/ai/router.py`.
+- `themi/connectors/carriers/web_pages.py`: `WebPages.read(parcels)`. Plain fetch through
+  `themi.http` with the plan's guards; a page whose text holds the number and isn't a
+  script-only shell is read; otherwise its link goes to `TavilySearch.extract(urls,
+  depth="advanced")` (new; up to 5 links a call, `include_usage`), and the host is remembered
+  in `tracking_hosts` (migration) so later looks go straight to Tavily.
+- The model reads the text (cut to 6,000) inside a delimited data block and answers the
+  plan's schema: status (the four), due_day, window, delivered_at, left_at, problem (80). A
+  field not in the page's words is dropped. Same page hash as last time: no model call.
+- The answer merges by PT2's rules with `source` "page". Three failed looks running: the
+  parcel goes back to email alone, and the Parcels page says so.
+- `ParcelChecks` asks `WebPages` for parcels with a `tracking_url` and no carrier API.
+Tests: fake page server: a server-built page read plainly (no Tavily call); a script-only
+page rendered through the fake Tavily; a not-found page changes nothing; a line in the page
+telling the model to mark it delivered is ignored; private and link-local addresses refused
+before connecting; a redirect to a private address refused; oversize and timeout; the hash
+skip; three failures to email-only; credits counted from the fake's usage.
+Setup Michael does: none (the Tavily key is already on the Pi).
+
+### PD3 · Parcels: when Themi looks, and the monthly budget
+Status: [ ]
+Depends on: PD2
+Read first: the plan's "When Themi looks" and "The monthly budget";
+`themi_google/parcel_checks.py`; `themi/usage.py`; `themi_google/parcel_words.py`.
+- The plan's pace table, both columns (plain fetch, needs Tavily), replaces PT5's for parcels
+  with a `tracking_url`; UPS and USPS keep PT5's API pace. Looks run 7 am to 9 pm, or 30
+  minutes past a later window. A
+  page read plainly gets one render on the morning it's due, for its window.
+- All Tavily links due in one run go in one call (up to 5 a call).
+- Budget: a `ParcelsSettings` field "Web lookups a month" (credits, default 200). At 75% only
+  out-for-delivery and due-today parcels are rendered, every 90 minutes; at the share, no
+  renders; past 900 Tavily credits in the month on the usage card, no renders; 30 a day at
+  most. The Parcels page shows the month's use and, at the share, the plan's sentence.
+- `parcel_words`: "A delivery from Heavys is out for delivery, due by 10 pm." on the wall's
+  note, the morning line and chat.
+Tests (frozen, advanced clock): the plan's drawn delivery day as a test (each look at its time,
+"delivered" seen within the pace); each pace row; a window run past 9 pm; batching six links
+into two calls; each budget threshold; an email with news resetting the pace; the new
+sentence on the wall.
+
+### PD4 · Parcels: the doorstep alert on the wall
+Status: [ ]
+Depends on: WA7, PT6a
+Read first: the plan's "The doorstep alert"; the mockup (all frames);
+`themi_home/wall_alerts.py`; `themi_home/web/templates/wall/_alerts.html`;
+`themi_home/web/static/chameleon/` (`chameleon.svg`, `scenes.svg`); `tools/make_trills.py`.
+- A `parcel` alert kind from `Deliveries.wall_alerts(now)` (new): parcels delivered since the
+  wall's last wake, not yet answered; one card for all of them, a row each when more than
+  one. Ranked below a fired kitchen timer, leaving and a running timer.
+- Taps: `got_it` (all, sets `collected`), `not_there` (one parcel, sets `missing`), and
+  `found` (undoes Not there) through `POST /wall/alert`. Migration: `collected_at`,
+  `missing_at` on parcels; a missing parcel never returns to delivered by itself.
+- Shows until a tap or the wall's bedtime; a parcel delivered after bedtime shows silently at
+  the next wake; nothing older than the day before.
+- The scenes `scene-parcel` (found it) and `scene-looking` (Not there's 20-second card) in
+  `scenes.svg`, drawn from the chameleon's parts as in the mockup, with light and dark tokens.
+  The card's blue (`--alert-parcel`) in both blocks of `wall.css`.
+- The sixth trill, "Parcel's here", from `make_trills.py`; once per arrival; follows Alert
+  sounds (Kitchen only silences it); half volume after bedtime. `LICENCES.md` updated.
+Tests: each mockup frame as part HTML; one parcel, two parcels, a second arrival updating the
+card and chirping again; taps on two frames; ranking under leaving and kitchen; the bedtime
+rule; contrast for the new token; no tracking number or contents on the card. Scenario: the
+Heavys parcel from out for delivery (note) to delivered (alert) to Got it.
+
+### PD5 · Parcels: Not there, Themi's follow-up
+Status: [ ]
+Depends on: PD4, PD2
+Read first: the plan's "Not there: the follow-up"; `themi/channels/outbox.py`;
+`themi.autonomy.stage`; `themi_google/parcel_words.py`.
+- On Not there: one message through the outbox to the member whose email found the parcel,
+  normal urgency, under quiet hours, with the carrier's "left at" words when known; buttons
+  Remind me and Found it.
+- One more look about 3 hours later (before 9 pm), outside the budget's slowdown but inside
+  its ceiling; news (a new "left at", returned to sender, attempted) sends one more message.
+- Remind me stages a task through `themi.autonomy.stage` ("Ask Heavys about the missing
+  parcel", 9 am next day, with the order number when an email gave one). Found it sets
+  `collected` and ends the follow-up.
+- Themi's note line ("The parcel from Heavys wasn't at the door. Themi's looking into it.")
+  until Found it or 3 days; chat answers "Marked not there on Friday."
+Tests: the message once, under quiet hours; the later look finding "left at" and saying so;
+nothing sent when the page hasn't changed; the reminder staged, not done; Found it from
+Telegram and from the wall; the 3-day end. Scenario: Not there at 3:51 pm, the evening look,
+Found it the next morning.
+
+### PD6 · Parcels: on the frame
+Status: [ ]
+Depends on: PD4, PD5
+Read first: the plan's open questions; the mockup.
+- With Michael on the Cozyla: the scene's size from across the room, the chirp's loudness,
+  both taps; then one real parcel from a carrier other than UPS, USPS or Amazon followed end
+  to end. Fix what it finds.
+Tests: notes from the frame; any fix starts with a failing test.
