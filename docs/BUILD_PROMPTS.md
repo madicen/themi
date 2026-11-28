@@ -28354,7 +28354,8 @@ Read first: the plan's "The doorstep alert"; the mockup (all frames);
 `themi_home/web/static/chameleon/` (`chameleon.svg`, `scenes.svg`); `tools/make_trills.py`.
 - A `parcel` alert kind from `Deliveries.wall_alerts(now)` (new): parcels delivered since the
   wall's last wake, not yet answered; one card for all of them, a row each when more than
-  one. Ranked below a fired kitchen timer, leaving and a running timer.
+  one. Ranked below a fired kitchen timer, leaving and a running timer. Any source raises it
+  (email, carrier API, page): a "delivered" email needs no lookup first.
 - Taps: `got_it` (all, sets `collected`), `not_there` (one parcel, sets `missing`), and
   `found` (undoes Not there) through `POST /wall/alert`. Migration: `collected_at`,
   `missing_at` on parcels; a missing parcel never returns to delivered by itself.
@@ -28365,7 +28366,8 @@ Read first: the plan's "The doorstep alert"; the mockup (all frames);
   The card's blue (`--alert-parcel`) in both blocks of `wall.css`.
 - The sixth trill, "Parcel's here", from `make_trills.py`; once per arrival; follows Alert
   sounds (Kitchen only silences it); half volume after bedtime. `LICENCES.md` updated.
-Tests: each mockup frame as part HTML; one parcel, two parcels, a second arrival updating the
+Tests: each mockup frame as part HTML; a delivered email's verdict raises the alert on the
+next wall poll with no page lookup (fake pages count calls); one parcel, two parcels, a second arrival updating the
 card and chirping again; taps on two frames; ranking under leaving and kitchen; the bedtime
 rule; contrast for the new token; no tracking number or contents on the card. Scenario: the
 Heavys parcel from out for delivery (note) to delivered (alert) to Got it.
