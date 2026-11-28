@@ -392,6 +392,8 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F65i | Feedback: "Let's make X" never reads an old screenshot as a recipe | Feedback | [x] 2026-11-27 |
 | F65j | Feedback: the family's list on the wall can be dragged too | Feedback | [x] 2026-11-27 |
 | F65k | Idea: a task can be edited on the wall: its words and its due date | Feedback | [x] 2026-11-27 |
+| F65l | Bug: a shared chore isn't missed until the household's day is over | Feedback | [ ] |
+| F65m | Idea: the wall holds yesterday's leftovers as a "last chance" until a set hour | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -19802,6 +19804,110 @@ Notes:
   `test_f65k_a_tap_on_the_words_unfolds_it_and_the_ring_still_ticks`
   (test_wall_together_drag_browser.py).
 - **Setup:** update the Pi, reload the wall. Mark #276 reviewed once live.
+
+### F65l · Bug (2026-11-28): a shared chore isn't missed until the household's day is over
+Status: [ ]
+Depends on: F34j, F59c
+Read first: F34j's and F59c's Notes; `themi/standard/tasks.py` (`_today`, `_doer_today`,
+`_settle_missed_round`, `check_schedules`); `themi_home/wall_view.py` (`household_day`,
+`since`). Found 2026-11-28 while looking into why yesterday's items left the wall after
+midnight (Michael's Day ends is 4 am, Erin's midnight).
+
+What the Pi shows: `_doer_today` gives the plain calendar date (midnight) for a shared chore
+or one with no assignee, so the first `check_schedules` tick after midnight records its round
+as missed and moves it on. The next round is worked out from the real clock, so a daily one
+lands on the calendar's today. The wall's Together column stays on the household's day
+until the latest rollover, so the chore drops off the wall (`due_on <= today` fails) until
+4 am, already marked missed. "Bring bins in" (#28, shared) is the live chore at risk. Last
+night nothing was settled, so this isn't what Michael saw (see F65m), but it's the same family
+of bug.
+
+Build:
+- One household day for tasks: a `household_day()` in `themi.localtime` (or on the board),
+  the latest rollover among the family's members, as `WallView.household_day` has it. The
+  wall uses the shared helper, so the two can't drift apart.
+- `_doer_today` uses it for a shared chore and for one with no assignee.
+- A missed round settled before the latest rollover moves on from the end of the household's
+  day, not from `clock.now()`, so a daily chore's next round is the household's tomorrow and
+  not the calendar's today.
+
+Tests (start with the failing one): a shared daily chore due yesterday, with one member's Day
+ends at 4 am, at 00:30 local: `check_schedules` records nothing and it's still due yesterday
+and on the wall's Together column; at 04:01 it's missed and due today. An unassigned chore
+behaves the same way. With every member at midnight, nothing changes from today's behaviour.
+
+Data/Setup: update the Pi.
+
+Notes:
+
+### F65m · Idea (2026-11-28): the wall holds yesterday's leftovers as a "last chance" until a set hour
+Status: [ ]
+Depends on: F65l, F34j, F59c, F55c, WL6, F52b
+Read first: F65l's Notes; `themi_home/wall_view.py` (`WallSettings`, `_routine`,
+`_person`, `_together`, `night`/`NightView`, `day_of`, `household_day`);
+`themi/standard/routines.py` (`today`, `today_items`, `ticked`, the tick key's day);
+`themi/standard/tasks.py` (`complete`, `done_day`, `_complete_round`, on time vs late);
+the wall's tick route in `themi_home/wall.py`/`wall_views.py`; the Modules page's wall
+settings (MP). From Michael, 2026-11-28: "Why can I not see yesterday's task on the wall frame
+after midnight? I have themi configured to not advance days until 4am", then "a setting to
+show the previous day's items like the evening routine after midnight (until the specified
+time) as sort of a last chance".
+
+What the Pi shows: Day ends is per person (Michael 4 am, Erin midnight), and each of the
+wall's columns follows its owner's. So at midnight Erin's column moves to the new day, her
+evening routine's unticked steps are gone, and a chore due yesterday is just overdue.
+Changing Erin's Day ends would also move her reminders and missed chores, which isn't
+wanted. The wall should hold yesterday on its own.
+
+Decisions (Michael, 2026-11-28):
+- A wall-only setting for the whole frame. It changes only what the wall shows and which
+  day a tick there counts for. Telegram, reminders, the morning message and missed-chore
+  settling keep following each person's Day ends.
+- Only the leftovers show, marked: yesterday's unticked items in a "Last chance" strip, not
+  yesterday's whole column.
+- A tick on a last-chance item counts for yesterday, on time.
+
+Build:
+- `WallSettings.last_chance_until`: an hour from Off (default) to 4 am, as Day ends' choices
+  (Off, 1 am, 2 am, 3 am, 4 am). Its description: "After midnight, yesterday's unfinished
+  routine steps and chores stay on the wall until this hour, so they can still be ticked."
+  It shows on the wall's module page (MP).
+- From local midnight until that hour, for each column whose owner's day has already rolled
+  over (`day_of(member)` is today), a "Last chance" section first in the column:
+  - the unticked steps of yesterday's last routine (normally the evening one), keyed with
+    yesterday's date (`step-{id}-{yesterday}`) so a tick lands on yesterday;
+  - the chores whose round ended yesterday and weren't done (not ones overdue from before).
+    For a person whose day ends at midnight, `check_schedules` has already recorded that
+    round as missed and moved the chore on, so these are found from yesterday's missed runs
+    (`task_runs.missed = 1`, `due_on` yesterday), not from the chore's `due_on`.
+  The Together column gets yesterday's shared chores the same way. A column whose owner's
+  Day ends is already that late (Michael at 4 am) shows yesterday as it does now, with no
+  strip and nothing twice.
+- A tick on a last-chance chore fills yesterday's missed run, on time: the late-fill path
+  (`_just_missed`/`_fill_missed`) with an on-time flag that only the wall passes, so the
+  chore's next round stays where settling put it. If the round wasn't settled yet (a
+  shared chore before the household's rollover, F65l), it's an ordinary on-time tick.
+- Ticked last-chance items stay struck through for FOLD_AFTER as other ticks do, then go.
+  The strip goes when it's empty or when the hour comes.
+- The night view (WL6): while the hold is on and something is left, its line says so ("2
+  left from yesterday: tap to finish") and a tap wakes the columns as it does now. The
+  night view isn't otherwise changed.
+- No energy words. The strip's heading is "Last chance", with yesterday's weekday under it
+  ("from Friday").
+
+Tests: settings default Off and validate; at 00:30 with the hold at 4 am, Erin (midnight)
+has a Last chance strip with yesterday's unticked evening steps and the chore due yesterday,
+and Michael's (4 am) column is unchanged; ticking each counts for yesterday (the routine
+tick's day, the chore's run due_on and on_time); at 04:00 the strip is gone; with the hold
+Off nothing changes (the golden wall pages don't move). A browser test at 1080 x 1920 ticks a
+last-chance step. A scenario: Erin forgets "Brush teeth" and "Clean left bathroom" was due
+Friday; at 00:40 on Saturday the wall shows both under Last chance, she ticks them, and the chore's history
+says done Friday, on time.
+
+Data/Setup: update the Pi, set "Last chance until" on the wall's module page, reload the
+wall.
+
+Notes:
 
 ## Conversation mode
 
