@@ -392,7 +392,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F65i | Feedback: "Let's make X" never reads an old screenshot as a recipe | Feedback | [x] 2026-11-27 |
 | F65j | Feedback: the family's list on the wall can be dragged too | Feedback | [x] 2026-11-27 |
 | F65k | Idea: a task can be edited on the wall: its words and its due date | Feedback | [x] 2026-11-27 |
-| F65l | Bug: a shared chore isn't missed until the household's day is over | Feedback | [ ] |
+| F65l | Bug: a shared chore isn't missed until the household's day is over | Feedback | [x] 2026-11-28 |
 | F65m | Idea: the wall holds yesterday's leftovers as a "last chance" until a set hour | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
@@ -19806,7 +19806,7 @@ Notes:
 - **Setup:** update the Pi, reload the wall. Mark #276 reviewed once live.
 
 ### F65l · Bug (2026-11-28): a shared chore isn't missed until the household's day is over
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: F34j, F59c
 Read first: F34j's and F59c's Notes; `themi/standard/tasks.py` (`_today`, `_doer_today`,
 `_settle_missed_round`, `check_schedules`); `themi_home/wall_view.py` (`household_day`,
@@ -19839,6 +19839,19 @@ behaves the same way. With every member at midnight, nothing changes from today'
 Data/Setup: update the Pi.
 
 Notes:
+- `themi.localtime.household_day(members, moment, tz)` (the earliest member day, the local
+  date with nobody) and `latest_rollover(members)`. `TaskBoard._household_today` uses all
+  the family's members; `_doer_today` uses it for a shared chore and one with no assignee.
+  `WallView.household_day` and `since(None)` use the same helpers with the wall's people.
+- A settled date-only round (`repeat.at` is None) now counts its next round from the start of
+  the doer's day, not `clock.now()`. Before, any daily chore settled after midnight skipped
+  today's round (it went to the day after); timed rounds still count from now.
+- Tests: three `test_f65l_*` in `tests/scenarios/test_day_rollover.py`.
+- Found while checking: the four headless-Chrome drag tests
+  (`test_wall_person_drag_browser.py`, `test_wall_together_drag_browser.py`) fail on the
+  parent revision too. They `clock.unfreeze()`, and were run at 00:28 real time, so the
+  hour is the likely cause. Left as they are; worth a look in daytime.
+- **Setup:** update the Pi.
 
 ### F65m · Idea (2026-11-28): the wall holds yesterday's leftovers as a "last chance" until a set hour
 Status: [ ]

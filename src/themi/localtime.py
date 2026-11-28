@@ -42,6 +42,20 @@ def member_day_start(member: object, day: date, timezone: str | ZoneInfo) -> dat
     return datetime(day.year, day.month, day.day, hours, tzinfo=zone)
 
 
+def household_day(members: Sequence[object], moment: datetime, timezone: str | ZoneInfo) -> date:
+    """F65l: the household's day: the earliest of its members' days, so it isn't over
+    until everyone's day has ended (the latest rollover). The local date with nobody."""
+    zone = timezone if isinstance(timezone, ZoneInfo) else ZoneInfo(timezone)
+    return min(
+        (member_day(m, moment, zone) for m in members), default=moment.astimezone(zone).date()
+    )
+
+
+def latest_rollover(members: Sequence[object]) -> int:
+    """F65l: the hour after midnight the household's day ends (the latest Day ends)."""
+    return max((int(getattr(m, "day_ends", 0) or 0) for m in members), default=0)
+
+
 def _at(local_day: datetime, clock_time: time) -> datetime:
     return local_day.replace(
         hour=clock_time.hour, minute=clock_time.minute, second=0, microsecond=0

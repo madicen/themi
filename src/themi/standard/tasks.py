@@ -37,7 +37,7 @@ from themi.core.which_task import ALL_OF_THEM, Said, answers
 from themi.core.wording import near_twin, title_matches, words_in_common
 from themi.energy import EnergyModel
 from themi.energy.matching import Assignment, Matcher, not_set_aside
-from themi.localtime import member_day, to_utc_iso
+from themi.localtime import household_day, member_day, to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
@@ -1040,10 +1040,15 @@ class TaskBoard:
             return member_day(member, clock.now(), tz)
         return clock.now().astimezone(tz).date()
 
+    def _household_today(self) -> date:
+        """F65l: the household's day: not over until everyone's day has ended."""
+        return household_day(self.store.list_members(), clock.now(), self._tz())
+
     def _doer_today(self, task: Task) -> date:
-        """The day it is for whoever does the task (the family's for a shared one)."""
+        """The day it is for whoever does the task; for a shared one or one nobody has, the
+        household's (F65l: not the calendar's, so it isn't missed before everyone's day ends)."""
         if task.assignee is None or task.shared:
-            return self._today()
+            return self._household_today()
         return self._today(self.store.get_member(task.assignee))
 
     def _day_start(self, day: date) -> datetime:
@@ -1499,7 +1504,10 @@ class TaskBoard:
                 return self.get(task.id)
         self._record_missed(task)
         # A round that came up late ends the day before the next one, which is today's (T2).
-        after = self._day_start(today) - timedelta(microseconds=1) if task.round_until else None
+        # F65l: a date-only round from the start of the doer's day, so today's isn't skipped
+        # when this runs after midnight (or after their rollover).
+        dated = task.round_until is not None or task.repeat.at is None
+        after = self._day_start(today) - timedelta(microseconds=1) if dated else None
         found = next_occurrences(task.repeat, after or clock.now(), self._tz())
         if found:
             self._move_round(task, self._after_rest(task, found[0].date()))

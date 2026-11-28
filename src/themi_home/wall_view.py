@@ -28,7 +28,13 @@ from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.core import keys
-from themi.localtime import member_day, member_day_start, to_utc_iso
+from themi.localtime import (
+    household_day,
+    latest_rollover,
+    member_day,
+    member_day_start,
+    to_utc_iso,
+)
 from themi_google import parcel_words
 from themi_google.deliveries import Parcel
 from themi_home import wall_focus
@@ -480,15 +486,14 @@ class WallView:
     def household_day(self) -> date:
         """The household's day: the latest rollover among the people on the wall, so nothing
         of the day closes before everyone's day has ended."""
-        return min((self.day_of(m) for m in self.people()), default=self.now().date())
+        return household_day(self.people(), self.now(), self.tz())  # F65l: as the chores do
 
     def since(self, member: Member | None) -> datetime:
         """When the day began for this person, or (None) for the household."""
         if member is None:
-            late = max(self.people(), key=lambda m: int(m.day_ends or 0), default=None)
-            if late is None:
-                return self.now().replace(hour=0, minute=0, second=0, microsecond=0)
-            return member_day_start(late, self.household_day(), self.tz())
+            day = self.household_day()
+            hour = latest_rollover(self.people())
+            return datetime(day.year, day.month, day.day, hour, tzinfo=self.tz())
         return member_day_start(member, self.day_of(member), self.tz())
 
     def order(self, member: Member) -> dict[int, int]:
