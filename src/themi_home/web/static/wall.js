@@ -240,7 +240,7 @@
 
   // WA2: the alerts. Each countdown ticks every second between the 15-second polls, from
   // the server's now (data-now) and never the frame's own clock; the wall dims under them.
-  var alertSkew = 0;
+  var alertSkew = 0, dueAsked = [];
   function clockText(s) {
     var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
     return (h ? h + ":" + ("0" + m).slice(-2) : m) + ":" + ("0" + sec).slice(-2);
@@ -266,6 +266,12 @@
       var up = el.getAttribute("data-count") === "up";
       var s = Math.max(0, Math.floor((up ? at - mark : mark - at) / 1000));
       el.textContent = (up ? "+" : "") + clockText(s);
+      // A countdown that's just reached 0:00 asks for the alerts now, not on the next
+      // 15-second poll, so a timer goes off on time (once for each end).
+      if (!up && at >= mark + 1000 && at - mark < 60000 && dueAsked.indexOf(mark) < 0) {
+        dueAsked.push(mark);
+        if (window.htmx) window.htmx.trigger("#wall-alerts", "wall-due");
+      }
     });
     // bug #287 (WA5): the bar is the time left, emptying towards its end
     document.querySelectorAll("#wall-alerts [data-bar-from][data-bar-to]").forEach(function (el) {

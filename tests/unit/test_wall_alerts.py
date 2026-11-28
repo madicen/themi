@@ -179,6 +179,21 @@ def test_a_timer_thats_up_counts_up_and_comes_first() -> None:
     assert ranked([leave, running]) == [leave, running]
 
 
+def test_a_timer_past_its_end_is_up_before_its_job_has_run() -> None:
+    """The wall went off about 10 s after 0:00: it waited for the scheduler's 15 s tick to
+    write fired_at. A running timer past its end is up on the wall from its end."""
+    rows = [timer(1, at(17, 47)), timer(2, at(17, 56), step="5", label="Noodles, step 5")]
+    up, running = kitchen_alerts(rows, at(17, 47, 3), LA, {})  # type: ignore[arg-type]
+    assert (up.key, up.state, up.up_since, up.up_for, up.sound_key) == (
+        "timer:1", "up", at(17, 47), "+0:03", "up",
+    )  # fmt: skip
+    assert up.next_line == "Next: Pad Thai · Noodles, step 5"
+    assert (running.key, running.state) == ("timer:2", "running")
+    rows[0]["fired_at"] = at(17, 47, 12).isoformat()  # the job ran on the next tick
+    later = kitchen_alerts(rows, at(17, 47, 20), LA, {})[0]  # type: ignore[arg-type]
+    assert (later.up_since, later.up_for, later.sound_key) == (at(17, 47), "+0:20", "up")
+
+
 def test_a_timer_from_chat_shows_a_clock_and_its_own_label() -> None:
     rows = [timer(1, at(17, 47), session_id=None, label="Tea", recipe="Tea")]
     (card,) = kitchen_alerts(rows, at(17, 40), LA, {})  # type: ignore[arg-type]
@@ -248,3 +263,12 @@ def test_one_touch_unlocks_sound_for_the_pages_life() -> None:
     assert "audio.createBufferSource()" in SCRIPT
     assert 'fetch("/wall/alert/sound"' in SCRIPT
     assert 'report(name, "played", "web audio")' in SCRIPT
+
+
+def test_a_countdown_at_zero_asks_for_the_alerts_at_once() -> None:
+    """The wall waited for its 15 s poll after 0:00: a countdown that reaches zero asks
+    for the alerts then, once for each end."""
+    home = (Path(__file__).parents[2] / "src/themi_home/web/templates/wall/home.html").read_text()
+    assert 'hx-trigger="every 15s, wall-refresh from:body, wall-due"' in home
+    assert 'window.htmx.trigger("#wall-alerts", "wall-due")' in SCRIPT
+    assert "dueAsked.indexOf(mark) < 0" in SCRIPT
