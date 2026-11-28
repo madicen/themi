@@ -124,6 +124,9 @@ button.wall-col-head { cursor: pointer; }
   margin: 0.9rem 0.5rem 0.25rem; font-size: 0.9rem; letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--muted); font-weight: 700;
 }
+/* F65m: yesterday's leftovers, after midnight: the heading in the column's own colour */
+.wall-col h3.wall-h-late { color: var(--fg); }
+.wall-h-sub { margin-left: 0.4rem; font-weight: 500; letter-spacing: 0.04em; text-transform: none; color: var(--muted); }
 .wall-col ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .wall-item {
   display: flex; gap: 0.9rem; align-items: center; min-height: 4rem; padding: 0.5rem 0.65rem;

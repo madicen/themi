@@ -72,6 +72,8 @@ EVENING_STARTS = time(17)  # F52b: when nobody has an evening routine, as routin
 # "light", "dark", or "auto" (the frame's own dark theme decides, in wall.js).
 Look = Literal["Follow the frame", "Light", "Dark", "Dark in the evening"]
 AlertSounds = Literal["On", "Kitchen only", "Off"]  # WA4
+LastChance = Literal["Off", "1 am", "2 am", "3 am", "4 am"]  # F65m
+LAST_CHANCE = "Last chance"  # F65m: the strip of yesterday's leftovers, after midnight
 THEME_COLOR = {"light": "#e8ece6", "dark": "#111317"}
 MIN_BLOCK = 1.5  # % of the hours: the narrowest event drawn (a 5-minute one is still seen)
 WEEK_EVENTS = 3
@@ -106,6 +108,7 @@ class WallSection:
     empty: str = ""  # said when there's nothing ("Nothing set for this evening")
     more: int = 0  # WL9c: how many more past the top few ("+2 more")
     folded: int = 0  # WL9c: ticked over FOLD_AFTER ago, folded into "✓ 3 done"
+    sub: str = ""  # F65m: under its heading ("from Friday")
 
 
 @dataclass(frozen=True)
@@ -251,7 +254,8 @@ class WallSettings(HouseholdSettings):
     """WL6: when the wall goes quiet for the night. It wakes at the first morning routine.
     WL8: whether Themi's note mentions parcels due today (off for present season).
     WA4: the leave and kitchen alerts, and their sounds.
-    F52b: light or dark, or as the frame is set, or dark from the evening routine."""
+    F52b: light or dark, or as the frame is set, or dark from the evening routine.
+    F65m: until when, after midnight, yesterday's leftovers stay as a last chance."""
 
     module: ClassVar[str] = "wall"
     bedtime: str = "23:00"
@@ -269,6 +273,11 @@ class WallSettings(HouseholdSettings):
         "Follow the frame",
         description="Follow the frame uses the frame's own dark theme. Dark in the evening "
         "goes dark when the evening routine starts and light again at the first morning one.",
+    )
+    last_chance_until: LastChance = Field(
+        "Off",
+        description="After midnight, yesterday's unfinished routine steps and chores stay on "
+        "the wall until this hour, so they can still be ticked.",
     )
 
     @field_validator("bedtime")
@@ -448,6 +457,15 @@ class WallView:
             if left
             else "Nothing needs doing now."
         )
+        late = sum(  # F65m: yesterday's leftovers, while the wall still holds them
+            not i.done
+            for c in self.columns()
+            for s in c.sections
+            if s.title == LAST_CHANCE
+            for i in s.items
+        )
+        if late:
+            line = f"{late} left from yesterday: tap to finish."
         return NightView(heading, tuple(plan), f"{weather.low} tonight" if weather else "", line)
 
     def tz(self) -> ZoneInfo:
@@ -572,20 +590,68 @@ class WallView:
     def columns(self, ask: str = "") -> tuple[WallColumn, ...]:
         people = self.people()
         tasks = self._open_tasks(people)
+        late = self.last_chance_day()
         columns = []
         for place in self.places():
             if (member := place.member) is not None:
                 done = self._done_tasks(people, self.since(member))
-                columns.append(self._person(member, place.tone, tasks, done, self.day_of(member)))
+                column = self._person(member, place.tone, tasks, done, self.day_of(member))
+                columns.append(self._with_last_chance(column, member, late))
                 continue
             done = self._done_tasks(people, self.since(None))
             together = self._together(
                 tasks, done, self.household_day(), {m.id: m.name for m in people}
             )
+            together = self._with_last_chance(together, None, late)
             if ask:
                 together = _asking(together, ask)
             columns.append(replace(together, tone=place.tone))
         return tuple(columns)
+
+    # ----- F65m: the last chance ----------------------------------------------------------
+
+    def last_chance_day(self) -> date | None:
+        """Yesterday, from midnight until the wall's last-chance hour; None otherwise."""
+        chosen = self.services.store.household(WallSettings).last_chance_until
+        hour = 0 if chosen == "Off" else int(chosen.split()[0])
+        now = self.now()
+        return now.date() - timedelta(days=1) if now.hour < hour else None
+
+    def _with_last_chance(
+        self, column: WallColumn, member: Member | None, day: date | None
+    ) -> WallColumn:
+        """The column with yesterday's leftovers first, as a "Last chance" strip: the steps
+        left of yesterday's last routine, and the chores whose round ended yesterday undone
+        (for someone whose day has rolled over; until then they're still their Chores)."""
+        if day is None:
+            return column
+        showing = {i.key for s in column.sections for i in s.items}
+        items: list[WallItem] = []
+        routines = self.services.maybe(keys.routines)
+        if member is not None and routines is not None:
+            last = max(routines.of(member), key=lambda r: _routine_end(r, member), default=None)
+            if last is not None:
+                items += [
+                    WallItem(f"step-{i.id}-{day.isoformat()}", i.title, emoji=step_emoji(i.title))
+                    for i in routines.today_items(last, day)
+                    if not routines.ticked(i, day)
+                ]
+        board = self.services.maybe(keys.taskboard)
+        rolled = (self.day_of(member) if member is not None else self.household_day()) > day
+        if board is not None and rolled:
+            items += [
+                WallItem(f"late-{t.id}-{day.isoformat()}", t.title, emoji=self.emoji_of(t))
+                for t in board.missed_on(day)
+                if not t.off_displays
+                and (
+                    _for_both(t) if member is None else t.assignee == member.id and not _for_both(t)
+                )
+            ]
+        items = [i for i in items if i.key not in showing]
+        if not items:
+            return column
+        strip = WallSection(LAST_CHANCE, tuple(items), sub=f"from {day:%A}")
+        return replace(column, sections=(strip, *column.sections))
 
     def find(self, key: str) -> tuple[WallColumn, WallItem] | None:
         """WL4: an item showing on the wall now, and its column. Only what's shown can be

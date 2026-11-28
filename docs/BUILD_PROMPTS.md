@@ -393,7 +393,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F65j | Feedback: the family's list on the wall can be dragged too | Feedback | [x] 2026-11-27 |
 | F65k | Idea: a task can be edited on the wall: its words and its due date | Feedback | [x] 2026-11-27 |
 | F65l | Bug: a shared chore isn't missed until the household's day is over | Feedback | [x] 2026-11-28 |
-| F65m | Idea: the wall holds yesterday's leftovers as a "last chance" until a set hour | Feedback | [ ] |
+| F65m | Idea: the wall holds yesterday's leftovers as a "last chance" until a set hour | Feedback | [x] 2026-11-28 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -19854,7 +19854,7 @@ Notes:
 - **Setup:** update the Pi.
 
 ### F65m · Idea (2026-11-28): the wall holds yesterday's leftovers as a "last chance" until a set hour
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: F65l, F34j, F59c, F55c, WL6, F52b
 Read first: F65l's Notes; `themi_home/wall_view.py` (`WallSettings`, `_routine`,
 `_person`, `_together`, `night`/`NightView`, `day_of`, `household_day`);
@@ -19921,6 +19921,38 @@ Data/Setup: update the Pi, set "Last chance until" on the wall's module page, re
 wall.
 
 Notes:
+- `WallSettings.last_chance_until` (`LastChance`: Off, 1 am to 4 am; Off by default), on the
+  wall's module page with its description. `WallView.last_chance_day()` is yesterday from
+  midnight until that hour, else None.
+- `WallView._with_last_chance` puts a `LAST_CHANCE` ("Last chance") section first in a
+  column, `sub` "from Wednesday" (`WallSection.sub`, new; `_columns.html` draws it as
+  `h3.wall-h-late` with a `.wall-h-sub` span, so other headings are unchanged):
+  - the unticked steps of the person's last routine of the day (latest `_routine_end`) for
+    yesterday, keyed `step-{id}-{yesterday}`, so the existing tap ticks yesterday;
+  - for a column whose day has rolled over (`day_of`, or the household's for Together), the
+    chores from `TaskBoard.missed_on(yesterday)`: open chores with an unfilled missed run
+    whose round ended yesterday, keyed `late-{task}-{yesterday}`. Older misses don't show.
+  - Anything already showing in the column is left out of the strip.
+- Deviation: the routine part shows for **every** column, including one whose Day ends is
+  later (Michael at 4 am). Its routine section only looks at the clock's today, so after
+  midnight his evening routine had gone from his column too. The chore part still waits for
+  his rollover, so nothing shows twice.
+- Ticks: `WallTaps` takes `late-…` and calls `complete(…, for_day=yesterday)`. That fills the
+  missed run (`_missed_for`, then `_fill_missed(on_time=True)`), done now, on time, and the
+  next round stays where settling put it. A round not settled yet becomes an ordinary
+  on-time tick for that day, with `done_at` now (not moved back as `on=` does). The ticked
+  chore then shows struck through in Chores (done today), not in the strip. A done
+  last-chance chore isn't tappable, like any chore round.
+- Night view: with anything left in a strip, its line is "N left from yesterday: tap to
+  finish."
+- Not done: the strip is on the home screen's columns only, not on a person's page
+  (`WallViews.person`). There's no headless-Chrome test, because the browser tests run on
+  the real clock (see F65l's Notes). `test_a_ticked_step_and_chore_count_for_yesterday_on_time`
+  posts the taps through `/wall/tap`, and `test_the_wall_page_shows_the_strip` checks the
+  page. Those two together stand in for the scenario.
+- Tests: `tests/integration/test_wall_last_chance.py` (9).
+- **Setup:** update the Pi, set "Last chance until" on the wall's module page (4 am fits
+  Michael's Day ends), reload the wall.
 
 ## Conversation mode
 

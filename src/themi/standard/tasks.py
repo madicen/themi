@@ -235,6 +235,11 @@ OwnNudge = Callable[[Task, Member, datetime | None, datetime | None], Awaitable[
 TaskDetails = Callable[[Task], str | None]
 
 
+def _ends_on(task: Task, due: date, day: date) -> bool:
+    """F65m: whether the round due `due` ended on `day` (an either-day one the day after)."""
+    return (round_end(task.repeat, due) if task.repeat is not None else due) == day
+
+
 def _task_from_row(row: dict[str, Any]) -> Task:
     return Task(
         id=row["id"],
@@ -924,19 +929,21 @@ class TaskBoard:
         tapped: int | None = None,
         ticked_on: str | None = None,
         on: date | None = None,
+        for_day: date | None = None,
     ) -> str:
         """Mark it done (a repeating one: this round). `tapped`: the message whose Done
         button did it, which the caller edits itself. `ticked_on`: ticked on a mirror
         by `by` (it said who; "on ..."), who hears a warm word for it (F19b, CR21b).
         `on`: an earlier day it was done ("I ran yesterday"), which a repeating one's next
-        round counts from."""
+        round counts from. `for_day`: done now, on time, for the round that ended that day
+        (F65m: a display's last chance), even one already recorded missed."""
         task = self.get(task_id)
         if task.status in ("done", "cancelled"):
             return SETTLED_TEXT
         self._end_own_snoozes(task.id)
         await self._settle_sent(task, tapped)
         if task.repeats and not task.hold_once:  # "next time" (T2) is done once
-            said = await self._complete_round(task, by, interactive, on)
+            said = await self._complete_round(task, by, interactive, on, for_day)
         else:
             self.db.execute(
                 "UPDATE tasks SET status = 'done', completed_at = ? WHERE id = ?",
@@ -1383,17 +1390,25 @@ class TaskBoard:
         return today + timedelta(days=max(1, int(7 / task.times_per_week + 0.5)))
 
     async def _complete_round(
-        self, task: Task, by: Member, interactive: bool, on: date | None = None
+        self,
+        task: Task,
+        by: Member,
+        interactive: bool,
+        on: date | None = None,
+        for_day: date | None = None,
     ) -> str:
+        if for_day is not None and (late := self._missed_for(task, for_day)) is not None:
+            return self._fill_missed(task, by, late, on_time=True)  # F65m
         missed = self._just_missed(task)
         if missed is not None:
             return self._fill_missed(task, by, missed)
         self.withdraw_prompt(task)  # before its prompt_outbox_id is cleared below
         today = self._today(by)  # F34j: after midnight and before their rollover, the day before
-        day = min(on or today, today)
+        day = min(for_day or on or today, today)
         end = self.round_end(task)
         on_time = end is None or day <= end
-        now = to_utc_iso(clock.now() - timedelta(days=(today - day).days))
+        back = timedelta(0) if for_day else timedelta(days=(today - day).days)
+        now = to_utc_iso(clock.now() - back)
         earlier = YESTERDAY_TEXT.format(day=f"{day:%a %d %b}") if day < today else ""
         self.db.execute(
             "INSERT INTO task_runs (task_id, done_by, done_at, due_on, on_time) "
@@ -1435,14 +1450,42 @@ class TaskBoard:
         end = round_end(task.repeat, date.fromisoformat(last["due_on"]))
         return last if end >= today - timedelta(days=1) else None
 
-    def _fill_missed(self, task: Task, by: Member, missed: dict[str, Any]) -> str:
+    def _missed_for(self, task: Task, day: date) -> dict[str, Any] | None:
+        """F65m: the missed run of this chore's round that ended on `day`, if it's still missed."""
+        rows = self.db.query(
+            "SELECT * FROM task_runs WHERE task_id = ? AND missed = 1 AND due_on IS NOT NULL "
+            "AND due_on <= ? ORDER BY id DESC",
+            (task.id, day.isoformat()),
+        )
+        return next((r for r in rows if _ends_on(task, date.fromisoformat(r["due_on"]), day)), None)
+
+    def missed_on(self, day: date) -> list[Task]:
+        """F65m: the open chores whose round ended on `day` undone (a missed run is there,
+        not yet filled), soonest round first: a display's last chance."""
+        rows = self.db.query(
+            "SELECT t.*, r.due_on AS missed_due FROM task_runs r JOIN tasks t ON t.id = r.task_id "
+            "WHERE r.missed = 1 AND r.due_on >= ? AND r.due_on <= ? "
+            f"AND t.status IN ('open', 'snoozed') AND {self.shown('t.id')} ORDER BY r.due_on, t.id",
+            ((day - timedelta(days=7)).isoformat(), day.isoformat()),
+        )
+        found: dict[int, Task] = {}
+        for row in rows:
+            task = _task_from_row(row)
+            if _ends_on(task, date.fromisoformat(row["missed_due"]), day):
+                found.setdefault(task.id, task)
+        return list(found.values())
+
+    def _fill_missed(
+        self, task: Task, by: Member, missed: dict[str, Any], *, on_time: bool = False
+    ) -> str:
         """Done a day late: the missed run becomes a late one and the next round stays. It's
         a new run, not the old one changed, so a display's sync ticks its day; added before
-        the old one goes, as SQLite would give a newest run's id to the next one."""
+        the old one goes, as SQLite would give a newest run's id to the next one. `on_time`:
+        F65m, ticked in a display's last chance, before the household's day was over."""
         self.db.execute(
             "INSERT INTO task_runs (task_id, done_by, done_at, due_on, on_time) "
-            "VALUES (?, ?, ?, ?, 0)",
-            (task.id, by.id, to_utc_iso(clock.now()), missed["due_on"]),
+            "VALUES (?, ?, ?, ?, ?)",
+            (task.id, by.id, to_utc_iso(clock.now()), missed["due_on"], int(on_time)),
         )
         self.db.execute("DELETE FROM task_runs WHERE id = ?", (missed["id"],))
         assert task.due_on is not None
