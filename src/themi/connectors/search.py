@@ -37,6 +37,16 @@ class SearchError(Exception):
 
 
 @dataclass(frozen=True)
+class Extracted:
+    """PD2: what one extract call read: each page's text by its url, the urls it couldn't
+    read, and the credits it used (Tavily's own count when it gave one)."""
+
+    pages: dict[str, str]
+    failed: tuple[str, ...]
+    credits: int
+
+
+@dataclass(frozen=True)
 class SearchResult:
     title: str
     url: str
@@ -140,6 +150,31 @@ class TavilySearch(_Http):
                 return str(r["raw_content"])[:MAX_PAGE]
         # Some sites refuse the fetch ("Failed to fetch url"); another result may read fine.
         raise SearchError("that site wouldn't let the page be read; another result may work")
+
+    async def extract(self, urls: list[str], *, render: bool = True) -> Extracted:
+        """PD2: read up to 5 pages in one call; `render` runs their scripts (advanced depth,
+        2 credits for each 5 read; basic is 1). A page that fails costs nothing."""
+        urls = urls[:5]
+        body = await self._post(
+            "/extract",
+            {
+                "urls": urls,
+                "extract_depth": "advanced" if render else "basic",
+                "include_usage": True,
+            },
+        )
+        pages = {
+            str(r["url"]): str(r["raw_content"])[:MAX_PAGE]
+            for r in body.get("results") or []
+            if isinstance(r, dict) and r.get("url") and r.get("raw_content")
+        }
+        failed = tuple(u for u in urls if u not in pages)
+        usage = body.get("usage") if isinstance(body.get("usage"), dict) else {}
+        try:
+            credits = int(usage.get("credits"))  # type: ignore[union-attr, arg-type]
+        except (TypeError, ValueError):
+            credits = (2 if render else 1) if pages else 0
+        return Extracted(pages, failed, credits)
 
     async def credits_left(self) -> int | None:
         """GET /usage: the account's plan limit less what it used (a null limit: None)."""

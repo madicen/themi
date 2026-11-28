@@ -604,7 +604,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | WA6 | Wall alerts: a timer from chat | Wall alerts | [x] 2026-11-27 |
 | WA7 | Wall alerts: tucked into a strip while the wall is used | Wall alerts | [x] 2026-11-27 |
 | PD1 | Parcels: any carrier's number, the stored link, reading last month again | Parcel lookup | [x] 2026-11-28 |
-| PD2 | Parcels: reading the tracking page | Parcel lookup | [ ] |
+| PD2 | Parcels: reading the tracking page | Parcel lookup | [x] 2026-11-28 |
 | PD3 | Parcels: when Themi looks, and the monthly budget | Parcel lookup | [ ] |
 | PD4 | Parcels: the doorstep alert on the wall | Parcel lookup | [ ] |
 | PD5 | Parcels: Not there, Themi's follow-up | Parcel lookup | [ ] |
@@ -28323,7 +28323,7 @@ Notes:
   links" now checks the carrier's decoded link is stored and the click link never is.
 
 ### PD2 · Parcels: reading the tracking page
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: PD1, PT5
 Read first: the plan's "Reading the tracking page" and "Rules it keeps";
 `themi/connectors/carriers/base.py`; `themi/connectors/search.py` (`TavilySearch`);
@@ -28345,6 +28345,32 @@ telling the model to mark it delivered is ignored; private and link-local addres
 before connecting; a redirect to a private address refused; oversize and timeout; the hash
 skip; three failures to email-only; credits counted from the fake's usage.
 Setup Michael does: none (the Tavily key is already on the Pi).
+
+Notes:
+- Deviation: the reader is `themi_google/parcel_pages.py`, not
+  `themi/connectors/carriers/web_pages.py`: it uses the email's HTML-to-text and the
+  parcel merge, which live in `themi_google` (the core can't import them). Tavily's batched
+  read is `TavilySearch.extract` in `themi/connectors/search.py`.
+- Only carriers with no API here are read by page (`web_carrier`): UPS, USPS, FedEx and
+  Amazon pages never are, even without keys (bot-walled, and their numbers have APIs).
+- The fetch checks each hop's address before connecting (names resolved, all addresses
+  public). A name that resolves differently between the check and the connect isn't
+  caught; for a household's shipping links that's accepted.
+- A page that loads but doesn't show the parcel (not found yet, or the model says so)
+  changes nothing and doesn't count toward the 3 failures; only looks that get no page do.
+- Credits: a separate meter, "Tavily for parcels" (`tavily.parcels`), beside search's on
+  the usage card; counted from Tavily's own `usage.credits`. PD3 adds the budget
+  (`ParcelPages.may_render` is its hook).
+- "Read other carriers' tracking pages" (`PARCELS_WEB_LOOKUPS`, on) on the Parcels module;
+  the key is the web search module's `TAVILY_API_KEY`. Without a key, plain fetches only.
+- A window with only an end ("by 10pm") is now kept (`Deliveries._apply` took a window only
+  with a start). PD3 words it on the wall.
+- Migration 0191 (`page_hash`, `page_failures`, `tracking_hosts`).
+- Tests changed because PD2 moves what they check: `test_parcel_checks`'s job test (the job
+  now also runs for pages; both switches are covered), and the golden `jobs.json` gains
+  PD1's `parcels.reread` (43200 s).
+- Setup Michael does: turn on the Parcels module (Modules page) if it isn't; it's what
+  runs the lookups.
 
 ### PD3 · Parcels: when Themi looks, and the monthly budget
 Status: [ ]

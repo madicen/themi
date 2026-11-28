@@ -13,6 +13,10 @@ about at most `PER_RUN` parcels that are due a look, those never looked at first
 | Delivered, or no news in 21 days         | never again              |
 | Amazon, or no carrier with keys          | never: email only        |
 
+PD2: a parcel from a carrier with no API here (UniUni, Veho...) whose email gave a tracking
+link is looked at the same way through its page (`ParcelPages`), until 3 looks running get
+no page; the big four's pages are never read.
+
 A lookup is a read: it sends the tracking number only and goes through no trust tier. What
 the carrier says is the newest fact (`Fact.at` is now), applied by `Deliveries.record`'s
 rules; a parcel the carrier says nothing new about is only marked as looked at, so its
@@ -30,7 +34,8 @@ from typing import TYPE_CHECKING
 from themi import clock
 from themi.connectors.carriers import Carrier, CarrierError, NotFound, Tracking
 from themi.localtime import to_utc_iso
-from themi_google.deliveries import Deliveries, Fact, Parcel
+from themi_google.deliveries import Deliveries, Fact, Parcel, says_nothing_new
+from themi_google.parcel_pages import GIVE_UP, ParcelPages, web_carrier
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -47,10 +52,16 @@ QUIET = timedelta(days=21)
 
 
 class ParcelChecks:
-    def __init__(self, deliveries: Deliveries, carriers: Mapping[str, Carrier]) -> None:
+    def __init__(
+        self,
+        deliveries: Deliveries,
+        carriers: Mapping[str, Carrier],
+        pages: ParcelPages | None = None,
+    ) -> None:
         self.deliveries = deliveries
         self.db = deliveries.db
         self.carriers = dict(carriers)
+        self.pages = pages  # PD2: tracking pages, for carriers with no API
 
     # ----- what's due ---------------------------------------------------------------
 
@@ -58,9 +69,20 @@ class ParcelChecks:
         """The carriers with keys this parcel could be asked of; [] for none."""
         return [c for c in parcel.carriers if c in self.carriers]
 
+    def by_page(self, parcel: Parcel) -> bool:
+        """PD2: whether this parcel is followed through its tracking page."""
+        return (
+            self.pages is not None
+            and web_carrier(parcel)
+            and parcel.page_failures < GIVE_UP
+            and not self.askable(parcel)
+        )
+
     def pace(self, parcel: Parcel, now: datetime) -> timedelta | None:
         """How often it's asked about now; None for never again."""
-        if parcel.status == "delivered" or not parcel.number or not self.askable(parcel):
+        if parcel.status == "delivered" or not parcel.number:
+            return None
+        if not self.askable(parcel) and not self.by_page(parcel):
             return None
         if now - parcel.updated_at > QUIET:
             return None
@@ -100,11 +122,27 @@ class ParcelChecks:
         local = now.astimezone(self.deliveries.tz()).time()
         if not (STARTS <= local < ENDS):
             return 0
-        asked = 0
-        for parcel in self.due(now)[:PER_RUN]:
-            await self.look(parcel)
-            asked += 1
-        return asked
+        due = self.due(now)[:PER_RUN]
+        pages = [p for p in due if self.by_page(p)]
+        for parcel in due:
+            if parcel not in pages:
+                await self.look(parcel)
+        if pages:
+            await self.read_pages(pages)
+        return len(due)
+
+    async def read_pages(self, parcels: list[Parcel]) -> None:
+        """PD2: read these parcels' tracking pages (renders batched), then mark them."""
+        assert self.pages is not None
+        now = clock.now()
+        try:
+            await self.pages.look(parcels)
+        finally:
+            for parcel in parcels:
+                self.db.execute(
+                    "UPDATE parcels SET checked_at = ?, look_after = NULL WHERE id = ?",
+                    (to_utc_iso(now), parcel.id),
+                )
 
     async def look(self, parcel: Parcel) -> None:
         """Ask the parcel's carrier (each possible one, until one knows it)."""
@@ -141,20 +179,8 @@ class ParcelChecks:
             left_at=tracking.left_at,
             signature=tracking.signature,
         )
-        if _same(parcel, fact):
+        if says_nothing_new(parcel, fact):
             if parcel.carrier != carrier:  # settled: it was "fedex usps"
                 self.db.execute("UPDATE parcels SET carrier = ? WHERE id = ?", (carrier, parcel.id))
             return
         self.deliveries.record(parcel.member_id, fact)
-
-
-def _same(parcel: Parcel, fact: Fact) -> bool:
-    """Whether the carrier says nothing the parcel doesn't already have."""
-    return (
-        parcel.status == fact.status
-        and (fact.day is None or parcel.expected_day == fact.day)
-        and (parcel.window_start, parcel.window_end) == (fact.window_start, fact.window_end)
-        and parcel.problem == (fact.problem if fact.status == "problem" else "")
-        and (not fact.left_at or parcel.left_at == fact.left_at)
-        and (parcel.signature or not fact.signature)
-    )

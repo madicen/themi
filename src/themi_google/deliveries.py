@@ -93,6 +93,8 @@ class Parcel:
     signature: bool = False  # PT6a: someone has to sign for it
     moved_from: date | None = None  # PT6a: the day it was due before it was moved later
     tracking_url: str = ""  # PD1: the link its shipping email gave for the tracking page
+    page_hash: str = ""  # PD2: the tracking page's text when it was last read
+    page_failures: int = 0  # PD2: looks running that got no page
 
     @property
     def carriers(self) -> list[str]:
@@ -206,6 +208,21 @@ def _parcel(r: dict[str, Any]) -> Parcel:
         bool(r["signature"]),
         _day(r["moved_from"]),
         r["tracking_url"],
+        r["page_hash"],
+        r["page_failures"],
+    )
+
+
+def says_nothing_new(parcel: Parcel, fact: Fact) -> bool:
+    """Whether a lookup says nothing the parcel doesn't already have (PT5; PD2's pages
+    too): then it's only marked as looked at, so its "no news" age keeps counting."""
+    return (
+        parcel.status == fact.status
+        and (fact.day is None or parcel.expected_day == fact.day)
+        and (parcel.window_start, parcel.window_end) == (fact.window_start, fact.window_end)
+        and parcel.problem == (fact.problem if fact.status == "problem" else "")
+        and (not fact.left_at or parcel.left_at == fact.left_at)
+        and (parcel.signature or not fact.signature)
     )
 
 
@@ -373,7 +390,7 @@ class Deliveries:
                 was = parcel.expected_day
                 if was is not None and fact.day > was and fact.status != "delivered":
                     changes["moved_from"] = was.isoformat()  # PT6a: "now due Friday"
-            if fact.window_start or fact.status in ("delivered", "problem"):
+            if fact.window_start or fact.window_end or fact.status in ("delivered", "problem"):
                 changes["window_start"] = fact.window_start
                 changes["window_end"] = fact.window_end
             if fact.status == "delivered":

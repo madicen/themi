@@ -115,6 +115,15 @@ class ParcelsSettings(ModuleSettings):
         label="Ask the carriers about parcels with a tracking number",
         help="Off: parcels are followed from email alone.",
     )
+    web_lookups: bool = env_field(  # PD2
+        "PARCELS_WEB_LOOKUPS",
+        True,
+        label="Read other carriers' tracking pages",
+        help=(
+            "For carriers with no keys here (UniUni, Veho...): the link from the shipping "
+            "email, read plainly or through Tavily. Off: those parcels follow email alone."
+        ),
+    )
     ups_url: str = env_field("UPS_URL", "")  # a fake's, in tests and `make dev`
     usps_url: str = env_field("USPS_URL", "")
 
