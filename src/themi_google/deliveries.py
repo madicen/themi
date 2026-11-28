@@ -47,6 +47,7 @@ DATED = ("out_for_delivery", "delivered")  # undated, these happened the day the
 KEEP_DELIVERED = timedelta(days=14)
 KEEP_QUIET = timedelta(days=30)  # a parcel with no news for this long is dropped
 NEAR_DAYS = 3
+OTHER = "other"  # PD1: a carrier no email has named yet
 MAX_SHOP = 40
 MAX_PROBLEM = 80
 MAX_PARCELS = 12  # an email's parcels
@@ -91,6 +92,7 @@ class Parcel:
     updated_at: datetime
     signature: bool = False  # PT6a: someone has to sign for it
     moved_from: date | None = None  # PT6a: the day it was due before it was moved later
+    tracking_url: str = ""  # PD1: the link its shipping email gave for the tracking page
 
     @property
     def carriers(self) -> list[str]:
@@ -114,6 +116,7 @@ class Fact:
     delivered_at: datetime | None = None
     left_at: str = ""
     signature: bool = False
+    link: str = ""  # PD1: the tracking page's link, from the email
 
 
 def is_carrier_name(shop: str) -> bool:
@@ -202,6 +205,7 @@ def _parcel(r: dict[str, Any]) -> Parcel:
         datetime.fromisoformat(r["updated_at"]),
         bool(r["signature"]),
         _day(r["moved_from"]),
+        r["tracking_url"],
     )
 
 
@@ -229,8 +233,11 @@ class Deliveries:
         if not verdict.parcels:
             return
         carriers: dict[str, list[str]] = {}
+        links: dict[str, str] = {}
         for f in from_json(row.get("tracking")):
             carriers.setdefault(f.number, []).append(f.carrier)
+            if f.link:
+                links.setdefault(f.number, f.link)
         parcels = list(verdict.parcels)
         if len(parcels) == 1 and not parcels[0]["tracking"] and len(carriers) == 1:
             # one parcel, one number: the model left it out, but there's no doubt
@@ -250,6 +257,7 @@ class Deliveries:
                     problem=p["problem"],
                     window_start=p.get("window_start", ""),
                     window_end=p.get("window_end", ""),
+                    link=links.get(number, ""),
                 ),
             )
 
@@ -314,8 +322,8 @@ class Deliveries:
         return self.db.execute(
             "INSERT INTO parcels (member_id, carrier, number, shop, shop_key, status, "
             "expected_day, window_start, window_end, problem, delivered_at, left_at, source, "
-            "updated_at, created_at, signature) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "updated_at, created_at, signature, tracking_url) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 member_id,
                 " ".join(fact.carriers),
@@ -333,6 +341,7 @@ class Deliveries:
                 to_utc_iso(fact.at),
                 to_utc_iso(clock.now()),
                 int(fact.signature),
+                fact.link,
             ),
         )
 
@@ -344,9 +353,13 @@ class Deliveries:
         if is_carrier_name(parcel.shop) and not is_carrier_name(fact.shop):
             changes["shop"], changes["shop_key"] = fact.shop, _key(fact.shop)
         if fact.carriers and (
-            not parcel.carrier or (len(fact.carriers) == 1 and fact.carriers[0] in parcel.carriers)
+            not parcel.carrier
+            or (len(fact.carriers) == 1 and fact.carriers[0] in parcel.carriers)
+            or (parcel.carrier == OTHER and fact.carriers != (OTHER,))  # PD1: a name now
         ):
             changes["carrier"] = " ".join(fact.carriers)
+        if fact.link and not parcel.tracking_url:
+            changes["tracking_url"] = fact.link
         newer = fact.at >= parcel.updated_at
         if newer and not (parcel.status == "delivered" and fact.status != "delivered"):
             changes.update(

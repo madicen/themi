@@ -603,7 +603,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | WA5 | Wall alerts: on the frame | Wall alerts | [~] |
 | WA6 | Wall alerts: a timer from chat | Wall alerts | [x] 2026-11-27 |
 | WA7 | Wall alerts: tucked into a strip while the wall is used | Wall alerts | [x] 2026-11-27 |
-| PD1 | Parcels: any carrier's number, the stored link, reading last month again | Parcel lookup | [ ] |
+| PD1 | Parcels: any carrier's number, the stored link, reading last month again | Parcel lookup | [x] 2026-11-28 |
 | PD2 | Parcels: reading the tracking page | Parcel lookup | [ ] |
 | PD3 | Parcels: when Themi looks, and the monthly budget | Parcel lookup | [ ] |
 | PD4 | Parcels: the doorstep alert on the wall | Parcel lookup | [ ] |
@@ -28278,7 +28278,7 @@ Rules every PD prompt keeps:
   before a prompt is marked done.
 
 ### PD1 · Parcels: any carrier's number, the stored link, reading last month again
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: PT2
 Read first: the plan's "Any carrier: numbers from the email's own words";
 `themi_google/tracking.py`; `themi_google/connectors/gmail/parse.py` (`_TextOnly`,
@@ -28300,6 +28300,27 @@ link only, Pitney Bowes label, a UPS number as before); a redirect decoded; a ma
 host; one link kept; order and phone numbers still dropped; PT1's vendored test numbers all
 still pass; reread turns a Heavys-shaped shipped email into a UniUni parcel with its link and
 leaves the email's category alone.
+
+Notes:
+- Checked on the Pi's mail before committing (2,326 emails since 2026-10-28, noise
+  included, read-only): the finder now finds UniUni (Heavys, with its Flexport link), Veho,
+  Pitney Bowes, 57track, Pertception and PledgeBox's shipments, and nothing else new. Three
+  rules came from that run: Veho's numbers have one digit (10+ capitals with a digit count);
+  Pitney Bowes' number is USPS-shaped with a failing check digit (kept when the label names
+  another carrier; a fixed-prefix kind's bad check digit is still dropped); and a label's
+  words are read with links blanked out (Kickstarter's "Tracking number ( https://... )",
+  Veho's `/#/trackingId/`). The big four's own sites, click and open paths, and mail
+  services' click hosts (Postmark's `track.pstmrk.it`, SendGrid, Mailchimp, ...) give no
+  numbers.
+- An unnamed carrier is `other` (PayPal's "Tracking number" line); a later email naming the
+  carrier replaces it. Carrier keys are slugs (`uniuni`, `pitneybowes`, `shipveho`).
+- Deviation: `reread` is a job, `parcels.reread`, at start and every 12 hours, not a
+  `themi parcels reread` command: triage needs the running Themi's model router. It is safe
+  to repeat (nothing new, no model call). Its triage pass (`EmailTriage.parcels_again`)
+  feeds only `Deliveries.on_verdict`: no category, summary, message or staged action.
+- Migration 0190 (`parcels.tracking_url`). `emails.tracking` items gain `link`.
+- Test changed because PD1 moves what it checks: `test_gmail_sync`'s "stored without its
+  links" now checks the carrier's decoded link is stored and the click link never is.
 
 ### PD2 · Parcels: reading the tracking page
 Status: [ ]

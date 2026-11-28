@@ -348,7 +348,7 @@ class GmailSync:
                 to_utc_iso(m.received_at),
                 to_utc_iso(clock.now()),
                 int(initial),
-                as_json(m.tracking),  # PT1: the numbers only, never the links
+                as_json(m.tracking),  # PT1, PD1: the numbers, each with the one link that held it
             ),
         )
         if self.db.scalar("SELECT total_changes()") == before:

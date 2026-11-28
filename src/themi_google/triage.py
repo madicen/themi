@@ -515,6 +515,37 @@ class EmailTriage:
             settled += 1
         return settled
 
+    async def parcels_again(
+        self, member: Member, rows: list[dict[str, Any]], listener: VerdictListener
+    ) -> int:
+        """PD1: sort already-sorted emails once more for their parcels only: the same model
+        call, but only `listener` (the parcels) hears the verdicts. Nothing is recorded or
+        acted on, so no message goes out twice and categories stay. Returns how many emails
+        it heard back about."""
+        accounts = {r["account_id"]: self.store.get_linked_account(r["account_id"]) for r in rows}
+        heard = 0
+        for start in range(0, len(rows), BATCH_SIZE):
+            batch = rows[start : start + BATCH_SIZE]
+            client = self.services.router.client_for(member.id, AITask.EMAIL_TRIAGE)
+            response = await client.structured(
+                SYSTEM,
+                email_prompt(batch, {a: accounts[a] for a in {r["account_id"] for r in batch}}),
+                SCHEMA,
+                max_tokens=4000,
+                kind=CallKind.BACKGROUND,
+            )
+            verdicts = _verdicts(response.data, {r["id"]: _numbers(r) for r in batch})
+            for row in batch:
+                verdict = verdicts.get(row["id"])
+                if verdict is None:
+                    continue
+                heard += 1
+                try:
+                    await listener(member, accounts[row["account_id"]], row, verdict)
+                except Exception:
+                    log.exception("Parcels again failed for email %s", row["id"])
+        return heard
+
     def _record(self, row: dict[str, Any], verdict: Verdict) -> None:
         self.db.execute(
             "UPDATE emails SET triage_status = 'done', category = ?, urgent_kind = ?, summary = ?, "
