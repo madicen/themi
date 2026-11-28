@@ -343,3 +343,13 @@ async def test_the_job_reads_pages_and_marks_them_looked_at(rig: SimpleNamespace
     assert now_parcel(rig, p.id).status == "out_for_delivery"
     row = rig.deliveries.db.one("SELECT checked_at FROM parcels WHERE id = ?", (p.id,))
     assert row is not None and row["checked_at"]
+
+
+async def test_no_render_once_the_share_is_used(rig: SimpleNamespace) -> None:
+    """PD3: the budget's hook stops a render; the plain fetch still went."""
+    p = parcel(rig, VEHO, VEHO_URL, "shipveho")
+    rig.pages.serve(VEHO_URL, "veho_shell.html")
+    rig.search.page(VEHO_URL, fixture("veho_rendered.txt"))
+    rig.reader.may_render = lambda credits: False
+    assert await rig.reader.look([p]) == 0
+    assert rig.search.count("read") == 0 and rig.pages.fetched == [VEHO_URL]

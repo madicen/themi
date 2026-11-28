@@ -85,7 +85,9 @@ async def test_a_window_and_a_signature(mail: Scenario) -> None:  # noqa: F811
         window_end="16:15",
         source="lookup",
     )
-    assert await note(mail) == "A delivery from Chewy is due between 2:15 and 4:15 pm."
+    assert await note(mail) == (  # PD3's words for a parcel out for delivery
+        "A delivery from Chewy is out for delivery, due between 2:15 and 4:15 pm."
+    )
     record(
         mail,
         shop="Chewy",
@@ -161,7 +163,7 @@ async def test_chat_says_where_their_order_is(mail: Scenario) -> None:  # noqa: 
     )
     record(mail, shop="Chewy", status="out_for_delivery", number=USPS, carriers=("usps",))
     assert await ask(mail, "Erin", "chewy") == (
-        "A delivery from Chewy is due today.\nThe delivery from Chewy is due Friday."
+        "A delivery from Chewy is out for delivery.\nThe delivery from Chewy is due Friday."
     )
     assert (
         await ask(mail, "Erin", "Zappos") == "I haven't seen a shipping email from Zappos lately."

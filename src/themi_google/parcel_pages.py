@@ -26,7 +26,7 @@ import ipaddress
 import logging
 import re
 import socket
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -42,7 +42,7 @@ from themi.connectors.search import SearchError
 from themi.core.prompts import as_data
 from themi.http import tls
 from themi.localtime import to_utc_iso
-from themi.usage import NO_TALLY, Tally
+from themi.usage import NO_TALLY, Tally, UsageBook
 from themi_google.connectors.gmail.parse import html_to_text
 from themi_google.deliveries import STATUSES, Deliveries, Fact, Parcel, says_nothing_new
 from themi_google.tracking import CARRIERS
@@ -269,6 +269,49 @@ def reading(answer: Any, text: str, now: datetime, tz: Any) -> Reading | None:
     )
 
 
+# ----- the month's share of Tavily (PD3) ----------------------------------------------------
+
+PAGES_METER_KEY = "tavily.parcels"
+SEARCH_METER_KEY = "tavily.credits"
+SHARE = 200  # credits a month for tracking pages, by default
+SLOW_AT = 0.75  # of the share: renders slow to out-for-delivery and due-today, every 90 min
+ACCOUNT_CAP = 900  # Tavily's month, search's and parcels' together: parcels stop here
+DAY_CAP = 30  # credits a day for tracking pages
+
+
+@dataclass
+class PageBudget:
+    """PD3: how many Tavily credits tracking pages may still use (the plan's "The monthly
+    budget"). Reads the usage card's counts, so a restart loses nothing."""
+
+    usage: UsageBook | None
+    share: int = SHARE
+
+    def _month(self, key: str) -> int:
+        return self.usage.month(key).count if self.usage is not None else 0
+
+    def used(self) -> int:
+        return self._month(PAGES_METER_KEY)
+
+    def today(self) -> int:
+        if self.usage is None:
+            return 0
+        day = self.usage.day(PAGES_METER_KEY)
+        return self.usage.totals(PAGES_METER_KEY, day, day).count
+
+    def allows(self, credits: int) -> bool:
+        """Whether a render of `credits` may go now."""
+        account = self._month(SEARCH_METER_KEY) + self.used()
+        return (
+            self.used() + credits <= self.share
+            and self.today() + credits <= DAY_CAP
+            and account + credits <= ACCOUNT_CAP
+        )
+
+    def slow(self) -> bool:
+        return self.used() >= SLOW_AT * self.share
+
+
 # ----- looking ------------------------------------------------------------------------------
 
 
@@ -309,14 +352,20 @@ class ParcelPages:
             (host, int(needs_render), to_utc_iso(clock.now())),
         )
 
-    async def look(self, parcels: list[Parcel], *, render: bool = True) -> int:
+    def page_host(self, parcel: Parcel) -> str:
+        return (urlsplit(parcel.tracking_url).hostname or "").casefold()
+
+    async def look(
+        self, parcels: list[Parcel], *, render: bool = True, rendered: Collection[int] = ()
+    ) -> int:
         """Read each parcel's page; returns how many pages were read. `render`: whether
-        pages that need Tavily may use it this time (PD3's pace)."""
+        pages that need Tavily may use it this time; `rendered`: parcels to render even
+        though their page reads plainly (PD3: the morning it's due, for its window)."""
         texts: dict[int, str] = {}
         to_render: list[Parcel] = []
         for parcel in parcels:
-            host = (urlsplit(parcel.tracking_url).hostname or "").casefold()
-            if self.needs_render(host):
+            host = self.page_host(parcel)
+            if self.needs_render(host) or parcel.id in rendered:
                 to_render.append(parcel)
                 continue
             try:
@@ -366,7 +415,10 @@ class ParcelPages:
                 text = got.pages.get(parcel.tracking_url)
                 if text and usable(text, parcel.number):
                     texts[parcel.id] = text
-                    self._remember((urlsplit(parcel.tracking_url).hostname or "").casefold(), True)
+                    host = self.page_host(parcel)
+                    known = self.db.one("SELECT 1 FROM tracking_hosts WHERE host = ?", (host,))
+                    if not known:  # a site that read plainly stays plain after a morning render
+                        self._remember(host, True)
         return texts
 
     async def _read(self, parcel: Parcel, text: str) -> None:

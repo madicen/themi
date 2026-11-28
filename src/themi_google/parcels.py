@@ -15,6 +15,8 @@ USPS shows the real one in the app's portal).
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import httpx
 
 from themi.connectors.carriers import Carrier, CarrierError, UpsClient, UspsClient
@@ -28,7 +30,7 @@ from themi_google.deliveries import Deliveries
 from themi_google.google_settings import ParcelsSettings
 from themi_google.groups import EMAIL
 from themi_google.parcel_checks import EVERY, ParcelChecks
-from themi_google.parcel_pages import ParcelPages, Resolver, resolve
+from themi_google.parcel_pages import PageBudget, ParcelPages, Resolver, resolve
 
 NAME = "parcels"
 UPS_METER = Meter("ups.calls", "UPS tracking", "calls", group="Web", order=40)
@@ -108,9 +110,14 @@ class ParcelsModule(Module):
             if name in meters and hasattr(carrier, "tally"):
                 carrier.tally = ctx.usage_meter(meters[name])  # type: ignore[attr-defined]
         deliveries = ctx.get(Deliveries)
-        pages = None
-        if self.parcel_settings.web_lookups:  # PD2
-            tally = ctx.usage_meter(TAVILY_PARCELS_METER) if self.tavily else NO_TALLY
+        pages = budget = None
+        if self.parcel_settings.web_lookups:  # PD2, PD3
+            share = self.parcel_settings.web_credits
+            budget = PageBudget(ctx.services.usage, share)
+            tally = NO_TALLY
+            if self.tavily is not None:
+                limits = Limits(per_month=share, resets="UTC", source="the Parcels page")
+                tally = ctx.usage_meter(replace(TAVILY_PARCELS_METER, limits=limits))
             pages = ctx.provide(
                 ParcelPages(
                     deliveries,
@@ -118,10 +125,11 @@ class ParcelsModule(Module):
                     tally=tally,
                     transport=self.transport,
                     resolver=self.resolver or resolve,
+                    may_render=budget.allows,
                 )
             )
         carriers = self.carriers if self.parcel_settings.ask_carriers else {}
-        checks = ctx.provide(ParcelChecks(deliveries, carriers, pages))
+        checks = ctx.provide(ParcelChecks(deliveries, carriers, pages, budget))
         if carriers or pages is not None:  # PT5, PD2: on a schedule
             ctx.periodic("parcels.check", EVERY, checks.run)
 

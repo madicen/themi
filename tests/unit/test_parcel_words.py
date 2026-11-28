@@ -49,8 +49,11 @@ def test_days() -> None:
 
 
 def test_due() -> None:
-    assert words.due(CHEWY) == "A delivery from Chewy is due today."
-    timed = replace(CHEWY, window_start="14:00", window_end="16:00")
+    """PD3 changed this: CHEWY is out for delivery, which now says so; the due-today
+    sentences are checked on a parcel still on its way."""
+    on_way = replace(CHEWY, status="on_the_way")
+    assert words.due(on_way) == "A delivery from Chewy is due today."
+    timed = replace(on_way, window_start="14:00", window_end="16:00")
     assert words.due(timed) == "A delivery from Chewy is due between 2 and 4 pm."
     signed = replace(timed, signature=True)
     assert words.due(signed) == (
@@ -143,3 +146,38 @@ def test_nothing_says_a_tracking_number() -> None:
         words.describe(CHEWY, TODAY, LA),
     ]
     assert all(CHEWY.number not in s for s in samples)
+
+
+def test_out_for_delivery_says_so_with_its_window() -> None:
+    """PD3: the note's sentence for a parcel out for delivery."""
+    heavys = replace(CHEWY, shop="Heavys", carrier="uniuni")
+    assert words.due(heavys) == "A delivery from Heavys is out for delivery."
+    by = replace(heavys, window_end="22:00")
+    assert words.due(by) == "A delivery from Heavys is out for delivery, due by 10 pm."
+    between = replace(heavys, window_start="14:00", window_end="16:00")
+    assert (
+        words.due(between) == "A delivery from Heavys is out for delivery, due between 2 and 4 pm."
+    )
+    signed = replace(by, signature=True)
+    assert words.due(signed) == (
+        "A delivery from Heavys is out for delivery and needs someone to sign for it."
+    )
+
+
+def test_a_tracking_page_counts_as_the_carriers_own_word() -> None:
+    """PD2, PD3: a page read is named like a carrier's lookup, with its time and place."""
+    page = replace(
+        CHEWY,
+        shop="Heavys",
+        carrier="uniuni",
+        status="delivered",
+        source="page",
+        delivered_at=datetime(2026, 10, 21, 22, 42, tzinfo=UTC),
+        left_at="Front door",
+    )
+    assert words.why(page, "so") == "UniUni's tracking says so."
+    assert words.came(page, LA) == (
+        "A delivery from Heavys came at 3:42 pm. It was left at the front door."
+    )
+    unknown = replace(page, carrier="smallcarrier")
+    assert words.why(unknown, "so") == "The carrier's tracking says so."

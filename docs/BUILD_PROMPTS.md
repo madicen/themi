@@ -605,7 +605,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | WA7 | Wall alerts: tucked into a strip while the wall is used | Wall alerts | [x] 2026-11-27 |
 | PD1 | Parcels: any carrier's number, the stored link, reading last month again | Parcel lookup | [x] 2026-11-28 |
 | PD2 | Parcels: reading the tracking page | Parcel lookup | [x] 2026-11-28 |
-| PD3 | Parcels: when Themi looks, and the monthly budget | Parcel lookup | [ ] |
+| PD3 | Parcels: when Themi looks, and the monthly budget | Parcel lookup | [x] 2026-11-28 |
 | PD4 | Parcels: the doorstep alert on the wall | Parcel lookup | [ ] |
 | PD5 | Parcels: Not there, Themi's follow-up | Parcel lookup | [ ] |
 | PD6 | Parcels: on the frame | Parcel lookup | [ ] |
@@ -28373,7 +28373,7 @@ Notes:
   runs the lookups.
 
 ### PD3 · Parcels: when Themi looks, and the monthly budget
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: PD2
 Read first: the plan's "When Themi looks" and "The monthly budget";
 `themi_google/parcel_checks.py`; `themi/usage.py`; `themi_google/parcel_words.py`.
@@ -28392,6 +28392,28 @@ Tests (frozen, advanced clock): the plan's drawn delivery day as a test (each lo
 "delivered" seen within the pace); each pace row; a window run past 9 pm; batching six links
 into two calls; each budget threshold; an email with news resetting the pace; the new
 sentence on the wall.
+
+Notes:
+- `parcels.check` now runs every 5 minutes (was 15), so the 20-minute plain pace is 20 and
+  not 30; a run that finds nothing due is one query. UPS and USPS keep PT5's pace.
+- The plan's drawn day is `test_parcel_pace.py::test_the_drawn_delivery_day`: Tavily looks
+  at 7:00, 9:00, then every 45 minutes to 3:45 pm (11, 22 credits); the plain page at 7:00
+  (its one render), 8:00, 9:00, then every 20 minutes, seeing 3:42 pm's delivery at 4:00.
+- `PageBudget` reads the usage card's counts (`tavily.parcels`, `tavily.credits`), so a
+  restart loses nothing. `PARCELS_WEB_CREDITS` (200) is "Tavily credits a month for tracking
+  pages" on the Parcels module.
+- Deviation: the Parcels page shows no "share used" sentence: modules have no status line.
+  The usage card's "Tavily for parcels" carries the share as its monthly limit instead, and
+  the logs say when a render is held back. Parcels that gave up on their page aren't listed
+  on a page either (logged); chat and the wall still follow them by email.
+- Words: a parcel out for delivery says so ("A delivery from Heavys is out for delivery,
+  due by 10 pm."), on the wall, in the morning line and in chat; an end-only window is "by
+  10 pm". A page read counts as the carrier's own word (`why`, `came`), named from PD1's
+  keys (UniUni, Veho, Pitney Bowes; "The carrier" otherwise).
+- Tests changed because PD3 changes what they check (the out-for-delivery sentence):
+  `test_parcel_words::test_due` (its due-today cases on a parcel still on its way),
+  `test_wall_deliveries` (two), `test_parcel_news` (two), `test_parcel_emails` (one).
+- Wording to confirm with Michael (with PT6a's): the out-for-delivery sentence.
 
 ### PD4 · Parcels: the doorstep alert on the wall
 Status: [ ]
