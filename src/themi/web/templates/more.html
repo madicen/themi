@@ -15,7 +15,7 @@
 <nav class="menu-list" aria-label="{{ group }}">
   {% for href, label, hint in links %}
   <div class="menu-entry">
-    <a href="{{ href }}"><span class="row-main"><span class="row-title">{{ label }}</span><span class="row-meta">{{ hint }}</span></span></a>
+    <a href="{{ href }}"{% if new_tab(href) %} target="_blank" rel="noopener"{% endif %}><span class="row-main"><span class="row-title">{{ label }}</span><span class="row-meta">{{ hint }}</span></span></a>
     {% if href in pinnable and href not in on_bar and not bar_full %}
     {{ bar_form("pin", href, "Pin", "Pin " ~ label ~ " to the menu bar") }}
     {% endif %}

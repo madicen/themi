@@ -59,21 +59,25 @@ class GoogleAccounts:
         self.wants: Callable[[], list[ScopeNeed]] | None = None
         self.tally: Tally = NO_TALLY  # UC3: every Google client's requests (the module's)
 
-    def needs(self) -> list[ScopeNeed]:
-        return self.wants() if self.wants is not None else []
+    def needs(self, member_id: int | None = None) -> list[ScopeNeed]:
+        """What the loaded modules need; F66g: with a member, also what that member alone
+        chose (their contacts), and without one, only what everyone needs."""
+        wanted = self.wants() if self.wants is not None else []
+        return [n for n in wanted if n.wanted_by(member_id)]
 
-    def link_scopes(self) -> tuple[str, ...]:
-        return link_scopes(self.wants()) if self.wants is not None else LINK_SCOPES
+    def link_scopes(self, member_id: int | None = None) -> tuple[str, ...]:
+        return link_scopes(self.needs(member_id)) if self.wants is not None else LINK_SCOPES
 
     def link_url(self, member: Member, redirect_uri: str) -> str:
         """Where linking an account starts: Google's consent page, asking for what the
-        loaded modules need."""
-        return self.oauth.authorization_url("link", redirect_uri, member, self.link_scopes())
+        loaded modules need, and what this member chose."""
+        scopes = self.link_scopes(member.id)
+        return self.oauth.authorization_url("link", redirect_uri, member, scopes)
 
     def missing(self, account: LinkedAccount) -> list[ScopeNeed]:
         """What the loaded modules need that this account doesn't allow yet (it was linked
         before they came, or a box was unticked)."""
-        return [n for n in self.needs() if not account.allows(*n.scopes)]
+        return [n for n in self.needs(account.member_id) if not account.allows(*n.scopes)]
 
     @staticmethod
     def redirect_uri(site_url: str) -> str:

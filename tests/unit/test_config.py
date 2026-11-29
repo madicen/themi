@@ -100,7 +100,9 @@ def test_no_file_gives_the_module_list_build_runtime_gave(env: dict[str, str]) -
 
 
 def test_the_family_template_is_family_modules_in_order() -> None:
-    every = SimpleNamespace(tasks_url="x", config=SimpleNamespace(todo_list="F", chores=True))
+    every = SimpleNamespace(
+        tasks_url="x", people_url="x", config=SimpleNamespace(todo_list="F", chores=True)
+    )
     full = family_modules(
         **{
             k: every

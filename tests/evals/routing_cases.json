@@ -1004,6 +1004,14 @@
    "tools": [
     "show_usage"
    ]
+  },
+  {
+   "id": "contacts-number",
+   "kind": "plain",
+   "message": "What's Grandma Rose's phone number?",
+   "tools": [
+    "look_up_contact"
+   ]
   }
  ]
 }

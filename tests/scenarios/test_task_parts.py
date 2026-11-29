@@ -336,3 +336,41 @@ async def test_a_step_goes_off_with_its_sub_steps(scenario: Scenario) -> None:
     made = parts(scenario).parts(task.id)
     assert len(made) == 2
     assert made[0].steps == ("mirror", "-- spots", "sink") and made[1].steps == ()
+
+
+async def test_bug_292_the_parts_of_a_shared_task_stay_shared(scenario: Scenario) -> None:
+    """F66d: Michael split the shared "Process the mail" into two phases. With who '' the
+    parts were matched, both went to Erin (in burnout mode), and the reply said "both
+    assigned to you"."""
+    from tests.scenarios.test_burnout import turn_on
+
+    await turn_on(scenario)
+    husband = scenario.member("Husband")
+    mail = await board(scenario).create(
+        husband, "Process the mail", "errand", 2, None, assignee=husband,
+        steps=["Phase one", "Phase two"],
+    )  # fmt: skip
+    await board(scenario).make_either(mail.id)
+    scenario.primary.queue_tool_call(
+        "split_task", {"task_id": mail.id, "parts": [part(1, ""), part(2, "")]}
+    )
+    scenario.primary.queue_text('Split "Process the mail" into phase one and phase two (both '
+                                "assigned to you).")  # fmt: skip
+    [reply] = await scenario.say("Husband", "Split the process mail task into phase one and two")
+    made = parts(scenario).parts(mail.id)
+    assert [t.shared for t in made] == [True, True]
+    assert "Both parts are on both lists." in tool_result(scenario)
+    assert "assigned to you" not in reply and "both lists" in reply
+
+
+async def test_matching_never_picks_someone_in_burnout_mode(scenario: Scenario) -> None:
+    """F66d: a matched task goes to whoever isn't resting."""
+    from tests.scenarios.test_burnout import turn_on
+
+    await turn_on(scenario)
+    husband = scenario.member("Husband")
+    task = await board(scenario).create(husband, "Sort the recycling", "physical", 2, None)
+    assert task.assignee == husband.id
+    erin = scenario.member("Erin")
+    mine = await board(scenario).create(erin, "Wipe the counters", "physical", 1, None)
+    assert mine.assignee == husband.id  # asked by Erin, who's resting: still not hers

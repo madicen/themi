@@ -50,6 +50,7 @@ CONNECTOR_MODULES = {
     "calendar_copies": set(),
     "task_blocks": {"blocks.tick"},
     "google_tasks": {"google_tasks.inbox"},
+    "contacts": set(),  # F66g: no jobs of its own
     "travel": {"travel.heads_up"},
     "spotify": set(),
     "ourgroceries": {"groceries.mirror"},
@@ -67,7 +68,7 @@ GMAIL_FEATURES = {"email_triage", "email_forwarding", "urgent_senders", "expecte
                   "noise_digest"}  # fmt: skip
 CALENDAR_FEATURES = {"calendar_busy", "calendar_twins", "calendar_copies", "task_blocks"}
 NEEDS = {
-    "google": {"gmail", "email_audit", "calendar", "google_tasks"}
+    "google": {"gmail", "email_audit", "calendar", "google_tasks", "contacts"}
     | GMAIL_FEATURES
     | CALENDAR_FEATURES,
     "gmail": {"email_audit"} | GMAIL_FEATURES,

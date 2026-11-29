@@ -12,6 +12,7 @@ from typing import Any
 from themi.core import keys, partner
 from themi.core.prompts import as_data
 from themi.core.tools import Tool, ToolContext, ToolFailed, dumps, more_tools, tool
+from themi.core.world_time import time_in
 
 # What the person must have said themselves before the model answers a card for them.
 # "Tell Hundo 'I wuv u'", "let Michael know I'm late": a message to pass on, which isn't a
@@ -258,5 +259,6 @@ STARTER_TOOLS: list[Tool] = [
     list_open_items,
     answer_waiting_item,
     set_phrasing,
+    time_in,  # F66c
     more_tools,
 ]

@@ -37,6 +37,7 @@ from tests.fakes.gtasks_api import FakeGtasks
 from tests.fakes.home_connect import FakeHomeConnect
 from tests.fakes.keep import FakeKeep
 from tests.fakes.ourgroceries import FakeOurGroceries
+from tests.fakes.people_api import FakePeople
 from tests.fakes.rates import FakeRates
 from tests.fakes.roborock import FakeRoborock
 from tests.fakes.scripted_provider import ScriptedProvider
@@ -116,6 +117,7 @@ class Scenario:
         catgenie: FakeCatGenie | None = None,
         smarthq: FakeSmartHQ | None = None,
         gtasks: FakeGtasks | None = None,
+        people: FakePeople | None = None,
         keep: FakeKeep | None = None,
         runner: FakeRunner | None = None,
         search: FakeSearch | None = None,
@@ -165,6 +167,7 @@ class Scenario:
                 gmail=gmail,
                 gcal=gcal,
                 gtasks=gtasks,
+                people=people,
                 gdocs=gdocs,
                 gsheets=gsheets,
                 ourgroceries=ourgroceries,
@@ -514,6 +517,7 @@ async def scenario(
         catgenie=optional("fake_catgenie"),
         smarthq=optional("fake_smarthq"),
         gtasks=optional("fake_gtasks"),
+        people=optional("fake_people"),
         keep=optional("fake_keep"),
         runner=optional("fake_runner"),
         search=optional("fake_search"),

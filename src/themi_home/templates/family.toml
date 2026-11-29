@@ -81,6 +81,7 @@ modules = [
     "commands",
     "feedback",
     "google_tasks",
+    "contacts",
     "ourgroceries",
     "keep",
     "cozyla_todos",

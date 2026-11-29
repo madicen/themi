@@ -153,6 +153,8 @@ class TaskParts:
         subs: Sequence[str] = (),
     ) -> Task:  # fmt: skip
         assignee = self._assignee(parent, by, part.who)
+        # F66d, bug #292: a part left with the task ('') of a task on both lists is too
+        together = part.who == "" and (parent.shared or parent.either)
         made = await self.board.create(
             by,
             part_title(parent.title, step),
@@ -164,7 +166,14 @@ class TaskParts:
             due_time=parent.due_time if part.due_on is None else None,
             importance=parent.importance,
             steps=subs,  # F62c: the step's sub-steps are the part's own steps
+            nudge=not together,
         )
+        if together:
+            self.db.execute(
+                "UPDATE tasks SET either = ?, shared = ? WHERE id = ?",
+                (int(parent.either), int(parent.shared), made.id),
+            )
+            made = self.board.get(made.id)
         self.db.execute(
             "INSERT INTO task_parts (task_id, parent_id, position) VALUES (?, ?, ?)",
             (made.id, parent.id, number),
@@ -308,15 +317,30 @@ async def split_task(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolFailed("There's no task with that number.") from exc
     made = await parts.split(task, ctx.member, _parts_of(args))
     names = {m.id: m.name for m in ctx.services.store.list_members()}
+
+    def whose(p: Task) -> str:
+        if p.shared:
+            return "on both lists"
+        name = names.get(p.assignee or 0, "nobody yet")
+        return f"{name}, the person asking" if p.assignee == ctx.member.id else name
+
     lines = [
-        f"- {p.title} ({'them' if p.assignee == ctx.member.id else names.get(p.assignee or 0, '')}"
-        f"{', due ' + p.due_on.isoformat() if p.due_on else ''})"
+        f"- {p.title} ({whose(p)}{', due ' + p.due_on.isoformat() if p.due_on else ''})"
         for p in made
     ]
+    holders = {whose(p) for p in made}
+    if len(holders) == 1:  # F66d, bug #292: said in a form the reply can't get wrong
+        every = "Both parts" if len(made) == 2 else f"All {len(made)} parts"
+        (held,) = holders
+        place = "are on both lists" if held == "on both lists" else f"are {held.split(',')[0]}'s"
+        summary = f"\n{every} {place}. Say exactly that."
+    else:
+        summary = "\nSay who has which part, briefly, as above."
     return (
         f"Split {task.title} into {len(made)} parts, each a task of its own:\n"
         + "\n".join(lines)
-        + "\nIt's checked off when the last part is done. Say who has which part, briefly."
+        + summary
+        + "\nIt's checked off when the last part is done."
         + "\nThey can be put back together with unsplit_task."
     )
 

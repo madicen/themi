@@ -125,7 +125,7 @@
   },
   "drive_time": {
     "group": "calendar",
-    "spec": "3a0c51c5b949"
+    "spec": "f8770b00218f"
   },
   "end_body_double": {
     "group": "body_double",
@@ -247,6 +247,10 @@
     "group": "spending",
     "spec": "4e9c6309e4c6"
   },
+  "look_up_contact": {
+    "group": "contacts",
+    "spec": "c4b80e142dd7"
+  },
   "look_up_guide": {
     "group": "core",
     "spec": "7e337da5fd34"
@@ -265,7 +269,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "705c94010d5a"
+    "spec": "42c19d43c70b"
   },
   "move_expense": {
     "group": "spending",
@@ -634,6 +638,10 @@
   "tick_routine_item": {
     "group": "wall",
     "spec": "62be20cc8d2d"
+  },
+  "time_in": {
+    "group": "core",
+    "spec": "31533e88d073"
   },
   "undo_gram_weight": {
     "group": "recipes",

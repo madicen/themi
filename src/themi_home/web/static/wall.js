@@ -70,10 +70,24 @@
   // WL5a: a view slides up into #wall-view. Close, a tap on the dimmed screen, or its
   // data-close-after seconds without a touch empty it again.
   var idle = null;
+  // F66e (bug #293): anything posted from a view (a task moved to someone, reordered,
+  // edited, ticked) reloads the columns when the view closes, so nothing is left stale.
+  var viewChanged = false;
+  document.addEventListener("htmx:afterRequest", function (event) {
+    var source = event.detail && event.detail.elt;
+    var verb = event.detail && event.detail.requestConfig && event.detail.requestConfig.verb;
+    if (source && source.closest && source.closest("#wall-view") && verb && verb !== "get") {
+      viewChanged = true;
+    }
+  });
   function closeView() {
     var view = document.getElementById("wall-view");
     if (view) view.innerHTML = "";
     if (idle) { clearTimeout(idle); idle = null; }
+    if (viewChanged && window.htmx) {
+      viewChanged = false;
+      window.htmx.trigger(document.body, "wall-refresh");
+    }
   }
   function watchView() {
     if (idle) clearTimeout(idle);

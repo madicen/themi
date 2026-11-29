@@ -23,6 +23,7 @@ dependencies = [
     "websockets>=14",  # SL2: Slack's Socket Mode
     "resvg-py>=0.5,<0.6",  # DC1: drawings, SVG to PNG (an abi3 wheel for the Pi's arm64)
     "pypdf>=6",  # F29hb: a guide from a PDF's text layer (pure Python)
+    "tzfpy>=2.1,<3",  # F66h: the time zone at a point on the map, offline (an abi3 arm64 wheel)
 ]
 
 [project.optional-dependencies]
@@ -76,6 +77,7 @@ chore_chart = "themi_home.chore_chart:ChoreChartModule"
 claude = "themi.standard.ai_providers:ClaudeModule"
 cloudflare = "themi.standard.ai_providers:CloudflareModule"
 commands = "themi.standard.commands:CommandsModule"
+contacts = "themi_google.contacts:ContactsModule"
 conversation_mode = "themi.standard.conversation_mode:ConversationModeModule"
 cookbook_save = "themi_home.cookbook_save:CookbookSaveModule"
 cooking = "themi_home.cooking:CookingModule"
@@ -126,12 +128,12 @@ reminders = "themi.standard.reminders:RemindersModule"
 roborock = "themi_home.home_modules:RoborockModule"
 routines = "themi.standard.routines:RoutinesModule"
 safeway = "themi_home.safeway:SafewayModule"
-smarthq = "themi_home.home_modules:SmartHQModule"
 slack = "themi.standard.slack:SlackModule"
+smarthq = "themi_home.home_modules:SmartHQModule"
 spending = "themi_home.spending:SpendingModule"
-takeout = "themi_home.takeout:TakeoutModule"
 spotify = "themi_home.home_modules:SpotifyModule"
 step_pictures = "themi_home.step_images:StepPicturesModule"
+takeout = "themi_home.takeout:TakeoutModule"
 taking = "themi.standard.taking:TakingModule"
 task_blocks = "themi_google.google_modules:TaskBlocksModule"
 task_parts = "themi.standard.task_parts:TaskPartsModule"

@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     from themi_google.connectors.gcal.busy import CalendarBusy
     from themi_google.connectors.gmail import GmailSync
     from themi_google.connectors.google import GoogleAccounts
+    from themi_google.contacts import Contacts
     from themi_google.deliveries import Deliveries
     from themi_google.email_audit import EmailAudit
     from themi_google.events import Events
@@ -167,5 +168,6 @@ oven: Key[OvenControl] = Key("OvenControl")  # OV3
 reactions: Key[Reactions] = Key("Reactions")
 journal: Key[Journal] = Key("Journal")
 google_tasks: Key[GoogleTasksInbox] = Key("GoogleTasksInbox")
+contacts: Key[Contacts] = Key("Contacts")  # F66g
 routines: Key[Routines] = Key("Routines")
 liaison: Key[Liaison] = Key("Liaison")

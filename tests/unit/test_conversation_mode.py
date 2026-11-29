@@ -215,3 +215,43 @@ def test_x_list_names_the_one_list_starting_with_x(text: str) -> None:
 def test_x_list_with_two_lists_starting_with_x_stays_chat() -> None:
     assert not is_request("Trauma list. Showering", ["trauma one", "trauma two"])
     assert not is_request("Long day. Showering now", ["trauma processing notes"])
+
+
+@pytest.mark.parametrize(
+    "reply",
+    ["I've got that noted.", "Saved.", "Done.", "Got it, added more aquaphor chapstick.",
+     "That is quite a job to take on. Everything is held here for now.",
+     "I'll remember that.", "Noted!"],
+)  # fmt: skip
+def test_bug_295_a_chat_reply_never_claims_a_keep(reply: str) -> None:
+    """F66b: "I've got that noted." to "we'll need to do laundry", with nothing kept."""
+    said = honest(reply, "we'll need to do laundry at some point soon ish")
+    for word in ("noted", "saved", "held", "remember", "added"):
+        assert word not in said.lower()
+
+
+@pytest.mark.parametrize(
+    "reply",
+    ["I'll make a note of that so it's ready for when you want to tackle it.",
+     "I'll jot that down for you.", "Making a note of it.", "I'll add that.",
+     "Pests are no fun. I'll put it on the list.", "I'll write that down."],
+)  # fmt: skip
+def test_bug_299_a_promise_to_keep_is_a_claim_too(reply: str) -> None:
+    """F67a: "I'll make a note of that…" to "we need to spray the pestie", nothing kept."""
+    said = honest(reply, "We need to spray the pestie around the house soon")
+    for word in ("note", "jot", "add", "list", "write"):
+        assert word not in said.lower().replace("anywhere", "")
+
+
+def test_a_job_to_take_on_keeps_its_kind_words() -> None:
+    reply = "That is quite a job to take on. Everything is held here for now."
+    assert honest(reply, "At some point we need to clean the garage") == (
+        "That is quite a job to take on."
+    )
+
+
+def test_burnout_words_say_nothing_is_held() -> None:
+    from themi.standard.conversation_mode import MODE_WORDS
+
+    assert "everything is held" not in MODE_WORDS["burnout"]
+    assert "never say anything is held" in MODE_WORDS["burnout"]

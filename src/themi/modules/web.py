@@ -27,6 +27,7 @@ class MenuEntry:
     admin_only: bool = False
     bar_label: str = ""  # a shorter name on the bar; the label when empty
     icon: str = ""  # an inline SVG path for the bar; a plain dot when empty
+    new_tab: bool = False  # F66f: opens in a tab of its own (the wall's full-screen page)
 
 
 @dataclass(frozen=True)

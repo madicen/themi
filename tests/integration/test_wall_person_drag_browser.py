@@ -110,3 +110,26 @@ async def test_held_with_a_finger_and_dropped_on_someone_or_delete(wall: Scenari
             await finger(tab, "touchEnd", tx, ty)
             sent = json.loads(await tab.value("JSON.stringify(window.sent)"))
             assert sent[-1][2] == {"task": str(held.id), **want}
+
+
+async def test_bug_293_closing_a_view_after_a_move_reloads_the_columns(wall: Scenario) -> None:
+    """F66e: after a task was given away on a person's page, closing the view left the
+    home screen's columns as they were until their next 30 s reload."""
+    await task(wall, "Erin", "Vet")
+    clock.unfreeze()
+    stub = (
+        "window.triggered = window.triggered || []; window.htmx.trigger = function (el, name) {"
+        " window.triggered.push(name); };"
+    )
+    close = "document.querySelector('#wall-view [data-close]').click(); true"
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await person_page(wall, tab)
+        await tab.value(
+            stub + "document.dispatchEvent(new CustomEvent('htmx:afterRequest', {detail: {"
+            " elt: document.getElementById('wall-view'), requestConfig: {verb: 'post'}}})); true"
+        )
+        await tab.value(close)
+        assert json.loads(await tab.value("JSON.stringify(window.triggered)")) == ["wall-refresh"]
+        await person_page(wall, tab)  # opened again, closed with nothing changed
+        await tab.value(stub + close)
+        assert json.loads(await tab.value("JSON.stringify(window.triggered)")) == ["wall-refresh"]

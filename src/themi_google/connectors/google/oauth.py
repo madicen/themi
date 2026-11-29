@@ -19,7 +19,7 @@ import base64
 import hashlib
 import logging
 import secrets
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -46,6 +46,8 @@ CALENDAR_CREATE_SCOPE = "https://www.googleapis.com/auth/calendar.app.created"
 CALENDAR_SCOPES = (CALENDAR_SCOPE, CALENDAR_LIST_SCOPE, CALENDAR_CREATE_SCOPE)
 # GT1a: Google Tasks, which "Hey Google, add a task" fills: read, and delete once handled.
 TASKS_SCOPE = "https://www.googleapis.com/auth/tasks"
+# F66g (idea #298): read-only contacts, asked only of a member who turned it on.
+CONTACTS_SCOPE = "https://www.googleapis.com/auth/contacts.readonly"
 # RC1a: only the files Themi makes or a person picks for it (the family's cookbook, picked once
 # in Google's file picker). EX4a's expense sheets use the same scope.
 DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
@@ -62,6 +64,13 @@ class ScopeNeed:
     what: str  # "Google Tasks", "the cookbook": how Accounts names it
     scopes: tuple[str, ...]
     missing: str = ""  # what Accounts says when the account doesn't allow it yet
+    # F66g: a need of only some members (their own choice, by member id); None: everyone's
+    only_for: Callable[[int], bool] | None = field(default=None, compare=False)
+
+    def wanted_by(self, member_id: int | None) -> bool:
+        if self.only_for is None:
+            return True
+        return member_id is not None and self.only_for(member_id)
 
 
 def link_scopes(needs: Iterable[ScopeNeed]) -> tuple[str, ...]:
@@ -90,6 +99,7 @@ class GoogleConfig:
     docs_url: str = "https://docs.googleapis.com"  # RC1a: the cookbook
     drive_url: str = "https://www.googleapis.com"  # RC1a: a file's version, before reading it
     sheets_url: str = "https://sheets.googleapis.com"  # EX4a: expense sheets
+    people_url: str = "https://people.googleapis.com"  # F66g: contacts
     # RC1a: Google's file picker on the website (a browser key limited to the Picker API, and
     # the Cloud project's number). Without them the cookbook page offers a pasted link only.
     picker_api_key: str = ""

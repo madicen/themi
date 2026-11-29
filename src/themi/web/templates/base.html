@@ -16,7 +16,7 @@
     {% if member %}
     <nav class="tabs" aria-label="Main">
       {% for item in menu_bar(member, path) %}
-      <a href="{{ item.href }}" {% if item.current %}aria-current="page"{% endif %}>
+      <a href="{{ item.href }}" {% if item.current %}aria-current="page"{% endif %}{% if item.new_tab %} target="_blank" rel="noopener"{% endif %}>
         <svg {% if item.dots %}class="dots" {% endif %}viewBox="0 0 24 24" aria-hidden="true"><path d="{{ item.icon }}"/></svg>{{ item.label }}</a>
       {% endfor %}
     </nav>
@@ -24,6 +24,7 @@
       <summary aria-label="Signed in as {{ member.name }}">{{ member.name }}</summary>
       <div class="menu-panel">
         <a href="/settings">My settings</a>
+        {% if menu_has("/wall") %}<a href="/wall" target="_blank" rel="noopener">The wall</a>{% endif %}
         {% if member.is_admin %}<a href="/modules">Modules</a>{% endif %}
         <form method="post" action="/logout">
           <input type="hidden" name="csrf" value="{{ csrf }}">

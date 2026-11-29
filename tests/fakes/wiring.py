@@ -24,6 +24,7 @@ from tests.fakes.gtasks_api import FakeGtasks
 from tests.fakes.home_connect import FakeHomeConnect
 from tests.fakes.keep import FakeKeep
 from tests.fakes.ourgroceries import FakeOurGroceries
+from tests.fakes.people_api import FakePeople
 from tests.fakes.rates import FakeRates
 from tests.fakes.roborock import FakeRoborock
 from tests.fakes.search import FakeSearch
@@ -49,6 +50,7 @@ def connector_options(
     gtasks: FakeGtasks | None = None,
     gdocs: FakeGdocs | None = None,
     gsheets: FakeGsheets | None = None,
+    people: FakePeople | None = None,
     ourgroceries: FakeOurGroceries | None = None,
     cozyla: FakeCozyla | None = None,
     travel: FakeTravel | None = None,
@@ -67,7 +69,7 @@ def connector_options(
     timezone: str = "America/Los_Angeles",
 ) -> dict[str, Any]:
     return {
-        "google": google_config(google, gmail, gcal, gtasks, gdocs, gsheets),
+        "google": google_config(google, gmail, gcal, gtasks, gdocs, gsheets, people),
         "grocery_list": ourgroceries,
         "cozyla": cozyla_client(cozyla, timezone) if cozyla else None,
         "travel": travel.client() if travel else None,
@@ -93,11 +95,13 @@ def google_config(
     gtasks: FakeGtasks | None = None,
     gdocs: FakeGdocs | None = None,
     gsheets: FakeGsheets | None = None,
+    people: FakePeople | None = None,
 ) -> GoogleConfig | None:
     config = gmail.config() if gmail else google.config() if google else None
     config = gcal.config(config) if gcal else config
     config = gtasks.config(config) if gtasks else config
     config = gdocs.config(config) if gdocs else config
+    config = people.config(config) if people else config  # F66g
     return gsheets.config(config) if gsheets else config
 
 

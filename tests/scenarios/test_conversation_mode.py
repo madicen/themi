@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import httpx
 
+from tests.fakes.travel import FakeTravel
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from themi.ai.types import CallKind
@@ -276,3 +277,59 @@ async def test_trauma_list_goes_to_the_tool_agent_in_chat_mode(scenario: Scenari
     assert scenario.primary.requests[0].system != CHAT_SYSTEM  # the tool agent
     found = lists.find(scenario.member("Erin"), "trauma processing notes")
     assert found is not None and [i.name for i in found.items] == ["Showering"]
+
+
+async def test_bug_297_the_time_in_colorado_is_worked_out(scenario: Scenario) -> None:
+    """F66c: in conversation mode, "What time is it in Colorado?" went to the tool-less
+    chat, which said 7:56 pm at 5:56 pm Pacific. It goes to the tools, and time_in says."""
+    from tests.scenarios.test_focus import tool_result
+
+    await chat_on(scenario)
+    scenario.primary.queue_tool_call("time_in", {"place": "Colorado"})
+    scenario.primary.queue_text("It's 10:00 am in Colorado.")
+    assert await scenario.say("Erin", "What time is it in Colorado?") == [
+        "It's 10:00 am in Colorado."
+    ]
+    assert tool_result(scenario).startswith("In Colorado it's 10:00 am")  # 9 am Pacific
+    assert "an hour ahead of home" in tool_result(scenario)
+
+
+async def test_f66h_a_town_is_found_on_the_map_once(
+    scenario: Scenario, fake_travel: FakeTravel
+) -> None:
+    """F66h: a place outside the states, countries and zone names (the city table is gone)
+    is found on the map, its zone read at that point, and the map is asked once."""
+    from tests.scenarios.test_focus import tool_result
+
+    fake_travel.place("Boise", 43.615, -116.202)
+    for _ in range(2):
+        scenario.primary.queue_tool_call("time_in", {"place": "Boise"})
+        scenario.primary.queue_text("It's 10:00 am in Boise.")
+        await scenario.say("Erin", "What time is it in Boise?")
+        assert tool_result(scenario) == (
+            "In Boise it's 10:00 am, Wednesday 21 October (an hour ahead of home). (Found on "
+            "the map, on Boise time. If they might mean another Boise, ask which.)"
+        )  # the scenarios' 9 am Pacific
+    assert fake_travel.count("geocode") == 1
+
+
+async def test_f66h_a_place_the_map_cant_find_is_said_plainly(
+    scenario: Scenario, fake_travel: FakeTravel
+) -> None:
+    from tests.scenarios.test_focus import tool_result
+
+    scenario.primary.queue_tool_call("time_in", {"place": "Narnia"})
+    scenario.primary.queue_text("I don't know where Narnia is.")
+    await scenario.say("Erin", "What time is it in Narnia?")
+    assert tool_result(scenario).startswith("I don't know which time zone Narnia is in.")
+    assert fake_travel.count("geocode") == 1
+
+
+async def test_f66h_without_the_map_a_town_is_unknown(scenario: Scenario) -> None:
+    from tests.scenarios.test_focus import tool_result
+
+    assert scenario.app.services.maybe(keys.travel) is None
+    scenario.primary.queue_tool_call("time_in", {"place": "Boise"})
+    scenario.primary.queue_text("I don't know.")
+    await scenario.say("Erin", "What time is it in Boise?")
+    assert tool_result(scenario).startswith("I don't know which time zone Boise is in.")

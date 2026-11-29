@@ -394,6 +394,17 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F65k | Idea: a task can be edited on the wall: its words and its due date | Feedback | [x] 2026-11-27 |
 | F65l | Bug: a shared chore isn't missed until the household's day is over | Feedback | [x] 2026-11-28 |
 | F65m | Idea: the wall holds yesterday's leftovers as a "last chance" until a set hour | Feedback | [x] 2026-11-28 |
+| F66a | Feedback: conversation mode keeps "at some point we need to X" as a task | Feedback | [x] 2026-11-28 |
+| F66b | Feedback: conversation mode says what it kept and where, never a keep it didn't make | Feedback | [x] 2026-11-28 |
+| F66c | Feedback: "what time is it in Colorado?" is worked out, not guessed | Feedback | [x] 2026-11-28 |
+| F66d | Feedback: a shared task's parts stay shared; matching skips someone in burnout | Feedback | [x] 2026-11-28 |
+| F66e | Feedback: moving a task on the wall shows at once after the view closes | Feedback | [x] 2026-11-28 |
+| F66f | Idea: the website links to the wall | Feedback | [x] 2026-11-28 |
+| F66g | Idea: Themi can look up a person in Erin's contacts | Feedback | [x] 2026-11-28 |
+| F66h | Follow-up: the time anywhere is found on the map | Feedback | [x] 2026-11-29 |
+| F67a | Feedback: "we need to spray the pestie soon" is a task (checked) | Feedback | [x] 2026-11-29 |
+| F67b | Feedback: a late arrival for a long event is kept; the leave line said once | Feedback | [x] 2026-11-29 |
+| F67c | Idea: the leave message has the address and a Google Maps link | Feedback | [x] 2026-11-29 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -19966,6 +19977,631 @@ Notes:
 - Tests: `tests/integration/test_wall_last_chance.py` (9).
 - **Setup:** update the Pi, set "Last chance until" on the wall's module page (4 am fits
   Michael's Day ends), reload the wall.
+
+### F66a · Feedback (2026-11-28): conversation mode keeps "at some point we need to X" as a task
+Status: [x] 2026-11-28
+Depends on: CM1b, CM1c, F65h, F22d
+Read first: `themi/standard/sidecar.py` (`SYSTEM`, `run`, `SIDECAR_TOOLS`);
+`themi/standard/tasks.py` (`create_task`, `assign_to`, the shared/either choice);
+`themi/standard/burnout.py` (what's held, what goes to the partner);
+`tests/evals/sidecar_cases.json`. From Erin's bugs #291 (2026-11-28, 1:01 pm): "it should
+have made a note/task for cleaning the garage. Affirmations are meaningless if it doesn't
+actually make it clear that it's creating a plan for the task to happen", #294 (2:49 pm):
+"make a task for me and my husband to find and print this line art omg stop with the empty
+platitudes" and #295 (3:50 pm): "do you though?".
+
+What the Pi shows: Erin has conversation mode on and has been in burnout mode since 11 Nov
+(burnout row 1, pause 34). Three turns went to the tool-less `_chat` (replies 640, 643, 645,
+groups not recorded) and the sidecar recorded nothing for any of them (no `sidecar_log` row,
+no tool in the log):
+- "At some point we need to clean the garage" (1:00 pm). The sidecar's `SYSTEM` names this
+  very case as one to skip ("I should really clean the garage someday").
+- "I wanted someone to print d30/d32 line art for me to color. Various representations"
+  (2:49 pm): a job for someone, said as a wish.
+- "we'll need to do laundry at some point soon ish" (3:50 pm).
+Erin then had to say "Add it as a task" for the line art (reply 644, the full agent,
+`create_task`: "Added to both lists"). Her reports say plainly that these should be tasks.
+The same day the sidecar did make "Refill upstairs Juneau feeder" (task 162) from
+"upstairs Juneau feeder needs a refill soon", so it's the wording rule that drops them.
+
+Build:
+- The sidecar's `SYSTEM`: a job someone in the family says needs doing, with or without a
+  when ("at some point we need to clean the garage", "we'll need to do laundry soon ish",
+  "I want someone to print some line art for me") is a `create_task`. "We" is both of them
+  (shared, on both lists); "someone … for me" is for the partner, what it's for in the
+  title. A vague when ("at some point", "soon ish") is no due date; "soon" is no due date
+  either, but the task's importance stays normal. Still never: venting about a feeling,
+  wishes about the world ("I wish the dishes did themselves"), hypotheticals, or something
+  already done. Replace the garage example in the skip list with one that is still a skip
+  ("I wish the garage would clean itself").
+- In burnout mode a task for "we" or for Erin goes to the shared list, and its nudges wait
+  as burnout's other nudges do; nothing new is sent to her about it. A task for the partner
+  is told to the partner as F65h's are.
+- The `sidecar_cases.json` cases: the three messages above (each a task, with who), and
+  two that stay nothing ("the garage is such a mess, ugh", "I wish the garage would clean
+  itself").
+
+Tests: the sidecar with a fake model is past the prompt, so unit tests check what's
+decidable in code: a `create_task` call with `assign_to` "both"/"either" from the sidecar
+makes a shared task with no due date and, in burnout mode, no nudge for Erin and none
+queued before burnout ends; one for the partner tells the partner. The eval cases above.
+
+Data/Setup: update the Pi; `make evals EVAL_ARGS='-k sidecar'` with a real key to check the
+precision hasn't dropped. Mark #291, #294 and #295 reviewed once live with F66b.
+
+Notes:
+- The sidecar's `SYSTEM`: `create_task` is a job said to need doing, with or without a
+  when: "at some point we need to…", "we'll need to… soon ish", "I want someone to… for
+  me". "We"/"us" is `assign_to` "both" (shared, on both lists); "someone … for me" is
+  "someone else". A vague when is no due date. The garage example left the skip list, which
+  is now venting about a feeling, wishes about the world ("I wish the garage would clean
+  itself"), hypotheticals and things already done. "When in doubt, record nothing" stays.
+- Burnout mode needed no code: a shared task is made with `nudge=False` and the burnout
+  pause holds everything else, so nothing new reaches Erin about it.
+- Evals: five cases in `tests/evals/sidecar_cases.json` (three tasks, two nothing). The
+  existing `someday-garage` case ("I should really clean the garage someday" → nothing) is
+  kept as it was: self-reproach with "someday" still reads as no plan. Not run here: they
+  need a real model (`make evals EVAL_ARGS='-k sidecar'`).
+- Tests: `test_bug_291_at_some_point_we_need_to_is_a_shared_task` and
+  `test_bug_294_someone_for_me_is_the_partners_task` (tests/scenarios/test_sidecar.py).
+- **Setup:** update the Pi; run the sidecar evals with a real key. Mark #291, #294, #295
+  reviewed once live with F66b.
+
+### F66b · Feedback (2026-11-28): conversation mode says what it kept and where, and never claims a keep it didn't make
+Status: [x] 2026-11-28
+Depends on: F66a, CM1b, CM1c
+Read first: `themi/standard/conversation_mode.py` (`CHAT_SYSTEM`, `MODE_WORDS`, `reply`);
+`themi/standard/sidecar.py` (`run`, `REACTION`, `describe`, `mark_missed`);
+`themi/core/agent.py` (`BARE_ACK`, `_kept_nothing`); `themi/channels/outbox.py` (editing a
+sent message); `themi/standard/feedback.py` (the `/bug` hook that calls `mark_missed`).
+From Erin's bugs #291 (1:01 pm: "Affirmations are meaningless if it doesn't actually make
+it clear that it's creating a plan"), #295 (3:50 pm: "do you though?") and #296 (4:00 pm:
+"where did you note it though?").
+
+What the Pi shows: `CHAT_SYSTEM` says "Never say you've added, booked, scheduled, set up,
+reminded, noted, saved or done anything", but the chat model said it anyway:
+- "I've got that noted." to "we'll need to do laundry at some point soon ish" (reply 645):
+  nothing was kept.
+- "That is quite a job to take on. Everything is held here for now." to the garage (reply
+  640): "held" is from `MODE_WORDS["burnout"]` ("everything is held for them"), which reads
+  as "I've kept it" when nothing was.
+- "I've got that noted." to "I would like some opaque/mirror sunglasses" (reply 646): the
+  sidecar did add them to Things to Buy (sidecar_log 10), but the only sign was the ✍
+  reaction, so Erin asked where. Her `/bug` then marked that correct row `missed`.
+- Earlier the same week: "Saved." to "Make sure no one messes with the cat genie whoosh
+  until the drainage issue is resolved" and "Done." to "I'm not going to go for a run for
+  two weeks", with no sidecar row either time.
+
+Build:
+- After the sidecar records something for a turn, Themi says where in words, as an edit to
+  its own chat reply (a blank line, then one line per item from `describe`: "Added to
+  Things to Buy: opaque/mirror sunglasses.", "On both lists: Clean the garage (no date)."),
+  or a short follow-up message when the reply can't be edited. The ✍ reaction stays.
+- The chat reply never claims a keep. A check on `_chat`'s text, before it's sent: a
+  sentence that says it was noted, saved, added, done, kept, set or held ("I've got that
+  noted", "Saved.", "Done.", "Got it, added…", "Everything is held here") is taken out; a
+  reply that was only that becomes a short plain answer to what they said, not "Got it".
+  The sidecar's line (above) is then the only word on what was kept.
+- `MODE_WORDS["burnout"]`: say that nothing is asked of them, not that "everything is
+  held", and say the chat can't keep things itself.
+- A `/bug` right after a sidecar pass marks the pass `missed` only when the pass made
+  something (it was wrong); when the pass made nothing, the `/bug` is recorded as a miss of
+  nothing kept (a `sidecar_log` row with no items and status `missed`, so CM1c's precision
+  and recall count it). Erin's #296 shows a `/bug` that's about the wording, not the item:
+  the item stays `logged`, and the `/bug`'s text is kept on the row's note.
+
+Tests: the chat path with a fake chat model replying "I've got that noted." and a fake
+sidecar that keeps nothing: the sent reply has no "noted"; with a sidecar that adds to Things
+to Buy: the reply is edited to name it and where; the burnout context's words; a `/bug`
+after an empty pass writes a `missed` row with no items. A scenario: Erin in burnout mode
+says "we'll need to do laundry at some point soon ish"; Themi's reply ends "On both lists:
+Do laundry (no date)."
+
+Data/Setup: update the Pi. Mark #291, #294, #295 and #296 reviewed once live.
+
+Notes:
+- `conversation_mode.KEPT_CLAIM`: a chat reply's sentence that claims a keep ("noted",
+  "made a note", "held here", "I've got/saved/kept…", "I'll remember…", "everything is
+  held", or one opening "Got it"/"Saved"/"Done"/"All set"/"Will do") is dropped by
+  `honest`, as `CLAIMS_DONE`'s were. A reply that was only that falls back as before
+  (`NOT_KEPT_TEXT` where the message looked like a keep, else `HEARD_TEXT`).
+- `MODE_WORDS["burnout"]`: "nothing is asked of them… never say anything is held, kept or
+  noted", in place of "everything is held for them".
+- The agent passes the chat reply's Telegram id to `after_reply(reply_id=…)`
+  (`Agent._reply` returns the `OutboxResult` now). After a pass that kept something,
+  `Sidecar._say_where` edits the reply to add a line per item from `Sidecar.where`: "On
+  both lists: Clean the garage (no date).", "For Husband: … (due Thu 22 Oct).", "On your
+  list: …", "On Things to Buy: …", "On <list>: …". A stand-in reply (`NOT_KEPT_TEXT`,
+  `HEARD_TEXT`) is replaced by the lines. If the edit fails, the lines go as a reply of
+  their own. Burnout on/off says itself, as before. The ✍ stays.
+- `/bug` (`mark_missed(member, words)`): after a pass that kept nothing (the sidecar
+  remembers each member's latest pass in memory), it writes a `sidecar_log` row with no
+  items, status `missed`, the `/bug`'s words on its note. After a pass that kept something,
+  it's marked `missed` as before, unless the words ask where it went or are about the
+  wording (`WORDING`: "where", "which list", "tell me", "clear"…). Then it stays `logged`
+  and the words go on its note. Deviation: the prompt said "only when the /bug says it was
+  wrong". Keying on wrong-words broke CM1c's "it made a task out of nothing" test, so the
+  exception is wording-only.
+- Tests: `test_bug_295_a_chat_reply_never_claims_a_keep` (7),
+  `test_a_job_to_take_on_keeps_its_kind_words`, `test_burnout_words_say_nothing_is_held`
+  (tests/unit/test_conversation_mode.py). Scenarios: `test_bug_296_the_reply_says_what_was_kept_and_where`,
+  `test_bug_295_laundry_in_burnout_mode_says_both_lists`,
+  `test_a_bug_after_a_pass_that_kept_nothing_is_a_miss`,
+  `test_a_bug_about_the_wording_leaves_the_item_logged` (tests/scenarios/test_sidecar.py).
+- **Setup:** update the Pi. Mark #291, #294, #295 and #296 reviewed once live.
+
+### F66c · Feedback (2026-11-28): "what time is it in Colorado?" is worked out, not guessed
+Status: [x] 2026-11-28
+Depends on: CM1a
+Read first: `themi/standard/conversation_mode.py` (what leaves `_chat` for the agent with
+tools); `themi/core/tools.py` (the core group); `themi/clock.py`. From Erin's bug #297
+(2026-11-28, 5:58 pm): "incorrect time".
+
+What the Pi shows: at 5:56 pm Pacific Erin asked "What time is it in Colorado?" (reply 648,
+the tool-less `_chat`). Themi said "It's 7:56 PM there right now." Colorado is on Mountain
+time, an hour ahead: it was 6:56 pm. The chat model did the time-zone sum itself.
+
+Build:
+- A core tool `time_in(place)`: the local time and the day in a place, from `themi.clock`
+  and `zoneinfo`. Places: a US state or a big city by name (an offline table: the 50 states
+  and DC, with the main zone for states that have two, and a few hundred big cities), or an
+  IANA zone. A state with two zones says so ("most of Idaho is Mountain time: 6:56 pm").
+  Not found: says so, never guesses.
+- Conversation mode sends "what time is it in…" (and "what's the time in…", "is it late in
+  London?") to the agent with tools, as it does for other asks.
+- `CHAT_SYSTEM`: the time anywhere but home isn't something it knows.
+
+Tests: `time_in` for Colorado at a frozen 5:56 pm Pacific is 6:56 pm; Arizona in summer;
+London across the day line ("Sunday 1:56 am"); an unknown place. The routing: the chat path
+with "What time is it in Colorado?" calls the agent, not `_chat`.
+
+Data/Setup: update the Pi. Mark #297 reviewed once live.
+
+Notes:
+- `themi/core/world_time.py`: `time_in(place)`, a core tool (in `STARTER_TOOLS`), and
+  `find_place`/`time_words`. Places: the 50 states, DC and Puerto Rico (a state on two zones
+  names the other part: "Not everywhere there: the western panhandle is on Central
+  time."), about 130 big cities (US, the Americas, Europe, Africa, Asia, the Pacific), 25
+  countries with one main zone, and IANA zone names. "Denver, CO" finds Denver. It answers
+  "In Colorado it's 6:56 pm, Saturday 28 November (an hour ahead of home)." Unknown: "I
+  don't know which time zone … is in. Say so; never guess."
+- Deviation: about 130 cities, not "a few hundred". The ones the family is likely to ask
+  about are in; more are one line each.
+- Conversation mode: `REQUEST` sends "what's the time in/there", "what time is it
+  in/there/over", "is it late/early/night… in", "time difference", "time zone" to the
+  agent with tools. `CHAT_SYSTEM`: "The time anywhere but home isn't something you know:
+  never work it out."
+- Tests: tests/unit/test_world_time.py (9: Colorado at 5:56 pm Pacific is 6:56 pm, London
+  is already Sunday, Arizona in summer is Pacific time and names the Navajo Nation, Mumbai's
+  half hour, an unknown place, the routing);
+  `test_bug_297_the_time_in_colorado_is_worked_out` (tests/scenarios/test_conversation_mode.py).
+- **Setup:** update the Pi. Mark #297 reviewed once live.
+
+### F66d · Feedback (2026-11-28): the parts of a shared task stay shared, and matching never picks someone in burnout mode
+Status: [x] 2026-11-28
+Depends on: F44d, F62c, F22d
+Read first: `themi/standard/task_parts.py` (`split`, `_make`, `_assignee`, `split_task`'s
+result); `themi/energy/matching.py` (`assign`); `themi/standard/burnout.py` (`current`, the
+hourly hand-on); `themi/standard/tasks.py` (`create`'s `shared`/`either`). From Michael's bug
+#292 (2026-11-28, 1:17 pm): "you said both tasks were assigned to me, but they went to Erin
+instead".
+
+What the Pi shows: Michael said "Split the process mail task into phase one and phase two."
+Task 82 "Process the mail" was shared (on both lists). Reply 641 ran `update_task` (steps
+"Phase one", "Phase two") and `split_task` with `who` "" for both parts. `_assignee` returns
+None for a shared parent, so matching chose, and it chose Erin for both, though Erin has
+been in burnout mode since 11 Nov. The tool's result said "(Erin)" for each part; Themi's
+reply said "both assigned to you". Their heads-ups to Erin are queued behind the burnout
+pause (outbox 2750, 2751).
+
+Build:
+- A part with `who` "" of a shared task is shared too (on both lists, whoever does it
+  closes it), not matched. Of an `either` task: `either`. Only `who` "either" asks
+  matching to choose.
+- `Matcher.assign` never picks a member who's in burnout mode while anyone else can take
+  it; if everyone is, it's the requester's. This covers every matched task, not only parts.
+- `split_task`'s result says who has each part in a form the reply can't get wrong ("Both
+  parts are on both lists" / "Both parts are Erin's"), and the agent's existing
+  said-vs-done check compares the reply's "assigned to you" against it: a reply naming the
+  wrong person is redone once with the result's words.
+
+Tests: splitting a shared task with `who` "" makes two shared parts; matching with Erin in
+burnout gives Michael the task; the reply check with a fake model saying "both assigned to
+you" when they're Erin's. The bug's turn as a regression (`test_bug_292_…`).
+
+Data/Setup: update the Pi. Michael may want to move 82's two parts back (unsplit or
+reassign). Mark #292 reviewed once live.
+
+Notes:
+- `TaskParts._make`: a part with `who` "" of a task on both lists (shared or either) gets
+  the parent's `either`/`shared` and no nudge of its own. Before, it was matched.
+- `Matcher.assign` and `roomiest` leave out anyone with an open `burnout` row
+  (`Matcher._resting`). If the usual owner is resting, the task goes to the requester when
+  they're free, else the first other free member ("Usually Erin's (…), but Erin is resting
+  for now."). With everyone resting, it goes to the usual owner as before.
+- `split_task`'s result names each part's holder ("on both lists", "Michael, the person
+  asking", "Erin") and, when all parts have one holder, says "Both parts are on both
+  lists. Say exactly that." (or "… are Erin's.").
+- Deviation: no redo of the turn. The agent's existing `_whole_truth` check now also reads
+  "assigned to you", "your list" and "yours" as naming the person asking (`YOURS`), so the
+  wrong sentence is replaced with where the tasks really are ("… is on both lists."), as
+  it already did for a wrong name.
+- Tests: `test_bug_292_the_parts_of_a_shared_task_stay_shared` and
+  `test_matching_never_picks_someone_in_burnout_mode` (tests/scenarios/test_task_parts.py;
+  the second fails without the burnout check).
+- **Setup:** update the Pi. Michael may want to put task 82's two parts back together
+  (`unsplit_task`) or move them. Mark #292 reviewed once live.
+
+### F66e · Feedback (2026-11-28): moving a task on the wall shows at once after the view closes
+Status: [x] 2026-11-28
+Depends on: F64i, WL5a
+Read first: `themi_home/web/static/wall.js` (`closeView`, the drag to someone else);
+`themi_home/web/templates/wall/home.html` (the `wall-refresh` triggers); the wall's move
+route in `themi_home/wall_views.py`/`wall.py`. From Michael's bug #293 (2026-11-28, 1:18 pm):
+"moving tasks to other family members isn't reflected in the wall frame after exiting the
+focused view".
+
+What the Pi shows: after moving tasks to Erin on a person's page (F64i), closing the view
+left the home screen's columns as they were. The columns refresh every 30 s and on
+`wall-refresh`; `closeView` only empties `#wall-view` and fires nothing, and the move route
+doesn't send `HX-Trigger: wall-refresh`.
+
+Build:
+- Every wall route that changes a task (move to someone, reorder, edit, tick from a view)
+  answers with `HX-Trigger: wall-refresh`, so the columns, note and smalls reload.
+- `closeView` fires `wall-refresh` too when the view changed anything (a flag set by those
+  answers), so a closed view never leaves stale columns.
+
+Tests: the move route's response carries the trigger; a browser test at 1080 x 1920 moves a
+task to Erin on Michael's page, closes it, and Erin's column shows it without waiting.
+
+Data/Setup: update the Pi, reload the wall. Mark #293 reviewed once live.
+
+Notes:
+- `wall.refreshed(response)` sets `HX-Trigger: wall-refresh`. The person page's move route
+  now sends it for an edit, an undo, a reorder and a give/delete/skip, and the Together
+  page's sends it for an undo and a reorder too (its edit and the rest already did). A
+  post that changes nothing sends none.
+- `wall.js`: any non-GET htmx request from inside `#wall-view` sets `viewChanged`, and
+  `closeView` then fires `wall-refresh` on the body, so the columns, note and smalls reload
+  even when an answer didn't say so. The listener is on `document`, not `document.body`.
+- Tests: `test_bug_293_a_task_given_away_reloads_the_columns`
+  (tests/integration/test_wall_person_moves.py) and
+  `test_bug_293_closing_a_view_after_a_move_reloads_the_columns`
+  (tests/integration/test_wall_person_drag_browser.py, headless Chrome at 1080 x 1920,
+  `htmx` stood in for as that file's other tests do; it fires the event a move sends rather
+  than dragging).
+- Found, not caused here: `test_held_with_a_mouse_and_dropped_higher_up`,
+  `test_held_with_a_finger_and_dropped_on_someone_or_delete` (person page) and
+  `test_bug_275_a_family_to_do_is_dragged_higher_up`,
+  `test_f65k_a_tap_on_the_words_unfolds_it_and_the_ring_still_ticks` (Together) fail on a
+  clean `main` too (checked 2026-11-28). The test page loads wall.js twice (the page's own `defer` script
+  and the one `person_page` appends), so the drag handlers run twice. Left for a follow-up.
+- **Setup:** update the Pi, reload the wall. Mark #293 reviewed once live.
+
+### F66f · Idea (2026-11-27): the website links to the wall
+Status: [x] 2026-11-28
+Depends on: WL1
+Read first: `themi/web/templates/base.html` (the nav and its items); the `/wall` route and
+who may see it. From Michael's idea #290 (2026-11-27, 9:40 pm): "Add a link to the site to
+be able to view the wall frame".
+
+What the Pi shows: `/wall` works in any browser signed in to the site, but nothing on the
+site links to it; the frame is the only place it's opened.
+
+Build:
+- A "Wall" item in the site's nav (with the others), opening `/wall` in a new tab, for any
+  signed-in member when the wall module is on. Its icon from the existing set.
+- `/wall` opened from a phone or a laptop works as it does on the frame (it's laid out for
+  1080 x 1920; a narrower window scrolls). No new wall layout.
+
+Tests: the nav has the link when the wall module is on and not when it's off; a golden of
+the nav if there is one.
+
+Data/Setup: update the Pi. Mark #290 reviewed once live.
+
+Notes:
+- The wall module adds a menu entry: "/wall", "The wall" ("What the frame on the wall
+  shows, in a tab of its own"), Household group, bar label "Wall", icon `icons.WALL` (a
+  frame with columns), for every member. It's on the More page and can be pinned to the
+  bar.
+- `MenuEntry.new_tab` (new): such an entry opens with `target="_blank" rel="noopener"` on
+  the bar (`Menu.bar`'s `new_tab`) and on the More page (the `new_tab(href)` template
+  global). The account menu (top right) also has "The wall" whenever the module is on
+  (the `menu_has(href)` global), so it's one tap from any page without pinning.
+- `/wall` itself is unchanged: it already opened for a signed-in member in any browser.
+- Golden: `tests/golden/tools.json` gains `time_in` (core), from F66c, rewritten here
+  with `THEMI_WRITE_GOLDEN=1`. Nothing else in the goldens moved.
+- Tests: tests/integration/test_wall_site_link.py (2: both members get the link and the
+  page opens; no link without the wall module).
+- **Setup:** update the Pi. Mark #290 reviewed once live.
+
+### F66g · Idea (2026-11-28): Themi can look up a person in Erin's contacts
+Status: [x] 2026-11-28
+Depends on: the Google connector's accounts and scopes
+Read first: `themi_google/` (the OAuth scopes, how a new scope is asked for on the Modules
+page); `themi/core/tools.py` (groups). From Erin's idea #298 (2026-11-28, 5:59 pm): "Themi
+should be able to read my contacts", after "Can you read my contacts?" got "I can't read
+your contacts."
+
+What the Pi shows: there's no contacts connector. The ask came right after "At 7pm, remind
+me to text julie" (reply 647), so the first use is a name to a phone number or email.
+
+Build:
+- Read-only Google contacts for a member who connects them (People API,
+  `contacts.readonly`), as a new scope on that member's Google account: their own choice,
+  asked on the Modules page, nothing for a member who hasn't.
+- `look_up_contact(name)`: the matches' names, phone numbers, emails and birthdays, from that
+  member's contacts only. A partner's contacts are never searched. Contacts are external
+  data in a delimited block; phone numbers and emails aren't logged.
+- A reminder to text or call someone ("remind me to text Julie") names the number when
+  exactly one contact matches.
+- Nothing is written to contacts.
+
+Tests: with a fake People API: one match, two matches, none; a member without the scope is
+told how to turn it on; the reminder line with the number.
+
+Data/Setup: **Decision for Michael:** whether Erin's contacts should be read at all. Then the
+Google Cloud project needs the People API on and the consent screen's scope added, and Erin
+reconnects her Google account. Mark #298 reviewed once live.
+
+Notes:
+- `themi_google/contacts.py`: `ContactsModule` ("Contacts", Services group, loaded with
+  Google), `ContactsPreferences.read_contacts` (off by default, "Read my contacts", in My
+  settings under Contacts, `settings/contacts.html`), the `Contacts` service
+  (`keys.contacts`) and `look_up_contact(name)` in a new `contacts` tool group (words:
+  contacts, phone number, email address, birthday, "text/call X").
+- Each member's own choice: `ScopeNeed.only_for` (new, by member id) makes contacts a
+  need of only the members who turned it on. `GoogleAccounts.needs/link_scopes(member_id)`
+  and `link_url` ask for `contacts.readonly` only for them, and `missing(account)` shows
+  "Link again for your contacts" on Accounts only on their accounts. Everyone else's link
+  asks exactly what it did before.
+- `connectors/gpeople`: `PeopleClient.search` (`people:searchContacts`, names, phones,
+  emails, birthdays; the empty warm-up search Google asks for comes first; 401 refreshes
+  once). `GoogleConfig.people_url` / `GOOGLE_PEOPLE_URL`.
+- Only the asking member's own account is searched, never a partner's. Results go back
+  inside a `<data source="contacts">` block. Nothing is logged but the error class, and
+  nothing is written.
+- `add_reminder`: a reminder to text, call, ring, message or email someone gets their
+  number added ("Text Dr. Patel (+1 650 555 0123)") when exactly one contact with a phone
+  matches, for a member who turned contacts on.
+- Fakes: `tests/fakes/people_api.py` (`fake_people`), wired into `connector_options` and
+  the scenario harness.
+- Golden: `tests/golden/tools.json` gains `look_up_contact` (contacts), and `more_tools`'
+  spec changes because its description lists the groups.
+- Tests: tests/scenarios/test_contacts.py (7: one match, two and none, a member who hasn't
+  turned it on (and isn't searched), only the chooser asked for the scope, linked before
+  turning on says link again, the reminder's number, the switch in My settings).
+- Wiring: `contacts` is in the family template (after `google_tasks`) and the
+  `themi.modules` entry points (reinstall the package: `pip install -e .`). Its `build`
+  reads the Google settings. Tests that list every module or setting got it added:
+  `test_module_lists` (CONNECTOR_MODULES, NEEDS["google"]), `test_modules` (78 keys),
+  `test_config` (the stand-in Google config's `people_url`), `test_settings_form` (ADDED
+  `read_contacts`, SECTIONS `contacts`).
+- **Decision for Michael:** whether Erin's contacts should be read at all (nothing happens
+  until Erin turns it on herself).
+- **Setup:** in the Google Cloud project, turn on the People API and add the
+  `.../auth/contacts.readonly` scope to the consent screen. Update the Pi. Erin turns on
+  Read my contacts in My settings and links her Google account again on Accounts. Mark #298
+  reviewed once live.
+
+### F66h · Follow-up (2026-11-29): the time anywhere is found on the map, not from a city table
+Status: [x] 2026-11-29
+Depends on: F66c, K4 (the map service)
+Read first: `themi/core/world_time.py`; `themi_google/travel.py` (`_place` and the
+`geocodes` cache); `themi/connectors/travel.py` (`TravelClient.geocode`: TomTom with a key,
+else Nominatim). Michael's review of F66c (2026-11-29): a town outside the ~130-city table
+got "I don't know which time zone … is in", and the city list is clogged with places that
+mean nothing to the family.
+
+Build:
+- Remove F66c's `CITIES` table. Keep the states (with their two-zone notes), the short
+  country list and IANA zone names: they answer at once, offline.
+- Anything else is found on the map: the travel module's geocoder (cached in `geocodes`, as
+  an event's place is), then the zone at that point, offline, with `tzfpy` (no other
+  packages, about 5 MB, an abi3 arm64 wheel for the Pi). No web search: a time read off a
+  page is a guess again.
+- A place found on the map says which zone it found ("Found on the map, on Los Angeles
+  time"), so a "Portland" that's the wrong one can be corrected: the model asks which, if
+  it isn't clear.
+- Without the travel module, or when the map finds nothing, it says so, as before; never
+  guesses.
+
+Tests: with the fake map service: Boise and London found on the map and their times; a
+place the map can't find; no travel module; the second ask comes from the cache (no second
+lookup); states and zone names still need no map. The F66c tests that looked a city up in
+the table (Denver, London, Mumbai) now find it on the map.
+
+Data/Setup: update the Pi (a new dependency, `tzfpy`: the image is rebuilt). Mark #297
+reviewed once live.
+
+Notes:
+- `themi/core/world_time.py`: `CITIES` is gone. `find_place` answers from the states, the
+  countries and IANA zone names; `locate(said, find)` then tries the map: `find` is
+  `TravelHeadsUps.place` (new, public, over `_place` and its `geocodes` cache, so a town is
+  looked up once), and `zone_at` reads the zone at the point with `tzfpy`. A place found on
+  the map adds "(Found on the map, on Boise time. If they might mean another Boise, ask
+  which.)"; an `Etc/` zone (open sea) just "(Found on the map.)". Without the travel module,
+  or when the map finds nothing: "I don't know which time zone … is in … They can name the
+  state or country."
+- `tzfpy>=2.1,<3` in pyproject (an abi3 wheel, manylinux2014 aarch64 for the Pi; chosen
+  over `timezonefinder`, which brings numpy, about 90 MB).
+- Tests: tests/unit/test_world_time.py (London, Denver and Mumbai now through `locate` with
+  a stand-in map; the tables need no map; no city table; a town on the map names its
+  zone); tests/scenarios/test_conversation_mode.py (`test_f66h_a_town_is_found_on_the_map_once`,
+  a place the map can't find, no travel module). The time_in tool's description and the
+  tools golden are unchanged.
+- **Setup:** update the Pi (the image is rebuilt for `tzfpy`). Mark #297 reviewed once live.
+
+### F67a · Feedback (2026-11-29): "we need to spray the pestie soon" is a task (F66a/F66b, checked)
+Status: [x] 2026-11-29
+Depends on: F66a, F66b
+Read first: `themi/standard/sidecar.py` (`SYSTEM`); `themi/standard/conversation_mode.py`
+(`honest`, `KEPT_CLAIM`); `tests/evals/sidecar_cases.json`. From Erin's bug #299
+(2026-11-29, 10:10 am): "but it didn't actually make a note did it?".
+
+What the Pi shows: the Pi was still on 0.9.5, before F66a and F66b. "We need to spray the
+pestie around the house soon" (reply 653, the tool-less `_chat`, groups not recorded) got
+"I'll make a note of that so it's ready for when you want to tackle it." The sidecar kept
+nothing: there's no `sidecar_log` row after id 10 (the sunglasses, 28 Nov). It's the same
+bug as #291, #294 and #295. On the new code, `honest()` already turns that reply into "Mm, I
+hear you." (checked 2026-11-29), and F66a's rule covers "we need to X soon".
+
+Build:
+- No new behaviour. Pin this down: a `sidecar_cases.json` case for "We need to spray the
+  pestie around the house soon" (a `create_task`, assign_to "both", no due date), and a
+  unit case in tests/unit/test_conversation_mode.py: `honest()` on "I'll make a note of that
+  so it's ready for when you want to tackle it." is the plain stand-in.
+- If either fails, widen F66a's `SYSTEM` wording or F66b's `KEPT_CLAIM` ("I'll make a note",
+  "I'll note that", "I'll keep that in mind") until it passes, with the others still green.
+
+Tests: the two cases above; `make evals EVAL_ARGS='-k sidecar'` with the test key.
+
+Data/Setup: update the Pi. Mark #299 reviewed once live, with #291, #294 and #295.
+
+Notes:
+- On the new code "I'll make a note of that…" was already caught. Five more promises got
+  through, so `KEPT_CLAIM` now has "I'll jot / write / add / put / save / log / track / list
+  / pop", "making a note" and "noting it": the tool-less chat can't keep anything, so a
+  promise is a claim. A message that names a job gets "I haven't put that anywhere yet.
+  Want me to?".
+- Tests: `test_bug_299_a_promise_to_keep_is_a_claim_too` (tests/unit/test_conversation_mode.py,
+  6 replies); the sidecar eval case `task-we-spray-pestie-soon` (a `create_task` for both).
+- Evals (2026-11-29, gemini-3.5-flash-lite): the full run had the sidecar at 27 of 28, the
+  miss `list-boat-someday` ("I'd love to buy a boat someday" went to Things to Buy; it
+  passed on 5 Nov, before F66a dropped "someday" from the task rule's skip list). The buy
+  rule now says "Never a “someday” dream ("I'd love to buy a boat someday")."; then
+  `-k sidecar` passed 29 of 29, the pestie case and F66a's five among them.
+- **Setup:** update the Pi. Mark #299 reviewed once live, with #291, #294 and #295.
+
+### F67b · Feedback (2026-11-29): "I plan on arriving at ~1:30" for an all-day event is kept, and the leave line isn't said twice
+Status: [x] 2026-11-29
+Depends on: F55a, RS4
+Read first: `themi_google/travel.py` (`early_for`, `_save_plan`, `_plan_or_place`, `drive_time`'s
+`arrive` and `plan`, `_leave_line`, the heads-up job); `themi/core/agent.py`
+(`_not_again`, `done_keys`). From Michael's bug #300 (2026-11-29, 10:49 am): "It didn't
+internalize the part where I want to arrive to the event at ~1:30. It's a long event where
+people will freely come and go when they please during the duration."
+
+What the Pi shows: "A Piano Fantasie" is on the calendar Sun 29 Nov, 11 am to 11 pm. At
+10:47 am Michael said "For the appointment I have today, I plan on arriving at ~1:30 and
+will need to get gas on the way" (reply 654). `drive_time` was called with arrive_by
+"13:30" and refused: "Not timed: 1:30 pm is after it starts (11 am). Ask when they want to
+be there." The model then called it again with arrive_by "", which timed the drive to the
+11 am start: "Time to leave now." `travel_plans` kept the gas stop with arrive_early 0, and
+the heads-up at 10:49 went to both of them for 11 am. The reply also said the same thing
+twice: the tool's line word for word, then the model's shorter copy ("…plus gas. Time to
+leave now."). `_not_again` drops a repeat by its leave time, and a "leave now" line has no
+leave time to match.
+
+Build:
+- `early_for`: an arrive_by after the start and before the end is a late arrival, kept as
+  negative minutes early (`arrive = starts_at - early` already works for that), not refused.
+  An arrive_by after the end is still refused, and so is an all-day event as now. The
+  12-hour reading (F55a: "06:30" for a 6:30 pm start) still comes first: "1:30" for an
+  11 am to 11 pm event is 1:30 pm.
+- The plan wins over the "be early for" words (F62b), which `_plan_or_place` now takes the
+  larger of: a late arrival is kept as said. Check that `_early_why`, `_heads_up_words`, the
+  heads-up job, the wall's out-the-door countdown (WA) and the day card's "leave around"
+  read a negative value right: arriving at 1:30 pm means leaving at 1:30 pm minus the drive
+  and the stop.
+- The words: "To be there around 1:30 pm (it runs 11 am to 11 pm), leave around 12:53 pm…".
+  The heads-up for the old time is dropped and a new one is set (F55a's `_save_plan` already
+  does that when the plan changes).
+- `drive_time`'s description: an arrive_by later than the start, for an event people come
+  and go from, is fine to pass, and never drop it to retry.
+- `_not_again`: the "leave now" (and "you'd have needed to leave") case gets a done key too,
+  e.g. the event's title with "leave now", so the model's own copy of the line goes.
+
+Tests: `early_for` for 13:30 on an 11 am to 11 pm event is -150; after the end it's refused;
+"1:30" reads as 1:30 pm. A scenario from reply 654 (the event, the gas stop, a fake map, a
+frozen 10:47 am): one `drive_time` with arrive_by 13:30 says leave around 12:53 pm (with the
+drive and the stop from the fakes), the plan keeps -150, and the heads-up goes out before
+then, not at 10:49. A scenario where the model repeats the "leave now" line: the reply says
+it once.
+
+Data/Setup: update the Pi. Mark #300 reviewed once live.
+
+Notes:
+- `early_for(starts_at, arrive_by, ends_at)`: for an event of `LONG_EVENT` (2 hours) or
+  more, an arrive_by after the start and before the end is kept as negative minutes early
+  (13:30 for 11 am to 11 pm: -150). "01:30" reads as 1:30 pm when that's within the event.
+  After the end: "Not timed: 11:30 pm is after it ends (11 pm)."
+- Deviation: only for events of 2 hours or more. A shorter one (F46d's 1 to 2 pm ND psych,
+  13:15) is still "after it starts", which keeps that test as it was: arriving late to an
+  appointment isn't a plan Themi should time.
+- What it says: drive_time "to be there around 1:30 pm (it runs 11 am-11 pm), leave around
+  12:55 pm…", the leave line and the heads-up ", there around 1:30 pm" (`_arrival`).
+- The heads-up job considers an event already under way when its plan is a late arrival.
+  The heads-up expires at the arrival, not the start; it was being dropped as past its
+  expiry. The wall's leave countdown (WA1 `leavings`) keeps a late arrival's until its leave
+  time.
+- `_leave_line`'s "Time to leave now." gets the done key "leave now", so `_not_again`
+  drops the model's own copy (reply 654 said it twice).
+- drive_time's description: arrive_by can be later than the start for a long event, and is
+  never dropped to try again. tests/golden/tools.json changes for that.
+- Follow-up, not done: the day card's "leave 1:20" (DC3) times from the event's start and
+  ignores any arrival plan, early or late, as it did before.
+- Tests: tests/scenarios/test_travel_plans.py, 4 `test_bug_300_*` (kept at -150 with the
+  heads-up at 12:40 pm and the wall's countdown; "01:30"; after the end, and an hour-long
+  one, refused; the leave-now line said once).
+- **Setup:** update the Pi. Mark #300 reviewed once live.
+
+### F67c · Idea (2026-11-29): the "time to leave" message has the address and a Google Maps link
+Status: [x] 2026-11-29
+Depends on: K4, RS4
+Read first: `themi_google/travel.py` (the heads-up job and its words, `_leave_line`,
+`kept_stop`); `themi/channels/outbox.py` (how links are sent in Telegram). From Michael's
+idea #301 (2026-11-29, 10:49 am): "when it is time to leave, send a message with just the
+address so it can be put into google maps, or provide a link that will open the app".
+
+What the Pi shows: the travel heads-up ("A Piano Fantasie at 11 am, about 25 min with
+traffic: leave around 10:35 am.") names the event but not where it is. The address is only
+in the calendar (32449 Marina Ct, Union City, CA 94587), and the gas stop's is in
+`travel_plans` (840 San Antonio Road, Palo Alto).
+
+Build:
+- The heads-up and drive_time's leave line end with a Google Maps directions link:
+  `https://www.google.com/maps/dir/?api=1&destination=<address>&travelmode=driving`, with
+  `waypoints=<stop address>` when a stop is kept (RS4). On a phone that link opens the Maps
+  app with the route ready; it needs no key. Addresses are URL-encoded.
+- Then, as its own short message right after the heads-up, the address alone (one line, no
+  other words), so a long press copies just it. Only when the event has an address (not a
+  video call, not "home").
+- From a saved place (F57b), its address, not its name. Leaving from somewhere else
+  (F46c), the link has `origin=` too.
+- Both go through the outbox; the link isn't a button that asks for anything.
+- A member setting under Travel, "Maps link when it's time to leave" (on by default).
+
+Tests: the link for an address with a comma and a # is encoded right; with a stop it has
+the waypoint; the address alone follows as its own message; nothing for a video call or an
+event without a place; the setting off sends neither. A scenario: the heads-up for an event
+with a gas stop has the link, then the address.
+
+Data/Setup: update the Pi. Mark #301 reviewed once live.
+
+Notes:
+- Right after a leave heads-up, a second message: the address alone (what `address_for`
+  gives: the event's place, or a saved place's address), with one link button, "Open in
+  Maps". `maps_link(destination, stop=, origin=)` makes
+  `https://www.google.com/maps/dir/?api=1&destination=…&waypoints=…&travelmode=driving`
+  (quoted, so "#2" stays in the address), with the kept stop as the waypoint ("Shell, 400 Oak
+  St, …") and `origin=lat,lon` when the drive starts somewhere other than home. No key.
+- Its kind is `travel_map` (new, in `BREAKTHROUGH_KINDS`), so it goes when the heads-up goes
+  and the tests and code that read kind `travel` see only the heads-up. Expires with the
+  heads-up; one per heads-up (its dedupe key is the heads-up's plus "-maps").
+- The setting: "Maps link when it's time to leave" (`TravelPreferences.maps_link`, on by
+  default), with the other travel settings.
+- Deviation: the link is a button, not in the text, and drive_time's own leave line doesn't
+  carry it (that line is said word for word in a reply); the heads-up is the "time to leave"
+  message the idea asks about. A video call or an event without a place never gets a
+  heads-up, so never the address either.
+- Test changed: `test_a_heads_up_held_up_by_an_outage_goes_when_telegram_is_back` lists
+  everything sent to Erin, so it now expects the address after the heads-up.
+- Tests: tests/scenarios/test_travel_maps_link.py (4: the link's encoding with a stop and an
+  origin; the address after the heads-up with its button, once; the stop as the waypoint;
+  the setting off).
+- **Setup:** update the Pi. Mark #301 reviewed once live.
 
 ## Conversation mode
 

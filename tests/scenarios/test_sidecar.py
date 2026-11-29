@@ -268,3 +268,116 @@ async def test_bug_278_a_job_for_the_other_person_is_their_task(scenario: Scenar
     assert reactions(scenario) == [REACTION]
     assert len(scenario.inbox("Husband")) > husband_saw  # he's told, as for any handed-on task
     assert "someone else in the family needs to do" in sidecar_requests(scenario)[0].system
+
+
+async def test_bug_291_at_some_point_we_need_to_is_a_shared_task(scenario: Scenario) -> None:
+    """F66a: Erin, in burnout mode and conversation mode: "At some point we need to clean
+    the garage". Nothing was kept; now it's on both lists, with no date, and nothing new
+    comes to her about it while burnout mode is on."""
+    from tests.scenarios.test_burnout import turn_on
+
+    await turn_on(scenario)
+    await chat_on(scenario)
+    erin_saw = len(scenario.inbox("Erin"))
+    garage = {"title": "Clean the garage", **TASK, "assign_to": "both"}
+    await chat(
+        scenario,
+        "At some point we need to clean the garage",
+        "That is quite a job to take on.",
+        ("create_task", garage),
+    )
+    row = scenario.app.db.one("SELECT * FROM tasks WHERE title = 'Clean the garage'")
+    assert row is not None and row["shared"] and row["due_on"] is None
+    assert reactions(scenario) == [REACTION]
+    await scenario.advance(hours=30)
+    assert not any("garage" in t for t in scenario.inbox("Erin")[erin_saw:])
+    system = sidecar_requests(scenario)[0].system
+    assert "at some point we need to clean the garage" in system
+    assert "I should really clean the garage someday" not in system
+
+
+async def test_bug_294_someone_for_me_is_the_partners_task(scenario: Scenario) -> None:
+    """F66a: "I wanted someone to print d30/d32 line art for me to color" is a job for the
+    others in the family, and they're told."""
+    await chat_on(scenario)
+    husband_saw = len(scenario.inbox("Husband"))
+    art = {"title": "Find and print d30/d32 line art for Erin to color", **TASK,
+           "assign_to": "someone else"}  # fmt: skip
+    await chat(
+        scenario,
+        "I wanted someone to print d30/d32 line art for me to color. Various representations",
+        "That sounds like a really nice way to spend some quiet time.",
+        ("create_task", art),
+    )
+    row = scenario.app.db.one("SELECT * FROM tasks WHERE title LIKE 'Find and print%'")
+    assert row is not None and row["assignee"] == scenario.member("Husband").id
+    assert len(scenario.inbox("Husband")) > husband_saw
+
+
+def edits(scenario: Scenario) -> list[str]:
+    return [c["text"] for c in scenario.telegram.calls("editMessageText")]
+
+
+async def test_bug_296_the_reply_says_what_was_kept_and_where(scenario: Scenario) -> None:
+    """F66b: "I would like some opaque/mirror sunglasses" got "I've got that noted.", and
+    the only sign they went on Things to Buy was the ✍."""
+    await chat_on(scenario)
+    replies = await chat(
+        scenario,
+        "I would like some opaque/mirror sunglasses",
+        "I've got that noted.",
+        ("add_to_things_to_buy", {"items": [{"name": "opaque/mirror sunglasses",
+                                             "store": "", "someday": False}]}),
+    )  # fmt: skip
+    assert not any("noted" in r for r in replies)
+    assert reactions(scenario) == [REACTION]
+    [edit] = edits(scenario)
+    assert "On Things to Buy: opaque/mirror sunglasses." in edit
+    assert "Want me to?" not in edit  # the stand-in reply went, replaced by where it went
+
+
+async def test_bug_295_laundry_in_burnout_mode_says_both_lists(scenario: Scenario) -> None:
+    """F66b's scenario: Erin, in burnout mode, "we'll need to do laundry at some point soon
+    ish"; the reply ends with where it went."""
+    from tests.scenarios.test_burnout import turn_on
+
+    await turn_on(scenario)
+    await chat_on(scenario)
+    replies = await chat(
+        scenario,
+        "we'll need to do laundry at some point soon ish",
+        "Laundry, the one that never ends. I've got that noted.",
+        ("create_task", {"title": "Do laundry", **TASK, "assign_to": "both"}),
+    )
+    assert replies == ["Laundry, the one that never ends."]
+    assert edits(scenario)[-1].endswith("On both lists: Do laundry (no date).")
+
+
+async def test_a_bug_after_a_pass_that_kept_nothing_is_a_miss(scenario: Scenario) -> None:
+    """F66b: "/bug do you though?" after nothing was kept is counted as a miss."""
+    await chat_on(scenario)
+    await chat(scenario, "we'll need to do laundry soon ish", "I've got that noted.")
+    await scenario.say("Erin", "/bug do you though?")
+    [row] = logged(scenario)
+    assert row["status"] == "missed" and json.loads(row["items"]) == []
+    assert "do you though?" in row["note"]
+
+
+async def test_a_bug_about_the_wording_leaves_the_item_logged(scenario: Scenario) -> None:
+    """F66b, #296: the sunglasses were right; the /bug was about where they went."""
+    await chat_on(scenario)
+    await chat(
+        scenario, "need more chapstick", "Mm.",
+        ("add_to_things_to_buy", {"items": [{"name": "chapstick", "store": "",
+                                             "someday": False}]}),
+    )  # fmt: skip
+    await scenario.say("Erin", "/bug where did you note it though?")
+    [row] = logged(scenario)
+    assert row["status"] == "logged" and "where did you note it" in row["note"]
+    await chat(
+        scenario, "need batteries", "Mm.",
+        ("add_to_things_to_buy", {"items": [{"name": "batteries", "store": "",
+                                             "someday": False}]}),
+    )  # fmt: skip
+    await scenario.say("Erin", "/bug that wasn't something to buy, wrong")
+    assert logged(scenario)[-1]["status"] == "missed"
