@@ -12,13 +12,19 @@ sound a state names.
   clears it on the cook screen too). A timer with no cook session (set from chat) shows a
   clock, not the pot, and its own label.
 
+- A parcel at the door (PD4, the Themi Parcel Lookup and Doorstep Plan): Themi stepping out
+  of the front door with the box, when a parcel reads as delivered, with Got it and Not
+  there. One card for every parcel at the door; it chirps again only for a new one. Not
+  there shows "I'll look into it" for 20 seconds, with Found it after all.
+
 At most two show: a kitchen timer that's up, then leaving (the sooner leave-by; the next
-waits), then a running timer. Taps (`answer`) are kept per alert in `wall_alert_answers`,
-so every frame and a reload agree.
+waits), then a running timer, then the parcels. Taps (`answer`) are kept per alert in
+`wall_alert_answers`, so every frame and a reload agree; a parcel's are kept on the parcel.
 """
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
@@ -27,12 +33,16 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi_google import parcel_words
 from themi_home.cooking_timers import _short
 
 if TYPE_CHECKING:
     from themi.core.services import Services
     from themi.storage.db import Database
+    from themi_google.deliveries import Parcel
     from themi_google.travel import Leaving
+
+log = logging.getLogger(__name__)
 
 ALMOST = timedelta(minutes=5)  # the last five minutes before leave-by
 GO = timedelta(minutes=2)  # "Time to go" stays this long after leave-by
@@ -40,9 +50,12 @@ AGAIN = timedelta(minutes=2)  # WA4: a timer that's up and not tapped trills onc
 SHOWN = 2
 ENDS = ("off", "not_going", "got_it")  # answers that take an alert off the wall
 QUIET = "quiet"  # keeps the card, without its sounds
-ANSWERS = (*ENDS, QUIET)
+NOT_THERE, FOUND = "not_there", "found"  # PD4: a parcel's answers
+ANSWERS = (*ENDS, QUIET, NOT_THERE, FOUND)
+PARCELS = "parcels"  # PD4: the doorstep card's key, the same while parcels come and go
+LOOKING = timedelta(seconds=20)  # PD4: "I'll look into it" stays this long after Not there
 
-Kind = Literal["leave", "kitchen"]
+Kind = Literal["leave", "kitchen", "parcel"]
 
 
 @dataclass(frozen=True)
@@ -50,6 +63,16 @@ class Button:
     answer: str
     label: str
     main: bool = False
+    key: str = ""  # PD4: the part it answers for ("parcel:12"); "" for the whole card
+
+
+@dataclass(frozen=True)
+class AlertRow:
+    """PD4: one parcel on a card for several: its shop, what's known, its own Not there."""
+
+    name: str  # "From Amazon"
+    line: str  # "Came at 1:10 pm. Left at the front porch."
+    button: Button | None = None
 
 
 @dataclass(frozen=True)
@@ -83,6 +106,9 @@ class WallAlert:
     up_since: datetime | None = None  # kitchen: when the timer went off, counted up from
     up_for: str = ""  # "+0:42"
     buttons: tuple[Button, ...] = ()
+    rows: tuple[AlertRow, ...] = ()  # PD4: several parcels, a row each
+    parts: tuple[str, ...] = ()  # PD4: the keys a tap on a part may answer ("parcel:12")
+    scene: str = ""  # PD4: Themi's picture, "doorstep" or "looking"
 
     @property
     def ends_iso(self) -> str:
@@ -286,6 +312,123 @@ def kitchen_alerts(
     return out
 
 
+def _came_line(p: Parcel, tz: ZoneInfo, *, whole: bool) -> str:
+    """ "UniUni left it at the front door at 3:42 pm." from a carrier's own tracking; from
+    an email alone, "It came today. It may be at the door." `whole`: with the carrier's
+    name (one parcel), else short (a row)."""
+    if p.source in parcel_words.LOOKED and p.delivered_at is not None:
+        at = parcel_words.clock(f"{p.delivered_at.astimezone(tz):%H:%M}")
+        where = p.left_at.lower()
+        if whole:
+            who = parcel_words.carrier_name(p)
+            return (
+                f"{who} left it at the {where} at {at}."
+                if where
+                else f"{who} delivered it at {at}."
+            )
+        return f"Came at {at}." + (f" Left at the {where}." if where else "")
+    return "It came today. It may be at the door." if whole else "Came today."
+
+
+def parcel_alerts(
+    here: list[Parcel], looking: list[Parcel], now: datetime, tz: ZoneInfo, *, wake: datetime,
+    told: dict[int, str],
+) -> list[WallAlert]:  # fmt: skip
+    """PD4: the doorstep card for the parcels at the door (oldest first), and an "I'll look
+    into it" card for each just marked Not there. A parcel delivered before the wall woke
+    (overnight) shows without a sound; a new arrival chirps once."""
+    out: list[WallAlert] = []
+    if here:
+        newest = max(here, key=lambda p: (p.delivered_at or now, p.id))
+        parts = tuple(f"parcel:{p.id}" for p in here)
+        card = WallAlert(
+            key=PARCELS, kind="parcel", state="here", label="At the front door", title="",
+            numerals="A parcel's here!", sub="", detail="", ends_at=newest.delivered_at or now,
+            rank=3, sound="parcel" if (newest.delivered_at or now) >= wake else "",
+            sound_key=f"here-{newest.id}", parts=parts, scene="doorstep",
+        )  # fmt: skip
+        if len(here) == 1:
+            (p,) = here
+            out.append(
+                replace(
+                    card,
+                    title=f"From {p.shop}",
+                    sub=_came_line(p, tz, whole=True),
+                    buttons=(
+                        Button("got_it", "Got it", main=True),
+                        Button(NOT_THERE, "Not there", key=f"parcel:{p.id}"),
+                    ),
+                )
+            )
+        else:
+            rows = tuple(
+                AlertRow(
+                    f"From {p.shop}",
+                    _came_line(p, tz, whole=False),
+                    Button(NOT_THERE, "Not there", key=f"parcel:{p.id}"),
+                )
+                for p in here
+            )
+            got = "Got them both" if len(here) == 2 else "Got them all"
+            out.append(
+                replace(
+                    card,
+                    numerals=f"{parcel_words.count_word(len(here))} parcels are here!",
+                    rows=rows,
+                    buttons=(Button("got_it", got, main=True),),
+                )
+            )
+    for p in looking:
+        assert p.missing_at is not None
+        who = told.get(p.member_id, "")
+        page = " and I'll check " + (
+            f"{parcel_words.carrier_name(p)}'s page again for where it was left"
+            if p.tracking_url
+            else "for any news of it"
+        )
+        out.append(
+            WallAlert(
+                key=f"looking:{p.id}",
+                kind="parcel",
+                state="looking",
+                label=f"{p.shop} parcel · not at the door",
+                title="",
+                numerals="I'll look into it",
+                sub=(f"I've told {who}," if who else "I'm on it,") + page + ".",
+                detail="",
+                ends_at=p.missing_at + LOOKING,
+                rank=3,
+                parts=(f"parcel:{p.id}",),
+                scene="looking",
+                buttons=(Button(FOUND, "Found it after all", main=True, key=f"parcel:{p.id}"),),
+            )
+        )
+    return out
+
+
+async def answer_parcel(services: Services, key: str, answer: str, alert: WallAlert) -> None:
+    """PD4: Got it collects every parcel on the card; Not there marks one missing (PD5
+    follows it up); Found it after all undoes that. Nothing is kept per card: the parcels
+    remember."""
+    deliveries = services.maybe(keys.deliveries)
+    if deliveries is None:
+        return
+    ids = [int(part.removeprefix("parcel:")) for part in alert.parts]
+    if answer == "got_it" and key == alert.key:
+        deliveries.collected(ids)
+    elif answer in (NOT_THERE, FOUND) and key in alert.parts:
+        parcel_id = int(key.removeprefix("parcel:"))
+        if answer == FOUND:
+            deliveries.collected([parcel_id])
+        else:
+            deliveries.not_there(parcel_id)
+            for listener in deliveries.not_there_listeners:  # PD5: the follow-up
+                try:
+                    await listener(parcel_id)
+                except Exception:
+                    log.exception("A Not there listener failed for parcel %s", parcel_id)
+
+
 def heard(alert: WallAlert, sounds: str) -> WallAlert:
     """WA4: the alert with no sound when the wall's setting (On, Kitchen only, Off) or its
     Quiet says so. Only a kitchen timer that's up plays a second time."""
@@ -295,7 +438,8 @@ def heard(alert: WallAlert, sounds: str) -> WallAlert:
 
 
 def ranked(alerts: list[WallAlert]) -> list[WallAlert]:
-    """At most two: a timer that's up, then leaving (only the soonest), then a running timer."""
+    """At most two: a timer that's up, then leaving (only the soonest), then a running timer,
+    then the parcels (PD4)."""
     leave = sorted((a for a in alerts if a.kind == "leave"), key=lambda a: a.ends_at)[:1]
     rest = [a for a in alerts if a.kind != "leave"]
     return sorted([*leave, *rest], key=lambda a: (a.rank, a.ends_at))[:SHOWN]

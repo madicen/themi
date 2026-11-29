@@ -50,6 +50,10 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
 - Wall alerts (the wall's big countdowns to out the door and to the next cook timer, and
   Themi's trills): Themi Wall Alerts Plan, https://claude.ai/artifact/BCfg74hmKv41dPperEQazi.
   Read it the same way. It is the design source for the WA prompts.
+- Parcel lookup (any carrier's tracking page, read plainly or through Tavily, and the wall's
+  doorstep alert when a parcel is delivered): Themi Parcel Lookup and Doorstep Plan,
+  https://claude.ai/artifact/U4tSzd55jRRNPauAdyaFsN. Read it the same way. It is the design
+  source for the PD prompts.
 
 ## "Implement the next prompt"
 

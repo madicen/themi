@@ -1,0 +1,59 @@
+<svg class="scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Themi peers through a magnifying glass at an empty doormat">
+  <!-- PD4: Themi peers through a magnifying glass at an empty doormat, after Not there. Original art drawn from chameleon.svg's parts (the Themi Doorstep Alert mockup). -->
+  <rect x="0" y="0" width="400" height="300" fill="#f1e4cc"/>
+  <path d="M0 22 H400 M0 44 H400 M0 66 H400 M0 88 H400 M0 110 H400 M0 132 H400 M0 154 H400 M0 176 H400 M0 198 H400 M0 220 H400" stroke="#e3d1b1" stroke-width="2"/>
+  <rect x="0" y="244" width="400" height="56" fill="#c9a77c"/>
+  <path d="M0 244 H400" stroke="#a98557" stroke-width="2.5"/>
+  <rect x="0" y="284" width="400" height="16" fill="#b38f62"/>
+  <path d="M0 284 H400" stroke="#97754c" stroke-width="2"/>
+
+  <rect x="40" y="38" width="112" height="208" rx="4" fill="#6b4a33"/>
+  <rect x="50" y="48" width="92" height="198" fill="#4a3426"/>
+  <path d="M50 48 L14 60 L14 254 L50 246 Z" fill="#b4483c" stroke="#7d2f27" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M20 76 L44 68 L44 140 L20 146 Z M20 162 L44 157 L44 232 L20 238 Z" fill="none" stroke="#7d2f27" stroke-width="1.6"/>
+  <circle cx="23" cy="154" r="4" fill="#f2c14e" stroke="#9a7420" stroke-width="1"/>
+  <rect x="168" y="70" width="14" height="22" rx="3" fill="#f2c14e" stroke="#6b4a33" stroke-width="1.6"/>
+  <path d="M175 70 V60" stroke="#6b4a33" stroke-width="2"/>
+
+  <path d="M330 212 L372 212 L366 248 L336 248 Z" fill="#c46a3d" stroke="#8a4524" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M351 212 C 340 190, 326 184, 318 186 C 326 196, 338 204, 351 212 Z M351 212 C 356 186, 368 174, 380 172 C 376 186, 364 200, 351 212 Z M351 212 C 348 192, 350 170, 356 160 C 362 174, 358 196, 351 212 Z" fill="#5f9e5a" stroke="#3f6f3b" stroke-width="1.4"/>
+
+  <rect x="96" y="248" width="128" height="18" rx="4" fill="#8c6a4a"/>
+  <path d="M102 257 H218" stroke="#a7845f" stroke-width="2" stroke-dasharray="6 5"/>
+  <rect x="118" y="222" width="48" height="28" rx="2" fill="none" stroke="#6b4a33" stroke-width="2" stroke-dasharray="5 4"/>
+
+  <g transform="translate(196 104) scale(1.05)">
+    <path d="M42 120 C 26 127, 8 123, 8 106 C 8 95, 19 91, 23 99" fill="none" stroke="#1b4b46" stroke-width="11.6" stroke-linecap="round"/>
+    <path d="M42 120 C 26 127, 8 123, 8 106 C 8 95, 19 91, 23 99" fill="none" stroke="#3aa79b" stroke-width="8" stroke-linecap="round"/>
+    <path d="M42 120 C 26 127, 8 123, 8 106 C 8 95, 19 91, 23 99" fill="none" stroke="#23857a" stroke-width="8" stroke-linecap="round" stroke-dasharray="3 9"/>
+    <path d="M42 116 C 41 124, 40 130, 40 136 C 34 136, 30 140, 33 143 L 50 143 C 52 140, 50 136, 48 136 C 48 130, 49 124, 50 116 Z" fill="#3aa79b" stroke="#1b4b46" stroke-width="1.8"/>
+    <path d="M64 116 C 65 124, 66 130, 66 136 C 64 136, 62 140, 64 143 L 81 143 C 84 140, 80 136, 74 136 C 74 130, 73 124, 72 116 Z" fill="#3aa79b" stroke="#1b4b46" stroke-width="1.8"/>
+    <path d="M40 62 C 30 76, 28 100, 32 114 C 36 127, 78 127, 82 114 C 86 100, 84 76, 74 62 Z" fill="#3aa79b" stroke="#1b4b46" stroke-width="1.8"/>
+    <path d="M45 72 C 39 86, 39 106, 45 116 C 51 122, 65 122, 71 116 C 77 106, 76 86, 70 72 C 63 68, 52 68, 45 72 Z" fill="#b4ead6"/>
+    <path d="M44 84 C 52 88, 64 88, 72 84 M42 100 C 51 104, 65 104, 74 100" fill="none" stroke="#8fd3bd" stroke-width="2"/>
+    <path d="M39 72 C 31 81, 27 91, 27 101" fill="none" stroke="#1b4b46" stroke-width="9.6" stroke-linecap="round"/>
+    <path d="M39 72 C 31 81, 27 91, 27 101" fill="none" stroke="#3aa79b" stroke-width="6" stroke-linecap="round"/>
+
+    <path d="M22 42 C 20 22, 38 10, 58 10 C 80 10, 96 22, 94 42 C 93 58, 78 68, 58 68 C 38 68, 23 58, 22 42 Z" fill="#3aa79b" stroke="#1b4b46" stroke-width="1.8"/>
+    <path d="M46 15 C 52 19, 62 19, 68 15" fill="none" stroke="#23857a" stroke-width="1.6" stroke-linecap="round"/>
+    <ellipse cx="58" cy="52" rx="3.6" ry="4.2" fill="#1b4b46"/>
+    <circle cx="35" cy="29" r="11" fill="#ffffff" stroke="#1b4b46" stroke-width="1.6"/>
+    <circle cx="81" cy="28" r="10.5" fill="#ffffff" stroke="#1b4b46" stroke-width="1.6"/>
+    <circle cx="31" cy="33" r="6.4" fill="#1b4b46"/>
+    <circle cx="77" cy="32" r="6.1" fill="#1b4b46"/>
+    <circle cx="29" cy="31" r="2" fill="#ffffff"/>
+    <circle cx="75" cy="30" r="1.9" fill="#ffffff"/>
+
+    <path d="M76 72 C 86 72, 92 66, 92 58" fill="none" stroke="#1b4b46" stroke-width="9.6" stroke-linecap="round"/>
+    <path d="M76 72 C 86 72, 92 66, 92 58" fill="none" stroke="#3aa79b" stroke-width="6" stroke-linecap="round"/>
+    <path d="M92 58 L 99 47" stroke="#6b4a33" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="92" cy="58" r="4.6" fill="#3aa79b" stroke="#1b4b46" stroke-width="1.6"/>
+    <circle cx="106" cy="38" r="12" fill="#dff2ff" fill-opacity="0.6" stroke="#6b4a33" stroke-width="3.4"/>
+    <path d="M99 33 C 101 29, 105 27, 109 28" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <path d="M84 210 C 84 203, 94 203, 94 210 C 94 215, 89 216, 89 220" fill="none" stroke="#1b4b46" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="89" cy="226" r="2" fill="#1b4b46"/>
+  <path d="M316 120 C 316 114, 324 114, 324 120 C 324 124, 320 125, 320 128" fill="none" stroke="#1b4b46" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="320" cy="133" r="1.7" fill="#1b4b46"/>
+</svg>

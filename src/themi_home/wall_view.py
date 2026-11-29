@@ -40,11 +40,13 @@ from themi_google.deliveries import Parcel
 from themi_home import wall_focus
 from themi_home.cooking_screen import FIRED_SHOWN
 from themi_home.wall_alerts import (
+    LOOKING,
     AlertAnswers,
     WallAlert,
     heard,
     kitchen_alerts,
     leave_alert,
+    parcel_alerts,
     ranked,
 )
 from themi_home.wall_columns import TOGETHER, TOGETHER_TONE, Place, WallColumns, key_of
@@ -67,6 +69,7 @@ IMPORTANCE = {"high": 0, "normal": 1, "low": 2}
 COOKING = re.compile(r"\bcook", re.IGNORECASE)  # a list of dishes ("Things to cook")
 DAY_STARTS = 8  # the timeline's earliest start, unless an event is earlier
 EVENING_STARTS = time(17)  # F52b: when nobody has an evening routine, as routines' default
+MISSING_SHOWN = timedelta(days=3)  # PD5: the note after Not there stays this long
 
 # F52b: the wall's look, as the Wall module's page offers it, and what the page is told:
 # "light", "dark", or "auto" (the frame's own dark theme decides, in wall.js).
@@ -265,6 +268,12 @@ class WallSettings(HouseholdSettings):
         True, description="A countdown to out the door when it's time to get ready for a drive."
     )
     kitchen_alerts: bool = Field(True, description="A countdown to the next cook timer.")
+    parcel_alerts: bool = Field(  # PD4
+        True,
+        description=(
+            "Themi at the front door when a parcel is delivered, with Got it and Not there."
+        ),
+    )
     alert_sounds: AlertSounds = Field(
         "On",
         description="Themi's short trills when an alert comes and changes. Half as loud at night.",
@@ -372,8 +381,29 @@ class WallView:
         if cooking is not None and cooking.timers is not None:
             tones = {m.id: self.tone_of(m) for m in self.people()}
             found += kitchen_alerts(cooking.timers.shown(now, FIRED_SHOWN), now, tz, tones)
+        found += self.parcel_alerts(now, tz, settings)
         kept = AlertAnswers(self.services.store.db).apply(found)
         return tuple(heard(a, settings.alert_sounds) for a in ranked(kept))
+
+    def parcel_alerts(self, now: datetime, tz: ZoneInfo, settings: WallSettings) -> list[WallAlert]:
+        """PD4: the doorstep alert. A parcel shows from its delivery until a tap or bedtime;
+        one delivered after bedtime shows at the next wake, without a sound."""
+        deliveries = self.services.maybe(keys.deliveries)
+        if deliveries is None or not settings.parcel_alerts or self.is_night():
+            return []
+        local = now.astimezone(tz)
+        bed = datetime.combine(local.date(), self.bedtime(), tz)
+        since = bed if bed <= now else bed - timedelta(days=1)  # the last bedtime
+        wake = datetime.combine(local.date(), self.morning(), tz)
+        looking = [
+            p
+            for p in deliveries.parcels()
+            if p.missing_at is not None and now - p.missing_at < LOOKING
+        ]
+        told = {m.id: m.name for m in self.people()}
+        return parcel_alerts(
+            deliveries.at_the_door(since, now), looking, now, tz, wake=wake, told=told
+        )
 
     def alert_volume(self) -> float:
         """WA4: the trills at half volume at night."""
@@ -953,6 +983,20 @@ class WallView:
         def key_of(p: Parcel) -> str:
             return f"parcel-{p.id}-{p.status}-{p.expected_day}-{p.window_start}-{p.problem}"
 
+        missing = [  # PD5: Not there on the doorstep alert, for three days
+            p
+            for p in deliveries.parcels()
+            if p.missing_at is not None
+            and p.collected_at is None
+            and clock.now() - p.missing_at < MISSING_SHOWN
+        ]
+        for p in missing:
+            if n := note(
+                parcel_words.missing(p),
+                "Someone tapped Not there on the wall.",
+                f"parcel-{p.id}-missing",
+            ):
+                return n, None, None, None
         troubles = [p for p in news if p.status == "problem"]
         trouble = next(
             (
@@ -963,7 +1007,11 @@ class WallView:
             None,
         )
         on_today = [p for p in news if p.expected_day == today]
-        came_list = [p for p in on_today if p.status == "delivered"]
+        came_list = [  # PD4: one already found or missing says nothing more here
+            p
+            for p in on_today
+            if p.status == "delivered" and p.collected_at is None and p.missing_at is None
+        ]
         due_list = [p for p in on_today if p.status in ("on_the_way", "out_for_delivery")]
         moved = next(
             (

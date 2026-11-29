@@ -1,4 +1,5 @@
-"""Themi's trills (WA4): the five short chameleon chirps the wall's alerts play.
+"""Themi's trills (WA4): the short chameleon chirps the wall's alerts play (five, and PD4's
+"parcel").
 
 Each is a few notes: a sine whose pitch sweeps from `f0` to `f1` with a fast vibrato
 (`rate` times a second, `depth` Hz either way) and a little second harmonic, fading out
@@ -46,6 +47,8 @@ TRILLS: dict[str, tuple[Note, ...]] = {
     ),
     # someone taps We're off or Got it on a card: one tiny chirp
     "got-it": (Note(0, 0.12, 1400, 2100, 18, 40),),
+    # PD4: a parcel's at the door: a bright rising "ta-da", two notes
+    "parcel": (Note(0, 0.14, 1250, 1550, 20, 40), Note(0.2, 0.38, 1600, 2300, 26, 90)),
 }
 
 

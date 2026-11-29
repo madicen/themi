@@ -241,7 +241,7 @@ def test_a_timer_thats_up_trills_once_more_after_two_minutes() -> None:
 
 
 def test_every_trill_is_made_and_short() -> None:
-    assert set(TRILLS) == {"ready", "five", "go", "kitchen", "got-it"}
+    assert set(TRILLS) == {"ready", "five", "go", "kitchen", "got-it", "parcel"}  # PD4: parcel
     for name in TRILLS:
         assert (TRILL_DIR / f"{name}.m4a").stat().st_size > 1000, name
         assert length(name) < 1.5, name

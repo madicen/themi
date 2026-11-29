@@ -20,7 +20,29 @@ from themi.core.tools import ToolContext, tool
 from themi.core.wording import and_list
 from themi_google.deliveries import Parcel
 
-CARRIERS = {"ups": "UPS", "usps": "USPS", "fedex": "FedEx", "amazon": "Amazon"}
+CARRIERS = {
+    "ups": "UPS",
+    "usps": "USPS",
+    "fedex": "FedEx",
+    "amazon": "Amazon",
+    # PD1: carriers found by their label or link, as people know them
+    "uniuni": "UniUni",
+    "shipveho": "Veho",
+    "veho": "Veho",
+    "pitneybowes": "Pitney Bowes",
+    "pitney-bowes": "Pitney Bowes",
+    "57track": "57track",
+    "dhl": "DHL",
+    "ontrac": "OnTrac",
+    "lasership": "LaserShip",
+}
+LOOKED = ("lookup", "page")  # PD2: a carrier's own tracking, by its API or its page
+STATUS_WORDS = {  # PD5: a page's status, in words
+    "on_the_way": "on its way",
+    "out_for_delivery": "out for delivery",
+    "problem": "a problem with the delivery",
+    "delivered": "delivered",
+}
 ATTEMPTED = re.compile(
     r"attempt|notice left|not available|no one|no access|missed|unable to deliver", re.I
 )
@@ -44,7 +66,10 @@ def clock(hhmm: str, *, ampm: bool = True) -> str:
 
 
 def window(p: Parcel) -> str:
-    """ "between 2:15 and 4:15 pm", "between 10 am and 2 pm"; "" for none."""
+    """ "between 2:15 and 4:15 pm", "between 10 am and 2 pm", PD3's "by 10 pm" (an end
+    only); "" for none."""
+    if p.window_end and not p.window_start:
+        return f"by {clock(p.window_end)}"
     if not (p.window_start and p.window_end):
         return ""
     same_half = (int(p.window_start[:2]) < 12) == (int(p.window_end[:2]) < 12)
@@ -77,7 +102,13 @@ def problem(p: Parcel, today: date) -> str:
 
 
 def due(p: Parcel) -> str:
-    """One parcel due today."""
+    """One parcel due today. PD3: one out for delivery says so, with its window."""
+    if p.status == "out_for_delivery":
+        sign = " and needs someone to sign for it" if p.signature else ""
+        when = window(p)
+        return f"A delivery from {p.shop} is out for delivery{sign}" + (
+            f", due {when}." if when and not sign else "."
+        )
     if p.signature:
         return f"A delivery from {p.shop} is due today and needs someone to sign for it."
     if when := window(p):
@@ -87,12 +118,17 @@ def due(p: Parcel) -> str:
 
 def came(p: Parcel, tz: ZoneInfo) -> str:
     """One parcel that came today: when and where, when its carrier said."""
-    if p.source == "lookup" and p.delivered_at is not None:
+    if p.source in LOOKED and p.delivered_at is not None:
         at = p.delivered_at.astimezone(tz)
         text = f"A delivery from {p.shop} came at {clock(f'{at:%H:%M}')}."
         where = p.left_at.lower()
         return text + (f" It was left at the {where}." if where else " It may be at the door.")
     return f"A delivery from {p.shop} came today. It may be at the door."
+
+
+def missing(p: Parcel) -> str:
+    """PD5: the wall's note after Not there."""
+    return f"The parcel from {p.shop} wasn't at the door. Themi's looking into it."
 
 
 def moved(p: Parcel, today: date) -> str:
@@ -102,7 +138,7 @@ def moved(p: Parcel, today: date) -> str:
 
 def why(p: Parcel, what: str) -> str:
     """Where the news came from: "UPS's tracking says so." """
-    if p.source == "lookup":
+    if p.source in LOOKED:
         return f"{carrier_name(p)}'s tracking says so."
     return f"A shipping email says {what}."
 
@@ -120,6 +156,10 @@ def several(parcels: list[Parcel], verb: str) -> str:
 
 def describe(p: Parcel, today: date, tz: ZoneInfo) -> str:
     """One parcel, in a sentence, for chat."""
+    if p.missing_at is not None:  # PD5
+        marked = p.missing_at.astimezone(tz).date()
+        when = "today" if marked == today else f"on {marked:%A}"
+        return f"The delivery from {p.shop} says delivered, but it was marked not there {when}."
     if p.status == "problem":
         return problem(p, today)
     if p.status == "delivered":

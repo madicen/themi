@@ -63,7 +63,10 @@ async def test_ups_my_choice_joins_chewys_parcel_with_its_window(mail: Scenario)
         "ups",
     )
     assert (kept.window_start, kept.window_end) == ("14:15", "16:15")
-    assert "A delivery from Chewy is due between 2:15 and 4:15 pm." in await note(mail)  # PT6a
+    assert (  # PT6a; PD3's words for a parcel out for delivery
+        "A delivery from Chewy is out for delivery, due between 2:15 and 4:15 pm."
+        in await note(mail)
+    )
 
 
 async def test_informed_deliverys_digest_is_a_parcel_each(mail: Scenario) -> None:  # noqa: F811

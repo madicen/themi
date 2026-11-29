@@ -303,9 +303,11 @@ async def test_executors_only_touch_the_members_own_mail(
 # ----- PT1: tracking numbers -------------------------------------------------------------
 
 
-async def test_an_emails_tracking_numbers_are_stored_without_its_links(
+async def test_an_emails_tracking_numbers_are_stored_with_the_carriers_link_never_the_click(
     rig: Rig, fake_gmail: FakeGmail
 ) -> None:
+    """PD1 reverses PT1's "no links": the one link that held the number is kept, as the
+    carrier page a redirect points to; the shop's click-tracking link never is."""
     await rig.link(rig.family.erin, "erin@gmail.com")
     link = "https://click.chewy.example/r?u=https%3A%2F%2Fwww.ups.com%2Ftrack%3Ftracknum%3D1Z5R89390357567127"
     fake_gmail.deliver(
@@ -319,7 +321,12 @@ async def test_an_emails_tracking_numbers_are_stored_without_its_links(
     rows = rig.family.db.query("SELECT subject, tracking, body_text FROM emails ORDER BY id")
     stored = {r["subject"]: r for r in rows}
     assert json.loads(stored["Your order shipped"]["tracking"]) == [
-        {"carrier": "ups", "number": "1Z5R89390357567127"}
+        {
+            "carrier": "ups",
+            "number": "1Z5R89390357567127",
+            "link": "https://www.ups.com/track?tracknum=1Z5R89390357567127",
+        }
     ]
+    assert "click.chewy.example" not in stored["Your order shipped"]["tracking"]
     assert "click.chewy.example" not in stored["Your order shipped"]["body_text"]
     assert json.loads(stored["Statement"]["tracking"]) == []

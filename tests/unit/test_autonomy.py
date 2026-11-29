@@ -29,6 +29,7 @@ CAPPED = {
     "email_forward",  # F31d: sends as the person, so it always asks
 }
 CAN_BE_AUTOMATIC = {
+    "parcel_remind",  # PD5: Remind me after Not there, their own task
     "music",  # BD5b: their own Spotify, automatic from the start (done, then told)
     "calendar_twins",  # F34e: the same event twice, merged on its own (done, then told)
     "email_mark_read",

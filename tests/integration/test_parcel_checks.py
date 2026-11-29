@@ -241,11 +241,15 @@ def _jobs(family: SeededFamily, module: Module) -> list[str]:
 def test_the_job_runs_only_with_keys_and_asking_on(
     family: SeededFamily, fake_carriers: FakeCarriers
 ) -> None:
+    """PD2 moved this: the job also reads tracking pages, so it runs without keys while
+    "Read other carriers' tracking pages" is on; with both off it doesn't run."""
     from themi_google.google_settings import ParcelsSettings
     from themi_google.parcels import ParcelsModule
 
     clients = fake_carriers.clients()
-    assert "parcels.check" in _jobs(family, ParcelsModule(clients))
-    off = ParcelsSettings(ask_carriers=False)
+    no_pages = ParcelsSettings(web_lookups=False)
+    assert "parcels.check" in _jobs(family, ParcelsModule(clients, no_pages))
+    off = ParcelsSettings(ask_carriers=False, web_lookups=False)
     assert "parcels.check" not in _jobs(family, ParcelsModule(clients, off))
-    assert "parcels.check" not in _jobs(family, ParcelsModule({}))
+    assert "parcels.check" not in _jobs(family, ParcelsModule({}, no_pages))
+    assert "parcels.check" in _jobs(family, ParcelsModule({}))  # pages alone

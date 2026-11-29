@@ -27,7 +27,7 @@ note uses it ("A delivery from Chewy is due today").
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -47,6 +47,7 @@ DATED = ("out_for_delivery", "delivered")  # undated, these happened the day the
 KEEP_DELIVERED = timedelta(days=14)
 KEEP_QUIET = timedelta(days=30)  # a parcel with no news for this long is dropped
 NEAR_DAYS = 3
+OTHER = "other"  # PD1: a carrier no email has named yet
 MAX_SHOP = 40
 MAX_PROBLEM = 80
 MAX_PARCELS = 12  # an email's parcels
@@ -91,6 +92,11 @@ class Parcel:
     updated_at: datetime
     signature: bool = False  # PT6a: someone has to sign for it
     moved_from: date | None = None  # PT6a: the day it was due before it was moved later
+    tracking_url: str = ""  # PD1: the link its shipping email gave for the tracking page
+    page_hash: str = ""  # PD2: the tracking page's text when it was last read
+    page_failures: int = 0  # PD2: looks running that got no page
+    collected_at: datetime | None = None  # PD4: Got it on the wall's doorstep alert
+    missing_at: datetime | None = None  # PD4: Not there; PD5 follows it up
 
     @property
     def carriers(self) -> list[str]:
@@ -114,6 +120,7 @@ class Fact:
     delivered_at: datetime | None = None
     left_at: str = ""
     signature: bool = False
+    link: str = ""  # PD1: the tracking page's link, from the email
 
 
 def is_carrier_name(shop: str) -> bool:
@@ -202,6 +209,24 @@ def _parcel(r: dict[str, Any]) -> Parcel:
         datetime.fromisoformat(r["updated_at"]),
         bool(r["signature"]),
         _day(r["moved_from"]),
+        r["tracking_url"],
+        r["page_hash"],
+        r["page_failures"],
+        _when(r["collected_at"]),
+        _when(r["missing_at"]),
+    )
+
+
+def says_nothing_new(parcel: Parcel, fact: Fact) -> bool:
+    """Whether a lookup says nothing the parcel doesn't already have (PT5; PD2's pages
+    too): then it's only marked as looked at, so its "no news" age keeps counting."""
+    return (
+        parcel.status == fact.status
+        and (fact.day is None or parcel.expected_day == fact.day)
+        and (parcel.window_start, parcel.window_end) == (fact.window_start, fact.window_end)
+        and parcel.problem == (fact.problem if fact.status == "problem" else "")
+        and (not fact.left_at or parcel.left_at == fact.left_at)
+        and (parcel.signature or not fact.signature)
     )
 
 
@@ -215,6 +240,8 @@ class Deliveries:
     def __init__(self, services: Services) -> None:
         self.services = services
         self.db = services.store.db
+        # PD5: told when someone taps Not there on the doorstep alert (the parcel's id)
+        self.not_there_listeners: list[Callable[[int], Awaitable[None]]] = []
 
     def tz(self) -> ZoneInfo:
         family = self.services.store.get_family()
@@ -229,8 +256,11 @@ class Deliveries:
         if not verdict.parcels:
             return
         carriers: dict[str, list[str]] = {}
+        links: dict[str, str] = {}
         for f in from_json(row.get("tracking")):
             carriers.setdefault(f.number, []).append(f.carrier)
+            if f.link:
+                links.setdefault(f.number, f.link)
         parcels = list(verdict.parcels)
         if len(parcels) == 1 and not parcels[0]["tracking"] and len(carriers) == 1:
             # one parcel, one number: the model left it out, but there's no doubt
@@ -250,6 +280,7 @@ class Deliveries:
                     problem=p["problem"],
                     window_start=p.get("window_start", ""),
                     window_end=p.get("window_end", ""),
+                    link=links.get(number, ""),
                 ),
             )
 
@@ -314,8 +345,8 @@ class Deliveries:
         return self.db.execute(
             "INSERT INTO parcels (member_id, carrier, number, shop, shop_key, status, "
             "expected_day, window_start, window_end, problem, delivered_at, left_at, source, "
-            "updated_at, created_at, signature) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "updated_at, created_at, signature, tracking_url) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 member_id,
                 " ".join(fact.carriers),
@@ -333,6 +364,7 @@ class Deliveries:
                 to_utc_iso(fact.at),
                 to_utc_iso(clock.now()),
                 int(fact.signature),
+                fact.link,
             ),
         )
 
@@ -344,9 +376,13 @@ class Deliveries:
         if is_carrier_name(parcel.shop) and not is_carrier_name(fact.shop):
             changes["shop"], changes["shop_key"] = fact.shop, _key(fact.shop)
         if fact.carriers and (
-            not parcel.carrier or (len(fact.carriers) == 1 and fact.carriers[0] in parcel.carriers)
+            not parcel.carrier
+            or (len(fact.carriers) == 1 and fact.carriers[0] in parcel.carriers)
+            or (parcel.carrier == OTHER and fact.carriers != (OTHER,))  # PD1: a name now
         ):
             changes["carrier"] = " ".join(fact.carriers)
+        if fact.link and not parcel.tracking_url:
+            changes["tracking_url"] = fact.link
         newer = fact.at >= parcel.updated_at
         if newer and not (parcel.status == "delivered" and fact.status != "delivered"):
             changes.update(
@@ -360,7 +396,7 @@ class Deliveries:
                 was = parcel.expected_day
                 if was is not None and fact.day > was and fact.status != "delivered":
                     changes["moved_from"] = was.isoformat()  # PT6a: "now due Friday"
-            if fact.window_start or fact.status in ("delivered", "problem"):
+            if fact.window_start or fact.window_end or fact.status in ("delivered", "problem"):
                 changes["window_start"] = fact.window_start
                 changes["window_end"] = fact.window_end
             if fact.status == "delivered":
@@ -413,6 +449,39 @@ class Deliveries:
             "DELETE FROM parcels WHERE (status = 'delivered' AND "
             "COALESCE(delivered_at, updated_at) < ?) OR updated_at < ?",
             (to_utc_iso(now - KEEP_DELIVERED), to_utc_iso(now - KEEP_QUIET)),
+        )
+
+    # ----- PD4: the doorstep ------------------------------------------------------------
+
+    def at_the_door(self, since: datetime, now: datetime) -> list[Parcel]:
+        """Parcels delivered between `since` and `now` that no one has answered yet, oldest
+        first."""
+        found = [
+            p
+            for p in self.parcels()
+            if p.status == "delivered"
+            and p.collected_at is None
+            and p.missing_at is None
+            and p.delivered_at is not None
+            and since <= p.delivered_at <= now
+        ]
+        return sorted(found, key=lambda p: (p.delivered_at, p.id))
+
+    def collected(self, ids: Iterable[int]) -> None:
+        """Got it: these parcels were found (and, after Not there, found after all)."""
+        now = to_utc_iso(clock.now())
+        for parcel_id in ids:
+            self.db.execute(
+                "UPDATE parcels SET collected_at = ?, missing_at = NULL WHERE id = ?",
+                (now, parcel_id),
+            )
+
+    def not_there(self, parcel_id: int) -> None:
+        """Not there: the parcel says delivered but no one found it."""
+        self.db.execute(
+            "UPDATE parcels SET missing_at = ?, collected_at = NULL WHERE id = ? "
+            "AND status = 'delivered'",
+            (to_utc_iso(clock.now()), parcel_id),
         )
 
     # ----- reading ---------------------------------------------------------------------

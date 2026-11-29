@@ -4,6 +4,29 @@
 {% if screen.alerts %}
 <div class="wall-alert-list" data-now="{{ screen.now.isoformat() }}" data-tuck-after="30" data-volume="{{ screen.alert_volume }}" data-got-it="{{ asset('home/audio/trills/got-it.m4a') }}">
 {% for a in screen.alerts %}
+{% if a.kind == "parcel" %}
+{#- PD4: the doorstep alert (the Themi Parcel Lookup and Doorstep Plan): Themi out of the
+    front door with the box, the parcels at the door, Got it and Not there. No countdown. -#}
+<section class="wall-alert alert-parcel alert-{{ a.state }}{% if not loop.first %} alert-second{% endif %}" aria-label="{{ a.numerals }}" data-alert="{{ a.key }}" data-state="{{ a.state }}"{% if a.chirp %} data-chirp{% endif %}{% if a.sound %} data-sound="{{ a.sound }}" data-sound-key="{{ a.sound_key or a.state }}" data-sound-url="{{ asset('home/audio/trills/' ~ a.sound ~ '.m4a') }}"{% endif %}>
+  <div class="alert-scene" aria-hidden="true">{{ inline_svg("home/chameleon/" ~ a.scene ~ ".svg") }}</div>
+  <div class="alert-head">
+    <span class="alert-words">
+      <span class="alert-label">{{ a.label }}</span>
+      <span class="alert-title">{{ a.numerals }}</span>
+    </span>
+  </div>
+  {% if a.title %}<p class="alert-from">{{ a.title }}</p>{% endif %}
+  {% if a.sub %}<p class="alert-sub">{{ a.sub }}</p>{% endif %}
+  {% for r in a.rows %}<div class="alert-row">
+    <span class="alert-row-words"><strong>{{ r.name }}</strong><span>{{ r.line }}</span></span>
+    {%- if r.button %}<button type="button" class="alert-button" data-answer="{{ r.button.answer }}" hx-post="/wall/alert" hx-vals='{{ {"key": r.button.key or a.key, "answer": r.button.answer} | tojson }}' hx-target="#wall-alerts" hx-swap="innerHTML">{{ r.button.label }}</button>{% endif %}
+  </div>{% endfor %}
+  {% if a.chirp %}<button type="button" class="alert-sound" data-sound-unlock hidden>Tap for sound</button>{% endif %}
+  {% if a.buttons %}<div class="alert-buttons">
+    {%- for b in a.buttons %}<button type="button" class="alert-button{% if b.main %} main{% endif %}" data-answer="{{ b.answer }}" hx-post="/wall/alert" hx-vals='{{ {"key": b.key or a.key, "answer": b.answer} | tojson }}' hx-target="#wall-alerts" hx-swap="innerHTML">{{ b.label }}</button>{% endfor -%}
+  </div>{% endif %}
+</section>
+{% else %}
 <section class="wall-alert alert-{{ a.kind }} alert-{{ a.state }}{% if not loop.first %} alert-second{% endif %}" aria-label="{{ a.label }}" data-alert="{{ a.key }}" data-state="{{ a.state }}"{% if a.chirp %} data-chirp{% endif %}{% if a.sound %} data-sound="{{ a.sound }}" data-sound-key="{{ a.sound_key or a.state }}" data-sound-url="{{ asset('home/audio/trills/' ~ a.sound ~ '.m4a') }}"{% endif %}>
   <div class="alert-head">
     {% if a.kind == "leave" %}<span class="alert-cham" aria-hidden="true">{{ inline_svg("home/chameleon/chameleon.svg") }}</span>
@@ -27,6 +50,7 @@
     {%- for b in a.buttons %}<button type="button" class="alert-button{% if b.main %} main{% endif %}" data-answer="{{ b.answer }}" hx-post="/wall/alert" hx-vals='{{ {"key": a.key, "answer": b.answer} | tojson }}' hx-target="#wall-alerts" hx-swap="innerHTML">{{ b.label }}</button>{% endfor -%}
   </div>{% endif %}
 </section>
+{% endif %}
 {% endfor %}
 </div>
 {% endif %}

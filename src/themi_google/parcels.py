@@ -15,15 +15,24 @@ USPS shows the real one in the app's portal).
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+import httpx
+
 from themi.connectors.carriers import Carrier, CarrierError, UpsClient, UspsClient
 from themi.connectors.carriers.ups import UPS_URL
 from themi.connectors.carriers.usps import USPS_URL
+from themi.connectors.search import TavilySearch
+from themi.core.connector_settings import SearchSettings
 from themi.modules import Module, ModuleContext, ModuleSetup
-from themi.usage import Limits, Meter
+from themi.usage import NO_TALLY, Limits, Meter
 from themi_google.deliveries import Deliveries
 from themi_google.google_settings import ParcelsSettings
 from themi_google.groups import EMAIL
 from themi_google.parcel_checks import EVERY, ParcelChecks
+from themi_google.parcel_follow_up import EVERY as FOLLOW_EVERY
+from themi_google.parcel_follow_up import ParcelFollowUp
+from themi_google.parcel_pages import PageBudget, ParcelPages, Resolver, resolve
 
 NAME = "parcels"
 UPS_METER = Meter("ups.calls", "UPS tracking", "calls", group="Web", order=40)
@@ -41,6 +50,10 @@ USPS_METER = Meter(
     ),
 )
 NAMES = {"ups": "UPS", "usps": "USPS"}
+# PD2: Tavily's credits spent rendering tracking pages, beside search's own on the card.
+TAVILY_PARCELS_METER = Meter(
+    "tavily.parcels", "Tavily for parcels", "credits", group="Web", order=12
+)
 
 
 class ParcelsModule(Module):
@@ -60,15 +73,23 @@ class ParcelsModule(Module):
     website = "Sign up for the carriers' alert emails (this page's guide)."
 
     def __init__(
-        self, carriers: dict[str, Carrier] | None = None, settings: ParcelsSettings | None = None
+        self,
+        carriers: dict[str, Carrier] | None = None,
+        settings: ParcelsSettings | None = None,
+        tavily: TavilySearch | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
+        resolver: Resolver | None = None,
     ) -> None:
         self.carriers: dict[str, Carrier] = dict(carriers or {})
         self.parcel_settings = settings or ParcelsSettings()
+        self.tavily = tavily  # PD2: renders pages that need a browser; None: plain only
+        self.transport = transport  # tests: the fake page server
+        self.resolver = resolver
 
     @classmethod
     def build(cls, setup: ModuleSetup) -> Module | None:
         s = setup.read(ParcelsSettings)
-        return cls(carriers_from(s), s)
+        return cls(carriers_from(s), s, tavily_from(setup))
 
     async def check(self) -> str | None:
         """Test: a token from each carrier with keys. None when every one works."""
@@ -90,9 +111,42 @@ class ParcelsModule(Module):
         for name, carrier in self.carriers.items():
             if name in meters and hasattr(carrier, "tally"):
                 carrier.tally = ctx.usage_meter(meters[name])  # type: ignore[attr-defined]
-        checks = ctx.provide(ParcelChecks(ctx.get(Deliveries), self.carriers))
-        if self.carriers and self.parcel_settings.ask_carriers:  # PT5: on a schedule
+        deliveries = ctx.get(Deliveries)
+        pages = budget = None
+        if self.parcel_settings.web_lookups:  # PD2, PD3
+            share = self.parcel_settings.web_credits
+            budget = PageBudget(ctx.services.usage, share)
+            tally = NO_TALLY
+            if self.tavily is not None:
+                limits = Limits(per_month=share, resets="UTC", source="the Parcels page")
+                tally = ctx.usage_meter(replace(TAVILY_PARCELS_METER, limits=limits))
+            pages = ctx.provide(
+                ParcelPages(
+                    deliveries,
+                    self.tavily,
+                    tally=tally,
+                    transport=self.transport,
+                    resolver=self.resolver or resolve,
+                    may_render=budget.allows,
+                )
+            )
+        follow = ctx.maybe(ParcelFollowUp)
+        if pages is not None and follow is not None:  # PD5: after Not there, a later look
+            follow.pages = pages
+            ctx.periodic("parcels.follow_up", FOLLOW_EVERY, follow.run)
+        carriers = self.carriers if self.parcel_settings.ask_carriers else {}
+        checks = ctx.provide(ParcelChecks(deliveries, carriers, pages, budget))
+        if carriers or pages is not None:  # PT5, PD2: on a schedule
             ctx.periodic("parcels.check", EVERY, checks.run)
+
+
+def tavily_from(setup: ModuleSetup) -> TavilySearch | None:
+    """PD2: Tavily, with the web search module's key, for pages that need rendering."""
+    try:
+        key = setup.read(SearchSettings, "web_search").tavily_api_key
+    except Exception:  # no usable search settings: plain fetches only
+        return None
+    return TavilySearch(key) if key is not None else None
 
 
 def carriers_from(s: ParcelsSettings) -> dict[str, Carrier]:

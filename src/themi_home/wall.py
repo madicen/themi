@@ -47,7 +47,7 @@ from themi.modules.groups import YOUR_DAY
 from themi.modules.web import MenuEntry
 from themi.storage.db import Database
 from themi_home import wall_focus, wall_talk
-from themi_home.wall_alerts import ANSWERS, answer_alert
+from themi_home.wall_alerts import ANSWERS, answer_alert, answer_parcel
 from themi_home.wall_calendars import WallCalendars
 from themi_home.wall_columns import TONES, BadLayout, WallColumns, moved
 from themi_home.wall_view import THEME_COLOR, WallItem, WallSettings, WallView, _for_both
@@ -1429,8 +1429,12 @@ def routes(kit: Kit) -> APIRouter:
             return gone()
         key, answer = form.get("key", ""), form.get("answer", "")
         view = WallView(kit.app.services)
-        if answer in ANSWERS and any(a.key == key for a in view.alerts()):
-            answer_alert(kit.app.services, key, answer)
+        card = next((a for a in view.alerts() if key == a.key or key in a.parts), None)
+        if answer in ANSWERS and card is not None:
+            if card.kind == "parcel":  # PD4: the parcels remember, not the card
+                await answer_parcel(kit.app.services, key, answer, card)
+            else:
+                answer_alert(kit.app.services, key, answer)
         return kit.page(request, "wall/_alerts.html", screen=WallView(kit.app.services).screen())
 
     @router.post("/wall/alert/sound")

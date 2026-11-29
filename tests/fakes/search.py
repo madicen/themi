@@ -107,9 +107,16 @@ class FakeSearch:
                 }
             )
         if request.url.host == "tavily.test" and path == "/extract":
-            (url,) = body["urls"]
-            done = [{"url": url, "raw_content": self.pages[url]}] if url in self.pages else []
-            return _json({"results": done, "failed_results": [] if done else [{"url": url}]})
+            urls = list(body["urls"])
+            done = [{"url": u, "raw_content": self.pages[u]} for u in urls if u in self.pages]
+            failed = [
+                {"url": u, "error": "Failed to fetch url"} for u in urls if u not in self.pages
+            ]
+            answer: dict[str, Any] = {"results": done, "failed_results": failed}
+            if body.get("include_usage"):  # PD2: 2 credits for each 5 read at advanced depth
+                per = 2 if body.get("extract_depth") == "advanced" else 1
+                answer["usage"] = {"credits": per * -(-len(done) // 5)}
+            return _json(answer)
         if request.url.host == "firecrawl.test" and path == "/v2/search":
             found = self._found(body["query"], body.get("limit", 5) >= 10)[: body.get("limit", 5)]
             web = [{"title": r["title"], "url": r["url"], "description": r["snippet"]}

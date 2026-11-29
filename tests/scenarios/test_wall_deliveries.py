@@ -81,7 +81,7 @@ async def note(s: Scenario) -> str:
 
 async def test_a_parcel_due_today_is_themis_note(mail: Scenario) -> None:
     await shipping(mail, "Chewy", "out_for_delivery")
-    assert "A delivery from Chewy is due today." in await note(mail)
+    assert "A delivery from Chewy is out for delivery." in await note(mail)  # PD3's words
     view = words((await get(mail, "/wall/view/note")).text)
     assert "Why this note: A shipping email says it&#39;s expected today." in view
     assert "Got it" in view
@@ -120,7 +120,7 @@ async def test_other_days_and_undated_parcels_arent_today(mail: Scenario) -> Non
 
 async def test_an_undated_out_for_delivery_counts_for_the_day_it_came(mail: Scenario) -> None:
     await shipping(mail, "Chewy", "out_for_delivery", day="")
-    assert "A delivery from Chewy is due today." in await note(mail)
+    assert "A delivery from Chewy is out for delivery." in await note(mail)  # PD3's words
 
 
 async def test_got_it_quiets_the_note(mail: Scenario) -> None:
