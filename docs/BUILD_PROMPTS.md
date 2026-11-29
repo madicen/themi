@@ -394,6 +394,13 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F65k | Idea: a task can be edited on the wall: its words and its due date | Feedback | [x] 2026-11-27 |
 | F65l | Bug: a shared chore isn't missed until the household's day is over | Feedback | [x] 2026-11-28 |
 | F65m | Idea: the wall holds yesterday's leftovers as a "last chance" until a set hour | Feedback | [x] 2026-11-28 |
+| F66a | Feedback: conversation mode keeps "at some point we need to X" as a task | Feedback | [ ] |
+| F66b | Feedback: conversation mode says what it kept and where, never a keep it didn't make | Feedback | [ ] |
+| F66c | Feedback: "what time is it in Colorado?" is worked out, not guessed | Feedback | [ ] |
+| F66d | Feedback: a shared task's parts stay shared; matching skips someone in burnout | Feedback | [ ] |
+| F66e | Feedback: moving a task on the wall shows at once after the view closes | Feedback | [ ] |
+| F66f | Idea: the website links to the wall | Feedback | [ ] |
+| F66g | Idea: Themi can look up a person in Erin's contacts | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -19966,6 +19973,246 @@ Notes:
 - Tests: `tests/integration/test_wall_last_chance.py` (9).
 - **Setup:** update the Pi, set "Last chance until" on the wall's module page (4 am fits
   Michael's Day ends), reload the wall.
+
+### F66a · Feedback (2026-11-28): conversation mode keeps "at some point we need to X" as a task
+Status: [ ]
+Depends on: CM1b, CM1c, F65h, F22d
+Read first: `themi/standard/sidecar.py` (`SYSTEM`, `run`, `SIDECAR_TOOLS`);
+`themi/standard/tasks.py` (`create_task`, `assign_to`, the shared/either choice);
+`themi/standard/burnout.py` (what's held, what goes to the partner);
+`tests/evals/sidecar_cases.json`. From Erin's bugs #291 (2026-11-28, 1:01 pm): "it should
+have made a note/task for cleaning the garage. Affirmations are meaningless if it doesn't
+actually make it clear that it's creating a plan for the task to happen", #294 (2:49 pm):
+"make a task for me and my husband to find and print this line art omg stop with the empty
+platitudes" and #295 (3:50 pm): "do you though?".
+
+What the Pi shows: Erin has conversation mode on and has been in burnout mode since 11 Nov
+(burnout row 1, pause 34). Three turns went to the tool-less `_chat` (replies 640, 643, 645,
+groups not recorded) and the sidecar recorded nothing for any of them (no `sidecar_log` row,
+no tool in the log):
+- "At some point we need to clean the garage" (1:00 pm). The sidecar's `SYSTEM` names this
+  very case as one to skip ("I should really clean the garage someday").
+- "I wanted someone to print d30/d32 line art for me to color. Various representations"
+  (2:49 pm): a job for someone, said as a wish.
+- "we'll need to do laundry at some point soon ish" (3:50 pm).
+Erin then had to say "Add it as a task" for the line art (reply 644, the full agent,
+`create_task`: "Added to both lists"). Her reports say plainly that these should be tasks.
+The same day the sidecar did make "Refill upstairs Juneau feeder" (task 162) from
+"upstairs Juneau feeder needs a refill soon", so it's the wording rule that drops them.
+
+Build:
+- The sidecar's `SYSTEM`: a job someone in the family says needs doing, with or without a
+  when ("at some point we need to clean the garage", "we'll need to do laundry soon ish",
+  "I want someone to print some line art for me") is a `create_task`. "We" is both of them
+  (shared, on both lists); "someone … for me" is for the partner, what it's for in the
+  title. A vague when ("at some point", "soon ish") is no due date; "soon" is no due date
+  either, but the task's importance stays normal. Still never: venting about a feeling,
+  wishes about the world ("I wish the dishes did themselves"), hypotheticals, or something
+  already done. Replace the garage example in the skip list with one that is still a skip
+  ("I wish the garage would clean itself").
+- In burnout mode a task for "we" or for Erin goes to the shared list, and its nudges wait
+  as burnout's other nudges do; nothing new is sent to her about it. A task for the partner
+  is told to the partner as F65h's are.
+- The `sidecar_cases.json` cases: the three messages above (each a task, with who), and
+  two that stay nothing ("the garage is such a mess, ugh", "I wish the garage would clean
+  itself").
+
+Tests: the sidecar with a fake model is past the prompt, so unit tests check what's
+decidable in code: a `create_task` call with `assign_to` "both"/"either" from the sidecar
+makes a shared task with no due date and, in burnout mode, no nudge for Erin and none
+queued before burnout ends; one for the partner tells the partner. The eval cases above.
+
+Data/Setup: update the Pi; `make evals EVAL_ARGS='-k sidecar'` with a real key to check the
+precision hasn't dropped. Mark #291, #294 and #295 reviewed once live with F66b.
+
+### F66b · Feedback (2026-11-28): conversation mode says what it kept and where, and never claims a keep it didn't make
+Status: [ ]
+Depends on: F66a, CM1b, CM1c
+Read first: `themi/standard/conversation_mode.py` (`CHAT_SYSTEM`, `MODE_WORDS`, `reply`);
+`themi/standard/sidecar.py` (`run`, `REACTION`, `describe`, `mark_missed`);
+`themi/core/agent.py` (`BARE_ACK`, `_kept_nothing`); `themi/channels/outbox.py` (editing a
+sent message); `themi/standard/feedback.py` (the `/bug` hook that calls `mark_missed`).
+From Erin's bugs #291 (1:01 pm: "Affirmations are meaningless if it doesn't actually make
+it clear that it's creating a plan"), #295 (3:50 pm: "do you though?") and #296 (4:00 pm:
+"where did you note it though?").
+
+What the Pi shows: `CHAT_SYSTEM` says "Never say you've added, booked, scheduled, set up,
+reminded, noted, saved or done anything", but the chat model said it anyway:
+- "I've got that noted." to "we'll need to do laundry at some point soon ish" (reply 645):
+  nothing was kept.
+- "That is quite a job to take on. Everything is held here for now." to the garage (reply
+  640): "held" is from `MODE_WORDS["burnout"]` ("everything is held for them"), which reads
+  as "I've kept it" when nothing was.
+- "I've got that noted." to "I would like some opaque/mirror sunglasses" (reply 646): the
+  sidecar did add them to Things to Buy (sidecar_log 10), but the only sign was the ✍
+  reaction, so Erin asked where. Her `/bug` then marked that correct row `missed`.
+- Earlier the same week: "Saved." to "Make sure no one messes with the cat genie whoosh
+  until the drainage issue is resolved" and "Done." to "I'm not going to go for a run for
+  two weeks", with no sidecar row either time.
+
+Build:
+- After the sidecar records something for a turn, Themi says where in words, as an edit to
+  its own chat reply (a blank line, then one line per item from `describe`: "Added to
+  Things to Buy: opaque/mirror sunglasses.", "On both lists: Clean the garage (no date)."),
+  or a short follow-up message when the reply can't be edited. The ✍ reaction stays.
+- The chat reply never claims a keep. A check on `_chat`'s text, before it's sent: a
+  sentence that says it was noted, saved, added, done, kept, set or held ("I've got that
+  noted", "Saved.", "Done.", "Got it, added…", "Everything is held here") is taken out; a
+  reply that was only that becomes a short plain answer to what they said, not "Got it".
+  The sidecar's line (above) is then the only word on what was kept.
+- `MODE_WORDS["burnout"]`: say that nothing is asked of them, not that "everything is
+  held", and say the chat can't keep things itself.
+- A `/bug` right after a sidecar pass marks the pass `missed` only when the pass made
+  something (it was wrong); when the pass made nothing, the `/bug` is recorded as a miss of
+  nothing kept (a `sidecar_log` row with no items and status `missed`, so CM1c's precision
+  and recall count it). Erin's #296 shows a `/bug` that's about the wording, not the item:
+  the item stays `logged`, and the `/bug`'s text is kept on the row's note.
+
+Tests: the chat path with a fake chat model replying "I've got that noted." and a fake
+sidecar that keeps nothing: the sent reply has no "noted"; with a sidecar that adds to Things
+to Buy: the reply is edited to name it and where; the burnout context's words; a `/bug`
+after an empty pass writes a `missed` row with no items. A scenario: Erin in burnout mode
+says "we'll need to do laundry at some point soon ish"; Themi's reply ends "On both lists:
+Do laundry (no date)."
+
+Data/Setup: update the Pi. Mark #291, #294, #295 and #296 reviewed once live.
+
+### F66c · Feedback (2026-11-28): "what time is it in Colorado?" is worked out, not guessed
+Status: [ ]
+Depends on: CM1a
+Read first: `themi/standard/conversation_mode.py` (what leaves `_chat` for the agent with
+tools); `themi/core/tools.py` (the core group); `themi/clock.py`. From Erin's bug #297
+(2026-11-28, 5:58 pm): "incorrect time".
+
+What the Pi shows: at 5:56 pm Pacific Erin asked "What time is it in Colorado?" (reply 648,
+the tool-less `_chat`). Themi said "It's 7:56 PM there right now." Colorado is on Mountain
+time, an hour ahead: it was 6:56 pm. The chat model did the time-zone sum itself.
+
+Build:
+- A core tool `time_in(place)`: the local time and the day in a place, from `themi.clock`
+  and `zoneinfo`. Places: a US state or a big city by name (an offline table: the 50 states
+  and DC, with the main zone for states that have two, and a few hundred big cities), or an
+  IANA zone. A state with two zones says so ("most of Idaho is Mountain time: 6:56 pm").
+  Not found: says so, never guesses.
+- Conversation mode sends "what time is it in…" (and "what's the time in…", "is it late in
+  London?") to the agent with tools, as it does for other asks.
+- `CHAT_SYSTEM`: the time anywhere but home isn't something it knows.
+
+Tests: `time_in` for Colorado at a frozen 5:56 pm Pacific is 6:56 pm; Arizona in summer;
+London across the day line ("Sunday 1:56 am"); an unknown place. The routing: the chat path
+with "What time is it in Colorado?" calls the agent, not `_chat`.
+
+Data/Setup: update the Pi. Mark #297 reviewed once live.
+
+### F66d · Feedback (2026-11-28): the parts of a shared task stay shared, and matching never picks someone in burnout mode
+Status: [ ]
+Depends on: F44d, F62c, F22d
+Read first: `themi/standard/task_parts.py` (`split`, `_make`, `_assignee`, `split_task`'s
+result); `themi/energy/matching.py` (`assign`); `themi/standard/burnout.py` (`current`, the
+hourly hand-on); `themi/standard/tasks.py` (`create`'s `shared`/`either`). From Michael's bug
+#292 (2026-11-28, 1:17 pm): "you said both tasks were assigned to me, but they went to Erin
+instead".
+
+What the Pi shows: Michael said "Split the process mail task into phase one and phase two."
+Task 82 "Process the mail" was shared (on both lists). Reply 641 ran `update_task` (steps
+"Phase one", "Phase two") and `split_task` with `who` "" for both parts. `_assignee` returns
+None for a shared parent, so matching chose, and it chose Erin for both, though Erin has
+been in burnout mode since 11 Nov. The tool's result said "(Erin)" for each part; Themi's
+reply said "both assigned to you". Their heads-ups to Erin are queued behind the burnout
+pause (outbox 2750, 2751).
+
+Build:
+- A part with `who` "" of a shared task is shared too (on both lists, whoever does it
+  closes it), not matched. Of an `either` task: `either`. Only `who` "either" asks
+  matching to choose.
+- `Matcher.assign` never picks a member who's in burnout mode while anyone else can take
+  it; if everyone is, it's the requester's. This covers every matched task, not only parts.
+- `split_task`'s result says who has each part in a form the reply can't get wrong ("Both
+  parts are on both lists" / "Both parts are Erin's"), and the agent's existing
+  said-vs-done check compares the reply's "assigned to you" against it: a reply naming the
+  wrong person is redone once with the result's words.
+
+Tests: splitting a shared task with `who` "" makes two shared parts; matching with Erin in
+burnout gives Michael the task; the reply check with a fake model saying "both assigned to
+you" when they're Erin's. The bug's turn as a regression (`test_bug_292_…`).
+
+Data/Setup: update the Pi. Michael may want to move 82's two parts back (unsplit or
+reassign). Mark #292 reviewed once live.
+
+### F66e · Feedback (2026-11-28): moving a task on the wall shows at once after the view closes
+Status: [ ]
+Depends on: F64i, WL5a
+Read first: `themi_home/web/static/wall.js` (`closeView`, the drag to someone else);
+`themi_home/web/templates/wall/home.html` (the `wall-refresh` triggers); the wall's move
+route in `themi_home/wall_views.py`/`wall.py`. From Michael's bug #293 (2026-11-28, 1:18 pm):
+"moving tasks to other family members isn't reflected in the wall frame after exiting the
+focused view".
+
+What the Pi shows: after moving tasks to Erin on a person's page (F64i), closing the view
+left the home screen's columns as they were. The columns refresh every 30 s and on
+`wall-refresh`; `closeView` only empties `#wall-view` and fires nothing, and the move route
+doesn't send `HX-Trigger: wall-refresh`.
+
+Build:
+- Every wall route that changes a task (move to someone, reorder, edit, tick from a view)
+  answers with `HX-Trigger: wall-refresh`, so the columns, note and smalls reload.
+- `closeView` fires `wall-refresh` too when the view changed anything (a flag set by those
+  answers), so a closed view never leaves stale columns.
+
+Tests: the move route's response carries the trigger; a browser test at 1080 x 1920 moves a
+task to Erin on Michael's page, closes it, and Erin's column shows it without waiting.
+
+Data/Setup: update the Pi, reload the wall. Mark #293 reviewed once live.
+
+### F66f · Idea (2026-11-27): the website links to the wall
+Status: [ ]
+Depends on: WL1
+Read first: `themi/web/templates/base.html` (the nav and its items); the `/wall` route and
+who may see it. From Michael's idea #290 (2026-11-27, 9:40 pm): "Add a link to the site to
+be able to view the wall frame".
+
+What the Pi shows: `/wall` works in any browser signed in to the site, but nothing on the
+site links to it; the frame is the only place it's opened.
+
+Build:
+- A "Wall" item in the site's nav (with the others), opening `/wall` in a new tab, for any
+  signed-in member when the wall module is on. Its icon from the existing set.
+- `/wall` opened from a phone or a laptop works as it does on the frame (it's laid out for
+  1080 x 1920; a narrower window scrolls). No new wall layout.
+
+Tests: the nav has the link when the wall module is on and not when it's off; a golden of
+the nav if there is one.
+
+Data/Setup: update the Pi. Mark #290 reviewed once live.
+
+### F66g · Idea (2026-11-28): Themi can look up a person in Erin's contacts
+Status: [ ]
+Depends on: the Google connector's accounts and scopes
+Read first: `themi_google/` (the OAuth scopes, how a new scope is asked for on the Modules
+page); `themi/core/tools.py` (groups). From Erin's idea #298 (2026-11-28, 5:59 pm): "Themi
+should be able to read my contacts", after "Can you read my contacts?" got "I can't read
+your contacts."
+
+What the Pi shows: there's no contacts connector. The ask came right after "At 7pm, remind
+me to text julie" (reply 647), so the first use is a name to a phone number or email.
+
+Build:
+- Read-only Google contacts for a member who connects them (People API,
+  `contacts.readonly`), as a new scope on that member's Google account: their own choice,
+  asked on the Modules page, nothing for a member who hasn't.
+- `look_up_contact(name)`: the matches' names, phone numbers, emails and birthdays, from that
+  member's contacts only. A partner's contacts are never searched. Contacts are external
+  data in a delimited block; phone numbers and emails aren't logged.
+- A reminder to text or call someone ("remind me to text Julie") names the number when
+  exactly one contact matches.
+- Nothing is written to contacts.
+
+Tests: with a fake People API: one match, two matches, none; a member without the scope is
+told how to turn it on; the reminder line with the number.
+
+Data/Setup: **Decision for Michael:** whether Erin's contacts should be read at all. Then the
+Google Cloud project needs the People API on and the consent screen's scope added, and Erin
+reconnects her Google account. Mark #298 reviewed once live.
 
 ## Conversation mode
 
