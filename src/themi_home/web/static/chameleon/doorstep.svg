@@ -1,0 +1,71 @@
+<svg class="scene" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Themi steps out of the front door holding a parcel, delighted">
+  <!-- PD4: Themi steps out of the front door with a delivered parcel, delighted. Original art drawn from chameleon.svg's parts (the Themi Doorstep Alert mockup). -->
+  <rect x="0" y="0" width="400" height="300" fill="#f1e4cc"/>
+  <path d="M0 22 H400 M0 44 H400 M0 66 H400 M0 88 H400 M0 110 H400 M0 132 H400 M0 154 H400 M0 176 H400 M0 198 H400 M0 220 H400" stroke="#e3d1b1" stroke-width="2"/>
+  <rect x="0" y="244" width="400" height="56" fill="#c9a77c"/>
+  <path d="M0 244 H400" stroke="#a98557" stroke-width="2.5"/>
+  <rect x="0" y="284" width="400" height="16" fill="#b38f62"/>
+  <path d="M0 284 H400" stroke="#97754c" stroke-width="2"/>
+
+  <rect x="40" y="38" width="112" height="208" rx="4" fill="#6b4a33"/>
+  <rect x="50" y="48" width="92" height="198" fill="#4a3426"/>
+  <ellipse cx="96" cy="240" rx="40" ry="6" fill="#6e4f38"/>
+  <path d="M50 48 L14 60 L14 254 L50 246 Z" fill="#b4483c" stroke="#7d2f27" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M20 76 L44 68 L44 140 L20 146 Z M20 162 L44 157 L44 232 L20 238 Z" fill="none" stroke="#7d2f27" stroke-width="1.6"/>
+  <circle cx="23" cy="154" r="4" fill="#f2c14e" stroke="#9a7420" stroke-width="1"/>
+  <path d="M50 246 L142 246 L178 282 L22 282 Z" fill="#f7e7b5" opacity="0.55"/>
+
+  <rect x="168" y="70" width="14" height="22" rx="3" fill="#f2c14e" stroke="#6b4a33" stroke-width="1.6"/>
+  <path d="M175 70 V60" stroke="#6b4a33" stroke-width="2"/>
+
+  <path d="M330 212 L372 212 L366 248 L336 248 Z" fill="#c46a3d" stroke="#8a4524" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M351 212 C 340 190, 326 184, 318 186 C 326 196, 338 204, 351 212 Z M351 212 C 356 186, 368 174, 380 172 C 376 186, 364 200, 351 212 Z M351 212 C 348 192, 350 170, 356 160 C 362 174, 358 196, 351 212 Z" fill="#5f9e5a" stroke="#3f6f3b" stroke-width="1.4"/>
+
+  <rect x="112" y="248" width="128" height="18" rx="4" fill="#8c6a4a"/>
+  <path d="M118 257 H234" stroke="#a7845f" stroke-width="2" stroke-dasharray="6 5"/>
+
+  <g transform="translate(128 104) scale(1.05)">
+    <path d="M42 120 C 24 128, 6 118, 8 102 C 10 88, 28 88, 28 100 C 28 108, 18 108, 18 101" fill="none" stroke="#1b4b46" stroke-width="11.6" stroke-linecap="round"/>
+    <path d="M42 120 C 24 128, 6 118, 8 102 C 10 88, 28 88, 28 100 C 28 108, 18 108, 18 101" fill="none" stroke="#3aa79b" stroke-width="8" stroke-linecap="round"/>
+    <path d="M42 120 C 24 128, 6 118, 8 102 C 10 88, 28 88, 28 100" fill="none" stroke="#23857a" stroke-width="8" stroke-linecap="round" stroke-dasharray="3 9"/>
+    <path d="M42 116 C 41 124, 40 130, 40 136 C 34 136, 30 140, 33 143 L 50 143 C 52 140, 50 136, 48 136 C 48 130, 49 124, 50 116 Z" fill="#3aa79b" stroke="#1b4b46" stroke-width="1.8"/>
+    <path d="M64 116 C 65 124, 66 130, 66 136 C 64 136, 62 140, 64 143 L 81 143 C 84 140, 80 136, 74 136 C 74 130, 73 124, 72 116 Z" fill="#3aa79b" stroke="#1b4b46" stroke-width="1.8"/>
+    <path d="M40 62 C 30 76, 28 100, 32 114 C 36 127, 78 127, 82 114 C 86 100, 84 76, 74 62 Z" fill="#3aa79b" stroke="#1b4b46" stroke-width="1.8"/>
+    <path d="M45 72 C 39 86, 39 106, 45 116 C 51 122, 65 122, 71 116 C 77 106, 76 86, 70 72 C 63 68, 52 68, 45 72 Z" fill="#b4ead6"/>
+    <path d="M40 70 C 30 76, 22 84, 24 92" fill="none" stroke="#1b4b46" stroke-width="9.6" stroke-linecap="round"/>
+    <path d="M40 70 C 30 76, 22 84, 24 92" fill="none" stroke="#3aa79b" stroke-width="6" stroke-linecap="round"/>
+    <path d="M76 70 C 88 74, 96 82, 94 90" fill="none" stroke="#1b4b46" stroke-width="9.6" stroke-linecap="round"/>
+    <path d="M76 70 C 88 74, 96 82, 94 90" fill="none" stroke="#3aa79b" stroke-width="6" stroke-linecap="round"/>
+
+    <path d="M26 76 L34 67 L98 67 L90 76 Z" fill="#ddaa6c" stroke="#6b4a2b" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M90 76 L98 67 L98 101 L90 110 Z" fill="#a87039" stroke="#6b4a2b" stroke-width="1.6" stroke-linejoin="round"/>
+    <rect x="26" y="76" width="64" height="34" fill="#c98d4f" stroke="#6b4a2b" stroke-width="1.6"/>
+    <path d="M55 76 L63 67 L69 67 L61 76 Z" fill="#ecd3a2"/>
+    <rect x="55" y="76" width="6" height="34" fill="#ecd3a2"/>
+    <rect x="67" y="84" width="17" height="12" rx="1.5" fill="#ffffff" stroke="#6b4a2b" stroke-width="1"/>
+    <path d="M70 88 H81 M70 92 H77" stroke="#9aa3ab" stroke-width="1.2"/>
+    <circle cx="26" cy="92" r="4.6" fill="#3aa79b" stroke="#1b4b46" stroke-width="1.6"/>
+    <circle cx="93" cy="90" r="4.6" fill="#3aa79b" stroke="#1b4b46" stroke-width="1.6"/>
+
+    <path d="M22 42 C 20 22, 38 10, 58 10 C 80 10, 96 22, 94 42 C 93 58, 78 68, 58 68 C 38 68, 23 58, 22 42 Z" fill="#3aa79b" stroke="#1b4b46" stroke-width="1.8"/>
+    <path d="M46 15 C 52 19, 62 19, 68 15" fill="none" stroke="#23857a" stroke-width="1.6" stroke-linecap="round"/>
+    <ellipse cx="31" cy="48" rx="6" ry="3.6" fill="#f4a09a" opacity="0.75"/>
+    <ellipse cx="86" cy="47" rx="6" ry="3.6" fill="#f4a09a" opacity="0.75"/>
+    <path d="M45 46 C 52 62, 67 62, 74 45 Z" fill="#1b4b46" stroke="#1b4b46" stroke-width="1.6" stroke-linejoin="round"/>
+    <ellipse cx="59.5" cy="55.5" rx="6" ry="3" fill="#e07a7a"/>
+    <circle cx="35" cy="29" r="11" fill="#ffffff" stroke="#1b4b46" stroke-width="1.6"/>
+    <circle cx="81" cy="28" r="10.5" fill="#ffffff" stroke="#1b4b46" stroke-width="1.6"/>
+    <circle cx="38" cy="32" r="6.6" fill="#1b4b46"/>
+    <circle cx="84" cy="31" r="6.3" fill="#1b4b46"/>
+    <circle cx="36" cy="29.5" r="2.2" fill="#ffffff"/>
+    <circle cx="82" cy="28.5" r="2.1" fill="#ffffff"/>
+    <circle cx="40" cy="34.5" r="1.1" fill="#ffffff"/>
+    <circle cx="86" cy="33.5" r="1.1" fill="#ffffff"/>
+  </g>
+
+  <path d="M246 140 L248.8 147.2 L256 150 L248.8 152.8 L246 160 L243.2 152.8 L236 150 L243.2 147.2 Z" fill="#f4c542" stroke="#c99a1c" stroke-width="1"/>
+  <path d="M138 161 L140 166 L145 168 L140 170 L138 175 L136 170 L131 168 L136 166 Z" fill="#f4c542" stroke="#c99a1c" stroke-width="1"/>
+  <path d="M262 194 L263.7 198.3 L268 200 L263.7 201.7 L262 206 L260.3 201.7 L256 200 L260.3 198.3 Z" fill="#f4c542" stroke="#c99a1c" stroke-width="1"/>
+  <path d="M232 113 L233.4 116.6 L237 118 L233.4 119.4 L232 123 L230.6 119.4 L227 118 L230.6 116.6 Z" fill="#f4c542" stroke="#c99a1c" stroke-width="1"/>
+  <path d="M268 124 C 268 119, 275 119, 275 124 C 275 119, 282 119, 282 124 C 282 130, 275 134, 275 136 C 275 134, 268 130, 268 124 Z" fill="#e8706a" stroke="#a9443f" stroke-width="1.2"/>
+</svg>

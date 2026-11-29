@@ -27,6 +27,9 @@ html.wall-root { font-size: calc(100vw / 67.5); }
   --alert-go: #c2410c; --alert-go-track: #e58a63; --on-go: #ffffff; --alert-go-ink: #8a2e08;
   --alert-behind: #8a2e08; --alert-behind-bg: #fbede6;
   --alert-kitchen: #8a5a12; --alert-kitchen-tint: #f4ead9; --alert-kitchen-bg: #faf4ea; --on-kitchen: #ffffff;
+  /* PD4: the doorstep alert, a calm blue */
+  --alert-parcel: #1f5f8b; --on-parcel: #ffffff; --alert-parcel-row: rgba(255, 255, 255, 0.14);
+  --scene-bg: #f1e4cc;  /* the porch in Themi's doorstep pictures, light or dark */
 }
 /* F52b: the dark look. Every token above, redrawn for a dark room: the people keep their
    hues, lighter on dark tints, with dark text on their blocks. On <html> when the look is
@@ -54,6 +57,8 @@ html.dark, body.night {
   --alert-go: #f08a52; --alert-go-track: #b5643a; --on-go: #111317; --alert-go-ink: #f08a52;
   --alert-behind: #f4a57f; --alert-behind-bg: #3a2117;
   --alert-kitchen: #e0b26a; --alert-kitchen-tint: #3a2e1b; --alert-kitchen-bg: #2e2518; --on-kitchen: #111317;
+  --alert-parcel: #8fbbe6; --on-parcel: #111317; --alert-parcel-row: rgba(17, 19, 23, 0.12);
+  --scene-bg: #f1e4cc;
   color-scheme: dark;
 }
 /* The night view keeps its own colours, whatever the look. */
@@ -644,6 +649,31 @@ body.alerting:not(.alerts-tucked) .wall-night { opacity: 0.4; }
 .alert-up .alert-count[data-count="up"] { font-size: 8rem; }
 .alert-up .alert-next { background: var(--alert-kitchen-tint); color: var(--fg); }
 .alert-kitchen.alert-up .alert-button.main { background: var(--on-kitchen); border-color: var(--on-kitchen); color: var(--alert-kitchen); }
+
+/* PD4: the doorstep. Themi's picture, then what came; no countdown. */
+.alert-parcel { border-color: var(--alert-parcel); text-align: center; gap: 1.5rem; }
+.alert-parcel.alert-here { background: var(--alert-parcel); color: var(--on-parcel); }
+.alert-scene { border-radius: 2.5rem; overflow: hidden; background: var(--scene-bg); }
+.alert-scene svg { display: block; width: 100%; height: auto; }
+.alert-parcel .alert-head { justify-content: center; }
+.alert-parcel .alert-words { align-items: center; }
+.alert-parcel .alert-label { color: var(--alert-parcel); }
+.alert-parcel.alert-here .alert-label, .alert-parcel.alert-here .alert-sub { color: var(--on-parcel); }
+.alert-parcel .alert-title { font-size: 9.5rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.alert-parcel.alert-looking .alert-title { font-size: 7.5rem; }
+.alert-from { text-align: center; font-size: 4rem; font-weight: 700; margin-top: -0.5rem; }
+.alert-parcel .alert-sub { margin-top: 0; }
+.alert-row { display: flex; align-items: center; gap: 1.5rem; padding: 1.25rem 1.75rem; border-radius: 2rem;
+  background: var(--alert-parcel-row); text-align: left; }
+.alert-row-words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; font-size: 2.2rem; }
+.alert-row-words strong { font-size: 2.7rem; }
+.alert-row .alert-button { flex: none; min-height: 6rem; padding: 0 2rem; }
+.alert-parcel.alert-here .alert-button { background: transparent; border-color: var(--on-parcel); color: var(--on-parcel); }
+.alert-parcel.alert-here .alert-button.main { background: var(--on-parcel); border-color: var(--on-parcel); color: var(--alert-parcel); }
+.alert-parcel.alert-looking .alert-button.main { background: var(--alert-parcel); border-color: var(--alert-parcel); color: var(--on-parcel); }
+.alert-second.alert-parcel .alert-scene, .alert-second .alert-from, .alert-second .alert-row,
+.alert-second.alert-parcel .alert-sub { display: none; }
+.alert-second.alert-parcel .alert-title { font-size: 3.5rem; }
 
 /* the second card: a band under the first */
 .alert-second { flex-direction: row; align-items: center; gap: 2rem; padding: 2rem 2.5rem; border-radius: 3rem; }

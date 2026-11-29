@@ -92,6 +92,10 @@ def text_pairs(t: dict[str, str]) -> list[tuple[str, str, str]]:
             ("the kitchen's next line", "--fg", "--alert-kitchen-bg"),
             ("a timer that's up", "--on-kitchen", "--alert-kitchen"),
             ("a timer that's up, its next line", "--fg", "--alert-kitchen-tint"),
+            # PD4: the doorstep alert
+            ("the doorstep card's words", "--on-parcel", "--alert-parcel"),
+            ("the doorstep's Got it", "--alert-parcel", "--on-parcel"),
+            ("the doorstep's label on a card", "--alert-parcel", "--card"),
         ]
     ]
     for p in PEOPLE:

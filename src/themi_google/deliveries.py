@@ -27,7 +27,7 @@ note uses it ("A delivery from Chewy is due today").
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -95,6 +95,8 @@ class Parcel:
     tracking_url: str = ""  # PD1: the link its shipping email gave for the tracking page
     page_hash: str = ""  # PD2: the tracking page's text when it was last read
     page_failures: int = 0  # PD2: looks running that got no page
+    collected_at: datetime | None = None  # PD4: Got it on the wall's doorstep alert
+    missing_at: datetime | None = None  # PD4: Not there; PD5 follows it up
 
     @property
     def carriers(self) -> list[str]:
@@ -210,6 +212,8 @@ def _parcel(r: dict[str, Any]) -> Parcel:
         r["tracking_url"],
         r["page_hash"],
         r["page_failures"],
+        _when(r["collected_at"]),
+        _when(r["missing_at"]),
     )
 
 
@@ -236,6 +240,8 @@ class Deliveries:
     def __init__(self, services: Services) -> None:
         self.services = services
         self.db = services.store.db
+        # PD5: told when someone taps Not there on the doorstep alert (the parcel's id)
+        self.not_there_listeners: list[Callable[[int], Awaitable[None]]] = []
 
     def tz(self) -> ZoneInfo:
         family = self.services.store.get_family()
@@ -443,6 +449,39 @@ class Deliveries:
             "DELETE FROM parcels WHERE (status = 'delivered' AND "
             "COALESCE(delivered_at, updated_at) < ?) OR updated_at < ?",
             (to_utc_iso(now - KEEP_DELIVERED), to_utc_iso(now - KEEP_QUIET)),
+        )
+
+    # ----- PD4: the doorstep ------------------------------------------------------------
+
+    def at_the_door(self, since: datetime, now: datetime) -> list[Parcel]:
+        """Parcels delivered between `since` and `now` that no one has answered yet, oldest
+        first."""
+        found = [
+            p
+            for p in self.parcels()
+            if p.status == "delivered"
+            and p.collected_at is None
+            and p.missing_at is None
+            and p.delivered_at is not None
+            and since <= p.delivered_at <= now
+        ]
+        return sorted(found, key=lambda p: (p.delivered_at, p.id))
+
+    def collected(self, ids: Iterable[int]) -> None:
+        """Got it: these parcels were found (and, after Not there, found after all)."""
+        now = to_utc_iso(clock.now())
+        for parcel_id in ids:
+            self.db.execute(
+                "UPDATE parcels SET collected_at = ?, missing_at = NULL WHERE id = ?",
+                (now, parcel_id),
+            )
+
+    def not_there(self, parcel_id: int) -> None:
+        """Not there: the parcel says delivered but no one found it."""
+        self.db.execute(
+            "UPDATE parcels SET missing_at = ?, collected_at = NULL WHERE id = ? "
+            "AND status = 'delivered'",
+            (to_utc_iso(clock.now()), parcel_id),
         )
 
     # ----- reading ---------------------------------------------------------------------

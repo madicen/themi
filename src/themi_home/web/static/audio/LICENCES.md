@@ -46,3 +46,4 @@ alone: a swept sine with a fast vibrato and a little second harmonic; the notes 
 | trills/go.m4a | Time to go: a full trill twice, then a hop up | CC0 1.0, made for Themi |
 | trills/kitchen.m4a | A kitchen timer is up: three falling trills and a pop | CC0 1.0, made for Themi |
 | trills/got-it.m4a | We're off or Got it tapped: one tiny chirp | CC0 1.0, made for Themi |
+| trills/parcel.m4a | A parcel's at the door (PD4): a rising two-note ta-da | CC0 1.0, made for Themi |

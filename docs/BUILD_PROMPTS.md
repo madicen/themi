@@ -606,7 +606,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PD1 | Parcels: any carrier's number, the stored link, reading last month again | Parcel lookup | [x] 2026-11-28 |
 | PD2 | Parcels: reading the tracking page | Parcel lookup | [x] 2026-11-28 |
 | PD3 | Parcels: when Themi looks, and the monthly budget | Parcel lookup | [x] 2026-11-28 |
-| PD4 | Parcels: the doorstep alert on the wall | Parcel lookup | [ ] |
+| PD4 | Parcels: the doorstep alert on the wall | Parcel lookup | [x] 2026-11-28 |
 | PD5 | Parcels: Not there, Themi's follow-up | Parcel lookup | [ ] |
 | PD6 | Parcels: on the frame | Parcel lookup | [ ] |
 
@@ -28416,7 +28416,7 @@ Notes:
 - Wording to confirm with Michael (with PT6a's): the out-for-delivery sentence.
 
 ### PD4 · Parcels: the doorstep alert on the wall
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: WA7, PT6a
 Read first: the plan's "The doorstep alert"; the mockup (all frames);
 `themi_home/wall_alerts.py`; `themi_home/web/templates/wall/_alerts.html`;
@@ -28440,6 +28440,28 @@ next wall poll with no page lookup (fake pages count calls); one parcel, two par
 card and chirping again; taps on two frames; ranking under leaving and kitchen; the bedtime
 rule; contrast for the new token; no tracking number or contents on the card. Scenario: the
 Heavys parcel from out for delivery (note) to delivered (alert) to Got it.
+
+Notes:
+- Deviation: "missing" is `missing_at` (and Got it `collected_at`) on the parcel, migration
+  0192, not a fifth status: the status stays `delivered`, so triage's statuses, the merge's
+  "delivered never goes back" and every reader stay as they were.
+- One card, key `parcels`, for every parcel at the door; its `sound_key` is the newest
+  parcel's, so a new arrival chirps and a row going (Not there) doesn't. A tap's answer is
+  kept on the parcels, not in `wall_alert_answers`. Buttons carry their own key
+  (`parcel:<id>`) so a row's Not there answers for that parcel; the route accepts a card's
+  `parts`.
+- Shown from delivery to a tap, or until the wall's bedtime; from the last bedtime, so a
+  parcel delivered overnight shows at the wake without a sound, and an unanswered one from
+  yesterday afternoon doesn't come back. Nothing shows while the wall is asleep. Ranked
+  after a running timer (rank 3).
+- The scenes are `chameleon/doorstep.svg` and `chameleon/looking.svg`, the mockup's art,
+  with fixed colours (a lit picture inside the card, light or dark; the porch's colour is a
+  token, `--scene-bg`). The card's blue is `--alert-parcel` in both looks; contrast tested.
+- The trill `parcel.m4a` (a rising two-note ta-da), CC0 in LICENCES.md.
+- "The doorstep alert" (`parcel_alerts`, on) on the wall's settings.
+- `answer_parcel` tells `Deliveries.not_there_listeners` (PD5).
+- Test changed: `test_every_trill_is_made_and_short` lists the sixth trill.
+- Wording to confirm with Michael: the card's words (mockup frames 2 to 4).
 
 ### PD5 · Parcels: Not there, Themi's follow-up
 Status: [ ]

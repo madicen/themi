@@ -40,11 +40,13 @@ from themi_google.deliveries import Parcel
 from themi_home import wall_focus
 from themi_home.cooking_screen import FIRED_SHOWN
 from themi_home.wall_alerts import (
+    LOOKING,
     AlertAnswers,
     WallAlert,
     heard,
     kitchen_alerts,
     leave_alert,
+    parcel_alerts,
     ranked,
 )
 from themi_home.wall_columns import TOGETHER, TOGETHER_TONE, Place, WallColumns, key_of
@@ -265,6 +267,12 @@ class WallSettings(HouseholdSettings):
         True, description="A countdown to out the door when it's time to get ready for a drive."
     )
     kitchen_alerts: bool = Field(True, description="A countdown to the next cook timer.")
+    parcel_alerts: bool = Field(  # PD4
+        True,
+        description=(
+            "Themi at the front door when a parcel is delivered, with Got it and Not there."
+        ),
+    )
     alert_sounds: AlertSounds = Field(
         "On",
         description="Themi's short trills when an alert comes and changes. Half as loud at night.",
@@ -372,8 +380,29 @@ class WallView:
         if cooking is not None and cooking.timers is not None:
             tones = {m.id: self.tone_of(m) for m in self.people()}
             found += kitchen_alerts(cooking.timers.shown(now, FIRED_SHOWN), now, tz, tones)
+        found += self.parcel_alerts(now, tz, settings)
         kept = AlertAnswers(self.services.store.db).apply(found)
         return tuple(heard(a, settings.alert_sounds) for a in ranked(kept))
+
+    def parcel_alerts(self, now: datetime, tz: ZoneInfo, settings: WallSettings) -> list[WallAlert]:
+        """PD4: the doorstep alert. A parcel shows from its delivery until a tap or bedtime;
+        one delivered after bedtime shows at the next wake, without a sound."""
+        deliveries = self.services.maybe(keys.deliveries)
+        if deliveries is None or not settings.parcel_alerts or self.is_night():
+            return []
+        local = now.astimezone(tz)
+        bed = datetime.combine(local.date(), self.bedtime(), tz)
+        since = bed if bed <= now else bed - timedelta(days=1)  # the last bedtime
+        wake = datetime.combine(local.date(), self.morning(), tz)
+        looking = [
+            p
+            for p in deliveries.parcels()
+            if p.missing_at is not None and now - p.missing_at < LOOKING
+        ]
+        told = {m.id: m.name for m in self.people()}
+        return parcel_alerts(
+            deliveries.at_the_door(since, now), looking, now, tz, wake=wake, told=told
+        )
 
     def alert_volume(self) -> float:
         """WA4: the trills at half volume at night."""
