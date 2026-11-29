@@ -394,7 +394,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F65k | Idea: a task can be edited on the wall: its words and its due date | Feedback | [x] 2026-11-27 |
 | F65l | Bug: a shared chore isn't missed until the household's day is over | Feedback | [x] 2026-11-28 |
 | F65m | Idea: the wall holds yesterday's leftovers as a "last chance" until a set hour | Feedback | [x] 2026-11-28 |
-| F66a | Feedback: conversation mode keeps "at some point we need to X" as a task | Feedback | [ ] |
+| F66a | Feedback: conversation mode keeps "at some point we need to X" as a task | Feedback | [x] 2026-11-28 |
 | F66b | Feedback: conversation mode says what it kept and where, never a keep it didn't make | Feedback | [ ] |
 | F66c | Feedback: "what time is it in Colorado?" is worked out, not guessed | Feedback | [ ] |
 | F66d | Feedback: a shared task's parts stay shared; matching skips someone in burnout | Feedback | [ ] |
@@ -19975,7 +19975,7 @@ Notes:
   Michael's Day ends), reload the wall.
 
 ### F66a · Feedback (2026-11-28): conversation mode keeps "at some point we need to X" as a task
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: CM1b, CM1c, F65h, F22d
 Read first: `themi/standard/sidecar.py` (`SYSTEM`, `run`, `SIDECAR_TOOLS`);
 `themi/standard/tasks.py` (`create_task`, `assign_to`, the shared/either choice);
@@ -20024,6 +20024,24 @@ queued before burnout ends; one for the partner tells the partner. The eval case
 
 Data/Setup: update the Pi; `make evals EVAL_ARGS='-k sidecar'` with a real key to check the
 precision hasn't dropped. Mark #291, #294 and #295 reviewed once live with F66b.
+
+Notes:
+- The sidecar's `SYSTEM`: `create_task` is a job said to need doing, with or without a
+  when: "at some point we need to…", "we'll need to… soon ish", "I want someone to… for
+  me". "We"/"us" is `assign_to` "both" (shared, on both lists); "someone … for me" is
+  "someone else". A vague when is no due date. The garage example left the skip list, which
+  is now venting about a feeling, wishes about the world ("I wish the garage would clean
+  itself"), hypotheticals and things already done. "When in doubt, record nothing" stays.
+- Burnout mode needed no code: a shared task is made with `nudge=False` and the burnout
+  pause holds everything else, so nothing new reaches Erin about it.
+- Evals: five cases in `tests/evals/sidecar_cases.json` (three tasks, two nothing). The
+  existing `someday-garage` case ("I should really clean the garage someday" → nothing) is
+  kept as it was: self-reproach with "someday" still reads as no plan. Not run here: they
+  need a real model (`make evals EVAL_ARGS='-k sidecar'`).
+- Tests: `test_bug_291_at_some_point_we_need_to_is_a_shared_task` and
+  `test_bug_294_someone_for_me_is_the_partners_task` (tests/scenarios/test_sidecar.py).
+- **Setup:** update the Pi; run the sidecar evals with a real key. Mark #291, #294, #295
+  reviewed once live with F66b.
 
 ### F66b · Feedback (2026-11-28): conversation mode says what it kept and where, and never claims a keep it didn't make
 Status: [ ]

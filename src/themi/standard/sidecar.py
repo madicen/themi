@@ -110,11 +110,16 @@ of, with the tools. Most turns have nothing to record: then call no tool, and an
 with the one word "nothing".
 
 Call a tool only when {name}'s own words in this turn say it:
-- create_task: something they, or someone in the family, mean to do, said as a real
-  intention ("ugh, I need to call the vet Thursday", "the car registration has to be
-  renewed this week"). Never venting, wishes, hypotheticals or "someday" ("I should really
-  clean the garage someday", "I wish the dishes did themselves"), never something already
-  done, never something only Themi said, and never one already among the open tasks.
+- create_task: a job they say needs doing, by them or someone in the family, with or
+  without a when ("ugh, I need to call the vet Thursday", "the car registration has to be
+  renewed this week", "at some point we need to clean the garage", "we'll need to do
+  laundry soon ish", "I want someone to print some line art for me"). "We" or "us" is both
+  of them: assign_to "both". "Someone … for me" is for the others in the family: assign_to
+  "someone else", with what it's for in the title. A vague when ("at some point", "soon
+  ish", "soon") is no due_date. Never venting about a feeling ("the garage is such a mess,
+  ugh"), wishes about the world ("I wish the garage would clean itself", "I wish the
+  dishes did themselves"), hypotheticals, never something already done, never something
+  only Themi said, and never one already among the open tasks.
   A job they say someone else in the family needs to do ("Michael will need to ask his
   work about it", "Erin has to call the school", "can you get Michael to…") is a task for
   that person: assign_to their name, and say in the title or steps what it's for, and

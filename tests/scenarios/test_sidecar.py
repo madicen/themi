@@ -268,3 +268,47 @@ async def test_bug_278_a_job_for_the_other_person_is_their_task(scenario: Scenar
     assert reactions(scenario) == [REACTION]
     assert len(scenario.inbox("Husband")) > husband_saw  # he's told, as for any handed-on task
     assert "someone else in the family needs to do" in sidecar_requests(scenario)[0].system
+
+
+async def test_bug_291_at_some_point_we_need_to_is_a_shared_task(scenario: Scenario) -> None:
+    """F66a: Erin, in burnout mode and conversation mode: "At some point we need to clean
+    the garage". Nothing was kept; now it's on both lists, with no date, and nothing new
+    comes to her about it while burnout mode is on."""
+    from tests.scenarios.test_burnout import turn_on
+
+    await turn_on(scenario)
+    await chat_on(scenario)
+    erin_saw = len(scenario.inbox("Erin"))
+    garage = {"title": "Clean the garage", **TASK, "assign_to": "both"}
+    await chat(
+        scenario,
+        "At some point we need to clean the garage",
+        "That is quite a job to take on.",
+        ("create_task", garage),
+    )
+    row = scenario.app.db.one("SELECT * FROM tasks WHERE title = 'Clean the garage'")
+    assert row is not None and row["shared"] and row["due_on"] is None
+    assert reactions(scenario) == [REACTION]
+    await scenario.advance(hours=30)
+    assert not any("garage" in t for t in scenario.inbox("Erin")[erin_saw:])
+    system = sidecar_requests(scenario)[0].system
+    assert "at some point we need to clean the garage" in system
+    assert "I should really clean the garage someday" not in system
+
+
+async def test_bug_294_someone_for_me_is_the_partners_task(scenario: Scenario) -> None:
+    """F66a: "I wanted someone to print d30/d32 line art for me to color" is a job for the
+    others in the family, and they're told."""
+    await chat_on(scenario)
+    husband_saw = len(scenario.inbox("Husband"))
+    art = {"title": "Find and print d30/d32 line art for Erin to color", **TASK,
+           "assign_to": "someone else"}  # fmt: skip
+    await chat(
+        scenario,
+        "I wanted someone to print d30/d32 line art for me to color. Various representations",
+        "That sounds like a really nice way to spend some quiet time.",
+        ("create_task", art),
+    )
+    row = scenario.app.db.one("SELECT * FROM tasks WHERE title LIKE 'Find and print%'")
+    assert row is not None and row["assignee"] == scenario.member("Husband").id
+    assert len(scenario.inbox("Husband")) > husband_saw
