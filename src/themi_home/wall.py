@@ -45,6 +45,7 @@ from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
 from themi.modules.web import MenuEntry
+from themi.web import icons
 from themi.storage.db import Database
 from themi_home import wall_focus, wall_talk
 from themi_home.wall_alerts import ANSWERS, SKIP_STOP, answer_alert, answer_parcel
@@ -1596,6 +1597,16 @@ class WallModule(Module):
         ctx.executor(TAP, WallTaps(ctx.services).execute)
         ctx.web(
             routes,
+            MenuEntry(  # F66f, idea #290: the wall, from any browser signed in to the site
+                "/wall",
+                "The wall",
+                "What the frame on the wall shows, in a tab of its own",
+                "Household",
+                90,
+                bar_label="Wall",
+                icon=icons.WALL,
+                new_tab=True,
+            ),
             MenuEntry(
                 "/wall/frames",
                 "Wall frames",

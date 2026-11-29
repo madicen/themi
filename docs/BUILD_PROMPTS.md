@@ -399,7 +399,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F66c | Feedback: "what time is it in Colorado?" is worked out, not guessed | Feedback | [x] 2026-11-28 |
 | F66d | Feedback: a shared task's parts stay shared; matching skips someone in burnout | Feedback | [x] 2026-11-28 |
 | F66e | Feedback: moving a task on the wall shows at once after the view closes | Feedback | [x] 2026-11-28 |
-| F66f | Idea: the website links to the wall | Feedback | [ ] |
+| F66f | Idea: the website links to the wall | Feedback | [x] 2026-11-28 |
 | F66g | Idea: Themi can look up a person in Erin's contacts | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
@@ -20274,7 +20274,7 @@ Notes:
 - **Setup:** update the Pi, reload the wall. Mark #293 reviewed once live.
 
 ### F66f · Idea (2026-11-27): the website links to the wall
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: WL1
 Read first: `themi/web/templates/base.html` (the nav and its items); the `/wall` route and
 who may see it. From Michael's idea #290 (2026-11-27, 9:40 pm): "Add a link to the site to
@@ -20293,6 +20293,22 @@ Tests: the nav has the link when the wall module is on and not when it's off; a 
 the nav if there is one.
 
 Data/Setup: update the Pi. Mark #290 reviewed once live.
+
+Notes:
+- The wall module adds a menu entry: "/wall", "The wall" ("What the frame on the wall
+  shows, in a tab of its own"), Household group, bar label "Wall", icon `icons.WALL` (a
+  frame with columns), for every member. It's on the More page and can be pinned to the
+  bar.
+- `MenuEntry.new_tab` (new): such an entry opens with `target="_blank" rel="noopener"` on
+  the bar (`Menu.bar`'s `new_tab`) and on the More page (the `new_tab(href)` template
+  global). The account menu (top right) also has "The wall" whenever the module is on
+  (the `menu_has(href)` global), so it's one tap from any page without pinning.
+- `/wall` itself is unchanged: it already opened for a signed-in member in any browser.
+- Golden: `tests/golden/tools.json` gains `time_in` (core), from F66c, rewritten here
+  with `THEMI_WRITE_GOLDEN=1`. Nothing else in the goldens moved.
+- Tests: tests/integration/test_wall_site_link.py (2: both members get the link and the
+  page opens; no link without the wall module).
+- **Setup:** update the Pi. Mark #290 reviewed once live.
 
 ### F66g · Idea (2026-11-28): Themi can look up a person in Erin's contacts
 Status: [ ]

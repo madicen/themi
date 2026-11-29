@@ -202,6 +202,8 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
         names,
     )
     kit.templates.env.globals["menu_bar"] = menu.bar
+    kit.templates.env.globals["menu_has"] = lambda href: href in menu.by_href  # F66f
+    kit.templates.env.globals["new_tab"] = menu.new_tab  # F66f
     # F35a: Themi in the third person, as the family chose ("on her own", "she's back").
     kit.templates.env.globals["themi_words"] = lambda: pronouns.pronouns(
         pronouns.chosen(ctx.app.store)
@@ -738,6 +740,11 @@ class Menu:
         self.entries = sorted(entries, key=lambda e: (e.group, e.order))
         self.by_href = {e.href: e for e in entries}
 
+    def new_tab(self, href: str) -> bool:
+        """F66f: a page that opens in a tab of its own (the wall)."""
+        entry = self.by_href.get(href)
+        return entry is not None and entry.new_tab
+
     def main_pages(self) -> list[tuple[str, str, str]]:
         """The bar's own pages (Home, Tasks, Lists for the family): the default bar."""
         return [(e.href, e.label, e.hint) for e in self.entries if e.group == "Main"]
@@ -793,6 +800,7 @@ class Menu:
                     "icon": (entry.icon if entry else "") or icons.OTHER,
                     "current": _is_on(href, path),
                     "dots": False,
+                    "new_tab": self.new_tab(href),
                 }
             )
         on_some = any(item["current"] for item in items)
@@ -803,6 +811,7 @@ class Menu:
                 "icon": icons.MORE,
                 "current": not on_some,
                 "dots": True,
+                "new_tab": False,
             }
         )
         return items
