@@ -398,7 +398,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F66b | Feedback: conversation mode says what it kept and where, never a keep it didn't make | Feedback | [x] 2026-11-28 |
 | F66c | Feedback: "what time is it in Colorado?" is worked out, not guessed | Feedback | [x] 2026-11-28 |
 | F66d | Feedback: a shared task's parts stay shared; matching skips someone in burnout | Feedback | [x] 2026-11-28 |
-| F66e | Feedback: moving a task on the wall shows at once after the view closes | Feedback | [ ] |
+| F66e | Feedback: moving a task on the wall shows at once after the view closes | Feedback | [x] 2026-11-28 |
 | F66f | Idea: the website links to the wall | Feedback | [ ] |
 | F66g | Idea: Themi can look up a person in Erin's contacts | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
@@ -20229,7 +20229,7 @@ Notes:
   (`unsplit_task`) or move them. Mark #292 reviewed once live.
 
 ### F66e · Feedback (2026-11-28): moving a task on the wall shows at once after the view closes
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: F64i, WL5a
 Read first: `themi_home/web/static/wall.js` (`closeView`, the drag to someone else);
 `themi_home/web/templates/wall/home.html` (the `wall-refresh` triggers); the wall's move
@@ -20252,6 +20252,26 @@ Tests: the move route's response carries the trigger; a browser test at 1080 x 1
 task to Erin on Michael's page, closes it, and Erin's column shows it without waiting.
 
 Data/Setup: update the Pi, reload the wall. Mark #293 reviewed once live.
+
+Notes:
+- `wall.refreshed(response)` sets `HX-Trigger: wall-refresh`. The person page's move route
+  now sends it for an edit, an undo, a reorder and a give/delete/skip, and the Together
+  page's sends it for an undo and a reorder too (its edit and the rest already did). A
+  post that changes nothing sends none.
+- `wall.js`: any non-GET htmx request from inside `#wall-view` sets `viewChanged`, and
+  `closeView` then fires `wall-refresh` on the body, so the columns, note and smalls reload
+  even when an answer didn't say so. The listener is on `document`, not `document.body`.
+- Tests: `test_bug_293_a_task_given_away_reloads_the_columns`
+  (tests/integration/test_wall_person_moves.py) and
+  `test_bug_293_closing_a_view_after_a_move_reloads_the_columns`
+  (tests/integration/test_wall_person_drag_browser.py, headless Chrome at 1080 x 1920,
+  `htmx` stood in for as that file's other tests do; it fires the event a move sends rather
+  than dragging).
+- Found, not caused here: `test_held_with_a_mouse_and_dropped_higher_up` and
+  `test_held_with_a_finger_and_dropped_on_someone_or_delete` fail with wall.js as it was
+  before this prompt too. The test page loads wall.js twice (the page's own `defer` script
+  and the one `person_page` appends), so the drag handlers run twice. Left for a follow-up.
+- **Setup:** update the Pi, reload the wall. Mark #293 reviewed once live.
 
 ### F66f · Idea (2026-11-27): the website links to the wall
 Status: [ ]

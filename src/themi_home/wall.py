@@ -365,6 +365,13 @@ class WallTaps:
 # ----- the website ---------------------------------------------------------------------
 
 
+def refreshed(response: Response) -> Response:
+    """F66e, bug #293: a view's answer that changed a task tells the home screen's columns,
+    note and smalls to reload (`wall-refresh`), so closing the view leaves nothing stale."""
+    response.headers["HX-Trigger"] = "wall-refresh"
+    return response
+
+
 def _day(value: str) -> date:
     """A day from a view's address; today's date for nonsense (the view then shows nothing
     it shouldn't, since each looks the day up itself)."""
@@ -546,7 +553,7 @@ def routes(kit: Kit) -> APIRouter:
             outcome = await kit.app.services.autonomy.stage(
                 TAP, by, f"Undo for {task.title} {WHERE}", payload, TAP, requested=True
             )
-            return together_page(request, view, said=outcome.message)
+            return refreshed(together_page(request, view, said=outcome.message))
         if card is None:
             return together_page(request, view)
         task = board.get(task_id)
@@ -557,7 +564,7 @@ def routes(kit: Kit) -> APIRouter:
             at = ids.index(int(before)) if before.isdigit() and int(before) in ids else len(ids)
             ids.insert(at, task_id)
             view.set_family_order(ids)
-            return together_page(request, view)
+            return refreshed(together_page(request, view))
         payload = {"by": by.id, "task": task_id}
         undo: dict[str, str] | None = None
         to = form.get("to", "")
@@ -715,7 +722,9 @@ def routes(kit: Kit) -> APIRouter:
         card = next((name for name, ids in here.items() if task_id in ids), None)
         if op in ("edit", "undo_edit") and task_id in [i for ids in here.values() for i in ids]:
             outcome, undo = await save_edit(view, member, form, task_id)  # F65k
-            return person_view(request, view, member_id, said=outcome.message, undo=undo)
+            return refreshed(
+                person_view(request, view, member_id, said=outcome.message, undo=undo)
+            )
         if op in ("undo_delete", "undo_skip") and task_id:  # its Undo: no longer on the page
             task = board.get(task_id)
             if task is None or task.assignee != member_id:
@@ -726,7 +735,7 @@ def routes(kit: Kit) -> APIRouter:
             outcome = await kit.app.services.autonomy.stage(
                 TAP, member, f"Undo for {task.title} {WHERE}", payload, TAP, requested=True
             )
-            return person_view(request, view, member_id, said=outcome.message)
+            return refreshed(person_view(request, view, member_id, said=outcome.message))
         if card is None:
             return person_view(request, view, member_id)
         task = board.get(task_id)
@@ -736,7 +745,7 @@ def routes(kit: Kit) -> APIRouter:
             at = ids.index(int(before)) if before.isdigit() and int(before) in ids else len(ids)
             ids.insert(at, task_id)
             view.set_order(member, ids)
-            return person_view(request, view, member_id)
+            return refreshed(person_view(request, view, member_id))
         payload = {"by": member_id, "task": task_id}
         undo: dict[str, str] | None = None
         to = form.get("to", "")
@@ -767,7 +776,7 @@ def routes(kit: Kit) -> APIRouter:
         )
         if outcome.action.status != "done":
             undo = None
-        return person_view(request, view, member_id, said=outcome.message, undo=undo)
+        return refreshed(person_view(request, view, member_id, said=outcome.message, undo=undo))
 
     @router.get("/wall/view/event", response_class=HTMLResponse)
     def event_view(

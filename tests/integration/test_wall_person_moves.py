@@ -109,3 +109,20 @@ async def test_someone_elses_task_cant_be_moved_from_this_page(wall: Scenario) -
     await move(wall, op="give", task=str(theirs.id), to="family")
     board = wall.app.services.get(keys.taskboard)
     assert board.get(theirs.id).status == "open" and not board.get(theirs.id).shared
+
+
+async def test_bug_293_a_task_given_away_reloads_the_columns(wall: Scenario) -> None:
+    """F66e: a task moved to someone else on a person's page wasn't on the home screen
+    after the view closed: the answer said nothing about it."""
+    vet = await task(wall, "Erin", "Vet")
+    husband = wall.member("Husband")
+    answer = await post(
+        wall, f"/wall/view/person/{wall.member('Erin').id}/move",
+        op="give", task=str(vet.id), to=str(husband.id),
+    )  # fmt: skip
+    assert answer.headers.get("HX-Trigger") == "wall-refresh"
+    assert "Vet" in column(await screen(wall), f"m{husband.id}")
+    order = await post(
+        wall, f"/wall/view/person/{wall.member('Erin').id}/move", op="move", task="0"
+    )
+    assert "HX-Trigger" not in order.headers  # nothing changed: no reload
