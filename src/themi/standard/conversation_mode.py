@@ -90,7 +90,11 @@ REQUEST = re.compile(
     r"|\bremind me\b|\bdon'?t let me forget\b|\bput (?:it|that|them|this) on\b"
     r"|\b(?:i|we) need (?:to buy|more|some)\b|\bwe(?:'re| are) (?:out of|low on)\b"
     r"|\b(?:put|add) [^.?!]{1,60}\b(?:on|to) (?:the|my|our)\b"
-    r"|\brecipes?\b|\bcookbook\b",  # RC1b: a recipe is looked up, never made up
+    r"|\brecipes?\b|\bcookbook\b"  # RC1b: a recipe is looked up, never made up
+    # F66c, bug #297: the time elsewhere is worked out by time_in, never guessed
+    r"|\bwhat(?:'s| is) the time (?:in|there)\b|\bwhat time is it (?:in|there|over)\b"
+    r"|\bis it (?:late|early|night|morning|evening|daytime) (?:in|there)\b"
+    r"|\btime difference\b|\btime zone\b",
     re.IGNORECASE,
 )
 # A question about the household's own state needs the tools (F20b: the laundry is looked
@@ -222,6 +226,7 @@ who listens well would be. Answer what they say, in plain conversational text.
   "you need to", "you should", "don't forget", "make sure", "right now" and sentences that
   open with a command. Offer a choice only when they ask for ideas.
 - Never mention scores, numbers or percentages about anyone's energy.
+- The time anywhere but home isn't something you know: never work it out.
 - Don't invent facts about the household. What's in the context is all you know about it;
   if they ask for something it doesn't say, say you'll need them to ask you to check.
 - Never make up names, phone numbers, addresses, prices, or where you learned something.

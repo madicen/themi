@@ -396,7 +396,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F65m | Idea: the wall holds yesterday's leftovers as a "last chance" until a set hour | Feedback | [x] 2026-11-28 |
 | F66a | Feedback: conversation mode keeps "at some point we need to X" as a task | Feedback | [x] 2026-11-28 |
 | F66b | Feedback: conversation mode says what it kept and where, never a keep it didn't make | Feedback | [x] 2026-11-28 |
-| F66c | Feedback: "what time is it in Colorado?" is worked out, not guessed | Feedback | [ ] |
+| F66c | Feedback: "what time is it in Colorado?" is worked out, not guessed | Feedback | [x] 2026-11-28 |
 | F66d | Feedback: a shared task's parts stay shared; matching skips someone in burnout | Feedback | [ ] |
 | F66e | Feedback: moving a task on the wall shows at once after the view closes | Feedback | [ ] |
 | F66f | Idea: the website links to the wall | Feedback | [ ] |
@@ -20127,7 +20127,7 @@ Notes:
 - **Setup:** update the Pi. Mark #291, #294, #295 and #296 reviewed once live.
 
 ### F66c · Feedback (2026-11-28): "what time is it in Colorado?" is worked out, not guessed
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: CM1a
 Read first: `themi/standard/conversation_mode.py` (what leaves `_chat` for the agent with
 tools); `themi/core/tools.py` (the core group); `themi/clock.py`. From Erin's bug #297
@@ -20152,6 +20152,26 @@ London across the day line ("Sunday 1:56 am"); an unknown place. The routing: th
 with "What time is it in Colorado?" calls the agent, not `_chat`.
 
 Data/Setup: update the Pi. Mark #297 reviewed once live.
+
+Notes:
+- `themi/core/world_time.py`: `time_in(place)`, a core tool (in `STARTER_TOOLS`), and
+  `find_place`/`time_words`. Places: the 50 states, DC and Puerto Rico (a state on two zones
+  names the other part: "Not everywhere there: the western panhandle is on Central
+  time."), about 130 big cities (US, the Americas, Europe, Africa, Asia, the Pacific), 25
+  countries with one main zone, and IANA zone names. "Denver, CO" finds Denver. It answers
+  "In Colorado it's 6:56 pm, Saturday 28 November (an hour ahead of home)." Unknown: "I
+  don't know which time zone … is in. Say so; never guess."
+- Deviation: about 130 cities, not "a few hundred". The ones the family is likely to ask
+  about are in; more are one line each.
+- Conversation mode: `REQUEST` sends "what's the time in/there", "what time is it
+  in/there/over", "is it late/early/night… in", "time difference", "time zone" to the
+  agent with tools. `CHAT_SYSTEM`: "The time anywhere but home isn't something you know:
+  never work it out."
+- Tests: tests/unit/test_world_time.py (9: Colorado at 5:56 pm Pacific is 6:56 pm, London
+  is already Sunday, Arizona in summer is Pacific time and names the Navajo Nation, Mumbai's
+  half hour, an unknown place, the routing);
+  `test_bug_297_the_time_in_colorado_is_worked_out` (tests/scenarios/test_conversation_mode.py).
+- **Setup:** update the Pi. Mark #297 reviewed once live.
 
 ### F66d · Feedback (2026-11-28): the parts of a shared task stay shared, and matching never picks someone in burnout mode
 Status: [ ]

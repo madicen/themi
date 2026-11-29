@@ -276,3 +276,18 @@ async def test_trauma_list_goes_to_the_tool_agent_in_chat_mode(scenario: Scenari
     assert scenario.primary.requests[0].system != CHAT_SYSTEM  # the tool agent
     found = lists.find(scenario.member("Erin"), "trauma processing notes")
     assert found is not None and [i.name for i in found.items] == ["Showering"]
+
+
+async def test_bug_297_the_time_in_colorado_is_worked_out(scenario: Scenario) -> None:
+    """F66c: in conversation mode, "What time is it in Colorado?" went to the tool-less
+    chat, which said 7:56 pm at 5:56 pm Pacific. It goes to the tools, and time_in says."""
+    from tests.scenarios.test_focus import tool_result
+
+    await chat_on(scenario)
+    scenario.primary.queue_tool_call("time_in", {"place": "Colorado"})
+    scenario.primary.queue_text("It's 10:00 am in Colorado.")
+    assert await scenario.say("Erin", "What time is it in Colorado?") == [
+        "It's 10:00 am in Colorado."
+    ]
+    assert tool_result(scenario).startswith("In Colorado it's 10:00 am")  # 9 am Pacific
+    assert "an hour ahead of home" in tool_result(scenario)
