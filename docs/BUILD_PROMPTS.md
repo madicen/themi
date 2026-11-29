@@ -402,6 +402,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F66f | Idea: the website links to the wall | Feedback | [x] 2026-11-28 |
 | F66g | Idea: Themi can look up a person in Erin's contacts | Feedback | [x] 2026-11-28 |
 | F66h | Follow-up: the time anywhere is found on the map | Feedback | [x] 2026-11-29 |
+| F67a | Feedback: "we need to spray the pestie soon" is a task (checked) | Feedback | [ ] |
+| F67b | Feedback: a late arrival for a long event is kept; the leave line said once | Feedback | [ ] |
+| F67c | Idea: the leave message has the address and a Google Maps link | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -20429,6 +20432,119 @@ Notes:
   a place the map can't find, no travel module). The time_in tool's description and the
   tools golden are unchanged.
 - **Setup:** update the Pi (the image is rebuilt for `tzfpy`). Mark #297 reviewed once live.
+
+### F67a · Feedback (2026-11-29): "we need to spray the pestie soon" is a task (F66a/F66b, checked)
+Status: [ ]
+Depends on: F66a, F66b
+Read first: `themi/standard/sidecar.py` (`SYSTEM`); `themi/standard/conversation_mode.py`
+(`honest`, `KEPT_CLAIM`); `tests/evals/sidecar_cases.json`. From Erin's bug #299
+(2026-11-29, 10:10 am): "but it didn't actually make a note did it?".
+
+What the Pi shows: the Pi was still on 0.9.5, before F66a and F66b. "We need to spray the
+pestie around the house soon" (reply 653, the tool-less `_chat`, groups not recorded) got
+"I'll make a note of that so it's ready for when you want to tackle it." The sidecar kept
+nothing: there's no `sidecar_log` row after id 10 (the sunglasses, 28 Nov). It's the same
+bug as #291, #294 and #295. On the new code, `honest()` already turns that reply into "Mm, I
+hear you." (checked 2026-11-29), and F66a's rule covers "we need to X soon".
+
+Build:
+- No new behaviour. Pin this down: a `sidecar_cases.json` case for "We need to spray the
+  pestie around the house soon" (a `create_task`, assign_to "both", no due date), and a
+  unit case in tests/unit/test_conversation_mode.py: `honest()` on "I'll make a note of that
+  so it's ready for when you want to tackle it." is the plain stand-in.
+- If either fails, widen F66a's `SYSTEM` wording or F66b's `KEPT_CLAIM` ("I'll make a note",
+  "I'll note that", "I'll keep that in mind") until it passes, with the others still green.
+
+Tests: the two cases above; `make evals EVAL_ARGS='-k sidecar'` with the test key.
+
+Data/Setup: update the Pi. Mark #299 reviewed once live, with #291, #294 and #295.
+
+Notes:
+
+### F67b · Feedback (2026-11-29): "I plan on arriving at ~1:30" for an all-day event is kept, and the leave line isn't said twice
+Status: [ ]
+Depends on: F55a, RS4
+Read first: `themi_google/travel.py` (`early_for`, `_save_plan`, `_plan_or_place`, `drive_time`'s
+`arrive` and `plan`, `_leave_line`, the heads-up job); `themi/core/agent.py`
+(`_not_again`, `done_keys`). From Michael's bug #300 (2026-11-29, 10:49 am): "It didn't
+internalize the part where I want to arrive to the event at ~1:30. It's a long event where
+people will freely come and go when they please during the duration."
+
+What the Pi shows: "A Piano Fantasie" is on the calendar Sun 29 Nov, 11 am to 11 pm. At
+10:47 am Michael said "For the appointment I have today, I plan on arriving at ~1:30 and
+will need to get gas on the way" (reply 654). `drive_time` was called with arrive_by
+"13:30" and refused: "Not timed: 1:30 pm is after it starts (11 am). Ask when they want to
+be there." The model then called it again with arrive_by "", which timed the drive to the
+11 am start: "Time to leave now." `travel_plans` kept the gas stop with arrive_early 0, and
+the heads-up at 10:49 went to both of them for 11 am. The reply also said the same thing
+twice: the tool's line word for word, then the model's shorter copy ("…plus gas. Time to
+leave now."). `_not_again` drops a repeat by its leave time, and a "leave now" line has no
+leave time to match.
+
+Build:
+- `early_for`: an arrive_by after the start and before the end is a late arrival, kept as
+  negative minutes early (`arrive = starts_at - early` already works for that), not refused.
+  An arrive_by after the end is still refused, and so is an all-day event as now. The
+  12-hour reading (F55a: "06:30" for a 6:30 pm start) still comes first: "1:30" for an
+  11 am to 11 pm event is 1:30 pm.
+- The plan wins over the "be early for" words (F62b), which `_plan_or_place` now takes the
+  larger of: a late arrival is kept as said. Check that `_early_why`, `_heads_up_words`, the
+  heads-up job, the wall's out-the-door countdown (WA) and the day card's "leave around"
+  read a negative value right: arriving at 1:30 pm means leaving at 1:30 pm minus the drive
+  and the stop.
+- The words: "To be there around 1:30 pm (it runs 11 am to 11 pm), leave around 12:53 pm…".
+  The heads-up for the old time is dropped and a new one is set (F55a's `_save_plan` already
+  does that when the plan changes).
+- `drive_time`'s description: an arrive_by later than the start, for an event people come
+  and go from, is fine to pass, and never drop it to retry.
+- `_not_again`: the "leave now" (and "you'd have needed to leave") case gets a done key too,
+  e.g. the event's title with "leave now", so the model's own copy of the line goes.
+
+Tests: `early_for` for 13:30 on an 11 am to 11 pm event is -150; after the end it's refused;
+"1:30" reads as 1:30 pm. A scenario from reply 654 (the event, the gas stop, a fake map, a
+frozen 10:47 am): one `drive_time` with arrive_by 13:30 says leave around 12:53 pm (with the
+drive and the stop from the fakes), the plan keeps -150, and the heads-up goes out before
+then, not at 10:49. A scenario where the model repeats the "leave now" line: the reply says
+it once.
+
+Data/Setup: update the Pi. Mark #300 reviewed once live.
+
+Notes:
+
+### F67c · Idea (2026-11-29): the "time to leave" message has the address and a Google Maps link
+Status: [ ]
+Depends on: K4, RS4
+Read first: `themi_google/travel.py` (the heads-up job and its words, `_leave_line`,
+`kept_stop`); `themi/channels/outbox.py` (how links are sent in Telegram). From Michael's
+idea #301 (2026-11-29, 10:49 am): "when it is time to leave, send a message with just the
+address so it can be put into google maps, or provide a link that will open the app".
+
+What the Pi shows: the travel heads-up ("A Piano Fantasie at 11 am, about 25 min with
+traffic: leave around 10:35 am.") names the event but not where it is. The address is only
+in the calendar (32449 Marina Ct, Union City, CA 94587), and the gas stop's is in
+`travel_plans` (840 San Antonio Road, Palo Alto).
+
+Build:
+- The heads-up and drive_time's leave line end with a Google Maps directions link:
+  `https://www.google.com/maps/dir/?api=1&destination=<address>&travelmode=driving`, with
+  `waypoints=<stop address>` when a stop is kept (RS4). On a phone that link opens the Maps
+  app with the route ready; it needs no key. Addresses are URL-encoded.
+- Then, as its own short message right after the heads-up, the address alone (one line, no
+  other words), so a long press copies just it. Only when the event has an address (not a
+  video call, not "home").
+- From a saved place (F57b), its address, not its name. Leaving from somewhere else
+  (F46c), the link has `origin=` too.
+- Both go through the outbox; the link isn't a button that asks for anything.
+- A member setting under Travel, "Maps link when it's time to leave" (on by default).
+
+Tests: the link for an address with a comma and a # is encoded right; with a stop it has
+the waypoint; the address alone follows as its own message; nothing for a video call or an
+event without a place; the setting off sends neither. A scenario: the heads-up for an event
+with a gas stop has the link, then the address.
+
+Data/Setup: update the Pi. Mark #301 reviewed once live.
+
+Notes:
 
 ## Conversation mode
 
