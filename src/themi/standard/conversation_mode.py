@@ -149,6 +149,16 @@ KEEP = re.compile(
     r"remind|research|someday|list)\b",
     re.IGNORECASE,
 )
+# F66b, Erin's bugs #291, #295, #296: "I've got that noted.", "Saved.", "Everything is held
+# here for now." Nothing was kept; the sidecar's own line says what was, and where.
+KEPT_CLAIM = re.compile(
+    r"\bnoted\b|\bmade a note\b|\bheld here\b|\bwritten (?:it|that) down\b"
+    r"|\b(?:i've|i have|i)\s+(?:got|saved|kept|jotted|written|logged|stored)\b"
+    r"|\bi'?ll (?:remember|keep track|hold on to|note|make a note|keep (?:it|that))\b"
+    r"|\b(?:everything|it|that|all)(?:'s| is| are)?\s+(?:being\s+)?(?:held|kept|saved)\b"
+    r"|^\W*(?:got it|saved|done|all set|will do)\b",
+    re.IGNORECASE,
+)
 NOT_KEPT_TEXT = "I haven't put that anywhere yet. Want me to?"
 HEARD_TEXT = "Mm, I hear you."
 TITLE_FILLER = frozenset(
@@ -227,8 +237,9 @@ who listens well would be. Answer what they say, in plain conversational text.
 """
 
 MODE_WORDS = {
-    "burnout": "burnout mode: nothing to do, no suggestions and no questions; rest is what "
-    "helps, and everything is held for them",
+    "burnout": "burnout mode: nothing is asked of them, no suggestions and no questions; "
+    "rest is what helps. This chat can't keep anything itself, so never say anything is "
+    "held, kept or noted",
 }
 
 
@@ -273,15 +284,19 @@ def is_request(
 SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
+def _claims(text: str) -> bool:
+    return bool(CLAIMS_DONE.search(text) or KEPT_CLAIM.search(text))
+
+
 def honest(reply: str, message: str = "") -> str:
     """Sentences saying something was done are dropped: nothing was, in this reply. Cut to
     nothing, it says so where `message` looked like something to keep, and otherwise only
     acknowledges (F36a: "Got it." sounded like a yes)."""
-    if not CLAIMS_DONE.search(reply):
+    if not _claims(reply):
         return reply
     lines = []
     for line in reply.split("\n"):
-        kept = [s for s in SENTENCE.split(line) if not CLAIMS_DONE.search(s)]
+        kept = [s for s in SENTENCE.split(line) if not _claims(s)]
         if kept or not line.strip():
             lines.append(" ".join(kept))
     text = "\n".join(lines).strip()
@@ -408,9 +423,12 @@ class ConversationMode:
         reply: str,
         message_id: int | None,
         history: Sequence[LoggedMessage],
+        *,
+        reply_id: int | None = None,
     ) -> None:
-        """The sidecar's pass over a turn that got the chat reply (CM1b)."""
-        self.sidecar.schedule(member, text, reply, message_id, history)
+        """The sidecar's pass over a turn that got the chat reply (CM1b). `reply_id`: the
+        reply's own message, which the pass edits to say what it kept (F66b)."""
+        self.sidecar.schedule(member, text, reply, message_id, history, reply_id=reply_id)
 
     def _open_titles(self, member: Member) -> list[str]:
         """Their open tasks' and routine items' titles (F34a)."""

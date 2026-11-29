@@ -215,3 +215,30 @@ def test_x_list_names_the_one_list_starting_with_x(text: str) -> None:
 def test_x_list_with_two_lists_starting_with_x_stays_chat() -> None:
     assert not is_request("Trauma list. Showering", ["trauma one", "trauma two"])
     assert not is_request("Long day. Showering now", ["trauma processing notes"])
+
+
+@pytest.mark.parametrize(
+    "reply",
+    ["I've got that noted.", "Saved.", "Done.", "Got it, added more aquaphor chapstick.",
+     "That is quite a job to take on. Everything is held here for now.",
+     "I'll remember that.", "Noted!"],
+)  # fmt: skip
+def test_bug_295_a_chat_reply_never_claims_a_keep(reply: str) -> None:
+    """F66b: "I've got that noted." to "we'll need to do laundry", with nothing kept."""
+    said = honest(reply, "we'll need to do laundry at some point soon ish")
+    for word in ("noted", "saved", "held", "remember", "added"):
+        assert word not in said.lower()
+
+
+def test_a_job_to_take_on_keeps_its_kind_words() -> None:
+    reply = "That is quite a job to take on. Everything is held here for now."
+    assert honest(reply, "At some point we need to clean the garage") == (
+        "That is quite a job to take on."
+    )
+
+
+def test_burnout_words_say_nothing_is_held() -> None:
+    from themi.standard.conversation_mode import MODE_WORDS
+
+    assert "everything is held" not in MODE_WORDS["burnout"]
+    assert "never say anything is held" in MODE_WORDS["burnout"]

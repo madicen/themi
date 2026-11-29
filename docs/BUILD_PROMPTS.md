@@ -395,7 +395,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F65l | Bug: a shared chore isn't missed until the household's day is over | Feedback | [x] 2026-11-28 |
 | F65m | Idea: the wall holds yesterday's leftovers as a "last chance" until a set hour | Feedback | [x] 2026-11-28 |
 | F66a | Feedback: conversation mode keeps "at some point we need to X" as a task | Feedback | [x] 2026-11-28 |
-| F66b | Feedback: conversation mode says what it kept and where, never a keep it didn't make | Feedback | [ ] |
+| F66b | Feedback: conversation mode says what it kept and where, never a keep it didn't make | Feedback | [x] 2026-11-28 |
 | F66c | Feedback: "what time is it in Colorado?" is worked out, not guessed | Feedback | [ ] |
 | F66d | Feedback: a shared task's parts stay shared; matching skips someone in burnout | Feedback | [ ] |
 | F66e | Feedback: moving a task on the wall shows at once after the view closes | Feedback | [ ] |
@@ -20044,7 +20044,7 @@ Notes:
   reviewed once live with F66b.
 
 ### F66b · Feedback (2026-11-28): conversation mode says what it kept and where, and never claims a keep it didn't make
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: F66a, CM1b, CM1c
 Read first: `themi/standard/conversation_mode.py` (`CHAT_SYSTEM`, `MODE_WORDS`, `reply`);
 `themi/standard/sidecar.py` (`run`, `REACTION`, `describe`, `mark_missed`);
@@ -20094,6 +20094,37 @@ says "we'll need to do laundry at some point soon ish"; Themi's reply ends "On b
 Do laundry (no date)."
 
 Data/Setup: update the Pi. Mark #291, #294, #295 and #296 reviewed once live.
+
+Notes:
+- `conversation_mode.KEPT_CLAIM`: a chat reply's sentence that claims a keep ("noted",
+  "made a note", "held here", "I've got/saved/kept…", "I'll remember…", "everything is
+  held", or one opening "Got it"/"Saved"/"Done"/"All set"/"Will do") is dropped by
+  `honest`, as `CLAIMS_DONE`'s were. A reply that was only that falls back as before
+  (`NOT_KEPT_TEXT` where the message looked like a keep, else `HEARD_TEXT`).
+- `MODE_WORDS["burnout"]`: "nothing is asked of them… never say anything is held, kept or
+  noted", in place of "everything is held for them".
+- The agent passes the chat reply's Telegram id to `after_reply(reply_id=…)`
+  (`Agent._reply` returns the `OutboxResult` now). After a pass that kept something,
+  `Sidecar._say_where` edits the reply to add a line per item from `Sidecar.where`: "On
+  both lists: Clean the garage (no date).", "For Husband: … (due Thu 22 Oct).", "On your
+  list: …", "On Things to Buy: …", "On <list>: …". A stand-in reply (`NOT_KEPT_TEXT`,
+  `HEARD_TEXT`) is replaced by the lines. If the edit fails, the lines go as a reply of
+  their own. Burnout on/off says itself, as before. The ✍ stays.
+- `/bug` (`mark_missed(member, words)`): after a pass that kept nothing (the sidecar
+  remembers each member's latest pass in memory), it writes a `sidecar_log` row with no
+  items, status `missed`, the `/bug`'s words on its note. After a pass that kept something,
+  it's marked `missed` as before, unless the words ask where it went or are about the
+  wording (`WORDING`: "where", "which list", "tell me", "clear"…). Then it stays `logged`
+  and the words go on its note. Deviation: the prompt said "only when the /bug says it was
+  wrong". Keying on wrong-words broke CM1c's "it made a task out of nothing" test, so the
+  exception is wording-only.
+- Tests: `test_bug_295_a_chat_reply_never_claims_a_keep` (7),
+  `test_a_job_to_take_on_keeps_its_kind_words`, `test_burnout_words_say_nothing_is_held`
+  (tests/unit/test_conversation_mode.py). Scenarios: `test_bug_296_the_reply_says_what_was_kept_and_where`,
+  `test_bug_295_laundry_in_burnout_mode_says_both_lists`,
+  `test_a_bug_after_a_pass_that_kept_nothing_is_a_miss`,
+  `test_a_bug_about_the_wording_leaves_the_item_logged` (tests/scenarios/test_sidecar.py).
+- **Setup:** update the Pi. Mark #291, #294, #295 and #296 reviewed once live.
 
 ### F66c · Feedback (2026-11-28): "what time is it in Colorado?" is worked out, not guessed
 Status: [ ]

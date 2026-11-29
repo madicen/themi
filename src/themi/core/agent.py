@@ -35,7 +35,7 @@ from themi.ai.settings import AITask
 from themi.ai.types import PDF, ChatResponse, ImageBlock, Message, TextBlock
 from themi.channels.events import InboundEvent, Picture
 from themi.channels.family_group import group_replies
-from themi.channels.outbox import Priority
+from themi.channels.outbox import OutboxResult, Priority
 from themi.core import keys, listening, partner, pronouns
 from themi.core.approvals import ASK_TEXT
 from themi.core.capabilities import PICTURES, VOICE_NOTES
@@ -514,13 +514,17 @@ class Agent:
                 else:
                     reply = await self._converse(member, text, event, timer, earlier=earlier)
             self._catch_energy(member, text, energy_mark)
+            sent = None
             if reply:  # empty when a tool's message was the whole answer
                 async with timer.outbox():
-                    await self._reply(member, reply)
+                    sent = await self._reply(member, reply)
         finally:
             timer.finish()
         if chatting and conversation is not None and reply not in FAILURE_TEXTS:
-            conversation.after_reply(member, text, reply, event.message_id, history)  # CM1b
+            conversation.after_reply(  # CM1b; F66b: the reply's id, to say what was kept
+                member, text, reply, event.message_id, history,
+                reply_id=sent.message_id if sent is not None else None,
+            )  # fmt: skip
 
     async def take_in(self, member: Member, text: str, kind: str) -> bool:
         """Something a person said somewhere else (a task added by voice, GT1a), handled as if
@@ -1028,8 +1032,8 @@ class Agent:
         row = self.services.store.db.one("SELECT title FROM tasks WHERE id = ?", (task_id,))
         return row["title"] if row else None
 
-    async def _reply(self, member: Member, text: str) -> None:
-        await self.services.outbox.send(member, text, priority=Priority.REPLY)
+    async def _reply(self, member: Member, text: str) -> OutboxResult:
+        return await self.services.outbox.send(member, text, priority=Priority.REPLY)
 
 
 def _with_picture(

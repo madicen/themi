@@ -309,7 +309,7 @@ class FeedbackChat:
         if (
             kind == "bug" and self.services.maybe(keys.conversation) is not None
         ):  # CM1c: a miss to look at
-            self.services.get(keys.conversation).sidecar.mark_missed(member)
+            self.services.get(keys.conversation).sidecar.mark_missed(member, argument)
         thanks = THANKS[kind].format(id=item_id) + self._kept_words(item_id)
         await self.services.outbox.send(member, thanks, priority=Priority.REPLY)
 
