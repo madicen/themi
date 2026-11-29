@@ -401,6 +401,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F66e | Feedback: moving a task on the wall shows at once after the view closes | Feedback | [x] 2026-11-28 |
 | F66f | Idea: the website links to the wall | Feedback | [x] 2026-11-28 |
 | F66g | Idea: Themi can look up a person in Erin's contacts | Feedback | [x] 2026-11-28 |
+| F66h | Follow-up: the time anywhere is found on the map | Feedback | [x] 2026-11-29 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -20380,6 +20381,54 @@ Notes:
   `.../auth/contacts.readonly` scope to the consent screen. Update the Pi. Erin turns on
   Read my contacts in My settings and links her Google account again on Accounts. Mark #298
   reviewed once live.
+
+### F66h · Follow-up (2026-11-29): the time anywhere is found on the map, not from a city table
+Status: [x] 2026-11-29
+Depends on: F66c, K4 (the map service)
+Read first: `themi/core/world_time.py`; `themi_google/travel.py` (`_place` and the
+`geocodes` cache); `themi/connectors/travel.py` (`TravelClient.geocode`: TomTom with a key,
+else Nominatim). Michael's review of F66c (2026-11-29): a town outside the ~130-city table
+got "I don't know which time zone … is in", and the city list is clogged with places that
+mean nothing to the family.
+
+Build:
+- Remove F66c's `CITIES` table. Keep the states (with their two-zone notes), the short
+  country list and IANA zone names: they answer at once, offline.
+- Anything else is found on the map: the travel module's geocoder (cached in `geocodes`, as
+  an event's place is), then the zone at that point, offline, with `tzfpy` (no other
+  packages, about 5 MB, an abi3 arm64 wheel for the Pi). No web search: a time read off a
+  page is a guess again.
+- A place found on the map says which zone it found ("Found on the map, on Los Angeles
+  time"), so a "Portland" that's the wrong one can be corrected: the model asks which, if
+  it isn't clear.
+- Without the travel module, or when the map finds nothing, it says so, as before; never
+  guesses.
+
+Tests: with the fake map service: Boise and London found on the map and their times; a
+place the map can't find; no travel module; the second ask comes from the cache (no second
+lookup); states and zone names still need no map. The F66c tests that looked a city up in
+the table (Denver, London, Mumbai) now find it on the map.
+
+Data/Setup: update the Pi (a new dependency, `tzfpy`: the image is rebuilt). Mark #297
+reviewed once live.
+
+Notes:
+- `themi/core/world_time.py`: `CITIES` is gone. `find_place` answers from the states, the
+  countries and IANA zone names; `locate(said, find)` then tries the map: `find` is
+  `TravelHeadsUps.place` (new, public, over `_place` and its `geocodes` cache, so a town is
+  looked up once), and `zone_at` reads the zone at the point with `tzfpy`. A place found on
+  the map adds "(Found on the map, on Boise time. If they might mean another Boise, ask
+  which.)"; an `Etc/` zone (open sea) just "(Found on the map.)". Without the travel module,
+  or when the map finds nothing: "I don't know which time zone … is in … They can name the
+  state or country."
+- `tzfpy>=2.1,<3` in pyproject (an abi3 wheel, manylinux2014 aarch64 for the Pi; chosen
+  over `timezonefinder`, which brings numpy, about 90 MB).
+- Tests: tests/unit/test_world_time.py (London, Denver and Mumbai now through `locate` with
+  a stand-in map; the tables need no map; no city table; a town on the map names its
+  zone); tests/scenarios/test_conversation_mode.py (`test_f66h_a_town_is_found_on_the_map_once`,
+  a place the map can't find, no travel module). The time_in tool's description and the
+  tools golden are unchanged.
+- **Setup:** update the Pi (the image is rebuilt for `tzfpy`). Mark #297 reviewed once live.
 
 ## Conversation mode
 

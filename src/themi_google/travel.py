@@ -989,6 +989,11 @@ class TravelHeadsUps:
 
     # ----- places ---------------------------------------------------------------------------
 
+    async def place(self, location: str) -> Place | None:
+        """Where a place is on the map, from `geocodes` when it was found before (F66h: the
+        time somewhere else)."""
+        return await self._place(location)
+
     async def _place(self, location: str) -> Place | None:
         key = name_key(location)
         row = self.db.one("SELECT * FROM geocodes WHERE query_key = ?", (key,))

@@ -1,19 +1,25 @@
 """The time somewhere else (F66c, Erin's bug #297: "What time is it in Colorado?" got
 7:56 pm at 5:56 pm Pacific; Colorado is on Mountain time, an hour ahead).
 
-`time_in` works it out from `themi.clock` and `zoneinfo`, never the model's sums. Places
-are an offline table: the US states and DC (the main zone of a state with two, and it says
-so), a set of big cities, and IANA zone names. A place it doesn't know is said plainly.
+`time_in` works it out from `themi.clock` and `zoneinfo`, never the model's sums. The US
+states and DC (the main zone of a state with two, and it says so), a few countries and IANA
+zone names answer at once, offline. Anything else, a city or a town, is found on the map
+(F66h: the travel module's geocoder, cached in `geocodes`) and its zone read offline from
+that point with `tzfpy`. A place it can't find is said plainly, never guessed.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 from zoneinfo import ZoneInfoNotFoundError, available_timezones
 
+from tzfpy import get_tz
+
 from themi import clock
+from themi.core import keys
 from themi.core.tools import ToolContext, tool
 from themi.localtime import to_local
 
@@ -77,74 +83,6 @@ STATES: dict[str, tuple[str, str]] = {
     "puerto rico": ("America/Puerto_Rico", ""),
 }
 
-CITIES: dict[str, str] = {
-    # US
-    "new york city": "America/New_York", "nyc": "America/New_York",
-    "boston": "America/New_York", "philadelphia": "America/New_York",
-    "miami": "America/New_York", "atlanta": "America/New_York",
-    "orlando": "America/New_York", "pittsburgh": "America/New_York",
-    "charlotte": "America/New_York", "baltimore": "America/New_York",
-    "detroit": "America/Detroit", "cleveland": "America/New_York",
-    "columbus": "America/New_York", "indianapolis": "America/Indiana/Indianapolis",
-    "chicago": "America/Chicago", "houston": "America/Chicago",
-    "dallas": "America/Chicago", "austin": "America/Chicago",
-    "san antonio": "America/Chicago", "new orleans": "America/Chicago",
-    "nashville": "America/Chicago", "memphis": "America/Chicago",
-    "minneapolis": "America/Chicago", "st. louis": "America/Chicago",
-    "st louis": "America/Chicago", "kansas city": "America/Chicago",
-    "milwaukee": "America/Chicago", "omaha": "America/Chicago",
-    "denver": "America/Denver", "boulder": "America/Denver",
-    "colorado springs": "America/Denver", "salt lake city": "America/Denver",
-    "albuquerque": "America/Denver", "el paso": "America/Denver",
-    "boise": "America/Boise", "phoenix": "America/Phoenix",
-    "tucson": "America/Phoenix", "las vegas": "America/Los_Angeles",
-    "los angeles": "America/Los_Angeles", "la": "America/Los_Angeles",
-    "san francisco": "America/Los_Angeles", "san diego": "America/Los_Angeles",
-    "san jose": "America/Los_Angeles", "palo alto": "America/Los_Angeles",
-    "sacramento": "America/Los_Angeles", "seattle": "America/Los_Angeles",
-    "portland": "America/Los_Angeles", "anchorage": "America/Anchorage",
-    "honolulu": "Pacific/Honolulu",
-    # The Americas
-    "toronto": "America/Toronto", "montreal": "America/Toronto",
-    "ottawa": "America/Toronto", "vancouver": "America/Vancouver",
-    "calgary": "America/Edmonton", "edmonton": "America/Edmonton",
-    "winnipeg": "America/Winnipeg", "halifax": "America/Halifax",
-    "mexico city": "America/Mexico_City", "cancun": "America/Cancun",
-    "bogota": "America/Bogota", "lima": "America/Lima",
-    "santiago": "America/Santiago", "buenos aires": "America/Argentina/Buenos_Aires",
-    "sao paulo": "America/Sao_Paulo", "rio de janeiro": "America/Sao_Paulo",
-    # Europe and Africa
-    "london": "Europe/London", "edinburgh": "Europe/London",
-    "dublin": "Europe/Dublin", "lisbon": "Europe/Lisbon",
-    "paris": "Europe/Paris", "madrid": "Europe/Madrid",
-    "barcelona": "Europe/Madrid", "rome": "Europe/Rome",
-    "milan": "Europe/Rome", "berlin": "Europe/Berlin",
-    "munich": "Europe/Berlin", "amsterdam": "Europe/Amsterdam",
-    "brussels": "Europe/Brussels", "zurich": "Europe/Zurich",
-    "vienna": "Europe/Vienna", "prague": "Europe/Prague",
-    "copenhagen": "Europe/Copenhagen", "stockholm": "Europe/Stockholm",
-    "oslo": "Europe/Oslo", "helsinki": "Europe/Helsinki",
-    "warsaw": "Europe/Warsaw", "athens": "Europe/Athens",
-    "istanbul": "Europe/Istanbul", "kyiv": "Europe/Kyiv",
-    "moscow": "Europe/Moscow", "cairo": "Africa/Cairo",
-    "johannesburg": "Africa/Johannesburg", "cape town": "Africa/Johannesburg",
-    "lagos": "Africa/Lagos", "nairobi": "Africa/Nairobi",
-    # Asia and the Pacific
-    "dubai": "Asia/Dubai", "tel aviv": "Asia/Jerusalem",
-    "jerusalem": "Asia/Jerusalem", "mumbai": "Asia/Kolkata",
-    "delhi": "Asia/Kolkata", "new delhi": "Asia/Kolkata",
-    "bangalore": "Asia/Kolkata", "bengaluru": "Asia/Kolkata",
-    "bangkok": "Asia/Bangkok", "singapore": "Asia/Singapore",
-    "kuala lumpur": "Asia/Kuala_Lumpur", "jakarta": "Asia/Jakarta",
-    "manila": "Asia/Manila", "hong kong": "Asia/Hong_Kong",
-    "shanghai": "Asia/Shanghai", "beijing": "Asia/Shanghai",
-    "taipei": "Asia/Taipei", "seoul": "Asia/Seoul",
-    "tokyo": "Asia/Tokyo", "osaka": "Asia/Tokyo",
-    "sydney": "Australia/Sydney", "melbourne": "Australia/Melbourne",
-    "brisbane": "Australia/Brisbane", "perth": "Australia/Perth",
-    "auckland": "Pacific/Auckland",
-}  # fmt: skip
-
 COUNTRIES: dict[str, str] = {
     "england": "Europe/London", "uk": "Europe/London", "united kingdom": "Europe/London",
     "scotland": "Europe/London", "ireland": "Europe/Dublin", "france": "Europe/Paris",
@@ -166,10 +104,22 @@ class Place:
     name: str
     zone: str
     other_part: str = ""  # a state on two zones: the part that isn't
+    on_map: bool = False  # F66h: found on the map, not in the tables
+
+
+class Point(Protocol):
+    @property
+    def lat(self) -> float: ...
+    @property
+    def lon(self) -> float: ...
+
+
+# F66h: where a place is on the map (the travel module's cached geocoder), or None
+Finder = Callable[[str], Awaitable[Point | None]]
 
 
 def find_place(said: str) -> Place | None:
-    """The place `said` names, or None. "Colorado", "denver", "America/Denver"."""
+    """The place `said` names from the tables, or None. "Colorado", "japan", "America/Denver"."""
     name = said.strip().rstrip("?.!").strip()
     key = " ".join(_CLEAN.sub("", name.lower()).split())
     key = key.removesuffix(" state") if key != "washington state" else key
@@ -178,15 +128,38 @@ def find_place(said: str) -> Place | None:
     if key in STATES:
         zone, other = STATES[key]
         return Place(name, zone, other)
-    if key in CITIES:
-        return Place(name, CITIES[key])
     if key in COUNTRIES:
         return Place(name, COUNTRIES[key])
-    city = key.split(",")[0].strip()
-    if city in CITIES:
-        return Place(name, CITIES[city])
     zone = _ZONES.get(key.replace(" ", "_"))
     return Place(name, zone) if zone else None
+
+
+def zone_at(lat: float, lon: float) -> str | None:
+    """The IANA zone at a point, offline (`tzfpy`), or None."""
+    return get_tz(lon, lat) or None
+
+
+async def locate(said: str, find: Finder | None) -> Place | None:
+    """The tables first; else the map, then the zone at the point it found (F66h)."""
+    place = find_place(said)
+    if place is not None or find is None:
+        return place
+    name = said.strip().rstrip("?.!").strip()
+    if not name:
+        return None
+    point = await find(name)
+    zone = zone_at(point.lat, point.lon) if point is not None else None
+    return Place(name, zone, on_map=True) if zone else None
+
+
+def map_note(place: Place) -> str:
+    """What a place found on the map adds, so the wrong "Portland" can be corrected."""
+    if place.zone.startswith("Etc/"):
+        return " (Found on the map.)"
+    where = place.zone.rsplit("/", 1)[-1].replace("_", " ")
+    return (
+        f" (Found on the map, on {where} time. If they might mean another {place.name}, ask which.)"
+    )
 
 
 def time_words(place: Place, home_zone: str) -> str:
@@ -225,11 +198,13 @@ def _gap(minutes: int) -> str:
     {"place": {"type": "string", "description": "The place as they said it, e.g. 'Colorado'."}},
 )
 async def time_in(ctx: ToolContext, args: dict[str, Any]) -> str:
-    place = find_place(str(args.get("place") or ""))
+    travel = ctx.services.maybe(keys.travel)
+    place = await locate(str(args.get("place") or ""), travel.place if travel else None)
     if place is None:
         return (
             f"I don't know which time zone {args.get('place') or 'that'} is in. Say so; never "
-            "guess a time. They can name a nearby big city or the state."
+            "guess a time. They can name the state or country."
         )
     family = ctx.services.store.get_family()
-    return time_words(place, family.timezone if family else "UTC")
+    words = time_words(place, family.timezone if family else "UTC")
+    return words + map_note(place) if place.on_map else words
