@@ -166,6 +166,28 @@ async def test_two_trips_the_sooner_leave_by_first(
     assert [(a.state, a.label) for a in shown] == [("behind", "Dentist at 3:00")]
 
 
+async def test_rs1_the_leg_from_a_stop_gets_no_card(
+    leaving: Scenario, fake_gcal: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    """RS1: the leg that starts at a stop on the way isn't for anyone at home: no card for
+    it, while its heads-up still goes to the phone."""
+    share(leaving)
+    fake_travel.place("Shell, 400 Oak St", 37.705, -122.405)
+    fake_travel.leg(HOME, "Shell, 400 Oak St", 4)
+    fake_travel.leg("Shell, 400 Oak St", "Smile Dental", 33)
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    fake_gcal.add_event(ERIN, local(14, 12), local(14, 27), summary="Get gas",
+                        location="Shell, 400 Oak St")  # fmt: skip
+    await at(leaving, 13, 58)
+    assert cards(leaving) == [("ready", "Get gas at 2:12", "10:00")]
+    await at(leaving, 14, 12)
+    rows = leaving.app.db.query("SELECT title FROM travel_headsups ORDER BY rowid")
+    assert [r["title"] for r in rows] == ["Get gas", "Dentist"]  # its heads-up went
+    assert cards(leaving) == []  # they're at the pump: nobody home needs a countdown
+    await at(leaving, 14, 28)
+    assert cards(leaving) == []
+
+
 # ----- WA2: the card on the wall ---------------------------------------------------------
 
 

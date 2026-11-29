@@ -87,6 +87,7 @@ class Origin:
 
     place: Place
     label: str = ""  # "Drop off kid at in-laws (790 La Para Ave)"; "" for home
+    stop_start: datetime | None = None  # RS1: when the event before (a stop on the way) starts
 
     @property
     def words(self) -> str:
@@ -245,11 +246,7 @@ class TravelHeadsUps:
             return False
         if self._sent(member, entry):
             return False
-        ready = timedelta(
-            minutes=self.services.store.preferences(
-                member.id, TravelPreferences
-            ).getting_ready_minutes
-        )
+        ready = self._getting_ready(member)
         address = self.address_for(member, entry.location)
         place = await self._place(address) if address else None
         if place is None or distance_km(home, place) < AT_HOME_KM:
@@ -268,12 +265,29 @@ class TravelHeadsUps:
             log.info("No route to an event for member %s (%s); estimating", member.id, exc)
             route = estimate(start.place, place)
         leave_by = arrive - timedelta(minutes=route.minutes)
+        ready = self._ready_for(member, start, leave_by)
         if now < leave_by - ready - SLACK:
             return False
         await self._send(
             member, entry, route.minutes, route.traffic, leave_by, now, start, lost, arrive
         )
         return True
+
+    def _getting_ready(self, member: Member) -> timedelta:
+        return timedelta(
+            minutes=self.services.store.preferences(
+                member.id, TravelPreferences
+            ).getting_ready_minutes
+        )
+
+    def _ready_for(self, member: Member, start: Origin | None, leave_by: datetime) -> timedelta:
+        """How long before leave-by the heads-up comes. RS1: for a drive from a stop on the way
+        (the event before), never before that stop starts: they got ready before leaving home,
+        and a heads-up while they're still driving to the stop is of no use."""
+        ready = self._getting_ready(member)
+        if start is None or start.stop_start is None:
+            return ready
+        return max(min(ready, leave_by - start.stop_start), timedelta(0))
 
     async def _planned_start(
         self, member: Member, entry: Entry, home: Place
@@ -324,17 +338,14 @@ class TravelHeadsUps:
         tz = self._tz()
         how = "with traffic" if traffic else "(a rough guess, without traffic)"
         there = " there" if start is not None and start.label else ""
-        ready = timedelta(
-            minutes=self.services.store.preferences(
-                member.id, TravelPreferences
-            ).getting_ready_minutes
-        )
+        ready = self._ready_for(member, start, leave_by)
+        away = start is not None and start.stop_start is not None
         when = (
             f"leave{there} around {_clock(leave_by.astimezone(tz))}"
             if leave_by > now
             else "time to head out"
         )
-        if leave_by > now and now > leave_by - ready:
+        if leave_by > now and now > leave_by - ready and not away:
             # F38b: first seen after getting ready should have started (Themi restarted, the
             # event just added): it still goes at once, and says so.
             when += ", so start getting ready now"
@@ -354,7 +365,8 @@ class TravelHeadsUps:
         )
         self.db.execute(
             "INSERT INTO travel_headsups (member_id, event_id, starts_at, sent_at, leave_by, "
-            "ready_from, drive_minutes, traffic, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "ready_from, drive_minutes, traffic, title, away) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 member.id,
                 self._event_key(entry),
@@ -365,6 +377,7 @@ class TravelHeadsUps:
                 minutes,
                 int(traffic),
                 entry.title,
+                int(away),
             ),
         )  # fmt: skip  (WA1: the wall's countdown reads these)
         await self.services.outbox.send(
@@ -388,7 +401,7 @@ class TravelHeadsUps:
             return []
         rows = self.db.query(
             "SELECT * FROM travel_headsups WHERE leave_by IS NOT NULL AND starts_at > ? "
-            "ORDER BY leave_by, member_id",
+            "AND away = 0 ORDER BY leave_by, member_id",
             (to_utc_iso(now),),
         )
         found: dict[tuple[str, str], Leaving] = {}
@@ -790,7 +803,7 @@ class TravelHeadsUps:
             place = await self._place(address) if address else None
             if place is None or distance_km(home[1], place) < AT_HOME_KM:
                 continue
-            return Origin(place, f"{before.title} ({_short(address or '')})")
+            return Origin(place, f"{before.title} ({_short(address or '')})", before.starts_at)
         return None
 
     async def stop_before(self, member: Member, words: str, address: str, said: str) -> Stop | str:

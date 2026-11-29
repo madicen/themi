@@ -609,7 +609,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PD4 | Parcels: the doorstep alert on the wall | Parcel lookup | [x] 2026-11-28 |
 | PD5 | Parcels: Not there, Themi's follow-up | Parcel lookup | [x] 2026-11-28 |
 | PD6 | Parcels: on the frame | Parcel lookup | [ ] |
-| RS1 | Route stops: getting ready once, before the first leg | Route stops | [ ] |
+| RS1 | Route stops: getting ready once, before the first leg | Route stops | [x] 2026-11-28 |
 | RS2 | Route stops: TomTom along the route | Route stops | [ ] |
 | RS3 | Route stops: stop kinds, choosing a station, keeping it | Route stops | [ ] |
 | RS4 | Route stops: timing through the stop | Route stops | [ ] |
@@ -28544,20 +28544,33 @@ Rules every RS prompt keeps:
 - The default run makes no network calls; `tests/fakes/travel.py` answers every TomTom call.
 
 ### RS1 · Route stops: getting ready once, before the first leg
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: K4, F41d, WA1
 Read first: the plan's "What it does today" and "Rules it keeps"; `travel.py` (`_consider`,
 `_before`, `_planned_start`, `_send`); `tests/scenarios/test_travel.py`'s F41d block.
 - A leg whose drive starts at an earlier stop event (`_before`, not home or a said place)
-  takes no getting-ready time: its heads-up comes when that stop starts (its leave-by minus
-  the drive, at the latest), says "leave there around", never "start getting ready", and its
-  `ready_from` is the stop's start.
+  takes no getting-ready time: its heads-up never comes before that stop starts (at the
+  usual time if that's later), says "leave there around", never "start getting ready".
 - That leg gets no wall card: the person it's for isn't home (open question 6). Its
   `travel_headsups` row says it's away from home; `leavings()` skips it.
 Tests: starts with a failing scenario, the gas-station run from the plan: Get gas 2:12-2:27
 before a 3 pm dentist; at 2:12 no dentist card on the wall, and the dentist heads-up says
 "leave there around 2:27" with no getting ready. `test_back_to_back...` keeps its 12:36
 heads-up (the in-laws stop starts at 12:36). The first leg's card is unchanged.
+
+Notes:
+- `Origin.stop_start` (set by `_before`) and `_ready_for`: a leg from the event before gets
+  the usual getting-ready lead, cut so it never comes before that event starts. The first
+  plan (always at the stop's start) failed `test_across_a_day...`: with hour-long events
+  back to back it came 45 minutes early. No "start getting ready now" on such a leg.
+- Migration 0194 adds `travel_headsups.away`; `leavings()` skips those rows, so the wall
+  shows no card for the leg from a stop. Its heads-up still goes.
+- Not changed: chat's `drive_time` still says "start getting ready around" for every leave
+  time (Michael, 2026-11-11), also from the event before. RS4 touches that path; revisit
+  there if it reads wrong for a stop.
+- Tests: `test_rs1_the_leg_from_a_stop_takes_no_getting_ready` (scenario, 30 min getting
+  ready), `test_rs1_the_leg_from_a_stop_gets_no_card` (wall). `make test-changed` ran all
+  5602 (the migration), green; `make lint` green.
 
 ### RS2 · Route stops: TomTom along the route
 Status: [ ]
