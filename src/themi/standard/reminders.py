@@ -372,6 +372,11 @@ async def add_reminder(ctx: ToolContext, args: dict[str, Any]) -> str:
     when = f"{moment:%a %d %b}, {clock_words(moment)}"
     if moment <= clock.now():
         raise ToolFailed(f"Not set: {when} has passed. Ask when they'd like it instead.")
+    contacts = ctx.services.maybe(keys.contacts)
+    if contacts is not None:  # F66g: "remind me to text Julie" names her number
+        number = await contacts.number_for(ctx.member, text)
+        if number and number not in text:
+            text = f"{text} ({number})"
     travel = ctx.services.maybe(keys.travel)
     if travel is not None and not args.get("also") and LEAVING.search(text):
         heads_up = await travel.heads_up_at(ctx.member, text, day)

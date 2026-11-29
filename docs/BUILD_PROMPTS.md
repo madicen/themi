@@ -400,7 +400,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F66d | Feedback: a shared task's parts stay shared; matching skips someone in burnout | Feedback | [x] 2026-11-28 |
 | F66e | Feedback: moving a task on the wall shows at once after the view closes | Feedback | [x] 2026-11-28 |
 | F66f | Idea: the website links to the wall | Feedback | [x] 2026-11-28 |
-| F66g | Idea: Themi can look up a person in Erin's contacts | Feedback | [ ] |
+| F66g | Idea: Themi can look up a person in Erin's contacts | Feedback | [x] 2026-11-28 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -20311,7 +20311,7 @@ Notes:
 - **Setup:** update the Pi. Mark #290 reviewed once live.
 
 ### F66g · Idea (2026-11-28): Themi can look up a person in Erin's contacts
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: the Google connector's accounts and scopes
 Read first: `themi_google/` (the OAuth scopes, how a new scope is asked for on the Modules
 page); `themi/core/tools.py` (groups). From Erin's idea #298 (2026-11-28, 5:59 pm): "Themi
@@ -20338,6 +20338,40 @@ told how to turn it on; the reminder line with the number.
 Data/Setup: **Decision for Michael:** whether Erin's contacts should be read at all. Then the
 Google Cloud project needs the People API on and the consent screen's scope added, and Erin
 reconnects her Google account. Mark #298 reviewed once live.
+
+Notes:
+- `themi_google/contacts.py`: `ContactsModule` ("Contacts", Services group, loaded with
+  Google), `ContactsPreferences.read_contacts` (off by default, "Read my contacts", in My
+  settings under Contacts, `settings/contacts.html`), the `Contacts` service
+  (`keys.contacts`) and `look_up_contact(name)` in a new `contacts` tool group (words:
+  contacts, phone number, email address, birthday, "text/call X").
+- Each member's own choice: `ScopeNeed.only_for` (new, by member id) makes contacts a
+  need of only the members who turned it on. `GoogleAccounts.needs/link_scopes(member_id)`
+  and `link_url` ask for `contacts.readonly` only for them, and `missing(account)` shows
+  "Link again for your contacts" on Accounts only on their accounts. Everyone else's link
+  asks exactly what it did before.
+- `connectors/gpeople`: `PeopleClient.search` (`people:searchContacts`, names, phones,
+  emails, birthdays; the empty warm-up search Google asks for comes first; 401 refreshes
+  once). `GoogleConfig.people_url` / `GOOGLE_PEOPLE_URL`.
+- Only the asking member's own account is searched, never a partner's. Results go back
+  inside a `<data source="contacts">` block. Nothing is logged but the error class, and
+  nothing is written.
+- `add_reminder`: a reminder to text, call, ring, message or email someone gets their
+  number added ("Text Dr. Patel (+1 650 555 0123)") when exactly one contact with a phone
+  matches, for a member who turned contacts on.
+- Fakes: `tests/fakes/people_api.py` (`fake_people`), wired into `connector_options` and
+  the scenario harness.
+- Golden: `tests/golden/tools.json` gains `look_up_contact` (contacts), and `more_tools`'
+  spec changes because its description lists the groups.
+- Tests: tests/scenarios/test_contacts.py (7: one match, two and none, a member who hasn't
+  turned it on (and isn't searched), only the chooser asked for the scope, linked before
+  turning on says link again, the reminder's number, the switch in My settings).
+- **Decision for Michael:** whether Erin's contacts should be read at all (nothing happens
+  until Erin turns it on herself).
+- **Setup:** in the Google Cloud project, turn on the People API and add the
+  `.../auth/contacts.readonly` scope to the consent screen. Update the Pi. Erin turns on
+  Read my contacts in My settings and links her Google account again on Accounts. Mark #298
+  reviewed once live.
 
 ## Conversation mode
 

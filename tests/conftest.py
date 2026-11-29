@@ -19,6 +19,7 @@ pytest_plugins = [
     "tests.fakes.gmail_api",
     "tests.fakes.gcal_api",
     "tests.fakes.gtasks_api",
+    "tests.fakes.people_api",
     "tests.fakes.cozyla",
     "tests.fakes.home_connect",
     "tests.fakes.spotify",

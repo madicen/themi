@@ -247,6 +247,10 @@
     "group": "spending",
     "spec": "4e9c6309e4c6"
   },
+  "look_up_contact": {
+    "group": "contacts",
+    "spec": "c4b80e142dd7"
+  },
   "look_up_guide": {
     "group": "core",
     "spec": "7e337da5fd34"
@@ -265,7 +269,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "705c94010d5a"
+    "spec": "42c19d43c70b"
   },
   "move_expense": {
     "group": "spending",

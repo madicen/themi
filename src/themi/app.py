@@ -87,6 +87,7 @@ from themi.updates import ServerControl
 from themi_cozyla.connector import CozylaClient
 from themi_cozyla.cozyla_modules import CozylaChoresModule, CozylaTodosModule
 from themi_google.connector_modules import EmailAuditModule, GoogleTasksModule, TravelModule
+from themi_google.contacts import ContactsModule
 from themi_google.connectors.google import GoogleConfig
 from themi_google.google_modules import (
     CalendarBusyModule,
@@ -285,6 +286,7 @@ def family_modules(
         CommandsModule(),
         FeedbackModule(),
         *([GoogleTasksModule(google.tasks_url)] if google else []),
+        *([ContactsModule(google.people_url)] if google else []),  # F66g
         *([OurGroceriesModule(grocery_list)] if grocery_list else []),
         *([KeepModule(keep)] if keep else []),
         *([CozylaTodosModule(cozyla)] if cozyla and cozyla.config.todo_list else []),

@@ -1,0 +1,6 @@
+{# F66g: the contacts module's section of the settings form: each member's own choice. #}
+{% from "_row.html" import row %}
+  {% if prefs.contacts %}{% call(part) row("Contacts", meta=("Themi may look up my contacts" if prefs.contacts.read_contacts else "Not read"), id="contacts") %}{% if part == "body" %}
+    <label class="check"><input type="checkbox" name="read_contacts" {% if prefs.contacts.read_contacts %}checked{% endif %}> Read my contacts</label>
+    <p class="muted">Lets Themi look up a phone number, email or birthday in your own Google contacts, only when you ask. Then link your Google account again on <a href="/accounts">Accounts</a>. Nothing is ever changed in them, and nobody else's are read.</p>
+  {% endif %}{% endcall %}{% endif %}

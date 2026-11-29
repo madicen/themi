@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     from themi_google.email_audit import EmailAudit
     from themi_google.events import Events
     from themi_google.expected import ExpectedEmails
+    from themi_google.contacts import Contacts
     from themi_google.google_tasks import GoogleTasksInbox
     from themi_google.noise_digest import NoiseDigest
     from themi_google.senders import SenderSuggestions
@@ -167,5 +168,6 @@ oven: Key[OvenControl] = Key("OvenControl")  # OV3
 reactions: Key[Reactions] = Key("Reactions")
 journal: Key[Journal] = Key("Journal")
 google_tasks: Key[GoogleTasksInbox] = Key("GoogleTasksInbox")
+contacts: Key[Contacts] = Key("Contacts")  # F66g
 routines: Key[Routines] = Key("Routines")
 liaison: Key[Liaison] = Key("Liaison")
