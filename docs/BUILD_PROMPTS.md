@@ -613,7 +613,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | RS2 | Route stops: TomTom along the route | Route stops | [x] 2026-11-28 |
 | RS3 | Route stops: stop kinds, choosing a station, keeping it | Route stops | [x] 2026-11-28 |
 | RS4 | Route stops: timing through the stop | Route stops | [x] 2026-11-28 |
-| RS5 | Route stops: asking in chat | Route stops | [ ] |
+| RS5 | Route stops: asking in chat | Route stops | [x] 2026-11-28 |
 | RS6 | Route stops: the wall card | Route stops | [ ] |
 | RS7 | Route stops: on a real trip | Route stops | [ ] |
 
@@ -28664,7 +28664,7 @@ Notes:
   `drive_minutes` stays the drive alone. `Leaving` carries both for RS6.
 
 ### RS5 · Route stops: asking in chat
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: RS4
 Read first: the plan's "What the family sees" (In chat); open questions 1 and 5;
 `drive_time` and `add_calendar_event`'s `before`; F41c (Themi says leave lines itself).
@@ -28679,6 +28679,22 @@ Read first: the plan's "What the family sees" (In chat); open questions 1 and 5;
   plan's asks (extra minutes, or a station they know); never a made-up station.
 Tests: scenarios: "we need to get gas on the way", "use the Costco instead", "skip the gas",
 "what are my options?", "we're heading to Grandma's, need gas", nothing found, no key.
+
+Notes:
+- `TravelHeadsUps.plan_stop(owner, entry, words, options=)`: "none" (and "skip", "no
+  stop") takes it off; a kind ("gas") searches the route's points and `choose_stations`;
+  a name ("Costco") is the station of that name along the way (search widened to 20 min),
+  else that place on the map (`address_for`, `_place`), said without a detour figure.
+  Themi's line goes before `drive_time`'s own leave line, word for word: "Gas at the Shell,
+  400 Oak St on the way: adds about 12 min (2 min out of the way, 10 at the pump). Dentist
+  at 3 pm: about 37 min with traffic plus gas at the Shell on Oak St. Leave around ..."
+- `drive_time` gains `stop` and `options`. Options return the stations inside a
+  `<data source="stations along the way">` block and keep none.
+- `add_calendar_event` gains `stop` (a trip with no event: kept under the new event's title
+  until it has an id, as `keep_arrival`; `kept_stop` looks there too), and refuses a `before`
+  stop with no place ("gas station"), sending the model to `drive_time` stop.
+- Nothing found, no key, a failed search: ToolFailed naming what to ask; never a station.
+- Tests: the RS5 block of `tests/scenarios/test_route_stops.py`.
 
 ### RS6 · Route stops: the wall card
 Status: [ ]

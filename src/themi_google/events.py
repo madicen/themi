@@ -59,6 +59,7 @@ from themi.core.wording import (  # CR10b1: the matching helpers live there
 )
 from themi.localtime import to_utc_iso
 from themi.standard.places import Places, day_label, span_words
+from themi_google.route_stops import is_generic
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
 from themi_google.connectors.gcal.busy import TASK_BLOCK
 from themi_google.connectors.google import CALENDAR_SCOPE
@@ -1184,7 +1185,10 @@ def _not_for_tasks(ctx: ToolContext) -> None:
     "(the year, the start time), and details keeps a ticket's booking or confirmation "
     "number as written. A stop on the way to another event with no time said ('drop the "
     "kid at my in-laws before the appointment'): before has that event's words and start "
-    "and end stay '', so Themi times it from the drives; never make a time up.",
+    "and end stay '', so Themi times it from the drives; never make a time up. Gas or a "
+    "kind of stop with no station named isn't an event: that's drive_time stop. A trip with "
+    "no event yet that needs one on the way ('heading to Grandma's, need gas'): this, with "
+    "the trip as the event (the start when they want to be there) and stop: 'gas'.",
     {
         "title": {"type": "string"},
         "date": {"type": "string"},
@@ -1206,6 +1210,11 @@ def _not_for_tasks(ctx: ToolContext) -> None:
             "type": "string",
             "default": "",
             "description": "A stop before another event with no time said: its words, or ''.",
+        },
+        "stop": {  # RS5
+            "type": "string",
+            "default": "",
+            "description": "A stop on the way to this event ('gas'), or ''.",
         },
         "arrive_by": {  # F55a
             "type": "string",
@@ -1236,6 +1245,12 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     said_location = " ".join(str(args["location"]).split())[:200]
     location = _located(ctx, said_location)
     before = " ".join(str(args.get("before") or "").split())
+    if before and is_generic(f"{said_location} {title}"):  # RS5: "gas before the dentist"
+        raise ToolFailed(
+            f"A stop with no place named isn't an event. Use drive_time with event "
+            f"'{before}' and stop 'gas' (or its kind): Themi finds it along the way. "
+            "Nothing was added."
+        )
     stop = None
     if before and not start.strip() and not end.strip():  # F41d: timed from the drives
         stop = await _stop(ctx, before, location, said_location)
@@ -1261,6 +1276,12 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     travel = ctx.services.maybe(keys.travel)
     if arrive_by and stop is None and not when.all_day and travel is not None:
         travel.keep_arrival(ctx.member, title, when.starts, arrive_by)  # F55a (bug #241)
+    on_the_way = " ".join(str(args.get("stop") or "").split())
+    said_stop = ""
+    if on_the_way and travel is not None and not when.all_day:  # RS5: kept with the trip
+        said_stop = await travel.plan_stop_for_new(
+            ctx.member, title, location, when.starts, when.ends, on_the_way
+        )
     payload = _add_payload(title, location, when, calendar, "chat")
     details = " ".join(str(args.get("details") or "").split())[:200]
     if details:
@@ -1276,6 +1297,8 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     asked = asked_for(title, ctx.request_text) or answers_event_question(ctx, title, when, tz)
     if stop is not None:
         proposal = replace(proposal, then=stop.lines, then_keys=stop.keys)
+    elif said_stop:
+        proposal = replace(proposal, then=(said_stop,))
     # Over by then, it's no use (bug #90's thread: Tuesday's card still waited on Thursday).
     return replace(proposal, requested=asked, expires=when.ends)
 

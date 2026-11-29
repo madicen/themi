@@ -38,6 +38,7 @@ from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.channels.outbox import TRAVEL_KIND, Priority
 from themi.connectors.travel import (
+    Station,
     Place,
     Route,
     TravelClient,
@@ -55,11 +56,19 @@ from themi.standard.lists import name_key
 from themi.standard.places import NOT_SURE_TEXT, SavedPlace, day_label, named_place
 from themi_google.events import When, title_matches, when_words
 from themi_google.route_stops import (
+    KINDS,
+    MAX_DETOUR,
     KeptStop,
     RouteStopSettings,
     StopPrefs,
+    as_kept,
     brand_list,
+    choose_stations,
+    is_generic,
     kept_from,
+    kind_for,
+    kind_named,
+    named_part,
     stop_prefs,
 )
 
@@ -1035,11 +1044,16 @@ class TravelHeadsUps:
         """The stop on the way kept for this event: theirs, or on a family-calendar event
         anyone's (one car, one stop)."""
         key, day = self._plan_key(entry)
-        row = self.db.one(
-            "SELECT * FROM travel_plans WHERE member_id = ? AND event_key = ? AND day = ? "
-            "AND stop_kind != ''",
-            (member.id, key, day),
-        )
+        row = None
+        keys_ = (key, name_key(entry.title)[:200]) if entry.event_id else (key,)
+        for each in keys_:  # RS5: a stop kept when the event was offered, by its title
+            row = self.db.one(
+                "SELECT * FROM travel_plans WHERE member_id = ? AND event_key = ? AND day = ? "
+                "AND stop_kind != ''",
+                (member.id, each, day),
+            )
+            if row is not None:
+                break
         if row is None and self.on_family_calendar(entry):
             row = self.db.one(
                 "SELECT * FROM travel_plans WHERE event_key = ? AND day = ? AND stop_kind != '' "
@@ -1084,6 +1098,121 @@ class TravelHeadsUps:
             sent += " AND member_id = ?"
             args = (*args, member.id)
         self.db.execute(f"DELETE FROM travel_headsups WHERE {sent}", args)
+
+    async def plan_stop(
+        self, owner: Member, entry: Entry, words: str, *, options: bool = False
+    ) -> str:
+        """RS5: a stop on the way to `entry`, from their words: "none" takes it off; a kind
+        ("gas") finds the best station along the drive (or, with `options`, lists the best
+        three and keeps none); a name ("the Costco") the station along the way of that name,
+        else that place on the map. Kept with the event (`save_stop`). Returns what Themi
+        says itself ("Gas at the Shell, 400 Oak St on the way: adds about 12 min (2 min out of
+        the way, 10 at the pump)."), or, with `options`, the stations as data. ToolFailed,
+        with what to ask, when there's none; never a made-up station."""
+        said = " ".join(words.split())
+        if name_key(said) in NO_STOP:
+            had = self.kept_stop(owner, entry)
+            self.save_stop(owner, entry, None)
+            return f"No {had.noun} stop on the way now." if had else "No stop on the way now."
+        found_home = self.home()
+        if found_home is None:
+            raise ToolFailed("There's no home address yet, so the drive can't be searched.")
+        home = found_home[1]
+        kept = self.kept_stop(owner, entry)
+        kind = kind_for(said) or (kind_named(kept.kind) if kept else None) or KINDS[0]
+        place = await self._event_place(owner, entry, home)
+        if isinstance(place, str):
+            raise ToolFailed(f"{place} So a stop on the way can't be found.")
+        start, _, arrive = await self._planned_start(owner, entry, home)
+        prefs = self.stop_prefs(owner, entry)
+        name = "" if is_generic(said) else named_part(said)
+        found: list[Station] = []
+        reach: datetime | None = None
+        if self.client.live_traffic:
+            try:
+                route = await self.client.route(start.place, place, arrive, keep_points=True)
+                reach = (arrive - timedelta(minutes=route.minutes)).astimezone(self._tz())
+                found = await self.client.along_route(
+                    route.points, filters=kind.filters,
+                    max_detour_seconds=int((WIDE_DETOUR if name else MAX_DETOUR).total_seconds()),
+                    limit=20 if name else 10,
+                )  # fmt: skip
+            except TravelError as exc:
+                log.info("No search along the way (%s)", exc)
+                if not name:
+                    raise ToolFailed(
+                        "The search along the way didn't work just now. Ask for a station they "
+                        "know (stop: its name or address), or when to be there by (arrive_by)."
+                    ) from exc
+        elif not name:
+            raise ToolFailed(
+                "Searching along the way needs the TomTom key, which isn't set. Ask for a "
+                "station they know (stop: its name or address), or how much earlier to be "
+                "there (arrive_by). Never name one yourself."
+            )
+        local_reach = reach.replace(tzinfo=None) if reach else None
+        if name:
+            wanted = {w for w in name.lower().split() if len(w) > 2}
+            chosen = [
+                s for s in found
+                if wanted & set(f"{s.name} {s.brand}".lower().replace(",", " ").split())
+            ][:1]  # fmt: skip
+            if not chosen:
+                address = self.address_for(owner, name)
+                spot = await self._place(address) if address else None
+                if spot is None or address is None:
+                    raise ToolFailed(
+                        f"{name!r} wasn't found along the way or on the map. Ask for its "
+                        "address, or another station. Nothing was changed."
+                    )
+                chosen = [Station(name, "", address, spot, 0)]
+                known = False
+            else:
+                known = True
+        else:
+            chosen = choose_stations(found, prefs, local_reach, options=options)
+            known = True
+            if not chosen:
+                most = int(MAX_DETOUR.total_seconds() // 60)
+                raise ToolFailed(
+                    f"No {kind.noun} station within {most} min of the way to {entry.title}. "
+                    "Ask if they want extra time instead (drive_time arrive_by), or a station "
+                    "they know (stop: its name). Never name one yourself. Nothing was changed."
+                )
+        if options and not name:
+            listed = "\n".join(
+                f"- {s.name}, {s.address or 'address not given'}: adds about "
+                f"{_extra(s)} min, plus {prefs.minutes} at the pump"
+                for s in chosen
+            )
+            return (
+                as_data("stations along the way", listed)
+                + "\nNothing is kept yet: give them these and ask which; then drive_time with "
+                "stop: its name."
+            )
+        stop = as_kept(kind, chosen[0], prefs.minutes)
+        self.save_stop(owner, entry, stop)
+        street = _short(stop.address) if stop.address != stop.name else ""
+        at = f"{kind.noun.capitalize()} at the {stop.name}{f', {street}' if street else ''}"
+        if not known:
+            return f"{at} on the way, {prefs.minutes} min there."
+        out = _extra(chosen[0])
+        return (
+            f"{at} on the way: adds about {out + prefs.minutes} min ({out} min out of the way, "
+            f"{prefs.minutes} at the pump)."
+        )
+
+    async def plan_stop_for_new(
+        self, owner: Member, title: str, location: str, starts: datetime, ends: datetime,
+        words: str,
+    ) -> str:  # fmt: skip
+        """RS5: a stop on the way to an event still being offered ("we're heading to
+        Grandma's, need gas"): kept under its title until it has an id, as `keep_arrival`."""
+        entry = Entry(
+            member_id=owner.id, title=title, location=location, starts_at=starts, ends_at=ends,
+            all_day=False, video=False, source=None,
+        )  # fmt: skip
+        return await self.plan_stop(owner, entry, words)
 
     def _plan_key(self, entry: Entry) -> tuple[str, str]:
         """The event (its id, else its title: a place changed later keeps it) and its day."""
@@ -1270,6 +1399,14 @@ def _the(phrase: str) -> str:
     return f"the {lower[:1].lower()}{lower[1:]}"
 
 
+NO_STOP = {"none", "no", "skip", "off", "no stop", "skip it", "never mind"}
+WIDE_DETOUR = timedelta(minutes=20)  # RS5: a station they named may be further out of the way
+
+
+def _extra(station: Station) -> int:
+    return max(0, -(-station.extra_seconds // 60))
+
+
 def _duration(minutes: int) -> str:
     if minutes < 60:
         return f"{minutes} min"
@@ -1308,12 +1445,19 @@ def _asks(result: str) -> str:
     "event of theirs ending just before is used then); 'home' when they'll leave from home "
     "after all. arrive_by: HH:MM, when they want to be there, if earlier than the start "
     "('arrive at 6:15' for a 6:30 visit: 18:15), '' for the start or what they said before; "
-    "it's a 24-hour clock (6:20 in the evening is 18:20); don't move the event for it.",
+    "it's a 24-hour clock (6:20 in the evening is 18:20); don't move the event for it. "
+    "stop (with an event): a stop on the way: 'gas' when they need gas on the way (Themi finds "
+    "the station along the drive and times it; never name one yourself), a station's name "
+    "they said ('the Costco instead': 'Costco'), 'none' to take it off ('skip the gas'); '' "
+    "for no change. options: true only when they ask what the choices are; Themi then lists "
+    "the best stations and keeps none until they pick one (then stop: its name).",
     {
         "event": {"type": "string"},
         "address": {"type": "string"},
         "from": {"type": "string", "default": ""},
         "arrive_by": {"type": "string", "default": ""},
+        "stop": {"type": "string", "default": ""},  # RS5
+        "options": {"type": "boolean", "default": False},
     },
 )
 async def drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -1347,9 +1491,19 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
                 raise ToolFailed(
                     f'No upcoming event of theirs matches "{words}" in the next two weeks.' + hidden
                 )
+            stop_said = ""
+            stop_words = " ".join(str(args.get("stop") or "").split())
+            if stop_words:  # RS5: a stop on the way, found and kept before the drive's timed
+                stop_said = await travel.plan_stop(
+                    found[0], found[1], stop_words, options=bool(args.get("options"))
+                )
+                if stop_said.startswith("<data"):  # the options: nothing kept, no times yet
+                    return stop_said
             result = await travel.drive_to_event(
                 ctx.member, *found, ctx, start_from, address, str(args.get("arrive_by") or "")
             )
+            if stop_said and ctx.done:
+                ctx.done[-1] = f"{stop_said} {ctx.done[-1]}"
             if ctx.done:  # F41c: the leave line is Themi's own
                 result += (
                     f'\nThemi tells them itself, word for word: "{ctx.done[-1]}" Don\'t say '

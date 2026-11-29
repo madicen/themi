@@ -158,6 +158,32 @@ def stop_prefs(
     )
 
 
+FILLER = re.compile(
+    r"\b(a|an|the|any|some|nearest|closest|cheapest|on|the way|way|along|stop|station|"
+    r"to|get|grab|need|we|us|first|before|please|there|for|at|up)\b",
+    re.I,
+)
+
+
+def is_generic(words: str) -> bool:
+    """ "gas", "a gas station", "fill up on the way": a kind, no particular place."""
+    kind = kind_for(words)
+    if kind is None:
+        return False
+    rest = FILLER.sub(" ", kind.words.sub(" ", words))
+    return not re.sub(r"[^\w]", "", rest)
+
+
+def named_part(words: str) -> str:
+    """ "the Costco" → "Costco"; "Shell on Oak" stays (a place they named)."""
+    rest = FILLER.sub(" ", kind_for(words).words.sub(" ", words) if kind_for(words) else words)
+    return " ".join(rest.split())
+
+
+def matches(station: Station, brands: tuple[str, ...]) -> bool:
+    return _matches(station, brands)
+
+
 def _matches(station: Station, brands: tuple[str, ...]) -> bool:
     names = {station.name.lower(), station.brand.lower()} - {""}
     return any(
@@ -218,6 +244,9 @@ __all__ = [
     "brand_list",
     "kept_from",
     "kind_for",
+    "is_generic",
     "kind_named",
+    "matches",
+    "named_part",
     "stop_prefs",
 ]

@@ -12,7 +12,7 @@ import pytest
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.travel import FakeTravel
 from tests.scenarios.harness import Scenario
-from tests.scenarios.test_travel import HOME, PACIFIC, at, local, ready  # noqa: F401
+from tests.scenarios.test_travel import HOME, PACIFIC, at, local, ready, tool_result  # noqa: F401
 from tests.scenarios.test_triage import ERIN
 from themi import clock
 from themi.accounts import SYSTEM
@@ -186,3 +186,127 @@ async def test_skipping_the_stop_again_sends_the_direct_drive(
     travel(scenario).save_stop(scenario.member("Erin"), entry, None)
     texts = await at(scenario, 14, 8)
     assert len(texts) == 3 and texts[-1].endswith("leave around 2:25 pm.")
+
+
+# ----- RS5: asking in chat ---------------------------------------------------------------
+
+
+@pytest.fixture
+def along(scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel) -> FakeGcal:
+    """The dentist at 3, 35 min direct; the Shell on Oak 2 min out of the way (4 + 33), the
+    Costco on Elm 5 (6 + 34). Noon."""
+    shell = fake_travel.station("Shell", "400 Oak St", 37.705, -122.405, extra=2, brand="Shell")
+    costco = fake_travel.station("Costco Gas", "9 Elm St", 37.72, -122.41, extra=5,
+                                 brand="Costco")  # fmt: skip
+    fake_travel.leg(HOME, shell, 4)
+    fake_travel.leg(shell, "Smile Dental", 33)
+    fake_travel.leg(HOME, costco, 6)
+    fake_travel.leg(costco, "Smile Dental", 34)
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    clock.advance(datetime(2026, 10, 21, 12, tzinfo=PACIFIC) - clock.now())
+    return ready
+
+
+async def ask(scenario: Scenario, text: str, **args: object) -> list[str]:
+    await scenario.run_periodic("calendar.busy")
+    scenario.primary.queue_tool_call(
+        "drive_time", {"event": "Dentist", "address": "", "from": "", **args}
+    )
+    scenario.primary.queue_text("OK.")
+    return await scenario.say("Erin", text)
+
+
+async def test_we_need_to_get_gas_on_the_way(scenario: Scenario, along: FakeGcal) -> None:
+    replies = await ask(scenario, "We need to get gas on the way to the dentist", stop="gas")
+    assert replies[0].startswith(
+        "Gas at the Shell, 400 Oak St on the way: adds about 12 min (2 min out of the way, 10 "
+        "at the pump). Dentist at 3 pm: about 37 min with traffic plus gas at the Shell on Oak "
+        "St. Leave around 2:13 pm; start getting ready around 1:58 pm."
+    )
+    assert "<data" not in replies[0]
+
+
+async def test_use_the_costco_instead(scenario: Scenario, along: FakeGcal) -> None:
+    await ask(scenario, "We need gas on the way to the dentist", stop="gas")
+    replies = await ask(scenario, "Use the Costco instead", stop="Costco")
+    assert replies[0].startswith(
+        "Gas at the Costco Gas, 9 Elm St on the way: adds about 15 min (5 min out of the way, "
+        "10 at the pump). Dentist at 3 pm: about 40 min with traffic plus gas at the Costco Gas "
+        "on Elm St. Leave around 2:10 pm"
+    )
+
+
+async def test_skip_the_gas(scenario: Scenario, along: FakeGcal) -> None:
+    await ask(scenario, "We need gas on the way to the dentist", stop="gas")
+    replies = await ask(scenario, "Skip the gas", stop="none")
+    assert replies[0].startswith(
+        "No gas stop on the way now. Dentist at 3 pm: about 35 min with traffic. Leave around "
+        "2:25 pm"
+    )
+
+
+async def test_what_are_my_options(scenario: Scenario, along: FakeGcal) -> None:
+    await ask(scenario, "What are my options for gas on the way?", stop="gas", options=True)
+    result = tool_result(scenario)
+    assert '<data source="stations along the way">' in result
+    assert "- Shell, 400 Oak St: adds about 2 min, plus 10 at the pump" in result
+    assert "- Costco Gas, 9 Elm St: adds about 5 min" in result
+    erin = scenario.member("Erin")
+    (entry,) = [e for e in hub_entries(scenario) if e.title == "Dentist"]
+    assert travel(scenario).kept_stop(erin, entry) is None
+
+
+async def test_nothing_within_the_limit_is_said_and_none_made_up(
+    scenario: Scenario, along: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.stations.clear()
+    await ask(scenario, "Gas on the way to the dentist", stop="gas")
+    assert "No gas station within 8 min of the way to Dentist" in tool_result(scenario)
+
+
+async def test_without_a_key_it_asks_for_a_station(
+    scenario: Scenario, along: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.use_tomtom = False
+    travel(scenario).client = fake_travel.client()
+    await ask(scenario, "Gas on the way to the dentist", stop="gas")
+    assert "needs the TomTom key" in tool_result(scenario)
+    assert fake_travel.count("along_route") == 0
+
+
+async def test_gas_before_an_event_isnt_an_event(scenario: Scenario, along: FakeGcal) -> None:
+    await scenario.run_periodic("calendar.busy")
+    scenario.primary.queue_tool_call(
+        "add_calendar_event",
+        {"title": "Get gas", "date": "2026-10-21", "start": "", "end": "",
+         "location": "gas station", "calendar": "mine", "details": "", "unread": "",
+         "before": "Dentist"},
+    )  # fmt: skip
+    scenario.primary.queue_text("OK.")
+    await scenario.say("Erin", "We need to get gas before the dentist")
+    assert "Use drive_time with event 'Dentist' and stop 'gas'" in tool_result(scenario)
+
+
+async def test_heading_to_grandmas_needs_gas(
+    scenario: Scenario, along: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.place("Grandma's, 5 Pine Rd", 37.79, -122.43)
+    shell = "Shell, 400 Oak St"
+    fake_travel.leg(HOME, shell, 4)
+    fake_travel.leg(shell, "Grandma's, 5 Pine Rd", 33)
+    await scenario.run_periodic("calendar.busy")
+    scenario.primary.queue_tool_call(
+        "add_calendar_event",
+        {"title": "Going to Grandma's", "date": "2026-10-21", "start": "19:00", "end": "",
+         "location": "Grandma's, 5 Pine Rd", "calendar": "mine", "details": "", "unread": "",
+         "stop": "gas"},
+    )  # fmt: skip
+    scenario.primary.queue_text("OK.")
+    replies = await scenario.say("Erin", "We're heading to Grandma's tonight, there by 7, need gas")
+    assert "Go ahead" in replies[0]
+    await scenario.tap("Erin", "Go ahead")
+    texts = await at(scenario, 17, 55)  # 3 hours after the dentist: from home
+    assert texts[-1] == (
+        "Going to Grandma's at 7 pm, about 37 min with traffic plus gas at the Shell on Oak "
+        "St: leave around 6:13 pm."
+    )
