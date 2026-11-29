@@ -29,6 +29,7 @@ import re
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
+from urllib.parse import quote, urlencode
 from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator
@@ -36,7 +37,8 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
-from themi.channels.outbox import TRAVEL_KIND, Priority
+from themi.channels.events import Button
+from themi.channels.outbox import TRAVEL_KIND, TRAVEL_MAP_KIND, Priority
 from themi.connectors.travel import (
     Place,
     Route,
@@ -163,6 +165,14 @@ class TravelPreferences(Preferences):
     settings_anchor: ClassVar[str] = "calendars"  # MP5
     getting_ready_minutes: int = 15
     leave_heads_up: bool = True
+    maps_link: bool = Field(
+        default=True,
+        title="Maps link when it's time to leave",
+        description=(
+            "After the heads-up to leave, the address on its own, with a button that opens "
+            "Google Maps with the route."
+        ),
+    )  # F67c
     be_early_for: tuple[str, ...] = Field(
         (),
         title="Events I like to be early for",
@@ -312,7 +322,7 @@ class TravelHeadsUps:
             return False
         await self._send(
             member, entry, route.minutes, route.traffic, leave_by, now, start, lost, arrive,
-            stop,
+            stop, address or "",
         )  # fmt: skip
         return True
 
@@ -377,7 +387,7 @@ class TravelHeadsUps:
     async def _send(
         self, member: Member, entry: Entry, minutes: int, traffic: bool, leave_by: datetime,
         now: datetime, start: Origin | None = None, lost: str = "",
-        arrive: datetime | None = None, stop: KeptStop | None = None,
+        arrive: datetime | None = None, stop: KeptStop | None = None, address: str = "",
     ) -> None:  # fmt: skip
         tz = self._tz()
         how = "with traffic" if traffic else "(a rough guess, without traffic)"
@@ -438,6 +448,31 @@ class TravelHeadsUps:
             # said they'd get there, after the start of a long event
             expires=max(entry.starts_at, arrive) if arrive is not None else entry.starts_at,
             dedupe_key=self._dedupe_key(member, entry),
+        )
+        if address and not entry.video:
+            await self._send_address(member, entry, address, start, stop, arrive)
+
+    async def _send_address(
+        self, member: Member, entry: Entry, address: str, start: Origin | None,
+        stop: KeptStop | None, arrive: datetime | None,
+    ) -> None:  # fmt: skip
+        """F67c (idea #301): the address alone, so a long press copies just it, with a button
+        that opens Google Maps with the drive (through the stop, from where they start)."""
+        if not self.services.store.preferences(member.id, TravelPreferences).maps_link:
+            return
+        origin = (start.place.lat, start.place.lon) if start is not None and start.label else None
+        link = maps_link(
+            address, stop=f"{stop.name}, {stop.address}" if stop else "", origin=origin
+        )
+        await self.services.outbox.send(
+            member,
+            address,
+            priority=Priority.NORMAL,
+            buttons=(Button(MAPS_LABEL, "maps_open", url=link),),
+            kind=TRAVEL_MAP_KIND,
+            expires=max(entry.starts_at, arrive) if arrive is not None else entry.starts_at,
+            dedupe_key=f"{self._dedupe_key(member, entry)}-maps",
+            link_preview=False,
         )
 
     # ----- WA1: the wall's countdown ---------------------------------------------------
@@ -1448,6 +1483,25 @@ LEAVE_AROUND = re.compile(
 
 def _clock(moment: datetime) -> str:
     return moment.strftime("%I:%M %p").lstrip("0").replace(":00 ", " ").lower()
+
+
+MAPS_URL = "https://www.google.com/maps/dir/"
+MAPS_LABEL = "Open in Maps"
+
+
+def maps_link(
+    destination: str, *, stop: str = "", origin: tuple[float, float] | None = None
+) -> str:
+    """F67c: a Google Maps directions link (no key needed); on a phone it opens the app with
+    the route ready. Without `origin`, Maps starts from where the phone is."""
+    params = {"api": "1"}
+    if origin is not None:
+        params["origin"] = f"{origin[0]},{origin[1]}"
+    params["destination"] = destination
+    if stop:
+        params["waypoints"] = stop
+    params["travelmode"] = "driving"
+    return f"{MAPS_URL}?{urlencode(params, quote_via=quote)}"
 
 
 def _key(leave: str) -> str:

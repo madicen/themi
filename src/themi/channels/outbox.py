@@ -124,7 +124,10 @@ TRAVEL_KIND = "travel"
 # F50a (Michael, bug #231: a 10 am reminder held by his 9-5 busy time and lost): a reminder
 # they set goes at the time they set, held by nothing, as the leave heads-up does.
 REMINDER_KIND = "reminder"
-BREAKTHROUGH_KINDS = (TRAVEL_KIND, REMINDER_KIND)
+# F67c (Michael's idea #301): the address after a leave heads-up, with its Maps button; it
+# goes when the heads-up does, so it breaks through as the heads-up does.
+TRAVEL_MAP_KIND = "travel_map"
+BREAKTHROUGH_KINDS = (TRAVEL_KIND, REMINDER_KIND, TRAVEL_MAP_KIND)
 UNCOUNTED_KINDS = (*ANSWER_KINDS, *BREAKTHROUGH_KINDS)
 _PRIORITY_ORDER = {Priority.REPLY: 0, Priority.URGENT: 1, Priority.NORMAL: 2, Priority.LOW: 3}
 

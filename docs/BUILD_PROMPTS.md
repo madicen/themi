@@ -404,7 +404,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F66h | Follow-up: the time anywhere is found on the map | Feedback | [x] 2026-11-29 |
 | F67a | Feedback: "we need to spray the pestie soon" is a task (checked) | Feedback | [x] 2026-11-29 |
 | F67b | Feedback: a late arrival for a long event is kept; the leave line said once | Feedback | [x] 2026-11-29 |
-| F67c | Idea: the leave message has the address and a Google Maps link | Feedback | [ ] |
+| F67c | Idea: the leave message has the address and a Google Maps link | Feedback | [x] 2026-11-29 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -20543,7 +20543,7 @@ Notes:
 - **Setup:** update the Pi. Mark #300 reviewed once live.
 
 ### F67c · Idea (2026-11-29): the "time to leave" message has the address and a Google Maps link
-Status: [ ]
+Status: [x] 2026-11-29
 Depends on: K4, RS4
 Read first: `themi_google/travel.py` (the heads-up job and its words, `_leave_line`,
 `kept_stop`); `themi/channels/outbox.py` (how links are sent in Telegram). From Michael's
@@ -20576,6 +20576,27 @@ with a gas stop has the link, then the address.
 Data/Setup: update the Pi. Mark #301 reviewed once live.
 
 Notes:
+- Right after a leave heads-up, a second message: the address alone (what `address_for`
+  gives: the event's place, or a saved place's address), with one link button, "Open in
+  Maps". `maps_link(destination, stop=, origin=)` makes
+  `https://www.google.com/maps/dir/?api=1&destination=…&waypoints=…&travelmode=driving`
+  (quoted, so "#2" stays in the address), with the kept stop as the waypoint ("Shell, 400 Oak
+  St, …") and `origin=lat,lon` when the drive starts somewhere other than home. No key.
+- Its kind is `travel_map` (new, in `BREAKTHROUGH_KINDS`), so it goes when the heads-up goes
+  and the tests and code that read kind `travel` see only the heads-up. Expires with the
+  heads-up; one per heads-up (its dedupe key is the heads-up's plus "-maps").
+- The setting: "Maps link when it's time to leave" (`TravelPreferences.maps_link`, on by
+  default), with the other travel settings.
+- Deviation: the link is a button, not in the text, and drive_time's own leave line doesn't
+  carry it (that line is said word for word in a reply); the heads-up is the "time to leave"
+  message the idea asks about. A video call or an event without a place never gets a
+  heads-up, so never the address either.
+- Test changed: `test_a_heads_up_held_up_by_an_outage_goes_when_telegram_is_back` lists
+  everything sent to Erin, so it now expects the address after the heads-up.
+- Tests: tests/scenarios/test_travel_maps_link.py (4: the link's encoding with a stop and an
+  origin; the address after the heads-up with its button, once; the stop as the waypoint;
+  the setting off).
+- **Setup:** update the Pi. Mark #301 reviewed once live.
 
 ## Conversation mode
 

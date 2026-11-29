@@ -247,7 +247,10 @@ async def test_a_heads_up_held_up_by_an_outage_goes_when_telegram_is_back(
     assert went() == []
     scenario.telegram.state.failures.clear()  # back at 6:05
     await at(scenario, 18, 6)
-    assert went() == ["Visit at Stanford at 6:30 pm, about 35 min with traffic: time to head out."]
+    assert went() == [
+        "Visit at Stanford at 6:30 pm, about 35 min with traffic: time to head out.",
+        STANFORD,  # F67c: the address after it, with its Maps button, through the outage too
+    ]
 
 
 # ----- F55a (bugs #241, #242, reply 521): "arrive at 6:20" for an evening visit ----------
