@@ -405,6 +405,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F67a | Feedback: "we need to spray the pestie soon" is a task (checked) | Feedback | [x] 2026-11-29 |
 | F67b | Feedback: a late arrival for a long event is kept; the leave line said once | Feedback | [x] 2026-11-29 |
 | F67c | Idea: the leave message has the address and a Google Maps link | Feedback | [x] 2026-11-29 |
+| F67d | Feedback: a late arrival with gas, asked after a long event started, is kept; no model-made Maps links | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -20602,6 +20603,53 @@ Notes:
   origin; the address after the heads-up with its button, once; the stop as the waypoint;
   the setting off).
 - **Setup:** update the Pi. Mark #301 reviewed once live.
+
+### F67d · Feedback (2026-11-29): "arriving at 1:30 with gas" after a long event has started is kept, with the stop; never a model-made Maps link
+Status: [ ]
+Depends on: F67b, F67c, RS5
+Read first: `themi_google/travel.py` (`next_event`, `_drive_time`, `drive_to_address`,
+`keep_arrival`, `early_for`, `_consider`'s started-event case, `_send_address`); F67b's and
+F67c's Notes. From Michael in chat (2026-11-29, 12:29 pm), after F67b and F67c were live.
+
+What the Pi shows: "A Piano Fantasie" runs 11 am to 11 pm. At 12:29 pm Michael repeated
+"arriving at ~1:30, getting gas on the way" (reply 659). The event had started, so
+`next_event` (`starts_at > now`) didn't find it: `drive_time` event "A Piano Fantasie" gave
+"No upcoming event of theirs matches…". The model then called `drive_time` with only the
+address, twice: that path ignores `stop` and `arrive_by` without saying so ("To 32449
+Marina Ct…: about 25 min from home with traffic, leaving now."). Then it tried
+`add_calendar_event` for the same event with arrive_by 13:30, refused by `keep_arrival`
+("1:30 pm is after it starts"): it calls `early_for` without the end, so F67b's late arrival
+doesn't apply there. The reply made up its own time ("arriving at 1:30 pm means leaving
+around 1:00 pm": the drive alone, not the 10 min at the Arco) and its own link,
+`https://maps.google.com/?q=32449+Marina+Ct,…`, to the destination only. Nothing was kept:
+`travel_plans` still has arrive_early 0 (the Arco is kept), and no heads-up will come for
+1:30, so there's no Open in Maps button (F67c) either.
+
+Build:
+- `next_event`: an event that has started and not ended, of `LONG_EVENT` or more, is found
+  too; it wins over an upcoming one with the same words only when that one isn't today. Then `drive_time` with
+  arrive_by 13:30 keeps -150 and the stop as F67b does, and `_consider`'s started-event
+  case sends the heads-up at the right time with the F67c address and button.
+- A started event with no arrive_by: "It started at 11 am and runs to 11 pm: when do they
+  want to be there?" (ToolAsks), not "leave now" timed to a start already past.
+- `drive_time` with an address and a `stop` or `arrive_by`: not silently dropped. With an
+  event today at that address, use it (as the event path); otherwise ToolFailed naming what
+  wasn't done ("The gas stop and the 1:30 arrival are only kept for an event: …").
+- `keep_arrival`: pass the event's end to `early_for`, so `add_calendar_event`'s arrive_by
+  for a long event agrees with `drive_time`'s.
+- The model never writes a map link: the system prompt's travel words say the Maps button
+  comes with the time-to-leave message, and the reply text's maps.google / google.com/maps
+  links are dropped by the reply's checks (as made-up stations are refused), with a log line.
+
+Tests: `next_event` finds the started 11 am to 11 pm event at 12:29 pm, not a 1-hour one
+that started at noon; `keep_arrival` with the end keeps -150. A scenario from reply 659
+(frozen 12:29 pm, the Arco kept, fake map): `drive_time` event "piano fantasie" arrive_by
+13:30 says leave around 12:55 pm with the gas line said word for word, the plan keeps -150,
+and at 12:40 the heads-up goes, then the address with the button whose link has the Arco as
+the waypoint. `drive_time` address with stop "gas" and no event there fails and says so. A
+reply with a model-written Maps link sends without it.
+
+Data/Setup: update the Pi. No report number (from chat); none to mark.
 
 ## Conversation mode
 
