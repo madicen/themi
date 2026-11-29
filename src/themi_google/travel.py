@@ -38,9 +38,9 @@ from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.channels.outbox import TRAVEL_KIND, Priority
 from themi.connectors.travel import (
-    Station,
     Place,
     Route,
+    Station,
     TravelClient,
     TravelError,
     distance_km,
@@ -127,6 +127,7 @@ class Leaving:
     traffic: bool
     stop_name: str = ""  # RS4: "Shell, Oak St", the stop on the way it was timed through
     stop_minutes: int = 0
+    stop_noun: str = ""  # RS6: "gas"
 
 
 @dataclass(frozen=True)
@@ -186,12 +187,12 @@ class TravelPreferences(Preferences):
 
     # RS3: their own gas stops, for events on their own calendar; blank or 0: the family's
     gas_brands_preferred: tuple[str, ...] = Field(
-        (), title="Gas brands I prefer", description="One per line; blank: the family's."
+        default=(), title="Gas brands I prefer", description="One per line; blank: the family's."
     )
     gas_brands_avoided: tuple[str, ...] = Field(
-        (), title="Gas brands I avoid", description="One per line; blank: the family's."
+        default=(), title="Gas brands I avoid", description="One per line; blank: the family's."
     )
-    minutes_at_the_pump: int = Field(0, title="Minutes at the pump (0: the family's)")
+    minutes_at_the_pump: int = Field(default=0, title="Minutes at the pump (0: the family's)")
 
     @field_validator("gas_brands_preferred", "gas_brands_avoided")
     @classmethod
@@ -407,8 +408,8 @@ class TravelHeadsUps:
         )
         self.db.execute(
             "INSERT INTO travel_headsups (member_id, event_id, starts_at, sent_at, leave_by, "
-            "ready_from, drive_minutes, traffic, title, away, stop_name, stop_minutes) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "ready_from, drive_minutes, traffic, title, away, stop_name, stop_kind, "
+            "stop_minutes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 member.id,
                 self._event_key(entry),
@@ -421,6 +422,7 @@ class TravelHeadsUps:
                 entry.title,
                 int(away),
                 stop.short if stop else "",
+                stop.kind if stop else "",
                 stop.minutes if stop else 0,
             ),
         )  # fmt: skip  (WA1: the wall's countdown reads these)
@@ -477,6 +479,7 @@ class TravelHeadsUps:
                 traffic=bool(row["traffic"]),
                 stop_name=str(row["stop_name"] or ""),
                 stop_minutes=int(row["stop_minutes"] or 0),
+                stop_noun=_noun(str(row["stop_kind"] or "")),
             )
         return sorted(found.values(), key=lambda leaving: leaving.leave_by)
 
@@ -1214,6 +1217,29 @@ class TravelHeadsUps:
         )  # fmt: skip
         return await self.plan_stop(owner, entry, words)
 
+    async def skip_stop(self, leaving_key: str) -> None:
+        """RS6: Skip gas on the wall's card (`Leaving.key`): the stop comes off for everyone
+        the heads-up went to, and the drive is timed again now, so a new heads-up (and card)
+        comes when it's due. A tap, not the wall's poll: the poll never looks a drive up."""
+        event_id, _, starts = leaving_key.rpartition("@")
+        reader = self.services.maybe(keys.calendars)
+        found = self.home()
+        if not event_id or reader is None or found is None:
+            return
+        rows = self.db.query(
+            "SELECT DISTINCT member_id FROM travel_headsups WHERE event_id = ? AND starts_at = ?",
+            (event_id, starts),
+        )
+        at = datetime.fromisoformat(starts)
+        now = clock.now()
+        for row in rows:
+            member = self.services.store.get_member(row["member_id"])
+            for entry in reader.entries(member, at - NEAR, at + NEAR):
+                if self._event_key(entry) == event_id and entry.starts_at == at:
+                    self.save_stop(member, entry, None)
+                    await self._consider(member, entry, found[1], now)
+                    break
+
     def _plan_key(self, entry: Entry) -> tuple[str, str]:
         """The event (its id, else its title: a place changed later keeps it) and its day."""
         key = f"id:{entry.event_id}" if entry.event_id else name_key(entry.title)
@@ -1401,6 +1427,11 @@ def _the(phrase: str) -> str:
 
 NO_STOP = {"none", "no", "skip", "off", "no stop", "skip it", "never mind"}
 WIDE_DETOUR = timedelta(minutes=20)  # RS5: a station they named may be further out of the way
+
+
+def _noun(kind: str) -> str:
+    found = kind_named(kind)
+    return found.noun if found else ("a stop" if kind else "")
 
 
 def _extra(station: Station) -> int:

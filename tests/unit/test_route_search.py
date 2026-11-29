@@ -61,9 +61,9 @@ async def test_the_search_finds_stations_fewest_minutes_first(fake: FakeTravel) 
         ("Shell", "Shell", "400 Oak St", 120),
         ("Chevron", "Chevron", "9 Elm St", 360),
     ]
-    assert found[0].open_at(datetime(2026, 10, 21, 14, 15)) is True
-    assert found[0].open_at(datetime(2026, 10, 21, 23, 0)) is False
-    assert found[1].open_at(datetime(2026, 10, 21, 14, 15)) is None  # hours unknown
+    assert found[0].open_at(datetime.fromisoformat("2026-10-21T14:15")) is True
+    assert found[0].open_at(datetime.fromisoformat("2026-10-21T23:00")) is False
+    assert found[1].open_at(datetime.fromisoformat("2026-10-21T14:15")) is None  # hours unknown
     params = fake.calls[-1][1]
     assert params["fuelSet"] == "Petrol" and params["maxDetourTime"] == "480"
     assert params["openingHours"] == "nextSevenDays"

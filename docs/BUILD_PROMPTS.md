@@ -614,7 +614,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | RS3 | Route stops: stop kinds, choosing a station, keeping it | Route stops | [x] 2026-11-28 |
 | RS4 | Route stops: timing through the stop | Route stops | [x] 2026-11-28 |
 | RS5 | Route stops: asking in chat | Route stops | [x] 2026-11-28 |
-| RS6 | Route stops: the wall card | Route stops | [ ] |
+| RS6 | Route stops: the wall card | Route stops | [x] 2026-11-28 |
 | RS7 | Route stops: on a real trip | Route stops | [ ] |
 
 ## Fixed technical choices
@@ -28694,10 +28694,12 @@ Notes:
   until it has an id, as `keep_arrival`; `kept_stop` looks there too), and refuses a `before`
   stop with no place ("gas station"), sending the model to `drive_time` stop.
 - Nothing found, no key, a failed search: ToolFailed naming what to ask; never a station.
-- Tests: the RS5 block of `tests/scenarios/test_route_stops.py`.
+- Tests: the RS5 block of `tests/scenarios/test_route_stops.py`. Golden `tools.json`: the
+  specs of `drive_time` and `add_calendar_event` change (their new `stop` and `options`
+  arguments and words); nothing else.
 
 ### RS6 · Route stops: the wall card
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: RS4, WA2
 Read first: the plan's "What the family sees" (The wall card); WA1 and WA2's notes;
 `wall_alerts.py` (`leave_alert`), `wall_alert_answers`.
@@ -28708,6 +28710,19 @@ Read first: the plan's "What the family sees" (The wall card); WA1 and WA2's not
   and asks travel to time the event again on its next run; never a lookup from the page.
 Tests: integration on the wall part, as `test_wall_alerts.py`; `test_wall_look.py` for the
 longer detail line.
+
+Notes:
+- `leave_alert`: the detail line adds "gas at Shell, Oak St on the way · " (a private
+  event: "a stop on the way · "); behind's time adds the minutes at the stop and its line
+  says "with gas" ("with the stop" when private). Migration 0196 (not yet released, so
+  edited in place) also keeps `stop_kind`; `Leaving.stop_noun`.
+- Skip gas (`skip_stop`, "Skip the stop" when private) on getting ready, almost and behind;
+  not on Time to go, which keeps only We're off. The tap calls `TravelHeadsUps.skip_stop`:
+  the stop comes off for everyone the heads-up went to and `_consider` runs at once, so the
+  card and a new heads-up come back for the direct drive (one route lookup, from the tap,
+  never from the poll). Nothing goes in `wall_alert_answers`.
+- `test_wall_look.py` needed nothing: the detail line wraps and the buttons are a flex row.
+  How a three-button card and the longer line look on the frame is for RS7.
 
 ### RS7 · Route stops: on a real trip
 Status: [ ]

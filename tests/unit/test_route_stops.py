@@ -17,15 +17,16 @@ from themi_google.route_stops import (
 )
 
 NONE = StopPrefs((), (), 10)
-AT = datetime(2026, 10, 21, 14, 15)
+AT = datetime.fromisoformat("2026-10-21T14:15")  # the stations' local time, as TomTom gives it
 
 
 def station(name: str, minutes: float, brand: str = "", hours: bool | None = None) -> Station:
     open_hours = None
+    local = datetime.fromisoformat
     if hours is True:
-        open_hours = ((datetime(2026, 10, 21, 6), datetime(2026, 10, 21, 22)),)
+        open_hours = ((local("2026-10-21T06:00"), local("2026-10-21T22:00")),)
     elif hours is False:
-        open_hours = ((datetime(2026, 10, 21, 6), datetime(2026, 10, 21, 12)),)
+        open_hours = ((local("2026-10-21T06:00"), local("2026-10-21T12:00")),)
     return Station(name, brand, "1 Main St", Place(37.7, -122.4), int(minutes * 60), open_hours)
 
 
@@ -48,7 +49,11 @@ def test_fewest_minutes_first() -> None:
 
 
 def test_closed_ones_are_dropped_and_unknown_hours_kept() -> None:
-    found = [station("Shell", 2, hours=False), station("Arco", 4), station("Chevron", 5, hours=True)]
+    found = [
+        station("Shell", 2, hours=False),
+        station("Arco", 4),
+        station("Chevron", 5, hours=True),
+    ]
     assert [s.name for s in choose_stations(found, NONE, AT, options=True)] == ["Arco", "Chevron"]
 
 
@@ -76,7 +81,9 @@ def test_whose_settings() -> None:
     assert family.gas_brands_preferred == ("Costco", "Shell")
     assert stop_prefs(family, None) == StopPrefs(("Costco", "Shell"), (), 12)
     assert stop_prefs(family, (("Arco",), (), 0)) == StopPrefs(("Arco",), (), 12)
-    assert stop_prefs(family, ((), ("Chevron",), 8)) == StopPrefs(("Costco", "Shell"), ("Chevron",), 8)
+    assert stop_prefs(family, ((), ("Chevron",), 8)) == StopPrefs(
+        ("Costco", "Shell"), ("Chevron",), 8
+    )
 
 
 def test_the_short_name() -> None:

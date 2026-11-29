@@ -120,12 +120,12 @@ class RouteStopSettings(HouseholdSettings):
 
     module: ClassVar[str] = "travel"
     gas_brands_preferred: tuple[str, ...] = Field(
-        (), title="Gas brands we prefer", description="One per line (Costco, Shell)."
+        default=(), title="Gas brands we prefer", description="One per line (Costco, Shell)."
     )
     gas_brands_avoided: tuple[str, ...] = Field(
-        (), title="Gas brands we avoid", description="One per line."
+        default=(), title="Gas brands we avoid", description="One per line."
     )
-    minutes_at_the_pump: int = Field(10, title="Minutes at the pump")
+    minutes_at_the_pump: int = Field(default=10, title="Minutes at the pump")
 
     @field_validator("gas_brands_preferred", "gas_brands_avoided")
     @classmethod
@@ -176,7 +176,8 @@ def is_generic(words: str) -> bool:
 
 def named_part(words: str) -> str:
     """ "the Costco" → "Costco"; "Shell on Oak" stays (a place they named)."""
-    rest = FILLER.sub(" ", kind_for(words).words.sub(" ", words) if kind_for(words) else words)
+    kind = kind_for(words)
+    rest = FILLER.sub(" ", kind.words.sub(" ", words) if kind else words)
     return " ".join(rest.split())
 
 
@@ -186,9 +187,7 @@ def matches(station: Station, brands: tuple[str, ...]) -> bool:
 
 def _matches(station: Station, brands: tuple[str, ...]) -> bool:
     names = {station.name.lower(), station.brand.lower()} - {""}
-    return any(
-        b.lower() in names or any(b.lower() in n.split() for n in names) for b in brands
-    )
+    return any(b.lower() in names or any(b.lower() in n.split() for n in names) for b in brands)
 
 
 def choose_stations(
@@ -240,11 +239,11 @@ __all__ = [
     "StopKind",
     "StopPrefs",
     "as_kept",
-    "choose_stations",
     "brand_list",
+    "choose_stations",
+    "is_generic",
     "kept_from",
     "kind_for",
-    "is_generic",
     "kind_named",
     "matches",
     "named_part",

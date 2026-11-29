@@ -12,7 +12,8 @@ import pytest
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.travel import FakeTravel
 from tests.scenarios.harness import Scenario
-from tests.scenarios.test_travel import HOME, PACIFIC, at, local, ready, tool_result  # noqa: F401
+from tests.scenarios.test_travel import HOME, PACIFIC, at, local, tool_result
+from tests.scenarios.test_travel import ready as ready
 from tests.scenarios.test_triage import ERIN
 from themi import clock
 from themi.accounts import SYSTEM
@@ -137,7 +138,11 @@ async def test_the_heads_up_comes_earlier_and_names_the_stop(
     ]
     row = scenario.app.db.one("SELECT * FROM travel_headsups")
     assert row is not None
-    assert (row["stop_name"], row["stop_minutes"], row["drive_minutes"]) == ("Shell, Oak St", 10, 37)
+    assert (row["stop_name"], row["stop_minutes"], row["drive_minutes"]) == (
+        "Shell, Oak St",
+        10,
+        37,
+    )
 
 
 async def test_a_stop_added_after_the_heads_up_sends_a_new_one(

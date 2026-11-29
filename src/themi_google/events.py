@@ -59,10 +59,10 @@ from themi.core.wording import (  # CR10b1: the matching helpers live there
 )
 from themi.localtime import to_utc_iso
 from themi.standard.places import Places, day_label, span_words
-from themi_google.route_stops import is_generic
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
 from themi_google.connectors.gcal.busy import TASK_BLOCK
 from themi_google.connectors.google import CALENDAR_SCOPE
+from themi_google.route_stops import is_generic
 
 if TYPE_CHECKING:
     from themi.core.services import Services

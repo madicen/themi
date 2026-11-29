@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from itertools import pairwise
 from typing import Any
 from urllib.parse import unquote
 
@@ -115,7 +116,7 @@ class FakeTravel(Snapshots):
             ends = path.removeprefix("/routing/1/calculateRoute/").split("/")[0].split(":")
             stops = [tuple(float(x) for x in end.split(",")) for end in ends]
             legs = []
-            for a, b in zip(stops, stops[1:], strict=False):
+            for a, b in pairwise(stops):
                 minutes = self.legs.get((a, b), self.minutes)  # type: ignore[arg-type]
                 middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
                 legs.append(

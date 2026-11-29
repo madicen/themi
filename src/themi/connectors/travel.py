@@ -260,7 +260,9 @@ def _station(result: object) -> Station | None:
         return None
     if not name:
         return None
-    brands = [str(b.get("name", "")).strip() for b in poi.get("brands") or [] if isinstance(b, dict)]
+    brands = [
+        str(b.get("name", "")).strip() for b in poi.get("brands") or [] if isinstance(b, dict)
+    ]
     address = str((result.get("address") or {}).get("freeformAddress") or "").strip()
     return Station(name, next((b for b in brands if b), ""), address, place, extra, _hours(poi))
 
