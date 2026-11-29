@@ -610,7 +610,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PD5 | Parcels: Not there, Themi's follow-up | Parcel lookup | [x] 2026-11-28 |
 | PD6 | Parcels: on the frame | Parcel lookup | [ ] |
 | RS1 | Route stops: getting ready once, before the first leg | Route stops | [x] 2026-11-28 |
-| RS2 | Route stops: TomTom along the route | Route stops | [ ] |
+| RS2 | Route stops: TomTom along the route | Route stops | [x] 2026-11-28 |
 | RS3 | Route stops: stop kinds, choosing a station, keeping it | Route stops | [ ] |
 | RS4 | Route stops: timing through the stop | Route stops | [ ] |
 | RS5 | Route stops: asking in chat | Route stops | [ ] |
@@ -28573,7 +28573,7 @@ Notes:
   5602 (the migration), green; `make lint` green.
 
 ### RS2 · Route stops: TomTom along the route
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: UC3
 Read first: the plan's "How it works" (Finding stations along the drive);
 `themi/connectors/travel.py`; `tests/fakes/travel.py`; TomTom's Routing and Along Route
@@ -28587,6 +28587,25 @@ Search docs.
 - The fake answers all three from stations a test places; it counts calls.
 Tests (unit): parsing, an empty answer, a failure, the waypoint route's time; a live test in
 `tests/live`, skipped without a key.
+
+Notes:
+- `TravelClient.route(..., via=, keep_points=)` (a plain route now asks for
+  `routeRepresentation=summaryOnly`), `along_route(points, filters=, query=,
+  max_detour_seconds=, limit=)` (POST, tallied like every TomTom call), `Station` (name,
+  brand, address, place, `extra_seconds`, `hours`, `open_at`), `thin()` to `MAX_POINTS` (400).
+- TomTom's docs (read 2026-11-28, docs.tomtom.com): along-route search is
+  `POST /search/2/searchAlongRoute/{query}.json`, body `{"route":{"points":[{lat,lon}]}}`,
+  `maxDetourTime` up to 3600 s (required), `limit` up to 20, `sortBy=detourTime`,
+  `openingHours=nextSevenDays`; results carry `detourTime` (seconds, negative when quicker),
+  `poi.name`, `poi.brands`, `poi.openingHours.timeRanges`, `address.freeformAddress`,
+  `position`. Calculate Route takes waypoints as `a:via:b`, returns points by default.
+- Not settled by the docs, for RS7's live run: the route-points cap (none stated; 400 sent);
+  the petrol category id (7311 not confirmed), so gas searches with `fuelSet=Petrol` and an
+  empty query, which the docs allow; whether `arriveAt` works with a waypoint; how the free
+  tier counts the search. `tests/live/test_tomtom_live.py` (`THEMI_LIVE_TOMTOM_KEY`) checks
+  the first three.
+- Fake: `fake_travel.station(name, street, lat, lon, extra=, brand=, hours=)`; waypoint
+  routes sum their `leg()`s; `fake_travel.searched` keeps each search's body.
 
 ### RS3 · Route stops: stop kinds, choosing a station, keeping it
 Status: [ ]
