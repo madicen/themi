@@ -54,6 +54,14 @@ from themi.localtime import to_utc_iso
 from themi.standard.lists import name_key
 from themi.standard.places import NOT_SURE_TEXT, SavedPlace, day_label, named_place
 from themi_google.events import When, title_matches, when_words
+from themi_google.route_stops import (
+    KeptStop,
+    RouteStopSettings,
+    StopPrefs,
+    brand_list,
+    kept_from,
+    stop_prefs,
+)
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -164,6 +172,27 @@ class TravelPreferences(Preferences):
             else:
                 kept.pop(name_key(words), None)  # 0: not early for these any more
         return tuple(kept.values())
+
+    # RS3: their own gas stops, for events on their own calendar; blank or 0: the family's
+    gas_brands_preferred: tuple[str, ...] = Field(
+        (), title="Gas brands I prefer", description="One per line; blank: the family's."
+    )
+    gas_brands_avoided: tuple[str, ...] = Field(
+        (), title="Gas brands I avoid", description="One per line; blank: the family's."
+    )
+    minutes_at_the_pump: int = Field(0, title="Minutes at the pump (0: the family's)")
+
+    @field_validator("gas_brands_preferred", "gas_brands_avoided")
+    @classmethod
+    def _gas_brands(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return brand_list(value)
+
+    @field_validator("minutes_at_the_pump")
+    @classmethod
+    def _pump(cls, value: int) -> int:
+        if not 0 <= value <= 60:
+            raise ValueError("between 0 and 60 minutes (0: the family's)")
+        return value
 
     @field_validator("getting_ready_minutes")
     @classmethod
@@ -943,6 +972,84 @@ class TravelHeadsUps:
         return place
 
     # ----- where they said they'd leave from, kept with the event (F46c) -------------------
+
+    # ----- RS3: a stop on the way, kept with the event ----------------------------------
+
+    def on_family_calendar(self, entry: Entry) -> bool:
+        if not entry.calendar_id:
+            return False
+        return bool(
+            self.db.one(
+                "SELECT 1 FROM calendars WHERE calendar_id = ? UNION "
+                "SELECT 1 FROM themi_events WHERE calendar_id = ? AND calendar_id != 'primary'",
+                (entry.calendar_id, entry.calendar_id),
+            )
+        )
+
+    def stop_prefs(self, owner: Member, entry: Entry) -> StopPrefs:
+        """The brands and minutes at the pump this event uses: a family-calendar event the
+        family's, a personal one its person's (blanks: the family's)."""
+        family = self.services.store.household(RouteStopSettings)
+        if self.on_family_calendar(entry):
+            return stop_prefs(family, None)
+        mine = self.services.store.preferences(owner.id, TravelPreferences)
+        return stop_prefs(
+            family,
+            (mine.gas_brands_preferred, mine.gas_brands_avoided, mine.minutes_at_the_pump),
+        )
+
+    def kept_stop(self, member: Member, entry: Entry) -> KeptStop | None:
+        """The stop on the way kept for this event: theirs, or on a family-calendar event
+        anyone's (one car, one stop)."""
+        key, day = self._plan_key(entry)
+        row = self.db.one(
+            "SELECT * FROM travel_plans WHERE member_id = ? AND event_key = ? AND day = ? "
+            "AND stop_kind != ''",
+            (member.id, key, day),
+        )
+        if row is None and self.on_family_calendar(entry):
+            row = self.db.one(
+                "SELECT * FROM travel_plans WHERE event_key = ? AND day = ? AND stop_kind != '' "
+                "ORDER BY updated_at DESC",
+                (key, day),
+            )
+        return kept_from(row) if row else None
+
+    def save_stop(self, member: Member, entry: Entry, stop: KeptStop | None) -> None:
+        """Keep (or, None, take off) the stop for this event. On a family-calendar event it's
+        everyone's, so others' rows lose theirs. The heads-ups already sent were for the old
+        drive: they go, so new ones come (as `_save_plan` does)."""
+        key, day = self._plan_key(entry)
+        now = to_utc_iso(clock.now())
+        family = self.on_family_calendar(entry)
+        if family:
+            self.db.execute(
+                "UPDATE travel_plans SET stop_kind = '', stop_name = '', stop_address = '', "
+                "stop_lat = NULL, stop_lon = NULL, stop_minutes = 0 "
+                "WHERE event_key = ? AND day = ? AND member_id != ?",
+                (key, day, member.id),
+            )
+        values = (
+            (stop.kind, stop.name, stop.address, stop.place.lat, stop.place.lon, stop.minutes)
+            if stop is not None
+            else ("", "", "", None, None, 0)
+        )
+        self.db.execute(
+            "INSERT INTO travel_plans (member_id, event_key, day, updated_at, stop_kind, "
+            "stop_name, stop_address, stop_lat, stop_lon, stop_minutes) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (member_id, event_key, day) "
+            "DO UPDATE SET updated_at = excluded.updated_at, stop_kind = excluded.stop_kind, "
+            "stop_name = excluded.stop_name, stop_address = excluded.stop_address, "
+            "stop_lat = excluded.stop_lat, stop_lon = excluded.stop_lon, "
+            "stop_minutes = excluded.stop_minutes",
+            (member.id, key, day, now, *values),
+        )
+        sent = "event_id = ? AND starts_at = ?"
+        args: tuple[Any, ...] = (self._event_key(entry), to_utc_iso(entry.starts_at))
+        if not family:
+            sent += " AND member_id = ?"
+            args = (*args, member.id)
+        self.db.execute(f"DELETE FROM travel_headsups WHERE {sent}", args)
 
     def _plan_key(self, entry: Entry) -> tuple[str, str]:
         """The event (its id, else its title: a place changed later keeps it) and its day."""

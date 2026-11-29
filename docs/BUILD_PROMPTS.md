@@ -611,7 +611,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PD6 | Parcels: on the frame | Parcel lookup | [ ] |
 | RS1 | Route stops: getting ready once, before the first leg | Route stops | [x] 2026-11-28 |
 | RS2 | Route stops: TomTom along the route | Route stops | [x] 2026-11-28 |
-| RS3 | Route stops: stop kinds, choosing a station, keeping it | Route stops | [ ] |
+| RS3 | Route stops: stop kinds, choosing a station, keeping it | Route stops | [x] 2026-11-28 |
 | RS4 | Route stops: timing through the stop | Route stops | [ ] |
 | RS5 | Route stops: asking in chat | Route stops | [ ] |
 | RS6 | Route stops: the wall card | Route stops | [ ] |
@@ -28608,7 +28608,7 @@ Notes:
   routes sum their `leg()`s; `fake_travel.searched` keeps each search's body.
 
 ### RS3 · Route stops: stop kinds, choosing a station, keeping it
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: RS2
 Read first: the plan's "Stop kinds", "Choosing the station", "Settings"; open questions 1,
 2, 4; `TravelPreferences`; `_plan`, `_save_plan`; migration for `travel_plans`.
@@ -28623,6 +28623,20 @@ Read first: the plan's "Stop kinds", "Choosing the station", "Settings"; open qu
   stop on a family-calendar event is kept for everyone its heads-up goes to; on a personal
   event, for that person.
 Tests (unit): each choosing rule; whose settings apply; a family event's stop seen by both.
+
+Notes:
+- `themi_google/route_stops.py`: `KINDS` (gas: `fuelSet=Petrol`, 10 min), `kind_for`,
+  `choose_stations(found, prefs, reach_at, options=)`, `RouteStopSettings` (the family's:
+  preferred and avoided brands, minutes at the pump; the travel module's `household`),
+  `stop_prefs`, `KeptStop` (`short`: "Shell, Oak St").
+- `TravelPreferences` gains the same three per person; blank or 0 is the family's.
+  `TravelHeadsUps.stop_prefs(owner, entry)` uses the family's for a family-calendar event
+  (`on_family_calendar`: the entry's calendar is one in `calendars` or Themi's own).
+- Migration 0195 adds the stop to `travel_plans`; `save_stop` / `kept_stop`. On a family
+  event one stop is everyone's (saving clears others' rows; reading finds anyone's).
+  Saving drops the event's sent heads-ups (everyone's on a family event), so new ones go,
+  as `_save_plan` does: no heads-up key change was needed.
+- Tests: `tests/unit/test_route_stops.py`, `tests/scenarios/test_route_stops.py`.
 
 ### RS4 · Route stops: timing through the stop
 Status: [ ]
