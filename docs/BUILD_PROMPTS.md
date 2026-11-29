@@ -405,7 +405,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F67a | Feedback: "we need to spray the pestie soon" is a task (checked) | Feedback | [x] 2026-11-29 |
 | F67b | Feedback: a late arrival for a long event is kept; the leave line said once | Feedback | [x] 2026-11-29 |
 | F67c | Idea: the leave message has the address and a Google Maps link | Feedback | [x] 2026-11-29 |
-| F67d | Feedback: a late arrival with gas, asked after a long event started, is kept; no model-made Maps links | Feedback | [ ] |
+| F67d | Feedback: a late arrival with gas, asked after a long event started, is kept; no model-made Maps links | Feedback | [x] 2026-11-29 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -20605,7 +20605,7 @@ Notes:
 - **Setup:** update the Pi. Mark #301 reviewed once live.
 
 ### F67d · Feedback (2026-11-29): "arriving at 1:30 with gas" after a long event has started is kept, with the stop; never a model-made Maps link
-Status: [ ]
+Status: [x] 2026-11-29
 Depends on: F67b, F67c, RS5
 Read first: `themi_google/travel.py` (`next_event`, `_drive_time`, `drive_to_address`,
 `keep_arrival`, `early_for`, `_consider`'s started-event case, `_send_address`); F67b's and
@@ -20650,6 +20650,33 @@ the waypoint. `drive_time` address with stop "gas" and no event there fails and 
 reply with a model-written Maps link sends without it.
 
 Data/Setup: update the Pi. No report number (from chat); none to mark.
+
+Notes:
+- `next_event` also finds an event under way of `LONG_EVENT` (2 hours) or more
+  (`_under_way`); one with the same words still to start today wins over it. A shorter one
+  under way still isn't found.
+- `when_there`: an event under way with no later arrival kept (no arrive_by now, none kept)
+  is ToolAsks: "It started at 11 am and runs to 11 pm, so there's no start to time the drive
+  to. Ask when they want to be there…" (Themi's question if the model says nothing: "… When
+  do you want to be there?"). Nothing is kept, the stop neither.
+- `drive_time` with an address and a stop or arrive_by: `event_at` finds the event today at
+  that address (under way or to come; compared by `address_for`); it's then timed as that
+  event (`_drive_to`, the event path pulled out of `_drive_time`). None there: ToolFailed
+  "a stop on the way and a time to be there are only kept for an event on the calendar…".
+  Two there: names both. An address alone, with neither, is as before ("leaving now").
+- `keep_arrival(..., ends_at)`: `add_calendar_event` passes the end, so 13:30 for an
+  11 am to 11 pm event is -150 there too.
+- `_no_map_links` (core agent, after `listening.trimmed`): Google/Apple Maps links the model
+  wrote are cut from the reply, and a line left with only "Or:", "Directions:" and the like
+  goes too; logged "dropped a map link the model wrote". Other links stay.
+- The real case is covered: the 11 am heads-up had gone; the 1:30 plan clears it (F55a's
+  `_save_plan`) and a new one goes at 12:40 (no stop) or 12:28 (with the gas), then the
+  address with the Open in Maps button through the Shell.
+- Golden `tools.json`: `drive_time`'s spec changes (its description: an event under way is
+  found, a stop or arrival only with an event, never a map link); nothing else.
+- Tests: tests/scenarios/test_travel_started.py (8); `test_no_map_links` in
+  tests/unit/test_agent_parts.py (4 cases).
+- **Setup:** update the Pi.
 
 ## Conversation mode
 
