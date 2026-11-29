@@ -403,7 +403,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F66g | Idea: Themi can look up a person in Erin's contacts | Feedback | [x] 2026-11-28 |
 | F66h | Follow-up: the time anywhere is found on the map | Feedback | [x] 2026-11-29 |
 | F67a | Feedback: "we need to spray the pestie soon" is a task (checked) | Feedback | [x] 2026-11-29 |
-| F67b | Feedback: a late arrival for a long event is kept; the leave line said once | Feedback | [ ] |
+| F67b | Feedback: a late arrival for a long event is kept; the leave line said once | Feedback | [x] 2026-11-29 |
 | F67c | Idea: the leave message has the address and a Google Maps link | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
@@ -20470,7 +20470,7 @@ Notes:
 - **Setup:** update the Pi. Mark #299 reviewed once live, with #291, #294 and #295.
 
 ### F67b · Feedback (2026-11-29): "I plan on arriving at ~1:30" for an all-day event is kept, and the leave line isn't said twice
-Status: [ ]
+Status: [x] 2026-11-29
 Depends on: F55a, RS4
 Read first: `themi_google/travel.py` (`early_for`, `_save_plan`, `_plan_or_place`, `drive_time`'s
 `arrive` and `plan`, `_leave_line`, the heads-up job); `themi/core/agent.py`
@@ -20518,6 +20518,29 @@ it once.
 Data/Setup: update the Pi. Mark #300 reviewed once live.
 
 Notes:
+- `early_for(starts_at, arrive_by, ends_at)`: for an event of `LONG_EVENT` (2 hours) or
+  more, an arrive_by after the start and before the end is kept as negative minutes early
+  (13:30 for 11 am to 11 pm: -150). "01:30" reads as 1:30 pm when that's within the event.
+  After the end: "Not timed: 11:30 pm is after it ends (11 pm)."
+- Deviation: only for events of 2 hours or more. A shorter one (F46d's 1 to 2 pm ND psych,
+  13:15) is still "after it starts", which keeps that test as it was: arriving late to an
+  appointment isn't a plan Themi should time.
+- What it says: drive_time "to be there around 1:30 pm (it runs 11 am-11 pm), leave around
+  12:55 pm…", the leave line and the heads-up ", there around 1:30 pm" (`_arrival`).
+- The heads-up job considers an event already under way when its plan is a late arrival.
+  The heads-up expires at the arrival, not the start; it was being dropped as past its
+  expiry. The wall's leave countdown (WA1 `leavings`) keeps a late arrival's until its leave
+  time.
+- `_leave_line`'s "Time to leave now." gets the done key "leave now", so `_not_again`
+  drops the model's own copy (reply 654 said it twice).
+- drive_time's description: arrive_by can be later than the start for a long event, and is
+  never dropped to try again. tests/golden/tools.json changes for that.
+- Follow-up, not done: the day card's "leave 1:20" (DC3) times from the event's start and
+  ignores any arrival plan, early or late, as it did before.
+- Tests: tests/scenarios/test_travel_plans.py, 4 `test_bug_300_*` (kept at -150 with the
+  heads-up at 12:40 pm and the wall's countdown; "01:30"; after the end, and an hour-long
+  one, refused; the leave-now line said once).
+- **Setup:** update the Pi. Mark #300 reviewed once live.
 
 ### F67c · Idea (2026-11-29): the "time to leave" message has the address and a Google Maps link
 Status: [ ]

@@ -11,6 +11,8 @@ from tests.fakes.travel import FakeTravel
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_travel import ask, at, in_laws, local, ready, remember, tool_result
 from tests.scenarios.test_triage import ERIN
+from themi import clock
+from themi.core import keys
 
 __all__ = ["in_laws", "ready"]
 
@@ -383,3 +385,77 @@ async def test_michaels_visit_on_20_november(scenario: Scenario, in_laws: FakeGc
         "Ave) with traffic: leave there around 6:11 pm."
     ]
     assert not any(" am" in text for text in travel_texts(scenario))
+
+
+# ----- F67b (bug #300, reply 654): a late arrival for a long event ------------------------
+
+
+def fantasie(fake: FakeGcal) -> None:
+    """A come-and-go event, 11 am to 11 pm at Smile Dental (35 min from home)."""
+    fake.add_event(ERIN, local(11), local(23), summary="A Piano Fantasie",
+                   location="Smile Dental")  # fmt: skip
+
+
+def piano(texts: list[str]) -> list[str]:
+    return [t for t in texts if "Piano" in t]
+
+
+LATE_LINE = (
+    "A Piano Fantasie at 11 am, there around 1:30 pm: about 35 min with traffic. Leave around "
+    "12:55 pm; start getting ready around 12:40 pm."
+)
+
+
+async def test_bug_300_arriving_at_1_30_for_a_long_event_is_kept(
+    scenario: Scenario, in_laws: FakeGcal
+) -> None:
+    fantasie(in_laws)
+    await at(scenario, 10)
+    result = await drive(scenario, "A Piano Fantasie", arrive_by="13:30")
+    assert f'word for word: "{LATE_LINE}"' in result
+    assert "to be there around 1:30 pm (it runs 11 am-11 pm), leave around 12:55 pm" in result
+    plan = "SELECT arrive_early FROM travel_plans"
+    assert scenario.app.db.scalar(plan) == -150
+    assert piano(await at(scenario, 10, 15)) == []  # not the 11 am start's (reply 654)
+    assert piano(await at(scenario, 12, 30)) == []
+    assert piano(await at(scenario, 12, 40)) == [
+        "A Piano Fantasie at 11 am, there around 1:30 pm, about 35 min with traffic: leave "
+        "around 12:55 pm."
+    ]
+    hub = scenario.app.services.get(keys.travel)  # WA1: the wall's leave countdown has it
+    assert [w.key for w in hub.leavings(clock.now()) if "piano" in w.key] != []
+
+
+async def test_bug_300_a_late_arrival_on_a_12_hour_clock(
+    scenario: Scenario, in_laws: FakeGcal
+) -> None:
+    fantasie(in_laws)
+    await at(scenario, 10, 47)
+    assert "there around 1:30 pm" in await drive(scenario, "A Piano Fantasie", arrive_by="01:30")
+
+
+async def test_bug_300_after_the_end_or_late_for_a_short_one_is_refused(
+    scenario: Scenario, in_laws: FakeGcal
+) -> None:
+    fantasie(in_laws)
+    await scenario.run_periodic("calendar.busy")
+    result = await drive(scenario, "A Piano Fantasie", arrive_by="23:30")
+    assert "Not timed: 11:30 pm is after it ends (11 pm)" in result
+    assert "after it starts" in await drive(scenario, "ND psych", arrive_by="13:15")  # an hour
+    assert scenario.app.db.scalar("SELECT COUNT(*) FROM travel_plans") == 0
+
+
+async def test_bug_300_the_leave_now_line_is_said_once(
+    scenario: Scenario, in_laws: FakeGcal
+) -> None:
+    """Reply 654: the tool's line, then the model's shorter copy of it."""
+    fantasie(in_laws)
+    await at(scenario, 10, 40)
+    scenario.primary.queue_tool_call(
+        "drive_time", {"event": "A Piano Fantasie", "address": "", "from": ""}
+    )
+    scenario.primary.queue_text(
+        "A Piano Fantasie at 11 am: about 35 min with traffic. Time to leave now."
+    )
+    replies = await scenario.say("Erin", "How long is the drive?")
+    assert replies == ["A Piano Fantasie at 11 am: about 35 min with traffic. Time to leave now."]

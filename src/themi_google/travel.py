@@ -94,6 +94,7 @@ LOOK_AHEAD_ON_REQUEST = timedelta(days=14)  # as far as calendars are read (K1)
 BACK_TO_BACK = timedelta(minutes=90)
 STOP = timedelta(minutes=15)  # F41d: a drop-off or pick-up, at the stop
 # F55a (reply 521): an arrive_by further before the start than this is a misreading.
+LONG_EVENT = timedelta(hours=2)  # F67b: long enough that arriving after the start is fine
 EARLIEST = timedelta(hours=4)
 NEAR = timedelta(minutes=1)  # WA1: an event still at the start its heads-up was for
 
@@ -283,8 +284,10 @@ class TravelHeadsUps:
         return sent
 
     async def _consider(self, member: Member, entry: Entry, home: Place, now: datetime) -> bool:
-        if entry.all_day or entry.video or not entry.location or entry.starts_at <= now:
+        if entry.all_day or entry.video or not entry.location:
             return False
+        if entry.starts_at <= now and self._plan(member, entry)[1] >= 0:
+            return False  # F67b: under way, unless they said they'd get there later
         if self._sent(member, entry):
             return False
         ready = self._getting_ready(member)
@@ -398,10 +401,10 @@ class TravelHeadsUps:
         elif lost:  # F46c: where they said wasn't found now
             drive = f"{_duration(minutes)} from home ({_the(lost)} wasn't found) {how}"
         there_by = (
-            f", there by {_clock(arrive.astimezone(tz))}{self._early_why(member, entry, arrive)}"
-            if arrive is not None and arrive < entry.starts_at
+            self._arrival(entry, arrive, self._early_why(member, entry, arrive))
+            if arrive is not None
             else ""
-        )  # F46d
+        )  # F46d, F67b
         text = (
             f"{entry.title} at {_clock(entry.starts_at.astimezone(tz))}{there_by}, about "
             f"{drive}: {when}."
@@ -431,14 +434,17 @@ class TravelHeadsUps:
             text,
             priority=Priority.NORMAL,
             kind=TRAVEL_KIND,  # F38b: breaks through quiet hours, busy times, limits, pauses
-            expires=entry.starts_at,  # still waiting at the start (an outage): of no use then
+            # still waiting at the start (an outage): of no use then; F67b: or when they
+            # said they'd get there, after the start of a long event
+            expires=max(entry.starts_at, arrive) if arrive is not None else entry.starts_at,
             dedupe_key=self._dedupe_key(member, entry),
         )
 
     # ----- WA1: the wall's countdown ---------------------------------------------------
 
     def leavings(self, now: datetime) -> list[Leaving]:
-        """The heads-ups sent for events not started yet, as the wall's leave card reads them:
+        """The heads-ups sent for events not started yet (or, F67b, arrived at late and not
+        left for yet), as the wall's leave card reads them:
         what each worked out when it went (the wall never looks a drive up). One per event,
         with everyone it went to; gone when the event has moved or gone from the calendar, or
         the person has switched heads-ups off. Soonest leave-by first."""
@@ -446,9 +452,9 @@ class TravelHeadsUps:
         if reader is None:
             return []
         rows = self.db.query(
-            "SELECT * FROM travel_headsups WHERE leave_by IS NOT NULL AND starts_at > ? "
-            "AND away = 0 ORDER BY leave_by, member_id",
-            (to_utc_iso(now),),
+            "SELECT * FROM travel_headsups WHERE leave_by IS NOT NULL "
+            "AND (starts_at > ? OR leave_by > ?) AND away = 0 ORDER BY leave_by, member_id",
+            (to_utc_iso(now), to_utc_iso(now)),  # F67b: a late arrival's, until its leave time
         )
         found: dict[tuple[str, str], Leaving] = {}
         for row in rows:
@@ -654,9 +660,12 @@ class TravelHeadsUps:
             plan = f"leave around {_clock(leave_by.astimezone(tz))}"
             if ready > now:
                 plan += f", and start getting ready around {_clock(ready.astimezone(tz))}"
-        if early and arrive > now:
+        if early > 0 and arrive > now:
             why = "" if new_early is not None else self._early_why(owner, entry, arrive)
             plan = f"to be there by {_clock(arrive.astimezone(tz))}{why}, {plan}"
+        elif early < 0 and arrive > now:  # F67b: after the start of a long event
+            runs = when_words(When(entry.starts_at, entry.ends_at, False), tz).split(", ")[-1]
+            plan = f"to be there around {_clock(arrive.astimezone(tz))} (it runs {runs}), {plan}"
         how = "with traffic" if route.traffic else "(a rough guess, without traffic)"
         if stop is not None:
             how += f" {stop.words}"
@@ -723,8 +732,8 @@ class TravelHeadsUps:
         tz = self._tz()
         leave = _clock(leave_by.astimezone(tz))
         head = f"{whose}{entry.title} at {_clock(entry.starts_at.astimezone(tz))}"
-        if arrive is not None and arrive < entry.starts_at:  # F46d
-            head += f", there by {_clock(arrive.astimezone(tz))}"
+        if arrive is not None:  # F46d; F67b: "there around 1:30 pm" for a late arrival
+            head += self._arrival(entry, arrive)
         drive = f"about {_duration(route.minutes)} {how}"
         if start.label:  # F41d
             drive = f"about {_duration(route.minutes)} {start.words} {how}"
@@ -739,10 +748,18 @@ class TravelHeadsUps:
                 f"{leave}; leaving now gets you there about {reach}.",
                 key,
             )
-        if leave_by <= now:
-            return f"{head}: {drive}. Time to leave{there} now.", key
+        if leave_by <= now:  # F67b (reply 654): no leave time to match the model's copy by
+            return f"{head}: {drive}. Time to leave{there} now.", f"leave{there} now"
         begin = "now" if ready <= now else f"around {_clock(ready.astimezone(tz))}"
         return f"{head}: {drive}. Leave{there} around {leave}; start getting ready {begin}.", key
+
+    def _arrival(self, entry: Entry, arrive: datetime, why: str = "") -> str:
+        """ ", there by 12:45 pm" (F46d), or ", there around 1:30 pm" after the start of a
+        long event (F67b), or nothing for an arrival at the start."""
+        at = _clock(arrive.astimezone(self._tz()))
+        if arrive < entry.starts_at:
+            return f", there by {at}{why}"
+        return f", there around {at}" if arrive > entry.starts_at else ""
 
     def _heads_up_words(
         self, viewer: Member, owner: Member, entry: Entry, leave_by: datetime,
@@ -1334,12 +1351,16 @@ class TravelHeadsUps:
         )  # fmt: skip
 
     def _early(self, entry: Entry, arrive_by: str) -> int:
-        return self.early_for(entry.starts_at, arrive_by)
+        return self.early_for(entry.starts_at, arrive_by, entry.ends_at)
 
-    def early_for(self, starts_at: datetime, arrive_by: str) -> int:
+    def early_for(
+        self, starts_at: datetime, arrive_by: str, ends_at: datetime | None = None
+    ) -> int:
         """Minutes before the start of `arrive_by` ("18:15") on the event's day. F55a (reply
         521): "06:30" for a 6:30 pm start is the evening, read on a 12-hour clock, not 12
-        hours early; one that's neither within `EARLIEST` of the start is asked about."""
+        hours early; one that's neither within `EARLIEST` of the start is asked about. F67b
+        (bug #300): for an event of `LONG_EVENT` or more, one people come and go from, a
+        time after the start and before the end is a late arrival, negative minutes."""
         tz = self._tz()
         start = starts_at.astimezone(tz)
         try:
@@ -1347,12 +1368,29 @@ class TravelHeadsUps:
         except ValueError as exc:
             raise ToolFailed("Not timed: arrive_by looks like 18:15.") from exc
         there = start.replace(hour=at.hour, minute=at.minute, second=0, microsecond=0)
-        if there > start:
-            raise ToolFailed(
-                f"Not timed: {_clock(there)} is after it starts ({_clock(start)}). Ask when "
-                "they want to be there."
-            )
+        end = ends_at.astimezone(tz) if ends_at is not None else None
+        long = end is not None and end - start >= LONG_EVENT
         later = there + timedelta(hours=12)
+        if (
+            long
+            and end is not None
+            and start - there > EARLIEST
+            and at.hour < 12
+            and (start < later < end)
+        ):
+            there = later  # "01:30" for an 11 am to 11 pm event is 1:30 pm
+        if there > start:
+            if end is not None and long and there >= end:
+                raise ToolFailed(
+                    f"Not timed: {_clock(there)} is after it ends ({_clock(end)}). Ask when "
+                    "they want to be there."
+                )
+            if not long:
+                raise ToolFailed(
+                    f"Not timed: {_clock(there)} is after it starts ({_clock(start)}). Ask "
+                    "when they want to be there."
+                )
+            return -int((there - start).total_seconds() // 60)
         if start - there > EARLIEST and at.hour < 12 and later <= start:
             there = later
         if start - there > EARLIEST:
@@ -1480,7 +1518,9 @@ def _asks(result: str) -> str:
     "address, or an event's words; '' for home or what they said before for that event (an "
     "event of theirs ending just before is used then); 'home' when they'll leave from home "
     "after all. arrive_by: HH:MM, when they want to be there, if earlier than the start "
-    "('arrive at 6:15' for a 6:30 visit: 18:15), '' for the start or what they said before; "
+    "('arrive at 6:15' for a 6:30 visit: 18:15) or later, for a long event people come and "
+    "go from ('arriving at 1:30' for an 11 am to 11 pm one: 13:30; never drop it to try "
+    "again), '' for the start or what they said before; "
     "it's a 24-hour clock (6:20 in the evening is 18:20); don't move the event for it. "
     "stop (with an event): a stop on the way: 'gas' when they need gas on the way (Themi finds "
     "the station along the drive and times it; never name one yourself), a station's name "
