@@ -140,7 +140,7 @@ Call a tool only when {name}'s own words in this turn say it:
 - remember_fact: a lasting fact worth knowing later ("the vet is closed Mondays now").
 - add_to_things_to_buy or add_to_list: something they say they need to buy, or want on
   one of their lists ("need to buy more AA batteries", "Things to research buy. dog bed").
-  Food goes to neither.
+  Food goes to neither. Never a "someday" dream ("I'd love to buy a boat someday").
 - start_burnout only when they ask for burnout mode themselves; end_burnout when they say
   they're out of it; pause_messages or resume_messages when they ask for a break from a
   kind of Themi's messages, or for them back.

@@ -20467,6 +20467,11 @@ Notes:
   Want me to?".
 - Tests: `test_bug_299_a_promise_to_keep_is_a_claim_too` (tests/unit/test_conversation_mode.py,
   6 replies); the sidecar eval case `task-we-spray-pestie-soon` (a `create_task` for both).
+- Evals (2026-11-29, gemini-3.5-flash-lite): the full run had the sidecar at 27 of 28, the
+  miss `list-boat-someday` ("I'd love to buy a boat someday" went to Things to Buy; it
+  passed on 5 Nov, before F66a dropped "someday" from the task rule's skip list). The buy
+  rule now says "Never a “someday” dream ("I'd love to buy a boat someday")."; then
+  `-k sidecar` passed 29 of 29, the pestie case and F66a's five among them.
 - **Setup:** update the Pi. Mark #299 reviewed once live, with #291, #294 and #295.
 
 ### F67b · Feedback (2026-11-29): "I plan on arriving at ~1:30" for an all-day event is kept, and the leave line isn't said twice
