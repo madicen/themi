@@ -615,7 +615,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | RS4 | Route stops: timing through the stop | Route stops | [x] 2026-11-28 |
 | RS5 | Route stops: asking in chat | Route stops | [x] 2026-11-28 |
 | RS6 | Route stops: the wall card | Route stops | [x] 2026-11-28 |
-| RS7 | Route stops: on a real trip | Route stops | [ ] |
+| RS7 | Route stops: on a real trip | Route stops | [~] |
 
 ## Fixed technical choices
 
@@ -28604,6 +28604,11 @@ Notes:
   empty query, which the docs allow; whether `arriveAt` works with a waypoint; how the free
   tier counts the search. `tests/live/test_tomtom_live.py` (`THEMI_LIVE_TOMTOM_KEY`) checks
   the first three.
+- Settled live, 2026-11-28 (San Francisco to Palo Alto, the family's key, 6 requests, all
+  200): the route came with 864 points and the search took 400; `fuelSet=Petrol` and
+  `categorySet=7311` each found 10 stations, 8 of them with hours; `arriveAt` with a
+  waypoint works (37 min through an Arco 2.7 min out of the way, 34 direct); each search is
+  one request on the tally.
 - Fake: `fake_travel.station(name, street, lat, lon, extra=, brand=, hours=)`; waypoint
   routes sum their `leg()`s; `fake_travel.searched` keeps each search's body.
 
@@ -28725,9 +28730,16 @@ Notes:
   How a three-button card and the longer line look on the frame is for RS7.
 
 ### RS7 · Route stops: on a real trip
-Status: [ ]
+Status: [~]
 Depends on: RS5, RS6
 Read first: the plan; RS1 to RS6's notes.
 - With Michael and the real TomTom key: one real "gas on the way" ask, the heads-up, the
   card on the frame, Skip gas. Check the usage card counts the calls. Fix what it finds.
 Tests: notes from the trip; any fix starts with a failing test.
+
+Notes:
+- 2026-11-28: the TomTom half is done (RS2's Notes: the live run). RS1 to RS6 were built in
+  one go; `make lint` and `make test-all` (5643 passed, 57 extension) once at the end.
+- **Waiting:** Michael, with this deployed on the Pi: one real "we need to get gas on the
+  way" before an event, the heads-up on Telegram, the card on the frame (three buttons and
+  the longer detail line from across the room), Skip gas, and the usage card's TomTom count.
