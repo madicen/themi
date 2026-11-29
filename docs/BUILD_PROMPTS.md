@@ -609,6 +609,13 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PD4 | Parcels: the doorstep alert on the wall | Parcel lookup | [x] 2026-11-28 |
 | PD5 | Parcels: Not there, Themi's follow-up | Parcel lookup | [x] 2026-11-28 |
 | PD6 | Parcels: on the frame | Parcel lookup | [ ] |
+| RS1 | Route stops: getting ready once, before the first leg | Route stops | [ ] |
+| RS2 | Route stops: TomTom along the route | Route stops | [ ] |
+| RS3 | Route stops: stop kinds, choosing a station, keeping it | Route stops | [ ] |
+| RS4 | Route stops: timing through the stop | Route stops | [ ] |
+| RS5 | Route stops: asking in chat | Route stops | [ ] |
+| RS6 | Route stops: the wall card | Route stops | [ ] |
+| RS7 | Route stops: on a real trip | Route stops | [ ] |
 
 ## Fixed technical choices
 
@@ -28510,3 +28517,128 @@ Read first: the plan's open questions; the mockup.
   both taps; then one real parcel from a carrier other than UPS, USPS or Amazon followed end
   to end. Fix what it finds.
 Tests: notes from the frame; any fix starts with a failing test.
+
+## Route stops
+
+Design source: the [Themi Route Stops Plan](https://claude.ai/artifact/AbESWAW9ATp2dqH37oqw9z).
+Read it with the Claude Docs tools, like the other plans. On 2026-11-28 Michael asked whether
+Themi could work "the car needs gas" into the drive to an event. Scenarios that day showed a
+named station works (F41d's stop before an event), "be there by" works without saying why,
+and "we need to get gas on the way" fails ("Ask them what time"). They also showed a stop
+event's onward leg taking getting-ready time a second time. Michael's answers to the plan's
+open questions (2026-11-28): Themi picks one station unless asked for options; brands and
+minutes at the pump follow the event's calendar owner (family or person); Skip gas on the
+wall; a family-calendar event's stop applies to everyone it's sent to; a trip with no event
+gets one made; the leg from a stop event gets no wall card; coffee and food come after V1.
+The prefix is RS.
+Rules every RS prompt keeps:
+
+- Never made up: a station, detour or time comes from TomTom or from what the person said;
+  otherwise Themi asks.
+- Getting ready is counted once, before the first leg from home.
+- The wall never looks anything up (WA1); cards come from `travel_headsups` rows.
+- TomTom calls go through the UC3 tally. One along-route search per ask; one route per
+  heads-up, as today.
+- Station names and addresses reach the model only inside delimited data blocks.
+- A private event's heads-up and card don't name the station to someone who can't see it.
+- The default run makes no network calls; `tests/fakes/travel.py` answers every TomTom call.
+
+### RS1 · Route stops: getting ready once, before the first leg
+Status: [ ]
+Depends on: K4, F41d, WA1
+Read first: the plan's "What it does today" and "Rules it keeps"; `travel.py` (`_consider`,
+`_before`, `_planned_start`, `_send`); `tests/scenarios/test_travel.py`'s F41d block.
+- A leg whose drive starts at an earlier stop event (`_before`, not home or a said place)
+  takes no getting-ready time: its heads-up comes when that stop starts (its leave-by minus
+  the drive, at the latest), says "leave there around", never "start getting ready", and its
+  `ready_from` is the stop's start.
+- That leg gets no wall card: the person it's for isn't home (open question 6). Its
+  `travel_headsups` row says it's away from home; `leavings()` skips it.
+Tests: starts with a failing scenario, the gas-station run from the plan: Get gas 2:12-2:27
+before a 3 pm dentist; at 2:12 no dentist card on the wall, and the dentist heads-up says
+"leave there around 2:27" with no getting ready. `test_back_to_back...` keeps its 12:36
+heads-up (the in-laws stop starts at 12:36). The first leg's card is unchanged.
+
+### RS2 · Route stops: TomTom along the route
+Status: [ ]
+Depends on: UC3
+Read first: the plan's "How it works" (Finding stations along the drive);
+`themi/connectors/travel.py`; `tests/fakes/travel.py`; TomTom's Routing and Along Route
+Search docs.
+- `TravelClient.route_points(start, end, arrive_at)` (the route's points, with its time) and
+  `along_route(points, category, max_detour, limit=10)` (stations: name, brand, address,
+  place, extra seconds, opening hours if given). A route with a waypoint:
+  `route(start, end, arrive_at, via=...)`. All tallied; the search is a POST.
+- Check against TomTom's docs, and record in Notes: the petrol category id, the route-points
+  cap (thin the points if needed), opening hours, how the free tier counts the search.
+- The fake answers all three from stations a test places; it counts calls.
+Tests (unit): parsing, an empty answer, a failure, the waypoint route's time; a live test in
+`tests/live`, skipped without a key.
+
+### RS3 · Route stops: stop kinds, choosing a station, keeping it
+Status: [ ]
+Depends on: RS2
+Read first: the plan's "Stop kinds", "Choosing the station", "Settings"; open questions 1,
+2, 4; `TravelPreferences`; `_plan`, `_save_plan`; migration for `travel_plans`.
+- The stop-kind table (gas: its words, its category, 10 minutes at the stop).
+- `choose_stations(found, prefs, arrive_at)`: drop closed and avoided, sort by extra time,
+  a preferred brand within 3 minutes of the best wins, none within 8 minutes is none. Returns
+  the best, or the best three when options were asked for.
+- Settings: preferred brands, avoided brands, minutes at the pump, for the family (the
+  travel module's page) and for each person (My settings). An event uses its calendar
+  owner's: a family-calendar event the family's, a personal event that person's.
+- A migration adds the stop to `travel_plans` (kind, name, address, lat, lon, minutes). A
+  stop on a family-calendar event is kept for everyone its heads-up goes to; on a personal
+  event, for that person.
+Tests (unit): each choosing rule; whose settings apply; a family event's stop seen by both.
+
+### RS4 · Route stops: timing through the stop
+Status: [ ]
+Depends on: RS3
+Read first: the plan's "Timing through the stop", "The heads-up row and the wall".
+- A kept stop makes every drive to the event a waypoint route plus the stop's minutes:
+  `_consider`, `heads_up_at`, `drive_to_event`, `stop_before`. Getting ready once, before it.
+- The heads-up says the stop ("about 37 min with traffic plus gas at the Shell on Oak St:
+  leave around 2:13 pm"); its key includes the stop, so adding or removing one sends a new
+  heads-up. A failed route falls back to the estimate plus the stop's minutes, and says so.
+- `travel_headsups` gains the stop's short name and minutes; `Leaving` carries them.
+Tests: scenario: the heads-up at the moved time; a stop added after a heads-up sends a new
+one; a failed waypoint route; the wall makes no lookup.
+
+### RS5 · Route stops: asking in chat
+Status: [ ]
+Depends on: RS4
+Read first: the plan's "What the family sees" (In chat); open questions 1 and 5;
+`drive_time` and `add_calendar_event`'s `before`; F41c (Themi says leave lines itself).
+- `drive_time` gets `stop`: a kind ("gas"), a place ("the Costco"), or "none". A kind
+  searches and chooses (RS3); a place is found on the map and timed as a waypoint; none takes
+  it off. "What are my options?" lists the best three and keeps none until one is picked.
+- `add_calendar_event` with `before` and a kind word for its place ("gas station") goes to
+  the stop, not to a failed lookup.
+- A trip with no event ("we're heading to Grandma's, need gas"): Themi offers the trip as an
+  event through the usual add-event card, with the stop kept with it.
+- Themi says the stop line itself, word for word. Nothing within the limit, or no key: the
+  plan's asks (extra minutes, or a station they know); never a made-up station.
+Tests: scenarios: "we need to get gas on the way", "use the Costco instead", "skip the gas",
+"what are my options?", "we're heading to Grandma's, need gas", nothing found, no key.
+
+### RS6 · Route stops: the wall card
+Status: [ ]
+Depends on: RS4, WA2
+Read first: the plan's "What the family sees" (The wall card); WA1 and WA2's notes;
+`wall_alerts.py` (`leave_alert`), `wall_alert_answers`.
+- The detail line names the stop ("Erin · gas at Shell, Oak St on the way · 37 min drive
+  with traffic"); behind adds the stop's minutes ("there around 3:09 with gas"); a private
+  event says "a stop on the way", no station.
+- Skip gas, on getting ready, almost and behind: an answer that takes the stop off the plan
+  and asks travel to time the event again on its next run; never a lookup from the page.
+Tests: integration on the wall part, as `test_wall_alerts.py`; `test_wall_look.py` for the
+longer detail line.
+
+### RS7 · Route stops: on a real trip
+Status: [ ]
+Depends on: RS5, RS6
+Read first: the plan; RS1 to RS6's notes.
+- With Michael and the real TomTom key: one real "gas on the way" ask, the heads-up, the
+  card on the frame, Skip gas. Check the usage card counts the calls. Fix what it finds.
+Tests: notes from the trip; any fix starts with a failing test.

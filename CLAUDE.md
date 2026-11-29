@@ -54,6 +54,9 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
   doorstep alert when a parcel is delivered): Themi Parcel Lookup and Doorstep Plan,
   https://claude.ai/artifact/U4tSzd55jRRNPauAdyaFsN. Read it the same way. It is the design
   source for the PD prompts.
+- Route stops (a stop on the way to an event, "we need to get gas on the way"): Themi Route
+  Stops Plan, https://claude.ai/artifact/AbESWAW9ATp2dqH37oqw9z. Read it the same way. It is
+  the design source for the RS prompts.
 
 ## "Implement the next prompt"
 
