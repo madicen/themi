@@ -51,7 +51,8 @@ SHOWN = 2
 ENDS = ("off", "not_going", "got_it")  # answers that take an alert off the wall
 QUIET = "quiet"  # keeps the card, without its sounds
 NOT_THERE, FOUND = "not_there", "found"  # PD4: a parcel's answers
-ANSWERS = (*ENDS, QUIET, NOT_THERE, FOUND)
+SKIP_STOP = "skip_stop"  # RS6: take the stop on the way off, and time the drive again
+ANSWERS = (*ENDS, QUIET, NOT_THERE, FOUND, SKIP_STOP)
 PARCELS = "parcels"  # PD4: the doorstep card's key, the same while parcels come and go
 LOOKING = timedelta(seconds=20)  # PD4: "I'll look into it" stays this long after Not there
 
@@ -178,10 +179,20 @@ def leave_alert(leaving: Leaving, now: datetime, tz: ZoneInfo, tone: str) -> Wal
     title = f"{leaving.title} at {start}" if leaving.title else f"Leaving at {leave}"
     drive = drive_words(leaving.drive_minutes, leaving.traffic)
     left = (leaving.leave_by - now).total_seconds()
-    buttons = (Button("off", "We're off", main=True), Button(QUIET, "Quiet"))
+    stop, skip = "", ()
+    if leaving.stop_name:  # RS6: the stop on the way; a private event's isn't named
+        noun = leaving.stop_noun or "a stop"
+        stop = (
+            f"{noun} at {leaving.stop_name} on the way · "
+            if leaving.title
+            else ("a stop on the way · ")
+        )
+        label = f"Skip {noun}" if leaving.title and leaving.stop_noun else "Skip the stop"
+        skip = (Button(SKIP_STOP, label),)
+    buttons = (Button("off", "We're off", main=True), Button(QUIET, "Quiet"), *skip)
     card = WallAlert(
         key=f"leave:{leaving.key}", kind="leave", state=state, label="", title=title,
-        numerals="", sub="", detail=f"{' and '.join(leaving.names)} · {drive}",
+        numerals="", sub="", detail=f"{' and '.join(leaving.names)} · {stop}{drive}",
         ends_at=leaving.leave_by, rank=1, tone=tone,
         buttons=buttons,
     )  # fmt: skip
@@ -204,11 +215,19 @@ def leave_alert(leaving: Leaving, now: datetime, tz: ZoneInfo, tone: str) -> Wal
             card, label="Time to go", numerals="Time to go", sound="go",
             buttons=(Button("off", "We're off", main=True),),
         )  # fmt: skip
-    there = now + timedelta(minutes=leaving.drive_minutes)  # behind: no sound, no minutes late
+    # behind: no sound, no minutes late; RS6: with the minutes at a stop on the way
+    there = now + timedelta(minutes=leaving.drive_minutes + leaving.stop_minutes)
+    with_stop = ""
+    if leaving.stop_name:
+        with_stop = (
+            f" with {leaving.stop_noun}"
+            if leaving.title and leaving.stop_noun
+            else (" with the stop")
+        )
     return replace(
         card, label=title, title="Leaving now", numerals=short_time(there.astimezone(tz)),
-        sub=f"gets you there around then, {drive}",
-        buttons=(Button("off", "We're off", main=True), Button("not_going", "Not going")),
+        sub=f"gets you there around then{with_stop}, {drive}",
+        buttons=(Button("off", "We're off", main=True), Button("not_going", "Not going"), *skip),
     )  # fmt: skip
 
 

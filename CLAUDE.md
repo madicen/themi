@@ -54,6 +54,9 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
   doorstep alert when a parcel is delivered): Themi Parcel Lookup and Doorstep Plan,
   https://claude.ai/artifact/U4tSzd55jRRNPauAdyaFsN. Read it the same way. It is the design
   source for the PD prompts.
+- Route stops (a stop on the way to an event, "we need to get gas on the way"): Themi Route
+  Stops Plan, https://claude.ai/artifact/AbESWAW9ATp2dqH37oqw9z. Read it the same way. It is
+  the design source for the RS prompts.
 
 ## "Implement the next prompt"
 
@@ -63,7 +66,8 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
    say so and update the prompt.
 3. Mark it `[~]` and implement it with its tests. While working, check with
    `make test-changed` (only the tests the change touches) or a single test file; when
-   it's done, run `make lint` and `make test-all` once.
+   it's done, run `make lint` and `make test-all` once (when doing several prompts in a
+   row, once after the last of them: see "Running the tests").
 4. Mark it `[x]` with the date and short Notes (deviations, follow-ups, setup the user
    must do). Update the Progress table too.
 5. Stop and report. Don't start the following prompt unless asked.
@@ -107,6 +111,10 @@ full suite once at the end:
 4. Last, once: `make lint` and `make test-all`. If that turns something up, go back to 1
    for it, then `make test-changed`, and finish with one more `make test-all`.
 
+- Implementing several prompts in one go (the rest of a track, "implement RS2 to RS6"):
+  each prompt checks only with `make test-changed` or single test files, and `make lint`
+  and `make test-all` run once, after the last prompt is done, not after each one. A failure
+  there goes back to step 1 for the prompt it belongs to.
 - `make test-all` takes about 4 minutes on 4 cores when nothing else is running. Two full
   runs at once (another session, a background run left going) take far longer each, so
   don't start one while another is running.

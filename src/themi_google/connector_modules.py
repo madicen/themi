@@ -23,6 +23,7 @@ from themi_google.google_settings import GoogleSettings, TravelSettings
 from themi_google.google_tasks import GoogleTasksInbox
 from themi_google.google_tasks_list import GoogleTaskList
 from themi_google.groups import CALENDAR, EMAIL
+from themi_google.route_stops import RouteStopSettings
 from themi_google.travel import JOB_EVERY, TravelHeadsUps, TravelPreferences
 
 
@@ -110,6 +111,7 @@ class TravelModule(Module):
     tool_groups = (groups.CALENDAR,)
     preferences = TravelPreferences
     settings = TravelSettings
+    household = RouteStopSettings  # RS3: the family's gas stops
 
     def __init__(self, client: TravelClient) -> None:
         self.client = client

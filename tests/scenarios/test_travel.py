@@ -459,6 +459,25 @@ async def test_back_to_back_the_next_drive_is_from_the_first_place(
     )
 
 
+async def test_rs1_the_leg_from_a_stop_takes_no_getting_ready(
+    scenario: Scenario, in_laws: FakeGcal
+) -> None:
+    """RS1: getting ready is counted once, before leaving home. With 30 minutes of it, the
+    leg from the in-laws used to come at 12:21, while they were still on the way there."""
+    erin = scenario.member("Erin")
+    scenario.app.store.save_preferences(erin, erin.id, TravelPreferences, getting_ready_minutes=30)
+    in_laws.add_event(ERIN, local(12, 36), local(12, 51), summary="Drop off kid at in-laws",
+                      location=IN_LAWS)  # fmt: skip
+    assert await at(scenario, 11, 52) == [
+        "Drop off kid at in-laws at 12:36 pm, about 10 min with traffic: leave around 12:26 pm."
+    ]
+    assert len(await at(scenario, 12, 25)) == 1  # not while they're getting there
+    assert (await at(scenario, 12, 31))[-1] == (
+        "ND psych in person at 1 pm, about 9 min from Drop off kid at in-laws (790 La Para "
+        "Ave) with traffic: leave there around 12:51 pm."
+    )
+
+
 async def test_two_hours_apart_its_from_home(scenario: Scenario, in_laws: FakeGcal) -> None:
     in_laws.add_event(ERIN, local(10, 30), local(10, 45), summary="Drop off kid at in-laws",
                       location=IN_LAWS)  # fmt: skip

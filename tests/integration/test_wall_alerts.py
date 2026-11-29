@@ -166,6 +166,109 @@ async def test_two_trips_the_sooner_leave_by_first(
     assert [(a.state, a.label) for a in shown] == [("behind", "Dentist at 3:00")]
 
 
+async def test_rs1_the_leg_from_a_stop_gets_no_card(
+    leaving: Scenario, fake_gcal: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    """RS1: the leg that starts at a stop on the way isn't for anyone at home: no card for
+    it, while its heads-up still goes to the phone."""
+    share(leaving)
+    fake_travel.place("Shell, 400 Oak St", 37.705, -122.405)
+    fake_travel.leg(HOME, "Shell, 400 Oak St", 4)
+    fake_travel.leg("Shell, 400 Oak St", "Smile Dental", 33)
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    fake_gcal.add_event(ERIN, local(14, 12), local(14, 27), summary="Get gas",
+                        location="Shell, 400 Oak St")  # fmt: skip
+    await at(leaving, 13, 58)
+    assert cards(leaving) == [("ready", "Get gas at 2:12", "10:00")]
+    await at(leaving, 14, 12)
+    rows = leaving.app.db.query("SELECT title FROM travel_headsups ORDER BY rowid")
+    assert [r["title"] for r in rows] == ["Get gas", "Dentist"]  # its heads-up went
+    assert cards(leaving) == []  # they're at the pump: nobody home needs a countdown
+    await at(leaving, 14, 28)
+    assert cards(leaving) == []
+
+
+# ----- RS6: a stop on the way on the card ------------------------------------------------
+
+
+async def with_shell(s: Scenario, fake_gcal: FakeGcal, fake_travel: FakeTravel) -> None:
+    """The dentist at 3; the Shell on Oak kept as gas on the way (4 + 33 min, 10 there)."""
+    from themi.connectors.travel import Place
+    from themi_google.route_stops import KeptStop
+
+    fake_travel.place("Shell", 37.705, -122.405)
+    fake_travel.leg(HOME, "Shell", 4)
+    fake_travel.leg("Shell", "Smile Dental", 33)
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    await at(s, 12)
+    travel = s.app.services.maybe(keys.travel)
+    assert travel is not None
+    reader = s.app.services.maybe(keys.calendars)
+    assert reader is not None
+    erin = s.member("Erin")
+    start = datetime(2026, 10, 21, 14, tzinfo=PACIFIC)
+    (entry,) = [e for e in reader.entries(erin, start, start + timedelta(hours=3))]
+    shell = KeptStop("gas", "Shell", "400 Oak St, Springfield", Place(37.705, -122.405), 10)
+    travel.save_stop(erin, entry, shell)
+
+
+async def test_rs6_the_card_names_the_stop_and_counts_it_when_behind(
+    leaving: Scenario, fake_gcal: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    share(leaving)
+    await with_shell(leaving, fake_gcal, fake_travel)
+    await at(leaving, 14)
+    (card,) = WallView(leaving.app.services).alerts()
+    assert (card.state, card.sub) == ("ready", "until we leave at 2:13")
+    assert card.detail == "Erin · gas at Shell, Oak St on the way · 37 min drive with traffic"
+    assert [b.label for b in card.buttons] == ["We're off", "Quiet", "Skip gas"]
+    await at(leaving, 14, 20)
+    (card,) = WallView(leaving.app.services).alerts()
+    assert card.state == "behind" and card.numerals == "3:07"  # 37 min + 10 at the pump
+    assert card.sub == "gets you there around then with gas, 37 min drive with traffic"
+    assert "Skip gas" in [b.label for b in card.buttons]
+
+
+async def test_rs6_a_private_events_stop_isnt_named(
+    leaving: Scenario, fake_gcal: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    await with_shell(leaving, fake_gcal, fake_travel)
+    await at(leaving, 14)
+    (card,) = WallView(leaving.app.services).alerts()
+    assert card.title == "Leaving at 2:13"
+    assert card.detail == "Erin · a stop on the way · 37 min drive with traffic"
+    assert "Shell" not in repr(card)
+    assert [b.label for b in card.buttons][-1] == "Skip the stop"
+
+
+async def test_rs6_skip_gas_times_the_direct_drive_again(
+    leaving: Scenario, fake_gcal: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    share(leaving)
+    await with_shell(leaving, fake_gcal, fake_travel)
+    await at(leaving, 14, 12)
+    (card,) = WallView(leaving.app.services).alerts()
+    async with web_client(leaving) as client:
+        await frame(leaving, client)
+        csrf = re.search(r'"X-CSRF-Token": "([^"]+)"', (await client.get("/wall")).text)
+        assert csrf
+        skipped = await client.post(
+            "/wall/alert", data={"key": card.key, "answer": "skip_stop"},
+            headers={"X-CSRF-Token": csrf.group(1)},
+        )  # fmt: skip
+    assert skipped.status_code == 200
+    (card,) = WallView(leaving.app.services).alerts()
+    assert (card.state, card.sub) == ("ready", "until we leave at 2:25")
+    assert card.detail == "Erin · 35 min drive with traffic"
+    texts = [r["text"] for r in leaving.app.db.query(
+        "SELECT text FROM outbox WHERE kind = 'travel' ORDER BY id")]  # fmt: skip
+    assert texts[-1] == (  # getting ready for the direct drive began at 2:10
+        "Dentist at 3 pm, about 35 min with traffic: leave around 2:25 pm, so start getting "
+        "ready now."
+    )
+    assert leaving.app.db.one("SELECT 1 FROM wall_alert_answers") is None
+
+
 # ----- WA2: the card on the wall ---------------------------------------------------------
 
 
