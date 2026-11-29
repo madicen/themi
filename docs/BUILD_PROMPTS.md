@@ -20267,9 +20267,11 @@ Notes:
   (tests/integration/test_wall_person_drag_browser.py, headless Chrome at 1080 x 1920,
   `htmx` stood in for as that file's other tests do; it fires the event a move sends rather
   than dragging).
-- Found, not caused here: `test_held_with_a_mouse_and_dropped_higher_up` and
-  `test_held_with_a_finger_and_dropped_on_someone_or_delete` fail with wall.js as it was
-  before this prompt too. The test page loads wall.js twice (the page's own `defer` script
+- Found, not caused here: `test_held_with_a_mouse_and_dropped_higher_up`,
+  `test_held_with_a_finger_and_dropped_on_someone_or_delete` (person page) and
+  `test_bug_275_a_family_to_do_is_dragged_higher_up`,
+  `test_f65k_a_tap_on_the_words_unfolds_it_and_the_ring_still_ticks` (Together) fail on a
+  clean `main` too (checked 2026-11-28). The test page loads wall.js twice (the page's own `defer` script
   and the one `person_page` appends), so the drag handlers run twice. Left for a follow-up.
 - **Setup:** update the Pi, reload the wall. Mark #293 reviewed once live.
 
@@ -20366,6 +20368,12 @@ Notes:
 - Tests: tests/scenarios/test_contacts.py (7: one match, two and none, a member who hasn't
   turned it on (and isn't searched), only the chooser asked for the scope, linked before
   turning on says link again, the reminder's number, the switch in My settings).
+- Wiring: `contacts` is in the family template (after `google_tasks`) and the
+  `themi.modules` entry points (reinstall the package: `pip install -e .`). Its `build`
+  reads the Google settings. Tests that list every module or setting got it added:
+  `test_module_lists` (CONNECTOR_MODULES, NEEDS["google"]), `test_modules` (78 keys),
+  `test_config` (the stand-in Google config's `people_url`), `test_settings_form` (ADDED
+  `read_contacts`, SECTIONS `contacts`).
 - **Decision for Michael:** whether Erin's contacts should be read at all (nothing happens
   until Erin turns it on herself).
 - **Setup:** in the Google Cloud project, turn on the People API and add the

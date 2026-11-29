@@ -43,11 +43,11 @@ if TYPE_CHECKING:
     from themi_google.connectors.gcal.busy import CalendarBusy
     from themi_google.connectors.gmail import GmailSync
     from themi_google.connectors.google import GoogleAccounts
+    from themi_google.contacts import Contacts
     from themi_google.deliveries import Deliveries
     from themi_google.email_audit import EmailAudit
     from themi_google.events import Events
     from themi_google.expected import ExpectedEmails
-    from themi_google.contacts import Contacts
     from themi_google.google_tasks import GoogleTasksInbox
     from themi_google.noise_digest import NoiseDigest
     from themi_google.senders import SenderSuggestions

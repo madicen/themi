@@ -22,11 +22,12 @@ from themi.accounts.preferences import Preferences
 from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolGroup, tool
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, ModuleSetup
 from themi.modules.groups import SERVICES
 from themi_google.connectors.google import GoogleAccounts, ScopeNeed
 from themi_google.connectors.google.oauth import CONTACTS_SCOPE
 from themi_google.connectors.gpeople import Contact, PeopleClient, PeopleError
+from themi_google.google_settings import GoogleSettings
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -183,9 +184,7 @@ async def look_up_contact(ctx: ToolContext, args: dict[str, Any]) -> str:
         if len(found) > 1
         else ""
     )
-    return f"From {ctx.member.name}'s contacts:{many}\n" + as_data(
-        "contacts", contact_lines(found)
-    )
+    return f"From {ctx.member.name}'s contacts:{many}\n" + as_data("contacts", contact_lines(found))
 
 
 class ContactsModule(Module):
@@ -205,6 +204,11 @@ class ContactsModule(Module):
     def __init__(self, people_url: str) -> None:
         self.people_url = people_url
         self.google_scopes: tuple[ScopeNeed, ...] = ()
+
+    @classmethod
+    def build(cls, setup: ModuleSetup) -> Module | None:
+        google = setup.read(GoogleSettings, "google").config()
+        return cls(google.people_url) if google else None
 
     def install(self, ctx: ModuleContext) -> None:
         contacts = ctx.provide(Contacts(ctx.services, ctx.get(GoogleAccounts), self.people_url))

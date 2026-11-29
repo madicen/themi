@@ -56,9 +56,7 @@ class PeopleClient:
         if not self._warm:  # Google's guide: an empty search first warms the cache
             await self._request({"query": "", "readMask": READ_MASK})
             self._warm = True
-        body = await self._request(
-            {"query": query, "readMask": READ_MASK, "pageSize": str(PAGE)}
-        )
+        body = await self._request({"query": query, "readMask": READ_MASK, "pageSize": str(PAGE)})
         return [_contact(r.get("person") or {}) for r in body.get("results", [])]
 
     async def _request(self, params: dict[str, str]) -> dict[str, Any]:

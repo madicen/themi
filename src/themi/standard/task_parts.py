@@ -317,6 +317,7 @@ async def split_task(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolFailed("There's no task with that number.") from exc
     made = await parts.split(task, ctx.member, _parts_of(args))
     names = {m.id: m.name for m in ctx.services.store.list_members()}
+
     def whose(p: Task) -> str:
         if p.shared:
             return "on both lists"

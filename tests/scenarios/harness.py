@@ -34,10 +34,10 @@ from tests.fakes.gmail_api import FakeGmail
 from tests.fakes.google_oauth import FakeGoogle
 from tests.fakes.gsheets_api import FakeGsheets
 from tests.fakes.gtasks_api import FakeGtasks
-from tests.fakes.people_api import FakePeople
 from tests.fakes.home_connect import FakeHomeConnect
 from tests.fakes.keep import FakeKeep
 from tests.fakes.ourgroceries import FakeOurGroceries
+from tests.fakes.people_api import FakePeople
 from tests.fakes.rates import FakeRates
 from tests.fakes.roborock import FakeRoborock
 from tests.fakes.scripted_provider import ScriptedProvider

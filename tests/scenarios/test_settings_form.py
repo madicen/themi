@@ -31,6 +31,7 @@ ADDED = {
     "expense_review_time": "EX2b",
     "picture_counts": "DC3", "picture_morning": "DC3", "picture_theme": "DC3",
     "themi_pronouns": "F35a", "morning_text": "F49g", "be_early_for": "F62b",
+    "read_contacts": "F66g",
 }  # fmt: skip
 
 
@@ -96,6 +97,7 @@ async def section_ids(scenario: Scenario, site: httpx.AsyncClient) -> list[str]:
 SECTIONS = [
     "quiet", "limit", "breaks", "body-double", "chart", "day-summary", "calendars", "lists",
     "expenses",  # EX2b, the spending module's
+    "contacts",  # F66g, with Google
     "email", "phrasing",
     "themi",  # F35a, the core's
     "pda", "tracking",
@@ -113,4 +115,4 @@ async def test_a_module_left_out_takes_its_section_with_it(
     scenario: Scenario, site: httpx.AsyncClient
 ) -> None:
     found = await section_ids(scenario, site)  # no Google (CR21a: the chart needs no wall)
-    assert found == [s for s in SECTIONS if s not in ("email", "calendars")]
+    assert found == [s for s in SECTIONS if s not in ("email", "calendars", "contacts")]

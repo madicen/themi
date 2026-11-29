@@ -190,7 +190,7 @@ def find_place(said: str) -> Place | None:
 
 
 def time_words(place: Place, home_zone: str) -> str:
-    """"In Colorado it's 6:56 pm, Saturday 28 November (an hour ahead of home)."."""
+    """ "In Colorado it's 6:56 pm, Saturday 28 November (an hour ahead of home)."."""
     try:
         there = to_local(clock.now(), place.zone)
         here = to_local(clock.now(), home_zone)

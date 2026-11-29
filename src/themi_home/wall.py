@@ -45,8 +45,8 @@ from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
 from themi.modules.web import MenuEntry
-from themi.web import icons
 from themi.storage.db import Database
+from themi.web import icons
 from themi_home import wall_focus, wall_talk
 from themi_home.wall_alerts import ANSWERS, SKIP_STOP, answer_alert, answer_parcel
 from themi_home.wall_calendars import WallCalendars
@@ -723,9 +723,7 @@ def routes(kit: Kit) -> APIRouter:
         card = next((name for name, ids in here.items() if task_id in ids), None)
         if op in ("edit", "undo_edit") and task_id in [i for ids in here.values() for i in ids]:
             outcome, undo = await save_edit(view, member, form, task_id)  # F65k
-            return refreshed(
-                person_view(request, view, member_id, said=outcome.message, undo=undo)
-            )
+            return refreshed(person_view(request, view, member_id, said=outcome.message, undo=undo))
         if op in ("undo_delete", "undo_skip") and task_id:  # its Undo: no longer on the page
             task = board.get(task_id)
             if task is None or task.assignee != member_id:
