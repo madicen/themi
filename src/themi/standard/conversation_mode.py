@@ -159,6 +159,9 @@ KEPT_CLAIM = re.compile(
     r"\bnoted\b|\bmade a note\b|\bheld here\b|\bwritten (?:it|that) down\b"
     r"|\b(?:i've|i have|i)\s+(?:got|saved|kept|jotted|written|logged|stored)\b"
     r"|\bi'?ll (?:remember|keep track|hold on to|note|make a note|keep (?:it|that))\b"
+    # F67a (bug #299): a promise to keep is a claim too, "I'll jot that down", "I'll add that"
+    r"|\bi'?ll (?:jot|write|add|put|save|log|track|list|pop)\b|\bmaking a note\b"
+    r"|\bnoting (?:it|that|this)\b"
     r"|\b(?:everything|it|that|all)(?:'s| is| are)?\s+(?:being\s+)?(?:held|kept|saved)\b"
     r"|^\W*(?:got it|saved|done|all set|will do)\b",
     re.IGNORECASE,

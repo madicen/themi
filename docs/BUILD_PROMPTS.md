@@ -402,7 +402,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F66f | Idea: the website links to the wall | Feedback | [x] 2026-11-28 |
 | F66g | Idea: Themi can look up a person in Erin's contacts | Feedback | [x] 2026-11-28 |
 | F66h | Follow-up: the time anywhere is found on the map | Feedback | [x] 2026-11-29 |
-| F67a | Feedback: "we need to spray the pestie soon" is a task (checked) | Feedback | [ ] |
+| F67a | Feedback: "we need to spray the pestie soon" is a task (checked) | Feedback | [x] 2026-11-29 |
 | F67b | Feedback: a late arrival for a long event is kept; the leave line said once | Feedback | [ ] |
 | F67c | Idea: the leave message has the address and a Google Maps link | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
@@ -20434,7 +20434,7 @@ Notes:
 - **Setup:** update the Pi (the image is rebuilt for `tzfpy`). Mark #297 reviewed once live.
 
 ### F67a · Feedback (2026-11-29): "we need to spray the pestie soon" is a task (F66a/F66b, checked)
-Status: [ ]
+Status: [x] 2026-11-29
 Depends on: F66a, F66b
 Read first: `themi/standard/sidecar.py` (`SYSTEM`); `themi/standard/conversation_mode.py`
 (`honest`, `KEPT_CLAIM`); `tests/evals/sidecar_cases.json`. From Erin's bug #299
@@ -20460,6 +20460,14 @@ Tests: the two cases above; `make evals EVAL_ARGS='-k sidecar'` with the test ke
 Data/Setup: update the Pi. Mark #299 reviewed once live, with #291, #294 and #295.
 
 Notes:
+- On the new code "I'll make a note of that…" was already caught. Five more promises got
+  through, so `KEPT_CLAIM` now has "I'll jot / write / add / put / save / log / track / list
+  / pop", "making a note" and "noting it": the tool-less chat can't keep anything, so a
+  promise is a claim. A message that names a job gets "I haven't put that anywhere yet.
+  Want me to?".
+- Tests: `test_bug_299_a_promise_to_keep_is_a_claim_too` (tests/unit/test_conversation_mode.py,
+  6 replies); the sidecar eval case `task-we-spray-pestie-soon` (a `create_task` for both).
+- **Setup:** update the Pi. Mark #299 reviewed once live, with #291, #294 and #295.
 
 ### F67b · Feedback (2026-11-29): "I plan on arriving at ~1:30" for an all-day event is kept, and the leave line isn't said twice
 Status: [ ]

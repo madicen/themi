@@ -230,6 +230,19 @@ def test_bug_295_a_chat_reply_never_claims_a_keep(reply: str) -> None:
         assert word not in said.lower()
 
 
+@pytest.mark.parametrize(
+    "reply",
+    ["I'll make a note of that so it's ready for when you want to tackle it.",
+     "I'll jot that down for you.", "Making a note of it.", "I'll add that.",
+     "Pests are no fun. I'll put it on the list.", "I'll write that down."],
+)  # fmt: skip
+def test_bug_299_a_promise_to_keep_is_a_claim_too(reply: str) -> None:
+    """F67a: "I'll make a note of that…" to "we need to spray the pestie", nothing kept."""
+    said = honest(reply, "We need to spray the pestie around the house soon")
+    for word in ("note", "jot", "add", "list", "write"):
+        assert word not in said.lower().replace("anywhere", "")
+
+
 def test_a_job_to_take_on_keeps_its_kind_words() -> None:
     reply = "That is quite a job to take on. Everything is held here for now."
     assert honest(reply, "At some point we need to clean the garage") == (
