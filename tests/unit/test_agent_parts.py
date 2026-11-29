@@ -449,3 +449,24 @@ def test_a_failure_that_isnt_retried_still_counts() -> None:
 def test_more_tools_doesnt_count() -> None:
     calls = [("more_tools", "ok", "Those tools are here already."), ("x", "ok", "Staged")]
     assert agent_module._counted_calls(calls) == 1
+
+
+# ----- F67d (reply 659): no map links the model wrote --------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("reply", "kept"),
+    [
+        ("Leave around 1 pm.\n\nhttps://maps.google.com/?q=32449+Marina+Ct", "Leave around 1 pm."),
+        ("Directions: https://www.google.com/maps/dir/?api=1&destination=X", ""),
+        (
+            "Here you go (https://maps.app.goo.gl/abc) and drive safe.",
+            "Here you go and drive safe.",
+        ),
+        ("See https://example.com/maps for more.", "See https://example.com/maps for more."),
+    ],
+)
+def test_no_map_links(reply: str, kept: str) -> None:
+    from themi.core.agent import _no_map_links
+
+    assert _no_map_links(reply) == kept
