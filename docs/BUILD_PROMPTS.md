@@ -397,7 +397,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F66a | Feedback: conversation mode keeps "at some point we need to X" as a task | Feedback | [x] 2026-11-28 |
 | F66b | Feedback: conversation mode says what it kept and where, never a keep it didn't make | Feedback | [x] 2026-11-28 |
 | F66c | Feedback: "what time is it in Colorado?" is worked out, not guessed | Feedback | [x] 2026-11-28 |
-| F66d | Feedback: a shared task's parts stay shared; matching skips someone in burnout | Feedback | [ ] |
+| F66d | Feedback: a shared task's parts stay shared; matching skips someone in burnout | Feedback | [x] 2026-11-28 |
 | F66e | Feedback: moving a task on the wall shows at once after the view closes | Feedback | [ ] |
 | F66f | Idea: the website links to the wall | Feedback | [ ] |
 | F66g | Idea: Themi can look up a person in Erin's contacts | Feedback | [ ] |
@@ -20174,7 +20174,7 @@ Notes:
 - **Setup:** update the Pi. Mark #297 reviewed once live.
 
 ### F66d · Feedback (2026-11-28): the parts of a shared task stay shared, and matching never picks someone in burnout mode
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: F44d, F62c, F22d
 Read first: `themi/standard/task_parts.py` (`split`, `_make`, `_assignee`, `split_task`'s
 result); `themi/energy/matching.py` (`assign`); `themi/standard/burnout.py` (`current`, the
@@ -20207,6 +20207,26 @@ you" when they're Erin's. The bug's turn as a regression (`test_bug_292_…`).
 
 Data/Setup: update the Pi. Michael may want to move 82's two parts back (unsplit or
 reassign). Mark #292 reviewed once live.
+
+Notes:
+- `TaskParts._make`: a part with `who` "" of a task on both lists (shared or either) gets
+  the parent's `either`/`shared` and no nudge of its own. Before, it was matched.
+- `Matcher.assign` and `roomiest` leave out anyone with an open `burnout` row
+  (`Matcher._resting`). If the usual owner is resting, the task goes to the requester when
+  they're free, else the first other free member ("Usually Erin's (…), but Erin is resting
+  for now."). With everyone resting, it goes to the usual owner as before.
+- `split_task`'s result names each part's holder ("on both lists", "Michael, the person
+  asking", "Erin") and, when all parts have one holder, says "Both parts are on both
+  lists. Say exactly that." (or "… are Erin's.").
+- Deviation: no redo of the turn. The agent's existing `_whole_truth` check now also reads
+  "assigned to you", "your list" and "yours" as naming the person asking (`YOURS`), so the
+  wrong sentence is replaced with where the tasks really are ("… is on both lists."), as
+  it already did for a wrong name.
+- Tests: `test_bug_292_the_parts_of_a_shared_task_stay_shared` and
+  `test_matching_never_picks_someone_in_burnout_mode` (tests/scenarios/test_task_parts.py;
+  the second fails without the burnout check).
+- **Setup:** update the Pi. Michael may want to put task 82's two parts back together
+  (`unsplit_task`) or move them. Mark #292 reviewed once live.
 
 ### F66e · Feedback (2026-11-28): moving a task on the wall shows at once after the view closes
 Status: [ ]

@@ -102,11 +102,19 @@ class Matcher:
             return 0.0
         return min(TASK_LOAD_CAP, TASK_LOAD_POINTS * (row["open"] + (row["overdue"] or 0)))
 
+    def _resting(self) -> set[int]:
+        """Who's in burnout mode (F22d): matching never picks them while anyone else can
+        take it (F66d)."""
+        rows = self.store.db.query("SELECT member_id FROM burnout WHERE ended_at IS NULL")
+        return {r["member_id"] for r in rows}
+
     def roomiest(self, kind: str, effort: int, at: datetime | None = None) -> Assignment:
         """For a job nobody owns (the washer's done, 31): whoever has the most spare room
         right now, with no hand-over cost. Without an energy read on anyone, an admin."""
         now = at or clock.now()
-        members = self.store.list_members()
+        resting = self._resting()
+        members = [m for m in self.store.list_members() if m.id not in resting]
+        members = members or self.store.list_members()  # everyone resting: as before
         tracked = [m for m in members if _tracked(m)]
         if not tracked:
             admin = next((m for m in members if m.is_admin), members[0])
@@ -121,8 +129,14 @@ class Matcher:
     ) -> Assignment:
         now = at or clock.now()
         default = self.default_owner(kind, requester)
-        others = [m for m in self.store.list_members() if m.id != default.id]
+        resting = self._resting()
+        others = [
+            m for m in self.store.list_members() if m.id != default.id and m.id not in resting
+        ]
         usual = f"Usually {default.name}'s ({KIND_WORDS.get(kind, kind)})"
+        if default.id in resting and others:  # F66d, bug #292: never someone in burnout mode
+            take = requester if requester in others else others[0]
+            return Assignment(take, default, f"{usual}, but {default.name} is resting for now.")
         if not others:
             return Assignment(default, default, f"{usual}.")
         if not _tracked(default):

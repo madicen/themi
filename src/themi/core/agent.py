@@ -243,6 +243,7 @@ HANDED_TO = (
     r"\b(?:assigned|reassigned|gave|given|handed|passed|put|added|moved|sent)\b[^.!?\n]*?"
     r"\b(?:to|on|for)\s+{name}\b|\b{name}'s\s+(?:list|job|task)\b"
 )
+YOURS = re.compile(r"\byour\s+(?:own\s+)?(?:list|job|task)s?\b|\byours\b", re.IGNORECASE)
 SENTENCE = re.compile(r"(?<=[.!?])\s+")
 QUOTED = re.compile(r'"([^"\n]+)"')
 
@@ -998,6 +999,11 @@ class Agent:
                     for m in members
                     if re.search(HANDED_TO.format(name=re.escape(m.name)), bare, re.IGNORECASE)
                 ]
+                if ctx.member not in named and (  # F66d, bug #292: "both assigned to you"
+                    re.search(HANDED_TO.format(name="you"), bare, re.IGNORECASE)
+                    or YOURS.search(bare)
+                ):
+                    named.append(ctx.member)
                 tasks = self._open_titled(QUOTED.findall(sentence)) or touched
                 if (
                     named
