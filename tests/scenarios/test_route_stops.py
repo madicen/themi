@@ -7,9 +7,14 @@ from __future__ import annotations
 
 from datetime import datetime
 
+import pytest
+
 from tests.fakes.gcal_api import FakeGcal
+from tests.fakes.travel import FakeTravel
 from tests.scenarios.harness import Scenario
-from tests.scenarios.test_travel import PACIFIC, ready  # noqa: F401
+from tests.scenarios.test_travel import HOME, PACIFIC, at, local, ready  # noqa: F401
+from tests.scenarios.test_triage import ERIN
+from themi import clock
 from themi.accounts import SYSTEM
 from themi.connectors.travel import Place
 from themi.core import keys
@@ -91,3 +96,93 @@ async def test_whose_settings_an_event_uses(scenario: Scenario, ready: FakeGcal)
     )
     assert hub.stop_prefs(erin, dentist(scenario)) == StopPrefs(("Shell",), (), 12)
     assert hub.stop_prefs(erin, dentist(scenario, calendar=cal)) == StopPrefs(("Costco",), (), 12)
+
+
+# ----- RS4: timing through the stop ------------------------------------------------------
+
+
+@pytest.fixture
+def gas(scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel) -> FakeGcal:
+    """The dentist at 3 on Erin's calendar; the Shell on Oak 4 min from home, 33 from there."""
+    fake_travel.place("Shell", SHELL.place.lat, SHELL.place.lon)
+    fake_travel.leg(HOME, "Shell", 4)
+    fake_travel.leg("Shell", "Smile Dental", 33)
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    return ready
+
+
+async def keep_shell(scenario: Scenario) -> None:
+    await scenario.run_periodic("calendar.busy")
+    hub = travel(scenario)
+    erin = scenario.member("Erin")
+    (entry,) = [e for e in hub_entries(scenario) if e.title == "Dentist"]
+    hub.save_stop(erin, entry, SHELL)
+
+
+def hub_entries(scenario: Scenario) -> list[Entry]:
+    reader = scenario.app.services.maybe(keys.calendars)
+    assert reader is not None
+    start = datetime(2026, 10, 21, tzinfo=PACIFIC)
+    return list(reader.entries(scenario.member("Erin"), start, start.replace(hour=23)))
+
+
+async def test_the_heads_up_comes_earlier_and_names_the_stop(
+    scenario: Scenario, gas: FakeGcal
+) -> None:
+    await keep_shell(scenario)
+    assert await at(scenario, 13, 50) == []  # getting ready from 1:58 (up to 5 min early)
+    assert await at(scenario, 13, 55) == [
+        "Dentist at 3 pm, about 37 min with traffic plus gas at the Shell on Oak St: leave "
+        "around 2:13 pm."
+    ]
+    row = scenario.app.db.one("SELECT * FROM travel_headsups")
+    assert row is not None
+    assert (row["stop_name"], row["stop_minutes"], row["drive_minutes"]) == ("Shell, Oak St", 10, 37)
+
+
+async def test_a_stop_added_after_the_heads_up_sends_a_new_one(
+    scenario: Scenario, gas: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.minutes = 35
+    assert (await at(scenario, 14, 6))[-1].endswith("leave around 2:25 pm.")
+    await keep_shell(scenario)
+    texts = await at(scenario, 14, 7)
+    assert len(texts) == 2
+    assert texts[-1] == (
+        "Dentist at 3 pm, about 37 min with traffic plus gas at the Shell on Oak St: leave "
+        "around 2:13 pm, so start getting ready now."
+    )
+
+
+async def test_a_failed_route_through_the_stop_is_an_estimate(
+    scenario: Scenario, gas: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    await keep_shell(scenario)
+    fake_travel.fail("route", 500, times=5)
+    texts = await at(scenario, 14, 20)
+    assert "(a rough guess, without traffic) plus gas at the Shell on Oak St" in texts[-1]
+
+
+async def test_drive_time_says_the_stop(scenario: Scenario, gas: FakeGcal) -> None:
+    await keep_shell(scenario)
+    clock.advance(datetime(2026, 10, 21, 12, tzinfo=PACIFIC) - clock.now())
+    scenario.primary.queue_tool_call("drive_time", {"event": "Dentist", "address": "", "from": ""})
+    scenario.primary.queue_text("OK.")
+    replies = await scenario.say("Erin", "When do we leave for the dentist?")
+    assert replies[0].startswith(
+        "Dentist at 3 pm: about 37 min with traffic plus gas at the Shell on Oak St. Leave "
+        "around 2:13 pm; start getting ready around 1:58 pm."
+    )
+
+
+async def test_skipping_the_stop_again_sends_the_direct_drive(
+    scenario: Scenario, gas: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.minutes = 35
+    await at(scenario, 14, 6)
+    await keep_shell(scenario)
+    await at(scenario, 14, 7)
+    (entry,) = [e for e in hub_entries(scenario) if e.title == "Dentist"]
+    travel(scenario).save_stop(scenario.member("Erin"), entry, None)
+    texts = await at(scenario, 14, 8)
+    assert len(texts) == 3 and texts[-1].endswith("leave around 2:25 pm.")

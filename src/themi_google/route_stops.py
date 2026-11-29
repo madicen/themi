@@ -82,6 +82,17 @@ class KeptStop:
         return f"{self.name}, {street}"
 
     @property
+    def spoken(self) -> str:
+        """ "the Shell on Oak St", for a sentence."""
+        name, _, street = self.short.partition(", ")
+        return f"the {name} on {street}" if street else f"the {name}"
+
+    @property
+    def words(self) -> str:
+        """ "plus gas at the Shell on Oak St": after a drive's minutes."""
+        return f"plus {self.noun} at {self.spoken}"
+
+    @property
     def noun(self) -> str:
         found = kind_named(self.kind)
         return found.noun if found else "a stop"

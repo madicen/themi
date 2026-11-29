@@ -116,6 +116,8 @@ class Leaving:
     ready_from: datetime
     drive_minutes: int
     traffic: bool
+    stop_name: str = ""  # RS4: "Shell, Oak St", the stop on the way it was timed through
+    stop_minutes: int = 0
 
 
 @dataclass(frozen=True)
@@ -285,21 +287,20 @@ class TravelHeadsUps:
         start, lost, arrive = await self._planned_start(member, entry, home)
         if arrive <= now:
             return False  # F55a: when they wanted to be there has gone; the reply said so
-        rough = timedelta(minutes=estimate(start.place, place).minutes)
+        stop = self.kept_stop(member, entry)  # RS4: through it, plus the minutes there
+        at_stop = timedelta(minutes=stop.minutes if stop else 0)
+        rough = timedelta(minutes=estimate(start.place, place).minutes) + at_stop
         if now < arrive - rough - ready - MARGIN:
             return False  # not close yet: no lookup
-        try:
-            route = await self.client.route(start.place, place, arrive)
-        except TravelError as exc:
-            log.info("No route to an event for member %s (%s); estimating", member.id, exc)
-            route = estimate(start.place, place)
-        leave_by = arrive - timedelta(minutes=route.minutes)
+        route = await self._route(start.place, place, arrive, stop.place if stop else None)
+        leave_by = arrive - timedelta(minutes=route.minutes) - at_stop
         ready = self._ready_for(member, start, leave_by)
         if now < leave_by - ready - SLACK:
             return False
         await self._send(
-            member, entry, route.minutes, route.traffic, leave_by, now, start, lost, arrive
-        )
+            member, entry, route.minutes, route.traffic, leave_by, now, start, lost, arrive,
+            stop,
+        )  # fmt: skip
         return True
 
     def _getting_ready(self, member: Member) -> timedelta:
@@ -354,18 +355,21 @@ class TravelHeadsUps:
             if isinstance(place, str):
                 continue
             start, _, arrive = await self._planned_start(member, entry, found[1])
-            route = await self._route(start.place, place, arrive)
-            leave_by = arrive - timedelta(minutes=route.minutes)
+            stop = self.kept_stop(member, entry)
+            route = await self._route(start.place, place, arrive, stop.place if stop else None)
+            leave_by = arrive - timedelta(minutes=route.minutes + (stop.minutes if stop else 0))
             return leave_by - timedelta(minutes=prefs.getting_ready_minutes)
         return None
 
     async def _send(
         self, member: Member, entry: Entry, minutes: int, traffic: bool, leave_by: datetime,
         now: datetime, start: Origin | None = None, lost: str = "",
-        arrive: datetime | None = None,
+        arrive: datetime | None = None, stop: KeptStop | None = None,
     ) -> None:  # fmt: skip
         tz = self._tz()
         how = "with traffic" if traffic else "(a rough guess, without traffic)"
+        if stop is not None:
+            how += f" {stop.words}"  # RS4: "with traffic plus gas at the Shell on Oak St"
         there = " there" if start is not None and start.label else ""
         ready = self._ready_for(member, start, leave_by)
         away = start is not None and start.stop_start is not None
@@ -394,8 +398,8 @@ class TravelHeadsUps:
         )
         self.db.execute(
             "INSERT INTO travel_headsups (member_id, event_id, starts_at, sent_at, leave_by, "
-            "ready_from, drive_minutes, traffic, title, away) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "ready_from, drive_minutes, traffic, title, away, stop_name, stop_minutes) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 member.id,
                 self._event_key(entry),
@@ -407,6 +411,8 @@ class TravelHeadsUps:
                 int(traffic),
                 entry.title,
                 int(away),
+                stop.short if stop else "",
+                stop.minutes if stop else 0,
             ),
         )  # fmt: skip  (WA1: the wall's countdown reads these)
         await self.services.outbox.send(
@@ -460,6 +466,8 @@ class TravelHeadsUps:
                 ready_from=datetime.fromisoformat(row["ready_from"]),
                 drive_minutes=int(row["drive_minutes"] or 0),
                 traffic=bool(row["traffic"]),
+                stop_name=str(row["stop_name"] or ""),
+                stop_minutes=int(row["stop_minutes"] or 0),
             )
         return sorted(found.values(), key=lambda leaving: leaving.leave_by)
 
@@ -489,7 +497,22 @@ class TravelHeadsUps:
         origin, early = self._plan_or_place(member, entry)
         if origin or early:
             key += f"-{early}-{name_key(origin)}"
+        stop = self.kept_stop(member, entry)
+        if stop is not None:  # RS4: the drive through a stop isn't the one without it
+            key += f"-via-{name_key(stop.short)}"
+        elif self._stop_skipped(member, entry):
+            key += "-direct"  # nor is the drive after the stop was taken off again
         return key[:300]
+
+    def _stop_skipped(self, member: Member, entry: Entry) -> bool:
+        key, day = self._plan_key(entry)
+        return bool(
+            self.db.one(
+                "SELECT 1 FROM travel_plans WHERE event_key = ? AND day = ? "
+                "AND stop_kind = 'none' AND (member_id = ? OR ?)",
+                (key, day, member.id, int(self.on_family_calendar(entry))),
+            )
+        )
 
     def rough_drive(self, member: Member, entry: Entry) -> int | None:
         """DC3: about how many minutes' drive an event is from home, from places already
@@ -595,10 +618,12 @@ class TravelHeadsUps:
         arrive = entry.starts_at - timedelta(minutes=early)
         if start.place == place:  # F59b: a place to itself is never asked of the map
             raise TravelError(SAME_PLACE)
-        route = await self._route(start.place, place, arrive)
+        stop = self.kept_stop(owner, entry)  # RS4
+        route = await self._route(start.place, place, arrive, stop.place if stop else None)
         if route.minutes < 1:
             raise TravelError(SAME_PLACE)
-        leave_by = arrive - timedelta(minutes=route.minutes)
+        total = route.minutes + (stop.minutes if stop else 0)
+        leave_by = arrive - timedelta(minutes=total)
         ready = leave_by - timedelta(
             minutes=self.services.store.preferences(
                 viewer.id, TravelPreferences
@@ -609,7 +634,7 @@ class TravelHeadsUps:
             plan = (
                 f"to be there by {_clock(arrive.astimezone(tz))} they'd have needed to leave "
                 f"at {_clock(leave_by.astimezone(tz))}; leaving now gets them there about "
-                f"{_clock((now + timedelta(minutes=route.minutes)).astimezone(tz))}"
+                f"{_clock((now + timedelta(minutes=total)).astimezone(tz))}"
             )
         elif leave_by <= now:
             plan = "leave now"
@@ -621,6 +646,8 @@ class TravelHeadsUps:
             why = "" if new_early is not None else self._early_why(owner, entry, arrive)
             plan = f"to be there by {_clock(arrive.astimezone(tz))}{why}, {plan}"
         how = "with traffic" if route.traffic else "(a rough guess, without traffic)"
+        if stop is not None:
+            how += f" {stop.words}"
         heads_up = self._heads_up_words(viewer, owner, entry, leave_by, arrive, now)
         if ctx is not None:
             said, leave = self._leave_line(
@@ -694,7 +721,7 @@ class TravelHeadsUps:
         if arrive is not None and arrive <= now:  # F55a
             by = _clock(arrive.astimezone(tz))
             head = f"{whose}{entry.title} at {_clock(entry.starts_at.astimezone(tz))}"
-            reach = _clock((now + timedelta(minutes=route.minutes)).astimezone(tz))
+            reach = _clock((now + (arrive - leave_by)).astimezone(tz))  # RS4: with any stop
             return (
                 f"{head}: {drive}. To be there by {by} you'd have needed to leave{there} at "
                 f"{leave}; leaving now gets you there about {reach}.",
@@ -935,12 +962,18 @@ class TravelHeadsUps:
             "different place of that name. Check the address with them first."
         )
 
-    async def _route(self, home: Place, place: Place, arrive_at: datetime) -> Route:
+    async def _route(
+        self, home: Place, place: Place, arrive_at: datetime, via: Place | None = None
+    ) -> Route:
+        """The drive, through `via` (RS4: a stop on the way) when given; an estimate when
+        the map service fails."""
         try:
-            return await self.client.route(home, place, arrive_at)
+            return await self.client.route(home, place, arrive_at, via=via)
         except TravelError as exc:
             log.info("No route (%s); estimating", exc)
-            return estimate(home, place)
+            if via is None:
+                return estimate(home, place)
+            return Route(estimate(home, via).minutes + estimate(via, place).minutes, False)
 
     # ----- places ---------------------------------------------------------------------------
 
@@ -1029,10 +1062,11 @@ class TravelHeadsUps:
                 "WHERE event_key = ? AND day = ? AND member_id != ?",
                 (key, day, member.id),
             )
+        had = self.kept_stop(member, entry) is not None or self._stop_skipped(member, entry)
         values = (
             (stop.kind, stop.name, stop.address, stop.place.lat, stop.place.lon, stop.minutes)
             if stop is not None
-            else ("", "", "", None, None, 0)
+            else ("none" if had else "", "", "", None, None, 0)  # "none": taken off again
         )
         self.db.execute(
             "INSERT INTO travel_plans (member_id, event_key, day, updated_at, stop_kind, "

@@ -612,7 +612,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | RS1 | Route stops: getting ready once, before the first leg | Route stops | [x] 2026-11-28 |
 | RS2 | Route stops: TomTom along the route | Route stops | [x] 2026-11-28 |
 | RS3 | Route stops: stop kinds, choosing a station, keeping it | Route stops | [x] 2026-11-28 |
-| RS4 | Route stops: timing through the stop | Route stops | [ ] |
+| RS4 | Route stops: timing through the stop | Route stops | [x] 2026-11-28 |
 | RS5 | Route stops: asking in chat | Route stops | [ ] |
 | RS6 | Route stops: the wall card | Route stops | [ ] |
 | RS7 | Route stops: on a real trip | Route stops | [ ] |
@@ -28639,7 +28639,7 @@ Notes:
 - Tests: `tests/unit/test_route_stops.py`, `tests/scenarios/test_route_stops.py`.
 
 ### RS4 · Route stops: timing through the stop
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: RS3
 Read first: the plan's "Timing through the stop", "The heads-up row and the wall".
 - A kept stop makes every drive to the event a waypoint route plus the stop's minutes:
@@ -28650,6 +28650,18 @@ Read first: the plan's "Timing through the stop", "The heads-up row and the wall
 - `travel_headsups` gains the stop's short name and minutes; `Leaving` carries them.
 Tests: scenario: the heads-up at the moved time; a stop added after a heads-up sends a new
 one; a failed waypoint route; the wall makes no lookup.
+
+Notes:
+- `_route(..., via=)`: a kept stop's drive goes through it; a failed lookup is two estimates.
+  `_consider`, `heads_up_at` and `drive_to_event` add the stop's minutes to the drive; the
+  words add `KeptStop.words` after the traffic words ("about 37 min with traffic plus gas
+  at the Shell on Oak St"), in the heads-up and in `drive_time`'s own line.
+- Not done: `stop_before` (F41d's stop event) ignores a kept stop; both at once seemed
+  unlikely. Say if it's wanted.
+- The heads-up's dedupe key adds `-via-<stop>`, or `-direct` once a stop was taken off
+  (`travel_plans.stop_kind = 'none'`), so each change sends a new heads-up past the outbox.
+- Migration 0196: `travel_headsups.stop_name` ("Shell, Oak St") and `stop_minutes`;
+  `drive_minutes` stays the drive alone. `Leaving` carries both for RS6.
 
 ### RS5 · Route stops: asking in chat
 Status: [ ]
