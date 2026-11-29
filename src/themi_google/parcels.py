@@ -30,6 +30,8 @@ from themi_google.deliveries import Deliveries
 from themi_google.google_settings import ParcelsSettings
 from themi_google.groups import EMAIL
 from themi_google.parcel_checks import EVERY, ParcelChecks
+from themi_google.parcel_follow_up import EVERY as FOLLOW_EVERY
+from themi_google.parcel_follow_up import ParcelFollowUp
 from themi_google.parcel_pages import PageBudget, ParcelPages, Resolver, resolve
 
 NAME = "parcels"
@@ -128,6 +130,10 @@ class ParcelsModule(Module):
                     may_render=budget.allows,
                 )
             )
+        follow = ctx.maybe(ParcelFollowUp)
+        if pages is not None and follow is not None:  # PD5: after Not there, a later look
+            follow.pages = pages
+            ctx.periodic("parcels.follow_up", FOLLOW_EVERY, follow.run)
         carriers = self.carriers if self.parcel_settings.ask_carriers else {}
         checks = ctx.provide(ParcelChecks(deliveries, carriers, pages, budget))
         if carriers or pages is not None:  # PT5, PD2: on a schedule

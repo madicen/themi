@@ -37,6 +37,12 @@ CARRIERS = {
     "lasership": "LaserShip",
 }
 LOOKED = ("lookup", "page")  # PD2: a carrier's own tracking, by its API or its page
+STATUS_WORDS = {  # PD5: a page's status, in words
+    "on_the_way": "on its way",
+    "out_for_delivery": "out for delivery",
+    "problem": "a problem with the delivery",
+    "delivered": "delivered",
+}
 ATTEMPTED = re.compile(
     r"attempt|notice left|not available|no one|no access|missed|unable to deliver", re.I
 )
@@ -120,6 +126,11 @@ def came(p: Parcel, tz: ZoneInfo) -> str:
     return f"A delivery from {p.shop} came today. It may be at the door."
 
 
+def missing(p: Parcel) -> str:
+    """PD5: the wall's note after Not there."""
+    return f"The parcel from {p.shop} wasn't at the door. Themi's looking into it."
+
+
 def moved(p: Parcel, today: date) -> str:
     assert p.expected_day is not None
     return f"The delivery from {p.shop} is now due {day_words(p.expected_day, today)}."
@@ -145,6 +156,10 @@ def several(parcels: list[Parcel], verb: str) -> str:
 
 def describe(p: Parcel, today: date, tz: ZoneInfo) -> str:
     """One parcel, in a sentence, for chat."""
+    if p.missing_at is not None:  # PD5
+        marked = p.missing_at.astimezone(tz).date()
+        when = "today" if marked == today else f"on {marked:%A}"
+        return f"The delivery from {p.shop} says delivered, but it was marked not there {when}."
     if p.status == "problem":
         return problem(p, today)
     if p.status == "delivered":

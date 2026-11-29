@@ -421,6 +421,43 @@ class ParcelPages:
                         self._remember(host, True)
         return texts
 
+    async def read_now(self, parcel: Parcel) -> Reading | None:
+        """PD5: what the page says now, read once and not merged (a parcel marked Not there
+        stays delivered); None when there's no page or it doesn't show the parcel."""
+        texts: dict[int, str] = {}
+        if not self.needs_render(self.page_host(parcel)):
+            try:
+                text = await fetch(
+                    parcel.tracking_url, transport=self.transport, resolver=self.resolver
+                )
+                if usable(text, parcel.number):
+                    texts[parcel.id] = text
+            except (PageRefused, httpx.HTTPError) as exc:
+                log.info("Parcel %s's page wasn't read plainly: %s", parcel.id, exc)
+        if parcel.id not in texts and self.tavily is not None:
+            texts.update(await self._render([parcel]))
+        text = texts.get(parcel.id)
+        return await self._ask(parcel, text) if text else None
+
+    async def _ask(self, parcel: Parcel, text: str) -> Reading | None:
+        """The model's reading of a page's text, checked; None for none."""
+        now = clock.now()
+        tz = self.deliveries.tz()
+        prompt = (
+            f"Today is {now.astimezone(tz):%A %Y-%m-%d}, {now.astimezone(tz):%H:%M} local "
+            f"time. The tracking number is {parcel.number}.\n\n"
+            + as_data("the tracking page", text[:MAX_READ])
+        )
+        try:
+            client = self.services.router.client_for(parcel.member_id, AITask.STRUCTURED_MISC)
+            response = await client.structured(
+                SYSTEM, prompt, SCHEMA, max_tokens=600, kind=CallKind.BACKGROUND
+            )
+        except AIError as exc:
+            log.info("Parcel %s's page waits for a model: %s", parcel.id, type(exc).__name__)
+            return None
+        return reading(response.data, text, now, tz)
+
     async def _read(self, parcel: Parcel, text: str) -> None:
         digest = hashlib.sha256(" ".join(text.split()).encode()).hexdigest()
         if digest == parcel.page_hash:

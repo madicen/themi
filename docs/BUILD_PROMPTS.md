@@ -607,7 +607,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PD2 | Parcels: reading the tracking page | Parcel lookup | [x] 2026-11-28 |
 | PD3 | Parcels: when Themi looks, and the monthly budget | Parcel lookup | [x] 2026-11-28 |
 | PD4 | Parcels: the doorstep alert on the wall | Parcel lookup | [x] 2026-11-28 |
-| PD5 | Parcels: Not there, Themi's follow-up | Parcel lookup | [ ] |
+| PD5 | Parcels: Not there, Themi's follow-up | Parcel lookup | [x] 2026-11-28 |
 | PD6 | Parcels: on the frame | Parcel lookup | [ ] |
 
 ## Fixed technical choices
@@ -28464,7 +28464,7 @@ Notes:
 - Wording to confirm with Michael: the card's words (mockup frames 2 to 4).
 
 ### PD5 · Parcels: Not there, Themi's follow-up
-Status: [ ]
+Status: [x] 2026-11-28
 Depends on: PD4, PD2
 Read first: the plan's "Not there: the follow-up"; `themi/channels/outbox.py`;
 `themi.autonomy.stage`; `themi_google/parcel_words.py`.
@@ -28482,6 +28482,25 @@ Tests: the message once, under quiet hours; the later look finding "left at" and
 nothing sent when the page hasn't changed; the reminder staged, not done; Found it from
 Telegram and from the wall; the 3-day end. Scenario: Not there at 3:51 pm, the evening look,
 Found it the next morning.
+
+Notes:
+- `ParcelFollowUp` (`themi_google/parcel_follow_up.py`) is installed with email triage, so
+  Not there's message and Remind me work without the Parcels module; the later look needs
+  the module's page reader (`parcels.follow_up`, every 15 minutes, only with pages on).
+- The later look is about 3 hours on, or 8:45 pm at the latest, or 8 am the next day for a
+  Not there after 8:15 pm (`follow_up_at`, migration 0193). It reads the page once without
+  merging (`ParcelPages.read_now`): the parcel stays delivered and missing. Only a new
+  "left at" or a status other than delivered is sent.
+- Remind me stages `parcel_remind` (migration 0193 adds the category: a member's own, can
+  be made automatic) for the executor `parcels.remind`, which makes a "text" task for 9 am
+  tomorrow, unless the parcel turned up. The message keeps Found it after Remind me.
+- The wall's note: "The parcel from Heavys wasn't at the door. Themi's looking into it.",
+  first among the parcel notes, for 3 days or until found; a parcel collected or missing no
+  longer says "came today". Chat: "The delivery from Heavys says delivered, but it was
+  marked not there today."
+- Golden `handlers.json` gains `parcel_missing` (button) and `parcels.remind` (executor);
+  `test_autonomy`'s category list gains `parcel_remind`.
+- Wording to confirm with Michael: the message (mockup frame 5), the news line, the note.
 
 ### PD6 · Parcels: on the frame
 Status: [ ]

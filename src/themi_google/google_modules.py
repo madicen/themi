@@ -49,6 +49,7 @@ from themi_google.expected import ExpectedEmails
 from themi_google.google_settings import GoogleSettings
 from themi_google.groups import CALENDAR, EMAIL
 from themi_google.noise_digest import NoiseDigest, NoisePreferences
+from themi_google.parcel_follow_up import ParcelFollowUp
 from themi_google.senders import SenderSuggestions
 from themi_google.task_blocks import TaskBlocks
 from themi_google.triage import EmailTriage
@@ -143,6 +144,7 @@ class EmailTriageModule(Module):
         triage.install()
         deliveries = ctx.provide(Deliveries(ctx.services))  # WL8: parcels, for the wall
         triage.verdict_listeners.append(deliveries.on_verdict)
+        ctx.provide(ParcelFollowUp(ctx.services, deliveries)).install()  # PD5: Not there
         ctx.services.tools.register(parcel_words.parcel_status)  # PT6a: "where's my order?"
         from themi_google.web import open_email
 
