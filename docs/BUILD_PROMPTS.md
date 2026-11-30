@@ -406,6 +406,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F67b | Feedback: a late arrival for a long event is kept; the leave line said once | Feedback | [x] 2026-11-29 |
 | F67c | Idea: the leave message has the address and a Google Maps link | Feedback | [x] 2026-11-29 |
 | F67d | Feedback: a late arrival with gas, asked after a long event started, is kept; no model-made Maps links | Feedback | [x] 2026-11-29 |
+| F68a | Idea: conversation mode can always look things up on the web | Feedback | [x] 2026-11-29 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -20677,6 +20678,104 @@ Notes:
 - Tests: tests/scenarios/test_travel_started.py (8); `test_no_map_links` in
   tests/unit/test_agent_parts.py (4 cases).
 - **Setup:** update the Pi.
+
+### F68a · Idea (2026-11-29): conversation mode can always look things up on the web
+Status: [x] 2026-11-29
+Depends on: CM1b, F30d, F44a, F66b
+Read first: `themi/standard/conversation_mode.py` (`ConversationMode.reply`, `CHAT_SYSTEM`,
+`is_request`, `honest`); `themi/standard/web_search.py` (`search_web`, `read_web_page`,
+the daily cap, the personal-data check); `themi/core/agent.py` (how a turn runs tools and
+records them in `reply_tools`); `themi/core/groups.py` (`WEB`). From Erin's idea #302
+(2026-11-29, 12:16 pm): "make this happen", after "You were supposed to look up the book,
+maybe tell me a bit about it (like what it's about). Then ask if I want to add it to a
+list, and if so which one". Michael (2026-11-29): the chat should always be able to look
+things up, anything at all, not only books or media, through Themi's web lookup.
+
+What the Pi shows: replies 655 to 658 (Erin, conversation mode on) have `groups` NULL, so
+all four went to the chat reply, which has no tools, and the sidecar kept nothing:
+- "Ishmael by Daniel Quinn" got "I hear you."
+- "omg it's a book somehow related to ego death, that my friend recommended Michael read"
+  got "That sounds like a heavy read…", a platitude.
+- "You were supposed to look up the book, …" got "I can't check the web for you myself,
+  but you can usually find a good summary on Wikipedia, Goodreads…". That's false: web
+  search is set up and works (Michael's replies 568, 569, 576 and 613 ran `search_web`).
+  The chat said it because `CHAT_SYSTEM` tells it "You can't see their phone, contacts,
+  accounts or the web". And `REQUEST` only catches "look up" at the start of a message or
+  after "can you", so "you were supposed to look up" went to chat.
+
+Build:
+- The chat reply has web lookup. `ConversationMode.reply` passes `search_web` and
+  `read_web_page` (only those two) to its `chat` call and runs what the model asks for
+  through the same tool path the agent uses, so the daily cap (F44a), the personal-data
+  check, near-home searches (F31c), the usage meter and `reply_tools` all hold. A few
+  rounds at most, like the agent. The turn's `replies` row records `groups` as "web" when
+  a lookup ran, so the feedback report says so. With no search backend set, no tools are
+  passed and the chat works as now.
+- `CHAT_SYSTEM`: it can look things up online with search_web, and does whenever a fact
+  about the world outside the household would help: what something is (a book, a film, a
+  place, a word, an idea, a product, a person in the news), whether a place is open, how
+  to do something, what's happening with something they mention. It answers from the
+  results only, says briefly where from when that matters, and never makes facts up. It
+  still can't change anything, and still never says it saved or noted anything. The line
+  "You can't see … the web" goes; contacts, accounts and their phone stay out of reach.
+- Something named with nothing asked ("Ishmael by Daniel Quinn", "Severance", "that new
+  ramen place on Castro") is looked up and told about in two or three plain sentences.
+  When it's a thing that could go on a list (a book to read, a show, a gift, a place to
+  try, a recipe idea), the reply ends by asking whether to add it to a list, and which,
+  naming one or two of their lists that fit, or a new one ("Books to read"). When it was
+  recommended for another member ("for Michael"), that member's list is offered first.
+  Her answer ("yes, Books to read") goes to the tool agent as a request (it starts with an
+  add, or answers Themi's question) and is added there. No praise of the pick.
+- Requests still go to the tool agent: "look up" anywhere in the message (not only at its
+  start) is a request, as are "find out", "search for" and "google", so "you were supposed
+  to look up the book" gets the agent with the web group. The agent's own `WEB` words gain
+  "look (?:\w+ ){0,3}up" so a longer "look the book up" offers search too.
+- Honesty: a chat sentence saying Themi can't search, check the web or look something up
+  is replaced with "Want me to look that up?" while a search backend is set (beside
+  `honest`'s other checks). When today's lookups are used up, the tool result says so and
+  the reply says that plainly.
+
+Tests: the chat call gets the two web tools when a backend is set and none when it isn't;
+a lookup in chat goes through the cap (a used-up day refuses it) and is recorded in
+`reply_tools`; `CHAT_SYSTEM` no longer has "the web" in its can't-see line; `is_request` is
+true for "you were supposed to look up the book" and "can you find out if Costco's open";
+"I can't check the web for you myself, but…" becomes the offer, and stays when no backend
+is set. Scenarios (fake model, fake search backend): Erin, in conversation mode, sends
+"Ishmael by Daniel Quinn", the chat searches, says what the book is and asks which list,
+naming hers, then "a new one, Books to read" adds it there. Erin asks in chat "what's the
+difference between baking soda and baking powder anyway" and the chat searches and answers
+from the results, with nothing kept and no list offered.
+
+Data/Setup: update the Pi. Watch Tavily's credits on the usage card for a week after,
+since chat lookups now share the day's cap. Mark #302 reviewed once live.
+
+Not in this prompt: Erin's "stop with the empty platitude affirmations" (reply 657) is about
+chat replies in general. With the book looked up there was nothing to platitude about. If
+it comes up again, it's a phrasing note or its own prompt.
+
+Notes:
+- The chat reply gets `search_web` and `read_web_page` when a search backend is set
+  (`ConversationMode.web_specs`, filtered by role like the agent's), and `CHAT_WEB` is
+  added to its system text. Up to three rounds may search, then one answers with no tools.
+  Calls go through `services.tools.run`, so the cap, the personal-data check and near-home
+  searches hold; `reply_tools` records them and the reply's `groups` is "web" when one ran
+  (still NULL for plain chat). Any other tool the model names is refused.
+- `CHAT_SYSTEM`'s can't-see line is now "their phone, contacts or accounts", and "a web
+  search" left its places-to-look list. With no backend nothing changes: no tools, no
+  `CHAT_WEB` (`test_a_remark_gets_one_call_with_no_tools` still holds as it was).
+- `offer_lookup`: a sentence saying Themi can't check the web, search online or has no
+  internet becomes "Want me to look that up?", only while a backend is set.
+- Routing: "look … up" anywhere (up to three words between), "find out", "search for /
+  online / the web" and "google" are requests. `WEB`'s words take "look the book up" too.
+  A bare "Ishmael by Daniel Quinn" stays chat, which now looks it up itself.
+- Deviation: rather than reading her answer as "starts with an add", any message right
+  after a Themi message that asks a question about a list (`LIST_OFFER`) goes to the tool
+  agent. A brand-new list's first add asks "Go ahead, or not now?" as before (trust tiers).
+- Tests: tests/scenarios/test_chat_lookup.py (6: the book and the list, a plain question,
+  the cap, the offer, no backend, "you were supposed to look up"); 4 new tests in
+  tests/unit/test_conversation_mode.py.
+- **Setup:** update the Pi. Watch Tavily's credits on the usage card for a week, since chat
+  lookups share the day's cap. Mark #302 reviewed once live.
 
 ## Conversation mode
 

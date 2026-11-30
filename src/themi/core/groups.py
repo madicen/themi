@@ -138,7 +138,7 @@ WEB = ToolGroup(
     name="web",
     description="searching the web, reading a web page",
     words=(
-        "look (?:it |that |this )?up|search|google|online|on the web|internet|website"
+        "look (?:\\w+ ){0,3}up|search|google|online|on the web|internet|website"
         "|find out|still (?:open|practi[cs]ing|in business|working)|phone number|open"
         "ing hours|reviews?"
         # F61b (reply 560): when a place opens or closes, or its hours
