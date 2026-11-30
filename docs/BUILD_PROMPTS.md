@@ -406,7 +406,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F67b | Feedback: a late arrival for a long event is kept; the leave line said once | Feedback | [x] 2026-11-29 |
 | F67c | Idea: the leave message has the address and a Google Maps link | Feedback | [x] 2026-11-29 |
 | F67d | Feedback: a late arrival with gas, asked after a long event started, is kept; no model-made Maps links | Feedback | [x] 2026-11-29 |
-| F68a | Idea: conversation mode can always look things up on the web | Feedback | [ ] |
+| F68a | Idea: conversation mode can always look things up on the web | Feedback | [x] 2026-11-29 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -20680,7 +20680,7 @@ Notes:
 - **Setup:** update the Pi.
 
 ### F68a · Idea (2026-11-29): conversation mode can always look things up on the web
-Status: [ ]
+Status: [x] 2026-11-29
 Depends on: CM1b, F30d, F44a, F66b
 Read first: `themi/standard/conversation_mode.py` (`ConversationMode.reply`, `CHAT_SYSTEM`,
 `is_request`, `honest`); `themi/standard/web_search.py` (`search_web`, `read_web_page`,
@@ -20754,6 +20754,28 @@ chat replies in general. With the book looked up there was nothing to platitude 
 it comes up again, it's a phrasing note or its own prompt.
 
 Notes:
+- The chat reply gets `search_web` and `read_web_page` when a search backend is set
+  (`ConversationMode.web_specs`, filtered by role like the agent's), and `CHAT_WEB` is
+  added to its system text. Up to three rounds may search, then one answers with no tools.
+  Calls go through `services.tools.run`, so the cap, the personal-data check and near-home
+  searches hold; `reply_tools` records them and the reply's `groups` is "web" when one ran
+  (still NULL for plain chat). Any other tool the model names is refused.
+- `CHAT_SYSTEM`'s can't-see line is now "their phone, contacts or accounts", and "a web
+  search" left its places-to-look list. With no backend nothing changes: no tools, no
+  `CHAT_WEB` (`test_a_remark_gets_one_call_with_no_tools` still holds as it was).
+- `offer_lookup`: a sentence saying Themi can't check the web, search online or has no
+  internet becomes "Want me to look that up?", only while a backend is set.
+- Routing: "look … up" anywhere (up to three words between), "find out", "search for /
+  online / the web" and "google" are requests. `WEB`'s words take "look the book up" too.
+  A bare "Ishmael by Daniel Quinn" stays chat, which now looks it up itself.
+- Deviation: rather than reading her answer as "starts with an add", any message right
+  after a Themi message that asks a question about a list (`LIST_OFFER`) goes to the tool
+  agent. A brand-new list's first add asks "Go ahead, or not now?" as before (trust tiers).
+- Tests: tests/scenarios/test_chat_lookup.py (6: the book and the list, a plain question,
+  the cap, the offer, no backend, "you were supposed to look up"); 4 new tests in
+  tests/unit/test_conversation_mode.py.
+- **Setup:** update the Pi. Watch Tavily's credits on the usage card for a week, since chat
+  lookups share the day's cap. Mark #302 reviewed once live.
 
 ## Conversation mode
 
