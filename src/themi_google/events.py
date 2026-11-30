@@ -1275,7 +1275,7 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     arrive_by = str(args.get("arrive_by") or "").strip()
     travel = ctx.services.maybe(keys.travel)
     if arrive_by and stop is None and not when.all_day and travel is not None:
-        travel.keep_arrival(ctx.member, title, when.starts, arrive_by)  # F55a (bug #241)
+        travel.keep_arrival(ctx.member, title, when.starts, arrive_by, when.ends)  # F55a, F67d
     on_the_way = " ".join(str(args.get("stop") or "").split())
     said_stop = ""
     if on_the_way and travel is not None and not when.all_day:  # RS5: kept with the trip

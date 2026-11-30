@@ -307,6 +307,33 @@ def _not_again(reply: str, ctx: ToolContext) -> str:
     return "\n".join(kept).strip()
 
 
+# F67d (reply 659): the model wrote its own "maps.google.com/?q=" link, to the end of the
+# drive only, past the stop it was asked for. The time-to-leave message has the real one.
+MAP_LINK = re.compile(
+    r"\(?<?https?://(?:www\.)?(?:maps\.google\.[a-z.]+|google\.[a-z.]+/maps|goo\.gl/maps|"
+    r"maps\.app\.goo\.gl|maps\.apple\.com)\S*",
+    re.IGNORECASE,
+)
+LINK_LEAD = re.compile(r"\s*(?:\b(?:or|here|directions|maps?|link)\b\W*)*$", re.IGNORECASE)
+
+
+def _no_map_links(reply: str) -> str:
+    """The reply without the map links the model wrote; a line left with nothing else on
+    it ("Or: ") goes too."""
+    if not MAP_LINK.search(reply):
+        return reply
+    log.info("dropped a map link the model wrote")
+    lines = []
+    for line in reply.split("\n"):
+        if not MAP_LINK.search(line):
+            lines.append(line)
+            continue
+        left = re.sub(r" {2,}", " ", MAP_LINK.sub("", line)).rstrip(" )>")
+        if LINK_LEAD.sub("", left).strip(" :-\u2014"):
+            lines.append(left.rstrip(" :"))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
 def _same_words(a: str, b: str) -> bool:
     return name_key(a) == name_key(b) != ""
 
@@ -853,6 +880,7 @@ class Agent:
                     reply = _by_name(_without_done(reply) if ctx.done else reply, self._task_title)
                     reply = self._whole_truth(self._titles_quoted(reply, ctx), ctx)
                     reply = listening.trimmed(reply, text)  # F22e: no "Anything else?"
+                    reply = _no_map_links(reply)
                     waiting = self._waiting_since(member, mark)
                     if _repeats_card(reply, waiting):
                         return _done_first(ctx.done, "")

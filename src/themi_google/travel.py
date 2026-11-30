@@ -592,7 +592,8 @@ class TravelHeadsUps:
 
     def next_event(self, viewer: Member, words: str) -> tuple[Member, Entry] | None:
         """The soonest upcoming event, among those this person may see, whose title has all
-        these words."""
+        these words. F67d (reply 659): or a long one under way (`LONG_EVENT`, people come and
+        go), unless one with those words is still to start today."""
         reader = self.services.maybe(keys.calendars)
         if reader is None:
             return None
@@ -601,9 +602,64 @@ class TravelHeadsUps:
             (owner, entry)
             for owner in reader.visible_to(viewer)
             for entry in reader.entries(owner, now, now + LOOK_AHEAD_ON_REQUEST)
-            if entry.starts_at > now and title_matches(words, entry.title)
+            if title_matches(words, entry.title)
+            and (entry.starts_at > now or (not entry.all_day and self._under_way(entry, now)))
         ]
+        upcoming = [f for f in found if f[1].starts_at > now]
+        today = now.astimezone(self._tz()).date()
+        if upcoming and (
+            len(upcoming) == len(found)
+            or min(f[1].starts_at for f in upcoming).astimezone(self._tz()).date() == today
+        ):
+            found = upcoming
         return min(found, key=lambda f: f[1].starts_at) if found else None
+
+    @staticmethod
+    def _under_way(entry: Entry, now: datetime) -> bool:
+        """F67d: started, not ended, and long enough to arrive at after the start."""
+        return entry.starts_at <= now < entry.ends_at and (
+            entry.ends_at - entry.starts_at >= LONG_EVENT
+        )
+
+    def when_there(self, owner: Member, entry: Entry) -> tuple[str, str] | None:
+        """F67d: an event under way with no later arrival kept can't be timed to its start:
+        what to ask instead (the tool's words, Themi's question)."""
+        now = clock.now()
+        if entry.starts_at > now or self._plan(owner, entry)[1] < 0:
+            return None
+        tz = self._tz()
+        start, end = _clock(entry.starts_at.astimezone(tz)), _clock(entry.ends_at.astimezone(tz))
+        return (
+            f"It started at {start} and runs to {end}, so there's no start to time the drive "
+            "to. Ask when they want to be there, then drive_time with arrive_by. Nothing was "
+            "changed.",
+            f"{entry.title} started at {start} and runs to {end}. When do you want to be there?",
+        )
+
+    def event_at(self, viewer: Member, address: str) -> tuple[Member, Entry] | str | None:
+        """F67d (reply 659): the event today at this address (one under way or still to
+        come), so a drive there with a stop or an arrival is that event's. Several: why."""
+        reader = self.services.maybe(keys.calendars)
+        wanted = self.address_for(viewer, address)
+        if reader is None or wanted is None:
+            return None
+        now = clock.now()
+        tz = self._tz()
+        end_of_day = datetime.combine(now.astimezone(tz).date() + timedelta(days=1), time(), tz)
+        found = [
+            (owner, entry)
+            for owner in reader.visible_to(viewer)
+            for entry in reader.entries(owner, now, end_of_day)
+            if not entry.all_day
+            and not entry.video
+            and entry.location
+            and (entry.starts_at > now or self._under_way(entry, now))
+            and name_key(self.address_for(owner, entry.location) or "") == name_key(wanted)
+        ]
+        if len(found) > 1:
+            names = " and ".join(f"'{e.title}'" for _, e in found)
+            return f"Two events today are there ({names}): drive_time with the event's words."
+        return found[0] if found else None
 
     async def drive_to_event(
         self, viewer: Member, owner: Member, entry: Entry, ctx: ToolContext | None = None,
@@ -1436,10 +1492,14 @@ class TravelHeadsUps:
             )
         return int((start - there).total_seconds() // 60)
 
-    def keep_arrival(self, member: Member, title: str, starts_at: datetime, arrive_by: str) -> int:
+    def keep_arrival(
+        self, member: Member, title: str, starts_at: datetime, arrive_by: str,
+        ends_at: datetime | None = None,
+    ) -> int:  # fmt: skip
         """F55a (bug #241): `add_calendar_event`'s arrive_by, kept under the new event's title
-        until it has an id (`_plan` looks there too). Returns the minutes early."""
-        early = self.early_for(starts_at, arrive_by)
+        until it has an id (`_plan` looks there too). Returns the minutes early. F67d: with
+        its end, so a late arrival for a long event is kept as `drive_time` keeps it."""
+        early = self.early_for(starts_at, arrive_by, ends_at)
         key = name_key(title)[:200]
         day = starts_at.astimezone(self._tz()).date().isoformat()
         self.db.execute(
@@ -1580,7 +1640,10 @@ def _asks(result: str) -> str:
     "the station along the drive and times it; never name one yourself), a station's name "
     "they said ('the Costco instead': 'Costco'), 'none' to take it off ('skip the gas'); '' "
     "for no change. options: true only when they ask what the choices are; Themi then lists "
-    "the best stations and keeps none until they pick one (then stop: its name).",
+    "the best stations and keeps none until they pick one (then stop: its name). "
+    "An event under way (11 am to 11 pm, people come and go) is found too: pass its words and "
+    "arrive_by, not its address. A stop or an arrival is kept only with an event. Never write "
+    "a map link: the time-to-leave message comes with an Open in Maps button, through the stop.",
     {
         "event": {"type": "string"},
         "address": {"type": "string"},
@@ -1607,6 +1670,8 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolFailed("Travel times aren't set up.")
     words, address = str(args["event"]).strip(), " ".join(str(args["address"]).split())
     start_from = " ".join(str(args.get("from") or "").split())
+    stop_words = " ".join(str(args.get("stop") or "").split())
+    arrive_by = str(args.get("arrive_by") or "").strip()
     try:
         if words:
             found = travel.next_event(ctx.member, words)
@@ -1621,30 +1686,56 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
                 raise ToolFailed(
                     f'No upcoming event of theirs matches "{words}" in the next two weeks.' + hidden
                 )
-            stop_said = ""
-            stop_words = " ".join(str(args.get("stop") or "").split())
-            if stop_words:  # RS5: a stop on the way, found and kept before the drive's timed
-                stop_said = await travel.plan_stop(
-                    found[0], found[1], stop_words, options=bool(args.get("options"))
+            return await _drive_to(ctx, travel, found, args, start_from, address)
+        if address and (stop_words or arrive_by):
+            # F67d (reply 659): a stop or an arrival is kept only with an event; the drive to
+            # a bare address dropped both and said "leaving now"
+            at = travel.event_at(ctx.member, address)
+            if isinstance(at, str):
+                raise ToolFailed(at + " Nothing was changed.")
+            if at is None:
+                raise ToolFailed(
+                    "Not timed: a stop on the way and a time to be there are only kept for an "
+                    f"event on the calendar, and none today is at {address}. Nothing was "
+                    "changed: ask which event it's for, or add it with add_calendar_event "
+                    "(its stop and arrive_by)."
                 )
-                if stop_said.startswith("<data"):  # the options: nothing kept, no times yet
-                    return stop_said
-            result = await travel.drive_to_event(
-                ctx.member, *found, ctx, start_from, address, str(args.get("arrive_by") or "")
-            )
-            if stop_said and ctx.done:
-                ctx.done[-1] = f"{stop_said} {ctx.done[-1]}"
-            if ctx.done:  # F41c: the leave line is Themi's own
-                result += (
-                    f'\nThemi tells them itself, word for word: "{ctx.done[-1]}" Don\'t say '
-                    "the times again."
-                )
-            return result
+            return await _drive_to(ctx, travel, at, args, start_from, "")
         if address:
             return await travel.drive_to_address(address, ctx.member, start_from)
     except TravelError as exc:
         raise ToolFailed(f"No drive time: {exc}.") from exc
     raise ToolFailed(WHICH_TEXT)
+
+
+async def _drive_to(
+    ctx: ToolContext, travel: TravelHeadsUps, found: tuple[Member, Entry], args: dict[str, Any],
+    start_from: str, address: str,
+) -> str:  # fmt: skip
+    """The drive to an event found by its words (or, F67d, by its address today)."""
+    owner, entry = found
+    arrive_by = str(args.get("arrive_by") or "").strip()
+    if not arrive_by and (asked := travel.when_there(owner, entry)) is not None:
+        raise ToolAsks(*asked)  # F67d: under way, and no time to be there yet
+    stop_said = ""
+    stop_words = " ".join(str(args.get("stop") or "").split())
+    if stop_words:  # RS5: a stop on the way, found and kept before the drive's timed
+        stop_said = await travel.plan_stop(
+            owner, entry, stop_words, options=bool(args.get("options"))
+        )
+        if stop_said.startswith("<data"):  # the options: nothing kept, no times yet
+            return stop_said
+    result = await travel.drive_to_event(
+        ctx.member, owner, entry, ctx, start_from, address, arrive_by
+    )
+    if stop_said and ctx.done:
+        ctx.done[-1] = f"{stop_said} {ctx.done[-1]}"
+    if ctx.done:  # F41c: the leave line is Themi's own
+        result += (
+            f'\nThemi tells them itself, word for word: "{ctx.done[-1]}" Don\'t say '
+            "the times again."
+        )
+    return result
 
 
 @tool(
