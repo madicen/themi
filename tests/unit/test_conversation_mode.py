@@ -255,3 +255,51 @@ def test_burnout_words_say_nothing_is_held() -> None:
 
     assert "everything is held" not in MODE_WORDS["burnout"]
     assert "never say anything is held" in MODE_WORDS["burnout"]
+
+
+# F68a, idea #302: "You were supposed to look up the book" went to chat, which said it
+# couldn't check the web. A lookup asked for anywhere goes to the tools.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "You were supposed to look up the book, maybe tell me a bit about it",
+        "can you find out if Costco's open",
+        "ugh just look the recall up",
+        "google the recipe for me",
+        "search for kid-friendly hikes",
+    ],
+)
+def test_f68a_a_lookup_asked_for_anywhere_goes_to_the_tools(text: str) -> None:
+    assert is_request(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Ishmael by Daniel Quinn", "dinner by six would be nice", "I was wiped out by Tuesday"],
+)
+def test_f68a_a_named_thing_stays_chat_which_can_look_it_up(text: str) -> None:
+    assert not is_request(text)
+
+
+def test_f68a_the_chat_no_longer_says_it_cant_see_the_web() -> None:
+    from themi.standard.conversation_mode import CHAT_WEB
+
+    assert "or the web" not in CHAT_SYSTEM and "web search" not in CHAT_SYSTEM
+    assert "search_web" in CHAT_WEB and "say you can't search" in CHAT_WEB
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "I can't check the web for you myself, but you can usually find a good summary on "
+        "Wikipedia, Goodreads, or the author's site.",  # reply 658, word for word
+        "I'm not able to search online from here.",
+        "I don't have access to the internet.",
+    ],
+)
+def test_f68a_cant_look_it_up_becomes_the_offer(reply: str) -> None:
+    from themi.standard.conversation_mode import LOOK_UP_OFFER, offer_lookup
+
+    assert offer_lookup(reply) == LOOK_UP_OFFER
+    assert offer_lookup(f"That sounds heavy. {reply}") == f"That sounds heavy. {LOOK_UP_OFFER}"
+    assert offer_lookup("That sounds heavy.") == "That sounds heavy."

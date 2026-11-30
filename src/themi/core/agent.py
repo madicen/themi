@@ -538,7 +538,7 @@ class Agent:
         try:
             async with channel.typing(member), self._slow_notice(member, event, timer):
                 if chatting:  # CM1a: a plain chat reply, no tools
-                    reply = await self._chat(member, text, history)
+                    reply = await self._chat(member, text, history, timer)
                 else:
                     reply = await self._converse(member, text, event, timer, earlier=earlier)
             self._catch_energy(member, text, energy_mark)
@@ -935,11 +935,13 @@ class Agent:
             timer.added(ctx.groups - offered)
         return _done_first(ctx.done, TANGLED_TEXT)
 
-    async def _chat(self, member: Member, text: str, history: list) -> str:
-        """Conversation mode's reply (CM1a): one model call with no tools."""
+    async def _chat(
+        self, member: Member, text: str, history: list, timer: ReplyTimer | None = None
+    ) -> str:
+        """Conversation mode's reply (CM1a): no tools but web lookup (F68a)."""
         assert self.services.maybe(keys.conversation) is not None
         try:
-            return await self.services.get(keys.conversation).reply(member, text, history)
+            return await self.services.get(keys.conversation).reply(member, text, history, timer)
         except RefusalError:
             return DECLINED_TEXT
         except AllProvidersFailed as exc:
