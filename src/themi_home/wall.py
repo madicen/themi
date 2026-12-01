@@ -51,7 +51,15 @@ from themi_home import wall_focus, wall_talk
 from themi_home.wall_alerts import ANSWERS, SKIP_STOP, answer_alert, answer_parcel
 from themi_home.wall_calendars import WallCalendars
 from themi_home.wall_columns import TONES, BadLayout, WallColumns, moved
-from themi_home.wall_view import THEME_COLOR, WallItem, WallSettings, WallView, _for_both
+from themi_home.wall_lists import GROCERIES, OfferedList, WallLists
+from themi_home.wall_view import (
+    COOKING,
+    THEME_COLOR,
+    WallItem,
+    WallSettings,
+    WallView,
+    _for_both,
+)
 from themi_home.wall_views import (
     WallViews,
     _recipe,
@@ -1305,6 +1313,59 @@ def routes(kit: Kit) -> APIRouter:
             undo = None
         return dishes(request, opened, outcome.message, undo)
 
+    # ----- F69a: which lists the strip shows -------------------------------------------
+
+    def lists_sheet(request: Request) -> HTMLResponse:
+        view = WallView(kit.app.services)
+        people = view.people()
+        skip = kit.app.services.store.household(WallSettings).skip_empty_lists
+        lists = WallLists(kit.app.services)
+        offered = lists.offered(people)
+        rows = [
+            {
+                "key": o.key,
+                "name": o.name,
+                "sub": chosen_words(o, skip),
+                "shown": o.shown,
+                "pinned": o.pinned,
+            }
+            for o in offered
+        ]
+        return sheet(
+            request,
+            "_view_lists.html",
+            rows=rows,
+            skip=skip,
+            on_wall=len(lists.shown(people, skip_empty=skip)),
+            tone=view.together_tone(),
+        )
+
+    @router.get("/wall/view/lists", response_class=HTMLResponse)
+    def lists_page(request: Request) -> Response:
+        if viewer(request) is None:
+            return gone()
+        return lists_sheet(request)
+
+    @router.post("/wall/view/lists", response_class=HTMLResponse)
+    async def lists_change(request: Request) -> Response:
+        """F69a: a list on or off the strip, pinned or not, up or down; or Skip empty lists.
+        Like the week's calendar chips (F55f), a choice about the wall, made from it; the
+        household's first member is recorded as who."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        op = form.get("op", "")
+        if op == "skip":
+            from themi.accounts import SYSTEM
+
+            skip = kit.app.services.store.household(WallSettings).skip_empty_lists
+            kit.app.services.store.save_household(SYSTEM, WallSettings, skip_empty_lists=not skip)
+        else:
+            people = WallView(kit.app.services).people()
+            by = people[0] if people else None
+            WallLists(kit.app.services).change(people, form.get("key", ""), op, by)
+        return refreshed(lists_sheet(request))
+
     @router.get("/wall/view/dishes", response_class=HTMLResponse)
     def dishes_page(request: Request) -> Response:
         if viewer(request) is None:
@@ -1499,6 +1560,7 @@ def routes(kit: Kit) -> APIRouter:
 
     def frames_page(request: Request, session: Any, **values: Any) -> HTMLResponse:
         members = kit.app.services.store.list_members()
+        skip_empty = kit.app.services.store.household(WallSettings).skip_empty_lists
         return kit.with_flash(
             request,
             "wall/frames.html",
@@ -1509,6 +1571,10 @@ def routes(kit: Kit) -> APIRouter:
             chosen=bool(wall_columns().chosen()),
             calendars=list(WallCalendars(kit.app.services.store.db).known(members).values()),
             hidden_calendars=WallCalendars(kit.app.services.store.db).hidden(),
+            wall_lists=[
+                (o, chosen_words(o, skip_empty))
+                for o in WallLists(kit.app.services).offered(members)
+            ],
             tones=TONES,
             **values,
         )
@@ -1564,6 +1630,16 @@ def routes(kit: Kit) -> APIRouter:
             "/wall/frames#calendars", "Saved. The wall shows it at its next refresh."
         )
 
+    @router.post("/wall/frames/lists")
+    async def save_lists(request: Request) -> Response:
+        """F69a: the lists at the foot of the wall, as on the wall's own Choose lists."""
+        session, form = await kit.checked(request, admin=True)
+        key, _, op = str(form.get("change", "")).rpartition(":")
+        members = kit.app.services.store.list_members()
+        changed = WallLists(kit.app.services).change(members, key, op, session.member)
+        said = "Saved. The wall shows it at its next refresh." if changed else "Nothing changed."
+        return kit.redirect("/wall/frames#lists", said)
+
     @router.post("/wall/frames/{device_id:int}/revoke")
     async def revoke(request: Request, device_id: int) -> Response:
         await kit.checked(request, admin=True)
@@ -1573,6 +1649,19 @@ def routes(kit: Kit) -> APIRouter:
         )
 
     return router
+
+
+def chosen_words(o: OfferedList, skip_empty: bool) -> str:
+    """F69a: a list's line under its name when choosing: "6 items", "Empty", and why it
+    isn't on the wall when it isn't."""
+    ideas = o.named is not None and bool(COOKING.search(o.name))
+    noun = "idea" if ideas else "item"
+    words = f"{o.count} {noun}{'' if o.count == 1 else 's'}" if o.count else "Empty"
+    if not o.shown:
+        return f"{words} · not on the wall"
+    if not o.count and skip_empty and o.key != GROCERIES:
+        return f"{words} · hidden until something goes on it"
+    return words
 
 
 class WallModule(Module):

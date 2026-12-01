@@ -1,7 +1,8 @@
 {#- WL9b: the small lists as cards. A few items, then the count and an Open link; the whole
     card is the tap (Groceries its List view, Things to cook its dishes, F59e: any other
     household list its own List view). -#}
-{% for small in screen.smalls %}
+{#- F69a: the first three chosen lists, then Choose lists (F69c draws them all). -#}
+{% for small in screen.smalls[:3] %}
 {% set opens = {"groceries": "/wall/view/list/groceries", "dishes": "/wall/view/dishes", "list": "/wall/view/list/list/" ~ (small.ids[0] if small.ids else "")}.get(small.opens, "") %}
 {% set ideas = small.opens == "dishes" %}
 {% if opens %}<button type="button" class="wall-card wall-small{% if small.tone %} tone-{{ small.tone }}{% endif %}" aria-label="{{ small.name }}" hx-get="{{ opens }}" hx-target="#wall-view" hx-swap="innerHTML">
@@ -18,3 +19,7 @@
   </span>
 {% if opens %}</button>{% else %}</section>{% endif %}
 {% endfor %}
+<button type="button" class="wall-card wall-small wall-choose tone-family" hx-get="/wall/view/lists" hx-target="#wall-view" hx-swap="innerHTML">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></svg>
+  <span class="wall-choose-words"><span class="wall-choose-name">Choose lists</span><span class="wall-sub">{{ screen.smalls | length }} on the wall</span></span>
+</button>

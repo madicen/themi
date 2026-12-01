@@ -90,4 +90,30 @@ wall, never the rest of the website.</p>
   <p>No calendars are linked yet.</p>
   {% endif %}
 </section>
+
+<section class="card" id="lists">
+  <h2>Lists at the foot of the wall</h2>
+  <p class="muted">Shown ones are in the strip at the bottom of the wall, pinned ones first, the
+  rest in this order. Choose lists on the wall does the same. Personal lists never show.</p>
+  {% if wall_lists %}
+  <form method="post" action="/wall/frames/lists">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <ol class="wall-lists-order">
+    {% for o, words in wall_lists %}
+      <li class="inline-field" id="list-{{ o.key | replace(':', '-') }}">
+        <span><strong>{{ o.name }}</strong>{% if o.pinned %} · pinned{% endif %} <span class="muted">{{ words }}</span></span>
+        <span class="buttons">
+          <button name="change" value="{{ o.key }}:show">{{ "Hide" if o.shown else "Show" }}</button>
+          <button name="change" value="{{ o.key }}:pin">{{ "Unpin" if o.pinned else "Pin" }}</button>
+          <button name="change" value="{{ o.key }}:up" aria-label="Move {{ o.name }} up"{% if loop.first %} disabled{% endif %}>Up</button>
+          <button name="change" value="{{ o.key }}:down" aria-label="Move {{ o.name }} down"{% if loop.last %} disabled{% endif %}>Down</button>
+        </span>
+      </li>
+    {% endfor %}
+    </ol>
+  </form>
+  {% else %}
+  <p>No household lists yet.</p>
+  {% endif %}
+</section>
 {% endblock %}

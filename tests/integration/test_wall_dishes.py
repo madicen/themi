@@ -22,7 +22,8 @@ def smalls(page: str) -> str:
 
 def cards(page: str) -> list[str]:
     return re.findall(
-        r'<(?:button|section)[^>]*class="wall-card wall-small[^"]*".*?</(?:button|section)>',
+        r'<(?:button|section)[^>]*class="wall-card wall-small(?! wall-choose)[^"]*".*?'
+        r"</(?:button|section)>",
         smalls(page),
         re.S,
     )

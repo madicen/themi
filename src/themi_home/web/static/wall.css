@@ -197,6 +197,37 @@ button.wall-small:focus-visible { outline: 0.2rem solid var(--focus); outline-of
 .wall-small-open { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--tone, var(--fg)); }
 .wall-small-open svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
+/* F69a: Choose lists, after the lists, and its sheet */
+.wall-choose { flex: 0 0 auto; flex-direction: row; align-items: center; justify-content: center; gap: 1rem;
+  background: var(--tint); color: var(--tone); }
+.wall-choose svg { flex: none; width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.wall-choose-words { display: flex; flex-direction: column; gap: 0.15rem; }
+.wall-choose-name { font-size: 1.5rem; font-weight: 800; }
+.choose-settings { border-radius: 1.4rem; background: var(--soft); }
+.choose-setting { display: flex; align-items: center; gap: 1.25rem; min-height: 5.25rem; padding: 0.6rem 1.5rem; }
+.choose-heading { margin: 0.5rem 0 0; font-size: 1rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.choose-rows { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.choose-row { display: flex; align-items: center; gap: 0.9rem; min-height: 5.25rem; padding: 0.4rem 0.75rem 0.4rem 0.5rem;
+  border-radius: 1.25rem; background: var(--soft); }
+.choose-row.on { background: var(--item-bg); }
+.choose-words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.choose-name { font-size: 1.45rem; font-weight: 600; }
+.choose-row:not(.on) .choose-name { color: var(--muted); }
+.choose-sub { font-size: 1.1rem; color: var(--muted); }
+.choose-move { flex: none; display: flex; flex-direction: column; }
+.choose-move button { width: 3.25rem; height: 2.5rem; border: 0; background: none; display: grid; place-items: center; cursor: pointer; color: var(--muted); }
+.choose-move button:disabled { opacity: 0.3; cursor: default; }
+.choose-move svg, .choose-pin svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.choose-pin { flex: none; min-height: 3.5rem; padding: 0 1.1rem; border-radius: 1rem; display: inline-flex; align-items: center; gap: 0.5rem;
+  border: 0.12rem solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 1.15rem; font-weight: 700; cursor: pointer; }
+.choose-pin[aria-pressed="true"] { border-color: var(--tone); background: var(--tone); color: var(--on-tone); }
+.choose-switch { flex: none; width: 5rem; height: 4rem; border: 0; padding: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.choose-switch span { position: relative; display: block; width: 4.25rem; height: 2.5rem; border-radius: 1.25rem; background: var(--faint); transition: background 200ms; }
+.choose-switch span::after { content: ""; position: absolute; top: 0.25rem; left: 0.25rem; width: 2rem; height: 2rem; border-radius: 50%;
+  background: var(--card); transition: left 200ms; }
+.choose-switch[aria-checked="true"] span { background: var(--tone); }
+.choose-switch[aria-checked="true"] span::after { left: 2rem; }
+
 /* when Themi couldn't be reached: the last good screen stays, marked */
 .wall-stale { position: fixed; right: 1.5rem; bottom: 1.25rem; font-size: 1.2rem; color: var(--stale);
   background: var(--stale-bg); border-radius: 999px; padding: 0.4rem 1rem; }

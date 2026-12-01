@@ -1,0 +1,30 @@
+{#- F69a: Choose lists. Which lists the strip at the foot of the wall shows, which come
+    first, and their order; and Skip empty lists. Each change answers with this sheet and
+    has the strip reload. -#}
+{% from "wall/_sheet.html" import sheet, head with context %}
+{% call sheet("Lists at the bottom", tone=tone, foot=[on_wall ~ (" list" if on_wall == 1 else " lists") ~ " on the wall"]) %}
+<div class="tone-{{ tone }} sheet-list sheet-choose">
+  {{ head("Wall", "Lists at the bottom", "Turn a list on to show it in the strip. Pinned lists come first; the rest go in the order below.") }}
+  <div class="choose-settings">
+    <div class="choose-setting">
+      <span class="choose-words"><span class="choose-name">Skip empty lists</span><span class="choose-sub">A list comes back when something goes on it</span></span>
+      <button type="button" class="choose-switch" role="switch" aria-checked="{{ 'true' if skip else 'false' }}" aria-label="Skip empty lists" hx-post="/wall/view/lists" hx-vals='{"op": "skip"}' hx-target="#wall-view" hx-swap="innerHTML"><span aria-hidden="true"></span></button>
+    </div>
+  </div>
+  <h3 class="choose-heading">Household lists · {{ on_wall }} on the wall</h3>
+  <ul class="choose-rows">
+    {% for r in rows %}
+    <li class="choose-row{% if r.shown %} on{% endif %}" id="choose-{{ r.key | replace(':', '-') }}">
+      <span class="choose-move">
+        <button type="button" aria-label="Move {{ r.name }} up" hx-post="/wall/view/lists" hx-vals='{"op": "up", "key": {{ r.key | tojson }}}' hx-target="#wall-view" hx-swap="innerHTML"{% if loop.first %} disabled{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+        <button type="button" aria-label="Move {{ r.name }} down" hx-post="/wall/view/lists" hx-vals='{"op": "down", "key": {{ r.key | tojson }}}' hx-target="#wall-view" hx-swap="innerHTML"{% if loop.last %} disabled{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      </span>
+      <span class="choose-words"><span class="choose-name">{{ r.name }}</span><span class="choose-sub">{{ r.sub }}</span></span>
+      <button type="button" class="choose-pin" aria-pressed="{{ 'true' if r.pinned else 'false' }}" aria-label="Pin {{ r.name }} first" hx-post="/wall/view/lists" hx-vals='{"op": "pin", "key": {{ r.key | tojson }}}' hx-target="#wall-view" hx-swap="innerHTML"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7"/></svg>{{ "Pinned" if r.pinned else "Pin" }}</button>
+      <button type="button" class="choose-switch" role="switch" aria-checked="{{ 'true' if r.shown else 'false' }}" aria-label="Show {{ r.name }} on the wall" hx-post="/wall/view/lists" hx-vals='{"op": "show", "key": {{ r.key | tojson }}}' hx-target="#wall-view" hx-swap="innerHTML"><span aria-hidden="true"></span></button>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if not rows %}<p class="wall-empty">No household lists yet.</p>{% endif %}
+</div>
+{% endcall %}
