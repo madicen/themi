@@ -407,6 +407,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F67c | Idea: the leave message has the address and a Google Maps link | Feedback | [x] 2026-11-29 |
 | F67d | Feedback: a late arrival with gas, asked after a long event started, is kept; no model-made Maps links | Feedback | [x] 2026-11-29 |
 | F68a | Idea: conversation mode can always look things up on the web | Feedback | [x] 2026-11-29 |
+| F69a | Idea: the family chooses which lists the wall shows, pinned first, in their order | Feedback | [ ] |
+| F69b | Idea: a list's card on the wall shows its items as rows to tick | Feedback | [ ] |
+| F69c | Idea: the wall's lists as a coverflow strip | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -20776,6 +20779,158 @@ Notes:
   tests/unit/test_conversation_mode.py.
 - **Setup:** update the Pi. Watch Tavily's credits on the usage card for a week, since chat
   lookups share the day's cap. Mark #302 reviewed once live.
+
+### F69a · Idea (2026-11-30): the family chooses which lists the wall shows, pinned first, in their order
+Status: [ ]
+Depends on: WL9b, F59e, F55f
+Read first: `WallView.smalls`, `SmallList`, `_small` (`wall_view.py`); `_smalls.html`;
+`wall_calendars.py` and the `/wall/week/calendar` and `/wall/frames/calendars` routes (F55f,
+the same shape: a choice made on the wall and on the Wall frames page); `wall_columns.py`
+and `0005_wall_columns.sql` (F53, an order the family chose); `_sheet.html` (WL9a's card);
+`Lists.visible` (`themi/standard/lists.py`). Mock-up: the
+[Wall lists carousel canvas](https://claude.ai/artifact/8vtQ5q5cXqyV5Zr62LZwDZ), its
+"Wall bottom: coverflow, wide cards" artboard, opened from **Choose lists** (read it with the
+Artifact tool; it's a design canvas, not a doc). From Michael (2026-11-30): "How do the lists
+on the bottom of the wall frame work? If there's more than three available, what happens?",
+then "a carousel view of lists on the bottom … ways of picking which lists to show and hide".
+
+What the code does today: `smalls()` shows Groceries (when the module is on), then
+`household[:2]`: the two oldest household lists with something open. A third or later list
+never reaches the wall, and there's no way to choose.
+
+Build:
+- `wall_lists` (migration in `themi_home/wall_schema`): `key` ("groceries", or "list:<id>"),
+  `shown`, `pinned`, `position`, `updated_by`, `updated_at`. No rows means today's defaults:
+  Groceries pinned, then every household list oldest first, all shown. A list made later is
+  shown, after the others, until someone turns it off. A deleted list's row goes with it.
+- Which lists can be offered at all is unchanged: Groceries and household lists only, never a
+  personal list or one with a `purpose` (WL's "A screen guests can see").
+- **Skip empty lists**, on by default: a shown list with nothing open has no card until
+  something goes on it (WL2's rule today). Off: it shows as "Nothing needed" / "No ideas yet".
+  Kept with the wall's other household-wide choices; say where in Notes.
+- `smalls()` returns every shown list, pinned ones first (in their order), then the rest in
+  the family's order. No cap on how many. Until F69c, the strip still draws only the first
+  three; the rest wait for the carousel.
+- **Choose lists**, a button at the right of the strip's controls (sliders icon, at least
+  64 px), opens `/wall/view/lists`, a WL9a sheet: kicker "Wall", title "Lists at the bottom",
+  "Turn a list on to show it in the strip. Pinned lists come first; the rest go in the order
+  below." A **Skip empty lists** switch ("A list comes back when something goes on it"). Then
+  "Household lists · 5 on the wall" and one row per list: ▲/▼ to move it, its name, "6
+  items" / "Empty" / "· not on the wall" / "· hidden until something goes on it", a **Pin**
+  toggle, and an on/off switch (`role="switch"`). **Done** closes it, and the strip reloads
+  (`wall-refresh`). The same list, as a checklist with order and pins, on the Wall frames
+  page beside F55f's calendars.
+- Each change is recorded the way F55f's calendar chips are (who, from the wall); no
+  message to anyone.
+
+Tests: no rows gives today's order (Groceries pinned first, then oldest first); a third and
+fourth household list now reach `smalls()`; turning one off drops it; pinning moves it ahead
+of unpinned ones, in their order; ▲/▼ reorder; a new list arrives shown, last; a deleted list's
+row goes; Skip empty off shows an empty list's card with its empty words; a personal list
+and a purpose list are never in the sheet or the strip; the Wall frames page saves the same
+choices. Scenario: none (F69c's scenario covers what the family sees).
+
+Data/Setup: update the Pi.
+
+### F69b · Idea (2026-11-30): a list's card on the wall shows its items as rows to tick
+Status: [ ]
+Depends on: F69a
+Read first: `_smalls.html`; the small lists' CSS in `wall.css`; `list_change` in `wall.py`
+(the List view's tick, untick and bought, through `autonomy.stage` as `TAP`); `FOLD_AFTER`
+and `_fold` (`wall_view.py`, WL9c); `_view_dishes.html` and `/wall/view/dish/{id}`; the
+mock-up's "Wall bottom: coverflow, wide cards" artboard (the middle card). From Michael
+(2026-11-30): "improve the readability of the list cards since they are just kind of bits of
+text that aren't actionable and don't do much when glancing at them".
+
+What the code does today: a card is one button: the name in small caps, up to four items run
+together with " · " over two lines, a count and Open list →. Nothing on it can be ticked, and
+from across the room it reads as a block of text.
+
+Build:
+- The card (drawn for the middle of F69c's strip, about 720 x 350 px at 1080 wide):
+  - A header strip in the household's tint: the pin when pinned, the list's name (23 px,
+    bold, cut with "…"), a badge with how many are left, and an → in a circle. The header
+    is the button that opens the list (its List view, or Things to cook's view), labelled
+    "Open Groceries, 5 left".
+  - Up to six items as rows, two columns of three, each its own button at least 64 px tall:
+    a tick ring and the item's name (23 px, one line, cut with "…").
+  - "+N more on the list" under them when there are more, opening the list too.
+  - Empty (only when F69a's Skip empty lists is off): a check mark and "Nothing needed" /
+    "No ideas yet".
+- Tapping a ring ticks the item off in place: `POST /wall/smalls/tap` (`list`, `id`, `op`)
+  stages exactly what the List view does (`list_tick` / `list_untick` for a household list,
+  `bought` for Groceries, through its own category). Move `list_change`'s staging into a
+  helper both call rather than copying it. It answers with the strip's fragment.
+- A ticked item stays on the card for `FOLD_AFTER`, filled ring and struck through; tapping
+  it again puts it back. Then it drops off. If Groceries has no way back for a bought item,
+  its ticked row isn't tappable; say which in Notes.
+- Things to cook: no rings. Each dish row has a › and opens Things to cook's view with that
+  dish unfolded (`/wall/view/dish/{id}`).
+- The strip's 10-minute poll and `wall-refresh` still swap it. Text and touch sizes keep the
+  WL rules; `test_wall_look.py` covers the new colour pairs in light and dark.
+
+Tests: up to six rows, then "+N more on the list"; the badge counts what's left; a tick
+stages `list_tick` with the wall as where and the household's first member as by, as the
+List view does; a Groceries tick stages bought; a ticked item stays struck through for
+`FOLD_AFTER` at a frozen clock, then is gone; untick puts it back; a dish row links to its
+dish; the header and "+N more" open the list; contrast pairs in both looks. Scenario: in
+`test_wall_evening.py` (or a new wall scenario), Groceries shows Milk to tick, a tap ticks it
+on the card, and the List view shows it bought.
+
+Data/Setup: update the Pi.
+
+### F69c · Idea (2026-11-30): the wall's lists as a coverflow strip
+Status: [ ]
+Depends on: F69b
+Read first: the mock-up's "Wall bottom: coverflow, wide cards" artboard (its `place()` and
+pointer handlers are the behaviour to copy); `wall.js` (how it listens after an htmx swap,
+F65j's drag, the 2-minute close); `wall-fit.js` (F58c: the columns give way so the bottom
+stays on screen); `test_wall_together_drag_browser.py` (a real pointer in headless Chrome at
+1080 x 1920). Michael (2026-11-30) looked at a flat three-per-page carousel, a coverflow, and
+a coverflow with wide cards, and chose the wide one: "I like that a lot."
+
+Build:
+- The strip draws every list `smalls()` returns, one card per list, laid out as in the
+  mock-up: the middle card faces you full size. The others sit to each side, turned 50°
+  (`rotateY`) toward the middle, scaled to 0.85, shaded, and overlapping. The first one out
+  is 500 px from the middle, each further one 120 px past that, at most three a side. The
+  strip uses `perspective: 1400px`. It gives up no width: it runs to the frame's edges. It's
+  tall enough that turned cards aren't cut off (about 390 px for 350 px cards); `wall-fit.js`
+  takes that from the columns.
+- Only the middle card's buttons work and are in the tab order. A side card is one button,
+  "Bring Hardware store to the middle", that slides it there.
+- Swiping: the cards follow the finger after 10 px, 420 px of drag per card, and a quick
+  flick carries on up to two more cards before settling on the nearest one. Settling takes
+  500 ms on `cubic-bezier(.2,.8,.2,1)`. A vertical move is left to the page
+  (`touch-action: pan-y`), and a drag never also ticks or opens anything.
+- Under the strip: ‹ and › (64 px, off at the ends), a dot per list (the current one longer),
+  "Groceries · 1 of 6", and F69a's **Choose lists** on the right.
+- It never moves on its own. Two minutes after the last touch it slides back to the first
+  list, as views close after two minutes.
+- The middle list is kept across the 10-minute poll and `wall-refresh` by its key (a data
+  attribute the fragment carries back). If that list has gone, it goes to the first.
+- `prefers-reduced-motion`: no turning. One card at a time slides flat, and the side cards
+  are hidden.
+- `aria-roledescription="carousel"` on the strip; side cards' contents `aria-hidden`.
+
+Tests: in headless Chrome at 1080 x 1920 (skipped without Chrome), as F65j's are:
+- a drag left of half a card moves one list on; a flick moves two;
+- a tap on a side card brings it to the middle, and a tap on a side card's ring ticks
+  nothing;
+- the dots and arrows move it; the middle list survives a `wall-refresh` swap;
+- reduced motion draws no `rotateY`;
+- after the swipe the bottom of the strip is still on screen (`wall-fit`);
+- two minutes untouched at a frozen clock slides back to the first.
+Server side: the fragment marks the middle card and carries every list. Scenario: none
+beyond F69b's.
+
+Data/Setup: update the Pi, then look at it on the Cozyla frame itself. If turning six or
+seven cards stutters there, drop the side cards' shading first and then the shadow; note
+what the frame managed. Michael would like the side cards' names easier to read; if it reads
+poorly on the frame, a flat name under each side card is the follow-up.
+
+Not in this prompt: moving on by itself (Michael can ask for it; the mock-up's Auto move tweak
+shows it).
 
 ## Conversation mode
 
