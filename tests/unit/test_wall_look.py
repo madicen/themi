@@ -111,6 +111,12 @@ def text_pairs(t: dict[str, str]) -> list[tuple[str, str, str]]:
             # WL9b: a dish's number on its row, folded and unfolded
             (f"{p}'s dish number", t[f"--{p}"], t["--soft"]),
             (f"{p}'s open dish number", t[f"--{p}"], t[f"--{p}-bg"]),
+            # F69a, F69b: a list card's count on its head, the Choose lists card's line, a
+            # chosen list's line in the sheet, a pinned Pin, a ticked item on its row
+            (f"{p}'s list count", t["--on-tone"], t[f"--{p}"]),
+            (f"{p}'s Choose lists line", t["--sub"], t[f"--{p}-tint"]),
+            (f"{p}'s chosen list's line", t["--muted"], t[f"--{p}-bg"]),
+            (f"{p}'s ticked item", t["--faint"], t["--card"]),
         ]
     return pairs
 

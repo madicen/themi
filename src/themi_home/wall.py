@@ -1213,11 +1213,11 @@ def routes(kit: Kit) -> APIRouter:
                 payload.update(op="list_add", list=list_id, text=text)
                 summary = f"Add {text} to {found.title} {WHERE}"
             elif op == "tick" and row is not None:
-                payload.update(op="list_tick", list=list_id, item=row.id)
-                summary = f"{row.title} ticked off {found.title} {WHERE}"
+                said = await stage_list_tick(by, list_id, found.title, row.id, row.title, True)
+                return list_sheet(request, which, said=said)
             elif op == "untick" and back is not None:
-                payload.update(op="list_untick", list=list_id, item=back.id)
-                summary = f"{back.title} back on {found.title} {WHERE}"
+                said = await stage_list_tick(by, list_id, found.title, back.id, back.title, False)
+                return list_sheet(request, which, said=said)
             else:
                 return list_sheet(request, which)
             outcome = await kit.app.services.autonomy.stage(
@@ -1233,8 +1233,7 @@ def routes(kit: Kit) -> APIRouter:
         elif row is None:
             return list_sheet(request, which)
         elif op == "bought" and found.groceries:
-            payload["text"] = row.title.lower()
-            summary = f"{row.title} bought, {WHERE}"
+            return list_sheet(request, which, said=await stage_bought(by, row.title))
         elif op in ("tomorrow", "nextweek", "family") and not found.groceries:
             payload["task"] = row.id
             summary = f"{row.title}: {OP_WORDS[op]} {WHERE}"
@@ -1250,6 +1249,49 @@ def routes(kit: Kit) -> APIRouter:
             TAP, by, summary, payload, TAP, requested=True
         )
         return list_sheet(request, which, said=outcome.message)
+
+    async def stage_list_tick(
+        by: Member, list_id: int, title: str, item_id: int, name: str, done: bool
+    ) -> str:
+        """F59e, F69b: a household list's item ticked off (or put back), from its List view
+        or its card on the wall."""
+        payload = {"op": "list_tick" if done else "list_untick", "by": by.id, "list": list_id,
+                   "item": item_id}  # fmt: skip
+        summary = f"{name} ticked off {title} {WHERE}" if done else f"{name} back on {title} {WHERE}"
+        outcome = await kit.app.services.autonomy.stage(
+            TAP, by, summary, payload, TAP, requested=True
+        )
+        return outcome.message
+
+    async def stage_bought(by: Member, title: str) -> str:
+        """WL5b, F69b: a grocery bought, from the List view or its card on the wall."""
+        payload = {"op": "bought", "by": by.id, "text": title.lower()}
+        outcome = await kit.app.services.autonomy.stage(
+            TAP, by, f"{title} bought, {WHERE}", payload, TAP, requested=True
+        )
+        return outcome.message
+
+    @router.post("/wall/smalls/tap", response_class=HTMLResponse)
+    async def small_tap(request: Request) -> Response:
+        """F69b: an item ticked off (or put back) on its list's card at the foot of the wall.
+        Answers with the strip, already changed."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        view = WallView(kit.app.services)
+        people = view.people()
+        small = next((s for s in view.smalls() if s.key == form.get("list")), None)
+        row = next((r for r in small.rows if str(r.id) == form.get("id")), None) if small else None
+        op = form.get("op", "")
+        if small is not None and row is not None and row.tappable and people:
+            by = people[0]
+            if small.key == GROCERIES and op == "tick" and not row.done:
+                await stage_bought(by, row.name)
+            elif small.opens == "list" and op in ("tick", "untick") and row.done == (op == "untick"):
+                list_id = int(small.key.removeprefix("list:"))
+                await stage_list_tick(by, list_id, small.name, row.id, row.name, op == "tick")
+            view = WallView(kit.app.services)
+        return kit.page(request, "wall/_smalls.html", screen=view.screen())
 
     async def stage_groceries(by: Member, names: list[str]) -> str:
         from themi_home.groceries import CATEGORY, EXECUTOR, list_summary

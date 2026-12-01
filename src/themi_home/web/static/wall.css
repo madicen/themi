@@ -181,24 +181,50 @@ button.wall-col-head { cursor: pointer; }
 .tone-p6 { --tone: var(--p6); --tint: var(--p6-tint); --item-bg: var(--p6-bg); --ring: var(--p6-ring); }
 
 /* the small lists */
-/* WL9b: a card per list: a few items, then the count and Open; the whole card is the tap */
+/* F69b: a list's card. The head opens the list; up to six items in two columns, each
+   ticked off in place; "+N more on the list" under them. */
 .wall-smalls { display: flex; gap: 1.25rem; }
 .wall-small {
-  flex: 1 1 0; min-width: 0; min-height: 11rem; display: flex; flex-direction: column; gap: 0.6rem;
+  flex: 1 1 0; min-width: 0; min-height: 11rem; padding: 0; overflow: hidden; display: flex; flex-direction: column;
   border: 0; font: inherit; color: inherit; text-align: left;
 }
-button.wall-small { cursor: pointer; }
-button.wall-small:focus-visible { outline: 0.2rem solid var(--focus); outline-offset: 0.15rem; }
-.wall-small h2 { font-size: 1rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tone, var(--muted)); font-weight: 700; }
-.wall-small p { font-size: 1.4rem; line-height: 1.35; }
-.wall-small-items { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.wall-small-item + .wall-small-item::before { content: " · "; color: var(--muted); }
-.wall-small-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: 1.15rem; color: var(--muted); }
-.wall-small-open { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--tone, var(--fg)); }
-.wall-small-open svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.wall-small button { font: inherit; color: inherit; cursor: pointer; }
+.wall-small button:focus-visible { outline: 0.2rem solid var(--focus); outline-offset: -0.2rem; }
+.small-head {
+  flex: none; min-height: 4.5rem; padding: 0 1rem 0 1.4rem; border: 0; display: flex; align-items: center; gap: 0.65rem;
+  text-align: left; background: var(--tint); color: var(--tone);
+}
+.small-pin { flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.small-name { flex: 1 1 auto; min-width: 0; font-size: 1.45rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.small-left {
+  flex: none; min-width: 2.25rem; height: 2.25rem; padding: 0 0.6rem; border-radius: 1.125rem; display: grid; place-items: center;
+  font-size: 1.2rem; font-weight: 800; background: var(--tone); color: var(--on-tone);
+}
+.small-go { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--card); }
+.small-go svg, .small-dish svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: var(--tone); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.small-rows {
+  list-style: none; margin: 0; padding: 0.5rem 0.65rem 0; display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 0.5rem;
+}
+.small-row {
+  width: 100%; min-height: 4rem; padding: 0.35rem 0.75rem; border: 0; border-radius: 1rem; display: flex; align-items: center; gap: 0.85rem;
+  text-align: left; background: var(--item-bg);
+}
+.small-row .ring { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; border: 0.2rem solid var(--ring); background: var(--ring-fill); }
+.small-row.done { background: transparent; }
+.small-row.done .ring { background: var(--tone); border-color: var(--tone); }
+.small-item { flex: 1 1 auto; min-width: 0; font-size: 1.45rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.small-row.done .small-item { color: var(--faint); text-decoration: line-through; }
+.wall-small .small-more {
+  margin: auto 0.65rem 0.5rem; align-self: flex-start; min-height: 3rem; padding: 0 0.75rem; border: 0; border-radius: 0.9rem;
+  background: none; font-size: 1.2rem; font-weight: 700; color: var(--tone);
+}
+.small-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem;
+  font-size: 1.3rem; color: var(--faint); }
+.small-empty svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* F69a: Choose lists, after the lists, and its sheet */
-.wall-choose { flex: 0 0 auto; flex-direction: row; align-items: center; justify-content: center; gap: 1rem;
+.wall-choose { flex: 0 0 auto; flex-direction: row; align-items: center; justify-content: center; gap: 1rem; padding: 0 1.75rem; cursor: pointer;
   background: var(--tint); color: var(--tone); }
 .wall-choose svg { flex: none; width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .wall-choose-words { display: flex; flex-direction: column; gap: 0.15rem; }

@@ -21,11 +21,10 @@ def smalls(page: str) -> str:
 
 
 def cards(page: str) -> list[str]:
+    """F69b: each list's card is a <section> (its head and rows are buttons); Choose lists
+    (F69a) is a button of its own, left out."""
     return re.findall(
-        r'<(?:button|section)[^>]*class="wall-card wall-small(?! wall-choose)[^"]*".*?'
-        r"</(?:button|section)>",
-        smalls(page),
-        re.S,
+        r'<section[^>]*class="wall-card wall-small[^"]*".*?</section>', smalls(page), re.S
     )
 
 
@@ -44,21 +43,21 @@ def numbered(view: str) -> list[str]:
 
 
 async def test_groceries_and_things_to_cook_are_cards_with_a_count(wall: Scenario) -> None:
-    soup(wall)
+    # F69b changed the card: a head that opens the list, with how many are left, and the
+    # items as rows (Things to cook's each open their dish), where WL9b had one button.
+    item = soup(wall)
     wall.app.services.get(keys.groceries).add(["grapes"], by=wall.member("Erin"))
     groceries, cook = cards(await screen(wall))
-    assert groceries.startswith('<button type="button" class="wall-card wall-small')
     assert 'hx-get="/wall/view/list/groceries"' in groceries
-    assert words(groceries) == "Groceries Grapes 1 item Open list"
-    assert cook.startswith('<button type="button" class="wall-card wall-small')
+    assert words(groceries) == "Groceries 1 Grapes"
     assert 'hx-get="/wall/view/dishes"' in cook
-    assert words(cook) == "Things to cook Bean soup Creami prep 2 ideas Open ideas"
-    assert "/wall/view/dish/" not in cook  # one tap for the whole card
+    assert words(cook) == "Things to cook 2 Bean soup Creami prep"
+    assert f'hx-get="/wall/view/dish/{item}"' in cook  # F69b: a dish's row opens it
 
 
 async def test_nothing_on_groceries_says_so(wall: Scenario) -> None:
     [groceries] = cards(await screen(wall))
-    assert words(groceries) == "Groceries Nothing needed Open list"
+    assert words(groceries) == "Groceries Nothing needed"  # F69b: no count, no Open words
 
 
 async def test_another_household_list_is_a_card_with_its_count_that_opens_it(
@@ -70,8 +69,7 @@ async def test_another_household_list_is_a_card_with_its_count_that_opens_it(
     store = lists.create(erin, "Hardware store", personal=False)
     lists.add(store, ["Hinges", "Glue", "Sandpaper", "Bulbs", "Screws"], erin)
     _, hardware = cards(await screen(wall))
-    assert hardware.startswith('<button type="button" class="wall-card wall-small')
-    assert words(hardware) == "Hardware store Hinges Glue Sandpaper Bulbs +1 more 5 items Open list"
+    assert words(hardware) == "Hardware store 5 Hinges Glue Sandpaper Bulbs Screws"  # F69b
     assert f'hx-get="/wall/view/list/list/{store.id}"' in hardware
 
 

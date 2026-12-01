@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from themi import clock
@@ -28,6 +29,16 @@ GROCERIES = "groceries"
 
 def key_of(nl: NamedList) -> str:
     return f"list:{nl.id}"
+
+
+@dataclass(frozen=True)
+class CardRow:
+    """F69b: one item on a list's card: ticked ones stay a while, struck through."""
+
+    id: int
+    name: str
+    done: bool = False
+    tappable: bool = True  # a bought grocery can't be put back from the card
 
 
 @dataclass(frozen=True)
@@ -88,6 +99,36 @@ class WallLists:
         ]
         return [o for o in kept if o.pinned] + [o for o in kept if not o.pinned]
 
+    def card_rows(self, o: OfferedList, since: datetime) -> list[CardRow]:
+        """F69b: what's open on the list, with what was ticked off since `since` (still on
+        the card, struck through), in the list's order."""
+        if o.named is None:
+            groceries = self.services.maybe(keys.groceries)
+            if groceries is None:
+                return []
+            rows = [CardRow(g.id, _capital(g.name)) for g in groceries.needed()]
+            rows += [
+                CardRow(int(r["id"]), _capital(str(r["name"])), done=True, tappable=False)
+                for r in self.db.query(
+                    "SELECT id, name FROM grocery_list WHERE status = 'bought' AND done_at >= ?",
+                    (to_utc_iso(since),),
+                )
+            ]
+        else:
+            recent = {
+                int(r["id"])
+                for r in self.db.query(
+                    "SELECT id FROM list_items WHERE list_id = ? AND done = 1 AND done_at >= ?",
+                    (o.named.id, to_utc_iso(since)),
+                )
+            }
+            rows = [
+                CardRow(i.id, i.name, done=i.done)
+                for i in o.named.items
+                if not i.done or i.id in recent
+            ]
+        return sorted(rows, key=lambda r: r.id)
+
     # ----- changing --------------------------------------------------------------------
 
     def change(self, people: Sequence[Member], key: str, op: str, by: Member | None) -> bool:
@@ -125,3 +166,7 @@ class WallLists:
 
     def reset(self) -> None:
         self.db.execute("DELETE FROM wall_strip_lists")
+
+
+def _capital(name: str) -> str:
+    return name[:1].upper() + name[1:]

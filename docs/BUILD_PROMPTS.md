@@ -408,7 +408,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F67d | Feedback: a late arrival with gas, asked after a long event started, is kept; no model-made Maps links | Feedback | [x] 2026-11-29 |
 | F68a | Idea: conversation mode can always look things up on the web | Feedback | [x] 2026-11-29 |
 | F69a | Idea: the family chooses which lists the wall shows, pinned first, in their order | Feedback | [x] 2026-11-30 |
-| F69b | Idea: a list's card on the wall shows its items as rows to tick | Feedback | [ ] |
+| F69b | Idea: a list's card on the wall shows its items as rows to tick | Feedback | [x] 2026-11-30 |
 | F69c | Idea: the wall's lists as a coverflow strip | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
@@ -20852,7 +20852,7 @@ Notes:
   the strip). New: `tests/integration/test_wall_strip_lists.py` (10).
 
 ### F69b · Idea (2026-11-30): a list's card on the wall shows its items as rows to tick
-Status: [ ]
+Status: [x] 2026-11-30
 Depends on: F69a
 Read first: `_smalls.html`; the small lists' CSS in `wall.css`; `list_change` in `wall.py`
 (the List view's tick, untick and bought, through `autonomy.stage` as `TAP`); `FOLD_AFTER`
@@ -20898,8 +20898,27 @@ on the card, and the List view shows it bought.
 
 Data/Setup: update the Pi.
 
+Notes:
+- `_smalls.html`: a `card(small)` macro (a `<section>`: `small-head` button, `small-rows`
+  grid, `small-more`) and `choose(count)`. `SmallList` gains `rows` (`CardRow`: id, name,
+  done, tappable) and `left`; `more` now counts what's past the six rows. `CARD_ROWS = 6`.
+  `WallLists.card_rows(o, since)` reads ticks since `FOLD_AFTER` straight from `list_items`
+  and `grocery_list` (`done_at`), so `ListItem` is unchanged.
+- `POST /wall/smalls/tap` (`list`, `id`, `op`) answers with the strip. `stage_list_tick` and
+  `stage_bought` are the List view's staging, moved out; `list_change` calls them too.
+- Groceries has no way back for a bought item, so a ticked grocery's row is a `<span>`, not
+  a button (struck through for ten minutes, then gone).
+- Things to cook's rows open `/wall/view/dish/{id}`; a tick posted for one does nothing.
+- The cards still sit three in a row until F69c, so they're narrow for two columns there.
+- Changed tests (the card's design changed): `test_wall_dishes.py`'s three card tests read
+  the new card ("Groceries 1 Grapes", "Hardware store 5 Hinges …", a dish row opens its
+  dish), and `cards()` finds the `<section>` cards. New:
+  `tests/integration/test_wall_list_cards.py` (6); `test_wall_look.py` gains four pairs.
+  Scenario: covered by `test_a_grocery_tick_is_bought…` (the List view shows it bought)
+  rather than a separate scenario file.
+
 ### F69c · Idea (2026-11-30): the wall's lists as a coverflow strip
-Status: [ ]
+Status: [~]
 Depends on: F69b
 Read first: the mock-up's "Wall bottom: coverflow, wide cards" artboard (its `place()` and
 pointer handlers are the behaviour to copy; its controls row is gone, see below) and
