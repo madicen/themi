@@ -32,8 +32,10 @@ def packing(s: Scenario, items: list[str] = PACKING) -> NamedList:
 
 def card(html: str, name: str) -> str:
     """A list's card, from the whole page or the strip's fragment."""
-    found = cards(html) if 'id="wall-smalls"' in html else re.findall(
-        r'<section[^>]*class="wall-card wall-small[^"]*".*?</section>', html, re.S
+    found = (
+        cards(html)
+        if 'id="wall-smalls"' in html
+        else re.findall(r'<section[^>]*class="wall-card wall-small[^"]*".*?</section>', html, re.S)
     )
     return next(c for c in found if f'aria-label="{name}"' in c)
 
@@ -73,6 +75,7 @@ async def test_a_tick_stages_list_tick_and_stays_struck_through_for_a_while(
     nl = packing(wall, ["Snow boots", "Tire chains"])
     strip = await tap(wall, f"list:{nl.id}", item_id(nl, "Snow boots"))
     action = wall.app.db.one("SELECT * FROM pending_actions ORDER BY id DESC LIMIT 1")
+    assert action is not None
     assert action["category"] == "wall_tap" and action["status"] == "done"
     payload = json.loads(action["payload"])
     assert payload["op"] == "list_tick" and payload["by"] == wall.member("Erin").id
@@ -124,3 +127,18 @@ async def test_things_to_cook_rows_open_their_dish_and_cant_be_ticked(wall: Scen
     nl = next(n for n in lists.visible(wall.member("Erin")) if n.name == "Things to cook")
     await tap(wall, f"list:{nl.id}", str(item))
     assert len(lists.reload(nl).open_items) == 2
+
+
+async def test_f69c_the_strip_carries_every_list_the_first_in_the_middle(wall: Scenario) -> None:
+    """F69c: every chosen list in a slot, Choose lists last, the first marked as the middle;
+    each list's name flat in a tag for when it's a side card."""
+    packing(wall, ["Snow boots"])
+    soup(wall)
+    page = await screen(wall)
+    slots = re.findall(r'<div class="flow-slot( middle)?" data-flow-key="([^"]+)"', page)
+    names = [k for _, k in slots]
+    assert names[0] == "groceries" and names[-1] == "choose"
+    assert len(slots) == 4 and [m for m, _ in slots] == [" middle", "", "", ""]
+    tags = re.findall(r'<span class="flow-tag-name">([^<]+)</span>', page)
+    assert tags == ["Groceries", "Packing for Tahoe", "Things to cook", "Choose lists"]
+    assert 'aria-label="Bring Packing for Tahoe to the middle"' in page

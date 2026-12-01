@@ -1,0 +1,182 @@
+"""F69c (Michael, 2026-11-30): the lists at the foot of the wall as a coverflow, driven with a
+real pointer in headless Chrome at the frame's 1080 x 1920, as F65j's drags are. Only the
+page's own scripts run (wall-fit.js and wall-flow.js); htmx isn't loaded, so a click that
+would reach a card's row is recorded instead. Skipped without Chrome."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+
+import pytest
+
+from tests.integration.test_session_page_browser import CHROME, Tab, page_in_chrome, until
+from tests.integration.test_wall_list_views import get
+from tests.integration.test_wall_person_drag_browser import centre, mouse
+from tests.integration.test_wall_screen import screen, wall
+from tests.integration.test_wall_top_browser import the_wall
+from tests.scenarios.harness import Scenario
+from themi import clock
+from themi.core import keys
+
+__all__ = ["wall"]  # the fixture
+pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
+
+
+def lists(s: Scenario) -> None:
+    """Groceries, then three household lists: five slots with Choose lists."""
+    s.app.services.get(keys.groceries).add(["milk", "eggs"], by=s.member("Erin"))
+    store = s.app.services.get(keys.lists)
+    for name, items in (("Hardware store", ["Furnace filter", "AA batteries"]),
+                        ("Packing for Tahoe", ["Snow boots", "Tire chains"]),
+                        ("Birthday party", ["Balloons"])):  # fmt: skip
+        nl = store.create(s.member("Erin"), name, personal=False)
+        store.add(nl, items, s.member("Erin"))
+
+
+async def flow_page(s: Scenario, tab: Tab) -> None:
+    page = await screen(s)
+    script = re.search(r'<script src="([^"]*wall-flow\.js[^"]*)"', page)
+    assert script is not None
+    await the_wall(tab, page, "Wednesday, October 21")
+    await tab.value(
+        "window.reached = [];"
+        "document.addEventListener('click', function (e) {"
+        " var row = e.target.closest('.small-row, .small-head, .flow-bring');"
+        " if (row) window.reached.push(row.className); });"
+        f"var s = document.createElement('script'); s.src = {json.dumps(script.group(1))};"
+        "document.head.appendChild(s); true"
+    )
+    assert await until(lambda: tab.value("!!window.themiWallFlow"))
+    await tab.value("window.themiWallFlow.start(document.querySelector('[data-flow]')); true")
+    await asyncio.sleep(0.6)
+
+
+async def middle(tab: Tab) -> str:
+    return str(await tab.value("document.querySelector('.flow-slot.middle').dataset.flowKey"))
+
+
+def key(s: Scenario, name: str) -> str:
+    store = s.app.services.get(keys.lists)
+    return f"list:{next(n.id for n in store.visible(s.member('Erin')) if n.name == name)}"
+
+
+async def drag(tab: Tab, dx: float, *, quick: bool = False) -> None:
+    x, y = await centre(tab, ".flow-slot.middle .small-rows, .flow-slot.middle .wall-card")
+    await mouse(tab, "mousePressed", x, y)
+    steps = 2 if quick else 12
+    for step in range(1, steps + 1):
+        await mouse(tab, "mouseMoved", x + dx * step / steps, y)
+        if not quick:
+            await asyncio.sleep(0.05)
+    if not quick:
+        await asyncio.sleep(0.15)  # held still: no fling
+        await mouse(tab, "mouseMoved", x + dx, y)
+    await mouse(tab, "mouseReleased", x + dx, y)
+    await asyncio.sleep(0.6)
+
+
+async def test_it_starts_on_groceries_with_turned_sides_flat_names_and_choose_last(
+    wall: Scenario,
+) -> None:
+    lists(wall)
+    clock.unfreeze()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await flow_page(wall, tab)
+        assert await middle(tab) == "groceries"
+        order = json.loads(await tab.value(
+            "JSON.stringify([...document.querySelectorAll('.flow-slot')]"
+            ".map(s => s.dataset.flowKey))"
+        ))  # fmt: skip
+        assert order[0] == "groceries" and order[-1] == "choose" and len(order) == 5
+        side = await tab.value("document.querySelectorAll('.flow-slot')[1].style.transform")
+        assert "rotateY(-50" in side
+        tag = f'[data-flow-tag="{key(wall, "Hardware store")}"]'
+        assert float(await tab.value(f"document.querySelector('{tag}').style.opacity")) > 0.9
+        assert "rotate" not in await tab.value(f"document.querySelector('{tag}').style.transform")
+        assert await tab.value(  # only the middle card can be used
+            "document.querySelectorAll('.flow-slot')[1].querySelector('.wall-card').inert"
+        )
+        bottom = await tab.value(
+            "document.querySelector('[data-flow]').getBoundingClientRect().bottom"
+        )
+        assert bottom <= 1920  # the strip stays on the frame (wall-fit gives the columns less)
+
+
+async def test_a_drag_moves_one_list_on_and_a_flick_two(wall: Scenario) -> None:
+    lists(wall)
+    clock.unfreeze()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await flow_page(wall, tab)
+        await drag(tab, -260)
+        assert await middle(tab) == key(wall, "Hardware store")
+        assert await tab.value("JSON.stringify(window.reached)") == "[]"  # the drag ticked nothing
+        await drag(tab, -150, quick=True)
+        assert await middle(tab) == key(wall, "Birthday party")
+        await drag(tab, 260)
+        assert await middle(tab) == key(wall, "Packing for Tahoe")
+
+
+async def test_a_tap_on_a_side_card_brings_it_to_the_middle_and_ticks_nothing(
+    wall: Scenario,
+) -> None:
+    lists(wall)
+    clock.unfreeze()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await flow_page(wall, tab)
+        box = json.loads(await tab.value(
+            "JSON.stringify(document.querySelectorAll('.flow-slot')[1]"
+            ".querySelector('.flow-bring').getBoundingClientRect())"
+        ))  # fmt: skip
+        x, y = min(box["right"], 1070) - 40, box["top"] + box["height"] / 2
+        await mouse(tab, "mousePressed", x, y)
+        await mouse(tab, "mouseReleased", x, y)
+        await asyncio.sleep(0.6)
+        assert await middle(tab) == key(wall, "Hardware store")
+        reached = json.loads(await tab.value("JSON.stringify(window.reached)"))
+        assert not [r for r in reached if "small-row" in r]
+
+
+async def test_the_middle_list_stays_through_a_refresh(wall: Scenario) -> None:
+    lists(wall)
+    clock.unfreeze()
+    fresh = (await get(wall, "/wall/part/smalls")).text
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await flow_page(wall, tab)
+        await tab.value("window.themiWallFlow.go(document.querySelector('[data-flow]'), 2); true")
+        await tab.value(
+            "var box = document.getElementById('wall-smalls');"
+            f"box.innerHTML = {json.dumps(fresh)};"
+            "box.dispatchEvent(new CustomEvent('htmx:afterSwap', {bubbles: true})); true"
+        )
+        await asyncio.sleep(0.3)
+        assert await middle(tab) == key(wall, "Packing for Tahoe")
+
+
+async def test_reduced_motion_turns_nothing(wall: Scenario) -> None:
+    lists(wall)
+    clock.unfreeze()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        reduce = [{"name": "prefers-reduced-motion", "value": "reduce"}]
+        await tab.call("Emulation.setEmulatedMedia", features=reduce)
+        await flow_page(wall, tab)
+        transforms = json.loads(await tab.value(
+            "JSON.stringify([...document.querySelectorAll('.flow-slot')]"
+            ".map(s => s.style.transform))"
+        ))  # fmt: skip
+        assert transforms and not [t for t in transforms if "rotate" in t]
+        assert await tab.value("document.querySelectorAll('.flow-slot')[1].style.opacity") == "0"
+
+
+async def test_left_alone_it_slides_back_to_the_first(wall: Scenario) -> None:
+    lists(wall)
+    clock.unfreeze()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await flow_page(wall, tab)
+        await tab.value("document.querySelector('[data-flow]').dataset.idleAfter = '1'; true")
+        await drag(tab, -260)
+        assert await middle(tab) == key(wall, "Hardware store")
+        assert await until(lambda: tab.value(
+            "document.querySelector('.flow-slot.middle').dataset.flowKey === 'groceries'"
+        ), seconds=3)  # fmt: skip

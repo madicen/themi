@@ -3,7 +3,7 @@
     household list's List view, F59e) with how many are left; up to six items as rows, two
     columns of three, each ticked off in place; "+N more on the list" opens it too. A tick
     stays struck through for FOLD_AFTER, and a tap puts it back. Things to cook's rows open
-    their dish. F69a: the first three chosen lists, then Choose lists (F69c draws them all). -#}
+    their dish. -#}
 {% macro card(small) %}
 {% set opens = {"groceries": "/wall/view/list/groceries", "dishes": "/wall/view/dishes", "list": "/wall/view/list/list/" ~ (small.ids[0] if small.ids else "")}.get(small.opens, "") %}
 {% set ideas = small.opens == "dishes" %}
@@ -40,5 +40,26 @@
   <span class="wall-choose-words"><span class="wall-choose-name">Choose lists</span><span class="wall-sub">{{ count }} on the wall</span></span>
 </button>
 {% endmacro %}
-{% for small in screen.smalls[:3] %}{{ card(small) }}{% endfor %}
-{{ choose(screen.smalls | length) }}
+{#- F69c: the coverflow. Every chosen list, then Choose lists, each in a slot wall-flow.js
+    places: the middle one faces the room, the rest turn away to each side. A side slot's
+    card is inert and a button over it brings it to the middle; its name is drawn flat over
+    it (`flow-tag`), unturned. The server marks the first as the middle; wall-flow.js keeps
+    whichever was in the middle across a refresh. -#}
+<div class="wall-flow" data-flow data-idle-after="120" aria-roledescription="carousel" aria-label="Household lists">
+  {% for small in screen.smalls %}
+  <div class="flow-slot{% if loop.first %} middle{% endif %}" data-flow-key="{{ small.key }}" aria-roledescription="slide">
+    {{ card(small) }}
+    <span class="flow-shade" aria-hidden="true"></span>
+    <button type="button" class="flow-bring" aria-label="Bring {{ small.name }} to the middle"{% if loop.first %} hidden{% endif %}></button>
+  </div>
+  {% endfor %}
+  <div class="flow-slot{% if not screen.smalls %} middle{% endif %}" data-flow-key="choose" aria-roledescription="slide">
+    {{ choose(screen.smalls | length) }}
+    <span class="flow-shade" aria-hidden="true"></span>
+    <button type="button" class="flow-bring" aria-label="Bring Choose lists to the middle"{% if not screen.smalls %} hidden{% endif %}></button>
+  </div>
+  {% for small in screen.smalls %}
+  <span class="flow-tag" data-flow-tag="{{ small.key }}" aria-hidden="true"><span class="flow-tag-name">{{ small.name }}</span><span class="flow-tag-left">{% if small.left %}{{ small.left }} {{ "ideas" if small.opens == "dishes" else "left" }}{% else %}{{ "No ideas yet" if small.opens == "dishes" else "Nothing needed" }}{% endif %}</span></span>
+  {% endfor %}
+  <span class="flow-tag" data-flow-tag="choose" aria-hidden="true"><span class="flow-tag-name">Choose lists</span><span class="flow-tag-left">{{ screen.smalls | length }} on the wall</span></span>
+</div>

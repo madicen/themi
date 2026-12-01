@@ -183,7 +183,6 @@ button.wall-col-head { cursor: pointer; }
 /* the small lists */
 /* F69b: a list's card. The head opens the list; up to six items in two columns, each
    ticked off in place; "+N more on the list" under them. */
-.wall-smalls { display: flex; gap: 1.25rem; }
 .wall-small {
   flex: 1 1 0; min-width: 0; min-height: 11rem; padding: 0; overflow: hidden; display: flex; flex-direction: column;
   border: 0; font: inherit; color: inherit; text-align: left;
@@ -222,6 +221,34 @@ button.wall-col-head { cursor: pointer; }
 .small-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem;
   font-size: 1.3rem; color: var(--faint); }
 .small-empty svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* F69c: the coverflow. Every list in a slot, all at the middle until wall-flow.js places
+   them (each slot's transform, z-index, opacity and --shade); only the middle one shows
+   before that. The strip runs to the frame's edges and is 360 px tall at 1080 wide. */
+.wall-smalls { display: block; }
+.wall-flow { position: relative; height: 22.5rem; margin: 0 -2.5rem; overflow: hidden; touch-action: pan-y; perspective: 87.5rem; }
+.flow-slot { position: absolute; top: 0.3125rem; left: calc(50% - 22.5rem); width: 45rem; height: 21.875rem;
+  border-radius: 1.75rem; transform-origin: 50% 50%; will-change: transform; }
+.wall-flow:not(.flow-ready) .flow-slot:not(.middle) { visibility: hidden; }
+.wall-flow.flow-moving .flow-slot, .wall-flow.flow-moving .flow-tag { transition: none; }
+.flow-slot, .flow-tag { transition: transform 500ms cubic-bezier(.2,.8,.2,1), opacity 500ms ease; }
+.flow-slot > .wall-card { width: 100%; height: 100%; box-shadow: 0 0.6rem 1.8rem var(--backdrop); }
+.flow-slot > .wall-small { min-height: 0; }
+.flow-slot > .wall-choose { flex-direction: column; gap: 0.75rem; }
+.flow-slot > .wall-choose svg { width: 3.5rem; height: 3.5rem; }
+.flow-slot > .wall-choose .wall-choose-words { align-items: center; }
+.flow-slot > .wall-choose .wall-choose-name { font-size: 2rem; }
+.flow-shade { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: var(--bg);
+  opacity: var(--shade, 0); transition: opacity 500ms ease; }
+.flow-bring { position: absolute; inset: 0; border: 0; padding: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.flow-bring:focus-visible { outline: 0.2rem solid var(--focus); outline-offset: 0.15rem; }
+/* a side card's name, flat over it */
+.flow-tag { position: absolute; top: 1rem; left: calc(50% - 5.5rem); width: 11rem; z-index: 150; pointer-events: none;
+  display: flex; flex-direction: column; gap: 0.15rem; padding: 0.6rem 0.8rem; border-radius: 1rem; opacity: 0;
+  background: var(--family-tint); color: var(--family); box-shadow: 0 0.3rem 0.9rem var(--backdrop); }
+.flow-tag-name { font-size: 1.25rem; font-weight: 800; line-height: 1.2;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.flow-tag-left { font-size: 1.1rem; color: var(--quiet); }
 
 /* F69a: Choose lists, after the lists, and its sheet */
 .wall-choose { flex: 0 0 auto; flex-direction: row; align-items: center; justify-content: center; gap: 1rem; padding: 0 1.75rem; cursor: pointer;

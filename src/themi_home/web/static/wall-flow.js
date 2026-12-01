@@ -1,0 +1,186 @@
+// F69c (Michael, 2026-11-30): the lists at the foot of the wall as a coverflow. One list
+// faces the room in the middle; the others turn away to each side, smaller and shaded, with
+// their names drawn flat over them. A swipe moves along (a quick flick carries on a card or
+// two); a tap on a side card brings it to the middle. It never moves on its own: two minutes
+// after the last touch (the strip's data-idle-after) it slides back to the first list. With
+// reduced motion nothing turns: one card at a time slides flat.
+//
+// `place` is the arithmetic, kept apart from the page so a test can run it: `d` is how far a
+// card is from the middle in cards (fractional while dragging), `w` the strip's width in px.
+// Every distance is the mock-up's at 1080 px wide, scaled to the strip.
+(function (root) {
+  "use strict";
+  var ANGLE = 50;       // degrees a side card turns
+  var SPREAD = 500;     // px from the middle to the first side card, at 1080 wide
+  var STEP = 120;       // px further for each card after that
+  var TAG = 450;        // px from the middle to a side card's flat name
+  var PER_CARD = 420;   // px of drag that moves one card
+  var SLIDE = 760;      // px between cards when nothing turns
+  var MOVE_AFTER = 10;  // px before a touch is a drag
+
+  function place(d, w, flat) {
+    var k = w / 1080, a = Math.abs(d), sign = d < 0 ? -1 : 1;
+    if (flat) {
+      return { transform: "translateX(" + (d * SLIDE * k).toFixed(1) + "px)", z: 1,
+               opacity: a > 0.98 ? 0 : 1, shade: 0, tag: 0, tagX: 0, hidden: a > 0.98 };
+    }
+    var x, rot, scale, shade;
+    if (a < 1) {
+      x = sign * a * SPREAD; rot = -sign * a * ANGLE; scale = 1 - 0.15 * a; shade = 0.3 * a;
+    } else {
+      x = sign * (SPREAD + (a - 1) * STEP); rot = -sign * ANGLE; scale = 0.85;
+      shade = Math.min(0.6, 0.3 + (a - 1) * 0.15);
+    }
+    return {
+      transform: "translateX(" + (x * k).toFixed(1) + "px) rotateY(" + rot.toFixed(1) +
+        "deg) scale(" + scale.toFixed(3) + ")",
+      z: 100 - Math.round(a * 10),
+      opacity: a <= 2.5 ? 1 : Math.max(0, 1 - (a - 2.5) * 1.5),
+      shade: shade,
+      tag: Math.max(0, 1 - Math.abs(a - 1) * 2),  // a name only over the nearest side cards
+      tagX: sign * TAG * k,
+      hidden: a > 3.2,
+    };
+  }
+
+  // ----- the page ------------------------------------------------------------------------
+
+  var kept = null;      // the middle list's key, kept across the strip's refreshes
+  var idle = null;
+  var drag = null;
+  var dragged = 0;      // when a drag last ended: the click it makes does nothing
+
+  function flat() {
+    return !!(root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+  function strip() { return root.document && root.document.querySelector("[data-flow]"); }
+  function slots(flow) { return Array.prototype.slice.call(flow.querySelectorAll(".flow-slot")); }
+  function middleOf(flow) {
+    var all = slots(flow);
+    for (var i = 0; i < all.length; i++) if (all[i].classList.contains("middle")) return i;
+    return 0;
+  }
+
+  function lay(flow, at) {
+    var w = flow.clientWidth || 1080, still = flat();
+    var all = slots(flow);
+    var middle = Math.round(at);
+    all.forEach(function (slot, i) {
+      var p = place(i - at, w, still);
+      slot.style.transform = p.transform;
+      slot.style.zIndex = String(p.z);
+      slot.style.opacity = String(p.opacity);
+      slot.style.visibility = p.hidden ? "hidden" : "visible";
+      slot.style.setProperty("--shade", String(p.shade));
+      var card = slot.querySelector(".wall-card");
+      var bring = slot.querySelector(".flow-bring");
+      var isMiddle = i === middle && !drag;
+      slot.classList.toggle("middle", isMiddle);
+      if (card) card.inert = !isMiddle;
+      if (card) card.setAttribute("aria-hidden", isMiddle ? "false" : "true");
+      if (bring) bring.hidden = isMiddle;
+      var tag = flow.querySelector('[data-flow-tag="' + slot.getAttribute("data-flow-key") + '"]');
+      if (tag) {
+        tag.style.transform = "translateX(" + p.tagX.toFixed(1) + "px)";
+        tag.style.opacity = String(still ? 0 : p.tag);
+      }
+    });
+  }
+
+  function go(flow, i) {
+    var count = slots(flow).length;
+    i = Math.max(0, Math.min(count - 1, i));
+    flow.setAttribute("data-at", String(i));
+    var slot = slots(flow)[i];
+    kept = slot ? slot.getAttribute("data-flow-key") : null;
+    lay(flow, i);
+  }
+
+  function touched(flow) {
+    if (idle) clearTimeout(idle);
+    var after = Number(flow.getAttribute("data-idle-after")) || 120;
+    idle = setTimeout(function () {
+      var now = strip();
+      if (drag) touched(now || flow);  // still being dragged: not left alone yet
+      else if (now) go(now, 0);
+    }, after * 1000);
+  }
+
+  function start(flow) {
+    if (!flow || flow.getAttribute("data-flow-on")) return;
+    flow.setAttribute("data-flow-on", "1");
+    var all = slots(flow), at = middleOf(flow);
+    if (kept) {
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].getAttribute("data-flow-key") === kept) { at = i; break; }
+      }
+    }
+    flow.classList.add("flow-moving");  // placed where it was, without sliding there
+    go(flow, at);
+    void flow.offsetWidth;
+    flow.classList.remove("flow-moving");
+    flow.classList.add("flow-ready");
+
+    flow.addEventListener("pointerdown", function (event) {
+      touched(flow);
+      drag = { x: event.clientX, lastX: event.clientX, lastT: Date.now(), v: 0, moved: false,
+               id: event.pointerId, from: Number(flow.getAttribute("data-at")) || 0 };
+    });
+    flow.addEventListener("pointermove", function (event) {
+      if (!drag) return;
+      var dx = event.clientX - drag.x;
+      if (!drag.moved) {
+        if (Math.abs(dx) < MOVE_AFTER) return;
+        drag.moved = true;
+        if (flow.setPointerCapture) { try { flow.setPointerCapture(drag.id); } catch (e) { /* gone */ } }
+        flow.classList.add("flow-moving");
+      }
+      var now = Date.now();
+      if (now > drag.lastT) drag.v = (event.clientX - drag.lastX) / (now - drag.lastT);
+      drag.lastX = event.clientX; drag.lastT = now;
+      lay(flow, drag.from - dx / (PER_CARD * (flow.clientWidth || 1080) / 1080));
+    });
+    function end(event) {
+      if (!drag) return;
+      var was = drag;
+      drag = null;
+      if (!was.moved) return;
+      dragged = Date.now();
+      flow.classList.remove("flow-moving");
+      var perCard = PER_CARD * (flow.clientWidth || 1080) / 1080;
+      var dx = (event && event.clientX !== undefined ? event.clientX : was.lastX) - was.x;
+      var fling = Math.max(-2, Math.min(2, was.v * 2.5));
+      go(flow, Math.round(was.from - dx / perCard - fling));
+      touched(flow);
+    }
+    flow.addEventListener("pointerup", end);
+    flow.addEventListener("pointercancel", end);
+    // a drag's click ticks and opens nothing; a side card's own click brings it in
+    flow.addEventListener("click", function (event) {
+      if (Date.now() - dragged < 400) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      var bring = event.target.closest && event.target.closest(".flow-bring");
+      if (!bring) return;
+      event.preventDefault();
+      event.stopPropagation();
+      go(flow, slots(flow).indexOf(bring.parentElement));
+      touched(flow);
+    }, true);
+  }
+
+  root.themiWallFlow = { place: place, start: start, go: go,
+                         reset: function () { kept = null; } };
+  if (typeof module !== "undefined" && module.exports) module.exports = root.themiWallFlow;
+  if (!root.document) return;
+  root.document.addEventListener("DOMContentLoaded", function () { start(strip()); });
+  root.document.addEventListener("htmx:afterSwap", function (event) {
+    if (event.target && event.target.id === "wall-smalls") start(strip());
+  });
+  root.addEventListener("resize", function () {
+    var flow = strip();
+    if (flow) lay(flow, Number(flow.getAttribute("data-at")) || 0);
+  });
+})(typeof window !== "undefined" ? window : globalThis);

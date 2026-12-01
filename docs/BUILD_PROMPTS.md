@@ -409,7 +409,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F68a | Idea: conversation mode can always look things up on the web | Feedback | [x] 2026-11-29 |
 | F69a | Idea: the family chooses which lists the wall shows, pinned first, in their order | Feedback | [x] 2026-11-30 |
 | F69b | Idea: a list's card on the wall shows its items as rows to tick | Feedback | [x] 2026-11-30 |
-| F69c | Idea: the wall's lists as a coverflow strip | Feedback | [ ] |
+| F69c | Idea: the wall's lists as a coverflow strip | Feedback | [x] 2026-11-30 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -20918,7 +20918,7 @@ Notes:
   rather than a separate scenario file.
 
 ### F69c · Idea (2026-11-30): the wall's lists as a coverflow strip
-Status: [~]
+Status: [x] 2026-11-30
 Depends on: F69b
 Read first: the mock-up's "Wall bottom: coverflow, wide cards" artboard (its `place()` and
 pointer handlers are the behaviour to copy; its controls row is gone, see below) and
@@ -20978,6 +20978,37 @@ beyond F69b's.
 Data/Setup: update the Pi, then look at it on the Cozyla frame itself. If turning six or
 seven cards stutters there, drop the side cards' shading first and then the shadow; note
 what the frame managed.
+
+Notes:
+- `static/wall-flow.js` (loaded after `wall-fit.js`): `themiWallFlow.place(d, w, flat)` is
+  the mock-up's arithmetic scaled to the strip's width; `start(flow)` lays the slots out and
+  listens; `go(flow, i)`. Positions are set from script (`style.transform`, `--shade`), since
+  the site's CSP allows no inline styles. The strip is 360 px (22.5rem) tall and runs to the
+  frame's edges; the columns give way on their own (they're `flex: 1`), and `wall-fit.js`
+  fits them as before.
+- `_smalls.html`: a `.flow-slot` per list (`data-flow-key`) with its card, a `.flow-shade`
+  and a `.flow-bring` button; then Choose lists' slot; then a `.flow-tag` per slot, the flat
+  name and "2 left", placed over the nearest side cards only. At 1080 wide only the first side
+  card each way is on the frame (the second sits behind it, off the edge), so a tag shows
+  for those, faded by distance.
+- A side card's `.wall-card` is `inert` with `aria-hidden`; its `.flow-bring` covers it. A
+  click within 400 ms of a drag is stopped at the strip (capture), so a drag never ticks.
+- Idle: `data-idle-after="120"` on the strip; real-time timers in the frame's page, so the
+  browser test sets it to 1 s rather than freezing a clock. A timer that fires mid-drag
+  waits for the drag to end.
+- The middle list's key is kept in the page across the 10-minute poll and `wall-refresh`
+  (`htmx:afterSwap` on `#wall-smalls`); if it's gone, the first.
+- Looked at: headless Chrome at 1080 x 1920 (light): Groceries in the middle, Hardware
+  store turned on the right with its name flat over it. A turned card's outer edge is
+  clipped by the strip's top and bottom, as in the mock-up. Not yet on the frame itself.
+- Tests: `tests/integration/test_wall_flow_browser.py` (6, Chrome: layout and tags, a drag
+  and a flick, a tap on a side card, a refresh, reduced motion, idle);
+  `test_wall_list_cards.py::test_f69c_the_strip_carries_every_list…` (server side).
+- Changed test: `test_wall_screen.py::test_groceries_and_household_lists_but_never_a_personal_one`
+  reads F69b's card ("Groceries 1 Dried mango": the count sits between the name and the
+  items); F69b's own run missed it. `make lint` and `make test-all` (5755) green.
+- **Setup:** update the Pi, then look at it on the Cozyla frame. If it stutters, drop
+  `.flow-shade` first, then the cards' `box-shadow`.
 
 Not in this prompt: moving on by itself (Michael can ask for it; the mock-up's Auto move tweak
 shows it).

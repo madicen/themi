@@ -60,7 +60,7 @@ def test_nothing_chosen_is_groceries_pinned_then_every_list_oldest_first(wall: S
     smalls = WallView(wall.app.services).smalls()
     assert [small.name for small in smalls] == ALL  # a third and fourth list reach the wall
     assert [small.pinned for small in smalls] == [True, False, False, False, False]
-    assert [small.key for small in smalls][0] == "groceries"
+    assert smalls[0].key == "groceries"
 
 
 def test_turning_one_off_drops_it_and_on_brings_it_back(wall: Scenario) -> None:
@@ -164,4 +164,3 @@ async def test_the_wall_frames_page_saves_the_same_choices(wall: Scenario) -> No
         frames = (await phone.get("/wall/frames")).text
     assert "Birthday party</strong> · pinned" in frames
     assert names(wall)[:2] == ["Groceries", "Birthday party"]
-

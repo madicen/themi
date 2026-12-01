@@ -1257,7 +1257,9 @@ def routes(kit: Kit) -> APIRouter:
         or its card on the wall."""
         payload = {"op": "list_tick" if done else "list_untick", "by": by.id, "list": list_id,
                    "item": item_id}  # fmt: skip
-        summary = f"{name} ticked off {title} {WHERE}" if done else f"{name} back on {title} {WHERE}"
+        summary = (
+            f"{name} ticked off {title} {WHERE}" if done else f"{name} back on {title} {WHERE}"
+        )
         outcome = await kit.app.services.autonomy.stage(
             TAP, by, summary, payload, TAP, requested=True
         )
@@ -1287,7 +1289,9 @@ def routes(kit: Kit) -> APIRouter:
             by = people[0]
             if small.key == GROCERIES and op == "tick" and not row.done:
                 await stage_bought(by, row.name)
-            elif small.opens == "list" and op in ("tick", "untick") and row.done == (op == "untick"):
+            elif (
+                small.opens == "list" and op in ("tick", "untick") and row.done == (op == "untick")
+            ):
                 list_id = int(small.key.removeprefix("list:"))
                 await stage_list_tick(by, list_id, small.name, row.id, row.name, op == "tick")
             view = WallView(kit.app.services)
