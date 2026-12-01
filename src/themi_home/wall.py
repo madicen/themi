@@ -51,7 +51,15 @@ from themi_home import wall_focus, wall_talk
 from themi_home.wall_alerts import ANSWERS, SKIP_STOP, answer_alert, answer_parcel
 from themi_home.wall_calendars import WallCalendars
 from themi_home.wall_columns import TONES, BadLayout, WallColumns, moved
-from themi_home.wall_view import THEME_COLOR, WallItem, WallSettings, WallView, _for_both
+from themi_home.wall_lists import GROCERIES, OfferedList, WallLists
+from themi_home.wall_view import (
+    COOKING,
+    THEME_COLOR,
+    WallItem,
+    WallSettings,
+    WallView,
+    _for_both,
+)
 from themi_home.wall_views import (
     WallViews,
     _recipe,
@@ -1205,11 +1213,11 @@ def routes(kit: Kit) -> APIRouter:
                 payload.update(op="list_add", list=list_id, text=text)
                 summary = f"Add {text} to {found.title} {WHERE}"
             elif op == "tick" and row is not None:
-                payload.update(op="list_tick", list=list_id, item=row.id)
-                summary = f"{row.title} ticked off {found.title} {WHERE}"
+                said = await stage_list_tick(by, list_id, found.title, row.id, row.title, True)
+                return list_sheet(request, which, said=said)
             elif op == "untick" and back is not None:
-                payload.update(op="list_untick", list=list_id, item=back.id)
-                summary = f"{back.title} back on {found.title} {WHERE}"
+                said = await stage_list_tick(by, list_id, found.title, back.id, back.title, False)
+                return list_sheet(request, which, said=said)
             else:
                 return list_sheet(request, which)
             outcome = await kit.app.services.autonomy.stage(
@@ -1225,8 +1233,7 @@ def routes(kit: Kit) -> APIRouter:
         elif row is None:
             return list_sheet(request, which)
         elif op == "bought" and found.groceries:
-            payload["text"] = row.title.lower()
-            summary = f"{row.title} bought, {WHERE}"
+            return list_sheet(request, which, said=await stage_bought(by, row.title))
         elif op in ("tomorrow", "nextweek", "family") and not found.groceries:
             payload["task"] = row.id
             summary = f"{row.title}: {OP_WORDS[op]} {WHERE}"
@@ -1242,6 +1249,53 @@ def routes(kit: Kit) -> APIRouter:
             TAP, by, summary, payload, TAP, requested=True
         )
         return list_sheet(request, which, said=outcome.message)
+
+    async def stage_list_tick(
+        by: Member, list_id: int, title: str, item_id: int, name: str, done: bool
+    ) -> str:
+        """F59e, F69b: a household list's item ticked off (or put back), from its List view
+        or its card on the wall."""
+        payload = {"op": "list_tick" if done else "list_untick", "by": by.id, "list": list_id,
+                   "item": item_id}  # fmt: skip
+        summary = (
+            f"{name} ticked off {title} {WHERE}" if done else f"{name} back on {title} {WHERE}"
+        )
+        outcome = await kit.app.services.autonomy.stage(
+            TAP, by, summary, payload, TAP, requested=True
+        )
+        return outcome.message
+
+    async def stage_bought(by: Member, title: str) -> str:
+        """WL5b, F69b: a grocery bought, from the List view or its card on the wall."""
+        payload = {"op": "bought", "by": by.id, "text": title.lower()}
+        outcome = await kit.app.services.autonomy.stage(
+            TAP, by, f"{title} bought, {WHERE}", payload, TAP, requested=True
+        )
+        return outcome.message
+
+    @router.post("/wall/smalls/tap", response_class=HTMLResponse)
+    async def small_tap(request: Request) -> Response:
+        """F69b: an item ticked off (or put back) on its list's card at the foot of the wall.
+        Answers with the strip, already changed."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        view = WallView(kit.app.services)
+        people = view.people()
+        small = next((s for s in view.smalls() if s.key == form.get("list")), None)
+        row = next((r for r in small.rows if str(r.id) == form.get("id")), None) if small else None
+        op = form.get("op", "")
+        if small is not None and row is not None and row.tappable and people:
+            by = people[0]
+            if small.key == GROCERIES and op == "tick" and not row.done:
+                await stage_bought(by, row.name)
+            elif (
+                small.opens == "list" and op in ("tick", "untick") and row.done == (op == "untick")
+            ):
+                list_id = int(small.key.removeprefix("list:"))
+                await stage_list_tick(by, list_id, small.name, row.id, row.name, op == "tick")
+            view = WallView(kit.app.services)
+        return kit.page(request, "wall/_smalls.html", screen=view.screen())
 
     async def stage_groceries(by: Member, names: list[str]) -> str:
         from themi_home.groceries import CATEGORY, EXECUTOR, list_summary
@@ -1304,6 +1358,59 @@ def routes(kit: Kit) -> APIRouter:
         if outcome.action.status != "done":
             undo = None
         return dishes(request, opened, outcome.message, undo)
+
+    # ----- F69a: which lists the strip shows -------------------------------------------
+
+    def lists_sheet(request: Request) -> HTMLResponse:
+        view = WallView(kit.app.services)
+        people = view.people()
+        skip = kit.app.services.store.household(WallSettings).skip_empty_lists
+        lists = WallLists(kit.app.services)
+        offered = lists.offered(people)
+        rows = [
+            {
+                "key": o.key,
+                "name": o.name,
+                "sub": chosen_words(o, skip),
+                "shown": o.shown,
+                "pinned": o.pinned,
+            }
+            for o in offered
+        ]
+        return sheet(
+            request,
+            "_view_lists.html",
+            rows=rows,
+            skip=skip,
+            on_wall=len(lists.shown(people, skip_empty=skip)),
+            tone=view.together_tone(),
+        )
+
+    @router.get("/wall/view/lists", response_class=HTMLResponse)
+    def lists_page(request: Request) -> Response:
+        if viewer(request) is None:
+            return gone()
+        return lists_sheet(request)
+
+    @router.post("/wall/view/lists", response_class=HTMLResponse)
+    async def lists_change(request: Request) -> Response:
+        """F69a: a list on or off the strip, pinned or not, up or down; or Skip empty lists.
+        Like the week's calendar chips (F55f), a choice about the wall, made from it; the
+        household's first member is recorded as who."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        op = form.get("op", "")
+        if op == "skip":
+            from themi.accounts import SYSTEM
+
+            skip = kit.app.services.store.household(WallSettings).skip_empty_lists
+            kit.app.services.store.save_household(SYSTEM, WallSettings, skip_empty_lists=not skip)
+        else:
+            people = WallView(kit.app.services).people()
+            by = people[0] if people else None
+            WallLists(kit.app.services).change(people, form.get("key", ""), op, by)
+        return refreshed(lists_sheet(request))
 
     @router.get("/wall/view/dishes", response_class=HTMLResponse)
     def dishes_page(request: Request) -> Response:
@@ -1499,6 +1606,7 @@ def routes(kit: Kit) -> APIRouter:
 
     def frames_page(request: Request, session: Any, **values: Any) -> HTMLResponse:
         members = kit.app.services.store.list_members()
+        skip_empty = kit.app.services.store.household(WallSettings).skip_empty_lists
         return kit.with_flash(
             request,
             "wall/frames.html",
@@ -1509,6 +1617,10 @@ def routes(kit: Kit) -> APIRouter:
             chosen=bool(wall_columns().chosen()),
             calendars=list(WallCalendars(kit.app.services.store.db).known(members).values()),
             hidden_calendars=WallCalendars(kit.app.services.store.db).hidden(),
+            wall_lists=[
+                (o, chosen_words(o, skip_empty))
+                for o in WallLists(kit.app.services).offered(members)
+            ],
             tones=TONES,
             **values,
         )
@@ -1564,6 +1676,16 @@ def routes(kit: Kit) -> APIRouter:
             "/wall/frames#calendars", "Saved. The wall shows it at its next refresh."
         )
 
+    @router.post("/wall/frames/lists")
+    async def save_lists(request: Request) -> Response:
+        """F69a: the lists at the foot of the wall, as on the wall's own Choose lists."""
+        session, form = await kit.checked(request, admin=True)
+        key, _, op = str(form.get("change", "")).rpartition(":")
+        members = kit.app.services.store.list_members()
+        changed = WallLists(kit.app.services).change(members, key, op, session.member)
+        said = "Saved. The wall shows it at its next refresh." if changed else "Nothing changed."
+        return kit.redirect("/wall/frames#lists", said)
+
     @router.post("/wall/frames/{device_id:int}/revoke")
     async def revoke(request: Request, device_id: int) -> Response:
         await kit.checked(request, admin=True)
@@ -1573,6 +1695,19 @@ def routes(kit: Kit) -> APIRouter:
         )
 
     return router
+
+
+def chosen_words(o: OfferedList, skip_empty: bool) -> str:
+    """F69a: a list's line under its name when choosing: "6 items", "Empty", and why it
+    isn't on the wall when it isn't."""
+    ideas = o.named is not None and bool(COOKING.search(o.name))
+    noun = "idea" if ideas else "item"
+    words = f"{o.count} {noun}{'' if o.count == 1 else 's'}" if o.count else "Empty"
+    if not o.shown:
+        return f"{words} · not on the wall"
+    if not o.count and skip_empty and o.key != GROCERIES:
+        return f"{words} · hidden until something goes on it"
+    return words
 
 
 class WallModule(Module):

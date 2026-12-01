@@ -263,7 +263,9 @@ async def test_groceries_and_household_lists_but_never_a_personal_one(wall: Scen
     wall.app.services.get(keys.groceries).add(["Dried mango"], by=erin)
     page = await screen(wall)
     smalls = words(page[page.index('id="wall-smalls"') :])
-    assert "Groceries Dried mango" in smalls and "Things to cook Bean soup Creami prep" in smalls
+    # F69b: each card's head has how many are left between its name and its items
+    assert "Groceries 1 Dried mango" in smalls
+    assert "Things to cook 2 Bean soup Creami prep" in smalls
     assert "Gift ideas" not in page and "A secret" not in page
 
 

@@ -50,6 +50,7 @@ from themi_home.wall_alerts import (
     ranked,
 )
 from themi_home.wall_columns import TOGETHER, TOGETHER_TONE, Place, WallColumns, key_of
+from themi_home.wall_lists import CardRow, WallLists
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -64,6 +65,7 @@ FAMILY_TODOS_SHOWN = 12
 # there), then folds into its section's "✓ 3 done"
 FOLD_AFTER = timedelta(minutes=10)
 SMALL_ITEMS = 4
+CARD_ROWS = 6  # F69b: a card's items, two columns of three
 EVENING_BEFORE_QUIET = timedelta(hours=1)  # as routines' own evening (R1a)
 IMPORTANCE = {"high": 0, "normal": 1, "low": 2}
 COOKING = re.compile(r"\bcook", re.IGNORECASE)  # a list of dishes ("Things to cook")
@@ -145,6 +147,10 @@ class SmallList:
     ids: tuple[int, ...] = ()
     count: int = 0  # WL9b: everything on it, for the card's "2 items" / "4 ideas"
     tone: str = ""  # WL9b: the household's colour, on a card that opens something
+    key: str = ""  # F69a: "groceries" or "list:<id>", as the family's choices name it
+    pinned: bool = False  # F69a: pinned first
+    rows: tuple[CardRow, ...] = ()  # F69b: the items on the card, up to CARD_ROWS
+    left: int = 0  # F69b: how many are still to do
 
 
 @dataclass(frozen=True)
@@ -287,6 +293,11 @@ class WallSettings(HouseholdSettings):
         "Off",
         description="After midnight, yesterday's unfinished routine steps and chores stay on "
         "the wall until this hour, so they can still be ticked.",
+    )
+    skip_empty_lists: bool = Field(  # F69a
+        True,
+        description="A list with nothing on it has no card at the foot of the wall until "
+        "something goes on it. Groceries always shows.",
     )
 
     @field_validator("bedtime")
@@ -1255,29 +1266,32 @@ class WallView:
     # ----- the small lists ------------------------------------------------------------
 
     def smalls(self) -> tuple[SmallList, ...]:
+        """F69a: every list the family chose to show, pinned ones first, in their order."""
         found: list[SmallList] = []
-        groceries = self.services.maybe(keys.groceries)
-        if groceries is not None:
-            names = [g.name[:1].upper() + g.name[1:] for g in groceries.needed()]
-            found.append(
-                replace(_small("Groceries", names), opens="groceries", tone=self.together_tone())
+        skip = self.services.store.household(WallSettings).skip_empty_lists
+        tone = self.together_tone()
+        lists = WallLists(self.services)
+        since = clock.now() - FOLD_AFTER  # F69b: a tick stays on the card this long
+        for chosen in lists.shown(self.people(), skip_empty=skip):
+            rows = lists.card_rows(chosen, since)
+            small = replace(
+                _small(chosen.name, list(chosen.open_items)),
+                key=chosen.key,
+                pinned=chosen.pinned,
+                tone=tone,
+                rows=tuple(rows[:CARD_ROWS]),
+                more=max(0, len(rows) - CARD_ROWS),
+                left=chosen.count,
             )
-        lists = self.services.maybe(keys.lists)
-        people = self.people()
-        if lists is not None and people:
-            household = [
-                nl
-                for nl in lists.visible(people[0])
-                if not nl.personal and nl.purpose is None and nl.open_items
-            ]
-            for nl in household[:2]:
-                small = _small(nl.name, [i.name for i in nl.open_items])
-                if COOKING.search(nl.name):  # "Things to cook": each one a dish (WL5b)
-                    ids = tuple(i.id for i in nl.open_items[:SMALL_ITEMS])
-                    small = replace(small, opens="dishes", ids=ids, tone=self.together_tone())
-                else:  # F59e (idea #254): any other household list opens, to tick things off
-                    small = replace(small, opens="list", ids=(nl.id,), tone=self.together_tone())
-                found.append(small)
+            nl = chosen.named
+            if nl is None:  # Groceries
+                small = replace(small, opens="groceries")
+            elif COOKING.search(nl.name):  # "Things to cook": each one a dish (WL5b)
+                ids = tuple(i.id for i in nl.open_items[:SMALL_ITEMS])
+                small = replace(small, opens="dishes", ids=ids)
+            else:  # F59e (idea #254): any other household list opens, to tick things off
+                small = replace(small, opens="list", ids=(nl.id,))
+            found.append(small)
         return tuple(found)
 
 
