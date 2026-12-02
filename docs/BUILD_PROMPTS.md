@@ -30356,8 +30356,11 @@ Notes:
   poiCategories, read 2026-12-01) name PARKING_GARAGE and OPEN_PARKING_AREA but give no
   numeric ids; 7313 and 7369 come from a third-party list. A result is read by its
   classification code (or id), so a wrong id only finds nothing (then Overpass).
-  `tests/live/test_tomtom_live.py::test_pw3_...` checks the ids against poiCategories;
-  **run it with the key** (`make test-live`) and fix `PARKING_CATEGORIES` if it fails.
+  `tests/live/test_tomtom_live.py::test_pw3_...` checks the ids against poiCategories.
+  Run with the family's key on 2026-12-01: both live tests passed, so 7313 (garage) and
+  7369 (open parking area) are TomTom's. Near Stanford Hospital it found 10 lots (4
+  garages); the guess was 3 min ("Stanford Hospital & Clinics (lot), about 60 m walk"):
+  the map can't see the walk inside, which is what asking about new places is for.
 - `TravelClient.parking_near` (TomTom nearbySearch, 800 m, tallied; else or when empty
   Overpass `amenity=parking`, not private, multi-storey or underground is a garage) and
   `walk_guess` (straight line × 1.3 at 75 m/min, + 2 lot / 4 garage, rounded up, at most
