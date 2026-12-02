@@ -65,6 +65,7 @@
   "tasks.overdue": 3600,
   "tasks.resurface": 900,
   "tasks.schedules": 3600,
+  "travel.ask_parking": 1800,
   "travel.heads_up": 300,
   "usage.prune": 21600,
   "vacuum.wall": 60,

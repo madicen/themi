@@ -443,8 +443,8 @@ def _subject_of(text: str) -> str:
         },
         "arrive_early_minutes": {
             "type": "integer",
-            "description": "Minutes before an event there they want to arrive (to park and "
-            "walk in), 0 if they didn't say.",
+            "description": "Minutes before an event there they want to be inside, 0 if they "
+            "didn't say. Not parking or the walk in: those are set_place_parking's.",
         },
         "about": {
             "type": "string",

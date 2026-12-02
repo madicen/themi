@@ -11,9 +11,10 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import Member, NotFound, PermissionDenied
 from themi.core import keys
+from themi.core.tools import ToolFailed
 from themi.core.rules import RuleError
 from themi.standard.memory import Fact, Memory
-from themi.standard.places import read_hours
+from themi.standard.places import SavedPlace, read_hours
 from themi.web.kit import Kit
 
 
@@ -47,6 +48,7 @@ def routes(kit: Kit) -> APIRouter:
             drafts=app.rulebook.drafts(member),
             facts=memory().visible(member),
             places=memory().places.visible(member),
+            parking_at=parking_for(memory().places.visible(member)),
             repairs=list(reversed(memory().repairs(member.id)))[:20],
             entries=entries,
             query=query,
@@ -120,6 +122,39 @@ def routes(kit: Kit) -> APIRouter:
 
     # ----- places (F57b) ---------------------------------------------------------------
 
+    def parking_for(places: list[SavedPlace]) -> dict[int, tuple[int, str]]:
+        """PW2: each saved place's parking and walk-in minutes kept, and where they came
+        from ('said' or 'estimate')."""
+        travel = app.services.maybe(keys.travel)
+        if travel is None:
+            return {}
+        found = {p.id: travel.parking_at(p.address) for p in places}
+        return {k: v for k, v in found.items() if v is not None}
+
+    async def save_parking(member: Member, place: SavedPlace, form: object) -> str:
+        """PW2: the page's "Parking and walk-in" for a saved place: a number is said for it,
+        blank takes back what was said (the map's guess, or the person's default, again)."""
+        travel = app.services.maybe(keys.travel)
+        said = str(form.get("parking_minutes", "") or "").strip()  # type: ignore[attr-defined]
+        if travel is None:
+            return ""
+        kept = travel.parking_at(place.address)
+        if not said:
+            if kept is not None and kept[1] == "said":
+                await travel.forget_parking(place.address)
+            return ""
+        try:
+            minutes = max(0, min(int(said), 60))
+        except ValueError:
+            return " Parking minutes need a number."
+        if kept == (minutes, "said"):
+            return ""
+        try:
+            await travel.set_parking(member, place.name, minutes)
+        except ToolFailed as exc:
+            return f" {exc}"
+        return ""
+
     def place_fields(form: object) -> dict[str, object]:
         get = form.get  # type: ignore[attr-defined]
         try:
@@ -179,7 +214,7 @@ def routes(kit: Kit) -> APIRouter:
                 )
             except ValueError as exc:
                 return kit.redirect("/knowledge#places", place_problem(exc))
-            message = "Updated."
+            message = "Updated." + await save_parking(session.member, place, form)  # PW2
         elif change == "delete":
             places.remove(place.id)
             message = f"Forgot {place.name}."

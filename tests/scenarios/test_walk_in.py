@@ -185,3 +185,173 @@ async def test_setting_it_in_chat(scenario: Scenario, ready: FakeGcal) -> None:
     assert await at(scenario, 14, 5) == [
         "Dentist at 3 pm, about 35 min with traffic, plus 5 to settle in: leave around 2:20 pm."
     ]
+
+
+# ----- PW2: parking minutes per place -----------------------------------------------------
+
+
+def unknown(scenario: Scenario, name: str, minutes: int) -> None:
+    member = scenario.member(name)
+    scenario.app.store.save_preferences(
+        member, member.id, TravelPreferences, unknown_walk_minutes=minutes
+    )
+
+
+async def parking(scenario: Scenario, name: str, said: str, **args: object) -> list[str]:
+    scenario.primary.queue_tool_call(
+        "set_place_parking", {"place": "", "minutes": -1, "note": "", "early": "", **args}
+    )
+    scenario.primary.queue_text("OK.")
+    return await scenario.say(name, said)
+
+
+async def test_said_for_a_place_counts_for_its_other_spelling(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.place("100 Smile Way, Springfield", 37.780, -122.420)  # Smile Dental's door
+    await parking(scenario, "Erin", "parking at smile dental takes 7 minutes",
+                  place="Smile Dental", minutes=7, note="lot behind the building")  # fmt: skip
+    assert "7 min to park and walk in at Smile Dental" in tool_result(scenario)
+    ready.add_event(
+        ERIN, local(15), local(16), summary="Dentist", location="100 Smile Way, Springfield"
+    )
+    assert await at(scenario, 13, 59) == [  # getting ready from 2:03
+        "Dentist at 3 pm, about 35 min with traffic, plus 7 to park and get in: leave around "
+        "2:18 pm."
+    ]
+
+
+async def test_the_persons_default_where_nothing_is_known_and_said_beats_it(
+    scenario: Scenario, ready: FakeGcal
+) -> None:
+    unknown(scenario, "Erin", 5)
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    ready.add_event(ERIN, local(18), local(19), summary="Dinner", location="Next town")
+    texts = await at(scenario, 14, 5)
+    assert texts == [
+        "Dentist at 3 pm, about 35 min with traffic, plus 5 to park and get in: leave around "
+        "2:20 pm."
+    ]
+    await parking(scenario, "Erin", "parking at smile dental is right at the door, 0",
+                  place="Smile Dental", minutes=0)  # fmt: skip
+    hub = travel(scenario)
+    erin = scenario.member("Erin")
+    reader = scenario.app.services.maybe(keys.calendars)
+    assert reader is not None
+    (entry,) = [
+        e for e in reader.entries(erin, clock.now(), clock.now() + timedelta(hours=3))
+        if e.title == "Dentist"
+    ]  # fmt: skip
+    place = await hub._place("Smile Dental")
+    assert hub.walk_in(erin, entry, place) == WalkIn(0, 0)  # 0 is kept, not the default
+
+
+async def test_a_family_event_somewhere_unknown_takes_the_largest_default(
+    scenario: Scenario, ready: FakeGcal, shared: str
+) -> None:
+    unknown(scenario, "Erin", 5)
+    ready.add_event(
+        ERIN, local(15), local(16), summary="Dentist", location="Smile Dental", calendar=shared
+    )
+    await at(scenario, 14)
+    expected = (
+        "Dentist at 3 pm, about 35 min with traffic, plus 5 to park and get in: leave around "
+        "2:20 pm."
+    )
+    assert sent_to(scenario, "Erin") == [expected] and sent_to(scenario, "Husband") == [expected]
+
+
+def old_saved_place(scenario: Scenario, early: int = 10) -> int:
+    """Smile Dental saved before PW2, with "arrive early" (maybe for parking)."""
+    from themi.standard.places import Places
+
+    places = Places(scenario.app.db)
+    saved = places.save(
+        scenario.member("Erin"), "Smile Dental", "200 Smile Way", arrive_early=early
+    )
+    scenario.app.db.execute("UPDATE places SET early_check = '' WHERE id = ?", (saved.id,))
+    return saved.id
+
+
+def questions(scenario: Scenario) -> list[tuple[str, str]]:
+    rows = scenario.app.db.query(
+        "SELECT o.text, m.name FROM outbox o JOIN members m ON m.id = o.member_id "
+        "WHERE o.kind = 'parking_question' ORDER BY o.id"
+    )
+    return [(r["name"], r["text"]) for r in rows]
+
+
+async def ask_at(scenario: Scenario, hour: int, minute: int = 0, day: int = 21) -> None:
+    clock.advance(datetime(2026, 10, day, hour, minute, tzinfo=PACIFIC) - clock.now())
+    await scenario.run_periodic("travel.ask_parking")
+    await scenario.app.outbox.flush()
+
+
+async def test_an_old_arrive_early_is_asked_about_once(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.place("200 Smile Way", 37.780, -122.420)
+    old_saved_place(scenario)
+    await ask_at(scenario, 9, 30)
+    assert questions(scenario) == []  # the late morning
+    await ask_at(scenario, 10)
+    assert questions(scenario) == [
+        ("Erin", "Smile Dental has “arrive 10 min early”. I now count parking "
+                 "separately. Was that for parking?")
+    ]  # fmt: skip
+    await ask_at(scenario, 10, 30)
+    await ask_at(scenario, 10, day=22)
+    assert len(questions(scenario)) == 1
+
+
+async def test_yes_moves_the_minutes_without_counting_them_twice(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.place("200 Smile Way", 37.780, -122.420)
+    place_id = old_saved_place(scenario)
+    await ask_at(scenario, 10)
+    await parking(scenario, "Erin", "yes, that was for parking", place="Smile Dental",
+                  early="for_parking")  # fmt: skip
+    assert "10 min to park and walk in at Smile Dental" in tool_result(scenario)
+    row = scenario.app.db.one("SELECT arrive_early, early_check FROM places WHERE id = ?",
+                              (place_id,))  # fmt: skip
+    assert row is not None and (row["arrive_early"], row["early_check"]) == (0, "done")
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    assert await at(scenario, 13, 56) == [  # getting ready from 2:00
+        "Dentist at 3 pm, about 35 min with traffic, plus 10 to park and get in: leave around "
+        "2:15 pm."
+    ]  # not 2:05: ten minutes, once
+
+
+async def test_no_keeps_the_arrive_early(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.place("200 Smile Way", 37.780, -122.420)
+    place_id = old_saved_place(scenario)
+    await ask_at(scenario, 10)
+    await parking(scenario, "Erin", "no, I just like being early", place="Smile Dental",
+                  early="not_parking")  # fmt: skip
+    row = scenario.app.db.one("SELECT arrive_early, early_check FROM places WHERE id = ?",
+                              (place_id,))  # fmt: skip
+    assert row is not None and (row["arrive_early"], row["early_check"]) == (10, "done")
+
+
+async def test_the_places_page_shows_and_sets_parking(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel, site: httpx.AsyncClient
+) -> None:
+    from tests.fixtures.web import sign_in
+
+    fake_travel.place("200 Smile Way", 37.780, -122.420)
+    place_id = old_saved_place(scenario)
+    csrf = await sign_in(scenario, site, "Erin")
+    page = (await site.get("/knowledge")).text
+    assert "If those 10 minutes were for parking" in page
+    form = {"csrf": csrf, "name": "Smile Dental", "address": "200 Smile Way", "aliases": "",
+            "hours": "", "note": "", "arrive_early": "0", "parking_minutes": "8"}  # fmt: skip
+    await site.post(f"/places/{place_id}/edit", data=form)
+    hub = travel(scenario)
+    assert hub.parking_at("200 Smile Way") == (8, "said")
+    page = (await site.get("/knowledge")).text
+    assert "Parking and the walk in: 8 min" in page and "were for parking" not in page
+    await site.post(f"/places/{place_id}/edit", data={**form, "parking_minutes": ""})
+    assert hub.parking_at("200 Smile Way") is None

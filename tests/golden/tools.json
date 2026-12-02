@@ -349,7 +349,7 @@
   },
   "remember_place": {
     "group": "core",
-    "spec": "5dc75509a5ef"
+    "spec": "dff5cd6dd095"
   },
   "remove_follow_up": {
     "group": "core",
@@ -466,6 +466,10 @@
   "set_phrasing": {
     "group": "settings",
     "spec": "e18fbc46d7dc"
+  },
+  "set_place_parking": {
+    "group": "calendar",
+    "spec": "d6f0072abacf"
   },
   "set_recipe_yield": {
     "group": "recipes",

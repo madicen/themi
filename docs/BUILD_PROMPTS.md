@@ -640,7 +640,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | RS6 | Route stops: the wall card | Route stops | [x] 2026-11-28 |
 | RS7 | Route stops: on a real trip | Route stops | [~] |
 | PW1 | Parking and walk-in: one walk-in for every leave time | Parking and walk-in | [x] 2026-12-01 |
-| PW2 | Parking and walk-in: parking minutes per place | Parking and walk-in | [ ] |
+| PW2 | Parking and walk-in: parking minutes per place | Parking and walk-in | [x] 2026-12-01 |
 | PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [ ] |
 | PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [ ] |
 | PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [ ] |
@@ -30271,7 +30271,7 @@ Notes:
   `test_travel_preferences.py`.
 
 ### PW2 · Parking and walk-in: parking minutes per place
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: PW1, F57b
 Read first: the plan's "Per-place parking and walk-in"; `places.py` (`SavedPlace`,
 `named_place`); `knowledge_pages.py`, `knowledge.html`; the `geocodes` table.
@@ -30295,6 +30295,27 @@ without counting them twice; a scenario: "parking at the children's hospital tak
 minutes" moves its next heads-up.
 
 Notes:
+- `themi_google/walk_ins.py`: `WalkIns` over `place_walkins` (migration 0199), keyed by
+  `spot(place)`; `said` (None takes it back and lets the map guess again) and `guessed`
+  (PW3's, never over `said`). `walk_in` takes said or guessed, else the largest
+  `unknown_walk_minutes` of the people going (`TravelPreferences`, 0 to 30, default 0).
+- Chat: `set_place_parking(place, minutes, note, early)`; minutes -1 is "not said"; early
+  'for_parking' / 'not_parking' answers the "arrive early" check. `remember_place`'s
+  arrive_early now says "inside", not parking (its golden spec changed).
+- The "arrive early" check: `places.early_check` ('' / 'asked' / 'done'; a place saved or
+  edited since is 'done'). Job `travel.ask_parking` (every 30 min, asks 10 am to 1 pm local,
+  one question a day per person, `walk_in_asks` keeps them): to its saver (`created_by` or
+  its member), or for a family place with neither, the first person free that day. Kind
+  `parking_question`, normal priority: quiet hours, busy times and the daily limit apply.
+  PW4 adds new places to the same job and budget.
+- Pages: settings "Parking and walk-in when unknown"; Places shows each place's minutes
+  (said, or "a guess from the map"), a "Parking and walk-in" field (blank takes it back),
+  and a notice on places whose "arrive early" is unchecked.
+- Golden: `tools.json` (set_place_parking, remember_place) and `jobs.json`
+  (travel.ask_parking), by `make golden`; `test_settings_form` lists the new field.
+- **Setup:** Erin sets "Parking and walk-in when unknown" to 5; Michael leaves it at 0.
+- Tests: `test_walk_in.py`'s PW2 block (two spellings, the default and 0, the family's
+  largest default, the check asked once, yes without counting twice, no, the Places page).
 
 ### PW3 · Parking and walk-in: the map's guess
 Status: [ ]

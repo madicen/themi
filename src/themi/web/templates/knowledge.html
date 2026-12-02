@@ -95,13 +95,16 @@ Household facts are shared; personal ones only appear in your own conversations.
 
 <h2 id="places">Places</h2>
 <p class="muted">Places you name instead of an address, like “Stanford” for its visitor parking lot.
-Themi drives to the address, keeps the note in mind (visiting hours) and has you there the minutes early you set.</p>
+Themi drives to the address, keeps the note in mind (visiting hours), allows the minutes it takes to park and walk in, and has you inside the minutes early you set.</p>
 <div class="rows">
 {% for place in places %}
 {% call(part) row(place.name, meta=("Personal" if place.scope == "member" else "Household") ~ " · " ~ place.address ~ ((" · also: " ~ place.aliases) if place.aliases else ""), id="place-" ~ place.id) %}
 {% if part == "body" %}
   {% if place.hours_text %}<p>Hours: {{ place.hours_text }}</p>{% endif %}
   {% if place.note %}<p>{{ place.note }}</p>{% endif %}
+  {% set parking = parking_at.get(place.id) %}
+  {% if parking %}<p>Parking and the walk in: {{ parking[0] }} min{% if parking[1] == "estimate" %} (a guess from the map){% endif %}</p>{% endif %}
+  {% if place.early_unchecked %}<p class="notice">“Get there early” was set before Themi counted parking on its own. If those {{ place.arrive_early }} minutes were for parking, move them to “Parking and walk-in” below.</p>{% endif %}
   <form method="post" action="/places/{{ place.id }}/edit">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Name <input name="name" value="{{ place.name }}" required></label>
@@ -110,6 +113,7 @@ Themi drives to the address, keeps the note in mind (visiting hours) and has you
     <label>Hours <input name="hours" value="{{ place.hours_text }}" placeholder="Weekdays 6:30-8:30 pm, weekends 12-8:30 pm"></label>
     <label>Note <input name="note" value="{{ place.note }}" placeholder="Visitors sign in at the front desk"></label>
     <label>Get there early (minutes) <input name="arrive_early" type="number" min="0" max="120" value="{{ place.arrive_early }}"></label>
+    <label>Parking and walk-in (minutes) <input name="parking_minutes" type="number" min="0" max="60" value="{{ parking[0] if parking and parking[1] == "said" else "" }}" placeholder="{{ (parking[0] ~ ', a guess') if parking else 'Not known yet' }}"></label>
     <button>Save</button>
   </form>
   <div class="danger-zone buttons">

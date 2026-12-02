@@ -100,6 +100,14 @@ class SavedPlace:
     hours: Hours = field(default_factory=dict)  # F58e: weekday (Monday 0) -> span; {} unsaid
     hours_set: bool = False  # F58f: set for it, not read from its note
     created_by: int | None = None  # F59a: whose "my mom's" or "in-laws" its name means
+    # PW2: the one-time "was arrive early for parking?" check: '', 'asked' or 'done'
+    early_check: str = "done"
+
+    @property
+    def early_unchecked(self) -> bool:
+        """PW2: its "arrive early" was set before parking was counted on its own, and
+        nobody has said yet whether it was for parking."""
+        return self.arrive_early > 0 and self.early_check != "done"
 
     def names(self) -> list[str]:
         """Its name and other names, in `_words` form."""
@@ -149,6 +157,7 @@ def _saved_from_row(row: dict[str, Any]) -> SavedPlace:
         hours=hours_from_json(row["hours"]) if row.get("hours") else parse_hours(row["note"]),
         hours_set=bool(row.get("hours")),
         created_by=row.get("created_by"),
+        early_check=str(row.get("early_check", "done")),
     )
 
 
@@ -270,7 +279,8 @@ class Places:
         member_id = member.id if scope == "member" else None
         place_id = self.db.execute(
             "INSERT INTO places (scope, member_id, name, aliases, address, note, arrive_early, "
-            "hours, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "hours, created_by, created_at, updated_at, early_check) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'done')",  # PW2: set knowing
             (scope, member_id, name, *values, _hours_text(hours), member.id, now, now),
         )
         return self.get(place_id)
@@ -292,7 +302,7 @@ class Places:
         kept = (place.hours if place.hours_set else {}) if hours is None else hours
         self.db.execute(
             "UPDATE places SET name = ?, aliases = ?, address = ?, note = ?, arrive_early = ?, "
-            "hours = ?, updated_at = ? WHERE id = ?",
+            "hours = ?, updated_at = ?, early_check = 'done' WHERE id = ?",  # PW2: set knowing
             (name, *values, _hours_text(kept), to_utc_iso(clock.now()), place_id),
         )
         return self.get(place_id)
@@ -326,6 +336,27 @@ class Places:
             (hours_json(hours), to_utc_iso(clock.now()), place.id),
         )
         return self.get(place.id)
+
+    def early_answered(self, place_id: int, *, for_parking: bool) -> SavedPlace:
+        """PW2: the answer to "was its arrive early for parking?". For parking, the minutes
+        early are cleared (the caller keeps them as its parking); otherwise both stay."""
+        self.db.execute(
+            "UPDATE places SET early_check = 'done', updated_at = ?"
+            + (", arrive_early = 0" if for_parking else "")
+            + " WHERE id = ?",
+            (to_utc_iso(clock.now()), place_id),
+        )
+        return self.get(place_id)
+
+    def early_asked(self, place_id: int) -> None:
+        self.db.execute("UPDATE places SET early_check = 'asked' WHERE id = ?", (place_id,))
+
+    def unchecked(self) -> list[SavedPlace]:
+        """PW2: saved places whose "arrive early" nobody has been asked about yet."""
+        rows = self.db.query(
+            "SELECT * FROM places WHERE arrive_early > 0 AND early_check = '' ORDER BY id"
+        )
+        return [_saved_from_row(r) for r in rows]
 
     def remove(self, place_id: int) -> None:
         self.db.execute("DELETE FROM places WHERE id = ?", (place_id,))

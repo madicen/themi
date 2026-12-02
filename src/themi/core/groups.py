@@ -109,6 +109,7 @@ CALENDAR = ToolGroup(
         "How long would it take to drive to the airport?",
         "When should I leave to get there by noon?",
         "I like five minutes to settle in when I get somewhere",  # PW1
+        "Parking at the hospital takes fifteen minutes",  # PW2
         "Find me a free hour this week for the taxes",
         "Set aside Sunday afternoon for meal prep",
         "What's coming up next week?",
@@ -125,6 +126,7 @@ CALENDAR = ToolGroup(
         "drive_time",
         "set_event_early",  # F62b
         "set_time_to_settle",  # PW1
+        "set_place_parking",  # PW2
         "block_time_for_task",
         "find_time_for_task",
         "show_week",  # DC6
