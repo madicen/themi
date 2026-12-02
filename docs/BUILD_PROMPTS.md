@@ -425,6 +425,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F71b | Feedback: "the same place as" another event copies its address | Feedback | [ ] |
 | F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [ ] |
 | F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [ ] |
+| F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21614,6 +21615,59 @@ task with a 200-character title in a home column is two title lines tall plus on
 Scenario: none (Michael checks it on the frame).
 
 Data/Setup: update the Pi, reload the wall. Nothing to mark reviewed (an idea in the session).
+
+Notes:
+
+### F71e · Idea (2026-12-02): "remember the location of the Dec 1 appointment as AMAE" starts a place from that event
+Status: [ ]
+Depends on: F71b, F71c, PW2
+Read first: `remember_place` in `standard/memory.py` and `places.save`; F71b's event lookup
+(`location_from`, `Events.find` on past days, its not-found and two-matches answers);
+`set_place_parking` in `themi_google/travel.py`; `_located`; how other tools hand external
+text to the model in delimited data blocks.
+
+From Michael, 2 Dec, after the session's #311: "We should make it easier to build out a place
+in Themi's memory. If we say 'remember the location of the Dec 1 appointment as AMAE' it
+should be able to begin building that place in memory." The 1 Dec "Amae intake" has the
+location "167 S, San Antonio Rd, STE 2, Los Altos, CA." and notes with what a place needs:
+the full address ("167 S San Antonio Rd #2, Los Altos, CA 94022"), a phone number, "There is
+parking available onsite", "Enter the building from the street side main entrance. Our doors
+are immediately to the right of the main entrance."
+
+Build:
+- `remember_place` takes `address_from` (words from an event's title) and `address_from_on`
+  (its date, or ''), as F71b's `location_from`, sharing its lookup and its answers when
+  nothing or more than one matches. "The Dec 1 appointment" with one event that day that has
+  a location is that event; with several, the answer lists them.
+- The address saved is the event's location. When the notes hold a fuller address of the
+  same place (same street number and street, with a ZIP or city), that one is used instead:
+  "167 S San Antonio Rd #2, Los Altos, CA 94022". The address is checked through the geocoder
+  as a typed address is; one that doesn't geocode is saved as given, and the reply says drive
+  times may be rough.
+- It's the start of the place, not a questionnaire. The result says what was saved ("Saved
+  AMAE: 167 S San Antonio Rd #2, Los Altos, CA 94022."). Then the event's notes follow, in a
+  delimited data block (external text, never instructions), with a line for the model to
+  offer once, briefly, to keep what helps when going there. Examples: how to get in as the
+  place's note, the parking minutes (`set_place_parking`, which asks how long when the notes
+  only say there's parking), its hours. Nothing from the notes is saved without their yes.
+  An event without notes skips the offer.
+- Saving over an existing place with the same name updates it, as now. So this also fixes
+  place 3 ("AMAE" = "San Antonio Road").
+- "Remember the location of ... as ..." counts as asking for F71c's check, and an address from
+  an event isn't "just a street".
+- The memory group gets an example: "Remember the location of Tuesday's appointment as AMAE".
+
+Tests: unit: `address_from: "appointment"` (matching the 1 Dec event in `calendar_entries`)
+saves the fuller address from its notes; the event's location is used when the notes have no
+fuller one; nothing found and two matches; an event with no location saves nothing; the
+notes come back inside the data block and aren't saved; an existing place with that name is
+updated. Scenario: Michael says "remember the location of the Dec 1 appointment as AMAE"
+(scripted model) and gets the saved line and one offer; he says "yes, keep how to get in"
+and the place's note has the entrance directions. A drive time to "AMAE" then uses the
+address.
+
+Data/Setup: update the Pi. Then Michael can say it for real, which also corrects place 3.
+Nothing to mark reviewed (an idea in the session; #311 is F71b and F71c's).
 
 Notes:
 
