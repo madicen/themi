@@ -100,17 +100,18 @@ It embeds with `GEMINI_TEST_API_KEY` and keeps the vectors in
 free tier counts each text as a request (100 a minute), so a first run waits
 out the limit once or twice.
 
-## Conversation mode's sidecar (CM1c)
+## Conversation mode (CM1c, CV8)
 
-`sidecar_cases.json` holds turns in conversation mode: a message, the chat reply Themi
-gave, and any open tasks. Each case runs one sidecar pass (no chat call) in a fresh
-household and checks what went through: every tool in `expect` is called, with its
-`words` in the arguments (or the named open `task`), and nothing else. Most cases expect
-nothing: venting, "someday", hypotheticals, someone else's job, a pasted scam, a partner's
-burnout.
+`conversation_cases.json` holds turns in conversation mode: a message from the speaker and
+any open tasks. Since CV1 the agent with tools answers each one (the sidecar CM1c ran is
+gone; a case's `reply` is unused). Each case runs in a fresh household with `/chat on` and
+checks what went through (look-ups aside): every tool in `expect` is called, with its
+`words` in the arguments (or the named open `task`), and nothing else bar `allow`. Most of
+CM1c's cases expect nothing: venting, "someday", hypotheticals, someone else's job, a pasted
+scam, a partner's burnout. The `erin-*` cases are Erin's real turns (CV8, her say-so).
 
 ```sh
-make evals EVAL_ARGS='-k sidecar'
+make evals EVAL_ARGS='-k conversation'
 ```
 
 The end of the run prints precision (nothing made that wasn't meant) and recall (nothing

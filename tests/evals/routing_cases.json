@@ -1012,6 +1012,22 @@
    "tools": [
     "look_up_contact"
    ]
+  },
+  {
+   "id": "talk-offer",
+   "kind": "plain",
+   "message": "How can we avoid losing the car keys all the time?",
+   "tools": [
+    "offer_talk"
+   ]
+  },
+  {
+   "id": "talk-start",
+   "kind": "plain",
+   "message": "Help me think through whether to switch dentists",
+   "tools": [
+    "start_talk"
+   ]
   }
  ]
 }

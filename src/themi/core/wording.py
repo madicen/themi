@@ -15,7 +15,10 @@ from themi.core.tools import ToolContext, ToolFailed, answers_picture_question, 
 # disappearing" named the item but asked for nothing).
 ADD_INTENT = re.compile(
     r"\b(?:add|put|need|needs|needed|buy|get|grab|pick up|order|want|restock|more|"
-    r"out of|low on|running (?:low|out)|ran out|run out)\b"
+    r"out of|low on|running (?:low|out)|ran out|run out|"
+    # CV1 (decided 2026-12-02): a need said as a statement is asked for ("I would like some
+    # sunglasses", "Christmas gift idea. Juneau cat basket").
+    r"would like|i'?d like|(?:gift |wish ?)?ideas?|wish ?list)\b"
 )
 FOLLOW_ON = re.compile(r"^(?:and|also|plus|oh and)\b|\b(?:too|as well)$")
 
@@ -221,3 +224,27 @@ def words_in_common(said: str, title: str) -> int:
     heard = name_key(said).split()
     words = {w for w in name_key(title).split() if len(w) > 2 and w not in FILLER}
     return sum(any(_same_word(w, h) for h in heard) for w in words)
+
+
+# F68a: "I can't check the web for you myself" was false: web search is set up.
+CANT_LOOK = re.compile(
+    r"\b(?:can'?t|cannot|can not|unable to|not able to|don'?t have (?:a way|access) to)\s+"
+    r"(?:\w+\s+){0,3}(?:check|search|browse|look|access|see|use|get (?:on|to))\b[^.!?]*"
+    r"\b(?:web|internet|online|look (?:\w+ ){0,3}up|google)\b"
+    r"|\b(?:no|without|don'?t have) (?:any )?(?:access to (?:the )?)?(?:web|internet)\b",
+    re.IGNORECASE,
+)
+LOOK_UP_OFFER = "Want me to look that up?"
+_SENTENCES = re.compile(r"(?<=[.!?])\s+")
+
+
+def offer_lookup(reply: str) -> str:
+    """F68a: a sentence saying Themi can't look something up online becomes the offer to,
+    once (only called while a search backend is set)."""
+    if not CANT_LOOK.search(reply):
+        return reply
+    lines = []
+    for line in reply.split("\n"):
+        lines.append(" ".join(s for s in _SENTENCES.split(line) if not CANT_LOOK.search(s)))
+    text = "\n".join(lines).strip()
+    return f"{text} {LOOK_UP_OFFER}".strip() if LOOK_UP_OFFER not in text else text

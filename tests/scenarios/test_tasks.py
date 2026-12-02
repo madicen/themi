@@ -41,7 +41,8 @@ async def test_erins_draining_note_routes_the_next_task_to_her_husband(
         "Erin", "That call with the bank wiped me out. Can someone text the plumber back?"
     )
 
-    assert replies == [
+    assert replies == [  # CV2: the reply opens with where the task went
+        "For Husband: text the plumber back (no date).\n\n"
         "That sounds like a lot. Husband has a bit more room today, so the plumber is his."
     ]
     assert not any(ch.isdigit() for reply in replies for ch in reply)  # no score, ever
@@ -203,12 +204,13 @@ async def test_your_own_new_task_isnt_nudged_straight_away(scenario: Scenario) -
     )
     scenario.primary.queue_text("Added to your list.")
     assert await scenario.say("Erin", "add cleaning the upstairs bathroom") == [
-        "Added to your list."
+        "On your list: clean the upstairs bathroom (no date)."  # CV2, in place of "Added…"
     ]
+    saw = len(scenario.inbox("Erin"))
     await scenario.advance(hours=3, minutes=59)  # 12:59, added at 09:00
-    assert not any("upstairs bathroom" in t for t in scenario.inbox("Erin"))
+    assert not any("upstairs bathroom" in t for t in scenario.inbox("Erin")[saw:])
     await scenario.advance(minutes=2)  # 13:01
-    nudges = [t for t in scenario.inbox("Erin") if "upstairs bathroom" in t]
+    nudges = [t for t in scenario.inbox("Erin")[saw:] if "upstairs bathroom" in t]
     assert len(nudges) == 1 and nudges[0].startswith("To do: clean the upstairs")
 
 

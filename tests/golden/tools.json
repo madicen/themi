@@ -273,7 +273,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "42c19d43c70b"
+    "spec": "37a2bdcc06f6"
   },
   "move_expense": {
     "group": "spending",
@@ -286,6 +286,10 @@
   "name_litter_code": {
     "group": "devices",
     "spec": "ef5ee391acd6"
+  },
+  "offer_talk": {
+    "group": "talks",
+    "spec": "282b803106bc"
   },
   "parcel_status": {
     "group": "email",
@@ -615,6 +619,10 @@
     "group": "email",
     "spec": "0339bcfe6d1f"
   },
+  "start_talk": {
+    "group": "talks",
+    "spec": "b9279fc066d0"
+  },
   "start_timer": {
     "group": "recipes",
     "spec": "1ec7914a5d0d"
@@ -634,6 +642,26 @@
   "switch_recipe": {
     "group": "recipes",
     "spec": "e573e70796a5"
+  },
+  "talk_actions": {
+    "group": "talks",
+    "spec": "c125d3c780a3"
+  },
+  "talk_finish": {
+    "group": "talks",
+    "spec": "7b2c59465568"
+  },
+  "talk_note": {
+    "group": "talks",
+    "spec": "c967b3eb018b"
+  },
+  "talk_options": {
+    "group": "talks",
+    "spec": "42c041774425"
+  },
+  "talk_pick": {
+    "group": "talks",
+    "spec": "195fd11c6a3e"
   },
   "tasks_from_picture": {
     "group": "task_pictures",

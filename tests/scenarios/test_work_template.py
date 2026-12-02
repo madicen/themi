@@ -118,7 +118,7 @@ async def test_a_working_day(tmp_path: Path, fake_slack: FakeSlack) -> None:
         )
         scenario.primary.queue_text("I'll remind you at 2.")
         replies = await scenario.say("Remind me to send the quarterly report at 2")
-        assert "I'll remind you at 2." in replies
+        assert any("I'll remind you at 2." in r for r in replies)  # CV2: after its line
         await scenario.advance(hours=5, minutes=1)  # 14:01
         nudge = [t for t in scenario.inbox() if "quarterly report" in t]
         assert nudge and nudge[-1].startswith("Due today: Send the quarterly report")

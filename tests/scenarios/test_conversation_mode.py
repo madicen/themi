@@ -1,5 +1,5 @@
-"""CM1a: conversation mode, a plain chat reply with no tools for remarks and chat, while
-requests keep the tool agent."""
+"""CM1a: conversation mode's switch and routing. CV1: every message, remark or request, now
+goes to the agent with tools; a remark gets the groups a statement may need."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from tests.scenarios.harness import Scenario
 from themi.ai.types import CallKind
 from themi.core import keys
 from themi.standard.conversation_mode import (
-    CHAT_SYSTEM,
     NOT_OFFERED_TEXT,
     OFF_TEXT,
     ON_TEXT,
@@ -25,8 +24,7 @@ async def chat_on(scenario: Scenario, name: str = "Erin") -> None:
 
 
 def queue_nothing_picked_out(scenario: Scenario) -> None:
-    """CM1b's sidecar reads each chat turn after its reply; here it finds nothing."""
-    scenario.primary.queue_text("nothing")
+    """CV1: there's no sidecar pass any more, so nothing to queue for one."""
 
 
 async def test_chat_on_and_off(scenario: Scenario) -> None:
@@ -45,17 +43,20 @@ async def test_chat_on_and_off(scenario: Scenario) -> None:
     ).conversation_mode
 
 
-async def test_a_remark_gets_one_call_with_no_tools(scenario: Scenario) -> None:
+async def test_cv1_a_remark_goes_to_the_agent_with_the_statement_groups(
+    scenario: Scenario,
+) -> None:
+    """CV1 (replaces CM1a's one call with no tools): a remark gets the agent, offered the
+    tools a need said in passing may want (tasks, lists, Things to Buy, the web)."""
     await chat_on(scenario)
-    scenario.primary.queue_text("That sounds like a lot. How are you holding up?")
-    queue_nothing_picked_out(scenario)
+    scenario.primary.queue_text("How are you holding up?")
     replies = await scenario.say("Erin", "long day, the kids were a lot")
-    assert replies == ["That sounds like a lot. How are you holding up?"]
+    assert replies == ["How are you holding up?"]
     chats = [r for r in scenario.primary.requests if r.kind is CallKind.INTERACTIVE]
-    assert len(chats) == 1  # the reply; the sidecar's pass is a background call (CM1b)
-    assert chats[0].tools == () and chats[0].system == CHAT_SYSTEM
-    turn = chats[0].messages[0].text
-    assert "long day, the kids were a lot" in turn and "seems" not in turn
+    assert len(chats) == 1 and chats[0].tools
+    names = {t.name for t in chats[0].tools}
+    assert {"create_task", "add_to_list"} <= names
+    assert not [r for r in scenario.primary.requests if r.kind is CallKind.BACKGROUND]
 
 
 async def test_a_request_still_goes_to_the_tool_agent(scenario: Scenario) -> None:
@@ -63,7 +64,6 @@ async def test_a_request_still_goes_to_the_tool_agent(scenario: Scenario) -> Non
     scenario.primary.queue_text("Which list?")
     await scenario.say("Erin", "add milk")
     assert scenario.primary.requests[0].tools  # the usual tools
-    assert scenario.primary.requests[0].system != CHAT_SYSTEM
 
 
 async def test_mode_off_is_the_usual_agent(scenario: Scenario) -> None:
@@ -72,22 +72,24 @@ async def test_mode_off_is_the_usual_agent(scenario: Scenario) -> None:
     assert scenario.primary.requests[0].tools
 
 
-async def test_the_chat_reply_never_says_it_did_something(scenario: Scenario) -> None:
+async def test_the_reply_never_says_it_did_something_no_tool_did(scenario: Scenario) -> None:
+    """CV1: on the agent's path, a claim no tool backs is still never sent as said."""
     await chat_on(scenario)
     scenario.primary.queue_text("I've added a reminder for the vet. That sounds stressful.")
-    queue_nothing_picked_out(scenario)
+    scenario.primary.queue_text("I've added a reminder for the vet. That sounds stressful.")
+    scenario.primary.queue_text("I've added a reminder for the vet. That sounds stressful.")
     replies = await scenario.say("Erin", "ugh, the cat's been off her food all week")
-    assert replies == ["That sounds stressful."]
+    assert replies and not any("I've added" in r for r in replies)
 
 
-async def test_burnout_mode_is_in_the_chat_context(scenario: Scenario) -> None:
+async def test_burnout_mode_is_in_the_context(scenario: Scenario) -> None:
+    """CV1: the agent's own context names burnout mode (EM2a's state), as the chat's did."""
     await scenario.say("Erin", "/burnout")
     await chat_on(scenario)
     scenario.primary.queue_text("I'm here.")
-    queue_nothing_picked_out(scenario)
     await scenario.say("Erin", "everything is too much")
-    chat = next(r for r in scenario.primary.requests if r.op == "chat")
-    assert "Modes they're in: burnout mode" in chat.messages[0].text
+    chat = [r for r in scenario.primary.requests if r.op == "chat"][-1]
+    assert "burnout" in chat.messages[-1].text.lower()
 
 
 async def test_no_ai_backend_is_said_plainly(scenario: Scenario) -> None:
@@ -136,13 +138,14 @@ async def test_with_the_rollout_on_everyone_sees_the_switch(
     ).conversation_mode
 
 
-async def test_the_ai_page_has_the_two_new_routes(
+async def test_the_ai_page_no_longer_shows_the_chat_and_sidecar_routes(
     scenario: Scenario, site: httpx.AsyncClient
 ) -> None:
+    """CV8: the chat reply and the sidecar are retired; their routes stay in the database."""
     await sign_in(scenario, site, "Erin")
     page = (await site.get("/ai")).text
-    assert "Conversation mode: the chat reply" in page
-    assert "Conversation mode: picking out tasks in the background" in page
+    assert "Conversation mode: the chat reply" not in page
+    assert "picking out tasks in the background" not in page
 
 
 async def test_the_family_group_always_has_the_tool_agent(scenario: Scenario) -> None:
@@ -150,8 +153,8 @@ async def test_the_family_group_always_has_the_tool_agent(scenario: Scenario) ->
     conversation = scenario.app.services.maybe(keys.conversation)
     assert conversation is not None
     erin = scenario.member("Erin")
-    assert conversation.takes(erin, "long day", in_group=False)
-    assert not conversation.takes(erin, "long day", in_group=True)
+    assert conversation.style(erin, in_group=False)  # CV4: the plain style, in her own chat
+    assert not conversation.style(erin, in_group=True)
 
 
 async def test_no_run_today_goes_to_the_tools(scenario: Scenario) -> None:
@@ -165,7 +168,6 @@ async def test_no_run_today_goes_to_the_tools(scenario: Scenario) -> None:
     scenario.primary.queue_text("Moved it.")
     await scenario.say("Erin", "No run today. I plan to run 1.3 miles either tomorrow or Sunday")
     assert scenario.primary.requests[0].tools
-    assert scenario.primary.requests[0].system != CHAT_SYSTEM
 
 
 async def test_can_we_body_double_goes_to_the_tools(scenario: Scenario) -> None:
@@ -196,12 +198,10 @@ async def test_things_to_research_buy_goes_on_things_to_buy(scenario: Scenario) 
     )
     scenario.primary.queue_text("Added the VNS device to Things to Buy.")
     await scenario.say("Erin", "Things to research buy. VNS device")
-    assert scenario.primary.requests[0].system != CHAT_SYSTEM  # the tool agent
     assert things_to_buy(scenario) == [("VNS device", "Erin")]
 
     scenario.primary.queue_text("On Things to Buy: the VNS device.")
     await scenario.say("Erin", "What are the things I need to research buy?")
-    assert scenario.primary.requests[-1].system != CHAT_SYSTEM
 
 
 async def test_a_correction_to_her_draft_rule_rewords_it(scenario: Scenario) -> None:
@@ -230,14 +230,6 @@ async def test_a_correction_to_her_draft_rule_rewords_it(scenario: Scenario) -> 
     assert draft.id == first.id and draft.summary.startswith("For research or someday buys")
 
 
-async def test_with_no_draft_too_general_stays_chat(scenario: Scenario) -> None:
-    await chat_on(scenario)
-    scenario.primary.queue_text("Fair enough.")
-    queue_nothing_picked_out(scenario)
-    await scenario.say("Erin", "that's too general")
-    assert scenario.primary.requests[0].system == CHAT_SYSTEM
-
-
 async def lock_personal(scenario: Scenario, name: str, text: str) -> None:
     rulebook = scenario.app.services.rulebook
     assert rulebook is not None
@@ -246,21 +238,17 @@ async def lock_personal(scenario: Scenario, name: str, text: str) -> None:
     await rulebook.lock(rule.id, member)
 
 
-async def test_the_chat_reply_and_sidecar_keep_her_locked_rules(scenario: Scenario) -> None:
-    """F62a: Erin's personal rules held only for the tool agent, not in chat mode."""
+async def test_a_remark_in_conversation_mode_keeps_her_locked_rules(scenario: Scenario) -> None:
+    """F62a, CV1: her personal rules hold on a remark in conversation mode; never a
+    partner's."""
     await lock_personal(scenario, "Erin", "Give both get-ready and leave times")
     await lock_personal(scenario, "Husband", "Call me captain")
     await chat_on(scenario)
-    scenario.primary.queue_text("That sounds like a lot.")
-    queue_nothing_picked_out(scenario)
+    scenario.primary.queue_text("How are you holding up?")
     await scenario.say("Erin", "long day, the kids were a lot")
     chat = next(r for r in scenario.primary.requests if r.kind is CallKind.INTERACTIVE)
-    assert chat.system.startswith(CHAT_SYSTEM) and chat.tools == ()
     assert "Give both get-ready and leave times" in chat.system
     assert "captain" not in chat.system  # a partner's personal rule, never
-    sidecar = next(r for r in scenario.primary.requests if "quietly read one turn" in r.system)
-    turn = sidecar.messages[0].text
-    assert "Give both get-ready and leave times" in turn and "captain" not in turn
 
 
 async def test_trauma_list_goes_to_the_tool_agent_in_chat_mode(scenario: Scenario) -> None:
@@ -274,7 +262,6 @@ async def test_trauma_list_goes_to_the_tool_agent_in_chat_mode(scenario: Scenari
     )
     scenario.primary.queue_text("Added.")
     await scenario.say("Erin", "Trauma list. Showering")
-    assert scenario.primary.requests[0].system != CHAT_SYSTEM  # the tool agent
     found = lists.find(scenario.member("Erin"), "trauma processing notes")
     assert found is not None and [i.name for i in found.items] == ["Showering"]
 

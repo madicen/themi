@@ -1,4 +1,5 @@
-"""CM1c: scoring the sidecar's picks against `sidecar_cases.json`.
+"""CM1c, CV8: scoring what the agent did in conversation mode against
+`conversation_cases.json` (CM1c's sidecar cases and Erin's real turns).
 
 Precision (nothing made that wasn't meant) and recall (nothing meant that was missed), per
 kind of item. Precision matters more: a wrong task is worse than a missed one.
@@ -13,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-CASES = Path(__file__).with_name("sidecar_cases.json")
+CASES = Path(__file__).with_name("conversation_cases.json")
 KIND_OF = {
     "create_task": "task",
     "complete_task": "update",
@@ -26,6 +27,10 @@ KIND_OF = {
     "resume_messages": "mode",
     "log_energy_note": "energy",  # EM1
     "log_energy_level": "energy",
+    "add_to_things_to_buy": "list",  # CV8: the agent's list adds and task changes too
+    "add_to_list": "list",
+    "set_task_importance": "update",
+    "reschedule_task": "update",
 }
 
 

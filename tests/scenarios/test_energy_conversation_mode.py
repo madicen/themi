@@ -1,15 +1,16 @@
 """EM1: energy remarks said in conversation mode reach the energy model.
 
 From the Energy Model Plan's review of the Pi (2026-12-01): with conversation mode on, the chat
-reply has no tools and the sidecar couldn't log energy, so only the regex backstop caught
-anything. Now the sidecar records remarks too, and the backstop runs after its pass, so a
-remark is counted once. The clock starts Wednesday 21 October 2026, 9 am."""
+reply had no tools and the sidecar couldn't log energy, so only the regex backstop caught
+anything. CV1: the chat reply and its sidecar are gone; the agent records remarks with its
+own tools, and the backstop runs after it, so a remark is counted once. The clock starts
+Wednesday 21 October 2026, 9 am."""
 
 from __future__ import annotations
 
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_conversation_mode import chat_on
-from tests.scenarios.test_sidecar import chat, logged, reactions
+from tests.scenarios.test_conversation_rework import turn as chat
 
 
 def signals(scenario: Scenario) -> list[tuple[str, float]]:
@@ -20,7 +21,7 @@ def signals(scenario: Scenario) -> list[tuple[str, float]]:
     return [(r["source"], r["value"]) for r in rows]
 
 
-async def test_a_remark_the_regex_misses_is_recorded_by_the_sidecar(scenario: Scenario) -> None:
+async def test_a_remark_the_regex_misses_is_recorded_by_the_agent(scenario: Scenario) -> None:
     await chat_on(scenario)
     await chat(
         scenario,
@@ -29,8 +30,6 @@ async def test_a_remark_the_regex_misses_is_recorded_by_the_sidecar(scenario: Sc
         ("log_energy_note", {"effect": -2, "note": "dentist took it out of her"}),
     )
     assert signals(scenario) == [("text_note", -2.0)]
-    assert reactions(scenario) == []  # recorded quietly: nothing said or shown
-    assert len(logged(scenario)) == 1
 
 
 async def test_a_day_level_and_a_drain_are_each_counted_once(scenario: Scenario) -> None:
@@ -45,7 +44,7 @@ async def test_a_day_level_and_a_drain_are_each_counted_once(scenario: Scenario)
     assert sorted(signals(scenario)) == [("day_level", 0.0), ("text_note", -2.0)]
 
 
-async def test_the_backstop_still_catches_what_the_sidecar_skipped(scenario: Scenario) -> None:
+async def test_the_backstop_still_catches_what_the_agent_skipped(scenario: Scenario) -> None:
     await chat_on(scenario)
     await chat(scenario, "honestly a medium energy day", "Fair enough.")
     assert signals(scenario) == [("day_level", 0.0)]

@@ -306,10 +306,6 @@ class FeedbackChat:
         item_id = self.record(
             member, kind, argument, f"/{kind}", event.reply_to_message_id, pictures=pictures
         )
-        if (
-            kind == "bug" and self.services.maybe(keys.conversation) is not None
-        ):  # CM1c: a miss to look at
-            self.services.get(keys.conversation).sidecar.mark_missed(member, argument)
         thanks = THANKS[kind].format(id=item_id) + self._kept_words(item_id)
         await self.services.outbox.send(member, thanks, priority=Priority.REPLY)
 
@@ -369,11 +365,6 @@ class FeedbackChat:
             "reply": self._reply(member, reply_to_message_id),
             "conversation": conversation,
             "open_items": [item.summary for item in s.open_items(member)],
-            "sidecar": (  # CM1c: what conversation mode's sidecar picked out lately
-                s.get(keys.conversation).sidecar.recent(member, 3)
-                if s.maybe(keys.conversation) is not None
-                else []
-            ),
             "settings": self._settings(member, timezone),
             "ai": self._ai(member),
             "log": recent_logs.tail(LOG_LINES),

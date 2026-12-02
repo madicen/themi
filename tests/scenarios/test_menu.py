@@ -23,6 +23,7 @@ ADMIN_GROUPS = [
             ("/settings", "My settings", "Quiet hours, messages, phrasing"),
             ("/week", "My week", "How Themi sees your week"),
             ("/ai", "My AI", "Which AI does each job"),
+            ("/talks", "Talks", "What you've thought through"),  # CV7
         ],
     ),
     (
@@ -62,6 +63,7 @@ MEMBER_GROUPS = [
             ("/settings", "My settings", "Quiet hours, messages, phrasing"),
             ("/week", "My week", "How Themi sees your week"),
             ("/ai", "My AI", "Which AI does each job"),
+            ("/talks", "Talks", "What you've thought through"),  # CV7
         ],
     ),
     ("Accounts", [("/accounts", "Google accounts", "Gmail, calendars and Google Tasks")]),

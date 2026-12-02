@@ -486,12 +486,6 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
             "pronoun_choices": pronouns.CHOICES,  # F35a
             "themi_pronouns": pronouns.chosen(app.store),
             "conversation_offered": conversation_mode.offered(app.services, member),
-            "picked_out": (  # CM1b: what the sidecar picked out lately
-                app.services.maybe(keys.conversation).sidecar.recent(member, 10)
-                if app.services.maybe(keys.conversation) is not None
-                and conversation_mode.offered(app.services, member)
-                else []
-            ),
             "sections": settings_sections(app.services),  # CR7d: core's and modules', in order
             "prefs": {  # CR7a: each loaded module's preferences, by module
                 model.module: app.store.preferences(member.id, model)

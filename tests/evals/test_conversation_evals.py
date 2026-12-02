@@ -1,43 +1,57 @@
-"""CM1c: the sidecar against real models. Opt-in, like the other evals:
+"""CM1c, CV8: conversation mode against real models. Opt-in, like the other evals:
 
-    make evals EVAL_ARGS='-k sidecar'
+    make evals EVAL_ARGS='-k conversation'
 
-Each case in sidecar_cases.json runs in a fresh household: open tasks if the case has
-them, then one sidecar pass over the message and the chat reply it lists (no chat call:
-the reply is given). What went through is scored; precision and recall per kind are printed
-at the end and saved under results/.
+Each case in conversation_cases.json runs in a fresh household with conversation mode on:
+open tasks if the case has them, then the speaker's message to the agent with tools (CV1;
+the sidecar CM1c ran is gone). The tool calls that went through are scored; precision and
+recall per kind are printed at the end and saved under results/.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
 
 import pytest
 
-from tests.evals.conftest import SIDECAR_RESULTS
+from tests.evals.conftest import CONVERSATION_RESULTS
+from tests.evals.conversation import SidecarCase, load, score
 from tests.evals.pacing import PacedFactory
 from tests.evals.providers import EvalBackend
 from tests.evals.runner import use_backend
-from tests.evals.sidecar import SidecarCase, load, score
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import ERIN, link
 from themi.core import keys
+from themi.core.agent import LOOKUP
 
 CASES = load()
+REFUSED = ("Not created", "Not changed", "There's no", "That task isn't", "No ")
 
 
-@pytest.mark.parametrize("sidecar_case", CASES, ids=[c.id for c in CASES])
-async def test_sidecar_case(
-    sidecar_case: SidecarCase,
+def went_through(scenario: Scenario) -> list[tuple[str, dict]]:
+    """The turn's tool calls whose result isn't a refusal, from `reply_tools` (P2a)."""
+    rows = scenario.app.db.query("SELECT name, arguments, result FROM reply_tools ORDER BY id")
+    return [
+        (r["name"], json.loads(r["arguments"] or "{}"))
+        for r in rows
+        if not str(r["result"] or "").startswith(REFUSED)
+        and not LOOKUP.match(r["name"])  # a look-up keeps nothing: not scored
+    ]
+
+
+@pytest.mark.parametrize("conversation_case", CASES, ids=[c.id for c in CASES])
+async def test_conversation_case(
+    conversation_case: SidecarCase,
     family: SeededFamily,
     fake_telegram: FakeTelegram,
     eval_backend: EvalBackend,
     eval_factory: PacedFactory,
     request: pytest.FixtureRequest,
 ) -> None:
-    case = sidecar_case
+    case = conversation_case
     google = request.getfixturevalue("fake_google") if case.requires_calendar else None
     gcal = request.getfixturevalue("fake_gcal") if case.requires_calendar else None
     scenario = Scenario(
@@ -57,15 +71,13 @@ async def test_sidecar_case(
         ids = {}
         for title in case.tasks:
             ids[title] = (await board.create(member, title, "call", 1, assignee=member)).id
-        conversation = scenario.app.services.maybe(keys.conversation)
-        assert conversation is not None
-        items = await conversation.sidecar.run(member, case.message, case.reply, None, [])
-        calls = [(i.tool, i.arguments) for i in items if i.outcome == "ok"]
-        scored = score(case, calls, ids)
+        await scenario.say(case.speaker, "/chat on")
+        await scenario.say(case.speaker, case.message)
+        scored = score(case, went_through(scenario), ids)
     finally:
         await scenario.stop()
         if eval_backend.pace:
             await asyncio.sleep(eval_backend.pace)  # opt-in evals only: free-tier rate limits
-    SIDECAR_RESULTS.append(scored)
+    CONVERSATION_RESULTS.append(scored)
     problems = [f"missed {m}" for m in scored.misses] + [f"made {e}" for e in scored.extras]
     assert scored.passed, "; ".join(problems)

@@ -39,6 +39,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import start_of_local_day, to_utc_iso
 from themi.modules import Module, ModuleContext, ModuleSetup
 from themi.modules.groups import SERVICES
+from themi.modules.prompt import PromptFragment
 from themi.usage import Limits, Meter
 
 if TYPE_CHECKING:
@@ -493,6 +494,24 @@ TAVILY_METER = Meter(
 FIRECRAWL_METER = Meter("firecrawl.credits", "Firecrawl", "credits", group="Web", order=11)
 
 
+# F68a's chat rules, the agent's since CV1 (only while a search backend is set).
+PROMPT_RULES = (
+    PromptFragment(
+        "web.something-named",
+        "act",
+        225,
+        """\
+- Something named with nothing asked ("Ishmael by Daniel Quinn", a show, a restaurant):
+  look it up with search_web and say in two or three plain sentences what it is. If it
+  could go on a list (a book to read, a show, a gift, a place to try), end by asking
+  whether to add it to a list and which, naming one or two of their lists that fit, or a
+  new one ("Books to read"); a recommendation for someone else offers their list first.
+  A fact about the world outside the household is looked up, never said from memory, and
+  never "I can't check the web". No praise of the pick.""",
+    ),
+)
+
+
 class WebSearchModule(Module):
     """F30d: searching the web and reading a page. Without a backend it says how to set
     one up."""
@@ -535,3 +554,4 @@ class WebSearchModule(Module):
         elif isinstance(self.backend, FirecrawlSearch):
             self.backend.tally = ctx.usage_meter(FIRECRAWL_METER)
         ctx.provide(WebSearch(ctx.services, self.backend, self.daily_lookups)).install()
+        ctx.prompt(*PROMPT_RULES)

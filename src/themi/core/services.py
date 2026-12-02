@@ -73,9 +73,15 @@ class EnergyLabeler(Protocol):
         ...
 
     def declare_input(
-        self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
+        self,
+        name: str,
+        words: str,
+        short: str,
+        sources: tuple[str, ...] = (),
+        weight: float | None = None,
     ) -> None:
-        """EM3: a module's own tracking switch, and the signal sources it governs."""
+        """EM3: a module's own tracking switch, and the signal sources it governs. CV7:
+        `weight`, its sources' starting multiplier when it isn't 1."""
         ...
 
     def what_works(self, member: Member) -> str:
@@ -127,7 +133,12 @@ class NoEnergyReadYet:
         return None
 
     def declare_input(
-        self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
+        self,
+        name: str,
+        words: str,
+        short: str,
+        sources: tuple[str, ...] = (),
+        weight: float | None = None,
     ) -> None:
         return None
 
@@ -214,6 +225,10 @@ class Services(Registry):
     group_sources: list[Callable[[Member], set[str]]] = field(default_factory=list)
     # F60a (bug #260): the same, from what the message names (a routine item still open).
     text_group_sources: list[Callable[[Member, str], set[str]]] = field(default_factory=list)
+    # CV5: lines for the agent's context from a member's state (a talk going on).
+    turn_lines: list[Callable[[Member], str]] = field(default_factory=list)
+    # CV7: more of a person's own record that search_journal finds (their talks).
+    journal_extras: list[Callable[[Member, str], list[str]]] = field(default_factory=list)
     # RC1b onwards: what each action on a "recipe" button does (show, cook, grocery card...).
     recipe_buttons: dict[str, EventHandler] = field(default_factory=dict)
     text_handlers: list[TextHandler] = field(default_factory=list)  # RC3a

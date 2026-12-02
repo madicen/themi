@@ -54,7 +54,10 @@ async def test_a_chore_keeps_its_steps(scenario: Scenario) -> None:
     assert "Steps: Remove everything from the top tray" in item and "Refill the water" in item
 
     await scenario.advance(hours=4, minutes=1)
-    (nudge,) = [t for t in scenario.inbox("Erin") if "bird cage" in t]
+    # CV2: the reply opened "On your list: …"; the nudge is the other message
+    (nudge,) = [
+        t for t in scenario.inbox("Erin") if "bird cage" in t and not t.startswith("On your")
+    ]
     assert (
         "\n> - Shake out the top tray\n> - Refill the water dispenser\n" in nudge
     )  # word for word
@@ -153,7 +156,9 @@ async def test_sub_steps_show_indented_in_the_nudge_and_round_trip_on_the_page(
     assert task.steps == tuple(steps)
 
     await scenario.advance(hours=4, minutes=1)
-    (nudge,) = [t for t in scenario.inbox("Erin") if "Weekly clean" in t]
+    (nudge,) = [  # CV2: not the reply's "On your list: …" line
+        t for t in scenario.inbox("Erin") if "Weekly clean" in t and not t.startswith("On your")
+    ]
     assert (
         "> - Clean the bathroom\n>   -- wipe the mirror\n>   -- scrub the sink\n"
         "> - Sweep the hall" in nudge

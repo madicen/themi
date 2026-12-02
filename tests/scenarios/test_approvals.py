@@ -196,8 +196,9 @@ async def test_yes_with_two_waiting_after_another_question_goes_to_the_model(
     await scenario.app.outbox.send(
         scenario.member("Erin"), "Want the bins on your list too?", priority=Priority.REPLY
     )
-    scenario.primary.queue_text("Added the bins.")
-    assert await scenario.say("Erin", "yes") == ["Added the bins."]
+    # CV1: a claim no tool made isn't sent, so the model's answer here only asks.
+    scenario.primary.queue_text("Which day for the bins?")
+    assert await scenario.say("Erin", "yes") == ["Which day for the bins?"]
 
 
 async def test_unanswered_approvals_lapse_quietly(scenario: Scenario, gmail: Gmail) -> None:

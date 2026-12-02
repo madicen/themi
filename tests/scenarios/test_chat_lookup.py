@@ -1,6 +1,7 @@
 """F68a (idea #302): conversation mode can always look things up on the web. Erin's
 "Ishmael by Daniel Quinn" got "I hear you.", and "You were supposed to look up the book"
-got "I can't check the web for you myself", though web search was set up."""
+got "I can't check the web for you myself", though web search was set up. CV1: the chat
+reply is gone, and the agent with tools (its web group) looks things up instead."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_conversation_mode import chat_on, queue_nothing_picked_out
 from themi.ai.types import CallKind, ToolResult
 from themi.core import keys
-from themi.standard.conversation_mode import CHAT_WEB, LOOK_UP_OFFER
+from themi.core.wording import LOOK_UP_OFFER
 from themi.standard.web_search import DAILY_CAP
 
 WIKI = "https://en.wikipedia.org/wiki/Ishmael_(novel)"
@@ -51,11 +52,12 @@ async def test_idea_302_a_book_named_is_looked_up_and_offered_for_a_list(
     queue_nothing_picked_out(scenario)
     assert await scenario.say("Erin", "Ishmael by Daniel Quinn") == [ANSWER]
     first, second = chats(scenario)[:2]
-    assert {t.name for t in first.tools} == {"search_web", "read_web_page"}
-    assert first.system.endswith(CHAT_WEB)
+    assert {"search_web", "read_web_page", "add_to_list"} <= {t.name for t in first.tools}
+    assert "Something named with nothing asked" in first.system  # CV1: the web module's rule
     assert '<data source="web">' in results(second)[-1] and WIKI in results(second)[-1]
     assert fake_search.count("search") == 1
-    assert tools_run(scenario) == [("web", "search_web")]
+    [(groups, name)] = tools_run(scenario)
+    assert name == "search_web" and "web" in groups
     # Her answer to "which list?" goes to the tool agent, which adds it.
     scenario.primary.queue_tool_call("create_list", {"name": "Books to read", "personal": False})
     scenario.primary.queue_tool_call(
@@ -63,7 +65,6 @@ async def test_idea_302_a_book_named_is_looked_up_and_offered_for_a_list(
     )
     scenario.primary.queue_text("Added.")
     replies = await scenario.say("Erin", "a new one, Books to read")
-    assert scenario.primary.last_request.system != first.system
     assert replies[0].startswith("Ishmael by Daniel Quinn for Books to read")  # its card
     lists = scenario.app.db.query("SELECT name FROM lists")
     assert [r["name"] for r in lists] == ["Books to read"]
@@ -121,16 +122,16 @@ async def test_cant_check_the_web_becomes_the_offer(
     assert replies == [f"Sounds like a big one. {LOOK_UP_OFFER}"]
 
 
-async def test_without_a_search_backend_the_chat_has_no_tools(scenario: Scenario) -> None:
+async def test_without_a_search_backend_there_is_no_lookup(scenario: Scenario) -> None:
     web = scenario.app.services.maybe(keys.web_search)
     assert web is None or web.backend is None
     await chat_on(scenario)
     scenario.primary.queue_text("I can't check the web from here.")
-    queue_nothing_picked_out(scenario)
     assert await scenario.say("Erin", "it's a book my friend recommended") == [
         "I can't check the web from here."
     ]
-    assert chats(scenario)[0].tools == ()
+    # The web tools stay offered (they say how to set a backend up), but no offer is added.
+    assert "search_web" in {t.name for t in chats(scenario)[0].tools}
 
 
 async def test_you_were_supposed_to_look_it_up_goes_to_the_agent(
@@ -140,4 +141,3 @@ async def test_you_were_supposed_to_look_it_up_goes_to_the_agent(
     scenario.primary.queue_text("Looking now.")
     await scenario.say("Erin", "You were supposed to look up the book, tell me about it")
     assert "search_web" in {t.name for t in scenario.primary.requests[0].tools}
-    assert not scenario.primary.requests[0].system.endswith(CHAT_WEB)

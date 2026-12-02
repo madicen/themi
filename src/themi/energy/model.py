@@ -424,13 +424,21 @@ class EnergyModel:
         return max(0.0, total - self.load(member, now, blocks, loads))
 
     def declare_input(
-        self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
+        self,
+        name: str,
+        words: str,
+        short: str,
+        sources: tuple[str, ...] = (),
+        weight: float | None = None,
     ) -> None:
         """EM3: a module's own switch, and the signal sources it governs. Declaring the same
-        one again (two modules recording "done") is fine."""
+        one again (two modules recording "done") is fine. CV7: `weight`, its sources' starting
+        multiplier when it isn't 1 (a talk's signal counts less than their own words)."""
         self.store.declare_input(TrackingInput(name, words, short))
         for source in sources:
             self.source_input.setdefault(source, name)
+            if weight is not None:
+                SOURCE_WEIGHTS.setdefault(source, weight)
 
     def declare_kind(self, kind: str, row: str) -> None:
         """EM2b: a module's outbox kind and what its outcomes teach (`themi.energy.kinds`)."""

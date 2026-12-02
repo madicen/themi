@@ -75,6 +75,7 @@ async def test_tracking_lists_your_inputs_with_toggles(scenario: Scenario) -> No
         "Stop rest hints",  # EM6: core's, declared before the modules
         "Stop journal read",  # EM6: declared by the journal module (it installs first)
         "Stop things done",  # EM3: declared by the tasks module
+        "Stop talks",  # CV7: declared by the talks module
     ]
     assert await scenario.tap("Erin", "Stop reply timing") == []  # the list is edited instead
     assert not scenario.app.store.get_member(scenario.member("Erin").id).tracks("message_timing")
@@ -92,6 +93,7 @@ async def test_tracking_lists_your_inputs_with_toggles(scenario: Scenario) -> No
         "Stop rest hints",
         "Stop journal read",
         "Stop things done",
+        "Stop talks",
     ]
 
 

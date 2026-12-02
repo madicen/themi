@@ -239,6 +239,8 @@ def build_turn(
     lands: str = "",
     signals: Sequence[str] = (),
     in_group: bool = False,
+    style: str = "",
+    extra: Sequence[str] = (),
 ) -> str:
     items = "\n".join(f"- {i.summary}" for i in open_items) if open_items else "none"
     lines = []
@@ -278,6 +280,8 @@ def build_turn(
         f"Themi's own messages wait for: {'; '.join(holds)}\n"
         f"How {member.name} seems: {energy_label}\n"
         f"How {member.name} likes things said: {phrasing}\n"
+        f"{f'Reply style: {style}' + chr(10) if style else ''}"
+        f"{''.join(f'{line}{chr(10)}' for line in extra if line)}"
         f"{signals_part}"
         f"{lands_part}"
         f"Open items:\n{items}\n"
