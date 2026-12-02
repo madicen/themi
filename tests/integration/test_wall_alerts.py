@@ -103,6 +103,21 @@ async def test_the_card_comes_with_the_heads_up_and_counts_to_leave_by(
     assert cards(leaving) == []
 
 
+async def test_bug_303_the_card_shows_when_the_heads_up_goes_early(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    """F70a (bug #303): the job runs every 5 minutes and may send up to five minutes before
+    getting ready starts (2:10 here). The card comes with the message, not at 2:10."""
+    share(leaving)
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    await at(leaving, 14, 6)  # sent now, four minutes early
+    rows = leaving.app.db.query("SELECT sent_at, ready_from FROM travel_headsups")
+    assert len(rows) == 1 and rows[0]["ready_from"] == rows[0]["sent_at"]
+    (alert,) = WallView(leaving.app.services).alerts()
+    assert (alert.state, alert.numerals, alert.bar) == ("ready", "19:00", 100)
+    assert alert.bar_from == "Ready from 2:06"
+
+
 async def test_the_wall_never_looks_a_drive_up(
     leaving: Scenario, fake_gcal: FakeGcal, fake_travel: FakeTravel
 ) -> None:

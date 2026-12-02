@@ -429,7 +429,9 @@ class TravelHeadsUps:
                 to_utc_iso(entry.starts_at),
                 to_utc_iso(now),
                 to_utc_iso(leave_by),
-                to_utc_iso(leave_by - ready),
+                # F70a (bug #303): the wall's card comes with this message, which the job
+                # may send up to a run early; a late one (F38b) keeps its getting-ready time
+                to_utc_iso(min(leave_by - ready, now)),
                 minutes,
                 int(traffic),
                 entry.title,

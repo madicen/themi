@@ -410,7 +410,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F69a | Idea: the family chooses which lists the wall shows, pinned first, in their order | Feedback | [x] 2026-11-30 |
 | F69b | Idea: a list's card on the wall shows its items as rows to tick | Feedback | [x] 2026-11-30 |
 | F69c | Idea: the wall's lists as a coverflow strip | Feedback | [x] 2026-11-30 |
-| F70a | Feedback: the wall's leave card comes with the Telegram heads-up | Feedback | [ ] |
+| F70a | Feedback: the wall's leave card comes with the Telegram heads-up | Feedback | [x] 2026-12-01 |
 | F70b | Feedback: the leave bar moves towards Out the door; Themi sits in the card | Feedback | [ ] |
 | F70c | Feedback: the leave card's dot is the calendar's colour, and names it | Feedback | [ ] |
 | F70d | Feedback: the lists strip is three rows tall and stays on the chosen list | Feedback | [ ] |
@@ -21021,7 +21021,7 @@ Not in this prompt: moving on by itself (Michael can ask for it; the mock-up's A
 shows it).
 
 ### F70a · Feedback (2026-12-01): the wall's leave card comes with the Telegram heads-up, not minutes after
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: WA1, K4
 Read first: `Travel.heads_up`, `_consider`, `_send`, `leavings` (`themi_google/travel.py`);
 `leave_state`, `leave_alert` (`themi_home/wall_alerts.py`); the Themi Wall Alerts Plan's
@@ -21051,6 +21051,15 @@ keeps `leave_by - ready`; the bar starts full at the send time. Scenario: in
 the wall shows "Time to get ready" at 2:42, not at 2:46.
 
 Data/Setup: update the Pi. Mark #303 reviewed once live.
+
+Notes:
+- `Travel._send` records `ready_from` as `min(leave_by - ready, now)`: the card, its bar's
+  full point and "Ready from" start when the message went. A late first send (F38b) keeps
+  `leave_by - ready`.
+- Tests: `test_bug_303_the_card_shows_when_the_heads_up_goes_early`
+  (`tests/integration/test_wall_alerts.py`); scenario
+  `test_the_card_comes_with_an_early_message` (`tests/scenarios/test_wall_leaving.py`).
+- **Setup:** update the Pi. Mark #303 reviewed once live.
 
 ### F70b · Feedback (2026-12-01): the leave card's bar moves towards Out the door; Themi sits in the card, not under it
 Status: [ ]
