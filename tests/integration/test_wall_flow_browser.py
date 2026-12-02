@@ -169,7 +169,10 @@ async def test_reduced_motion_turns_nothing(wall: Scenario) -> None:
         assert await tab.value("document.querySelectorAll('.flow-slot')[1].style.opacity") == "0"
 
 
-async def test_left_alone_it_slides_back_to_the_first(wall: Scenario) -> None:
+async def test_left_alone_it_stays_on_the_list_chosen(wall: Scenario) -> None:
+    """F70d (Michael, 1 Dec: "keeps resetting back to the first one instead of staying on the
+    one I selected"): F69c's slide back after two minutes is gone. The old idle attribute is
+    set short here; nothing moves."""
     lists(wall)
     clock.unfreeze()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
@@ -177,6 +180,49 @@ async def test_left_alone_it_slides_back_to_the_first(wall: Scenario) -> None:
         await tab.value("document.querySelector('[data-flow]').dataset.idleAfter = '1'; true")
         await drag(tab, -260)
         assert await middle(tab) == key(wall, "Hardware store")
-        assert await until(lambda: tab.value(
-            "document.querySelector('.flow-slot.middle').dataset.flowKey === 'groceries'"
-        ), seconds=3)  # fmt: skip
+        await asyncio.sleep(2)
+        assert await middle(tab) == key(wall, "Hardware store")
+
+
+async def test_a_reload_starts_on_the_list_chosen(wall: Scenario) -> None:
+    """F70d: the list in the middle is kept in localStorage, so a frame restart or an update
+    (a reload of the page) comes back to it."""
+    lists(wall)
+    clock.unfreeze()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await flow_page(wall, tab)
+        await tab.value("window.themiWallFlow.go(document.querySelector('[data-flow]'), 2); true")
+        await tab.value("location.reload(); true")
+        await asyncio.sleep(0.5)
+        await flow_page(wall, tab)
+        assert await middle(tab) == key(wall, "Packing for Tahoe")
+
+
+async def test_a_list_no_longer_shown_starts_at_the_first(wall: Scenario) -> None:
+    lists(wall)
+    clock.unfreeze()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await tab.value("localStorage.setItem('themi.wall.flow', 'list:999'); true")
+        await flow_page(wall, tab)
+        assert await middle(tab) == "groceries"
+
+
+async def test_the_strip_is_a_head_and_three_rows_tall(wall: Scenario) -> None:
+    """F70d (bug #308, "a lot of empty space after the third item and below that"): the card
+    ends just under its third row; no band below it."""
+    lists(wall)
+    store = wall.app.services.get(keys.lists)
+    nl = store.create(wall.member("Erin"), "Christmas gift ideas", personal=False)
+    store.add(nl, ["CD", "Snugs", "Basket", "Bottle", "Shirt set"], wall.member("Erin"))
+    clock.unfreeze()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await flow_page(wall, tab)
+        await tab.value("window.themiWallFlow.go(document.querySelector('[data-flow]'), 4); true")
+        await asyncio.sleep(0.6)
+        gap = await tab.value(
+            "(function () { var card = document.querySelector('.flow-slot.middle .wall-card');"
+            " var rows = card.querySelectorAll('.small-rows li');"
+            " return card.getBoundingClientRect().bottom"
+            " - rows[rows.length - 1].getBoundingClientRect().bottom; })()"
+        )
+        assert 0 <= gap <= 16, gap  # the rows' own padding, about 0.65rem

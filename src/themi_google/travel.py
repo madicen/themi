@@ -131,6 +131,7 @@ class Leaving:
     stop_name: str = ""  # RS4: "Shell, Oak St", the stop on the way it was timed through
     stop_minutes: int = 0
     stop_noun: str = ""  # RS6: "gas"
+    calendar_id: str = ""  # F70c: the calendar its event is on; "" for an old heads-up
 
 
 @dataclass(frozen=True)
@@ -422,14 +423,16 @@ class TravelHeadsUps:
         self.db.execute(
             "INSERT INTO travel_headsups (member_id, event_id, starts_at, sent_at, leave_by, "
             "ready_from, drive_minutes, traffic, title, away, stop_name, stop_kind, "
-            "stop_minutes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "stop_minutes, calendar_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 member.id,
                 self._event_key(entry),
                 to_utc_iso(entry.starts_at),
                 to_utc_iso(now),
                 to_utc_iso(leave_by),
-                to_utc_iso(leave_by - ready),
+                # F70a (bug #303): the wall's card comes with this message, which the job
+                # may send up to a run early; a late one (F38b) keeps its getting-ready time
+                to_utc_iso(min(leave_by - ready, now)),
                 minutes,
                 int(traffic),
                 entry.title,
@@ -437,6 +440,7 @@ class TravelHeadsUps:
                 stop.short if stop else "",
                 stop.kind if stop else "",
                 stop.minutes if stop else 0,
+                entry.calendar_id,  # F70c: the card's colour and name
             ),
         )  # fmt: skip  (WA1: the wall's countdown reads these)
         await self.services.outbox.send(
@@ -521,6 +525,7 @@ class TravelHeadsUps:
                 stop_name=str(row["stop_name"] or ""),
                 stop_minutes=int(row["stop_minutes"] or 0),
                 stop_noun=_noun(str(row["stop_kind"] or "")),
+                calendar_id=str(row["calendar_id"] or ""),
             )
         return sorted(found.values(), key=lambda leaving: leaving.leave_by)
 

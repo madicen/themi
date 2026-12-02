@@ -1,6 +1,6 @@
 """F69b (Michael, 2026-11-30: the list cards "are just kind of bits of text that aren't
 actionable"): a list's card at the foot of the wall shows up to six items as rows to tick,
-with how many are left, and "+N more on the list". The scenario's day is Wednesday 21
+with how many are left in its head (F70d: no "+N more" line). The scenario's day is Wednesday 21
 October 2026, 9 am, Los Angeles."""
 
 from __future__ import annotations
@@ -58,15 +58,17 @@ async def tap(s: Scenario, key: str, item: str, op: str = "tick") -> str:
     return (await post(s, "/wall/smalls/tap", list=key, id=item, op=op)).text
 
 
-async def test_six_rows_then_more_on_the_list(wall: Scenario) -> None:
+async def test_six_rows_and_the_head_says_how_many_are_left(wall: Scenario) -> None:
+    """F70d (bug #308): no "+N more on the list" line under the rows (the space it kept made
+    the strip taller than its rows); the head's count says there are 8, and opens them."""
     nl = packing(wall)
     tahoe = card(await screen(wall), "Packing for Tahoe")
     assert [name for name, _ in rows(tahoe)] == PACKING[:6]
-    assert "+2 more on the list" in words(tahoe)
+    assert "more on the list" not in words(tahoe) and "small-more" not in tahoe
     assert re.search(r'class="small-left">8<', tahoe)
     head = f'aria-label="Open Packing for Tahoe, 8 left" hx-get="/wall/view/list/list/{nl.id}"'
     assert head in tahoe
-    assert tahoe.count(f'hx-get="/wall/view/list/list/{nl.id}"') == 2  # the head and +2 more
+    assert tahoe.count(f'hx-get="/wall/view/list/list/{nl.id}"') == 1  # the head
 
 
 async def test_a_tick_stages_list_tick_and_stays_struck_through_for_a_while(

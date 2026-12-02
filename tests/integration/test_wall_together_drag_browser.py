@@ -36,7 +36,7 @@ async def together_page(s: Scenario, tab: Tab) -> None:
         f"var s = document.createElement('script'); s.src = {json.dumps(script.group(1))};"
         "document.head.appendChild(s); true"
     )
-    assert await until(lambda: tab.value("!!document.querySelector('[data-drag]')"))
+    assert await until(lambda: tab.value("!!document.querySelector('#wall-view [data-drag]')"))
     await asyncio.sleep(0.3)  # wall.js listening
 
 
@@ -45,12 +45,12 @@ async def test_bug_275_a_family_to_do_is_dragged_higher_up(wall: Scenario) -> No
     clock.unfreeze()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await together_page(wall, tab)
-        x, y = await centre(tab, f'[data-task="{gas.id}"]')
-        _, ty = await centre(tab, f'[data-task="{vac.id}"]')
+        x, y = await centre(tab, f'#wall-view [data-task="{gas.id}"]')
+        _, ty = await centre(tab, f'#wall-view [data-task="{vac.id}"]')
         await mouse(tab, "mousePressed", x, y)
         await asyncio.sleep(0.6)  # held
-        assert await tab.value("!document.querySelector('.drag-to-people').hidden")
-        assert await tab.value("!document.querySelector('.drag-delete').hidden")
+        assert await tab.value("!document.querySelector('#wall-view .drag-to-people').hidden")
+        assert await tab.value("!document.querySelector('#wall-view .drag-delete').hidden")
         for step in range(1, 6):
             await mouse(tab, "mouseMoved", x, y + (ty - 20 - y) * step / 5)
         await mouse(tab, "mouseReleased", x, ty - 20)
@@ -68,13 +68,13 @@ async def test_f65k_a_tap_on_the_words_unfolds_it_and_the_ring_still_ticks(
     clock.unfreeze()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await together_page(wall, tab)
-        wx, wy = await centre(tab, f'[data-task="{vac.id}"] .wall-title')
+        wx, wy = await centre(tab, f'#wall-view [data-task="{vac.id}"] .wall-title')
         await mouse(tab, "mousePressed", wx, wy)
         await mouse(tab, "mouseReleased", wx, wy)
         sent = json.loads(await tab.value("JSON.stringify(window.sent)"))
         assert sent == [["GET", f"/wall/view/together?edit={vac.id}", None]]
         await tab.value("window.sent = []; true")
-        rx, ry = await centre(tab, f'[data-task="{vac.id}"] .ring')
+        rx, ry = await centre(tab, f'#wall-view [data-task="{vac.id}"] .ring')
         await mouse(tab, "mousePressed", rx, ry)
         await mouse(tab, "mouseReleased", rx, ry)
         assert await tab.value("JSON.stringify(window.sent)") == "[]"  # htmx's own tick

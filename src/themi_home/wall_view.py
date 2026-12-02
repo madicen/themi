@@ -114,6 +114,7 @@ class WallSection:
     more: int = 0  # WL9c: how many more past the top few ("+2 more")
     folded: int = 0  # WL9c: ticked over FOLD_AFTER ago, folded into "✓ 3 done"
     sub: str = ""  # F65m: under its heading ("from Friday")
+    kind: str = ""  # F70f: "chores" or "todos", where a held task of that kind can be dropped
 
 
 @dataclass(frozen=True)
@@ -385,7 +386,12 @@ class WallView:
         for leaving in travel.leavings(now) if travel is not None else []:
             whose = [people[i] for i in leaving.member_ids if i in people]
             tone = self.tone_of(whose[0]) if len(whose) == 1 else self.together_tone()
-            alert = leave_alert(leaving, now, tz, tone)
+            calendar = ""
+            if leaving.calendar_id:  # F70c (bug #306): the calendar's colour, and its name
+                calendar, tone = self.calendar_look(
+                    leaving.calendar_id, whose[0] if whose else None
+                )
+            alert = leave_alert(leaving, now, tz, tone, calendar)
             if alert is not None:
                 found.append(alert)
         cooking = self.services.maybe(keys.cooking) if settings.kitchen_alerts else None
@@ -772,6 +778,7 @@ class WallView:
                 tuple(self._task_item(t, today) for t in chores)
                 + tuple(_done_item(t, emoji=self.emoji_of(t)) for t in recent if t.repeats),
                 folded=sum(1 for t in folded if t.repeats),
+                kind="chores",
             )
         )
         sections.append(
@@ -782,6 +789,7 @@ class WallView:
                 empty="Nothing on the list",
                 more=max(0, len(todos) - TODOS_SHOWN),
                 folded=sum(1 for t in folded if not t.repeats),
+                kind="todos",
             )
         )
         count = self._done_today(member)
@@ -791,7 +799,8 @@ class WallView:
             initial=member.name[:1].upper(),
             tone=tone,
             summary=f"{count} done {self._today_word()}" if count else self._part_word(),
-            sections=tuple(s for s in sections if s.items or s.empty or s.folded),
+            # F70f: an empty Chores stays, drawn only as a place to drop a held chore
+            sections=tuple(s for s in sections if s.items or s.empty or s.folded or s.kind),
             member_id=member.id,
             focus=wall_focus.chip(self.services, member),
         )
@@ -842,6 +851,7 @@ class WallView:
                     tuple(self._task_item(t, today) for t in either)
                     + tuple(item for t, item in finished if t.repeats),
                     folded=sum(1 for t in folded if t.repeats),
+                    kind="chores",
                 ),
                 WallSection(
                     "Family to-do",
@@ -850,6 +860,7 @@ class WallView:
                     empty="Nothing on the list",
                     more=max(0, len(family) - FAMILY_TODOS_SHOWN),
                     folded=sum(1 for t in folded if not t.repeats),
+                    kind="todos",
                 ),
             ),
         )
@@ -1233,7 +1244,7 @@ class WallView:
 
     def calendar_chips(self, groups: list[list[WallEvent]]) -> tuple[WeekCalendar, ...]:
         """F55f's chips for these events' calendars (F59f: the calendar screen's too)."""
-        from themi_home.wall_calendars import WallCalendars, label
+        from themi_home.wall_calendars import WallCalendars
 
         calendars = WallCalendars(self.services.store.db)
         known = calendars.known(self.people())
@@ -1247,21 +1258,43 @@ class WallView:
                 if not key or key in found:
                     continue
                 family = event.row == "family"
-                this = known.get(key)
-                person = people.get(event.member_id)
-                name = (
-                    this.name
-                    if this is not None
-                    else label(person.name, "", "")
-                    if person is not None
-                    else "Family"
+                name, tone = self._calendar_look(
+                    known, key, people.get(event.member_id), family=family
                 )
-                tone = self.together_tone() if family or person is None else self.tone_of(person)
                 rank = (len(order) if family else order.get(event.member_id, len(order)), name)
                 found[key] = (rank, WeekCalendar(key, name, tone, key in hidden))
         if len(found) < 2:
             return ()
         return tuple(chip for _, chip in sorted(found.values(), key=lambda pair: pair[0]))
+
+    def calendar_look(self, calendar_id: str, person: Member | None) -> tuple[str, str]:
+        """F70c: a calendar's name and colour as its chip on the week ahead shows them: the
+        family's (one more than one person reads) in Family's colour, else its person's.
+        `person`: whose it is when Themi doesn't know the calendar by name."""
+        from themi_home.wall_calendars import WallCalendars
+
+        known = WallCalendars(self.services.store.db).known(self.people())
+        this = known.get(calendar_id)
+        family = this is not None and this.member_id is None
+        if this is not None and this.member_id is not None:
+            person = next((m for m in self.people() if m.id == this.member_id), person)
+        return self._calendar_look(known, calendar_id, person, family=family)
+
+    def _calendar_look(
+        self, known: dict[str, Any], calendar_id: str, person: Member | None, *, family: bool
+    ) -> tuple[str, str]:
+        from themi_home.wall_calendars import label
+
+        this = known.get(calendar_id)
+        name = (
+            this.name
+            if this is not None
+            else label(person.name, "", "")
+            if person is not None
+            else "Family"
+        )
+        tone = self.together_tone() if family or person is None else self.tone_of(person)
+        return name, tone
 
     # ----- the small lists ------------------------------------------------------------
 

@@ -91,7 +91,8 @@ class WallAlert:
     detail: str  # "Erin · 35 min drive with traffic"
     ends_at: datetime
     rank: int
-    tone: str = ""  # the person's colour class, for the dot
+    tone: str = ""  # the colour class for the dot: F70c, the calendar's for a leave card
+    calendar: str = ""  # F70c: the calendar's name beside the dot ("Madicen Family"), or ""
     counts: str = ""  # "down", "up" or ""
     bar: int | None = None  # bug #287 (WA5): the share of the time left, emptying
     bar_since: datetime | None = None  # when the bar was full; the page empties it to ends_at
@@ -169,8 +170,11 @@ def leave_state(leaving: Leaving, now: datetime) -> str:
     return "behind"
 
 
-def leave_alert(leaving: Leaving, now: datetime, tz: ZoneInfo, tone: str) -> WallAlert | None:
-    """The leave card for a heads-up, as it stands at `now`, its words in local time."""
+def leave_alert(
+    leaving: Leaving, now: datetime, tz: ZoneInfo, tone: str, calendar: str = ""
+) -> WallAlert | None:
+    """The leave card for a heads-up, as it stands at `now`, its words in local time. F70c:
+    `tone` and `calendar` are its calendar's colour and name, as the week ahead's chip."""
     state = leave_state(leaving, now)
     if not state:
         return None
@@ -193,7 +197,7 @@ def leave_alert(leaving: Leaving, now: datetime, tz: ZoneInfo, tone: str) -> Wal
     card = WallAlert(
         key=f"leave:{leaving.key}", kind="leave", state=state, label="", title=title,
         numerals="", sub="", detail=f"{' and '.join(leaving.names)} · {stop}{drive}",
-        ends_at=leaving.leave_by, rank=1, tone=tone,
+        ends_at=leaving.leave_by, rank=1, tone=tone, calendar=calendar,
         buttons=buttons,
     )  # fmt: skip
     if state == "ready":

@@ -1,9 +1,11 @@
 // F69c (Michael, 2026-11-30): the lists at the foot of the wall as a coverflow. One list
 // faces the room in the middle; the others turn away to each side, smaller and shaded, with
 // their names drawn flat over them. A swipe moves along (a quick flick carries on a card or
-// two); a tap on a side card brings it to the middle. It never moves on its own: two minutes
-// after the last touch (the strip's data-idle-after) it slides back to the first list. With
-// reduced motion nothing turns: one card at a time slides flat.
+// two); a tap on a side card brings it to the middle. It never moves on its own. F70d
+// (Michael, 1 Dec: "keeps resetting back to the first one instead of staying on the one I
+// selected"): no slide back after a while, and the list in the middle is kept in
+// localStorage, so a reload comes back to it. With reduced motion nothing turns: one card at
+// a time slides flat.
 //
 // `place` is the arithmetic, kept apart from the page so a test can run it: `d` is how far a
 // card is from the middle in cards (fractional while dragging), `w` the strip's width in px.
@@ -45,8 +47,8 @@
 
   // ----- the page ------------------------------------------------------------------------
 
-  var kept = null;      // the middle list's key, kept across the strip's refreshes
-  var idle = null;
+  var KEPT = "themi.wall.flow";
+  var kept = null;      // the middle list's key, kept across refreshes and (F70d) reloads
   var drag = null;
   var dragged = 0;      // when a drag last ended: the click it makes does nothing
 
@@ -93,23 +95,24 @@
     flow.setAttribute("data-at", String(i));
     var slot = slots(flow)[i];
     kept = slot ? slot.getAttribute("data-flow-key") : null;
+    remember(kept);
     lay(flow, i);
   }
 
-  function touched(flow) {
-    if (idle) clearTimeout(idle);
-    var after = Number(flow.getAttribute("data-idle-after")) || 120;
-    idle = setTimeout(function () {
-      var now = strip();
-      if (drag) touched(now || flow);  // still being dragged: not left alone yet
-      else if (now) go(now, 0);
-    }, after * 1000);
+  function remember(key) {
+    try {
+      if (key) root.localStorage.setItem(KEPT, key);
+    } catch (e) { /* storage refused: kept for this page's life only */ }
+  }
+  function remembered() {
+    try { return root.localStorage.getItem(KEPT); } catch (e) { return null; }
   }
 
   function start(flow) {
     if (!flow || flow.getAttribute("data-flow-on")) return;
     flow.setAttribute("data-flow-on", "1");
     var all = slots(flow), at = middleOf(flow);
+    kept = kept || remembered();
     if (kept) {
       for (var i = 0; i < all.length; i++) {
         if (all[i].getAttribute("data-flow-key") === kept) { at = i; break; }
@@ -122,7 +125,6 @@
     flow.classList.add("flow-ready");
 
     flow.addEventListener("pointerdown", function (event) {
-      touched(flow);
       drag = { x: event.clientX, lastX: event.clientX, lastT: Date.now(), v: 0, moved: false,
                id: event.pointerId, from: Number(flow.getAttribute("data-at")) || 0 };
     });
@@ -151,7 +153,6 @@
       var dx = (event && event.clientX !== undefined ? event.clientX : was.lastX) - was.x;
       var fling = Math.max(-2, Math.min(2, was.v * 2.5));
       go(flow, Math.round(was.from - dx / perCard - fling));
-      touched(flow);
     }
     flow.addEventListener("pointerup", end);
     flow.addEventListener("pointercancel", end);
@@ -167,7 +168,6 @@
       event.preventDefault();
       event.stopPropagation();
       go(flow, slots(flow).indexOf(bring.parentElement));
-      touched(flow);
     }, true);
   }
 

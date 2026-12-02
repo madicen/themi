@@ -21,7 +21,7 @@ from tests.fakes.travel import FakeTravel
 from tests.fixtures.cookbook import load
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import web_client
-from tests.integration.test_wall_screen import frame, with_wall, words
+from tests.integration.test_wall_screen import frame, screen, with_wall, words
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import ERIN, link
 from tests.unit.test_cook_tablet import alfredo, to_steps
@@ -101,6 +101,87 @@ async def test_the_card_comes_with_the_heads_up_and_counts_to_leave_by(
     assert cards(leaving) == [("behind", "Leaving now", "3:03")]
     await at(leaving, 15)
     assert cards(leaving) == []
+
+
+async def test_bug_303_the_card_shows_when_the_heads_up_goes_early(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    """F70a (bug #303): the job runs every 5 minutes and may send up to five minutes before
+    getting ready starts (2:10 here). The card comes with the message, not at 2:10."""
+    share(leaving)
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    await at(leaving, 14, 6)  # sent now, four minutes early
+    rows = leaving.app.db.query("SELECT sent_at, ready_from FROM travel_headsups")
+    assert len(rows) == 1 and rows[0]["ready_from"] == rows[0]["sent_at"]
+    (alert,) = WallView(leaving.app.services).alerts()
+    assert (alert.state, alert.numerals, alert.bar) == ("ready", "19:00", 100)
+    assert alert.bar_from == "Ready from 2:06"
+
+
+def family_calendar(s: Scenario, fake_gcal: FakeGcal) -> str:
+    """Erin reads a Madicen Family calendar, and so does Husband (an account of his that
+    reads only that): the household's calendar. Returns its id."""
+    family = fake_gcal.add_calendar(ERIN, "Madicen Family")
+    erin = int(s.app.db.scalar("SELECT id FROM linked_accounts WHERE member_id = ?",
+                               (s.member("Erin").id,)))  # fmt: skip
+    calendars = s.app.services.maybe(keys.calendars)
+    assert calendars is not None
+    calendars.choose(erin, [("primary", "primary"), (family, "Madicen Family")])
+    s.app.db.execute(
+        "INSERT INTO linked_accounts (member_id, provider, address, refresh_token, enabled, "
+        "created_at) VALUES (?, 'gmail', 'husband@example.com', x'00', 0, ?)",
+        (s.member("Husband").id, clock.now().isoformat()),
+    )
+    his = int(
+        s.app.db.scalar("SELECT id FROM linked_accounts WHERE address = 'husband@example.com'")
+    )
+    s.app.db.execute(
+        "INSERT INTO member_calendars (account_id, calendar_id, name) VALUES (?, ?, ?)",
+        (his, family, "Madicen Family"),
+    )
+    return family
+
+
+async def test_f70c_the_dot_is_the_family_calendars_and_says_so(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    """F70c (bug #306): the dot is the colour of the calendar the event is on, the same as its
+    chip on the week ahead, and the calendar is named beside it. Here the family's calendar,
+    though the heads-up went to Erin alone."""
+    share(leaving)
+    family = family_calendar(leaving, fake_gcal)
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental",
+                        calendar=family)  # fmt: skip
+    await at(leaving, 14, 12)
+    view = WallView(leaving.app.services)
+    (alert,) = view.alerts()
+    assert (alert.tone, alert.calendar) == (view.together_tone(), "Madicen Family")
+    part = words(await screen(leaving))
+    assert "Madicen Family · Erin · 35 min drive with traffic" in part
+
+
+async def test_f70c_a_persons_own_calendar_is_theirs(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    share(leaving)
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    await at(leaving, 14, 12)
+    view = WallView(leaving.app.services)
+    (alert,) = view.alerts()
+    assert (alert.tone, alert.calendar) == (view.tone_of(leaving.member("Erin")), "Erin")
+
+
+async def test_f70c_an_old_heads_up_keeps_its_peoples_colour(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    """A heads-up sent before the calendar was recorded: the colour of whoever it went to."""
+    share(leaving)
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    await at(leaving, 14, 12)
+    leaving.app.db.execute("UPDATE travel_headsups SET calendar_id = ''")
+    view = WallView(leaving.app.services)
+    (alert,) = view.alerts()
+    assert (alert.tone, alert.calendar) == (view.tone_of(leaving.member("Erin")), "")
 
 
 async def test_the_wall_never_looks_a_drive_up(

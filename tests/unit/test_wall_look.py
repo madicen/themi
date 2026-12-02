@@ -177,7 +177,9 @@ def test_the_wall_and_its_night_screen_are_exactly_one_screen_tall() -> None:
     assert "min-height: 100vh" not in CSS
     assert "flex: 1 1 0" in rule(".wall-screen > .wall-columns")
     assert "min-height: 0" in rule(".wall-screen > .wall-columns")
-    assert "overflow: hidden" in rule(".wall-col-body")
+    # F70e (bug #309): a column scrolls inside its share of the screen, never past it
+    body = rule(".wall-col-body")
+    assert "overflow-y: auto" in body and "min-height: 0" in body
 
 
 def test_the_wall_fits_its_columns_whenever_they_change() -> None:

@@ -72,8 +72,8 @@ body.wall {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 .wall p, .wall h2, .wall h3, .wall ul { margin: 0; }
-/* F58c (bug #249): exactly one screen tall, never taller; the columns give up items
-   ("+N more", wall-fit.js) so the week ahead and the bottom strip stay on the frame. */
+/* F58c (bug #249): exactly one screen tall, never taller; the columns give way (F70e: they
+   scroll) so the week ahead and the bottom strip stay on the frame. */
 .wall-screen {
   height: 100vh; height: 100dvh; overflow: hidden; box-sizing: border-box;
   padding: 2.75rem 2.5rem 2.5rem;
@@ -122,9 +122,18 @@ button.wall-col-head { cursor: pointer; }
 .wall-avatar svg { width: 1.6rem; height: 1.6rem; fill: var(--on-tone); }
 .wall-col-body {
   padding: 0.25rem 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;
-  flex: 1 1 auto; min-height: 0; overflow: hidden;
+  flex: 1 1 auto; min-height: 0;
+  /* F70e (bug #309): every item drawn; a touch scrolls the column, with no bar showing */
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
 }
-.wall-entry.wall-cut { display: none; }
+.wall-col-body::-webkit-scrollbar { display: none; }
+.wall-col-body > * { flex: none; }
+/* F70e: while there's more below (wall-fit.js), the column's foot fades out. A mask reads
+   only alpha: any opaque token does. */
+.wall-col-body.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 4.5rem), transparent);
+  mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 4.5rem), transparent);
+}
 .wall-col h3 {
   margin: 0.9rem 0.5rem 0.25rem; font-size: 0.9rem; letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--muted); font-weight: 700;
@@ -181,8 +190,8 @@ button.wall-col-head { cursor: pointer; }
 .tone-p6 { --tone: var(--p6); --tint: var(--p6-tint); --item-bg: var(--p6-bg); --ring: var(--p6-ring); }
 
 /* the small lists */
-/* F69b: a list's card. The head opens the list; up to six items in two columns, each
-   ticked off in place; "+N more on the list" under them. */
+/* F69b: a list's card. The head opens the list (its count says how many are left); up to
+   six items in two columns, each ticked off in place. */
 .wall-small {
   flex: 1 1 0; min-width: 0; min-height: 11rem; padding: 0; overflow: hidden; display: flex; flex-direction: column;
   border: 0; font: inherit; color: inherit; text-align: left;
@@ -202,7 +211,7 @@ button.wall-col-head { cursor: pointer; }
 .small-go { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--card); }
 .small-go svg, .small-dish svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: var(--tone); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .small-rows {
-  list-style: none; margin: 0; padding: 0.5rem 0.65rem 0; display: grid;
+  list-style: none; margin: 0; padding: 0.5rem 0.65rem 0.65rem; display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 0.5rem;
 }
 .small-row {
@@ -214,20 +223,18 @@ button.wall-col-head { cursor: pointer; }
 .small-row.done .ring { background: var(--tone); border-color: var(--tone); }
 .small-item { flex: 1 1 auto; min-width: 0; font-size: 1.45rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .small-row.done .small-item { color: var(--faint); text-decoration: line-through; }
-.wall-small .small-more {
-  margin: auto 0.65rem 0.5rem; align-self: flex-start; min-height: 3rem; padding: 0 0.75rem; border: 0; border-radius: 0.9rem;
-  background: none; font-size: 1.2rem; font-weight: 700; color: var(--tone);
-}
 .small-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem;
   font-size: 1.3rem; color: var(--faint); }
 .small-empty svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* F69c: the coverflow. Every list in a slot, all at the middle until wall-flow.js places
    them (each slot's transform, z-index, opacity and --shade); only the middle one shows
-   before that. The strip runs to the frame's edges and is 360 px tall at 1080 wide. */
+   before that. The strip runs to the frame's edges. F70d (bug #308): it's a card's head
+   (4.5rem) and three rows (3 x 4rem, 0.25rem apart, 0.5rem above, 0.65rem below) tall, and
+   no taller; the height it gives back goes to the columns. */
 .wall-smalls { display: block; }
-.wall-flow { position: relative; height: 22.5rem; margin: 0 -2.5rem; overflow: hidden; touch-action: pan-y; perspective: 87.5rem; }
-.flow-slot { position: absolute; top: 0.3125rem; left: calc(50% - 22.5rem); width: 45rem; height: 21.875rem;
+.wall-flow { position: relative; height: 18.875rem; margin: 0 -2.5rem; overflow: hidden; touch-action: pan-y; perspective: 87.5rem; }
+.flow-slot { position: absolute; top: 0.3125rem; left: calc(50% - 22.5rem); width: 45rem; height: 18.25rem;
   border-radius: 1.75rem; transform-origin: 50% 50%; will-change: transform; }
 .wall-flow:not(.flow-ready) .flow-slot:not(.middle) { visibility: hidden; }
 .wall-flow.flow-moving .flow-slot, .wall-flow.flow-moving .flow-tag { transition: none; }
@@ -296,19 +303,22 @@ button.wall-col-head { cursor: pointer; }
 .tl { --name-w: 5.6rem; position: relative; }
 .tl-ticks { position: relative; height: 1.6rem; margin-left: var(--name-w); }
 .tl-tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 0.95rem; color: var(--sub); white-space: nowrap; }
-.tl-row { position: relative; height: 3.1rem; margin-top: 0.5rem; display: flex; }
+/* F70g (Michael, 1 Dec): a line per calendar, titles only; a row with events at once is a
+   line per lane (wall.js splits it between them) */
+.tl-row { position: relative; height: 2.4rem; margin-top: 0.4rem; display: flex; }
+.tl-row.tl-lanes-2 { height: 4.6rem; }
+.tl-row.tl-lanes-3 { height: 6.8rem; }
 .tl-name { flex: none; width: var(--name-w); display: flex; align-items: center; font-size: 1.05rem; font-weight: 700; color: var(--tone); }
 .tl-track { position: relative; flex: 1; border-radius: 0.75rem; background: var(--soft); overflow: hidden; }
 .tl-past { position: absolute; top: 0; bottom: 0; left: 0; background: var(--past); }
 .tl-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
 .tl-block {
   border: 0; font: inherit; text-align: left; cursor: pointer;
-  position: absolute; top: 0.2rem; height: 2.7rem; border-radius: 0.6rem; background: var(--tone); color: var(--on-tone);
+  position: absolute; top: 0.2rem; height: 2rem; border-radius: 0.6rem; background: var(--tone); color: var(--on-tone);
   padding: 0 0.6rem; display: flex; flex-direction: column; justify-content: center; overflow: hidden; white-space: nowrap;
 }
 .tl-block.past { opacity: 0.45; }
 .tl-title { font-size: 1.05rem; font-weight: 700; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; }
-.tl-when { font-size: 0.8rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
 .tl-over { position: absolute; left: var(--name-w); right: 0; top: 0; bottom: -0.25rem; pointer-events: none; }
 .tl-now { position: absolute; top: 1.4rem; bottom: 0; width: 0.2rem; margin-left: -0.1rem; border-radius: 0.1rem; background: var(--now); }
 .tl-now span {
@@ -543,7 +553,20 @@ body.night:not(.awake) { background: var(--night-bg); }
 .drag-delete { position: sticky; bottom: 0; z-index: 15; width: 100%; border-color: var(--now); color: var(--now); }
 .drag-delete.over { background: var(--now); color: var(--on-now); }
 .drag-to-people[hidden], .drag-delete[hidden] { display: none; }
-.wall-fold[hidden] { display: none; } /* F65c: there to be filled when done items are cut */
+/* F70f: the home screen's columns. The column under a held task is outlined; an empty
+   section of its kind waits hidden until then; the fade comes off while one's held (a mask
+   would hide the lifted row). Delete covers the lists strip; the Undo bar and a repeating
+   chore's question sit just above it. */
+.wall-col.drop-over { box-shadow: inset 0 0 0 0.3rem var(--tone); }
+body.wall-holding .wall-col-body { -webkit-mask-image: none; mask-image: none; }
+.wall-spare[hidden] { display: none; }
+.wall-spare ul { min-height: 4.5rem; }
+.wall-drop-delete { position: fixed; z-index: 15; left: 2.5rem; right: 2.5rem; bottom: 2.5rem; width: auto;
+  height: 18.875rem; border-radius: 1.75rem; border-style: dashed; font-size: 2rem; }
+.wall-bar { position: fixed; z-index: 14; left: 2.5rem; right: 2.5rem; bottom: 22.5rem; display: flex; align-items: center;
+  justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem 1rem 1.75rem; border-radius: 1.5rem;
+  background: var(--soft); color: var(--fg); font-size: 1.5rem; box-shadow: 0 0.75rem 2rem var(--backdrop); }
+.wall-bar.wall-ask { flex-direction: column; align-items: stretch; }
 .sheet-ask { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 1.2rem; border-radius: 1.5rem; background: var(--card); font-size: 1.3rem; }
 .page-box-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .page-box-head span { font-size: 1.2rem; font-weight: 600; color: var(--tone); }
@@ -673,6 +696,10 @@ body.alerting:not(.alerts-tucked) .wall-night { opacity: 0.4; }
 .alert-head { display: flex; gap: 1.75rem; align-items: center; }
 .alert-cham { flex: none; width: 6.5rem; }
 .alert-cham svg { display: block; width: 100%; height: auto; }
+/* F70b (bugs #305, #307): scene.css places every .cham for the cook screen's scene
+   (absolute, 78% tall, at the bottom left), which took Themi out of the card's head to the
+   bottom of the screen, or behind the tucked strip. Here it's an icon in the head. */
+.alert-cham .cham { position: static; height: auto; max-height: none; }
 .alert-icon { flex: none; width: 5rem; height: 5rem; fill: none; stroke: var(--alert-kitchen); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .alert-words { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .alert-label { font-size: 1.9rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--alert-ready); }
@@ -682,8 +709,15 @@ body.alerting:not(.alerts-tucked) .wall-night { opacity: 0.4; }
 .alert-sub strong { color: var(--fg); }
 .alert-bar { height: 1.75rem; border-radius: 1rem; background: var(--alert-ready-tint); overflow: hidden; }
 .alert-fill { display: block; height: 100%; width: 0; border-radius: 1rem; background: var(--alert-ready); }
+/* F70b (bug #304): the leave card's bar runs from "Ready from" to "Out the door", so the time
+   left sits against Out the door and its edge moves towards it. The kitchen's still empties
+   from the right (#287). */
+.alert-leave .alert-bar { display: flex; justify-content: flex-end; }
 .alert-ends { display: flex; justify-content: space-between; font-size: 1.75rem; color: var(--muted); margin-top: -1rem; }
 .alert-detail { text-align: center; font-size: 2.1rem; color: var(--quiet); }
+/* F70c (bug #306): the calendar's name, in its colour, so the dot reads as the calendar's */
+.alert-cal { color: var(--tone); font-weight: 700; }
+.alert-almost .alert-cal, .alert-go .alert-cal, .alert-behind .alert-cal { color: inherit; }
 .alert-dot { display: inline-block; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--tone); margin-right: 0.75rem; vertical-align: middle; }
 .alert-next { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.5rem 2rem;
   border-radius: 2rem; background: var(--alert-kitchen-bg); font-size: 2.4rem; }

@@ -1,7 +1,8 @@
 {#- F69b (Michael, 2026-11-30: "just kind of bits of text that aren't actionable"): a list's
     card. Its head opens the list (Groceries' List view, Things to cook's dishes, any other
     household list's List view, F59e) with how many are left; up to six items as rows, two
-    columns of three, each ticked off in place; "+N more on the list" opens it too. A tick
+    columns of three, each ticked off in place. F70d (bug #308): no "+N more on the list" line
+    under them; the head's count says how many are left and opens the list. A tick
     stays struck through for FOLD_AFTER, and a tap puts it back. Things to cook's rows open
     their dish. -#}
 {% macro card(small) %}
@@ -28,7 +29,6 @@
     </li>
     {% endfor %}
   </ul>
-  {% if small.more %}<button type="button" class="small-more" hx-get="{{ opens }}" hx-target="#wall-view" hx-swap="innerHTML">+{{ small.more }} more on the list</button>{% endif %}
   {% else %}
   <p class="small-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{{ "No ideas yet" if ideas else "Nothing needed" }}</p>
   {% endif %}
@@ -44,8 +44,8 @@
     places: the middle one faces the room, the rest turn away to each side. A side slot's
     card is inert and a button over it brings it to the middle; its name is drawn flat over
     it (`flow-tag`), unturned. The server marks the first as the middle; wall-flow.js keeps
-    whichever was in the middle across a refresh. -#}
-<div class="wall-flow" data-flow data-idle-after="120" aria-roledescription="carousel" aria-label="Household lists">
+    whichever was in the middle across a refresh and (F70d) a reload. -#}
+<div class="wall-flow" data-flow aria-roledescription="carousel" aria-label="Household lists">
   {% for small in screen.smalls %}
   <div class="flow-slot{% if loop.first %} middle{% endif %}" data-flow-key="{{ small.key }}" aria-roledescription="slide">
     {{ card(small) }}

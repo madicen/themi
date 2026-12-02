@@ -53,6 +53,21 @@ async def test_a_dentist_trip_on_the_wall(leaving: Scenario, fake_gcal: FakeGcal
         assert "wall-alert" not in (await wall.get("/wall/part/alerts")).text
 
 
+async def test_the_card_comes_with_an_early_message(leaving: Scenario, fake_gcal: FakeGcal) -> None:
+    """F70a (bug #303): the job sends at 2:06, four minutes before getting ready starts. The
+    wall says so at 2:06 too, not four minutes after the phone."""
+    share(leaving)
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    async with web_client(leaving) as wall:
+        await frame(leaving, wall)
+        await at(leaving, 14, 6)
+        await leaving.app.outbox.flush()
+        assert any(t.startswith("Dentist at 3 pm") for t in leaving.inbox("Erin"))
+        card = words((await wall.get("/wall/part/alerts")).text)
+        assert card.startswith("Time to get ready Dentist at 3:00 19:00 until we leave at 2:25")
+        assert "Ready from 2:06 Out the door 2:25" in card
+
+
 async def test_a_timer_goes_off_while_getting_ready(leaving: Scenario, fake_gcal: FakeGcal) -> None:
     """WA3: leaving stays on top with the kitchen as a band under it, until a timer is up."""
     share(leaving)

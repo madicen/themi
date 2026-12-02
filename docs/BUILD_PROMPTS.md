@@ -410,6 +410,13 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F69a | Idea: the family chooses which lists the wall shows, pinned first, in their order | Feedback | [x] 2026-11-30 |
 | F69b | Idea: a list's card on the wall shows its items as rows to tick | Feedback | [x] 2026-11-30 |
 | F69c | Idea: the wall's lists as a coverflow strip | Feedback | [x] 2026-11-30 |
+| F70a | Feedback: the wall's leave card comes with the Telegram heads-up | Feedback | [x] 2026-12-01 |
+| F70b | Feedback: the leave bar moves towards Out the door; Themi sits in the card | Feedback | [x] 2026-12-01 |
+| F70c | Feedback: the leave card's dot is the calendar's colour, and names it | Feedback | [x] 2026-12-01 |
+| F70d | Feedback: the lists strip is three rows tall and stays on the chosen list | Feedback | [x] 2026-12-01 |
+| F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [x] 2026-12-01 |
+| F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [x] 2026-12-01 |
+| F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [x] 2026-12-01 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -632,6 +639,11 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | RS5 | Route stops: asking in chat | Route stops | [x] 2026-11-28 |
 | RS6 | Route stops: the wall card | Route stops | [x] 2026-11-28 |
 | RS7 | Route stops: on a real trip | Route stops | [~] |
+| PW1 | Parking and walk-in: one walk-in for every leave time | Parking and walk-in | [ ] |
+| PW2 | Parking and walk-in: parking minutes per place | Parking and walk-in | [ ] |
+| PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [ ] |
+| PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [ ] |
+| PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [ ] |
 
 ## Fixed technical choices
 
@@ -21013,6 +21025,407 @@ Notes:
 Not in this prompt: moving on by itself (Michael can ask for it; the mock-up's Auto move tweak
 shows it).
 
+### F70a · Feedback (2026-12-01): the wall's leave card comes with the Telegram heads-up, not minutes after
+Status: [x] 2026-12-01
+Depends on: WA1, K4
+Read first: `Travel.heads_up`, `_consider`, `_send`, `leavings` (`themi_google/travel.py`);
+`leave_state`, `leave_alert` (`themi_home/wall_alerts.py`); the Themi Wall Alerts Plan's
+leave card.
+
+What the Pi shows (bug #303, Michael, 30 Nov: "the wall frame gave notice to leave 4 minutes
+after the telegram message"): `travel.heads_up` runs every 5 minutes and sends once
+`now >= leave_by - ready - SLACK` (`SLACK = JOB_EVERY`), so the message goes up to five
+minutes before getting ready starts. The wall's card only shows from `ready_from`
+(`leave_by - ready`). The Pi's `travel_headsups` for 30 Nov and 1 Dec: Pick up Allie sent
+22:42:26Z, `ready_from` 22:46Z (the 4 minutes); Return Patient Visit 17:27 / 17:28; Ped 4
+month 23:08 / 23:10; Amae intake 17:31 / 17:35. Every one is early by 1 to 4 minutes.
+
+Build:
+- The wall's leave card shows from the moment the heads-up went, so the frame and the phone
+  arrive together. `_send` records `ready_from` as `min(leave_by - ready, now)`. That's the
+  time the card starts, its bar's full point and its "Ready from" label: "Ready from 2:42"
+  when it went at 2:42.
+- A heads-up first sent after getting ready should have started (F38b) keeps
+  `leave_by - ready` as today: that's already before `now`.
+- Nothing changes in when the message goes or what it says.
+
+Tests: a heads-up sent 4 minutes before `leave_by - ready` records `ready_from` at the send
+time, and `leave_alert` at that moment is the ready card (not None); one sent late (F38b)
+keeps `leave_by - ready`; the bar starts full at the send time. Scenario: in
+`test_wall_leaving.py`, the job sends at 2:42 for a 3:01 leave with 15 min to get ready, and
+the wall shows "Time to get ready" at 2:42, not at 2:46.
+
+Data/Setup: update the Pi. Mark #303 reviewed once live.
+
+Notes:
+- `Travel._send` records `ready_from` as `min(leave_by - ready, now)`: the card, its bar's
+  full point and "Ready from" start when the message went. A late first send (F38b) keeps
+  `leave_by - ready`.
+- Tests: `test_bug_303_the_card_shows_when_the_heads_up_goes_early`
+  (`tests/integration/test_wall_alerts.py`); scenario
+  `test_the_card_comes_with_an_early_message` (`tests/scenarios/test_wall_leaving.py`).
+- **Setup:** update the Pi. Mark #303 reviewed once live.
+
+### F70b · Feedback (2026-12-01): the leave card's bar moves towards Out the door; Themi sits in the card, not under it
+Status: [x] 2026-12-01
+Depends on: WA5, WA7
+Read first: `leave_alert`, `left_of` (`wall_alerts.py`); `_alerts.html`; `alertsTick` and the
+tuck code in `wall.js`; the alert rules in `wall.css`; `.cham` in `themi/web/static/scene.css`;
+WA5's Notes (#286/#287).
+
+What the Pi shows:
+- Bug #304 (Michael, 30 Nov: "the progress bar when heading out the door progresses
+  backwards"). Since #287 every bar is the time left, emptying from the right: its edge moves
+  left. #287 was about a kitchen timer, which has no labels under its bar. The leave card has
+  "Ready from 2:46" on the left and "Out the door 3:01" on the right, a line of time read left
+  to right, and its edge moves backwards along it.
+- Bug #305 (30 Nov, photo: Themi stands under the card, over the list cards at the foot of
+  the wall: "Themi at the bottom of the time to leave screen doesn't really make visual
+  sense. Maybe as an icon in the window?") and bug #307 (1 Dec, photo of the tucked strip
+  with Themi's head and arms poking up from behind it: "Themi is still there when the alert
+  is minimized and it doesn't make sense"). One cause: the card's `<span class="alert-cham">`
+  holds `chameleon.svg`, whose root is `<svg class="cham">`. `scene.css` gives every `.cham`
+  `position: absolute; height: 78%; max-height: 15rem; left: 4%; bottom: 6%`, made for the
+  cook screen's scene. So the chameleon leaves the card's head and sits at the bottom of the
+  nearest positioned box: the full-screen `.wall-alerts` layer, or, tucked, the strip itself.
+  `.alert-cham svg` sets width and display but not position. The card's head has an empty
+  6.5rem gap where Themi was meant to be.
+
+Build:
+- The chameleon is an icon in the card's head, beside "Time to get ready" and the title, as
+  the plan draws it. `.alert-cham .cham` (and the doorstep's `.alert-scene` svg, check it)
+  gets `position: static; height: auto; max-height: none`. The go state's larger Themi (15rem,
+  centred above "Time to go") stays in the card.
+- Tucked (WA7), the strip's leave pill shows Themi small at its start, as the kitchen pill
+  shows its pot, and nothing pokes out behind the strip. If Michael still finds it odd once
+  it's in the pill, he can say so; leave a note.
+- The leave card's bar (ready and almost) shows the time left anchored at the right ("Out the
+  door"). It still shrinks, as #287 asked, but from the left, so its edge moves left to right
+  with the clock towards Out the door. The kitchen's bar is unchanged. `data-bar-anchor="end"`
+  (or a class) on the leave card's fill; `alertsTick` keeps setting its width, and the CSS
+  puts the fill against the right.
+
+Tests: the rendered leave card's chameleon has no absolute position in the wall's styles (a
+template and CSS test: `.alert-cham .cham` overrides `scene.css`); the tucked strip's leave
+pill still holds the chameleon in its head; the leave card's fill carries the end anchor and
+the kitchen's doesn't; `alertsTick`'s width arithmetic is unchanged. Scenario: none (the
+photos are the check: Michael looks at the frame).
+
+Data/Setup: update the Pi; Michael looks at the next leave card, open and tucked. Mark #304,
+#305 and #307 reviewed once live.
+
+Notes:
+- Cause of #305 and #307: `scene.css`'s `.cham` (absolute, 78% tall, bottom left, made for
+  the cook screen) applied to the card's `<svg class="cham">`, so Themi left the card's head
+  for the bottom of `.wall-alerts` (open) or of the strip (tucked). `.alert-cham .cham` now
+  puts it back in the head; tucked, it's the pill's small icon (WA7's 3.5rem).
+- #304: `.alert-leave .alert-bar` is a flex row ending at Out the door, so the fill (still
+  the time left, #287) shrinks from the left. No template change was needed: a class on the
+  card, not a data attribute. The kitchen's bar is unchanged.
+- Tests: `tests/integration/test_wall_leave_card_browser.py` (Chrome at 1080 x 1920: Themi
+  inside the card's head, open and tucked; the fill against the bar's right end). Both failed
+  first, Themi at y 1564.
+- **Setup:** update the Pi; Michael looks at the next leave card, open and tucked. Mark #304,
+  #305 and #307 reviewed once live.
+
+### F70c · Feedback (2026-12-01): the leave card's dot is the calendar's colour, and names it
+Status: [x] 2026-12-01
+Depends on: WA1, F55f
+Read first: `WallView.alerts`, `calendar_chips`, `events` (`themi_home/wall_view.py`);
+`Leaving` and `leavings` (`themi_google/travel.py`); `Travel.on_family_calendar`;
+`WallCalendars.known` and `label` (`wall_calendars.py`); `_alerts.html`'s `.alert-detail`.
+
+What the Pi shows (bug #306, Michael, 30 Nov: "I think the color next to the names of the
+people (Erin and Michael) on the time to leave screen of the wall frame should be based on
+the calendar the event comes from"): the dot is the person's colour when the heads-up went to
+one of them, Family's when it went to both. Pick up Allie was on the Madicen Family calendar
+and went to both, so its dot was Family's lavender (`--family` `#b9a8f0` dark). On the frame,
+next to "Erin and Michael", that reads as Erin's pink (`--p1` `#ee9ab0`). The Pi's
+`wall_columns`: Michael `p0` (green), Family `family`, Erin `p1`. The week ahead's chips
+already colour each calendar (F55f): the family calendar in Family's colour, a person's own
+calendar in theirs.
+
+Build:
+- `travel_headsups` records the event's `calendar_id` and whether it's on the family calendar
+  (migration). `Leaving` carries both. Rows from before the migration fall back to today's
+  colour.
+- `WallView.alerts` gives the leave card the calendar's colour by the same rule as
+  `calendar_chips` (one helper both use): Family's for the family calendar, else the colour
+  of the person whose calendar it is.
+- The detail line names the calendar after the dot, so the colour reads as the calendar:
+  "● Madicen Family · Erin and Michael · 9 min drive with traffic". The calendar's name is
+  the chip's name (`WallCalendars.known`, else `label`), shown as F55f's chips show it, so a
+  private event's calendar name is no more than the week strip already shows.
+
+Tests: a heads-up for a family-calendar event sent to one person gets Family's colour and
+"Madicen Family"; one on Erin's own calendar sent to both gets Erin's colour and her
+calendar's name; an old row without a calendar keeps today's colour; the chip and the card
+agree for the same calendar. Scenario: none.
+
+Data/Setup: update the Pi. Mark #306 reviewed once live.
+
+Notes:
+- Migration `0197_travel_headsups_calendar.sql`: `travel_headsups.calendar_id` (default ''),
+  written by `Travel._send` from the event's `Entry.calendar_id`; `Leaving.calendar_id`
+  carries it. No family flag is stored: the wall tells the family's calendar the way its
+  week chips do (`WallCalendars.known`: one more than one person reads).
+- `WallView.calendar_look(calendar_id, person)` gives a calendar's name and colour, and
+  `calendar_chips` now uses the same `_calendar_look`, so a chip and a card always agree.
+  `WallAlert.calendar` holds the name; `_alerts.html` draws it after the dot ("● Madicen
+  Family · Erin and Michael · 9 min drive with traffic"), in the calendar's colour on the
+  ready card, in the card's own text colour on the orange ones.
+- An old heads-up (calendar_id '') keeps the people's colour and no name.
+- Tests: three `test_f70c_*` in `tests/integration/test_wall_alerts.py` (the family's calendar
+  sent to one person; a person's own; an old row).
+- **Setup:** update the Pi (the migration runs on start). Mark #306 reviewed once live.
+
+### F70d · Feedback (2026-12-01): the lists strip is no taller than three rows, and stays on the list chosen
+Status: [x] 2026-12-01
+Depends on: F69b, F69c
+Read first: `_smalls.html`; `wall-flow.js` (`kept`, `touched`, `start`); the F69c rules in
+`wall.css` (`.wall-flow`, `.flow-slot`, `.small-rows`, `.small-more`); F69b and F69c's Notes.
+
+What the Pi shows:
+- Bug #308 (Michael, 1 Dec, photo of Christmas gift ideas: three rows on the left, two on the
+  right, then an empty band below: "this is taking up more vertical space than it needs to.
+  There is a lot of empty space after the third item and below that. Let's trim it down").
+  The strip is a fixed 22.5rem with 21.875rem slots. The head plus three rows of 4rem needs
+  about 18rem. The rest is room for "+N more on the list", empty when there's no more.
+- Michael, 1 Dec, in the session: "the carousel of lists at the bottom of the wall frame keeps
+  resetting back to the first one instead of staying on the one I selected." F69c built that
+  in from the mock-up: `data-idle-after="120"`, so two minutes after the last touch `touched`
+  slides back to the first list. And `kept`, the list in the middle, lives only in a
+  variable, so a reload of the page (a frame restart, an update) starts at the first again.
+
+Build:
+- The strip and its slots are as tall as a card's head plus three rows and their padding, and
+  no taller. "+N more on the list" moves out of the space below: the head's count says how
+  many are left (12 on a card showing 6), and a tap on the head opens the whole list, so the
+  line goes. An empty list's "Nothing needed" and Choose lists are centred in the shorter card. The
+  height the strip gives back goes to the columns above it.
+- The strip stays on the list someone brought to the middle: no slide back. Drop
+  `data-idle-after` and its timer. The middle list's key is kept in `localStorage`
+  (`themi.wall.flow`), so it survives a refresh of the strip and a reload of the page. If that
+  list is no longer shown (turned off, or empty with Skip empty on), the strip starts at the
+  first.
+- Update the F69c comment in `wall-flow.js` and `_smalls.html` that says it slides back.
+
+Tests: in the wall-flow JS tests, a `go` to the third list survives a strip refresh and a
+fresh `start` (a reload) with the stored key; a stored key that's no longer in the strip
+starts at the first; no timer moves the strip (advance the fake timers past two minutes).
+Template: no `small-more` line; the strip's height rule is the three-row height. Scenario:
+none.
+
+Data/Setup: update the Pi. Mark #308 reviewed once live (the carousel came in chat, so it has
+no report).
+
+Notes:
+- The strip is 18.875rem (slots 18.25rem): a card's head and three rows. `.small-rows` has
+  0.65rem padding below. "+N more on the list" (`small-more`) is gone from `_smalls.html` and
+  `wall.css`; the head's count and its tap stand for it. `SmallList.more` is still worked out
+  (unused by the card now).
+- `wall-flow.js`: no `touched`/idle timer and no `data-idle-after`. `go` stores the middle
+  list's key in `localStorage["themi.wall.flow"]` and `start` reads it, so a reload comes back
+  to it; a key no longer in the strip starts at the first. Storage refused: kept for the
+  page's life, as before.
+- Tests changed, as the prompt reverses what they checked: F69c's
+  `test_left_alone_it_slides_back_to_the_first` is now
+  `test_left_alone_it_stays_on_the_list_chosen`, and F69b's
+  `test_six_rows_then_more_on_the_list` is now
+  `test_six_rows_and_the_head_says_how_many_are_left`. New: `test_a_reload_starts_on_the_list_chosen`,
+  `test_a_list_no_longer_shown_starts_at_the_first`,
+  `test_the_strip_is_a_head_and_three_rows_tall` (Chrome at 1080 x 1920).
+- **Setup:** update the Pi, reload the wall. Mark #308 reviewed once live.
+
+### F70e · Feedback (2026-12-01): a person's column shows its tasks in the room it has, and scrolls for the rest
+Status: [x] 2026-12-01
+Depends on: F58c, F65c, F70d
+Read first: `wall-fit.js` (`fitWall`, `fitColumn`) and its tests; the `fit()` calls in
+`wall.js`; `_columns.html`; the column rules in `wall.css`; `TODOS_SHOWN`,
+`FAMILY_TODOS_SHOWN` (`wall_view.py`); F58c and F65c's Notes.
+
+What the Pi shows (bug #309, Michael, 1 Dec, photo of his column in the evening: "Evening
+routine +4 more", "Chores ✓ 1 done", "To-do +10 more", and below them a tall empty space down
+to View full day: "There's a lot of things written here, but apparently no room for tasks.
+Maybe this needs a redo. Also, there's unused space already where tasks could go. Maybe these
+elements should be scrollable so we can show them all."). Every item had been cut although
+the column had room for several. `fitWall` runs only on load, on resize and after an htmx
+swap. The column's height also changes without any of those: when the alerts tuck into the
+strip (`body.alerts-tucked` adds 8.75rem of padding at the top) and come back, at night and
+waking, when the lists strip settles. A fit measured while the column was short keeps
+everything cut until the next swap of something.
+
+Build:
+- The bug: the cut-to-"+N more" was measured once and never again. Scrolling (below) removes
+  the measuring for the columns altogether. What still measures (`fitTop`, the bottom fade)
+  re-runs from a `ResizeObserver` when its box changes size (debounced, as the resize
+  listener is), not only on load, resize and swaps.
+- Michael's ask: the column's body scrolls. Every item the server sends is drawn, the body
+  scrolls with a touch (`overflow-y: auto`, `overscroll-behavior: contain`, no scrollbar),
+  and a soft fade at its bottom edge shows there's more below while there is. The "+N more"
+  that `wall-fit.js` adds goes; the server's own "+N more" past `TODOS_SHOWN` stays as the
+  last line, and opens the full list. Nothing overflows now, so the client's cutting and
+  F65c's client-side folding go: `fitColumn` and `sectionsOf` are removed with their tests'
+  cases (the commit says which and why). The server's "N done" for ticks over ten minutes old
+  (WL9c) stays. `fitTop` stays.
+- A swipe up or down inside a column scrolls it and taps nothing. The wall's sideways swipe
+  between screens (`wall.js` `touchend`) is unchanged.
+- A refresh of the columns (every 30 s) keeps each column's scroll position.
+
+Tests: JS: the bottom fade shows while there's more below and goes at the end, and updates
+when the column's size changes (a fake `ResizeObserver`); nothing is hidden with `wall-cut`
+and no client "+N more" is written. Template/CSS: the
+body scrolls; the server's "+N more" is still there past `TODOS_SHOWN`. A scroll position
+survives a swap of `#wall-columns`. Scenario: none (Michael checks it on the frame).
+
+Data/Setup: update the Pi. Mark #309 reviewed once live.
+
+Notes:
+- Cause of #309: `wall-fit.js` cut items into "+N more" from one measurement (load, resize or
+  an htmx swap). The column's height also changes without those (alerts tucking, the night,
+  the lists strip), so a column measured short stayed cut with empty room under it.
+- Now nothing is cut: `.wall-col-body` scrolls (`overflow-y: auto`, `overscroll-behavior:
+  contain`, no scrollbar) and draws every item the server sends; the server's "+N more" past
+  `TODOS_SHOWN` stays, and opens the whole list. `_columns.html` no longer renders the hidden
+  "+N more" and "N done" placeholders the cutting filled; the server's "N done" (ticks over
+  ten minutes old, WL9c) stays.
+- `wall-fit.js` is `fitTop` plus the fade: `more-below` on a body while there's more under it
+  (`moreBelow`), worked out on scroll (a capture listener) and on size changes (a
+  `ResizeObserver` per body). The fade is a mask with `var(--fg)` (the wall allows no colour
+  outside its tokens; a mask reads only alpha).
+- `wall.js` keeps each column's `scrollTop` across a swap of `#wall-columns`
+  (`htmx:beforeSwap`/`afterSwap`). The sideways swipe between screens is unchanged.
+- Tests changed: `tests/unit/test_wall_fit.py`'s `fitColumn` cases went with `fitColumn` (it
+  now runs `moreBelow` under node); `test_wall_fold_browser.py`'s bug #283 test (cut done items
+  fold into "N done") is replaced by F70e's (every item drawn, nothing hidden, no made-up
+  "+N more", the fade, the fade following the column's size, the scroll kept through a
+  refresh); `test_wall_look.py`'s `overflow: hidden` check is now `overflow-y: auto` with
+  `min-height: 0`; `test_wall_fold.py` checks no "N done" line rather than a hidden one.
+- The browser tests give a column less room with `insertRule`: the page's policy blocks
+  `<style>` elements.
+- **Setup:** update the Pi, reload the wall. Mark #309 reviewed once live.
+
+### F70f · Idea (2026-12-01): the wall's columns: hold a task to move it within its column, to another column, or to Delete
+Status: [x] 2026-12-01
+Depends on: F70e, F64i, F65j
+Read first: F64i and F65j's Notes; the press-and-hold drag in `wall.js` (`pickUp`, `moveTo`,
+`drop`); `person_move` and `together_move` (`themi_home/wall_views.py`); `WallView.ordered`,
+`set_order`, `family_ordered`, `set_family_order`; `_columns.html`; the
+[F70 mock-up canvas](https://claude.ai/artifact/NDpnVkmm2RuNkDgdYh7yCo) (read it with the
+Artifact tool: a design canvas, not a doc). From Michael, 1 Dec, looking at the mock-up: "add
+dragging items between lists and reordering on the main page, just like how the drilled in
+pages have it for tasks".
+
+What the code does today: a person's page (F64i) and the Together page (F65j) lift a chore or
+to-do after a 450 ms press, then reorder it, give it to someone through chips, or drop it on
+Delete. The home screen's columns only tick. They already follow the order those pages set.
+
+Build:
+- The same press and hold on a chore or to-do in any of the home screen's columns (pointer
+  events: touch and mouse). Moving more than 12 px before 450 ms is a scroll of the column
+  (F70e), not a hold. A plain tap still ticks. Routine steps and done items don't lift.
+- While a task is held:
+  - its row lifts and follows the finger, and a dashed gap shows where it would land;
+  - the other columns are the targets, so there are no chips. The column under the finger is
+    outlined in its colour, and the gap opens in the section of that column for its kind:
+    a to-do goes among to-dos (Together's "Family to-do"), a chore among chores (Together's
+    "Either of you"). A person's Chores section shows while a chore is held over their
+    column, even if it's empty now;
+  - holding near the top or bottom of a column that scrolls scrolls it;
+  - a Delete target covers the lists strip at the bottom; dropping there deletes the task.
+    It's the same `cancel` as the drilled-in pages, with the same Undo bar for eight seconds,
+    and a repeating chore asks "Stop it repeating, or just this time?" (and Keep it) first.
+- A drop is one POST, `POST /wall/columns/move` (`task`, `to`: a member id or `family`,
+  `before`: a task id or ""), swapping `#wall-columns`:
+  - within its own column it sets the order, like `op=move`;
+  - to another person it's F64i's give, at that place in their order (they're told, as a
+    reassignment from chat is);
+  - to Together it's F65j's "Family" (shared), at that place in the family order;
+  - from Together to a person it's theirs alone, not shared.
+  It's staged as the drilled-in pages' moves are. Reuse `person_move`/`together_move`'s
+  code; don't write a second copy.
+- The 30-second refresh of `#wall-columns` waits while a task is held, and a scroll position
+  survives the swap (F70e).
+
+Tests: the new route's moves (reorder; give to Erin at a place; to Together; from Together to
+a person; delete, undo, and a repeating chore's question) follow `test_wall_person_moves.py`
+and `test_wall_together_moves.py`; the order shows on the columns and on the drilled-in pages.
+A browser test at 1080 x 1920: a hold lifts, a quick move scrolls instead, a drag to another
+column outlines it and drops there, Delete appears and works, a tap still ticks.
+Scenario: none.
+
+Data/Setup: update the Pi, reload the wall. Nothing to mark reviewed (an idea in the session).
+
+Notes:
+- `POST /wall/columns/move` (`columns_move` in `wall.py`): `task`, `to` (a member id or
+  `family`), `before` (a task id or ""), or `op` `delete`/`stop`/`skip`/`undo_delete`/
+  `undo_skip`. It answers with `#wall-columns`. `column_places` finds each open task's column
+  and kind; the drop lands in the section of the same kind in the target column. The same
+  column sets its order (`set_order` / `set_family_order`); another column stages the
+  drilled-in pages' `give` or `family` op first, then sets the target's order. If the staged
+  change waits on someone, nothing is reordered.
+- `take_off` and `put_back` (in `wall.py`) are now the one copy of Delete, "Just this time"
+  and their Undos, used by `person_move`, `together_move` and `columns_move`.
+- `WallSection.kind` ("chores"/"todos"); a person's empty Chores now stays in the column's
+  sections, drawn only as a hidden drop list (`.wall-spare`, shown while a chore is held over
+  that column). `_columns.html`: `data-to` on each column, `data-drop` on its lists,
+  `data-drag`/`data-task` on open task rows, the hidden `.wall-drop-delete`, and the Undo bar
+  or the repeating chore's question (`.wall-bar`, fixed above the lists strip).
+- `wall.js`: F64i's hold also works under `#wall-columns` (`data-moves`, `data-moves-target`,
+  `data-home`). It outlines the column under the finger, scrolls a column near its edges,
+  takes the fade off while a task is held (a mask would hide the lifted row), and holds back
+  the columns' poll while a task is held or a bar is up. A tap on the words on the home
+  screen ticks; F65k's editor stays on the drilled-in pages.
+- Tests: `tests/integration/test_wall_column_moves.py` (8) and
+  `tests/integration/test_wall_columns_drag_browser.py` (5, Chrome at 1080 x 1920). The
+  person and Together drag browser tests' selectors are scoped to `#wall-view`: the home
+  screen's rows now carry `data-task` and a `.drag-delete` too.
+- **Setup:** update the Pi, reload the wall.
+
+### F70g · Idea (2026-12-01): Today's timeline: one line per calendar, no times in the blocks
+Status: [x] 2026-12-01
+Depends on: WL3, F70e
+Read first: `_timeline.html` (`timeline`); the timeline rules in `wall.css` (`.tl-row`,
+`.tl-block`, `.tl-title`, `.tl-when`); `place` in `wall.js` (lanes); the
+[F70 mock-up canvas](https://claude.ai/artifact/NDpnVkmm2RuNkDgdYh7yCo). From Michael, 1 Dec,
+looking at the mock-up: "While we're reclaiming vertical space, let's remove the times in the
+boxes in the Today view so each calendar can be one line instead of two."
+
+What the code does today: each block in a timeline row is the event's title over its time
+("Pick up Allie" / "3:10–3:25 pm"), 2.7rem tall in a 3.1rem row, so Today's three rows
+(Michael, Erin, Family) take about 11rem with the ticks.
+
+Build:
+- A block shows only its title, one line, ellipsed when it doesn't fit. The row and block are
+  one line tall: `.tl-row` about 2.4rem, `.tl-block` about 2rem, the title at its size today.
+  The height saved goes to the columns below (F70e).
+- The time isn't lost: the block's `aria-label` is "Pick up Allie, 3:10 to 3:25 pm", and a
+  tap still opens the event's sheet with its times (WL9a). `b.when` stays on the data.
+- Overlapping events (lanes): a row with two lanes is two lines tall, each lane one line,
+  never squeezed under a line's height.
+- The same for the Day view's timeline, which shares the macro. The planner (F64h) keeps its
+  times.
+
+Tests: the rendered Today card has no `tl-when` and each block's `aria-label` carries its
+time; `test_wall_screen.py`'s data assertion on `when` still holds; a row with overlapping
+events is two lines tall (CSS or a browser check at 1080 x 1920: Today's card is shorter than
+before and the columns are taller). Scenario: none.
+
+Data/Setup: update the Pi, reload the wall. Nothing to mark reviewed (an idea in the session).
+
+Notes:
+- `_timeline.html`: a block is `tl-title` alone, with `aria-label="Pick up Allie, 3:10–3:25 pm"`;
+  `tl-when` is gone (template and CSS). `b.when` stays on the data, and the event's sheet still
+  shows its times.
+- `.tl-row` is 2.4rem with a 2rem block (it was 3.1rem and 2.7rem), so Today's three rows
+  give about 2rem back to the columns. A row with overlapping events gets `tl-lanes-2` (4.6rem)
+  or `tl-lanes-3` (6.8rem, for three or more): a line per lane, split by `wall.js`'s `place`
+  as before. A class, not a style: the page's policy allows no inline styles.
+- The Day view shares the macro, so it's one line per row too; the planner (F64h) keeps its
+  times.
+- Tests: `tests/integration/test_wall_today_line.py` (2).
+- **Setup:** update the Pi, reload the wall.
+
 ## Conversation mode
 
 From the spec "Themi AI Agent: Conversation Mode & Silent Sidecar State Engine" (shared
@@ -29789,3 +30202,112 @@ Notes:
 - **Waiting:** Michael, with this deployed on the Pi: one real "we need to get gas on the
   way" before an event, the heads-up on Telegram, the card on the frame (three buttons and
   the longer detail line from across the room), Skip gas, and the usage card's TomTom count.
+
+## Parking and walk-in
+
+Design source: the [Themi Parking and Walk-in Plan](https://claude.ai/artifact/6qUc14jvMPECFKKoBG21J2).
+Read it with the Claude Docs tools, like the other plans. On 2026-12-01 Michael asked for the leave
+time to cover more than the drive: parking, the walk from the car, and time to settle in
+before an event starts. Michael's answers (2026-12-01): a person's time to settle moves the
+leave time itself, not just when the heads-up comes (that's "getting ready takes"); it
+follows the event's calendar, the largest of everyone on a family-calendar event; Themi asks
+about parking at new places; only free APIs, so no Google Maps Platform (it needs a card).
+The prefix is PW.
+Rules every PW prompt keeps:
+
+- leave by = arrive − drive − stop − walk-in; walk-in = the place's parking and walk + the
+  person's time to settle. One function, `walk_in(owner, entry, place)`, works it out for
+  every leave time (heads-up, `drive_to_event`, `heads_up_at`, `stop_before`, day card, wall).
+- "Arrive early" still means inside, at the event; the walk-in comes before it. Getting
+  ready still comes before leave by. A stop on the way gets no walk-in.
+- A walk-in of 0 adds no words anywhere.
+- The wall never looks anything up (WA1): it reads `travel_headsups.walk_minutes`.
+- Map calls go through the UC3 tally; a place's guess is worked out once and kept.
+- Place names, notes and map answers reach the model only inside delimited data blocks.
+- The default run makes no network calls; `tests/fakes/travel.py` answers TomTom and
+  Overpass.
+
+### PW1 · Parking and walk-in: one walk-in for every leave time
+Status: [ ]
+Depends on: K4, RS4, WA1
+Read first: the plan's "The new leave time", "Per-person time to arrive" and "What the
+family sees"; `travel.py` (`_consider`, `heads_up_at`, `drive_to_event`, `_leave_line`,
+`stop_before`, `_send`, `on_family_calendar`, `leavings`); `wall_alerts.py`; `day_card.py`.
+- `TravelPreferences.arrive_settle_minutes` (0 to 60, default 0), titled "Time to arrive
+  and settle in", with a description that sets it apart from "Getting ready takes".
+- `walk_in(owner, entry, place)`: a personal-calendar event uses its person's minutes; a
+  family-calendar event the largest of everyone who gets its heads-up (on, reachable). The
+  place's minutes are 0 until PW2.
+- Every leave time above takes it off; `travel_headsups.walk_minutes` (migration) keeps
+  it; `Leaving` carries it; the wall's "there about" adds it; the day card's lead covers it.
+- Wording from the plan's table: the heads-up "…, plus 11 to park and get in: leave
+  around 2:14."; `drive_time` gives the breakdown.
+Tests: starts with a failing scenario: one person's 5 minutes on a family-calendar event
+move the heads-up for both, and the wall's card matches. Unit: personal versus family, the
+largest of two, a stop's leg unchanged, 0 adds no words, `heads_up_at` moves with it.
+
+Notes:
+
+### PW2 · Parking and walk-in: parking minutes per place
+Status: [ ]
+Depends on: PW1, F57b
+Read first: the plan's "Per-place parking and walk-in"; `places.py` (`SavedPlace`,
+`named_place`); `knowledge_pages.py`, `knowledge.html`; the `geocodes` table.
+- `place_walkins` (migration): keyed by the place's position rounded to 4 decimals;
+  minutes, source (`said`, `estimate`), note, asked_at, updated_at.
+- Household setting "Parking and walk-in when unknown" (default 5).
+- `walk_in` takes the place's minutes: said, else estimate (PW3), else the default.
+- Chat tool `set_place_walk_in(place, minutes, note)`: saves directly, like `set_early`;
+  0 is kept. The saved places page shows and edits the minutes and their source.
+Tests: two spellings of one place share minutes; said beats the default; 0 is kept; a
+scenario: "parking at the children's hospital takes 15 minutes" moves its next heads-up.
+
+Notes:
+
+### PW3 · Parking and walk-in: the map's guess
+Status: [ ]
+Depends on: PW2, UC3
+Read first: the plan's "Estimating from the map"; `themi/connectors/travel.py`;
+`tests/fakes/travel.py`; TomTom's nearby/category search and POI categories docs; the
+Overpass API's usage policy.
+- Confirm the parking category codes (7313 garage, 7369 open area: from a third-party list)
+  against TomTom's POI categories; record them in Notes.
+- `TravelClient.parking_near(place, radius_m=800)`: TomTom, else (no key, or none found)
+  Overpass `amenity=parking`. Tallied.
+- The guess: straight line to the nearest × 1.3 at 75 m a minute, + 2 (open lot) or 4
+  (garage), rounded up, at most 20; none found: the default, noted "no lot found nearby".
+  Worked out once per place, when its heads-up is first looked up; never over `said`.
+- `drive_time` says "(a guess from the map)" for an estimate.
+Tests (unit, with fakes): lot versus garage, nothing found, no key (Overpass), a failure
+(the default, nothing kept, tried again next day), said never overwritten; a live test in
+`tests/live`, skipped without a key.
+
+Notes:
+
+### PW4 · Parking and walk-in: asking about new places
+Status: [ ]
+Depends on: PW2, PW3
+Read first: the plan's "Asking about a new place"; the outbox; `travel.heads_up`'s job.
+- Job `travel.ask_parking`, daily in the late morning: events in the next 3 days that
+  would get a heads-up, at a place with no `said` minutes, not yet asked. One question per
+  person per day, soonest first, normal priority (quiet hours, busy times, limits apply).
+- Who: the event's person; a family-calendar event's creator when known, else the first
+  person who'd get its heads-up.
+- Wording from the plan: an offer, with the guess it uses anyway. Marked asked when sent;
+  no follow-up. The reply reaches `set_place_walk_in` through the model.
+Tests: starts with a failing scenario: a new place is asked about once; the reply "about
+10, the garage is across the street" moves the next heads-up 10 minutes earlier. Unit: one
+a day, never twice for a place, a said place never asked, quiet hours hold it.
+
+Notes:
+
+### PW5 · Parking and walk-in: on a real trip
+Status: [ ]
+Depends on: PW4
+Read first: the plan; PW1 to PW4's notes.
+- With Michael, deployed on the Pi: set the time to settle, a real event at a new place;
+  the question, the heads-up, the card on the frame and the day card agree. Check the usage
+  card's TomTom count. Fix what it finds.
+Tests: notes from the trip; any fix starts with a failing test.
+
+Notes:

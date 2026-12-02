@@ -522,6 +522,38 @@ def routes(kit: Kit) -> APIRouter:
         found = WallViews(view).together(asking)
         return sheet(request, "_view_together.html", view=found, **shown)
 
+    async def take_off(by: Member, task: Any, op: str) -> tuple[Any, dict[str, str] | None] | None:
+        """F64i, F65j, F70f: a held task dropped on Delete ("delete", "stop": cancelled, its
+        record kept) or a repeating one's "Just this time" ("skip"), staged as a tap, with its
+        Undo once done. None for any other op. A repeating chore's plain "delete" is asked
+        first by the caller."""
+        payload: dict[str, Any] = {"by": by.id, "task": task.id}
+        if op in ("delete", "stop"):
+            payload["op"] = "cancel"
+            summary = f"Delete {task.title} {WHERE}"
+            undo = {"op": "undo_delete", "task": str(task.id), "label": f"{task.title} deleted."}
+        elif op == "skip" and task.repeats:  # "N times a week" has no rounds: tomorrow, then
+            payload["op"] = "skip" if task.repeat is not None else "tomorrow"
+            summary = f"Skip {task.title} this time {WHERE}"
+            due = task.due_on.isoformat() if task.due_on else ""
+            undo = {"op": "undo_skip", "task": str(task.id), "due": due,
+                    "label": f"{task.title} skipped this time."}  # fmt: skip
+        else:
+            return None
+        outcome = await kit.app.services.autonomy.stage(TAP, by, summary, payload, TAP,
+                                                        requested=True)  # fmt: skip
+        return outcome, (undo if outcome.action.status == "done" else None)
+
+    async def put_back(by: Member, task: Any, op: str, form: dict[str, str]) -> Any:
+        """The Undo of `take_off`: "undo_delete" restores it, "undo_skip" puts the round back
+        on its day."""
+        payload: dict[str, Any] = {"by": by.id, "op": "restore", "task": task.id}
+        if op == "undo_skip":
+            payload.update(op="unskip", due=form.get("due", ""))
+        return await kit.app.services.autonomy.stage(
+            TAP, by, f"Undo for {task.title} {WHERE}", payload, TAP, requested=True
+        )
+
     @router.post("/wall/view/together/move", response_class=HTMLResponse)
     async def together_move(request: Request) -> Response:
         """F65j (bug #275): F64i's press and hold on the Together page: dropped in its card
@@ -556,12 +588,7 @@ def routes(kit: Kit) -> APIRouter:
             if task is None or not _for_both(task):
                 return together_page(request, view)
             by = people.get(task.assignee or 0) or next(iter(people.values()))
-            payload: dict[str, Any] = {"by": by.id, "op": "restore", "task": task_id}
-            if op == "undo_skip":
-                payload.update(op="unskip", due=form.get("due", ""))
-            outcome = await kit.app.services.autonomy.stage(
-                TAP, by, f"Undo for {task.title} {WHERE}", payload, TAP, requested=True
-            )
+            outcome = await put_back(by, task, op, form)
             return refreshed(together_page(request, view, said=outcome.message))
         if card is None:
             return together_page(request, view)
@@ -574,31 +601,19 @@ def routes(kit: Kit) -> APIRouter:
             ids.insert(at, task_id)
             view.set_family_order(ids)
             return refreshed(together_page(request, view))
-        payload = {"by": by.id, "task": task_id}
-        undo: dict[str, str] | None = None
         to = form.get("to", "")
+        undo: dict[str, str] | None = None
         if op == "give" and to.isdigit() and int(to) in people:
-            payload["op"] = "give"
-            payload["to"] = int(to)
+            payload = {"by": by.id, "task": task_id, "op": "give", "to": int(to)}
             summary = f"Give {task.title} to {people[int(to)].name} {WHERE}"
+            outcome = await kit.app.services.autonomy.stage(TAP, by, summary, payload, TAP,
+                                                            requested=True)  # fmt: skip
         elif op == "delete" and task.repeats:
             return together_page(request, view, asking_task=task_id, asking_title=task.title)
-        elif op in ("delete", "stop"):
-            payload["op"] = "cancel"
-            summary = f"Delete {task.title} {WHERE}"
-            undo = {"op": "undo_delete", "task": str(task_id), "label": f"{task.title} deleted."}
-        elif op == "skip" and task.repeats:
-            payload["op"] = "skip" if task.repeat is not None else "tomorrow"
-            summary = f"Skip {task.title} this time {WHERE}"
-            due = task.due_on.isoformat() if task.due_on else ""
-            undo = {"op": "undo_skip", "task": str(task_id), "due": due,
-                    "label": f"{task.title} skipped this time."}  # fmt: skip
+        elif (taken := await take_off(by, task, op)) is not None:
+            outcome, undo = taken
         else:
             return together_page(request, view)
-        outcome = await kit.app.services.autonomy.stage(TAP, by, summary, payload, TAP,
-                                                        requested=True)  # fmt: skip
-        if outcome.action.status != "done":
-            undo = None
         response = together_page(request, view, said=outcome.message, undo=undo)
         response.headers["HX-Trigger"] = "wall-refresh"
         return response
@@ -608,8 +623,91 @@ def routes(kit: Kit) -> APIRouter:
         payload = {"key": key, "by": by.id, "done": not item.done}
         await kit.app.services.autonomy.stage(TAP, by, summary, payload, TAP, requested=True)
 
-    def columns(request: Request, view: WallView, ask: str = "") -> HTMLResponse:
-        return kit.page(request, "wall/_columns.html", screen=view.screen(ask))
+    def columns(request: Request, view: WallView, ask: str = "", **shown: Any) -> HTMLResponse:
+        """The home screen's columns; `shown` (F70f): `said`, `undo`, `asking_task` and
+        `asking_title` for the bar under them."""
+        return kit.page(request, "wall/_columns.html", screen=view.screen(ask), **shown)
+
+    def column_places(view: WallView) -> dict[tuple[str, str], list[int]]:
+        """F70f: where each open task is on the home screen's columns: (member id or "family",
+        "chores" or "todos") -> its task ids, in their order."""
+        out: dict[tuple[str, str], list[int]] = {}
+        for c in view.columns():
+            to = str(c.member_id) if c.member_id else "family"
+            for sec in c.sections:
+                if sec.kind:
+                    out[(to, sec.kind)] = [
+                        int(i.key[5:]) for i in sec.items
+                        if i.key.startswith("task-") and i.tappable and not i.done
+                    ]  # fmt: skip
+        return out
+
+    @router.post("/wall/columns/move", response_class=HTMLResponse)
+    async def columns_move(request: Request) -> Response:
+        """F70f (Michael, 1 Dec: "dragging items between lists and reordering on the main
+        page, just like how the drilled in pages have it"): F64i's press and hold on the home
+        screen's columns. `to` is a member id or "family", `before` the task it lands before
+        ("" for the end), in the section of its kind. In its own column it's put in order; in
+        another person's it's given to them (told, as from chat) at that place; in Together
+        it's the family's at that place, and from Together to a person it's theirs alone.
+        `op` "delete", "stop", "skip" and their Undos are the drilled-in pages'."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        view = WallView(kit.app.services)
+        people = {m.id: m for m in view.people()}
+        if not people:
+            return HTMLResponse("")
+        board = kit.app.services.get(keys.taskboard)
+        op, raw = form.get("op", "move") or "move", form.get("task", "")
+        task_id = int(raw) if raw.isdigit() else 0
+        first = next(iter(people.values()))
+        if op in ("undo_delete", "undo_skip") and task_id:
+            task = board.get(task_id)
+            if task is None:
+                return columns(request, view)
+            outcome = await put_back(people.get(task.assignee or 0) or first, task, op, form)
+            return columns(request, WallView(kit.app.services), said=outcome.message)
+        places = column_places(view)
+        source = next((where for where, ids in places.items() if task_id in ids), None)
+        if source is None:
+            return columns(request, view)
+        task = board.get(task_id)
+        here, kind = source
+        by = people[int(here)] if here != "family" else people.get(task.assignee or 0) or first
+        if op in ("delete", "stop", "skip"):
+            if op == "delete" and task.repeats:  # which kind of delete, asked first
+                return columns(request, view, asking_task=task_id, asking_title=task.title)
+            taken = await take_off(by, task, op)
+            if taken is None:
+                return columns(request, view)
+            outcome, undo = taken
+            return columns(request, WallView(kit.app.services), said=outcome.message, undo=undo)
+        to = form.get("to", "")
+        if op != "move" or not (to == "family" or (to.isdigit() and int(to) in people)):
+            return columns(request, view)
+        ids = [i for i in places.get((to, kind), []) if i != task_id]
+        before = form.get("before", "")
+        ids.insert(ids.index(int(before)) if before.isdigit() and int(before) in ids else len(ids),
+                   task_id)  # fmt: skip
+        said = ""
+        if to != here:
+            if to == "family":
+                payload: dict[str, Any] = {"by": by.id, "task": task_id, "op": "family"}
+                summary = f"{task.title}: make it a family to-do {WHERE}"
+            else:
+                payload = {"by": by.id, "task": task_id, "op": "give", "to": int(to)}
+                summary = f"Give {task.title} to {people[int(to)].name} {WHERE}"
+            outcome = await kit.app.services.autonomy.stage(TAP, by, summary, payload, TAP,
+                                                            requested=True)  # fmt: skip
+            said = outcome.message
+            if outcome.action.status != "done":  # waiting on someone: nothing moved yet
+                return columns(request, WallView(kit.app.services), said=said)
+        if to == "family":
+            view.set_family_order(ids)
+        else:
+            view.set_order(people[int(to)], ids)
+        return columns(request, WallView(kit.app.services), said=said)
 
     @router.post("/wall/week/calendar", response_class=HTMLResponse)
     async def week_calendar(request: Request) -> Response:
@@ -736,12 +834,7 @@ def routes(kit: Kit) -> APIRouter:
             task = board.get(task_id)
             if task is None or task.assignee != member_id:
                 return person_view(request, view, member_id)
-            payload: dict[str, Any] = {"by": member_id, "op": "restore", "task": task_id}
-            if op == "undo_skip":
-                payload.update(op="unskip", due=form.get("due", ""))
-            outcome = await kit.app.services.autonomy.stage(
-                TAP, member, f"Undo for {task.title} {WHERE}", payload, TAP, requested=True
-            )
+            outcome = await put_back(member, task, op, form)
             return refreshed(person_view(request, view, member_id, said=outcome.message))
         if card is None:
             return person_view(request, view, member_id)
@@ -753,12 +846,11 @@ def routes(kit: Kit) -> APIRouter:
             ids.insert(at, task_id)
             view.set_order(member, ids)
             return refreshed(person_view(request, view, member_id))
-        payload = {"by": member_id, "task": task_id}
+        payload: dict[str, Any] = {"by": member_id, "task": task_id}
         undo: dict[str, str] | None = None
         to = form.get("to", "")
         if op == "give" and to.isdigit() and int(to) in people and int(to) != member_id:
-            payload["op"] = "give"
-            payload["to"] = int(to)
+            payload.update(op="give", to=int(to))
             summary = f"Give {task.title} to {people[int(to)].name} {WHERE}"
         elif op == "give" and to == "family":
             payload["op"] = "family"
@@ -766,23 +858,14 @@ def routes(kit: Kit) -> APIRouter:
             view.to_family_end(task_id)  # F65j: at the end of the family's order
         elif op == "delete" and task.repeats:  # a chore: which kind of delete, asked in place
             return person_view(request, view, member_id, asking=task_id, asking_title=task.title)
-        elif op in ("delete", "stop"):
-            payload["op"] = "cancel"
-            summary = f"Delete {task.title} {WHERE}"
-            undo = {"op": "undo_delete", "task": str(task_id), "label": f"{task.title} deleted."}
-        elif op == "skip" and task.repeats:  # "N times a week" has no rounds: tomorrow, then
-            payload["op"] = "skip" if task.repeat is not None else "tomorrow"
-            summary = f"Skip {task.title} this time {WHERE}"
-            due = task.due_on.isoformat() if task.due_on else ""
-            undo = {"op": "undo_skip", "task": str(task_id), "due": due,
-                    "label": f"{task.title} skipped this time."}  # fmt: skip
+        elif (taken := await take_off(member, task, op)) is not None:
+            outcome, undo = taken
+            return refreshed(person_view(request, view, member_id, said=outcome.message, undo=undo))
         else:
             return person_view(request, view, member_id)
         outcome = await kit.app.services.autonomy.stage(
             TAP, member, summary, payload, TAP, requested=True
         )
-        if outcome.action.status != "done":
-            undo = None
         return refreshed(person_view(request, view, member_id, said=outcome.message, undo=undo))
 
     @router.get("/wall/view/event", response_class=HTMLResponse)
