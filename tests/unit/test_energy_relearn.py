@@ -33,7 +33,9 @@ def outcome(family: SeededFamily, kind: str, hour: int, outcome: str, day: int =
         "outcome, resolved_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (family.erin.id, kind, sent, hour, sent, outcome, sent),
     )
-    return family.db.one("SELECT * FROM prompt_outcomes WHERE id = ?", (row_id,))
+    row = family.db.one("SELECT * FROM prompt_outcomes WHERE id = ?", (row_id,))
+    assert row is not None
+    return row
 
 
 def learn_old_style(family: SeededFamily, rows: list[dict]) -> None:
@@ -67,8 +69,8 @@ def test_replaying_live_learning_gives_the_same_cells(
 ) -> None:
     clock.freeze(datetime(2026, 12, 2, 9, tzinfo=PACIFIC))
     tracker = OutcomeTracker(family.store, kinds)
-    rows = [outcome(family, k, 60, o) for k, o in
-            [("task", "acted"), ("task", "ignored"), ("email", "ignored"), ("task", "snoozed")]]  # fmt: skip
+    steps = [("task", "acted"), ("task", "ignored"), ("email", "ignored"), ("task", "snoozed")]
+    rows = [outcome(family, k, 60, o) for k, o in steps]
     for row in rows:
         tracker._resolve(row, row["outcome"])  # live, as EM2b learns
     live = cells(family)

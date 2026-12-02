@@ -22,6 +22,7 @@ async def test_an_ignored_message_in_burnout_mode_teaches_nothing(scenario: Scen
     # Meal nudges still come in burnout mode (F22d); this one goes unanswered.
     await scenario.app.outbox.send(erin, "Lunch?", priority=Priority.NORMAL, kind="meal")
     await scenario.advance(hours=4)
+    assert scenario.app.services.outcomes is not None
     scenario.app.services.outcomes.expire()  # the energy.expire_outcomes job
     ignored = scenario.app.db.scalar(
         "SELECT COUNT(*) FROM prompt_outcomes WHERE member_id = 1 AND outcome = 'ignored'"

@@ -76,7 +76,7 @@ def sent_kinds() -> dict[str, str]:
 
 
 def declared() -> dict[str, str]:
-    rows = dict(CORE_KINDS)
+    rows: dict[str, str] = dict(CORE_KINDS)
     for module in available_modules().values():
         rows.update(dict(module.energy_kinds))
     return rows
