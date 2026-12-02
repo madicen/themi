@@ -633,6 +633,10 @@ class EnergyModel:
         capacity = self.capacity(member, now)
         return "low" if capacity < 45 else "medium" if capacity < 65 else "high"
 
+    def read_for(self, member_id: int) -> float:
+        """EM6: the read now, for the outcome tracker (inside this package only)."""
+        return self.capacity(self.store.get_member(member_id))
+
     def what_works(self, member: Member) -> str:
         """EM8b: which kinds and shapes of message land with them, in words ("" until
         something has earned a say). Under their "reply timing" switch."""

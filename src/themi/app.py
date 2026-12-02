@@ -382,7 +382,7 @@ def build_app(
     energy = EnergyModel(store)
     outbox = Outbox(store, channel, PdaShield(AIRewriter(router)), EnergyReceptivity(energy))
     outcomes = OutcomeTracker(store, energy.kinds)  # EM2b: modules declare their kinds
-    outcomes.read = lambda member_id: energy.capacity(store.get_member(member_id))  # EM6
+    outcomes.read = energy.read_for  # EM6: stays inside the energy package
     outcomes.residual_listeners.append(energy.modifiers.observe)
     outcomes.facts = energy.receptivity.facts  # EM8a
     energy.declare_input(*REST_HINTS)  # EM6: core's own switch, on by default
