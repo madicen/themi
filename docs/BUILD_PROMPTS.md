@@ -421,6 +421,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [x] 2026-12-01 |
 | F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [x] 2026-12-01 |
 | F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [x] 2026-12-01 |
+| F71a | Feedback: a whole page over the wall scrolls its last item clear of the foot bar | Feedback | [ ] |
+| F71b | Feedback: "the same place as" another event copies its address | Feedback | [ ] |
+| F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21440,6 +21443,142 @@ Notes:
   times.
 - Tests: `tests/integration/test_wall_today_line.py` (2).
 - **Setup:** update the Pi, reload the wall.
+
+### F71a · Feedback (2026-12-02): a whole page over the wall scrolls its last item clear of "Back to the wall"
+Status: [ ]
+Depends on: WL9d, F64i, F70e
+Read first: `page` in `wall/_sheet.html`; the `.wall-sheet`, `.wall-sheet.wall-page`,
+`.sheet-person`, `.sheet-together` and `.page-home` rules in `wall.css`; `person.html` and
+`together.html` (the pages that use `page`); F64i's `.drag-delete` (sticky at the bottom).
+
+What the Pi shows (bug #310, Michael, 1 Dec 21:30, photo of his page on the frame: "this
+screen doesn't scroll far enough. The back to wall bar blocks part of the list"). His To-do
+box (10 open) runs to the bottom of the screen; "Weigh 1 cup of soy sauce" is half covered,
+the row under it is hidden, and "Weigh one 4 x 8 inch sheet of dried kombu" shows below the
+"The whole family, at a glance / Back to the wall" bar, which sits over the list on the left.
+The page can't be scrolled any further. `.wall-page` is a fixed flex column with `inset: 0`
+and `overflow: auto` (from `.wall-sheet`); `.sheet-person` has `flex: 1; min-height: 0`, so
+it's squeezed to the room left and its content spills out under `.page-home` (`margin-top:
+auto`) instead of making the page scroll.
+
+Build:
+- The page's content between "← The wall" and the foot bar scrolls as one, with a touch
+  (`overflow-y: auto`, `overscroll-behavior: contain`, `touch-action: pan-y`, no scrollbar,
+  as F70e's columns), and nothing spills out of it: `.sheet-person` and `.sheet-together`
+  scroll, or the page itself scrolls with the foot bar after the content. Pick one; the foot
+  bar never covers an item, and at the end of the scroll the last item sits wholly above it.
+- With little content the foot bar still sits at the bottom of the screen, as now.
+- A swipe up or down on the page scrolls it and taps nothing; a held task (F64i) still lifts,
+  and `.drag-delete` (sticky at the bottom) and `.drag-to-people` (sticky at the top) stay in
+  view while one is held.
+- The 30-second refresh of the page (if it has one) keeps the scroll position, as F70e does
+  for the columns.
+
+Tests: browser (1080 x 1920, as `test_wall_fold_browser.py`): a person's page with enough
+to-dos to overflow: the page scrolls, and at the end the last to-do's box is above the foot
+bar's top and nothing overlaps the foot bar; a page with two to-dos has the foot bar at the
+bottom of the screen; Together the same. A held task on a scrolled page still shows Delete.
+Scenario: none (Michael checks it on the frame).
+
+Data/Setup: update the Pi, reload the wall. Mark #310 reviewed once live.
+
+Notes:
+
+### F71b · Feedback (2026-12-02): "the same place as my intake on Tuesday" copies that event's address
+Status: [ ]
+Depends on: F29a, F29e, F34d
+Read first: `change_calendar_event` and `add_calendar_event`, `Events.find`, `_located` in
+`themi_google/events.py`; how far back the calendar sync keeps `calendar_entries` (the
+fetch's start); the calendar group's examples in `core/groups.py`.
+
+What the Pi shows (bug #311, Michael, 2 Dec 10:32: "the location selection didn't work at
+all"). He'd added "Psychiatric intake appointment" for Wed 9 Dec, 2-3 pm (replies 673, 674),
+then said: "the location for the appointment will be the same location as my intake that was
+on Tuesday. It's December 1st." On Tue 1 Dec his calendars have "Amae intake", 10-11:30 am,
+at "167 S, San Antonio Rd, STE 2, Los Altos, CA." (with the full address in its notes).
+- Reply 675 searched memory and the journal, never the calendar (no tool reads another
+  event's location: `day_summary` goes straight to them and shows no locations), and set the
+  location to "Video Visit", taken from Wed 2 Dec's "Video Visit with Thuc Quyen Nguyen, MD"
+  in the morning message. It said "The Tuesday appointment was a video visit".
+- He said "No, it was not a video visit. I'm talking about AMAE intake. It was on San Antonio
+  Road. That's the location I want." Reply 676 set the location to "AMAE, San Antonio Road",
+  renamed the event to "AMAE intake" (he hadn't asked; F71c), and saved a place "AMAE" at
+  "San Antonio Road" (F71c).
+
+Build:
+- `change_calendar_event` and `add_calendar_event` take `location_from` (words from another
+  event's title, '' for none) and `location_from_on` (its date, YYYY-MM-DD, or ''): "the same
+  place as X", "where X was". Themi finds that event with `Events.find` (by title words and
+  day, past days too) and uses its location, as written there. `location` and `location_from`
+  both given: `location_from` wins only when `location` is empty, otherwise the tool says to
+  give one.
+- Not found: a `ToolFailed` that names what's on that day (titles with their locations, up to
+  five), so the model can pick or ask: "Nothing called 'intake' on Tue 1 Dec. That day has:
+  Amae intake (167 S San Antonio Rd...)". More than one match: the same, listing them. The
+  event found has no location: say so, change nothing.
+- A day further back than the sync keeps: say Themi can't see that day's calendar, and ask
+  for the address. Check the sync's window first; if it keeps less than 14 days back, the
+  lookup reads the day from the calendar account (through the existing client, its fake in
+  tests) rather than widening the sync.
+- The descriptions say: a location from another event is `location_from`, never one guessed
+  from the context or the morning message. The confirmation is unchanged ("Changed: ..., (at
+  167 S, San Antonio Rd, STE 2, Los Altos, CA.)").
+- Add a calendar group example: "Put it at the same place as last Tuesday's appointment".
+
+Tests: unit: `change_calendar_event` with `location_from: "intake", location_from_on:
+"2026-12-01"` copies the 1 Dec event's location (from `calendar_entries`, not Themi-made);
+`add_calendar_event` the same; not found and two matches list the day's events; a found event
+without a location changes nothing; `location` and `location_from` both set. Scenario: Michael
+adds an appointment next Wednesday, then "make the location the same as my intake on Tuesday,
+December 1st" (scripted model calling `location_from`), and his calendar's event has the
+address.
+
+Data/Setup: update the Pi. The 9 Dec event: Michael sets its location again once live (or
+asks Themi to). Mark #311 reviewed once live with F71c.
+
+Notes:
+
+### F71c · Feedback (2026-12-02): a change keeps the event's title unless they rename it, and a place is saved only when asked
+Status: [ ]
+Depends on: F71b
+Read first: `change_calendar_event` (`new_title`), `asked_for` and `named_as_anchor` in
+`themi_google/events.py`; `remember_place` in `standard/memory.py` and `places.save`.
+
+What the Pi shows (bug #311, reply 676, as in F71b). "I'm talking about AMAE intake" named the
+event whose location he wanted; Themi passed `title: "AMAE intake"` and renamed his 9 Dec
+"Psychiatric intake appointment" to it, so both appointments now look like the same one. In
+the same reply it called `remember_place` on its own (name "AMAE", address "San Antonio
+Road"): the first call failed because `aliases` came as a list (`['AMAE'] is not of type
+'string'`), the second saved place 3, so "AMAE" now means a bare street name for every drive
+time.
+
+Build:
+- A new title on `change_calendar_event` that is the title of another of their events (the
+  same `name_key`), on any day `Events.find` can see, is declined unless the request's words
+  ask for a rename ("rename", "call it", "title", "name it"): "AMAE intake is another event's
+  title, so the title stays. If they meant its place, use location_from." Nothing is
+  changed (the other changes in the call aren't made either, so the model calls again).
+- The description says: title only when they ask to rename it.
+- `remember_place`'s description says it's for when they ask Themi to remember a place or
+  give it a name to use, never to note an address said in passing. A call whose request text
+  doesn't ask (no "remember", "save", "when I say", "call it", "address is") is declined
+  with "They didn't ask to save a place." An address with no number and no place name (just
+  a street, "San Antonio Road") is declined with "That's a street, not a place: ask for the
+  address."
+- `aliases` takes a list of strings or a comma-separated string (the schema says
+  `anyOf`, or the handler joins a list), so the first call doesn't fail.
+
+Tests: unit: the rename to another event's title is declined, and allowed with "rename it to
+..."; `remember_place` without asking is declined; a street-only address is declined; aliases
+as a list are saved. Scenario: reply 676's request ("No, it was not a video visit. I'm talking
+about AMAE intake...") with a scripted model sending the title and `remember_place`: the event
+keeps its title and no place is saved.
+
+Data/Setup: update the Pi. Place 3 ("AMAE" = "San Antonio Road", Michael's): Michael says
+"forget the place AMAE" or "AMAE is 167 S San Antonio Rd #2, Los Altos", and renames the 9 Dec
+event back to "Psychiatric intake appointment". Mark #311 reviewed once live with F71b.
+
+Notes:
 
 ## Conversation mode
 
