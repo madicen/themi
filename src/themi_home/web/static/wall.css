@@ -72,8 +72,8 @@ body.wall {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 .wall p, .wall h2, .wall h3, .wall ul { margin: 0; }
-/* F58c (bug #249): exactly one screen tall, never taller; the columns give up items
-   ("+N more", wall-fit.js) so the week ahead and the bottom strip stay on the frame. */
+/* F58c (bug #249): exactly one screen tall, never taller; the columns give way (F70e: they
+   scroll) so the week ahead and the bottom strip stay on the frame. */
 .wall-screen {
   height: 100vh; height: 100dvh; overflow: hidden; box-sizing: border-box;
   padding: 2.75rem 2.5rem 2.5rem;
@@ -122,9 +122,18 @@ button.wall-col-head { cursor: pointer; }
 .wall-avatar svg { width: 1.6rem; height: 1.6rem; fill: var(--on-tone); }
 .wall-col-body {
   padding: 0.25rem 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;
-  flex: 1 1 auto; min-height: 0; overflow: hidden;
+  flex: 1 1 auto; min-height: 0;
+  /* F70e (bug #309): every item drawn; a touch scrolls the column, with no bar showing */
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
 }
-.wall-entry.wall-cut { display: none; }
+.wall-col-body::-webkit-scrollbar { display: none; }
+.wall-col-body > * { flex: none; }
+/* F70e: while there's more below (wall-fit.js), the column's foot fades out. A mask reads
+   only alpha: any opaque token does. */
+.wall-col-body.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 4.5rem), transparent);
+  mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 4.5rem), transparent);
+}
 .wall-col h3 {
   margin: 0.9rem 0.5rem 0.25rem; font-size: 0.9rem; letter-spacing: 0.1em; text-transform: uppercase;
   color: var(--muted); font-weight: 700;
@@ -541,7 +550,6 @@ body.night:not(.awake) { background: var(--night-bg); }
 .drag-delete { position: sticky; bottom: 0; z-index: 15; width: 100%; border-color: var(--now); color: var(--now); }
 .drag-delete.over { background: var(--now); color: var(--on-now); }
 .drag-to-people[hidden], .drag-delete[hidden] { display: none; }
-.wall-fold[hidden] { display: none; } /* F65c: there to be filled when done items are cut */
 .sheet-ask { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 1.2rem; border-radius: 1.5rem; background: var(--card); font-size: 1.3rem; }
 .page-box-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .page-box-head span { font-size: 1.2rem; font-weight: 600; color: var(--tone); }

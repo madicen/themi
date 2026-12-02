@@ -414,7 +414,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F70b | Feedback: the leave bar moves towards Out the door; Themi sits in the card | Feedback | [x] 2026-12-01 |
 | F70c | Feedback: the leave card's dot is the calendar's colour, and names it | Feedback | [x] 2026-12-01 |
 | F70d | Feedback: the lists strip is three rows tall and stays on the chosen list | Feedback | [x] 2026-12-01 |
-| F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [ ] |
+| F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [x] 2026-12-01 |
 | F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [ ] |
 | F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
@@ -21233,7 +21233,7 @@ Notes:
 - **Setup:** update the Pi, reload the wall. Mark #308 reviewed once live.
 
 ### F70e · Feedback (2026-12-01): a person's column shows its tasks in the room it has, and scrolls for the rest
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: F58c, F65c, F70d
 Read first: `wall-fit.js` (`fitWall`, `fitColumn`) and its tests; the `fit()` calls in
 `wall.js`; `_columns.html`; the column rules in `wall.css`; `TODOS_SHOWN`,
@@ -21274,6 +21274,31 @@ body scrolls; the server's "+N more" is still there past `TODOS_SHOWN`. A scroll
 survives a swap of `#wall-columns`. Scenario: none (Michael checks it on the frame).
 
 Data/Setup: update the Pi. Mark #309 reviewed once live.
+
+Notes:
+- Cause of #309: `wall-fit.js` cut items into "+N more" from one measurement (load, resize or
+  an htmx swap). The column's height also changes without those (alerts tucking, the night,
+  the lists strip), so a column measured short stayed cut with empty room under it.
+- Now nothing is cut: `.wall-col-body` scrolls (`overflow-y: auto`, `overscroll-behavior:
+  contain`, no scrollbar) and draws every item the server sends; the server's "+N more" past
+  `TODOS_SHOWN` stays, and opens the whole list. `_columns.html` no longer renders the hidden
+  "+N more" and "N done" placeholders the cutting filled; the server's "N done" (ticks over
+  ten minutes old, WL9c) stays.
+- `wall-fit.js` is `fitTop` plus the fade: `more-below` on a body while there's more under it
+  (`moreBelow`), worked out on scroll (a capture listener) and on size changes (a
+  `ResizeObserver` per body). The fade is a mask with `var(--fg)` (the wall allows no colour
+  outside its tokens; a mask reads only alpha).
+- `wall.js` keeps each column's `scrollTop` across a swap of `#wall-columns`
+  (`htmx:beforeSwap`/`afterSwap`). The sideways swipe between screens is unchanged.
+- Tests changed: `tests/unit/test_wall_fit.py`'s `fitColumn` cases went with `fitColumn` (it
+  now runs `moreBelow` under node); `test_wall_fold_browser.py`'s bug #283 test (cut done items
+  fold into "N done") is replaced by F70e's (every item drawn, nothing hidden, no made-up
+  "+N more", the fade, the fade following the column's size, the scroll kept through a
+  refresh); `test_wall_look.py`'s `overflow: hidden` check is now `overflow-y: auto` with
+  `min-height: 0`; `test_wall_fold.py` checks no "N done" line rather than a hidden one.
+- The browser tests give a column less room with `insertRule`: the page's policy blocks
+  `<style>` elements.
+- **Setup:** update the Pi, reload the wall. Mark #309 reviewed once live.
 
 ### F70f · Idea (2026-12-01): the wall's columns: hold a task to move it within its column, to another column, or to Delete
 Status: [ ]

@@ -536,7 +536,7 @@
 
   document.addEventListener("htmx:sendError", function () { stale(true); });
   document.addEventListener("htmx:responseError", function () { stale(true); });
-  // F58c: the columns give up what doesn't fit on the frame ("+N more", wall-fit.js).
+  // wall-fit.js: the top row's fit, and (F70e) each column's fade while there's more below.
   function fit() { if (window.themiWallFit) window.themiWallFit.fitWall(document); }
   var refit = null;
   window.addEventListener("load", function () { fit(); });  // fonts and icons in
@@ -544,9 +544,29 @@
     if (refit) clearTimeout(refit);
     refit = setTimeout(fit, 150);
   });
+  // F70e: a refresh of the columns keeps where each was scrolled to
+  var scrolled = null;
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var target = (event.detail && event.detail.target) || event.target;
+    if (!target || target.id !== "wall-columns") return;
+    scrolled = {};
+    target.querySelectorAll(".wall-col").forEach(function (col) {
+      var body = col.querySelector(".wall-col-body");
+      if (body && col.id) scrolled[col.id] = body.scrollTop;
+    });
+  });
+  function rescroll(target) {
+    if (!scrolled || target.id !== "wall-columns") return;
+    Object.keys(scrolled).forEach(function (id) {
+      var body = document.querySelector("#" + id + " .wall-col-body");
+      if (body) body.scrollTop = scrolled[id];
+    });
+    scrolled = null;
+  }
   document.addEventListener("htmx:afterSwap", function (event) {
     stale(false);
     place(event.target);
+    rescroll(event.target);
     fit();
     if (event.target.id === "wall-view") watchView();
     if (event.target.id === "wall-night") nightMode();
