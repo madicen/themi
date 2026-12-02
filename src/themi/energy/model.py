@@ -291,6 +291,9 @@ class EnergyModel:
         from themi.energy.calibration import Calibration  # it reads the model: no cycle
 
         self.calibration = Calibration(self)  # EM7
+        from themi.energy.receptivity import Receptivity
+
+        self.receptivity = Receptivity(self)  # EM8a
         # Busy calendar events (S2): (member, start, end) -> [(starts, ends)]. None without
         # Google, or before the calendar job has run.
         self.calendar_blocks: (

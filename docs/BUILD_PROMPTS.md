@@ -656,7 +656,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | EM5 | Energy model: load from the calendar, the road and work | Energy model | [x] 2026-12-02 |
 | EM6 | Energy model: learned modifiers and the journal's day read | Energy model | [x] 2026-12-02 |
 | EM7 | Energy model: calibration | Energy model | [x] 2026-12-02 |
-| EM8a | Energy model: receptivity | Energy model | [ ] |
+| EM8a | Energy model: receptivity | Energy model | [x] 2026-12-02 |
 | EM8b | Energy model: what works, in words | Energy model | [ ] |
 | EM9 | Energy model: My week, switches and the docs | Energy model | [ ] |
 
@@ -30815,8 +30815,28 @@ Energy: the way to tune every starting value in the plan.
 Tests: moments recorded with the right band; nudges skipped in a state; the check's output on
 a fixture; nothing reaches the website.
 
+Notes:
+- Migration 0204: `prompt_outcomes` gains part (night, morning, afternoon, evening), length
+  (as reactions count it: 160 / 500 characters), phrasing, labelled (opened "Due ",
+  "To do:" or "Check-in:"), buttons (none, one, choice), tapped (the button's label),
+  burst (another message in the 10 minutes before), acted_later.
+- `themi.energy.receptivity.Receptivity` (`EnergyModel.receptivity`): `facts` (the app sets
+  `outcomes.facts`, kept on send), `rates` (smoothed per feature and per kind by part, over
+  90 days, kinds whose row is "neither" left out), `speaking` (12 outcomes, a 15-point gap),
+  `worst_part` (two or more parts with 8 outcomes each, and a 15-point spread).
+- "Acted, later": `TaskBoard.complete` calls `services.outcomes.acted_later` with the task's
+  nudge, which marks a snoozed outcome from the last day; it counts as acted in the rates.
+- The outbox: `ReceptivityProvider.not_before` gains `kind` (core, `channels/outbox.py`;
+  the outbox still imports nothing from `themi.energy`). `EnergyReceptivity`: for a normal
+  or low message, when the capacity window falls in the kind's worst part of the day,
+  `better_part` finds the first good moment outside it within the 24-hour horizon, else
+  keeps the window. Never sooner; urgent and replies untouched.
+- Changed tests: four test fakes of `not_before` take `kind` (`test_outbox.py`,
+  `test_family_group.py` twice, `test_liaison.py`), the protocol EM8a changed.
+- Tests: `tests/unit/test_receptivity.py`, `tests/scenarios/test_receptivity.py`.
+
 ### EM8a · Energy model: receptivity
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: EM2b
 Read first: the plan's "Receptivity" and "What nudges work"; `outbox.py` (receptivity
 provider), `windows.py`, `outcomes.py`, `reactions.py`.

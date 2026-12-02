@@ -20,6 +20,7 @@ from datetime import datetime, timedelta
 from themi.accounts import Member
 from themi.channels.outbox import Priority
 from themi.energy.model import SOURCE_INPUT, EnergyModel, apply_states, combine, hour_of_week
+from themi.energy.receptivity import part_of
 from themi.localtime import in_busy_time, in_quiet_hours, to_local
 
 STEP = timedelta(minutes=15)
@@ -130,15 +131,42 @@ def next_window(
     return best[1] if best is not None else start
 
 
+def better_part(
+    model: EnergyModel,
+    member: Member,
+    when: datetime,
+    now: datetime,
+    worst: str,
+    threshold: float,
+) -> datetime:
+    """EM8a: the first good moment after `when` outside the part of the day this kind does
+    worst in, within a day of `now`; `when` itself if there's none."""
+    projection = Projection(model, member, when)
+    for moment in _steps(when, now + HORIZON - when):
+        if part_of(moment, model.timezone) == worst or projection.quiet(moment):
+            continue
+        if projection.at(moment) >= threshold:
+            return moment
+    return when
+
+
 class EnergyReceptivity:
     """The outbox's receptivity provider, backed by the energy model."""
 
     def __init__(self, model: EnergyModel) -> None:
         self.model = model
 
-    def not_before(self, member: Member, priority: Priority, now: datetime) -> datetime:
+    def not_before(
+        self, member: Member, priority: Priority, now: datetime, kind: str = "chat"
+    ) -> datetime:
         member = self.model.store.get_member(member.id)
         if not any(member.tracks(toggle) for toggle in SOURCE_INPUT.values()):
             return now  # no read on them, so no reason to hold anything back
         threshold = STRONG if priority is Priority.LOW else RECEPTIVE
-        return next_window(self.model, member, now, threshold=threshold)
+        when = next_window(self.model, member, now, threshold=threshold)
+        if priority not in (Priority.LOW, Priority.NORMAL):
+            return when
+        worst = self.model.receptivity.worst_part(member.id, kind)  # EM8a
+        if worst is None or part_of(when, self.model.timezone) != worst:
+            return when
+        return better_part(self.model, member, when, now, worst, threshold)

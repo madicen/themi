@@ -383,6 +383,7 @@ def build_app(
     outcomes = OutcomeTracker(store, energy.kinds)  # EM2b: modules declare their kinds
     outcomes.read = lambda member_id: energy.capacity(store.get_member(member_id))  # EM6
     outcomes.residual_listeners.append(energy.modifiers.observe)
+    outcomes.facts = energy.receptivity.facts  # EM8a
     energy.declare_input(*REST_HINTS)  # EM6: core's own switch, on by default
     family_now = store.get_family()
     energy.add_condition(

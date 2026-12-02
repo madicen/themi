@@ -19,7 +19,9 @@ class Until:
     def __init__(self, moment: datetime) -> None:
         self.moment = moment
 
-    def not_before(self, member: Member, priority: Priority, now: datetime) -> datetime:
+    def not_before(  # EM8a: the protocol takes the kind
+        self, member: Member, priority: Priority, now: datetime, kind: str = "chat"
+    ) -> datetime:
         return max(now, self.moment)
 
 

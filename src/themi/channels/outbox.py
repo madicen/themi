@@ -179,8 +179,11 @@ Caption = Callable[["Member", dict[str, Any]], "str | None"]
 
 
 class ReceptivityProvider(Protocol):
-    def not_before(self, member: Member, priority: Priority, now: datetime) -> datetime:
-        """The earliest good moment to reach `member` (return `now` when it's fine)."""
+    def not_before(
+        self, member: Member, priority: Priority, now: datetime, kind: str = "chat"
+    ) -> datetime:
+        """The earliest good moment to reach `member` (return `now` when it's fine). `kind`:
+        the message's, so one that tends to wait can wait for a better part of the day."""
         ...
 
 
@@ -198,7 +201,9 @@ class TrayHold(Protocol):
 class AlwaysReceptive:
     """Until the energy engine exists (prompt 19): any time outside quiet hours is fine."""
 
-    def not_before(self, member: Member, priority: Priority, now: datetime) -> datetime:
+    def not_before(
+        self, member: Member, priority: Priority, now: datetime, kind: str = "chat"
+    ) -> datetime:
         return now
 
 
@@ -865,7 +870,7 @@ class Outbox:
         if not overdue and self.sent_today(member.id, now) >= member.daily_limit:
             when = max(when, next_waking_start(member, now, tz))
         if not overdue:
-            when = max(when, self.receptivity.not_before(member, priority, when))
+            when = max(when, self.receptivity.not_before(member, priority, when, kind))
             if deadline is not None and when > deadline:
                 when = max(deadline, now)
         held = self.pauses.held_until(member, kind)  # the person asked: outranks a deadline
@@ -903,7 +908,7 @@ class Outbox:
             return "a calendar event"
         if self.sent_today(member.id, now) >= member.daily_limit:
             return "the daily limit"
-        if self.receptivity.not_before(member, priority, now) > now:
+        if self.receptivity.not_before(member, priority, now, kind) > now:
             return "the receptivity check"
         return "its gate"
 

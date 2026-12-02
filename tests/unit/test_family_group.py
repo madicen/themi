@@ -26,7 +26,9 @@ class Windows:
     def __init__(self, **by_name: datetime) -> None:
         self.by_name = by_name
 
-    def not_before(self, member: Member, priority: Priority, now: datetime) -> datetime:
+    def not_before(  # EM8a: the protocol takes the kind
+        self, member: Member, priority: Priority, now: datetime, kind: str = "chat"
+    ) -> datetime:
         return max(now, self.by_name.get(member.name, now))
 
 

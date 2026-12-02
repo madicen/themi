@@ -30,6 +30,7 @@ Outcome = Literal["acted", "snoozed", "ignored"]
 TARGETS: dict[Outcome, float] = {"acted": 75.0, "snoozed": 45.0, "ignored": 25.0}
 LEARNING_FLOOR = 0.1
 DEFAULT_TIMEOUT = timedelta(hours=3)
+ACTED_LATER_WITHIN = timedelta(days=1)  # EM8a
 TIMEOUTS = {
     "approval": timedelta(hours=6),
     "rule": timedelta(hours=12),
@@ -52,6 +53,8 @@ class OutcomeTracker:
         self.kinds = kinds if kinds is not None else KindTable()  # EM2b
         # EM6: the energy read when a message goes (internal), and who learns from residuals
         self.read: Callable[[int], float] | None = None
+        # EM8a: what a message was like, for receptivity (the energy model's `facts`)
+        self.facts: Callable[[dict[str, Any], datetime], dict[str, Any]] | None = None
         self.residual_listeners: list[Callable[[int, datetime, float], None]] = []
 
     @property
@@ -82,6 +85,32 @@ class OutcomeTracker:
                 capacity,
                 band_for(capacity) if capacity is not None else None,
             ),
+        )
+        self._record_facts(row, sent_at)  # EM8a
+
+    def _record_facts(self, row: dict[str, Any], sent_at: datetime) -> None:
+        if self.facts is None:
+            return
+        try:
+            facts = self.facts(row, sent_at)
+        except Exception:
+            log.warning("No receptivity facts for outbox %s", row.get("id"), exc_info=True)
+            return
+        self.db.execute(
+            "UPDATE prompt_outcomes SET part = ?, length = ?, phrasing = ?, labelled = ?, "
+            "buttons = ?, burst = ? WHERE outbox_id = ?",
+            (facts["part"], facts["length"], facts["phrasing"], facts["labelled"],
+             facts["buttons"], facts["burst"], row["id"]),
+        )  # fmt: skip
+
+    def acted_later(self, outbox_id: int | None) -> None:
+        """EM8a: a snoozed message whose task got done within a day counts as acted, later."""
+        if outbox_id is None:
+            return
+        self.db.execute(
+            "UPDATE prompt_outcomes SET acted_later = 1 WHERE outbox_id = ? "
+            "AND outcome = 'snoozed' AND resolved_at >= ?",
+            (outbox_id, to_utc_iso(clock.now() - ACTED_LATER_WITHIN)),
         )
 
     def _read(self, member_id: int) -> float | None:
@@ -117,6 +146,11 @@ class OutcomeTracker:
         if row is None:
             return None
         outcome: Outcome = "snoozed" if _is_snooze(event) else "acted"
+        if event.kind == "button" and event.button is not None:  # EM8a: which one
+            self.db.execute(
+                "UPDATE prompt_outcomes SET tapped = ? WHERE id = ?",
+                (event.button.label[:40], row["id"]),
+            )
         self._resolve(row, outcome)
         return outcome
 

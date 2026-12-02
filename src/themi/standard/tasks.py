@@ -972,6 +972,10 @@ class TaskBoard:
             await praise.ticked_there(self.outbox, by, task.title, str(task.id), ticked_on)
         if credited:
             self._record_done(task, by)
+        if self.services.outcomes is not None:  # EM8a: a snoozed nudge, done after all
+            self.services.outcomes.acted_later(
+                self.db.scalar("SELECT prompt_outbox_id FROM tasks WHERE id = ?", (task.id,))
+            )
         else:
             self.uncredited.add(task.id)
         try:
