@@ -181,8 +181,8 @@ button.wall-col-head { cursor: pointer; }
 .tone-p6 { --tone: var(--p6); --tint: var(--p6-tint); --item-bg: var(--p6-bg); --ring: var(--p6-ring); }
 
 /* the small lists */
-/* F69b: a list's card. The head opens the list; up to six items in two columns, each
-   ticked off in place; "+N more on the list" under them. */
+/* F69b: a list's card. The head opens the list (its count says how many are left); up to
+   six items in two columns, each ticked off in place. */
 .wall-small {
   flex: 1 1 0; min-width: 0; min-height: 11rem; padding: 0; overflow: hidden; display: flex; flex-direction: column;
   border: 0; font: inherit; color: inherit; text-align: left;
@@ -202,7 +202,7 @@ button.wall-col-head { cursor: pointer; }
 .small-go { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--card); }
 .small-go svg, .small-dish svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: var(--tone); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .small-rows {
-  list-style: none; margin: 0; padding: 0.5rem 0.65rem 0; display: grid;
+  list-style: none; margin: 0; padding: 0.5rem 0.65rem 0.65rem; display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 0.5rem;
 }
 .small-row {
@@ -214,20 +214,18 @@ button.wall-col-head { cursor: pointer; }
 .small-row.done .ring { background: var(--tone); border-color: var(--tone); }
 .small-item { flex: 1 1 auto; min-width: 0; font-size: 1.45rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .small-row.done .small-item { color: var(--faint); text-decoration: line-through; }
-.wall-small .small-more {
-  margin: auto 0.65rem 0.5rem; align-self: flex-start; min-height: 3rem; padding: 0 0.75rem; border: 0; border-radius: 0.9rem;
-  background: none; font-size: 1.2rem; font-weight: 700; color: var(--tone);
-}
 .small-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem;
   font-size: 1.3rem; color: var(--faint); }
 .small-empty svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* F69c: the coverflow. Every list in a slot, all at the middle until wall-flow.js places
    them (each slot's transform, z-index, opacity and --shade); only the middle one shows
-   before that. The strip runs to the frame's edges and is 360 px tall at 1080 wide. */
+   before that. The strip runs to the frame's edges. F70d (bug #308): it's a card's head
+   (4.5rem) and three rows (3 x 4rem, 0.25rem apart, 0.5rem above, 0.65rem below) tall, and
+   no taller; the height it gives back goes to the columns. */
 .wall-smalls { display: block; }
-.wall-flow { position: relative; height: 22.5rem; margin: 0 -2.5rem; overflow: hidden; touch-action: pan-y; perspective: 87.5rem; }
-.flow-slot { position: absolute; top: 0.3125rem; left: calc(50% - 22.5rem); width: 45rem; height: 21.875rem;
+.wall-flow { position: relative; height: 18.875rem; margin: 0 -2.5rem; overflow: hidden; touch-action: pan-y; perspective: 87.5rem; }
+.flow-slot { position: absolute; top: 0.3125rem; left: calc(50% - 22.5rem); width: 45rem; height: 18.25rem;
   border-radius: 1.75rem; transform-origin: 50% 50%; will-change: transform; }
 .wall-flow:not(.flow-ready) .flow-slot:not(.middle) { visibility: hidden; }
 .wall-flow.flow-moving .flow-slot, .wall-flow.flow-moving .flow-tag { transition: none; }

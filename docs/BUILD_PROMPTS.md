@@ -413,7 +413,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F70a | Feedback: the wall's leave card comes with the Telegram heads-up | Feedback | [x] 2026-12-01 |
 | F70b | Feedback: the leave bar moves towards Out the door; Themi sits in the card | Feedback | [x] 2026-12-01 |
 | F70c | Feedback: the leave card's dot is the calendar's colour, and names it | Feedback | [x] 2026-12-01 |
-| F70d | Feedback: the lists strip is three rows tall and stays on the chosen list | Feedback | [ ] |
+| F70d | Feedback: the lists strip is three rows tall and stays on the chosen list | Feedback | [x] 2026-12-01 |
 | F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [ ] |
 | F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [ ] |
 | F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [ ] |
@@ -21175,7 +21175,7 @@ Notes:
 - **Setup:** update the Pi (the migration runs on start). Mark #306 reviewed once live.
 
 ### F70d · Feedback (2026-12-01): the lists strip is no taller than three rows, and stays on the list chosen
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: F69b, F69c
 Read first: `_smalls.html`; `wall-flow.js` (`kept`, `touched`, `start`); the F69c rules in
 `wall.css` (`.wall-flow`, `.flow-slot`, `.small-rows`, `.small-more`); F69b and F69c's Notes.
@@ -21213,6 +21213,24 @@ none.
 
 Data/Setup: update the Pi. Mark #308 reviewed once live (the carousel came in chat, so it has
 no report).
+
+Notes:
+- The strip is 18.875rem (slots 18.25rem): a card's head and three rows. `.small-rows` has
+  0.65rem padding below. "+N more on the list" (`small-more`) is gone from `_smalls.html` and
+  `wall.css`; the head's count and its tap stand for it. `SmallList.more` is still worked out
+  (unused by the card now).
+- `wall-flow.js`: no `touched`/idle timer and no `data-idle-after`. `go` stores the middle
+  list's key in `localStorage["themi.wall.flow"]` and `start` reads it, so a reload comes back
+  to it; a key no longer in the strip starts at the first. Storage refused: kept for the
+  page's life, as before.
+- Tests changed, as the prompt reverses what they checked: F69c's
+  `test_left_alone_it_slides_back_to_the_first` is now
+  `test_left_alone_it_stays_on_the_list_chosen`, and F69b's
+  `test_six_rows_then_more_on_the_list` is now
+  `test_six_rows_and_the_head_says_how_many_are_left`. New: `test_a_reload_starts_on_the_list_chosen`,
+  `test_a_list_no_longer_shown_starts_at_the_first`,
+  `test_the_strip_is_a_head_and_three_rows_tall` (Chrome at 1080 x 1920).
+- **Setup:** update the Pi, reload the wall. Mark #308 reviewed once live.
 
 ### F70e · Feedback (2026-12-01): a person's column shows its tasks in the room it has, and scrolls for the rest
 Status: [ ]
