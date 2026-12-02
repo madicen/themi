@@ -662,13 +662,16 @@ _NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)")
 def _as_typed(value: Any, schema: dict[str, Any]) -> Any:
     """Numbers and true/false that came as text, as the schema's type (eval energy-plumber:
     Gemini sent log_energy_note's effect as "-3"; its function schemas take only text
-    choices). Anything else is left for the schema check to refuse."""
+    choices), and a list of strings for text as comma-separated text (F71c). Anything else is
+    left for the schema check to refuse."""
     kind = schema.get("type")
     if kind == "object" and isinstance(value, dict):
         props = schema.get("properties", {})
         return {k: _as_typed(v, props[k]) if k in props else v for k, v in value.items()}
     if kind == "array" and isinstance(value, list) and "items" in schema:
         return [_as_typed(v, schema["items"]) for v in value]
+    if kind == "string" and isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return ", ".join(value)  # F71c, bug #311: aliases as ['AMAE'] for comma-separated text
     if not isinstance(value, str):
         return value
     text = value.strip()

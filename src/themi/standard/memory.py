@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member, NotFound
 from themi.core import keys
-from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import member_day, to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import BEHIND_THE_SCENES
@@ -414,11 +414,30 @@ def _subject_of(text: str) -> str:
     return " ".join(words[:3]) or "general"
 
 
+# F71c (bug #311): what asking Themi to keep a place sounds like
+ASKED_TO_SAVE = re.compile(
+    r"\b(?:remember|save|store|keep|note|when (?:i|we) say|call (?:it|that|this)|name (?:it|that"
+    r"|this)|address (?:is|for)|means|take (?:me|us) to|is at|lives at|'s at)\b"
+)
+STREET = re.compile(
+    r"^[a-z][a-z .'-]*\b(?:road|rd|street|st|avenue|ave|boulevard|blvd|drive|dr|lane|ln|way"
+    r"|court|ct|place|pl|highway|hwy|parkway|pkwy|expressway|expy)\.?$"
+)
+
+
+def street_only(address: str) -> bool:
+    """Just a street, with no number and no place name ("San Antonio Road")."""
+    first = address.split(",")[0].strip().lower()
+    return not re.search(r"\d", address) and bool(STREET.match(first))
+
+
 @tool(
     "remember_place",
     "Save a place they name instead of an address: 'when I say Stanford, take me to the "
-    "visitor parking lot at 200 S Pasteur Dr', 'the in-laws' address is ...'. Saving one "
-    "with the same name updates it. Travel and leave times use its address.",
+    "visitor parking lot at 200 S Pasteur Dr', 'the in-laws' address is ...'. Only when "
+    "they ask Themi to remember a place or give it a name to use; never to note an address "
+    "said in passing. Saving one with the same name updates it. Travel and leave times use "
+    "its address.",
     {
         "name": {"type": "string", "description": "What they call it, e.g. 'Stanford'."},
         "address": {
@@ -456,6 +475,13 @@ def _subject_of(text: str) -> str:
 async def remember_place(ctx: ToolContext, args: dict[str, Any]) -> str:
     memory = ctx.services.maybe(keys.memory)
     assert memory is not None
+    if not ASKED_TO_SAVE.search(ctx.request_text.lower()):
+        raise ToolDeclined("They didn't ask to save a place. Nothing was saved.")
+    if street_only(str(args["address"])):
+        raise ToolFailed(
+            f"{args['address']} is a street, not a place: ask them for the address. Nothing "
+            "was saved."
+        )
     said_hours = " ".join(str(args.get("hours") or "").split())
     try:
         hours = read_hours(said_hours) if said_hours else None  # F58e

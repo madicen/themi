@@ -1123,6 +1123,32 @@ def _located(ctx: ToolContext, location: str) -> str:
     return travel.address_for(ctx.member, location) or location
 
 
+RENAME = re.compile(r"\b(?:rename|re-?title|title|call (?:it|that|this)|name (?:it|that|this))\b")
+
+
+def _not_another_events_title(
+    ctx: ToolContext, events: Events, title: str, copies: list[Found]
+) -> None:
+    """F71c (bug #311): "I'm talking about AMAE intake" named the event whose place they
+    wanted, and the 9 Dec appointment was renamed to it. A new title that is another of their
+    events' title goes through only when they asked for a rename."""
+    if RENAME.search(ctx.request_text.lower()):
+        return
+    own = {each.event_id for each in copies}
+    key = name_key(title)
+    for row in events.db.query(
+        "SELECT event_id, title FROM calendar_entries WHERE member_id = ? UNION ALL "
+        "SELECT event_id, title FROM themi_events WHERE member_id = ? AND deleted_at IS NULL",
+        (ctx.member.id, ctx.member.id),
+    ):
+        if row["event_id"] not in own and name_key(row["title"]) == key:
+            raise ToolFailed(
+                f"{row['title']} is another event's title, so the title stays: they didn't ask "
+                "to rename it. If they meant that event's place, use location_from. Nothing "
+                "changed."
+            )
+
+
 async def event_like(ctx: ToolContext, words: str, on: str) -> Entry:
     """F71b (bug #311): another of their events, by its title's words and day, past days too
     ("the same place as my intake on Tuesday"), read from what the calendar read keeps or,
@@ -1421,12 +1447,12 @@ CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
     "could be more than one, else ''. calendar: 'mine' or 'family' to pick one copy, '' for "
     "whichever has it (the same event on both changes on both). date, start, end as for "
     "add_calendar_event, all three '' to keep its time; location, title: the new one, or '' "
-    "to keep it (a calendar's name is never a location; the place of another event, 'the "
-    "same place as Tuesday's appointment', is location_from, never guessed from the "
-    "context). notes: text for its description, or ''; notes_mode 'add' (after what's "
-    "there) or 'replace'. Wanting to arrive early isn't a new time: that's drive_time "
-    "arrive_by, and the event stays. Events Themi made change at once; others need their "
-    "yes.",
+    "to keep it (a title only when they ask to rename it; a calendar's name is never a "
+    "location; the place of another event, 'the same place as Tuesday's appointment', is "
+    "location_from, never guessed from the context). notes: text for its description, or "
+    "''; notes_mode 'add' (after what's there) or 'replace'. Wanting to arrive early isn't a "
+    "new time: that's drive_time arrive_by, and the event stays. Events Themi made change at "
+    "once; others need their yes.",
     {
         "event": {"type": "string"},
         "on": {"type": "string"},
@@ -1474,6 +1500,8 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
     if when != found.when:
         changes.append(f"to {when_words(when, tz)}")
     new_title = title if title and title != found.title else None
+    if new_title:
+        _not_another_events_title(ctx, events, new_title, copies)
     if new_title:
         changes.append(f'title to "{new_title}"')
     new_location = location if location and location != found.location else None

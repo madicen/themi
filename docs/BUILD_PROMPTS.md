@@ -423,7 +423,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [x] 2026-12-01 |
 | F71a | Feedback: a whole page over the wall scrolls its last item clear of the foot bar | Feedback | [x] 2026-12-02 |
 | F71b | Feedback: "the same place as" another event copies its address | Feedback | [x] 2026-12-02 |
-| F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [ ] |
+| F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [x] 2026-12-02 |
 | F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [ ] |
 | F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
@@ -21569,7 +21569,7 @@ Notes:
 - **Setup:** update the Pi. Michael sets the 9 Dec event's location again once live.
 
 ### F71c · Feedback (2026-12-02): a change keeps the event's title unless they rename it, and a place is saved only when asked
-Status: [~]
+Status: [x] 2026-12-02
 Depends on: F71b
 Read first: `change_calendar_event` (`new_title`), `asked_for` and `named_as_anchor` in
 `themi_google/events.py`; `remember_place` in `standard/memory.py` and `places.save`.
@@ -21609,9 +21609,29 @@ Data/Setup: update the Pi. Place 3 ("AMAE" = "San Antonio Road", Michael's): Mic
 event back to "Psychiatric intake appointment". Mark #311 reviewed once live with F71b.
 
 Notes:
+- `change_calendar_event`: a new title that is another of their events' title (`name_key`,
+  in `calendar_entries` or Themi's own `themi_events`, not the event's own copies) fails
+  unless the request says rename / retitle / title / call it / name it ("... is another
+  event's title, so the title stays ... use location_from. Nothing changed."). The whole call
+  changes nothing. The description says a title only when they ask to rename it.
+- `remember_place`: declined unless the request asks (`ASKED_TO_SAVE` in `memory.py`:
+  remember, save, store, keep, note, "when I say", "call it", "address is", means, "take me
+  to", "is at"...). A bare answer to a question of Themi's ("123 Main St") would be declined
+  too; Themi doesn't ask for a place's address that way today. An address that is just a
+  street (`street_only`: no digit, and the part before the first comma ends in Road, St,
+  Ave...) fails with "... is a street, not a place".
+- Deviation: `aliases` keeps its text schema. Instead `_as_typed` (`core/tools.py`) joins a
+  list of strings sent for a text field with ", ", for every tool, so the call in reply 676
+  goes through on the first try. That keeps the schemas plain for Gemini.
+- `tests/golden/tools.json` changes for `change_calendar_event` and `remember_place`
+  (regenerated after F71e).
+- Tests: `tests/scenarios/test_title_and_place_asked.py` (7).
+- **Setup:** update the Pi. Michael corrects or forgets place 3 (F71e's "remember the
+  location of the Dec 1 appointment as AMAE" does it) and renames the 9 Dec event back to
+  "Psychiatric intake appointment". Mark #311 reviewed once live.
 
 ### F71d · Idea (2026-12-02): a task's title on the wall is at most two lines, with its due line under it
-Status: [ ]
+Status: [~]
 Depends on: F70e, F71a
 Read first: `_columns.html` (the home screen's columns) and `item` in `wall/_sheet.html` (a
 person's page, Together); the `.wall-words`, `.wall-title` and `.wall-sub` rules in
