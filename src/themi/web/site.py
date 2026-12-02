@@ -510,6 +510,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
     async def save_settings(request: Request) -> Response:
         session, form = await kit.checked(request)
         member = session.member  # always the signed-in member; any member_id field is ignored
+        was_off = {n for n in app.store.tracking_inputs() if not member.tracks(n)}
         try:
             for model in app.services.preference_models:  # CR7a: each module's own
                 shown = model.on_form(app.services, member)
@@ -545,6 +546,14 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
         choice = str(form.get("themi_pronouns", ""))
         if choice in pronouns.CHOICES:  # F35a: anyone in the family may change it
             app.store.set_household_value(pronouns.PronounSettings.module, "themi_pronouns", choice)
+        now_on = [n for n in sorted(was_off) if form.get(f"track_{n}") == "on"]
+        if now_on:  # EM9: turned on, it says once what it reads
+            words = "; ".join(
+                (TRACKING_LABELS.get(n) or app.store.inputs[n].words).lower() for n in now_on
+            )
+            return kit.redirect(
+                "/settings", f"Saved. Now noticing: {words}. Nothing it notices is ever shown."
+            )
         return kit.redirect("/settings", "Saved.")
 
     @router.post("/settings/busy")

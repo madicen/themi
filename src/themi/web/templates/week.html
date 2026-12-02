@@ -18,9 +18,8 @@ can time its messages kindly. Only you see this page, and it's all in words on p
 {% if learned.nothing %}
 Themi is still learning: nothing much to go on yet, so this is a gentle starting guess.
 {% else %}
-Based on {{ learned.replies }} repl{{ "y" if learned.replies == 1 else "ies" }},
-{{ learned.remarks }} thing{{ "" if learned.remarks == 1 else "s" }} you mentioned about your energy,
-and how {{ learned.nudges }} of its messages landed.
+{% set parts = learned.parts %}
+Based on {{ parts[:-1]|join(", ") }}{% if parts|length > 1 %} and {% endif %}{{ parts[-1] }}.
 {% endif %}
 What it notices is up to you: <a href="/settings">My settings</a>.
 </p>

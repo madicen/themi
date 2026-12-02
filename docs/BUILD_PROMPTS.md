@@ -658,7 +658,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | EM7 | Energy model: calibration | Energy model | [x] 2026-12-02 |
 | EM8a | Energy model: receptivity | Energy model | [x] 2026-12-02 |
 | EM8b | Energy model: what works, in words | Energy model | [x] 2026-12-02 |
-| EM9 | Energy model: My week, switches and the docs | Energy model | [ ] |
+| EM9 | Energy model: My week, switches and the docs | Energy model | [x] 2026-12-02 |
 
 ## Fixed technical choices
 
@@ -30894,8 +30894,20 @@ Energy: none new; uses EM8a.
 Tests: the line's words and order; no numbers (lint); the offer once; shape hints only past the
 thresholds.
 
+Notes:
+- `LearnedFrom` gains done, journal, devices and moments; `parts` says them in words
+  (counts, never a score), and My week's line is built from them.
+- A switch turned on says once what it reads: `/tracking`'s edited list gains "Now noticing
+  ...", and the settings page's flash says it for each switch turned on in that save.
+- Each switch's one plain line comes from its declaration (EM3); the Resting note was EM2a.
+- The Build Plan's section B gains a bullet pointing to the Energy Model Plan and saying
+  what changed (written 2026-12-02 with the Docs tools; the existing lines were left as
+  they were rather than reworded).
+- CLAUDE.md already links the plan and carries the energy checklist rule (2026-12-01).
+- Tests: `tests/scenarios/test_my_week_inputs.py`.
+
 ### EM9 · Energy model: My week, switches and the docs
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: EM1 to EM8b
 Read first: the plan's "What people see"; `week.py`, `week_pages.py`, `site.py` (tracking
 labels), `commands.py` (`/tracking`).

@@ -38,6 +38,7 @@ TRACKING_WORDS = {
     "calendar": "When your Google calendar says you're busy (never what the events are)",
     "reactions": "How you react to my messages (👍 or 👎), to learn what lands",
 }
+TURNED_ON_TEXT = "Now noticing {words}. Nothing it notices is ever shown to anyone."  # EM9
 TRACKING_SHORT = {
     "text_notes": "energy notes",
     "message_timing": "reply timing",
@@ -163,6 +164,9 @@ class Commands:
             event.member, event.member.id, tracking={name: on}
         )
         text, buttons = tracking_message(member, self.services.store.inputs)
+        if on:  # EM9: turned on, it says once what it reads
+            words = TRACKING_WORDS.get(name) or self.services.store.inputs[name].words
+            text += "\n\n" + TURNED_ON_TEXT.format(words=words[:1].lower() + words[1:])
         if event.button.message_id is not None:
             await self.services.outbox.edit(member, event.button.message_id, text, buttons)
 

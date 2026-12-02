@@ -52,10 +52,37 @@ class LearnedFrom:
     replies: int
     remarks: int
     nudges: int
+    done: int = 0  # EM9: things done (tasks, routines, sessions, cooking)
+    journal: int = 0  # days the journal read
+    devices: int = 0  # chores the house's devices saw
+    moments: int = 0  # times they showed how they were doing (calibration)
 
     @property
     def nothing(self) -> bool:
-        return not (self.replies or self.remarks or self.nudges)
+        return not (
+            self.replies or self.remarks or self.nudges or self.done or self.journal
+            or self.devices
+        )  # fmt: skip
+
+    @property
+    def parts(self) -> list[str]:
+        """What it learned from, in words, for the My week page (counts, never a score)."""
+
+        def many(n: int, one: str, more: str) -> str:
+            return f"{n} {one if n == 1 else more}"
+
+        found = [
+            many(self.replies, "reply", "replies") if self.replies else "",
+            many(self.done, "thing you got done", "things you got done") if self.done else "",
+            many(self.remarks, "thing you mentioned about your energy",
+                 "things you mentioned about your energy") if self.remarks else "",
+            many(self.journal, "day from your journal", "days from your journal")
+            if self.journal else "",
+            many(self.devices, "chore the house noticed", "chores the house noticed")
+            if self.devices else "",
+            f"how {self.nudges} of its messages landed" if self.nudges else "",
+        ]  # fmt: skip
+        return [p for p in found if p]
 
 
 def _words(capacity: float) -> str:
@@ -121,7 +148,27 @@ def learned_from(model: EnergyModel, member: Member) -> LearnedFrom:
         "SELECT COUNT(*) FROM prompt_outcomes WHERE member_id = ? AND outcome IS NOT NULL",
         (member.id,),
     )
-    return LearnedFrom(int(replies or 0), int(remarks or 0), int(nudges or 0))
+
+    def signals(*sources: str) -> int:
+        marks = ", ".join("?" for _ in sources)
+        return int(
+            db.scalar(
+                f"SELECT COUNT(*) FROM energy_signals WHERE member_id = ? AND source IN ({marks})",
+                (member.id, *sources),
+            )
+            or 0
+        )
+
+    moments = db.scalar("SELECT COUNT(*) FROM energy_calibration WHERE member_id = ?", (member.id,))
+    return LearnedFrom(
+        int(replies or 0),
+        int(remarks or 0),
+        int(nudges or 0),
+        done=signals("done", "session"),
+        journal=signals("day_read"),
+        devices=signals("device_activity"),
+        moments=int(moments or 0),
+    )
 
 
 def correct(model: EnergyModel, member: Member, weekday: int, part: str, better: bool) -> None:
