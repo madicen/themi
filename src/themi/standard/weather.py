@@ -473,6 +473,7 @@ class WeatherModule(Module):
     """WX1: the forecast at home, for the morning message's weather line (MM5)."""
 
     name = NAME
+    energy_kinds = (("weather", "receptivity"),)  # EM2b
     title = "Weather"
     group = SERVICES
     summary = "A line in the morning message when the day's weather is worth knowing."

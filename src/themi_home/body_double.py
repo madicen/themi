@@ -1323,6 +1323,7 @@ class BodyDoubleModule(Module):
     """BD1a: body double sessions; block ends are scheduler jobs."""
 
     name = "body_double"
+    energy_kinds = (("body_double", "capacity"),)  # EM2b
     title = "Body double"
     group = BODY_DOUBLING
     summary = "Keeps someone company through a task, in timed blocks."

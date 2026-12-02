@@ -113,6 +113,7 @@ class GmailModule(Module):
     modules of its own that require this one."""
 
     name = "gmail"
+    energy_kinds = (("email", "receptivity"),)  # EM2b
     title = "Gmail"
     group = EMAIL
     summary = "Reads each linked Gmail account every minute, for the email features."
@@ -133,6 +134,7 @@ class EmailTriageModule(Module):
     """New mail sorted: what needs them now, what can wait, what's noise (CR18b)."""
 
     name = "email_triage"
+    energy_kinds = (("email", "receptivity"), ("other", "receptivity"))  # EM2b
     title = "Email triage"
     group = EMAIL
     summary = "Sorts new mail into what needs someone now, what can wait, and what's noise."
@@ -189,6 +191,7 @@ class ExpectedEmailsModule(Module):
     through triage."""
 
     name = "expected_emails"
+    energy_kinds = (("email", "receptivity"),)  # EM2b
     title = "Expected emails"
     group = EMAIL
     summary = "Watches for mail that should arrive, like a bill, and says when it doesn't."
@@ -213,6 +216,7 @@ class NoiseDigestModule(Module):
     finds them."""
 
     name = "noise_digest"
+    energy_kinds = (("email", "receptivity"),)  # EM2b
     title = "Noise digest"
     group = EMAIL
     summary = "Gathers emails that look like noise and offers to archive them together."
@@ -267,6 +271,7 @@ class CalendarModule(Module):
     modules of their own that require this one."""
 
     name = "calendar"
+    energy_kinds = (("calendar", "receptivity"),)  # EM2b
     title = "Google Calendar"
     group = CALENDAR
     summary = "Each person's calendars, events made from chat, and the family calendar."
@@ -336,6 +341,7 @@ class CalendarTwinsModule(Module):
     """F34e: the same event on two calendars, asked about once (CR18b)."""
 
     name = "calendar_twins"
+    energy_kinds = (("calendar_twin", "receptivity"),)  # EM2b
     title = "Duplicate events"
     group = CALENDAR
     summary = "Notices the same event on two calendars and asks about it once."
@@ -362,6 +368,7 @@ class TaskBlocksModule(Module):
     """Time held on the calendar for a task (CR18b)."""
 
     name = "task_blocks"
+    energy_kinds = (("task", "capacity"),)  # EM2b
     title = "Time for tasks"
     group = CALENDAR
     summary = "Holds time on the calendar for a task."

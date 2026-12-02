@@ -650,7 +650,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [ ] |
 | EM1 | Energy model: energy remarks in conversation mode | Energy model | [x] 2026-12-01 |
 | EM2a | Energy model: states (burnout, a break, sick) | Energy model | [x] 2026-12-01 |
-| EM2b | Energy model: the kinds table, and re-learning the baselines | Energy model | [ ] |
+| EM2b | Energy model: the kinds table, and re-learning the baselines | Energy model | [x] 2026-12-02 |
 | EM3 | Energy model: things done, credited to whoever did them | Energy model | [ ] |
 | EM4 | Energy model: an inferred day level | Energy model | [ ] |
 | EM5 | Energy model: load from the calendar, the road and work | Energy model | [ ] |
@@ -30546,8 +30546,39 @@ Tests: starts with a failing scenario: an ignored nudge during burnout leaves th
 baseline cell as it was. Unit: each cap; a break holds; sick ends after 3 days; projections
 honour states; the prompt line; Hypothesis bounds with states.
 
+Notes:
+- `themi.energy.kinds`: `KindTable` (rows capacity, capacity_half, receptivity, neither;
+  `STEPS` 1, 0.5, 0, 0), `CORE_KINDS` for what core sends (chat, approval, not_ever, rule,
+  praise: receptivity; system, server, slow_notice, usage: neither). Undeclared: receptivity.
+  A conflicting second declaration keeps the first and logs.
+- `Module.energy_kinds` (a tuple of (kind, row) pairs, like `requires`): `ModuleContext._install`
+  passes each to `services.energy.declare_kind`. 52 module classes declare theirs as (kind, row) pairs (tasks,
+  routines, habits, chores, body double, cooking: capacity; morning, summaries, reminders,
+  meals, focus, closing: half; the rest receptivity; tracking: neither). Device chores are
+  on their connector modules (laundry on ThinQ, vacuum on Roborock, feeder on Tuya,
+  litter_box on CatGenie, oven on SmartHQ), since those install them.
+- `EnergyModel.kinds` and `declare_kind`; `EnergyLabeler`/`NoEnergyReadYet` gain
+  `declare_kind`. `OutcomeTracker(store, kinds)` (the app passes `energy.kinds`) learns at
+  the row's step: `learn(..., weight)` scales the rate.
+- Re-learn: `themi.energy.relearn` (`replay`, `relearn`, `relearn_once`), migration 0201
+  `energy_relearns`. The `energy.expire_outcomes` job runs `relearn_once` first, so the first
+  run after this update re-learns (jobs.json unchanged). `themi energy relearn [--force]` runs
+  it by hand. Corrections from My week were never stored apart from the cells, so each cell
+  keeps its difference from a replay under the old rules (every kind, no states) on top of
+  the new replay. The old cells go to `energy_baseline_backup_<YYYYMMDD>`; `--force` starts
+  again from that backup and the outcomes it knew.
+- **Follow-up:** a migration to drop `energy_baseline_backup_*` after 2027-01-02 (a month).
+  My week corrections could get their own table so a later re-learn needn't infer them.
+- Changed test: `tests/unit/test_outcomes.py`'s tracker fixture gets a `KindTable` with its
+  kinds as capacity, as the baseline learned before (the tracker's kinds are wiring EM2b
+  added).
+- Tests: `tests/unit/test_energy_kinds.py` (scans `src/` for every kind passed to an
+  outbox send and checks it's declared), `tests/unit/test_energy_relearn.py`,
+  `tests/scenarios/test_energy_kinds.py` (family, work and empty templates; ignored email
+  cards leave Michael's evening as it was).
+
 ### EM2b · Energy model: the kinds table, and re-learning the baselines
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: EM2a
 Read first: the plan's "Which outcomes teach which read" and "Rule for every new data stream";
 `outcomes.py`; every outbox `kind=` in the code.

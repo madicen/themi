@@ -99,6 +99,7 @@ class CozylaChoresModule(Module):
     """The Cozyla wall's chore chart and routines, and Themi's routines shown there."""
 
     name = "cozyla_chores"
+    energy_kinds = (("routine", "capacity"),)  # EM2b
     title = "Cozyla chores and routines"
     group = HOME
     summary = "Keeps the Cozyla wall's chore chart and routines in step with Themi's."

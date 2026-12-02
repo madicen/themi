@@ -1797,6 +1797,14 @@ class WallModule(Module):
     """WL1: the wall page for the Cozyla frame, and the frame's own sign-in."""
 
     name = NAME
+    energy_kinds = (  # EM2b
+        ("chores", "capacity"),
+        ("todos", "receptivity"),
+        ("wall", "receptivity"),
+        ("kitchen", "receptivity"),
+        ("leave", "receptivity"),
+        ("parcel", "receptivity"),
+    )
     title = "Wall"
     group = YOUR_DAY
     summary = (

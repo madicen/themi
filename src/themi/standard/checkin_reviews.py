@@ -275,6 +275,7 @@ class CheckinReviewsModule(Module):
     """Now and then, asking whether a check-in is helping."""
 
     name = "checkin_reviews"
+    energy_kinds = (("review", "receptivity"),)  # EM2b
     title = "Check-in reviews"
     group = YOUR_DAY
     summary = "Asks now and then whether a regular check-in is still helping."

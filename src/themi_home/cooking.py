@@ -1529,6 +1529,11 @@ class CookingModule(Module):
     """RC3a: cooking a recipe, prep first, then one step at a time."""
 
     name = "cooking"
+    energy_kinds = (  # EM2b
+        ("cooking", "capacity"),
+        ("cooking_note", "receptivity"),
+        ("recipes", "receptivity"),
+    )
     title = "Cooking along"
     group = COOKING
     summary = "Walks through a recipe: the prep first, then one step at a time."

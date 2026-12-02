@@ -9,6 +9,7 @@ from themi import clock
 from themi.channels.events import ButtonPress, InboundEvent, Reaction
 from themi.channels.outbox import Outbox, Priority
 from themi.channels.pda import PdaShield
+from themi.energy.kinds import KindTable
 from themi.energy.model import EnergyModel, hour_of_week, prior
 from themi.energy.outcomes import LEARNING_FLOOR, TARGETS, OutcomeTracker
 
@@ -22,7 +23,12 @@ def at(day: int, hour: int, minute: int = 0) -> datetime:
 
 @pytest.fixture
 def tracker(family: SeededFamily) -> OutcomeTracker:
-    return OutcomeTracker(family.store)
+    # EM2b: modules declare what their kinds teach; these tests learn from every one, as the
+    # baseline did before the kinds table.
+    kinds = KindTable()
+    for kind in ("laundry", "meal", "approval", "task"):
+        kinds.rows[kind] = "capacity"
+    return OutcomeTracker(family.store, kinds)
 
 
 @pytest.fixture

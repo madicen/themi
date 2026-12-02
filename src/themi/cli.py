@@ -81,6 +81,12 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FOLDER",
         help="write the listed reports' screenshots to this folder (decrypted)",
     )
+    energy = commands.add_parser("energy", help="the energy model (EM2b)")
+    energy_commands = energy.add_subparsers(dest="energy_command", required=True)
+    relearn = energy_commands.add_parser(
+        "relearn", help="re-learn the hour-of-week baselines through the kinds table"
+    )
+    relearn.add_argument("--force", action="store_true", help="run again, though it has run")
     backup = commands.add_parser(
         "backup", help="take an encrypted backup now (or --list the ones in storage)"
     )
@@ -485,6 +491,24 @@ def _bot_username() -> str | None:
         return None
 
 
+def _energy_relearn(force: bool) -> int:
+    """`themi energy relearn`: EM2b's one-off replay (the energy job also runs it once)."""
+    from themi.config import available_modules
+    from themi.energy.kinds import KindTable
+    from themi.energy.relearn import relearn
+
+    kinds = KindTable()
+    for module in available_modules().values():
+        for kind, row in module.energy_kinds:
+            kinds.declare(kind, row)
+    replayed = relearn(_store().db, kinds, force=force)
+    if replayed is None:
+        print("Already re-learned; --force runs it again.")
+    else:
+        print(f"Re-learned the baselines from {replayed} outcomes.")
+    return 0
+
+
 def _feedback(
     include_reviewed: bool,
     done: list[int] | None,
@@ -747,6 +771,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _picture(args.kind, args.member, args.day, args.out, args.who, args.with_chores)
         elif args.command == "feedback":
             return _feedback(args.all, args.done, args.wrong_tool, args.not_wrong, args.pictures)
+        elif args.command == "energy":
+            return _energy_relearn(args.force)
         elif args.command == "backup":
             _backup(args.list)
         elif args.command == "restore":

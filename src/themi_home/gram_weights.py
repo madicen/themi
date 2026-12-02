@@ -1828,6 +1828,7 @@ class GramWeightsModule(Module):
     """GW1: recipes' amounts in grams, from the family's weights guide."""
 
     name = "gram_weights"
+    energy_kinds = (("gram_weight", "receptivity"),)  # EM2b
     title = "Grams for recipes"
     group = COOKING
     summary = "Shows recipes' amounts in grams, from your weights guide."

@@ -674,6 +674,7 @@ class RecipeGroceriesModule(Module):
     """RC2a: a recipe's ingredients onto the grocery list."""
 
     name = "recipe_groceries"
+    energy_kinds = (("recipes", "receptivity"),)  # EM2b
     title = "Recipe groceries"
     group = COOKING
     summary = "Puts a recipe's ingredients on the grocery list."

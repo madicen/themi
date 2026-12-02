@@ -72,6 +72,11 @@ class EnergyLabeler(Protocol):
         """EM2a: a module starts or ends a state (burnout, break, sick, away)."""
         ...
 
+    def declare_kind(self, kind: str, row: str) -> None:
+        """EM2b: what a module's outbox kind teaches (capacity, capacity_half, receptivity,
+        neither)."""
+        ...
+
 
 class NoEnergyReadYet:
     """For tests and tools that run without the energy model."""
@@ -97,6 +102,9 @@ class NoEnergyReadYet:
         until: datetime | None = None,
         reason: str = "",
     ) -> None:
+        return None
+
+    def declare_kind(self, kind: str, row: str) -> None:
         return None
 
 

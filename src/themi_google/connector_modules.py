@@ -31,6 +31,7 @@ class EmailAuditModule(Module):
     """E2: the email audit, over Gmail."""
 
     name = "email_audit"
+    energy_kinds = (("email_audit", "receptivity"), ("task", "capacity"))  # EM2b
     title = "Email audit"
     group = EMAIL
     summary = "Goes through an inbox with someone, sender by sender, to decide what matters."
@@ -45,6 +46,7 @@ class GoogleTasksModule(Module):
     """GT1: a Google Tasks list as an inbox, and Themi's tasks kept in step with it."""
 
     name = "google_tasks"
+    energy_kinds = (("google_task", "capacity"),)  # EM2b
     title = "Google Tasks"
     group = CALENDAR
     summary = "Tasks added to Google Tasks, like by voice on a speaker, come into Themi."
@@ -103,6 +105,11 @@ class TravelModule(Module):
     """K4: travel times, and "time to get ready"."""
 
     name = "travel"
+    energy_kinds = (  # EM2b
+        ("travel", "receptivity"),
+        ("travel_map", "receptivity"),
+        ("parking_question", "receptivity"),
+    )
     title = "Travel times"
     group = CALENDAR
     summary = "Works out travel time to events and says when it's time to get ready."

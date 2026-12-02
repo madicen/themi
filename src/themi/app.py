@@ -49,6 +49,7 @@ from themi.core.tools import SETTINGS, ToolRegistry
 from themi.core.which_task import TaskNamer
 from themi.energy import EnergyModel
 from themi.energy.outcomes import OutcomeTracker
+from themi.energy.relearn import relearn_once
 from themi.energy.windows import EnergyReceptivity
 from themi.modules import Module, ModuleContext, PeriodicTask, StartReport, as_job
 from themi.modules.portal import Portal
@@ -378,7 +379,7 @@ def build_app(
         channel.add("telegram", make_channel(store))
     energy = EnergyModel(store)
     outbox = Outbox(store, channel, PdaShield(AIRewriter(router)), EnergyReceptivity(energy))
-    outcomes = OutcomeTracker(store)
+    outcomes = OutcomeTracker(store, energy.kinds)  # EM2b: modules declare their kinds
     outbox.sent_listeners.append(outcomes.on_sent)
     tools = ToolRegistry(list(STARTER_TOOLS))
     tools.add_group(SETTINGS)  # CR8b: the core's own; modules add theirs
@@ -421,7 +422,12 @@ def build_app(
     ctx.periodic("approvals.resurface", timedelta(minutes=5), approvals.resurface)
     ctx.periodic("approvals.expire", timedelta(hours=1), approvals.expire)
     ctx.periodic("rules.expire_drafts", timedelta(hours=1), rulebook.expire_drafts)
-    ctx.periodic("energy.expire_outcomes", timedelta(minutes=15), as_job(outcomes.expire))
+
+    def energy_upkeep() -> int:
+        relearn_once(db, energy.kinds)  # EM2b: the first run after the update re-learns
+        return outcomes.expire()
+
+    ctx.periodic("energy.expire_outcomes", timedelta(minutes=15), as_job(energy_upkeep))
     ctx.periodic("usage.prune", timedelta(hours=6), as_job(services.usage.prune))  # UC1
 
     # ----- the modules ----------------------------------------------------------------

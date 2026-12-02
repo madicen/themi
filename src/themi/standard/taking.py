@@ -131,6 +131,7 @@ class TakingModule(Module):
     """Taking a task on, from the other person or the chart."""
 
     name = "taking"
+    energy_kinds = (("take_task", "receptivity"), ("task_taken", "receptivity"))  # EM2b
     title = "Taking tasks on"
     group = TASKS
     summary = "Lets someone take a task on from another person or the chart."

@@ -67,6 +67,7 @@ class BreaksModule(Module):
     """B1: a rest mode that ends with a question."""
 
     name = "breaks"
+    energy_kinds = (("break", "receptivity"),)  # EM2b
     title = "Breaks"
     group = YOUR_DAY
     summary = "A rest mode: Themi goes quiet for a while, then checks in gently."

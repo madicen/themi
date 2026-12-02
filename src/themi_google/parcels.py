@@ -61,6 +61,7 @@ class ParcelsModule(Module):
     their keys) the carriers themselves."""
 
     name = NAME
+    energy_kinds = (("parcels", "receptivity"),)  # EM2b
     title = "Parcels"
     group = EMAIL
     summary = (

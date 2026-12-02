@@ -245,6 +245,7 @@ class CommandsModule(Module):
     """Themi's own commands (/help, /pause and the rest)."""
 
     name = "commands"
+    energy_kinds = (("tracking", "neither"),)  # EM2b
     title = "Chat commands"
     group = BEHIND_THE_SCENES
     summary = "Themi's own commands, like /help and /pause."

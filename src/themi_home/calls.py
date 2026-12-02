@@ -293,6 +293,7 @@ class CallsModule(Module):
     """Calls to vendors, prepared for a person to make."""
 
     name = "calls"
+    energy_kinds = (("task", "capacity"),)  # EM2b
     title = "Calls"
     group = TASKS
     summary = "Prepares calls to companies and vendors, for a person to make."

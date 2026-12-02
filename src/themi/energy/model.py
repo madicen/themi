@@ -29,6 +29,7 @@ from typing import Any
 
 from themi import clock
 from themi.accounts import AccountStore, Member
+from themi.energy.kinds import KindTable
 from themi.localtime import to_local, to_utc_iso
 
 SIGNAL_POINTS = 8.0
@@ -204,6 +205,7 @@ class EnergyModel:
     def __init__(self, store: AccountStore) -> None:
         self.store = store
         self.db = store.db
+        self.kinds = KindTable()  # EM2b: which outcomes teach which read
         # Busy calendar events (S2): (member, start, end) -> [(starts, ends)]. None without
         # Google, or before the calendar job has run.
         self.calendar_blocks: (
@@ -312,6 +314,10 @@ class EnergyModel:
             self.timezone,
         )
         return max(0.0, total - self.load(member, now, self.blocks_around(member, now)))
+
+    def declare_kind(self, kind: str, row: str) -> None:
+        """EM2b: a module's outbox kind and what its outcomes teach (`themi.energy.kinds`)."""
+        self.kinds.declare(kind, row)
 
     # ----- states (EM2a) --------------------------------------------------------
 

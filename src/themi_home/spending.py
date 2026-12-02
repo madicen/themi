@@ -422,6 +422,7 @@ class SpendingModule(Module):
     """X1: takeout, eating out and business expenses."""
 
     name = "spending"
+    energy_kinds = (("takeout", "receptivity"), ("business", "receptivity"))  # EM2b
     title = "Spending"
     group = MONEY
     summary = "Keeps track of takeout, eating out and business expenses."

@@ -19,6 +19,7 @@ from typing import Any, Literal
 from themi import clock
 from themi.accounts import AccountStore, Member
 from themi.channels.events import InboundEvent
+from themi.energy.kinds import KindTable
 from themi.energy.model import hour_of_week, in_state, prior
 from themi.localtime import to_utc_iso
 
@@ -44,9 +45,10 @@ SNOOZE_REACTIONS = frozenset({"💤", "⏰"})
 
 
 class OutcomeTracker:
-    def __init__(self, store: AccountStore) -> None:
+    def __init__(self, store: AccountStore, kinds: KindTable | None = None) -> None:
         self.store = store
         self.db = store.db
+        self.kinds = kinds if kinds is not None else KindTable()  # EM2b
 
     @property
     def timezone(self) -> str:
@@ -120,16 +122,19 @@ class OutcomeTracker:
         )
         if in_state(self.db, row["member_id"], datetime.fromisoformat(row["sent_at"])):
             return  # EM2a: a state is a stretch of days, not a time of day
-        self.learn(row["member_id"], row["hour_of_week"], outcome)
+        weight = self.kinds.step(row["kind"])  # EM2b: only kinds that test energy teach it
+        if weight > 0:
+            self.learn(row["member_id"], row["hour_of_week"], outcome, weight)
 
-    def learn(self, member_id: int, hour: int, outcome: Outcome) -> float:
-        """Move that hour's baseline toward the outcome's target. Returns the new mean."""
+    def learn(self, member_id: int, hour: int, outcome: Outcome, weight: float = 1.0) -> float:
+        """Move that hour's baseline toward the outcome's target, by `weight` of a full step
+        (EM2b: half for kinds that only partly test energy). Returns the new mean."""
         cell = self.db.one(
             "SELECT mean, n FROM energy_baseline WHERE member_id = ? AND hour_of_week = ?",
             (member_id, hour),
         )
         mean, n = (cell["mean"], cell["n"]) if cell else (prior(hour), 0)
-        rate = max(LEARNING_FLOOR, 1 / (n + 1))
+        rate = max(LEARNING_FLOOR, 1 / (n + 1)) * weight
         new_mean = mean + rate * (TARGETS[outcome] - mean)
         self.db.execute(
             "INSERT INTO energy_baseline (member_id, hour_of_week, mean, n, updated_at) "

@@ -317,6 +317,7 @@ class TakeoutModule(Module):
     """35a: a takeout order staged when everyone is running on empty at dinner time."""
 
     name = "takeout"
+    energy_kinds = (("takeout", "receptivity"),)  # EM2b
     title = "Takeout rescue"
     group = MONEY
     summary = (

@@ -152,6 +152,9 @@ class Module:
     migrations: ClassVar[str | Path | None] = None
     tool_groups: ClassVar[tuple[ToolGroup, ...]] = ()  # CR8b: the groups its tools are in
     website: ClassVar[str] = ""  # CR11: what's left to do on the website once it's set up
+    # EM2b: the outbox kinds it sends, and what their outcomes teach the energy model:
+    # "capacity", "capacity_half", "receptivity" or "neither" (`themi.energy.kinds`).
+    energy_kinds: ClassVar[tuple[tuple[str, str], ...]] = ()
 
     @classmethod
     def build(cls, setup: ModuleSetup) -> Module | None:

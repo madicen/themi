@@ -512,6 +512,7 @@ class BusinessHoursModule(Module):
     """F34k: errands that need a place to be open."""
 
     name = "business_hours"
+    energy_kinds = (("task", "capacity"), ("closing", "capacity_half"))  # EM2b
     title = "Opening hours"
     group = TASKS
     summary = "Plans errands for when the place they need is open."

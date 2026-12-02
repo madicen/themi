@@ -2967,6 +2967,7 @@ class TasksModule(Module):
     """The task board: tasks, chores, schedules and check-ins."""
 
     name = "tasks"
+    energy_kinds = (("task", "capacity"), ("task_summary", "capacity_half"))  # EM2b
     title = "Tasks and chores"
     group = TASKS
     summary = "The task board: tasks, chores, schedules and check-ins."

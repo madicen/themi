@@ -804,6 +804,7 @@ class RoutinesModule(Module):
     """Routines: morning, evening and the rest."""
 
     name = "routines"
+    energy_kinds = (("routine", "capacity"),)  # EM2b
     title = "Routines"
     group = TASKS
     summary = "Morning, evening and other routines, one step at a time."

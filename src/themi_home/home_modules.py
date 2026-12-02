@@ -242,6 +242,7 @@ class ThinqModule(Module):
     """30: the washer and dryer, through LG ThinQ, and laundry that's waiting."""
 
     name = "thinq"
+    energy_kinds = (("laundry", "capacity"),)  # EM2b
     title = "Washer and dryer (LG ThinQ)"
     group = HOME
     summary = "Says when the laundry is done and nudges someone to move it."
@@ -290,6 +291,7 @@ class RoborockModule(Module):
     """V1: the robot vacuum, through Roborock."""
 
     name = "roborock"
+    energy_kinds = (("vacuum", "capacity"),)  # EM2b
     title = "Robot vacuum (Roborock)"
     group = HOME
     summary = "Says when the robot vacuum is stuck or needs emptying."
@@ -330,6 +332,7 @@ class TuyaModule(Module):
     """32: the pet feeders, through Tuya's cloud."""
 
     name = "tuya"
+    energy_kinds = (("feeder", "capacity"),)  # EM2b
     title = "Pet feeders (SmartLife)"
     group = HOME
     summary = "Says when a pet feeder runs low on food or gets stuck."
@@ -366,6 +369,7 @@ class CatGenieModule(Module):
     """CG1a: the litter box, through CatGenie's cloud."""
 
     name = "catgenie"
+    energy_kinds = (("litter_box", "capacity"),)  # EM2b
     title = "CatGenie litter box"
     group = HOME
     summary = "Says when the litter box has an error or its sani-solution runs low."
@@ -402,6 +406,7 @@ class SmartHQModule(Module):
     """OV2: the family's GE range (two ovens), through SmartHQ."""
 
     name = "smarthq"
+    energy_kinds = (("oven", "receptivity"),)  # EM2b
     title = "Oven (SmartHQ)"
     group = HOME
     also_in = (COOKING,)

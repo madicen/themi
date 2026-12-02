@@ -403,6 +403,7 @@ class RemindersModule(Module):
     """Reminders: a day's end and overdue tasks."""
 
     name = "reminders"
+    energy_kinds = (("reminder", "capacity_half"), ("task_summary", "capacity_half"))  # EM2b
     title = "Reminders"
     group = TASKS
     summary = "Reminders at the end of the day and for overdue tasks."

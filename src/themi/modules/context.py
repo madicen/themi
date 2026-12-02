@@ -116,6 +116,8 @@ class ModuleContext:
         if module.household is not None:  # CR7c: for the family's pages
             self.services.household_models.append(module.household)
         self._web_folder(module)
+        for kind, row in module.energy_kinds:  # EM2b: what its outcomes teach
+            self.services.energy.declare_kind(kind, row)
         self.services.tools.installing = module.name  # CR9: whose tools these are
         module.install(self)
 

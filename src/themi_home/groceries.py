@@ -249,6 +249,7 @@ class GroceriesModule(Module):
     """The grocery list."""
 
     name = "groceries"
+    energy_kinds = (("food", "receptivity"),)  # EM2b
     title = "Grocery list"
     group = GROCERIES
     summary = "The family's grocery list, kept from chat and shown on the website."

@@ -456,6 +456,7 @@ class FocusModule(Module):
     """O1a: a few things for now when it's too much."""
 
     name = "focus"
+    energy_kinds = (("focus", "capacity_half"),)  # EM2b
     title = "Focus"
     group = YOUR_DAY
     summary = "A few things to do now, when everything feels like too much."
