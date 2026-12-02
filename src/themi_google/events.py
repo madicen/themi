@@ -60,7 +60,7 @@ from themi.core.wording import (  # CR10b1: the matching helpers live there
 from themi.localtime import to_utc_iso
 from themi.standard.places import Places, day_label, span_words
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
-from themi_google.connectors.gcal.busy import TASK_BLOCK
+from themi_google.connectors.gcal.busy import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK
 from themi_google.connectors.google import CALENDAR_SCOPE
 from themi_google.route_stops import is_generic
 
@@ -1123,6 +1123,81 @@ def _located(ctx: ToolContext, location: str) -> str:
     return travel.address_for(ctx.member, location) or location
 
 
+async def event_like(ctx: ToolContext, words: str, on: str) -> Entry:
+    """F71b (bug #311): another of their events, by its title's words and day, past days too
+    ("the same place as my intake on Tuesday"), read from what the calendar read keeps or,
+    further back, from Google (`entries_between`). Fails with what's on that day when nothing
+    or more than one matches, so the model can pick or ask; never a guess."""
+    busy = ctx.services.maybe(keys.calendars)
+    events = _events(ctx)
+    if busy is None:
+        raise ToolFailed("Themi can't read their calendar. Ask them for the address.")
+    tz = events._tz()
+    try:
+        day = date.fromisoformat(on.strip()) if on.strip() else None
+    except ValueError:
+        raise ToolFailed(f"'{on}' isn't a date: give YYYY-MM-DD, or ''. Nothing changed.") from None
+    if day is not None:
+        start = _at(day, time(0), tz)
+        rows = await busy.entries_between(ctx.member, start, start + timedelta(days=1))
+        where = f"on {day:%a %d %b}"
+    else:
+        today = _at(events._today(), time(0), tz)
+        rows = busy.entries(ctx.member, today - LOOK_BACK, today + LOOK_AHEAD)
+        where = "in the last week or the next two"
+    seen: dict[tuple[str, datetime], Entry] = {}
+    for row in rows:  # one event read through two accounts, or on two calendars
+        seen.setdefault((name_key(row.title), row.starts_at), row)
+    distinct = list(seen.values())
+    matches = [e for e in distinct if title_matches(words, e.title)]
+
+    def listed(entries: list[Entry]) -> str:
+        return "; ".join(
+            f"{e.title} ({when_words(When(e.starts_at, e.ends_at, e.all_day), tz)}, "
+            f"{e.location or 'no location'})"
+            for e in entries[:5]
+        )
+
+    if len(matches) == 1:
+        found = matches[0]
+        if not found.location.strip():
+            at = when_words(When(found.starts_at, found.ends_at, found.all_day), tz)
+            raise ToolFailed(
+                f"{found.title} ({at}) has no location on the calendar. Ask them for the "
+                "address. Nothing changed."
+            )
+        return found
+    if matches:
+        raise ToolFailed(
+            f'More than one event {where} matches "{words}": {listed(matches)}. Ask which. '
+            "Nothing changed."
+        )
+    if not distinct:
+        raise ToolFailed(
+            f"Themi sees nothing on their calendar {where}. Ask them for the address; don't "
+            "guess one. Nothing changed."
+        )
+    raise ToolFailed(
+        f'Nothing called "{words}" {where}. That has: {listed(distinct)}. Pick the one they '
+        "meant, or ask. Nothing changed."
+    )
+
+
+async def _location_from(ctx: ToolContext, args: dict[str, Any], said: str) -> str:
+    """F71b: the location they gave, or the one of the event they named with
+    `location_from`, as written there."""
+    words = " ".join(str(args.get("location_from") or "").split())
+    if not words:
+        return said
+    if said:
+        raise ToolFailed(
+            "Give location or location_from, not both: location_from when it's the place of "
+            "another event. Nothing changed."
+        )
+    found = await event_like(ctx, words, str(args.get("location_from_on") or ""))
+    return " ".join(found.location.split())[:200]
+
+
 def _keep_to_hours(ctx: ToolContext, said: str, location: str, when: When, tz: ZoneInfo) -> None:
     """F58e (bug #251): an event at a saved place with hours keeps to that day's ("I want to
     visit Erin at Stanford tomorrow" on a Sunday took the weekend's 12-8:30 for Monday).
@@ -1178,7 +1253,8 @@ def _not_for_tasks(ctx: ToolContext) -> None:
     "Put an event on someone's calendar: their own ('mine') or the family calendar on the "
     "wall ('family'). date: YYYY-MM-DD from the local date in the context; start and end: "
     "HH:MM, 24-hour (end empty for an hour; both empty for all day; a meal with no time "
-    "gets its usual one). location: as they said it, or ''. Asked for in their own words, "
+    "gets its usual one). location: as they said it, or '' (the place of another event is "
+    "location_from, never guessed from the context). Asked for in their own words, "
     "it's made at once; otherwise they get a card. A correction to a card still waiting "
     "replaces it; to change an event already made, use change_calendar_event. From a "
     "picture (a flyer, a ticket): unread names what it needs that the picture doesn't show "
@@ -1216,6 +1292,17 @@ def _not_for_tasks(ctx: ToolContext) -> None:
             "default": "",
             "description": "A stop on the way to this event ('gas'), or ''.",
         },
+        "location_from": {  # F71b
+            "type": "string",
+            "default": "",
+            "description": "For 'the same place as <another event>': words from that "
+            "event's title, and location ''. Never a place guessed from the context. '' if not.",
+        },
+        "location_from_on": {  # F71b
+            "type": "string",
+            "default": "",
+            "description": "That event's date, YYYY-MM-DD (past days too), or ''.",
+        },
         "arrive_by": {  # F55a
             "type": "string",
             "default": "",
@@ -1243,7 +1330,10 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     if meal and not start.strip():
         start, end = MEALS[meal.group(1)], ""
     said_location = " ".join(str(args["location"]).split())[:200]
-    location = _located(ctx, said_location)
+    if str(args.get("location_from") or "").strip():  # F71b: as written on that event
+        said_location = location = await _location_from(ctx, args, said_location)
+    else:
+        location = _located(ctx, said_location)
     before = " ".join(str(args.get("before") or "").split())
     if before and is_generic(f"{said_location} {title}"):  # RS5: "gas before the dentist"
         raise ToolFailed(
@@ -1331,10 +1421,12 @@ CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
     "could be more than one, else ''. calendar: 'mine' or 'family' to pick one copy, '' for "
     "whichever has it (the same event on both changes on both). date, start, end as for "
     "add_calendar_event, all three '' to keep its time; location, title: the new one, or '' "
-    "to keep it (a calendar's name is never a location). notes: text for its description, "
-    "or ''; notes_mode 'add' (after what's there) or 'replace'. Wanting to arrive early "
-    "isn't a new time: that's drive_time arrive_by, and the event stays. Events Themi made "
-    "change at once; others need their yes.",
+    "to keep it (a calendar's name is never a location; the place of another event, 'the "
+    "same place as Tuesday's appointment', is location_from, never guessed from the "
+    "context). notes: text for its description, or ''; notes_mode 'add' (after what's "
+    "there) or 'replace'. Wanting to arrive early isn't a new time: that's drive_time "
+    "arrive_by, and the event stays. Events Themi made change at once; others need their "
+    "yes.",
     {
         "event": {"type": "string"},
         "on": {"type": "string"},
@@ -1346,6 +1438,17 @@ CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
         "title": {"type": "string"},
         "notes": {"type": "string"},
         "notes_mode": {"type": "string", "enum": ["", "add", "replace"]},
+        "location_from": {  # F71b
+            "type": "string",
+            "default": "",
+            "description": "For 'the same place as <another event>': words from that "
+            "event's title, and location ''. Never a place guessed from the context. '' if not.",
+        },
+        "location_from_on": {  # F71b
+            "type": "string",
+            "default": "",
+            "description": "That event's date, YYYY-MM-DD (past days too), or ''.",
+        },
     },
 )
 async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
@@ -1361,7 +1464,11 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
     tz = events._tz()
     when = _new_when(found.when, args, events._today(), tz)
     title = " ".join(str(args.get("title") or "").split())[:MAX_TITLE]
-    location = _located(ctx, " ".join(str(args.get("location") or "").split())[:200])
+    said = " ".join(str(args.get("location") or "").split())[:200]
+    if str(args.get("location_from") or "").strip():  # F71b: as written on that event
+        location = await _location_from(ctx, args, said)
+    else:
+        location = _located(ctx, said)
     notes = str(args.get("notes") or "").strip()[:MAX_NOTES]
     changes: list[str] = []
     if when != found.when:

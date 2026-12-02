@@ -55,7 +55,9 @@ async def layout(tab: Tab, items: str) -> dict[str, float]:
 
 
 async def to_the_end(tab: Tab) -> None:
-    await tab.value(f"var p = document.querySelector({json.dumps(PAGE)}); p.scrollTop = p.scrollHeight; true")
+    await tab.value(
+        f"var p = document.querySelector({json.dumps(PAGE)}); p.scrollTop = p.scrollHeight; true"
+    )
     await asyncio.sleep(0.1)
 
 
@@ -131,9 +133,10 @@ async def test_a_held_task_on_a_scrolled_page_still_shows_delete(wall: Scenario)
                        button="left", buttons=1, clickCount=1)  # fmt: skip
         await asyncio.sleep(0.6)  # held
         delete = json.loads(await tab.value(
-            "JSON.stringify(document.querySelector('#wall-view .drag-delete').getBoundingClientRect())"
+            "JSON.stringify(document.querySelector('#wall-view .drag-delete')"
+            ".getBoundingClientRect())"
         ))  # fmt: skip
         assert delete["height"] > 0
-        assert 0 <= delete["top"] and delete["bottom"] <= 1920
+        assert delete["top"] >= 0 and delete["bottom"] <= 1920
         await tab.call("Input.dispatchMouseEvent", type="mouseReleased", x=x, y=y,
                        button="left", buttons=0, clickCount=1)  # fmt: skip

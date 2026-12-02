@@ -422,7 +422,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [x] 2026-12-01 |
 | F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [x] 2026-12-01 |
 | F71a | Feedback: a whole page over the wall scrolls its last item clear of the foot bar | Feedback | [x] 2026-12-02 |
-| F71b | Feedback: "the same place as" another event copies its address | Feedback | [ ] |
+| F71b | Feedback: "the same place as" another event copies its address | Feedback | [x] 2026-12-02 |
 | F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [ ] |
 | F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [ ] |
 | F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [ ] |
@@ -21498,7 +21498,7 @@ Notes:
 - **Setup:** update the Pi, reload the wall. Mark #310 reviewed once live.
 
 ### F71b · Feedback (2026-12-02): "the same place as my intake on Tuesday" copies that event's address
-Status: [~]
+Status: [x] 2026-12-02
 Depends on: F29a, F29e, F34d
 Read first: `change_calendar_event` and `add_calendar_event`, `Events.find`, `_located` in
 `themi_google/events.py`; how far back the calendar sync keeps `calendar_entries` (the
@@ -21550,9 +21550,26 @@ Data/Setup: update the Pi. The 9 Dec event: Michael sets its location again once
 asks Themi to). Mark #311 reviewed once live with F71c.
 
 Notes:
+- Deviation from Build: the lookup isn't `Events.find` but `event_like` in `events.py`, on
+  `CalendarBusy` (`keys.calendars`): `entries_between` for a date, which reads Google itself
+  for a day further back than the calendar read keeps (`LOOK_BACK` is 7 days, under the 14 the
+  prompt set), and `entries` over the kept weeks without one. So there's no "can't see that
+  day" case beyond Google failing, which reads as an empty day ("Themi sees nothing on their
+  calendar on ... Ask them for the address").
+- `add_calendar_event` and `change_calendar_event` take `location_from` and
+  `location_from_on` (both default ''). The location is used as written on that event, not
+  through `_located`. Both `location` and `location_from` given: declined, nothing changed.
+- Not found lists the day's events (up to five, with their locations or "no location");
+  more than one match lists them; a match without a location changes nothing. One event read
+  through two accounts counts once.
+- Calendar group example: "Put it at the same place as last Tuesday's appointment".
+- `tests/golden/tools.json` changes for the two tools (regenerated after F71e).
+- Tests: `tests/scenarios/test_location_from.py` (8), one reading a day 12 days back from
+  the fake Google.
+- **Setup:** update the Pi. Michael sets the 9 Dec event's location again once live.
 
 ### F71c · Feedback (2026-12-02): a change keeps the event's title unless they rename it, and a place is saved only when asked
-Status: [ ]
+Status: [~]
 Depends on: F71b
 Read first: `change_calendar_event` (`new_title`), `asked_for` and `named_as_anchor` in
 `themi_google/events.py`; `remember_place` in `standard/memory.py` and `places.save`.
