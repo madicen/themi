@@ -687,7 +687,7 @@
     var page = li.closest("[data-moves]");
     held = { li: li, gap: gap, list: li.parentNode, page: page, from: li.parentNode,
              home: !!(page && page.hasAttribute("data-home")),
-             offset: y - rect.top, before: li.nextElementSibling };
+             offset: y - rect.top, offsetX: x - rect.left, before: li.nextElementSibling };
     li.classList.add("held");
     li.style.left = rect.left + "px";
     li.style.top = rect.top + "px";
@@ -703,6 +703,7 @@
     return chip;
   }
   function moveTo(x, y) {
+    held.li.style.left = (x - held.offsetX) + "px";  // follows the finger both ways
     held.li.style.top = (y - held.offset) + "px";
     if (over(x, y)) {
       if (held.home) held.page.querySelectorAll(".wall-col.drop-over").forEach(function (c) { c.classList.remove("drop-over"); });

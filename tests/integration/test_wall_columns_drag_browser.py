@@ -91,6 +91,24 @@ async def test_dragged_into_another_column(wall: Scenario) -> None:
         ]
 
 
+async def test_the_held_task_follows_the_finger_sideways(wall: Scenario) -> None:
+    """A held task moves under the finger both ways, not only up and down (it was pinned to
+    its own column's left edge while the drop still went where the finger was)."""
+    vet = await task(wall, "Erin", "Vet")
+    roof = await task(wall, "Husband", "Roof")
+    clock.unfreeze()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await home(wall, tab)
+        x, y = await centre(tab, f'#wall-columns [data-task="{vet.id}"]')
+        tx, ty = await centre(tab, f'#wall-columns [data-task="{roof.id}"]')
+        await hold(tab, x, y)
+        await glide(tab, x, y, tx, ty - 20)
+        held = await centre(tab, f'#wall-columns [data-task="{vet.id}"].held')
+        assert held[0] == pytest.approx(tx, abs=2)
+        assert held[1] == pytest.approx(ty - 20, abs=2)
+        await mouse(tab, "mouseReleased", tx, ty - 20)
+
+
 async def test_a_chore_held_over_a_column_with_none_finds_its_place(wall: Scenario) -> None:
     """Husband has no chores today: his Chores shows while Erin's chore is over his column."""
     chore = await task(wall, "Erin", "Clean the bird cage", chore=True, due=wall.today())
