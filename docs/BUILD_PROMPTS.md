@@ -424,7 +424,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F71a | Feedback: a whole page over the wall scrolls its last item clear of the foot bar | Feedback | [x] 2026-12-02 |
 | F71b | Feedback: "the same place as" another event copies its address | Feedback | [x] 2026-12-02 |
 | F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [x] 2026-12-02 |
-| F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [ ] |
+| F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [x] 2026-12-02 |
 | F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
@@ -21631,7 +21631,7 @@ Notes:
   "Psychiatric intake appointment". Mark #311 reviewed once live.
 
 ### F71d · Idea (2026-12-02): a task's title on the wall is at most two lines, with its due line under it
-Status: [~]
+Status: [x] 2026-12-02
 Depends on: F70e, F71a
 Read first: `_columns.html` (the home screen's columns) and `item` in `wall/_sheet.html` (a
 person's page, Together); the `.wall-words`, `.wall-title` and `.wall-sub` rules in
@@ -21665,9 +21665,22 @@ Scenario: none (Michael checks it on the frame).
 Data/Setup: update the Pi, reload the wall. Nothing to mark reviewed (an idea in the session).
 
 Notes:
+- CSS only, in `wall.css`: `.wall-entry .wall-title` is clamped to two lines
+  (`-webkit-line-clamp: 2`, `overflow-wrap: anywhere`), and `.wall-entry .wall-sub` is one
+  line with an ellipsis (and a set `line-height`). `.wall-entry` is a task, chore or routine
+  row in a home column, on a person's page and on Together. Sheet rows (`.sheet-row`:
+  groceries, a dish) and the focus screen aren't `.wall-entry`, so they're unchanged.
+- Deviation: no `aria-label` was added. The clamp only draws the words shorter: the whole
+  title stays in the page, so a screen reader reads it all. Labelling the row's button would
+  have replaced its accessible name for nothing. The test checks the whole title is in the
+  HTML.
+- A held task (F64i, F70f) is the same `li`, so it lifts at its clamped height.
+- Tests: `tests/integration/test_wall_title_lines_browser.py` (2: a home column and a
+  person's page, a 12-day overdue task with a long title, and a short one).
+- **Setup:** update the Pi, reload the wall.
 
 ### F71e · Idea (2026-12-02): "remember the location of the Dec 1 appointment as AMAE" starts a place from that event
-Status: [ ]
+Status: [~]
 Depends on: F71b, F71c, PW2
 Read first: `remember_place` in `standard/memory.py` and `places.save`; F71b's event lookup
 (`location_from`, `Events.find` on past days, its not-found and two-matches answers);
