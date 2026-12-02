@@ -424,6 +424,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F71a | Feedback: a whole page over the wall scrolls its last item clear of the foot bar | Feedback | [ ] |
 | F71b | Feedback: "the same place as" another event copies its address | Feedback | [ ] |
 | F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [ ] |
+| F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21448,8 +21449,8 @@ Notes:
 Status: [ ]
 Depends on: WL9d, F64i, F70e
 Read first: `page` in `wall/_sheet.html`; the `.wall-sheet`, `.wall-sheet.wall-page`,
-`.sheet-person`, `.sheet-together` and `.page-home` rules in `wall.css`; `person.html` and
-`together.html` (the pages that use `page`); F64i's `.drag-delete` (sticky at the bottom).
+`.sheet-person`, `.sheet-together` and `.page-home` rules in `wall.css`; `_view_person.html`,
+`_view_together.html` and `_view_calendar.html` (the pages that use `page`); F64i's `.drag-delete` (sticky at the bottom).
 
 What the Pi shows (bug #310, Michael, 1 Dec 21:30, photo of his page on the frame: "this
 screen doesn't scroll far enough. The back to wall bar blocks part of the list"). His To-do
@@ -21577,6 +21578,42 @@ keeps its title and no place is saved.
 Data/Setup: update the Pi. Place 3 ("AMAE" = "San Antonio Road", Michael's): Michael says
 "forget the place AMAE" or "AMAE is 167 S San Antonio Rd #2, Los Altos", and renames the 9 Dec
 event back to "Psychiatric intake appointment". Mark #311 reviewed once live with F71b.
+
+Notes:
+
+### F71d · Idea (2026-12-02): a task's title on the wall is at most two lines, with its due line under it
+Status: [ ]
+Depends on: F70e, F71a
+Read first: `_columns.html` (the home screen's columns) and `item` in `wall/_sheet.html` (a
+person's page, Together); the `.wall-words`, `.wall-title` and `.wall-sub` rules in
+`wall.css`; `.flow-tag-name` there (an existing two-line clamp); how `wall_view.py` builds an
+item's `sub` (due, overdue, "since Nov 7").
+
+From Michael, 2 Dec, during the session: "let's limit the number of lines a task title can
+take up. Some tasks can have 5 or more lines of text with another line for an overdue due
+date. Let's limit it to 2 lines (use ... at the end) and then 1 more line for a due date."
+Titles made from emails run long ("Amazon Web Services past due notice for October 2026 bill
+of 5.32 USD", bug #310's photo), and in a narrow column they wrap to five lines or more.
+
+Build:
+- `.wall-title` on a task, chore or routine row (the columns, a person's page, Together) is
+  at most two lines, ending in "…" when cut (`display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere`, as
+  `.flow-tag-name`).
+- `.wall-sub` (the due line: "due Fri", "overdue since Nov 7") is one line, ellipsed, always
+  under the title, never cut off by it.
+- The full title isn't lost: the row's `aria-label` (or the button's `title`) carries it, and
+  wherever a tap opens a task's sheet the sheet shows it whole. Sheet rows (groceries, a
+  dish, `.sheet-row`) and the focus screen are unchanged.
+- A held task (F64i, F70f) lifts at its clamped height.
+
+Tests: template: a task row's full title is in its `aria-label`. Browser (1080 x 1920): a
+task with a 200-character title in a home column is two title lines tall plus one due line
+(its `.wall-title` height is about 2 x its line height, its scrollHeight larger), and its
+`.wall-sub` is one line; a short title is unchanged; the same on a person's page.
+Scenario: none (Michael checks it on the frame).
+
+Data/Setup: update the Pi, reload the wall. Nothing to mark reviewed (an idea in the session).
 
 Notes:
 
