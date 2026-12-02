@@ -416,7 +416,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F70d | Feedback: the lists strip is three rows tall and stays on the chosen list | Feedback | [x] 2026-12-01 |
 | F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [x] 2026-12-01 |
 | F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [x] 2026-12-01 |
-| F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [ ] |
+| F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [x] 2026-12-01 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21383,7 +21383,7 @@ Notes:
 - **Setup:** update the Pi, reload the wall.
 
 ### F70g · Idea (2026-12-01): Today's timeline: one line per calendar, no times in the blocks
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: WL3, F70e
 Read first: `_timeline.html` (`timeline`); the timeline rules in `wall.css` (`.tl-row`,
 `.tl-block`, `.tl-title`, `.tl-when`); `place` in `wall.js` (lanes); the
@@ -21412,6 +21412,19 @@ events is two lines tall (CSS or a browser check at 1080 x 1920: Today's card is
 before and the columns are taller). Scenario: none.
 
 Data/Setup: update the Pi, reload the wall. Nothing to mark reviewed (an idea in the session).
+
+Notes:
+- `_timeline.html`: a block is `tl-title` alone, with `aria-label="Pick up Allie, 3:10–3:25 pm"`;
+  `tl-when` is gone (template and CSS). `b.when` stays on the data, and the event's sheet still
+  shows its times.
+- `.tl-row` is 2.4rem with a 2rem block (it was 3.1rem and 2.7rem), so Today's three rows
+  give about 2rem back to the columns. A row with overlapping events gets `tl-lanes-2` (4.6rem)
+  or `tl-lanes-3` (6.8rem, for three or more): a line per lane, split by `wall.js`'s `place`
+  as before. A class, not a style: the page's policy allows no inline styles.
+- The Day view shares the macro, so it's one line per row too; the planner (F64h) keeps its
+  times.
+- Tests: `tests/integration/test_wall_today_line.py` (2).
+- **Setup:** update the Pi, reload the wall.
 
 ## Conversation mode
 

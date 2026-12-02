@@ -303,19 +303,22 @@ button.wall-col-head { cursor: pointer; }
 .tl { --name-w: 5.6rem; position: relative; }
 .tl-ticks { position: relative; height: 1.6rem; margin-left: var(--name-w); }
 .tl-tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 0.95rem; color: var(--sub); white-space: nowrap; }
-.tl-row { position: relative; height: 3.1rem; margin-top: 0.5rem; display: flex; }
+/* F70g (Michael, 1 Dec): a line per calendar, titles only; a row with events at once is a
+   line per lane (wall.js splits it between them) */
+.tl-row { position: relative; height: 2.4rem; margin-top: 0.4rem; display: flex; }
+.tl-row.tl-lanes-2 { height: 4.6rem; }
+.tl-row.tl-lanes-3 { height: 6.8rem; }
 .tl-name { flex: none; width: var(--name-w); display: flex; align-items: center; font-size: 1.05rem; font-weight: 700; color: var(--tone); }
 .tl-track { position: relative; flex: 1; border-radius: 0.75rem; background: var(--soft); overflow: hidden; }
 .tl-past { position: absolute; top: 0; bottom: 0; left: 0; background: var(--past); }
 .tl-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
 .tl-block {
   border: 0; font: inherit; text-align: left; cursor: pointer;
-  position: absolute; top: 0.2rem; height: 2.7rem; border-radius: 0.6rem; background: var(--tone); color: var(--on-tone);
+  position: absolute; top: 0.2rem; height: 2rem; border-radius: 0.6rem; background: var(--tone); color: var(--on-tone);
   padding: 0 0.6rem; display: flex; flex-direction: column; justify-content: center; overflow: hidden; white-space: nowrap;
 }
 .tl-block.past { opacity: 0.45; }
 .tl-title { font-size: 1.05rem; font-weight: 700; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; }
-.tl-when { font-size: 0.8rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
 .tl-over { position: absolute; left: var(--name-w); right: 0; top: 0; bottom: -0.25rem; pointer-events: none; }
 .tl-now { position: absolute; top: 1.4rem; bottom: 0; width: 0.2rem; margin-left: -0.1rem; border-radius: 0.1rem; background: var(--now); }
 .tl-now span {
