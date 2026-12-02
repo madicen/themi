@@ -546,8 +546,14 @@
   });
   // F70e: a refresh of the columns keeps where each was scrolled to
   var scrolled = null;
+  // F71a: so does a re-render of the same whole page over the wall (a tick, a move)
+  var pageScroll = null;
   document.addEventListener("htmx:beforeSwap", function (event) {
     var target = (event.detail && event.detail.target) || event.target;
+    if (target && target.id === "wall-view") {
+      var open = target.querySelector(".wall-page");
+      pageScroll = open ? [open.getAttribute("aria-label"), open.scrollTop] : null;
+    }
     if (!target || target.id !== "wall-columns") return;
     scrolled = {};
     target.querySelectorAll(".wall-col").forEach(function (col) {
@@ -556,6 +562,11 @@
     });
   });
   function rescroll(target) {
+    if (target.id === "wall-view" && pageScroll) {
+      var page = target.querySelector(".wall-page");
+      if (page && page.getAttribute("aria-label") === pageScroll[0]) page.scrollTop = pageScroll[1];
+      pageScroll = null;
+    }
     if (!scrolled || target.id !== "wall-columns") return;
     Object.keys(scrolled).forEach(function (id) {
       var body = document.querySelector("#" + id + " .wall-col-body");

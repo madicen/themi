@@ -421,7 +421,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [x] 2026-12-01 |
 | F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [x] 2026-12-01 |
 | F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [x] 2026-12-01 |
-| F71a | Feedback: a whole page over the wall scrolls its last item clear of the foot bar | Feedback | [ ] |
+| F71a | Feedback: a whole page over the wall scrolls its last item clear of the foot bar | Feedback | [x] 2026-12-02 |
 | F71b | Feedback: "the same place as" another event copies its address | Feedback | [ ] |
 | F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [ ] |
 | F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [ ] |
@@ -21447,7 +21447,7 @@ Notes:
 - **Setup:** update the Pi, reload the wall.
 
 ### F71a · Feedback (2026-12-02): a whole page over the wall scrolls its last item clear of "Back to the wall"
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: WL9d, F64i, F70e
 Read first: `page` in `wall/_sheet.html`; the `.wall-sheet`, `.wall-sheet.wall-page`,
 `.sheet-person`, `.sheet-together` and `.page-home` rules in `wall.css`; `_view_person.html`,
@@ -21485,9 +21485,20 @@ Scenario: none (Michael checks it on the frame).
 Data/Setup: update the Pi, reload the wall. Mark #310 reviewed once live.
 
 Notes:
+- Cause of #310: `.sheet-person` and `.sheet-together` had `flex: 1; min-height: 0`, so in the
+  fixed page they shrank to the room left and their content spilled out under the foot bar;
+  the page itself never overflowed, so it couldn't scroll.
+- Now they're `flex: 1 0 auto` (grow to push the foot bar to the bottom, never shrink), and
+  `.wall-page` scrolls as one (`overflow-y: auto`, `overscroll-behavior: contain`,
+  `touch-action: pan-y`, no scrollbar). The calendar page's `.cal` keeps its own scroll.
+- There's no timed refresh of a page, but a tick or a move re-renders it into `#wall-view`:
+  `wall.js` keeps `.wall-page`'s `scrollTop` across that swap when it's the same page (same
+  `aria-label`), next to F70e's column scroll.
+- Tests: `tests/integration/test_wall_page_scroll_browser.py` (5). No existing test changed.
+- **Setup:** update the Pi, reload the wall. Mark #310 reviewed once live.
 
 ### F71b · Feedback (2026-12-02): "the same place as my intake on Tuesday" copies that event's address
-Status: [ ]
+Status: [~]
 Depends on: F29a, F29e, F34d
 Read first: `change_calendar_event` and `add_calendar_event`, `Events.find`, `_located` in
 `themi_google/events.py`; how far back the calendar sync keeps `calendar_entries` (the
