@@ -26,6 +26,8 @@ BEFORE_CR7A = [
 # Fields added since, by the prompt that added them.
 ADDED = {
     "track_things_done": "EM3",
+    "track_rest_hints": "EM6",
+    "track_journal_read": "EM6",
     "cooking_chime_volume": "CK7", "cooking_steps_view": "CK7", "cooking_text_size": "CK7",
     "cooking_theme": "CK7", "cooking_units": "CK7", "cooking_voice": "CK8",
     "expense_ask_after_hours": "EX2b", "expense_review_day": "EX2b",

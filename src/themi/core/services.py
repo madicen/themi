@@ -78,6 +78,14 @@ class EnergyLabeler(Protocol):
         """EM3: a module's own tracking switch, and the signal sources it governs."""
         ...
 
+    def forget(self, member: Member, source: str, note: str) -> None:
+        """EM6: take back signals a module recorded (a deleted journal entry's day read)."""
+        ...
+
+    def add_condition(self, name: str, condition: Any, input_name: str | None) -> None:
+        """EM6: a condition of a person's day, `condition(member, day) -> bool`."""
+        ...
+
     def add_load_source(self, name: str, source: Any, input_name: str) -> None:
         """EM5: a module's load, `source(member, start, end) -> [Load]`, under a switch."""
         ...
@@ -117,6 +125,12 @@ class NoEnergyReadYet:
     def declare_input(
         self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
     ) -> None:
+        return None
+
+    def forget(self, member: Member, source: str, note: str) -> None:
+        return None
+
+    def add_condition(self, name: str, condition: Any, input_name: str | None) -> None:
         return None
 
     def add_load_source(self, name: str, source: Any, input_name: str) -> None:

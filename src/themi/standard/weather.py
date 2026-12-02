@@ -31,9 +31,11 @@ from zoneinfo import ZoneInfo
 from pydantic import field_validator
 
 from themi import clock
+from themi.accounts import Member
 from themi.connectors.weather import (
     ALERT_KINDS,
     Alert,
+    Day,
     Forecast,
     WeatherClient,
     WeatherError,
@@ -44,6 +46,7 @@ from themi.modules import Module
 from themi.modules.base import AccountNeed, ModuleSetup
 from themi.modules.groups import SERVICES
 from themi.modules.settings import ModuleSettings, env_field
+from themi.standard import sun
 from themi.usage import Limits, Meter
 
 if TYPE_CHECKING:
@@ -62,6 +65,13 @@ TEST_OPEN_METEO_WITHIN = 10.0  # WX4: seconds Test gives Open-Meteo, leaving NWS
 OPEN_METEO = "open-meteo"
 NWS = "nws"
 SOURCE_NAMES = {OPEN_METEO: "Open-Meteo", NWS: "the National Weather Service"}
+
+
+# EM6: what counts as a gray day (WMO codes: overcast, fog, and drizzle or wetter), a gray
+# stretch, a hot day and an early dark, for the energy model's learned modifiers.
+GRAY_CODES, DRIZZLE, GRAY_DAYS = frozenset({3, 45, 48}), 51, 3
+HOT_F = 90.0
+EARLY_DARK = time(17)
 
 
 class WeatherSettings(ModuleSettings):
@@ -84,6 +94,15 @@ class WeatherSettings(ModuleSettings):
     gust_mph: float = env_field("WEATHER_GUST_MPH", 40, label="Wind: gusts of at least (mph)")
     change_f: float = env_field(
         "WEATHER_CHANGE_F", 15, label="A big change: the high moves by at least (°F)"
+    )
+    # EM6: whether gray stretches, hot days and early dark may count towards how people's
+    # days are read (each only once their own days show it matters). Household-wide.
+    for_energy: str = env_field(
+        "WEATHER_FOR_ENERGY",
+        "on",
+        choices=("on", "off"),
+        label="Let gray stretches, hot days and early sunsets count in how days are read",
+        advanced=True,
     )
 
     @field_validator("units", mode="before")
@@ -302,6 +321,34 @@ class Weather:
             await asyncio.wait_for(self.refresh(), timeout)
         except TimeoutError:
             log.warning("weather: no forecast within %s seconds", timeout)
+
+    # ----- conditions for the energy model's modifiers (EM6) --------------------------
+
+    def day_of(self, day: date) -> Day | None:
+        """That day's forecast, from the newest kept forecast that has it."""
+        for row in self.db.query("SELECT forecast FROM weather_forecasts ORDER BY fetched_at DESC"):
+            found = Forecast.from_json(json.loads(row["forecast"])).day(day)
+            if found is not None:
+                return found
+        return None
+
+    def gray(self, day: date) -> bool:
+        found = self.day_of(day)
+        return found is not None and (found.code in GRAY_CODES or found.code >= DRIZZLE)
+
+    def gray_stretch(self, member: Member, day: date) -> bool:
+        return all(self.gray(day - timedelta(days=n)) for n in range(GRAY_DAYS))
+
+    def hot_day(self, member: Member, day: date) -> bool:
+        found = self.day_of(day)
+        return found is not None and found.high >= HOT_F
+
+    def early_dark(self, member: Member, day: date) -> bool:
+        home = self.home()
+        if home is None:
+            return False
+        sets = sun.sunset(day, home[0], home[1], self.tz())
+        return sets is not None and sets.time() < EARLY_DARK
 
     def _latest_row(self) -> dict[str, Any] | None:
         return self.db.one("SELECT * FROM weather_forecasts ORDER BY fetched_at DESC LIMIT 1")
@@ -526,4 +573,11 @@ class WeatherModule(Module):
             self.source.tally, self.source.nws_tally = open_meteo, nws
         weather = ctx.provide(Weather(ctx.services, self.source, self.weather_settings))
         weather.install()
+        if self.weather_settings.for_energy == "on":  # EM6: household-wide, so no switch
+            for name, condition in (
+                ("gray_stretch", weather.gray_stretch),
+                ("hot_day", weather.hot_day),
+                ("early_dark", weather.early_dark),
+            ):
+                ctx.services.energy.add_condition(name, condition, None)
         ctx.periodic("weather.refresh", REFRESH_EVERY, weather.refresh)

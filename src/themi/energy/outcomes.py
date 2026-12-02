@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -20,7 +21,7 @@ from themi import clock
 from themi.accounts import AccountStore, Member
 from themi.channels.events import InboundEvent
 from themi.energy.kinds import KindTable
-from themi.energy.model import hour_of_week, in_state, prior
+from themi.energy.model import band_for, hour_of_week, in_state, prior
 from themi.localtime import to_utc_iso
 
 log = logging.getLogger(__name__)
@@ -49,6 +50,9 @@ class OutcomeTracker:
         self.store = store
         self.db = store.db
         self.kinds = kinds if kinds is not None else KindTable()  # EM2b
+        # EM6: the energy read when a message goes (internal), and who learns from residuals
+        self.read: Callable[[int], float] | None = None
+        self.residual_listeners: list[Callable[[int, datetime, float], None]] = []
 
     @property
     def timezone(self) -> str:
@@ -62,9 +66,11 @@ class OutcomeTracker:
         if row["priority"] not in ("normal", "low"):
             return
         sent_at = clock.now()
+        capacity = self._read(row["member_id"])
         self.db.execute(
             "INSERT OR IGNORE INTO prompt_outcomes (member_id, outbox_id, telegram_message_id, "
-            "kind, sent_at, hour_of_week, respond_by) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "kind, sent_at, hour_of_week, respond_by, capacity, capacity_band) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 row["member_id"],
                 row["id"],
@@ -73,8 +79,19 @@ class OutcomeTracker:
                 to_utc_iso(sent_at),
                 hour_of_week(sent_at, self.timezone),
                 to_utc_iso(sent_at + TIMEOUTS.get(row["kind"], DEFAULT_TIMEOUT)),
+                capacity,
+                band_for(capacity) if capacity is not None else None,
             ),
         )
+
+    def _read(self, member_id: int) -> float | None:
+        if self.read is None:
+            return None
+        try:
+            return self.read(member_id)
+        except Exception:
+            log.warning("No energy read for member %s", member_id, exc_info=True)
+            return None
 
     def observe(self, member: Member, event: InboundEvent) -> Outcome | None:
         """An inbound event resolves the open message it answers (or the latest one)."""
@@ -125,6 +142,11 @@ class OutcomeTracker:
         weight = self.kinds.step(row["kind"])  # EM2b: only kinds that test energy teach it
         if weight > 0:
             self.learn(row["member_id"], row["hour_of_week"], outcome, weight)
+            if row.get("capacity") is not None:  # EM6: what the read missed, for modifiers
+                residual = TARGETS[outcome] - row["capacity"]
+                sent = datetime.fromisoformat(row["sent_at"])
+                for listener in self.residual_listeners:
+                    listener(row["member_id"], sent, residual)
 
     def learn(self, member_id: int, hour: int, outcome: Outcome, weight: float = 1.0) -> float:
         """Move that hour's baseline toward the outcome's target, by `weight` of a full step

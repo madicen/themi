@@ -654,7 +654,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | EM3 | Energy model: things done, credited to whoever did them | Energy model | [x] 2026-12-02 |
 | EM4 | Energy model: an inferred day level | Energy model | [x] 2026-12-02 |
 | EM5 | Energy model: load from the calendar, the road and work | Energy model | [x] 2026-12-02 |
-| EM6 | Energy model: learned modifiers and the journal's day read | Energy model | [ ] |
+| EM6 | Energy model: learned modifiers and the journal's day read | Energy model | [x] 2026-12-02 |
 | EM7 | Energy model: calibration | Energy model | [ ] |
 | EM8a | Energy model: receptivity | Energy model | [ ] |
 | EM8b | Energy model: what works, in words | Energy model | [ ] |
@@ -30728,8 +30728,35 @@ Energy: load gets the newer streams; the work switch is new.
 Tests: each load's points and window; the caps; switches off; away stops learning. Scenario: a
 long drive and a full day hold an evening chore nudge to the next morning.
 
+Notes:
+- Migration 0202: `prompt_outcomes.capacity` (internal) and `capacity_band` (`band_for`:
+  low, steady, some, good), set by `OutcomeTracker.on_sent` through `outcomes.read` (the app
+  wires `energy.capacity`); `energy_modifiers` (member, condition, mean, n, days, last_day).
+- `themi.energy.modifiers.Modifiers` (`EnergyModel.modifiers`, `add_condition(name,
+  condition, input_name)` on the model and the protocol): a capacity-teaching outcome's
+  residual (its target minus the read at send) goes to `residual_listeners`; the app's
+  listener updates the running mean of every condition that held that day. A condition
+  counts from 10 days and a 5-point mean, capped ±8 each and ±12 together, added to the
+  baseline in `_raw` and `Projection.at` (worked out once per day in a projection). An input
+  nobody declared counts as off; `None` is for household conditions the module governs.
+- Conditions: `late_night` (core, `themi.energy.conditions`; inbound messages 00:30-05:00
+  and 05:00-08:00 the same morning, times only) under the core "rest hints" switch the app
+  declares (on by default, decided 2026-12-01); `heavy_day_before` (calendar_busy: 4 hours
+  busy the day before, "calendar"); `gray_stretch` (three days of WMO overcast, fog or
+  drizzle and wetter), `hot_day` (a high of 90°F or more) and `early_dark` (sunset before
+  5 pm), from the weather module's kept forecasts, registered only while its new
+  `WEATHER_FOR_ENERGY` setting (on/off, advanced, default on) is on.
+- Journal: the write-up's schema gains `day` (drained, steady, good, unclear); a word that
+  isn't unclear records `day_read` (-1, 0, +1) with the note `journal:<id>` under the
+  journal module's "journal read" switch (on by default). Deleting the entry calls the new
+  `services.energy.forget(member, "day_read", note)`. A model answer without `day` records
+  nothing.
+- Changed tests: `test_commands.py` lists "Stop rest hints" and "Stop journal read";
+  `test_website.py` says "2 of 8 on"; `test_settings_form.py` adds both switches.
+- Tests: `tests/unit/test_energy_modifiers.py`, `tests/scenarios/test_energy_modifiers.py`.
+
 ### EM6 · Energy model: learned modifiers and the journal's day read
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: EM2b, WX1
 Read first: the plan's "Inputs → Learned modifiers" and the journal row; `weather.py`,
 `sun.py`, `journal.py`.

@@ -407,7 +407,7 @@ async def test_each_settings_section_says_what_its_set_to(
     assert "Gentle: indirect and low-key</span>" in page
     assert '<span class="row-meta">On, strict</span>' in page
     assert '<span class="row-title">Good-morning message</span>' in page and ">Off</span>" in page
-    assert "2 of 6 on" in page  # EM3: the tasks module adds "things done"
+    assert "2 of 8 on" in page  # EM3 "things done", EM6 "rest hints" and "journal read"
 
     await site.post("/settings", data={**form, "morning_summary": "07:15", "phrasing": "plain"})
     page = (await site.get("/settings")).text

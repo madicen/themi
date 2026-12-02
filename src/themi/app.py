@@ -48,6 +48,7 @@ from themi.core.starter_tools import STARTER_TOOLS
 from themi.core.tools import SETTINGS, ToolRegistry
 from themi.core.which_task import TaskNamer
 from themi.energy import EnergyModel
+from themi.energy.conditions import REST_HINTS, late_night
 from themi.energy.outcomes import OutcomeTracker
 from themi.energy.relearn import relearn_once
 from themi.energy.windows import EnergyReceptivity
@@ -380,6 +381,13 @@ def build_app(
     energy = EnergyModel(store)
     outbox = Outbox(store, channel, PdaShield(AIRewriter(router)), EnergyReceptivity(energy))
     outcomes = OutcomeTracker(store, energy.kinds)  # EM2b: modules declare their kinds
+    outcomes.read = lambda member_id: energy.capacity(store.get_member(member_id))  # EM6
+    outcomes.residual_listeners.append(energy.modifiers.observe)
+    energy.declare_input(*REST_HINTS)  # EM6: core's own switch, on by default
+    family_now = store.get_family()
+    energy.add_condition(
+        "late_night", late_night(store, family_now.timezone if family_now else "UTC"), "rest_hints"
+    )
     outbox.sent_listeners.append(outcomes.on_sent)
     tools = ToolRegistry(list(STARTER_TOOLS))
     tools.add_group(SETTINGS)  # CR8b: the core's own; modules add theirs

@@ -335,6 +335,7 @@ class CalendarBusyModule(Module):
         s.calendar_source = busy.context
         s.outbox.calendar_blocks = busy.blocks
         ctx.get(EnergyModel).calendar_blocks = busy.blocks
+        s.energy.add_condition("heavy_day_before", busy.heavy_day_before, "calendar")  # EM6
         ctx.periodic("calendar.busy", timedelta(minutes=15), busy.refresh)
 
 

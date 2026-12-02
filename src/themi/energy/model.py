@@ -31,6 +31,7 @@ from typing import Any
 from themi import clock
 from themi.accounts import AccountStore, Member, TrackingInput
 from themi.energy.kinds import KindTable
+from themi.energy.modifiers import Condition, Modifiers
 from themi.localtime import to_local, to_utc_iso
 
 log = logging.getLogger(__name__)
@@ -76,6 +77,12 @@ LABELS = (
     (math.inf, "seems to be in a good stretch"),
 )
 NOT_TRACKED = "no read (they've turned energy tracking off)"
+BANDS = ("low", "low", "steady", "some", "good")  # by LABELS, for calibration (internal)
+
+
+def band_for(capacity: float) -> str:
+    return next(BANDS[i] for i, (bound, _) in enumerate(LABELS) if capacity < bound)
+
 
 SOURCE_INPUT = {  # signal source -> the tracking toggle that governs it (core's)
     "text_note": "text_notes",
@@ -103,6 +110,7 @@ SOURCE_WEIGHTS: dict[str, float] = {
     "device_activity": 1.0,
     "done": 1.0,
     "session": 1.0,
+    "day_read": 1.0,  # EM6: the journal's word for the day
 }
 
 
@@ -268,6 +276,7 @@ class EnergyModel:
         self.source_input = dict(SOURCE_INPUT)  # EM3: and the sources modules declare
         # EM5: load sources modules register: (name, source, the switch that governs it)
         self.load_sources: list[tuple[str, LoadSource, str]] = []
+        self.modifiers = Modifiers(self)  # EM6
         # Busy calendar events (S2): (member, start, end) -> [(starts, ends)]. None without
         # Google, or before the calendar job has run.
         self.calendar_blocks: (
@@ -296,6 +305,14 @@ class EnergyModel:
             (member.id, source, value, note[:200], to_utc_iso(clock.now())),
         )
         return True
+
+    def forget(self, member: Member, source: str, note: str) -> None:
+        """Drop signals the module that recorded them takes back (EM6: a journal entry's day
+        read when the entry is deleted)."""
+        self.db.execute(
+            "DELETE FROM energy_signals WHERE member_id = ? AND source = ? AND note = ?",
+            (member.id, source, note),
+        )
 
     def observe_inbound(self, member: Member, at: datetime | None = None) -> None:
         """Reply latency: how soon someone answered the last thing Themi started.
@@ -372,7 +389,7 @@ class EnergyModel:
     def _raw(self, member: Member, now: datetime) -> float:
         """Capacity before states."""
         total = combine(
-            self.baseline(member, now),
+            self.baseline(member, now) + self.modifiers.offset(member, now),  # EM6
             self.signals(member, now),
             now,
             member.recovery_hours,
@@ -479,6 +496,11 @@ class EnergyModel:
     def state_words(self, member: Member) -> str | None:
         on = {s.kind for s in self.states_at(member)}
         return next((STATE_WORDS[k] for k in STATE_ORDER if k in on), None)
+
+    def add_condition(self, name: str, condition: Condition, input_name: str | None) -> None:
+        """EM6: a condition of a person's day a module can tell (a gray stretch, a late
+        night before), whose effect is learned from their own outcomes."""
+        self.modifiers.add(name, condition, input_name)
 
     def add_load_source(self, name: str, source: LoadSource, input_name: str) -> None:
         """EM5: a module's load: `source(member, start, end)` gives the loads overlapping

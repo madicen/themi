@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from themi.accounts import Member
 from themi.channels.outbox import Priority
 from themi.energy.model import SOURCE_INPUT, EnergyModel, apply_states, combine, hour_of_week
-from themi.localtime import in_busy_time, in_quiet_hours
+from themi.localtime import in_busy_time, in_quiet_hours, to_local
 
 STEP = timedelta(minutes=15)
 HORIZON = timedelta(hours=24)
@@ -44,6 +44,8 @@ class Projection:
         self.signals = model.signals(self.member, start)
         self.blocks = model.blocks_around(self.member, start, start + HORIZON)
         self.loads = model.loads_between(self.member, start, start + HORIZON)  # EM5
+        self._learned = model.modifiers.learned(self.member)  # EM6
+        self._offsets: dict[object, float] = {}
         self._baselines: dict[int, float] = {}
         # EM2a: states over the horizon (none with the energy notes switch off)
         self.states = (
@@ -57,8 +59,15 @@ class Projection:
         hour = hour_of_week(moment, self.timezone)
         if hour not in self._baselines:
             self._baselines[hour] = self.model.baseline(self.member, moment)
+        day = to_local(moment, self.timezone).date()
+        if day not in self._offsets:
+            self._offsets[day] = self.model.modifiers.offset(self.member, moment, self._learned)
         total = combine(
-            self._baselines[hour], self.signals, moment, self.member.recovery_hours, self.timezone
+            self._baselines[hour] + self._offsets[day],
+            self.signals,
+            moment,
+            self.member.recovery_hours,
+            self.timezone,
         )
         value = max(0.0, total - self.model.load(self.member, moment, self.blocks, self.loads))
         return apply_states(value, self.states, moment, self._held)
