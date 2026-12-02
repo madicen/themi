@@ -416,6 +416,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F70d | Feedback: the lists strip is three rows tall and stays on the chosen list | Feedback | [ ] |
 | F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [ ] |
 | F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [ ] |
+| F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21266,6 +21267,37 @@ and `test_wall_together_moves.py`; the order shows on the columns and on the dri
 A browser test at 1080 x 1920: a hold lifts, a quick move scrolls instead, a drag to another
 column outlines it and drops there, Delete appears and works, a tap still ticks.
 Scenario: none.
+
+Data/Setup: update the Pi, reload the wall. Nothing to mark reviewed (an idea in the session).
+
+### F70g · Idea (2026-12-01): Today's timeline: one line per calendar, no times in the blocks
+Status: [ ]
+Depends on: WL3, F70e
+Read first: `_timeline.html` (`timeline`); the timeline rules in `wall.css` (`.tl-row`,
+`.tl-block`, `.tl-title`, `.tl-when`); `place` in `wall.js` (lanes); the
+[F70 mock-up canvas](https://claude.ai/artifact/NDpnVkmm2RuNkDgdYh7yCo). From Michael, 1 Dec,
+looking at the mock-up: "While we're reclaiming vertical space, let's remove the times in the
+boxes in the Today view so each calendar can be one line instead of two."
+
+What the code does today: each block in a timeline row is the event's title over its time
+("Pick up Allie" / "3:10–3:25 pm"), 2.7rem tall in a 3.1rem row, so Today's three rows
+(Michael, Erin, Family) take about 11rem with the ticks.
+
+Build:
+- A block shows only its title, one line, ellipsed when it doesn't fit. The row and block are
+  one line tall: `.tl-row` about 2.4rem, `.tl-block` about 2rem, the title at its size today.
+  The height saved goes to the columns below (F70e).
+- The time isn't lost: the block's `aria-label` is "Pick up Allie, 3:10 to 3:25 pm", and a
+  tap still opens the event's sheet with its times (WL9a). `b.when` stays on the data.
+- Overlapping events (lanes): a row with two lanes is two lines tall, each lane one line,
+  never squeezed under a line's height.
+- The same for the Day view's timeline, which shares the macro. The planner (F64h) keeps its
+  times.
+
+Tests: the rendered Today card has no `tl-when` and each block's `aria-label` carries its
+time; `test_wall_screen.py`'s data assertion on `when` still holds; a row with overlapping
+events is two lines tall (CSS or a browser check at 1080 x 1920: Today's card is shorter than
+before and the columns are taller). Scenario: none.
 
 Data/Setup: update the Pi, reload the wall. Nothing to mark reviewed (an idea in the session).
 
