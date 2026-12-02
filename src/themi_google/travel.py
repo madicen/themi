@@ -41,13 +41,13 @@ from themi.channels.events import Button
 from themi.channels.outbox import TRAVEL_KIND, TRAVEL_MAP_KIND, Priority
 from themi.connectors.travel import (
     Place,
-    walk_guess,
     Route,
     Station,
     TravelClient,
     TravelError,
     distance_km,
     estimate,
+    walk_guess,
 )
 from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences, Entry
@@ -58,7 +58,6 @@ from themi.localtime import to_utc_iso
 from themi.standard.lists import name_key
 from themi.standard.places import NOT_SURE_TEXT, Places, SavedPlace, day_label, named_place
 from themi_google.events import When, title_matches, when_words
-from themi_google.walk_ins import WalkIns, spot
 from themi_google.route_stops import (
     KINDS,
     MAX_DETOUR,
@@ -75,6 +74,7 @@ from themi_google.route_stops import (
     named_part,
     stop_prefs,
 )
+from themi_google.walk_ins import WalkIns, spot
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -1789,7 +1789,8 @@ class TravelHeadsUps:
                 dedupe_key=f"parking-new-{key}",
             )
             self.db.execute(
-                "INSERT INTO walk_in_asks (member_id, kind, spot, asked_at) VALUES (?, 'new', ?, ?)",
+                "INSERT INTO walk_in_asks (member_id, kind, spot, asked_at) "
+                "VALUES (?, 'new', ?, ?)",
                 (member.id, key, to_utc_iso(now)),
             )
             free.remove(member)

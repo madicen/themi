@@ -382,11 +382,15 @@ async def test_nothing_nearby_is_the_persons_default_and_osm_is_asked_too(
 ) -> None:
     unknown(scenario, "Erin", 5)
     ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
-    assert (await at(scenario, 14, 5))[0].endswith("plus 5 to park and get in: leave around 2:20 pm.")
+    assert (await at(scenario, 14, 5))[0].endswith(
+        "plus 5 to park and get in: leave around 2:20 pm."
+    )
     assert fake_travel.count("nearby") == 1 and fake_travel.count("overpass") == 1
     row = scenario.app.db.one("SELECT minutes, source, note FROM place_walkins")
     assert row is not None and (row["minutes"], row["source"], row["note"]) == (
-        None, "", "no lot found nearby"
+        None,
+        "",
+        "no lot found nearby",
     )
     await at(scenario, 14, 30)
     assert fake_travel.count("nearby") == 1  # not looked for again
@@ -442,7 +446,9 @@ async def test_what_was_said_is_never_guessed_over(
     await parking(scenario, "Erin", "parking at smile dental takes 3 minutes",
                   place="Smile Dental", minutes=3)  # fmt: skip
     ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
-    assert (await at(scenario, 14, 5))[0].endswith("plus 3 to park and get in: leave around 2:22 pm.")
+    assert (await at(scenario, 14, 5))[0].endswith(
+        "plus 3 to park and get in: leave around 2:22 pm."
+    )
     assert fake_travel.count("nearby") == 0
 
 
@@ -465,11 +471,14 @@ async def test_a_new_place_is_asked_about_and_the_answer_moves_the_heads_up(
     await ask_at(scenario, 10)
     assert questions(scenario) == [("Erin", NEW_DENTIST)]
     assert NEW_DENTIST in scenario.inbox("Erin")
-    await parking(scenario, "Erin", "about 10, the garage is across the street",
-                  place="Smile Dental", minutes=10, note="the garage is across the street")  # fmt: skip
+    garage = "the garage is across the street"
+    await parking(scenario, "Erin", f"about 10, {garage}", place="Smile Dental", minutes=10,
+                  note=garage)  # fmt: skip
     row = scenario.app.db.one("SELECT minutes, source, note FROM place_walkins")
     assert row is not None and (row["minutes"], row["source"], row["note"]) == (
-        10, "said", "the garage is across the street"
+        10,
+        "said",
+        "the garage is across the street",
     )
     assert await at(scenario, 13, 56, day=22) == [
         "Dentist at 3 pm, about 35 min with traffic, plus 10 to park and get in: leave around "
@@ -493,7 +502,8 @@ async def test_one_question_a_day_soonest_first(
     assert [text.split(" is ")[0] for _, text in questions(scenario)] == ["Tomorrow's Dentist"]
     await ask_at(scenario, 10, day=22)
     assert [text.split(" is ")[0] for _, text in questions(scenario)] == [
-        "Tomorrow's Dentist", "Tomorrow's Checkup"
+        "Tomorrow's Dentist",
+        "Tomorrow's Checkup",
     ]
     assert "For now I'm not allowing any extra." in questions(scenario)[-1][1]
 
@@ -505,8 +515,9 @@ async def test_a_place_already_told_about_or_too_far_off_isnt_asked(
                   place="Smile Dental", minutes=3)  # fmt: skip
     ready.add_event(ERIN, local(15, day=22), local(16, day=22), summary="Dentist",
                     location="Smile Dental")  # fmt: skip
-    ready.add_event(ERIN, local(15, day=26), local(16, day=26), summary="Far off",
-                    location="Pediatrics")  # more than 3 days ahead
+    ready.add_event(
+        ERIN, local(15, day=26), local(16, day=26), summary="Far off", location="Pediatrics"
+    )  # more than 3 days ahead
     await scenario.run_periodic("calendar.busy")
     await ask_at(scenario, 10)
     assert questions(scenario) == []

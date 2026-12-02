@@ -15,11 +15,10 @@ def test_nothing_found_is_no_guess() -> None:
 def test_a_lot_and_a_garage() -> None:
     # 100 m in a straight line, 130 by the streets: 2 minutes' walk, plus parking
     assert walk_guess(DOOR, [Lot("Lot B", NORTH_100M, garage=False)]) == (
-        4, "Lot B (lot), about 130 m walk"
+        4,
+        "Lot B (lot), about 130 m walk",
     )
-    assert walk_guess(DOOR, [Lot("", NORTH_100M, garage=True)]) == (
-        6, "a garage, about 130 m walk"
-    )
+    assert walk_guess(DOOR, [Lot("", NORTH_100M, garage=True)]) == (6, "a garage, about 130 m walk")
 
 
 def test_the_nearest_counts_and_its_at_most_20() -> None:
@@ -35,10 +34,15 @@ def test_reading_tomtoms_and_openstreetmaps_answers() -> None:
         "poi": {"name": "Oak St Garage", "classifications": [{"code": "PARKING_GARAGE"}]},
     }
     by_id = {"position": {"lat": 1, "lon": 2}, "poi": {"name": "", "categorySet": [{"id": 7369}]}}
-    cafe = {"position": {"lat": 1, "lon": 2}, "poi": {"name": "Cafe", "categorySet": [{"id": 7315}]}}
+    cafe = {
+        "position": {"lat": 1, "lon": 2},
+        "poi": {"name": "Cafe", "categorySet": [{"id": 7315}]},
+    }
     assert _tomtom_lot(garage) == Lot("Oak St Garage", NORTH_100M, garage=True)
     assert _tomtom_lot(by_id) == Lot("", Place(1, 2), garage=False)
     assert _tomtom_lot(cafe) is None
     way = {"center": {"lat": 1, "lon": 2}, "tags": {"amenity": "parking", "parking": "underground"}}
     assert _osm_lot(way) == Lot("", Place(1, 2), garage=True)
-    assert _osm_lot({"lat": 1, "lon": 2, "tags": {"amenity": "parking", "access": "private"}}) is None
+    assert (
+        _osm_lot({"lat": 1, "lon": 2, "tags": {"amenity": "parking", "access": "private"}}) is None
+    )

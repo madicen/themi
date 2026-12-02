@@ -27,6 +27,8 @@ def test_a_line_without_minutes_or_too_many_is_refused(line: str) -> None:
 
 @pytest.mark.parametrize("minutes", [-1, 61])
 def test_pw1_time_to_settle_is_0_to_60(minutes: int) -> None:
-    assert TravelPreferences(arrive_settle_minutes=60).arrive_settle_minutes == 60
+    assert (
+        TravelPreferences.model_validate({"arrive_settle_minutes": 60}).arrive_settle_minutes == 60
+    )
     with pytest.raises(ValidationError):
-        TravelPreferences(arrive_settle_minutes=minutes)
+        TravelPreferences.model_validate({"arrive_settle_minutes": minutes})

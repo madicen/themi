@@ -30398,6 +30398,8 @@ Notes:
 - Events added in chat are asked about by the job too (Michael, in the doc), never at once.
 - Tests: `test_walk_in.py`'s PW4 block (asked, answered, the heads-up moves, never again;
   one a day soonest first; said or too far ahead isn't asked; quiet hours hold it).
+- PW1 to PW4 built in one go (2026-12-01): `make lint` green, `make test-all` green once at
+  the end (Python suite and the 57 extension tests).
 
 ### PW5 · Parking and walk-in: on a real trip
 Status: [ ]

@@ -48,8 +48,10 @@ async def test_pw3_the_parking_category_ids_and_a_real_search() -> None:
             "https://api.tomtom.com/search/2/poiCategories.json", params={"key": KEY}
         )
     names = {str(c["id"]): str(c["name"]).lower() for c in response.json()["poiCategories"]}
-    assert "garage" in names["7313"] and "parking" in names["7313"], names.get("7313")
-    assert "parking" in names["7369"], names.get("7369")
+    for found, code in PARKING_CATEGORIES.items():
+        assert "parking" in names.get(found, ""), (found, code, names.get(found))
+    garage = next(k for k, v in PARKING_CATEGORIES.items() if v == "PARKING_GARAGE")
+    assert "garage" in names[garage], names[garage]
     client = TravelClient(Secret(KEY))
     lots = await client.parking_near(Place(37.4337, -122.1757))  # Stanford Hospital
     assert lots, "no parking within 800 m of Stanford Hospital"
