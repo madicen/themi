@@ -41,6 +41,7 @@ from themi.channels.events import Button
 from themi.channels.outbox import TRAVEL_KIND, TRAVEL_MAP_KIND, Priority
 from themi.connectors.travel import (
     Place,
+    walk_guess,
     Route,
     Station,
     TravelClient,
@@ -57,7 +58,7 @@ from themi.localtime import to_utc_iso
 from themi.standard.lists import name_key
 from themi.standard.places import NOT_SURE_TEXT, Places, SavedPlace, day_label, named_place
 from themi_google.events import When, title_matches, when_words
-from themi_google.walk_ins import WalkIns
+from themi_google.walk_ins import WalkIns, spot
 from themi_google.route_stops import (
     KINDS,
     MAX_DETOUR,
@@ -305,6 +306,7 @@ class TravelHeadsUps:
         self.client = client
         self.db = services.store.db
         self.walk_ins = WalkIns(self.db)  # PW2
+        self._guess_failed: dict[str, datetime] = {}  # PW3: spot -> when the search failed
 
     def install(self) -> None:
         self.services.provide(keys.travel, self)
@@ -393,6 +395,8 @@ class TravelHeadsUps:
         rough = timedelta(minutes=estimate(start.place, place).minutes + walk.minutes) + at_stop
         if now < arrive - rough - ready - MARGIN:
             return False  # not close yet: no lookup
+        await self.guess_parking(place, entry.location or "")  # PW3: once per place
+        walk = self.walk_in(member, entry, place)
         route = await self._route(start.place, place, arrive, stop.place if stop else None)
         leave_by = arrive - timedelta(minutes=route.minutes + walk.minutes) - at_stop
         ready = self._ready_for(member, start, leave_by)
@@ -493,6 +497,7 @@ class TravelHeadsUps:
             start, _, arrive = await self._planned_start(member, entry, found[1])
             stop = self.kept_stop(member, entry)
             route = await self._route(start.place, place, arrive, stop.place if stop else None)
+            await self.guess_parking(place, entry.location or "")  # PW3
             walk = self.walk_in(member, entry, place)  # PW1
             leave_by = arrive - timedelta(
                 minutes=route.minutes + (stop.minutes if stop else 0) + walk.minutes
@@ -870,6 +875,7 @@ class TravelHeadsUps:
         route = await self._route(start.place, place, arrive, stop.place if stop else None)
         if route.minutes < 1:
             raise TravelError(SAME_PLACE)
+        await self.guess_parking(place, address or entry.location or "")  # PW3
         walk = self.walk_in(owner, entry, place)  # PW1
         total = route.minutes + (stop.minutes if stop else 0) + walk.minutes
         leave_by = arrive - timedelta(minutes=total)
@@ -1143,6 +1149,7 @@ class TravelHeadsUps:
             return f"{what}'s place wasn't found on the map, so the stop can't be timed."
         tz = self._tz()
         onward = await self._route(stop, there, entry.starts_at)
+        await self.guess_parking(there, entry.location or "")  # PW3
         walk = self.walk_in(owner, entry, there)  # PW1: on the leg to the event only
         leave_stop = entry.starts_at - timedelta(minutes=onward.minutes + walk.minutes)
         arrive = leave_stop - STOP
@@ -1714,6 +1721,29 @@ class TravelHeadsUps:
         if not done:
             raise ToolFailed("Nothing to keep: no minutes said. Ask how long, or leave it.")
         return f"Done: {'; '.join(done)}. It counts from the next time to leave."
+
+    async def guess_parking(self, place: Place, name: str) -> None:
+        """PW3: the map's guess at parking and the walk in, worked out once per place and
+        kept; never over what someone said. A failed search is tried again a day later
+        (meanwhile the person's default)."""
+        kept = self.walk_ins.get(place)
+        if kept is not None and (kept.source == "said" or kept.estimated_at is not None):
+            return
+        key = spot(place)
+        failed = self._guess_failed.get(key)
+        if failed is not None and clock.now() - failed < RETRY_NOT_FOUND:
+            return
+        try:
+            lots = await self.client.parking_near(place)
+        except TravelError as exc:
+            log.info("No parking search near an event's place (%s)", exc)
+            self._guess_failed[key] = clock.now()
+            return
+        found = walk_guess(place, lots)
+        if found is None:
+            self.walk_ins.guessed(place, name, None, "no lot found nearby")
+        else:
+            self.walk_ins.guessed(place, name, *found)
 
     async def forget_parking(self, address: str) -> None:
         """PW2: take back the minutes said for an address (its guess, if any, stays)."""

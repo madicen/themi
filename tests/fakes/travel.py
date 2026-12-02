@@ -6,6 +6,8 @@
     fake_travel.use_tomtom = False                     # no key: Nominatim and an estimate
     fake_travel.fail("route", 500)                     # the next route lookup fails
     fake_travel.station("Shell", "400 Oak St", 37.705, -122.405, extra=2)  # RS2: along the way
+    fake_travel.lot("Oak St Garage", 37.781, -122.420, garage=True)  # PW3: TomTom's nearby
+    fake_travel.lot("Lot B", 37.781, -122.420, osm=True)              # PW3: OpenStreetMap's
 
 The scenario harness hands Themi a TravelClient over this transport when a test uses the
 `fake_travel` fixture. No real network calls.
@@ -40,6 +42,8 @@ class FakeTravel(Snapshots):
         self.calls: list[tuple[str, dict[str, str]]] = []  # (kind, query params)
         self.stations: list[dict[str, Any]] = []  # RS2: what the along-route search finds
         self.searched: list[dict[str, Any]] = []  # RS2: each search's body (the points)
+        self.lots: list[dict[str, Any]] = []  # PW3: TomTom's nearby search's parking
+        self.osm_lots: list[dict[str, Any]] = []  # PW3: OpenStreetMap's amenity=parking
         self._failures: Counter[str] = Counter()
         self.transport = httpx.MockTransport(self._handle)
 
@@ -73,6 +77,26 @@ class FakeTravel(Snapshots):
         self.stations.append(found)
         return address
 
+    def lot(
+        self, name: str, lat: float, lon: float, *, garage: bool = False, osm: bool = False,
+        private: bool = False,
+    ) -> None:  # fmt: skip
+        """PW3: somewhere to park that the nearby search (or, `osm`, Overpass) finds, wherever
+        the search is centred (a test places lots near the place it asks about)."""
+        if osm:
+            tags = {"amenity": "parking", "name": name}
+            if garage:
+                tags["parking"] = "multi-storey"
+            if private:
+                tags["access"] = "private"
+            self.osm_lots.append({"type": "way", "center": {"lat": lat, "lon": lon}, "tags": tags})
+            return
+        code = "PARKING_GARAGE" if garage else "OPEN_PARKING_AREA"
+        self.lots.append({
+            "type": "POI", "position": {"lat": lat, "lon": lon},
+            "poi": {"name": name, "classifications": [{"code": code, "names": []}]},
+        })  # fmt: skip
+
     def fail(self, kind: str, status: int = 500, times: int = 1) -> None:
         self._failures[f"{kind}:{status}"] += times
 
@@ -81,6 +105,7 @@ class FakeTravel(Snapshots):
             Secret(KEY) if self.use_tomtom else None,
             tomtom_url="https://tomtom.test",
             nominatim_url="https://osm.test",
+            overpass_url="https://overpass.test/api/interpreter",
             transport=self.transport,
         )
 
@@ -100,6 +125,11 @@ class FakeTravel(Snapshots):
         elif request.url.host == "tomtom.test" and path.startswith("/search/2/searchAlongRoute/"):
             assert request.method == "POST"
             kind, query = "along_route", ""
+        elif request.url.host == "tomtom.test" and path == "/search/2/nearbySearch/.json":
+            kind, query = "nearby", ""
+        elif request.url.host == "overpass.test":
+            kind, query = "overpass", params.get("data", "")
+            assert "Themi" in request.headers.get("User-Agent", "")
         elif request.url.host == "osm.test" and path == "/search":
             kind, query = "nominatim", params.get("q", "")
             assert "Themi" in request.headers.get("User-Agent", "")  # Nominatim's policy
@@ -138,6 +168,12 @@ class FakeTravel(Snapshots):
             most = int(params["maxDetourTime"])
             found = [s for s in self.stations if s["detourTime"] <= most]
             return _json({"results": found[: int(params.get("limit", "10"))]})
+        if kind == "nearby":
+            assert params.get("key") == KEY and params.get("categorySet") == "7313,7369"
+            return _json({"results": self.lots[: int(params.get("limit", "10"))]})
+        if kind == "overpass":
+            assert "[amenity=parking]" in query and "around:800," in query
+            return _json({"elements": self.osm_lots})
         found = self.places.get(query.lower())
         if kind == "geocode":
             assert params.get("key") == KEY

@@ -355,3 +355,92 @@ async def test_the_places_page_shows_and_sets_parking(
     assert "Parking and the walk in: 8 min" in page and "were for parking" not in page
     await site.post(f"/places/{place_id}/edit", data={**form, "parking_minutes": ""})
     assert hub.parking_at("200 Smile Way") is None
+
+
+# ----- PW3: the map's guess -----------------------------------------------------------------
+
+
+async def test_a_garage_near_the_dentist_is_the_guess_worked_out_once(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.lot("Oak St Garage", 37.7809, -122.420, garage=True)  # 100 m from Smile Dental
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    assert await at(scenario, 13, 59) == [
+        "Dentist at 3 pm, about 35 min with traffic, plus 6 to park and get in: leave around "
+        "2:19 pm."
+    ]
+    assert fake_travel.count("nearby") == 1 and fake_travel.count("overpass") == 0
+    scenario.primary.queue_tool_call("drive_time", {"event": "Dentist", "address": "", "from": ""})
+    scenario.primary.queue_text("OK.")
+    await scenario.say("Erin", "When do we leave for the dentist?")
+    assert "6 to park and walk in (a guess from the map)" in tool_result(scenario)
+    assert fake_travel.count("nearby") == 1  # kept
+
+
+async def test_nothing_nearby_is_the_persons_default_and_osm_is_asked_too(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    unknown(scenario, "Erin", 5)
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    assert (await at(scenario, 14, 5))[0].endswith("plus 5 to park and get in: leave around 2:20 pm.")
+    assert fake_travel.count("nearby") == 1 and fake_travel.count("overpass") == 1
+    row = scenario.app.db.one("SELECT minutes, source, note FROM place_walkins")
+    assert row is not None and (row["minutes"], row["source"], row["note"]) == (
+        None, "", "no lot found nearby"
+    )
+    await at(scenario, 14, 30)
+    assert fake_travel.count("nearby") == 1  # not looked for again
+
+
+async def test_without_a_key_openstreetmap_finds_the_lot(
+    scenario: Scenario,
+    fake_google: FakeGoogle,
+    fake_gcal: FakeGcal,
+    fake_travel: FakeTravel,
+    site: httpx.AsyncClient,
+) -> None:
+    fake_travel.use_tomtom = False
+    hub = travel(scenario)
+    hub.client = fake_travel.client()
+    await link(scenario, site, fake_google, "Erin", ERIN)
+    fake_travel.place("12 Main St, Springfield", 37.700, -122.400)
+    fake_travel.place("Smile Dental", 37.780, -122.420)
+    fake_travel.lot("Lot B", 37.7809, -122.420, osm=True)
+    await hub.set_home("12 Main St, Springfield")
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    assert await at(scenario, 14, 12) == [
+        "Dentist at 3 pm, about 25 min (a rough guess, without traffic), plus 4 to park and get "
+        "in: leave around 2:31 pm."
+    ]
+    assert fake_travel.count("overpass") == 1 and fake_travel.count("nearby") == 0
+
+
+async def test_a_failed_search_is_the_default_and_tried_again_the_next_day(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.fail("nearby", 500)
+    fake_travel.lot("Oak St Garage", 37.7809, -122.420, garage=True)
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    assert (await at(scenario, 14, 10))[0].endswith("with traffic: leave around 2:25 pm.")
+    assert scenario.app.db.query("SELECT 1 FROM place_walkins") == []  # nothing kept
+    ready.add_event(ERIN, local(18), local(19), summary="Checkup", location="Smile Dental")
+    await at(scenario, 17, 10)
+    assert fake_travel.count("nearby") == 1  # not again the same day
+    ready.add_event(ERIN, local(16, day=22), local(17, day=22), summary="Cleaning",
+                    location="Smile Dental")  # fmt: skip
+    assert (await at(scenario, 14, 59, day=22))[-1] == (  # a day after it failed
+        "Cleaning at 4 pm, about 35 min with traffic, plus 6 to park and get in: leave around "
+        "3:19 pm."
+    )
+    assert fake_travel.count("nearby") == 2
+
+
+async def test_what_was_said_is_never_guessed_over(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.lot("Oak St Garage", 37.7809, -122.420, garage=True)
+    await parking(scenario, "Erin", "parking at smile dental takes 3 minutes",
+                  place="Smile Dental", minutes=3)  # fmt: skip
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    assert (await at(scenario, 14, 5))[0].endswith("plus 3 to park and get in: leave around 2:22 pm.")
+    assert fake_travel.count("nearby") == 0

@@ -641,7 +641,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | RS7 | Route stops: on a real trip | Route stops | [~] |
 | PW1 | Parking and walk-in: one walk-in for every leave time | Parking and walk-in | [x] 2026-12-01 |
 | PW2 | Parking and walk-in: parking minutes per place | Parking and walk-in | [x] 2026-12-01 |
-| PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [ ] |
+| PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [x] 2026-12-01 |
 | PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [ ] |
 | PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [ ] |
 
@@ -30318,7 +30318,7 @@ Notes:
   largest default, the check asked once, yes without counting twice, no, the Places page).
 
 ### PW3 · Parking and walk-in: the map's guess
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: PW2, UC3
 Read first: the plan's "Estimating from the map"; `themi/connectors/travel.py`;
 `tests/fakes/travel.py`; TomTom's nearby/category search and POI categories docs; the
@@ -30337,6 +30337,24 @@ Tests (unit, with fakes): lot versus garage, nothing found, no key (Overpass), a
 `tests/live`, skipped without a key.
 
 Notes:
+- Category ids not confirmed: TomTom's pages (supported category codes, nearbySearch,
+  poiCategories, read 2026-12-01) name PARKING_GARAGE and OPEN_PARKING_AREA but give no
+  numeric ids; 7313 and 7369 come from a third-party list. A result is read by its
+  classification code (or id), so a wrong id only finds nothing (then Overpass).
+  `tests/live/test_tomtom_live.py::test_pw3_...` checks the ids against poiCategories;
+  **run it with the key** (`make test-live`) and fix `PARKING_CATEGORIES` if it fails.
+- `TravelClient.parking_near` (TomTom nearbySearch, 800 m, tallied; else or when empty
+  Overpass `amenity=parking`, not private, multi-storey or underground is a garage) and
+  `walk_guess` (straight line × 1.3 at 75 m/min, + 2 lot / 4 garage, rounded up, at most
+  20). `TravelHeadsUps.guess_parking` runs once per place, after `_consider`'s "close yet"
+  check and in `heads_up_at`, `drive_to_event` and `stop_before`; nothing found keeps "no lot
+  found nearby" (the person's default then); a failed search keeps nothing and waits a day
+  (in memory, so a restart tries again).
+- Not changed: without a TomTom key the rough drive (`estimate`) already rounds up and adds
+  5 minutes it calls parking; the walk-in now comes on top. Worth a look if no-key leave
+  times feel early.
+- Tests: `tests/unit/test_parking_guess.py`; `test_walk_in.py`'s PW3 block (a garage, kept;
+  nothing found; no key; a failure, tried a day later; said never guessed over).
 
 ### PW4 · Parking and walk-in: asking about new places
 Status: [ ]

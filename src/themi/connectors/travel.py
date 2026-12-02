@@ -10,6 +10,10 @@ RS2 (the Route Stops Plan): with a key, a route can go through a waypoint (`via`
 points, and TomTom's along-route search finds places of a category on those points, each with
 the time it adds (`along_route`). Without a key there's no search.
 
+PW3 (the Parking and Walk-in Plan): parking lots and garages near a place (`parking_near`):
+TomTom's nearby search with a key, else (or when it finds none) OpenStreetMap's Overpass API
+(free, no key, fair use), and `walk_guess`, the minutes from the nearest one to the door.
+
 Both are plain HTTP over `httpx`; tests hand in a transport (`tests/fakes/travel.py`).
 """
 
@@ -31,6 +35,7 @@ log = logging.getLogger(__name__)
 
 TOMTOM_URL = "https://api.tomtom.com"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org"
+OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 USER_AGENT = "Themi household assistant (self-hosted; one family)"
 TIMEOUT = 20.0
 ROAD_FACTOR = 1.35  # roads wind: a straight line is shorter than the drive
@@ -77,6 +82,41 @@ class Station:
 
 MAX_POINTS = 400  # RS2: route points sent to the search; TomTom states no cap, so stay modest
 
+# PW3: TomTom's ids for "parking garage" and "open parking area" (also "parking lot"). From a
+# third-party list of TomTom's categories: TomTom's own pages give only the names
+# (PARKING_GARAGE, OPEN_PARKING_AREA), which are what a result is read by; the live test
+# checks these ids against TomTom's poiCategories.
+PARKING_CATEGORIES = {"7313": "PARKING_GARAGE", "7369": "OPEN_PARKING_AREA"}
+PARKING_RADIUS_M = 800
+WALK_M_PER_MIN = 75.0  # an easy walking pace
+STREET_FACTOR = 1.3  # the walk follows streets, not a straight line
+PARK_LOT_MINUTES, PARK_GARAGE_MINUTES = 2, 4  # finding a space; ramps, levels and the lift
+MOST_WALK_IN = 20
+
+
+@dataclass(frozen=True)
+class Lot:
+    """PW3: somewhere to park near a place."""
+
+    name: str
+    place: Place
+    garage: bool
+
+
+def walk_guess(door: Place, lots: list[Lot]) -> tuple[int, str] | None:
+    """PW3: minutes from parking at the nearest lot to the door, and a few words on where;
+    None with no lot. The walk is the straight line times `STREET_FACTOR`, at an easy pace,
+    plus the minutes to park; rounded up, at most `MOST_WALK_IN`."""
+    if not lots:
+        return None
+    lot = min(lots, key=lambda each: distance_km(door, each.place))
+    metres = distance_km(door, lot.place) * 1000 * STREET_FACTOR
+    park = PARK_GARAGE_MINUTES if lot.garage else PARK_LOT_MINUTES
+    minutes = min(math.ceil(metres / WALK_M_PER_MIN) + park, MOST_WALK_IN)
+    kind = "garage" if lot.garage else "lot"
+    called = f"{lot.name} ({kind})" if lot.name else f"a {kind}"
+    return minutes, f"{called}, about {round(metres / 10) * 10} m walk"
+
 
 def distance_km(a: Place, b: Place) -> float:
     """As the crow flies (haversine)."""
@@ -104,11 +144,13 @@ class TravelClient:
         *,
         tomtom_url: str = TOMTOM_URL,
         nominatim_url: str = NOMINATIM_URL,
+        overpass_url: str = OVERPASS_URL,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.tomtom_key = tomtom_key
         self.tomtom_url = tomtom_url.rstrip("/")
         self.nominatim_url = nominatim_url.rstrip("/")
+        self.overpass_url = overpass_url
         self._transport = transport
 
     @property
@@ -208,6 +250,33 @@ class TravelClient:
         stations = [s for s in (_station(r) for r in results) if s is not None]
         return sorted(stations, key=lambda s: s.extra_seconds)
 
+    async def parking_near(self, place: Place, radius_m: int = PARKING_RADIUS_M) -> list[Lot]:
+        """PW3: parking lots and garages within `radius_m` of `place`: TomTom's nearby search
+        with a key; OpenStreetMap's (Overpass) without one, or when TomTom finds none."""
+        if self.tomtom_key is not None:
+            body = await self._get(
+                f"{self.tomtom_url}/search/2/nearbySearch/.json",
+                {
+                    "key": self.tomtom_key.reveal(),
+                    "lat": f"{place.lat}",
+                    "lon": f"{place.lon}",
+                    "radius": str(radius_m),
+                    "limit": "10",
+                    "categorySet": ",".join(PARKING_CATEGORIES),
+                },
+            )
+            results = body.get("results") if isinstance(body, dict) else None
+            found = [lot for lot in map(_tomtom_lot, results or []) if lot is not None]
+            if found:
+                return found
+        query = (
+            f"[out:json][timeout:15];nwr(around:{radius_m},{place.lat},{place.lon})"
+            "[amenity=parking];out center 20;"
+        )
+        body = await self._get(self.overpass_url, {"data": query})
+        elements = body.get("elements") if isinstance(body, dict) else None
+        return [lot for lot in map(_osm_lot, elements or []) if lot is not None]
+
     async def _get(self, url: str, params: dict[str, str]) -> object:
         return await self._send(url, params, None)
 
@@ -265,6 +334,46 @@ def _station(result: object) -> Station | None:
     ]
     address = str((result.get("address") or {}).get("freeformAddress") or "").strip()
     return Station(name, next((b for b in brands if b), ""), address, place, extra, _hours(poi))
+
+
+def _tomtom_lot(result: object) -> Lot | None:
+    """PW3: one nearby-search result, a lot or a garage by its classification (or category
+    id), or None for anything else."""
+    if not isinstance(result, dict):
+        return None
+    poi = result.get("poi") or {}
+    try:
+        position = result["position"]
+        place = Place(float(position["lat"]), float(position["lon"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+    codes = {
+        str(c.get("code", "")) for c in poi.get("classifications") or [] if isinstance(c, dict)
+    } | {
+        PARKING_CATEGORIES.get(str(c.get("id", "")), "")
+        for c in poi.get("categorySet") or []
+        if isinstance(c, dict)
+    }
+    if not codes & {"PARKING_GARAGE", "OPEN_PARKING_AREA"}:
+        return None
+    return Lot(str(poi.get("name") or "").strip(), place, "PARKING_GARAGE" in codes)
+
+
+def _osm_lot(element: object) -> Lot | None:
+    """PW3: one OpenStreetMap `amenity=parking`: a node's own point, or a way's centre. A
+    multi-storey or underground one is a garage. Private ones aren't for visitors."""
+    if not isinstance(element, dict):
+        return None
+    tags = element.get("tags") or {}
+    if tags.get("access") in ("private", "no"):
+        return None
+    point = element.get("center") or element
+    try:
+        place = Place(float(point["lat"]), float(point["lon"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+    garage = tags.get("parking") in ("multi-storey", "underground")
+    return Lot(str(tags.get("name") or "").strip(), place, garage)
 
 
 def _hours(poi: dict[str, object]) -> tuple[tuple[datetime, datetime], ...] | None:
