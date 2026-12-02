@@ -58,7 +58,7 @@ async def running_sheet(wall: Scenario, tab: Tab) -> str:
 
 
 async def test_play_starts_the_loop_and_a_redraw_doesnt_stop_it(wall: Scenario) -> None:
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", before=STAND_INS) as tab:
         sheet = await running_sheet(wall, tab)
 

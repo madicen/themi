@@ -108,6 +108,13 @@
     try { return root.localStorage.getItem(KEPT); } catch (e) { return null; }
   }
 
+  // A flick's speed is timed by when each move happened, not by when its handler ran: on a
+  // busy frame (or a loaded test runner) the handlers fall behind, and a flick read as a
+  // slow drag.
+  function when(event) {
+    return event && event.timeStamp ? event.timeStamp : Date.now();
+  }
+
   function start(flow) {
     if (!flow || flow.getAttribute("data-flow-on")) return;
     flow.setAttribute("data-flow-on", "1");
@@ -125,7 +132,7 @@
     flow.classList.add("flow-ready");
 
     flow.addEventListener("pointerdown", function (event) {
-      drag = { x: event.clientX, lastX: event.clientX, lastT: Date.now(), v: 0, moved: false,
+      drag = { x: event.clientX, lastX: event.clientX, lastT: when(event), v: 0, moved: false,
                id: event.pointerId, from: Number(flow.getAttribute("data-at")) || 0 };
     });
     flow.addEventListener("pointermove", function (event) {
@@ -137,7 +144,7 @@
         if (flow.setPointerCapture) { try { flow.setPointerCapture(drag.id); } catch (e) { /* gone */ } }
         flow.classList.add("flow-moving");
       }
-      var now = Date.now();
+      var now = when(event);
       if (now > drag.lastT) drag.v = (event.clientX - drag.lastX) / (now - drag.lastT);
       drag.lastX = event.clientX; drag.lastT = now;
       lay(flow, drag.from - dx / (PER_CARD * (flow.clientWidth || 1080) / 1080));

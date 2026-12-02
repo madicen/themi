@@ -38,7 +38,7 @@ async def test_the_day_runs_down_the_frame_and_fills_it(
     sheet = (await get(calendar, "/wall/calendar?day=2026-10-23")).text
     script = re.search(r'<script src="([^"]*wall\.js[^"]*)"', page)
     assert script is not None
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(
         calendar, calendar.member("Erin"), "body", width=1080, height=1920
     ) as tab:

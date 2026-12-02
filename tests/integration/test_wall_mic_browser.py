@@ -68,7 +68,7 @@ async def status(tab: Tab) -> str:
 
 
 async def test_listening_then_working_then_the_answer(wall: Scenario) -> None:
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", before=STAND_INS) as tab:
         await sheet_in_chrome(wall, tab)
         await tab.value("document.querySelector('[data-talk-mic]').click()")
@@ -102,7 +102,7 @@ async def test_listening_then_working_then_the_answer(wall: Scenario) -> None:
 
 
 async def test_cancel_throws_the_clip_away(wall: Scenario) -> None:
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", before=STAND_INS) as tab:
         await sheet_in_chrome(wall, tab)
         await tab.value("document.querySelector('[data-talk-mic]').click()")
@@ -119,7 +119,7 @@ async def test_cancel_throws_the_clip_away(wall: Scenario) -> None:
 
 
 async def test_a_refused_post_says_it_didnt_catch_it(wall: Scenario) -> None:
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", before=STAND_INS) as tab:
         await sheet_in_chrome(wall, tab)
         await tab.value("document.querySelector('[data-talk-mic]').click()")

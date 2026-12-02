@@ -95,3 +95,20 @@ async def test_sleep_on_a_frozen_clock_waits_for_it_to_move() -> None:
         await asyncio.wait_for(sleeper, timeout=1)
     finally:
         clock.unfreeze()
+
+
+async def test_resume_ticks_on_from_the_frozen_moment(frozen_clock: datetime) -> None:
+    """Nightly 2026-12-02: the wall's browser tests ran on real time, and after midnight in
+    California the wall was asleep. resume() lets a frozen clock tick in real time from where
+    it stood, so a browser test keeps the scenario's morning."""
+    clock.resume()
+    assert not clock.is_frozen()
+    started = clock.now()
+    assert timedelta(0) <= started - frozen_clock < timedelta(seconds=5)
+    await asyncio.sleep(0.05)
+    assert clock.now() > started
+
+
+def test_resume_needs_a_frozen_clock() -> None:
+    with pytest.raises(RuntimeError, match="frozen"):
+        clock.resume()

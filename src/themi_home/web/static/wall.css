@@ -158,6 +158,11 @@ button.wall-col-head { cursor: pointer; }
 .wall-item.done .wall-emoji { opacity: 0.45; }
 .wall-title { font-size: 1.3rem; line-height: 1.25; font-weight: 500; }
 .wall-sub { font-size: 1rem; color: var(--sub); }
+/* F71d (Michael's idea, 2 Dec): a task's title in a column or on a page is at most two lines,
+   ending in "…", and its due line one, under it. The words stay whole in the page. */
+.wall-entry .wall-title { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; overflow-wrap: anywhere; }
+.wall-entry .wall-sub { display: block; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wall-empty { margin: 0 0.5rem 0.4rem; font-size: 1.2rem; color: var(--faint); }
 .wall-more {
   align-self: flex-start; min-height: 2.75rem; margin: 0.2rem 0.25rem; padding: 0 0.75rem; border: 0; border-radius: 1.4rem;
@@ -511,14 +516,18 @@ body.night:not(.awake) { background: var(--night-bg); }
 .wall-sheet.wall-page {
   inset: 0; transform: none; max-height: none; border-radius: 0; background: var(--bg);
   padding: 2.75rem 2.5rem 2.5rem; gap: 1.5rem;
+  /* F71a (bug #310): the page scrolls as one, the foot bar after its content */
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none;
 }
+.wall-sheet.wall-page::-webkit-scrollbar { display: none; }
 .page-back {
   align-self: flex-start; display: inline-flex; align-items: center; gap: 0.6rem; min-height: 4rem;
   padding: 0 1.6rem 0 1.25rem; border: 0; border-radius: 2rem; background: var(--card); color: var(--fg);
   font: inherit; font-size: 1.3rem; font-weight: 600; cursor: pointer;
 }
 .page-back svg, .page-home svg, .page-fold svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.sheet-person, .sheet-together { display: flex; flex-direction: column; gap: 1.5rem; flex: 1; min-height: 0; }
+/* F71a: grows to push the foot bar down, never shrinks under its content */
+.sheet-person, .sheet-together { display: flex; flex-direction: column; gap: 1.5rem; flex: 1 0 auto; }
 .page-title { display: flex; flex-direction: column; gap: 0.4rem; }
 .page-title .sheet-title { font-size: 4.5rem; color: var(--tone); }
 .page-date { font-size: 1.2rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }

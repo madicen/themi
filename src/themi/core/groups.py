@@ -105,6 +105,7 @@ CALENDAR = ToolGroup(
         "Add a doctor's visit next Tuesday at ten",
         "Put the school concert on the family calendar",
         "Push the meeting back an hour",
+        "Put it at the same place as last Tuesday's appointment",  # F71b
         "Remove the dinner reservation from the calendar",
         "How long would it take to drive to the airport?",
         "When should I leave to get there by noon?",

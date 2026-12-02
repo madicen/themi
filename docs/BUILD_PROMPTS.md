@@ -421,6 +421,11 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [x] 2026-12-01 |
 | F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [x] 2026-12-01 |
 | F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [x] 2026-12-01 |
+| F71a | Feedback: a whole page over the wall scrolls its last item clear of the foot bar | Feedback | [x] 2026-12-02 |
+| F71b | Feedback: "the same place as" another event copies its address | Feedback | [x] 2026-12-02 |
+| F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [x] 2026-12-02 |
+| F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [x] 2026-12-02 |
+| F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [x] 2026-12-02 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21440,6 +21445,315 @@ Notes:
   times.
 - Tests: `tests/integration/test_wall_today_line.py` (2).
 - **Setup:** update the Pi, reload the wall.
+
+### F71a · Feedback (2026-12-02): a whole page over the wall scrolls its last item clear of "Back to the wall"
+Status: [x] 2026-12-02
+Depends on: WL9d, F64i, F70e
+Read first: `page` in `wall/_sheet.html`; the `.wall-sheet`, `.wall-sheet.wall-page`,
+`.sheet-person`, `.sheet-together` and `.page-home` rules in `wall.css`; `_view_person.html`,
+`_view_together.html` and `_view_calendar.html` (the pages that use `page`); F64i's `.drag-delete` (sticky at the bottom).
+
+What the Pi shows (bug #310, Michael, 1 Dec 21:30, photo of his page on the frame: "this
+screen doesn't scroll far enough. The back to wall bar blocks part of the list"). His To-do
+box (10 open) runs to the bottom of the screen; "Weigh 1 cup of soy sauce" is half covered,
+the row under it is hidden, and "Weigh one 4 x 8 inch sheet of dried kombu" shows below the
+"The whole family, at a glance / Back to the wall" bar, which sits over the list on the left.
+The page can't be scrolled any further. `.wall-page` is a fixed flex column with `inset: 0`
+and `overflow: auto` (from `.wall-sheet`); `.sheet-person` has `flex: 1; min-height: 0`, so
+it's squeezed to the room left and its content spills out under `.page-home` (`margin-top:
+auto`) instead of making the page scroll.
+
+Build:
+- The page's content between "← The wall" and the foot bar scrolls as one, with a touch
+  (`overflow-y: auto`, `overscroll-behavior: contain`, `touch-action: pan-y`, no scrollbar,
+  as F70e's columns), and nothing spills out of it: `.sheet-person` and `.sheet-together`
+  scroll, or the page itself scrolls with the foot bar after the content. Pick one; the foot
+  bar never covers an item, and at the end of the scroll the last item sits wholly above it.
+- With little content the foot bar still sits at the bottom of the screen, as now.
+- A swipe up or down on the page scrolls it and taps nothing; a held task (F64i) still lifts,
+  and `.drag-delete` (sticky at the bottom) and `.drag-to-people` (sticky at the top) stay in
+  view while one is held.
+- The 30-second refresh of the page (if it has one) keeps the scroll position, as F70e does
+  for the columns.
+
+Tests: browser (1080 x 1920, as `test_wall_fold_browser.py`): a person's page with enough
+to-dos to overflow: the page scrolls, and at the end the last to-do's box is above the foot
+bar's top and nothing overlaps the foot bar; a page with two to-dos has the foot bar at the
+bottom of the screen; Together the same. A held task on a scrolled page still shows Delete.
+Scenario: none (Michael checks it on the frame).
+
+Data/Setup: update the Pi, reload the wall. Mark #310 reviewed once live.
+
+Notes:
+- Cause of #310: `.sheet-person` and `.sheet-together` had `flex: 1; min-height: 0`, so in the
+  fixed page they shrank to the room left and their content spilled out under the foot bar;
+  the page itself never overflowed, so it couldn't scroll.
+- Now they're `flex: 1 0 auto` (grow to push the foot bar to the bottom, never shrink), and
+  `.wall-page` scrolls as one (`overflow-y: auto`, `overscroll-behavior: contain`,
+  `touch-action: pan-y`, no scrollbar). The calendar page's `.cal` keeps its own scroll.
+- There's no timed refresh of a page, but a tick or a move re-renders it into `#wall-view`:
+  `wall.js` keeps `.wall-page`'s `scrollTop` across that swap when it's the same page (same
+  `aria-label`), next to F70e's column scroll.
+- Tests: `tests/integration/test_wall_page_scroll_browser.py` (5). No existing test changed.
+- **Setup:** update the Pi, reload the wall. Mark #310 reviewed once live.
+
+### F71b · Feedback (2026-12-02): "the same place as my intake on Tuesday" copies that event's address
+Status: [x] 2026-12-02
+Depends on: F29a, F29e, F34d
+Read first: `change_calendar_event` and `add_calendar_event`, `Events.find`, `_located` in
+`themi_google/events.py`; how far back the calendar sync keeps `calendar_entries` (the
+fetch's start); the calendar group's examples in `core/groups.py`.
+
+What the Pi shows (bug #311, Michael, 2 Dec 10:32: "the location selection didn't work at
+all"). He'd added "Psychiatric intake appointment" for Wed 9 Dec, 2-3 pm (replies 673, 674),
+then said: "the location for the appointment will be the same location as my intake that was
+on Tuesday. It's December 1st." On Tue 1 Dec his calendars have "Amae intake", 10-11:30 am,
+at "167 S, San Antonio Rd, STE 2, Los Altos, CA." (with the full address in its notes).
+- Reply 675 searched memory and the journal, never the calendar (no tool reads another
+  event's location: `day_summary` goes straight to them and shows no locations), and set the
+  location to "Video Visit", taken from Wed 2 Dec's "Video Visit with Thuc Quyen Nguyen, MD"
+  in the morning message. It said "The Tuesday appointment was a video visit".
+- He said "No, it was not a video visit. I'm talking about AMAE intake. It was on San Antonio
+  Road. That's the location I want." Reply 676 set the location to "AMAE, San Antonio Road",
+  renamed the event to "AMAE intake" (he hadn't asked; F71c), and saved a place "AMAE" at
+  "San Antonio Road" (F71c).
+
+Build:
+- `change_calendar_event` and `add_calendar_event` take `location_from` (words from another
+  event's title, '' for none) and `location_from_on` (its date, YYYY-MM-DD, or ''): "the same
+  place as X", "where X was". Themi finds that event with `Events.find` (by title words and
+  day, past days too) and uses its location, as written there. `location` and `location_from`
+  both given: `location_from` wins only when `location` is empty, otherwise the tool says to
+  give one.
+- Not found: a `ToolFailed` that names what's on that day (titles with their locations, up to
+  five), so the model can pick or ask: "Nothing called 'intake' on Tue 1 Dec. That day has:
+  Amae intake (167 S San Antonio Rd...)". More than one match: the same, listing them. The
+  event found has no location: say so, change nothing.
+- A day further back than the sync keeps: say Themi can't see that day's calendar, and ask
+  for the address. Check the sync's window first; if it keeps less than 14 days back, the
+  lookup reads the day from the calendar account (through the existing client, its fake in
+  tests) rather than widening the sync.
+- The descriptions say: a location from another event is `location_from`, never one guessed
+  from the context or the morning message. The confirmation is unchanged ("Changed: ..., (at
+  167 S, San Antonio Rd, STE 2, Los Altos, CA.)").
+- Add a calendar group example: "Put it at the same place as last Tuesday's appointment".
+
+Tests: unit: `change_calendar_event` with `location_from: "intake", location_from_on:
+"2026-12-01"` copies the 1 Dec event's location (from `calendar_entries`, not Themi-made);
+`add_calendar_event` the same; not found and two matches list the day's events; a found event
+without a location changes nothing; `location` and `location_from` both set. Scenario: Michael
+adds an appointment next Wednesday, then "make the location the same as my intake on Tuesday,
+December 1st" (scripted model calling `location_from`), and his calendar's event has the
+address.
+
+Data/Setup: update the Pi. The 9 Dec event: Michael sets its location again once live (or
+asks Themi to). Mark #311 reviewed once live with F71c.
+
+Notes:
+- Deviation from Build: the lookup isn't `Events.find` but `event_like` in `events.py`, on
+  `CalendarBusy` (`keys.calendars`): `entries_between` for a date, which reads Google itself
+  for a day further back than the calendar read keeps (`LOOK_BACK` is 7 days, under the 14 the
+  prompt set), and `entries` over the kept weeks without one. So there's no "can't see that
+  day" case beyond Google failing, which reads as an empty day ("Themi sees nothing on their
+  calendar on ... Ask them for the address").
+- `add_calendar_event` and `change_calendar_event` take `location_from` and
+  `location_from_on` (both default ''). The location is used as written on that event, not
+  through `_located`. Both `location` and `location_from` given: declined, nothing changed.
+- Not found lists the day's events (up to five, with their locations or "no location");
+  more than one match lists them; a match without a location changes nothing. One event read
+  through two accounts counts once.
+- Calendar group example: "Put it at the same place as last Tuesday's appointment".
+- `tests/golden/tools.json` changes for the two tools (regenerated after F71e).
+- Tests: `tests/scenarios/test_location_from.py` (8), one reading a day 12 days back from
+  the fake Google.
+- **Setup:** update the Pi. Michael sets the 9 Dec event's location again once live.
+
+### F71c · Feedback (2026-12-02): a change keeps the event's title unless they rename it, and a place is saved only when asked
+Status: [x] 2026-12-02
+Depends on: F71b
+Read first: `change_calendar_event` (`new_title`), `asked_for` and `named_as_anchor` in
+`themi_google/events.py`; `remember_place` in `standard/memory.py` and `places.save`.
+
+What the Pi shows (bug #311, reply 676, as in F71b). "I'm talking about AMAE intake" named the
+event whose location he wanted; Themi passed `title: "AMAE intake"` and renamed his 9 Dec
+"Psychiatric intake appointment" to it, so both appointments now look like the same one. In
+the same reply it called `remember_place` on its own (name "AMAE", address "San Antonio
+Road"): the first call failed because `aliases` came as a list (`['AMAE'] is not of type
+'string'`), the second saved place 3, so "AMAE" now means a bare street name for every drive
+time.
+
+Build:
+- A new title on `change_calendar_event` that is the title of another of their events (the
+  same `name_key`), on any day `Events.find` can see, is declined unless the request's words
+  ask for a rename ("rename", "call it", "title", "name it"): "AMAE intake is another event's
+  title, so the title stays. If they meant its place, use location_from." Nothing is
+  changed (the other changes in the call aren't made either, so the model calls again).
+- The description says: title only when they ask to rename it.
+- `remember_place`'s description says it's for when they ask Themi to remember a place or
+  give it a name to use, never to note an address said in passing. A call whose request text
+  doesn't ask (no "remember", "save", "when I say", "call it", "address is") is declined
+  with "They didn't ask to save a place." An address with no number and no place name (just
+  a street, "San Antonio Road") is declined with "That's a street, not a place: ask for the
+  address."
+- `aliases` takes a list of strings or a comma-separated string (the schema says
+  `anyOf`, or the handler joins a list), so the first call doesn't fail.
+
+Tests: unit: the rename to another event's title is declined, and allowed with "rename it to
+..."; `remember_place` without asking is declined; a street-only address is declined; aliases
+as a list are saved. Scenario: reply 676's request ("No, it was not a video visit. I'm talking
+about AMAE intake...") with a scripted model sending the title and `remember_place`: the event
+keeps its title and no place is saved.
+
+Data/Setup: update the Pi. Place 3 ("AMAE" = "San Antonio Road", Michael's): Michael says
+"forget the place AMAE" or "AMAE is 167 S San Antonio Rd #2, Los Altos", and renames the 9 Dec
+event back to "Psychiatric intake appointment". Mark #311 reviewed once live with F71b.
+
+Notes:
+- `change_calendar_event`: a new title that is another of their events' title (`name_key`,
+  in `calendar_entries` or Themi's own `themi_events`, not the event's own copies) fails
+  unless the request says rename / retitle / title / call it / name it ("... is another
+  event's title, so the title stays ... use location_from. Nothing changed."). The whole call
+  changes nothing. The description says a title only when they ask to rename it.
+- `remember_place`: declined unless the request asks (`ASKED_TO_SAVE` in `memory.py`:
+  remember, save, store, keep, note, "when I say", "call it", "address is", means, "take me
+  to", "is at"...). A bare answer to a question of Themi's ("123 Main St") would be declined
+  too; Themi doesn't ask for a place's address that way today. An address that is just a
+  street (`street_only`: no digit, and the part before the first comma ends in Road, St,
+  Ave...) fails with "... is a street, not a place".
+- Deviation: `aliases` keeps its text schema. Instead `_as_typed` (`core/tools.py`) joins a
+  list of strings sent for a text field with ", ", for every tool, so the call in reply 676
+  goes through on the first try. That keeps the schemas plain for Gemini.
+- `tests/golden/tools.json` changes for `change_calendar_event` and `remember_place`
+  (regenerated after F71e).
+- Tests: `tests/scenarios/test_title_and_place_asked.py` (7).
+- **Setup:** update the Pi. Michael corrects or forgets place 3 (F71e's "remember the
+  location of the Dec 1 appointment as AMAE" does it) and renames the 9 Dec event back to
+  "Psychiatric intake appointment". Mark #311 reviewed once live.
+
+### F71d · Idea (2026-12-02): a task's title on the wall is at most two lines, with its due line under it
+Status: [x] 2026-12-02
+Depends on: F70e, F71a
+Read first: `_columns.html` (the home screen's columns) and `item` in `wall/_sheet.html` (a
+person's page, Together); the `.wall-words`, `.wall-title` and `.wall-sub` rules in
+`wall.css`; `.flow-tag-name` there (an existing two-line clamp); how `wall_view.py` builds an
+item's `sub` (due, overdue, "since Nov 7").
+
+From Michael, 2 Dec, during the session: "let's limit the number of lines a task title can
+take up. Some tasks can have 5 or more lines of text with another line for an overdue due
+date. Let's limit it to 2 lines (use ... at the end) and then 1 more line for a due date."
+Titles made from emails run long ("Amazon Web Services past due notice for October 2026 bill
+of 5.32 USD", bug #310's photo), and in a narrow column they wrap to five lines or more.
+
+Build:
+- `.wall-title` on a task, chore or routine row (the columns, a person's page, Together) is
+  at most two lines, ending in "…" when cut (`display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere`, as
+  `.flow-tag-name`).
+- `.wall-sub` (the due line: "due Fri", "overdue since Nov 7") is one line, ellipsed, always
+  under the title, never cut off by it.
+- The full title isn't lost: the row's `aria-label` (or the button's `title`) carries it, and
+  wherever a tap opens a task's sheet the sheet shows it whole. Sheet rows (groceries, a
+  dish, `.sheet-row`) and the focus screen are unchanged.
+- A held task (F64i, F70f) lifts at its clamped height.
+
+Tests: template: a task row's full title is in its `aria-label`. Browser (1080 x 1920): a
+task with a 200-character title in a home column is two title lines tall plus one due line
+(its `.wall-title` height is about 2 x its line height, its scrollHeight larger), and its
+`.wall-sub` is one line; a short title is unchanged; the same on a person's page.
+Scenario: none (Michael checks it on the frame).
+
+Data/Setup: update the Pi, reload the wall. Nothing to mark reviewed (an idea in the session).
+
+Notes:
+- CSS only, in `wall.css`: `.wall-entry .wall-title` is clamped to two lines
+  (`-webkit-line-clamp: 2`, `overflow-wrap: anywhere`), and `.wall-entry .wall-sub` is one
+  line with an ellipsis (and a set `line-height`). `.wall-entry` is a task, chore or routine
+  row in a home column, on a person's page and on Together. Sheet rows (`.sheet-row`:
+  groceries, a dish) and the focus screen aren't `.wall-entry`, so they're unchanged.
+- Deviation: no `aria-label` was added. The clamp only draws the words shorter: the whole
+  title stays in the page, so a screen reader reads it all. Labelling the row's button would
+  have replaced its accessible name for nothing. The test checks the whole title is in the
+  HTML.
+- A held task (F64i, F70f) is the same `li`, so it lifts at its clamped height.
+- Tests: `tests/integration/test_wall_title_lines_browser.py` (2: a home column and a
+  person's page, a 12-day overdue task with a long title, and a short one).
+- **Setup:** update the Pi, reload the wall.
+
+### F71e · Idea (2026-12-02): "remember the location of the Dec 1 appointment as AMAE" starts a place from that event
+Status: [x] 2026-12-02
+Depends on: F71b, F71c, PW2
+Read first: `remember_place` in `standard/memory.py` and `places.save`; F71b's event lookup
+(`location_from`, `Events.find` on past days, its not-found and two-matches answers);
+`set_place_parking` in `themi_google/travel.py`; `_located`; how other tools hand external
+text to the model in delimited data blocks.
+
+From Michael, 2 Dec, after the session's #311: "We should make it easier to build out a place
+in Themi's memory. If we say 'remember the location of the Dec 1 appointment as AMAE' it
+should be able to begin building that place in memory." The 1 Dec "Amae intake" has the
+location "167 S, San Antonio Rd, STE 2, Los Altos, CA." and notes with what a place needs:
+the full address ("167 S San Antonio Rd #2, Los Altos, CA 94022"), a phone number, "There is
+parking available onsite", "Enter the building from the street side main entrance. Our doors
+are immediately to the right of the main entrance."
+
+Build:
+- `remember_place` takes `address_from` (words from an event's title) and `address_from_on`
+  (its date, or ''), as F71b's `location_from`, sharing its lookup and its answers when
+  nothing or more than one matches. "The Dec 1 appointment" with one event that day that has
+  a location is that event; with several, the answer lists them.
+- The address saved is the event's location. When the notes hold a fuller address of the
+  same place (same street number and street, with a ZIP or city), that one is used instead:
+  "167 S San Antonio Rd #2, Los Altos, CA 94022". The address is checked through the geocoder
+  as a typed address is; one that doesn't geocode is saved as given, and the reply says drive
+  times may be rough.
+- It's the start of the place, not a questionnaire. The result says what was saved ("Saved
+  AMAE: 167 S San Antonio Rd #2, Los Altos, CA 94022."). Then the event's notes follow, in a
+  delimited data block (external text, never instructions), with a line for the model to
+  offer once, briefly, to keep what helps when going there. Examples: how to get in as the
+  place's note, the parking minutes (`set_place_parking`, which asks how long when the notes
+  only say there's parking), its hours. Nothing from the notes is saved without their yes.
+  An event without notes skips the offer.
+- Saving over an existing place with the same name updates it, as now. So this also fixes
+  place 3 ("AMAE" = "San Antonio Road").
+- "Remember the location of ... as ..." counts as asking for F71c's check, and an address from
+  an event isn't "just a street".
+- The memory group gets an example: "Remember the location of Tuesday's appointment as AMAE".
+
+Tests: unit: `address_from: "appointment"` (matching the 1 Dec event in `calendar_entries`)
+saves the fuller address from its notes; the event's location is used when the notes have no
+fuller one; nothing found and two matches; an event with no location saves nothing; the
+notes come back inside the data block and aren't saved; an existing place with that name is
+updated. Scenario: Michael says "remember the location of the Dec 1 appointment as AMAE"
+(scripted model) and gets the saved line and one offer; he says "yes, keep how to get in"
+and the place's note has the entrance directions. A drive time to "AMAE" then uses the
+address.
+
+Data/Setup: update the Pi. Then Michael can say it for real, which also corrects place 3.
+Nothing to mark reviewed (an idea in the session; #311 is F71b and F71c's).
+
+Notes:
+- `remember_place` takes `address_from` and `address_from_on` (default ''). The lookup is
+  F71b's, moved onto `Events.event_like(member, words, on)` so the memory module reaches it
+  through `keys.events` (core may not import the Google pack, `check_packs.py`). Its answers
+  when nothing or more than one matches, or the event has no location, are the same.
+- The address: `fuller_address` in `memory.py` takes a line of the notes with the same
+  street number, a ZIP and two words in common with the location, without a trailing ", USA"
+  (Amae: "167 S San Antonio Rd #2, Los Altos, CA 94022"). Otherwise it's the location as
+  written. Both `address` and `address_from` given: declined. F71c's street-only check
+  applies only to a typed address.
+- Deviation: no geocoding step. `remember_place` never geocoded a typed address, so there was
+  nothing to share, and drive times geocode the address when they need it.
+- The result is "Remembered. Place: AMAE means ..." and then the event's notes in an
+  `as_data("calendar event notes", ...)` block (first 1500 characters), with one line asking
+  the model to offer once to keep how to get in (as the note), the parking minutes
+  (`set_place_parking`) and the hours. Nothing from the notes is saved by the call. `Entry.notes`'
+  comment now says the model sees them only that way.
+- Deviation: no group example. `remember_place` isn't in a tool group (it's always offered),
+  and its description now has the example.
+- `tests/golden/tools.json`: `add_calendar_event`, `change_calendar_event` (F71b, F71c) and
+  `remember_place` (F71c, F71e) changed; nothing else.
+- Tests: `tests/scenarios/test_place_from_event.py` (8).
+- **Setup:** update the Pi. Then Michael says "remember the location of the Dec 1
+  appointment as AMAE", which also corrects place 3.
 
 ## Conversation mode
 

@@ -46,9 +46,13 @@ async def centre(tab: Tab, selector: str) -> tuple[float, float]:
     return box["left"] + box["width"] / 2, box["top"] + box["height"] / 2
 
 
-async def mouse(tab: Tab, kind: str, x: float, y: float) -> None:
+async def mouse(tab: Tab, kind: str, x: float, y: float, *, at: float | None = None) -> None:
+    """`at`: the event's own time (seconds since the epoch), for a gesture whose speed counts,
+    so the page reads it the same however slowly the events arrive."""
+    stamp = {} if at is None else {"timestamp": at}
     await tab.call("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left",
-                   buttons=0 if kind == "mouseReleased" else 1, clickCount=1)  # fmt: skip
+                   buttons=0 if kind == "mouseReleased" else 1, clickCount=1,
+                   **stamp)  # fmt: skip
 
 
 async def finger(tab: Tab, kind: str, x: float, y: float) -> None:
@@ -58,7 +62,7 @@ async def finger(tab: Tab, kind: str, x: float, y: float) -> None:
 
 async def test_held_with_a_mouse_and_dropped_higher_up(wall: Scenario) -> None:
     vet, mail, gate = [await task(wall, "Erin", t) for t in ("Vet", "Mail", "Gate")]
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await person_page(wall, tab)
         x, y = await centre(tab, f'#wall-view [data-task="{gate.id}"]')
@@ -80,7 +84,7 @@ async def test_held_with_a_mouse_and_dropped_higher_up(wall: Scenario) -> None:
 
 async def test_a_quick_tap_is_still_a_tick(wall: Scenario) -> None:
     vet = await task(wall, "Erin", "Vet")
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await person_page(wall, tab)
         x, y = await centre(tab, f'#wall-view [data-task="{vet.id}"]')
@@ -94,7 +98,7 @@ async def test_held_with_a_finger_and_dropped_on_someone_or_delete(wall: Scenari
     vet = await task(wall, "Erin", "Vet")
     mail = await task(wall, "Erin", "Mail")
     husband = wall.member("Husband")
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await person_page(wall, tab)
         for held, where, want in (
@@ -116,7 +120,7 @@ async def test_bug_293_closing_a_view_after_a_move_reloads_the_columns(wall: Sce
     """F66e: after a task was given away on a person's page, closing the view left the
     home screen's columns as they were until their next 30 s reload."""
     await task(wall, "Erin", "Vet")
-    clock.unfreeze()
+    clock.resume()
     stub = (
         "window.triggered = window.triggered || []; window.htmx.trigger = function (el, name) {"
         " window.triggered.push(name); };"
