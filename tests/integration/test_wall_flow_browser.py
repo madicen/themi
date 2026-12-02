@@ -81,7 +81,7 @@ async def test_it_starts_on_groceries_with_turned_sides_flat_names_and_choose_la
     wall: Scenario,
 ) -> None:
     lists(wall)
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await flow_page(wall, tab)
         assert await middle(tab) == "groceries"
@@ -106,7 +106,7 @@ async def test_it_starts_on_groceries_with_turned_sides_flat_names_and_choose_la
 
 async def test_a_drag_moves_one_list_on_and_a_flick_two(wall: Scenario) -> None:
     lists(wall)
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await flow_page(wall, tab)
         await drag(tab, -260)
@@ -122,7 +122,7 @@ async def test_a_tap_on_a_side_card_brings_it_to_the_middle_and_ticks_nothing(
     wall: Scenario,
 ) -> None:
     lists(wall)
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await flow_page(wall, tab)
         box = json.loads(await tab.value(
@@ -140,7 +140,7 @@ async def test_a_tap_on_a_side_card_brings_it_to_the_middle_and_ticks_nothing(
 
 async def test_the_middle_list_stays_through_a_refresh(wall: Scenario) -> None:
     lists(wall)
-    clock.unfreeze()
+    clock.resume()
     fresh = (await get(wall, "/wall/part/smalls")).text
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await flow_page(wall, tab)
@@ -156,7 +156,7 @@ async def test_the_middle_list_stays_through_a_refresh(wall: Scenario) -> None:
 
 async def test_reduced_motion_turns_nothing(wall: Scenario) -> None:
     lists(wall)
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         reduce = [{"name": "prefers-reduced-motion", "value": "reduce"}]
         await tab.call("Emulation.setEmulatedMedia", features=reduce)
@@ -174,7 +174,7 @@ async def test_left_alone_it_stays_on_the_list_chosen(wall: Scenario) -> None:
     one I selected"): F69c's slide back after two minutes is gone. The old idle attribute is
     set short here; nothing moves."""
     lists(wall)
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await flow_page(wall, tab)
         await tab.value("document.querySelector('[data-flow]').dataset.idleAfter = '1'; true")
@@ -188,7 +188,7 @@ async def test_a_reload_starts_on_the_list_chosen(wall: Scenario) -> None:
     """F70d: the list in the middle is kept in localStorage, so a frame restart or an update
     (a reload of the page) comes back to it."""
     lists(wall)
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await flow_page(wall, tab)
         await tab.value("window.themiWallFlow.go(document.querySelector('[data-flow]'), 2); true")
@@ -200,7 +200,7 @@ async def test_a_reload_starts_on_the_list_chosen(wall: Scenario) -> None:
 
 async def test_a_list_no_longer_shown_starts_at_the_first(wall: Scenario) -> None:
     lists(wall)
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await tab.value("localStorage.setItem('themi.wall.flow', 'list:999'); true")
         await flow_page(wall, tab)
@@ -214,7 +214,7 @@ async def test_the_strip_is_a_head_and_three_rows_tall(wall: Scenario) -> None:
     store = wall.app.services.get(keys.lists)
     nl = store.create(wall.member("Erin"), "Christmas gift ideas", personal=False)
     store.add(nl, ["CD", "Snugs", "Basket", "Bottle", "Shirt set"], wall.member("Erin"))
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await flow_page(wall, tab)
         await tab.value("window.themiWallFlow.go(document.querySelector('[data-flow]'), 4); true")

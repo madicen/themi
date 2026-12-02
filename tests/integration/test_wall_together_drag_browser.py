@@ -42,7 +42,7 @@ async def together_page(s: Scenario, tab: Tab) -> None:
 
 async def test_bug_275_a_family_to_do_is_dragged_higher_up(wall: Scenario) -> None:
     vac, mimi, gas = [await task(wall, "Erin", t, both="shared") for t in ("Vac", "Box", "Gas")]
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await together_page(wall, tab)
         x, y = await centre(tab, f'#wall-view [data-task="{gas.id}"]')
@@ -65,7 +65,7 @@ async def test_f65k_a_tap_on_the_words_unfolds_it_and_the_ring_still_ticks(
 ) -> None:
     """F65k (idea #276): its words open the editor; its ring is still a tick."""
     (vac,) = [await task(wall, "Erin", "Vacuum maintenance", both="shared")]
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await together_page(wall, tab)
         wx, wy = await centre(tab, f'#wall-view [data-task="{vac.id}"] .wall-title')

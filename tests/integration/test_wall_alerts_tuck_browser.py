@@ -39,7 +39,7 @@ async def wall_with_a_timer(s: Scenario, tab: Tab) -> None:
     assert "wall-alert " in page and 'data-tuck-after="30"' in page
     script = re.search(r'<script src="([^"]*wall\.js[^"]*)"', page)
     assert script is not None
-    clock.unfreeze()
+    clock.resume()
     await the_wall(tab, page, "Wednesday, October 21")
     await tab.value(
         "window.ticks = 0; document.addEventListener('click', function (e) {"

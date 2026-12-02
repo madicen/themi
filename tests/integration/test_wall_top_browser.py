@@ -26,7 +26,7 @@ async def wall_page(s: Scenario) -> str:
     """The wall as the frame gets it, read before the clock runs (the weather is for today)."""
     page = await screen(s)
     assert 'class="wall-weather"' in page and "Body double" in page
-    clock.unfreeze()
+    clock.resume()
     return page
 
 

@@ -54,7 +54,7 @@ async def state(tab: Tab) -> dict[str, object]:
 async def test_bug_309_every_item_is_drawn_and_the_column_scrolls(wall: Scenario) -> None:
     await sixteen_family_todos(wall)
     page = await screen(wall)
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await the_wall(tab, page, date="Sunday, May 3")
         # a column with less room, as on the frame with Today, the week and the lists
@@ -80,7 +80,7 @@ async def test_the_fade_follows_the_columns_size(wall: Scenario) -> None:
     strip, the night): the fade is worked out again then, not only on load."""
     await task(wall, "Erin", "One family to-do", both="shared")
     page = await screen(wall)
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await the_wall(tab, page, date="Sunday, May 3")
         assert not (await state(tab))["fade"]
@@ -95,7 +95,7 @@ async def test_a_refresh_keeps_where_a_column_was_scrolled(wall: Scenario) -> No
     page = await screen(wall)
     script = re.search(r'<script src="([^"]*wall\.js[^"]*)"', page)
     assert script is not None
-    clock.unfreeze()
+    clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await the_wall(tab, page, date="Sunday, May 3")
         await tab.value(

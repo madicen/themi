@@ -62,6 +62,18 @@ def unfreeze() -> None:
     _shift = timedelta(0)
 
 
+def resume() -> datetime:
+    """Let a frozen clock tick in real time from where it stands (a shift to that moment),
+    so a test that needs real seconds to pass, as a browser does, keeps its scenario's time
+    of day."""
+    global _frozen, _shift
+    if _frozen is None:
+        raise RuntimeError("resume() needs a frozen clock; call freeze() first")
+    _shift = _frozen - datetime.now(UTC)
+    _frozen = None
+    return now()
+
+
 def is_frozen() -> bool:
     return _frozen is not None
 
