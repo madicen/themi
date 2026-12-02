@@ -57,6 +57,10 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
 - Route stops (a stop on the way to an event, "we need to get gas on the way"): Themi Route
   Stops Plan, https://claude.ai/artifact/AbESWAW9ATp2dqH37oqw9z. Read it the same way. It is
   the design source for the RS prompts.
+- Parking and walk-in (the leave time covering parking, the walk in and a person's time to
+  settle, per person and per place): Themi Parking and Walk-in Plan,
+  https://claude.ai/artifact/6qUc14jvMPECFKKoBG21J2. Read it the same way. It is the design
+  source for the PW prompts.
 
 ## "Implement the next prompt"
 

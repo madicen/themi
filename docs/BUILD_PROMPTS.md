@@ -639,6 +639,11 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | RS5 | Route stops: asking in chat | Route stops | [x] 2026-11-28 |
 | RS6 | Route stops: the wall card | Route stops | [x] 2026-11-28 |
 | RS7 | Route stops: on a real trip | Route stops | [~] |
+| PW1 | Parking and walk-in: one walk-in for every leave time | Parking and walk-in | [ ] |
+| PW2 | Parking and walk-in: parking minutes per place | Parking and walk-in | [ ] |
+| PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [ ] |
+| PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [ ] |
+| PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [ ] |
 
 ## Fixed technical choices
 
@@ -30158,3 +30163,112 @@ Notes:
 - **Waiting:** Michael, with this deployed on the Pi: one real "we need to get gas on the
   way" before an event, the heads-up on Telegram, the card on the frame (three buttons and
   the longer detail line from across the room), Skip gas, and the usage card's TomTom count.
+
+## Parking and walk-in
+
+Design source: the [Themi Parking and Walk-in Plan](https://claude.ai/artifact/6qUc14jvMPECFKKoBG21J2).
+Read it with the Claude Docs tools, like the other plans. On 2026-12-01 Michael asked for the leave
+time to cover more than the drive: parking, the walk from the car, and time to settle in
+before an event starts. Michael's answers (2026-12-01): a person's time to settle moves the
+leave time itself, not just when the heads-up comes (that's "getting ready takes"); it
+follows the event's calendar, the largest of everyone on a family-calendar event; Themi asks
+about parking at new places; only free APIs, so no Google Maps Platform (it needs a card).
+The prefix is PW.
+Rules every PW prompt keeps:
+
+- leave by = arrive − drive − stop − walk-in; walk-in = the place's parking and walk + the
+  person's time to settle. One function, `walk_in(owner, entry, place)`, works it out for
+  every leave time (heads-up, `drive_to_event`, `heads_up_at`, `stop_before`, day card, wall).
+- "Arrive early" still means inside, at the event; the walk-in comes before it. Getting
+  ready still comes before leave by. A stop on the way gets no walk-in.
+- A walk-in of 0 adds no words anywhere.
+- The wall never looks anything up (WA1): it reads `travel_headsups.walk_minutes`.
+- Map calls go through the UC3 tally; a place's guess is worked out once and kept.
+- Place names, notes and map answers reach the model only inside delimited data blocks.
+- The default run makes no network calls; `tests/fakes/travel.py` answers TomTom and
+  Overpass.
+
+### PW1 · Parking and walk-in: one walk-in for every leave time
+Status: [ ]
+Depends on: K4, RS4, WA1
+Read first: the plan's "The new leave time", "Per-person time to arrive" and "What the
+family sees"; `travel.py` (`_consider`, `heads_up_at`, `drive_to_event`, `_leave_line`,
+`stop_before`, `_send`, `on_family_calendar`, `leavings`); `wall_alerts.py`; `day_card.py`.
+- `TravelPreferences.arrive_settle_minutes` (0 to 60, default 0), titled "Time to arrive
+  and settle in", with a description that sets it apart from "Getting ready takes".
+- `walk_in(owner, entry, place)`: a personal-calendar event uses its person's minutes; a
+  family-calendar event the largest of everyone who gets its heads-up (on, reachable). The
+  place's minutes are 0 until PW2.
+- Every leave time above takes it off; `travel_headsups.walk_minutes` (migration) keeps
+  it; `Leaving` carries it; the wall's "there about" adds it; the day card's lead covers it.
+- Wording from the plan's table: the heads-up "…, plus 11 to park and get in: leave
+  around 2:14."; `drive_time` gives the breakdown.
+Tests: starts with a failing scenario: one person's 5 minutes on a family-calendar event
+move the heads-up for both, and the wall's card matches. Unit: personal versus family, the
+largest of two, a stop's leg unchanged, 0 adds no words, `heads_up_at` moves with it.
+
+Notes:
+
+### PW2 · Parking and walk-in: parking minutes per place
+Status: [ ]
+Depends on: PW1, F57b
+Read first: the plan's "Per-place parking and walk-in"; `places.py` (`SavedPlace`,
+`named_place`); `knowledge_pages.py`, `knowledge.html`; the `geocodes` table.
+- `place_walkins` (migration): keyed by the place's position rounded to 4 decimals;
+  minutes, source (`said`, `estimate`), note, asked_at, updated_at.
+- Household setting "Parking and walk-in when unknown" (default 5).
+- `walk_in` takes the place's minutes: said, else estimate (PW3), else the default.
+- Chat tool `set_place_walk_in(place, minutes, note)`: saves directly, like `set_early`;
+  0 is kept. The saved places page shows and edits the minutes and their source.
+Tests: two spellings of one place share minutes; said beats the default; 0 is kept; a
+scenario: "parking at the children's hospital takes 15 minutes" moves its next heads-up.
+
+Notes:
+
+### PW3 · Parking and walk-in: the map's guess
+Status: [ ]
+Depends on: PW2, UC3
+Read first: the plan's "Estimating from the map"; `themi/connectors/travel.py`;
+`tests/fakes/travel.py`; TomTom's nearby/category search and POI categories docs; the
+Overpass API's usage policy.
+- Confirm the parking category codes (7313 garage, 7369 open area: from a third-party list)
+  against TomTom's POI categories; record them in Notes.
+- `TravelClient.parking_near(place, radius_m=800)`: TomTom, else (no key, or none found)
+  Overpass `amenity=parking`. Tallied.
+- The guess: straight line to the nearest × 1.3 at 75 m a minute, + 2 (open lot) or 4
+  (garage), rounded up, at most 20; none found: the default, noted "no lot found nearby".
+  Worked out once per place, when its heads-up is first looked up; never over `said`.
+- `drive_time` says "(a guess from the map)" for an estimate.
+Tests (unit, with fakes): lot versus garage, nothing found, no key (Overpass), a failure
+(the default, nothing kept, tried again next day), said never overwritten; a live test in
+`tests/live`, skipped without a key.
+
+Notes:
+
+### PW4 · Parking and walk-in: asking about new places
+Status: [ ]
+Depends on: PW2, PW3
+Read first: the plan's "Asking about a new place"; the outbox; `travel.heads_up`'s job.
+- Job `travel.ask_parking`, daily in the late morning: events in the next 3 days that
+  would get a heads-up, at a place with no `said` minutes, not yet asked. One question per
+  person per day, soonest first, normal priority (quiet hours, busy times, limits apply).
+- Who: the event's person; a family-calendar event's creator when known, else the first
+  person who'd get its heads-up.
+- Wording from the plan: an offer, with the guess it uses anyway. Marked asked when sent;
+  no follow-up. The reply reaches `set_place_walk_in` through the model.
+Tests: starts with a failing scenario: a new place is asked about once; the reply "about
+10, the garage is across the street" moves the next heads-up 10 minutes earlier. Unit: one
+a day, never twice for a place, a said place never asked, quiet hours hold it.
+
+Notes:
+
+### PW5 · Parking and walk-in: on a real trip
+Status: [ ]
+Depends on: PW4
+Read first: the plan; PW1 to PW4's notes.
+- With Michael, deployed on the Pi: set the time to settle, a real event at a new place;
+  the question, the heads-up, the card on the frame and the day card agree. Check the usage
+  card's TomTom count. Fix what it finds.
+Tests: notes from the trip; any fix starts with a failing test.
+
+Notes:
