@@ -503,6 +503,10 @@
     "group": "core",
     "spec": "a0154230a93e"
   },
+  "set_time_to_settle": {
+    "group": "calendar",
+    "spec": "8581b724bfdf"
+  },
   "set_urgent_senders": {
     "group": "email",
     "spec": "fbedfea5573d"

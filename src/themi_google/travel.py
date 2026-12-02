@@ -132,6 +132,7 @@ class Leaving:
     stop_minutes: int = 0
     stop_noun: str = ""  # RS6: "gas"
     calendar_id: str = ""  # F70c: the calendar its event is on; "" for an old heads-up
+    walk_minutes: int = 0  # PW1: parking, the walk in and settling, after the drive
 
 
 @dataclass(frozen=True)
@@ -143,6 +144,41 @@ class Stop:
     ends: datetime
     lines: tuple[str, ...]
     keys: tuple[str, ...]  # the leave times the lines name, for F41c
+
+
+@dataclass(frozen=True)
+class WalkIn:
+    """PW1: the minutes between parking and being there, taken off the leave time after the
+    drive: the place's parking and walk in, and the person's time to arrive and settle in."""
+
+    place: int = 0
+    settle: int = 0
+
+    @property
+    def minutes(self) -> int:
+        return self.place + self.settle
+
+    @property
+    def words(self) -> str:
+        """ ", plus 11 to park, get in and settle" for a heads-up; "" for none."""
+        if not self.minutes:
+            return ""
+        if self.place and self.settle:
+            what = "to park, get in and settle"
+        elif self.place:
+            what = "to park and get in"
+        else:
+            what = "to settle in"
+        return f", plus {self.minutes} {what}"
+
+    def detail(self) -> str:
+        """ ", 6 to park and walk in, 5 to settle" for drive_time's breakdown."""
+        parts = []
+        if self.place:
+            parts.append(f"{self.place} to park and walk in")
+        if self.settle:
+            parts.append(f"{self.settle} to settle")
+        return "".join(f", {p}" for p in parts)
 
 
 # F62b: "tutoring: 30" (also "tutoring 30 min", "tutoring = 30").
@@ -165,6 +201,14 @@ class TravelPreferences(Preferences):
     module: ClassVar[str] = "travel"
     settings_anchor: ClassVar[str] = "calendars"  # MP5
     getting_ready_minutes: int = 15
+    arrive_settle_minutes: int = Field(
+        default=0,
+        title="Time to arrive and settle in",
+        description=(
+            "Minutes after parking and walking in, to get there with time to spare. It moves "
+            "the time to leave; getting ready only moves when the heads-up comes."
+        ),
+    )  # PW1
     leave_heads_up: bool = True
     maps_link: bool = Field(
         default=True,
@@ -225,6 +269,13 @@ class TravelPreferences(Preferences):
             raise ValueError("getting ready takes between 0 and 120 minutes")
         return value
 
+    @field_validator("arrive_settle_minutes")
+    @classmethod
+    def _arrive_settle_minutes(cls, value: int) -> int:
+        if not (0 <= value <= 60):
+            raise ValueError("between 0 and 60 minutes to arrive and settle in")
+        return value
+
 
 class TravelHeadsUps:
     def __init__(self, services: Services, client: TravelClient) -> None:
@@ -236,6 +287,7 @@ class TravelHeadsUps:
         self.services.provide(keys.travel, self)
         self.services.tools.register(drive_time)
         self.services.tools.register(set_event_early)  # F62b
+        self.services.tools.register(set_time_to_settle)  # PW1
         self.services.outbox.refreshers[TRAVEL_KIND] = self._as_it_stands
 
     def _as_it_stands(self, member: Member, row: dict[str, Any]) -> str:
@@ -313,19 +365,50 @@ class TravelHeadsUps:
             return False  # F55a: when they wanted to be there has gone; the reply said so
         stop = self.kept_stop(member, entry)  # RS4: through it, plus the minutes there
         at_stop = timedelta(minutes=stop.minutes if stop else 0)
-        rough = timedelta(minutes=estimate(start.place, place).minutes) + at_stop
+        walk = self.walk_in(member, entry, place)  # PW1: parking, the walk in, settling
+        rough = timedelta(minutes=estimate(start.place, place).minutes + walk.minutes) + at_stop
         if now < arrive - rough - ready - MARGIN:
             return False  # not close yet: no lookup
         route = await self._route(start.place, place, arrive, stop.place if stop else None)
-        leave_by = arrive - timedelta(minutes=route.minutes) - at_stop
+        leave_by = arrive - timedelta(minutes=route.minutes + walk.minutes) - at_stop
         ready = self._ready_for(member, start, leave_by)
         if now < leave_by - ready - SLACK:
             return False
         await self._send(
             member, entry, route.minutes, route.traffic, leave_by, now, start, lost, arrive,
-            stop, address or "",
+            stop, address or "", walk,
         )  # fmt: skip
         return True
+
+    def walk_in(self, owner: Member, entry: Entry, place: Place | None) -> WalkIn:
+        """PW1: the minutes between parking at `entry`'s place and being there. The time to
+        settle is its person's, or on a family-calendar event the largest among everyone it
+        goes to, so they all leave together. No lookups: what's kept only."""
+        prefs = [
+            self.services.store.preferences(m.id, TravelPreferences)
+            for m in self._going(owner, entry)
+        ]
+        return WalkIn(settle=max(p.arrive_settle_minutes for p in prefs))
+
+    def _going(self, owner: Member, entry: Entry) -> list[Member]:
+        """`owner`, and on a family-calendar event everyone else whose calendar has it and who
+        gets heads-ups (who it goes to)."""
+        if not self.on_family_calendar(entry):
+            return [owner]
+        reader = self.services.maybe(keys.calendars)
+        going = [owner]
+        key = self._event_key(entry)
+        for member in self.services.store.list_members():
+            if member.id == owner.id or reader is None or not member.reachable:
+                continue
+            if not self.services.store.preferences(member.id, TravelPreferences).leave_heads_up:
+                continue
+            if any(
+                self._event_key(e) == key and e.starts_at == entry.starts_at
+                for e in reader.entries(member, entry.starts_at - NEAR, entry.starts_at + NEAR)
+            ):
+                going.append(member)
+        return going
 
     def _getting_ready(self, member: Member) -> timedelta:
         return timedelta(
@@ -381,7 +464,10 @@ class TravelHeadsUps:
             start, _, arrive = await self._planned_start(member, entry, found[1])
             stop = self.kept_stop(member, entry)
             route = await self._route(start.place, place, arrive, stop.place if stop else None)
-            leave_by = arrive - timedelta(minutes=route.minutes + (stop.minutes if stop else 0))
+            walk = self.walk_in(member, entry, place)  # PW1
+            leave_by = arrive - timedelta(
+                minutes=route.minutes + (stop.minutes if stop else 0) + walk.minutes
+            )
             return leave_by - timedelta(minutes=prefs.getting_ready_minutes)
         return None
 
@@ -389,11 +475,14 @@ class TravelHeadsUps:
         self, member: Member, entry: Entry, minutes: int, traffic: bool, leave_by: datetime,
         now: datetime, start: Origin | None = None, lost: str = "",
         arrive: datetime | None = None, stop: KeptStop | None = None, address: str = "",
+        walk: WalkIn | None = None,
     ) -> None:  # fmt: skip
         tz = self._tz()
+        walk = walk or WalkIn()
         how = "with traffic" if traffic else "(a rough guess, without traffic)"
         if stop is not None:
             how += f" {stop.words}"  # RS4: "with traffic plus gas at the Shell on Oak St"
+        how += walk.words  # PW1: ", plus 11 to park and get in"
         there = " there" if start is not None and start.label else ""
         ready = self._ready_for(member, start, leave_by)
         away = start is not None and start.stop_start is not None
@@ -423,7 +512,8 @@ class TravelHeadsUps:
         self.db.execute(
             "INSERT INTO travel_headsups (member_id, event_id, starts_at, sent_at, leave_by, "
             "ready_from, drive_minutes, traffic, title, away, stop_name, stop_kind, "
-            "stop_minutes, calendar_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "stop_minutes, calendar_id, walk_minutes) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 member.id,
                 self._event_key(entry),
@@ -441,6 +531,7 @@ class TravelHeadsUps:
                 stop.kind if stop else "",
                 stop.minutes if stop else 0,
                 entry.calendar_id,  # F70c: the card's colour and name
+                walk.minutes,  # PW1
             ),
         )  # fmt: skip  (WA1: the wall's countdown reads these)
         await self.services.outbox.send(
@@ -526,6 +617,7 @@ class TravelHeadsUps:
                 stop_minutes=int(row["stop_minutes"] or 0),
                 stop_noun=_noun(str(row["stop_kind"] or "")),
                 calendar_id=str(row["calendar_id"] or ""),
+                walk_minutes=int(row["walk_minutes"] or 0),
             )
         return sorted(found.values(), key=lambda leaving: leaving.leave_by)
 
@@ -592,6 +684,19 @@ class TravelHeadsUps:
         if distance_km(home, place) < AT_HOME_KM or self._too_far(address, home, place):
             return None
         return estimate(home, place).minutes
+
+    def rough_lead(self, member: Member, entry: Entry) -> int | None:
+        """PW1: `rough_drive` and the walk-in after it: about how long before the start to
+        leave, for the day card and the wall's "leave around". No lookups."""
+        drive = self.rough_drive(member, entry)
+        if drive is None:
+            return None
+        address = self.address_for(member, entry.location) or ""
+        row = self.db.one(
+            "SELECT lat, lon FROM geocodes WHERE query_key = ? AND found = 1", (name_key(address),)
+        )
+        place = Place(row["lat"], row["lon"]) if row else None
+        return drive + self.walk_in(member, entry, place).minutes
 
     # ----- on request (K4b) ------------------------------------------------------------------
 
@@ -736,7 +841,8 @@ class TravelHeadsUps:
         route = await self._route(start.place, place, arrive, stop.place if stop else None)
         if route.minutes < 1:
             raise TravelError(SAME_PLACE)
-        total = route.minutes + (stop.minutes if stop else 0)
+        walk = self.walk_in(owner, entry, place)  # PW1
+        total = route.minutes + (stop.minutes if stop else 0) + walk.minutes
         leave_by = arrive - timedelta(minutes=total)
         ready = leave_by - timedelta(
             minutes=self.services.store.preferences(
@@ -768,7 +874,7 @@ class TravelHeadsUps:
         heads_up = self._heads_up_words(viewer, owner, entry, leave_by, arrive, now)
         if ctx is not None:
             said, leave = self._leave_line(
-                whose, entry, route, leave_by, ready, now, how, start, arrive
+                whose, entry, route, leave_by, ready, now, how + walk.words, start, arrive
             )
             ctx.done.append(said)
             ctx.done_keys.append(leave)
@@ -789,7 +895,8 @@ class TravelHeadsUps:
                 "memory", f"What they told Themi about {saved.name}: {' '.join(told)}"
             )
         return as_data("calendars", line) + (
-            f"\nAbout {_duration(route.minutes)} {start.words} {how}: {plan}.{heads_up}{note}"
+            f"\nAbout {_duration(route.minutes)} {start.words} {how}{walk.detail()}: {plan}."
+            f"{heads_up}{note}"
         )
 
     async def _event_place(self, owner: Member, entry: Entry, home: Place) -> Place | str:
@@ -998,7 +1105,7 @@ class TravelHeadsUps:
             return f'No upcoming event matches "{words}", so the stop can\'t be timed from it.'
         if home is None:
             return "There's no home address yet, so the drives can't be worked out."
-        _, entry = found
+        owner, entry = found
         target = self.address_for(member, entry.location) if entry.location else None
         there = await self._place(target) if target else None
         stop = await self._place(address)
@@ -1007,7 +1114,8 @@ class TravelHeadsUps:
             return f"{what}'s place wasn't found on the map, so the stop can't be timed."
         tz = self._tz()
         onward = await self._route(stop, there, entry.starts_at)
-        leave_stop = entry.starts_at - timedelta(minutes=onward.minutes)
+        walk = self.walk_in(owner, entry, there)  # PW1: on the leg to the event only
+        leave_stop = entry.starts_at - timedelta(minutes=onward.minutes + walk.minutes)
         arrive = leave_stop - STOP
         inward = await self._route(home[1], stop, arrive)
         leave_home = arrive - timedelta(minutes=inward.minutes)
@@ -1767,3 +1875,25 @@ async def set_event_early(ctx: ToolContext, args: dict[str, Any]) -> str:
     if minutes == 0:
         return f"Done: no extra time for {words} any more."
     return f"Done: I'll plan to have them at {words} {minutes} minutes early."
+
+
+@tool(
+    "set_time_to_settle",
+    "Their own time to arrive and settle in, from now on: minutes after parking and walking "
+    "in, so they get there with time to spare ('I like 5 minutes to settle in when I get "
+    "somewhere': 5). It moves their leave time earlier for every event they drive to; on a "
+    "family-calendar event the largest of everyone going counts. minutes 0 stops it. Not "
+    "getting ready (that moves only when the heads-up comes), not one kind of event "
+    "(set_event_early), not parking at one place.",
+    {"minutes": {"type": "integer", "description": "Minutes, 0 to 60."}},
+)
+async def set_time_to_settle(ctx: ToolContext, args: dict[str, Any]) -> str:
+    minutes = int(args["minutes"])
+    if not 0 <= minutes <= 60:
+        raise ToolFailed("Time to settle in is between 0 and 60 minutes.")
+    ctx.services.store.save_preferences(
+        ctx.member, ctx.member.id, TravelPreferences, arrive_settle_minutes=minutes
+    )
+    if minutes == 0:
+        return "Done: no time to settle in added any more."
+    return f"Done: I'll have you leave {minutes} minutes earlier, to settle in when you get there."

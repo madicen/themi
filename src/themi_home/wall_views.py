@@ -228,7 +228,7 @@ class WallViews:
         entry = self._entry(event)
         if entry is None:
             return ""
-        minutes = travel.rough_drive(self.services.store.get_member(member_id), entry)
+        minutes = travel.rough_lead(self.services.store.get_member(member_id), entry)  # PW1
         if not minutes:
             return ""
         return f"Leave around {_clock(event.start - timedelta(minutes=minutes))}"

@@ -219,8 +219,11 @@ def leave_alert(
             card, label="Time to go", numerals="Time to go", sound="go",
             buttons=(Button("off", "We're off", main=True),),
         )  # fmt: skip
-    # behind: no sound, no minutes late; RS6: with the minutes at a stop on the way
-    there = now + timedelta(minutes=leaving.drive_minutes + leaving.stop_minutes)
+    # behind: no sound, no minutes late; RS6: with the minutes at a stop on the way; PW1:
+    # and parking, the walk in and settling
+    there = now + timedelta(
+        minutes=leaving.drive_minutes + leaving.stop_minutes + leaving.walk_minutes
+    )
     with_stop = ""
     if leaving.stop_name:
         with_stop = (

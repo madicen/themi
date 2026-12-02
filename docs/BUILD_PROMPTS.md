@@ -639,7 +639,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | RS5 | Route stops: asking in chat | Route stops | [x] 2026-11-28 |
 | RS6 | Route stops: the wall card | Route stops | [x] 2026-11-28 |
 | RS7 | Route stops: on a real trip | Route stops | [~] |
-| PW1 | Parking and walk-in: one walk-in for every leave time | Parking and walk-in | [ ] |
+| PW1 | Parking and walk-in: one walk-in for every leave time | Parking and walk-in | [x] 2026-12-01 |
 | PW2 | Parking and walk-in: parking minutes per place | Parking and walk-in | [ ] |
 | PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [ ] |
 | PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [ ] |
@@ -30211,7 +30211,11 @@ time to cover more than the drive: parking, the walk from the car, and time to s
 before an event starts. Michael's answers (2026-12-01): a person's time to settle moves the
 leave time itself, not just when the heads-up comes (that's "getting ready takes"); it
 follows the event's calendar, the largest of everyone on a family-calendar event; Themi asks
-about parking at new places; only free APIs, so no Google Maps Platform (it needs a card).
+about parking at new places, from the daily job only, also for events added in chat; only
+free APIs, so no Google Maps Platform (it needs a card). Answers in the doc (2026-12-01):
+the minutes for a place nothing is known about are per person (Erin 5, Michael 0; the
+largest on a family-calendar event); saved places with "arrive early" set are checked once,
+in case that was for parking.
 The prefix is PW.
 Rules every PW prompt keeps:
 
@@ -30228,7 +30232,7 @@ Rules every PW prompt keeps:
   Overpass.
 
 ### PW1 · Parking and walk-in: one walk-in for every leave time
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: K4, RS4, WA1
 Read first: the plan's "The new leave time", "Per-person time to arrive" and "What the
 family sees"; `travel.py` (`_consider`, `heads_up_at`, `drive_to_event`, `_leave_line`,
@@ -30247,6 +30251,24 @@ move the heads-up for both, and the wall's card matches. Unit: personal versus f
 largest of two, a stop's leg unchanged, 0 adds no words, `heads_up_at` moves with it.
 
 Notes:
+- `WalkIn(place, settle)` and `TravelHeadsUps.walk_in(owner, entry, place)`: DB only, never
+  a lookup. A family-calendar event's people (`_going`) are its owner and everyone else
+  reachable, with heads-ups on, whose calendar has the event (as `_still_on` matches it).
+  `place` is 0 until PW2.
+- Taken off in `_consider` (also in its rough "close yet" check), `heads_up_at`,
+  `drive_to_event` (and its own leave line), and `stop_before` (the leg to the event only).
+  `rough_lead` (= `rough_drive` + walk-in) replaces `rough_drive` for the day card and the
+  wall's "Leave around"; the leave card's "gets you there around" adds `walk_minutes`.
+- Migration 0198: `travel_headsups.walk_minutes`; `Leaving.walk_minutes`.
+- Wording: the heads-up ", plus 5 to settle in" / ", plus 6 to park and get in" / ", plus 11
+  to park, get in and settle"; drive_time's result ", 6 to park and walk in, 5 to settle".
+- Added beyond the prompt: the settings page's "Time to arrive and settle in" input
+  (`settings/calendars.html`; `test_settings_form` lists it), and a `set_time_to_settle`
+  chat tool in the calendar group (golden `tools.json` gains it, `make golden`).
+- **Setup:** Erin sets her time to settle in (settings page, or tell Themi).
+- Tests: `tests/scenarios/test_walk_in.py` (family event for both, personal, the largest of
+  two, drive_time's breakdown, `heads_up_at`, `rough_lead`, chat), and the 0-60 check in
+  `test_travel_preferences.py`.
 
 ### PW2 · Parking and walk-in: parking minutes per place
 Status: [ ]
@@ -30255,12 +30277,22 @@ Read first: the plan's "Per-place parking and walk-in"; `places.py` (`SavedPlace
 `named_place`); `knowledge_pages.py`, `knowledge.html`; the `geocodes` table.
 - `place_walkins` (migration): keyed by the place's position rounded to 4 decimals;
   minutes, source (`said`, `estimate`), note, asked_at, updated_at.
-- Household setting "Parking and walk-in when unknown" (default 5).
-- `walk_in` takes the place's minutes: said, else estimate (PW3), else the default.
+- Per-person setting "Parking and walk-in when unknown" (`TravelPreferences`, 0 to 30,
+  default 0; Erin sets 5, Michael 0). A family-calendar event uses the largest among the
+  people getting its heads-up, as with time to settle.
+- `walk_in` takes the place's minutes: said, else estimate (PW3), else that default.
+- The one-time "arrive early" check: a saved place with `arrive_early` set and no `said`
+  walk-in is asked about once, to whoever set it (`created_by`, else its member), at most
+  one a day, through the outbox: "Smile Dental has *arrive 10 min early*. I now count
+  parking separately. Was that for parking?" A yes (`set_place_walk_in(..., from_early=True)`)
+  moves the minutes to the walk-in as `said` and clears `arrive_early`; a no or no reply
+  leaves both. The saved places page marks these until answered.
 - Chat tool `set_place_walk_in(place, minutes, note)`: saves directly, like `set_early`;
   0 is kept. The saved places page shows and edits the minutes and their source.
-Tests: two spellings of one place share minutes; said beats the default; 0 is kept; a
-scenario: "parking at the children's hospital takes 15 minutes" moves its next heads-up.
+Tests: two spellings of one place share minutes; said beats the default; 0 is kept; the
+family-calendar default is the largest; a yes to the "arrive early" check moves the minutes
+without counting them twice; a scenario: "parking at the children's hospital takes 15
+minutes" moves its next heads-up.
 
 Notes:
 
@@ -30275,7 +30307,8 @@ Overpass API's usage policy.
 - `TravelClient.parking_near(place, radius_m=800)`: TomTom, else (no key, or none found)
   Overpass `amenity=parking`. Tallied.
 - The guess: straight line to the nearest × 1.3 at 75 m a minute, + 2 (open lot) or 4
-  (garage), rounded up, at most 20; none found: the default, noted "no lot found nearby".
+  (garage), rounded up, at most 20; none found: the person's default, noted "no lot found
+  nearby".
   Worked out once per place, when its heads-up is first looked up; never over `said`.
 - `drive_time` says "(a guess from the map)" for an estimate.
 Tests (unit, with fakes): lot versus garage, nothing found, no key (Overpass), a failure
