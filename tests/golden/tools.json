@@ -349,7 +349,7 @@
   },
   "remember_place": {
     "group": "core",
-    "spec": "5dc75509a5ef"
+    "spec": "dff5cd6dd095"
   },
   "remove_follow_up": {
     "group": "core",
@@ -467,6 +467,10 @@
     "group": "settings",
     "spec": "e18fbc46d7dc"
   },
+  "set_place_parking": {
+    "group": "calendar",
+    "spec": "d6f0072abacf"
+  },
   "set_recipe_yield": {
     "group": "recipes",
     "spec": "599662c3c881"
@@ -502,6 +506,10 @@
   "set_themi_pronouns": {
     "group": "core",
     "spec": "a0154230a93e"
+  },
+  "set_time_to_settle": {
+    "group": "calendar",
+    "spec": "8581b724bfdf"
   },
   "set_urgent_senders": {
     "group": "email",

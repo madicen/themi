@@ -276,7 +276,7 @@ class DayCard:
     ) -> int | None:
         if travel is None or kind != "event" or entry.all_day or entry.starts_at <= start:
             return None
-        return travel.rough_drive(member, entry)
+        return travel.rough_lead(member, entry)  # PW1: with the walk-in
 
     def _weather(self, start: datetime) -> CardWeather | None:
         weather = self.services.maybe(keys.weather)

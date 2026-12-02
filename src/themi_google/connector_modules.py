@@ -24,7 +24,7 @@ from themi_google.google_tasks import GoogleTasksInbox
 from themi_google.google_tasks_list import GoogleTaskList
 from themi_google.groups import CALENDAR, EMAIL
 from themi_google.route_stops import RouteStopSettings
-from themi_google.travel import JOB_EVERY, TravelHeadsUps, TravelPreferences
+from themi_google.travel import ASK_EVERY, JOB_EVERY, TravelHeadsUps, TravelPreferences
 
 
 class EmailAuditModule(Module):
@@ -133,3 +133,4 @@ class TravelModule(Module):
         heads_ups = ctx.provide(TravelHeadsUps(ctx.services, self.client))
         heads_ups.install()
         ctx.periodic("travel.heads_up", JOB_EVERY, heads_ups.heads_up)
+        ctx.periodic("travel.ask_parking", ASK_EVERY, heads_ups.ask_parking)  # PW2

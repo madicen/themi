@@ -42,6 +42,10 @@ Ordered prompts for building Themi. Work through them one at a time: say
 - Wall alerts (WA prompts, at the end) have their own design doc, the
   [Themi Wall Alerts Plan](https://claude.ai/artifact/BCfg74hmKv41dPperEQazi): a big countdown
   on the wall to out the door and to the next cook timer, with Themi's trills.
+- The energy model (EM prompts, at the end) has its own design doc, the
+  [Themi Energy Model Plan](https://claude.ai/artifact/JFWjYWepXKm83LAghT7u47): capacity and
+  receptivity as two reads, states, the newer data streams as inputs, and calibration. Every
+  plan and prompt that adds a data stream answers its energy checklist.
 
 ## Progress
 
@@ -639,11 +643,22 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | RS5 | Route stops: asking in chat | Route stops | [x] 2026-11-28 |
 | RS6 | Route stops: the wall card | Route stops | [x] 2026-11-28 |
 | RS7 | Route stops: on a real trip | Route stops | [~] |
-| PW1 | Parking and walk-in: one walk-in for every leave time | Parking and walk-in | [ ] |
-| PW2 | Parking and walk-in: parking minutes per place | Parking and walk-in | [ ] |
-| PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [ ] |
-| PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [ ] |
+| PW1 | Parking and walk-in: one walk-in for every leave time | Parking and walk-in | [x] 2026-12-01 |
+| PW2 | Parking and walk-in: parking minutes per place | Parking and walk-in | [x] 2026-12-01 |
+| PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [x] 2026-12-01 |
+| PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [x] 2026-12-01 |
 | PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [ ] |
+| EM1 | Energy model: energy remarks in conversation mode | Energy model | [ ] |
+| EM2a | Energy model: states (burnout, a break, sick) | Energy model | [ ] |
+| EM2b | Energy model: the kinds table, and re-learning the baselines | Energy model | [ ] |
+| EM3 | Energy model: things done, credited to whoever did them | Energy model | [ ] |
+| EM4 | Energy model: an inferred day level | Energy model | [ ] |
+| EM5 | Energy model: load from the calendar, the road and work | Energy model | [ ] |
+| EM6 | Energy model: learned modifiers and the journal's day read | Energy model | [ ] |
+| EM7 | Energy model: calibration | Energy model | [ ] |
+| EM8a | Energy model: receptivity | Energy model | [ ] |
+| EM8b | Energy model: what works, in words | Energy model | [ ] |
+| EM9 | Energy model: My week, switches and the docs | Energy model | [ ] |
 
 ## Fixed technical choices
 
@@ -30211,7 +30226,11 @@ time to cover more than the drive: parking, the walk from the car, and time to s
 before an event starts. Michael's answers (2026-12-01): a person's time to settle moves the
 leave time itself, not just when the heads-up comes (that's "getting ready takes"); it
 follows the event's calendar, the largest of everyone on a family-calendar event; Themi asks
-about parking at new places; only free APIs, so no Google Maps Platform (it needs a card).
+about parking at new places, from the daily job only, also for events added in chat; only
+free APIs, so no Google Maps Platform (it needs a card). Answers in the doc (2026-12-01):
+the minutes for a place nothing is known about are per person (Erin 5, Michael 0; the
+largest on a family-calendar event); saved places with "arrive early" set are checked once,
+in case that was for parking.
 The prefix is PW.
 Rules every PW prompt keeps:
 
@@ -30228,7 +30247,7 @@ Rules every PW prompt keeps:
   Overpass.
 
 ### PW1 · Parking and walk-in: one walk-in for every leave time
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: K4, RS4, WA1
 Read first: the plan's "The new leave time", "Per-person time to arrive" and "What the
 family sees"; `travel.py` (`_consider`, `heads_up_at`, `drive_to_event`, `_leave_line`,
@@ -30247,25 +30266,74 @@ move the heads-up for both, and the wall's card matches. Unit: personal versus f
 largest of two, a stop's leg unchanged, 0 adds no words, `heads_up_at` moves with it.
 
 Notes:
+- `WalkIn(place, settle)` and `TravelHeadsUps.walk_in(owner, entry, place)`: DB only, never
+  a lookup. A family-calendar event's people (`_going`) are its owner and everyone else
+  reachable, with heads-ups on, whose calendar has the event (as `_still_on` matches it).
+  `place` is 0 until PW2.
+- Taken off in `_consider` (also in its rough "close yet" check), `heads_up_at`,
+  `drive_to_event` (and its own leave line), and `stop_before` (the leg to the event only).
+  `rough_lead` (= `rough_drive` + walk-in) replaces `rough_drive` for the day card and the
+  wall's "Leave around"; the leave card's "gets you there around" adds `walk_minutes`.
+- Migration 0198: `travel_headsups.walk_minutes`; `Leaving.walk_minutes`.
+- Wording: the heads-up ", plus 5 to settle in" / ", plus 6 to park and get in" / ", plus 11
+  to park, get in and settle"; drive_time's result ", 6 to park and walk in, 5 to settle".
+- Added beyond the prompt: the settings page's "Time to arrive and settle in" input
+  (`settings/calendars.html`; `test_settings_form` lists it), and a `set_time_to_settle`
+  chat tool in the calendar group (golden `tools.json` gains it, `make golden`).
+- **Setup:** Erin sets her time to settle in (settings page, or tell Themi).
+- Tests: `tests/scenarios/test_walk_in.py` (family event for both, personal, the largest of
+  two, drive_time's breakdown, `heads_up_at`, `rough_lead`, chat), and the 0-60 check in
+  `test_travel_preferences.py`.
 
 ### PW2 · Parking and walk-in: parking minutes per place
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: PW1, F57b
 Read first: the plan's "Per-place parking and walk-in"; `places.py` (`SavedPlace`,
 `named_place`); `knowledge_pages.py`, `knowledge.html`; the `geocodes` table.
 - `place_walkins` (migration): keyed by the place's position rounded to 4 decimals;
   minutes, source (`said`, `estimate`), note, asked_at, updated_at.
-- Household setting "Parking and walk-in when unknown" (default 5).
-- `walk_in` takes the place's minutes: said, else estimate (PW3), else the default.
+- Per-person setting "Parking and walk-in when unknown" (`TravelPreferences`, 0 to 30,
+  default 0; Erin sets 5, Michael 0). A family-calendar event uses the largest among the
+  people getting its heads-up, as with time to settle.
+- `walk_in` takes the place's minutes: said, else estimate (PW3), else that default.
+- The one-time "arrive early" check: a saved place with `arrive_early` set and no `said`
+  walk-in is asked about once, to whoever set it (`created_by`, else its member), at most
+  one a day, through the outbox: "Smile Dental has *arrive 10 min early*. I now count
+  parking separately. Was that for parking?" A yes (`set_place_walk_in(..., from_early=True)`)
+  moves the minutes to the walk-in as `said` and clears `arrive_early`; a no or no reply
+  leaves both. The saved places page marks these until answered.
 - Chat tool `set_place_walk_in(place, minutes, note)`: saves directly, like `set_early`;
   0 is kept. The saved places page shows and edits the minutes and their source.
-Tests: two spellings of one place share minutes; said beats the default; 0 is kept; a
-scenario: "parking at the children's hospital takes 15 minutes" moves its next heads-up.
+Tests: two spellings of one place share minutes; said beats the default; 0 is kept; the
+family-calendar default is the largest; a yes to the "arrive early" check moves the minutes
+without counting them twice; a scenario: "parking at the children's hospital takes 15
+minutes" moves its next heads-up.
 
 Notes:
+- `themi_google/walk_ins.py`: `WalkIns` over `place_walkins` (migration 0199), keyed by
+  `spot(place)`; `said` (None takes it back and lets the map guess again) and `guessed`
+  (PW3's, never over `said`). `walk_in` takes said or guessed, else the largest
+  `unknown_walk_minutes` of the people going (`TravelPreferences`, 0 to 30, default 0).
+- Chat: `set_place_parking(place, minutes, note, early)`; minutes -1 is "not said"; early
+  'for_parking' / 'not_parking' answers the "arrive early" check. `remember_place`'s
+  arrive_early now says "inside", not parking (its golden spec changed).
+- The "arrive early" check: `places.early_check` ('' / 'asked' / 'done'; a place saved or
+  edited since is 'done'). Job `travel.ask_parking` (every 30 min, asks 10 am to 1 pm local,
+  one question a day per person, `walk_in_asks` keeps them): to its saver (`created_by` or
+  its member), or for a family place with neither, the first person free that day. Kind
+  `parking_question`, normal priority: quiet hours, busy times and the daily limit apply.
+  PW4 adds new places to the same job and budget.
+- Pages: settings "Parking and walk-in when unknown"; Places shows each place's minutes
+  (said, or "a guess from the map"), a "Parking and walk-in" field (blank takes it back),
+  and a notice on places whose "arrive early" is unchecked.
+- Golden: `tools.json` (set_place_parking, remember_place) and `jobs.json`
+  (travel.ask_parking), by `make golden`; `test_settings_form` lists the new field.
+- **Setup:** Erin sets "Parking and walk-in when unknown" to 5; Michael leaves it at 0.
+- Tests: `test_walk_in.py`'s PW2 block (two spellings, the default and 0, the family's
+  largest default, the check asked once, yes without counting twice, no, the Places page).
 
 ### PW3 · Parking and walk-in: the map's guess
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: PW2, UC3
 Read first: the plan's "Estimating from the map"; `themi/connectors/travel.py`;
 `tests/fakes/travel.py`; TomTom's nearby/category search and POI categories docs; the
@@ -30275,7 +30343,8 @@ Overpass API's usage policy.
 - `TravelClient.parking_near(place, radius_m=800)`: TomTom, else (no key, or none found)
   Overpass `amenity=parking`. Tallied.
 - The guess: straight line to the nearest × 1.3 at 75 m a minute, + 2 (open lot) or 4
-  (garage), rounded up, at most 20; none found: the default, noted "no lot found nearby".
+  (garage), rounded up, at most 20; none found: the person's default, noted "no lot found
+  nearby".
   Worked out once per place, when its heads-up is first looked up; never over `said`.
 - `drive_time` says "(a guess from the map)" for an estimate.
 Tests (unit, with fakes): lot versus garage, nothing found, no key (Overpass), a failure
@@ -30283,9 +30352,30 @@ Tests (unit, with fakes): lot versus garage, nothing found, no key (Overpass), a
 `tests/live`, skipped without a key.
 
 Notes:
+- Category ids not confirmed: TomTom's pages (supported category codes, nearbySearch,
+  poiCategories, read 2026-12-01) name PARKING_GARAGE and OPEN_PARKING_AREA but give no
+  numeric ids; 7313 and 7369 come from a third-party list. A result is read by its
+  classification code (or id), so a wrong id only finds nothing (then Overpass).
+  `tests/live/test_tomtom_live.py::test_pw3_...` checks the ids against poiCategories.
+  Run with the family's key on 2026-12-01: both live tests passed, so 7313 (garage) and
+  7369 (open parking area) are TomTom's. Near Stanford Hospital it found 10 lots (4
+  garages); the guess was 3 min ("Stanford Hospital & Clinics (lot), about 60 m walk"):
+  the map can't see the walk inside, which is what asking about new places is for.
+- `TravelClient.parking_near` (TomTom nearbySearch, 800 m, tallied; else or when empty
+  Overpass `amenity=parking`, not private, multi-storey or underground is a garage) and
+  `walk_guess` (straight line × 1.3 at 75 m/min, + 2 lot / 4 garage, rounded up, at most
+  20). `TravelHeadsUps.guess_parking` runs once per place, after `_consider`'s "close yet"
+  check and in `heads_up_at`, `drive_to_event` and `stop_before`; nothing found keeps "no lot
+  found nearby" (the person's default then); a failed search keeps nothing and waits a day
+  (in memory, so a restart tries again).
+- Not changed: without a TomTom key the rough drive (`estimate`) already rounds up and adds
+  5 minutes it calls parking; the walk-in now comes on top. Worth a look if no-key leave
+  times feel early.
+- Tests: `tests/unit/test_parking_guess.py`; `test_walk_in.py`'s PW3 block (a garage, kept;
+  nothing found; no key; a failure, tried a day later; said never guessed over).
 
 ### PW4 · Parking and walk-in: asking about new places
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: PW2, PW3
 Read first: the plan's "Asking about a new place"; the outbox; `travel.heads_up`'s job.
 - Job `travel.ask_parking`, daily in the late morning: events in the next 3 days that
@@ -30300,6 +30390,19 @@ Tests: starts with a failing scenario: a new place is asked about once; the repl
 a day, never twice for a place, a said place never asked, quiet hours hold it.
 
 Notes:
+- In PW2's `travel.ask_parking` job, before the "arrive early" checks and sharing their
+  one-a-day budget: `_ask_new_places` takes events in the next 3 days (`ASK_AHEAD`) that
+  would get a heads-up, soonest first, at a place with nothing said and never asked
+  (`walk_in_asks` kind 'new', by spot). The map's guess is worked out first, so the question
+  says it ("allowing about 6 minutes, going by the map"), else the person's default.
+- Who: the event's person; a family-calendar event goes to the first person (member order)
+  whose calendar has it and who has no question yet that day. Entries carry no creator, so
+  "whoever created it" isn't used.
+- Events added in chat are asked about by the job too (Michael, in the doc), never at once.
+- Tests: `test_walk_in.py`'s PW4 block (asked, answered, the heads-up moves, never again;
+  one a day soonest first; said or too far ahead isn't asked; quiet hours hold it).
+- PW1 to PW4 built in one go (2026-12-01): `make lint` green, `make test-all` green once at
+  the end (Python suite and the 57 extension tests).
 
 ### PW5 · Parking and walk-in: on a real trip
 Status: [ ]
@@ -30311,3 +30414,233 @@ Read first: the plan; PW1 to PW4's notes.
 Tests: notes from the trip; any fix starts with a failing test.
 
 Notes:
+
+## Energy model
+
+Design source: the [Themi Energy Model Plan](https://claude.ai/artifact/JFWjYWepXKm83LAghT7u47).
+Read it with the Claude Docs tools, like the other plans. It refines "B. Energy engine (Shadow
+Calendar)" in the Build Plan; where they differ, the Energy Model Plan wins. On 2026-12-01
+Michael asked for the energy model to be reexamined against everything added since October.
+A read-only look at the Pi that day found: Erin's energy remarks barely recorded since
+conversation mode went on (2026-11-05), her burnout mode (since 2026-11-11) invisible to the
+model, outcomes of every message kind teaching the hour baseline alike (ignored email and
+approval cards lower Erin's read, server alerts raise Michael's), device signals nearly all
+drains docked to both people, and cooking, tasks done, body-double endings and journal
+entries never used. The plan's "Decisions for Michael" carry proposed answers; build to them
+unless the doc says otherwise by the time the prompt starts.
+The prefix is EM.
+Rules every EM prompt keeps (the plan's "Rules every energy prompt keeps"):
+
+- Words only: no number about energy, receptivity or a nudge's success reaches a person, a
+  prompt or a page. The numeric-score lint test covers every new template and prompt line.
+- Every input is governed by a per-person tracking switch (`TRACKING_INPUTS`); off ignores
+  what was recorded before. New switches are on My settings, `/tracking` and My week.
+- Signals go through `EnergyModel.record` and states through `EnergyModel.state`; no module
+  writes `energy_signals` or `energy_states` directly.
+- A device-derived effort signal goes to the person who acted, or to nobody, never everyone.
+- No baseline learning while a person is in a state.
+- Nothing is ever said to anyone because of the model (a stopped session, a missed chore).
+- Existing signals, baseline cells and switches keep working; history is re-learned, never
+  deleted.
+- **Energy checklist:** from now on every plan and prompt that adds a data stream or an
+  outbox kind answers the plan's "Rule for every new data stream" in an **Energy:** line.
+
+### EM1 · Energy model: energy remarks in conversation mode
+Status: [ ]
+Depends on: S1, CM1b
+Read first: the plan's "Why" and "Inputs → What people tell Themi"; `sidecar.py`
+(`SIDECAR_TOOLS`, its prompt), `starter_tools.py` (`log_energy_note`, `log_energy_level`),
+`Agent._catch_energy`, `remarks.py`.
+- The sidecar may call `log_energy_note` and `log_energy_level`; its prompt asks for them as the
+  agent's system prompt does (S1), only for the speaker's own energy (`partner.about_partner_at`
+  as the backstop checks).
+- `_catch_energy` still runs after the turn and still records nothing when the sidecar did.
+- Counted once: a remark the sidecar recorded isn't recorded again by the backstop, whichever
+  runs first (both read the turn's mark).
+Energy: restores the remarks input for anyone in conversation mode; no new switch.
+Tests: starts with a failing scenario: Erin, in conversation mode, says "it's a medium energy
+day, the dentist wiped me out" and one `day_level` and one `text_note` are stored; her afternoon
+nudge waits as a medium day's would. Unit: a remark about the partner isn't recorded; the
+switch off records nothing; not counted twice. Evals: the sidecar slice gains
+`energy-medium-day` and a drain case.
+
+### EM2a · Energy model: states (burnout, a break, sick)
+Status: [ ]
+Depends on: S1, F22d, B1
+Read first: the plan's "The reworked model → Capacity" (step 6), "What people see";
+`burnout.py`, `breaks.py`, `model.py`, `windows.py`, `outcomes.py` (`learn`), `prompts.py`
+(the "How X seems" line).
+- `energy_states` (migration): member, kind (`burnout`, `break`, `sick`, `away`), started_at,
+  ended_at, reason. `EnergyModel.state(member, kind, start/end)` and `states_at(member, t)`.
+- Burnout's and a break's start and end call it; the existing burnout row backfills one open
+  state (Erin's, from 2026-11-11).
+- Sick: a new state from clear first-person words ("I'm sick", "under the weather", "got a
+  cold") through a `log_unwell` tool (core and sidecar) and the remarks backstop; ends when they
+  say they're better or after 3 days.
+- Capacity: burnout caps at 30, sick at 40, a break holds the read from its start; `away` is
+  only declared here (EM5 sets it). Projections (windows, My week) apply them.
+- `OutcomeTracker.learn` skips a member in any state at the message's send time.
+- The prompt line names the state: "resting (burnout mode)", "on a break", "under the weather",
+  with an instruction not to raise it unless they do. My week shows a Resting note in place of
+  the week while burnout is on.
+Energy: new states, governed by the "energy notes" switch (with it off, states still hold
+messages as burnout and breaks do now, but don't change capacity).
+Tests: starts with a failing scenario: an ignored nudge during burnout leaves that hour's
+baseline cell as it was. Unit: each cap; a break holds; sick ends after 3 days; projections
+honour states; the prompt line; Hypothesis bounds with states.
+
+### EM2b · Energy model: the kinds table, and re-learning the baselines
+Status: [ ]
+Depends on: EM2a
+Read first: the plan's "Which outcomes teach which read" and "Rule for every new data stream";
+`outcomes.py`; every outbox `kind=` in the code.
+- `themi.energy.kinds`: each outbox kind's row (capacity full, capacity half, receptivity only,
+  neither), as the plan's table. Unknown kinds: receptivity only.
+- `OutcomeTracker.learn` takes the row's step (full, half or none) for the baseline.
+  Receptivity itself comes in EM8a; until then non-capacity outcomes are only stored.
+- `tests/unit/test_energy_kinds.py`: every literal outbox kind in `src/` has a row, so a new
+  kind can't slip past.
+- `themi energy relearn` (one-off, run by `themi update` once): backs up `energy_baseline` to
+  `energy_baseline_backup_<date>`, then replays stored `prompt_outcomes` in order through the
+  kinds table, skipping state days. The backup is dropped by a migration a month later (a
+  follow-up line in Notes).
+Energy: this is the fix for kind-blind learning.
+Tests: starts with a failing scenario: Michael ignores five email cards in one evening and his
+evening task nudge still goes then. Unit: steps per row; unknown kind; replay equals live
+learning on a fixture; state days skipped; backup kept.
+
+### EM3 · Energy model: things done, credited to whoever did them
+Status: [ ]
+Depends on: EM2b
+Read first: the plan's "Inputs → What people do" and "What the house and devices show";
+`tasks.py` (`complete`, snoozes), `body_double.py` (`_end`), `cooking.py` (`end`,
+`end_listeners`), `takeout.py`, `routines.py`, `cozyla_routines.py`, `dishwasher.py`,
+`litter_box.py`, `feeders.py`, `laundry.py`, `vacuum.py`.
+- A "things done" switch (`TRACKING_INPUTS`, default on) with sources `done` and `session`;
+  routine checks move from `device_activity` to `done`.
+- Task done: +0.25 × effort, +0.25 more if overdue, to whoever completed it. A task snoozed
+  twice and then cancelled or rolled: -0.5.
+- Body double ended: finished +1, stopped -0.5, left -1. Cooking session: finished +0.5,
+  abandoned -0.5. Takeout staged at dinner and approved: -0.5 to the approver.
+- Device chores: litter box, feeders, laundry moved, vacuum rescued signal only the person
+  who did it (their task's completer); none when the device cleared itself. Dishwasher pace
+  stops recording signals (its pace row stays, for the calibration log).
+- `SOURCE_WEIGHTS` in `model.py` (one place for every source's multiplier, 1.0 to start).
+Energy: positive evidence enters for the first time; the household-wide drain goes.
+Tests: each source's value and person; switch off; a completed shared task credits only its
+completer; the dishwasher no longer records; Hypothesis bounds. Scenario: a big task done in
+the morning lifts the afternoon's read enough that a waiting low-priority nudge goes.
+
+### EM4 · Energy model: an inferred day level
+Status: [ ]
+Depends on: EM2a
+Read first: the plan's "Capacity" (step 5); `focus.py`, `morning.py` (Just one thing), `model.py`
+(`combine`, `DAY_LEVEL_TARGETS`).
+- Source `day_hint` (energy notes switch): "Too much today", `focus_now`, Just one thing, and
+  two body-double sessions stopped or left in a day each record one; that local day pulls
+  towards 35 with weight 0.4. A stated level the same day wins.
+- `suggested_level` reads the pull too, so chores offered after "too much today" are the light
+  ones.
+Energy: overwhelm said in any form lowers that day's read.
+Tests: the pull and its weight; a stated level wins; gone the next day; switch off. Scenario:
+after "Too much today" a medium chore isn't offered that afternoon.
+
+### EM5 · Energy model: load from the calendar, the road and work
+Status: [ ]
+Depends on: EM2a, K4, PW1-5, SL6
+Read first: the plan's "Inputs → What's on the calendar and the road"; `gcal/busy.py`,
+`travel.py` (`leavings`, `walk_in`), `travel_plans`, `slack_status.py`, `triage.py`.
+- Busy blocks from every calendar the person chose for Themi, not just primary (titles still
+  not needed for load).
+- Driving: 6 points from leave-by (with the walk-in) to arrival, and for the drive home.
+- Three or more events with places in a day: 6 points from the last one's end for 3 hours.
+- A trip (travel plan, or all-day events away from home): the `away` state, no learning.
+- A "work" switch (default off; Michael only while Slack is his): Slack meeting hours past 3
+  in a day take 4 points each, capped at 12, that evening; "needs reply" emails past 5 take 1
+  point each, capped at 6.
+Energy: load gets the newer streams; the work switch is new.
+Tests: each load's points and window; the caps; switches off; away stops learning. Scenario: a
+long drive and a full day hold an evening chore nudge to the next morning.
+
+### EM6 · Energy model: learned modifiers and the journal's day read
+Status: [ ]
+Depends on: EM2b, WX1
+Read first: the plan's "Inputs → Learned modifiers" and the journal row; `weather.py`,
+`sun.py`, `journal.py`.
+- `prompt_outcomes.capacity_band` and `.capacity` (internal only) store the read at send time.
+- `energy_modifiers`: per person and condition, running mean of residuals (the outcome's
+  target minus the stored read) and days counted. Conditions: gray stretch, hot day, early
+  dark, late night before, heavy day before. Applies at 10 days and 5 points, capped ±8 each
+  and ±12 together.
+- A "rest hints" switch (default off): first and last message times, for the late-night
+  condition only. A "household weather" setting (admin, default on).
+- A "journal read" switch (default off): the journal job also returns one word for the day
+  (drained, steady, good) as structured output; stored as `day_read` (-1, 0, +1), fading like a
+  remark. The word is never shown, and is dropped when the entry is deleted.
+Energy: conditions count only once a person's own data shows they matter.
+Tests: zero below the thresholds; caps; each switch; the journal read stays off by default and
+is deleted with its entry. No scenario until a modifier could apply (a fixture with 10 gray
+days shows the evening read lower).
+
+### EM7 · Energy model: calibration
+Status: [ ]
+Depends on: EM3, EM4
+Read first: the plan's "Calibration".
+- `energy_calibration`: member, moment kind, at, the band read just before, what was shown,
+  active inputs. Kept a year. Moments: a stated level, "too much today", a body double ending,
+  burnout or sick starting (the 3 days before marked as lead-up).
+- Stated levels and session endings nudge that hour's baseline as outcomes do (finished 70,
+  stopped 40, left 30; stated 35, 55, 75), outside states. Their residuals feed EM6.
+- `themi energy check [--days 30]`: per person, how often the band matched, with and without
+  each input (re-read without it). Counts and bands only; CLI only.
+- The simulator's debug page shows the table (`make dev` only).
+Energy: the way to tune every starting value in the plan.
+Tests: moments recorded with the right band; nudges skipped in a state; the check's output on
+a fixture; nothing reaches the website.
+
+### EM8a · Energy model: receptivity
+Status: [ ]
+Depends on: EM2b
+Read first: the plan's "Receptivity" and "What nudges work"; `outbox.py` (receptivity
+provider), `windows.py`, `outcomes.py`, `reactions.py`.
+- `prompt_outcomes` gains part of day, length, phrasing, buttons (none, one, choice), button
+  tapped, sent in a window or as fallback, sent in a burst; "acted, later" for a snoozed task
+  done within a day.
+- `themi.energy.receptivity`: smoothed rates per person for kind, kind by part of day (from 8
+  outcomes), length, phrasing and buttons, each against the person's overall rate; a feature
+  speaks from 12 outcomes and a 15-point gap.
+- The outbox: within the capacity window and the 24-hour limit, a normal or low message waits
+  for a part of the day where its kind isn't the person's worst; never earlier than now; not
+  for urgent or replies.
+Energy: receptivity is the second read; nothing new is sent.
+Tests: smoothing; silence under the thresholds; never earlier; urgent untouched. Scenario: email
+cards Erin reads in the evening move from the morning to the evening.
+
+### EM8b · Energy model: what works, in words
+Status: [ ]
+Depends on: EM8a
+Read first: the plan's "What nudges work → Used for", "What people see".
+- One line in words from receptivity and reactions, at most three clauses, the strongest first
+  ("task nudges in the morning usually get done; email cards often wait until evening"),
+  replacing the reactions line for the model and on My week ("What works for you").
+- Shape hints: a clear lead for short messages passes "keep it short" to the PDA shield's
+  rewrite; for buttons, templates that can offer one do.
+- The bundling offer: a kind under 30% acted on with 20 or more outcomes is offered once, in
+  words, as one message a day; a yes is a per-person setting; a no is never asked again for that
+  kind.
+Energy: none new; uses EM8a.
+Tests: the line's words and order; no numbers (lint); the offer once; shape hints only past the
+thresholds.
+
+### EM9 · Energy model: My week, switches and the docs
+Status: [ ]
+Depends on: EM1 to EM8b
+Read first: the plan's "What people see"; `week.py`, `week_pages.py`, `site.py` (tracking
+labels), `commands.py` (`/tracking`).
+- "Learned from" counts every input that's on, in words; each switch has its one plain line; a
+  switch turned on says once what it reads.
+- The Build Plan's section B is updated to match (inputs, states, receptivity, calibration), with
+  the Docs tools.
+- CLAUDE.md: the plan's link, and new plans and prompts answer its energy checklist.
+Energy: none new.
+Tests: the page's words for each input; no numbers; the switches on both pages.

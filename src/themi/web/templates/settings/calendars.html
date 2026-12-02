@@ -44,6 +44,8 @@
     </label>{% endif %}
     {% if prefs.travel %}<label class="check"><input type="checkbox" name="leave_heads_up" {% if prefs.travel.leave_heads_up %}checked{% endif %}> Tell me when to start getting ready for things I have to drive to</label>
     <label>Getting ready takes <input type="number" name="getting_ready_minutes" min="0" max="120" value="{{ prefs.travel.getting_ready_minutes }}"> minutes</label>
+    <label>Time to arrive and settle in <input type="number" name="arrive_settle_minutes" min="0" max="60" value="{{ prefs.travel.arrive_settle_minutes }}"> minutes <span class="muted">(leave this much earlier, to get there with time to spare; getting ready only moves the heads-up)</span></label>
+    <label>Parking and walk-in when unknown <input type="number" name="unknown_walk_minutes" min="0" max="30" value="{{ prefs.travel.unknown_walk_minutes }}"> minutes <span class="muted">(for a place Themi knows nothing about yet; a place's own minutes, on <a href="/knowledge#places">Places</a>, win)</span></label>
     <label>Events I like to be early for <span class="muted">(one per line: words in the event's name, then minutes, like "tutoring: 30")</span>
       <textarea name="be_early_for" rows="2">{{ prefs.travel.be_early_for | join("\n") }}</textarea></label>{% endif %}
     {% if prefs.calendar %}<label class="check"><input type="checkbox" name="setup_note" {% if prefs.calendar.setup_note %}checked{% endif %}> When Themi starts an event earlier to give me set-up time, note the real start in its description</label>{% endif %}

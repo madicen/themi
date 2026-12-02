@@ -31,7 +31,7 @@ ADDED = {
     "expense_review_time": "EX2b",
     "picture_counts": "DC3", "picture_morning": "DC3", "picture_theme": "DC3",
     "themi_pronouns": "F35a", "morning_text": "F49g", "be_early_for": "F62b",
-    "read_contacts": "F66g",
+    "read_contacts": "F66g", "arrive_settle_minutes": "PW1", "unknown_walk_minutes": "PW2",
 }  # fmt: skip
 
 

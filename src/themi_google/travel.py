@@ -47,6 +47,7 @@ from themi.connectors.travel import (
     TravelError,
     distance_km,
     estimate,
+    walk_guess,
 )
 from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences, Entry
@@ -55,7 +56,7 @@ from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.core.wording import untitled
 from themi.localtime import to_utc_iso
 from themi.standard.lists import name_key
-from themi.standard.places import NOT_SURE_TEXT, SavedPlace, day_label, named_place
+from themi.standard.places import NOT_SURE_TEXT, Places, SavedPlace, day_label, named_place
 from themi_google.events import When, title_matches, when_words
 from themi_google.route_stops import (
     KINDS,
@@ -73,6 +74,7 @@ from themi_google.route_stops import (
     named_part,
     stop_prefs,
 )
+from themi_google.walk_ins import WalkIns, spot
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -99,6 +101,11 @@ STOP = timedelta(minutes=15)  # F41d: a drop-off or pick-up, at the stop
 LONG_EVENT = timedelta(hours=2)  # F67b: long enough that arriving after the start is fine
 EARLIEST = timedelta(hours=4)
 NEAR = timedelta(minutes=1)  # WA1: an event still at the start its heads-up was for
+# PW2, PW4: questions about parking come in the late morning, as any message would
+ASK_FROM, ASK_UNTIL = time(10), time(13)
+ASK_EVERY = timedelta(minutes=30)
+ASK_AHEAD = timedelta(days=3)  # PW4: new places of the events this far ahead
+PARKING_KIND = "parking_question"
 
 
 @dataclass(frozen=True)
@@ -132,6 +139,7 @@ class Leaving:
     stop_minutes: int = 0
     stop_noun: str = ""  # RS6: "gas"
     calendar_id: str = ""  # F70c: the calendar its event is on; "" for an old heads-up
+    walk_minutes: int = 0  # PW1: parking, the walk in and settling, after the drive
 
 
 @dataclass(frozen=True)
@@ -143,6 +151,43 @@ class Stop:
     ends: datetime
     lines: tuple[str, ...]
     keys: tuple[str, ...]  # the leave times the lines name, for F41c
+
+
+@dataclass(frozen=True)
+class WalkIn:
+    """PW1: the minutes between parking and being there, taken off the leave time after the
+    drive: the place's parking and walk in, and the person's time to arrive and settle in."""
+
+    place: int = 0
+    settle: int = 0
+    guess: bool = False  # PW3: the place's minutes are the map's guess
+
+    @property
+    def minutes(self) -> int:
+        return self.place + self.settle
+
+    @property
+    def words(self) -> str:
+        """ ", plus 11 to park, get in and settle" for a heads-up; "" for none."""
+        if not self.minutes:
+            return ""
+        if self.place and self.settle:
+            what = "to park, get in and settle"
+        elif self.place:
+            what = "to park and get in"
+        else:
+            what = "to settle in"
+        return f", plus {self.minutes} {what}"
+
+    def detail(self) -> str:
+        """ ", 6 to park and walk in, 5 to settle" for drive_time's breakdown."""
+        parts = []
+        if self.place:
+            guess = " (a guess from the map)" if self.guess else ""
+            parts.append(f"{self.place} to park and walk in{guess}")
+        if self.settle:
+            parts.append(f"{self.settle} to settle")
+        return "".join(f", {p}" for p in parts)
 
 
 # F62b: "tutoring: 30" (also "tutoring 30 min", "tutoring = 30").
@@ -165,6 +210,22 @@ class TravelPreferences(Preferences):
     module: ClassVar[str] = "travel"
     settings_anchor: ClassVar[str] = "calendars"  # MP5
     getting_ready_minutes: int = 15
+    arrive_settle_minutes: int = Field(
+        default=0,
+        title="Time to arrive and settle in",
+        description=(
+            "Minutes after parking and walking in, to get there with time to spare. It moves "
+            "the time to leave; getting ready only moves when the heads-up comes."
+        ),
+    )  # PW1
+    unknown_walk_minutes: int = Field(
+        default=0,
+        title="Parking and walk-in when unknown",
+        description=(
+            "Minutes to allow for parking and walking in at a place Themi knows nothing about "
+            "yet. A place's own minutes, said or guessed from the map, win."
+        ),
+    )  # PW2
     leave_heads_up: bool = True
     maps_link: bool = Field(
         default=True,
@@ -225,17 +286,35 @@ class TravelPreferences(Preferences):
             raise ValueError("getting ready takes between 0 and 120 minutes")
         return value
 
+    @field_validator("arrive_settle_minutes")
+    @classmethod
+    def _arrive_settle_minutes(cls, value: int) -> int:
+        if not (0 <= value <= 60):
+            raise ValueError("between 0 and 60 minutes to arrive and settle in")
+        return value
+
+    @field_validator("unknown_walk_minutes")
+    @classmethod
+    def _unknown_walk_minutes(cls, value: int) -> int:
+        if not (0 <= value <= 30):
+            raise ValueError("between 0 and 30 minutes for parking and the walk in")
+        return value
+
 
 class TravelHeadsUps:
     def __init__(self, services: Services, client: TravelClient) -> None:
         self.services = services
         self.client = client
         self.db = services.store.db
+        self.walk_ins = WalkIns(self.db)  # PW2
+        self._guess_failed: dict[str, datetime] = {}  # PW3: spot -> when the search failed
 
     def install(self) -> None:
         self.services.provide(keys.travel, self)
         self.services.tools.register(drive_time)
         self.services.tools.register(set_event_early)  # F62b
+        self.services.tools.register(set_time_to_settle)  # PW1
+        self.services.tools.register(set_place_parking)  # PW2
         self.services.outbox.refreshers[TRAVEL_KIND] = self._as_it_stands
 
     def _as_it_stands(self, member: Member, row: dict[str, Any]) -> str:
@@ -313,19 +392,57 @@ class TravelHeadsUps:
             return False  # F55a: when they wanted to be there has gone; the reply said so
         stop = self.kept_stop(member, entry)  # RS4: through it, plus the minutes there
         at_stop = timedelta(minutes=stop.minutes if stop else 0)
-        rough = timedelta(minutes=estimate(start.place, place).minutes) + at_stop
+        walk = self.walk_in(member, entry, place)  # PW1: parking, the walk in, settling
+        rough = timedelta(minutes=estimate(start.place, place).minutes + walk.minutes) + at_stop
         if now < arrive - rough - ready - MARGIN:
             return False  # not close yet: no lookup
+        await self.guess_parking(place, entry.location or "")  # PW3: once per place
+        walk = self.walk_in(member, entry, place)
         route = await self._route(start.place, place, arrive, stop.place if stop else None)
-        leave_by = arrive - timedelta(minutes=route.minutes) - at_stop
+        leave_by = arrive - timedelta(minutes=route.minutes + walk.minutes) - at_stop
         ready = self._ready_for(member, start, leave_by)
         if now < leave_by - ready - SLACK:
             return False
         await self._send(
             member, entry, route.minutes, route.traffic, leave_by, now, start, lost, arrive,
-            stop, address or "",
+            stop, address or "", walk,
         )  # fmt: skip
         return True
+
+    def walk_in(self, owner: Member, entry: Entry, place: Place | None) -> WalkIn:
+        """PW1: the minutes between parking at `entry`'s place and being there. The time to
+        settle is its person's, or on a family-calendar event the largest among everyone it
+        goes to, so they all leave together. PW2: the place's parking and walk in, said or
+        guessed; else the person's (the largest's) own default. No lookups: what's kept."""
+        prefs = [
+            self.services.store.preferences(m.id, TravelPreferences)
+            for m in self._going(owner, entry)
+        ]
+        settle = max(p.arrive_settle_minutes for p in prefs)
+        known = self.walk_ins.known(place) if place is not None else None
+        if known is not None and known.minutes is not None:
+            return WalkIn(known.minutes, settle, guess=known.source == "estimate")
+        return WalkIn(max(p.unknown_walk_minutes for p in prefs), settle)
+
+    def _going(self, owner: Member, entry: Entry) -> list[Member]:
+        """`owner`, and on a family-calendar event everyone else whose calendar has it and who
+        gets heads-ups (who it goes to)."""
+        if not self.on_family_calendar(entry):
+            return [owner]
+        reader = self.services.maybe(keys.calendars)
+        going = [owner]
+        key = self._event_key(entry)
+        for member in self.services.store.list_members():
+            if member.id == owner.id or reader is None or not member.reachable:
+                continue
+            if not self.services.store.preferences(member.id, TravelPreferences).leave_heads_up:
+                continue
+            if any(
+                self._event_key(e) == key and e.starts_at == entry.starts_at
+                for e in reader.entries(member, entry.starts_at - NEAR, entry.starts_at + NEAR)
+            ):
+                going.append(member)
+        return going
 
     def _getting_ready(self, member: Member) -> timedelta:
         return timedelta(
@@ -381,7 +498,11 @@ class TravelHeadsUps:
             start, _, arrive = await self._planned_start(member, entry, found[1])
             stop = self.kept_stop(member, entry)
             route = await self._route(start.place, place, arrive, stop.place if stop else None)
-            leave_by = arrive - timedelta(minutes=route.minutes + (stop.minutes if stop else 0))
+            await self.guess_parking(place, entry.location or "")  # PW3
+            walk = self.walk_in(member, entry, place)  # PW1
+            leave_by = arrive - timedelta(
+                minutes=route.minutes + (stop.minutes if stop else 0) + walk.minutes
+            )
             return leave_by - timedelta(minutes=prefs.getting_ready_minutes)
         return None
 
@@ -389,11 +510,14 @@ class TravelHeadsUps:
         self, member: Member, entry: Entry, minutes: int, traffic: bool, leave_by: datetime,
         now: datetime, start: Origin | None = None, lost: str = "",
         arrive: datetime | None = None, stop: KeptStop | None = None, address: str = "",
+        walk: WalkIn | None = None,
     ) -> None:  # fmt: skip
         tz = self._tz()
+        walk = walk or WalkIn()
         how = "with traffic" if traffic else "(a rough guess, without traffic)"
         if stop is not None:
             how += f" {stop.words}"  # RS4: "with traffic plus gas at the Shell on Oak St"
+        how += walk.words  # PW1: ", plus 11 to park and get in"
         there = " there" if start is not None and start.label else ""
         ready = self._ready_for(member, start, leave_by)
         away = start is not None and start.stop_start is not None
@@ -423,7 +547,8 @@ class TravelHeadsUps:
         self.db.execute(
             "INSERT INTO travel_headsups (member_id, event_id, starts_at, sent_at, leave_by, "
             "ready_from, drive_minutes, traffic, title, away, stop_name, stop_kind, "
-            "stop_minutes, calendar_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "stop_minutes, calendar_id, walk_minutes) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 member.id,
                 self._event_key(entry),
@@ -441,6 +566,7 @@ class TravelHeadsUps:
                 stop.kind if stop else "",
                 stop.minutes if stop else 0,
                 entry.calendar_id,  # F70c: the card's colour and name
+                walk.minutes,  # PW1
             ),
         )  # fmt: skip  (WA1: the wall's countdown reads these)
         await self.services.outbox.send(
@@ -526,6 +652,7 @@ class TravelHeadsUps:
                 stop_minutes=int(row["stop_minutes"] or 0),
                 stop_noun=_noun(str(row["stop_kind"] or "")),
                 calendar_id=str(row["calendar_id"] or ""),
+                walk_minutes=int(row["walk_minutes"] or 0),
             )
         return sorted(found.values(), key=lambda leaving: leaving.leave_by)
 
@@ -592,6 +719,19 @@ class TravelHeadsUps:
         if distance_km(home, place) < AT_HOME_KM or self._too_far(address, home, place):
             return None
         return estimate(home, place).minutes
+
+    def rough_lead(self, member: Member, entry: Entry) -> int | None:
+        """PW1: `rough_drive` and the walk-in after it: about how long before the start to
+        leave, for the day card and the wall's "leave around". No lookups."""
+        drive = self.rough_drive(member, entry)
+        if drive is None:
+            return None
+        address = self.address_for(member, entry.location) or ""
+        row = self.db.one(
+            "SELECT lat, lon FROM geocodes WHERE query_key = ? AND found = 1", (name_key(address),)
+        )
+        place = Place(row["lat"], row["lon"]) if row else None
+        return drive + self.walk_in(member, entry, place).minutes
 
     # ----- on request (K4b) ------------------------------------------------------------------
 
@@ -736,7 +876,9 @@ class TravelHeadsUps:
         route = await self._route(start.place, place, arrive, stop.place if stop else None)
         if route.minutes < 1:
             raise TravelError(SAME_PLACE)
-        total = route.minutes + (stop.minutes if stop else 0)
+        await self.guess_parking(place, address or entry.location or "")  # PW3
+        walk = self.walk_in(owner, entry, place)  # PW1
+        total = route.minutes + (stop.minutes if stop else 0) + walk.minutes
         leave_by = arrive - timedelta(minutes=total)
         ready = leave_by - timedelta(
             minutes=self.services.store.preferences(
@@ -768,7 +910,7 @@ class TravelHeadsUps:
         heads_up = self._heads_up_words(viewer, owner, entry, leave_by, arrive, now)
         if ctx is not None:
             said, leave = self._leave_line(
-                whose, entry, route, leave_by, ready, now, how, start, arrive
+                whose, entry, route, leave_by, ready, now, how + walk.words, start, arrive
             )
             ctx.done.append(said)
             ctx.done_keys.append(leave)
@@ -789,7 +931,8 @@ class TravelHeadsUps:
                 "memory", f"What they told Themi about {saved.name}: {' '.join(told)}"
             )
         return as_data("calendars", line) + (
-            f"\nAbout {_duration(route.minutes)} {start.words} {how}: {plan}.{heads_up}{note}"
+            f"\nAbout {_duration(route.minutes)} {start.words} {how}{walk.detail()}: {plan}."
+            f"{heads_up}{note}"
         )
 
     async def _event_place(self, owner: Member, entry: Entry, home: Place) -> Place | str:
@@ -998,7 +1141,7 @@ class TravelHeadsUps:
             return f'No upcoming event matches "{words}", so the stop can\'t be timed from it.'
         if home is None:
             return "There's no home address yet, so the drives can't be worked out."
-        _, entry = found
+        owner, entry = found
         target = self.address_for(member, entry.location) if entry.location else None
         there = await self._place(target) if target else None
         stop = await self._place(address)
@@ -1007,7 +1150,9 @@ class TravelHeadsUps:
             return f"{what}'s place wasn't found on the map, so the stop can't be timed."
         tz = self._tz()
         onward = await self._route(stop, there, entry.starts_at)
-        leave_stop = entry.starts_at - timedelta(minutes=onward.minutes)
+        await self.guess_parking(there, entry.location or "")  # PW3
+        walk = self.walk_in(owner, entry, there)  # PW1: on the leg to the event only
+        leave_stop = entry.starts_at - timedelta(minutes=onward.minutes + walk.minutes)
         arrive = leave_stop - STOP
         inward = await self._route(home[1], stop, arrive)
         leave_home = arrive - timedelta(minutes=inward.minutes)
@@ -1538,6 +1683,213 @@ class TravelHeadsUps:
         family = self.services.store.get_family()
         return ZoneInfo(family.timezone if family else "UTC")
 
+    # ----- PW2: parking and the walk in at a place ------------------------------------------
+
+    async def set_parking(
+        self, member: Member, said: str, minutes: int | None, note: str = "", early: str = ""
+    ) -> str:
+        """What they said about parking at a place (`said`: its name or address), for
+        everyone. `early`: their answer to whether a saved place's "arrive early" was for
+        parking ('for_parking' moves those minutes over; 'not_parking' keeps both)."""
+        said = " ".join(said.split())
+        saved = self.saved_place(member, said)
+        if early and (saved is None or not saved.early_unchecked):
+            raise ToolFailed(
+                f"{said} has no saved \"arrive early\" waiting on that question; early ''."
+            )
+        address = saved.address if saved is not None else self.address_for(member, said)
+        if address is None:
+            raise ToolFailed(NOT_SURE_TEXT.format(phrase=said))
+        place = await self._place(address)
+        if place is None:
+            raise ToolFailed(
+                f"{said} wasn't found on the map, so nothing was kept. Adding the city might help."
+            )
+        name = saved.name if saved is not None else said
+        done = []
+        if saved is not None and early == "for_parking":
+            minutes = saved.arrive_early if minutes is None else minutes
+            Places(self.db).early_answered(saved.id, for_parking=True)
+            done.append(f"no longer {saved.arrive_early} min early on top")
+        elif saved is not None and early == "not_parking":
+            Places(self.db).early_answered(saved.id, for_parking=False)
+            done.append(f"still {saved.arrive_early} min early, as it was")
+        if minutes is not None:
+            if not 0 <= minutes <= 60:
+                raise ToolFailed("Parking and the walk in is between 0 and 60 minutes.")
+            self.walk_ins.said(place, name, minutes, note)
+            done.insert(0, f"{minutes} min to park and walk in at {name}")
+        if not done:
+            raise ToolFailed("Nothing to keep: no minutes said. Ask how long, or leave it.")
+        return f"Done: {'; '.join(done)}. It counts from the next time to leave."
+
+    async def guess_parking(self, place: Place, name: str) -> None:
+        """PW3: the map's guess at parking and the walk in, worked out once per place and
+        kept; never over what someone said. A failed search is tried again a day later
+        (meanwhile the person's default)."""
+        kept = self.walk_ins.get(place)
+        if kept is not None and (kept.source == "said" or kept.estimated_at is not None):
+            return
+        key = spot(place)
+        failed = self._guess_failed.get(key)
+        if failed is not None and clock.now() - failed < RETRY_NOT_FOUND:
+            return
+        try:
+            lots = await self.client.parking_near(place)
+        except TravelError as exc:
+            log.info("No parking search near an event's place (%s)", exc)
+            self._guess_failed[key] = clock.now()
+            return
+        found = walk_guess(place, lots)
+        if found is None:
+            self.walk_ins.guessed(place, name, None, "no lot found nearby")
+        else:
+            self.walk_ins.guessed(place, name, *found)
+
+    async def _ask_new_places(self, free: list[Member]) -> int:
+        """PW4: ask about the new places coming up (`free`: who can still be asked today;
+        those asked are taken off it)."""
+        found = self.home()
+        reader = self.services.maybe(keys.calendars)
+        if found is None or reader is None:
+            return 0
+        home = found[1]
+        now = clock.now()
+        coming: list[tuple[datetime, int, Member, Entry]] = []
+        for order, member in enumerate(free):
+            if not self.services.store.preferences(member.id, TravelPreferences).leave_heads_up:
+                continue
+            for entry in reader.entries(member, now, now + ASK_AHEAD):
+                if not (entry.all_day or entry.video or not entry.location):
+                    coming.append((entry.starts_at, order, member, entry))
+        asked = 0
+        spots: set[str] = set()
+        for _, _, member, entry in sorted(coming, key=lambda c: (c[0], c[1])):
+            if member not in free:
+                continue
+            address = self.address_for(member, entry.location)
+            place = await self._place(address) if address else None
+            if place is None or distance_km(home, place) < AT_HOME_KM:
+                continue
+            if self._too_far(address or "", home, place) is not None:
+                continue
+            key = spot(place)
+            kept = self.walk_ins.get(place)
+            if key in spots or (kept is not None and kept.source == "said"):
+                continue
+            if self.db.one("SELECT 1 FROM walk_in_asks WHERE kind = 'new' AND spot = ?", (key,)):
+                continue
+            spots.add(key)
+            await self.guess_parking(place, entry.location)  # PW3: the guess it says
+            await self.services.outbox.send(
+                member,
+                self._new_place_question(member, entry, place),
+                priority=Priority.NORMAL,
+                kind=PARKING_KIND,
+                dedupe_key=f"parking-new-{key}",
+            )
+            self.db.execute(
+                "INSERT INTO walk_in_asks (member_id, kind, spot, asked_at) "
+                "VALUES (?, 'new', ?, ?)",
+                (member.id, key, to_utc_iso(now)),
+            )
+            free.remove(member)
+            asked += 1
+        return asked
+
+    def _new_place_question(self, member: Member, entry: Entry, place: Place) -> str:
+        """ "Tuesday's Dentist is somewhere new to me (Smile Dental). If you know: about how
+        long from parking to the door? Fine to skip. For now I'm allowing about 6 minutes,
+        going by the map." """
+        tz = self._tz()
+        day = entry.starts_at.astimezone(tz).date()
+        today = clock.now().astimezone(tz).date()
+        when = (
+            "Today's" if day == today
+            else "Tomorrow's" if day == today + timedelta(days=1)
+            else f"{day:%A}'s"
+        )  # fmt: skip
+        title = "event" if untitled(entry.title) else entry.title.strip()
+        known = self.walk_ins.known(place)
+        if known is not None and known.minutes is not None:
+            now = f"For now I'm allowing about {known.minutes} minutes, going by the map."
+        else:
+            mine = self.walk_in(member, entry, None).place
+            now = (
+                f"For now I'm allowing {mine} minutes." if mine
+                else "For now I'm not allowing any extra."
+            )  # fmt: skip
+        return (
+            f"{when} {title} is somewhere new to me ({entry.location}). If you know: about "
+            f"how long from parking to the door? Fine to skip. {now}"
+        )
+
+    async def forget_parking(self, address: str) -> None:
+        """PW2: take back the minutes said for an address (its guess, if any, stays)."""
+        place = await self._place(address)
+        if place is not None:
+            self.walk_ins.said(place, "", None)
+
+    def parking_at(self, address: str) -> tuple[int, str] | None:
+        """PW2: the (minutes, 'said' or 'estimate') kept for an address already on the map,
+        for the saved places page; None when nothing is kept. No lookups."""
+        row = self.db.one(
+            "SELECT lat, lon FROM geocodes WHERE query_key = ? AND found = 1", (name_key(address),)
+        )
+        if row is None:
+            return None
+        known = self.walk_ins.known(Place(row["lat"], row["lon"]))
+        if known is None or known.minutes is None:
+            return None
+        return known.minutes, known.source
+
+    async def ask_parking(self) -> int:
+        """Job (PW2, PW4): in the late morning, at most one question about parking a day for
+        each person, through the outbox as any message. PW4 first: a place an event in the
+        next 3 days goes to that nobody has said anything about, asked once ever (to the
+        event's person; on a family-calendar event, the first of those it goes to who has
+        no question yet today), soonest first. PW2: whether a saved place's "arrive early",
+        set before parking counted on its own, was for parking (to whoever saved it).
+        Returns how many were asked."""
+        tz = self._tz()
+        local = clock.now().astimezone(tz)
+        if not ASK_FROM <= local.time() < ASK_UNTIL:
+            return 0
+        midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
+        free = [
+            m for m in self.services.store.list_members()
+            if m.reachable and not self.db.one(
+                "SELECT 1 FROM walk_in_asks WHERE member_id = ? AND asked_at >= ?",
+                (m.id, to_utc_iso(midnight)),
+            )
+        ]  # fmt: skip
+        asked = await self._ask_new_places(free)
+        places = Places(self.db)
+        for saved in places.unchecked():
+            whose = [m for m in free if m.id in (saved.created_by, saved.member_id)]
+            if not whose and saved.created_by is None and saved.scope == "family":
+                whose = free[:1]
+            if not whose:
+                continue
+            member = whose[0]
+            await self.services.outbox.send(
+                member,
+                f"{saved.name} has \u201carrive {saved.arrive_early} min early\u201d. I now count "
+                "parking separately. Was that for parking?",
+                priority=Priority.NORMAL,
+                kind=PARKING_KIND,
+                dedupe_key=f"parking-early-{saved.id}",
+            )
+            places.early_asked(saved.id)
+            self.db.execute(
+                "INSERT INTO walk_in_asks (member_id, kind, place_id, asked_at) "
+                "VALUES (?, 'early', ?, ?)",
+                (member.id, saved.id, to_utc_iso(clock.now())),
+            )
+            free.remove(member)
+            asked += 1
+        return asked
+
 
 # The heads-up's "leave (there) around 5:52 pm[, so start getting ready now]" (`_send`).
 LEAVE_AROUND = re.compile(
@@ -1767,3 +2119,59 @@ async def set_event_early(ctx: ToolContext, args: dict[str, Any]) -> str:
     if minutes == 0:
         return f"Done: no extra time for {words} any more."
     return f"Done: I'll plan to have them at {words} {minutes} minutes early."
+
+
+@tool(
+    "set_time_to_settle",
+    "Their own time to arrive and settle in, from now on: minutes after parking and walking "
+    "in, so they get there with time to spare ('I like 5 minutes to settle in when I get "
+    "somewhere': 5). It moves their leave time earlier for every event they drive to; on a "
+    "family-calendar event the largest of everyone going counts. minutes 0 stops it. Not "
+    "getting ready (that moves only when the heads-up comes), not one kind of event "
+    "(set_event_early), not parking at one place.",
+    {"minutes": {"type": "integer", "description": "Minutes, 0 to 60."}},
+)
+async def set_time_to_settle(ctx: ToolContext, args: dict[str, Any]) -> str:
+    minutes = int(args["minutes"])
+    if not 0 <= minutes <= 60:
+        raise ToolFailed("Time to settle in is between 0 and 60 minutes.")
+    ctx.services.store.save_preferences(
+        ctx.member, ctx.member.id, TravelPreferences, arrive_settle_minutes=minutes
+    )
+    if minutes == 0:
+        return "Done: no time to settle in added any more."
+    return f"Done: I'll have you leave {minutes} minutes earlier, to settle in when you get there."
+
+
+@tool(
+    "set_place_parking",
+    "How long parking and the walk in take at a place, for everyone, from now on: 'parking at "
+    "the children's hospital takes 15 minutes' (place 'children's hospital', minutes 15), or "
+    "their answer to Themi's question about parking somewhere ('about 10, the garage is "
+    "across the street': minutes 10, note 'garage across the street'). It comes off the leave "
+    "time after the drive. place: its name or address as they said it, or the place Themi "
+    "asked about. minutes: -1 when they gave no number. note: a few words worth keeping "
+    "(where to park), '' if none. early: only for Themi's question whether a saved place's "
+    "'arrive early' was for parking: 'for_parking' (yes: those minutes become its parking; "
+    "minutes -1 keeps the same number), 'not_parking' (no: it stays), '' otherwise. "
+    "'No idea' or a skip: don't call this. Not their own time to settle in "
+    "(set_time_to_settle).",
+    {
+        "place": {"type": "string"},
+        "minutes": {"type": "integer", "description": "0 to 60, or -1 when not said."},
+        "note": {"type": "string", "default": ""},
+        "early": {"type": "string", "default": ""},
+    },
+)
+async def set_place_parking(ctx: ToolContext, args: dict[str, Any]) -> str:
+    travel = ctx.services.maybe(keys.travel)
+    if travel is None:
+        raise ToolFailed("Travel times aren't set up.")
+    minutes = int(args["minutes"])
+    early = str(args.get("early") or "").strip()
+    if early not in ("", "for_parking", "not_parking"):
+        raise ToolFailed("early is 'for_parking', 'not_parking' or ''.")
+    return await travel.set_parking(
+        ctx.member, str(args["place"]), None if minutes < 0 else minutes,
+        str(args.get("note") or ""), early,
+    )  # fmt: skip
