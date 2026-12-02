@@ -648,7 +648,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [x] 2026-12-01 |
 | PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [x] 2026-12-01 |
 | PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [ ] |
-| EM1 | Energy model: energy remarks in conversation mode | Energy model | [ ] |
+| EM1 | Energy model: energy remarks in conversation mode | Energy model | [x] 2026-12-01 |
 | EM2a | Energy model: states (burnout, a break, sick) | Energy model | [ ] |
 | EM2b | Energy model: the kinds table, and re-learning the baselines | Energy model | [ ] |
 | EM3 | Energy model: things done, credited to whoever did them | Energy model | [ ] |
@@ -30457,8 +30457,24 @@ Rules every EM prompt keeps (the plan's "Rules every energy prompt keeps"):
 - **Energy checklist:** from now on every plan and prompt that adds a data stream or an
   outbox kind answers the plan's "Rule for every new data stream" in an **Energy:** line.
 
+Notes:
+- The backstop moved to `themi.core.energy_catch` (`energy_mark`, `catch_energy`), shared by
+  `Agent._catch_energy` and the sidecar. On a chat turn that gets a sidecar pass, the agent
+  skips the backstop and passes its mark through `Conversation.after_reply(energy_mark=)` to
+  `Sidecar.schedule`; the pass runs it afterwards, failed or not. So the sidecar's record
+  wins and nothing is counted twice; a turn whose reply failed still gets the backstop.
+- `SIDECAR_TOOLS` gains `log_energy_note` and `log_energy_level`, as `QUIET` tools: no ✍
+  reaction, no "where" line, and `undo` skips them. The partner check is the tools' own
+  (`_someone_elses`). The sidecar prompt gains one bullet for them.
+- Evals: `sidecar_cases.json` gains `energy-medium-day`, `energy-drain-dentist`,
+  `energy-about-partner`, `energy-feeling-about-plan`; a case can `allow` a tool (EM1:
+  `vent-long-day` allows an energy note); `vent-work` ("I'm fried") now expects one. Not run
+  live yet: `make evals EVAL_ARGS='-k sidecar'`.
+- Changed test: `tests/scenarios/test_sidecar.py`'s allowed sidecar tool set gains the two.
+- Tests: `tests/scenarios/test_energy_conversation_mode.py`.
+
 ### EM1 · Energy model: energy remarks in conversation mode
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: S1, CM1b
 Read first: the plan's "Why" and "Inputs → What people tell Themi"; `sidecar.py`
 (`SIDECAR_TOOLS`, its prompt), `starter_tools.py` (`log_energy_note`, `log_energy_level`),

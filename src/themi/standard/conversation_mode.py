@@ -502,10 +502,14 @@ class ConversationMode:
         history: Sequence[LoggedMessage],
         *,
         reply_id: int | None = None,
+        energy_mark: int | None = None,
     ) -> None:
         """The sidecar's pass over a turn that got the chat reply (CM1b). `reply_id`: the
-        reply's own message, which the pass edits to say what it kept (F66b)."""
-        self.sidecar.schedule(member, text, reply, message_id, history, reply_id=reply_id)
+        reply's own message, which the pass edits to say what it kept (F66b). `energy_mark`:
+        the energy backstop runs after the pass (EM1)."""
+        self.sidecar.schedule(
+            member, text, reply, message_id, history, reply_id=reply_id, energy_mark=energy_mark
+        )
 
     def _open_titles(self, member: Member) -> list[str]:
         """Their open tasks' and routine items' titles (F34a)."""

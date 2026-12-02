@@ -24,6 +24,8 @@ KIND_OF = {
     "end_burnout": "mode",
     "pause_messages": "mode",
     "resume_messages": "mode",
+    "log_energy_note": "energy",  # EM1
+    "log_energy_level": "energy",
 }
 
 
@@ -37,6 +39,7 @@ class SidecarCase:
     expect: tuple[dict[str, Any], ...]
     tasks: tuple[str, ...] = ()
     requires_calendar: bool = False
+    allow: tuple[str, ...] = ()  # EM1: tools it may also call without counting as extras
 
 
 @dataclass
@@ -63,6 +66,7 @@ def load() -> list[SidecarCase]:
             tuple(c["expect"]),
             tuple(c.get("tasks", ())),
             bool(c.get("requires_calendar", False)),
+            tuple(c.get("allow", ())),
         )
         for c in raw
     ]
@@ -90,7 +94,7 @@ def score(
         else:
             left.remove(found)
             scored.hits.append(want["tool"])
-    scored.extras = [tool for tool, _ in left]
+    scored.extras = [tool for tool, _ in left if tool not in case.allow]
     return scored
 
 
