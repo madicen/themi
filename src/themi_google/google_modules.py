@@ -144,6 +144,7 @@ class EmailTriageModule(Module):
     def install(self, ctx: ModuleContext) -> None:
         triage = ctx.provide(EmailTriage(ctx.services, ctx.get(GmailSync)))
         triage.install()
+        ctx.services.energy.add_load_source("replies", triage.reply_loads, "work")  # EM5
         deliveries = ctx.provide(Deliveries(ctx.services))  # WL8: parcels, for the wall
         triage.verdict_listeners.append(deliveries.on_verdict)
         ctx.provide(ParcelFollowUp(ctx.services, deliveries)).install()  # PD5: Not there

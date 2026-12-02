@@ -45,7 +45,7 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from html import unescape
 from typing import Any
 
@@ -60,6 +60,7 @@ from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.energy.model import Load
 from themi.localtime import to_utc_iso
 from themi_google.connectors.gmail import GmailSync
 from themi_google.connectors.gmail.parse import in_primary
@@ -74,6 +75,8 @@ log = logging.getLogger(__name__)
 BATCH_SIZE = 8
 BODY_CHARS = 4000  # per email, in the prompt
 MAX_ATTEMPTS = 3  # an email the model keeps leaving out is filed as routine
+# EM5: a reply backlog as load for the energy model (under the "work" switch)
+REPLY_FREE, REPLY_CAP, REPLY_WINDOW = 5, 6, timedelta(days=7)
 CATEGORIES = ("urgent", "confirmation", "receipt", "needs_reply", "routine", "noise")
 EVENT_FIELDS = ("title", "date", "start", "end", "location")
 # F30c (#164): community sites' posts are never more than time-sensitive for the family,
@@ -333,6 +336,21 @@ class EmailTriage:
         self.db = services.store.db
         self.receipt_listeners: list[ReceiptListener] = []
         self.verdict_listeners: list[VerdictListener] = []
+
+    def reply_loads(self, member: Member, start: datetime, end: datetime) -> list[Load]:
+        """EM5: more than a few emails waiting on a reply from them is load, a point each
+        past five, capped, for as long as they wait (the last week's, still in the inbox)."""
+        waiting = int(
+            self.db.scalar(
+                "SELECT COUNT(*) FROM emails e JOIN linked_accounts a ON a.id = e.account_id "
+                "WHERE a.member_id = ? AND e.category = 'needs_reply' AND e.received_at >= ? "
+                "AND e.labels LIKE '%\"INBOX\"%'",
+                (member.id, to_utc_iso(clock.now() - REPLY_WINDOW)),
+            )
+            or 0
+        )
+        points = min(REPLY_CAP, max(0, waiting - REPLY_FREE))
+        return [Load(start, end, float(points), "replies waiting")] if points else []
 
     def install(self) -> None:
         s = self.services

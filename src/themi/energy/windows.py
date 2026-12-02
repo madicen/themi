@@ -43,6 +43,7 @@ class Projection:
         self.timezone = model.timezone
         self.signals = model.signals(self.member, start)
         self.blocks = model.blocks_around(self.member, start, start + HORIZON)
+        self.loads = model.loads_between(self.member, start, start + HORIZON)  # EM5
         self._baselines: dict[int, float] = {}
         # EM2a: states over the horizon (none with the energy notes switch off)
         self.states = (
@@ -59,7 +60,7 @@ class Projection:
         total = combine(
             self._baselines[hour], self.signals, moment, self.member.recovery_hours, self.timezone
         )
-        value = max(0.0, total - self.model.load(self.member, moment, self.blocks))
+        value = max(0.0, total - self.model.load(self.member, moment, self.blocks, self.loads))
         return apply_states(value, self.states, moment, self._held)
 
     def quiet(self, moment: datetime) -> bool:

@@ -78,6 +78,10 @@ class EnergyLabeler(Protocol):
         """EM3: a module's own tracking switch, and the signal sources it governs."""
         ...
 
+    def add_load_source(self, name: str, source: Any, input_name: str) -> None:
+        """EM5: a module's load, `source(member, start, end) -> [Load]`, under a switch."""
+        ...
+
     def declare_kind(self, kind: str, row: str) -> None:
         """EM2b: what a module's outbox kind teaches (capacity, capacity_half, receptivity,
         neither)."""
@@ -113,6 +117,9 @@ class NoEnergyReadYet:
     def declare_input(
         self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
     ) -> None:
+        return None
+
+    def add_load_source(self, name: str, source: Any, input_name: str) -> None:
         return None
 
     def declare_kind(self, kind: str, row: str) -> None:

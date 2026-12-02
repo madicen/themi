@@ -21,6 +21,7 @@ stretch"); nobody is ever shown a score.
 
 from __future__ import annotations
 
+import logging
 import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -31,6 +32,8 @@ from themi import clock
 from themi.accounts import AccountStore, Member, TrackingInput
 from themi.energy.kinds import KindTable
 from themi.localtime import to_local, to_utc_iso
+
+log = logging.getLogger(__name__)
 
 SIGNAL_POINTS = 8.0
 SIGNAL_WINDOW = timedelta(hours=72)  # older signals have faded to nothing that matters
@@ -184,6 +187,27 @@ WIND_DOWN = timedelta(hours=1)
 LONG_EVENT = timedelta(hours=2)
 LONG_BUSY_TIME = timedelta(hours=4)
 
+# EM5: load from what modules register (a drive, a meeting-heavy day, a reply backlog), on
+# top of the busy-event penalty, capped together.
+LOAD_SOURCES_CAP = 20.0
+
+
+@dataclass(frozen=True)
+class Load:
+    """Points off capacity from `start` to `end` (EM5)."""
+
+    start: datetime
+    end: datetime
+    points: float
+    why: str = ""
+
+    def covers(self, moment: datetime) -> bool:
+        return self.start <= moment < self.end
+
+
+LoadSource = Callable[[Member, datetime, datetime], list[Load]]
+
+
 # A stated day level pulls that local day towards these, instead of adding points.
 DAY_LEVEL_TARGETS = {-1: 35.0, 0: 55.0, 1: 75.0}
 DAY_LEVEL_WEIGHT = 0.75
@@ -242,6 +266,8 @@ class EnergyModel:
         self.db = store.db
         self.kinds = KindTable()  # EM2b: which outcomes teach which read
         self.source_input = dict(SOURCE_INPUT)  # EM3: and the sources modules declare
+        # EM5: load sources modules register: (name, source, the switch that governs it)
+        self.load_sources: list[tuple[str, LoadSource, str]] = []
         # Busy calendar events (S2): (member, start, end) -> [(starts, ends)]. None without
         # Google, or before the calendar job has run.
         self.calendar_blocks: (
@@ -352,7 +378,9 @@ class EnergyModel:
             member.recovery_hours,
             self.timezone,
         )
-        return max(0.0, total - self.load(member, now, self.blocks_around(member, now)))
+        blocks = self.blocks_around(member, now)
+        loads = self.loads_between(member, now, now + timedelta(seconds=1))
+        return max(0.0, total - self.load(member, now, blocks, loads))
 
     def declare_input(
         self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
@@ -452,6 +480,24 @@ class EnergyModel:
         on = {s.kind for s in self.states_at(member)}
         return next((STATE_WORDS[k] for k in STATE_ORDER if k in on), None)
 
+    def add_load_source(self, name: str, source: LoadSource, input_name: str) -> None:
+        """EM5: a module's load: `source(member, start, end)` gives the loads overlapping
+        [start, end). It counts only while `input_name` (a core switch, or one a module
+        declared) is on; an input nobody declared counts as off."""
+        self.load_sources.append((name, source, input_name))
+
+    def loads_between(self, member: Member, start: datetime, end: datetime) -> list[Load]:
+        known = set(self.store.tracking_inputs())
+        found: list[Load] = []
+        for name, source, input_name in self.load_sources:
+            if input_name not in known or not member.tracks(input_name):
+                continue
+            try:
+                found += source(member, start, end)
+            except Exception:
+                log.warning("The %s load source failed", name, exc_info=True)
+        return found
+
     def blocks_around(
         self, member: Member, start: datetime, end: datetime | None = None
     ) -> list[tuple[datetime, datetime]]:
@@ -460,9 +506,20 @@ class EnergyModel:
         return self.calendar_blocks(member, start - WIND_DOWN, (end or start) + WIND_DOWN)
 
     def load(
+        self,
+        member: Member,
+        moment: datetime,
+        blocks: list[tuple[datetime, datetime]],
+        loads: list[Load] | None = None,
+    ) -> float:
+        """Points off for being in a busy event, or just out of a long busy stretch; and
+        (EM5) the registered loads on at `moment`, capped together."""
+        extra = min(LOAD_SOURCES_CAP, sum(x.points for x in loads or () if x.covers(moment)))
+        return self._busy_load(member, moment, blocks) + extra
+
+    def _busy_load(
         self, member: Member, moment: datetime, blocks: list[tuple[datetime, datetime]]
     ) -> float:
-        """Points off for being in a busy event, or just out of a long busy stretch."""
         penalty = 0.0
         for start, end in blocks:
             if start <= moment < end:

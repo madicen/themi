@@ -653,7 +653,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | EM2b | Energy model: the kinds table, and re-learning the baselines | Energy model | [x] 2026-12-02 |
 | EM3 | Energy model: things done, credited to whoever did them | Energy model | [x] 2026-12-02 |
 | EM4 | Energy model: an inferred day level | Energy model | [x] 2026-12-02 |
-| EM5 | Energy model: load from the calendar, the road and work | Energy model | [ ] |
+| EM5 | Energy model: load from the calendar, the road and work | Energy model | [x] 2026-12-02 |
 | EM6 | Energy model: learned modifiers and the journal's day read | Energy model | [ ] |
 | EM7 | Energy model: calibration | Energy model | [ ] |
 | EM8a | Energy model: receptivity | Energy model | [ ] |
@@ -30684,8 +30684,31 @@ Energy: overwhelm said in any form lowers that day's read.
 Tests: the pull and its weight; a stated level wins; gone the next day; switch off. Scenario:
 after "Too much today" a medium chore isn't offered that afternoon.
 
+Notes:
+- Already true: busy blocks come from every calendar the person chose (K1's
+  `member_calendars`), not just primary. Nothing to change there.
+- `Load(start, end, points, why)` and `EnergyModel.add_load_source(name, source,
+  input_name)` (and the protocol's): `loads_between` asks each source, skipping one whose
+  switch is off or that nobody declared, and leaving out one that raises. `load()` adds the
+  loads on at that moment to the busy penalty, capped at `LOAD_SOURCES_CAP` 20.
+  `capacity` and `Projection` use them. The `calendar_blocks` hook stays as it was (it also
+  holds messages); the plan's "becomes a load source" wasn't needed.
+- Travel (`TravelHeadsUps.loads`, "calendar" switch): 6 points from leave-by to the start,
+  and from the event's end for the same drive home (events matched by start time: a
+  heads-up's `event_id` is a title-and-place key); 6 points for 3 hours after the last of
+  three or more events with places in a day. `mark_away` (run by the heads-up job): an
+  all-day event with a place, not a video call, is the `away` state until it ends.
+- Work: the Slack module declares the "work" switch (on by default, decided 2026-12-01) when
+  it has a user token. `SlackStatus.meeting_loads`: for the token's person only, meeting
+  hours (busy, timed, with guests or a video link) past 3 in a day take 4 points each,
+  capped at 12, from 5 pm or the last meeting's end to midnight. `EmailTriage.reply_loads`
+  (also "work"): needs-reply emails from the last week still in the inbox, a point each past
+  five, capped at 6. With no Slack, "work" isn't declared, so neither counts.
+- Tests: `tests/unit/test_energy_loads.py`, `tests/scenarios/test_energy_load.py`,
+  `tests/scenarios/test_energy_work_load.py`.
+
 ### EM5 · Energy model: load from the calendar, the road and work
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: EM2a, K4, PW1-5, SL6
 Read first: the plan's "Inputs → What's on the calendar and the road"; `gcal/busy.py`,
 `travel.py` (`leavings`, `walk_in`), `travel_plans`, `slack_status.py`, `triage.py`.

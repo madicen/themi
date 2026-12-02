@@ -139,5 +139,6 @@ class TravelModule(Module):
         self.client.tally = ctx.usage_meter(TOMTOM_METER)  # UC3
         heads_ups = ctx.provide(TravelHeadsUps(ctx.services, self.client))
         heads_ups.install()
+        ctx.services.energy.add_load_source("travel", heads_ups.loads, "calendar")  # EM5
         ctx.periodic("travel.heads_up", JOB_EVERY, heads_ups.heads_up)
         ctx.periodic("travel.ask_parking", ASK_EVERY, heads_ups.ask_parking)  # PW2
