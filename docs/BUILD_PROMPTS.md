@@ -42,6 +42,10 @@ Ordered prompts for building Themi. Work through them one at a time: say
 - Wall alerts (WA prompts, at the end) have their own design doc, the
   [Themi Wall Alerts Plan](https://claude.ai/artifact/BCfg74hmKv41dPperEQazi): a big countdown
   on the wall to out the door and to the next cook timer, with Themi's trills.
+- The energy model (EM prompts, at the end) has its own design doc, the
+  [Themi Energy Model Plan](https://claude.ai/artifact/JFWjYWepXKm83LAghT7u47): capacity and
+  receptivity as two reads, states, the newer data streams as inputs, and calibration. Every
+  plan and prompt that adds a data stream answers its energy checklist.
 
 ## Progress
 
@@ -644,6 +648,17 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [x] 2026-12-01 |
 | PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [x] 2026-12-01 |
 | PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [ ] |
+| EM1 | Energy model: energy remarks in conversation mode | Energy model | [ ] |
+| EM2a | Energy model: states (burnout, a break, sick) | Energy model | [ ] |
+| EM2b | Energy model: the kinds table, and re-learning the baselines | Energy model | [ ] |
+| EM3 | Energy model: things done, credited to whoever did them | Energy model | [ ] |
+| EM4 | Energy model: an inferred day level | Energy model | [ ] |
+| EM5 | Energy model: load from the calendar, the road and work | Energy model | [ ] |
+| EM6 | Energy model: learned modifiers and the journal's day read | Energy model | [ ] |
+| EM7 | Energy model: calibration | Energy model | [ ] |
+| EM8a | Energy model: receptivity | Energy model | [ ] |
+| EM8b | Energy model: what works, in words | Energy model | [ ] |
+| EM9 | Energy model: My week, switches and the docs | Energy model | [ ] |
 
 ## Fixed technical choices
 
@@ -30394,3 +30409,233 @@ Read first: the plan; PW1 to PW4's notes.
 Tests: notes from the trip; any fix starts with a failing test.
 
 Notes:
+
+## Energy model
+
+Design source: the [Themi Energy Model Plan](https://claude.ai/artifact/JFWjYWepXKm83LAghT7u47).
+Read it with the Claude Docs tools, like the other plans. It refines "B. Energy engine (Shadow
+Calendar)" in the Build Plan; where they differ, the Energy Model Plan wins. On 2026-12-01
+Michael asked for the energy model to be reexamined against everything added since October.
+A read-only look at the Pi that day found: Erin's energy remarks barely recorded since
+conversation mode went on (2026-11-05), her burnout mode (since 2026-11-11) invisible to the
+model, outcomes of every message kind teaching the hour baseline alike (ignored email and
+approval cards lower Erin's read, server alerts raise Michael's), device signals nearly all
+drains docked to both people, and cooking, tasks done, body-double endings and journal
+entries never used. The plan's "Decisions for Michael" carry proposed answers; build to them
+unless the doc says otherwise by the time the prompt starts.
+The prefix is EM.
+Rules every EM prompt keeps (the plan's "Rules every energy prompt keeps"):
+
+- Words only: no number about energy, receptivity or a nudge's success reaches a person, a
+  prompt or a page. The numeric-score lint test covers every new template and prompt line.
+- Every input is governed by a per-person tracking switch (`TRACKING_INPUTS`); off ignores
+  what was recorded before. New switches are on My settings, `/tracking` and My week.
+- Signals go through `EnergyModel.record` and states through `EnergyModel.state`; no module
+  writes `energy_signals` or `energy_states` directly.
+- A device-derived effort signal goes to the person who acted, or to nobody, never everyone.
+- No baseline learning while a person is in a state.
+- Nothing is ever said to anyone because of the model (a stopped session, a missed chore).
+- Existing signals, baseline cells and switches keep working; history is re-learned, never
+  deleted.
+- **Energy checklist:** from now on every plan and prompt that adds a data stream or an
+  outbox kind answers the plan's "Rule for every new data stream" in an **Energy:** line.
+
+### EM1 · Energy model: energy remarks in conversation mode
+Status: [ ]
+Depends on: S1, CM1b
+Read first: the plan's "Why" and "Inputs → What people tell Themi"; `sidecar.py`
+(`SIDECAR_TOOLS`, its prompt), `starter_tools.py` (`log_energy_note`, `log_energy_level`),
+`Agent._catch_energy`, `remarks.py`.
+- The sidecar may call `log_energy_note` and `log_energy_level`; its prompt asks for them as the
+  agent's system prompt does (S1), only for the speaker's own energy (`partner.about_partner_at`
+  as the backstop checks).
+- `_catch_energy` still runs after the turn and still records nothing when the sidecar did.
+- Counted once: a remark the sidecar recorded isn't recorded again by the backstop, whichever
+  runs first (both read the turn's mark).
+Energy: restores the remarks input for anyone in conversation mode; no new switch.
+Tests: starts with a failing scenario: Erin, in conversation mode, says "it's a medium energy
+day, the dentist wiped me out" and one `day_level` and one `text_note` are stored; her afternoon
+nudge waits as a medium day's would. Unit: a remark about the partner isn't recorded; the
+switch off records nothing; not counted twice. Evals: the sidecar slice gains
+`energy-medium-day` and a drain case.
+
+### EM2a · Energy model: states (burnout, a break, sick)
+Status: [ ]
+Depends on: S1, F22d, B1
+Read first: the plan's "The reworked model → Capacity" (step 6), "What people see";
+`burnout.py`, `breaks.py`, `model.py`, `windows.py`, `outcomes.py` (`learn`), `prompts.py`
+(the "How X seems" line).
+- `energy_states` (migration): member, kind (`burnout`, `break`, `sick`, `away`), started_at,
+  ended_at, reason. `EnergyModel.state(member, kind, start/end)` and `states_at(member, t)`.
+- Burnout's and a break's start and end call it; the existing burnout row backfills one open
+  state (Erin's, from 2026-11-11).
+- Sick: a new state from clear first-person words ("I'm sick", "under the weather", "got a
+  cold") through a `log_unwell` tool (core and sidecar) and the remarks backstop; ends when they
+  say they're better or after 3 days.
+- Capacity: burnout caps at 30, sick at 40, a break holds the read from its start; `away` is
+  only declared here (EM5 sets it). Projections (windows, My week) apply them.
+- `OutcomeTracker.learn` skips a member in any state at the message's send time.
+- The prompt line names the state: "resting (burnout mode)", "on a break", "under the weather",
+  with an instruction not to raise it unless they do. My week shows a Resting note in place of
+  the week while burnout is on.
+Energy: new states, governed by the "energy notes" switch (with it off, states still hold
+messages as burnout and breaks do now, but don't change capacity).
+Tests: starts with a failing scenario: an ignored nudge during burnout leaves that hour's
+baseline cell as it was. Unit: each cap; a break holds; sick ends after 3 days; projections
+honour states; the prompt line; Hypothesis bounds with states.
+
+### EM2b · Energy model: the kinds table, and re-learning the baselines
+Status: [ ]
+Depends on: EM2a
+Read first: the plan's "Which outcomes teach which read" and "Rule for every new data stream";
+`outcomes.py`; every outbox `kind=` in the code.
+- `themi.energy.kinds`: each outbox kind's row (capacity full, capacity half, receptivity only,
+  neither), as the plan's table. Unknown kinds: receptivity only.
+- `OutcomeTracker.learn` takes the row's step (full, half or none) for the baseline.
+  Receptivity itself comes in EM8a; until then non-capacity outcomes are only stored.
+- `tests/unit/test_energy_kinds.py`: every literal outbox kind in `src/` has a row, so a new
+  kind can't slip past.
+- `themi energy relearn` (one-off, run by `themi update` once): backs up `energy_baseline` to
+  `energy_baseline_backup_<date>`, then replays stored `prompt_outcomes` in order through the
+  kinds table, skipping state days. The backup is dropped by a migration a month later (a
+  follow-up line in Notes).
+Energy: this is the fix for kind-blind learning.
+Tests: starts with a failing scenario: Michael ignores five email cards in one evening and his
+evening task nudge still goes then. Unit: steps per row; unknown kind; replay equals live
+learning on a fixture; state days skipped; backup kept.
+
+### EM3 · Energy model: things done, credited to whoever did them
+Status: [ ]
+Depends on: EM2b
+Read first: the plan's "Inputs → What people do" and "What the house and devices show";
+`tasks.py` (`complete`, snoozes), `body_double.py` (`_end`), `cooking.py` (`end`,
+`end_listeners`), `takeout.py`, `routines.py`, `cozyla_routines.py`, `dishwasher.py`,
+`litter_box.py`, `feeders.py`, `laundry.py`, `vacuum.py`.
+- A "things done" switch (`TRACKING_INPUTS`, default on) with sources `done` and `session`;
+  routine checks move from `device_activity` to `done`.
+- Task done: +0.25 × effort, +0.25 more if overdue, to whoever completed it. A task snoozed
+  twice and then cancelled or rolled: -0.5.
+- Body double ended: finished +1, stopped -0.5, left -1. Cooking session: finished +0.5,
+  abandoned -0.5. Takeout staged at dinner and approved: -0.5 to the approver.
+- Device chores: litter box, feeders, laundry moved, vacuum rescued signal only the person
+  who did it (their task's completer); none when the device cleared itself. Dishwasher pace
+  stops recording signals (its pace row stays, for the calibration log).
+- `SOURCE_WEIGHTS` in `model.py` (one place for every source's multiplier, 1.0 to start).
+Energy: positive evidence enters for the first time; the household-wide drain goes.
+Tests: each source's value and person; switch off; a completed shared task credits only its
+completer; the dishwasher no longer records; Hypothesis bounds. Scenario: a big task done in
+the morning lifts the afternoon's read enough that a waiting low-priority nudge goes.
+
+### EM4 · Energy model: an inferred day level
+Status: [ ]
+Depends on: EM2a
+Read first: the plan's "Capacity" (step 5); `focus.py`, `morning.py` (Just one thing), `model.py`
+(`combine`, `DAY_LEVEL_TARGETS`).
+- Source `day_hint` (energy notes switch): "Too much today", `focus_now`, Just one thing, and
+  two body-double sessions stopped or left in a day each record one; that local day pulls
+  towards 35 with weight 0.4. A stated level the same day wins.
+- `suggested_level` reads the pull too, so chores offered after "too much today" are the light
+  ones.
+Energy: overwhelm said in any form lowers that day's read.
+Tests: the pull and its weight; a stated level wins; gone the next day; switch off. Scenario:
+after "Too much today" a medium chore isn't offered that afternoon.
+
+### EM5 · Energy model: load from the calendar, the road and work
+Status: [ ]
+Depends on: EM2a, K4, PW1-5, SL6
+Read first: the plan's "Inputs → What's on the calendar and the road"; `gcal/busy.py`,
+`travel.py` (`leavings`, `walk_in`), `travel_plans`, `slack_status.py`, `triage.py`.
+- Busy blocks from every calendar the person chose for Themi, not just primary (titles still
+  not needed for load).
+- Driving: 6 points from leave-by (with the walk-in) to arrival, and for the drive home.
+- Three or more events with places in a day: 6 points from the last one's end for 3 hours.
+- A trip (travel plan, or all-day events away from home): the `away` state, no learning.
+- A "work" switch (default off; Michael only while Slack is his): Slack meeting hours past 3
+  in a day take 4 points each, capped at 12, that evening; "needs reply" emails past 5 take 1
+  point each, capped at 6.
+Energy: load gets the newer streams; the work switch is new.
+Tests: each load's points and window; the caps; switches off; away stops learning. Scenario: a
+long drive and a full day hold an evening chore nudge to the next morning.
+
+### EM6 · Energy model: learned modifiers and the journal's day read
+Status: [ ]
+Depends on: EM2b, WX1
+Read first: the plan's "Inputs → Learned modifiers" and the journal row; `weather.py`,
+`sun.py`, `journal.py`.
+- `prompt_outcomes.capacity_band` and `.capacity` (internal only) store the read at send time.
+- `energy_modifiers`: per person and condition, running mean of residuals (the outcome's
+  target minus the stored read) and days counted. Conditions: gray stretch, hot day, early
+  dark, late night before, heavy day before. Applies at 10 days and 5 points, capped ±8 each
+  and ±12 together.
+- A "rest hints" switch (default off): first and last message times, for the late-night
+  condition only. A "household weather" setting (admin, default on).
+- A "journal read" switch (default off): the journal job also returns one word for the day
+  (drained, steady, good) as structured output; stored as `day_read` (-1, 0, +1), fading like a
+  remark. The word is never shown, and is dropped when the entry is deleted.
+Energy: conditions count only once a person's own data shows they matter.
+Tests: zero below the thresholds; caps; each switch; the journal read stays off by default and
+is deleted with its entry. No scenario until a modifier could apply (a fixture with 10 gray
+days shows the evening read lower).
+
+### EM7 · Energy model: calibration
+Status: [ ]
+Depends on: EM3, EM4
+Read first: the plan's "Calibration".
+- `energy_calibration`: member, moment kind, at, the band read just before, what was shown,
+  active inputs. Kept a year. Moments: a stated level, "too much today", a body double ending,
+  burnout or sick starting (the 3 days before marked as lead-up).
+- Stated levels and session endings nudge that hour's baseline as outcomes do (finished 70,
+  stopped 40, left 30; stated 35, 55, 75), outside states. Their residuals feed EM6.
+- `themi energy check [--days 30]`: per person, how often the band matched, with and without
+  each input (re-read without it). Counts and bands only; CLI only.
+- The simulator's debug page shows the table (`make dev` only).
+Energy: the way to tune every starting value in the plan.
+Tests: moments recorded with the right band; nudges skipped in a state; the check's output on
+a fixture; nothing reaches the website.
+
+### EM8a · Energy model: receptivity
+Status: [ ]
+Depends on: EM2b
+Read first: the plan's "Receptivity" and "What nudges work"; `outbox.py` (receptivity
+provider), `windows.py`, `outcomes.py`, `reactions.py`.
+- `prompt_outcomes` gains part of day, length, phrasing, buttons (none, one, choice), button
+  tapped, sent in a window or as fallback, sent in a burst; "acted, later" for a snoozed task
+  done within a day.
+- `themi.energy.receptivity`: smoothed rates per person for kind, kind by part of day (from 8
+  outcomes), length, phrasing and buttons, each against the person's overall rate; a feature
+  speaks from 12 outcomes and a 15-point gap.
+- The outbox: within the capacity window and the 24-hour limit, a normal or low message waits
+  for a part of the day where its kind isn't the person's worst; never earlier than now; not
+  for urgent or replies.
+Energy: receptivity is the second read; nothing new is sent.
+Tests: smoothing; silence under the thresholds; never earlier; urgent untouched. Scenario: email
+cards Erin reads in the evening move from the morning to the evening.
+
+### EM8b · Energy model: what works, in words
+Status: [ ]
+Depends on: EM8a
+Read first: the plan's "What nudges work → Used for", "What people see".
+- One line in words from receptivity and reactions, at most three clauses, the strongest first
+  ("task nudges in the morning usually get done; email cards often wait until evening"),
+  replacing the reactions line for the model and on My week ("What works for you").
+- Shape hints: a clear lead for short messages passes "keep it short" to the PDA shield's
+  rewrite; for buttons, templates that can offer one do.
+- The bundling offer: a kind under 30% acted on with 20 or more outcomes is offered once, in
+  words, as one message a day; a yes is a per-person setting; a no is never asked again for that
+  kind.
+Energy: none new; uses EM8a.
+Tests: the line's words and order; no numbers (lint); the offer once; shape hints only past the
+thresholds.
+
+### EM9 · Energy model: My week, switches and the docs
+Status: [ ]
+Depends on: EM1 to EM8b
+Read first: the plan's "What people see"; `week.py`, `week_pages.py`, `site.py` (tracking
+labels), `commands.py` (`/tracking`).
+- "Learned from" counts every input that's on, in words; each switch has its one plain line; a
+  switch turned on says once what it reads.
+- The Build Plan's section B is updated to match (inputs, states, receptivity, calibration), with
+  the Docs tools.
+- CLAUDE.md: the plan's link, and new plans and prompts answer its energy checklist.
+Energy: none new.
+Tests: the page's words for each input; no numbers; the switches on both pages.
