@@ -36,6 +36,7 @@ from themi.accounts.household import HouseholdSettings
 from themi.autonomy import ExecutionContext
 from themi.core import keys
 from themi.core.approvals import ApprovalsUI
+from themi.energy.model import THINGS_DONE
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi_home.groups import MONEY
@@ -283,6 +284,8 @@ class Takeout:
         favourite = self.favourite(int(payload["favourite"]))
         if favourite is None:
             return "That favourite has been removed, so there's nothing to send."
+        # EM3: takeout instead of cooking, a small drain for whoever said yes to it
+        self.services.energy.record(ctx.member, "session", -0.5, "takeout instead of cooking")
         items = "\n".join(f"- {item}" for item in favourite.items)
         text = f"{favourite.name} on DoorDash: {favourite.store_url}"
         if items:
@@ -330,6 +333,7 @@ class TakeoutModule(Module):
     migrations = Path(__file__).parent / "takeout_schema"
 
     def install(self, ctx: ModuleContext) -> None:
+        ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: takeout instead
         from themi_home.web import takeout_pages
 
         takeout = ctx.provide(Takeout(ctx.services))

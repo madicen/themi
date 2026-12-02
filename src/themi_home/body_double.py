@@ -42,7 +42,8 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import BODY_DOUBLE_KIND, Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
-from themi.localtime import to_local, to_utc_iso
+from themi.energy.model import THINGS_DONE
+from themi.localtime import start_of_local_day, to_local, to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.standard import praise
 from themi.standard.lists import name_key
@@ -246,6 +247,10 @@ class BodyDoublePreferences(Preferences):
         if not 0 <= value <= 100:
             raise ValueError("the volume is between 0 and 100")
         return value
+
+
+# EM3: how a session ended, as evidence for the energy model (switched says nothing).
+SESSION_SIGNALS = {"finished": 1.0, "stopped": -0.5, "left": -1.0}
 
 
 class BodyDouble:
@@ -871,6 +876,17 @@ class BodyDouble:
             Button("It's done", "body_double", {"action": "task_done", "task": task.id})
         ]
 
+    def stopped_today(self, member: Member) -> int:
+        """EM4: sessions of theirs that ended stopped or left since their day began."""
+        start = start_of_local_day(clock.now(), self._tz())
+        return int(
+            self.db.scalar(
+                "SELECT COUNT(*) FROM body_double_sessions WHERE member_id = ? "
+                "AND outcome IN ('stopped', 'left') AND ended_at >= ?",
+                (member.id, to_utc_iso(start)),
+            )
+        )
+
     async def _end(self, session: Session, outcome: str, *, quietly: bool = False) -> None:
         if session.ended_at is not None:
             return
@@ -1334,6 +1350,20 @@ class BodyDoubleModule(Module):
         from themi_home.web import session_pages
 
         body_double = ctx.provide(BodyDouble(ctx.services, ctx.scheduler))
+        ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: how sessions end
+
+        async def session_signal(session: Session, outcome: str) -> None:
+            value = SESSION_SIGNALS.get(outcome)
+            if value is None:
+                return
+            member = body_double._owner(session)
+            ctx.services.energy.record(member, "session", value, f"body double {outcome}")
+            if outcome in ("stopped", "left") and body_double.stopped_today(member) >= 2:
+                ctx.services.energy.record(  # EM4: a hard day, said by how sessions went
+                    member, "day_hint", -1.0, "two sessions stopped today"
+                )
+
+        body_double.end_listeners.append(session_signal)
 
         def job_modes(member: Member) -> list[tuple[str, str, str]]:
             """(category, its words, their own mode or "") for each kind of job (BD2)."""

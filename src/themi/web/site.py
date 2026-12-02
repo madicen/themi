@@ -33,7 +33,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Scope
 
-from themi.accounts import TRACKING_INPUTS, BusyTime, InvalidValue, Member
+from themi.accounts import BusyTime, InvalidValue, Member
 from themi.accounts.models import DAY_NAMES
 from themi.accounts.passkeys import Passkeys
 from themi.accounts.preferences import Preferences
@@ -474,8 +474,13 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
     def settings_values(member: Member, **extra: Any) -> dict[str, Any]:
         return {
             "day_names": DAY_NAMES,
-            "tracking": [
-                (name, TRACKING_LABELS[name], member.tracks(name)) for name in TRACKING_INPUTS
+            "tracking": [  # EM3: and the switches the installed modules declared
+                (
+                    name,
+                    TRACKING_LABELS.get(name) or app.store.inputs[name].words,
+                    member.tracks(name),
+                )
+                for name in app.store.tracking_inputs()
             ],
             "strengths": STRENGTH_LABELS,
             "pronoun_choices": pronouns.CHOICES,  # F35a
@@ -522,7 +527,9 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
                 phrasing_notes=str(form.get("phrasing_notes", "")),
                 listen_first=form.get("listen_first") == "on",
                 day_ends=as_int(form.get("day_ends")),
-                tracking={name: form.get(f"track_{name}") == "on" for name in TRACKING_INPUTS},
+                tracking={
+                    name: form.get(f"track_{name}") == "on" for name in app.store.tracking_inputs()
+                },
             )
         except InvalidValue as exc:
             return kit.page(

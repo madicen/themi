@@ -419,8 +419,8 @@ class CozylaRoutines:
                 words = (
                     "done" if not still else f"not finished ({and_list([r.title for r in still])})"
                 )
-                self.services.energy.record(
-                    member, "device_activity", lift, f"{part.lower()} routine {words}"
+                self.services.energy.record(  # EM3: things done, theirs
+                    member, "done", lift, f"{part.lower()} routine {words}"
                 )
                 if not still:
                     continue

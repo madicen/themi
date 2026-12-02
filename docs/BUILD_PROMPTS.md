@@ -651,8 +651,8 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | EM1 | Energy model: energy remarks in conversation mode | Energy model | [x] 2026-12-01 |
 | EM2a | Energy model: states (burnout, a break, sick) | Energy model | [x] 2026-12-01 |
 | EM2b | Energy model: the kinds table, and re-learning the baselines | Energy model | [x] 2026-12-02 |
-| EM3 | Energy model: things done, credited to whoever did them | Energy model | [ ] |
-| EM4 | Energy model: an inferred day level | Energy model | [ ] |
+| EM3 | Energy model: things done, credited to whoever did them | Energy model | [x] 2026-12-02 |
+| EM4 | Energy model: an inferred day level | Energy model | [x] 2026-12-02 |
 | EM5 | Energy model: load from the calendar, the road and work | Energy model | [ ] |
 | EM6 | Energy model: learned modifiers and the journal's day read | Energy model | [ ] |
 | EM7 | Energy model: calibration | Energy model | [ ] |
@@ -30600,8 +30600,40 @@ Tests: starts with a failing scenario: Michael ignores five email cards in one e
 evening task nudge still goes then. Unit: steps per row; unknown kind; replay equals live
 learning on a fixture; state days skipped; backup kept.
 
+Notes:
+- Declared switches: `TrackingInput(name, words, short)` (accounts), `AccountStore.inputs`,
+  `declare_input`, `tracking_inputs()`; members keep any declared key that was set (on by
+  default, like the core five); `update_settings` accepts declared names. The settings page
+  and `/tracking` list them after the core five. `EnergyModel.declare_input(name, words,
+  short, sources)` (and the protocol's) adds the switch and maps its sources
+  (`source_input`); `record` of a source nobody declared stores nothing, and `record` now
+  re-reads the member, so a switch just turned off counts.
+- `THINGS_DONE` ("things_done", sources `done` and `session`) is declared by every module
+  that records them: tasks, routines, Cozyla chores (its routines), body double, cooking,
+  takeout.
+- Task done: `TaskBoard.complete(credited=True)` records `done` = 0.25 × effort, +0.25
+  when overdue, for `by` only. `credited=False` (laundry's dryer starting, the robot clearing
+  itself) records nothing, and `board.uncredited` tells done hooks so.
+- Routine checks (wall and Cozyla) record `done` instead of `device_activity`.
+- `SESSION_SIGNALS` (body double: finished +1, stopped -0.5, left -1; switched nothing)
+  and `COOKING_SIGNALS` (finished +0.5, stopped or left -0.5), from each module's end
+  listener. Takeout's executor records -0.5 `session` for whoever approved the order.
+- Laundry and the vacuum gain done hooks: -0.5 `device_activity` for a person's completion
+  (litter box and feeders already did).
+- Dishwasher pace no longer records (decided 2026-12-01); its row is still kept.
+- `SOURCE_WEIGHTS` in `model.py`, 1.0 each, applied in `signal_effect`.
+- Deviation: "snoozed twice, then let go" (-0.5) isn't built: nothing counts a task's
+  snoozes (`task_snoozes` holds only the current one). Follow-up if wanted: a snooze count
+  on tasks.
+- Changed tests, each for wiring or a decided change: `test_routines.py` and
+  `test_cozyla_routines.py` read `done` signals; `test_dishwasher.py` expects no signal (the
+  pace row still); `test_feeders.py`'s switch-off test checks only `device_activity` (the
+  task's `done` is its own switch); `test_commands.py` lists "Stop things done";
+  `test_website.py` says "2 of 6 on"; `test_settings_form.py` adds `track_things_done`.
+- Tests: `tests/scenarios/test_things_done.py`.
+
 ### EM3 · Energy model: things done, credited to whoever did them
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: EM2b
 Read first: the plan's "Inputs → What people do" and "What the house and devices show";
 `tasks.py` (`complete`, snoozes), `body_double.py` (`_end`), `cooking.py` (`end`,
@@ -30628,8 +30660,18 @@ Tests: each source's value and person; switch off; a completed shared task credi
 completer; the dishwasher no longer records; Hypothesis bounds. Scenario: a big task done in
 the morning lifts the afternoon's read enough that a waiting low-priority nudge goes.
 
+Notes:
+- Source `day_hint` (energy notes switch). `combine`: a stated level that day wins as before;
+  without one, any hint that day pulls towards `DAY_HINT_TARGET` 35 at `DAY_HINT_WEIGHT` 0.4.
+  `suggested_level` returns "low" on a day with a hint (and no stated level), so the chores
+  offered are the light ones: the pull alone could leave it at "medium".
+- Recorded by `Focus.send` (the "Too much today" button, `focus_now`, and the morning
+  message's Just one thing all go through it) and by the body double's end listener when a
+  second session that day ends stopped or left (`BodyDouble.stopped_today`).
+- Tests: `tests/unit/test_energy_day_hint.py`, `tests/scenarios/test_energy_day_hint.py`.
+
 ### EM4 · Energy model: an inferred day level
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: EM2a
 Read first: the plan's "Capacity" (step 5); `focus.py`, `morning.py` (Just one thing), `model.py`
 (`combine`, `DAY_LEVEL_TARGETS`).

@@ -45,7 +45,7 @@ def checks(scenario: Scenario, name: str) -> list[str]:
 
 def signals(scenario: Scenario, name: str) -> list[tuple[float, str]]:
     rows = scenario.app.db.query(
-        "SELECT value, note FROM energy_signals WHERE member_id = ? AND source = 'device_activity'",
+        "SELECT value, note FROM energy_signals WHERE member_id = ? AND source = 'done'",  # EM3
         (scenario.member(name).id,),
     )
     return [(r["value"], r["note"]) for r in rows]

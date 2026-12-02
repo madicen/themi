@@ -48,7 +48,7 @@ USUAL_OVER = timedelta(days=28)  # at most this much before the recent week
 ENOUGH_HISTORY = timedelta(days=7)  # at least this much before it
 BEHIND = 0.6  # fewer than this share of the usual runs is behind
 MIN_USUAL = 2.0  # below this many a week, a quiet week says little
-PACE_SIGNAL = -0.5
+PACE_SIGNAL = -0.5  # EM3: no longer recorded (kept for its old notes)
 PACE_FROM = time(18)  # the day's read comes in the evening, once most runs would be in
 
 
@@ -256,8 +256,9 @@ class Dishwasher:
             return False
         ran = f"ran {_times(runs)}" if runs else "hasn't run"
         note = f"the dishwasher {ran} this week, fewer than usual (about {_times(round(usual))})"
-        for member in self.store.list_members():
-            self.services.energy.record(member, "device_activity", PACE_SIGNAL, note)
+        # EM3: no longer a signal. It can't say who, and it docked everyone; its pace row
+        # stays (the calibration log's household context).
+        log.info("Dishwasher pace: %s", note)
         return True
 
     def reading(self, now: datetime) -> tuple[int, float] | None:

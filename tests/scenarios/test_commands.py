@@ -72,6 +72,7 @@ async def test_tracking_lists_your_inputs_with_toggles(scenario: Scenario) -> No
         "Stop device activity",
         "Stop calendar",  # S2
         "Stop reactions",  # S5
+        "Stop things done",  # EM3: declared by the tasks module
     ]
     assert await scenario.tap("Erin", "Stop reply timing") == []  # the list is edited instead
     assert not scenario.app.store.get_member(scenario.member("Erin").id).tracks("message_timing")
@@ -86,6 +87,7 @@ async def test_tracking_lists_your_inputs_with_toggles(scenario: Scenario) -> No
         "Stop device activity",
         "Stop calendar",
         "Stop reactions",
+        "Stop things done",
     ]
 
 

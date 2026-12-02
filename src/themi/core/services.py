@@ -72,6 +72,12 @@ class EnergyLabeler(Protocol):
         """EM2a: a module starts or ends a state (burnout, break, sick, away)."""
         ...
 
+    def declare_input(
+        self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
+    ) -> None:
+        """EM3: a module's own tracking switch, and the signal sources it governs."""
+        ...
+
     def declare_kind(self, kind: str, row: str) -> None:
         """EM2b: what a module's outbox kind teaches (capacity, capacity_half, receptivity,
         neither)."""
@@ -101,6 +107,11 @@ class NoEnergyReadYet:
         *,
         until: datetime | None = None,
         reason: str = "",
+    ) -> None:
+        return None
+
+    def declare_input(
+        self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
     ) -> None:
         return None
 

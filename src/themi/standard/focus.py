@@ -250,6 +250,8 @@ class Focus:
         count: int | None = None,
     ) -> str:
         """The few for now; the rest spread out at once (`spread`), or offered to be."""
+        # EM4: asking for fewer is a sign the day's a lot: it pulls today's read low, gently
+        self.services.energy.record(member, "day_hint", -1.0, "asked for fewer things today")
         buttons: list[Button] = []
         times = self.times(member)
         if spread:

@@ -28,7 +28,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from themi import clock
-from themi.accounts import AccountStore, Member
+from themi.accounts import AccountStore, Member, TrackingInput
 from themi.energy.kinds import KindTable
 from themi.localtime import to_local, to_utc_iso
 
@@ -74,11 +74,32 @@ LABELS = (
 )
 NOT_TRACKED = "no read (they've turned energy tracking off)"
 
-SOURCE_INPUT = {  # signal source -> the tracking toggle that governs it
+SOURCE_INPUT = {  # signal source -> the tracking toggle that governs it (core's)
     "text_note": "text_notes",
     "day_level": "text_notes",  # "it's a medium energy day": -1 low, 0 medium, 1 high
+    "day_hint": "text_notes",  # EM4: "Too much today", focus_now, two sessions stopped
     "message_timing": "message_timing",
     "device_activity": "device_activity",
+}
+# EM3: the "things done" switch, declared by each module that records `done` or `session`
+# (tasks, routines, the body double, cooking, takeout): `services.energy.declare_input(*it)`.
+THINGS_DONE = (
+    "things_done",
+    "Things you get done: tasks, routines, work sessions and cooking, finished or not",
+    "things done",
+    ("done", "session"),
+)
+DONE_PER_EFFORT = 0.25  # a task done: this per point of effort
+DONE_OVERDUE = 0.25  # and this more when it was overdue
+
+# EM3: each source's multiplier, one place to tune them (calibration, EM7). A source a
+# module declares starts at 1.
+SOURCE_WEIGHTS: dict[str, float] = {
+    "text_note": 1.0,
+    "message_timing": 1.0,
+    "device_activity": 1.0,
+    "done": 1.0,
+    "session": 1.0,
 }
 
 
@@ -144,12 +165,15 @@ def prior(hour: int) -> float:
     return float(PRIOR_CURVE[hour % 24])
 
 
-def signal_effect(value: float, age: timedelta, recovery_hours: float) -> float:
-    """Capacity points a signal still contributes after `age`."""
+def signal_effect(
+    value: float, age: timedelta, recovery_hours: float, source: str | None = None
+) -> float:
+    """Capacity points a signal still contributes after `age` (times its source's weight)."""
     if age < timedelta(0):
         return 0.0
     half_lives = age.total_seconds() / 3600 / max(recovery_hours, 0.1)
-    return value * SIGNAL_POINTS * 0.5**half_lives
+    weight = SOURCE_WEIGHTS.get(source, 1.0) if source is not None else 1.0
+    return value * SIGNAL_POINTS * weight * 0.5**half_lives
 
 
 # Load (S2): inside a busy calendar event, and the hour after a long busy stretch (a long
@@ -163,6 +187,11 @@ LONG_BUSY_TIME = timedelta(hours=4)
 # A stated day level pulls that local day towards these, instead of adding points.
 DAY_LEVEL_TARGETS = {-1: 35.0, 0: 55.0, 1: 75.0}
 DAY_LEVEL_WEIGHT = 0.75
+# EM4: a sign of overwhelm that day ("too much today", focus_now, Just one thing, two
+# sessions stopped) pulls it towards low, more gently. A stated level the same day wins.
+DAY_HINT_TARGET = 35.0
+DAY_HINT_WEIGHT = 0.4
+DAY_PULLS = ("day_level", "day_hint")  # pulls, not added points
 
 
 def combine(
@@ -173,24 +202,30 @@ def combine(
     timezone: str | None = None,
 ) -> float:
     """Baseline plus fading signals. With `timezone`, the latest day level stated earlier
-    the same local day (if any) pulls the result towards its target."""
+    the same local day (if any) pulls the result towards its target; without one, a sign of
+    overwhelm that day pulls it gently towards low (EM4)."""
     signals = list(signals)
     total = baseline + sum(
-        signal_effect(s.value, now - s.at, recovery_hours)
+        signal_effect(s.value, now - s.at, recovery_hours, s.source)
         for s in signals
-        if s.source != "day_level"
+        if s.source not in DAY_PULLS
     )
     if timezone is not None:
         today = to_local(now, timezone).date()
-        levels = [
-            s
-            for s in signals
-            if s.source == "day_level" and s.at <= now and to_local(s.at, timezone).date() == today
-        ]
-        if levels:
+
+        def todays(source: str) -> list[Signal]:
+            return [
+                s
+                for s in signals
+                if s.source == source and s.at <= now and to_local(s.at, timezone).date() == today
+            ]
+
+        if levels := todays("day_level"):
             latest = sorted(levels, key=lambda s: s.at)[-1]  # stable: ties go to the last stored
             target = DAY_LEVEL_TARGETS[round(latest.value)]
             total = DAY_LEVEL_WEIGHT * target + (1 - DAY_LEVEL_WEIGHT) * total
+        elif todays("day_hint"):
+            total = DAY_HINT_WEIGHT * DAY_HINT_TARGET + (1 - DAY_HINT_WEIGHT) * total
     return max(0.0, min(100.0, total))
 
 
@@ -206,6 +241,7 @@ class EnergyModel:
         self.store = store
         self.db = store.db
         self.kinds = KindTable()  # EM2b: which outcomes teach which read
+        self.source_input = dict(SOURCE_INPUT)  # EM3: and the sources modules declare
         # Busy calendar events (S2): (member, start, end) -> [(starts, ends)]. None without
         # Google, or before the calendar job has run.
         self.calendar_blocks: (
@@ -220,8 +256,11 @@ class EnergyModel:
     # ----- inputs -------------------------------------------------------------
 
     def record(self, member: Member, source: str, value: float, note: str = "") -> bool:
-        """Store a signal if the member allows that input. Returns whether it was stored."""
-        if not member.tracks(SOURCE_INPUT[source]):
+        """Store a signal if the member allows that input. Returns whether it was stored (not
+        for a source nobody declared: its module isn't installed)."""
+        toggle = self.source_input.get(source)
+        member = self.store.get_member(member.id)  # switches may have changed since
+        if toggle is None or not member.tracks(toggle):
             return False
         bound = 1.0 if source == "day_level" else 3.0
         value = max(-bound, min(bound, value))
@@ -284,7 +323,7 @@ class EnergyModel:
 
     def signals(self, member: Member, at: datetime | None = None) -> list[Signal]:
         now = at or clock.now()
-        allowed = [s for s, toggle in SOURCE_INPUT.items() if member.tracks(toggle)]
+        allowed = [s for s, toggle in self.source_input.items() if member.tracks(toggle)]
         if not allowed:
             return []
         placeholders = ", ".join("?" for _ in allowed)
@@ -314,6 +353,15 @@ class EnergyModel:
             self.timezone,
         )
         return max(0.0, total - self.load(member, now, self.blocks_around(member, now)))
+
+    def declare_input(
+        self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
+    ) -> None:
+        """EM3: a module's own switch, and the signal sources it governs. Declaring the same
+        one again (two modules recording "done") is fine."""
+        self.store.declare_input(TrackingInput(name, words, short))
+        for source in sources:
+            self.source_input.setdefault(source, name)
 
     def declare_kind(self, kind: str, row: str) -> None:
         """EM2b: a module's outbox kind and what its outcomes teach (`themi.energy.kinds`)."""
@@ -450,6 +498,11 @@ class EnergyModel:
         ]
         if stated:
             return {-1: "low", 0: "medium", 1: "high"}[round(stated[-1].value)]
+        if any(  # EM4: they said it's a lot today: the light ones
+            s.source == "day_hint" and to_local(s.at, self.timezone).date() == today
+            for s in self.signals(member, now)
+        ):
+            return "low"
         capacity = self.capacity(member, now)
         return "low" if capacity < 45 else "medium" if capacity < 65 else "high"
 

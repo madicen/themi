@@ -236,9 +236,11 @@ async def test_fewer_runs_than_usual_is_a_gentle_sign(
     assert await pace() is False  # from the evening
     await at(scenario, WED + timedelta(days=21), 18)
     assert await pace() is True
-    note = "the dishwasher ran once this week, fewer than usual (about 7 times)"
-    assert signals(scenario, "Erin") == [(-0.5, note)]
-    assert signals(scenario, "Husband") == [(-0.5, note)]
+    # EM3 (the Energy Model Plan, decided 2026-12-01): the pace is still read and kept, but
+    # it's no longer a signal: it can't say who, and it docked everyone.
+    assert scenario.app.db.scalar("SELECT runs FROM dishwasher_pace ORDER BY day DESC") == 1
+    assert signals(scenario, "Erin") == []
+    assert signals(scenario, "Husband") == []
     assert await pace() is False  # once a day
     assert scenario.inbox("Erin") == []  # a signal, never a message
 

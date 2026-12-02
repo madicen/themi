@@ -48,7 +48,7 @@ from themi.channels.step_card import StepCard
 from themi.core import keys
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
-from themi.energy.model import hour_of_week
+from themi.energy.model import THINGS_DONE, hour_of_week
 from themi.localtime import to_local, to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
@@ -474,6 +474,10 @@ class CookingPreferences(Preferences):
         if value not in UNITS:
             raise ValueError("the units are as written, or with grams")
         return value
+
+
+# EM3: a cook finished, or stopped or left part way, as evidence for the energy model.
+COOKING_SIGNALS = {"finished": 0.5, "stopped": -0.5, "left": -0.5}
 
 
 class Cooking:
@@ -1549,6 +1553,16 @@ class CookingModule(Module):
 
         cooking = ctx.provide(Cooking(ctx.services, ctx.get(Recipes), ctx.get(RecipeGroceries)))
         cooking.install()
+        ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: cooking finished or not
+
+        def cooking_signal(session: Session, outcome: str) -> None:
+            value = COOKING_SIGNALS.get(outcome)
+            if value is not None:
+                ctx.services.energy.record(
+                    cooking._owner(session), "session", value, f"cooking {outcome}"
+                )
+
+        cooking.end_listeners.append(cooking_signal)
         from themi_home.cooking_notes import CookingNotes
 
         notes = ctx.provide(CookingNotes(cooking, ctx.scheduler))  # CF2

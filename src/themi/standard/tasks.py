@@ -37,7 +37,8 @@ from themi.core.which_task import ALL_OF_THEM, Said, answers
 from themi.core.wording import near_twin, title_matches, words_in_common
 from themi.energy import EnergyModel
 from themi.energy.matching import Assignment, Matcher, not_set_aside
-from themi.localtime import household_day, member_day, to_utc_iso
+from themi.energy.model import DONE_OVERDUE, DONE_PER_EFFORT, THINGS_DONE
+from themi.localtime import household_day, member_day, to_local, to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
@@ -360,6 +361,9 @@ class TaskBoard:
         # Called each time a task is done (a repeating one, each round): (task, by whom,
         # whether they're in the conversation). F17b's follow-ups.
         self.done_hooks: list[DoneHook] = []
+        # EM3: tasks being completed without credit (a device saw it done), for done hooks
+        # that record effort: they skip these.
+        self.uncredited: set[int] = set()
         # More buttons on a task's nudge, after Done and Later (BD1a's [Body double]).
         self.nudge_buttons: list[Callable[[Task], list[Button]]] = []
         self._pending_prompts: list[int] = []
@@ -930,8 +934,11 @@ class TaskBoard:
         ticked_on: str | None = None,
         on: date | None = None,
         for_day: date | None = None,
+        credited: bool = True,
     ) -> str:
-        """Mark it done (a repeating one: this round). `tapped`: the message whose Done
+        """Mark it done (a repeating one: this round). `credited` False: a device saw it done
+        (the dryer started, the robot cleared itself), which says nothing about who did it,
+        so nobody's energy read counts it (EM3). `tapped`: the message whose Done
         button did it, which the caller edits itself. `ticked_on`: ticked on a mirror
         by `by` (it said who; "on ..."), who hears a warm word for it (F19b, CR21b).
         `on`: an earlier day it was done ("I ran yesterday"), which a repeating one's next
@@ -963,12 +970,28 @@ class TaskBoard:
             said = thanks.removesuffix("Thank you.") + _praise(task) + said.removeprefix(thanks)
         if ticked_on:
             await praise.ticked_there(self.outbox, by, task.title, str(task.id), ticked_on)
-        for hook in self.done_hooks:  # each time it's done, a repeating one's every round
-            try:
-                await hook(task, by, interactive)
-            except Exception:
-                log.exception("A done hook failed for task %s", task.id)
+        if credited:
+            self._record_done(task, by)
+        else:
+            self.uncredited.add(task.id)
+        try:
+            for hook in self.done_hooks:  # each time it's done, a repeating one's every round
+                try:
+                    await hook(task, by, interactive)
+                except Exception:
+                    log.exception("A done hook failed for task %s", task.id)
+        finally:
+            self.uncredited.discard(task.id)
         return said
+
+    def _record_done(self, task: Task, by: Member) -> None:
+        """EM3: a task done is a little evidence of room, more for a bigger one, a bit more
+        when it was overdue. Only for whoever did it."""
+        family = self.store.get_family()
+        today = to_local(clock.now(), family.timezone if family else "UTC").date()
+        overdue = task.due_on is not None and task.due_on < today
+        value = DONE_PER_EFFORT * task.effort + (DONE_OVERDUE if overdue else 0.0)
+        self.services.energy.record(by, "done", value, f"did: {task.title}"[:200])
 
     async def _settle_sent(self, task: Task, tapped: int | None) -> None:
         """Its nudges already sent stop asking once it's done some other way (bug #40: ticked
@@ -2980,6 +3003,7 @@ class TasksModule(Module):
         from themi.web import icons, task_pages, week_pages
 
         ctx.prompt(*PROMPT_RULES)
+        ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: its `done` signals
         ctx.dashboard_panel("dashboard/tasks.html", 20, values=task_pages.home_panel(ctx.services))
         ctx.web(
             task_pages.routes,
