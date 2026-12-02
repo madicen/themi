@@ -29,7 +29,7 @@ async def test_a_block_is_its_title_and_says_its_time_in_its_label(
     await calendar.run_periodic("calendar.busy")
     card = today_card(await screen(calendar))
     assert "tl-when" not in card and "3:10" not in re.sub(r'aria-label="[^"]*"', "", card)
-    assert 'aria-label="Pick up Allie, 3:10–3:25 pm"' in card
+    assert 'aria-label="Pick up Allie, 3:10\u20133:25 pm"' in card
     assert '<span class="tl-title">Pick up Allie</span>' in card
     assert re.search(r'class="tl-row tone-[a-z0-9]+" id=', card)  # one lane: one line
 

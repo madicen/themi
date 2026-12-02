@@ -108,8 +108,8 @@ async def test_a_chore_held_over_a_column_with_none_finds_its_place(wall: Scenar
         assert not await tab.value(f"document.querySelector('{spare}').hidden")
         await mouse(tab, "mouseReleased", tx, ty + 120)
         sent = json.loads(await tab.value(SENT))
-        assert sent == [["POST", "/wall/columns/move", "#wall-columns",
-                         {"task": str(chore.id), "op": "move", "before": "", "to": str(him.id)}]]  # fmt: skip
+        moved = {"task": str(chore.id), "op": "move", "before": "", "to": str(him.id)}
+        assert sent == [["POST", "/wall/columns/move", "#wall-columns", moved]]
         assert await tab.value(f"document.querySelector('{spare}').hidden")
 
 
@@ -122,7 +122,9 @@ async def test_dropped_on_delete(wall: Scenario) -> None:
         await hold(tab, x, y)
         dx, dy = await centre(tab, ".wall-drop-delete")
         await glide(tab, x, y, dx, dy)
-        assert await tab.value("document.querySelector('.wall-drop-delete').classList.contains('over')")
+        assert await tab.value(
+            "document.querySelector('.wall-drop-delete').classList.contains('over')"
+        )
         await mouse(tab, "mouseReleased", dx, dy)
         assert json.loads(await tab.value(SENT)) == [
             ["POST", "/wall/columns/move", "#wall-columns", {"task": str(vet.id), "op": "delete"}]

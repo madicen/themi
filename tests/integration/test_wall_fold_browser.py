@@ -67,7 +67,9 @@ async def test_bug_309_every_item_is_drawn_and_the_column_scrolls(wall: Scenario
         assert got["more"] == [], got  # no "+N more" made up on the page
         assert got["overflow"] == "auto" and got["scrolls"], got
         assert got["fade"], got  # more below: the foot fades
-        await tab.value(f"var b = document.querySelector('{BODY}'); b.scrollTop = b.scrollHeight; true")
+        await tab.value(
+            f"var b = document.querySelector('{BODY}'); b.scrollTop = b.scrollHeight; true"
+        )
         assert await until(lambda: tab.value(
             f"!document.querySelector('{BODY}').classList.contains('more-below')"
         ))  # fmt: skip  # at the end: no fade
@@ -110,9 +112,10 @@ async def test_a_refresh_keeps_where_a_column_was_scrolled(wall: Scenario) -> No
         columns = await tab.value("document.getElementById('wall-columns').innerHTML")
         await tab.value(
             "var box = document.getElementById('wall-columns');"
-            "box.dispatchEvent(new CustomEvent('htmx:beforeSwap', {bubbles: true, detail: {target: box}}));"
+            "var at = {bubbles: true, detail: {target: box}};"
+            "box.dispatchEvent(new CustomEvent('htmx:beforeSwap', at));"
             f"box.innerHTML = {json.dumps(columns)};"
-            "box.dispatchEvent(new CustomEvent('htmx:afterSwap', {bubbles: true, detail: {target: box}}));"
+            "box.dispatchEvent(new CustomEvent('htmx:afterSwap', at));"
             "true"
         )
         assert await tab.value(f"document.querySelector('{BODY}').scrollTop") == 120

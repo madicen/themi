@@ -522,9 +522,7 @@ def routes(kit: Kit) -> APIRouter:
         found = WallViews(view).together(asking)
         return sheet(request, "_view_together.html", view=found, **shown)
 
-    async def take_off(
-        by: Member, task: Any, op: str
-    ) -> tuple[Any, dict[str, str] | None] | None:
+    async def take_off(by: Member, task: Any, op: str) -> tuple[Any, dict[str, str] | None] | None:
         """F64i, F65j, F70f: a held task dropped on Delete ("delete", "stop": cancelled, its
         record kept) or a repeating one's "Just this time" ("skip"), staged as a tap, with its
         Undo once done. None for any other op. A repeating chore's plain "delete" is asked
@@ -862,9 +860,7 @@ def routes(kit: Kit) -> APIRouter:
             return person_view(request, view, member_id, asking=task_id, asking_title=task.title)
         elif (taken := await take_off(member, task, op)) is not None:
             outcome, undo = taken
-            return refreshed(
-                person_view(request, view, member_id, said=outcome.message, undo=undo)
-            )
+            return refreshed(person_view(request, view, member_id, said=outcome.message, undo=undo))
         else:
             return person_view(request, view, member_id)
         outcome = await kit.app.services.autonomy.stage(

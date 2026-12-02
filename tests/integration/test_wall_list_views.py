@@ -63,7 +63,10 @@ async def test_more_on_the_list_opens_the_whole_list_in_order(wall: Scenario) ->
     await task(wall, "Erin", "Old one", due=day - timedelta(days=3))
     erin = wall.member("Erin")
     page = (await get(wall, "/wall")).text
-    assert f'hx-get="/wall/view/list/todo/{erin.id}"' in page
+    # F70e: the column draws all four, so no "+N more" (it shows only past TODOS_SHOWN, as
+    # test_wall_fold's test_past_the_top_few_one_line_says_how_many_more checks); the list
+    # it opens is the same
+    assert f'hx-get="/wall/view/list/todo/{erin.id}"' not in page
     view = await get(wall, f"/wall/view/list/todo/{erin.id}")
     rows = re.findall(r'<span class="wall-title">([^<]+)</span>', view.text)
     assert rows == ["Old one", "Vet", "Mail", "Someday"]

@@ -132,7 +132,9 @@ def family_calendar(s: Scenario, fake_gcal: FakeGcal) -> str:
         "created_at) VALUES (?, 'gmail', 'husband@example.com', x'00', 0, ?)",
         (s.member("Husband").id, clock.now().isoformat()),
     )
-    his = int(s.app.db.scalar("SELECT id FROM linked_accounts WHERE address = 'husband@example.com'"))
+    his = int(
+        s.app.db.scalar("SELECT id FROM linked_accounts WHERE address = 'husband@example.com'")
+    )
     s.app.db.execute(
         "INSERT INTO member_calendars (account_id, calendar_id, name) VALUES (?, ?, ?)",
         (his, family, "Madicen Family"),

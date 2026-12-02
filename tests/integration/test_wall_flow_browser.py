@@ -217,9 +217,7 @@ async def test_the_strip_is_a_head_and_three_rows_tall(wall: Scenario) -> None:
     clock.unfreeze()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await flow_page(wall, tab)
-        await tab.value(
-            "window.themiWallFlow.go(document.querySelector('[data-flow]'), 4); true"
-        )
+        await tab.value("window.themiWallFlow.go(document.querySelector('[data-flow]'), 4); true")
         await asyncio.sleep(0.6)
         gap = await tab.value(
             "(function () { var card = document.querySelector('.flow-slot.middle .wall-card');"
