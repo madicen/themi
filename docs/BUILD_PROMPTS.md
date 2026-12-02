@@ -425,7 +425,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F71b | Feedback: "the same place as" another event copies its address | Feedback | [x] 2026-12-02 |
 | F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [x] 2026-12-02 |
 | F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [x] 2026-12-02 |
-| F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [ ] |
+| F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [x] 2026-12-02 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21680,7 +21680,7 @@ Notes:
 - **Setup:** update the Pi, reload the wall.
 
 ### F71e · Idea (2026-12-02): "remember the location of the Dec 1 appointment as AMAE" starts a place from that event
-Status: [~]
+Status: [x] 2026-12-02
 Depends on: F71b, F71c, PW2
 Read first: `remember_place` in `standard/memory.py` and `places.save`; F71b's event lookup
 (`location_from`, `Events.find` on past days, its not-found and two-matches answers);
@@ -21731,6 +21731,29 @@ Data/Setup: update the Pi. Then Michael can say it for real, which also corrects
 Nothing to mark reviewed (an idea in the session; #311 is F71b and F71c's).
 
 Notes:
+- `remember_place` takes `address_from` and `address_from_on` (default ''). The lookup is
+  F71b's, moved onto `Events.event_like(member, words, on)` so the memory module reaches it
+  through `keys.events` (core may not import the Google pack, `check_packs.py`). Its answers
+  when nothing or more than one matches, or the event has no location, are the same.
+- The address: `fuller_address` in `memory.py` takes a line of the notes with the same
+  street number, a ZIP and two words in common with the location, without a trailing ", USA"
+  (Amae: "167 S San Antonio Rd #2, Los Altos, CA 94022"). Otherwise it's the location as
+  written. Both `address` and `address_from` given: declined. F71c's street-only check
+  applies only to a typed address.
+- Deviation: no geocoding step. `remember_place` never geocoded a typed address, so there was
+  nothing to share, and drive times geocode the address when they need it.
+- The result is "Remembered. Place: AMAE means ..." and then the event's notes in an
+  `as_data("calendar event notes", ...)` block (first 1500 characters), with one line asking
+  the model to offer once to keep how to get in (as the note), the parking minutes
+  (`set_place_parking`) and the hours. Nothing from the notes is saved by the call. `Entry.notes`'
+  comment now says the model sees them only that way.
+- Deviation: no group example. `remember_place` isn't in a tool group (it's always offered),
+  and its description now has the example.
+- `tests/golden/tools.json`: `add_calendar_event`, `change_calendar_event` (F71b, F71c) and
+  `remember_place` (F71c, F71e) changed; nothing else.
+- Tests: `tests/scenarios/test_place_from_event.py` (8).
+- **Setup:** update the Pi. Then Michael says "remember the location of the Dec 1
+  appointment as AMAE", which also corrects place 3.
 
 ## Conversation mode
 

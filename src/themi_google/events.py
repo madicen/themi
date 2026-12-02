@@ -315,6 +315,67 @@ class Events:
             f'No event of theirs matches "{words}"{f" on {day:%a %d %b}" if day else ""}.'
         )
 
+    async def event_like(self, member: Member, words: str, on: str) -> Entry:
+        """F71b (bug #311): another of their events, by its title's words and day, past days too
+        ("the same place as my intake on Tuesday"), read from what the calendar read keeps or,
+        further back, from Google (`entries_between`); F71e starts a place from one. Fails
+        with what's on that day when nothing or more than one matches, so the model can pick
+        or ask; never a guess."""
+        busy = self.services.maybe(keys.calendars)
+        if busy is None:
+            raise ToolFailed("Themi can't read their calendar. Ask them for the address.")
+        tz = self._tz()
+        try:
+            day = date.fromisoformat(on.strip()) if on.strip() else None
+        except ValueError:
+            raise ToolFailed(
+                f"'{on}' isn't a date: give YYYY-MM-DD, or ''. Nothing changed."
+            ) from None
+        if day is not None:
+            start = _at(day, time(0), tz)
+            rows = await busy.entries_between(member, start, start + timedelta(days=1))
+            where = f"on {day:%a %d %b}"
+        else:
+            today = _at(self._today(), time(0), tz)
+            rows = busy.entries(member, today - LOOK_BACK, today + LOOK_AHEAD)
+            where = "in the last week or the next two"
+        seen: dict[tuple[str, datetime], Entry] = {}
+        for row in rows:  # one event read through two accounts, or on two calendars
+            seen.setdefault((name_key(row.title), row.starts_at), row)
+        distinct = list(seen.values())
+        matches = [e for e in distinct if title_matches(words, e.title)]
+
+        def listed(entries: list[Entry]) -> str:
+            return "; ".join(
+                f"{e.title} ({when_words(When(e.starts_at, e.ends_at, e.all_day), tz)}, "
+                f"{e.location or 'no location'})"
+                for e in entries[:5]
+            )
+
+        if len(matches) == 1:
+            found = matches[0]
+            if not found.location.strip():
+                at = when_words(When(found.starts_at, found.ends_at, found.all_day), tz)
+                raise ToolFailed(
+                    f"{found.title} ({at}) has no location on the calendar. Ask them for the "
+                    "address. Nothing changed."
+                )
+            return found
+        if matches:
+            raise ToolFailed(
+                f'More than one event {where} matches "{words}": {listed(matches)}. Ask which. '
+                "Nothing changed."
+            )
+        if not distinct:
+            raise ToolFailed(
+                f"Themi sees nothing on their calendar {where}. Ask them for the address; don't "
+                "guess one. Nothing changed."
+            )
+        raise ToolFailed(
+            f'Nothing called "{words}" {where}. That has: {listed(distinct)}. Pick the one they '
+            "meant, or ask. Nothing changed."
+        )
+
     def family_calendars(self) -> set[str]:
         """The family calendar's ids: the one Themi writes to for the wall (prompt 26)."""
         rows = self.db.query(
@@ -1149,66 +1210,6 @@ def _not_another_events_title(
             )
 
 
-async def event_like(ctx: ToolContext, words: str, on: str) -> Entry:
-    """F71b (bug #311): another of their events, by its title's words and day, past days too
-    ("the same place as my intake on Tuesday"), read from what the calendar read keeps or,
-    further back, from Google (`entries_between`). Fails with what's on that day when nothing
-    or more than one matches, so the model can pick or ask; never a guess."""
-    busy = ctx.services.maybe(keys.calendars)
-    events = _events(ctx)
-    if busy is None:
-        raise ToolFailed("Themi can't read their calendar. Ask them for the address.")
-    tz = events._tz()
-    try:
-        day = date.fromisoformat(on.strip()) if on.strip() else None
-    except ValueError:
-        raise ToolFailed(f"'{on}' isn't a date: give YYYY-MM-DD, or ''. Nothing changed.") from None
-    if day is not None:
-        start = _at(day, time(0), tz)
-        rows = await busy.entries_between(ctx.member, start, start + timedelta(days=1))
-        where = f"on {day:%a %d %b}"
-    else:
-        today = _at(events._today(), time(0), tz)
-        rows = busy.entries(ctx.member, today - LOOK_BACK, today + LOOK_AHEAD)
-        where = "in the last week or the next two"
-    seen: dict[tuple[str, datetime], Entry] = {}
-    for row in rows:  # one event read through two accounts, or on two calendars
-        seen.setdefault((name_key(row.title), row.starts_at), row)
-    distinct = list(seen.values())
-    matches = [e for e in distinct if title_matches(words, e.title)]
-
-    def listed(entries: list[Entry]) -> str:
-        return "; ".join(
-            f"{e.title} ({when_words(When(e.starts_at, e.ends_at, e.all_day), tz)}, "
-            f"{e.location or 'no location'})"
-            for e in entries[:5]
-        )
-
-    if len(matches) == 1:
-        found = matches[0]
-        if not found.location.strip():
-            at = when_words(When(found.starts_at, found.ends_at, found.all_day), tz)
-            raise ToolFailed(
-                f"{found.title} ({at}) has no location on the calendar. Ask them for the "
-                "address. Nothing changed."
-            )
-        return found
-    if matches:
-        raise ToolFailed(
-            f'More than one event {where} matches "{words}": {listed(matches)}. Ask which. '
-            "Nothing changed."
-        )
-    if not distinct:
-        raise ToolFailed(
-            f"Themi sees nothing on their calendar {where}. Ask them for the address; don't "
-            "guess one. Nothing changed."
-        )
-    raise ToolFailed(
-        f'Nothing called "{words}" {where}. That has: {listed(distinct)}. Pick the one they '
-        "meant, or ask. Nothing changed."
-    )
-
-
 async def _location_from(ctx: ToolContext, args: dict[str, Any], said: str) -> str:
     """F71b: the location they gave, or the one of the event they named with
     `location_from`, as written there."""
@@ -1220,7 +1221,9 @@ async def _location_from(ctx: ToolContext, args: dict[str, Any], said: str) -> s
             "Give location or location_from, not both: location_from when it's the place of "
             "another event. Nothing changed."
         )
-    found = await event_like(ctx, words, str(args.get("location_from_on") or ""))
+    found = await _events(ctx).event_like(
+        ctx.member, words, str(args.get("location_from_on") or "")
+    )
     return " ".join(found.location.split())[:200]
 
 

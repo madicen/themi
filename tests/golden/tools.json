@@ -1,7 +1,7 @@
 {
   "add_calendar_event": {
     "group": "calendar",
-    "spec": "56b643c38546"
+    "spec": "e2482a7c7d78"
   },
   "add_expense": {
     "group": "spending",
@@ -69,7 +69,7 @@
   },
   "change_calendar_event": {
     "group": "calendar",
-    "spec": "fdccd916aa37"
+    "spec": "ef59aa0ea247"
   },
   "change_chore_chart": {
     "group": "wall",
@@ -353,7 +353,7 @@
   },
   "remember_place": {
     "group": "core",
-    "spec": "dff5cd6dd095"
+    "spec": "f010d0bea5bc"
   },
   "remove_follow_up": {
     "group": "core",
