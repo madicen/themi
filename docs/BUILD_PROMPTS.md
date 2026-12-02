@@ -412,7 +412,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F69c | Idea: the wall's lists as a coverflow strip | Feedback | [x] 2026-11-30 |
 | F70a | Feedback: the wall's leave card comes with the Telegram heads-up | Feedback | [x] 2026-12-01 |
 | F70b | Feedback: the leave bar moves towards Out the door; Themi sits in the card | Feedback | [x] 2026-12-01 |
-| F70c | Feedback: the leave card's dot is the calendar's colour, and names it | Feedback | [ ] |
+| F70c | Feedback: the leave card's dot is the calendar's colour, and names it | Feedback | [x] 2026-12-01 |
 | F70d | Feedback: the lists strip is three rows tall and stays on the chosen list | Feedback | [ ] |
 | F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [ ] |
 | F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [ ] |
@@ -21124,7 +21124,7 @@ Notes:
   #305 and #307 reviewed once live.
 
 ### F70c · Feedback (2026-12-01): the leave card's dot is the calendar's colour, and names it
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: WA1, F55f
 Read first: `WallView.alerts`, `calendar_chips`, `events` (`themi_home/wall_view.py`);
 `Leaving` and `leavings` (`themi_google/travel.py`); `Travel.on_family_calendar`;
@@ -21158,6 +21158,21 @@ calendar's name; an old row without a calendar keeps today's colour; the chip an
 agree for the same calendar. Scenario: none.
 
 Data/Setup: update the Pi. Mark #306 reviewed once live.
+
+Notes:
+- Migration `0197_travel_headsups_calendar.sql`: `travel_headsups.calendar_id` (default ''),
+  written by `Travel._send` from the event's `Entry.calendar_id`; `Leaving.calendar_id`
+  carries it. No family flag is stored: the wall tells the family's calendar the way its
+  week chips do (`WallCalendars.known`: one more than one person reads).
+- `WallView.calendar_look(calendar_id, person)` gives a calendar's name and colour, and
+  `calendar_chips` now uses the same `_calendar_look`, so a chip and a card always agree.
+  `WallAlert.calendar` holds the name; `_alerts.html` draws it after the dot ("● Madicen
+  Family · Erin and Michael · 9 min drive with traffic"), in the calendar's colour on the
+  ready card, in the card's own text colour on the orange ones.
+- An old heads-up (calendar_id '') keeps the people's colour and no name.
+- Tests: three `test_f70c_*` in `tests/integration/test_wall_alerts.py` (the family's calendar
+  sent to one person; a person's own; an old row).
+- **Setup:** update the Pi (the migration runs on start). Mark #306 reviewed once live.
 
 ### F70d · Feedback (2026-12-01): the lists strip is no taller than three rows, and stays on the list chosen
 Status: [ ]
