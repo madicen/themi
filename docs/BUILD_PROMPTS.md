@@ -426,6 +426,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [x] 2026-12-02 |
 | F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [x] 2026-12-02 |
 | F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [x] 2026-12-02 |
+| F72a | Feedback: the leave heads-up comes when getting ready starts; the wall's card is never longer | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21754,6 +21755,63 @@ Notes:
 - Tests: `tests/scenarios/test_place_from_event.py` (8).
 - **Setup:** update the Pi. Then Michael says "remember the location of the Dec 1
   appointment as AMAE", which also corrects place 3.
+
+### F72a · Feedback (2026-12-02): the leave heads-up comes when getting ready starts, so the wall's card is never longer than getting ready
+Status: [ ]
+Depends on: F70a, F38b, PW1
+Read first: `TravelHeadsUps._consider`, `_send`, `_ready_for`, `SLACK`, `JOB_EVERY` and
+`leavings` (`themi_google/travel.py`); `not_before` in `Outbox.send` and how often the outbox
+sends what's held (`channels/outbox.py`); `leave_state` and `leave_alert`
+(`themi_home/wall_alerts.py`); F70a's Notes and its test in `test_wall_leaving.py`.
+
+What the Pi shows (bug #312, Michael, 2 Dec 12:06): "Erin's transition time for events is
+supposed to be time that she has when she arrives. It looks like the 5 minutes has been
+added to the Getting Ready to Go timer. The wall gave a time of 20 minutes to get ready to
+go. It should still only give 15 minutes and leave earlier."
+- The settle time wasn't added to getting ready. Erin's `travel` settings are
+  `getting_ready_minutes` 15 and no `arrive_settle_minutes` (0). Michael's page save at
+  20:06Z set his own settle to 0 and his unknown walk-in to 5.
+- `travel_headsups` for Erin's "Primary Care Established with Eric Jonathan Crizer, NP" at
+  12:45 pm (20:45Z): drive 15, `walk_minutes` 7 (the map's guess for 2518 Mission College
+  Blvd, `place_walkins`), `leave_by` 20:23Z. So the leave time did move earlier, by the 7
+  minutes of parking and walk-in. `sent_at` and `ready_from` were both 20:03:00Z. Getting
+  ready should have started at 20:08Z.
+- The cause: the job runs every 5 minutes and sends once `now >= leave_by - ready - SLACK`
+  (`SLACK = JOB_EVERY`), so the message goes up to 5 minutes early. F70a then started the
+  wall's card at the send time (`ready_from = min(leave_by - ready, now)`), so the card's
+  countdown is getting ready plus up to 5 minutes: 20 here. The 5 lining up with a settle
+  time was a coincidence.
+
+Build:
+- The heads-up is held until getting ready starts. When the job finds it due within `SLACK`
+  of `leave_by - ready`, `_send` records the row as now, but the message goes to the outbox
+  with `not_before = leave_by - ready`. The row's `ready_from` is `leave_by - ready` again,
+  never the send time. A late one (F38b, already past `leave_by - ready`) goes at once, as now,
+  and keeps `leave_by - ready`.
+- The wall's card and the Telegram message then arrive together at `leave_by - ready` (what
+  F70a wanted), and the card's countdown is exactly getting ready: 15:00 for Erin.
+- The maps-link message (F67c) is held to the same `not_before`.
+- Check how soon the outbox sends a held message once its `not_before` passes. If it's later
+  than about 30 seconds (its job interval), make the travel kind's hold wake the outbox at that
+  moment (a one-off scheduler run), so the message isn't late. F38b's rule stands: early by
+  seconds is fine, late is not.
+- Nothing else changes in what the message says. The "leave around" time already counts
+  parking, the walk-in and settling (PW1).
+- The setting's description stays. Michael's confusion was the 20, not the wording.
+
+Tests: unit: the job at 20:03 for a 20:23 leave with 15 to get ready writes the row with
+`ready_from` 20:08 and queues the message `not_before` 20:08; `leave_alert` at 20:03 is None
+and at 20:08 is the ready card reading 15:00. A late one (first seen at 20:10) goes at once
+with `ready_from` 20:08. The maps link is held the same. Change F70a's test (it asserted
+`ready_from` at the send time) to this, and say so in the commit. Scenario: in
+`test_wall_leaving.py`, a person with settle 5 and a place with 7 to park: the job runs at
+2:42 for an event whose leave time is 3:01 counting the 12 minutes. The phone gets nothing
+until 2:46, then the message and the wall's card together, and the card counts down from
+15:00.
+
+Data/Setup: update the Pi. Tell Michael that Erin's "Time to arrive and settle in" is
+still 0 (My settings on her page, or "Erin likes five minutes to settle in when she gets
+somewhere"), if she wants it. Mark #312 reviewed once live.
 
 ## Conversation mode
 
