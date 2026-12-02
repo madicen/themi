@@ -153,8 +153,9 @@ The repo uses jj (colocated with git). Use `jj` commands, not `git`, for history
 - User-facing text never shows energy scores.
 - A new data stream or outbox kind answers the Energy Model Plan's energy checklist: its
   prompt has an **Energy:** line (what it says about energy, whose it is, how it enters,
-  which switch, which kinds-table row), and signals go through `EnergyModel`, never straight
-  into `energy_signals`.
+  which switch, which kinds-table row). The module pushes through `services.energy` (its
+  kinds and switches declared in `install(ctx)`); the energy model never reads a module's
+  tables or imports a module.
 - Secrets are encrypted at rest and redacted from logs.
 - The default test run makes no real network calls. Fakes live in `tests/fakes`.
 - New behaviour ships with unit tests, plus a scenario when a person would notice it.

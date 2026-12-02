@@ -30427,7 +30427,10 @@ model, outcomes of every message kind teaching the hour baseline alike (ignored 
 approval cards lower Erin's read, server alerts raise Michael's), device signals nearly all
 drains docked to both people, and cooking, tasks done, body-double endings and journal
 entries never used. The plan's "Decisions for Michael" carry proposed answers; build to them
-unless the doc says otherwise by the time the prompt starts.
+unless the doc says otherwise by the time the prompt starts. Answered in the doc (2026-12-01):
+rest hints, the journal read and work load all start **on** (either person can turn them off);
+burnout is named in the prompt line; dishwasher pace is dropped; baselines are re-learned once;
+the bundling offer is made once per kind.
 The prefix is EM.
 Rules every EM prompt keeps (the plan's "Rules every energy prompt keeps"):
 
@@ -30435,8 +30438,17 @@ Rules every EM prompt keeps (the plan's "Rules every energy prompt keeps"):
   prompt or a page. The numeric-score lint test covers every new template and prompt line.
 - Every input is governed by a per-person tracking switch (`TRACKING_INPUTS`); off ignores
   what was recorded before. New switches are on My settings, `/tracking` and My week.
-- Signals go through `EnergyModel.record` and states through `EnergyModel.state`; no module
-  writes `energy_signals` or `energy_states` directly.
+- Modules push, energy never pulls (the plan's "Fitting the module system"). Modules call
+  `services.energy` (`record`, `state`, `declare_kind`, `declare_input`, `add_load_source`,
+  `add_condition`) from `install(ctx)` and their own events. `themi.energy` reads only its
+  own tables (`energy_*`, `prompt_outcomes`), never a module's, and imports no module.
+- `EnergyLabeler` (`core/services.py`) gains each new call, and `NoEnergyReadYet` answers it
+  harmlessly, so a module works without the model.
+- A module's kinds and switches are declared by that module; a switch shows only while its
+  module is on. `tools/check_layers.py` stays green: core never imports `themi.energy`.
+- Each prompt's tests build the family, work and empty templates and check the energy read
+  works with their modules. A prompt that adds a tool, job or prompt line says which golden
+  file changes (`tools.json`, `jobs.json`, `system_prompt.txt`).
 - A device-derived effort signal goes to the person who acted, or to nobody, never everyone.
 - No baseline learning while a person is in a state.
 - Nothing is ever said to anyone because of the model (a stopped session, a missed chore).
@@ -30472,8 +30484,10 @@ Read first: the plan's "The reworked model → Capacity" (step 6), "What people 
 (the "How X seems" line).
 - `energy_states` (migration): member, kind (`burnout`, `break`, `sick`, `away`), started_at,
   ended_at, reason. `EnergyModel.state(member, kind, start/end)` and `states_at(member, t)`.
-- Burnout's and a break's start and end call it; the existing burnout row backfills one open
-  state (Erin's, from 2026-11-11).
+- The burnout and breaks modules call `services.energy.state` at start and end; the existing
+  burnout row backfills one open state (Erin's, from 2026-11-11). `Matcher._resting` reads
+  states instead of the `burnout` table, so energy no longer reads a module's table.
+- `EnergyLabeler` and `NoEnergyReadYet` gain `state` (and `states_at` for readers).
 - Sick: a new state from clear first-person words ("I'm sick", "under the weather", "got a
   cold") through a `log_unwell` tool (core and sidecar) and the remarks backstop; ends when they
   say they're better or after 3 days.
@@ -30483,6 +30497,7 @@ Read first: the plan's "The reworked model → Capacity" (step 6), "What people 
 - The prompt line names the state: "resting (burnout mode)", "on a break", "under the weather",
   with an instruction not to raise it unless they do. My week shows a Resting note in place of
   the week while burnout is on.
+- Golden: `tools.json` gains `log_unwell`; `system_prompt.txt` gains the state instruction.
 Energy: new states, governed by the "energy notes" switch (with it off, states still hold
 messages as burnout and breaks do now, but don't change capacity).
 Tests: starts with a failing scenario: an ignored nudge during burnout leaves that hour's
@@ -30494,12 +30509,15 @@ Status: [ ]
 Depends on: EM2a
 Read first: the plan's "Which outcomes teach which read" and "Rule for every new data stream";
 `outcomes.py`; every outbox `kind=` in the code.
-- `themi.energy.kinds`: each outbox kind's row (capacity full, capacity half, receptivity only,
-  neither), as the plan's table. Unknown kinds: receptivity only.
+- `services.energy.declare_kind(kind, row)` (capacity full, capacity half, receptivity only,
+  neither). Each module declares its own kinds in `install(ctx)`, as the plan's table; core
+  declares its own (system, server, chat...). `themi.energy` names no module's kind. Undeclared
+  kinds: receptivity only.
 - `OutcomeTracker.learn` takes the row's step (full, half or none) for the baseline.
   Receptivity itself comes in EM8a; until then non-capacity outcomes are only stored.
-- `tests/unit/test_energy_kinds.py`: every literal outbox kind in `src/` has a row, so a new
-  kind can't slip past.
+- `tests/unit/test_energy_kinds.py`: builds the family, work and empty templates and checks
+  every literal outbox kind sent by an installed module's code is declared, so a new kind can't
+  slip past.
 - `themi energy relearn` (one-off, run by `themi update` once): backs up `energy_baseline` to
   `energy_baseline_backup_<date>`, then replays stored `prompt_outcomes` in order through the
   kinds table, skipping state days. The backup is dropped by a migration a month later (a
@@ -30516,8 +30534,14 @@ Read first: the plan's "Inputs → What people do" and "What the house and devic
 `tasks.py` (`complete`, snoozes), `body_double.py` (`_end`), `cooking.py` (`end`,
 `end_listeners`), `takeout.py`, `routines.py`, `cozyla_routines.py`, `dishwasher.py`,
 `litter_box.py`, `feeders.py`, `laundry.py`, `vacuum.py`.
-- A "things done" switch (`TRACKING_INPUTS`, default on) with sources `done` and `session`;
-  routine checks move from `device_activity` to `done`.
+- `services.energy.declare_input(name, label, default)`: a module's own switch, stored in the
+  member's `tracking` JSON. `AccountStore` accepts declared inputs as well as the core five; My
+  settings and `/tracking` list a declared switch only while its module is on.
+- A "things done" switch, declared by the tasks module (default on), with sources `done` and
+  `session`; routine checks move from `device_activity` to `done`.
+- Each module records its own signal on its own event (tasks on completion, body double in
+  `_end`, cooking through its end listener, takeout on approval, the device modules on their
+  task's completion). Energy reads none of their tables.
 - Task done: +0.25 × effort, +0.25 more if overdue, to whoever completed it. A task snoozed
   twice and then cancelled or rolled: -0.5.
 - Body double ended: finished +1, stopped -0.5, left -1. Cooking session: finished +0.5,
@@ -30550,12 +30574,16 @@ Status: [ ]
 Depends on: EM2a, K4, PW1-5, SL6
 Read first: the plan's "Inputs → What's on the calendar and the road"; `gcal/busy.py`,
 `travel.py` (`leavings`, `walk_in`), `travel_plans`, `slack_status.py`, `triage.py`.
+- `services.energy.add_load_source(name, fn)`: `fn(member, start, end)` returns load spans
+  (start, end, points). The `calendar_blocks` hook becomes the calendar_busy module's source;
+  travel and slack register their own. With a module off, its load is simply absent.
 - Busy blocks from every calendar the person chose for Themi, not just primary (titles still
   not needed for load).
 - Driving: 6 points from leave-by (with the walk-in) to arrival, and for the drive home.
 - Three or more events with places in a day: 6 points from the last one's end for 3 hours.
 - A trip (travel plan, or all-day events away from home): the `away` state, no learning.
-- A "work" switch (default off; Michael only while Slack is his): Slack meeting hours past 3
+- A "work" switch, declared by the slack module (default on; Michael only while Slack's user
+  token is his): Slack meeting hours past 3
   in a day take 4 points each, capped at 12, that evening; "needs reply" emails past 5 take 1
   point each, capped at 6.
 Energy: load gets the newer streams; the work switch is new.
@@ -30572,14 +30600,20 @@ Read first: the plan's "Inputs → Learned modifiers" and the journal row; `weat
   target minus the stored read) and days counted. Conditions: gray stretch, hot day, early
   dark, late night before, heavy day before. Applies at 10 days and 5 points, capped ±8 each
   and ±12 together.
-- A "rest hints" switch (default off): first and last message times, for the late-night
-  condition only. A "household weather" setting (admin, default on).
-- A "journal read" switch (default off): the journal job also returns one word for the day
+- `services.energy.add_condition(name, fn, input)`: `fn(member, day)` says whether the
+  condition held. The weather module registers gray stretch and hot day, the sun its early dark,
+  calendar_busy the heavy day before; core registers late night.
+- A "rest hints" switch (core, default on): first and last message times, for the late-night
+  condition only. "Household weather" is the weather module's own setting (admin, default on,
+  on its module page).
+- A "journal read" switch, declared by the journal module (default on): the journal job also
+  returns one word for the day
   (drained, steady, good) as structured output; stored as `day_read` (-1, 0, +1), fading like a
   remark. The word is never shown, and is dropped when the entry is deleted.
 Energy: conditions count only once a person's own data shows they matter.
-Tests: zero below the thresholds; caps; each switch; the journal read stays off by default and
-is deleted with its entry. No scenario until a modifier could apply (a fixture with 10 gray
+Tests: zero below the thresholds; caps; each switch; the journal read is on by default, can be
+turned off, and is deleted with its entry; with the weather module off its conditions are
+absent and nothing fails. Golden: `jobs.json` if the modifiers get their own job. No scenario until a modifier could apply (a fixture with 10 gray
 days shows the evening read lower).
 
 ### EM7 · Energy model: calibration
@@ -30609,6 +30643,8 @@ provider), `windows.py`, `outcomes.py`, `reactions.py`.
 - `themi.energy.receptivity`: smoothed rates per person for kind, kind by part of day (from 8
   outcomes), length, phrasing and buttons, each against the person's overall rate; a feature
   speaks from 12 outcomes and a 15-point gap.
+- `ReceptivityProvider.not_before` (core, `channels/outbox.py`) gains the message's `kind`;
+  `EnergyReceptivity` implements it. The outbox still imports nothing from `themi.energy`.
 - The outbox: within the capacity window and the 24-hour limit, a normal or low message waits
   for a part of the day where its kind isn't the person's worst; never earlier than now; not
   for urgent or replies.
