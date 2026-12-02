@@ -38,6 +38,7 @@ def routes(kit: Kit) -> APIRouter:
             learned=learned_from(energy(), member),
             lands=app.services.what_lands(member),
             reactions_on=member.tracks("reactions"),
+            resting=member.id in energy().resting() and member.tracks("text_notes"),  # EM2a
             day_names=DAY_NAMES,
             tz_info=ZoneInfo(energy().timezone),
         )

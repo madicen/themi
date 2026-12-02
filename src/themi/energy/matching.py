@@ -105,8 +105,7 @@ class Matcher:
     def _resting(self) -> set[int]:
         """Who's in burnout mode (F22d): matching never picks them while anyone else can
         take it (F66d)."""
-        rows = self.store.db.query("SELECT member_id FROM burnout WHERE ended_at IS NULL")
-        return {r["member_id"] for r in rows}
+        return self.model.resting()  # EM2a: the burnout module's state, not its table
 
     def roomiest(self, kind: str, effort: int, at: datetime | None = None) -> Assignment:
         """For a job nobody owns (the washer's done, 31): whoever has the most spare room

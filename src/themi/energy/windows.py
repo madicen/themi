@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 
 from themi.accounts import Member
 from themi.channels.outbox import Priority
-from themi.energy.model import SOURCE_INPUT, EnergyModel, combine, hour_of_week
+from themi.energy.model import SOURCE_INPUT, EnergyModel, apply_states, combine, hour_of_week
 from themi.localtime import in_busy_time, in_quiet_hours
 
 STEP = timedelta(minutes=15)
@@ -44,6 +44,13 @@ class Projection:
         self.signals = model.signals(self.member, start)
         self.blocks = model.blocks_around(self.member, start, start + HORIZON)
         self._baselines: dict[int, float] = {}
+        # EM2a: states over the horizon (none with the energy notes switch off)
+        self.states = (
+            model.states_between(self.member, start, start + HORIZON)
+            if self.member.tracks("text_notes")
+            else []
+        )
+        self._held = model.held(self.member, self.states)
 
     def at(self, moment: datetime) -> float:
         hour = hour_of_week(moment, self.timezone)
@@ -52,7 +59,8 @@ class Projection:
         total = combine(
             self._baselines[hour], self.signals, moment, self.member.recovery_hours, self.timezone
         )
-        return max(0.0, total - self.model.load(self.member, moment, self.blocks))
+        value = max(0.0, total - self.model.load(self.member, moment, self.blocks))
+        return apply_states(value, self.states, moment, self._held)
 
     def quiet(self, moment: datetime) -> bool:
         """No messages then: quiet hours or a busy time."""

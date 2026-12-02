@@ -649,7 +649,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [x] 2026-12-01 |
 | PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [ ] |
 | EM1 | Energy model: energy remarks in conversation mode | Energy model | [x] 2026-12-01 |
-| EM2a | Energy model: states (burnout, a break, sick) | Energy model | [ ] |
+| EM2a | Energy model: states (burnout, a break, sick) | Energy model | [x] 2026-12-01 |
 | EM2b | Energy model: the kinds table, and re-learning the baselines | Energy model | [ ] |
 | EM3 | Energy model: things done, credited to whoever did them | Energy model | [ ] |
 | EM4 | Energy model: an inferred day level | Energy model | [ ] |
@@ -30492,8 +30492,34 @@ nudge waits as a medium day's would. Unit: a remark about the partner isn't reco
 switch off records nothing; not counted twice. Evals: the sidecar slice gains
 `energy-medium-day` and a drain case.
 
+Notes:
+- Migration 0200 `energy_states` (member, kind, started_at, until, ended_at, reason); it
+  backfills every `burnout` row (Erin's open one from 2026-11-11) and every `breaks` row.
+- `EnergyModel.state(member, kind, on, until=, reason=)` (starting one already on moves its
+  end), `states_between`, `states_at` (empty with "energy notes" off), `held`, `resting()`,
+  `state_words`; `apply_states` and module-level `in_state(db, member_id, at)`.
+  `STATE_CAPS` burnout 30, sick 40; a break holds `_raw` at its start; away changes nothing.
+  `capacity` and `Projection.at` apply them.
+- `EnergyLabeler` and `NoEnergyReadYet` gain `state` (keyword-only `until`, `reason`).
+- The burnout module calls `services.energy.state` on start and end; breaks on `_begin`
+  (until = the break's end + GRACE) and `_finish`. `Matcher._resting` reads
+  `EnergyModel.resting()`: energy no longer reads the `burnout` table.
+- `OutcomeTracker._resolve` skips `learn` when the member was in any state at `sent_at`
+  (switch or not).
+- Sick: `log_unwell(better, note)` (core tool, also a QUIET sidecar tool) and
+  `starter_tools.unwell`: three days (`SICK_FOR`) or until better, plus a `text_note` of -1
+  (so the backstop's "recorded since" check counts it); nothing stored with "energy notes"
+  off. The backstop's `energy_remark` returns `sick` / `better` remarks first (first person
+  only), and `catch_energy` turns them into the state.
+- The prompt line: `label` returns the state's words (`STATE_WORDS`) before any band; the
+  system prompt's energy bullet gains log_unwell and "never bring the state up".
+- My week: a "Resting" card while burnout is on (`resting` in `week_pages`).
+- Golden: `tools.json` gains `log_unwell`; `system_prompt.txt` gains the energy bullet's
+  new lines (`make golden`'s test_golden part only).
+- Tests: `tests/unit/test_energy_states.py`, `tests/scenarios/test_energy_states.py`.
+
 ### EM2a · Energy model: states (burnout, a break, sick)
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: S1, F22d, B1
 Read first: the plan's "The reworked model → Capacity" (step 6), "What people see";
 `burnout.py`, `breaks.py`, `model.py`, `windows.py`, `outcomes.py` (`learn`), `prompts.py`

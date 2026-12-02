@@ -30,7 +30,7 @@ def recorded_since(services: Services, member: Member, mark: int) -> bool:
             "AND source IN ('text_note', 'day_level')",
             (mark, member.id),
         )
-    )
+    )  # a sick state comes with its own small text_note, so it counts here too
 
 
 def catch_energy(services: Services, member: Member, text: str, mark: int) -> None:
@@ -39,5 +39,11 @@ def catch_energy(services: Services, member: Member, text: str, mark: int) -> No
         return
     remark = energy_remark(text)
     members = services.store.list_members()
-    if remark is not None and not partner.about_partner_at(text, remark.at, member, members):
-        services.energy.record(member, remark.source, remark.value, f"said: {remark.words}")
+    if remark is None or partner.about_partner_at(text, remark.at, member, members):
+        return
+    if remark.source in ("sick", "better"):  # EM2a: a state, with a small drain for sick
+        from themi.core.starter_tools import unwell
+
+        unwell(services, member, remark.source == "better", f"said: {remark.words}")
+        return
+    services.energy.record(member, remark.source, remark.value, f"said: {remark.words}")

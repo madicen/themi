@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
@@ -59,6 +60,18 @@ class EnergyLabeler(Protocol):
 
     def record(self, member: Member, source: str, value: float, note: str = "") -> bool: ...
 
+    def state(
+        self,
+        member: Member,
+        kind: str,
+        on: bool,
+        *,
+        until: datetime | None = None,
+        reason: str = "",
+    ) -> None:
+        """EM2a: a module starts or ends a state (burnout, break, sick, away)."""
+        ...
+
 
 class NoEnergyReadYet:
     """For tests and tools that run without the energy model."""
@@ -74,6 +87,17 @@ class NoEnergyReadYet:
 
     def record(self, member: Member, source: str, value: float, note: str = "") -> bool:
         return False
+
+    def state(
+        self,
+        member: Member,
+        kind: str,
+        on: bool,
+        *,
+        until: datetime | None = None,
+        reason: str = "",
+    ) -> None:
+        return None
 
 
 # F57a: how many of their own last messages are searched for facts with the latest one.

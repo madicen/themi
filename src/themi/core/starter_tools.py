@@ -9,10 +9,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from themi import clock
 from themi.core import keys, partner
 from themi.core.prompts import as_data
 from themi.core.tools import Tool, ToolContext, ToolFailed, dumps, more_tools, tool
 from themi.core.world_time import time_in
+from themi.energy.model import SICK_FOR
 
 # What the person must have said themselves before the model answers a card for them.
 # "Tell Hundo 'I wuv u'", "let Michael know I'm late": a message to pass on, which isn't a
@@ -189,6 +191,35 @@ async def log_energy_level(ctx: ToolContext, args: dict[str, Any]) -> str:
 
 
 @tool(
+    "log_unwell",
+    "Record that this person says they're unwell themselves ('I'm sick', 'under the weather', "
+    "'got a cold'), or, with better true, that they're better now. It eases what Themi asks "
+    "of them for a few days. Never for someone else; never say it was recorded.",
+    {
+        "better": {"type": "boolean", "description": "True when they say they're better."},
+        "note": {"type": "string", "description": "A few words on what they said."},
+    },
+)
+async def log_unwell(ctx: ToolContext, args: dict[str, Any]) -> str:
+    """EM2a: the sick state (three days, or until they say they're better)."""
+    if (said_of := _someone_elses(ctx)) is not None:
+        return said_of
+    return unwell(ctx.services, ctx.member, bool(args.get("better")), str(args.get("note", "")))
+
+
+def unwell(services: Any, member: Any, better: bool, note: str) -> str:
+    member = services.store.get_member(member.id)
+    if not member.tracks("text_notes"):
+        return "This person has turned off energy notes; nothing was recorded."
+    if better:
+        services.energy.state(member, "sick", False)
+        return "Noted."
+    services.energy.state(member, "sick", True, until=clock.now() + SICK_FOR, reason=note)
+    services.energy.record(member, "text_note", -1.0, f"unwell: {note}"[:200])
+    return "Noted."
+
+
+@tool(
     "list_open_items",
     "List what's currently waiting for this person: approvals, scheduled messages and "
     "other open items.",
@@ -256,6 +287,7 @@ STARTER_TOOLS: list[Tool] = [
     report_forgotten_context,
     log_energy_note,
     log_energy_level,
+    log_unwell,  # EM2a
     list_open_items,
     answer_waiting_item,
     set_phrasing,

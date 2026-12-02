@@ -11,6 +11,9 @@
   restoring), halving every `recovery_hours` (each member's own setting).
 - Signals from an input the person has switched off are ignored, including
   ones recorded before they switched it off.
+- States (EM2a): burnout caps capacity low, sick a little less low, a break holds it where
+  it was when the break began, and away changes nothing here (it only stops learning). They
+  apply while the person's "energy notes" switch is on; modules set them with `state()`.
 
 The number never leaves this module except as words ("seems like a low
 stretch"); nobody is ever shown a score.
@@ -22,6 +25,7 @@ import math
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from themi import clock
 from themi.accounts import AccountStore, Member
@@ -75,6 +79,52 @@ SOURCE_INPUT = {  # signal source -> the tracking toggle that governs it
     "message_timing": "message_timing",
     "device_activity": "device_activity",
 }
+
+
+STATE_KINDS = ("burnout", "break", "sick", "away")
+STATE_CAPS = {"burnout": 30.0, "sick": 40.0}
+SICK_FOR = timedelta(days=3)
+STATE_WORDS = {  # the line in prompts names the state instead of a band (EM2a)
+    "burnout": "resting (burnout mode; never bring it up unless they do)",
+    "sick": "under the weather (never bring it up unless they do)",
+    "break": "on a break",
+}
+STATE_ORDER = ("burnout", "sick", "break")  # the one named when several are on
+
+
+@dataclass(frozen=True)
+class State:
+    kind: str
+    start: datetime
+    end: datetime | None  # None: no end yet
+
+    def covers(self, moment: datetime) -> bool:
+        return self.start <= moment and (self.end is None or moment < self.end)
+
+
+def apply_states(
+    value: float, states: Iterable[State], moment: datetime, held: float | None
+) -> float:
+    """`value` as the states on at `moment` leave it. `held`: the read when a break began."""
+    on = [s for s in states if s.covers(moment)]
+    for state in on:
+        if state.kind == "break" and held is not None:
+            value = held
+    for state in on:
+        if state.kind in STATE_CAPS:
+            value = min(value, STATE_CAPS[state.kind])
+    return value
+
+
+def in_state(db: Any, member_id: int, at: datetime) -> bool:
+    """Any state at `at`, switch or not: those hours don't teach the baseline (EM2a)."""
+    return bool(
+        db.scalar(
+            "SELECT COUNT(*) FROM energy_states WHERE member_id = ? AND started_at <= ? "
+            "AND (COALESCE(ended_at, until) IS NULL OR COALESCE(ended_at, until) > ?)",
+            (member_id, to_utc_iso(at), to_utc_iso(at)),
+        )
+    )
 
 
 @dataclass(frozen=True)
@@ -248,6 +298,12 @@ class EnergyModel:
     def capacity(self, member: Member, at: datetime | None = None) -> float:
         now = at or clock.now()
         member = self.store.get_member(member.id)  # recovery speed and toggles may change
+        value = self._raw(member, now)
+        states = self.states_at(member, now)
+        return apply_states(value, states, now, self.held(member, states))
+
+    def _raw(self, member: Member, now: datetime) -> float:
+        """Capacity before states."""
         total = combine(
             self.baseline(member, now),
             self.signals(member, now),
@@ -256,6 +312,91 @@ class EnergyModel:
             self.timezone,
         )
         return max(0.0, total - self.load(member, now, self.blocks_around(member, now)))
+
+    # ----- states (EM2a) --------------------------------------------------------
+
+    def state(
+        self,
+        member: Member,
+        kind: str,
+        on: bool,
+        *,
+        until: datetime | None = None,
+        reason: str = "",
+    ) -> None:
+        """Start (`on`) or end a state. Starting one that's already on moves its end."""
+        if kind not in STATE_KINDS:
+            raise ValueError(f"unknown state {kind!r}")
+        now = to_utc_iso(clock.now())
+        open_row = self.db.one(
+            "SELECT id FROM energy_states WHERE member_id = ? AND kind = ? AND ended_at IS NULL "
+            "AND (until IS NULL OR until > ?) ORDER BY id DESC LIMIT 1",
+            (member.id, kind, now),
+        )
+        if not on:
+            if open_row is not None:
+                self.db.execute(
+                    "UPDATE energy_states SET ended_at = ? WHERE id = ?", (now, open_row["id"])
+                )
+            return
+        ends = to_utc_iso(until) if until is not None else None
+        if open_row is not None:
+            self.db.execute(
+                "UPDATE energy_states SET until = ? WHERE id = ?", (ends, open_row["id"])
+            )
+            return
+        self.db.execute(
+            "INSERT INTO energy_states (member_id, kind, started_at, until, reason) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (member.id, kind, now, ends, reason[:200]),
+        )
+
+    def states_between(self, member: Member, start: datetime, end: datetime) -> list[State]:
+        """States overlapping [start, end], whether or not the switch lets them count."""
+        rows = self.db.query(
+            "SELECT kind, started_at, until, ended_at FROM energy_states WHERE member_id = ? "
+            "AND started_at <= ? AND (COALESCE(ended_at, until) IS NULL "
+            "OR COALESCE(ended_at, until) > ?) ORDER BY id",
+            (member.id, to_utc_iso(end), to_utc_iso(start)),
+        )
+        found = []
+        for r in rows:
+            ends = [datetime.fromisoformat(v) for v in (r["until"], r["ended_at"]) if v]
+            found.append(
+                State(r["kind"], datetime.fromisoformat(r["started_at"]), min(ends, default=None))
+            )
+        return found
+
+    def states_at(self, member: Member, at: datetime | None = None) -> list[State]:
+        """The states that shape capacity now: none with the energy notes switch off."""
+        now = at or clock.now()
+        if not member.tracks("text_notes"):
+            return []
+        return [s for s in self.states_between(member, now, now) if s.covers(now)]
+
+    def held(self, member: Member, states: Iterable[State]) -> float | None:
+        """The read when the latest break began, for holding it there."""
+        breaks = [s for s in states if s.kind == "break"]
+        if not breaks:
+            return None
+        return self._raw(member, max(s.start for s in breaks))
+
+    def in_state(self, member_id: int, at: datetime) -> bool:
+        return in_state(self.db, member_id, at)
+
+    def resting(self) -> set[int]:
+        """Who's in burnout mode now (matching never picks them, F66d)."""
+        now = to_utc_iso(clock.now())
+        rows = self.db.query(
+            "SELECT member_id FROM energy_states WHERE kind = 'burnout' AND started_at <= ? "
+            "AND ended_at IS NULL AND (until IS NULL OR until > ?)",
+            (now, now),
+        )
+        return {r["member_id"] for r in rows}
+
+    def state_words(self, member: Member) -> str | None:
+        on = {s.kind for s in self.states_at(member)}
+        return next((STATE_WORDS[k] for k in STATE_ORDER if k in on), None)
 
     def blocks_around(
         self, member: Member, start: datetime, end: datetime | None = None
@@ -310,4 +451,4 @@ class EnergyModel:
         member = self.store.get_member(member.id)
         if not any(member.tracks(toggle) for toggle in SOURCE_INPUT.values()):
             return NOT_TRACKED
-        return label_for(self.capacity(member))
+        return self.state_words(member) or label_for(self.capacity(member))

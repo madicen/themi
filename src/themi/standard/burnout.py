@@ -123,6 +123,7 @@ class Burnout:
             "INSERT INTO burnout (member_id, pause_id, started_at) VALUES (?, ?, ?)",
             (member.id, pause.id, to_utc_iso(now)),
         )
+        self.services.energy.state(member, "burnout", True, reason="burnout mode")  # EM2a
         log.info("Burnout mode on for member %s", member.id)
         await self.hand_over()
         return random.choice(STARTED_TEXTS)
@@ -134,6 +135,7 @@ class Burnout:
         self.db.execute(
             "UPDATE burnout SET ended_at = ? WHERE id = ?", (to_utc_iso(clock.now()), row["id"])
         )
+        self.services.energy.state(member, "burnout", False)  # EM2a
         for handed in self.db.query(
             "SELECT * FROM burnout_handoffs WHERE burnout_id = ?", (row["id"],)
         ):

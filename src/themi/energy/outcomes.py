@@ -13,13 +13,13 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from themi import clock
 from themi.accounts import AccountStore, Member
 from themi.channels.events import InboundEvent
-from themi.energy.model import hour_of_week, prior
+from themi.energy.model import hour_of_week, in_state, prior
 from themi.localtime import to_utc_iso
 
 log = logging.getLogger(__name__)
@@ -118,6 +118,8 @@ class OutcomeTracker:
             "UPDATE prompt_outcomes SET outcome = ?, resolved_at = ? WHERE id = ?",
             (outcome, to_utc_iso(clock.now()), row["id"]),
         )
+        if in_state(self.db, row["member_id"], datetime.fromisoformat(row["sent_at"])):
+            return  # EM2a: a state is a stretch of days, not a time of day
         self.learn(row["member_id"], row["hour_of_week"], outcome)
 
     def learn(self, member_id: int, hour: int, outcome: Outcome) -> float:

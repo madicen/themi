@@ -27,9 +27,24 @@ _BOOST = re.compile(
 )
 
 
+# EM2a: unwell, in the first person only ("I'm sick", "I've got a cold"), and better again.
+_UNWELL = re.compile(
+    r"\b(?:i'?m|i am|i feel|feeling|i'?m feeling)\s+(?:really |so |pretty |a bit |kind of )?"
+    r"(?:sick|ill|unwell|under the weather|poorly)\b"
+    r"|\b(?:i'?ve got|i have|i got|i caught|i'?ve caught)\s+(?:a |the )?(?:cold|flu|fever|"
+    r"stomach bug|bug|migraine|covid)\b",
+    re.IGNORECASE,
+)
+_BETTER = re.compile(
+    r"\b(?:i'?m|i am|i feel|feeling|i'?m feeling)\s+(?:much |a lot |a bit |so much )?better\b"
+    r"(?!\s+about)",
+    re.IGNORECASE,
+)
+
+
 @dataclass(frozen=True)
 class Remark:
-    source: str  # "day_level" or "text_note"
+    source: str  # "day_level", "text_note", "sick" or "better" (EM2a)
     value: float
     words: str  # what was said, for the note
     at: int = 0  # where in the message
@@ -37,6 +52,10 @@ class Remark:
 
 def energy_remark(text: str) -> Remark | None:
     """The clearest energy remark in `text`, if there is one."""
+    if m := _UNWELL.search(text):
+        return Remark("sick", -1.0, m.group(0), m.start())
+    if m := _BETTER.search(text):
+        return Remark("better", 0.0, m.group(0), m.start())
     if m := _DAY_LEVEL.search(text):
         return Remark("day_level", _LEVELS[m.group(1).lower()], m.group(0), m.start())
     if m := _DRAIN.search(text):

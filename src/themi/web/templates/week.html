@@ -6,6 +6,14 @@
 <p class="muted">This is what Themi has picked up about when things tend to go well for you, so it
 can time its messages kindly. Only you see this page, and it's all in words on purpose.</p>
 
+{% if resting %}
+<section class="card">
+  <h2>Resting</h2>
+  <p>You're in burnout mode, so Themi isn't reading anything into this stretch. The week below
+  picks up again once you're out of it, and nothing from these days changes it.</p>
+</section>
+{% endif %}
+
 <p class="muted">
 {% if learned.nothing %}
 Themi is still learning: nothing much to go on yet, so this is a gentle starting guess.
