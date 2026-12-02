@@ -247,6 +247,10 @@
     "group": "spending",
     "spec": "4e9c6309e4c6"
   },
+  "log_unwell": {
+    "group": "core",
+    "spec": "48807a20135b"
+  },
   "look_up_contact": {
     "group": "contacts",
     "spec": "c4b80e142dd7"

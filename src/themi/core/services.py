@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
@@ -59,6 +60,45 @@ class EnergyLabeler(Protocol):
 
     def record(self, member: Member, source: str, value: float, note: str = "") -> bool: ...
 
+    def state(
+        self,
+        member: Member,
+        kind: str,
+        on: bool,
+        *,
+        until: datetime | None = None,
+        reason: str = "",
+    ) -> None:
+        """EM2a: a module starts or ends a state (burnout, break, sick, away)."""
+        ...
+
+    def declare_input(
+        self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
+    ) -> None:
+        """EM3: a module's own tracking switch, and the signal sources it governs."""
+        ...
+
+    def what_works(self, member: Member) -> str:
+        """EM8b: what kinds and shapes of message land with them, in words."""
+        ...
+
+    def forget(self, member: Member, source: str, note: str) -> None:
+        """EM6: take back signals a module recorded (a deleted journal entry's day read)."""
+        ...
+
+    def add_condition(self, name: str, condition: Any, input_name: str | None) -> None:
+        """EM6: a condition of a person's day, `condition(member, day) -> bool`."""
+        ...
+
+    def add_load_source(self, name: str, source: Any, input_name: str) -> None:
+        """EM5: a module's load, `source(member, start, end) -> [Load]`, under a switch."""
+        ...
+
+    def declare_kind(self, kind: str, row: str) -> None:
+        """EM2b: what a module's outbox kind teaches (capacity, capacity_half, receptivity,
+        neither)."""
+        ...
+
 
 class NoEnergyReadYet:
     """For tests and tools that run without the energy model."""
@@ -74,6 +114,37 @@ class NoEnergyReadYet:
 
     def record(self, member: Member, source: str, value: float, note: str = "") -> bool:
         return False
+
+    def state(
+        self,
+        member: Member,
+        kind: str,
+        on: bool,
+        *,
+        until: datetime | None = None,
+        reason: str = "",
+    ) -> None:
+        return None
+
+    def declare_input(
+        self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
+    ) -> None:
+        return None
+
+    def what_works(self, member: Member) -> str:
+        return ""
+
+    def forget(self, member: Member, source: str, note: str) -> None:
+        return None
+
+    def add_condition(self, name: str, condition: Any, input_name: str | None) -> None:
+        return None
+
+    def add_load_source(self, name: str, source: Any, input_name: str) -> None:
+        return None
+
+    def declare_kind(self, kind: str, row: str) -> None:
+        return None
 
 
 # F57a: how many of their own last messages are searched for facts with the latest one.
@@ -253,8 +324,13 @@ class Services(Registry):
         return self.calendar_source(member) if self.calendar_source is not None else ""
 
     def what_lands(self, member: Member) -> str:
-        """What kinds of messages go down well with this person, in words (S5)."""
-        return self.lands_source(member) if self.lands_source is not None else ""
+        """What works with this person, in words: how they respond to kinds and shapes of
+        message (EM8b), then what their reactions say (S5)."""
+        parts = [
+            self.energy.what_works(member),
+            self.lands_source(member) if self.lands_source is not None else "",
+        ]
+        return "; ".join(p for p in parts if p)
 
     def rules(self, member: Member) -> tuple[list[str], list[str]]:
         """(locked household rules, the member's own personal rules), for the system prompt."""

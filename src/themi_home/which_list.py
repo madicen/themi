@@ -174,6 +174,7 @@ class WhichListModule(Module):
     """Which list an item goes on, asked when unclear."""
 
     name = "which_list"
+    energy_kinds = (("which_list", "receptivity"),)  # EM2b
     title = "Which list"
     group = GROCERIES
     summary = "Asks which list something goes on when it isn't clear."

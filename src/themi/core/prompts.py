@@ -72,7 +72,10 @@ CORE_RULES = (
 - When someone mentions their own energy, record it first, as well as doing whatever they
   asked ("I'm exhausted, can someone else text the plumber?" is log_energy_note and a task):
   log_energy_level for a stated level ("a medium energy day"), log_energy_note for a drain
-  or a boost ("that call wiped me out", "had a great nap"). It's private; don't mention it.""",
+  or a boost ("that call wiped me out", "had a great nap"), log_unwell when they say they're
+  sick themselves or better again. It's private; don't mention it. When "How they seem"
+  names a state (resting, under the weather), ask nothing of them it can wait on, and never
+  bring the state up unless they do.""",
     ),
     PromptFragment(
         "core.don-t-invent-facts",
@@ -256,7 +259,7 @@ def build_turn(
         if calendars
         else ""
     )
-    lands_part = f"What lands with {member.name}, from their reactions: {lands}\n" if lands else ""
+    lands_part = f"What works with {member.name}: {lands}\n" if lands else ""  # EM8b
     signals_part = (  # O1a: overwhelm, from the message's own words
         f"What {member.name}'s message signals: {'; '.join(signals)}\n" if signals else ""
     )

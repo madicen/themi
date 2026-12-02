@@ -24,14 +24,15 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
 from themi.autonomy.engine import ExecutionContext
 from themi.channels.slack_api import SlackApi, SlackError
-from themi.localtime import in_quiet_hours, quiet_hours_end, to_utc_iso
+from themi.energy.model import Load
+from themi.localtime import in_quiet_hours, quiet_hours_end, start_of_local_day, to_utc_iso
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -41,6 +42,11 @@ log = logging.getLogger(__name__)
 CATEGORY = "slack_status"
 EXECUTOR = "slack_status"
 FOCUS = ("Focusing", ":dart:")
+# EM5: a meeting-heavy day's evening, for the energy model
+MEETING_HOURS = 3.0  # past this many hours of meetings in a day...
+MEETING_POINTS = 4.0  # ...this many points per hour...
+MEETING_CAP = 12.0  # ...at most
+EVENING_FROM = 17  # from 5 pm, or the last meeting's end if later
 MEETING = ("In a meeting", ":calendar:")
 
 
@@ -106,6 +112,40 @@ class SlackStatus:
         if in_quiet_hours(member, now, timezone):
             return State("quiet", quiet_hours_end(member, now, timezone))
         return NONE
+
+    # ----- the energy model's load (EM5) -------------------------------------------------
+
+    def meeting_loads(self, member: Member, start: datetime, end: datetime) -> list[Load]:
+        """For the token's person only: a day with more than three hours of meetings takes
+        a few points off that evening, per hour past three, capped."""
+        if self._user is None or not member.tracks("calendar"):
+            return []
+        owner = self.services.store.member_by_identity("slack", self._user)
+        if owner is None or owner.id != member.id:
+            return []
+        family = self.services.store.get_family()
+        timezone = family.timezone if family else "UTC"
+        found: list[Load] = []
+        day = start_of_local_day(start, timezone)
+        while day < end:
+            next_day = start_of_local_day(day + timedelta(hours=36), timezone)
+            rows = self.db.query(
+                "SELECT starts_at, ends_at FROM calendar_entries WHERE member_id = ? AND busy = 1 "
+                "AND all_day = 0 AND (guests > 0 OR video = 1) AND starts_at < ? AND ends_at > ?",
+                (member.id, to_utc_iso(next_day), to_utc_iso(day)),
+            )
+            hours = sum(
+                (min(datetime.fromisoformat(r["ends_at"]), next_day)
+                 - max(datetime.fromisoformat(r["starts_at"]), day)).total_seconds() / 3600
+                for r in rows
+            )  # fmt: skip
+            if hours > MEETING_HOURS and rows:
+                last = max(datetime.fromisoformat(r["ends_at"]) for r in rows)
+                evening = max(last, day.replace(hour=EVENING_FROM))
+                points = min(MEETING_CAP, MEETING_POINTS * (hours - MEETING_HOURS))
+                found.append(Load(evening, next_day, points, "a meeting-heavy day"))
+            day = next_day
+        return found
 
     def _last(self, member: Member) -> tuple[State, bool, bool]:
         row = self.db.one("SELECT * FROM slack_status WHERE member_id = ?", (member.id,))

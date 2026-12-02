@@ -20,6 +20,16 @@ TRACKING_INPUTS = ("text_notes", "message_timing", "device_activity", "calendar"
 
 
 @dataclass(frozen=True)
+class TrackingInput:
+    """EM3: a switch a module declares for an input of its own (`AccountStore.declare_input`).
+    `words`: the line on the settings page and in /tracking; `short`: in its button."""
+
+    name: str
+    words: str
+    short: str
+
+
+@dataclass(frozen=True)
 class Workspace:
     """CR9: what a Themi serves: a family, a person's work, a tutoring family. Its template
     says which modules, roles and persona it has."""

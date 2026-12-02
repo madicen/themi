@@ -36,16 +36,16 @@ from themi.ai.types import PDF, ChatResponse, ImageBlock, Message, TextBlock
 from themi.channels.events import InboundEvent, Picture
 from themi.channels.family_group import group_replies
 from themi.channels.outbox import OutboxResult, Priority
-from themi.core import keys, listening, partner, pronouns
+from themi.core import keys, listening, pronouns
 from themi.core.approvals import ASK_TEXT
 from themi.core.capabilities import PICTURES, VOICE_NOTES
+from themi.core.energy_catch import catch_energy, energy_mark
 from themi.core.kept_pictures import points_at_picture
 from themi.core.prompts import build_system, build_turn
 from themi.core.routing import recent_groups
 from themi.core.services import AwaitingItem, Decision, Services, their_last
 from themi.core.tools import PICTURE_GROUPS, ToolContext, twins_text
 from themi.core.wording import name_key
-from themi.energy.remarks import energy_remark
 from themi.localtime import start_of_local_day, to_local, to_utc_iso
 from themi.standard import focus
 from themi.standard.timing import SLOW_AFTER, ReplyTimer, pick_notice
@@ -514,9 +514,7 @@ class Agent:
         self.services.energy.observe_inbound(member)
         if not picture and await self._fast_path(member, text):
             return
-        energy_mark = self.services.store.db.scalar(
-            "SELECT COALESCE(MAX(id), 0) FROM energy_signals"
-        )
+        mark = energy_mark(self.services)
         conversation = self.services.maybe(keys.conversation)
         if (
             conversation is not None
@@ -541,7 +539,11 @@ class Agent:
                     reply = await self._chat(member, text, history, timer)
                 else:
                     reply = await self._converse(member, text, event, timer, earlier=earlier)
-            self._catch_energy(member, text, energy_mark)
+            sidecar_next = (  # EM1: the sidecar's pass runs the backstop after it records
+                chatting and conversation is not None and reply not in FAILURE_TEXTS
+            )
+            if not sidecar_next:
+                self._catch_energy(member, text, mark)
             sent = None
             if reply:  # empty when a tool's message was the whole answer
                 async with timer.outbox():
@@ -551,7 +553,7 @@ class Agent:
         if chatting and conversation is not None and reply not in FAILURE_TEXTS:
             conversation.after_reply(  # CM1b; F66b: the reply's id, to say what was kept
                 member, text, reply, event.message_id, history,
-                reply_id=sent.message_id if sent is not None else None,
+                reply_id=sent.message_id if sent is not None else None, energy_mark=mark,
             )  # fmt: skip
 
     async def take_in(self, member: Member, text: str, kind: str) -> bool:
@@ -661,21 +663,8 @@ class Agent:
         return True
 
     def _catch_energy(self, member: Member, text: str, mark: int) -> None:
-        """If the turn recorded no energy remark but the message plainly has one, record it
-        (the person's privacy switch still decides; see themi.energy.remarks)."""
-        recorded = self.services.store.db.scalar(
-            "SELECT COUNT(*) FROM energy_signals WHERE id > ? AND member_id = ? "
-            "AND source IN ('text_note', 'day_level')",
-            (mark, member.id),
-        )
-        if recorded:
-            return
-        remark = energy_remark(text)
-        members = self.services.store.list_members()
-        if remark is not None and not partner.about_partner_at(text, remark.at, member, members):
-            self.services.energy.record(
-                member, remark.source, remark.value, f"said: {remark.words}"
-            )
+        """S1's backstop (now shared with the sidecar, EM1)."""
+        catch_energy(self.services, member, text, mark)
 
     def _not_updated(self, reply: str, ctx: ToolContext) -> str:
         """F30a (#163): "I've updated the task" when the update failed and a new task was

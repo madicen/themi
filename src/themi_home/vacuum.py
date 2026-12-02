@@ -151,6 +151,9 @@ SORTED = {
 }
 
 
+EFFORT = -0.5  # EM3: a small chore, for the energy model, for whoever did it
+
+
 class Vacuum:
     def __init__(self, services: Services, board: TaskBoard, watcher: RoborockWatcher) -> None:
         self.services = services
@@ -167,6 +170,15 @@ class Vacuum:
         self.watcher.expired_listeners.append(self._expired)
         self.board.own_nudges.append(self._nudge)
         self.board.change_listeners.append(self._task_changed)
+        self.board.done_hooks.append(self._done_by)
+
+    async def _done_by(self, task: Task, by: Member, interactive: bool) -> None:
+        """EM3: a person saw to the robot: a small chore's effort, for them only. Not when
+        the robot cleared it itself."""
+        if task.id in self.board.uncredited:
+            return
+        if self.db.one("SELECT 1 FROM vacuum_problems WHERE task_id = ?", (task.id,)):
+            self.services.energy.record(by, "device_activity", EFFORT, "saw to the robot vacuum")
 
     # ----- the robot ------------------------------------------------------------------
 
@@ -212,8 +224,8 @@ class Vacuum:
             if task is None or task.assignee is None:
                 continue
             member = self.store.get_member(task.assignee)
-            if self._sent(task):
-                await self.board.complete(task.id, member)
+            if self._sent(task):  # EM3: the robot cleared it: nobody's effort
+                await self.board.complete(task.id, member, credited=False)
             else:
                 await self.board.cancel(task.id, member)
             if event.kind in HOME_AFTER:

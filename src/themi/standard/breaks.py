@@ -67,6 +67,7 @@ class BreaksModule(Module):
     """B1: a rest mode that ends with a question."""
 
     name = "breaks"
+    energy_kinds = (("break", "receptivity"),)  # EM2b
     title = "Breaks"
     group = YOUR_DAY
     summary = "A rest mode: Themi goes quiet for a while, then checks in gently."
@@ -118,6 +119,7 @@ class Breaks:
             "INSERT INTO breaks (member_id, pause_id, started_at, until) VALUES (?, ?, ?, ?)",
             (member.id, pause.id, to_utc_iso(now), to_utc_iso(until)),
         )
+        self.services.energy.state(member, "break", True, until=until + GRACE, reason="a break")
         extend = self.services.store.preferences(member.id, BreaksPreferences).break_extend_minutes
         result = await self.services.outbox.send(
             member,
@@ -142,6 +144,8 @@ class Breaks:
             "SELECT * FROM breaks WHERE member_id = ? AND ended_at IS NULL", (member.id,)
         )
         now = to_utc_iso(clock.now())
+        if rows:
+            self.services.energy.state(member, "break", False)  # EM2a
         for row in rows:
             self.db.execute("UPDATE breaks SET ended_at = ? WHERE id = ?", (now, row["id"]))
             if row["end_outbox_id"]:

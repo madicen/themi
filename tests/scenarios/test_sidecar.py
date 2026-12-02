@@ -69,6 +69,7 @@ async def test_a_task_said_in_passing_is_picked_out(scenario: Scenario) -> None:
         "create_task", "complete_task", "cancel_task", "snooze_task", "add_calendar_event",
         "remember_fact", "start_burnout", "end_burnout", "pause_messages", "resume_messages",
         "add_to_list", "add_to_things_to_buy",  # F36a
+        "log_energy_note", "log_energy_level", "log_unwell",  # EM1, EM2a
     }  # fmt: skip
     turn = request.messages[0].text
     assert "<data>" in turn and "Erin: ugh, I need to call the vet Thursday" in turn

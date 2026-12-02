@@ -1237,6 +1237,7 @@ class RecipesModule(Module):
     """RC1a: the family cookbook, read from its Google Doc."""
 
     name = "recipes"
+    energy_kinds = (("recipes", "receptivity"), ("recipe_card", "receptivity"))  # EM2b
     title = "Family cookbook"
     group = COOKING
     summary = "Reads the family's recipes from their Google Doc cookbook."

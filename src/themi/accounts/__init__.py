@@ -9,6 +9,7 @@ from themi.accounts.models import (
     LoggedMessage,
     Member,
     Role,
+    TrackingInput,
     Workspace,
     sender_matches,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "NotFound",
     "PermissionDenied",
     "Role",
+    "TrackingInput",
     "Workspace",
     "sender_matches",
     "sender_pattern",

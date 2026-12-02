@@ -179,6 +179,13 @@ def energy_numbers(runtime: Runtime, telegram_user_id: int) -> str:
         )
     lines += ["", "Recent signals:"]
     lines += [f"  {s.at:%a %H:%M} {s.source} {s.value:+.1f}" for s in model.signals(member, now)]
+    rows = store.db.query(  # EM7: the calibration moments
+        "SELECT kind, shown, band, at FROM energy_calibration WHERE member_id = ? "
+        "ORDER BY at DESC LIMIT 20",
+        (member.id,),
+    )
+    lines += ["", "Calibration (shown / read before):"]
+    lines += [f"  {r['at'][:16]} {r['kind']}: {r['shown']} / {r['band']}" for r in rows]
     return "\n".join(lines)
 
 

@@ -34,6 +34,7 @@ from themi.accounts.models import (
     LoggedMessage,
     Member,
     Role,
+    TrackingInput,
     Workspace,
 )
 from themi.accounts.preferences import Preferences
@@ -152,7 +153,10 @@ def _member_from_row(row: dict[str, Any]) -> Member:
         pda_enabled=bool(row["pda_enabled"]),
         pda_strength=row["pda_strength"],
         recovery_hours=row["recovery_hours"],
-        tracking={name: json.loads(row["tracking"]).get(name, True) for name in TRACKING_INPUTS},
+        tracking={  # the core five, and any a module declared (EM3) that was set
+            **dict.fromkeys(TRACKING_INPUTS, True),
+            **{k: bool(v) for k, v in json.loads(row["tracking"]).items()},
+        },
         created_at=_parse_dt(row["created_at"]),
         kind_costs={k: float(v) for k, v in json.loads(row["kind_costs"]).items()},
         email=row["email"],
@@ -198,6 +202,17 @@ class AccountStore:
     def __init__(self, db: Database, cipher: Cipher) -> None:
         self.db = db
         self._cipher = cipher
+        self.inputs: dict[str, TrackingInput] = {}  # EM3: switches modules declared
+
+    def declare_input(self, declared: TrackingInput) -> None:
+        """EM3: a module's own tracking switch, on by default like the core five."""
+        if declared.name in TRACKING_INPUTS:
+            raise ValueError(f"{declared.name} is a core tracking input")
+        self.inputs.setdefault(declared.name, declared)
+
+    def tracking_inputs(self) -> tuple[str, ...]:
+        """Every switch on this Themi: the core five, then the declared ones."""
+        return (*TRACKING_INPUTS, *self.inputs)
 
     @property
     def cipher(self) -> Cipher:
@@ -517,7 +532,7 @@ class AccountStore:
                 raise InvalidValue("recovery speed must be between 0.5 and 72 hours")
             changes["recovery_hours"] = float(recovery_hours)
         if tracking is not None:
-            unknown = set(tracking) - set(TRACKING_INPUTS)
+            unknown = set(tracking) - set(self.tracking_inputs())
             if unknown:
                 raise InvalidValue(f"unknown tracking inputs: {', '.join(sorted(unknown))}")
             changes["tracking"] = json.dumps({**member.tracking, **tracking})

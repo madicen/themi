@@ -560,6 +560,7 @@ class ChoreChartModule(Module):
     Cozyla wall) shows it; the dashboard does too."""
 
     name = "chore_chart"
+    energy_kinds = (("chart", "capacity"),)  # EM2b
     title = "Chore chart"
     group = TASKS
     summary = "The family's chore chart: who does what, and how many each day."

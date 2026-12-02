@@ -7,10 +7,11 @@ as /pause meals today.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from themi import clock
-from themi.accounts import TRACKING_INPUTS, Member
+from themi.accounts import TRACKING_INPUTS, Member, TrackingInput
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.channels.pauses import (
@@ -37,6 +38,7 @@ TRACKING_WORDS = {
     "calendar": "When your Google calendar says you're busy (never what the events are)",
     "reactions": "How you react to my messages (👍 or 👎), to learn what lands",
 }
+TURNED_ON_TEXT = "Now noticing {words}. Nothing it notices is ever shown to anyone."  # EM9
 TRACKING_SHORT = {
     "text_notes": "energy notes",
     "message_timing": "reply timing",
@@ -64,16 +66,20 @@ def _when(services: Services, moment: Any) -> str:
     return local.strftime("%I:%M %p").lstrip("0") + day
 
 
-def tracking_message(member: Member) -> tuple[str, list[Button]]:
+def tracking_message(
+    member: Member, declared: Mapping[str, TrackingInput] | None = None
+) -> tuple[str, list[Button]]:
+    """`declared`: the switches installed modules added (EM3), after the core five."""
     lines = ["Here's what Themi notices about you. Only you see this."]
     buttons = []
-    for name in TRACKING_INPUTS:
+    extra = declared or {}
+    for name in (*TRACKING_INPUTS, *extra):
         on = member.tracks(name)
-        lines.append(f"• {TRACKING_WORDS[name]}: {'on' if on else 'off'}")
+        words = TRACKING_WORDS.get(name) or extra[name].words
+        short = TRACKING_SHORT.get(name) or extra[name].short
+        lines.append(f"• {words}: {'on' if on else 'off'}")
         verb = "Stop" if on else "Start"
-        buttons.append(
-            Button(f"{verb} {TRACKING_SHORT[name]}", "tracking", {"input": name, "on": not on})
-        )
+        buttons.append(Button(f"{verb} {short}", "tracking", {"input": name, "on": not on}))
     return "\n".join(lines), buttons
 
 
@@ -146,18 +152,21 @@ class Commands:
     # ----- /tracking -----------------------------------------------------------------
 
     async def on_tracking(self, member: Member, argument: str) -> None:
-        text, buttons = tracking_message(member)
+        text, buttons = tracking_message(member, self.services.store.inputs)
         await self._reply(member, text, buttons=buttons, kind="tracking")
 
     async def on_tracking_button(self, event: InboundEvent) -> None:
         assert event.button is not None
         name, on = str(event.button.payload["input"]), bool(event.button.payload["on"])
-        if name not in TRACKING_INPUTS:
+        if name not in self.services.store.tracking_inputs():
             return
         member = self.services.store.update_settings(
             event.member, event.member.id, tracking={name: on}
         )
-        text, buttons = tracking_message(member)
+        text, buttons = tracking_message(member, self.services.store.inputs)
+        if on:  # EM9: turned on, it says once what it reads
+            words = TRACKING_WORDS.get(name) or self.services.store.inputs[name].words
+            text += "\n\n" + TURNED_ON_TEXT.format(words=words[:1].lower() + words[1:])
         if event.button.message_id is not None:
             await self.services.outbox.edit(member, event.button.message_id, text, buttons)
 
@@ -245,6 +254,7 @@ class CommandsModule(Module):
     """Themi's own commands (/help, /pause and the rest)."""
 
     name = "commands"
+    energy_kinds = (("tracking", "neither"),)  # EM2b
     title = "Chat commands"
     group = BEHIND_THE_SCENES
     summary = "Themi's own commands, like /help and /pause."

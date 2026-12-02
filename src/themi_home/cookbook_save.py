@@ -551,6 +551,7 @@ class CookbookSaveModule(Module):
     """RC5: saving a liked recipe to the cookbook."""
 
     name = "cookbook_save"
+    energy_kinds = (("recipes", "receptivity"),)  # EM2b
     title = "Save to the cookbook"
     group = COOKING
     summary = "Saves a recipe the family liked to the family cookbook."

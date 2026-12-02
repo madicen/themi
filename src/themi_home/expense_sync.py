@@ -594,6 +594,11 @@ class ExpenseSyncModule(Module):
     """EX4a, EX4b: expense sheets kept in step in Google Sheets."""
 
     name = "expense_sync"
+    energy_kinds = (  # EM2b
+        ("expense_gsheet", "receptivity"),
+        ("expense", "receptivity"),
+        ("expense_review", "receptivity"),
+    )
     kind = "connector"
     title = "Expense sheets in Google Sheets"
     group = MONEY

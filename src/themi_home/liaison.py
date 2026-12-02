@@ -746,6 +746,7 @@ class LiaisonModule(Module):
     """Passing notes between partners."""
 
     name = "liaison"
+    energy_kinds = (("relay", "receptivity"), ("alignment", "receptivity"))  # EM2b
     title = "Passing notes"
     group = TASKS
     summary = "Passes a note from one partner to the other, at a good moment."

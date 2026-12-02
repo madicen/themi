@@ -230,6 +230,7 @@ class HabitsModule(Module):
     """The habit reserve: small habits offered when there is room."""
 
     name = "habits"
+    energy_kinds = (("habit", "capacity"), ("selfcare", "capacity"))  # EM2b
     title = "Habits"
     group = TASKS
     summary = "Offers small habits when there's room in the day."

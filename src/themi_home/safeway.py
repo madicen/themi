@@ -577,6 +577,7 @@ class SafewayModule(Module):
     """35c: the Safeway cart, filled by the helper extension."""
 
     name = "safeway"
+    energy_kinds = (("safeway", "receptivity"),)  # EM2b
     title = "Safeway cart"
     group = GROCERIES
     summary = "Fills the Safeway cart from the grocery list, with the helper extension."

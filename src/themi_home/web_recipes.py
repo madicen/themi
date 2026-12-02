@@ -539,6 +539,7 @@ class WebRecipesModule(Module):
     """RC4a: recipes from links and from the web."""
 
     name = "web_recipes"
+    energy_kinds = (("recipes", "receptivity"),)  # EM2b
     title = "Recipes from the web"
     group = COOKING
     summary = "Reads recipes from links and finds new ones online."

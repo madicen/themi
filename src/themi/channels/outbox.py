@@ -179,8 +179,11 @@ Caption = Callable[["Member", dict[str, Any]], "str | None"]
 
 
 class ReceptivityProvider(Protocol):
-    def not_before(self, member: Member, priority: Priority, now: datetime) -> datetime:
-        """The earliest good moment to reach `member` (return `now` when it's fine)."""
+    def not_before(
+        self, member: Member, priority: Priority, now: datetime, kind: str = "chat"
+    ) -> datetime:
+        """The earliest good moment to reach `member` (return `now` when it's fine). `kind`:
+        the message's, so one that tends to wait can wait for a better part of the day."""
         ...
 
 
@@ -198,7 +201,9 @@ class TrayHold(Protocol):
 class AlwaysReceptive:
     """Until the energy engine exists (prompt 19): any time outside quiet hours is fine."""
 
-    def not_before(self, member: Member, priority: Priority, now: datetime) -> datetime:
+    def not_before(
+        self, member: Member, priority: Priority, now: datetime, kind: str = "chat"
+    ) -> datetime:
         return now
 
 
@@ -231,6 +236,10 @@ class Outbox:
         # Busy events from someone's calendar (S2), which hold messages like busy times:
         # (member, start, end) -> [(starts, ends)]. None without Google.
         self.calendar_blocks: BlockSource | None = None
+        # EM8b, set by the app from the energy model: a hint for the shield's rewrite ("Keep
+        # it short."), and when a kind someone chose to bundle may go.
+        self.shape_hint: Callable[[Member], str] | None = None
+        self.bundled: Callable[[Member, str, datetime], datetime | None] | None = None
         # Rows on their way out, so a flush running meanwhile doesn't send them again.
         self._sending: set[int] = set()
         # F49b: when a send last failed to reach the channel; a poll after it means it's back.
@@ -613,6 +622,9 @@ class Outbox:
         kind = CallKind.INTERACTIVE if priority in IMMEDIATE else CallKind.BACKGROUND
         chat_id = row["chat_id"]
         reader = self._group_reader(member) if chat_id is not None else member
+        if chat_id is None and self.shape_hint is not None and (hint := self.shape_hint(member)):
+            notes = f"{reader.phrasing_notes} {hint}".strip()  # EM8b: what works for them
+            reader = replace(reader, phrasing_notes=notes)
         maybe = False
         try:
             photo = await self._picture(member, row) if chat_id is None else None
@@ -865,12 +877,16 @@ class Outbox:
         if not overdue and self.sent_today(member.id, now) >= member.daily_limit:
             when = max(when, next_waking_start(member, now, tz))
         if not overdue:
-            when = max(when, self.receptivity.not_before(member, priority, when))
+            when = max(when, self.receptivity.not_before(member, priority, when, kind))
             if deadline is not None and when > deadline:
                 when = max(deadline, now)
         held = self.pauses.held_until(member, kind)  # the person asked: outranks a deadline
         if held is not None:
             when = max(when, held)
+        if self.bundled is not None and not overdue and priority in (Priority.NORMAL, Priority.LOW):
+            together = self.bundled(member, kind, when)  # EM8b: they chose once a day
+            if together is not None:
+                when = max(when, together)
         if gated:
             gate = self.gates.get(kind)
             until = gate(member, when) if gate is not None else None
@@ -903,7 +919,7 @@ class Outbox:
             return "a calendar event"
         if self.sent_today(member.id, now) >= member.daily_limit:
             return "the daily limit"
-        if self.receptivity.not_before(member, priority, now) > now:
+        if self.receptivity.not_before(member, priority, now, kind) > now:
             return "the receptivity check"
         return "its gate"
 

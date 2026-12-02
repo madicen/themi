@@ -6,25 +6,32 @@
 <p class="muted">This is what Themi has picked up about when things tend to go well for you, so it
 can time its messages kindly. Only you see this page, and it's all in words on purpose.</p>
 
+{% if resting %}
+<section class="card">
+  <h2>Resting</h2>
+  <p>You're in burnout mode, so Themi isn't reading anything into this stretch. The week below
+  picks up again once you're out of it, and nothing from these days changes it.</p>
+</section>
+{% endif %}
+
 <p class="muted">
 {% if learned.nothing %}
 Themi is still learning: nothing much to go on yet, so this is a gentle starting guess.
 {% else %}
-Based on {{ learned.replies }} repl{{ "y" if learned.replies == 1 else "ies" }},
-{{ learned.remarks }} thing{{ "" if learned.remarks == 1 else "s" }} you mentioned about your energy,
-and how {{ learned.nudges }} of its messages landed.
+{% set parts = learned.parts %}
+Based on {{ parts[:-1]|join(", ") }}{% if parts|length > 1 %} and {% endif %}{{ parts[-1] }}.
 {% endif %}
 What it notices is up to you: <a href="/settings">My settings</a>.
 </p>
 
-{% if reactions_on %}
+{% if reactions_on or lands %}
 <section class="card">
-  <h2>What lands with you</h2>
+  <h2>What works for you</h2>
   {% if lands %}
-  <p>From your reactions to its messages: {{ lands }}.</p>
+  <p>From how you respond to its messages: {{ lands }}.</p>
   {% else %}
-  <p class="muted">Nothing to say yet. A 👍 or 👎 on Themi's messages teaches it which kinds
-  go down well with you.</p>
+  <p class="muted">Nothing to say yet. Themi learns which kinds of messages suit you from how
+  you answer them, and a 👍 or 👎 on one helps too.</p>
   {% endif %}
 </section>
 {% endif %}

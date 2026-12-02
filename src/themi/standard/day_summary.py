@@ -306,6 +306,12 @@ class DaySummaryModule(Module):
     """K2: what's on someone's day, and the morning summary."""
 
     name = "day_summary"
+    energy_kinds = (  # EM2b
+        ("summary", "capacity_half"),
+        ("morning", "capacity_half"),
+        ("morning_recap", "capacity_half"),
+        ("travel", "receptivity"),
+    )
     title = "Day summary"
     group = YOUR_DAY
     summary = "What's on someone's day, and a summary each morning."

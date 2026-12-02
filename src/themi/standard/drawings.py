@@ -212,6 +212,12 @@ class DrawingsModule(Module):
     """DC1: pictures drawn from Themi's own data, as SVG and PNG."""
 
     name = NAME
+    energy_kinds = (  # EM2b
+        ("plan", "receptivity"),
+        ("week", "receptivity"),
+        ("day_picture", "receptivity"),
+        ("tasks_picture", "receptivity"),
+    )
     title = "Drawings"
     group = VOICE_AND_PICTURES
     summary = "A picture of the day with the morning message, drawn from the calendar and weather."

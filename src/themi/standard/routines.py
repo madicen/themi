@@ -53,6 +53,7 @@ from themi.core.wording import (
     title_matches,
     words_in_common,
 )
+from themi.energy.model import THINGS_DONE
 from themi.localtime import member_day, to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
@@ -377,9 +378,9 @@ class Routines:
                 words = (
                     "done" if not still else f"not finished ({and_list([i.title for i in still])})"
                 )
-                self.services.energy.record(
+                self.services.energy.record(  # EM3: things done, theirs
                     member,
-                    "device_activity",
+                    "done",
                     ROUTINE_SIGNAL if not still else -ROUTINE_SIGNAL,
                     f"{routine.name.lower()} routine {words}",
                 )
@@ -804,6 +805,7 @@ class RoutinesModule(Module):
     """Routines: morning, evening and the rest."""
 
     name = "routines"
+    energy_kinds = (("routine", "capacity"),)  # EM2b
     title = "Routines"
     group = TASKS
     summary = "Morning, evening and other routines, one step at a time."
@@ -812,5 +814,6 @@ class RoutinesModule(Module):
     def install(self, ctx: ModuleContext) -> None:
         routines = ctx.provide(Routines(ctx.services))
         routines.install()
+        ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: its checks are `done`
         ctx.services.text_group_sources.append(routines.named_groups)
         ctx.periodic("routines.check", timedelta(minutes=15), routines.check)

@@ -122,6 +122,9 @@ def _entry(event: dict[str, Any], tz: ZoneInfo) -> dict[str, Any] | None:
     }
 
 
+HEAVY_DAY = timedelta(hours=4)  # EM6: a heavy day, for the energy model's modifiers
+
+
 class CalendarBusy:
     def __init__(self, store: AccountStore, sync: CalendarSync) -> None:
         self.store = store
@@ -319,6 +322,20 @@ class CalendarBusy:
             (datetime.fromisoformat(r["starts_at"]), datetime.fromisoformat(r["ends_at"]))
             for r in rows
         ]
+
+    def heavy_day_before(self, member: Member, day: date) -> bool:
+        """EM6's condition: four hours or more of busy time the day before `day`."""
+        tz = self._tz()
+        start = datetime.combine(day - timedelta(days=1), time(0), tz)
+        end = datetime.combine(day, time(0), tz)
+        busy = sum(
+            (
+                (min(e, end) - max(s, start)).total_seconds()
+                for s, e in self.blocks(member, start, end)
+            ),
+            0.0,
+        )
+        return busy >= HEAVY_DAY.total_seconds()
 
     def entries(self, member: Member, start: datetime, end: datetime) -> list[Entry]:
         """A person's events overlapping [start, end), soonest first."""

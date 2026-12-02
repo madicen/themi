@@ -184,7 +184,10 @@ async def test_with_device_activity_off_done_counts_for_nothing(
     await scenario.advance(minutes=10)
     await scenario.tap("Husband", "Done")
     assert (
-        scenario.app.db.query("SELECT 1 FROM energy_signals WHERE member_id = ?", (husband.id,))
+        scenario.app.db.query(  # EM3: the task done is a `done` signal, its own switch
+            "SELECT 1 FROM energy_signals WHERE member_id = ? AND source = 'device_activity'",
+            (husband.id,),
+        )
         == []
     )
 

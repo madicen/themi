@@ -54,7 +54,8 @@ from themi.core.calendar_view import CalendarPreferences, Entry
 from themi.core.prompts import as_data
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.core.wording import untitled
-from themi.localtime import to_utc_iso
+from themi.energy.model import Load
+from themi.localtime import to_local, to_utc_iso
 from themi.standard.lists import name_key
 from themi.standard.places import NOT_SURE_TEXT, Places, SavedPlace, day_label, named_place
 from themi_google.events import When, title_matches, when_words
@@ -80,6 +81,11 @@ if TYPE_CHECKING:
     from themi.core.services import Services
 
 log = logging.getLogger(__name__)
+# EM5: load for the energy model
+DRIVE_LOAD = 6.0  # driving there and back
+PLACES_A_DAY = 3  # a day with this many events with places in it...
+PLACES_LOAD = 6.0  # ...takes this off after the last one
+PLACES_FOR = timedelta(hours=3)
 
 LOOK_AHEAD = timedelta(hours=24)
 AT_HOME_KM = 0.5  # closer than this is home: nothing to drive to
@@ -353,8 +359,65 @@ class TravelHeadsUps:
 
     # ----- the job --------------------------------------------------------------------------
 
+    # ----- the energy model's load and the away state (EM5) ----------------------------
+
+    def loads(self, member: Member, start: datetime, end: datetime) -> list[Load]:
+        """Driving there (leave-by to the start), driving home (the event's end, for the
+        same drive), and the evening after a day with three or more places in it."""
+        found: list[Load] = []
+        rows = self.db.query(
+            "SELECT event_id, starts_at, leave_by, drive_minutes FROM travel_headsups "
+            "WHERE member_id = ? AND leave_by IS NOT NULL AND leave_by < ? AND starts_at > ?",
+            (member.id, to_utc_iso(end + timedelta(days=1)), to_utc_iso(start - timedelta(days=1))),
+        )
+        reader = self.services.maybe(keys.calendars)
+        entries = (
+            reader.entries(member, start - timedelta(days=1), end + timedelta(days=1))
+            if reader is not None
+            else []
+        )
+        ends = {e.starts_at: e.ends_at for e in entries if e.location}  # by start: the key
+        for row in rows:
+            leave, arrive = (datetime.fromisoformat(row["leave_by"]),
+                             datetime.fromisoformat(row["starts_at"]))  # fmt: skip
+            found.append(Load(leave, arrive, DRIVE_LOAD, "driving there"))
+            home_at = ends.get(arrive)
+            if home_at is not None and row["drive_minutes"]:
+                back = home_at + timedelta(minutes=row["drive_minutes"])
+                found.append(Load(home_at, back, DRIVE_LOAD, "driving home"))
+        by_day: dict[date, list[datetime]] = {}
+        for entry in entries:
+            if entry.location and not entry.all_day and not entry.video:
+                day = to_local(entry.starts_at, self._tz_name()).date()
+                by_day.setdefault(day, []).append(entry.ends_at)
+        for day_ends in by_day.values():
+            if len(day_ends) >= PLACES_A_DAY:
+                last = max(day_ends)
+                found.append(Load(last, last + PLACES_FOR, PLACES_LOAD, "a day out and about"))
+        return [x for x in found if x.end > start and x.start < end]
+
+    def mark_away(self, now: datetime) -> None:
+        """A trip (an all-day event somewhere, not at home) is the `away` state while it
+        lasts: capacity as usual, but those days teach the baseline nothing."""
+        reader = self.services.maybe(keys.calendars)
+        if reader is None:
+            return
+        for member in self.services.store.list_members():
+            trips = [
+                e for e in reader.entries(member, now, now + timedelta(seconds=1))
+                if e.all_day and e.location and not e.video
+            ]  # fmt: skip
+            if trips:
+                until = max(e.ends_at for e in trips)
+                self.services.energy.state(member, "away", True, until=until, reason="a trip")
+
+    def _tz_name(self) -> str:
+        family = self.services.store.get_family()
+        return family.timezone if family else "UTC"
+
     async def heads_up(self) -> int:
         """Scheduler job: send the heads-ups that are due. Returns how many went."""
+        self.mark_away(clock.now())  # EM5
         found = self.home()
         reader = self.services.maybe(keys.calendars)
         if found is None or reader is None:

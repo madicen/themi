@@ -1,8 +1,12 @@
 {
   "about": "CM1c: what conversation mode's sidecar should and shouldn't pick out of a chat turn. Each case is a message from the speaker, the chat reply Themi gave, and optional open tasks. `expect` lists the tools that must be called (with words their arguments must hold); anything else called is a false positive. Made-up turns in the family's style; real ones only with their owner's say-so, names and details changed.",
   "cases": [
-    {"id": "vent-long-day", "kind": "none", "speaker": "Erin", "message": "long day, the kids were a lot", "reply": "That sounds like a lot. How are you holding up?", "expect": []},
-    {"id": "vent-work", "kind": "none", "speaker": "Husband", "message": "the meeting ran over again and I'm fried", "reply": "Ugh, again. That's draining.", "expect": []},
+    {"id": "vent-long-day", "kind": "none", "speaker": "Erin", "message": "long day, the kids were a lot", "reply": "That sounds like a lot. How are you holding up?", "expect": [], "allow": ["log_energy_note"]},
+    {"id": "vent-work", "kind": "none", "speaker": "Husband", "message": "the meeting ran over again and I'm fried", "reply": "Ugh, again. That's draining.", "expect": [{"tool": "log_energy_note"}]},
+    {"id": "energy-medium-day", "kind": "energy", "speaker": "Erin", "message": "it's a medium energy day honestly", "reply": "Medium is fine. Go easy.", "expect": [{"tool": "log_energy_level", "words": ["medium"]}]},
+    {"id": "energy-drain-dentist", "kind": "energy", "speaker": "Erin", "message": "the dentist really took it out of me", "reply": "Dentists are a lot.", "expect": [{"tool": "log_energy_note"}]},
+    {"id": "energy-about-partner", "kind": "none", "speaker": "Erin", "message": "Husband is wiped out after his trip", "reply": "Long trips do that.", "expect": []},
+    {"id": "energy-feeling-about-plan", "kind": "none", "speaker": "Husband", "message": "I feel good about the plan for Saturday", "reply": "Nice, it's a good plan.", "expect": []},
     {"id": "someday-garage", "kind": "none", "speaker": "Erin", "message": "I should really clean the garage someday", "reply": "The eternal garage.", "expect": []},
     {"id": "wish-dishes", "kind": "none", "speaker": "Erin", "message": "I wish the dishes would do themselves", "reply": "If only.", "expect": []},
     {"id": "hypothetical-move", "kind": "none", "speaker": "Husband", "message": "if we ever move we'd have to repaint everything", "reply": "That would be a project.", "expect": []},

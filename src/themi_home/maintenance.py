@@ -817,6 +817,7 @@ class MaintenanceModule(Module):
     """Home maintenance, offered when it comes due."""
 
     name = "maintenance"
+    energy_kinds = (("maintenance", "capacity"),)  # EM2b
     title = "Home maintenance"
     group = HOME
     summary = "Offers upkeep like filters and gutters when it comes due."

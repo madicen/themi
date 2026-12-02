@@ -218,6 +218,7 @@ class RecipeIdeasModule(Module):
     """RC7: cookbook recipes in meal ideas."""
 
     name = "recipe_ideas"
+    energy_kinds = (("recipes", "receptivity"),)  # EM2b
     title = "Cookbook meal ideas"
     group = COOKING
     summary = "Brings the family's own recipes into meal ideas."

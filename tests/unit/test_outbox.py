@@ -83,7 +83,9 @@ class LaterBy:
     def __init__(self, delay: timedelta) -> None:
         self.delay = delay
 
-    def not_before(self, member: Member, priority: Priority, now: datetime) -> datetime:
+    def not_before(  # EM8a: the protocol takes the kind
+        self, member: Member, priority: Priority, now: datetime, kind: str = "chat"
+    ) -> datetime:
         return now + self.delay
 
 

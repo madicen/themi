@@ -48,7 +48,10 @@ from themi.core.starter_tools import STARTER_TOOLS
 from themi.core.tools import SETTINGS, ToolRegistry
 from themi.core.which_task import TaskNamer
 from themi.energy import EnergyModel
+from themi.energy.bundles import Bundles
+from themi.energy.conditions import REST_HINTS, late_night
 from themi.energy.outcomes import OutcomeTracker
+from themi.energy.relearn import relearn_once
 from themi.energy.windows import EnergyReceptivity
 from themi.modules import Module, ModuleContext, PeriodicTask, StartReport, as_job
 from themi.modules.portal import Portal
@@ -378,7 +381,15 @@ def build_app(
         channel.add("telegram", make_channel(store))
     energy = EnergyModel(store)
     outbox = Outbox(store, channel, PdaShield(AIRewriter(router)), EnergyReceptivity(energy))
-    outcomes = OutcomeTracker(store)
+    outcomes = OutcomeTracker(store, energy.kinds)  # EM2b: modules declare their kinds
+    outcomes.read = energy.read_for  # EM6: stays inside the energy package
+    outcomes.residual_listeners.append(energy.modifiers.observe)
+    outcomes.facts = energy.receptivity.facts  # EM8a
+    energy.declare_input(*REST_HINTS)  # EM6: core's own switch, on by default
+    family_now = store.get_family()
+    energy.add_condition(
+        "late_night", late_night(store, family_now.timezone if family_now else "UTC"), "rest_hints"
+    )
     outbox.sent_listeners.append(outcomes.on_sent)
     tools = ToolRegistry(list(STARTER_TOOLS))
     tools.add_group(SETTINGS)  # CR8b: the core's own; modules add theirs
@@ -421,7 +432,23 @@ def build_app(
     ctx.periodic("approvals.resurface", timedelta(minutes=5), approvals.resurface)
     ctx.periodic("approvals.expire", timedelta(hours=1), approvals.expire)
     ctx.periodic("rules.expire_drafts", timedelta(hours=1), rulebook.expire_drafts)
-    ctx.periodic("energy.expire_outcomes", timedelta(minutes=15), as_job(outcomes.expire))
+
+    bundles = Bundles(energy, outbox)  # EM8b
+    outbox.bundled = bundles.held_until
+    outbox.shape_hint = lambda m: (
+        "Keep it short."
+        if m.tracks("message_timing") and energy.receptivity.keep_short(m.id)
+        else ""
+    )
+
+    async def energy_upkeep() -> int:
+        relearn_once(db, energy.kinds)  # EM2b: the first run after the update re-learns
+        expired = outcomes.expire()
+        await bundles.offer()  # EM8b: at most one offer a day per person
+        return expired
+
+    ctx.periodic("energy.expire_outcomes", timedelta(minutes=15), energy_upkeep)
+    services.button_handlers["bundle"] = bundles.on_button
     ctx.periodic("usage.prune", timedelta(hours=6), as_job(services.usage.prune))  # UC1
 
     # ----- the modules ----------------------------------------------------------------

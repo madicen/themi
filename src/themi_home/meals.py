@@ -412,6 +412,7 @@ class MealsModule(Module):
     """Meal ideas from what the pantry has, and meal reminders (35a)."""
 
     name = "meals"
+    energy_kinds = (("meal", "capacity_half"),)  # EM2b
     title = "Meal ideas"
     group = GROCERIES
     also_in = (COOKING,)

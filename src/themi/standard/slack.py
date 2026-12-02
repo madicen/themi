@@ -58,6 +58,14 @@ class SlackSettings(ModuleSettings):
     )
 
 
+# EM5: the work switch, for the person whose Slack status Themi keeps (SL6's user token).
+WORK_INPUT = (
+    "work",
+    "How full your work day is: meeting time and unanswered work email (never what's in them)",
+    "work",
+)
+
+
 class SlackModule(Module):
     """People's chats with Themi, in Slack direct messages."""
 
@@ -145,5 +153,7 @@ class SlackModule(Module):
         from themi.standard.slack_status import EXECUTOR, SlackStatus
 
         status = ctx.provide(SlackStatus(ctx.services, self._api(self.user_token)))
+        ctx.services.energy.declare_input(*WORK_INPUT)  # EM5: whose token it is, only
+        ctx.services.energy.add_load_source("meetings", status.meeting_loads, "work")
         ctx.executor(EXECUTOR, status.execute)
         ctx.periodic("slack_status", timedelta(minutes=1), status.tick)

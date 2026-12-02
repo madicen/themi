@@ -57,6 +57,9 @@ LATER_FOR = 60  # minutes: Later on a laundry nudge asks again in an hour
 RESCUE_LEAD = timedelta(minutes=30)  # a rewash suggestion goes out at most this long before
 
 
+EFFORT = -0.5  # EM3: a small chore, for the energy model, for whoever did it
+
+
 class LaundrySettings(HouseholdSettings):
     """CR7c: how long a wet load stays fresh, and how long a rewash takes (31). The thinq
     module's."""
@@ -96,6 +99,15 @@ class Laundry:
         # hours and "/pause laundry" still hold it.
         self.services.outbox.past_busy.add(KIND)
         self.board.change_listeners.append(self._task_changed)
+        self.board.done_hooks.append(self._done_by)
+
+    async def _done_by(self, task: Task, by: Member, interactive: bool) -> None:
+        """EM3: a person moved the load: a small chore's effort, for them only. Not when the
+        dryer starting closed it, which says nothing about who did it."""
+        if task.id in self.board.uncredited:
+            return
+        if self.db.one("SELECT 1 FROM laundry_loads WHERE task_id = ?", (task.id,)):
+            self.services.energy.record(by, "device_activity", EFFORT, "moved the laundry")
 
     # ----- the appliances -------------------------------------------------------------
 
@@ -157,7 +169,9 @@ class Laundry:
         self._close(load, "dried")
         task = self._task(load)
         if task is not None and task.assignee is not None:
-            await self.board.complete(task.id, self.store.get_member(task.assignee))
+            await self.board.complete(  # EM3: the dryer can't say who moved it
+                task.id, self.store.get_member(task.assignee), credited=False
+            )
 
     async def _supersede(self, load: dict[str, Any]) -> None:
         self._close(load, "superseded")

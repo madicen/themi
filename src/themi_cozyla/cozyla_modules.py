@@ -8,6 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from themi.core import groups
+from themi.energy.model import THINGS_DONE
 from themi.modules import Module, ModuleContext, ModuleSetup
 from themi.modules.prompt import PromptFragment
 from themi.standard.routines import Routines
@@ -99,6 +100,7 @@ class CozylaChoresModule(Module):
     """The Cozyla wall's chore chart and routines, and Themi's routines shown there."""
 
     name = "cozyla_chores"
+    energy_kinds = (("routine", "capacity"),)  # EM2b
     title = "Cozyla chores and routines"
     group = HOME
     summary = "Keeps the Cozyla wall's chore chart and routines in step with Themi's."
@@ -137,6 +139,7 @@ class CozylaChoresModule(Module):
         ctx.periodic("cozyla.chores", timedelta(minutes=5), chart.sync)
         wall_routines = ctx.provide(CozylaRoutines(s, tasks, self.client))
         wall_routines.install()
+        s.energy.declare_input(*THINGS_DONE)  # EM3: its routine checks are `done`
         ctx.periodic("cozyla.routines", timedelta(minutes=15), wall_routines.sync)
         mirror = ctx.provide(RoutinesWall(s, ctx.get(Routines), wall_routines, self.client))
         mirror.install()
