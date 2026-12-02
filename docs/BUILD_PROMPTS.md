@@ -411,7 +411,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F69b | Idea: a list's card on the wall shows its items as rows to tick | Feedback | [x] 2026-11-30 |
 | F69c | Idea: the wall's lists as a coverflow strip | Feedback | [x] 2026-11-30 |
 | F70a | Feedback: the wall's leave card comes with the Telegram heads-up | Feedback | [x] 2026-12-01 |
-| F70b | Feedback: the leave bar moves towards Out the door; Themi sits in the card | Feedback | [ ] |
+| F70b | Feedback: the leave bar moves towards Out the door; Themi sits in the card | Feedback | [x] 2026-12-01 |
 | F70c | Feedback: the leave card's dot is the calendar's colour, and names it | Feedback | [ ] |
 | F70d | Feedback: the lists strip is three rows tall and stays on the chosen list | Feedback | [ ] |
 | F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [ ] |
@@ -21062,7 +21062,7 @@ Notes:
 - **Setup:** update the Pi. Mark #303 reviewed once live.
 
 ### F70b · Feedback (2026-12-01): the leave card's bar moves towards Out the door; Themi sits in the card, not under it
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: WA5, WA7
 Read first: `leave_alert`, `left_of` (`wall_alerts.py`); `_alerts.html`; `alertsTick` and the
 tuck code in `wall.js`; the alert rules in `wall.css`; `.cham` in `themi/web/static/scene.css`;
@@ -21108,6 +21108,20 @@ photos are the check: Michael looks at the frame).
 
 Data/Setup: update the Pi; Michael looks at the next leave card, open and tucked. Mark #304,
 #305 and #307 reviewed once live.
+
+Notes:
+- Cause of #305 and #307: `scene.css`'s `.cham` (absolute, 78% tall, bottom left, made for
+  the cook screen) applied to the card's `<svg class="cham">`, so Themi left the card's head
+  for the bottom of `.wall-alerts` (open) or of the strip (tucked). `.alert-cham .cham` now
+  puts it back in the head; tucked, it's the pill's small icon (WA7's 3.5rem).
+- #304: `.alert-leave .alert-bar` is a flex row ending at Out the door, so the fill (still
+  the time left, #287) shrinks from the left. No template change was needed: a class on the
+  card, not a data attribute. The kitchen's bar is unchanged.
+- Tests: `tests/integration/test_wall_leave_card_browser.py` (Chrome at 1080 x 1920: Themi
+  inside the card's head, open and tucked; the fill against the bar's right end). Both failed
+  first, Themi at y 1564.
+- **Setup:** update the Pi; Michael looks at the next leave card, open and tucked. Mark #304,
+  #305 and #307 reviewed once live.
 
 ### F70c · Feedback (2026-12-01): the leave card's dot is the calendar's colour, and names it
 Status: [ ]

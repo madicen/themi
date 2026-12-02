@@ -673,6 +673,10 @@ body.alerting:not(.alerts-tucked) .wall-night { opacity: 0.4; }
 .alert-head { display: flex; gap: 1.75rem; align-items: center; }
 .alert-cham { flex: none; width: 6.5rem; }
 .alert-cham svg { display: block; width: 100%; height: auto; }
+/* F70b (bugs #305, #307): scene.css places every .cham for the cook screen's scene
+   (absolute, 78% tall, at the bottom left), which took Themi out of the card's head to the
+   bottom of the screen, or behind the tucked strip. Here it's an icon in the head. */
+.alert-cham .cham { position: static; height: auto; max-height: none; }
 .alert-icon { flex: none; width: 5rem; height: 5rem; fill: none; stroke: var(--alert-kitchen); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .alert-words { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .alert-label { font-size: 1.9rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--alert-ready); }
@@ -682,6 +686,10 @@ body.alerting:not(.alerts-tucked) .wall-night { opacity: 0.4; }
 .alert-sub strong { color: var(--fg); }
 .alert-bar { height: 1.75rem; border-radius: 1rem; background: var(--alert-ready-tint); overflow: hidden; }
 .alert-fill { display: block; height: 100%; width: 0; border-radius: 1rem; background: var(--alert-ready); }
+/* F70b (bug #304): the leave card's bar runs from "Ready from" to "Out the door", so the time
+   left sits against Out the door and its edge moves towards it. The kitchen's still empties
+   from the right (#287). */
+.alert-leave .alert-bar { display: flex; justify-content: flex-end; }
 .alert-ends { display: flex; justify-content: space-between; font-size: 1.75rem; color: var(--muted); margin-top: -1rem; }
 .alert-detail { text-align: center; font-size: 2.1rem; color: var(--quiet); }
 .alert-dot { display: inline-block; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--tone); margin-right: 0.75rem; vertical-align: middle; }
