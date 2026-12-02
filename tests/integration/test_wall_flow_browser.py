@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import time
 
 import pytest
 
@@ -62,18 +63,23 @@ def key(s: Scenario, name: str) -> str:
     return f"list:{next(n.id for n in store.visible(s.member('Erin')) if n.name == name)}"
 
 
-async def drag(tab: Tab, dx: float, *, quick: bool = False) -> None:
+async def drag(tab: Tab, dx: float, *, quick: bool = False, late: float = 0) -> None:
+    """A slow drag (12 moves 50 ms apart, then held still) or a quick flick (2 moves 16 ms
+    apart). Each event carries its own time, so the flick's speed doesn't depend on how fast
+    a loaded machine delivers them (nightly 2026-12-02: a flick read as a drag). `late`: real
+    seconds between the events, as a busy frame delivers them."""
     x, y = await centre(tab, ".flow-slot.middle .small-rows, .flow-slot.middle .wall-card")
-    await mouse(tab, "mousePressed", x, y)
-    steps = 2 if quick else 12
+    t = time.time()
+    await mouse(tab, "mousePressed", x, y, at=t)
+    steps, gap = (2, 0.016) if quick else (12, 0.05)
     for step in range(1, steps + 1):
-        await mouse(tab, "mouseMoved", x + dx * step / steps, y)
-        if not quick:
-            await asyncio.sleep(0.05)
+        t += gap
+        await asyncio.sleep(late)
+        await mouse(tab, "mouseMoved", x + dx * step / steps, y, at=t)
     if not quick:
-        await asyncio.sleep(0.15)  # held still: no fling
-        await mouse(tab, "mouseMoved", x + dx, y)
-    await mouse(tab, "mouseReleased", x + dx, y)
+        t += 0.15  # held still: no fling
+        await mouse(tab, "mouseMoved", x + dx, y, at=t)
+    await mouse(tab, "mouseReleased", x + dx, y, at=t + 0.016)
     await asyncio.sleep(0.6)
 
 
@@ -115,6 +121,17 @@ async def test_a_drag_moves_one_list_on_and_a_flick_two(wall: Scenario) -> None:
         await drag(tab, -150, quick=True)
         assert await middle(tab) == key(wall, "Birthday party")
         await drag(tab, 260)
+        assert await middle(tab) == key(wall, "Packing for Tahoe")
+
+
+async def test_a_flick_is_timed_by_its_events_however_late_they_arrive(wall: Scenario) -> None:
+    """Nightly 2026-12-02: under load the flick's moves reached the page slowly, its speed was
+    read from when they arrived, and it moved one list on instead of two."""
+    lists(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await flow_page(wall, tab)
+        await drag(tab, -150, quick=True, late=0.3)
         assert await middle(tab) == key(wall, "Packing for Tahoe")
 
 

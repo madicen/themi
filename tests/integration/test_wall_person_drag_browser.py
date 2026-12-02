@@ -46,9 +46,13 @@ async def centre(tab: Tab, selector: str) -> tuple[float, float]:
     return box["left"] + box["width"] / 2, box["top"] + box["height"] / 2
 
 
-async def mouse(tab: Tab, kind: str, x: float, y: float) -> None:
+async def mouse(tab: Tab, kind: str, x: float, y: float, *, at: float | None = None) -> None:
+    """`at`: the event's own time (seconds since the epoch), for a gesture whose speed counts,
+    so the page reads it the same however slowly the events arrive."""
+    stamp = {} if at is None else {"timestamp": at}
     await tab.call("Input.dispatchMouseEvent", type=kind, x=x, y=y, button="left",
-                   buttons=0 if kind == "mouseReleased" else 1, clickCount=1)  # fmt: skip
+                   buttons=0 if kind == "mouseReleased" else 1, clickCount=1,
+                   **stamp)  # fmt: skip
 
 
 async def finger(tab: Tab, kind: str, x: float, y: float) -> None:
