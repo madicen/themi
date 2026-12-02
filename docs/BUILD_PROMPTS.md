@@ -642,7 +642,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PW1 | Parking and walk-in: one walk-in for every leave time | Parking and walk-in | [x] 2026-12-01 |
 | PW2 | Parking and walk-in: parking minutes per place | Parking and walk-in | [x] 2026-12-01 |
 | PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [x] 2026-12-01 |
-| PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [ ] |
+| PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [x] 2026-12-01 |
 | PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [ ] |
 
 ## Fixed technical choices
@@ -30357,7 +30357,7 @@ Notes:
   nothing found; no key; a failure, tried a day later; said never guessed over).
 
 ### PW4 · Parking and walk-in: asking about new places
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: PW2, PW3
 Read first: the plan's "Asking about a new place"; the outbox; `travel.heads_up`'s job.
 - Job `travel.ask_parking`, daily in the late morning: events in the next 3 days that
@@ -30372,6 +30372,17 @@ Tests: starts with a failing scenario: a new place is asked about once; the repl
 a day, never twice for a place, a said place never asked, quiet hours hold it.
 
 Notes:
+- In PW2's `travel.ask_parking` job, before the "arrive early" checks and sharing their
+  one-a-day budget: `_ask_new_places` takes events in the next 3 days (`ASK_AHEAD`) that
+  would get a heads-up, soonest first, at a place with nothing said and never asked
+  (`walk_in_asks` kind 'new', by spot). The map's guess is worked out first, so the question
+  says it ("allowing about 6 minutes, going by the map"), else the person's default.
+- Who: the event's person; a family-calendar event goes to the first person (member order)
+  whose calendar has it and who has no question yet that day. Entries carry no creator, so
+  "whoever created it" isn't used.
+- Events added in chat are asked about by the job too (Michael, in the doc), never at once.
+- Tests: `test_walk_in.py`'s PW4 block (asked, answered, the heads-up moves, never again;
+  one a day soonest first; said or too far ahead isn't asked; quiet hours hold it).
 
 ### PW5 · Parking and walk-in: on a real trip
 Status: [ ]

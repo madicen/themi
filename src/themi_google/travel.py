@@ -104,6 +104,7 @@ NEAR = timedelta(minutes=1)  # WA1: an event still at the start its heads-up was
 # PW2, PW4: questions about parking come in the late morning, as any message would
 ASK_FROM, ASK_UNTIL = time(10), time(13)
 ASK_EVERY = timedelta(minutes=30)
+ASK_AHEAD = timedelta(days=3)  # PW4: new places of the events this far ahead
 PARKING_KIND = "parking_question"
 
 
@@ -1745,6 +1746,83 @@ class TravelHeadsUps:
         else:
             self.walk_ins.guessed(place, name, *found)
 
+    async def _ask_new_places(self, free: list[Member]) -> int:
+        """PW4: ask about the new places coming up (`free`: who can still be asked today;
+        those asked are taken off it)."""
+        found = self.home()
+        reader = self.services.maybe(keys.calendars)
+        if found is None or reader is None:
+            return 0
+        home = found[1]
+        now = clock.now()
+        coming: list[tuple[datetime, int, Member, Entry]] = []
+        for order, member in enumerate(free):
+            if not self.services.store.preferences(member.id, TravelPreferences).leave_heads_up:
+                continue
+            for entry in reader.entries(member, now, now + ASK_AHEAD):
+                if not (entry.all_day or entry.video or not entry.location):
+                    coming.append((entry.starts_at, order, member, entry))
+        asked = 0
+        spots: set[str] = set()
+        for _, _, member, entry in sorted(coming, key=lambda c: (c[0], c[1])):
+            if member not in free:
+                continue
+            address = self.address_for(member, entry.location)
+            place = await self._place(address) if address else None
+            if place is None or distance_km(home, place) < AT_HOME_KM:
+                continue
+            if self._too_far(address or "", home, place) is not None:
+                continue
+            key = spot(place)
+            kept = self.walk_ins.get(place)
+            if key in spots or (kept is not None and kept.source == "said"):
+                continue
+            if self.db.one("SELECT 1 FROM walk_in_asks WHERE kind = 'new' AND spot = ?", (key,)):
+                continue
+            spots.add(key)
+            await self.guess_parking(place, entry.location)  # PW3: the guess it says
+            await self.services.outbox.send(
+                member,
+                self._new_place_question(member, entry, place),
+                priority=Priority.NORMAL,
+                kind=PARKING_KIND,
+                dedupe_key=f"parking-new-{key}",
+            )
+            self.db.execute(
+                "INSERT INTO walk_in_asks (member_id, kind, spot, asked_at) VALUES (?, 'new', ?, ?)",
+                (member.id, key, to_utc_iso(now)),
+            )
+            free.remove(member)
+            asked += 1
+        return asked
+
+    def _new_place_question(self, member: Member, entry: Entry, place: Place) -> str:
+        """ "Tuesday's Dentist is somewhere new to me (Smile Dental). If you know: about how
+        long from parking to the door? Fine to skip. For now I'm allowing about 6 minutes,
+        going by the map." """
+        tz = self._tz()
+        day = entry.starts_at.astimezone(tz).date()
+        today = clock.now().astimezone(tz).date()
+        when = (
+            "Today's" if day == today
+            else "Tomorrow's" if day == today + timedelta(days=1)
+            else f"{day:%A}'s"
+        )  # fmt: skip
+        title = "event" if untitled(entry.title) else entry.title.strip()
+        known = self.walk_ins.known(place)
+        if known is not None and known.minutes is not None:
+            now = f"For now I'm allowing about {known.minutes} minutes, going by the map."
+        else:
+            mine = self.walk_in(member, entry, None).place
+            now = (
+                f"For now I'm allowing {mine} minutes." if mine
+                else "For now I'm not allowing any extra."
+            )  # fmt: skip
+        return (
+            f"{when} {title} is somewhere new to me ({entry.location}). If you know: about "
+            f"how long from parking to the door? Fine to skip. {now}"
+        )
+
     async def forget_parking(self, address: str) -> None:
         """PW2: take back the minutes said for an address (its guess, if any, stays)."""
         place = await self._place(address)
@@ -1766,9 +1844,12 @@ class TravelHeadsUps:
 
     async def ask_parking(self) -> int:
         """Job (PW2, PW4): in the late morning, at most one question about parking a day for
-        each person, through the outbox as any message. PW2: whether a saved place's
-        "arrive early", set before parking counted on its own, was for parking (to whoever
-        saved it). Returns how many were asked."""
+        each person, through the outbox as any message. PW4 first: a place an event in the
+        next 3 days goes to that nobody has said anything about, asked once ever (to the
+        event's person; on a family-calendar event, the first of those it goes to who has
+        no question yet today), soonest first. PW2: whether a saved place's "arrive early",
+        set before parking counted on its own, was for parking (to whoever saved it).
+        Returns how many were asked."""
         tz = self._tz()
         local = clock.now().astimezone(tz)
         if not ASK_FROM <= local.time() < ASK_UNTIL:
@@ -1781,7 +1862,7 @@ class TravelHeadsUps:
                 (m.id, to_utc_iso(midnight)),
             )
         ]  # fmt: skip
-        asked = 0
+        asked = await self._ask_new_places(free)
         places = Places(self.db)
         for saved in places.unchecked():
             whose = [m for m in free if m.id in (saved.created_by, saved.member_id)]

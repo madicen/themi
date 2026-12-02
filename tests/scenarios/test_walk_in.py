@@ -444,3 +444,88 @@ async def test_what_was_said_is_never_guessed_over(
     ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
     assert (await at(scenario, 14, 5))[0].endswith("plus 3 to park and get in: leave around 2:22 pm.")
     assert fake_travel.count("nearby") == 0
+
+
+# ----- PW4: asking about new places -----------------------------------------------------------
+
+NEW_DENTIST = (
+    "Tomorrow's Dentist is somewhere new to me (Smile Dental). If you know: about how long "
+    "from parking to the door? Fine to skip. For now I'm allowing about 6 minutes, going by "
+    "the map."
+)
+
+
+async def test_a_new_place_is_asked_about_and_the_answer_moves_the_heads_up(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.lot("Oak St Garage", 37.7809, -122.420, garage=True)
+    ready.add_event(ERIN, local(15, day=22), local(16, day=22), summary="Dentist",
+                    location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    await ask_at(scenario, 10)
+    assert questions(scenario) == [("Erin", NEW_DENTIST)]
+    assert NEW_DENTIST in scenario.inbox("Erin")
+    await parking(scenario, "Erin", "about 10, the garage is across the street",
+                  place="Smile Dental", minutes=10, note="the garage is across the street")  # fmt: skip
+    row = scenario.app.db.one("SELECT minutes, source, note FROM place_walkins")
+    assert row is not None and (row["minutes"], row["source"], row["note"]) == (
+        10, "said", "the garage is across the street"
+    )
+    assert await at(scenario, 13, 56, day=22) == [
+        "Dentist at 3 pm, about 35 min with traffic, plus 10 to park and get in: leave around "
+        "2:15 pm."
+    ]
+    await ask_at(scenario, 10, day=23)
+    assert len(questions(scenario)) == 1  # never again for that place
+
+
+async def test_one_question_a_day_soonest_first(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.place("Pediatrics", 37.750, -122.450)
+    ready.add_event(ERIN, local(15, day=23), local(16, day=23), summary="Checkup",
+                    location="Pediatrics")  # fmt: skip
+    ready.add_event(ERIN, local(15, day=22), local(16, day=22), summary="Dentist",
+                    location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    await ask_at(scenario, 10)
+    await ask_at(scenario, 11)
+    assert [text.split(" is ")[0] for _, text in questions(scenario)] == ["Tomorrow's Dentist"]
+    await ask_at(scenario, 10, day=22)
+    assert [text.split(" is ")[0] for _, text in questions(scenario)] == [
+        "Tomorrow's Dentist", "Tomorrow's Checkup"
+    ]
+    assert "For now I'm not allowing any extra." in questions(scenario)[-1][1]
+
+
+async def test_a_place_already_told_about_or_too_far_off_isnt_asked(
+    scenario: Scenario, ready: FakeGcal
+) -> None:
+    await parking(scenario, "Erin", "parking at smile dental takes 3 minutes",
+                  place="Smile Dental", minutes=3)  # fmt: skip
+    ready.add_event(ERIN, local(15, day=22), local(16, day=22), summary="Dentist",
+                    location="Smile Dental")  # fmt: skip
+    ready.add_event(ERIN, local(15, day=26), local(16, day=26), summary="Far off",
+                    location="Pediatrics")  # more than 3 days ahead
+    await scenario.run_periodic("calendar.busy")
+    await ask_at(scenario, 10)
+    assert questions(scenario) == []
+
+
+async def test_quiet_hours_hold_the_question(scenario: Scenario, ready: FakeGcal) -> None:
+    erin = scenario.member("Erin")
+    scenario.app.db.execute(
+        "UPDATE members SET quiet_start = '09:00', quiet_end = '12:00' WHERE id = ?", (erin.id,)
+    )
+    unknown(scenario, "Erin", 5)
+    ready.add_event(ERIN, local(15, day=22), local(16, day=22), summary="Dentist",
+                    location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    await ask_at(scenario, 10)
+    assert len(questions(scenario)) == 1
+    asked = questions(scenario)[0][1]
+    assert asked.endswith("For now I'm allowing 5 minutes.")
+    assert asked not in scenario.inbox("Erin")
+    clock.advance(datetime(2026, 10, 21, 12, 30, tzinfo=PACIFIC) - clock.now())
+    await scenario.app.outbox.flush()
+    assert asked in scenario.inbox("Erin")
