@@ -655,7 +655,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | EM4 | Energy model: an inferred day level | Energy model | [x] 2026-12-02 |
 | EM5 | Energy model: load from the calendar, the road and work | Energy model | [x] 2026-12-02 |
 | EM6 | Energy model: learned modifiers and the journal's day read | Energy model | [x] 2026-12-02 |
-| EM7 | Energy model: calibration | Energy model | [ ] |
+| EM7 | Energy model: calibration | Energy model | [x] 2026-12-02 |
 | EM8a | Energy model: receptivity | Energy model | [ ] |
 | EM8b | Energy model: what works, in words | Energy model | [ ] |
 | EM9 | Energy model: My week, switches and the docs | Energy model | [ ] |
@@ -30781,8 +30781,26 @@ turned off, and is deleted with its entry; with the weather module off its condi
 absent and nothing fails. Golden: `jobs.json` if the modifiers get their own job. No scenario until a modifier could apply (a fixture with 10 gray
 days shows the evening read lower).
 
+Notes:
+- Migration 0203 `energy_calibration` (member, kind, shown, band, inputs JSON, at), kept a
+  year. `themi.energy.calibration.Calibration` (`EnergyModel.calibration`).
+- Moments, recorded inside the model so no module needs to know: `record` of a `day_level`
+  (stated: low, medium, high), a `day_hint` (overwhelmed), or a `session` whose note is
+  "body double <outcome>" (finished, stopped, left; cooking's aren't moments), and `state`
+  starting burnout or sick. Each keeps the band read just before (`_before`) and the inputs
+  that were on and saying something. The plan's "3 days before marked as lead-up" is left
+  to the reader of the table (it's the moment's time less 3 days), not stored.
+- Nudges: stated levels and session endings move that hour's baseline as an outcome does
+  (stated 35, 55, 75; finished 70, stopped 40, left 30), never in a state, and pass their
+  residual to the modifiers. Overwhelm and states don't nudge.
+- `themi energy check [--days 30]`: per person, moments matched, and matched without each
+  input (`read_without`, re-read now for the moment's time, so today's baseline stands in).
+  CLI only.
+- The simulator's energy page (`tools/dev/runner.py`) lists the latest moments.
+- Tests: `tests/unit/test_energy_calibration.py`.
+
 ### EM7 · Energy model: calibration
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: EM3, EM4
 Read first: the plan's "Calibration".
 - `energy_calibration`: member, moment kind, at, the band read just before, what was shown,

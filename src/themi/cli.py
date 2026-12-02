@@ -87,6 +87,10 @@ def build_parser() -> argparse.ArgumentParser:
         "relearn", help="re-learn the hour-of-week baselines through the kinds table"
     )
     relearn.add_argument("--force", action="store_true", help="run again, though it has run")
+    check = energy_commands.add_parser(
+        "check", help="how often the read matched what people showed (EM7; bands only)"
+    )
+    check.add_argument("--days", type=int, default=30)
     backup = commands.add_parser(
         "backup", help="take an encrypted backup now (or --list the ones in storage)"
     )
@@ -509,6 +513,16 @@ def _energy_relearn(force: bool) -> int:
     return 0
 
 
+def _energy_check(days: int) -> int:
+    """`themi energy check`: EM7's calibration report, for the command line only."""
+    from themi.energy.calibration import check_text
+    from themi.energy.model import EnergyModel
+
+    model = EnergyModel(_store())
+    print(check_text(model.calibration.check(days), days))
+    return 0
+
+
 def _feedback(
     include_reviewed: bool,
     done: list[int] | None,
@@ -771,6 +785,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _picture(args.kind, args.member, args.day, args.out, args.who, args.with_chores)
         elif args.command == "feedback":
             return _feedback(args.all, args.done, args.wrong_tool, args.not_wrong, args.pictures)
+        elif args.command == "energy" and args.energy_command == "check":
+            return _energy_check(args.days)
         elif args.command == "energy":
             return _energy_relearn(args.force)
         elif args.command == "backup":

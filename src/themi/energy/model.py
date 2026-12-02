@@ -149,6 +149,17 @@ def apply_states(
     return value
 
 
+def _shown(source: str, value: float, note: str) -> str | None:
+    """EM7: what a signal shows, when it's a calibration moment."""
+    if source == "day_level":
+        return {-1: "low", 0: "medium", 1: "high"}[round(max(-1.0, min(1.0, value)))]
+    if source == "day_hint":
+        return "overwhelmed"
+    if source == "session" and note.startswith("body double "):
+        return note.removeprefix("body double ")
+    return None
+
+
 def in_state(db: Any, member_id: int, at: datetime) -> bool:
     """Any state at `at`, switch or not: those hours don't teach the baseline (EM2a)."""
     return bool(
@@ -277,6 +288,9 @@ class EnergyModel:
         # EM5: load sources modules register: (name, source, the switch that governs it)
         self.load_sources: list[tuple[str, LoadSource, str]] = []
         self.modifiers = Modifiers(self)  # EM6
+        from themi.energy.calibration import Calibration  # it reads the model: no cycle
+
+        self.calibration = Calibration(self)  # EM7
         # Busy calendar events (S2): (member, start, end) -> [(starts, ends)]. None without
         # Google, or before the calendar job has run.
         self.calendar_blocks: (
@@ -297,6 +311,8 @@ class EnergyModel:
         member = self.store.get_member(member.id)  # switches may have changed since
         if toggle is None or not member.tracks(toggle):
             return False
+        shown = _shown(source, value, note)
+        before = self._before(member) if shown is not None else None
         bound = 1.0 if source == "day_level" else 3.0
         value = max(-bound, min(bound, value))
         self.db.execute(
@@ -304,6 +320,11 @@ class EnergyModel:
             "VALUES (?, ?, ?, ?, ?)",
             (member.id, source, value, note[:200], to_utc_iso(clock.now())),
         )
+        if shown is not None and before is not None:  # EM7: a moment of truth
+            read, inputs = before
+            kind = {"day_level": "stated", "day_hint": "overwhelmed"}.get(source, "session")
+            self.calibration.moment(member, kind, shown, band_for(read), inputs)
+            self.calibration.nudge(member, shown, read, clock.now())
         return True
 
     def forget(self, member: Member, source: str, note: str) -> None:
@@ -439,6 +460,9 @@ class EnergyModel:
                 )
             return
         ends = to_utc_iso(until) if until is not None else None
+        if open_row is None and kind in ("burnout", "sick"):  # EM7: a moment of truth
+            read, inputs = self._before(member)
+            self.calibration.moment(member, kind, kind, band_for(read), inputs)
         if open_row is not None:
             self.db.execute(
                 "UPDATE energy_states SET until = ? WHERE id = ?", (ends, open_row["id"])
@@ -449,6 +473,27 @@ class EnergyModel:
             "VALUES (?, ?, ?, ?, ?)",
             (member.id, kind, now, ends, reason[:200]),
         )
+
+    def _before(self, member: Member) -> tuple[float, list[str]]:
+        """EM7: the read now, and the inputs that were on and saying something."""
+        now = clock.now()
+        read = self.capacity(member, now)
+        inputs = {self.source_input.get(s.source, s.source) for s in self.signals(member, now)}
+        if self.blocks_around(member, now):
+            inputs.add("calendar")
+        known = set(self.store.tracking_inputs())
+        for _name, source, input_name in self.load_sources:
+            if input_name in inputs or input_name not in known or not member.tracks(input_name):
+                continue
+            try:
+                if any(x.covers(now) for x in source(member, now, now + timedelta(seconds=1))):
+                    inputs.add(input_name)
+            except Exception:
+                continue  # loads_between logs it
+        day = to_local(now, self.timezone).date()
+        conditions = {n: i for n, _, i in self.modifiers.conditions}
+        inputs |= {conditions[c] or c for c in self.modifiers.active(member, day)}
+        return read, sorted(inputs)
 
     def states_between(self, member: Member, start: datetime, end: datetime) -> list[State]:
         """States overlapping [start, end], whether or not the switch lets them count."""
