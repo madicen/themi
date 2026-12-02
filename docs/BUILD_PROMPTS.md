@@ -657,7 +657,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | EM6 | Energy model: learned modifiers and the journal's day read | Energy model | [x] 2026-12-02 |
 | EM7 | Energy model: calibration | Energy model | [x] 2026-12-02 |
 | EM8a | Energy model: receptivity | Energy model | [x] 2026-12-02 |
-| EM8b | Energy model: what works, in words | Energy model | [ ] |
+| EM8b | Energy model: what works, in words | Energy model | [x] 2026-12-02 |
 | EM9 | Energy model: My week, switches and the docs | Energy model | [ ] |
 
 ## Fixed technical choices
@@ -30855,8 +30855,31 @@ Energy: receptivity is the second read; nothing new is sent.
 Tests: smoothing; silence under the thresholds; never earlier; urgent untouched. Scenario: email
 cards Erin reads in the evening move from the morning to the evening.
 
+Notes:
+- `Receptivity.words`: at most three clauses from the features that speak, strongest
+  first, then "<kind> land best in <part>" for a kind with a clear worst part
+  (`KIND_WORDS`, `PART_WORDS`). `EnergyModel.what_works` (and the protocol's) gives it under
+  the "reply timing" switch. `Services.what_lands` joins it with the reactions line; the
+  turn's context says "What works with <name>: ..." and My week's card is "What works for
+  you" ("From how you respond to its messages: ..."), shown when there's a line or the
+  reactions switch is on.
+- Shape hint: `Outbox.shape_hint` (set by the app) adds "Keep it short." to the reader's
+  phrasing notes for the shield's rewrite when short messages clearly do better.
+- Deviation: "templates that can offer a button do" isn't built: no nudge template has an
+  optional button to turn on. The line still says when buttons help.
+- Bundling: `themi.energy.bundles.Bundles` and migration 0205 `energy_bundles`. The energy
+  job (now async, same name) offers each person at most one kind a day, each kind once
+  ever, for kinds under 30% acted on with 20 outcomes whose row is receptivity or half
+  (never capacity kinds like tasks): a low-priority message (kind `bundle_offer`,
+  "neither") with [Yes, once a day] [No thanks] (button kind "bundle"). Yes:
+  `Outbox.bundled` holds that kind's normal and low messages to 5 pm local (sent from 5 to
+  5:30). It holds; it doesn't merge them into one message.
+- Golden: `handlers.json` gains "bundle".
+- Changed tests: `test_reactions.py` reads the new line and card words.
+- Tests: `tests/unit/test_what_works.py`, `tests/scenarios/test_bundles.py`.
+
 ### EM8b · Energy model: what works, in words
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: EM8a
 Read first: the plan's "What nudges work → Used for", "What people see".
 - One line in words from receptivity and reactions, at most three clauses, the strongest first

@@ -259,7 +259,7 @@ def build_turn(
         if calendars
         else ""
     )
-    lands_part = f"What lands with {member.name}, from their reactions: {lands}\n" if lands else ""
+    lands_part = f"What works with {member.name}: {lands}\n" if lands else ""  # EM8b
     signals_part = (  # O1a: overwhelm, from the message's own words
         f"What {member.name}'s message signals: {'; '.join(signals)}\n" if signals else ""
     )

@@ -633,6 +633,12 @@ class EnergyModel:
         capacity = self.capacity(member, now)
         return "low" if capacity < 45 else "medium" if capacity < 65 else "high"
 
+    def what_works(self, member: Member) -> str:
+        """EM8b: which kinds and shapes of message land with them, in words ("" until
+        something has earned a say). Under their "reply timing" switch."""
+        member = self.store.get_member(member.id)
+        return self.receptivity.words(member.id) if member.tracks("message_timing") else ""
+
     def label(self, member: Member) -> str:
         member = self.store.get_member(member.id)
         if not any(member.tracks(toggle) for toggle in SOURCE_INPUT.values()):

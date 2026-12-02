@@ -37,6 +37,7 @@ CORE_KINDS: dict[str, Row] = {
     "server": "neither",
     "slow_notice": "neither",
     "usage": "neither",
+    "bundle_offer": "neither",  # EM8b: Themi's own offer
 }
 
 

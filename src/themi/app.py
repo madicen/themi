@@ -48,6 +48,7 @@ from themi.core.starter_tools import STARTER_TOOLS
 from themi.core.tools import SETTINGS, ToolRegistry
 from themi.core.which_task import TaskNamer
 from themi.energy import EnergyModel
+from themi.energy.bundles import Bundles
 from themi.energy.conditions import REST_HINTS, late_night
 from themi.energy.outcomes import OutcomeTracker
 from themi.energy.relearn import relearn_once
@@ -432,11 +433,22 @@ def build_app(
     ctx.periodic("approvals.expire", timedelta(hours=1), approvals.expire)
     ctx.periodic("rules.expire_drafts", timedelta(hours=1), rulebook.expire_drafts)
 
-    def energy_upkeep() -> int:
-        relearn_once(db, energy.kinds)  # EM2b: the first run after the update re-learns
-        return outcomes.expire()
+    bundles = Bundles(energy, outbox)  # EM8b
+    outbox.bundled = bundles.held_until
+    outbox.shape_hint = lambda m: (
+        "Keep it short."
+        if m.tracks("message_timing") and energy.receptivity.keep_short(m.id)
+        else ""
+    )
 
-    ctx.periodic("energy.expire_outcomes", timedelta(minutes=15), as_job(energy_upkeep))
+    async def energy_upkeep() -> int:
+        relearn_once(db, energy.kinds)  # EM2b: the first run after the update re-learns
+        expired = outcomes.expire()
+        await bundles.offer()  # EM8b: at most one offer a day per person
+        return expired
+
+    ctx.periodic("energy.expire_outcomes", timedelta(minutes=15), energy_upkeep)
+    services.button_handlers["bundle"] = bundles.on_button
     ctx.periodic("usage.prune", timedelta(hours=6), as_job(services.usage.prune))  # UC1
 
     # ----- the modules ----------------------------------------------------------------

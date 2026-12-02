@@ -57,6 +57,21 @@ def buttons_word(buttons: Any) -> str:
     return "none" if count == 0 else "one" if count == 1 else "choice"
 
 
+# EM8b: the words for a kind, for the line ("task nudges ...").
+KIND_WORDS = {
+    "task": "task nudges", "routine": "routine check-ins", "habit": "check-ins",
+    "selfcare": "check-ins", "email": "email cards", "approval": "approval cards",
+    "morning": "morning messages", "task_summary": "the evening list", "meal": "meal nudges",
+    "travel": "travel heads-ups", "chat": "chat replies", "laundry": "laundry nudges",
+    "vacuum": "vacuum nudges", "maintenance": "maintenance nudges", "reminder": "reminders",
+    "relay": "messages passed on", "praise": "a warm word for things done",
+}  # fmt: skip
+PART_WORDS = {"morning": "the morning", "afternoon": "the afternoon",
+              "evening": "the evening", "night": "late at night"}  # fmt: skip
+MAX_CLAUSES = 3
+BUNDLE_BELOW, BUNDLE_FROM = 0.30, 20  # a kind mostly ignored, with enough to tell
+
+
 @dataclass(frozen=True)
 class Rate:
     rate: float
@@ -123,6 +138,48 @@ class Receptivity:
         ]  # fmt: skip
         return sorted(found, key=lambda f: -abs(f[2]))
 
+    def words(self, member_id: int) -> str:
+        """What works, in words: at most three clauses, the strongest first; "" until
+        something has earned a say (EM8b)."""
+        clauses: list[str] = []
+        for feature, value, gap in self.speaking(member_id):
+            clause = _clause(feature, value, gap)
+            if clause and clause not in clauses:
+                clauses.append(clause)
+        for kind in sorted({k for f, k, _ in self.speaking(member_id) if f == "kind"}):
+            best = self.best_part(member_id, kind)
+            if best is not None:
+                clauses.append(f"{_kind_words(kind)} land best in {PART_WORDS[best]}")
+        return "; ".join(clauses[:MAX_CLAUSES])
+
+    def keep_short(self, member_id: int) -> bool:
+        """Short messages clearly do better for them (the shield's hint, EM8b)."""
+        return any(
+            f == "length" and (v, g > 0) in (("short", True), ("long", False))
+            for f, v, g in self.speaking(member_id)
+        )
+
+    def bundle_candidates(self, member_id: int) -> list[str]:
+        """Kinds mostly ignored, with enough outcomes to tell (EM8b's offer)."""
+        _, rates = self.rates(member_id)
+        return sorted(
+            value
+            for (feature, value), rate in rates.items()
+            if feature == "kind" and rate.n >= BUNDLE_FROM and rate.rate < BUNDLE_BELOW
+            and self.model.kinds.row(value) in ("receptivity", "capacity_half")
+        )  # fmt: skip
+
+    def best_part(self, member_id: int, kind: str) -> str | None:
+        if self.worst_part(member_id, kind) is None:
+            return None
+        _, rates = self.rates(member_id)
+        parts = {
+            value.split("@", 1)[1]: rate.rate
+            for (feature, value), rate in rates.items()
+            if feature == "kind@part" and value.startswith(f"{kind}@") and rate.n >= PART_FROM
+        }
+        return max(parts, key=lambda p: parts[p])
+
     def worst_part(self, member_id: int, kind: str) -> str | None:
         """The part of the day a kind clearly does worst in for them, if any."""
         _, rates = self.rates(member_id)
@@ -136,6 +193,31 @@ class Receptivity:
         worst = min(parts, key=lambda p: parts[p].rate)
         best = max(parts.values(), key=lambda r: r.rate)
         return worst if best.rate - parts[worst].rate >= GAP else None
+
+
+def _kind_words(kind: str) -> str:
+    return KIND_WORDS.get(kind, f"{kind.replace('_', ' ')} messages")
+
+
+def _clause(feature: str, value: str, gap: float) -> str | None:
+    good = gap > 0
+    if feature == "kind":
+        return f"{_kind_words(value)} {'usually get done' if good else 'often wait'}"
+    if feature == "length":
+        if value == "short":
+            return "short ones do better than long ones" if good else None
+        if value == "long":
+            return None if good else "long ones tend to wait"
+        return None
+    if feature == "phrasing":
+        return f"{value} wording {'does better' if good else 'lands less well'}"
+    if feature == "buttons":
+        if value == "none":
+            return None if good else "ones with a button to tap do better"
+        return "ones with a button to tap do better" if good else None
+    if feature == "part":
+        return f"messages in {PART_WORDS[value]} {'usually land' if good else 'often wait'}"
+    return None
 
 
 def _acted(row: dict[str, Any]) -> float:

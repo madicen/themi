@@ -78,6 +78,10 @@ class EnergyLabeler(Protocol):
         """EM3: a module's own tracking switch, and the signal sources it governs."""
         ...
 
+    def what_works(self, member: Member) -> str:
+        """EM8b: what kinds and shapes of message land with them, in words."""
+        ...
+
     def forget(self, member: Member, source: str, note: str) -> None:
         """EM6: take back signals a module recorded (a deleted journal entry's day read)."""
         ...
@@ -126,6 +130,9 @@ class NoEnergyReadYet:
         self, name: str, words: str, short: str, sources: tuple[str, ...] = ()
     ) -> None:
         return None
+
+    def what_works(self, member: Member) -> str:
+        return ""
 
     def forget(self, member: Member, source: str, note: str) -> None:
         return None
@@ -317,8 +324,13 @@ class Services(Registry):
         return self.calendar_source(member) if self.calendar_source is not None else ""
 
     def what_lands(self, member: Member) -> str:
-        """What kinds of messages go down well with this person, in words (S5)."""
-        return self.lands_source(member) if self.lands_source is not None else ""
+        """What works with this person, in words: how they respond to kinds and shapes of
+        message (EM8b), then what their reactions say (S5)."""
+        parts = [
+            self.energy.what_works(member),
+            self.lands_source(member) if self.lands_source is not None else "",
+        ]
+        return "; ".join(p for p in parts if p)
 
     def rules(self, member: Member) -> tuple[list[str], list[str]]:
         """(locked household rules, the member's own personal rules), for the system prompt."""

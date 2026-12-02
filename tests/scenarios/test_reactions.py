@@ -98,7 +98,7 @@ async def test_what_lands_in_words_for_the_model(scenario: Scenario) -> None:
     await scenario.say("Erin", "hi")
     turn = scenario.primary.last_request.messages[0].text
     assert (
-        "What lands with Erin, from their reactions: short nudges do well; long summaries don't"
+        "What works with Erin: short nudges do well; long summaries don't"  # EM8b
         in turn
     )
     for word in ("score", "%", "3 of"):
@@ -128,9 +128,9 @@ async def test_the_tracking_command_has_the_switch(scenario: Scenario) -> None:
 async def test_my_week_shows_what_lands(scenario: Scenario, site: httpx.AsyncClient) -> None:
     await sign_in(scenario, site, "Erin")
     page = (await site.get("/week")).text
-    assert "What lands with you" in page and "Nothing to say yet" in page
+    assert "What works for you" in page and "Nothing to say yet" in page  # EM8b
     for _ in range(3):
         await send(scenario, "Erin", LONG, "summary")
         await scenario.react("Erin", "👎")
     page = (await site.get("/week")).text
-    assert "From your reactions to its messages: long summaries don&#39;t." in page
+    assert "From how you respond to its messages: long summaries don&#39;t." in page
