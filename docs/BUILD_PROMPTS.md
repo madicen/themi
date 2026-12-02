@@ -415,6 +415,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F70c | Feedback: the leave card's dot is the calendar's colour, and names it | Feedback | [ ] |
 | F70d | Feedback: the lists strip is three rows tall and stays on the chosen list | Feedback | [ ] |
 | F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [ ] |
+| F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21216,6 +21217,57 @@ body scrolls; the server's "+N more" is still there past `TODOS_SHOWN`. A scroll
 survives a swap of `#wall-columns`. Scenario: none (Michael checks it on the frame).
 
 Data/Setup: update the Pi. Mark #309 reviewed once live.
+
+### F70f · Idea (2026-12-01): the wall's columns: hold a task to move it within its column, to another column, or to Delete
+Status: [ ]
+Depends on: F70e, F64i, F65j
+Read first: F64i and F65j's Notes; the press-and-hold drag in `wall.js` (`pickUp`, `moveTo`,
+`drop`); `person_move` and `together_move` (`themi_home/wall_views.py`); `WallView.ordered`,
+`set_order`, `family_ordered`, `set_family_order`; `_columns.html`; the
+[F70 mock-up canvas](https://claude.ai/artifact/NDpnVkmm2RuNkDgdYh7yCo) (read it with the
+Artifact tool: a design canvas, not a doc). From Michael, 1 Dec, looking at the mock-up: "add
+dragging items between lists and reordering on the main page, just like how the drilled in
+pages have it for tasks".
+
+What the code does today: a person's page (F64i) and the Together page (F65j) lift a chore or
+to-do after a 450 ms press, then reorder it, give it to someone through chips, or drop it on
+Delete. The home screen's columns only tick. They already follow the order those pages set.
+
+Build:
+- The same press and hold on a chore or to-do in any of the home screen's columns (pointer
+  events: touch and mouse). Moving more than 12 px before 450 ms is a scroll of the column
+  (F70e), not a hold. A plain tap still ticks. Routine steps and done items don't lift.
+- While a task is held:
+  - its row lifts and follows the finger, and a dashed gap shows where it would land;
+  - the other columns are the targets, so there are no chips. The column under the finger is
+    outlined in its colour, and the gap opens in the section of that column for its kind:
+    a to-do goes among to-dos (Together's "Family to-do"), a chore among chores (Together's
+    "Either of you"). A person's Chores section shows while a chore is held over their
+    column, even if it's empty now;
+  - holding near the top or bottom of a column that scrolls scrolls it;
+  - a Delete target covers the lists strip at the bottom; dropping there deletes the task.
+    It's the same `cancel` as the drilled-in pages, with the same Undo bar for eight seconds,
+    and a repeating chore asks "Stop it repeating, or just this time?" (and Keep it) first.
+- A drop is one POST, `POST /wall/columns/move` (`task`, `to`: a member id or `family`,
+  `before`: a task id or ""), swapping `#wall-columns`:
+  - within its own column it sets the order, like `op=move`;
+  - to another person it's F64i's give, at that place in their order (they're told, as a
+    reassignment from chat is);
+  - to Together it's F65j's "Family" (shared), at that place in the family order;
+  - from Together to a person it's theirs alone, not shared.
+  It's staged as the drilled-in pages' moves are. Reuse `person_move`/`together_move`'s
+  code; don't write a second copy.
+- The 30-second refresh of `#wall-columns` waits while a task is held, and a scroll position
+  survives the swap (F70e).
+
+Tests: the new route's moves (reorder; give to Erin at a place; to Together; from Together to
+a person; delete, undo, and a repeating chore's question) follow `test_wall_person_moves.py`
+and `test_wall_together_moves.py`; the order shows on the columns and on the drilled-in pages.
+A browser test at 1080 x 1920: a hold lifts, a quick move scrolls instead, a drag to another
+column outlines it and drops there, Delete appears and works, a tap still ticks.
+Scenario: none.
+
+Data/Setup: update the Pi, reload the wall. Nothing to mark reviewed (an idea in the session).
 
 ## Conversation mode
 
