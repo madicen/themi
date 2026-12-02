@@ -550,6 +550,20 @@ body.night:not(.awake) { background: var(--night-bg); }
 .drag-delete { position: sticky; bottom: 0; z-index: 15; width: 100%; border-color: var(--now); color: var(--now); }
 .drag-delete.over { background: var(--now); color: var(--on-now); }
 .drag-to-people[hidden], .drag-delete[hidden] { display: none; }
+/* F70f: the home screen's columns. The column under a held task is outlined; an empty
+   section of its kind waits hidden until then; the fade comes off while one's held (a mask
+   would hide the lifted row). Delete covers the lists strip; the Undo bar and a repeating
+   chore's question sit just above it. */
+.wall-col.drop-over { box-shadow: inset 0 0 0 0.3rem var(--tone); }
+body.wall-holding .wall-col-body { -webkit-mask-image: none; mask-image: none; }
+.wall-spare[hidden] { display: none; }
+.wall-spare ul { min-height: 4.5rem; }
+.wall-drop-delete { position: fixed; z-index: 15; left: 2.5rem; right: 2.5rem; bottom: 2.5rem; width: auto;
+  height: 18.875rem; border-radius: 1.75rem; border-style: dashed; font-size: 2rem; }
+.wall-bar { position: fixed; z-index: 14; left: 2.5rem; right: 2.5rem; bottom: 22.5rem; display: flex; align-items: center;
+  justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem 1rem 1.75rem; border-radius: 1.5rem;
+  background: var(--soft); color: var(--fg); font-size: 1.5rem; box-shadow: 0 0.75rem 2rem var(--backdrop); }
+.wall-bar.wall-ask { flex-direction: column; align-items: stretch; }
 .sheet-ask { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem 1.2rem; border-radius: 1.5rem; background: var(--card); font-size: 1.3rem; }
 .page-box-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .page-box-head span { font-size: 1.2rem; font-weight: 600; color: var(--tone); }

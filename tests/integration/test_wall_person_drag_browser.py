@@ -35,7 +35,7 @@ async def person_page(s: Scenario, tab: Tab) -> None:
         f"var s = document.createElement('script'); s.src = {json.dumps(script.group(1))};"
         "document.head.appendChild(s); true"
     )
-    assert await until(lambda: tab.value("!!document.querySelector('[data-drag]')"))
+    assert await until(lambda: tab.value("!!document.querySelector('#wall-view [data-drag]')"))
     await asyncio.sleep(0.3)  # wall.js listening
 
 
@@ -61,12 +61,12 @@ async def test_held_with_a_mouse_and_dropped_higher_up(wall: Scenario) -> None:
     clock.unfreeze()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await person_page(wall, tab)
-        x, y = await centre(tab, f'[data-task="{gate.id}"]')
-        _, ty = await centre(tab, f'[data-task="{vet.id}"]')
+        x, y = await centre(tab, f'#wall-view [data-task="{gate.id}"]')
+        _, ty = await centre(tab, f'#wall-view [data-task="{vet.id}"]')
         await mouse(tab, "mousePressed", x, y)
         await asyncio.sleep(0.6)  # held
-        assert await tab.value("!document.querySelector('.drag-to-people').hidden")
-        assert await tab.value("!document.querySelector('.drag-delete').hidden")
+        assert await tab.value("!document.querySelector('#wall-view .drag-to-people').hidden")
+        assert await tab.value("!document.querySelector('#wall-view .drag-delete').hidden")
         for step in range(1, 6):
             await mouse(tab, "mouseMoved", x, y + (ty - 20 - y) * step / 5)
         await mouse(tab, "mouseReleased", x, ty - 20)
@@ -74,7 +74,7 @@ async def test_held_with_a_mouse_and_dropped_higher_up(wall: Scenario) -> None:
         url = f"/wall/view/person/{wall.member('Erin').id}/move"
         moved = {"task": str(gate.id), "op": "move", "before": str(vet.id)}
         assert sent == [["POST", url, moved]]
-        assert await tab.value("document.querySelector('.drag-to-people').hidden")
+        assert await tab.value("document.querySelector('#wall-view .drag-to-people').hidden")
         assert mail.id
 
 
@@ -83,10 +83,10 @@ async def test_a_quick_tap_is_still_a_tick(wall: Scenario) -> None:
     clock.unfreeze()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await person_page(wall, tab)
-        x, y = await centre(tab, f'[data-task="{vet.id}"]')
+        x, y = await centre(tab, f'#wall-view [data-task="{vet.id}"]')
         await mouse(tab, "mousePressed", x, y)
         await mouse(tab, "mouseReleased", x, y)
-        assert await tab.value("document.querySelector('.drag-to-people').hidden")
+        assert await tab.value("document.querySelector('#wall-view .drag-to-people').hidden")
         assert await tab.value("JSON.stringify(window.sent)") == "[]"  # no drag
 
 
@@ -99,9 +99,9 @@ async def test_held_with_a_finger_and_dropped_on_someone_or_delete(wall: Scenari
         await person_page(wall, tab)
         for held, where, want in (
             (vet, f'.drag-to[data-to="{husband.id}"]', {"op": "give", "to": str(husband.id)}),
-            (mail, ".drag-delete", {"op": "delete"}),
+            (mail, "#wall-view .drag-delete", {"op": "delete"}),
         ):
-            x, y = await centre(tab, f'[data-task="{held.id}"]')
+            x, y = await centre(tab, f'#wall-view [data-task="{held.id}"]')
             await finger(tab, "touchStart", x, y)
             await asyncio.sleep(0.6)
             tx, ty = await centre(tab, where)

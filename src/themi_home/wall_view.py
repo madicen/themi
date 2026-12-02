@@ -114,6 +114,7 @@ class WallSection:
     more: int = 0  # WL9c: how many more past the top few ("+2 more")
     folded: int = 0  # WL9c: ticked over FOLD_AFTER ago, folded into "✓ 3 done"
     sub: str = ""  # F65m: under its heading ("from Friday")
+    kind: str = ""  # F70f: "chores" or "todos", where a held task of that kind can be dropped
 
 
 @dataclass(frozen=True)
@@ -777,6 +778,7 @@ class WallView:
                 tuple(self._task_item(t, today) for t in chores)
                 + tuple(_done_item(t, emoji=self.emoji_of(t)) for t in recent if t.repeats),
                 folded=sum(1 for t in folded if t.repeats),
+                kind="chores",
             )
         )
         sections.append(
@@ -787,6 +789,7 @@ class WallView:
                 empty="Nothing on the list",
                 more=max(0, len(todos) - TODOS_SHOWN),
                 folded=sum(1 for t in folded if not t.repeats),
+                kind="todos",
             )
         )
         count = self._done_today(member)
@@ -796,7 +799,8 @@ class WallView:
             initial=member.name[:1].upper(),
             tone=tone,
             summary=f"{count} done {self._today_word()}" if count else self._part_word(),
-            sections=tuple(s for s in sections if s.items or s.empty or s.folded),
+            # F70f: an empty Chores stays, drawn only as a place to drop a held chore
+            sections=tuple(s for s in sections if s.items or s.empty or s.folded or s.kind),
             member_id=member.id,
             focus=wall_focus.chip(self.services, member),
         )
@@ -847,6 +851,7 @@ class WallView:
                     tuple(self._task_item(t, today) for t in either)
                     + tuple(item for t, item in finished if t.repeats),
                     folded=sum(1 for t in folded if t.repeats),
+                    kind="chores",
                 ),
                 WallSection(
                     "Family to-do",
@@ -855,6 +860,7 @@ class WallView:
                     empty="Nothing on the list",
                     more=max(0, len(family) - FAMILY_TODOS_SHOWN),
                     folded=sum(1 for t in folded if not t.repeats),
+                    kind="todos",
                 ),
             ),
         )

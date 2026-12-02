@@ -415,7 +415,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F70c | Feedback: the leave card's dot is the calendar's colour, and names it | Feedback | [x] 2026-12-01 |
 | F70d | Feedback: the lists strip is three rows tall and stays on the chosen list | Feedback | [x] 2026-12-01 |
 | F70e | Feedback: a person's column shows its tasks and scrolls for the rest | Feedback | [x] 2026-12-01 |
-| F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [ ] |
+| F70f | Idea: hold a task in a wall column to reorder it, move it to another column, or delete it | Feedback | [x] 2026-12-01 |
 | F70g | Idea: Today's timeline is one line per calendar, without times in the blocks | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
@@ -21306,7 +21306,7 @@ Notes:
 - **Setup:** update the Pi, reload the wall. Mark #309 reviewed once live.
 
 ### F70f · Idea (2026-12-01): the wall's columns: hold a task to move it within its column, to another column, or to Delete
-Status: [ ]
+Status: [x] 2026-12-01
 Depends on: F70e, F64i, F65j
 Read first: F64i and F65j's Notes; the press-and-hold drag in `wall.js` (`pickUp`, `moveTo`,
 `drop`); `person_move` and `together_move` (`themi_home/wall_views.py`); `WallView.ordered`,
@@ -21355,6 +21355,32 @@ column outlines it and drops there, Delete appears and works, a tap still ticks.
 Scenario: none.
 
 Data/Setup: update the Pi, reload the wall. Nothing to mark reviewed (an idea in the session).
+
+Notes:
+- `POST /wall/columns/move` (`columns_move` in `wall.py`): `task`, `to` (a member id or
+  `family`), `before` (a task id or ""), or `op` `delete`/`stop`/`skip`/`undo_delete`/
+  `undo_skip`. It answers with `#wall-columns`. `column_places` finds each open task's column
+  and kind; the drop lands in the section of the same kind in the target column. The same
+  column sets its order (`set_order` / `set_family_order`); another column stages the
+  drilled-in pages' `give` or `family` op first, then sets the target's order. If the staged
+  change waits on someone, nothing is reordered.
+- `take_off` and `put_back` (in `wall.py`) are now the one copy of Delete, "Just this time"
+  and their Undos, used by `person_move`, `together_move` and `columns_move`.
+- `WallSection.kind` ("chores"/"todos"); a person's empty Chores now stays in the column's
+  sections, drawn only as a hidden drop list (`.wall-spare`, shown while a chore is held over
+  that column). `_columns.html`: `data-to` on each column, `data-drop` on its lists,
+  `data-drag`/`data-task` on open task rows, the hidden `.wall-drop-delete`, and the Undo bar
+  or the repeating chore's question (`.wall-bar`, fixed above the lists strip).
+- `wall.js`: F64i's hold also works under `#wall-columns` (`data-moves`, `data-moves-target`,
+  `data-home`). It outlines the column under the finger, scrolls a column near its edges,
+  takes the fade off while a task is held (a mask would hide the lifted row), and holds back
+  the columns' poll while a task is held or a bar is up. A tap on the words on the home
+  screen ticks; F65k's editor stays on the drilled-in pages.
+- Tests: `tests/integration/test_wall_column_moves.py` (8) and
+  `tests/integration/test_wall_columns_drag_browser.py` (5, Chrome at 1080 x 1920). The
+  person and Together drag browser tests' selectors are scoped to `#wall-view`: the home
+  screen's rows now carry `data-task` and a `.drag-delete` too.
+- **Setup:** update the Pi, reload the wall.
 
 ### F70g · Idea (2026-12-01): Today's timeline: one line per calendar, no times in the blocks
 Status: [ ]

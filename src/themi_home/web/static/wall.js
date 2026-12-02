@@ -643,11 +643,40 @@
   // F64i (idea #274): on a person's page, press and hold a chore or to-do to pick it up.
   // While it's held, the rest of its card makes room as it moves, chips for the others
   // and Family show at the top, and Delete at the bottom. A plain tap still ticks it.
+  // F70f (Michael, 1 Dec): the home screen's columns too (#wall-columns, data-home). There
+  // the other columns are the targets, so there are no chips: the column under the finger is
+  // outlined and the gap opens in its section of the held task's kind (an empty one shows
+  // while a task is held over it), a column that scrolls scrolls near its top and bottom, and
+  // Delete covers the lists strip. The columns' 30-second refresh waits while a task is held
+  // or an Undo bar is up.
   var press = null, held = null, swallow = false;
   function targets(on) {
     var page = held && held.page;
     if (!page) return;
     page.querySelectorAll(".drag-to-people, .drag-delete").forEach(function (el) { el.hidden = !on; });
+    if (held.home) {
+      document.body.classList.toggle("wall-holding", on);
+      if (!on) {
+        page.querySelectorAll("[data-spare]").forEach(function (el) { el.hidden = true; });
+        page.querySelectorAll(".wall-col.drop-over").forEach(function (el) { el.classList.remove("drop-over"); });
+      }
+    }
+  }
+  function overColumn(x, y) {
+    var el = document.elementFromPoint(x, y);
+    var col = el && el.closest && el.closest(".wall-col");
+    held.page.querySelectorAll(".wall-col").forEach(function (c) { c.classList.toggle("drop-over", c === col); });
+    if (!col) return;
+    var list = col.querySelector('ul[data-drop="' + held.li.getAttribute("data-drag") + '"]');
+    var spare = list && list.closest("[data-spare]");
+    held.page.querySelectorAll("[data-spare]").forEach(function (el) { el.hidden = el !== spare; });
+    if (list) held.list = list;
+    var body = col.querySelector(".wall-col-body");
+    if (body) {  // near its top or bottom: scroll it
+      var r = body.getBoundingClientRect(), edge = r.height * 0.12;
+      if (y < r.top + edge) body.scrollTop -= 14;
+      else if (y > r.bottom - edge) body.scrollTop += 14;
+    }
   }
   function pickUp(li, x, y) {
     var rect = li.getBoundingClientRect();
@@ -655,7 +684,9 @@
     gap.className = "drag-gap";
     gap.style.height = rect.height + "px";
     li.parentNode.insertBefore(gap, li);
-    held = { li: li, gap: gap, list: li.parentNode, page: li.closest("[data-moves]"),
+    var page = li.closest("[data-moves]");
+    held = { li: li, gap: gap, list: li.parentNode, page: page, from: li.parentNode,
+             home: !!(page && page.hasAttribute("data-home")),
              offset: y - rect.top, before: li.nextElementSibling };
     li.classList.add("held");
     li.style.left = rect.left + "px";
@@ -673,7 +704,11 @@
   }
   function moveTo(x, y) {
     held.li.style.top = (y - held.offset) + "px";
-    if (over(x, y)) return;
+    if (over(x, y)) {
+      if (held.home) held.page.querySelectorAll(".wall-col.drop-over").forEach(function (c) { c.classList.remove("drop-over"); });
+      return;
+    }
+    if (held.home) overColumn(x, y);
     var rows = Array.prototype.filter.call(held.list.children, function (c) {
       return c !== held.li && c !== held.gap && c.hasAttribute("data-drag");
     });
@@ -683,6 +718,7 @@
     })[0];
     if (next) held.list.insertBefore(held.gap, next);
     else if (rows.length) rows[rows.length - 1].after(held.gap);
+    else held.list.appendChild(held.gap);  // F70f: an empty section
   }
   function putDown() {
     held.li.classList.remove("held");
@@ -701,16 +737,26 @@
       while (after && (after === held.li || !after.hasAttribute("data-drag"))) after = after.nextElementSibling;
       values.op = "move";
       values.before = after ? after.getAttribute("data-task") : "";
+      var col = held.home && held.gap.closest(".wall-col");
+      if (col) values.to = col.getAttribute("data-to");  // F70f: whose column it's in
     }
-    var moved = values.op !== "move" || held.gap.nextElementSibling !== held.before;
+    var moved = values.op !== "move" || held.list !== held.from ||
+      held.gap.nextElementSibling !== held.before;
     var url = held.page && held.page.getAttribute("data-moves");
+    var target = (held.page && held.page.getAttribute("data-moves-target")) || "#wall-view";
     putDown();
     swallow = true;  // the click that ends a drag isn't a tick
     setTimeout(function () { swallow = false; }, 400);
     if (moved && url && window.htmx) {
-      window.htmx.ajax("POST", url, { target: "#wall-view", swap: "innerHTML", values: values });
+      window.htmx.ajax("POST", url, { target: target, swap: "innerHTML", values: values });
     }
   }
+  // F70f: the columns' poll waits while a task is held, or its Undo or question is up
+  document.addEventListener("htmx:beforeRequest", function (event) {
+    var elt = event.detail && event.detail.elt;
+    if (!elt || elt.id !== "wall-columns") return;
+    if (held || elt.querySelector("[data-undo-for], .wall-ask")) event.preventDefault();
+  });
   document.addEventListener("pointerdown", function (event) {
     var li = event.target.closest && event.target.closest("[data-drag]");
     if (!li || event.button > 0) return;
@@ -743,7 +789,7 @@
     var words = event.target.closest && event.target.closest(".wall-words");
     var li = words && words.closest("[data-drag]");
     var page = li && li.closest("[data-moves]");
-    if (!page || !window.htmx) return;
+    if (!page || page.hasAttribute("data-home") || !window.htmx) return;  // F70f: home ticks
     event.preventDefault();
     event.stopPropagation();
     var url = page.getAttribute("data-moves").replace(/\/move$/, "");
