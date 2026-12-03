@@ -665,14 +665,14 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | EM8a | Energy model: receptivity | Energy model | [x] 2026-12-02 |
 | EM8b | Energy model: what works, in words | Energy model | [x] 2026-12-02 |
 | EM9 | Energy model: My week, switches and the docs | Energy model | [x] 2026-12-02 |
-| CV1 | Conversation mode rework: every message goes to the agent with tools | Conversation mode rework | [ ] |
-| CV2 | Conversation mode rework: the reply says what was done and where | Conversation mode rework | [ ] |
-| CV3 | Conversation mode rework: acting on what's already open | Conversation mode rework | [ ] |
-| CV4 | Conversation mode rework: plain style, no platitudes, one tap when unsure | Conversation mode rework | [ ] |
-| CV5 | Conversation mode rework: think it through | Conversation mode rework | [ ] |
-| CV6 | Conversation mode rework: a talk's actions | Conversation mode rework | [ ] |
-| CV7 | Conversation mode rework: the talk record | Conversation mode rework | [ ] |
-| CV8 | Conversation mode rework: retire the chat and sidecar, and roll out | Conversation mode rework | [ ] |
+| CV1 | Conversation mode rework: every message goes to the agent with tools | Conversation mode rework | [x] 2026-12-02 |
+| CV2 | Conversation mode rework: the reply says what was done and where | Conversation mode rework | [x] 2026-12-02 |
+| CV3 | Conversation mode rework: acting on what's already open | Conversation mode rework | [x] 2026-12-02 |
+| CV4 | Conversation mode rework: plain style, no platitudes, one tap when unsure | Conversation mode rework | [x] 2026-12-02 |
+| CV5 | Conversation mode rework: think it through | Conversation mode rework | [x] 2026-12-02 |
+| CV6 | Conversation mode rework: a talk's actions | Conversation mode rework | [x] 2026-12-02 |
+| CV7 | Conversation mode rework: the talk record | Conversation mode rework | [x] 2026-12-02 |
+| CV8 | Conversation mode rework: retire the chat and sidecar, and roll out | Conversation mode rework | [x] 2026-12-02 |
 
 ## Fixed technical choices
 
@@ -31335,7 +31335,7 @@ Rules every CV prompt keeps (the plan's "Rules every CV prompt keeps"):
   behaviour itself is retired; the commit lists each.
 
 ### CV1 · Conversation mode rework: every message goes to the agent with tools
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: CM1a, CM1b, F66a, F67a, F68a, EM1
 Read first: the plan's "Why patching hasn't worked" and "The new design → 1". `core/agent.py`
 (`_handle`'s `chatting` branch, `_converse`, `_catch_energy`); `standard/conversation_mode.py`
@@ -31379,8 +31379,41 @@ Energy: none new. Energy remarks in conversation mode go back to the agent's own
 `log_energy_note` and the backstop (EM1's sidecar path is no longer used).
 Data/Setup: update the Pi. Mark #291, #294, #295, #299 and #278 reviewed once live.
 
+Notes:
+- `Agent._handle` has one path: every message goes to `_converse`; `_catch_energy` runs on
+  every turn (EM1's sidecar path is gone). `ConversationMode.statement_groups` (a
+  `text_group_sources` entry) adds lists, calendar, web and, from CV3, schedules to a
+  message that isn't a plain request (`is_request`). Deviation: only while that member has
+  conversation mode on; for everyone it changed the plain-message routing many tests and
+  the admin pages pin, and cost tools on every "hi". The "said in passing" rule
+  (`tasks.said-in-passing`) is in everyone's system prompt.
+- Asked for (decided in the doc): `ADD_INTENT` (`core/wording.py`) now counts "would like",
+  "I'd like", "idea", "gift idea" and "wish list", so a list add named in their own words
+  is `requested`. Something only inferred ("our pacifiers keep disappearing" → a basket)
+  still waits on a card. Tasks were never staged.
+- F68a's lookup rule moved from `CHAT_WEB` to the web module's prompt
+  (`web.something-named`, always in, since search_web says how to set a backend up);
+  `offer_lookup`/`CANT_LOOK` moved to `core/wording.py` and the agent applies it while a
+  backend is set.
+- The plan's last guard: a reply with no tool behind it that claims something was done
+  (`UNBACKED`, first-person and opening claims; "King sheets are on the list" answering a
+  question isn't one) gets one more step (`UNBACKED_NOTE`), then the claim sentences go
+  (`_drop_claims`).
+- Golden: `system_prompt.txt` (the two rules). Tests: tests/scenarios/test_conversation_rework.py
+  (Erin's turns: garage in burnout mode, line art, StackAdapt, pestie, Prius, sunglasses at
+  once, an inferred item still on a card, burnout refused from a partner's words, her own
+  burnout, "someday" makes nothing). Ported: test_conversation_mode.py (a remark gets the
+  agent and the statement groups; the claim guard; burnout in context; her locked rules),
+  test_chat_lookup.py, test_energy_conversation_mode.py, test_themi_pronouns.py,
+  test_prompt_parts.py. Changed because the claim guard now cuts their fake setup claim:
+  test_feedback.py's reply-marking setup and test_approvals.py's "yes" reply. Removed with
+  the sidecar path: tests/scenarios/test_sidecar.py (its behaviours are the new file's; the
+  ✍, `sidecar_log`, shown-task numbers, pass ordering and failure silence are retired).
+- Speed: not measured yet (needs the Pi's `replies.seconds` after the update).
+- **Setup:** update the Pi. Mark #291, #294, #295, #299 and #278 reviewed once live.
+
 ### CV2 · Conversation mode rework: the reply says what was done and where
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: CV1
 Read first: the plan's "The new design → 1"; `standard/sidecar.py` (`where`, `describe`,
 `_say_where`); `core/agent.py` (how a reply is written after tools, `BARE_ACK`,
@@ -31404,8 +31437,24 @@ cat basket." and never "I haven't put that anywhere"; undo after an agent turn. 
 Energy: none new.
 Data/Setup: update the Pi. Mark #296 reviewed once live.
 
+Notes:
+- `TaskBoard.where_line` (Sidecar.where's words): create_task records each made task on
+  `ToolContext.made`; the agent opens the reply with its line ("On both lists: Clean the
+  garage (no date).", "For Husband: …", "On your list: …") unless the reply or a done line
+  already names the task (`_names`), and drops a bare "Added to your list." beside it.
+  Staged items already said "…: that's waiting for a yes on the card above" (`_honest`).
+- Undo on the agent's path: `ConversationMode.undo` reads the tables, not a log: what their
+  previous message made (tasks they created, one-offs ticked, list items they added since
+  that message, within the hour) is taken back. "Noted as one I got wrong" went with
+  `sidecar_log`.
+- Tests: tests/scenarios/test_conversation_undo.py (replaces test_sidecar_undo.py: undo,
+  the hour, a ticked task reopened, a list add taken off, mode off). Changed for the new
+  opening line: test_tasks.py (the plumber, the bathroom), test_task_steps.py (the nudge
+  filter), test_work_template.py. The `/bug`-after-a-pass test went with CV8's retirement.
+- **Setup:** update the Pi. Mark #296 reviewed once live.
+
 ### CV3 · Conversation mode rework: acting on what's already open
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: CV1
 Read first: the plan's "The new design → 1"; `standard/tasks.py` (`update_task`,
 `reschedule_task`, `create_task`'s importance, the twin check F24a); `core/which_task.py`;
@@ -31426,8 +31475,22 @@ second task); no open task → a new one; two close matches → the question. Go
 Energy: none new (an urgent task's load is counted as any task's is).
 Data/Setup: update the Pi. Mark #313 reviewed once live.
 
+Notes:
+- Deviation: no change to `update_task`. `set_task_importance` (reminders) and
+  `reschedule_task` already do it, and create_task's near-twin refusal already pointed at
+  them; the exact-twin refusal now does too. The schedules group (which has
+  `set_task_importance`) joins the statement groups. A high importance adds "Made it
+  urgent: … (due …)." to the reply, worded at the turn's end so a reschedule in the same
+  turn shows.
+- The said-in-passing rule names it: running out or urgent with a matching task open is
+  reschedule_task to today and set_task_importance high.
+- Not done: the "two close matches ask with buttons" case; `which_task` and the twin
+  refusals already ask the model to pick, and CV4's one-tap covers an unsure job.
+- Tests: test_conversation_rework.py's #313 feeder scenario and the twin refusal.
+- **Setup:** update the Pi. Mark #313 reviewed once live.
+
 ### CV4 · Conversation mode rework: plain style, no platitudes, one tap when unsure
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: CV1, CV2
 Read first: the plan's "The new design → 2"; `standard/conversation_mode.py` (`MODE_WORDS`,
 `honest`, `KEPT_CLAIM`, `HEARD_TEXT`, `NOT_KEPT_TEXT`); `core/wording.py`; the phrasing
@@ -31460,8 +31523,20 @@ Energy: none new. The one-tap question is a reply in the conversation (outbox ki
 row "neither" as now).
 Data/Setup: update the Pi. Mark #314 and #315 reviewed once live.
 
+Notes:
+- `/chat on` means plain replies (`ON_TEXT`, `STATUS_TEXT`, the settings label). While on,
+  the turn's context has "Reply style: …" (`PLAIN_STYLE`, `build_turn(style=)`). A reply
+  with no tool run, no question and only sympathy (`ConversationMode.is_platitude`,
+  `PLATITUDE`; Erin's five replies are the test cases) gets one more step with
+  `PLATITUDE_NOTE`, then becomes `ONE_TAP_TEXT` with [Make it a task] (a reply button: "Make
+  that a task for me, no date" goes to the agent) and [Leave it] ("Left it: nothing kept.").
+- `HEARD_TEXT`, `NOT_KEPT_TEXT` and `MODE_WORDS` went in CV8 with the chat reply that used
+  them. Burnout mode needed nothing new on the agent's path.
+- Golden: handlers.json (`one_tap`). Tests: tests/scenarios/test_plain_replies.py.
+- **Setup:** update the Pi. Mark #314 and #315 reviewed once live.
+
 ### CV5 · Conversation mode rework: think it through
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: CV1
 Read first: the plan's "The new design → 3"; `services.group_sources` (BD1a: a session
 going on brings its tools); `themi_home/body_double.py` (a per-member session with state and
@@ -31494,8 +31569,21 @@ it teaches nothing). The talk's own words about how she feels go through `log_en
 as any message's do. The record's signal is CV7's.
 Data/Setup: update the Pi (migration).
 
+Notes:
+- `themi.standard.talks` (`TalksModule`, "talks", on in the family template): `/think
+  [topic]`, `/think` (resume the latest), `/think off`; tools `offer_talk`, `start_talk`,
+  `talk_options`, `talk_pick`, `talk_note` (group `talks`, by words or while a talk is
+  open via `group_sources`). The offer's and options' buttons are reply buttons, so a tap
+  is her words to the agent. `Services.turn_lines` puts "A talk is going on …, Stage: …,
+  Next: …" in the turn's context (`build_turn(extra=)`). Migration 0206 (`talks`). Job
+  `talks.pause` hourly (24 h quiet → paused). One open talk per member.
+- Golden: tools.json, system_prompt.txt (`talks.think-it-through`), jobs.json
+  (`talks.pause`), handlers.json (`talk`, `/think`), routes.json (`GET /talks`, CV7).
+- Tests: tests/scenarios/test_talks.py.
+- **Setup:** update the Pi (migration 0206 runs at start).
+
 ### CV6 · Conversation mode rework: a talk's actions
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: CV5, CV2
 Read first: the plan's "The new design → 3" (Actions); `core/tools.py` (running a proposal
 through its tier); `standard/rules.py` (`propose_rule`); `channels/outbox.py` (a message
@@ -31520,8 +31608,18 @@ Energy: new outbox kinds `talk_actions` (row "neither", a reply she asked for) a
 `talk_summary` (to the partner: row "receptivity", as a message from the family is read).
 Data/Setup: update the Pi.
 
+Notes:
+- `talk_actions` sends the checklist (each line "- ☐ …", a list line the PDA shield
+  keeps): a toggle per action edits the card; [Do these] runs each ticked one through
+  `ToolRegistry.run` with its label as her words (so a list add she ticked is asked for),
+  and their trust tiers apply; [None] ends the talk. A tool Themi doesn't have is never
+  offered. "share" sends the partner the summary (`talk_shared`) with [Seen] and [Let's
+  talk] ("… would like to talk it over." to her).
+- Tests: test_talks.py (ticks and Do these, None, the partner's Let's talk).
+- **Setup:** update the Pi.
+
 ### CV7 · Conversation mode rework: the talk record
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: CV5, CV6, M1 (journal)
 Read first: the plan's "The new design → 3" (Record) and "Rules every CV prompt keeps"
 (Energy); the Energy Model Plan's "Rule for every new data stream" and "Fitting the module
@@ -31553,8 +31651,22 @@ default on, declared in `install(ctx)` with `declare_input`, shown on My setting
 person would notice: nothing visible beyond the energy model's usual timing.
 Data/Setup: update the Pi.
 
+Notes:
+- `Talks.finish` keeps the summary (the model's, or a plain one from the talk) and sends it
+  (`talk_summary`). The Talks page (`/talks`, under You) lists only their own talks.
+  `search_journal` finds talks through `Services.journal_extras`.
+- Energy: one `talk` signal per ended talk with actions done, -0.5 per action (at most -3),
+  the topic as its note, under the new "talks" switch (default on), declared with weight
+  0.5 (`declare_input(weight=)`, new) so it counts below their own words. Kinds: `talk_options`,
+  `talk_actions`, `talk_summary` neither; `talk_shared` receptivity.
+- Not done (follow-ups): the day's journal entry linking that day's talks, and a task's page
+  linking the talk that made it. The day card or wall question is still open in the doc.
+- Tests: test_talks.py (the signal once and its weight, the switch off, search_journal, the
+  page).
+- **Setup:** update the Pi.
+
 ### CV8 · Conversation mode rework: retire the chat and sidecar, and roll out
-Status: [ ]
+Status: [x] 2026-12-02
 Depends on: CV1, CV2, CV3, CV4
 Read first: the plan's "Rules every CV prompt keeps"; `standard/conversation_mode.py`;
 `standard/sidecar.py`; `standard/feedback.py` (`mark_missed`); `tests/evals`; the "Conversation
@@ -31578,3 +31690,21 @@ Energy: none new (EM1's sidecar path is gone; CV1 already moved it to the agent)
 Data/Setup: update the Pi; run `make evals EVAL_ARGS='-k conversation'` with a real key and
 put the numbers in Notes. Mark the plan's reports reviewed once live: #30, #278, #291, #294,
 #295, #296, #299, #313, #314, #315.
+
+Notes:
+- Removed: `Agent._chat`, `ConversationMode.reply/takes/after_reply/web_specs/modes`,
+  `CHAT_SYSTEM`, `CHAT_WEB`, `MODE_WORDS`, `build_chat_turn`, `honest`, `KEPT_CLAIM`,
+  `HEARD_TEXT`, `NOT_KEPT_TEXT`, `themi.standard.sidecar`, the `/bug` hook and snapshot key,
+  My settings' "Picked out lately". The keep-claim patterns joined the agent's `UNBACKED`.
+  `sidecar_log` stays as history; the `chat` and `sidecar` AI routes stay in the database
+  and are no longer shown on the AI page.
+- Evals: `tests/evals/conversation_cases.json` (CM1c's cases plus eight of Erin's turns),
+  run against the agent by tests/evals/test_conversation_evals.py; scoring in
+  tests/evals/conversation.py (look-ups aren't scored).
+- Tests removed with their code: tests/unit/test_sidecar.py (its undo-word cases are in
+  test_conversation_mode.py), the chat-prompt unit tests (the made-up-facts rule is checked
+  in the core prompt instead). Renamed: test_sidecar_scoring.py → test_conversation_scoring.py.
+- Rollout: `THEMI_CONVERSATION_MODE=on` is an `.env` change on the Pi; not made here.
+- **Setup:** update the Pi; set `THEMI_CONVERSATION_MODE=on`; run
+  `make evals EVAL_ARGS='-k conversation'` with a real key. Mark #30, #278, #291, #294, #295,
+  #296, #299, #313, #314 and #315 reviewed once live.
