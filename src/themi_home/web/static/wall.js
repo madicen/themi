@@ -540,10 +540,12 @@
   function fit() { if (window.themiWallFit) window.themiWallFit.fitWall(document); }
   var refit = null;
   window.addEventListener("load", function () { fit(); });  // fonts and icons in
-  window.addEventListener("resize", function () {
+  function later() {
     if (refit) clearTimeout(refit);
     refit = setTimeout(fit, 150);
-  });
+  }
+  window.addEventListener("resize", later);
+  window.addEventListener("wall-shape", later);  // WL10: the frame turned (wall-shape.js)
   // F70e: a refresh of the columns keeps where each was scrolled to
   var scrolled = null;
   // F71a: so does a re-render of the same whole page over the wall (a tick, a move)

@@ -2,6 +2,13 @@
    whatever it's shown on. 1rem is 16px at 1080 wide. Read from across the room: text at
    least 20px, touch targets at least 64px. */
 html.wall-root { font-size: calc(100vw / 67.5); }
+/* WL10: the screen's shape (wall-shape.js). Landscape is drawn for 1920 x 1080: 1rem is 1/67.5
+   of the height, so it reads as the portrait frame does, and never more than 1/120 of the
+   width. A frame held to portrait on a wide screen fits its height the same way. The phone
+   shapes use plain phone sizes (WL12 lays them out). */
+html.wall-root[data-shape="landscape"] { font-size: min(calc(100vh / 67.5), calc(100vw / 120)); }
+html.wall-root[data-layout="portrait"] { font-size: min(calc(100vw / 67.5), calc(100vh / 120)); }
+html.wall-root[data-shape="phone"], html.wall-root[data-shape="phone-wide"] { font-size: 16px; }
 :root {
   --bg: #e8ece6; --card: #ffffff; --fg: #23262b; --muted: #545961; --soft: #f3f5f1;
   --line: #d6dad3; --stale: #8a2e08; --stale-bg: #fbede6;

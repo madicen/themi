@@ -673,7 +673,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | CV6 | Conversation mode rework: a talk's actions | Conversation mode rework | [x] 2026-12-02 |
 | CV7 | Conversation mode rework: the talk record | Conversation mode rework | [x] 2026-12-02 |
 | CV8 | Conversation mode rework: retire the chat and sidecar, and roll out | Conversation mode rework | [x] 2026-12-02 |
-| WL10 | Wall: the screen's shape, sizes and the frame's setting | Wall | [ ] |
+| WL10 | Wall: the screen's shape, sizes and the frame's setting | Wall | [x] 2026-12-03 |
 | WL11 | Wall: the landscape layout | Wall | [ ] |
 | WL12 | Wall: the phone's tabs, upright and sideways | Wall | [ ] |
 
@@ -29218,7 +29218,7 @@ Notes:
   Not yet on the frame itself.
 
 ### WL10 · Wall: the screen's shape, sizes and the frame's setting
-Status: [ ]
+Status: [x] 2026-12-03
 Depends on: WL9d, F69c
 Read first: the plan's "Landscape and phone (WL10 to WL12)"; the
 [Wall: landscape and phone mocks](https://claude.ai/artifact/QYgHbSgyPeE4BfoBM2fJvn) canvas;
@@ -29251,6 +29251,19 @@ before the stylesheet's first use. Browser (headless Chrome, as `test_wall_flow_
 at 1080 x 1920 the shape is portrait and 1rem is 16 px; at 1920 x 1080 landscape and 16 px;
 at 390 x 844 phone and at 844 x 390 phone-wide; resizing the window from 1080 x 1920 to 1920 x 1080 flips the
 shape with no reload; *Always portrait* holds portrait at 1920 x 1080.
+
+Notes:
+- `home/wall-shape.js`, a plain (not deferred) script in the head before the stylesheets: the
+  site's CSP allows no inline script. It sets `data-shape`, listens on three `matchMedia`
+  queries and `resize`, and sends `wall-shape` on window, which `wall.js` refits on.
+- Sizes: portrait unchanged (`100vw / 67.5`); landscape `min(100vh / 67.5, 100vw / 120)`, so a
+  wider-than-16:9 screen still fits; a frame held to portrait on a wide screen takes
+  `min(100vw / 67.5, 100vh / 120)` (9 px at 1920 x 1080); phone and phone-wide 16 px.
+- `wall_devices.layout` (`0011_wall_layout.sql`), `WallDevices.set_layout`, `LAYOUTS`; Wall
+  frames has a Layout select per frame, posting to `/wall/frames/{id}/layout` (admins).
+- Changed test: `test_wall_night.py`'s manifest check now expects `"orientation": "any"`.
+- New: `tests/integration/test_wall_shape.py` (6), `test_wall_shape_browser.py` (2). The
+  existing browser tests draw the page without the shape script, so they're portrait as before.
 
 ### WL11 · Wall: the landscape layout
 Status: [ ]

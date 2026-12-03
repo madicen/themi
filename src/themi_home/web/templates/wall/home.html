@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="wall-root{% if screen.look == 'dark' %} dark{% endif %}" data-look="{{ screen.look }}">
+<html lang="en" class="wall-root{% if screen.look == 'dark' %} dark{% endif %}" data-look="{{ screen.look }}"{% if layout %} data-layout="{{ layout }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,6 +14,8 @@
   <link rel="manifest" href="/wall/manifest.webmanifest">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" href="{{ asset('home/icons/apple-touch-icon.png') }}">
+  {#- WL10: the screen's shape before the first paint (not deferred: it's tiny) -#}
+  <script src="{{ asset('home/wall-shape.js') }}"></script>
   <link rel="stylesheet" href="{{ asset('scene.css') }}">
   <link rel="stylesheet" href="{{ asset('home/wall.css') }}">
   <script src="{{ asset('htmx.min.js') }}" defer></script>
