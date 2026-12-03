@@ -675,7 +675,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | CV8 | Conversation mode rework: retire the chat and sidecar, and roll out | Conversation mode rework | [x] 2026-12-02 |
 | WL10 | Wall: the screen's shape, sizes and the frame's setting | Wall | [ ] |
 | WL11 | Wall: the landscape layout | Wall | [ ] |
-| WL12 | Wall: the phone's tabs | Wall | [ ] |
+| WL12 | Wall: the phone's tabs, upright and sideways | Wall | [ ] |
 
 ## Fixed technical choices
 
@@ -29210,30 +29210,30 @@ Read first: the plan's "Landscape and phone (WL10 to WL12)"; the
 refit, the look's "follow the frame"), `wall-fit.js`; `wall/home.html`; `wall/frames.html` and
 `WallDevices` (F52a's `display`, kept per frame the same way); the manifest route in `wall.py`.
 Michael asked on 2026-12-03 for the wall to turn with the frame and to work on a phone.
-- The page knows its shape: `portrait`, `landscape` or `phone`, as `data-shape` on `<html>`.
-  A small script in the page's `<head>`, before the first paint, sets it: `phone` when the
-  screen's shorter side is under 600 CSS px, else `landscape` when wider than tall, else
-  `portrait`. It listens on `matchMedia` (orientation and the 600 px width/height queries), so
+- The page knows its shape: `portrait`, `landscape`, `phone` or `phone-wide`, as
+  `data-shape` on `<html>`. A small script in the page's `<head>`, before the first paint,
+  sets it: when the screen's shorter side is under 600 CSS px, `phone-wide` if wider than
+  tall, else `phone`; otherwise `landscape` when wider than tall, else `portrait`. It listens on `matchMedia` (orientation and the 600 px width/height queries), so
   turning the frame or the phone changes it at once, without a reload, and then refits
   (`themiWallFit.fitWall`, F69c's flow). No user-agent sniffing.
 - Sizes per shape, in `wall.css` keyed on `data-shape`: portrait keeps
   `font-size: calc(100vw / 67.5)`; landscape uses `calc(100vh / 67.5)` (`dvh` where it's
-  used now), so 1920 x 1080 reads as the portrait frame does; phone uses a plain 16 px with
-  44 px touch targets. Nothing else about portrait changes.
+  used now), so 1920 x 1080 reads as the portrait frame does; `phone` and `phone-wide` use a
+  plain 16 px with 44 px touch targets. Nothing else about portrait changes.
 - Each frame's **Layout** on Wall frames, under its display: *Follow the screen* (default),
   *Always portrait*, *Always landscape*. A migration adds `wall_devices.layout` (null = follow).
   The page renders the frame's choice as `data-layout`; the script uses it in place of the
   screen's shape when set. A member's own session always follows the screen.
 - The manifest's `"orientation"` becomes `"any"` (it locks portrait now), so the installed
   app turns with the frame.
-- In this prompt landscape and phone only get their sizes: the portrait arrangement drawn at
-  that size, on one screen, nothing cut off. WL11 and WL12 lay them out.
+- In this prompt landscape and the phone shapes only get their sizes: the portrait
+  arrangement drawn at that size, on one screen, nothing cut off. WL11 and WL12 lay them out.
 Energy: none (no new data stream, no outbox kind).
 Tests: the Layout setting saves per frame, admins only, and renders as `data-layout`; a
 member's session never gets one; the manifest says `"any"`; the head script is in the page
 before the stylesheet's first use. Browser (headless Chrome, as `test_wall_flow_browser.py`):
 at 1080 x 1920 the shape is portrait and 1rem is 16 px; at 1920 x 1080 landscape and 16 px;
-at 390 x 844 and 844 x 390 phone; resizing the window from 1080 x 1920 to 1920 x 1080 flips the
+at 390 x 844 phone and at 844 x 390 phone-wide; resizing the window from 1080 x 1920 to 1920 x 1080 flips the
 shape with no reload; *Always portrait* holds portrait at 1920 x 1080.
 
 ### WL11 · Wall: the landscape layout
@@ -29271,11 +29271,13 @@ and no wider than 67.5rem; turning to 1080 x 1920 gives back the portrait page e
 (the existing portrait browser tests unchanged). Look at it rendered dark and light, and note
 it in Notes.
 
-### WL12 · Wall: the phone's tabs
+### WL12 · Wall: the phone's tabs, upright and sideways
 Status: [ ]
 Depends on: WL10, WL9d
-Read first: the plan's "Landscape and phone" (Phone, at 390 x 844); the canvas's "Phone:
-Today tab", "Phone: Lists tab" and "Phone: People tab" artboards (`Phone.dc.html`, play them);
+Read first: the plan's "Landscape and phone" (Phone, at 390 x 844; Phone sideways, at
+844 x 390); the canvas's "Phone: Today tab", "Phone: Lists tab" and "Phone: People tab"
+artboards (`Phone.dc.html`, play them) and "Phone sideways: Today", "Lists" and "People"
+(`PhoneWide.dc.html`); Michael liked the sideways one on 2026-12-03;
 WL9d's Person and Together pages (`_view_person.html`, `_view_together.html`,
 `_sheet.html`'s `page()`); `_smalls.html` and the List view; `_week.html`; WL3's timeline
 events (`TodayLine`, `WallEvent`).
@@ -29294,6 +29296,14 @@ events (`TodayLine`, `WallEvent`).
 - **People:** a Michael · Together · Erin switcher (the column order, F53's colours), then
   that one's whole page as WL9d draws it (the same template parts, without its "← The wall"
   and "The whole family, at a glance" links). Ticks, "Who did it?" and folding as there.
+- **Sideways** (`data-shape="phone-wide"`), the same tabs and parts, rearranged with CSS for
+  the short height: the tab bar becomes a rail about 76 px wide down the left edge (icon over
+  word, stacked); one slim top line holds the time, short date, Talk to Themi and Body
+  double as small pills, and the weather. Today: Themi's note and today's list on the left,
+  the week ahead and Tomorrow on the right. Lists: the cards in two columns. People: the name
+  with the switcher beside it on one line, then the person's sections flowing in two columns
+  (CSS columns, a section never split). Rows 44 px. Turning the phone keeps the tab, the
+  person and the scroll position's part.
 - The tab and the person are in the address, `?tab=today|lists|people&who=<member id or
   together>`, kept with `history.replaceState`, so a refresh or the installed app reopens
   where it was. The server renders the asked tab whole (it works without the script).
@@ -29307,7 +29317,10 @@ and time words at a frozen time, a private event as "Busy", the now line between
 events; Lists ticks in place; People shows the picked person's page and Together's done list;
 nothing private, no email, no scores on any tab; a hidden tab's parts don't poll. Browser at
 390 x 844: the tab bar stays at the foot while the page scrolls; tapping Lists and People
-switches without a reload and the address follows; turning to 844 x 390 stays phone.
+switches without a reload and the address follows. At 844 x 390: the rail is on the left
+and the top line holds the buttons; Today's two columns sit side by side; People's sections
+flow into two columns with none split; turning between 390 x 844 and 844 x 390 keeps the tab
+and the person.
 Scenario: `test_wall_evening.py` on a phone: Erin opens People, picks herself, ticks "Take
 meds", and the frame's column shows it done.
 
