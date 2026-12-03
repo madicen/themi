@@ -30,6 +30,7 @@
 <section class="wall-alert alert-{{ a.kind }} alert-{{ a.state }}{% if not loop.first %} alert-second{% endif %}" aria-label="{{ a.label }}" data-alert="{{ a.key }}" data-state="{{ a.state }}"{% if a.chirp %} data-chirp{% endif %}{% if a.sound %} data-sound="{{ a.sound }}" data-sound-key="{{ a.sound_key or a.state }}" data-sound-url="{{ asset('home/audio/trills/' ~ a.sound ~ '.m4a') }}"{% endif %}>
   <div class="alert-head">
     {% if a.kind == "leave" %}<span class="alert-cham" aria-hidden="true">{{ inline_svg("home/chameleon/chameleon.svg") }}</span>
+    {%- elif a.icon == "oven" %}<svg class="alert-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 8h18"/><rect x="6.5" y="11" width="11" height="7" rx="1"/><path d="M7 5.5h.01M10 5.5h.01M17 5.5h-3"/></svg>
     {%- elif a.icon == "clock" %}<svg class="alert-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg>
     {%- else %}<svg class="alert-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M2 10h2M20 10h2M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/></svg>{% endif %}
     <span class="alert-words">

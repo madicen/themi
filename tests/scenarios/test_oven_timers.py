@@ -4,11 +4,16 @@ the end is said once, by Themi's own timer. Pancakes, step 5 ("2 to 3 minutes", 
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from datetime import timedelta
 
 import httpx
+import pytest
 
-from tests.fakes.smarthq import FakeSmartHQ
+from tests.fakes.smarthq import CODE, EMAIL, PASSWORD, FakeSmartHQ
+from tests.fakes.telegram_api import FakeTelegram
+from tests.fixtures.family import SeededFamily
+from tests.integration.test_wall_screen import with_wall
 from tests.fixtures.cookbook import load
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
@@ -16,8 +21,13 @@ from tests.scenarios.test_cook_screen import PANCAKE_LINKS, PANCAKES
 from tests.scenarios.test_oven_cook_screen import Screen
 from tests.unit.test_cook_screen import lines
 from themi import clock
+from themi.core import keys
+from themi.localtime import to_utc_iso
 from themi_home.connectors.smarthq import UPPER
 from themi_home.connectors.smarthq import events as ov
+from themi_home.cooking_screen import FIRED_SHOWN
+from themi_home.wall_alerts import WallAlert, answer_alert
+from themi_home.wall_view import WallView
 
 
 async def at_step_5(scenario: Scenario, site: httpx.AsyncClient) -> Screen:
@@ -204,3 +214,103 @@ async def test_without_the_oven_theres_no_oven_button(
     page = (await site.get("/session/cook/view")).text
     assert 'class="cook-timer-row"' in page  # the timer is there
     assert 'value="oven_timer"' not in page and "Oven timer too" not in page
+
+
+# ----- F73b (idea #316): a timer set on the range itself shows on the wall -----------------
+
+
+def by_hand(kitchen: FakeSmartHQ, minutes: int) -> None:
+    kitchen.receive(ov.code(UPPER, ov.KITCHEN_TIMER), ov.timer_value(minutes))
+    kitchen.writes.clear()  # the range's own buttons, not a write from Themi
+
+
+def kitchen_rows(scenario: Scenario) -> list[dict[str, object]]:
+    return list(scenario.app.db.query("SELECT * FROM oven_kitchen_timers ORDER BY id"))
+
+
+def oven_cards(scenario: Scenario) -> list[WallAlert]:
+    return [a for a in WallView(scenario.app.services).alerts() if a.key.startswith("oven-timer:")]
+
+
+def on_the_wall(scenario: Scenario) -> list[dict[str, object]]:
+    return scenario.app.services.get(keys.oven).wall_timers(clock.now(), FIRED_SHOWN)
+
+
+@pytest.fixture
+async def walled(
+    family: SeededFamily, fake_telegram: FakeTelegram, fake_smarthq: FakeSmartHQ
+) -> AsyncIterator[Scenario]:
+    """The wall, and the range linked and read once."""
+    s = with_wall(family, fake_telegram, smarthq=fake_smarthq)
+    await s.start()
+    try:
+        watcher = s.app.services.get(keys.smarthq)
+        await watcher.sign_in(s.member("Erin"), EMAIL, PASSWORD, "US")
+        await watcher.submit_code(s.member("Erin"), EMAIL, CODE)
+        await s.run_periodic("devices.oven")
+        yield s
+    finally:
+        await s.stop()
+
+
+async def test_idea_316_the_rows_follow_the_ovens_timer(
+    scenario: Scenario, kitchen: FakeSmartHQ
+) -> None:
+    by_hand(kitchen, 25)
+    await poll(scenario)
+    (row,) = kitchen_rows(scenario)
+    started = clock.now()
+    assert row["minutes"] == 25 and row["ended_at"] is None
+    assert row["ends_at"] == to_utc_iso(started + timedelta(minutes=25))
+    for _ in range(3):  # the minute-by-minute pushes (24, 23, 22) don't move its end
+        await scenario.advance(minutes=1)
+        await poll(scenario)
+    assert kitchen_rows(scenario) == [row]
+    by_hand(kitchen, 40)  # given more time on the range
+    await poll(scenario)
+    was, now = kitchen_rows(scenario)
+    assert was["ended_at"] and not was["fired_at"]
+    assert now["ends_at"] == to_utc_iso(clock.now() + timedelta(minutes=40))
+    by_hand(kitchen, 0)  # cleared early: done, never up
+    await poll(scenario)
+    assert not kitchen_rows(scenario)[-1]["fired_at"] and kitchen_rows(scenario)[-1]["ended_at"]
+    assert on_the_wall(scenario) == []
+
+
+async def test_idea_316_a_timer_set_on_the_range_counts_down_on_the_wall(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    scenario, kitchen = walled, fake_smarthq
+    by_hand(kitchen, 25)
+    await poll(scenario)
+    (card,) = oven_cards(scenario)
+    assert (card.state, card.title, card.numerals, card.icon) == ("running", "Oven timer", "25:00", "oven")
+    await scenario.advance(minutes=25)
+    await poll(scenario)
+    (up,) = oven_cards(scenario)
+    assert (up.state, up.label) == ("up", "Oven timer") and "25 minutes" in up.sub
+    answer_alert(scenario.app.services, up.key, "got_it")
+    assert oven_cards(scenario) == []
+    assert kitchen.writes == []  # nothing sent to the oven: it beeps itself
+    assert not [t for t in scenario.inbox("Erin") if "oven timer" in t.lower()]
+
+
+async def test_idea_316_kitchen_alerts_off_shows_no_oven_card(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    scenario, kitchen = walled, fake_smarthq
+    scenario.app.services.store.set_household_value("wall", "kitchen_alerts", False)
+    by_hand(kitchen, 10)
+    await poll(scenario)
+    assert oven_cards(scenario) == []
+
+
+async def test_idea_316_a_timer_themi_set_isnt_shown_twice(
+    scenario: Scenario, site: httpx.AsyncClient, kitchen: FakeSmartHQ
+) -> None:
+    screen = await at_step_5(scenario, site)
+    offer = (await screen.state())["offers"][0]
+    await screen.act("oven_timer", minutes=offer["minutes"], step=offer["step"])
+    await poll(scenario)
+    assert len(kitchen_rows(scenario)) == 1  # the oven shows it
+    assert on_the_wall(scenario) == []  # the cook timer's card stands (WA3)

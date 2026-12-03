@@ -65,6 +65,8 @@ BUTTON = "oven"
 STALE = timedelta(minutes=10)  # a heat card older than this is refused, and refreshed
 LEFT_ON_AFTER = timedelta(minutes=30)  # after a cook session ended
 PROBE_NEAR_F = 5
+KITCHEN_TIMER_SLACK = timedelta(minutes=1)  # F73b: back to 0 this near its end: it ran out
+THEMIS_WITHIN = timedelta(minutes=2)  # F73b: an oven timer Themi set started this near it
 STARTED_WITHIN = timedelta(minutes=5)  # a heat-up begun this soon after Themi's write is its
 
 
@@ -281,6 +283,8 @@ class OvenControl:
                 "UPDATE oven_heatups SET ended_at = ? WHERE oven_id = ? AND ended_at IS NULL",
                 (to_utc_iso(clock.now()), oven.id),
             )
+        if oven.cavity == ov.TIMER_OVEN and now.timer_minutes is not None:
+            self._kitchen_timer(oven, now.timer_minutes)  # F73b: before anything's told
         if before is None:
             return  # the starting point: nothing to tell
         heatup = self.open_heatup(oven)
@@ -337,6 +341,58 @@ class OvenControl:
             kind="oven",
             dedupe_key=f"oven-timer-{row['id']}",
         )
+
+    # ----- F73b (idea #316): the oven's own timer, for the wall -------------------------
+
+    def _kitchen_timer(self, oven: Oven, minutes: int) -> None:
+        """Follow the kitchen timer as the oven shows it. A new one (or one given a new time
+        on the range, more than a minute off what's left) opens a row ending `minutes` from
+        now; the readings are whole minutes rounded up, so the end is never early, and the
+        minute-by-minute pushes don't move it. Back to 0 within a minute of its end, it ran
+        out (fired); earlier, it was cleared."""
+        at = clock.now()
+        row = self.db.one(
+            "SELECT * FROM oven_kitchen_timers WHERE oven_id = ? AND ended_at IS NULL "
+            "ORDER BY id DESC LIMIT 1",
+            (oven.id,),
+        )
+        if row is not None:
+            ends = datetime.fromisoformat(row["ends_at"])
+            left = math.ceil(max(0.0, (ends - at).total_seconds()) / 60)
+            if minutes and abs(minutes - left) <= 1:
+                return  # the same timer running down
+            fired = not minutes and at >= ends - KITCHEN_TIMER_SLACK
+            self.db.execute(
+                "UPDATE oven_kitchen_timers SET ended_at = ?, fired_at = ? WHERE id = ?",
+                (to_utc_iso(at), to_utc_iso(min(at, ends)) if fired else None, row["id"]),
+            )
+        if minutes > 0:
+            self.db.execute(
+                "INSERT INTO oven_kitchen_timers (oven_id, minutes, started_at, ends_at) "
+                "VALUES (?, ?, ?, ?)",
+                (oven.id, minutes, to_utc_iso(at), to_utc_iso(at + timedelta(minutes=minutes))),
+            )
+
+    def wall_timers(self, now: datetime, fired_shown: timedelta) -> list[dict[str, Any]]:
+        """F73b: the oven's own timers the wall shows, in the shape `kitchen_alerts` reads:
+        running, or run out within `fired_shown`. One Themi set (an `oven_timers` row from
+        within `THEMIS_WITHIN` of its start) isn't here: its cook timer's card stands."""
+        rows = self.db.query(
+            "SELECT k.* FROM oven_kitchen_timers k WHERE (k.ended_at IS NULL OR "
+            "(k.fired_at IS NOT NULL AND k.fired_at > ?)) AND NOT EXISTS (SELECT 1 FROM "
+            "oven_timers t WHERE t.oven_id = k.oven_id AND t.minutes > 0 AND "
+            "ABS(julianday(t.set_at) - julianday(k.started_at)) * 86400 <= ?) "
+            "ORDER BY k.ends_at, k.id",
+            (to_utc_iso(now - fired_shown), THEMIS_WITHIN.total_seconds()),
+        )
+        return [
+            {
+                "id": r["id"], "source": "oven", "member_id": None, "session_id": None,
+                "step": None, "recipe": "", "label": "Oven timer", "minutes": r["minutes"],
+                "ends_at": r["ends_at"], "fired_at": r["fired_at"],
+            }
+            for r in rows
+        ]  # fmt: skip
 
     async def follow_timers(self) -> bool:
         """F45f (bug #215): a cook-screen timer cancelled or given more time reaches the
