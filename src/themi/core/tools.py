@@ -75,6 +75,9 @@ class ToolContext:
     # F41c (bug #199): words that mark a line of the model's reply as one of `done` again
     # (an event's title, a leave time): such lines are dropped, since `done` says it.
     done_keys: list[str] = field(default_factory=list)
+    # CV2: each task made this turn, with where it went in Themi's words ("On both lists:
+    # Clean the garage (no date)."): the reply opens with the line unless it names it.
+    made: list[tuple[str, str | Callable[[], str]]] = field(default_factory=list)
     # What a tool said to them itself (a list add's confirmation, why it couldn't): when
     # every call this turn left one, they're the reply, and the model's words aren't sent
     # (bug #118: "Added to the list. Enjoy the sun." after an item about a sunny day).

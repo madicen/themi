@@ -234,10 +234,12 @@ async def search_journal(ctx: ToolContext, args: dict[str, Any]) -> str:
     journal = ctx.services.maybe(keys.journal)
     if journal is None:
         raise ToolFailed("The journal isn't set up.")
-    found = journal.search(ctx.member, str(args["query"]))
+    found = [e.words() for e in journal.search(ctx.member, str(args["query"]))]
+    for extra in ctx.services.journal_extras:  # CV7: their talks too
+        found += extra(ctx.member, str(args["query"]))
     if not found:
         return "Nothing in their journal about that. Say so; don't guess."
-    return "From their journal (their own record):\n" + "\n".join(f"- {e.words()}" for e in found)
+    return "From their journal (their own record):\n" + "\n".join(f"- {e}" for e in found)
 
 
 class JournalModule(Module):

@@ -60,6 +60,7 @@
   "safeway.expire": 300,
   "server.results": 60,
   "takeout.rescue": 900,
+  "talks.pause": 3600,
   "tasks.closing": 900,
   "tasks.day_end": 900,
   "tasks.overdue": 3600,

@@ -53,6 +53,7 @@
   "GET /spending/business.csv",
   "GET /spending/sheets/{sheet_id:int}",
   "GET /takeout",
+  "GET /talks",
   "GET /tasks",
   "GET /tiers",
   "GET /week",

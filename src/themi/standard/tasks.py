@@ -1840,6 +1840,18 @@ class TaskBoard:
         await self._changed(task, "rescheduled", False)
         return task
 
+    def where_line(self, task: Task, member_id: int) -> str:
+        """CV2 (Sidecar.where's words): one made task, with whose list it's on and when.
+        "On both lists: Clean the garage (no date).", "For Husband: … (due Thu 22 Oct)."."""
+        if task.shared or task.either:
+            place = "On both lists"
+        elif task.assignee is not None and task.assignee != member_id:
+            place = f"For {self.services.store.get_member(task.assignee).name}"
+        else:
+            place = "On your list"
+        when = f"due {self.when_words(task)}" if task.due_on else "no date"
+        return f"{place}: {task.title} ({when})."
+
     def when_words(self, task: Task) -> str:
         """ "Thu 29 Oct, 2 pm", "Fri 30 Oct, 12-1 pm", or "Thu 29 Oct"."""
         assert task.due_on is not None
@@ -2223,8 +2235,10 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
             f"Not created: task {same.id} ({same.title}) is already open. Change that one "
             "instead, now, to everything they asked for (don't ask them first): its day or "
             "time with reschedule_task (a repeating chore's time goes for every round), who "
-            "does it with update_task's assign_to, its schedule with set_task_schedule. If "
-            "this is a different job, give it a title that says how."
+            "does it with update_task's assign_to, its schedule with set_task_schedule; said "
+            "to be urgent or running out (CV3), reschedule_task to today and "
+            "set_task_importance high. If this is a different job, give it a title that says "
+            "how."
         )
     twins = {
         t.id: t
@@ -2263,6 +2277,8 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
     except ValueError as exc:
         return f"Not created: {exc}"
     ctx.tasks.append(task.id)
+    # CV2: the reply opens with where it went, unless the model's own words name it.
+    ctx.made.append((task.title, _board(ctx).where_line(task, ctx.member.id)))
     assignee = ctx.services.store.get_member(task.assignee) if task.assignee else ctx.member
     nudged, tell = f"{assignee.name} gets", ""
     if both:  # bug #97: this said "assigned to Michael", and so did the reply
@@ -2952,6 +2968,25 @@ PROMPT_RULES = (
   second dose until they've checked, or until their doctor or pharmacist says, and leave
   it open (never mark it done). General information about a medicine always ends with
   "check with your doctor or pharmacist".""",
+    ),
+    PromptFragment(  # CV1: the sidecar's rules, now the agent's (Erin's #291, #294, #278)
+        "tasks.said-in-passing",
+        "act",
+        25,
+        """\
+- A job someone says needs doing is a task, said as a request or not ("at some point we
+  need to clean the garage", "we'll need to do laundry soon ish", "Prius needs gas", "I
+  want someone to print some line art for me"): create_task, then say it's there. "We" or
+  "us" is both of them (assign_to "both"); "someone … for me" is for the others
+  ("someone else"), with what it's for in the title; a job they say another person
+  needs to do ("Michael will need to ask StackAdapt about it") is that person's, with the
+  details in its steps. A vague when ("at some point", "soon ish", "soon") is no due date.
+  When it matches an open task, that task is the one, not a new one: said to be running
+  out or urgent ("Juneau is basically out of food" with "Refill Juneau's feeder" open),
+  it's reschedule_task to today and set_task_importance high. Never a task for
+  venting about a feeling ("the garage is such a mess, ugh"), a wish about the world ("I
+  wish the dishes did themselves"), a hypothetical, a "someday" dream, or something
+  already done. Something they say they need or would like to buy goes on Things to Buy.""",
     ),
     PromptFragment(
         "tasks.say-who-has-a",

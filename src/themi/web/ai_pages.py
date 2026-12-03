@@ -27,8 +27,6 @@ TASK_LABELS = {
     AITask.STRUCTURED_MISC: "Other quick jobs (meal ideas, call scripts)",
     AITask.TRANSCRIPTION: "Voice notes",
     AITask.EMBEDDING: "Choosing which tools a message needs (an embedding model, not a chat one)",
-    AITask.CHAT: "Conversation mode: the chat reply",
-    AITask.SIDECAR: "Conversation mode: picking out tasks in the background",
     AITask.RECIPES: "Recipes: reading ingredients, prep and recipe pages",
     AITask.BODY_DOUBLE_STEPS: "Body double: steps for a guided session",
     AITask.EXPENSE_SHEET_FIELDS: "Expense sheets: the fields a new sheet has",
@@ -75,6 +73,7 @@ def routes(kit: Kit) -> APIRouter:
         return {
             "backends": backends,
             "chains": chains,
+            # CV8: the chat and sidecar routes are kept in the database but not shown
             "task_labels": {t: w for t, w in TASK_LABELS.items() if shown(t)},
             "kinds": [(k, KIND_LABELS[k]) for k in ADAPTER_KINDS if not loaded or k in loaded],
             "kind_labels": KIND_LABELS,
@@ -229,7 +228,8 @@ def routes(kit: Kit) -> APIRouter:
             ai.set_chain(member, member.id, ai_task, entries)
         except (InvalidValue, PermissionDenied) as exc:
             return kit.redirect("/ai", str(exc))
-        return kit.redirect("/ai", f"Saved the order for {TASK_LABELS[ai_task].lower()}.")
+        label = TASK_LABELS.get(ai_task, ai_task.value)
+        return kit.redirect("/ai", f"Saved the order for {label.lower()}.")
 
     @router.post("/ai/test/{task}")
     async def test_connection(request: Request, task: str) -> Response:

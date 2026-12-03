@@ -50,7 +50,9 @@ async def test_a_bug_report_keeps_the_conversation_and_state(scenario: Scenario)
 
 
 async def test_reply_marks_the_message_that_went_wrong(scenario: Scenario) -> None:
-    scenario.primary.queue_text("Added king sheets to the grocery list.")
+    # CV1: a claim with no tool behind it isn't sent any more, so the message she marks
+    # is one that only answered.
+    scenario.primary.queue_text("King sheets go on the grocery list.")
     await scenario.say("Erin", "we need king sheets")
     scenario.primary.queue_text("Morning!")
     await scenario.say("Erin", "morning")
@@ -58,11 +60,11 @@ async def test_reply_marks_the_message_that_went_wrong(scenario: Scenario) -> No
     await scenario.say(
         "Erin",
         "/bug this wasn't added, it was only waiting for my OK",
-        reply_to_text="Added king sheets to the grocery list.",
+        reply_to_text="King sheets go on the grocery list.",
     )
     (item,) = book(scenario).items()
     replied = item.context["replied_to"]
-    assert replied["text"] == "Added king sheets to the grocery list."
+    assert replied["text"] == "King sheets go on the grocery list."
     assert replied["kind"] == "from Themi chat"
 
 

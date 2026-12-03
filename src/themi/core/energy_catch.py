@@ -1,4 +1,5 @@
-"""The energy remarks backstop (S1), shared by the tool agent and the sidecar (EM1).
+"""The energy remarks backstop (S1), run after the tool agent's turn (EM1; CV8 retired the
+sidecar that shared it).
 
 After a turn, a remark the model didn't record but the message plainly has is recorded here
 (the person's switch still decides; see `themi.energy.remarks`). `mark` is the highest

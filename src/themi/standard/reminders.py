@@ -333,6 +333,14 @@ async def set_task_importance(ctx: ToolContext, args: dict[str, Any]) -> str:
         "UPDATE tasks SET importance = ? WHERE id = ?", (args["importance"], task.id)
     )
     log.info("Task %s importance: %s", task.id, args["importance"])
+    if args["importance"] == "high":  # CV3, bug #313: the reply says it, unless it names it
+
+        def line(task_id: int = task.id) -> str:  # at the turn's end: a reschedule comes after
+            now = board.get(task_id)
+            due = f"due {board.when_words(now)}" if now.due_on else "no date"
+            return f"Made it urgent: {now.title} ({due})."
+
+        ctx.made.append((task.title, line))
     return f"Task {task.id} ({task.title}) is now {args['importance']} importance."
 
 

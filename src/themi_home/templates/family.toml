@@ -54,6 +54,7 @@ modules = [
     "gram_weights",  # GW1: recipes' amounts in grams
     "burnout",
     "conversation_mode",
+    "talks",  # CV5: think it through, on for everyone (decided 2026-12-02)
     "checkin_reviews",
     "meals",
     "takeout",  # 35a

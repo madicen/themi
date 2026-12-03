@@ -10,7 +10,7 @@ import pytest
 
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
-from tests.scenarios.test_conversation_mode import chat_on, queue_nothing_picked_out
+from tests.scenarios.test_conversation_mode import chat_on
 from themi.core.pronouns import CHOICES, PronounSettings, pronouns, system_line
 
 THIRD_PERSON = re.compile(r"\b(?:it|its|itself|she|her|herself|he|him|his|himself|they|them|"
@@ -28,12 +28,10 @@ async def test_each_choice_reaches_both_system_prompts(scenario: Scenario, choic
     scenario.primary.queue_text("Morning!")
     await scenario.say("Husband", "hi")
     assert line in scenario.primary.requests[-1].system
-    await chat_on(scenario, "Erin")
-    scenario.primary.queue_text("That sounds like a lot.")
-    queue_nothing_picked_out(scenario)
+    await chat_on(scenario, "Erin")  # CV1: conversation mode is the agent's path too
+    scenario.primary.queue_text("How are you holding up?")
     await scenario.say("Erin", "long day, the kids were a lot")
-    chats = [r for r in scenario.primary.requests if not r.tools]
-    assert line in chats[0].system
+    assert line in scenario.primary.requests[-1].system
 
 
 async def test_the_default_stays_it_and_adds_nothing(scenario: Scenario) -> None:

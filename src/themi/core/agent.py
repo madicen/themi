@@ -45,8 +45,9 @@ from themi.core.prompts import build_system, build_turn
 from themi.core.routing import recent_groups
 from themi.core.services import AwaitingItem, Decision, Services, their_last
 from themi.core.tools import PICTURE_GROUPS, ToolContext, twins_text
-from themi.core.wording import name_key
+from themi.core.wording import name_key, offer_lookup, words_in_common
 from themi.localtime import start_of_local_day, to_local, to_utc_iso
+from themi.logs import redact
 from themi.standard import focus
 from themi.standard.timing import SLOW_AFTER, ReplyTimer, pick_notice
 
@@ -119,6 +120,57 @@ NOTHING_KEPT_NOTE = (
     "something to keep or change, call the tool for it now. Otherwise answer them, saying "
     "plainly that you didn't keep it.)"
 )
+
+
+# CV1: every remark reaches the agent now, so a claim with no tool behind it ("I've added a
+# reminder for the vet") gets one more step to do it, then is cut (the plan's last guard).
+UNBACKED_NOTE = (
+    "(Themi's note: you said something was done, but no tool ran this turn. If they asked "
+    "for it or said it needs doing, call the tool for it now. Otherwise answer without "
+    "saying anything was done.)"
+)
+UNBACKED_TEXT = "Nothing's been done with that yet. Want me to?"
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+# Only Themi's own claims ("I've added…", "Added X.", "I've got that noted"): "King sheets
+# are on the list" answering a question says what's there, not what was done.
+UNBACKED = re.compile(
+    r"\b(?:i've|i have|i)\s+(?:just\s+)?(?:added|put|booked|sent|ordered|scheduled|created|"
+    r"removed|deleted|set up|made|cleared|cancell?ed|moved|rescheduled|changed|updated|"
+    r"marked|ticked|completed|noted|saved|got that noted|made a note|set a reminder)\b"
+    r"|^\W*(?:added|booked|sent|ordered|scheduled)\b",
+    re.IGNORECASE | re.MULTILINE,
+)
+# CV8: the chat reply's keep claims and promises (F66b, F67a: Erin's #295, #299), checked
+# while the plain style is on, as the chat checked them for whoever had conversation mode.
+PROMISED = re.compile(
+    r"\bmade a note\b|\bheld here\b|\bwritten (?:it|that) down\b"
+    r"|\b(?:i've|i have|i)\s+(?:got|kept|jotted|written|logged|stored)\b"
+    r"|\bi'?ll (?:remember|keep track|hold on to|note|make a note|keep (?:it|that))\b"
+    r"|\bi'?ll (?:jot|write|add|put|save|log|track|list|pop)\b|\bmaking a note\b"
+    r"|\bnoting (?:it|that|this)\b"
+    r"|\b(?:everything|it|that|all)(?:'s| is| are)?\s+(?:being\s+)?(?:held|kept|saved)\b"
+    r"|^\W*got it,\s+(?:added|saved|noted)\b|^\W*(?:saved|noted|done|all set)\b",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _claims(text: str, plain: bool) -> bool:
+    return bool(UNBACKED.search(text) or (plain and PROMISED.search(text)))
+
+
+def _unbacked(reply: str, ctx: ToolContext, plain: bool = False) -> bool:
+    return not ctx.calls and _claims(reply, plain)
+
+
+def _drop_claims(reply: str, plain: bool = False) -> str:
+    """CV1: the sentences of a reply that claim something was done, when nothing was."""
+    lines = []
+    for line in reply.split("\n"):
+        kept = [s for s in _SENTENCE.split(line) if not _claims(s, plain)]
+        if kept or not line.strip():
+            lines.append(" ".join(kept))
+    log.info("A reply lost a claim no tool made: %s", redact(reply))
+    return "\n".join(lines).strip() or UNBACKED_TEXT
 
 
 def _kept_nothing(reply: str, ctx: ToolContext) -> bool:
@@ -338,6 +390,33 @@ def _same_words(a: str, b: str) -> bool:
     return name_key(a) == name_key(b) != ""
 
 
+def _names(text: str, title: str) -> bool:
+    """CV2: the text names the task (its title, or all but one of its words)."""
+    key = name_key(title)
+    if key and key in name_key(text):
+        return True
+    words = [w for w in key.split() if len(w) > 2]
+    return bool(words) and words_in_common(text, title) >= max(1, len(words) - 1)
+
+
+def _where(ctx: ToolContext, reply: str) -> list[str]:
+    """CV2: where each task made this turn went, unless the reply or a done line names it."""
+    said = "\n".join([reply, *ctx.done])
+    return [
+        line if isinstance(line, str) else line()  # CV3: worded once the turn is over
+        for title, line in ctx.made
+        if not _names(said, title)
+    ]
+
+
+def _without_bare_claims(reply: str) -> str:
+    """CV2: a short sentence that only says something was done ("Added to your list.")."""
+    kept = [
+        s for s in _SENTENCE.split(reply.strip()) if not (CLAIMS_DONE.search(s) and len(s) < 40)
+    ]
+    return " ".join(kept).strip()
+
+
 def _done_first(done: Sequence[str], reply: str) -> str:
     if not done:
         return reply
@@ -361,7 +440,6 @@ BUSY_TEXT = (
 )
 DECLINED_TEXT = "That one's outside what I can help with, sorry."
 TANGLED_TEXT = "I got a bit tangled up working on that, so I've stopped there."
-FAILURE_TEXTS = frozenset({SETUP_NEEDED_TEXT, BUSY_TEXT, DECLINED_TEXT})  # no sidecar pass
 # Bug #110: after the last step, one more call to say what was done.
 LAST_WORD = (
     "You've used every step for this message. Don't call any more tools: in a line or two, "
@@ -520,41 +598,29 @@ class Agent:
             conversation is not None
             and conversation.is_on(member)
             and not event.in_group
-            and conversation.sidecar.wants_undo(text)
-        ):  # CM1c: "that wasn't a task" takes the sidecar's latest back
-            await self._reply(member, await conversation.sidecar.undo(member))
+            and conversation.wants_undo(text)
+        ):  # CM1c, CV2: "that wasn't a task" takes back what their last message made
+            await self._reply(member, await conversation.undo(member))
             return
         earlier = () if picture else self._earlier_picture(member, text)
-        chatting = (  # F34g: a picture always goes to the tool agent; F34l: one from before too
-            not picture
-            and not earlier
-            and conversation is not None
-            and conversation.takes(member, text, in_group=event.in_group)
-        )
-        history = self._history(member, event) if chatting else []
         timer.start()
-        try:
+        try:  # CV1: every message gets the agent with tools, conversation mode or not
             async with channel.typing(member), self._slow_notice(member, event, timer):
-                if chatting:  # CM1a: a plain chat reply, no tools
-                    reply = await self._chat(member, text, history, timer)
-                else:
-                    reply = await self._converse(member, text, event, timer, earlier=earlier)
-            sidecar_next = (  # EM1: the sidecar's pass runs the backstop after it records
-                chatting and conversation is not None and reply not in FAILURE_TEXTS
-            )
-            if not sidecar_next:
-                self._catch_energy(member, text, mark)
-            sent = None
+                reply = await self._converse(member, text, event, timer, earlier=earlier)
+            self._catch_energy(member, text, mark)
             if reply:  # empty when a tool's message was the whole answer
                 async with timer.outbox():
-                    sent = await self._reply(member, reply)
+                    if conversation is not None and reply == conversation.ONE_TAP_TEXT:
+                        await self.services.outbox.send(  # CV4: one tap, not silence
+                            member,
+                            reply,
+                            priority=Priority.REPLY,
+                            buttons=conversation.one_tap_buttons(),
+                        )
+                    else:
+                        await self._reply(member, reply)
         finally:
             timer.finish()
-        if chatting and conversation is not None and reply not in FAILURE_TEXTS:
-            conversation.after_reply(  # CM1b; F66b: the reply's id, to say what was kept
-                member, text, reply, event.message_id, history,
-                reply_id=sent.message_id if sent is not None else None, energy_mark=mark,
-            )  # fmt: skip
 
     async def take_in(self, member: Member, text: str, kind: str) -> bool:
         """Something a person said somewhere else (a task added by voice, GT1a), handled as if
@@ -663,7 +729,7 @@ class Agent:
         return True
 
     def _catch_energy(self, member: Member, text: str, mark: int) -> None:
-        """S1's backstop (now shared with the sidecar, EM1)."""
+        """S1's backstop (`themi.core.energy_catch`)."""
         catch_energy(self.services, member, text, mark)
 
     def _not_updated(self, reply: str, ctx: ToolContext) -> str:
@@ -748,6 +814,10 @@ class Agent:
             owner=member.name,
             base=pronouns.with_line(services.system_text(), pronouns.chosen(services.store)),
         )
+        conversation = services.maybe(keys.conversation)
+        plain = (  # CV4: their reply style, while /chat is on
+            conversation.style(member, in_group=event.in_group) if conversation else ""
+        )
         turn = build_turn(
             member,
             text,
@@ -762,6 +832,8 @@ class Agent:
             lands=services.what_lands(member),
             signals=self._signals(member, text),
             in_group=event.in_group,
+            style=plain,
+            extra=[line(member) for line in services.turn_lines],  # CV5: a talk going on
         )
         # F34mb: a picture this turn brings the ones sent just before it, as one group.
         shown = services.kept_pictures.group(member.id) if event.picture else earlier
@@ -809,6 +881,8 @@ class Agent:
         mark = services.store.db.scalar("SELECT COALESCE(MAX(id), 0) FROM pending_actions")
         used_tools = False
         acked = False  # F45e: one more step after a bare "Got it." over look-ups alone
+        claimed = False  # CV1: one more step after a claim no tool made
+        filler = False  # CV4: one more step after a reply that only sympathises
         looked = False  # F60a: one more step after "couldn't find" with nothing looked in
         finishing = False  # F61b: out of steps or repeating itself: one call with no tools
         try:
@@ -851,6 +925,26 @@ class Agent:
                         messages.append(Message.user(NOTHING_KEPT_NOTE))
                         continue
                     if (
+                        plain
+                        and conversation is not None
+                        and not ctx.calls
+                        and conversation.is_platitude(reply)
+                    ):  # CV4 (#314, #315): never only filler
+                        if not filler and not finishing:
+                            filler = True
+                            messages.append(response.message)
+                            messages.append(Message.user(conversation.PLATITUDE_NOTE))
+                            continue
+                        log.info("A filler reply became the one-tap question: %s", redact(reply))
+                        return conversation.ONE_TAP_TEXT
+                    if _unbacked(reply, ctx, bool(plain)):  # CV1: the plan's last guard
+                        if not claimed and not finishing:
+                            claimed = True
+                            messages.append(response.message)
+                            messages.append(Message.user(UNBACKED_NOTE))
+                            continue
+                        reply = _drop_claims(reply, bool(plain))
+                    if (
                         not looked and not finishing and _looked_nowhere(reply, ctx)
                     ):  # F60a (reply 555)
                         looked = True
@@ -870,6 +964,9 @@ class Agent:
                     reply = self._whole_truth(self._titles_quoted(reply, ctx), ctx)
                     reply = listening.trimmed(reply, text)  # F22e: no "Anything else?"
                     reply = _no_map_links(reply)
+                    web = services.maybe(keys.web_search)
+                    if web is not None and web.backend is not None:  # F68a, CV1
+                        reply = offer_lookup(reply)
                     waiting = self._waiting_since(member, mark)
                     if _repeats_card(reply, waiting):
                         return _done_first(ctx.done, "")
@@ -889,7 +986,10 @@ class Agent:
                         else reply or (ctx.questions[-1] if ctx.questions else "")
                         # F42c (reply 443): nothing done is never "Done."; F59a: nor a question
                     )
-                    return _done_first(ctx.done, reply)
+                    where = _where(ctx, reply)
+                    if where:  # CV2: "Added to your list." says less than the line does
+                        reply = _without_bare_claims(reply)
+                    return _done_first([*where, *ctx.done], reply)
                 if step > self.max_steps:
                     finishing = True  # it asked for a tool anyway
                     continue
@@ -923,19 +1023,6 @@ class Agent:
         finally:
             timer.added(ctx.groups - offered)
         return _done_first(ctx.done, TANGLED_TEXT)
-
-    async def _chat(
-        self, member: Member, text: str, history: list, timer: ReplyTimer | None = None
-    ) -> str:
-        """Conversation mode's reply (CM1a): no tools but web lookup (F68a)."""
-        assert self.services.maybe(keys.conversation) is not None
-        try:
-            return await self.services.get(keys.conversation).reply(member, text, history, timer)
-        except RefusalError:
-            return DECLINED_TEXT
-        except AllProvidersFailed as exc:
-            log.warning("No AI backend answered member %s: %s", member.id, exc)
-            return SETUP_NEEDED_TEXT if exc.needs_setup else BUSY_TEXT
 
     def _signals(self, member: Member, text: str) -> list[str]:
         """What the message, or the mode they're in, asks of this turn: its size, and

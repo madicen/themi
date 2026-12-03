@@ -106,6 +106,7 @@ habits = "themi.standard.habits:HabitsModule"
 home_connect = "themi_home.home_modules:HomeConnectModule"
 image_generation = "themi.standard.capabilities:ImageGenerationModule"
 journal = "themi.standard.journal:JournalModule"
+talks = "themi.standard.talks:TalksModule"  # CV5
 keep = "themi_home.home_modules:KeepModule"
 liaison = "themi_home.liaison:LiaisonModule"
 lists = "themi.standard.lists:ListsModule"

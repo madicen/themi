@@ -22,7 +22,6 @@ from themi.ai.settings import AITask, RouteEntry
 from themi.app import App, build_app
 from themi.channels.slack import SlackChannel
 from themi.config import Template
-from themi.core import keys
 from themi.modules import Module
 from themi.standard.slack import SlackModule
 from themi.storage.secrets import Secret
@@ -99,8 +98,6 @@ class SlackScenario:
     async def _collect(self, envelope: dict) -> list[str]:
         before = len(self.slack.posts(self.user))
         await self.channel.dispatch(envelope)
-        if self.app.services.maybe(keys.conversation) is not None:
-            await self.app.services.get(keys.conversation).sidecar.drain()
         await asyncio.sleep(0)
         return self.slack.texts(self.user)[before:]
 

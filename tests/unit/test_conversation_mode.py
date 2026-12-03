@@ -1,4 +1,6 @@
-"""CM1a: which messages get conversation mode's chat reply, and what that reply may say."""
+"""CM1a, CV1: which messages are plain requests (`is_request`), so a remark gets the groups a
+need said in passing may want; CV2: the words that take the last message's things back; CV8:
+the agent's last guard on claims, which the tool-less chat's checks became."""
 
 from __future__ import annotations
 
@@ -8,7 +10,8 @@ import pytest
 
 from themi.accounts import Member
 from themi.accounts.models import Role
-from themi.standard.conversation_mode import CHAT_SYSTEM, build_chat_turn, honest, is_request
+from themi.core.agent import UNBACKED, _claims, _drop_claims
+from themi.standard.conversation_mode import UNDO, is_request
 
 ERIN = Member(
     id=1, name="Erin", role=Role.ADMIN, telegram_user_id=1, quiet_start=time(22),
@@ -63,49 +66,6 @@ def test_requests_go_to_the_tool_agent(text: str) -> None:
 )
 def test_everything_else_is_chat(text: str) -> None:
     assert not is_request(text, ["Hardware"])
-
-
-def test_a_claim_that_something_was_done_is_dropped() -> None:
-    assert honest("I've added that to your list. Sounds like a long day.") == (
-        "Sounds like a long day."
-    )
-    assert honest("Done! It's on the list.") != "Done! It's on the list."
-    assert honest("I've added it.") == "Mm, I hear you."  # F36a: claims nothing
-    assert honest("That sounds hard.") == "That sounds hard."
-
-
-def test_the_chat_turn_has_no_energy_and_no_tools() -> None:
-    member = ERIN
-    turn = build_chat_turn(
-        member,
-        "long day",
-        local_now=datetime(2026, 11, 5, 18, 30, tzinfo=UTC),
-        timezone="America/Los_Angeles",
-        modes=["burnout mode: nothing to do"],
-        open_items=["Waiting on you: Archive 3 emails"],
-    )
-    assert "seems" not in turn and "energy" not in turn.lower()
-    assert "Thursday 5 November 2026, 6:30 PM" in turn
-    assert "Modes they're in: burnout mode" in turn
-    assert "- Waiting on you: Archive 3 emails" in turn
-    assert turn.endswith(f"{member.name} says:\nlong day")
-    assert "tool" not in CHAT_SYSTEM.lower() and "json" in CHAT_SYSTEM.lower()  # told: no JSON
-
-
-def test_chat_says_when_it_doesnt_know() -> None:
-    """F30b (#160): "The Redwood City dentist is Dr. Evans, 650-555-0144" was made up."""
-    from themi.standard.conversation_mode import CHAT_SYSTEM
-
-    assert "Never make up names, phone numbers, addresses" in CHAT_SYSTEM
-    assert "say so" in CHAT_SYSTEM and "places they could look" in CHAT_SYSTEM
-
-
-def test_ideas_arent_places_to_look() -> None:
-    """F34b, bug #180: "Idk what to watch" got "One place to look: old emails." The list of
-    places to look is for a fact they've lost; ideas get ideas."""
-    assert "If they've lost a fact" in CHAT_SYSTEM
-    assert "When they want ideas (what to watch" in CHAT_SYSTEM
-    assert "Not a list of places to look." in CHAT_SYSTEM
 
 
 # F34a, bugs #178 and #179 (2026-11-06): these went to the tool-less chat, and nothing was
@@ -198,14 +158,6 @@ def test_a_correction_while_a_draft_rule_is_open_goes_to_the_tools(text: str) ->
     assert not is_request("that's too broad", LISTS)
 
 
-def test_a_reply_cut_to_nothing_doesnt_say_got_it() -> None:
-    assert honest("I've added it.", "Things to research buy. VNS device") == (
-        "I haven't put that anywhere yet. Want me to?"
-    )
-    assert honest("Done, it's on the list.", "long day") == "Mm, I hear you."
-    assert "Got it." not in (honest("I've added it.", "remember the vet is closed Mondays"),)
-
-
 @pytest.mark.parametrize("text", ["Trauma list. Showering", "trauma list: forced eye contact"])
 def test_x_list_names_the_one_list_starting_with_x(text: str) -> None:
     """F62a: her rule says "Trauma list. …" goes on that list; in chat mode it went to chat."""
@@ -215,46 +167,6 @@ def test_x_list_names_the_one_list_starting_with_x(text: str) -> None:
 def test_x_list_with_two_lists_starting_with_x_stays_chat() -> None:
     assert not is_request("Trauma list. Showering", ["trauma one", "trauma two"])
     assert not is_request("Long day. Showering now", ["trauma processing notes"])
-
-
-@pytest.mark.parametrize(
-    "reply",
-    ["I've got that noted.", "Saved.", "Done.", "Got it, added more aquaphor chapstick.",
-     "That is quite a job to take on. Everything is held here for now.",
-     "I'll remember that.", "Noted!"],
-)  # fmt: skip
-def test_bug_295_a_chat_reply_never_claims_a_keep(reply: str) -> None:
-    """F66b: "I've got that noted." to "we'll need to do laundry", with nothing kept."""
-    said = honest(reply, "we'll need to do laundry at some point soon ish")
-    for word in ("noted", "saved", "held", "remember", "added"):
-        assert word not in said.lower()
-
-
-@pytest.mark.parametrize(
-    "reply",
-    ["I'll make a note of that so it's ready for when you want to tackle it.",
-     "I'll jot that down for you.", "Making a note of it.", "I'll add that.",
-     "Pests are no fun. I'll put it on the list.", "I'll write that down."],
-)  # fmt: skip
-def test_bug_299_a_promise_to_keep_is_a_claim_too(reply: str) -> None:
-    """F67a: "I'll make a note of that…" to "we need to spray the pestie", nothing kept."""
-    said = honest(reply, "We need to spray the pestie around the house soon")
-    for word in ("note", "jot", "add", "list", "write"):
-        assert word not in said.lower().replace("anywhere", "")
-
-
-def test_a_job_to_take_on_keeps_its_kind_words() -> None:
-    reply = "That is quite a job to take on. Everything is held here for now."
-    assert honest(reply, "At some point we need to clean the garage") == (
-        "That is quite a job to take on."
-    )
-
-
-def test_burnout_words_say_nothing_is_held() -> None:
-    from themi.standard.conversation_mode import MODE_WORDS
-
-    assert "everything is held" not in MODE_WORDS["burnout"]
-    assert "never say anything is held" in MODE_WORDS["burnout"]
 
 
 # F68a, idea #302: "You were supposed to look up the book" went to chat, which said it
@@ -281,13 +193,6 @@ def test_f68a_a_named_thing_stays_chat_which_can_look_it_up(text: str) -> None:
     assert not is_request(text)
 
 
-def test_f68a_the_chat_no_longer_says_it_cant_see_the_web() -> None:
-    from themi.standard.conversation_mode import CHAT_WEB
-
-    assert "or the web" not in CHAT_SYSTEM and "web search" not in CHAT_SYSTEM
-    assert "search_web" in CHAT_WEB and "say you can't search" in CHAT_WEB
-
-
 @pytest.mark.parametrize(
     "reply",
     [
@@ -298,8 +203,58 @@ def test_f68a_the_chat_no_longer_says_it_cant_see_the_web() -> None:
     ],
 )
 def test_f68a_cant_look_it_up_becomes_the_offer(reply: str) -> None:
-    from themi.standard.conversation_mode import LOOK_UP_OFFER, offer_lookup
+    from themi.core.wording import LOOK_UP_OFFER, offer_lookup  # CV1: moved to core
 
     assert offer_lookup(reply) == LOOK_UP_OFFER
     assert offer_lookup(f"That sounds heavy. {reply}") == f"That sounds heavy. {LOOK_UP_OFFER}"
     assert offer_lookup("That sounds heavy.") == "That sounds heavy."
+
+
+# CV8: the chat reply's honesty checks (F66b, F67a) are the agent's last guard now, for
+# whoever has the plain style on (as the chat's were for whoever had conversation mode). A
+# reply with no tool behind it that claims a keep gets one more step, then is cut to the rest.
+@pytest.mark.parametrize(
+    "reply",
+    ["I've got that noted.", "Saved.", "Done.", "Got it, added more aquaphor chapstick.",
+     "That is quite a job to take on. Everything is held here for now.",
+     "I'll remember that.", "Noted!",
+     "I'll make a note of that so it's ready for when you want to tackle it.",
+     "I'll jot that down for you.", "Making a note of it.", "I'll add that.",
+     "Pests are no fun. I'll put it on the list.", "I'll write that down."],
+)  # fmt: skip
+def test_bug_295_299_a_keep_no_tool_made_is_cut(reply: str) -> None:
+    assert _claims(reply, plain=True)
+    said = _drop_claims(reply, plain=True).lower()
+    for word in ("noted", "saved", "held", "remember", "added", "jot", "write"):
+        assert word not in said
+
+
+def test_a_reply_that_only_answers_isnt_a_claim() -> None:
+    assert not UNBACKED.search("King sheets are on the list.")
+    assert not _claims("Thanks, I'll keep that in mind.", plain=False)  # the style off
+    assert (
+        _drop_claims("That is quite a job to take on. Everything is held here.", plain=True)
+        == "That is quite a job to take on."
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["that wasn't a task", "No, that's not a task", "it isn't a to-do", "undo that",
+     "take that off", "don't add that", "I didn't mean that as a task"],
+)  # fmt: skip
+def test_undo_words(text: str) -> None:
+    assert UNDO.search(text)
+
+
+@pytest.mark.parametrize("text", ["that was a task I loved", "undo the dishwasher's last cycle?"])
+def test_not_undo(text: str) -> None:
+    assert not UNDO.search(text)
+
+
+def test_never_making_up_facts_holds_on_the_agents_path() -> None:
+    """F30b (#160): "The Redwood City dentist is Dr. Evans, 650-555-0144" was made up by the
+    tool-less chat. CV8: the agent's core rule says it, and facts come from its tools."""
+    from themi.core.prompts import CORE_RULES
+
+    assert any("Don't invent facts" in rule.text for rule in CORE_RULES)

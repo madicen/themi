@@ -10,7 +10,7 @@ from tests.fixtures.family import SeededFamily
 from themi.config import load_template
 from themi.core.prompts import CORE_RULES
 from themi.modules.prompt import PromptFragment, compose_system
-from themi.standard import follow_ups, lists, memory, tasks
+from themi.standard import follow_ups, lists, memory, talks, tasks, web_search
 from themi_cozyla import cozyla_modules
 from themi_google import connector_modules, google_modules
 from themi_home import appliances, buying, liaison, spending
@@ -27,6 +27,8 @@ EVERY_MODULE_RULES = (
     *spending.PROMPT_RULES,
     *lists.PROMPT_RULES,
     *follow_ups.PROMPT_RULES,
+    *web_search.PROMPT_RULES,  # CV1: F68a's lookup rule, the agent's now
+    *talks.PROMPT_RULES,  # CV5
 )
 
 

@@ -66,6 +66,10 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
   https://claude.ai/artifact/JFWjYWepXKm83LAghT7u47. Read it the same way. It is the design
   source for the EM prompts, and its "Rule for every new data stream" applies to every new
   plan and prompt.
+- Conversation mode rework (every message acts through the agent with tools, the plain reply
+  style, think-it-through talks and their records): Themi Conversation Mode Plan,
+  https://claude.ai/artifact/8nQyHrs15TYvt97YUjYBPj. Read it the same way. It is the design
+  source for the CV prompts, and it replaces the CM1 design (the tool-less chat and sidecar).
 
 ## "Implement the next prompt"
 

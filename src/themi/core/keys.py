@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from themi.standard.reactions import Reactions
     from themi.standard.routines import Routines
     from themi.standard.taking import Taking
+    from themi.standard.talks import Talks
     from themi.standard.task_parts import TaskParts
     from themi.standard.tasks import TaskBoard
     from themi.standard.weather import Weather
@@ -167,6 +168,7 @@ smarthq: Key[OvenWatcher] = Key("OvenWatcher")  # OV2
 oven: Key[OvenControl] = Key("OvenControl")  # OV3
 reactions: Key[Reactions] = Key("Reactions")
 journal: Key[Journal] = Key("Journal")
+talks: Key[Talks] = Key("Talks")  # CV5
 google_tasks: Key[GoogleTasksInbox] = Key("GoogleTasksInbox")
 contacts: Key[Contacts] = Key("Contacts")  # F66g
 routines: Key[Routines] = Key("Routines")

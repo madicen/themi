@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_row.html" import row %}
+{% block title %}Talks · Themi{% endblock %}
+{% block content %}
+<h1>Talks</h1>
+<p class="muted">What you've thought through with Themi: the options, what you chose and the next steps. Only you see yours. Start one in chat with /think and a topic.</p>
+
+<div class="rows">
+{% for talk in talks %}
+{% call(part) row(talk.topic, chips=[("Going on", "info")] if talk.status == "open" else ([("Paused", "info")] if talk.status == "paused" else []), id="talk-" ~ talk.id) %}
+{% if part == "body" %}
+  <p class="muted">{{ talk.started_at.strftime("%a %d %b %Y") }}</p>
+  {% if talk.summary %}<p>{{ talk.summary }}</p>{% endif %}
+  {% if talk.options %}<p class="muted">Options</p><ul>{% for o in talk.options %}<li>{{ o }}</li>{% endfor %}</ul>{% endif %}
+  {% if talk.chosen %}<p class="muted">Chosen</p><p>{{ talk.chosen }}</p>{% endif %}
+  {% if talk.details %}<p class="muted">Settled</p><ul>{% for d in talk.details %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
+  {% if talk.actions %}<p class="muted">Next steps</p><ul>{% for a in talk.actions %}<li>{{ a.label }}{% if a.outcome == "ok" %} <span class="chip info">done</span>{% elif a.outcome %} <span class="chip">{{ a.outcome }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% endif %}
+{% endcall %}
+{% else %}
+<p class="muted">No talks yet.</p>
+{% endfor %}
+</div>
+{% endblock %}

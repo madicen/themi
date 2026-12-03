@@ -1,8 +1,8 @@
-"""CM1c: the sidecar eval's scoring (no model)."""
+"""CM1c, CV8: the conversation evals' scoring (no model)."""
 
 from __future__ import annotations
 
-from tests.evals.sidecar import SidecarCase, load, score, summary
+from tests.evals.conversation import SidecarCase, load, score, summary
 
 
 def case(expect: tuple[dict, ...] = (), **kw: object) -> SidecarCase:
