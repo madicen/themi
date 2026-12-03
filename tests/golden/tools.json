@@ -109,7 +109,7 @@
   },
   "day_summary": {
     "group": "calendar",
-    "spec": "00ec0403089e"
+    "spec": "4c56ae266c20"
   },
   "delete_calendar_event": {
     "group": "calendar",
@@ -125,7 +125,7 @@
   },
   "drive_time": {
     "group": "calendar",
-    "spec": "591d31d49793"
+    "spec": "3ee8498d61d6"
   },
   "end_body_double": {
     "group": "body_double",
