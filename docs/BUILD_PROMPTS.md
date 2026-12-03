@@ -427,9 +427,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [x] 2026-12-02 |
 | F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [x] 2026-12-02 |
 | F72a | Feedback: the leave heads-up comes when getting ready starts; the wall's card is never longer | Feedback | [x] 2026-12-03 |
-| F73a | Feedback: on the phone, People's page starts under the switcher; the top bar stays one line | Feedback | [ ] |
-| F73b | Idea: a timer set on the oven itself shows on the wall | Feedback | [ ] |
-| F73c | Feedback: "When does Erin have to leave?" answers with her leave time, private or not | Feedback | [ ] |
+| F73a | Feedback: on the phone, People's page starts under the switcher; the top bar stays one line | Feedback | [x] 2026-12-03 |
+| F73b | Idea: a timer set on the oven itself shows on the wall | Feedback | [x] 2026-12-03 |
+| F73c | Feedback: "When does Erin have to leave?" answers with her leave time, private or not | Feedback | [x] 2026-12-03 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21844,7 +21844,7 @@ Notes:
   Mark #312 reviewed once live.
 
 ### F73a · Feedback (2026-12-03): on the phone, People's page starts under the switcher, and the top bar stays one line
-Status: [ ]
+Status: [x] 2026-12-03
 Depends on: WL12
 Read first: WL12's prompt and Notes; `wall.css`'s WL12 block (`html[data-shape^="phone"]`,
 the `.wall-sheet.wall-page` rule with `top: 8rem`, `.wall-people`, `.wall-weather`,
@@ -21889,8 +21889,24 @@ don't overlap. Integration: the portrait frame still renders "Thursday, December
 
 Data/Setup: update the Pi. Mark #317 reviewed once live.
 
+Notes:
+- Upright, People's page is `position: static` in `.wall-screen`'s flow after the switcher,
+  so it scrolls with the screen and can't cover the switcher, whatever the top's height.
+  Sideways keeps its fixed sheet (the switcher is fixed in the slim line there; a test checks
+  they don't overlap).
+- `WallScreen.short_day` ("Thu 3 Dec") in its own `.wall-date-short`, shown on the phone
+  only (the frames keep "Thursday, December 3"); the phone's `.wall-high` is left-aligned and
+  the weather's words don't wrap.
+- Changed test: WL12's `test_the_tabs_switch_in_place_and_the_bar_stays_at_the_foot` checked
+  the page's bottom clears the tab bar with the page scrolling on its own; it now scrolls the
+  screen to the end first (same intent: the last item clears the bar).
+- New: `test_bug_317_peoples_page_starts_under_the_switcher` (390, 360 and 402 wide; failed
+  on the old CSS with the page at 128 px and the switcher's bottom at 162 px) and the
+  sideways check, in `test_wall_phone_browser.py`; `short_day` in `test_wall_screen.py`.
+- **Setup:** update the Pi. Mark #317 reviewed once live.
+
 ### F73b · Idea (2026-12-03): a timer set on the oven itself shows on the wall
-Status: [ ]
+Status: [x] 2026-12-03
 Depends on: WA3, OV5, F45f
 Read first: the Themi Wall Alerts Plan's "Back to the kitchen" and its open questions ("oven
 events stay in chat", decided then); WA3's and WA6's Notes; `kitchen_alerts`, `timer_title`
@@ -21948,8 +21964,31 @@ at the end; Got it clears the wall.
 Data/Setup: the migration (`oven_timers.ends_at`). Update the Pi. Mark #316 reviewed once
 live.
 
+Notes:
+- Deviation: the oven's own timer is kept in a new table, `oven_kitchen_timers` (migration
+  `smarthq_schema/0003_kitchen_timers.sql`), not as rows in `oven_timers` with no member:
+  that table's `member_id` is NOT NULL and `_timer_done` and `_follow_cook_timers` assume
+  every row was set through Themi.
+- `OvenControl._kitchen_timer` follows every upper-oven reading (even the first): a new
+  timer, or one more than a minute off what's left, opens a row ending `minutes` from the
+  reading (an upper bound, as the oven rounds up); back to 0 within `KITCHEN_TIMER_SLACK` of
+  the end, it fired, else it was cleared. A changed time on the range ends the row and opens a
+  new one (a new card key), rather than moving `ends_at`.
+- `OvenControl.wall_timers` leaves out a timer Themi set: one with an `oven_timers` row
+  started within `THEMIS_WITHIN` (2 min). Every Themi-set oven timer has a cook timer today
+  (`cooking_oven`), so its cook timer's card stands; the "setter's colour" case doesn't arise.
+- `WallView.kitchen` merges cook timers and the oven's own, soonest first, behind Kitchen
+  alerts. The card's key is `oven-timer:<id>`, icon `oven` (new SVG in `_alerts.html`), the
+  together tone; Got it is kept by `AlertAnswers` only, nothing goes to the oven.
+- New: tests in `tests/scenarios/test_oven_timers.py` (4, with a `walled` fixture: the wall
+  and the range) and `tests/unit/test_wall_alerts.py` (1).
+- Follow-up: the Wall Alerts Plan's open question ("oven events stay in chat") should say
+  the oven's own timer now comes to the wall. The oven's cook time (`cook_minutes_left`)
+  isn't shown; ask Michael if wanted.
+- **Setup:** the migration runs on update. Update the Pi. Mark #316 reviewed once live.
+
 ### F73c · Feedback (2026-12-03): "When does Erin have to leave?" answers with her leave time, private or not
-Status: [ ]
+Status: [x] 2026-12-03
 Depends on: F72a, PW1, F70c
 Read first: `drive_time` and `_drive_time` (`themi_google/travel.py`); `TravelHeadsUps`
 (`next_event`, `private_partners`, `leavings`, `_consider`, `_ready_for`); how `leavings`
@@ -22001,6 +22040,25 @@ message sent.
 
 Data/Setup: update the Pi. Label reply 682 (`themi feedback --wrong-tool 682 drive_time`)
 when Michael asks. Mark it handled once live.
+
+Notes:
+- `drive_time` has `whose` ('me', 'partner', 'both'). Partner and both go to
+  `_leave_times` → `TravelHeadsUps.leave_today(viewer, owner, words)`: the owner's next event
+  today with a place, read from their own calendar as the heads-up job reads it. The
+  heads-up's own times when its row exists, else worked out as `_consider` would (no row, no
+  message). A private calendar gives "something at 12:45 pm" and "Erin's calendar details are
+  private"; words pick the event only when the title may be seen.
+- The partner is the one the message names, else the only other member. from, arrive_by or
+  stop with partner/both are refused ("Only Erin can change Erin's plan… nothing was changed").
+- `day_summary`'s description says it isn't for when someone leaves. The "aren't searched"
+  sentence is now "aren't matched by words: drive_time with whose 'partner' gives their next
+  leave time today." Changed test: `test_a_private_partner_calendar_is_said_so` asserts the
+  new sentence.
+- Golden: `tests/golden/tools.json`'s hashes for `drive_time` and `day_summary` (their
+  descriptions and the new argument), rewritten with `make golden`'s test.
+- New: 6 tests in `tests/scenarios/test_travel.py` (`test_reply_682_*`).
+- **Setup:** update the Pi. Label reply 682 (`themi feedback --wrong-tool 682 drive_time`)
+  when Michael asks.
 
 ## Conversation mode
 
