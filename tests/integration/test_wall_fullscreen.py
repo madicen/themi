@@ -30,9 +30,12 @@ async def poll(frame: httpx.AsyncClient, display: str | None) -> None:
     assert response.status_code == 200
 
 
-def test_a_touch_asks_for_full_screen_on_the_root_element() -> None:
+def test_the_button_asks_for_full_screen_on_the_root_element() -> None:
+    """F74a: the corner button asks, not the first touch (test_wall_fullscreen_browser.py
+    presses it in Chrome)."""
     script = (STATIC / "wall.js").read_text()
-    assert 'addEventListener("pointerdown", fullScreen)' in script
+    assert 'fullButton.addEventListener("click", fullScreen)' in script
+    assert 'addEventListener("pointerdown", fullScreen)' not in script
     assert "document.documentElement" in script and "root.requestFullscreen(" in script
     assert 'navigationUI: "hide"' in script and "document.fullscreenElement" in script
     assert "(display-mode: " in script
@@ -58,13 +61,13 @@ async def test_a_frame_in_a_chrome_tab_says_so_on_wall_frames(wall: Scenario) ->
     assert "In a Chrome tab: see the guide" in page
 
 
-async def test_an_installed_frame_and_one_made_full_screen_by_a_touch(wall: Scenario) -> None:
+async def test_an_installed_frame_and_one_made_full_screen_by_its_button(wall: Scenario) -> None:
     async with web_client(wall) as frame:
         await paired(wall, frame)
         await poll(frame, "fullscreen")
         assert "Full screen app" in await frames_page(wall)
         await poll(frame, "fullscreen-api")
-    assert "Full screen after a touch" in await frames_page(wall)
+    assert "Full screen from its button" in await frames_page(wall)
 
 
 async def test_an_unknown_value_or_no_header_leaves_what_was_kept(wall: Scenario) -> None:

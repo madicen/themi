@@ -115,7 +115,7 @@ class WallDevice:
 DISPLAY_HEADER = "Themi-Wall-Display"
 DISPLAYS = {
     "fullscreen": "Full screen app",
-    "fullscreen-api": "Full screen after a touch",
+    "fullscreen-api": "Full screen from its button",  # F74a
     "standalone": "In its own window, with Android's bars",
     "browser": "In a Chrome tab: see the guide",
 }

@@ -701,6 +701,13 @@ body.wall-holding .wall-col-body { -webkit-mask-image: none; mask-image: none; }
 .wall-alerts:empty { display: none; }
 body.alerting:not(.alerts-tucked) .wall-alerts { pointer-events: auto; }
 #wall-view { position: relative; z-index: 11; }
+/* F74a: full screen from a faint round button in the frame's corner, over the views and the
+   alerts; gone at night, once full screen (wall.js sets hidden) and always on the phone */
+.wall-full { position: fixed; z-index: 12; right: 1.5rem; bottom: 1.5rem; width: 4rem; height: 4rem;
+  display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%;
+  background: color-mix(in srgb, var(--card) 75%, transparent); color: var(--muted); opacity: 0.55; cursor: pointer; }
+.wall-full svg { width: 1.7rem; height: 1.7rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wall-full[hidden], body.night:not(.awake) .wall-full, html[data-shape^="phone"] .wall-full { display: none; }
 body.alerting:not(.alerts-tucked) .wall-screen > :not(.wall-top):not(#wall-view),
 body.alerting:not(.alerts-tucked) .wall-night { opacity: 0.4; }
 .wall-alert-list { display: flex; flex-direction: column; gap: 1.5rem; max-height: 100%; }

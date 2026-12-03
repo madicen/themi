@@ -633,10 +633,11 @@
     if (document.body.classList.contains("night")) wake(true);
   });
 
-  // F52a: full screen on the first touch. Chrome allows it only from a touch, so a frame
-  // that opens the wall as a plain shortcut or a tab gets there on its first one, and again
-  // after Back or a swipe has left it. The touch still does what it was for. The root
-  // element, not body, so the page's scaling and background hold.
+  // F52a: how the frame shows the wall, for Wall frames. F74a (Michael, 3 Dec): full screen
+  // comes from the button in the frame's corner, no longer from the first touch (the phone
+  // never shows the button: wall.css). It's hidden where the browser can't, and once full
+  // screen (the installed app, or after a press), and back after Back or a swipe has left it.
+  // The root element, not body, so the page's scaling and background hold.
   function shownAs() {
     if (document.fullscreenElement) return "fullscreen-api";
     var modes = ["fullscreen", "standalone"];
@@ -647,12 +648,21 @@
     }
     return "browser";
   }
+  var fullButton = document.getElementById("wall-full");
+  function fullButtonShown() {
+    if (!fullButton) return;
+    var can = !!document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
+    var shown = shownAs();
+    fullButton.hidden = !can || shown === "fullscreen" || shown === "fullscreen-api";
+  }
   function fullScreen() {
     var root = document.documentElement;
     if (shownAs() === "fullscreen" || document.fullscreenElement || !root.requestFullscreen) return;
     root.requestFullscreen({ navigationUI: "hide" }).catch(function () {});
   }
-  document.addEventListener("pointerdown", fullScreen);
+  if (fullButton) fullButton.addEventListener("click", fullScreen);
+  document.addEventListener("fullscreenchange", fullButtonShown);
+  fullButtonShown();
   // Each poll says how the frame shows the wall, for Wall frames.
   document.addEventListener("htmx:configRequest", function (event) {
     event.detail.headers["Themi-Wall-Display"] = shownAs();
