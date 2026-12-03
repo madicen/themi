@@ -565,7 +565,9 @@ async def test_bug_191_the_heads_up_isnt_held_by_busy_times_or_the_limit(
     fake_travel.minutes = 17
     ready.add_event(ERIN, local(12), local(13), summary="Samuel", location="Smile Dental")
     await at(scenario, 11, 25)  # leave 11:43, getting ready from 11:28
-    assert sent_at(scenario) == [datetime(2026, 10, 21, 11, 25, tzinfo=PACIFIC)]
+    assert sent_at(scenario) == []  # F72a: found now, held until getting ready starts
+    await at(scenario, 11, 28)
+    assert sent_at(scenario) == [datetime(2026, 10, 21, 11, 28, tzinfo=PACIFIC)]
     assert any(t.startswith("Samuel at 12 pm") for t in scenario.inbox("Erin"))
     assert scenario.app.outbox.sent_today(scenario.member("Erin").id) == 0  # not counted
     await at(scenario, 17, 5)
@@ -580,7 +582,8 @@ async def test_a_7_am_event_gets_its_heads_up_in_quiet_hours(
     ready.add_event(ERIN, local(7, day=22), local(8, day=22), summary="Run club",
                     location="Smile Dental")  # fmt: skip
     await at(scenario, 6, 25, day=22)  # getting ready from 6:28
-    assert sent_at(scenario) == [datetime(2026, 10, 22, 6, 25, tzinfo=PACIFIC)]
+    await at(scenario, 6, 28, day=22)  # F72a: held until then
+    assert sent_at(scenario) == [datetime(2026, 10, 22, 6, 28, tzinfo=PACIFIC)]
 
 
 async def test_a_paused_person_still_gets_it_on_time(scenario: Scenario, ready: FakeGcal) -> None:

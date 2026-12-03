@@ -17,6 +17,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import ERIN
 from tests.unit.test_cook_tablet import alfredo, to_steps
 from themi.core import keys
+from themi_google.travel import TravelPreferences
 
 __all__ = ["leaving"]  # the fixture
 
@@ -53,19 +54,31 @@ async def test_a_dentist_trip_on_the_wall(leaving: Scenario, fake_gcal: FakeGcal
         assert "wall-alert" not in (await wall.get("/wall/part/alerts")).text
 
 
-async def test_the_card_comes_with_an_early_message(leaving: Scenario, fake_gcal: FakeGcal) -> None:
-    """F70a (bug #303): the job sends at 2:06, four minutes before getting ready starts. The
-    wall says so at 2:06 too, not four minutes after the phone."""
+async def test_the_heads_up_and_the_card_wait_for_getting_ready(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    """F72a (bug #312, was F70a's early card): Erin settles in for 5 minutes and parking and
+    the walk in take 7, so she leaves at 2:13 and gets ready from 1:58. The job finds it at
+    1:54; her phone gets nothing until 1:58, then the message and the wall's card together,
+    and the card counts down 15:00, not 19:00."""
     share(leaving)
+    erin = leaving.member("Erin")
+    leaving.app.store.save_preferences(
+        erin, erin.id, TravelPreferences, arrive_settle_minutes=5, unknown_walk_minutes=7
+    )
     fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
     async with web_client(leaving) as wall:
         await frame(leaving, wall)
-        await at(leaving, 14, 6)
+        await at(leaving, 13, 54)
+        await leaving.app.outbox.flush()
+        assert not any(t.startswith("Dentist at 3 pm") for t in leaving.inbox("Erin"))
+        assert "wall-alert" not in (await wall.get("/wall/part/alerts")).text
+        await at(leaving, 13, 58)
         await leaving.app.outbox.flush()
         assert any(t.startswith("Dentist at 3 pm") for t in leaving.inbox("Erin"))
         card = words((await wall.get("/wall/part/alerts")).text)
-        assert card.startswith("Time to get ready Dentist at 3:00 19:00 until we leave at 2:25")
-        assert "Ready from 2:06 Out the door 2:25" in card
+        assert card.startswith("Time to get ready Dentist at 3:00 15:00 until we leave at 2:13")
+        assert "Ready from 1:58 Out the door 2:13" in card
 
 
 async def test_a_timer_goes_off_while_getting_ready(leaving: Scenario, fake_gcal: FakeGcal) -> None:

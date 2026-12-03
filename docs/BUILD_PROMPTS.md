@@ -426,7 +426,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [x] 2026-12-02 |
 | F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [x] 2026-12-02 |
 | F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [x] 2026-12-02 |
-| F72a | Feedback: the leave heads-up comes when getting ready starts; the wall's card is never longer | Feedback | [ ] |
+| F72a | Feedback: the leave heads-up comes when getting ready starts; the wall's card is never longer | Feedback | [x] 2026-12-03 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21768,7 +21768,7 @@ Notes:
   appointment as AMAE", which also corrects place 3.
 
 ### F72a · Feedback (2026-12-02): the leave heads-up comes when getting ready starts, so the wall's card is never longer than getting ready
-Status: [ ]
+Status: [x] 2026-12-03
 Depends on: F70a, F38b, PW1
 Read first: `TravelHeadsUps._consider`, `_send`, `_ready_for`, `SLACK`, `JOB_EVERY` and
 `leavings` (`themi_google/travel.py`); `not_before` in `Outbox.send` and how often the outbox
@@ -21823,6 +21823,22 @@ until 2:46, then the message and the wall's card together, and the card counts d
 Data/Setup: update the Pi. Tell Michael that Erin's "Time to arrive and settle in" is
 still 0 (My settings on her page, or "Erin likes five minutes to settle in when she gets
 somewhere"), if she wants it. Mark #312 reviewed once live.
+
+Notes:
+- `_send` keeps writing the row when the job finds it (so it isn't found twice) but gives the
+  outbox `not_before = leave_by - ready` when that's still ahead; `ready_from` is always
+  `leave_by - ready`. The maps link (F67c) gets the same hold. A late one goes at once.
+- The outbox's flush runs every 30 seconds, so a held heads-up goes within 30 s of getting
+  ready starting; no extra wake was needed.
+- Changed tests (F70a's, which asserted the card started at the early send time):
+  `test_wall_alerts.py::test_bug_303_...` became `test_bug_312_the_heads_up_waits_for_getting_ready`
+  (plus `test_a_late_heads_up_goes_at_once_and_keeps_getting_ready`), and
+  `test_wall_leaving.py::test_the_card_comes_with_an_early_message` became
+  `test_the_heads_up_and_the_card_wait_for_getting_ready` (settle 5, 7 to park).
+  Also `test_travel.py`'s bug #191 and 7 am tests and `test_travel_maps_link.py`'s stop test,
+  which now wait for the held message at getting-ready time.
+- **Setup:** update the Pi; tell Michael Erin's "Time to arrive and settle in" is still 0.
+  Mark #312 reviewed once live.
 
 ## Conversation mode
 

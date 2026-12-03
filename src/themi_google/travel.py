@@ -15,11 +15,12 @@ around 2:20." It's worked out from:
 
 The `travel.heads_up` job (every 5 minutes) looks at the next day's events. A rough estimate
 (no network) says when an event is close; then the drive is looked up properly, and when
-"leave by" minus getting ready has come (up to `SLACK` early), the message goes through the
-outbox at once (F38b, bug #191): quiet hours, busy times, the daily limit and pauses don't
-hold it, it isn't counted, and one still unsent when the event starts is dropped. One first
-seen after getting ready should have started says "start getting ready now". One per
-event and start time, so a moved event gets a new one. The person can switch it off.
+"leave by" minus getting ready has come (up to `SLACK` early, F72a: then held in the outbox
+until that moment), the message goes through the outbox (F38b, bug #191): quiet hours, busy
+times, the daily limit and pauses don't hold it, it isn't counted, and one still unsent when
+the event starts is dropped. One first seen after getting ready should have started says
+"start getting ready now". One per event and start time, so a moved event gets a new one.
+The person can switch it off.
 """
 
 from __future__ import annotations
@@ -598,6 +599,11 @@ class TravelHeadsUps:
             drive = f"{_duration(minutes)} {start.words} {how}"
         elif lost:  # F46c: where they said wasn't found now
             drive = f"{_duration(minutes)} from home ({_the(lost)} wasn't found) {how}"
+        # F72a (bug #312): the job may find it up to a run early; the message is held until
+        # getting ready starts, so it and the wall's card come together and the card counts
+        # down exactly getting ready. A late one (F38b) goes at once.
+        ready_at = leave_by - ready
+        hold = ready_at if ready_at > now else None
         there_by = (
             self._arrival(entry, arrive, self._early_why(member, entry, arrive))
             if arrive is not None
@@ -618,9 +624,9 @@ class TravelHeadsUps:
                 to_utc_iso(entry.starts_at),
                 to_utc_iso(now),
                 to_utc_iso(leave_by),
-                # F70a (bug #303): the wall's card comes with this message, which the job
-                # may send up to a run early; a late one (F38b) keeps its getting-ready time
-                to_utc_iso(min(leave_by - ready, now)),
+                # F70a, F72a: the wall's card starts when getting ready does, with the
+                # message (held till then); a late one (F38b) keeps its getting-ready time
+                to_utc_iso(ready_at),
                 minutes,
                 int(traffic),
                 entry.title,
@@ -641,13 +647,14 @@ class TravelHeadsUps:
             # said they'd get there, after the start of a long event
             expires=max(entry.starts_at, arrive) if arrive is not None else entry.starts_at,
             dedupe_key=self._dedupe_key(member, entry),
+            not_before=hold,
         )
         if address and not entry.video:
-            await self._send_address(member, entry, address, start, stop, arrive)
+            await self._send_address(member, entry, address, start, stop, arrive, hold)
 
     async def _send_address(
         self, member: Member, entry: Entry, address: str, start: Origin | None,
-        stop: KeptStop | None, arrive: datetime | None,
+        stop: KeptStop | None, arrive: datetime | None, hold: datetime | None = None,
     ) -> None:  # fmt: skip
         """F67c (idea #301): the address alone, so a long press copies just it, with a button
         that opens Google Maps with the drive (through the stop, from where they start)."""
@@ -666,6 +673,7 @@ class TravelHeadsUps:
             expires=max(entry.starts_at, arrive) if arrive is not None else entry.starts_at,
             dedupe_key=f"{self._dedupe_key(member, entry)}-maps",
             link_preview=False,
+            not_before=hold,  # F72a: with the heads-up
         )
 
     # ----- WA1: the wall's countdown ---------------------------------------------------
