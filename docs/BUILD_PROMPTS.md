@@ -674,7 +674,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | CV7 | Conversation mode rework: the talk record | Conversation mode rework | [x] 2026-12-02 |
 | CV8 | Conversation mode rework: retire the chat and sidecar, and roll out | Conversation mode rework | [x] 2026-12-02 |
 | WL10 | Wall: the screen's shape, sizes and the frame's setting | Wall | [x] 2026-12-03 |
-| WL11 | Wall: the landscape layout | Wall | [ ] |
+| WL11 | Wall: the landscape layout | Wall | [x] 2026-12-03 |
 | WL12 | Wall: the phone's tabs, upright and sideways | Wall | [ ] |
 
 ## Fixed technical choices
@@ -29266,7 +29266,7 @@ Notes:
   existing browser tests draw the page without the shape script, so they're portrait as before.
 
 ### WL11 · Wall: the landscape layout
-Status: [ ]
+Status: [x] 2026-12-03
 Depends on: WL10
 Read first: the plan's "Landscape and phone" (Landscape, at 1920 x 1080); the canvas's
 artboard "Landscape frame (1920 x 1080)" (`Main.dc.html`), not "Landscape, bigger timeline";
@@ -29299,6 +29299,25 @@ scrolls and fades; the rail's lists are stacked cards, not the flow; a view open
 and no wider than 67.5rem; turning to 1080 x 1920 gives back the portrait page exactly
 (the existing portrait browser tests unchanged). Look at it rendered dark and light, and note
 it in Notes.
+
+Notes:
+- CSS only on the page (`wall.css`, keyed on `html[data-shape="landscape"]`): `.wall-screen`
+  becomes a grid, areas `top top / today week / cols week / cols lists`, the rail 27rem. The
+  week spans the timeline's row and the columns' top, so the lists get what's left under it
+  and scroll. No markup changed. `#wall-view` is taken out of the grid (an empty cell over the
+  top bar would catch its taps).
+- Themi's note sits over the timeline card's heading, right, one line with an ellipsis (the
+  head's chips get `padding-right` via `:has()`); with no timeline it's its own card there.
+- The week ahead: one row a day, its events on the line, "Free" when empty.
+- The lists: `wall-flow.js` stands down in landscape (and the phone shapes, for WL12):
+  `stacked()` clears what it placed, no card is inert, no drag; it re-lays on `wall-shape`, so
+  turning back upright gives the coverflow again. A list card's rows are one column in the rail.
+- Views centre at 57.5rem (the portrait sheet's width); whole pages are full width; the night
+  view centres at 67.5rem; the alerts centre at 67.5rem unless tucked.
+- New: `tests/integration/test_wall_landscape_browser.py` (2). Looked at it in headless Chrome
+  at 1920 x 1080, dark and light, with and without a calendar. Not yet on the frame itself.
+- In the evening, today's past events crowd the timeline's left edge; portrait does the same
+  (the timeline's window starts near now), so it isn't from this prompt.
 
 ### WL12 · Wall: the phone's tabs, upright and sideways
 Status: [ ]

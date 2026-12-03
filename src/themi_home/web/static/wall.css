@@ -860,3 +860,64 @@ body.alerts-tucked .wall-alert.alert-go .alert-label { display: none; }  /* its 
   background: var(--card); font-size: 1.2rem; cursor: pointer; }
 .wall-edit-chip input[type="radio"] { width: 1.3rem; height: 1.3rem; accent-color: var(--tone); }
 .wall-edit-chip:has(input:checked) { outline: 3px solid var(--tone); }
+
+/* WL11 (Michael, 2026-12-03): the landscape frame, drawn for 1920 x 1080 (data-shape, from
+   wall-shape.js). The same parts as portrait, placed on a grid: the top bar across; on the
+   left today's timeline (Themi's note on its heading line) with the three columns under it;
+   on the right a rail with the week ahead as seven rows and the household lists stacked.
+   The week spans the rows the timeline and the top of the columns take, so the lists get
+   what's left under it. */
+html[data-shape="landscape"] .wall-screen {
+  display: grid; gap: 1.25rem 1.5rem; padding: 2rem 2.5rem 2.25rem;
+  grid-template-columns: minmax(0, 1fr) 27rem;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-areas: "top top" "today week" "cols week" "cols lists";
+}
+html[data-shape="landscape"] .wall-top { grid-area: top; }
+html[data-shape="landscape"] #wall-today { grid-area: today; min-width: 0; }
+html[data-shape="landscape"] .wall-screen > .wall-columns { grid-area: cols; min-height: 0; }
+html[data-shape="landscape"] #wall-week { grid-area: week; min-width: 0; }
+html[data-shape="landscape"] .wall-smalls { grid-area: lists; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+html[data-shape="landscape"] .wall-smalls::-webkit-scrollbar { display: none; }
+/* Themi's note on the timeline's heading line, one line, cut short; the chips make room */
+html[data-shape="landscape"] #wall-note {
+  grid-area: today; z-index: 1; justify-self: end; align-self: start; max-width: 45%; min-width: 0;
+  margin: 0.9rem 1.25rem 0 0;
+}
+html[data-shape="landscape"] #wall-note .wall-note { background: transparent; padding: 0; gap: 0.6rem; }
+html[data-shape="landscape"] #wall-note .wall-note-open { gap: 0.75rem; }
+html[data-shape="landscape"] #wall-note .wall-t { width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; }
+html[data-shape="landscape"] #wall-note .wall-note-text { font-size: 1.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+html[data-shape="landscape"] #wall-note .wall-note-x { width: 3rem; height: 3rem; }
+html[data-shape="landscape"] .wall-screen:has(#wall-note .wall-note) .wall-today .wall-card-head { padding-right: 46%; }
+/* no timeline (no calendar): the note is its own card in the timeline's place */
+html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wall-note { margin: 0; justify-self: stretch; max-width: none; }
+html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wall-note .wall-note { background: var(--card); padding: 1rem 1.5rem; }
+/* the week ahead: a day a row, its events in a line */
+html[data-shape="landscape"] .wall-week .wall-card-head { flex-wrap: wrap; }
+html[data-shape="landscape"] .wk { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+html[data-shape="landscape"] .wk-day { min-height: 3.5rem; flex-direction: row; align-items: center; gap: 0.75rem; padding: 0.4rem 0.9rem; overflow: hidden; }
+html[data-shape="landscape"] .wk-head { flex: none; width: 4.75rem; }
+html[data-shape="landscape"] .wk-day > .wk-ev { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the household lists: stacked cards, no coverflow (wall-flow.js stands down) */
+html[data-shape="landscape"] .wall-flow { position: static; height: auto; margin: 0; overflow: visible; perspective: none;
+  display: flex; flex-direction: column; gap: 1rem; touch-action: auto; }
+html[data-shape="landscape"] .flow-slot { position: static; width: auto; height: auto; transform: none !important;
+  opacity: 1 !important; visibility: visible !important; z-index: auto !important; transition: none; }
+html[data-shape="landscape"] .flow-slot > .wall-card { height: auto; box-shadow: none; }
+html[data-shape="landscape"] .flow-slot > .wall-choose { flex-direction: row; min-height: 4.5rem; }
+html[data-shape="landscape"] .flow-slot > .wall-choose svg { width: 2.5rem; height: 2.5rem; }
+html[data-shape="landscape"] .flow-slot > .wall-choose .wall-choose-name { font-size: 1.5rem; }
+html[data-shape="landscape"] .flow-slot > .wall-choose .wall-choose-words { align-items: flex-start; }
+html[data-shape="landscape"] .flow-tag, html[data-shape="landscape"] .flow-shade,
+html[data-shape="landscape"] .flow-bring { display: none !important; }
+html[data-shape="landscape"] .small-rows { grid-template-columns: minmax(0, 1fr); }
+/* views open centred, no wider than the portrait frame; whole pages use the width */
+html[data-shape="landscape"] .wall-sheet:not(.wall-page) { left: 50%; right: auto; width: 57.5rem; transform: translate(-50%, -50%); }
+html[data-shape="landscape"] .wall-night { max-width: 67.5rem; margin: 0 auto; padding: 5rem 4rem; }
+html[data-shape="landscape"] .wall-alerts { padding-top: 9rem; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert-list { width: 100%; max-width: 67.5rem; margin: 0 auto; }
+html[data-shape="landscape"] .wall-stale { right: 2rem; bottom: 1rem; }
+/* the view layer's sheets are fixed: its holder takes no grid cell (an empty one would sit
+   over the top bar and catch its taps) */
+html[data-shape="landscape"] #wall-view { position: absolute; width: 0; height: 0; }
