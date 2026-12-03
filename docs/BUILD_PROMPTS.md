@@ -427,6 +427,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [x] 2026-12-02 |
 | F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [x] 2026-12-02 |
 | F72a | Feedback: the leave heads-up comes when getting ready starts; the wall's card is never longer | Feedback | [x] 2026-12-03 |
+| F73a | Feedback: on the phone, People's page starts under the switcher; the top bar stays one line | Feedback | [ ] |
+| F73b | Idea: a timer set on the oven itself shows on the wall | Feedback | [ ] |
+| F73c | Feedback: "When does Erin have to leave?" answers with her leave time, private or not | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21839,6 +21842,165 @@ Notes:
   which now wait for the held message at getting-ready time.
 - **Setup:** update the Pi; tell Michael Erin's "Time to arrive and settle in" is still 0.
   Mark #312 reviewed once live.
+
+### F73a · Feedback (2026-12-03): on the phone, People's page starts under the switcher, and the top bar stays one line
+Status: [ ]
+Depends on: WL12
+Read first: WL12's prompt and Notes; `wall.css`'s WL12 block (`html[data-shape^="phone"]`,
+the `.wall-sheet.wall-page` rule with `top: 8rem`, `.wall-people`, `.wall-weather`,
+`.wall-high`); `home.html` (`#wall-people` before `#wall-view`); `_top.html`
+(`screen.weekday`, the weather); `WallScreen` in `wall_view.py` (`weekday`, built
+"Thursday, December 3"); `tests/integration/test_wall_phone_browser.py`.
+
+What the Pi shows (bug #317, Michael, 3 Dec 12:41, a screenshot from the phone, upright, about
+402 px wide, People tab): the time and "Thursday, December 3" fill the first line, so the
+weather wraps to a second line (and its "59°" sits right-aligned over "low 48° tonight",
+the frame's `text-align: right`). The top bar is then about 8 rem tall, not the one slim line
+WL12 drew. The Michael · Together · Erin switcher starts at about 7.9 rem, but People's page
+is a fixed sheet at `top: 8rem`, so it covers the switcher: only the top of the rounded bar
+and the edge of Michael's green pill show, and no names. "Michael's day" and its cards are
+under it.
+- The cause: a fixed offset guessed for one top-bar height. Anything that makes the top
+  taller (the long date, a wrapped weather, larger text) hides the switcher.
+
+Build:
+- On the phone (both shapes' People tab), the person's page is laid out in the flow, after the
+  switcher, not as a fixed sheet with a guessed `top`. It scrolls with `.wall-screen`, as Today
+  and Lists do, and the tab bar's foot padding keeps its last item clear. The upright rule
+  gets `position: static; inset: auto; transform: none; max-height: none` (or the equivalent
+  for how `.wall-sheet` is placed), with no `top`. Check that `#wall-view` is in the flow
+  there, not the zero-size holder (`phone-wide` sets `#wall-view { position: absolute; width: 0;
+  height: 0 }`: keep that only for the other views, which stay full screen over the tabs). If
+  the flow doesn't fit `phone-wide`'s two columns, sideways keeps its fixed sheet but takes its
+  top from the slim line's measured height, not a constant.
+- The slim top is one line, as WL12 asked: on the phone, `.wall-date` shows a short date
+  ("Thu 3 Dec"). `WallScreen` gets a `short_day` field and `_top.html` gives both spans, one
+  hidden per shape, so the frames are unchanged. `.wall-high` is left-aligned on the phone.
+  If the line is still too wide at 360 px, the low drops out (as `.wall-top-tighter` does)
+  before anything wraps.
+- Nothing changes on the frames (portrait or landscape).
+
+Tests: browser at 390 x 844 and at 360 x 780, People tab: the switcher's three names are
+visible and not covered (the page's top is at or below the switcher's bottom, and
+`elementFromPoint` at the switcher's centre is the switcher), and the top bar is one line (the
+weather's top is level with the time's). Scrolling the People tab scrolls the page and keeps
+the tab bar at the foot. Today and Lists unchanged. At 844 x 390: the switcher and the page
+don't overlap. Integration: the portrait frame still renders "Thursday, December 3".
+
+Data/Setup: update the Pi. Mark #317 reviewed once live.
+
+### F73b · Idea (2026-12-03): a timer set on the oven itself shows on the wall
+Status: [ ]
+Depends on: WA3, OV5, F45f
+Read first: the Themi Wall Alerts Plan's "Back to the kitchen" and its open questions ("oven
+events stay in chat", decided then); WA3's and WA6's Notes; `kitchen_alerts`, `timer_title`
+and `WallAlert` (`wall_alerts.py`); `WallView.alerts` (`wall_view.py`); `Oven.on_reading`,
+`set_timer`, `_timer_done` and `_follow_cook_timers` (`oven.py`); `OvenReading.timer_minutes`
+(`connectors/smarthq/events.py`, only the upper oven has a kitchen timer, minute resolution);
+the `oven_timers` table; `AlertAnswers`.
+
+What the Pi shows (idea #316, Michael, 2 Dec 18:30): "Have Themi detect a timer set on the
+oven and can display that on the wall frame".
+- The reading already carries it: `oven_readings` keeps the upper oven's `timer_minutes` from
+  every push (0 now). But the wall's kitchen cards come only from `CookingTimers.shown`, so a
+  timer set by hand on the range is never shown. Timers Themi set (`oven_timers` rows 9 to 13,
+  all tied to cook-screen timers) already show, through their cook timer.
+- This changes the plan's decision that oven events stay in chat, at Michael's request: only
+  the oven's own timer comes to the wall. Preheated, left on and the rest stay in chat.
+  Update the plan's open question to say so.
+
+Build:
+- `Oven` follows a panel timer from its readings. When the upper oven's `timer_minutes` goes
+  from 0 (or None) to more than 0 and no open `oven_timers` row covers it (Themi didn't set
+  it), it opens an `oven_timers` row with `member_id` NULL, `cooking_timer_id` NULL, `minutes`
+  from the reading and `ends_at = read_at + minutes`. Add an `ends_at` column (migration), and
+  fill it for Themi's own rows too. Later readings correct `ends_at` only when they disagree by
+  more than a minute, so the countdown doesn't jump at each minute's push. When the reading goes
+  back to 0 within a minute of `ends_at`, the row is fired (`fired_at`). Earlier than that, it
+  was cleared on the range, so it's done and the card goes. A timer changed on the range
+  (minutes up) moves `ends_at`.
+- `Oven.wall_timers(now, fired_shown)` gives the panel timers in the shape `kitchen_alerts`
+  reads: running ones, and fired ones not answered within `FIRED_SHOWN`. `WallView.alerts`
+  adds them to the cooking timers' rows, behind the Kitchen alerts setting, through
+  `services.maybe(keys.oven)`. The wall doesn't read the oven's tables.
+- The card: an oven icon (new, beside `pot` and `clock`); running, "Oven timer" over the
+  countdown, its bar against the minutes; up, "Oven timer · 25 minutes are up", counting up,
+  with the kitchen trill as WA4. No person's colour (nobody set it through Themi): the
+  together tone. Got it marks the row answered on the wall only. Nothing is sent to the oven
+  (it beeps itself, and clearing it on the range is the person's).
+- A timer Themi set (its row has a `cooking_timer_id`) isn't shown twice: its cook timer's
+  card stands. A Themi-set timer with no cook timer (`set_timer` from chat) shows as a panel
+  one does, with the setter's colour.
+- Out of scope: the oven's cook time (`cook_minutes_left`, a timed bake). Note it as a
+  follow-up if Michael wants it too.
+Energy: none. A wall card from readings the oven module already keeps. No new data stream
+and no outbox kind.
+
+Tests: unit, with fake readings and a frozen clock: 0 → 25 opens a row ending in 25 minutes;
+the minute pushes (24, 23, …) don't move `ends_at`; 1 → 0 at the end fires it; 18 → 0 early
+closes it with no card; 25 → 40 moves the end; a reading for a timer Themi set opens nothing.
+`kitchen_alerts` with a panel row: "Oven timer", the oven icon, the together tone; up and
+counting; Got it hides it and sends nothing to the oven (the fake SmartHQ records no write).
+Kitchen alerts off: no card. Scenario: `test_oven_timers.py`, someone sets 25 minutes on the
+range; the wall shows "Oven timer 25:00" counting down, then "Oven timer · 25 minutes are up"
+at the end; Got it clears the wall.
+
+Data/Setup: the migration (`oven_timers.ends_at`). Update the Pi. Mark #316 reviewed once
+live.
+
+### F73c · Feedback (2026-12-03): "When does Erin have to leave?" answers with her leave time, private or not
+Status: [ ]
+Depends on: F72a, PW1, F70c
+Read first: `drive_time` and `_drive_time` (`themi_google/travel.py`); `TravelHeadsUps`
+(`next_event`, `private_partners`, `leavings`, `_consider`, `_ready_for`); how `leavings`
+hides a private event's title (`shares`); `day_summary`'s description; reply 682's and 681's
+`reply_tools` rows.
+
+What the Pi shows (reply 682, 👎, Michael, 2 Dec 11:53):
+- 11:53 Michael: "When do we have to leave today?" → `drive_time` with event "Video Visit"
+  (his own). Themi: "Your video visit at 2:30 pm is online, so you don't need to leave."
+  Nothing about Erin.
+- 11:53 Michael: "What about Erin's appointment?" → `day_summary` (whose partner), which sent
+  Erin's to-do list as a summary message, then "Erin's calendar is private."
+- Erin had "Primary Care Established with Eric Jonathan Crizer, NP" at 12:45 pm, 15 minutes'
+  drive and 7 to park. At 12:03 her heads-up planned to leave by 12:23
+  (`travel_headsups`), and the wall's leave card counted it down 13 minutes after Michael
+  asked. So the household's screen knew her leave time, but chat said it couldn't tell.
+- The cause: `drive_time` searches only the asker's events (`next_event` for a private
+  partner finds nothing, and the tool says "aren't searched"). The model then used
+  `day_summary`, which is the wrong tool for a time to leave.
+
+Build:
+- `drive_time` gets `whose`: 'me' (default), 'partner' or 'both' ("we"). For the partner,
+  their events are read as the leave heads-ups read them (the job already works out a private
+  partner's leave times for the wall). With a private calendar, the event's words can't be
+  matched. With no words, or words like "appointment", their next event today with a place is
+  taken.
+- The answer for a private calendar gives times and no details, as the wall's card does:
+  "Erin leaves by 12:23 pm for something at 12:45 (15 min drive, 7 to park); her calendar's
+  details are private." When the heads-up row exists, its times are used. Otherwise they're
+  worked out as `_consider` would, without sending or recording anything. With a shared
+  calendar, the title as now.
+- "When do we have to leave today?" (whose 'both'): both people's next leave today, one line
+  each, theirs and the partner's, with the same privacy.
+- The tool's description says: leave times for the partner are `drive_time` with whose
+  'partner', never `day_summary`. `day_summary`'s description says it isn't for when to leave.
+  The "aren't searched" sentence goes.
+- Asking for the partner never changes their plan: no `from`, `arrive_by` or `stop` with whose
+  'partner' (refused: "Erin can change her own").
+Energy: none. It reads the leave times the travel job already keeps, and adds no stream and
+no outbox kind.
+
+Tests: unit, Erin's calendar private, her 12:45 event with a place, frozen at 11:53: whose
+'partner' gives "leaves by 12:23 pm for something at 12:45", no title, and nothing in
+`travel_headsups` or the outbox. With Erin sharing, the title. Whose 'both' gives two lines.
+Whose 'partner' with `arrive_by` is refused. No event with a place today: "Erin has nothing
+to leave for today that I can see." Scenario: Michael asks "What about Erin's appointment?"
+after "When do we have to leave today?", and the reply is her leave time, with no summary
+message sent.
+
+Data/Setup: update the Pi. Label reply 682 (`themi feedback --wrong-tool 682 drive_time`)
+when Michael asks. Mark it handled once live.
 
 ## Conversation mode
 
