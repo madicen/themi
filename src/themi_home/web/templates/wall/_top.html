@@ -1,5 +1,7 @@
 <div class="wall-when">
   <p class="wall-date">{{ screen.weekday }}</p>
+  {#- F73a (bug #317): the phone's slim top has the short date, so the weather fits beside it -#}
+  <p class="wall-date-short" aria-hidden="true">{{ screen.short_day }}</p>
   <p class="wall-time">{{ screen.time }}<span>{{ screen.meridiem }}</span></p>
 </div>
 {#- F59g (idea #257): talk to Themi, typed or said; F60c (idea #262): before the weather -#}

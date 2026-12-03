@@ -369,6 +369,7 @@ class WallScreen:
     focus: bool = False  # F60e: the body double is here, so the top bar offers it
     alerts: tuple[WallAlert, ...] = ()  # WA1: the big countdowns, at most two
     alert_volume: float = 1.0  # WA4: half at night
+    short_day: str = ""  # F73a (bug #317): "Thu 19 Nov", the phone's slim top
 
 
 class WallView:
@@ -385,6 +386,7 @@ class WallView:
         return WallScreen(
             now=now,
             weekday=f"{now:%A}, {now:%B} {now.day}",
+            short_day=f"{now:%a} {now.day} {now:%b}",
             time=f"{now.hour % 12 or 12}:{now.minute:02d}",
             meridiem="AM" if now.hour < 12 else "PM",
             weather=self.weather(),

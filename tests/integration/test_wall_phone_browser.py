@@ -123,6 +123,9 @@ async def test_the_tabs_switch_in_place_and_the_bar_stays_at_the_foot(
         erin = leaving.member("Erin").id
         assert f"who={erin}" in str(await tab.value("location.search"))
         assert not await shown(tab, ".page-back") and await shown(tab, ".wall-people")
+        # F73a: the page scrolls with the screen; at the end its last item clears the bar
+        await tab.value("(m => { m.scrollTop = m.scrollHeight; })"
+                        "(document.querySelector('.wall-screen')); true")
         page_box = await rect(tab, "#wall-view .wall-page")
         assert page_box["bottom"] <= (await rect(tab, ".wall-tabs"))["top"] + 1
         await tab.value("document.querySelector('.wall-who-pick[data-who=together]').click(); true")
@@ -214,3 +217,65 @@ async def test_turning_the_phone_keeps_the_tab_and_the_person(
         await size(tab, 390, 844)
         assert await until(lambda: tab.value("document.documentElement.dataset.shape === 'phone'"))
         assert await tab.value("!!document.querySelector('#wall-view .wall-page')")
+
+
+WEATHER = (
+    '<button type="button" class="wall-weather"><img src="data:," alt="" width="72" height="72">'
+    '<span><span class="wall-high">59°</span><span class="wall-low">low 48° tonight</span>'
+    "</span></button>"
+)
+
+
+@pytest.mark.parametrize(("width", "height"), [(390, 844), (360, 780), (402, 874)])
+async def test_bug_317_peoples_page_starts_under_the_switcher(
+    leaving: Scenario, fake_gcal: FakeGcal, width: int, height: int
+) -> None:
+    """Michael's phone, People tab: the top bar is one line (the short date, the weather
+    beside it), and the person's page starts under the Michael · Together · Erin switcher
+    instead of covering it."""
+    page = await evening(leaving, fake_gcal, tab="people")
+    async with page_in_chrome(
+        leaving, leaving.member("Erin"), "body", width=width, height=height
+    ) as tab:
+        await drawn(tab, page)
+        await tab.value(
+            "document.querySelector('.wall-date-short').textContent = 'Wed 30 Sep';"
+            "document.querySelector('.wall-time').firstChild.textContent = '12:40';"
+            f"document.querySelector('.wall-top').insertAdjacentHTML('beforeend', {json.dumps(WEATHER)});"
+            "true"
+        )
+        assert await until(lambda: tab.value("!!document.querySelector('#wall-view .wall-page')"))
+        assert not await shown(tab, ".wall-date") and await shown(tab, ".wall-date-short")
+        time, weather = await rect(tab, ".wall-time"), await rect(tab, ".wall-weather")
+        assert weather["top"] < time["bottom"], "the weather wrapped under the time"
+        top = "document.querySelector('.wall-top')"
+        assert await tab.value(f"{top}.scrollWidth <= {top}.clientWidth + 1"), "off the edge"
+        high, low = await rect(tab, ".wall-high"), await rect(tab, ".wall-low")
+        assert high["left"] == pytest.approx(low["left"], abs=1)  # not right-aligned
+        people, page_box = await rect(tab, ".wall-people"), await rect(tab, "#wall-view .wall-page")
+        assert page_box["top"] >= people["bottom"] - 1, "the page covers the switcher"
+        for who in ("Erin", "Husband", "Together"):
+            hit = await tab.value(
+                "(p => { var r = p.getBoundingClientRect();"
+                " var e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);"
+                " return !!e && !!e.closest('.wall-people'); })"
+                f"([...document.querySelectorAll('.wall-who-pick')].find(p => p.textContent.trim() === {json.dumps(who)}))"
+            )
+            assert hit, f"{who} is covered"
+        # the page scrolls with the screen, and the tab bar stays at the foot
+        await tab.value("document.querySelector('.wall-screen').scrollTop = 300; true")
+        assert (await rect(tab, ".wall-tabs"))["bottom"] == pytest.approx(height, abs=1)
+        assert (await rect(tab, "#wall-view .wall-page"))["top"] < page_box["top"]
+
+
+async def test_bug_317_sideways_the_switcher_and_page_dont_overlap(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    page = await evening(leaving, fake_gcal, tab="people")
+    async with page_in_chrome(
+        leaving, leaving.member("Erin"), "body", width=844, height=390
+    ) as tab:
+        await drawn(tab, page)
+        assert await until(lambda: tab.value("!!document.querySelector('#wall-view .wall-page')"))
+        people, page_box = await rect(tab, ".wall-people"), await rect(tab, "#wall-view .wall-page")
+        assert page_box["top"] >= people["bottom"] - 1
