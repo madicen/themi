@@ -12,10 +12,10 @@ import pytest
 
 from tests.fakes.smarthq import CODE, EMAIL, PASSWORD, FakeSmartHQ
 from tests.fakes.telegram_api import FakeTelegram
-from tests.fixtures.family import SeededFamily
-from tests.integration.test_wall_screen import with_wall
 from tests.fixtures.cookbook import load
+from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import sign_in
+from tests.integration.test_wall_screen import with_wall
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_cook_screen import PANCAKE_LINKS, PANCAKES
 from tests.scenarios.test_oven_cook_screen import Screen
@@ -284,7 +284,12 @@ async def test_idea_316_a_timer_set_on_the_range_counts_down_on_the_wall(
     by_hand(kitchen, 25)
     await poll(scenario)
     (card,) = oven_cards(scenario)
-    assert (card.state, card.title, card.numerals, card.icon) == ("running", "Oven timer", "25:00", "oven")
+    assert (card.state, card.title, card.numerals, card.icon) == (
+        "running",
+        "Oven timer",
+        "25:00",
+        "oven",
+    )
     await scenario.advance(minutes=25)
     await poll(scenario)
     (up,) = oven_cards(scenario)

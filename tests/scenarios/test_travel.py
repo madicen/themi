@@ -691,7 +691,9 @@ async def test_reply_682_a_sharing_partners_leave_time_has_the_title(
     scenario: Scenario, ready: FakeGcal
 ) -> None:
     erin = scenario.member("Erin")
-    scenario.app.store.save_preferences(erin, erin.id, CalendarPreferences, calendar_details="partner")
+    scenario.app.store.save_preferences(
+        erin, erin.id, CalendarPreferences, calendar_details="partner"
+    )
     await erins_appointment(scenario, ready)
     result = await ask_whose(scenario, "Husband", "partner", "When does Erin have to leave?")
     assert "Erin leaves by 12:10 pm for Primary Care with Dr. Crizer at 12:45 pm" in result
@@ -709,9 +711,7 @@ async def test_reply_682_the_heads_ups_own_times_once_its_gone(
     assert "Erin leaves by 12:10 pm" in result
 
 
-async def test_reply_682_when_do_we_leave_gives_both(
-    scenario: Scenario, ready: FakeGcal
-) -> None:
+async def test_reply_682_when_do_we_leave_gives_both(scenario: Scenario, ready: FakeGcal) -> None:
     await erins_appointment(scenario, ready)
     result = await ask_whose(scenario, "Husband", "both", "When do we have to leave today?")
     assert "You have nothing to leave for today that I can see." in result

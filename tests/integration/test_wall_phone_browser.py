@@ -124,8 +124,9 @@ async def test_the_tabs_switch_in_place_and_the_bar_stays_at_the_foot(
         assert f"who={erin}" in str(await tab.value("location.search"))
         assert not await shown(tab, ".page-back") and await shown(tab, ".wall-people")
         # F73a: the page scrolls with the screen; at the end its last item clears the bar
-        await tab.value("(m => { m.scrollTop = m.scrollHeight; })"
-                        "(document.querySelector('.wall-screen')); true")
+        await tab.value(
+            "(m => { m.scrollTop = m.scrollHeight; })(document.querySelector('.wall-screen')); true"
+        )
         page_box = await rect(tab, "#wall-view .wall-page")
         assert page_box["bottom"] <= (await rect(tab, ".wall-tabs"))["top"] + 1
         await tab.value("document.querySelector('.wall-who-pick[data-who=together]').click(); true")
@@ -241,7 +242,8 @@ async def test_bug_317_peoples_page_starts_under_the_switcher(
         await tab.value(
             "document.querySelector('.wall-date-short').textContent = 'Wed 30 Sep';"
             "document.querySelector('.wall-time').firstChild.textContent = '12:40';"
-            f"document.querySelector('.wall-top').insertAdjacentHTML('beforeend', {json.dumps(WEATHER)});"
+            "document.querySelector('.wall-top')"
+            f".insertAdjacentHTML('beforeend', {json.dumps(WEATHER)});"
             "true"
         )
         assert await until(lambda: tab.value("!!document.querySelector('#wall-view .wall-page')"))
@@ -259,7 +261,8 @@ async def test_bug_317_peoples_page_starts_under_the_switcher(
                 "(p => { var r = p.getBoundingClientRect();"
                 " var e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);"
                 " return !!e && !!e.closest('.wall-people'); })"
-                f"([...document.querySelectorAll('.wall-who-pick')].find(p => p.textContent.trim() === {json.dumps(who)}))"
+                "([...document.querySelectorAll('.wall-who-pick')]"
+                f".find(p => p.textContent.trim() === {json.dumps(who)}))"
             )
             assert hit, f"{who} is covered"
         # the page scrolls with the screen, and the tab bar stays at the foot
