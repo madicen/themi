@@ -17,6 +17,7 @@ The Themi Wall Plan is the design. This prompt is the module and the frame's sig
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import logging
@@ -55,7 +56,9 @@ from themi_home.wall_lists import GROCERIES, OfferedList, WallLists
 from themi_home.wall_view import (
     COOKING,
     THEME_COLOR,
+    WallColumn,
     WallItem,
+    WallScreen,
     WallSettings,
     WallView,
     _for_both,
@@ -116,6 +119,9 @@ DISPLAYS = {
     "standalone": "In its own window, with Android's bars",
     "browser": "In a Chrome tab: see the guide",
 }
+
+# WL12: the phone's tabs, in the tab bar's order
+PHONE_TABS = ("today", "lists", "people")
 
 # WL10: each frame's Layout. None (no row value) follows the screen's shape.
 LAYOUTS = {
@@ -446,10 +452,30 @@ def routes(kit: Kit) -> APIRouter:
             return RedirectResponse("/wall/pair", status_code=303)
         screen = WallView(kit.app.services).screen()
         device = frame(request)  # WL10: a frame's Layout; a member's phone follows its screen
+        tab, who = phone_tab(request, screen, device)
         return kit.page(
             request, "wall/home.html", screen=screen, csrf=csrf, theme_color=THEME_COLOR,
-            layout=device.layout if device is not None else None,
+            layout=device.layout if device is not None else None, tab=tab, who=who,
         )  # fmt: skip
+
+    def phone_tab(
+        request: Request, screen: WallScreen, device: WallDevice | None
+    ) -> tuple[str, WallColumn | None]:
+        """WL12: the phone's tab from the address (`?tab=`), Today unless it names another,
+        and on People whose page (`?who=` a member's id or "together"): the one asked for, else
+        the signed-in member's own, else the first column. The frames ignore both."""
+        tab = request.query_params.get("tab", "")
+        tab = tab if tab in PHONE_TABS else "today"
+        asked = request.query_params.get("who", "")
+        mine = ""
+        if device is None:
+            with contextlib.suppress(NotSignedIn):
+                mine = f"m{kit.current(request).member.id}"
+        keys_ = {c.key: c for c in screen.columns}
+        wanted = "together" if asked == "together" else f"m{asked}"
+        first = screen.columns[0] if screen.columns else None
+        who = keys_.get(wanted) or keys_.get(mine) or first
+        return tab, who
 
     @router.get("/wall/part/{part}", response_class=HTMLResponse)
     def wall_part(request: Request, part: str) -> Response:

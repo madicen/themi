@@ -28,7 +28,9 @@ async def test_a_block_is_its_title_and_says_its_time_in_its_label(
     fake_gcal.add_event(ERIN, local(15, 10), local(15, 25), summary="Pick up Allie")
     await calendar.run_periodic("calendar.busy")
     card = today_card(await screen(calendar))
-    assert "tl-when" not in card and "3:10" not in re.sub(r'aria-label="[^"]*"', "", card)
+    # the timeline's blocks; the phone's list (WL12) under it says the time in words
+    line = re.sub(r'<ol class="wall-agenda">.*?</ol>', "", card, flags=re.S)
+    assert "tl-when" not in line and "3:10" not in re.sub(r'aria-label="[^"]*"', "", line)
     assert 'aria-label="Pick up Allie, 3:10\u20133:25 pm"' in card
     assert '<span class="tl-title">Pick up Allie</span>' in card
     assert re.search(r'class="tl-row tone-[a-z0-9]+" id=', card)  # one lane: one line

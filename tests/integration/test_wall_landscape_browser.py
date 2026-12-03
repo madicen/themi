@@ -112,7 +112,8 @@ async def test_the_landscape_wall_puts_the_lists_and_week_down_a_rail(wall: Scen
         # a view opens centred, no wider than the portrait frame
         await tab.value(
             "document.getElementById('wall-view').innerHTML ="
-            " '<div class=\"wall-backdrop\"></div><section class=\"wall-sheet\"><p>View</p></section>';"
+            ' \'<div class="wall-backdrop"></div>'
+            '<section class="wall-sheet"><p>View</p></section>\';'
             " true"
         )
         sheet = await box(tab, ".wall-sheet")
@@ -134,11 +135,18 @@ async def test_turned_upright_it_is_the_portrait_wall_again(wall: Scenario) -> N
         assert await until(
             lambda: tab.value("document.documentElement.dataset.shape === 'portrait'")
         )
-        assert await tab.value("getComputedStyle(document.querySelector('.wall-screen')).display") == "flex"
+        assert (
+            await tab.value("getComputedStyle(document.querySelector('.wall-screen')).display")
+            == "flex"
+        )
         # the coverflow is back: the side cards turned away and only the middle one usable
         assert await until(lambda: tab.value(
             "getComputedStyle(document.querySelectorAll('.flow-slot')[1]).transform !== 'none'"
         ))  # fmt: skip
-        assert await tab.value("document.querySelectorAll('.flow-slot')[1].querySelector('.wall-card').inert")
-        bottom = await tab.value("document.querySelector('[data-flow]').getBoundingClientRect().bottom")
+        assert await tab.value(
+            "document.querySelectorAll('.flow-slot')[1].querySelector('.wall-card').inert"
+        )
+        bottom = await tab.value(
+            "document.querySelector('[data-flow]').getBoundingClientRect().bottom"
+        )
         assert bottom <= 1920

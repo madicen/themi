@@ -34,7 +34,7 @@ def theme_colors(page: str) -> list[str]:
 async def test_it_follows_the_frame_by_default(wall: Scenario) -> None:
     assert wall.app.store.household(WallSettings).look == "Follow the frame"
     page = await screen(wall)
-    assert root(page) == '<html lang="en" class="wall-root" data-look="auto">'
+    assert root(page) == '<html lang="en" class="wall-root" data-look="auto" data-tab="today">'
     assert theme_colors(page) == [
         '<meta name="theme-color" content="#e8ece6" media="(prefers-color-scheme: light)">',
         '<meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)">',
@@ -44,11 +44,11 @@ async def test_it_follows_the_frame_by_default(wall: Scenario) -> None:
 async def test_light_and_dark(wall: Scenario) -> None:
     choose(wall, "Dark")
     page = await screen(wall)
-    assert root(page) == '<html lang="en" class="wall-root dark" data-look="dark">'
+    assert root(page) == '<html lang="en" class="wall-root dark" data-look="dark" data-tab="today">'
     assert theme_colors(page) == ['<meta name="theme-color" content="#111317">']
     choose(wall, "Light")
     page = await screen(wall)
-    assert root(page) == '<html lang="en" class="wall-root" data-look="light">'
+    assert root(page) == '<html lang="en" class="wall-root" data-look="light" data-tab="today">'
     assert theme_colors(page) == ['<meta name="theme-color" content="#e8ece6">']
 
 

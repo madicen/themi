@@ -95,6 +95,11 @@
     if (!sheet) { idle = null; return; }
     // F60e: "0" is a body double session going on: it stays until closed by hand.
     if (sheet.getAttribute("data-close-after") === "0") { idle = null; return; }
+    // WL12: the phone's People tab is a person's page; it stays while the tab does
+    if (onPhone() && tabNow() === "people" && sheet.classList.contains("wall-page")) {
+      idle = null;
+      return;
+    }
     var seconds = Number(sheet.getAttribute("data-close-after")) || 120;
     idle = setTimeout(closeView, seconds * 1000);
   }
@@ -810,6 +815,78 @@
     window.htmx.ajax("GET", url + "?edit=" + li.getAttribute("data-task"),
                      { target: "#wall-view", swap: "innerHTML" });
   }, true);
+
+  // WL12: the phone's tabs. Today, Lists and People switch in place (the bar's links reload
+  // the page without the script); the address keeps the tab and whose page People shows, so
+  // a refresh comes back to it. Only the shown tab's parts poll.
+  var TAB_PARTS = { today: ["top", "note", "today", "week"], lists: ["top", "smalls"], people: ["top"] };
+  var PART_TAB = { "wall-note": "today", "wall-today": "today", "wall-week": "today",
+                   "wall-smalls": "lists", "wall-columns": "frame" };
+  function onPhone() {
+    var shape = document.documentElement.getAttribute("data-shape") || "";
+    return shape.indexOf("phone") === 0;
+  }
+  function tabNow() { return document.documentElement.getAttribute("data-tab") || "today"; }
+  function address(tab, who) {
+    var url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    if (who) url.searchParams.set("who", who);
+    if (tab !== "people") url.searchParams.delete("who");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }
+  function openPerson(pick) {
+    if (!pick || !window.htmx) return;
+    document.querySelectorAll(".wall-who-pick").forEach(function (p) {
+      var on = p === pick;
+      p.classList.toggle("on", on);
+      if (on) p.setAttribute("aria-current", "true"); else p.removeAttribute("aria-current");
+    });
+    var people = document.querySelector('.wall-tab[data-tab="people"]');
+    if (people) people.setAttribute("href", "/wall?tab=people&who=" + pick.getAttribute("data-who"));
+    window.htmx.ajax("GET", pick.getAttribute("data-opens"), { target: "#wall-view", swap: "innerHTML" });
+  }
+  function showTab(tab) {
+    var was = tabNow();
+    document.documentElement.setAttribute("data-tab", tab);
+    document.querySelectorAll(".wall-tab").forEach(function (t) {
+      if (t.getAttribute("data-tab") === tab) t.setAttribute("aria-current", "page");
+      else t.removeAttribute("aria-current");
+    });
+    var pick = document.querySelector(".wall-who-pick.on");
+    address(tab, tab === "people" && pick ? pick.getAttribute("data-who") : "");
+    if (was === "people" && tab !== "people") closeView();
+    if (tab === "people") openPerson(pick);
+    if (!window.htmx) return;
+    (TAB_PARTS[tab] || []).forEach(function (part) {  // what was hidden is brought up to date
+      if (part === "top") return;
+      window.htmx.ajax("GET", "/wall/part/" + part, { target: "#wall-" + part, swap: "innerHTML" });
+    });
+    var main = document.querySelector(".wall-screen");
+    if (main) main.scrollTop = 0;
+  }
+  document.addEventListener("click", function (event) {
+    if (!onPhone() || !event.target.closest) return;
+    var tab = event.target.closest(".wall-tab");
+    if (tab) {
+      event.preventDefault();
+      showTab(tab.getAttribute("data-tab"));
+      return;
+    }
+    var pick = event.target.closest(".wall-who-pick");
+    if (pick) {
+      event.preventDefault();
+      address("people", pick.getAttribute("data-who"));
+      openPerson(pick);
+    }
+  });
+  document.addEventListener("htmx:beforeRequest", function (event) {
+    if (!onPhone()) return;
+    var elt = event.detail && event.detail.elt;
+    var trigger = event.detail && event.detail.requestConfig && event.detail.requestConfig.triggeringEvent;
+    var belongs = elt && PART_TAB[elt.id];
+    // a part's own poll (a timer, or wall-refresh) when it isn't on the shown tab: skipped
+    if (belongs && belongs !== tabNow() && (!trigger || trigger.type !== "click")) event.preventDefault();
+  });
 
   // WL6: keep the screen on while the wall is open, and ask again when it's seen again.
   function hold() {

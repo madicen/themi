@@ -675,7 +675,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | CV8 | Conversation mode rework: retire the chat and sidecar, and roll out | Conversation mode rework | [x] 2026-12-02 |
 | WL10 | Wall: the screen's shape, sizes and the frame's setting | Wall | [x] 2026-12-03 |
 | WL11 | Wall: the landscape layout | Wall | [x] 2026-12-03 |
-| WL12 | Wall: the phone's tabs, upright and sideways | Wall | [ ] |
+| WL12 | Wall: the phone's tabs, upright and sideways | Wall | [x] 2026-12-03 |
 
 ## Fixed technical choices
 
@@ -29320,7 +29320,7 @@ Notes:
   (the timeline's window starts near now), so it isn't from this prompt.
 
 ### WL12 · Wall: the phone's tabs, upright and sideways
-Status: [ ]
+Status: [x] 2026-12-03
 Depends on: WL10, WL9d
 Read first: the plan's "Landscape and phone" (Phone, at 390 x 844; Phone sideways, at
 844 x 390); the canvas's "Phone: Today tab", "Phone: Lists tab" and "Phone: People tab"
@@ -29371,6 +29371,28 @@ flow into two columns with none split; turning between 390 x 844 and 844 x 390 k
 and the person.
 Scenario: `test_wall_evening.py` on a phone: Erin opens People, picks herself, ticks "Take
 meds", and the frame's column shows it done.
+Notes:
+- One page for every shape: `home.html` draws all three tabs' parts, `data-tab` on `<html>`
+  says which shows, and `wall.css` (`html[data-shape^="phone"]`) hides the rest. The tab bar
+  is plain links (`/wall?tab=...`), so it works without the script; `wall.js` switches in
+  place, keeps the address with `replaceState`, and an `htmx:beforeRequest` gate skips polls
+  for parts not on the shown tab. The frames are unchanged (the tabs are hidden there).
+- Today's list is `TodayLine.agenda` (the timeline's own blocks, so a private event is "Busy"
+  there too), with the now line after `now_after`; all-day chips above it and Tomorrow under
+  it as on the wall. The week ahead adds a list of the busy days under the strip.
+- Deviation: the People tab's page is fetched by htmx (`hx-trigger="load"` on `#wall-view`,
+  the server picks whose: `?who=`, else the signed-in member, else the first column), so it
+  needs the script; the switcher and the rest of the tab are server drawn. It reuses WL9d's
+  page as is, with its back link hidden by CSS.
+- Deviation: the Lists tab's cards show their first items as the wall does, not all of them;
+  a card's head opens the whole list. Ticking in place works as on the strip.
+- Turning the phone keeps the tab, the person and the open page; the scroll position isn't
+  carried across (the page is laid out afresh).
+- New: `tests/unit/test_wall_agenda.py` (2), `tests/integration/test_wall_phone.py` (6),
+  `tests/integration/test_wall_phone_browser.py` (4), and the scenario
+  `test_erin_ticks_her_meds_from_her_phone`. `test_wall_landscape_browser.py` only had a long
+  line split. Looked at in headless Chrome at 390 x 844 and 844 x 390, dark and light; not
+  yet on a real phone.
 
 ## Package tracking
 
