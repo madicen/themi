@@ -132,7 +132,7 @@ async def test_today_and_the_week_ahead_open_it(calendar: Scenario) -> None:
     page = (await get(calendar, "/wall")).text
     today = page[page.index('class="wall-card wall-today"') :]
     assert 'hx-get="/wall/calendar"' in today[: today.index(">")]
-    assert "click[!event.target.closest('.tl-block')]" in today[: today.index(">")]
+    assert "click[!event.target.closest('.tl-block, .agenda-item')]" in today[: today.index(">")]
     assert 'hx-get="/wall/calendar?day=2026-10-22"' in page
 
 

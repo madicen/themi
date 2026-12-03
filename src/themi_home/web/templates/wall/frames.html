@@ -28,6 +28,19 @@ wall, never the rest of the website.</p>
 {% if part == "body" %}
   <p class="muted">Paired {{ f.paired_at | local_time }}.</p>
   {% if f.display %}<p class="wall-frame-display">{{ displays[f.display] }}</p>{% endif %}
+  {#- WL10: the frame's layout, by the screen's shape unless held -#}
+  <form method="post" action="/wall/frames/{{ f.id }}/layout" class="inline-field">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Layout
+      <select name="layout">
+        {% for key, words in layouts.items() %}
+        <option value="{{ key }}" {% if key == (f.layout or "") %}selected{% endif %}>{{ words }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button>Save layout</button>
+  </form>
+  <p class="muted">Follow the screen turns the wall with the frame: portrait when it's upright, landscape when it's on its side.</p>
   <form method="post" action="/wall/frames/{{ f.id }}/revoke">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button>Sign this frame out</button>

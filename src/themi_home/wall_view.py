@@ -227,6 +227,19 @@ class Chip:
 
 
 @dataclass(frozen=True)
+class AgendaItem:
+    """WL12: one of today's timed events as the phone lists it."""
+
+    when: str  # the block's "6:30-8:30 pm" (an en dash)
+    title: str  # "Busy" for a private one, as on the timeline
+    tone: str
+    name: str  # whose row: "Erin", "Family"
+    past: bool
+    ref: str
+    x: float  # % along the hours, for the order and the now line
+
+
+@dataclass(frozen=True)
 class TodayLine:
     """Today's timeline (WL3): the day card's rules laid sideways."""
 
@@ -238,6 +251,22 @@ class TodayLine:
     now: float  # % along the hours, held inside them
     tomorrow: tuple[Chip, ...]
     live: bool = True  # WL5a: today's, with a now line (a Day view's other days have none)
+
+    @property
+    def agenda(self) -> tuple[AgendaItem, ...]:
+        """WL12: today's timed events top to bottom, everyone's, for the phone's Today: the
+        timeline's own blocks, so private ones are "Busy" there too."""
+        items = [
+            AgendaItem(b.when, b.title, row.tone, row.name, b.past, b.ref, b.x)
+            for row in self.rows
+            for b in row.blocks
+        ]
+        return tuple(sorted(items, key=lambda i: (i.x, i.name)))
+
+    @property
+    def now_after(self) -> int:
+        """WL12: how many of `agenda` come before the now line (those already started)."""
+        return sum(1 for i in self.agenda if i.x <= self.now or i.past)
 
 
 @dataclass(frozen=True)

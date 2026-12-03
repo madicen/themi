@@ -15,5 +15,14 @@
     </button>
     {% endfor %}
   </div>
+  {#- WL12: on the phone the days above are a strip of dots; the busy ones listed here -#}
+  {% set busy = screen.week | selectattr("events") | list %}
+  {% if busy %}
+  <ul class="wk-list">
+    {% for d in busy %}
+    <li><button type="button" hx-get="/wall/calendar?day={{ d.iso }}" hx-target="#wall-view" hx-swap="innerHTML"><span class="wk-list-day">{{ d.weekday }} {{ d.date }}</span>{% for c in d.events %}<span class="dot-chip tone-{{ c.tone }}">{{ c.title }}</span>{% endfor %}{% if d.more %}<span class="wall-sub">+{{ d.more }} more</span>{% endif %}</button></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
 </section>
 {% endif %}

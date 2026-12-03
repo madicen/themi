@@ -17,6 +17,7 @@ The Themi Wall Plan is the design. This prompt is the module and the frame's sig
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import logging
@@ -55,7 +56,9 @@ from themi_home.wall_lists import GROCERIES, OfferedList, WallLists
 from themi_home.wall_view import (
     COOKING,
     THEME_COLOR,
+    WallColumn,
     WallItem,
+    WallScreen,
     WallSettings,
     WallView,
     _for_both,
@@ -104,6 +107,7 @@ class WallDevice:
     paired_at: datetime
     last_seen_at: datetime
     display: str | None = None
+    layout: str | None = None  # WL10: None follows the screen
 
 
 # F52a: how a frame's page says it's shown (the Themi-Wall-Display header), and what Wall
@@ -114,6 +118,16 @@ DISPLAYS = {
     "fullscreen-api": "Full screen after a touch",
     "standalone": "In its own window, with Android's bars",
     "browser": "In a Chrome tab: see the guide",
+}
+
+# WL12: the phone's tabs, in the tab bar's order
+PHONE_TABS = ("today", "lists", "people")
+
+# WL10: each frame's Layout. None (no row value) follows the screen's shape.
+LAYOUTS = {
+    "": "Follow the screen",
+    "portrait": "Always portrait",
+    "landscape": "Always landscape",
 }
 
 
@@ -211,6 +225,19 @@ class WallDevices:
         )
         return [_device(row) for row in rows]
 
+    def set_layout(self, device_id: int, layout: str) -> bool:
+        """WL10: hold a frame to `layout` ("portrait", "landscape"), or "" to follow the
+        screen. False for an unknown layout or a frame that's gone."""
+        if layout not in LAYOUTS:
+            return False
+        return (
+            self.db.update(
+                "UPDATE wall_devices SET layout = ? WHERE id = ? AND revoked_at IS NULL",
+                (layout or None, device_id),
+            )
+            > 0
+        )
+
     def revoke(self, device_id: int) -> bool:
         return (
             self.db.update(
@@ -233,6 +260,7 @@ def _device(row: dict) -> WallDevice:
         datetime.fromisoformat(row["paired_at"]),
         datetime.fromisoformat(row["last_seen_at"]),
         row["display"],
+        row["layout"],
     )
 
 
@@ -423,9 +451,31 @@ def routes(kit: Kit) -> APIRouter:
         if csrf is None:
             return RedirectResponse("/wall/pair", status_code=303)
         screen = WallView(kit.app.services).screen()
+        device = frame(request)  # WL10: a frame's Layout; a member's phone follows its screen
+        tab, who = phone_tab(request, screen, device)
         return kit.page(
-            request, "wall/home.html", screen=screen, csrf=csrf, theme_color=THEME_COLOR
-        )
+            request, "wall/home.html", screen=screen, csrf=csrf, theme_color=THEME_COLOR,
+            layout=device.layout if device is not None else None, tab=tab, who=who,
+        )  # fmt: skip
+
+    def phone_tab(
+        request: Request, screen: WallScreen, device: WallDevice | None
+    ) -> tuple[str, WallColumn | None]:
+        """WL12: the phone's tab from the address (`?tab=`), Today unless it names another,
+        and on People whose page (`?who=` a member's id or "together"): the one asked for, else
+        the signed-in member's own, else the first column. The frames ignore both."""
+        tab = request.query_params.get("tab", "")
+        tab = tab if tab in PHONE_TABS else "today"
+        asked = request.query_params.get("who", "")
+        mine = ""
+        if device is None:
+            with contextlib.suppress(NotSignedIn):
+                mine = f"m{kit.current(request).member.id}"
+        keys_ = {c.key: c for c in screen.columns}
+        wanted = "together" if asked == "together" else f"m{asked}"
+        first = screen.columns[0] if screen.columns else None
+        who = keys_.get(wanted) or keys_.get(mine) or first
+        return tab, who
 
     @router.get("/wall/part/{part}", response_class=HTMLResponse)
     def wall_part(request: Request, part: str) -> Response:
@@ -1232,7 +1282,7 @@ def routes(kit: Kit) -> APIRouter:
                 "scope": "/wall",
                 "display": "fullscreen",
                 "display_override": ["fullscreen", "standalone"],
-                "orientation": "portrait",
+                "orientation": "any",  # WL10: the wall turns with the frame
                 "background_color": "#e8ece6",
                 "theme_color": "#e8ece6",
                 "icons": [icon("icon-192.png", 192), icon("icon-512.png", 512)],
@@ -1696,6 +1746,7 @@ def routes(kit: Kit) -> APIRouter:
             session,
             frames=devices.all(),
             displays=DISPLAYS,
+            layouts=LAYOUTS,
             columns=wall_columns().layout(members),
             chosen=bool(wall_columns().chosen()),
             calendars=list(WallCalendars(kit.app.services.store.db).known(members).values()),
@@ -1768,6 +1819,14 @@ def routes(kit: Kit) -> APIRouter:
         changed = WallLists(kit.app.services).change(members, key, op, session.member)
         said = "Saved. The wall shows it at its next refresh." if changed else "Nothing changed."
         return kit.redirect("/wall/frames#lists", said)
+
+    @router.post("/wall/frames/{device_id:int}/layout")
+    async def save_layout(request: Request, device_id: int) -> Response:
+        """WL10: a frame's Layout: follow the screen, always portrait or always landscape."""
+        _, form = await kit.checked(request, admin=True)
+        done = devices.set_layout(device_id, str(form.get("layout", "")))
+        said = "Saved. The frame shows it at its next refresh." if done else "Nothing changed."
+        return kit.redirect(f"/wall/frames#frame-{device_id}", said)
 
     @router.post("/wall/frames/{device_id:int}/revoke")
     async def revoke(request: Request, device_id: int) -> Response:

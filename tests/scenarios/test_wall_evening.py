@@ -107,3 +107,23 @@ async def test_michael_and_erins_evening_on_one_screen(wall: Scenario) -> None:
     assert "Things either of you could pick up. This evening 3 open · 0 done" in ours
     assert "Family to-do 2 open Move Mimi&#39;s box upstairs 🧹 Unjam the vacuum" in ours
     assert "Either of you 🗑️ Bring bins in from yesterday" in ours
+
+
+async def test_erin_ticks_her_meds_from_her_phone(wall: Scenario) -> None:
+    """WL12: on her phone Erin opens People, picks herself, ticks Take meds on her page, and
+    the frame's column shows it done."""
+    from tests.fixtures.web import sign_in
+
+    meds = step(wall, "Erin", "Evening", "Take meds")
+    clock.advance(EVENING)
+    erin = wall.member("Erin")
+    async with web_client(wall) as phone:
+        await sign_in(wall, phone, "Erin")
+        people = (await phone.get(f"/wall?tab=people&who={erin.id}")).text
+        assert f'hx-get="/wall/view/person/{erin.id}" hx-trigger="load"' in people
+        page = (await phone.get(f"/wall/view/person/{erin.id}")).text
+        key = f"step-{meds}-{wall.today().isoformat()}"
+        assert f'data-key="{key}"' in page and "Take meds" in page
+        await tap(wall, phone, key, view="person", member=str(erin.id))
+    column_ = words(column(await screen(wall), f"m{erin.id}"))
+    assert column_.startswith("E Erin 1 done tonight")

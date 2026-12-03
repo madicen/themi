@@ -426,7 +426,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F71c | Feedback: a change keeps the title unless renamed; a place is saved only when asked | Feedback | [x] 2026-12-02 |
 | F71d | Idea: a task's title on the wall is at most two lines, plus its due line | Feedback | [x] 2026-12-02 |
 | F71e | Idea: "remember the location of the Dec 1 appointment as AMAE" starts a place from that event | Feedback | [x] 2026-12-02 |
-| F72a | Feedback: the leave heads-up comes when getting ready starts; the wall's card is never longer | Feedback | [ ] |
+| F72a | Feedback: the leave heads-up comes when getting ready starts; the wall's card is never longer | Feedback | [x] 2026-12-03 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -673,6 +673,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | CV6 | Conversation mode rework: a talk's actions | Conversation mode rework | [x] 2026-12-02 |
 | CV7 | Conversation mode rework: the talk record | Conversation mode rework | [x] 2026-12-02 |
 | CV8 | Conversation mode rework: retire the chat and sidecar, and roll out | Conversation mode rework | [x] 2026-12-02 |
+| WL10 | Wall: the screen's shape, sizes and the frame's setting | Wall | [x] 2026-12-03 |
+| WL11 | Wall: the landscape layout | Wall | [x] 2026-12-03 |
+| WL12 | Wall: the phone's tabs, upright and sideways | Wall | [x] 2026-12-03 |
 
 ## Fixed technical choices
 
@@ -21765,7 +21768,7 @@ Notes:
   appointment as AMAE", which also corrects place 3.
 
 ### F72a · Feedback (2026-12-02): the leave heads-up comes when getting ready starts, so the wall's card is never longer than getting ready
-Status: [ ]
+Status: [x] 2026-12-03
 Depends on: F70a, F38b, PW1
 Read first: `TravelHeadsUps._consider`, `_send`, `_ready_for`, `SLACK`, `JOB_EVERY` and
 `leavings` (`themi_google/travel.py`); `not_before` in `Outbox.send` and how often the outbox
@@ -21820,6 +21823,22 @@ until 2:46, then the message and the wall's card together, and the card counts d
 Data/Setup: update the Pi. Tell Michael that Erin's "Time to arrive and settle in" is
 still 0 (My settings on her page, or "Erin likes five minutes to settle in when she gets
 somewhere"), if she wants it. Mark #312 reviewed once live.
+
+Notes:
+- `_send` keeps writing the row when the job finds it (so it isn't found twice) but gives the
+  outbox `not_before = leave_by - ready` when that's still ahead; `ready_from` is always
+  `leave_by - ready`. The maps link (F67c) gets the same hold. A late one goes at once.
+- The outbox's flush runs every 30 seconds, so a held heads-up goes within 30 s of getting
+  ready starting; no extra wake was needed.
+- Changed tests (F70a's, which asserted the card started at the early send time):
+  `test_wall_alerts.py::test_bug_303_...` became `test_bug_312_the_heads_up_waits_for_getting_ready`
+  (plus `test_a_late_heads_up_goes_at_once_and_keeps_getting_ready`), and
+  `test_wall_leaving.py::test_the_card_comes_with_an_early_message` became
+  `test_the_heads_up_and_the_card_wait_for_getting_ready` (settle 5, 7 to park).
+  Also `test_travel.py`'s bug #191 and 7 am tests and `test_travel_maps_link.py`'s stop test,
+  which now wait for the held message at getting-ready time.
+- **Setup:** update the Pi; tell Michael Erin's "Time to arrive and settle in" is still 0.
+  Mark #312 reviewed once live.
 
 ## Conversation mode
 
@@ -28656,8 +28675,9 @@ because W is the website redesign. Rules every WL prompt keeps:
   2-minute close are all tested with a frozen clock.
 - Wording follows the plan's "Wording": "from yesterday" in grey, never "late" or red, no
   points or comparisons.
-- Server-drawn HTML; htmx only polls and swaps fragments. Drawn for 1080 x 1920 portrait;
-  touch targets at least 64 px, text at least 20 px.
+- Server-drawn HTML; htmx only polls and swaps fragments. Drawn for 1080 x 1920 portrait
+  (from WL10 also 1920 x 1080 landscape and a phone, picked by the screen's shape);
+  touch targets at least 64 px, text at least 20 px on a frame.
 - The `wall` module is in the home pack (`themi_home/wall.py`, templates under
   `themi_home/web/templates/wall/`), in the Your day group: the core's standard modules
   never name the wall (CR21b, `test_no_standard_module_names_cozyla_or_the_wall`). It reads
@@ -29196,6 +29216,183 @@ Notes:
 - Looked at: the home screen, Groceries, Things to cook, a person's page and Together,
   rendered from a test scenario and screenshotted at 1080 x 1920 in headless Chrome (dark).
   Not yet on the frame itself.
+
+### WL10 · Wall: the screen's shape, sizes and the frame's setting
+Status: [x] 2026-12-03
+Depends on: WL9d, F69c
+Read first: the plan's "Landscape and phone (WL10 to WL12)"; the
+[Wall: landscape and phone mocks](https://claude.ai/artifact/QYgHbSgyPeE4BfoBM2fJvn) canvas;
+`wall.css` (the `html.wall-root` font size, F58c's one-screen rule), `wall.js` (the resize
+refit, the look's "follow the frame"), `wall-fit.js`; `wall/home.html`; `wall/frames.html` and
+`WallDevices` (F52a's `display`, kept per frame the same way); the manifest route in `wall.py`.
+Michael asked on 2026-12-03 for the wall to turn with the frame and to work on a phone.
+- The page knows its shape: `portrait`, `landscape`, `phone` or `phone-wide`, as
+  `data-shape` on `<html>`. A small script in the page's `<head>`, before the first paint,
+  sets it: when the screen's shorter side is under 600 CSS px, `phone-wide` if wider than
+  tall, else `phone`; otherwise `landscape` when wider than tall, else `portrait`. It listens on `matchMedia` (orientation and the 600 px width/height queries), so
+  turning the frame or the phone changes it at once, without a reload, and then refits
+  (`themiWallFit.fitWall`, F69c's flow). No user-agent sniffing.
+- Sizes per shape, in `wall.css` keyed on `data-shape`: portrait keeps
+  `font-size: calc(100vw / 67.5)`; landscape uses `calc(100vh / 67.5)` (`dvh` where it's
+  used now), so 1920 x 1080 reads as the portrait frame does; `phone` and `phone-wide` use a
+  plain 16 px with 44 px touch targets. Nothing else about portrait changes.
+- Each frame's **Layout** on Wall frames, under its display: *Follow the screen* (default),
+  *Always portrait*, *Always landscape*. A migration adds `wall_devices.layout` (null = follow).
+  The page renders the frame's choice as `data-layout`; the script uses it in place of the
+  screen's shape when set. A member's own session always follows the screen.
+- The manifest's `"orientation"` becomes `"any"` (it locks portrait now), so the installed
+  app turns with the frame.
+- In this prompt landscape and the phone shapes only get their sizes: the portrait
+  arrangement drawn at that size, on one screen, nothing cut off. WL11 and WL12 lay them out.
+Energy: none (no new data stream, no outbox kind).
+Tests: the Layout setting saves per frame, admins only, and renders as `data-layout`; a
+member's session never gets one; the manifest says `"any"`; the head script is in the page
+before the stylesheet's first use. Browser (headless Chrome, as `test_wall_flow_browser.py`):
+at 1080 x 1920 the shape is portrait and 1rem is 16 px; at 1920 x 1080 landscape and 16 px;
+at 390 x 844 phone and at 844 x 390 phone-wide; resizing the window from 1080 x 1920 to 1920 x 1080 flips the
+shape with no reload; *Always portrait* holds portrait at 1920 x 1080.
+
+Notes:
+- `home/wall-shape.js`, a plain (not deferred) script in the head before the stylesheets: the
+  site's CSP allows no inline script. It sets `data-shape`, listens on three `matchMedia`
+  queries and `resize`, and sends `wall-shape` on window, which `wall.js` refits on.
+- Sizes: portrait unchanged (`100vw / 67.5`); landscape `min(100vh / 67.5, 100vw / 120)`, so a
+  wider-than-16:9 screen still fits; a frame held to portrait on a wide screen takes
+  `min(100vw / 67.5, 100vh / 120)` (9 px at 1920 x 1080); phone and phone-wide 16 px.
+- `wall_devices.layout` (`0011_wall_layout.sql`), `WallDevices.set_layout`, `LAYOUTS`; Wall
+  frames has a Layout select per frame, posting to `/wall/frames/{id}/layout` (admins).
+- Changed test: `test_wall_night.py`'s manifest check now expects `"orientation": "any"`.
+- New: `tests/integration/test_wall_shape.py` (6), `test_wall_shape_browser.py` (2). The
+  existing browser tests draw the page without the shape script, so they're portrait as before.
+
+### WL11 · Wall: the landscape layout
+Status: [x] 2026-12-03
+Depends on: WL10
+Read first: the plan's "Landscape and phone" (Landscape, at 1920 x 1080); the canvas's
+artboard "Landscape frame (1920 x 1080)" (`Main.dc.html`), not "Landscape, bigger timeline";
+`wall/home.html` and its parts (`_top`, `_note`, `_today`, `_columns`, `_week`, `_smalls`);
+`wall-fit.js` (column fades); F69c's flow and `wall-flow.js`; `_sheet.html` (views and pages);
+`_alerts.html`, `_night.html`.
+- With `data-shape="landscape"` the screen is a grid: the top bar across (date and time left,
+  Talk to Themi and Body double centred, weather right); under it a left side about three
+  quarters wide and a rail about 430 px (at 1920) on the right.
+- Left: the timeline card, its rows and now line as WL3 drew them, with the all-day chips
+  and Themi's note on the card's heading line (the note keeps its tap and its ✕; on one line,
+  cut short with an ellipsis). Under it the three columns side by side fill the rest of the
+  height, each scrolling and fading at its foot as F70e's do, with their footers.
+- Rail: the week ahead as seven rows (day, then that day's events in each person's colour,
+  "Free" when empty; F55f's calendar chips kept), then the household lists as stacked cards
+  (the strip's lists in its order, Choose lists last), the rail scrolling when they don't fit.
+  The coverflow is portrait-only: `wall-flow.js` doesn't lay out in landscape.
+- The same parts and fragments as portrait, rearranged with CSS (grid areas on `.wall-screen`
+  keyed on `data-shape`); markup changes only where a part needs a wrapper. Polls, taps and
+  ticks unchanged.
+- Views and sheets open centred over the screen, no wider than the portrait frame (67.5rem);
+  whole pages (WL9d's Person and Together) use the full width with their two columns. The
+  alerts (WA) and the night view centre.
+Energy: none.
+Tests: page tests that every part is in the landscape page and nothing private is added
+(shared with portrait). Browser at 1920 x 1080 with the scenario's evening (`with_wall()`,
+`test_wall_evening.py`'s data): the timeline, three columns and rail sit side by side; nothing
+spills past the screen (`scrollHeight` of `.wall-screen` equals its height); a long column
+scrolls and fades; the rail's lists are stacked cards, not the flow; a view opened is centred
+and no wider than 67.5rem; turning to 1080 x 1920 gives back the portrait page exactly
+(the existing portrait browser tests unchanged). Look at it rendered dark and light, and note
+it in Notes.
+
+Notes:
+- CSS only on the page (`wall.css`, keyed on `html[data-shape="landscape"]`): `.wall-screen`
+  becomes a grid, areas `top top / today week / cols week / cols lists`, the rail 27rem. The
+  week spans the timeline's row and the columns' top, so the lists get what's left under it
+  and scroll. No markup changed. `#wall-view` is taken out of the grid (an empty cell over the
+  top bar would catch its taps).
+- Themi's note sits over the timeline card's heading, right, one line with an ellipsis (the
+  head's chips get `padding-right` via `:has()`); with no timeline it's its own card there.
+- The week ahead: one row a day, its events on the line, "Free" when empty.
+- The lists: `wall-flow.js` stands down in landscape (and the phone shapes, for WL12):
+  `stacked()` clears what it placed, no card is inert, no drag; it re-lays on `wall-shape`, so
+  turning back upright gives the coverflow again. A list card's rows are one column in the rail.
+- Views centre at 57.5rem (the portrait sheet's width); whole pages are full width; the night
+  view centres at 67.5rem; the alerts centre at 67.5rem unless tucked.
+- New: `tests/integration/test_wall_landscape_browser.py` (2). Looked at it in headless Chrome
+  at 1920 x 1080, dark and light, with and without a calendar. Not yet on the frame itself.
+- In the evening, today's past events crowd the timeline's left edge; portrait does the same
+  (the timeline's window starts near now), so it isn't from this prompt.
+
+### WL12 · Wall: the phone's tabs, upright and sideways
+Status: [x] 2026-12-03
+Depends on: WL10, WL9d
+Read first: the plan's "Landscape and phone" (Phone, at 390 x 844; Phone sideways, at
+844 x 390); the canvas's "Phone: Today tab", "Phone: Lists tab" and "Phone: People tab"
+artboards (`Phone.dc.html`, play them) and "Phone sideways: Today", "Lists" and "People"
+(`PhoneWide.dc.html`); Michael liked the sideways one on 2026-12-03;
+WL9d's Person and Together pages (`_view_person.html`, `_view_together.html`,
+`_sheet.html`'s `page()`); `_smalls.html` and the List view; `_week.html`; WL3's timeline
+events (`TodayLine`, `WallEvent`).
+- With `data-shape="phone"`: a slim top bar (time, short date, weather), the page between,
+  scrolling, and a tab bar fixed at the foot: **Today**, **Lists**, **People** (icon and word,
+  the current one marked, `aria-current`). The tab bar is hidden in the other shapes.
+- **Today:** Talk to Themi and Body double side by side; Themi's note; today as a list (time,
+  a bar in the person's colour, the title, past ones faded, a now line where now falls, "All
+  day" ones first, "Busy" for private ones; Tomorrow underneath), built from the timeline's
+  events, not a second calendar read; then the week ahead as a seven-day strip with a dot per
+  person busy that day, the busy days listed under it. A tap on an event or a day opens its
+  view as on the wall.
+- **Lists:** each list the strip shows, in its order, as a card with all its items, ticking
+  in place as the strip does (`/wall/smalls/tap`); Things to cook's rows open their dish;
+  Choose lists at the end.
+- **People:** a Michael · Together · Erin switcher (the column order, F53's colours), then
+  that one's whole page as WL9d draws it (the same template parts, without its "← The wall"
+  and "The whole family, at a glance" links). Ticks, "Who did it?" and folding as there.
+- **Sideways** (`data-shape="phone-wide"`), the same tabs and parts, rearranged with CSS for
+  the short height: the tab bar becomes a rail about 76 px wide down the left edge (icon over
+  word, stacked); one slim top line holds the time, short date, Talk to Themi and Body
+  double as small pills, and the weather. Today: Themi's note and today's list on the left,
+  the week ahead and Tomorrow on the right. Lists: the cards in two columns. People: the name
+  with the switcher beside it on one line, then the person's sections flowing in two columns
+  (CSS columns, a section never split). Rows 44 px. Turning the phone keeps the tab, the
+  person and the scroll position's part.
+- The tab and the person are in the address, `?tab=today|lists|people&who=<member id or
+  together>`, kept with `history.replaceState`, so a refresh or the installed app reopens
+  where it was. The server renders the asked tab whole (it works without the script).
+- Only the shown tab's parts poll; switching tabs fetches the new one (`/wall/part/...`, new
+  parts as needed). Views open full screen on the phone, closing as now.
+- The phone is a member's own session or a frame; either way the same household screen, the
+  same guest rules.
+Energy: none.
+Tests: each tab's page renders from `?tab=` with the scenario's evening; Today's list order
+and time words at a frozen time, a private event as "Busy", the now line between the right
+events; Lists ticks in place; People shows the picked person's page and Together's done list;
+nothing private, no email, no scores on any tab; a hidden tab's parts don't poll. Browser at
+390 x 844: the tab bar stays at the foot while the page scrolls; tapping Lists and People
+switches without a reload and the address follows. At 844 x 390: the rail is on the left
+and the top line holds the buttons; Today's two columns sit side by side; People's sections
+flow into two columns with none split; turning between 390 x 844 and 844 x 390 keeps the tab
+and the person.
+Scenario: `test_wall_evening.py` on a phone: Erin opens People, picks herself, ticks "Take
+meds", and the frame's column shows it done.
+Notes:
+- One page for every shape: `home.html` draws all three tabs' parts, `data-tab` on `<html>`
+  says which shows, and `wall.css` (`html[data-shape^="phone"]`) hides the rest. The tab bar
+  is plain links (`/wall?tab=...`), so it works without the script; `wall.js` switches in
+  place, keeps the address with `replaceState`, and an `htmx:beforeRequest` gate skips polls
+  for parts not on the shown tab. The frames are unchanged (the tabs are hidden there).
+- Today's list is `TodayLine.agenda` (the timeline's own blocks, so a private event is "Busy"
+  there too), with the now line after `now_after`; all-day chips above it and Tomorrow under
+  it as on the wall. The week ahead adds a list of the busy days under the strip.
+- Deviation: the People tab's page is fetched by htmx (`hx-trigger="load"` on `#wall-view`,
+  the server picks whose: `?who=`, else the signed-in member, else the first column), so it
+  needs the script; the switcher and the rest of the tab are server drawn. It reuses WL9d's
+  page as is, with its back link hidden by CSS.
+- Deviation: the Lists tab's cards show their first items as the wall does, not all of them;
+  a card's head opens the whole list. Ticking in place works as on the strip.
+- Turning the phone keeps the tab, the person and the open page; the scroll position isn't
+  carried across (the page is laid out afresh).
+- New: `tests/unit/test_wall_agenda.py` (2), `tests/integration/test_wall_phone.py` (6),
+  `tests/integration/test_wall_phone_browser.py` (4), and the scenario
+  `test_erin_ticks_her_meds_from_her_phone`. `test_wall_landscape_browser.py` only had a long
+  line split. Looked at in headless Chrome at 390 x 844 and 844 x 390, dark and light; not
+  yet on a real phone.
 
 ## Package tracking
 

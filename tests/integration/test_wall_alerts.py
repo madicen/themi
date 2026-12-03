@@ -26,8 +26,10 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import ERIN, link
 from tests.unit.test_cook_tablet import alfredo, to_steps
 from themi import clock
+from themi.channels.outbox import TRAVEL_KIND, TRAVEL_MAP_KIND
 from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences
+from themi.localtime import to_utc_iso
 from themi_google.travel import TravelPreferences
 from themi_home.cooking import Cooking, Session
 from themi_home.cooking_screen import FIRED_SHOWN, timers
@@ -39,6 +41,11 @@ HOME = "12 Main St, Springfield"
 
 def local(hour: int, minute: int = 0, day: int = 21) -> str:
     return datetime(2026, 10, day, hour, minute, tzinfo=PACIFIC).isoformat()
+
+
+def when(hour: int, minute: int = 0) -> str:
+    """That local time as the database keeps it (UTC)."""
+    return to_utc_iso(datetime(2026, 10, 21, hour, minute, tzinfo=PACIFIC))
 
 
 @pytest.fixture
@@ -103,19 +110,46 @@ async def test_the_card_comes_with_the_heads_up_and_counts_to_leave_by(
     assert cards(leaving) == []
 
 
-async def test_bug_303_the_card_shows_when_the_heads_up_goes_early(
+async def test_bug_312_the_heads_up_waits_for_getting_ready(
     leaving: Scenario, fake_gcal: FakeGcal
 ) -> None:
-    """F70a (bug #303): the job runs every 5 minutes and may send up to five minutes before
-    getting ready starts (2:10 here). The card comes with the message, not at 2:10."""
+    """F72a (bug #312, was F70a's bug #303): the job runs every 5 minutes and may find the
+    heads-up four minutes before getting ready starts (2:10 here). The row is written then,
+    but the message is held until 2:10, and the card starts at 2:10 with exactly 15:00."""
     share(leaving)
     fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
-    await at(leaving, 14, 6)  # sent now, four minutes early
+    await at(leaving, 14, 6)
     rows = leaving.app.db.query("SELECT sent_at, ready_from FROM travel_headsups")
-    assert len(rows) == 1 and rows[0]["ready_from"] == rows[0]["sent_at"]
+    assert len(rows) == 1
+    assert rows[0]["sent_at"] == when(14, 6)
+    assert rows[0]["ready_from"] == when(14, 10)
+    held = leaving.app.db.query("SELECT kind, send_after FROM outbox WHERE status = 'queued'")
+    assert {r["kind"] for r in held} == {TRAVEL_KIND, TRAVEL_MAP_KIND}
+    assert {r["send_after"] for r in held} == {when(14, 10)}
+    await leaving.app.outbox.flush()
+    assert not any(t.startswith("Dentist at 3 pm") for t in leaving.inbox("Erin"))
+    assert WallView(leaving.app.services).alerts() == ()
+    await at(leaving, 14, 10)
+    await leaving.app.outbox.flush()
+    assert any(t.startswith("Dentist at 3 pm") for t in leaving.inbox("Erin"))
     (alert,) = WallView(leaving.app.services).alerts()
-    assert (alert.state, alert.numerals, alert.bar) == ("ready", "19:00", 100)
-    assert alert.bar_from == "Ready from 2:06"
+    assert (alert.state, alert.numerals, alert.bar) == ("ready", "15:00", 100)
+    assert alert.bar_from == "Ready from 2:10"
+
+
+async def test_a_late_heads_up_goes_at_once_and_keeps_getting_ready(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    """F72a, F38b: first seen at 2:12, after getting ready should have started (2:10): it goes
+    at once, and the card still starts at 2:10."""
+    share(leaving)
+    await at(leaving, 14, 11)
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    await at(leaving, 14, 12)
+    await leaving.app.outbox.flush()
+    assert any("start getting ready now" in t for t in leaving.inbox("Erin"))
+    rows = leaving.app.db.query("SELECT ready_from FROM travel_headsups")
+    assert [r["ready_from"] for r in rows] == [when(14, 10)]
 
 
 def family_calendar(s: Scenario, fake_gcal: FakeGcal) -> str:

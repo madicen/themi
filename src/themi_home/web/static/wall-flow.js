@@ -63,7 +63,27 @@
     return 0;
   }
 
+  // WL11: in landscape (and on the phone, WL12) the lists are stacked cards, not a
+  // coverflow: every card usable, nothing placed.
+  function stacked() {
+    var shape = root.document && root.document.documentElement.getAttribute("data-shape");
+    return shape === "landscape" || shape === "phone" || shape === "phone-wide";
+  }
+
+  function unlay(flow) {
+    slots(flow).forEach(function (slot) {
+      ["transform", "z-index", "opacity", "visibility", "--shade"].forEach(function (p) {
+        slot.style.removeProperty(p);
+      });
+      var card = slot.querySelector(".wall-card");
+      if (card) { card.inert = false; card.removeAttribute("aria-hidden"); }
+      var bring = slot.querySelector(".flow-bring");
+      if (bring) bring.hidden = true;
+    });
+  }
+
   function lay(flow, at) {
+    if (stacked()) { unlay(flow); return; }
     var w = flow.clientWidth || 1080, still = flat();
     var all = slots(flow);
     var middle = Math.round(at);
@@ -132,6 +152,7 @@
     flow.classList.add("flow-ready");
 
     flow.addEventListener("pointerdown", function (event) {
+      if (stacked()) return;  // WL11: stacked cards scroll; nothing to drag
       drag = { x: event.clientX, lastX: event.clientX, lastT: when(event), v: 0, moved: false,
                id: event.pointerId, from: Number(flow.getAttribute("data-at")) || 0 };
     });
@@ -186,8 +207,10 @@
   root.document.addEventListener("htmx:afterSwap", function (event) {
     if (event.target && event.target.id === "wall-smalls") start(strip());
   });
-  root.addEventListener("resize", function () {
+  function relay() {
     var flow = strip();
     if (flow) lay(flow, Number(flow.getAttribute("data-at")) || 0);
-  });
+  }
+  root.addEventListener("resize", relay);
+  root.addEventListener("wall-shape", relay);  // WL10: the frame turned
 })(typeof window !== "undefined" ? window : globalThis);

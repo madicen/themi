@@ -75,6 +75,7 @@ async def test_bug_301_the_address_follows_the_heads_up_with_a_maps_button(
 async def test_the_stop_is_on_the_way_in_maps(scenario: Scenario, gas: FakeGcal) -> None:
     await keep_shell(scenario)
     await at(scenario, 13, 55)
+    await at(scenario, 13, 58)  # F72a: both held until getting ready starts (leave 2:13)
     (button,) = link_buttons(scenario)
     assert query(button["url"])["waypoints"] == [f"{SHELL.name}, {SHELL.address}"]
     assert scenario.inbox("Erin")[-1] == "Smile Dental"

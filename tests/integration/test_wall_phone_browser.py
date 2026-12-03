@@ -1,0 +1,216 @@
+"""WL12 (Michael, 2026-12-03): the wall's phone tabs in a real headless Chrome, with htmx and
+the wall's own scripts: the tab bar stays at the foot while the page scrolls; tapping Lists
+and People switches in place, with no reload, and the address follows; a hidden tab's parts
+don't poll; sideways (844 x 390) the tabs are a rail down the left and Today is two columns;
+turning the phone keeps the tab and whose page People shows. Skipped without Chrome."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime
+
+import pytest
+
+from tests.fakes.gcal_api import FakeGcal
+from tests.fixtures.web import web_client
+from tests.integration.test_session_page_browser import CHROME, Tab, page_in_chrome, until
+from tests.integration.test_wall_alerts import PACIFIC, leaving, local, share
+from tests.integration.test_wall_flow_browser import lists
+from tests.integration.test_wall_screen import frame, step, task
+from tests.integration.test_wall_shape_browser import size
+from tests.scenarios.harness import Scenario
+from tests.scenarios.test_triage import ERIN
+from themi import clock
+
+__all__ = ["leaving"]  # the fixture
+pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
+
+
+async def evening(s: Scenario, fake_gcal: FakeGcal, tab: str = "today") -> str:
+    """Erin's day with three events, the evening's routine and lists; the wall's page at
+    7:42 pm, on `tab`."""
+    share(s)
+    fake_gcal.add_event(ERIN, local(12), local(13, 30), summary="Lunch with Dad", location="")
+    fake_gcal.add_event(ERIN, local(20), local(21), summary="Movie night", location="")
+    fake_gcal.add_event(ERIN, local(9, day=23), local(10, day=23), summary="Dr. Wade", location="")
+    for title in ("Cycle the dishwasher", "Take meds", "Cover the birdcage"):
+        step(s, "Husband", "Evening", title)
+    for n in range(12):
+        await task(s, "Erin", f"Errand {n + 1}")
+    lists(s)
+    clock.advance(datetime(2026, 10, 21, 19, 42, tzinfo=PACIFIC) - clock.now())
+    await s.run_periodic("calendar.busy")
+    async with web_client(s) as client:
+        await frame(s, client)
+        page = (await client.get(f"/wall?tab={tab}")).text
+    clock.resume()
+    return page
+
+
+async def drawn(tab: Tab, page: str) -> None:
+    """The page in the tab with htmx and every wall script run, as the phone runs them."""
+    names = ("htmx.min", "wall-shape", "wall-fit", "wall-flow", "wall")
+    found = [re.search(rf'<script src="([^"]*/{n}\.js[^"]*)"', page) for n in names]
+    assert all(found)
+    srcs = [m.group(1) for m in found if m]
+    html = re.search(r"<html[^>]*>", page)
+    assert html is not None
+    tab_ = re.search(r'data-tab="(\w+)"', html.group(0))
+    assert tab_ is not None
+    await tab.value(
+        "document.documentElement.className = 'wall-root dark';"
+        f"document.documentElement.setAttribute('data-tab', {json.dumps(tab_.group(1))});"
+        f"document.documentElement.innerHTML = {json.dumps(page)};"
+        "window.history.replaceState(null, '', '/wall');"
+        "window.polls = []; document.addEventListener('htmx:beforeSend',"
+        " e => window.polls.push(e.detail.elt.id));"
+        f"window.srcs = {json.dumps(srcs)};"
+        "(function next(i) { if (i >= srcs.length) { window.loaded = true; return; }"
+        " var s = document.createElement('script'); s.src = srcs[i];"
+        " s.onload = function () { next(i + 1); }; document.head.appendChild(s); })(0); true"
+    )
+    assert await until(lambda: tab.value("window.loaded === true && !!window.htmx"))
+    await tab.value(
+        "window.themiWallFit.fitWall(document);"
+        "window.themiWallFlow.start(document.querySelector('[data-flow]'));"
+        "window.born = performance.timeOrigin; true"
+    )
+
+
+async def rect(tab: Tab, selector: str) -> dict[str, float]:
+    found = await tab.value(
+        f"JSON.stringify(document.querySelector({json.dumps(selector)}).getBoundingClientRect())"
+    )
+    return dict(json.loads(found))
+
+
+async def shown(tab: Tab, selector: str) -> bool:
+    return bool(await tab.value(
+        f"(e => !!e && getComputedStyle(e).display !== 'none')"
+        f"(document.querySelector({json.dumps(selector)}))"
+    ))  # fmt: skip
+
+
+async def test_the_tabs_switch_in_place_and_the_bar_stays_at_the_foot(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    page = await evening(leaving, fake_gcal)
+    async with page_in_chrome(
+        leaving, leaving.member("Erin"), "body", width=390, height=844
+    ) as tab:
+        await drawn(tab, page)
+        assert await tab.value("document.documentElement.dataset.shape") == "phone"
+        bar = await rect(tab, ".wall-tabs")
+        assert bar["bottom"] == pytest.approx(844, abs=1) and bar["width"] == pytest.approx(
+            390, abs=1
+        )
+        assert await shown(tab, ".wall-agenda") and not await shown(tab, ".wall-columns")
+        assert not await shown(tab, ".wall-smalls")
+        await tab.value("document.querySelector('.wall-tab[data-tab=lists]').click(); true")
+        assert await until(lambda: shown(tab, ".wall-smalls"))
+        assert not await shown(tab, "#wall-today")
+        assert "tab=lists" in str(await tab.value("location.search"))
+        assert (
+            await tab.value("document.querySelector('.wall-tab[aria-current]').dataset.tab")
+            == "lists"
+        )
+        # the page scrolls under the bar, which stays put
+        await tab.value("document.querySelector('.wall-screen').scrollTop = 400; true")
+        assert (await rect(tab, ".wall-tabs"))["bottom"] == pytest.approx(844, abs=1)
+        await tab.value("document.querySelector('.wall-tab[data-tab=people]').click(); true")
+        assert await until(lambda: tab.value("!!document.querySelector('#wall-view .wall-page')"))
+        erin = leaving.member("Erin").id
+        assert f"who={erin}" in str(await tab.value("location.search"))
+        assert not await shown(tab, ".page-back") and await shown(tab, ".wall-people")
+        page_box = await rect(tab, "#wall-view .wall-page")
+        assert page_box["bottom"] <= (await rect(tab, ".wall-tabs"))["top"] + 1
+        await tab.value("document.querySelector('.wall-who-pick[data-who=together]').click(); true")
+        assert await until(lambda: tab.value(
+            "!!document.querySelector('#wall-view .wall-page[aria-label=Together]')"
+        ))  # fmt: skip
+        assert "who=together" in str(await tab.value("location.search"))
+        await tab.value("document.querySelector('.wall-tab[data-tab=today]').click(); true")
+        assert await until(
+            lambda: tab.value("document.getElementById('wall-view').innerHTML === ''")
+        )
+        assert await tab.value("window.born === performance.timeOrigin"), "the page reloaded"
+
+
+async def test_a_hidden_tabs_parts_dont_poll(leaving: Scenario, fake_gcal: FakeGcal) -> None:
+    page = await evening(leaving, fake_gcal)
+    async with page_in_chrome(
+        leaving, leaving.member("Erin"), "body", width=390, height=844
+    ) as tab:
+        await drawn(tab, page)
+        await tab.value("window.polls = []; htmx.trigger(document.body, 'wall-refresh'); true")
+        assert await until(lambda: tab.value("window.polls.includes('wall-note')"))
+        polled = json.loads(await tab.value("JSON.stringify(window.polls)"))
+        assert "wall-smalls" not in polled and "wall-columns" not in polled
+        await tab.value("document.querySelector('.wall-tab[data-tab=lists]').click(); true")
+        await tab.value("window.polls = []; htmx.trigger(document.body, 'wall-refresh'); true")
+        assert await until(lambda: tab.value("window.polls.includes('wall-smalls')"))
+        polled = json.loads(await tab.value("JSON.stringify(window.polls)"))
+        assert "wall-note" not in polled and "wall-columns" not in polled
+
+
+async def test_sideways_the_tabs_are_a_rail_and_today_is_two_columns(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    page = await evening(leaving, fake_gcal)
+    async with page_in_chrome(
+        leaving, leaving.member("Erin"), "body", width=844, height=390
+    ) as tab:
+        await drawn(tab, page)
+        assert await tab.value("document.documentElement.dataset.shape") == "phone-wide"
+        rail = await rect(tab, ".wall-tabs")
+        assert rail["left"] == 0 and rail["height"] == pytest.approx(390, abs=1)
+        assert rail["width"] < 90
+        today, week = await rect(tab, "#wall-today"), await rect(tab, "#wall-week")
+        assert today["right"] <= week["left"] and today["left"] >= rail["right"]
+        asks = await rect(tab, ".wall-asks")
+        assert asks["top"] < today["top"]  # in the top line
+        # People: the sections in two columns
+        await tab.value("document.querySelector('.wall-tab[data-tab=people]').click(); true")
+        assert await until(lambda: tab.value("!!document.querySelector('#wall-view .wall-page')"))
+        cols = await tab.value(
+            "getComputedStyle(document.querySelector("
+            "'#wall-view .page-cols, #wall-view .page-pair'))"
+            ".gridTemplateColumns.split(' ').length"
+        )
+        assert cols == 2
+
+
+async def test_turning_the_phone_keeps_the_tab_and_the_person(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    page = await evening(leaving, fake_gcal)
+    husband = leaving.member("Husband").id
+    async with page_in_chrome(
+        leaving, leaving.member("Erin"), "body", width=390, height=844
+    ) as tab:
+        await drawn(tab, page)
+        await tab.value("document.querySelector('.wall-tab[data-tab=people]').click(); true")
+        await tab.value(
+            f"document.querySelector('.wall-who-pick[data-who=\"{husband}\"]').click(); true"
+        )
+        assert await until(lambda: tab.value(
+            "(document.querySelector('#wall-view .sheet-title') || {}).textContent"
+            " === \"Husband's day\""
+        ))  # fmt: skip
+        await size(tab, 844, 390)
+        assert await until(
+            lambda: tab.value("document.documentElement.dataset.shape === 'phone-wide'")
+        )
+        assert await tab.value("document.documentElement.dataset.tab") == "people"
+        assert await tab.value("document.querySelector('.wall-who-pick.on').dataset.who") == str(
+            husband
+        )
+        assert (
+            await tab.value("document.querySelector('#wall-view .sheet-title').textContent")
+            == "Husband's day"
+        )
+        assert f"who={husband}" in str(await tab.value("location.search"))
+        await size(tab, 390, 844)
+        assert await until(lambda: tab.value("document.documentElement.dataset.shape === 'phone'"))
+        assert await tab.value("!!document.querySelector('#wall-view .wall-page')")

@@ -98,7 +98,7 @@ async def test_the_frame_installs_the_wall_as_its_own_app(wall: Scenario) -> Non
     assert '<link rel="manifest" href="/wall/manifest.webmanifest">' in page
     manifest = (await get(wall, "/wall/manifest.webmanifest")).json()
     assert manifest["start_url"] == "/wall" and manifest["display"] == "fullscreen"
-    assert manifest["orientation"] == "portrait" and manifest["scope"] == "/wall"
+    assert manifest["orientation"] == "any" and manifest["scope"] == "/wall"  # WL10: it turns
     assert [i["sizes"] for i in manifest["icons"]] == ["192x192", "512x512"]
     worker = await get(wall, "/wall/sw.js")
     assert worker.headers["content-type"].startswith("text/javascript")

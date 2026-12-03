@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="wall-root{% if screen.look == 'dark' %} dark{% endif %}" data-look="{{ screen.look }}">
+<html lang="en" class="wall-root{% if screen.look == 'dark' %} dark{% endif %}" data-look="{{ screen.look }}"{% if layout %} data-layout="{{ layout }}"{% endif %} data-tab="{{ tab or 'today' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,6 +14,8 @@
   <link rel="manifest" href="/wall/manifest.webmanifest">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" href="{{ asset('home/icons/apple-touch-icon.png') }}">
+  {#- WL10: the screen's shape before the first paint (not deferred: it's tiny) -#}
+  <script src="{{ asset('home/wall-shape.js') }}"></script>
   <link rel="stylesheet" href="{{ asset('scene.css') }}">
   <link rel="stylesheet" href="{{ asset('home/wall.css') }}">
   <script src="{{ asset('htmx.min.js') }}" defer></script>
@@ -48,9 +50,22 @@
   <div class="wall-smalls" id="wall-smalls" hx-get="/wall/part/smalls" hx-trigger="every 600s, wall-refresh from:body" hx-swap="innerHTML">
     {% include "wall/_smalls.html" %}
   </div>
+  {#- WL12: the phone's People tab: whose page, which opens in the view layer under it -#}
+  {% set opens = (("/wall/view/person/" ~ who.member_id) if who and who.member_id else "/wall/view/together") if who else "" %}
+  <div class="wall-people" id="wall-people" role="group" aria-label="Whose list">
+    {% for c in screen.columns %}
+    <a class="wall-who-pick tone-{{ c.tone }}{% if who and c.key == who.key %} on{% endif %}" href="/wall?tab=people&amp;who={{ c.member_id or 'together' }}" data-who="{{ c.member_id or 'together' }}" data-opens="{{ ('/wall/view/person/' ~ c.member_id) if c.member_id else '/wall/view/together' }}"{% if who and c.key == who.key %} aria-current="true"{% endif %}>{{ c.name }}</a>
+    {% endfor %}
+  </div>
   <p class="wall-stale" id="wall-stale" role="status" hidden>Updated <span></span></p>
-  <div id="wall-view"></div>
+  <div id="wall-view"{% if tab == "people" and opens %} hx-get="{{ opens }}" hx-trigger="load" hx-swap="innerHTML"{% endif %}></div>
   <audio id="wall-music" loop preload="none"></audio>{#- F60e: the body double's loop -#}
 </main>
+{#- WL12: the phone's tabs (hidden on the frames); links, so they work without the script -#}
+<nav class="wall-tabs" aria-label="Wall sections">
+  <a class="wall-tab" href="/wall?tab=today" data-tab="today"{% if tab == "today" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>Today</span></a>
+  <a class="wall-tab" href="/wall?tab=lists" data-tab="lists"{% if tab == "lists" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>Lists</span></a>
+  <a class="wall-tab" href="/wall?tab=people{% if who %}&amp;who={{ who.member_id or 'together' }}{% endif %}" data-tab="people"{% if tab == "people" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5c2.5 0 4.5 1.6 5 4.5"/></svg><span>People</span></a>
+</nav>
 </body>
 </html>
