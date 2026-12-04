@@ -1,3 +1,4 @@
+# ruff: noqa: RUF001, RUF002  (recipes write ¼ with a fraction slash: bug #318)
 """GW1: the weight book, read from the family's weights guide. The clock starts Wednesday
 21 October 2026, 9 am."""
 
@@ -120,9 +121,7 @@ def test_read_amount() -> None:
     assert found is not None and found.name == "rolled oats"
 
 
-ICING_GUIDE = (
-    "1 Cup Powdered Sugar: Weight in Grams 120g\n1 tsp Almond Extract: Weight in Grams 4g"
-)
+ICING_GUIDE = "1 Cup Powdered Sugar: Weight in Grams 120g\n1 tsp Almond Extract: Weight in Grams 4g"
 
 
 def test_bug_318_typos_in_a_recipe_line_read_right() -> None:
@@ -130,13 +129,13 @@ def test_bug_318_typos_in_a_recipe_line_read_right() -> None:
     sugar" and "⁄4 tsp almond extract", both in the guide."""
     icing = book(ICING_GUIDE)
     found = read_amount("1⁄4 tsp almond extract (or clear vanilla)")
-    assert found is not None and (found.low, found.unit, found.name) == (0.25, "tsp",
-                                                                         "almond extract")  # fmt: skip
+    assert found is not None
+    assert (found.low, found.unit, found.name) == (0.25, "tsp", "almond extract")
     found = read_amount("1 1⁄2 cups flour")
     assert found is not None and (found.low, found.unit) == (1.5, "cup")
     found = read_amount("⅓ C sugar")
-    assert found is not None and (found.low, found.unit, found.name) == (pytest.approx(1 / 3),
-                                                                         "cup", "sugar")  # fmt: skip
+    assert found is not None
+    assert (found.low, found.unit, found.name) == (pytest.approx(1 / 3), "cup", "sugar")
     found = read_amount("3 cloves garlic")
     assert found is not None and (found.unit, found.name) == ("each", "clove garlic")
     found = read_amount("1 Cupconfectioners' sugar", icing)

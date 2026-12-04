@@ -1,3 +1,4 @@
+# ruff: noqa: RUF001  (recipes write a quarter with a fraction slash: bug #318)
 """GW4: weights nobody could find online become small weighing tasks: only for recipes the
 family cooked or keeps in the cookbook, one per ingredient, at most 3 open. What they weigh
 goes in the guide and closes the task. The clock starts Wednesday 21 October 2026, 9 am."""
@@ -477,8 +478,9 @@ async def test_bug_318_tasks_made_from_a_typo_are_cancelled_quietly(
     erin = scenario.member("Erin")
     for name in ("Cupconfectioners' sugar", "⁄4 tsp almond extract"):  # as the Pi read them
         weights.record(name, "wanted")
-        task = await board.create(erin, f"Weigh one {name}", "physical", 1, importance="low",
-                                  nudge=False)
+        task = await board.create(
+            erin, f"Weigh one {name}", "physical", 1, importance="low", nudge=False
+        )
         scenario.app.db.execute(
             "UPDATE gram_weights_meta SET task_id = ? WHERE key = ?", (task.id, key(name))
         )
@@ -648,9 +650,7 @@ async def test_a_busy_model_makes_the_task_wait_for_the_next_run(
     assert len(same_checks(scenario)) == 3  # primary and fallback, then the default
 
 
-async def test_no_model_makes_the_task_as_before(
-    scenario: Scenario, weights: GramWeights
-) -> None:
+async def test_no_model_makes_the_task_as_before(scenario: Scenario, weights: GramWeights) -> None:
     from themi.ai.errors import PermanentError
 
     cookbook_recipe(scenario, "Teff Pancakes", ["1 cup teff flour"])
