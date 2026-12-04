@@ -186,6 +186,22 @@ class SmallList:
     rows: tuple[CardRow, ...] = ()  # F69b: the items on the card, up to CARD_ROWS
     left: int = 0  # F69b: how many are still to do
 
+    @property
+    def view(self) -> str:
+        """What a tap on its head opens (F77d: the lists bar's buttons too)."""
+        if self.opens == "groceries":
+            return "/wall/view/list/groceries"
+        if self.opens == "dishes":
+            return "/wall/view/dishes"
+        if self.opens == "list":
+            return f"/wall/view/list/list/{self.ids[0] if self.ids else ''}"
+        return ""
+
+    @property
+    def first_items(self) -> str:
+        """F77d: the open items, for the lists bar's first button to show (ellipsed)."""
+        return ", ".join(r.name for r in self.rows if not r.done)
+
 
 @dataclass(frozen=True)
 class WallNote:
@@ -468,6 +484,11 @@ class WallScreen:
             rows.append(tuple(people[at : at + size]))
             at += size
         return tuple(rows)
+
+    @property
+    def lists_bar(self) -> bool:
+        """F77d: with the people in two rows (portrait), the lists carousel is a one-line bar."""
+        return len(self.column_rows) > 1
 
     @property
     def compact_heads(self) -> bool:

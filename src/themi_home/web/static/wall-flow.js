@@ -70,6 +70,12 @@
     return shape === "landscape" || shape === "phone" || shape === "phone-wide";
   }
 
+  // F77d: with the people in two rows, portrait's lists are a one-line bar and the carousel
+  // is hidden: it isn't started (nor its kept middle list touched) until the frame turns.
+  function barred(flow) {
+    return flow.classList.contains("has-bar") && !stacked();
+  }
+
   function unlay(flow) {
     slots(flow).forEach(function (slot) {
       ["transform", "z-index", "opacity", "visibility", "--shade"].forEach(function (p) {
@@ -136,7 +142,7 @@
   }
 
   function start(flow) {
-    if (!flow || flow.getAttribute("data-flow-on")) return;
+    if (!flow || flow.getAttribute("data-flow-on") || barred(flow)) return;
     flow.setAttribute("data-flow-on", "1");
     var all = slots(flow), at = middleOf(flow);
     kept = kept || remembered();
@@ -209,7 +215,9 @@
   });
   function relay() {
     var flow = strip();
-    if (flow) lay(flow, Number(flow.getAttribute("data-at")) || 0);
+    if (!flow || barred(flow)) return;
+    if (!flow.getAttribute("data-flow-on")) { start(flow); return; }  // F77d: turned from the bar
+    lay(flow, Number(flow.getAttribute("data-at")) || 0);
   }
   root.addEventListener("resize", relay);
   root.addEventListener("wall-shape", relay);  // WL10: the frame turned

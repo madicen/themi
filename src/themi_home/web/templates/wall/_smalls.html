@@ -6,7 +6,7 @@
     stays struck through for FOLD_AFTER, and a tap puts it back. Things to cook's rows open
     their dish. -#}
 {% macro card(small) %}
-{% set opens = {"groceries": "/wall/view/list/groceries", "dishes": "/wall/view/dishes", "list": "/wall/view/list/list/" ~ (small.ids[0] if small.ids else "")}.get(small.opens, "") %}
+{% set opens = small.view %}
 {% set ideas = small.opens == "dishes" %}
 <section class="wall-card wall-small{% if small.tone %} tone-{{ small.tone }}{% endif %}" aria-label="{{ small.name }}" data-list="{{ small.key }}">
   <button type="button" class="small-head" aria-label="Open {{ small.name }}, {{ small.left }} {{ 'ideas' if ideas else 'left' }}" hx-get="{{ opens }}" hx-target="#wall-view" hx-swap="innerHTML">
@@ -45,7 +45,24 @@
     card is inert and a button over it brings it to the middle; its name is drawn flat over
     it (`flow-tag`), unturned. The server marks the first as the middle; wall-flow.js keeps
     whichever was in the middle across a refresh and (F70d) a reload. -#}
-<div class="wall-flow" data-flow aria-roledescription="carousel" aria-label="Household lists">
+{#- F77d: with the people in two rows (five or more, portrait), the lists are a one-line bar
+    instead: a button per list (its name, how many are left; the first shows its items too)
+    opening the list, then Choose lists. Nothing is ticked from it. The carousel is still
+    drawn, for landscape and the phone, and wall-flow.js leaves it be while the bar shows. -#}
+{% if screen.lists_bar %}
+<nav class="lists-bar" aria-label="Household lists">
+  {% for small in screen.smalls %}
+  {% set ideas = small.opens == "dishes" %}
+  <button type="button" class="bar-list tone-{{ small.tone or 'family' }}" data-list="{{ small.key }}" aria-label="Open {{ small.name }}, {{ small.left }} {{ 'ideas' if ideas else 'left' }}" hx-get="{{ small.view }}" hx-target="#wall-view" hx-swap="innerHTML">
+    <span class="bar-name">{{ small.name }}</span>
+    {% if small.left %}<span class="small-left">{{ small.left }}</span>{% endif %}
+    {% if loop.first and small.first_items %}<span class="bar-items">{{ small.first_items }}</span>{% endif %}
+  </button>
+  {% endfor %}
+  <button type="button" class="bar-choose tone-family" aria-label="Choose lists" hx-get="/wall/view/lists" hx-target="#wall-view" hx-swap="innerHTML"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></svg></button>
+</nav>
+{% endif %}
+<div class="wall-flow{% if screen.lists_bar %} has-bar{% endif %}" data-flow aria-roledescription="carousel" aria-label="Household lists">
   {% for small in screen.smalls %}
   <div class="flow-slot{% if loop.first %} middle{% endif %}" data-flow-key="{{ small.key }}" aria-roledescription="slide">
     {{ card(small) }}

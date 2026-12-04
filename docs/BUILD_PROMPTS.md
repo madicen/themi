@@ -444,7 +444,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F77a | Idea: Today is one shared track for the rest of the day | Feedback | [x] 2026-12-04 |
 | F77b | Idea: a fifth, sixth and seventh person get their own default colours | Feedback | [x] 2026-12-04 |
 | F77c | Idea: with four or more people, Together is a strip and people sit in rows of up to four | Feedback | [x] 2026-12-04 |
-| F77d | Idea: with two rows of people, the lists carousel is a one-line bar | Feedback | [ ] |
+| F77d | Idea: with two rows of people, the lists carousel is a one-line bar | Feedback | [x] 2026-12-04 |
 | F78a | Idea: the phone's People switcher scrolls sideways | Feedback | [ ] |
 | F78b | Idea: on the phone, a day is a list, not the planner | Feedback | [ ] |
 | F78c | Idea: with four or more people, the frame's day planner puts long stretches in rails | Feedback | [ ] |
@@ -22881,7 +22881,7 @@ Notes:
 - **Setup:** update the Pi. Nothing changes for a two-person household.
 
 ### F77d · Idea (2026-12-04): with two rows of people, the lists carousel is a one-line bar
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: F69b, F69c, F70d, F77c
 Read first: `_smalls.html` (`card`, `choose`, the flow); `wall-flow.js`; `SmallList` and
 `smalls` (`wall_view.py`); the `.wall-flow` and `.flow-slot` rules in `wall.css`; F70d's
@@ -22915,7 +22915,12 @@ The F69c and F70d flow tests pass unchanged (they use two people). Scenario: non
 
 Data/Setup: update the Pi.
 
-Notes:
+Notes: `WallScreen.lists_bar` is `len(column_rows) > 1`; `SmallList.view` (the card's head
+and the bar share it) and `first_items`. Deviation from "no `.wall-flow`": the carousel is
+still drawn after the bar, with `has-bar`, because the server doesn't know the shape and
+landscape and the phone keep the stacked cards. CSS hides it in portrait; `wall-flow.js`'s
+`barred()` keeps it unstarted (its kept middle list untouched), and `relay` starts it when the
+frame turns to landscape. Tests: `tests/integration/test_wall_lists_bar.py` (5).
 
 ### F78a · Idea (2026-12-04): the phone's People switcher scrolls sideways
 Status: [ ]

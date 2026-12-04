@@ -272,6 +272,25 @@ button.wall-col-head { cursor: pointer; }
 .flow-slot > .wall-choose svg { width: 3.5rem; height: 3.5rem; }
 .flow-slot > .wall-choose .wall-choose-words { align-items: center; }
 .flow-slot > .wall-choose .wall-choose-name { font-size: 2rem; }
+/* F77d: with the people in two rows, portrait's lists are one line: a button per list, then
+   Choose lists. It scrolls sideways when they don't fit; the carousel waits, unstarted. */
+.lists-bar { display: none; }
+html:not([data-shape="landscape"]):not([data-shape^="phone"]) .wall-flow.has-bar { display: none; }
+html:not([data-shape="landscape"]):not([data-shape^="phone"]) .lists-bar {
+  display: flex; gap: 0.75rem; min-height: 4.5rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.lists-bar::-webkit-scrollbar { display: none; }
+.lists-bar button { font: inherit; cursor: pointer; border: 0; }
+.lists-bar button:focus-visible { outline: 0.2rem solid var(--focus); outline-offset: -0.2rem; }
+.bar-list {
+  flex: none; max-width: 100%; min-height: 4.5rem; padding: 0 1.2rem 0 1.4rem; border-radius: 1.4rem; display: flex; align-items: center; gap: 0.65rem;
+  text-align: left; background: var(--tint); color: var(--tone);
+}
+.bar-list:first-child { flex: 0 1 auto; min-width: 0; }
+.bar-name { flex: none; font-size: 1.45rem; font-weight: 800; white-space: nowrap; }
+.bar-items { flex: 1 1 auto; min-width: 0; font-size: 1.25rem; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-choose { flex: none; width: 4.5rem; min-height: 4.5rem; border-radius: 1.4rem; display: grid; place-items: center; background: var(--tint); color: var(--tone); }
+.bar-choose svg { width: 2.25rem; height: 2.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .flow-shade { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: var(--bg);
   opacity: var(--shade, 0); transition: opacity 500ms ease; }
 .flow-bring { position: absolute; inset: 0; border: 0; padding: 0; border-radius: inherit; background: transparent; cursor: pointer; }
