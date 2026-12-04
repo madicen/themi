@@ -2,8 +2,9 @@
 and the order the people and Together stand in.
 
 Nothing chosen is the wall as it always was: the people in the household's order, Together
-in the middle of them, and each person coloured by their place (green, rose, blue, amber),
-Together purple. A person added after a choice goes at the end in their default colour.
+in the middle of them, and each person coloured by their place (green, rose, blue, amber,
+then F77b's teal, plum and slate), Together purple. A person added after a choice goes at
+the end in their default colour.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ TONES: dict[str, str] = {
     "p5": "Plum",
     "p6": "Slate",
 }
-DEFAULT_TONES = ("p0", "p1", "p2", "p3")
+DEFAULT_TONES = ("p0", "p1", "p2", "p3", "p4", "p5", "p6")  # F77b: all seven, then round again
 
 
 class BadLayout(ValueError):

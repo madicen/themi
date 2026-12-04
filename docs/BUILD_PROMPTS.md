@@ -442,7 +442,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F76c | Feedback: Themi knows which tasks it just marked done, and says so | Feedback | [x] 2026-12-04 |
 | F76d | Idea: Themi asks itself whether an ingredient is worth weighing before it makes a task | Feedback | [x] 2026-12-04 |
 | F77a | Idea: Today is one shared track for the rest of the day | Feedback | [x] 2026-12-04 |
-| F77b | Idea: a fifth, sixth and seventh person get their own default colours | Feedback | [ ] |
+| F77b | Idea: a fifth, sixth and seventh person get their own default colours | Feedback | [x] 2026-12-04 |
 | F77c | Idea: with four or more people, Together is a strip and people sit in rows of up to four | Feedback | [ ] |
 | F77d | Idea: with two rows of people, the lists carousel is a one-line bar | Feedback | [ ] |
 | F78a | Idea: the phone's People switcher scrolls sideways | Feedback | [ ] |
@@ -22763,7 +22763,7 @@ Notes:
 - **Setup:** update the Pi, reload the wall.
 
 ### F77b · Idea (2026-12-04): a fifth, sixth and seventh person get their own default colours
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: F53
 Read first: `DEFAULT_TONES`, `TONES` and `default_layout` (`wall_columns.py`); `tone_of` in
 `wall_view.py`; the `.tone-p4` to `.tone-p6` rules and their dark versions in `wall.css`;
@@ -22788,6 +22788,12 @@ p4 to p6 contrast (check it covers them as column colours). Scenario: none.
 Data/Setup: update the Pi.
 
 Notes:
+- `DEFAULT_TONES` in `wall_columns.py` is the seven person tones in order; `default_layout`
+  cycles through them as before, so an eighth person is green. Chosen colours win, as before.
+- `test_wall_look.py` already checks every tone Wall frames offers (`PEOPLE = tuple(TONES)`),
+  p4 to p6 included, so nothing new there.
+- New: `tests/unit/test_wall_default_tones.py` (3).
+- **Setup:** update the Pi.
 
 ### F77c · Idea (2026-12-04): with four or more people, Together is a strip and the people sit in rows of up to four
 Status: [ ]
