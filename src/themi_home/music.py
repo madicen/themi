@@ -430,10 +430,13 @@ class Music:
         self._update(int(row["id"]), status="done")
 
     async def _give_up(self, row: dict[str, Any], member: Member, text: str) -> None:
-        self._update(int(row["id"]), status="dropped")
-        await self.services.outbox.send(
-            member, text.format(name=row["track_name"] or "the song"), priority=Priority.REPLY
-        )
+        """Said, then dropped: a watch that reads `dropped` has had its message sent."""
+        try:
+            await self.services.outbox.send(
+                member, text.format(name=row["track_name"] or "the song"), priority=Priority.REPLY
+            )
+        finally:
+            self._update(int(row["id"]), status="dropped")
 
     def cancel_watch(self, member: Member) -> bool:
         return bool(self.db.update(

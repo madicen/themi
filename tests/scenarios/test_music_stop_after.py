@@ -238,3 +238,25 @@ async def test_a_long_wait_says_a_clock_time(scenario: Scenario, spotify: FakeSp
     assert isinstance(end, datetime)
     assert said.startswith("OK, I'll stop after Symphony No. 9, at about ")
     assert said.endswith(":09.")  # 9:00 am Pacific plus 69 minutes is 10:09
+
+
+async def test_the_watch_is_dropped_only_once_its_message_is_out(
+    scenario: Scenario, spotify: FakeSpotify, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CI (2026-12-04): the watch read `dropped` while its message was still on its way, so
+    a check in between saw no message. Dropped means said."""
+    outbox = scenario.app.services.outbox
+    real_send = outbox.send
+    seen: list[str] = []
+
+    async def send(*args: object, **kwargs: object) -> object:
+        seen.append(watch(scenario)["status"])
+        return await real_send(*args, **kwargs)  # type: ignore[arg-type]
+
+    spotify.play_songs(("Cardigan", 239), ("Willow", 214), at=200)
+    await ask(scenario)
+    monkeypatch.setattr(outbox, "send", send)
+    spotify.down = 5
+    await run_for(scenario, 30)
+    assert seen == ["active"]
+    assert watch(scenario)["status"] == "dropped"
