@@ -97,6 +97,9 @@ class ToolContext:
     staged: list[str] = field(default_factory=list)
     # Each call this turn: (tool, outcome, result text), for replies checked by tool (F30a).
     calls: list[tuple[str, str, str]] = field(default_factory=list)
+    # F76c (bug #319): tasks a tool closed this turn as a side of its own job (a weight
+    # told closes its weighing task): task id -> (title, the line the tool said).
+    closed: dict[int, tuple[str, str]] = field(default_factory=dict)
     # F34g: they sent a picture this turn, with `request_text` as its caption.
     picture: bool = False
     # F34l: the picture this turn can see: its own, or theirs from a moment ago. In memory

@@ -417,6 +417,23 @@ def _without_bare_claims(reply: str) -> str:
     return " ".join(kept).strip()
 
 
+SAYS_CLOSED = re.compile(r"\b(?:done|ticked|checked off|marked|closed|finished)\b", re.IGNORECASE)
+
+
+def _closed_unsaid(reply: str, ctx: ToolContext) -> str:
+    """F76c (bug #319, reply 693): a task a tool closed this turn, that the model's reply
+    doesn't name ("Saved both."), is said under it, so they (and the next turn) know."""
+    says_done = bool(SAYS_CLOSED.search(reply))  # "Saved both tea bags" names, not closes
+    unsaid = [
+        f"Marked done: {title}."
+        for title, _ in ctx.closed.values()
+        if not (says_done and words_in_common(reply, title))
+    ]
+    if not unsaid:
+        return reply
+    return "\n".join([reply, *unsaid]) if reply and reply != "Done." else "\n".join(unsaid)
+
+
 def _done_first(done: Sequence[str], reply: str) -> str:
     if not done:
         return reply
@@ -989,7 +1006,7 @@ class Agent:
                     where = _where(ctx, reply)
                     if where:  # CV2: "Added to your list." says less than the line does
                         reply = _without_bare_claims(reply)
-                    return _done_first([*where, *ctx.done], reply)
+                    return _done_first([*where, *ctx.done], _closed_unsaid(reply, ctx))
                 if step > self.max_steps:
                     finishing = True  # it asked for a tool anyway
                     continue

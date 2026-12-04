@@ -115,6 +115,7 @@
   "POST /groceries/add",
   "POST /groceries/{item_id:int}/bought",
   "POST /guides",
+  "POST /guides/weights/weigh",
   "POST /guides/{guide_id:int}/delete",
   "POST /journal/{entry_id:int}/delete",
   "POST /lists",

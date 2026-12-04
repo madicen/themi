@@ -64,6 +64,9 @@ class GuideNotes:
     notes: list[tuple[str, str]] = field(default_factory=list)  # (line, note)
     unusable_title: str = ""
     unusable: list[str] = field(default_factory=list)
+    # F76d: names left out, each (name, why, where its button posts, the value it sends)
+    left_out_title: str = ""
+    left_out: list[tuple[str, str, str, str]] = field(default_factory=list)
 
 
 def _guide(row: dict[str, Any]) -> Guide:

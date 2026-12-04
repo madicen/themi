@@ -5,6 +5,7 @@ goes in the guide and closes the task. The clock starts Wednesday 21 October 202
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
 from tests.fixtures.cookbook import load
@@ -114,7 +115,7 @@ async def test_a_reply_saves_the_weight_and_closes_the_task(
     )
     replies = await scenario.say("Erin", "A cup of teff flour was 92 grams")
     assert replies == [
-        "Saved: 1 Cup Teff Flour: Weight in Grams 92g. Teff Pancakes now show grams for it."
+        "Saved: 1 Cup Teff Flour: Weight in Grams 92g. Teff Pancakes now shows grams for it."
         " And 'Weigh 1 cup of teff flour when you're next cooking' is done."  # F65a
     ]
     assert weights.book().grams("teff flour", 1, "cup") == 92
@@ -659,3 +660,150 @@ async def test_no_model_makes_the_task_as_before(scenario: Scenario, weights: Gr
     scenario.fallback.queue_error(PermanentError("no key"), op="structured")
     await weights.look_up()
     assert titles(scenario) == ["Weigh 1 cup of teff flour when you're next cooking"]
+
+
+# ----- F76c (bug #319): the tasks just marked done are known, and said ---------------------
+
+
+async def tea_bag_tasks(scenario: Scenario, weights: GramWeights) -> list[dict]:
+    web_recipe(scenario, "Teas", ["1 licorice tea bag", "1 echinacea tea bag"])
+    scenario.app.db.execute("UPDATE recipes SET source = 'doc'")
+    for name in ("licorice tea bag", "echinacea tea bag"):
+        weights.record(name, "wanted")
+    await weights.look_up()
+    made = [t for t in tasks(scenario) if "tea bag" in t["title"]]
+    assert len(made) == 2
+    return made
+
+
+async def test_bug_319_the_tasks_a_weight_closed_are_said_and_known_after(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    licorice, echinacea = await tea_bag_tasks(scenario, weights)
+    board = scenario.app.services.get(keys.taskboard)
+    erin = scenario.member("Erin")
+    vacuum = await board.create(erin, "Unjam the vacuum", "physical", 1)
+    scenario.primary.queue_tool_calls([  # reply 693's calls, word for word
+        ("weighed_gram_weight", {"amount": 1, "unit": "each", "grams": 2,
+                                 "ingredient": "licorice tea bag"}, None),
+        ("weighed_gram_weight", {"unit": "each", "grams": 2, "amount": 1,
+                                 "ingredient": "echinacea tea bag"}, None),
+        ("complete_task", {"task_id": licorice["id"]}, None),
+        ("complete_task", {"task_id": echinacea["id"]}, None),
+    ])  # fmt: skip
+    (said,) = await scenario.say("Erin", "Both tea bags weigh 2g")
+    assert f"And '{licorice['title']}' is done." in said
+    assert f"And '{echinacea['title']}' is done." in said
+    assert said.count("Saved:") == 2
+    # 694: "Did you mark the related tasks as done?" went to the vacuum
+    scenario.primary.queue_tool_call("complete_task", {"task_id": vacuum.id})
+    scenario.primary.queue_text("")
+    replies = await scenario.say("Erin", "Did you mark the related tasks as done?")
+    assert (
+        replies[-1] == (f'"{echinacea["title"]}" and "{licorice["title"]}" are done already.')
+        or replies[-1] == f'"{licorice["title"]}" and "{echinacea["title"]}" are done already.'
+    )
+    assert board.get(vacuum.id).status == "open"
+    # 695: what the model sees lists them as done
+    items = [i.summary for i in board.open_items(erin)]
+    lately = next(i for i in items if i.startswith("Done lately"))
+    assert licorice["title"] in lately and echinacea["title"] in lately
+
+
+async def test_bug_319_done_lately_is_the_last_day_only(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    board = scenario.app.services.get(keys.taskboard)
+    erin = scenario.member("Erin")
+    old = await board.create(erin, "Sharpen knives", "physical", 1)
+    await board.complete(old.id, erin)
+    await scenario.advance(hours=30)
+    new = await board.create(erin, "Refill the feeder", "physical", 1)
+    await board.complete(new.id, erin)
+    (lately,) = [i.summary for i in board.open_items(erin) if i.summary.startswith("Done lately")]
+    assert "Refill the feeder" in lately and "Sharpen knives" not in lately
+
+
+# ----- F76d (idea #320): is it worth weighing? ------------------------------------------------
+
+
+async def pi_tasks_196_to_198(scenario: Scenario, weights: GramWeights) -> dict[str, int]:
+    """The Pi's open weighing tasks on 4 Dec, each checked by F75b already."""
+    cookbook_recipe(scenario, "Miso Soup", ["1 cup vegetable broth", "1 onion", "1 clove"])
+    made = {name: await old_task(scenario, weights, name)
+            for name in ("vegetable broth", "onion", "clove")}  # fmt: skip
+    scenario.app.db.execute("UPDATE gram_weights_meta SET checked_at = '2026-10-20'")
+    return made
+
+
+async def test_idea_320_broth_onion_and_clove_arent_weighed(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    made = await pi_tasks_196_to_198(scenario, weights)
+    before = len(scenario.inbox("Erin"))
+    answer(  # in key order: "broth vegetable", "clove", "onion"
+        scenario, {"number": 1, "weigh": "water"}, {"number": 2, "weigh": "tiny"},
+        {"number": 3, "weigh": "counted"},
+    )  # fmt: skip
+    await weights.look_up()
+    assert titles(scenario) == []
+    statuses = {n: scenario.app.db.scalar("SELECT status FROM tasks WHERE id = ?", (i,))
+                for n, i in made.items()}  # fmt: skip
+    assert statuses == dict.fromkeys(made, "cancelled")
+    assert weights.book().grams("vegetable broth", 1, "cup") == 240
+    assert weights.shown("1 cup vegetable broth", "grams") != "1 cup vegetable broth"
+    assert (weights.meta(key("onion")) or {})["skip"] == "counted"
+    assert (weights.meta(key("clove")) or {})["skip"] == "tiny"
+    assert scenario.inbox("Erin")[before:] == []  # nothing sent to anyone
+    guide = weights.guide()
+    assert guide is not None
+    notes = weights.notes(guide)
+    assert notes is not None
+    assert ("1 Cup Vegetable Broth: Weight in Grams 240g", "about, as water") in notes.notes
+    assert [(n, why) for n, why, _, _ in notes.left_out] == [
+        ("clove", "too little to matter"), ("onion", "used whole"),
+    ]  # fmt: skip
+    await scenario.advance(minutes=20)
+    await weights.look_up()
+    assert len(same_checks(scenario)) == 1  # asked once
+    assert titles(scenario) == []
+
+
+async def test_idea_320_weighing_after_all(
+    scenario: Scenario, weights: GramWeights, site: httpx.AsyncClient
+) -> None:
+    from tests.fixtures.web import sign_in
+
+    await pi_tasks_196_to_198(scenario, weights)
+    answer(scenario, {"number": 1, "weigh": "yes"}, {"number": 2, "weigh": "tiny"},
+           {"number": 3, "weigh": "counted"})  # fmt: skip
+    await weights.look_up()
+    assert titles(scenario) == ["Weigh 1 cup of vegetable broth when you're next cooking"]
+    csrf = await sign_in(scenario, site, "Erin")
+    page = (await site.get("/guides")).text
+    assert "Weigh it after all" in page and "used whole" in page
+    response = await site.post("/guides/weights/weigh", data={"csrf": csrf, "key": key("onion")})
+    assert response.status_code == 303
+    await scenario.advance(minutes=20)
+    await weights.look_up()
+    assert "Weigh one onion" in titles(scenario)
+    # a weight told for a skipped one saves it, and it's weighed from then on
+    scenario.primary.queue_tool_call(
+        "weighed_gram_weight", {"ingredient": "clove", "amount": 1, "unit": "each", "grams": 3}
+    )
+    await scenario.say("Erin", "A clove is 3 g")
+    assert (weights.meta(key("clove")) or {})["skip"] is None
+    assert weights.book().grams("clove", 1, "each") == 3
+
+
+async def test_idea_320_a_new_name_is_asked_about_weighing_with_the_same_check(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    cookbook_recipe(scenario, "Tea", ["1 licorice tea bag"])
+    weights.record("licorice tea bag", "wanted")
+    answer(scenario, {"number": 1, "weigh": "counted"})
+    await weights.look_up()
+    assert titles(scenario) == []
+    (asked,) = same_checks(scenario)
+    assert "'counted' for something used whole" in asked.system
+    assert (weights.meta(key("licorice tea bag")) or {})["skip"] == "counted"

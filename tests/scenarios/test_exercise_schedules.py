@@ -248,8 +248,9 @@ async def test_her_open_items_say_the_next_day_and_when_she_last_ran(scenario: S
     run, _ = await runs(scenario)
     await at(scenario, date(2026, 10, 22), 15)
     await done(scenario, run)
-    (line,) = [i.summary for i in board(scenario).open_items(scenario.member("Erin"))]
-    assert line.startswith("Task ") and "due Sat 24 Oct" in line
+    items = [i.summary for i in board(scenario).open_items(scenario.member("Erin"))]
+    (line,) = [i for i in items if i.startswith("Task ")]  # F76c: and "Done lately" after
+    assert "due Sat 24 Oct" in line
     assert "Last done Thu 22 Oct." in line
 
 
