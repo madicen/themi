@@ -369,6 +369,7 @@ class WallScreen:
     focus: bool = False  # F60e: the body double is here, so the top bar offers it
     alerts: tuple[WallAlert, ...] = ()  # WA1: the big countdowns, at most two
     alert_volume: float = 1.0  # WA4: half at night
+    short_day: str = ""  # F73a (bug #317): "Thu 19 Nov", the phone's slim top
 
 
 class WallView:
@@ -385,6 +386,7 @@ class WallView:
         return WallScreen(
             now=now,
             weekday=f"{now:%A}, {now:%B} {now.day}",
+            short_day=f"{now:%a} {now.day} {now:%b}",
             time=f"{now.hour % 12 or 12}:{now.minute:02d}",
             meridiem="AM" if now.hour < 12 else "PM",
             weather=self.weather(),
@@ -423,13 +425,28 @@ class WallView:
             alert = leave_alert(leaving, now, tz, tone, calendar)
             if alert is not None:
                 found.append(alert)
-        cooking = self.services.maybe(keys.cooking) if settings.kitchen_alerts else None
-        if cooking is not None and cooking.timers is not None:
-            tones = {m.id: self.tone_of(m) for m in self.people()}
-            found += kitchen_alerts(cooking.timers.shown(now, FIRED_SHOWN), now, tz, tones)
+        if settings.kitchen_alerts:
+            found += self.kitchen(now, tz)
         found += self.parcel_alerts(now, tz, settings)
         kept = AlertAnswers(self.services.store.db).apply(found)
         return tuple(heard(a, settings.alert_sounds) for a in ranked(kept))
+
+    def kitchen(self, now: datetime, tz: ZoneInfo) -> list[WallAlert]:
+        """WA3: the cook timers; F73b (idea #316): and the oven's own, set on the range, in
+        the together colour (nobody set it through Themi)."""
+        rows: list[dict[str, Any]] = []
+        cooking = self.services.maybe(keys.cooking)
+        if cooking is not None and cooking.timers is not None:
+            rows += cooking.timers.shown(now, FIRED_SHOWN)
+        oven = self.services.maybe(keys.oven)
+        if oven is not None:
+            together = self.together_tone()
+            rows += [{**r, "tone": together} for r in oven.wall_timers(now, FIRED_SHOWN)]
+        if not rows:
+            return []
+        rows.sort(key=lambda r: (r["ends_at"], r["id"]))
+        tones = {m.id: self.tone_of(m) for m in self.people()}
+        return kitchen_alerts(rows, now, tz, tones)
 
     def parcel_alerts(self, now: datetime, tz: ZoneInfo, settings: WallSettings) -> list[WallAlert]:
         """PD4: the doorstep alert. A parcel shows from its delivery until a tap or bedtime;

@@ -104,7 +104,8 @@ class WallAlert:
     chirp: bool = False  # WA4: a tap on We're off or Got it chirps (its sounds are on)
     next_line: str = ""  # kitchen: "Then: Noodles, step 5"
     next_at: datetime | None = None
-    icon: str = ""  # kitchen: "pot" for a cook session's timer, "clock" for one from chat
+    icon: str = ""  # kitchen: "pot" for a cook session's timer, "clock" for one from chat,
+    # "oven" for the oven's own (F73b)
     up_since: datetime | None = None  # kitchen: when the timer went off, counted up from
     up_for: str = ""  # "+0:42"
     buttons: tuple[Button, ...] = ()
@@ -269,6 +270,15 @@ def kitchen_alerts(
             return min(ends, datetime.fromisoformat(row["fired_at"]))
         return ends if ends <= now else None
 
+    def key(row: dict[str, Any]) -> str:  # F73b: the oven's own timer has its own ids
+        return f"oven-timer:{row['id']}" if row.get("source") == "oven" else f"timer:{row['id']}"
+
+    def icon(row: dict[str, Any]) -> str:
+        return "oven" if row.get("source") == "oven" else "pot" if row["session_id"] else "clock"
+
+    def tone(row: dict[str, Any]) -> str:  # F73b: nobody set the oven's own through Themi
+        return str(row.get("tone") or tones.get(row["member_id"], ""))
+
     up = [r for r in rows if gone_off(r) is not None]
     running = [r for r in rows if gone_off(r) is None]
     out: list[WallAlert] = []
@@ -285,24 +295,25 @@ def kitchen_alerts(
         minutes = float(row["minutes"])
         out.append(
             WallAlert(
-                key=f"timer:{row['id']}",
+                key=key(row),
                 kind="kitchen",
                 state="up",
                 label=timer_title(row),
                 title="",
-                numerals="Kitchen time" if row["step"] else "Time's up",  # WA6: from chat
+                numerals=row.get("up_numerals")  # F73d: "Bake's done"
+                or ("Kitchen time" if row["step"] else "Time's up"),  # WA6: from chat
                 sub=up_words(minutes),
                 detail="",
                 ends_at=fired,
                 rank=0,
-                tone=tones.get(row["member_id"], ""),
+                tone=tone(row),
                 sound="kitchen",
                 next_line=line,
                 next_at=at,
                 up_since=fired,
                 up_for=f"+{countdown((now - fired).total_seconds())}",
                 sound_key="up-again" if now - fired >= AGAIN else "up",
-                icon="pot" if row["session_id"] else "clock",
+                icon=icon(row),
                 buttons=(Button("got_it", "Got it", main=True),),
             )
         )
@@ -314,10 +325,11 @@ def kitchen_alerts(
         line, at = then(running[1:], "Then")
         out.append(
             WallAlert(
-                key=f"timer:{row['id']}",
+                key=key(row),
                 kind="kitchen",
                 state="running",
-                label="Back to the kitchen in" if row["step"] else "Timer",  # WA6: from chat
+                label=row.get("running_label")  # F73d: "Cook time"
+                or ("Back to the kitchen in" if row["step"] else "Timer"),  # WA6: from chat
                 title=timer_title(row),
                 numerals=countdown(left),
                 counts="down",
@@ -325,14 +337,14 @@ def kitchen_alerts(
                 detail="",
                 ends_at=ends,
                 rank=2,
-                tone=tones.get(row["member_id"], ""),
+                tone=tone(row),
                 bar=left_of(left, timedelta(seconds=total)),
                 bar_since=ends - timedelta(seconds=total),
                 bar_from=f"of {countdown(total)}",
                 bar_to=f"done at {short_time(ends.astimezone(tz))}",
                 next_line=line,
                 next_at=at,
-                icon="pot" if row["session_id"] else "clock",
+                icon=icon(row),
             )
         )
     return out

@@ -63,6 +63,10 @@
     "group": "core",
     "spec": "deaeccbb1fc3"
   },
+  "cancel_music_watch": {
+    "group": "music",
+    "spec": "49581015db1b"
+  },
   "cancel_task": {
     "group": "core",
     "spec": "7cf278c08a14"
@@ -109,7 +113,7 @@
   },
   "day_summary": {
     "group": "calendar",
-    "spec": "00ec0403089e"
+    "spec": "4c56ae266c20"
   },
   "delete_calendar_event": {
     "group": "calendar",
@@ -125,7 +129,7 @@
   },
   "drive_time": {
     "group": "calendar",
-    "spec": "591d31d49793"
+    "spec": "3ee8498d61d6"
   },
   "end_body_double": {
     "group": "body_double",
@@ -273,7 +277,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "37a2bdcc06f6"
+    "spec": "9c8dfcb4fa85"
   },
   "move_expense": {
     "group": "spending",
@@ -630,6 +634,10 @@
   "stop_cooking": {
     "group": "recipes",
     "spec": "ca52564b9fb3"
+  },
+  "stop_music_after": {
+    "group": "music",
+    "spec": "79e9f113f194"
   },
   "suggest_meals": {
     "group": "pantry",

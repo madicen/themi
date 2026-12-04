@@ -175,6 +175,7 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "cooking_schema/*.sql",  # CK1: the cooking companion
     "gram_weights_schema/*.sql",  # GW1: where each gram weight came from
     "smarthq_schema/*.sql",  # OV2: the range and its ovens
+    "spotify_schema/*.sql",  # MU1: music watches
     "takeout_schema/*.sql",  # 35a: takeout favourites and rescues
     "spending_schema/*.sql",  # EX1a: expense sheets (left out until 2026-11-13)
     "expense_sync_schema/*.sql",

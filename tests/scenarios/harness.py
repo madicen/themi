@@ -92,8 +92,18 @@ class ModelBank:
                 name="scripted",
                 model=model,
                 capabilities=Capabilities(audio=True, images=True, pdfs=True),
+                structured_with=_background_defaults,
             )
         return self.providers[model]
+
+
+def _background_defaults(system: str) -> dict[str, Any] | None:
+    """What a background check answers when a test scripts nothing for it: F75b's "is this
+    weight in the guide under another name?" finds nothing the same. Everything else still
+    fails loudly when unscripted."""
+    from themi_home.gram_weights import SAME_SYSTEM
+
+    return {"names": []} if system == SAME_SYSTEM else None
 
 
 class Scenario:

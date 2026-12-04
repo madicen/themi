@@ -259,7 +259,8 @@ def _clock(at: time) -> str:
     "Saturday?'); 'partner' when they ask about the partner's day, not theirs ('what's "
     "on her plate?', 'what does Erin have today?'). The partner's events show only when "
     "the partner shares them. It's sent to them as it is: don't say it back; a short "
-    "line at most. Never mention energy.",
+    "line at most. Not for when someone leaves (drive_time, with whose). Never mention "
+    "energy.",
     {"date": {"type": "string"}, "whose": {"type": "string", "enum": ["me", "both", "partner"]}},
 )
 async def day_summary(ctx: ToolContext, args: dict[str, Any]) -> str:

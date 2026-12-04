@@ -70,6 +70,7 @@ class SpotifyModule(Module):
     )
     tool_groups = (home_groups.MUSIC,)
     settings = SpotifySettings
+    migrations = Path(__file__).parent / "spotify_schema"  # MU1: music_watches
 
     def __init__(self, client: SpotifyClient) -> None:
         self.client = client
@@ -85,7 +86,9 @@ class SpotifyModule(Module):
             Meter("spotify.requests", "Spotify", "requests", group="Web", order=40)
         )
         links = SpotifyLinks(store.db, store.cipher, self.client)
-        ctx.provide(Music(ctx.services, links)).install()
+        music = ctx.provide(Music(ctx.services, links, ctx.scheduler))
+        music.install()
+        ctx.periodic("music.rearm", timedelta(minutes=1), music.rearm)  # MU1: after a restart
         from themi_home.web import device_pages
 
         ctx.accounts_section(  # CR17a: their own, after their Google accounts

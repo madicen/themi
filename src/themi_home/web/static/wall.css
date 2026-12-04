@@ -701,6 +701,13 @@ body.wall-holding .wall-col-body { -webkit-mask-image: none; mask-image: none; }
 .wall-alerts:empty { display: none; }
 body.alerting:not(.alerts-tucked) .wall-alerts { pointer-events: auto; }
 #wall-view { position: relative; z-index: 11; }
+/* F74a: full screen from a faint round button in the frame's corner, over the views and the
+   alerts; gone at night, once full screen (wall.js sets hidden) and always on the phone */
+.wall-full { position: fixed; z-index: 12; right: 1.5rem; bottom: 1.5rem; width: 4rem; height: 4rem;
+  display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%;
+  background: color-mix(in srgb, var(--card) 75%, transparent); color: var(--muted); opacity: 0.55; cursor: pointer; }
+.wall-full svg { width: 1.7rem; height: 1.7rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wall-full[hidden], body.night:not(.awake) .wall-full, html[data-shape^="phone"] .wall-full { display: none; }
 body.alerting:not(.alerts-tucked) .wall-screen > :not(.wall-top):not(#wall-view),
 body.alerting:not(.alerts-tucked) .wall-night { opacity: 0.4; }
 .wall-alert-list { display: flex; flex-direction: column; gap: 1.5rem; max-height: 100%; }
@@ -925,7 +932,7 @@ html[data-shape="landscape"] #wall-view { position: absolute; width: 0; height: 
    the foot (upright) or a rail down the left (sideways, phone-wide); `data-tab` on <html> says
    which, from the address (`?tab=`) and wall.js. Plain phone sizes (1rem is 16 px, WL10),
    touch targets 44 px. The frames never show any of this. */
-.wall-tabs, .wall-people, .wall-agenda, .wk-list { display: none; }
+.wall-tabs, .wall-people, .wall-agenda, .wk-list, .wall-date-short { display: none; }
 html[data-shape^="phone"] body { overscroll-behavior: none; }
 html[data-shape^="phone"] .wall-screen {
   height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
@@ -940,13 +947,23 @@ html[data-shape^="phone"][data-tab="people"] .wall-people { display: flex; }
 /* the slim top: time and date, the weather; Today's asks on their own line under it */
 html[data-shape^="phone"] .wall-top { flex-wrap: wrap; align-items: center; gap: 0.6rem 0.75rem; padding: 0; }
 html[data-shape^="phone"] .wall-when { display: flex; align-items: baseline; gap: 0.6rem; flex-direction: row-reverse; justify-content: flex-end; }
-html[data-shape^="phone"] .wall-date { font-size: 0.9rem; }
+/* F73a (bug #317): the short date ("Thu 3 Dec"), so time, date and weather are one line */
+html[data-shape^="phone"] .wall-date { display: none; }
+html[data-shape^="phone"] .wall-date-short { display: block; font-size: 0.9rem; color: var(--muted); font-weight: 500; white-space: nowrap; }
 html[data-shape^="phone"] .wall-time { font-size: 1.9rem; }
 html[data-shape^="phone"] .wall-time span { font-size: 0.85rem; margin-left: 0.25rem; }
 html[data-shape^="phone"] .wall-weather { gap: 0.4rem; padding: 0; min-height: 2.75rem; }
 html[data-shape^="phone"] .wall-weather img { width: 2rem; height: 2rem; }
 html[data-shape^="phone"] .wall-high { font-size: 1.25rem; }
 html[data-shape^="phone"] .wall-low { font-size: 0.75rem; }
+html[data-shape^="phone"] .wall-high { text-align: left; }
+html[data-shape^="phone"] .wall-weather > span { white-space: nowrap; }
+/* F73a (CI, a wider font at 360 px): the weather takes the room the line has left, never a
+   line of its own; a narrow phone cuts its "low ... tonight" short instead */
+html[data-shape^="phone"] .wall-weather { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+html[data-shape^="phone"] .wall-weather img { flex: none; }
+html[data-shape^="phone"] .wall-weather > span { min-width: 0; overflow: hidden; }
+html[data-shape^="phone"] .wall-low { overflow: hidden; text-overflow: ellipsis; }
 html[data-shape^="phone"] .wall-asks { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 0.6rem; }
 html[data-shape^="phone"]:not([data-tab="today"]) .wall-asks { display: none; }
 html[data-shape^="phone"] .wall-talk { min-height: 2.75rem; font-size: 0.95rem; padding: 0 0.9rem; justify-content: center; }
@@ -1007,8 +1024,13 @@ html[data-shape^="phone"] .wall-small { min-height: 0; }
 .wall-who-pick { flex: 1; min-height: 2.75rem; display: grid; place-items: center; border-radius: 999px; font-size: 0.95rem; font-weight: 700;
   color: var(--muted); text-decoration: none; }
 .wall-who-pick.on { background: var(--tint); color: var(--tone); }
-html[data-shape^="phone"][data-tab="people"] .wall-sheet.wall-page {
-  top: 8rem; bottom: 4.75rem; left: 0; right: 0; padding: 0.25rem 1rem 1rem; gap: 0.9rem; background: var(--bg); }
+/* F73a (bug #317): upright, the page is in the flow under the switcher and scrolls with the
+   screen; a fixed sheet at a guessed top covered the switcher when the top bar was taller */
+html[data-shape="phone"][data-tab="people"] .wall-sheet.wall-page {
+  position: static; inset: auto; transform: none; max-height: none; overflow: visible;
+  padding: 0.25rem 0 0; gap: 0.9rem; background: none; }
+html[data-shape="phone-wide"][data-tab="people"] .wall-sheet.wall-page {
+  right: 0; padding: 0.25rem 1rem 1rem; gap: 0.9rem; background: var(--bg); }
 html[data-shape^="phone"][data-tab="people"] #wall-view .wall-backdrop,
 html[data-shape^="phone"][data-tab="people"] :is(.page-back, .page-home) { display: none; }
 html[data-shape^="phone"] .sheet-title { font-size: 1.75rem; }

@@ -96,6 +96,7 @@ class FakeSmartHQ(Snapshots):
         }
         self.remote = False  # Remote Enable, pressed on the range (both ovens)
         self.timer_until: datetime | None = None
+        self.cook_until: dict[str, datetime] = {}  # F73d: a cook time set on the range, per oven
         self.probe_f: int | None = None
         self.tokens = ["rt-1"]
         self.expired = False
@@ -144,7 +145,14 @@ class FakeSmartHQ(Snapshots):
     def erds(self) -> dict[str, str]:
         """The raw ERDs as the range would report them now."""
         now = clock.now()
+        for cavity, until in list(self.cook_until.items()):
+            if until <= now:  # F73d: the cook time ran out, so the oven turns off
+                self._cook(cavity, ov.OFF_VALUE)
         raw = dict(self.raw)
+        for cavity in ov.CAVITIES:
+            until = self.cook_until.get(cavity)
+            left = math.ceil((until - now).total_seconds() / 60) if until else 0
+            raw[ov.code(cavity, ov.COOK_TIME_REMAINING)] = ov.timer_value(left)
         for cavity in ov.CAVITIES:
             o = self._settle_oven(cavity, now)
             raw[ov.code(cavity, ov.CURRENT_STATE)] = f"{o['state']:02X}"
@@ -183,6 +191,7 @@ class FakeSmartHQ(Snapshots):
         o = self.ovens[cavity]
         temp = self._temp(cavity, now)
         if mode == ov.OFF:
+            self.cook_until.pop(cavity, None)  # F73d
             o.update(mode=0, set_f=0, state=0, from_f=temp, since=now)
             self.raw[ov.code(cavity, ov.COOK_MODE)] = ov.OFF_VALUE
             return
@@ -247,6 +256,14 @@ class FakeSmartHQ(Snapshots):
     def start_by_hand(self, cavity: str, mode: int, set_f: int, *, probe_target_f: int = 0) -> None:
         """Started at the range: no Remote Enable needed (and a probe target, if given)."""
         self._start(cavity, mode, set_f, clock.now(), probe_target_f)
+
+    def cook_time(self, cavity: str, minutes: int) -> None:
+        """F73d: a cook time set on the range for that oven (0 clears it); the oven turns
+        off when it runs out."""
+        if minutes:
+            self.cook_until[cavity] = clock.now() + timedelta(minutes=minutes)
+        else:
+            self.cook_until.pop(cavity, None)
 
     def preheated(self, cavity: str) -> None:
         """Skip to the oven at its temperature."""

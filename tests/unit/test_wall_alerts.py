@@ -272,3 +272,41 @@ def test_a_countdown_at_zero_asks_for_the_alerts_at_once() -> None:
     assert 'hx-trigger="every 15s, wall-refresh from:body, wall-due"' in home
     assert 'window.htmx.trigger("#wall-alerts", "wall-due")' in SCRIPT
     assert "dueAsked.indexOf(mark) < 0" in SCRIPT
+
+
+# ----- F73b (idea #316): the oven's own timer, set on the range ----------------------------
+
+
+def oven_row(**changes: object) -> dict[str, object]:
+    row: dict[str, object] = {
+        "id": 3, "source": "oven", "member_id": None, "session_id": None, "step": None,
+        "recipe": "", "label": "Oven timer", "minutes": 25, "tone": "together",
+        "ends_at": at(18, 5).astimezone(ZoneInfo("UTC")).isoformat(), "fired_at": None,
+    }  # fmt: skip
+    row.update(changes)
+    return row
+
+
+def test_idea_316_the_ovens_own_timer_counts_down_then_is_up() -> None:
+    (running,) = kitchen_alerts([oven_row()], at(17, 40), LA, {})  # type: ignore[list-item]
+    assert (running.key, running.state, running.icon) == ("oven-timer:3", "running", "oven")
+    assert running.title == "Oven timer" and running.numerals == "25:00"
+    assert running.tone == "together"
+    fired = at(18, 5).astimezone(ZoneInfo("UTC")).isoformat()
+    (up,) = kitchen_alerts([oven_row(fired_at=fired)], at(18, 6), LA, {})  # type: ignore[list-item]
+    assert (up.key, up.state, up.label, up.icon) == ("oven-timer:3", "up", "Oven timer", "oven")
+    assert up.sub == up_words(25) and up.sound == "kitchen" and up.up_for == "+1:00"
+
+
+def test_f73d_a_bakes_cook_time_counts_down_then_is_done() -> None:
+    bake = oven_row(
+        label="Lower oven · Bake 350°F", running_label="Cook time", up_numerals="Bake's done",
+        minutes=45,
+    )  # fmt: skip
+    (running,) = kitchen_alerts([bake], at(17, 20), LA, {})  # type: ignore[list-item]
+    assert (running.label, running.title, running.numerals) == (
+        "Cook time", "Lower oven · Bake 350°F", "45:00",
+    )  # fmt: skip
+    fired = at(18, 5).astimezone(ZoneInfo("UTC")).isoformat()
+    (up,) = kitchen_alerts([{**bake, "fired_at": fired}], at(18, 6), LA, {})  # type: ignore[list-item]
+    assert (up.label, up.numerals, up.icon) == ("Lower oven · Bake 350°F", "Bake's done", "oven")

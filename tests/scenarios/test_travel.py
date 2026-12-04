@@ -328,7 +328,8 @@ async def test_a_private_partner_calendar_is_said_so(
 ) -> None:
     """#155's thread: Michael asked about tutoring "on Erin's calendar"."""
     result = await ask(scenario, "Husband", "tutoring", "")
-    assert "Erin keeps calendar details private, so those events aren't searched" in result
+    assert "Erin keeps calendar details private, so those events aren't matched by words" in result
+    assert "whose 'partner' gives their next leave time today" in result  # F73c
 
 
 # ----- F41c, bug #199: what Themi did, and when to leave, are in the reply -------------------
@@ -649,3 +650,84 @@ async def test_across_a_day_every_heads_up_is_queued_in_time(
         get_ready = datetime(2026, 10, 21, hour, minute, tzinfo=PACIFIC) - timedelta(minutes=32)
         queued = datetime.fromisoformat(row["created_at"])
         assert get_ready - SLACK <= queued <= get_ready, row["text"]
+
+
+# ----- F73c (reply 682): "What about Erin's appointment?" is her leave time -----------------
+
+
+async def ask_whose(scenario: Scenario, who: str, whose: str, said: str, **more: str) -> str:
+    args = {"event": "", "address": "", "whose": whose, **more}
+    scenario.primary.queue_tool_call("drive_time", args)
+    scenario.primary.queue_text("That's when.")
+    await scenario.say(who, said)
+    return tool_result(scenario)
+
+
+async def erins_appointment(scenario: Scenario, ready: FakeGcal) -> None:
+    """Erin's 12:45 at Smile Dental (35 min with traffic: leave by 12:10), at 11:53."""
+    ready.add_event(ERIN, local(12, 45), local(13, 30), summary="Primary Care with Dr. Crizer",
+                    location="Smile Dental")  # fmt: skip
+    clock.advance(datetime(2026, 10, 21, 11, 53, tzinfo=PACIFIC) - clock.now())
+    await scenario.run_periodic("calendar.busy")
+
+
+async def test_reply_682_a_private_partners_leave_time_without_details(
+    scenario: Scenario, ready: FakeGcal
+) -> None:
+    await erins_appointment(scenario, ready)
+    before = scenario.app.db.scalar("SELECT COUNT(*) FROM outbox")
+    result = await ask_whose(scenario, "Husband", "partner", "What about Erin's appointment?")
+    assert "Erin leaves by 12:10 pm for something at 12:45 pm (35 min drive);" in result
+    assert "Erin's calendar details are private." in result
+    assert "Primary Care" not in result and "Crizer" not in result
+    assert scenario.app.db.scalar("SELECT COUNT(*) FROM travel_headsups") == 0  # nothing kept
+    kinds = [r["kind"] for r in scenario.app.db.query(
+        "SELECT kind FROM outbox WHERE id > ?", (before,)
+    )]  # fmt: skip
+    assert "summary" not in kinds and "travel" not in kinds  # no day summary, no heads-up
+
+
+async def test_reply_682_a_sharing_partners_leave_time_has_the_title(
+    scenario: Scenario, ready: FakeGcal
+) -> None:
+    erin = scenario.member("Erin")
+    scenario.app.store.save_preferences(
+        erin, erin.id, CalendarPreferences, calendar_details="partner"
+    )
+    await erins_appointment(scenario, ready)
+    result = await ask_whose(scenario, "Husband", "partner", "When does Erin have to leave?")
+    assert "Erin leaves by 12:10 pm for Primary Care with Dr. Crizer at 12:45 pm" in result
+    assert "private" not in result
+
+
+async def test_reply_682_the_heads_ups_own_times_once_its_gone(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    await erins_appointment(scenario, ready)
+    await at(scenario, 11, 56)  # the heads-up went (getting ready from 11:55)
+    assert scenario.app.db.scalar("SELECT COUNT(*) FROM travel_headsups") == 1
+    fake_travel.minutes = 50  # the map would say otherwise now: the heads-up's times stand
+    result = await ask_whose(scenario, "Husband", "partner", "When does Erin leave?")
+    assert "Erin leaves by 12:10 pm" in result
+
+
+async def test_reply_682_when_do_we_leave_gives_both(scenario: Scenario, ready: FakeGcal) -> None:
+    await erins_appointment(scenario, ready)
+    result = await ask_whose(scenario, "Husband", "both", "When do we have to leave today?")
+    assert "You have nothing to leave for today that I can see." in result
+    assert "Erin leaves by 12:10 pm for something at 12:45 pm" in result
+
+
+async def test_reply_682_the_partners_plan_isnt_changed_from_here(
+    scenario: Scenario, ready: FakeGcal
+) -> None:
+    await erins_appointment(scenario, ready)
+    result = await ask_whose(scenario, "Husband", "partner", "Erin should be there at 12:30",
+                             arrive_by="12:30")  # fmt: skip
+    assert "Only Erin can change Erin's plan" in result and "nothing was changed" in result
+    assert scenario.app.db.scalar("SELECT COUNT(*) FROM travel_plans") == 0
+
+
+async def test_reply_682_nothing_to_leave_for(scenario: Scenario, ready: FakeGcal) -> None:
+    result = await ask_whose(scenario, "Husband", "partner", "When does Erin have to leave?")
+    assert "Erin has nothing to leave for today that I can see." in result

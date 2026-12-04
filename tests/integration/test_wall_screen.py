@@ -329,6 +329,7 @@ async def test_the_header_reads_like_the_mock_up(wall: Scenario) -> None:
     clock.advance(EVENING)
     shown = WallView(wall.app.services).screen()
     assert (shown.weekday, shown.time, shown.meridiem) == ("Wednesday, October 21", "7:42", "PM")
+    assert shown.short_day == "Wed 21 Oct"  # F73a: the phone's slim top
 
 
 # ----- WL3: today's timeline and the week ahead ----------------------------------------------

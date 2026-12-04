@@ -52,6 +52,7 @@ from themi.connectors.travel import (
 )
 from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences, Entry
+from themi.core.partner import named
 from themi.core.prompts import as_data
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.core.wording import untitled
@@ -829,6 +830,70 @@ class TravelHeadsUps:
         ):
             found = upcoming
         return min(found, key=lambda f: f[1].starts_at) if found else None
+
+    async def leave_today(self, viewer: Member, owner: Member, words: str = "") -> str:
+        """F73c (reply 682): when `owner` leaves next today, read as the leave heads-ups read
+        it (their own calendar, private or not), for `viewer`. A private calendar gives the
+        times and no details, as the wall's leave card does. The heads-up's own times when
+        it's been worked out; else worked out now. Nothing is sent or kept. `words` pick the
+        event only when `viewer` may see its title."""
+        found = self.home()
+        reader = self.services.maybe(keys.calendars)
+        if found is None or reader is None:
+            raise TravelError("there's no home address yet (the Family page on the website)")
+        home = found[1]
+        shares = owner.id == viewer.id or (
+            self.services.store.preferences(owner.id, CalendarPreferences).calendar_details
+            == "partner"
+        )
+        now, tz = clock.now(), self._tz()
+        end_of_day = datetime.combine(now.astimezone(tz).date() + timedelta(days=1), time(), tz)
+        entries = sorted(
+            (
+                e for e in reader.entries(owner, now, end_of_day)
+                if not e.all_day and not e.video and e.location and e.starts_at > now
+            ),
+            key=lambda e: e.starts_at,
+        )  # fmt: skip
+        if shares and name_key(words):
+            entries = [e for e in entries if title_matches(words, e.title)] or entries
+        who = "You" if owner.id == viewer.id else owner.name
+        for entry in entries:
+            row = self.db.one(
+                "SELECT * FROM travel_headsups WHERE member_id = ? AND event_id = ? "
+                "AND starts_at = ? AND leave_by IS NOT NULL",
+                (owner.id, self._event_key(entry), to_utc_iso(entry.starts_at)),
+            )
+            if row is not None:
+                leave_by = datetime.fromisoformat(row["leave_by"])
+                drive, walk = int(row["drive_minutes"]), int(row["walk_minutes"] or 0)
+                traffic = bool(row["traffic"])
+            else:
+                place = await self._event_place(owner, entry, home)
+                if isinstance(place, str) or distance_km(home, place) < AT_HOME_KM:
+                    continue
+                start, _, arrive = await self._planned_start(owner, entry, home)
+                stop = self.kept_stop(owner, entry)
+                route = await self._route(start.place, place, arrive, stop.place if stop else None)
+                walk_in = self.walk_in(owner, entry, place)
+                drive, walk, traffic = route.minutes, walk_in.minutes, route.traffic
+                leave_by = arrive - timedelta(minutes=drive + (stop.minutes if stop else 0) + walk)
+            starts = _clock(entry.starts_at.astimezone(tz))
+            what = f"{entry.title} at {starts}" if shares else f"something at {starts}"
+            how = f"{_duration(drive)} drive" + ("" if traffic else ", a rough guess")
+            if walk:
+                how += f", plus {walk} to park and get in"
+            if leave_by > now:
+                verb = "leave" if who == "You" else "leaves"
+                line = f"{who} {verb} by {_clock(leave_by.astimezone(tz))} for {what} ({how})"
+            else:
+                line = f"{who} should be on the way now, for {what} ({how})"
+            if not shares:
+                line += f"; {owner.name}'s calendar details are private"
+            return line + "."
+        if owner.id == viewer.id:
+            return "You have nothing to leave for today that I can see."
+        return f"{owner.name} has nothing to leave for today that I can see."
 
     @staticmethod
     def _under_way(entry: Entry, now: datetime) -> bool:
@@ -2071,7 +2136,12 @@ def _asks(result: str) -> str:
     "the best stations and keeps none until they pick one (then stop: its name). "
     "An event under way (11 am to 11 pm, people come and go) is found too: pass its words and "
     "arrive_by, not its address. A stop or an arrival is kept only with an event. Never write "
-    "a map link: the time-to-leave message comes with an Open in Maps button, through the stop.",
+    "a map link: the time-to-leave message comes with an Open in Maps button, through the stop. "
+    "whose: 'me' (default) for their own events; 'partner' for when the partner leaves ('when "
+    "does Erin have to leave?', 'what about her appointment?'): their next event today with a "
+    "place, times only when the partner keeps details private, never day_summary for this; "
+    "'both' for 'when do we have to leave?'. With 'partner' or 'both', only event words "
+    "count: from, arrive_by and stop are the partner's own to change.",
     {
         "event": {"type": "string"},
         "address": {"type": "string"},
@@ -2079,6 +2149,7 @@ def _asks(result: str) -> str:
         "arrive_by": {"type": "string", "default": ""},
         "stop": {"type": "string", "default": ""},  # RS5
         "options": {"type": "boolean", "default": False},
+        "whose": {"type": "string", "enum": ["me", "partner", "both"], "default": "me"},  # F73c
     },
 )
 async def drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -2096,6 +2167,9 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
     travel = ctx.services.maybe(keys.travel)
     if travel is None:
         raise ToolFailed("Travel times aren't set up.")
+    whose = str(args.get("whose") or "me")
+    if whose in ("partner", "both"):
+        return await _leave_times(ctx, travel, args, whose)
     words, address = str(args["event"]).strip(), " ".join(str(args["address"]).split())
     start_from = " ".join(str(args.get("from") or "").split())
     stop_words = " ".join(str(args.get("stop") or "").split())
@@ -2105,9 +2179,10 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
             found = travel.next_event(ctx.member, words)
             if found is None:
                 private = travel.private_partners(ctx.member)
-                hidden = (
+                hidden = (  # F73c: their leave times are still there, without the details
                     f" {' and '.join(private)} keeps calendar details private, so those events "
-                    "aren't searched: they can ask, or share the event to the family calendar."
+                    "aren't matched by words: drive_time with whose 'partner' gives their next "
+                    "leave time today."
                     if private
                     else ""
                 )
@@ -2134,6 +2209,34 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
     except TravelError as exc:
         raise ToolFailed(f"No drive time: {exc}.") from exc
     raise ToolFailed(WHICH_TEXT)
+
+
+async def _leave_times(
+    ctx: ToolContext, travel: TravelHeadsUps, args: dict[str, Any], whose: str
+) -> str:
+    """F73c (reply 682): when the partner leaves next today (or, `both`, each of them), as
+    the wall's leave card has it; a private calendar's times without its details."""
+    members = ctx.services.store.list_members()
+    others = [m for m in members if m.id != ctx.member.id]
+    partner = named(ctx.request_text, ctx.member, members) or (
+        others[0] if len(others) == 1 else None
+    )
+    if partner is None:
+        raise ToolFailed("Whose leave time? There's no one else in the family to ask about.")
+    changes = [k for k in ("from", "arrive_by", "stop") if str(args.get(k) or "").strip()]
+    if changes:
+        raise ToolFailed(
+            f"Only {partner.name} can change {partner.name}'s plan (from, arrive_by, stop): "
+            "nothing was changed. Ask without them for the leave time."
+        )
+    words = str(args.get("event") or "").strip()
+    try:
+        lines = [await travel.leave_today(ctx.member, partner, words)]
+        if whose == "both":
+            lines.insert(0, await travel.leave_today(ctx.member, ctx.member, words))
+    except TravelError as exc:
+        raise ToolFailed(f"No drive time: {exc}.") from exc
+    return as_data("calendars", "\n".join(lines)) + "\nSay it as it is; no other details."
 
 
 async def _drive_to(

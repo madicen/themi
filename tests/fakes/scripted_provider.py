@@ -10,7 +10,8 @@
 Each operation (chat, structured, transcribe, embed) has its own queue. Running out
 of scripted responses fails the test loudly rather than inventing an answer, except
 `embed`, which falls back to `embed_with` (a text-to-vector function, such as
-`tests.fakes.embedder.TopicEmbedder`) when one is set.
+`tests.fakes.embedder.TopicEmbedder`) when one is set, and `structured`, which falls back to
+`structured_with` (system text to an answer, or None to fail as before) when one is set.
 `take(seconds)` makes the next chat call take that long on the frozen clock.
 """
 
@@ -82,6 +83,7 @@ class ScriptedProvider:
     )
     requests: list[RecordedRequest] = field(default_factory=list)
     embed_with: Callable[[str], Sequence[float]] | None = None
+    structured_with: Callable[[str], dict[str, Any] | None] | None = None
 
     def __post_init__(self) -> None:
         self._queues: dict[Operation, deque[object]] = {
@@ -214,6 +216,10 @@ class ScriptedProvider:
                 images=tuple(images),
             )
         )
+        if not self._queues["structured"] and self.structured_with is not None:
+            data = self.structured_with(system)
+            if data is not None:
+                return StructuredResponse(data, self.name, self.model, Usage(10, 10))
         result = self._pop("structured")
         assert isinstance(result, StructuredResponse)
         return result
