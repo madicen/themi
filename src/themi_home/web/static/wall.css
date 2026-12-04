@@ -1075,9 +1075,22 @@ html[data-shape^="phone"] .small-item { font-size: 1rem; }
 html[data-shape^="phone"] .wall-small { min-height: 0; }
 /* People: whose page, then that page under it in the view layer (no "The wall" links, no
    close after 2 minutes, wall.js) */
-.wall-people { gap: 0.3rem; padding: 0.25rem; border-radius: 999px; background: var(--card); }
-.wall-who-pick { flex: 1; min-height: 2.75rem; display: grid; place-items: center; border-radius: 999px; font-size: 0.95rem; font-weight: 700;
-  color: var(--muted); text-decoration: none; }
+/* F78a: each pill is at least its name (and 44 px) wide; when they don't fit the row scrolls
+   sideways, snapping to pills, with no bar, and an edge with more past it fades (wall.js).
+   When they fit they share the width as before. */
+.wall-people { gap: 0.3rem; padding: 0.25rem; border-radius: 999px; background: var(--card);
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 0.25rem; scrollbar-width: none; }
+.wall-people::-webkit-scrollbar { display: none; }
+.wall-people.more-after { -webkit-mask-image: linear-gradient(to right, var(--fg) calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, var(--fg) calc(100% - 2.5rem), transparent); }
+.wall-people.more-before { -webkit-mask-image: linear-gradient(to left, var(--fg) calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to left, var(--fg) calc(100% - 2.5rem), transparent); }
+.wall-people.more-before.more-after {
+  -webkit-mask-image: linear-gradient(to right, transparent, var(--fg) 2.5rem, var(--fg) calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, transparent, var(--fg) 2.5rem, var(--fg) calc(100% - 2.5rem), transparent); }
+.wall-who-pick { flex: 1 0 0; min-width: max-content; grid-template-columns: minmax(1rem, max-content); padding: 0 0.9rem; min-height: 2.75rem; display: grid; place-items: center; border-radius: 999px;
+  font-size: 0.95rem; font-weight: 700; white-space: nowrap; scroll-snap-align: start; color: var(--muted); text-decoration: none; }
+.wall-who-pick:last-child { scroll-snap-align: end; }  /* F78a: the last one snaps fully in */
 .wall-who-pick.on { background: var(--tint); color: var(--tone); }
 /* F73a (bug #317): upright, the page is in the flow under the switcher and scrolls with the
    screen; a fixed sheet at a guessed top covered the switcher when the top bar was taller */

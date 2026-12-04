@@ -445,7 +445,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F77b | Idea: a fifth, sixth and seventh person get their own default colours | Feedback | [x] 2026-12-04 |
 | F77c | Idea: with four or more people, Together is a strip and people sit in rows of up to four | Feedback | [x] 2026-12-04 |
 | F77d | Idea: with two rows of people, the lists carousel is a one-line bar | Feedback | [x] 2026-12-04 |
-| F78a | Idea: the phone's People switcher scrolls sideways | Feedback | [ ] |
+| F78a | Idea: the phone's People switcher scrolls sideways | Feedback | [x] 2026-12-04 |
 | F78b | Idea: on the phone, a day is a list, not the planner | Feedback | [ ] |
 | F78c | Idea: with four or more people, the frame's day planner puts long stretches in rails | Feedback | [ ] |
 | F78d | Idea: landscape's week ahead keeps its calendar chips to one line | Feedback | [ ] |
@@ -22923,7 +22923,7 @@ landscape and the phone keep the stacked cards. CSS hides it in portrait; `wall-
 frame turns to landscape. Tests: `tests/integration/test_wall_lists_bar.py` (5).
 
 ### F78a · Idea (2026-12-04): the phone's People switcher scrolls sideways
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: WL12, F73a
 Read first: `home.html` (`#wall-people`, `.wall-who-pick`); the `.wall-people` and
 `.wall-who-pick` rules and the `phone-wide` rule that fixes the switcher at `width: 22rem`
@@ -22960,7 +22960,13 @@ people. Scenario: none.
 
 Data/Setup: update the Pi.
 
-Notes:
+Notes: pills are `flex: 1 0 0` with `min-width: max-content` (not `flex: none`), so when
+everyone fits they still share the row equally; a one-column grid of at least 1rem plus the
+padding keeps them 44 px or wider. `scroll-padding-inline` matches the row's padding, and the
+last pill snaps to the end. `showPick` in `wall.js` scrolls the row only (not the page; the
+first and last go to its very ends) on load, resize, a turn and every `openPerson`, and
+`peopleEdges` sets `more-before`/`more-after` for the fade. Tests:
+`tests/integration/test_wall_phone_people_scroll.py` (4).
 
 ### F78b · Idea (2026-12-04): on the phone, a day is a list, not the planner
 Status: [ ]

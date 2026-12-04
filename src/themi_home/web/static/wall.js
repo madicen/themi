@@ -844,13 +844,36 @@
     if (tab !== "people") url.searchParams.delete("who");
     window.history.replaceState(null, "", url.pathname + url.search);
   }
+  // F78a: the switcher scrolls sideways when the pills don't fit; the chosen one is brought
+  // fully into view, and an edge with more past it fades (`more-before`, `more-after`).
+  function peopleEdges() {
+    var row = document.getElementById("wall-people");
+    if (!row) return;
+    var left = row.scrollLeft, rest = row.scrollWidth - row.clientWidth - left;
+    row.classList.toggle("more-before", left > 1);
+    row.classList.toggle("more-after", rest > 1);
+  }
+  function showPick(pick) {
+    var row = document.getElementById("wall-people");
+    if (!row || !pick) return;
+    var r = row.getBoundingClientRect(), p = pick.getBoundingClientRect();
+    // only sideways (the page stays put); the first and last go to the row's very ends, so its
+    // padding and snapping don't leave them a few pixels short
+    if (!pick.previousElementSibling) row.scrollLeft = 0;
+    else if (!pick.nextElementSibling) row.scrollLeft = row.scrollWidth;
+    else if (p.left < r.left) row.scrollLeft -= r.left - p.left;
+    else if (p.right > r.right) row.scrollLeft += p.right - r.right;
+    peopleEdges();
+  }
   function openPerson(pick) {
-    if (!pick || !window.htmx) return;
+    if (!pick) return;
     document.querySelectorAll(".wall-who-pick").forEach(function (p) {
       var on = p === pick;
       p.classList.toggle("on", on);
       if (on) p.setAttribute("aria-current", "true"); else p.removeAttribute("aria-current");
     });
+    showPick(pick);
+    if (!window.htmx) return;
     var people = document.querySelector('.wall-tab[data-tab="people"]');
     if (people) people.setAttribute("href", "/wall?tab=people&who=" + pick.getAttribute("data-who"));
     window.htmx.ajax("GET", pick.getAttribute("data-opens"), { target: "#wall-view", swap: "innerHTML" });
@@ -904,6 +927,13 @@
     navigator.wakeLock.request("screen").catch(function () {});
   }
   document.addEventListener("visibilitychange", hold);
+
+  document.addEventListener("scroll", function (event) {
+    if (event.target && event.target.id === "wall-people") peopleEdges();
+  }, true);
+  window.addEventListener("resize", function () { showPick(document.querySelector(".wall-who-pick.on")); });
+  window.addEventListener("wall-shape", function () { showPick(document.querySelector(".wall-who-pick.on")); });
+  showPick(document.querySelector(".wall-who-pick.on"));  // deferred: the page is parsed
 
   document.addEventListener("DOMContentLoaded", function () {
     place(document);
