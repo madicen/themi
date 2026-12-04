@@ -437,6 +437,10 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F74a | Idea: the frame goes full screen from a button in its corner, not on the first touch | Feedback | [x] 2026-12-03 |
 | F75a | Feedback: recipe lines with a typo read right; "each" is a unit the weighing tools take | Feedback | [x] 2026-12-03 |
 | F75b | Feedback: before making a weighing task, Themi checks it isn't a weight the guide already has | Feedback | [x] 2026-12-03 |
+| F76a | Feedback: a recipe to try is found by its name and cooked, even when a word of it names a section | Feedback | [ ] |
+| F76b | Feedback: a new recipe to try goes with the unsorted ones at the top of the doc, never under Rejects | Feedback | [ ] |
+| F76c | Feedback: Themi knows which tasks it just marked done, and says so | Feedback | [ ] |
+| F76d | Idea: Themi asks itself whether an ingredient is worth weighing before it makes a task | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -22385,6 +22389,229 @@ Notes:
   Guides page note, Royal Icing all weighed), a name not in the guide ignored and asked once,
   a typo read as a guide name, a typo read as a new name (task named by it, and weighing it
   closes it), a busy model, no model.
+
+### F76a · Feedback (2026-12-04): a recipe to try is found by its name and cooked, even when a word of it names a section
+Status: [ ]
+Depends on: F42c, F49h, F49i, F64d, RC8b
+Read first: F42c, F49h, F49i and F64d's Notes; `recipes.py`'s `Recipes.find`, `search`,
+`_section_named`, `clear_match` and `wanted_words`; `recipe_groceries.resolve`;
+`cookbook_save.save_recipe_to_cookbook`; `cooking.start_cooking`'s description and
+`recipes.find_recipe`'s.
+
+What the Pi shows (bug #321, Michael, 4 Dec 10:28): "it's not finding the recipe and not
+letting me cook it. What's the point of an experimental cookbook if I can't try them to see
+if they should be moved?" Michael sent a fullofplants.com link at 10:25, tapped Save to try
+and Go ahead (action 1589). The recipe is stored as 221, `Vegan "Roast Pork"`, in Recipes to
+try (`book_id` 2). Then "Let's cook it" (reply 697) and "Let's cook the vegan roast pork"
+(698):
+- `start_cooking` with `Vegan "Roast Pork"` and with `Vegan Roast Pork` both came back
+  "could be: Celeriac Soup With Roast Mushrooms And Garlic Bread, Harissa Roast Tomatoes, …
+  Ask which one". `find_recipe` (book "Recipes to try") sent the same six as buttons. Recipe
+  221 was never among them. The cause: "vegan" is a word of the try doc's section "Sorted
+  Vegan Recipes", so `_section_named` narrows the search to that section. Only "roast" and
+  "pork" are left to match, and 221 is in another section (F76b). The name said word for
+  word (F42c's `exact`) never gets a look, because the narrowing comes first.
+- In reply 697 the model called `save_recipe_to_cookbook` with `Vegan "Roast Pork"`. That
+  takes `matches[0]` whatever it is, so it offered to move **Celeriac Soup** into the
+  cookbook under Sides (action 1590, still pending). Michael didn't tap it.
+- The model told Michael "That recipe is in Recipes to try, not the cookbook yet. Move it to
+  the cookbook first?" Nothing in Themi says that: `start_cooking` cooks a recipe to try (its
+  last card offers to keep it, F49i). But its description says "from the family cookbook",
+  and so does `find_recipe`'s.
+
+Build:
+- `search`: a recipe whose name is the one they said, word for word (`name_key`, so quotes
+  and curly quotes don't matter), is found before any section narrows the search. When a
+  section is named only by words that are also all in one recipe's name ("vegan roast pork"
+  and `Vegan "Roast Pork"`), the section doesn't narrow. "A vegan dessert" still means the
+  Desserts section, and "something from Sorted Vegan Recipes" still narrows.
+- `find` with a `book`: the exact name counts in that book too (it already filters drafts by
+  it). With `find_recipe`'s book "Recipes to try" and the query `Vegan Roast Pork`, recipe
+  221 is sent whole.
+- `save_recipe_to_cookbook` resolves its recipe as `resolve` does (`clear_match`, else the
+  one match, else "could be: … Ask which one"), never `matches[0]`. F49i's "the one to move"
+  (the to-try one with the same name) stays.
+- Descriptions: `start_cooking` says it cooks a recipe from the cookbook, Recipes to try or
+  another recipe book ("trying a recipe to try is what that doc is for"). `find_recipe`
+  says the same about where it looks. `resolve`'s "No recipe called … in the cookbook" says
+  "in the recipe books".
+
+Tests: unit (`search`): with a section "Sorted Vegan Recipes" holding roast recipes and
+`Vegan "Roast Pork"` in another section, "Vegan Roast Pork" and `Vegan "Roast Pork"` are
+both one clear match; "a vegan dessert" is still the Desserts section. Tools: `start_cooking`
+with reply 697's arguments, word for word, starts recipe 221's session.
+`save_recipe_to_cookbook` with a name matching several recipes loosely asks which, and makes
+no proposal. Scenario (`test_cooking*.py` or the recipes scenarios): a recipe saved to try
+from a link, then "let's cook it" by name, starts the cook card. The last step offers to
+keep it.
+
+**Energy:** none: how a recipe is found. No new data stream or outbox kind.
+
+Data/Setup: update the Pi. Michael declines action 1590 (Celeriac Soup into the cookbook),
+or lets it expire. Then "let's cook the vegan roast pork" again. Label replies 697 and 698
+when Michael asks (`themi feedback --wrong-tool 697 start_cooking`). Mark #321 reviewed once
+F76a and F76b are live.
+
+### F76b · Feedback (2026-12-04): a new recipe to try goes with the unsorted ones at the top of the doc, never under Rejects
+Status: [ ]
+Depends on: F49h, F76a
+Read first: F49h's Notes; `cookbook.insert_at`; `cookbook_save.offer_to_book` and its
+write (the `book.insert_at(book.parse(d), section)` call for a book of its own).
+
+What the Pi shows (bug #321, see F76a): recipe 221, `Vegan "Roast Pork"`, was saved to
+"Madicen Family Cooking Experiments" (Recipes to try) at 10:25. The doc now reads: 18
+recipes with no section at the top, then "Sorted Vegan Recipes" (25), then "Rejects" (2,
+and now 221 too). `insert_at` with no section puts an entry at the end of the doc, so a
+recipe Michael wants to try was filed as a reject. Read back, it's 221 with section
+"Rejects".
+
+Build:
+- `insert_at` for a book of its own (Recipes to try, a shelf book) with no section given:
+  just before the doc's first section heading, so it's with the unsorted entries at the
+  top. A doc with no section headings: the end, as now. The cookbook isn't changed: it is
+  always given a section (F49i asks for one).
+- A section named for leaving recipes out ("Rejects", "Rejected", "Didn't work", "Nope";
+  a short word list, matched on the heading's words) is never where an entry goes unless
+  they named it. The model's `section` for a to-try save is ignored when it's one of those.
+- The preview card's words ("Here's how it would go in Recipes to try:") name the place
+  when it goes under a heading, as the cookbook's do ("…, under Sorted Vegan Recipes").
+  Nothing is added for the top of the doc.
+
+Tests: unit (`insert_at`): a doc with unsorted entries, then "Sorted Vegan Recipes", then
+"Rejects" → the index of "Sorted Vegan Recipes"' heading; a doc with only sections → before
+the first; a doc with none → the end. Tools: Save to try with the fake Docs client holding
+that doc → the entry is written before "Sorted Vegan Recipes", and read back with section
+"". Scenario: bug #321's link saved to try, then the doc read back: the new recipe is with
+the unsorted ones.
+
+**Energy:** none: where a recipe is written in a doc. No new data stream or outbox kind.
+
+Data/Setup: update the Pi. Recipe 221 stays under Rejects until it's moved: Michael drags
+the "Vegan "Roast Pork"" entry above "Sorted Vegan Recipes" in the doc (the next sync reads
+its section as ""). Mark #321 reviewed once F76a and F76b are live.
+
+### F76c · Feedback (2026-12-04): Themi knows which tasks it just marked done, and says so
+Status: [ ]
+Depends on: F61b, F65a, F65b
+Read first: F65a and F65b's Notes; `agent.py` where the reply is the tools' own words
+(`ctx.replies` against `ctx.outcomes`, bug #118); `tasks.py`'s `complete_task` (the "was
+already done" result), `_not_named`, `RELATED`, `JUST_DONE` and `open_items`;
+`gram_weights.weighed`, `TASK_DONE_TEXT`, `NOW_WITH_GRAMS` and `names_said`.
+
+What the Pi shows (bug #319, Michael, 4 Dec 09:36): "Themi doesn't seem to be able to reason
+about tasks marked as complete". At 09:32 Michael said "Both tea bags weigh 2g" (reply 693).
+`weighed_gram_weight` ran twice, and each saved the weight and closed its task: "Saved: 1
+Licorice Tea Bag: Weight in Grams 2g. Honey now show grams for it. And 'Weigh one licorice
+tea bag' is done." (tasks 194 and 195). The model then called `complete_task` 194 and 195
+too, and each said "was already done; nothing changed". Four outcomes and two tool replies,
+so bug #118's "the tools said it all" didn't apply, and the model wrote "Saved both." The
+done tasks were never said. Then:
+- 09:33 "Did you mark the related tasks as done?" (694): the model marked task 184, "Unjam
+  the vacuum". The name check refused it ("still open: I couldn't tell that's the one you
+  meant"). F65b was made for this question, but its `RELATED` wants "the related task", and
+  Michael said "tasks". Its `JUST_DONE` looks only at Themi's last message, which was
+  "Saved both."
+- 09:35 "No, I'm talking about the tasks to weigh tea bags" (695): the model added the
+  schedules tools and searched memory, and answered "there isn't an open task for weighing
+  tea bags. Should I create one?" Nothing it can see lists a task that's done: the open
+  items have open tasks only, and the history has messages only.
+Also seen in 693's result: "Honey now show grams for it", "show" for one recipe.
+
+Build:
+- A `complete_task` on a task this same turn already closed (another tool closed it, as
+  `weighed` does) isn't counted as its own outcome. Or its result goes into `ctx.replies`
+  as `'<title>' is done already.`, whichever keeps the rule simpler. Either way, a turn whose
+  tools said it all ends with their words, so 693 would have said both "Saved: …" lines with
+  "And '…' is done."
+- When the model writes its own reply and a tool closed tasks this turn, and the reply
+  names none of them (words in common with the title, as `meant_instead` counts them), the
+  "Marked done: <title>." lines are added under the reply. The CV "unbacked claims" guard
+  is the other half of this: it stops a claim nothing backs, and this adds what was done and
+  went unsaid.
+- Open items: "Done lately" lists the member's tasks (and either/shared ones) marked done in
+  the last 24 hours, newest first, at most 8, as "Task 194: Weigh one licorice tea bag,
+  done Fri 09:32 (by Themi, from a weight)". "By Themi, from a weight" shows when a tool, not
+  the person, closed it. The task store already has `completed_at`. Who closed it comes from
+  the existing completion record if there is one; otherwise it's left out.
+- `RELATED` matches "task" and "tasks" ("the related tasks", "those tasks", "the tasks for
+  …"). `_not_named` looks at the tasks done in the last 30 minutes (the same query as Done
+  lately) as well as Themi's last message. So "Did you mark the related tasks as done?"
+  gets "Yes: 'Weigh one licorice tea bag' and 'Weigh one echinacea tea bag' are done."
+- `NOW_WITH_GRAMS`: "shows" for one recipe, "show" for more.
+
+Tests: agent (scripted model): reply 693's calls, word for word (two `weighed_gram_weight`,
+then `complete_task` 194 and 195), and the model's "Saved both." The reply has both tasks
+named as done. Tools: `complete_task` 184 with "Did you mark the related tasks as done?"
+right after two tasks were closed by weights is refused, and its reply names the two. Open
+items: a task done an hour ago shows under Done lately, and one done two days ago doesn't.
+Unit: `RELATED` on "the related tasks", "those tasks"; "Honey now shows grams for it".
+Scenario (`test_gram_tasks.py`): bug #319's three messages. Michael weighs two tea bags, then
+asks "Did you mark the related tasks as done?", then "the tasks to weigh tea bags". Themi
+says both are done, never offers to make a new task, and never marks another.
+
+**Energy:** none: what Themi says about tasks already done, and open-items text for the
+model. No new data stream or outbox kind.
+
+Data/Setup: update the Pi. Label reply 694 when Michael asks
+(`themi feedback --wrong-tool 694 complete_task`). Mark #319 reviewed once live.
+
+### F76d · Idea (2026-12-04): Themi asks itself whether an ingredient is worth weighing before it makes a task
+Status: [ ]
+Depends on: F75b
+Read first: F75b's prompt and Notes (`_check_same`, `SAME_SYSTEM`, `SAME_SCHEMA`,
+`checked_at`, `_checks_left`); `_make_tasks`, `_needed`, `_settle_task`, `OPEN_TASKS`; the
+weights guide's Guides page section; the Gram Conversion Plan's sections on weighing tasks.
+
+What the Pi shows (idea #320, Michael, 4 Dec 09:37): "is there a way to figure out if it
+makes any sense to weigh an ingredient?" It came right after Michael weighed two tea bags at
+2 g each (tasks 194, 195). The weighing tasks open now are 196 "Weigh 1 cup of vegetable
+broth when you're next cooking", 197 "Weigh one onion" and 198 "Weigh one clove", all made
+4 Dec 09:36. None of them buys much:
+- broth is water to a scale (1 cup ≈ 240 g, as the guide's milk lines already are);
+- an onion is used by count, and one onion's weight varies by more than the recipe cares;
+- a tea bag or a clove is a couple of grams, used whole, and nobody measures it on a scale.
+
+Build:
+- F75b's check (same call, same schema) gets one more answer for each name, `weigh`: one of
+  `yes`, `water` (a thin liquid that weighs like water: broth, stock, water, juice, plain
+  plant milk), `counted` (used whole and by count, where grams don't change the cooking:
+  an onion, a tea bag, a bay leaf, a garlic clove, an egg) or `tiny` (the recipe's amount is
+  under about 5 g, a pinch, a dash, to taste). The system text gives these examples and says
+  "when unsure, yes". `why` stays a few words.
+- `water`: a guide line is saved, as `1 Cup <Name>: 240g`, the source marked `estimate`
+  (shown on the Guides page as "about, as water"), and the task, if open, is cancelled
+  quietly. Recipes show grams for it, as for any line. A weight told later replaces the
+  estimate (`weighed`).
+- `counted` and `tiny`: no task is made, an open one is cancelled quietly, and the meta row
+  keeps `skip` with the reason (a new column, migration), so it's never asked again. The
+  recipe line shows as written, with no grams.
+- The Guides page gets a short "Not weighed" list under the guide: each name, its reason in
+  words ("used whole", "too little to matter", "weighs like water"), and a "Weigh it after
+  all" button. The button clears `skip` and makes the task at the next run. Telling Themi a
+  weight for a skipped name (`weighed_gram_weight`) saves it as usual and clears `skip`.
+- Names already checked by F75b (`checked_at` set) are asked once more for `weigh` only
+  while they have an open task (196, 197, 198 on the Pi), within the run's limit
+  (`SAME_PER_RUN`).
+- `same_as` still wins: a name that is the same as a guide line takes that line, whatever
+  `weigh` says.
+
+Tests: unit, with the scripted model: "vegetable broth" → `water` → a 240 g estimate line,
+task cancelled, no message; "onion" → `counted` → task cancelled, `skip` kept, not asked
+again next run; "clove" → `tiny` → the same; `yes` → the task as today; an answer with no
+`weigh` (an old script) → `yes`. Weighing a skipped name saves it and clears `skip`. "Weigh
+it after all" makes the task at the next run. The Guides page lists the skipped names with
+their reasons. Scenario (`test_gram_tasks.py`): idea #320's three open tasks (broth, onion,
+clove). After a run none is open, broth shows grams in its recipe, and nothing was sent to
+anyone.
+
+**Energy:** none: which weighing tasks exist, decided in the background with no message.
+Fewer low tasks, nothing new said. No new data stream or outbox kind.
+
+Data/Setup: update the Pi. At the next weights run, tasks 196 to 198 are checked and
+cancelled quietly if the model says so. Michael looks at the Guides page's "Not weighed"
+list once and taps "Weigh it after all" for any he'd rather weigh. Mark #320 reviewed once
+live.
+
 ## Conversation mode
 
 From the spec "Themi AI Agent: Conversation Mode & Silent Sidecar State Engine" (shared
