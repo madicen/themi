@@ -42,7 +42,9 @@ async def calendars(s: Scenario, fake: FakeGcal, count: int) -> None:
 
 
 CHIPS = (
-    "JSON.stringify((row => ({scroll: row.scrollWidth > row.clientWidth,"
+    # overflowing by more than a pixel, as wall.js's fades count it: chips that just fill the
+    # row end at a fraction of a pixel, which scrollWidth (a whole number) can round up past
+    "JSON.stringify((row => ({scroll: row.scrollWidth > row.clientWidth + 1,"
     " row: row.getBoundingClientRect(), head: row.parentElement.getBoundingClientRect(),"
     " edges: [row.classList.contains('more-before'), row.classList.contains('more-after')],"
     " chips: [...row.children].map(c => c.getBoundingClientRect())}))"

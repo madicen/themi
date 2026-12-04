@@ -92,7 +92,24 @@ async def test_the_chosen_last_person_shows_on_load(leaving: Scenario, fake_gcal
         await drawn(tab, page)
         on = await tab.value("document.querySelector('.wall-who-pick.on').textContent.trim()")
         assert on == "Together"
-        assert await fully_in(tab, "Together")
+        assert await until(lambda: fully_in(tab, "Together"))
+
+
+async def test_the_chosen_one_stays_in_view_when_the_row_narrows(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    """The row's width can change after load with no window resize (a scrollbar coming in as
+    the view fills, the top bar tightening, a font arriving): the chosen pill is kept in."""
+    add(leaving, 4)
+    page = await people_page(leaving, fake_gcal, who="together")
+    async with page_in_chrome(
+        leaving, leaving.member("Erin"), "body", width=390, height=844
+    ) as tab:
+        await drawn(tab, page)
+        assert await until(lambda: fully_in(tab, "Together"))
+        await tab.value("document.getElementById('wall-people').style.marginRight = '40px'; true")
+        assert await until(lambda: fully_in(tab, "Together"))
+        assert (await edges(tab))[0]  # scrolled to it: more before
 
 
 async def test_two_people_share_the_row_as_before(leaving: Scenario, fake_gcal: FakeGcal) -> None:
