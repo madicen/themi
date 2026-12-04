@@ -47,6 +47,16 @@ async def run_for(scenario: Scenario, seconds: int) -> None:
                 await asyncio.sleep(0)
 
 
+async def settled(check: object, turns: int = 20_000) -> bool:
+    """Yield to the watcher until `check()` holds: what it does after a read (a message
+    through the outbox) takes more turns of the loop on a slower machine (CI)."""
+    for _ in range(turns):
+        if check():  # type: ignore[operator]
+            return True
+        await asyncio.sleep(0)
+    return bool(check())  # type: ignore[operator]
+
+
 def watch(scenario: Scenario) -> dict:
     row = scenario.app.db.one("SELECT * FROM music_watches ORDER BY id DESC LIMIT 1")
     assert row is not None
@@ -169,7 +179,7 @@ async def test_spotify_not_answering_drops_it_with_one_message(
     await ask(scenario)
     spotify.down = 5
     await run_for(scenario, 30)
-    assert watch(scenario)["status"] == "dropped"
+    assert await settled(lambda: watch(scenario)["status"] == "dropped")
     assert scenario.inbox("Erin")[-1] == (
         "Spotify stopped answering, so I couldn't stop the music after Cardigan."
     )
@@ -258,5 +268,5 @@ async def test_the_watch_is_dropped_only_once_its_message_is_out(
     monkeypatch.setattr(outbox, "send", send)
     spotify.down = 5
     await run_for(scenario, 30)
+    assert await settled(lambda: watch(scenario)["status"] == "dropped")
     assert seen == ["active"]
-    assert watch(scenario)["status"] == "dropped"
