@@ -615,8 +615,8 @@ def resolve(recipes: Recipes, names: list[str]) -> list[Recipe]:
         if recipe is None:
             if not matches:
                 raise ToolFailed(
-                    f'No recipe called "{name}" in the cookbook. Say so; never list ingredients '
-                    "from memory."
+                    f'No recipe called "{name}" in the recipe books. Say so; never list '
+                    "ingredients from memory."
                 )
             options = ", ".join(dict.fromkeys(m.recipe.name for m in matches[:5]))
             raise ToolFailed(f'"{name}" could be: {options}. Ask which one.')

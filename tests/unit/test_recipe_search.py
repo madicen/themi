@@ -102,3 +102,27 @@ def test_a_name_spelled_nearly_is_found_only_when_asked_for_and_marked_close() -
     assert [m.recipe.name for m in search(recipes(), "lasagne", near=True)] == ["Lasagna"]
     assert search(recipes(), "pie", near=True) == []  # short words aren't matched by spelling
     assert search(recipes(), "bechamel", near=True)[0].close is False  # spelled right: as ever
+
+
+def _filed(recipe: Recipe, section: str, name: str = "") -> Recipe:
+    from dataclasses import replace
+
+    return replace(recipe, section=section, name=name or recipe.name)
+
+
+def test_bug_321_a_name_said_whole_is_found_though_a_word_names_a_section() -> None:
+    """F76a: "vegan" is a word of "Sorted Vegan Recipes"; it never hid Vegan "Roast Pork"."""
+    base = recipes()
+    trying = [
+        _filed(base[0], "Sorted Vegan Recipes", "Harissa Roast Tomatoes"),
+        _filed(base[1], "Sorted Vegan Recipes", "Celeriac Soup With Roast Mushrooms"),
+        _filed(base[2], "Rejects", 'Vegan "Roast Pork"'),
+        *base[3:],
+    ]
+    for said in ("Vegan Roast Pork", 'Vegan "Roast Pork"', "vegan “roast pork”"):
+        found = clear_match(search(trying, said))
+        assert found is not None and found.name == 'Vegan "Roast Pork"', said
+    dessert = [m.recipe.section for m in search(trying, "a vegan dessert")]
+    assert dessert and set(dessert) == {"Desserts"}
+    sorted_ones = {m.recipe.name for m in search(trying, "roast from sorted vegan recipes")}
+    assert sorted_ones == {"Harissa Roast Tomatoes", "Celeriac Soup With Roast Mushrooms"}

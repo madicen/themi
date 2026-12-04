@@ -1034,9 +1034,15 @@ def chart_row(recipe: Recipe, words: list[str]) -> str | None:
 
 
 def _section_named(recipes: list[Recipe], words: list[str]) -> str | None:
-    sections = {r.section for r in recipes if r.section}
+    """The section their words name. F76a (bug #321): a word that names no book ("vegan",
+    "recipes": `BOOK_FILLER`) names no section either, and words that are all in one
+    recipe's name ("vegan roast pork") are that recipe, not a section."""
+    if words and any(set(words) <= {stem(w) for w in name_key(r.name).split()} for r in recipes):
+        return None
+    sections = sorted({r.section for r in recipes if r.section})
     for section in sections:
-        if stem(section) in words or any(stem(w) in words for w in name_key(section).split()):
+        telling = [w for w in name_key(section).split() if w not in BOOK_FILLER]
+        if stem(section) in words or any(stem(w) in words for w in telling):
             return section
     return None
 
@@ -1059,7 +1065,8 @@ def search(
     chosen = section or named or ""
     if chosen:
         section_words = {stem(w) for w in name_key(chosen).split()} | {stem(chosen)}
-        words = [w for w in words if w not in section_words]
+        # F76a: "a vegan dessert" in a vegan household is a dessert
+        words = [w for w in words if w not in section_words and w not in BOOK_FILLER]
         recipes = [r for r in recipes if r.section.lower() == chosen.lower()]
         if not words:  # "a dessert": the section's recipes, in the doc's order
             return [Match(r, 1.0, 0, 0) for r in recipes]
@@ -1209,7 +1216,8 @@ async def _answer(
 
 @tool(
     "find_recipe",
-    "Find a recipe in the family's cookbook and send it, as written: query is what they "
+    "Find a recipe in the family's cookbook, Recipes to try or another recipe book, and "
+    "send it, as written: query is what they "
     "asked for (a dish 'the alfredo sauce', an ingredient 'something with chickpeas', a "
     "kind 'a dessert', or a chart row 'roasting broccoli'); section is a cookbook section "
     "they named ('Desserts') or ''; book is a separate recipe book they named ('the cheese "

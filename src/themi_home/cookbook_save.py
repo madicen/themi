@@ -47,6 +47,7 @@ from themi_home import home_groups
 from themi_home.cookbook import Line
 from themi_home.groups import COOKING
 from themi_home.recipes import (
+    BOOK_FILLER,
     COOKBOOK,
     DOC_NAMES,
     MAIN_ID,
@@ -55,8 +56,10 @@ from themi_home.recipes import (
     SHELF,
     TO_TRY,
     TRY_KEY,
+    Match,
     Recipe,
     Recipes,
+    clear_match,
     stem,
 )
 
@@ -179,10 +182,10 @@ class CookbookSave:
         ("Cashew Oat Milk" in Milks), or the book's first section of recipes."""
         shelf = self.recipes.book(which)
         not_recipes = {s.lower() for s in (*shelf.sub_recipe_sections, *shelf.reference_sections)}
-        sections = self.book_sections(which)
-        named = {stem(w) for w in name_key(recipe.name).split()}
+        sections = [s for s in self.book_sections(which) if not book.left_out(s)]  # F76b
+        named = {stem(w) for w in name_key(recipe.name).split() if w not in BOOK_FILLER}
         for section in sections:
-            if {stem(w) for w in name_key(section).split()} & named:
+            if {stem(w) for w in name_key(section).split() if w not in BOOK_FILLER} & named:
                 return section
         return next((s for s in sections if s.lower() not in not_recipes), "")
 
@@ -197,7 +200,8 @@ class CookbookSave:
             raise DocsError(f"{shelf.name} has no doc to add to: choose one on Accounts.")
         where = self.recipes.doc_name(which)
         section = self.shelf_section(recipe, which) if shelf.role == SHELF else ""
-        lines = [f"Here's how it would go in {where}:"]
+        under = f", under {section}" if section else ""  # F76b: the place, as the cookbook's
+        lines = [f"Here's how it would go in {where}{under}:"]
         lines += [f"> {text}" for text, _ in self.entry(recipe)[:-1]]
         preview = "\n".join(lines)
         await self.services.outbox.send(member, preview, priority=Priority.REPLY,
@@ -293,7 +297,7 @@ class CookbookSave:
         }
         entry = self.entry(recipe)
         await self._write(client, doc_id, where, lambda d: book.entry_requests(
-            book.insert_at(book.parse(d), section), entry))  # fmt: skip
+            book.insert_at(book.parse(d), section, top=which != COOKBOOK), entry))  # fmt: skip
         after = book.parse(await client.get(doc_id))
         added = next(
             (r for r in reversed(after.recipes) if r.name == recipe.name and r.key not in before),
@@ -476,6 +480,21 @@ def _saver(ctx: ToolContext) -> CookbookSave:
     return found
 
 
+def _surely(matches: list[Match], name: str) -> Recipe | None:
+    """F76a (bug #321): the recipe they named, surely; one name kept twice (F49i: a web copy
+    and the one to try) is that one. A loose match is asked about, never taken."""
+    if not matches:
+        return None
+    recipe = clear_match(matches)
+    if recipe is not None:
+        return recipe
+    first = matches[0].recipe
+    if matches[0].exact or all(m.recipe.name.lower() == first.name.lower() for m in matches):
+        return first
+    options = ", ".join(dict.fromkeys(m.recipe.name for m in matches[:5]))
+    raise ToolFailed(f'"{name}" could be: {options}. Ask which one.')
+
+
 @tool(
     "save_recipe_to_cookbook",
     "Add a web recipe to a family recipe doc, when they ask: where=cookbook for one they "
@@ -503,7 +522,7 @@ async def save_recipe_to_cookbook(ctx: ToolContext, args: dict[str, Any]) -> str
     where = target.key
     if name:
         matches = saver.recipes.find(name, charts=False)
-        recipe = matches[0].recipe if matches else None
+        recipe = _surely(matches, name)
         if recipe is not None and where == COOKBOOK:
             same = [m.recipe for m in matches if m.recipe.name.lower() == recipe.name.lower()]
             recipe = next((r for r in same if r.to_try), recipe)  # F49i: the one to move

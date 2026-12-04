@@ -161,7 +161,7 @@
   },
   "find_recipe": {
     "group": "recipes",
-    "spec": "166e27caf5cd"
+    "spec": "5972b54dbf12"
   },
   "find_time_for_task": {
     "group": "calendar",
@@ -617,7 +617,7 @@
   },
   "start_cooking": {
     "group": "recipes",
-    "spec": "c0be3e19e544"
+    "spec": "b5b4fd0fab07"
   },
   "start_email_audit": {
     "group": "email",

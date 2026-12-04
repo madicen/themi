@@ -1441,7 +1441,8 @@ def _cooking(ctx: ToolContext) -> Cooking:
 
 @tool(
     "start_cooking",
-    "Cook a recipe from the family cookbook with them, when they ask ('let's make the "
+    "Cook a recipe with them, from the cookbook, Recipes to try (trying those is what that "
+    "doc is for) or another recipe book, when they ask ('let's make the "
     "pancakes', 'walk me through the alfredo sauce'): a card that goes through what needs "
     "time first, gathering, prep and the steps. recipe: its name; scale: '' as written, or "
     "what they said ('half', 'double', 'for 6').",

@@ -479,14 +479,26 @@ def entry_requests(at: int, paragraphs: list[tuple[str, str]]) -> list[dict[str,
     return requests
 
 
-def insert_at(cookbook: Cookbook, section: str) -> int:
+# F76b (bug #321): a section for leaving recipes out, never where a new one goes unasked
+LEFT_OUT = re.compile(r"\b(?:rejects?|rejected|nope|didn'?t work|did not work|discarded)\b",
+                      re.IGNORECASE)  # fmt: skip
+
+
+def left_out(section: str) -> bool:
+    return bool(LEFT_OUT.search(section.replace("\u2019", "'")))
+
+
+def insert_at(cookbook: Cookbook, section: str, *, top: bool = False) -> int:
     """Where a new entry in `section` goes: just before the next section's heading, or at the
-    end of the doc."""
+    end of the doc. F76b: `top` (a book of its own, Recipes to try) with no section: just
+    before the first section's heading, with the unsorted entries at the top."""
     names = [name.lower() for name, _ in cookbook.sections]
     if section.lower() in names:
         n = names.index(section.lower())
         if n + 1 < len(cookbook.sections):
             return cookbook.sections[n + 1][1]
+    elif top and not section and cookbook.sections:
+        return cookbook.sections[0][1]
     return max(1, cookbook.end - 1)
 
 
