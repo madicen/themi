@@ -958,6 +958,12 @@ html[data-shape^="phone"] .wall-high { font-size: 1.25rem; }
 html[data-shape^="phone"] .wall-low { font-size: 0.75rem; }
 html[data-shape^="phone"] .wall-high { text-align: left; }
 html[data-shape^="phone"] .wall-weather > span { white-space: nowrap; }
+/* F73a (CI, a wider font at 360 px): the weather takes the room the line has left, never a
+   line of its own; a narrow phone cuts its "low ... tonight" short instead */
+html[data-shape^="phone"] .wall-weather { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+html[data-shape^="phone"] .wall-weather img { flex: none; }
+html[data-shape^="phone"] .wall-weather > span { min-width: 0; overflow: hidden; }
+html[data-shape^="phone"] .wall-low { overflow: hidden; text-overflow: ellipsis; }
 html[data-shape^="phone"] .wall-asks { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 0.6rem; }
 html[data-shape^="phone"]:not([data-tab="today"]) .wall-asks { display: none; }
 html[data-shape^="phone"] .wall-talk { min-height: 2.75rem; font-size: 0.95rem; padding: 0 0.9rem; justify-content: center; }

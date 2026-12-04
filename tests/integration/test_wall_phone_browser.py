@@ -227,7 +227,8 @@ WEATHER = (
 )
 
 
-@pytest.mark.parametrize(("width", "height"), [(390, 844), (360, 780), (402, 874)])
+# (320, 568): the smallest phone, where CI's wider font first wrapped the weather at 360
+@pytest.mark.parametrize(("width", "height"), [(390, 844), (360, 780), (402, 874), (320, 568)])
 async def test_bug_317_peoples_page_starts_under_the_switcher(
     leaving: Scenario, fake_gcal: FakeGcal, width: int, height: int
 ) -> None:
