@@ -445,6 +445,10 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F77b | Idea: a fifth, sixth and seventh person get their own default colours | Feedback | [ ] |
 | F77c | Idea: with four or more people, Together is a strip and people sit in rows of up to four | Feedback | [ ] |
 | F77d | Idea: with two rows of people, the lists carousel is a one-line bar | Feedback | [ ] |
+| F78a | Idea: the phone's People switcher scrolls sideways | Feedback | [ ] |
+| F78b | Idea: on the phone, a day is a list, not the planner | Feedback | [ ] |
+| F78c | Idea: with four or more people, the frame's day planner puts long stretches in rails | Feedback | [ ] |
+| F78d | Idea: landscape's week ahead keeps its calendar chips to one line | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -22734,7 +22738,11 @@ Build:
   Together column was. Reordering Together's own tasks is on the Together page, not in the
   strip.
 - Landscape (WL11): with four or more people, the same Together strip, under the columns in
-  the `cols` area; the people stay in one row (the landscape frame has the width).
+  the `cols` area; the people stay in one row (two rows don't fit the landscape frame's
+  height: each column would show about one task). From six people the columns are about
+  13.4rem, and the full head needs about 16rem, so each column's head is compact: the initial
+  over the name, the summary under it, no ↗ (the head itself opens the day). The canvas's
+  "Landscape, 6 people" row.
 - The phone (WL12) is unchanged: the People switcher still lists Together.
 - Wall frames: the order list keeps Together. With four or more people, a line under it:
   "With four or more people, Together is a strip under the columns. Its place here counts
@@ -22749,8 +22757,9 @@ strip's items tick through `/wall/tap` and the strip carries `data-to="family"`.
 1080 x 1920 with five and six people: two rows of columns, no column narrower than a
 quarter of the frame minus the gaps, every header's name and ↗ inside its column, and the
 strip between the columns and the week. Browser drag: a held task dropped on the strip moves
-to Together. Landscape with six people: one row of six, the strip under it. Existing column
-and drag tests for two people pass unchanged. Scenario: none.
+to Together. Landscape with six people: one row of six with compact heads, every name whole
+inside its head, the strip under it; with five, the full heads. Existing column and drag
+tests for two people pass unchanged. Scenario: none.
 
 **Energy:** none (layout only).
 
@@ -22789,6 +22798,151 @@ Tests: template with five people: the bar, no `.wall-flow`; each button opens it
 view; Choose lists has its label; with four people the carousel as before. Browser at 1080 x
 1920 with six people: the bar is one line and the columns are taller than with the carousel.
 The F69c and F70d flow tests pass unchanged (they use two people). Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi.
+
+Notes:
+
+### F78a · Idea (2026-12-04): the phone's People switcher scrolls sideways
+Status: [ ]
+Depends on: WL12, F73a
+Read first: `home.html` (`#wall-people`, `.wall-who-pick`); the `.wall-people` and
+`.wall-who-pick` rules and the `phone-wide` rule that fixes the switcher at `width: 22rem`
+(`wall.css`); `openPerson` and the click handler in `wall.js`;
+`tests/integration/test_wall_phone_browser.py`; the
+[wall household mock-up canvas](https://claude.ai/artifact/DJtzD39vs8CZxtyaXhJXiL), row
+"Phone: the People switcher", "People switcher: scroll". Michael, 4 Dec: scroll was the pick.
+
+What the code does today: the switcher is one row of pills, `flex: 1` each, one per person
+plus Together, sharing about 358 px on a 390 px phone (352 px sideways). Two people and
+Together fit. With four people each pill is about 66 px, with six about 46 px; a bold name
+of six letters needs about 60 px and nothing clips it, so from about five people the names run
+into each other.
+
+Build:
+- On both phone shapes, each pill is as wide as its name (`flex: none`, side padding), never
+  narrower than 44 px, and the row scrolls sideways when they don't fit (`overflow-x: auto`, no
+  scroll bar, scroll snapping to pills). When there's more past an edge, that edge fades
+  (a mask, as F70e's column foot).
+- The chosen pill is scrolled into view (`scrollIntoView({inline: "nearest"})`) on load and on
+  every `openPerson`, and a tap on a half-hidden pill brings it fully in.
+- When everyone fits, the row looks as it does now: the pills share the width.
+- Sideways (`phone-wide`), the switcher keeps its place at the top right, with the same rules
+  inside its 22rem.
+- The frames never show the switcher: nothing changes there.
+
+Tests: browser at 390 x 844 with six people: every pill's text fits inside its pill (no
+overflow), the row scrolls, the chosen pill is fully visible after load and after choosing the
+last person, and the fade shows only on the side with more. With two people: the pills fill
+the row as before (WL12's and F73a's tests pass unchanged). At 844 x 390 the same with six
+people. Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi.
+
+Notes:
+
+### F78b · Idea (2026-12-04): on the phone, a day is a list, not the planner
+Status: [ ]
+Depends on: F59f, F64h, WL12
+Read first: `_view_calendar.html` and `_view_day.html` (both call `planner`); `_today.html`'s
+`.wall-agenda` and `TodayLine.agenda` / `now_after` (`wall_view.py`); the `.pl` and
+`.wall-agenda` rules in `wall.css`; the mock-up canvas's row "The day view", "Day view: phone,
+planner (current)" and "Day view: phone, as a list".
+
+What the code does today: on the phone, Calendar's Day mode and the Day view draw the F64h
+planner, hours down the side and a column per person plus Family, with no phone rules. Two
+people make three columns of about 95 px; six people make seven of about 34 px, where names
+run together and titles are a letter or two. After F77a, Today's card shows only the rest of
+the day, so this view is where the morning is.
+
+Build:
+- On both phone shapes, a day (Calendar's Day mode and the Day view) is drawn as Today's
+  agenda list, not the planner: every timed event in order, its time, a bar and its title in
+  its row's colour, and whose it is ("Riley", "Family"); a private one is "Busy". A tap opens
+  the event, as the planner's blocks do.
+- Today's day has the now line (`now_after`) and dims what has ended, as the phone's Today
+  does; another day has neither. All-day chips stay above the list.
+- The same template draws both and CSS shows one per shape, as `_today.html` does with the
+  timeline and the agenda. Factor the agenda's markup into a macro both use.
+- The frames (portrait and landscape) keep the planner (F78c changes it for big households).
+
+Tests: template: a day's view has the agenda list with each event's time, title and whose,
+and the planner; Today's has the now line, another day's doesn't. Browser at 390 x 844: the
+planner is hidden and the list shows; at 1080 x 1920 the planner shows and the list is hidden.
+F59f's and F64h's tests pass unchanged. Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi. Michael's phone changes too (it shows the list from two people).
+
+Notes:
+
+### F78c · Idea (2026-12-04): with four or more people, the frame's day planner puts long stretches in rails
+Status: [ ]
+Depends on: F64h, F77b, F78b
+Read first: `planner` in `_timeline.html`; the `.pl-*` rules in `wall.css`; `place` in
+`wall.js` (`data-y`, `data-h`, `data-col`, `data-cols`); `lay_out_today` and `columns`
+(`wall_view.py`, `themi/drawing/layout.py`); the mock-up canvas's "Day view: frame, planner
+(current)" and "Day view: frame, long stretches as rails".
+
+What the code does today: the planner has a column per person plus Family. On the portrait
+frame's sheet, six people make seven columns about 100 px wide: readable, but titles are cut
+after a few letters. One shared column doesn't fix it: work, school and a shift overlap all
+morning, so it would need six events side by side.
+
+Build:
+- Up to three people: the planner is unchanged.
+- Four or more people (portrait and landscape): an event four hours or longer (work, school, a
+  shift; timed, not all-day) is drawn in a rail: a slim column per person who has one, in the
+  wall's order, about 2.25rem wide, between the hours and the rest. The rail's block has the
+  person's initial in a white disc at its top and its title written down it. A rail is narrow
+  but at least four hours tall, and a tap opens the event, as a block does.
+- Everything else shares one column, coloured by person with their initial, side by side only
+  where events overlap (`columns` over those events; ones that only touch don't overlap). The
+  block keeps its title and time, as now.
+- A key above, each person's initial and name in their colour, says whose initial is whose.
+  Small headings over the two parts: "All day long" over the rails and "Everything else" over
+  the column.
+- The data: the planner's line gets `rails` (per person: their long blocks) and `shared` (the
+  rest, each with its row's key, initial, tone and its `col`/`cols`), worked out on the server.
+  The rows and `agenda` stay as they are for the phone (F78b) and Today.
+- The now line and past shade cross both parts, as now.
+
+Tests: the layout function with six people's day (the canvas's: work 9–5, school 8:15–3 twice,
+nursery 9–1, a shift 12–6, and short evening events): the five long ones are rails, the
+evening events share the column in two lanes where they overlap, and touching ones don't
+overlap; with three people the line has no rails. Template: rails with initials and
+`aria-label`s naming the person, the key, both headings. Browser at 1080 x 1920 with six
+people: no shared block narrower than half the column. Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi. Nothing changes for a two-person household.
+
+Notes:
+
+### F78d · Idea (2026-12-04): landscape's week ahead keeps its calendar chips to one line
+Status: [ ]
+Depends on: F55f, WL11
+Read first: `_week.html` (`.wk-cals`); the landscape rules for `.wall-week` in `wall.css`; the
+mock-up canvas's row "Landscape, 6 people".
+
+What the code does today: the week ahead's calendar chips (one per calendar, F55f) wrap in
+the landscape rail's 27rem. With six people and Family they take two lines or more, and the
+lists under the week get that much less room.
+
+Build:
+- In landscape, the chips are one line under the heading that scrolls sideways when they
+  don't fit (no scroll bar; the edge with more fades, as F78a). A tap still turns a calendar
+  off and on.
+- Portrait and the phone are unchanged.
+
+Tests: browser at 1920 x 1080 with seven calendars: the chips are one line and every chip
+can still be tapped after scrolling; with three calendars they look as before. Scenario: none.
 
 **Energy:** none (layout only).
 
