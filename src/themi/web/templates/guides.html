@@ -26,6 +26,13 @@
     {% for line in n.unusable %}<li>{{ line }}</li>{% endfor %}
   </ul>
   {% endif %}
+  {% if n.left_out %}
+  <p class="muted">{{ n.left_out_title }}</p>
+  <ul class="guide-notes">
+    {% for name, why, action, value in n.left_out %}<li>{{ name }} <span class="chip info">{{ why }}</span>
+      <form method="post" action="{{ action }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ value }}"><button>Weigh it after all</button></form></li>{% endfor %}
+  </ul>
+  {% endif %}
   {% endfor %}
   <div class="danger-zone">
     <form method="post" action="/guides/{{ guide.id }}/delete">

@@ -55,6 +55,7 @@ from themi_home.wall_columns import TONES, BadLayout, WallColumns, moved
 from themi_home.wall_lists import GROCERIES, OfferedList, WallLists
 from themi_home.wall_view import (
     COOKING,
+    STRIP_FROM,
     THEME_COLOR,
     WallColumn,
     WallItem,
@@ -1756,6 +1757,7 @@ def routes(kit: Kit) -> APIRouter:
                 for o in WallLists(kit.app.services).offered(members)
             ],
             tones=TONES,
+            strip_from=STRIP_FROM,
             **values,
         )
 

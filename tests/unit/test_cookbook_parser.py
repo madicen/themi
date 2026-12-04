@@ -141,6 +141,29 @@ def test_where_a_new_entry_goes() -> None:
     assert book.insert_at(cookbook, "No such section") == cookbook.end - 1
 
 
+def test_bug_321_a_new_one_in_a_book_of_its_own_goes_at_the_top() -> None:
+    """F76b: unsorted entries, then Sorted Vegan Recipes, then Rejects: a new one to try goes
+    before the first section's heading, never at the end under Rejects."""
+    roast = recipe("Harissa Roast Tomatoes", ["4 tomatoes"], ["Roast."])
+    trying = parse([
+        *recipe("Snowy Cookie", ["1 cup sugar"], ["Bake."]),
+        ("H1", "Sorted Vegan Recipes"), *roast, ("H1", "Rejects"), *recipe("Nope", ["x"], ["y"]),
+    ])  # fmt: skip
+    starts = dict(trying.sections)
+    assert book.insert_at(trying, "", top=True) == starts["Sorted Vegan Recipes"]
+    assert book.insert_at(trying, "") == trying.end - 1  # the cookbook's way, unchanged
+    only_sections = parse([("H1", "Sorted Vegan Recipes"), *roast, ("H1", "Rejects")])
+    assert (
+        book.insert_at(only_sections, "", top=True)
+        == dict(only_sections.sections)["Sorted Vegan Recipes"]
+    )
+    none = parse(roast)
+    assert book.insert_at(none, "", top=True) == none.end - 1
+    assert [book.left_out(s) for s in ("Rejects", "Didn\u2019t work", "Sorted Vegan Recipes")] == [
+        True, True, False,
+    ]  # fmt: skip
+
+
 def test_entry_requests_style_every_paragraph() -> None:
     paragraphs = book.entry_text(
         "Toast", [Line("1 slice bread")], [Line("Toast it.")], [], "example.com (https://x)"

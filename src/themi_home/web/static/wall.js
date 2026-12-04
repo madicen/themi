@@ -844,13 +844,40 @@
     if (tab !== "people") url.searchParams.delete("who");
     window.history.replaceState(null, "", url.pathname + url.search);
   }
+  // F78a: the switcher scrolls sideways when the pills don't fit; the chosen one is brought
+  // fully into view, and an edge with more past it fades (`more-before`, `more-after`).
+  // F78d: the landscape week's calendar chips too: any `data-fade` row.
+  function fadeEdges(row) {
+    var left = row.scrollLeft, rest = row.scrollWidth - row.clientWidth - left;
+    row.classList.toggle("more-before", left > 1);
+    row.classList.toggle("more-after", rest > 1);
+  }
+  function allEdges() {
+    document.querySelectorAll("[data-fade]").forEach(fadeEdges);
+  }
+  function showPick(pick) {
+    var row = document.getElementById("wall-people");
+    if (!row || !pick) return;
+    var r = row.getBoundingClientRect(), p = pick.getBoundingClientRect();
+    // only sideways (the page stays put); the first and last go to the row's very ends, so its
+    // padding and snapping don't leave them a few pixels short. One between that isn't wholly
+    // in goes to its own snap point (its start, less the scroll padding): scrolled by just the
+    // few pixels it stood out, the row snapped straight back to the pill before it
+    var pad = parseFloat(window.getComputedStyle(row).scrollPaddingLeft) || 0;
+    if (!pick.previousElementSibling) row.scrollLeft = 0;
+    else if (!pick.nextElementSibling) row.scrollLeft = row.scrollWidth;
+    else if (p.left < r.left || p.right > r.right) row.scrollLeft += p.left - r.left - pad;
+    fadeEdges(row);
+  }
   function openPerson(pick) {
-    if (!pick || !window.htmx) return;
+    if (!pick) return;
     document.querySelectorAll(".wall-who-pick").forEach(function (p) {
       var on = p === pick;
       p.classList.toggle("on", on);
       if (on) p.setAttribute("aria-current", "true"); else p.removeAttribute("aria-current");
     });
+    showPick(pick);
+    if (!window.htmx) return;
     var people = document.querySelector('.wall-tab[data-tab="people"]');
     if (people) people.setAttribute("href", "/wall?tab=people&who=" + pick.getAttribute("data-who"));
     window.htmx.ajax("GET", pick.getAttribute("data-opens"), { target: "#wall-view", swap: "innerHTML" });
@@ -904,6 +931,32 @@
     navigator.wakeLock.request("screen").catch(function () {});
   }
   document.addEventListener("visibilitychange", hold);
+
+  document.addEventListener("scroll", function (event) {
+    var row = event.target;
+    if (row && row.hasAttribute && row.hasAttribute("data-fade")) fadeEdges(row);
+  }, true);
+  function reshown() {
+    showPick(document.querySelector(".wall-who-pick.on"));
+    allEdges();
+  }
+  window.addEventListener("resize", reshown);
+  window.addEventListener("wall-shape", reshown);
+  // a fading row's width can change with no window resize (a scrollbar coming in as the view
+  // fills, the top bar tightening, a font arriving): the chosen pill is kept in, the fades
+  // redone. Rows a swap brings are watched too (observing one twice is a no-op).
+  var rows = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(function (seen) {
+    seen.forEach(function (e) {
+      if (e.target.id === "wall-people") showPick(document.querySelector(".wall-who-pick.on"));
+      else fadeEdges(e.target);
+    });
+  });
+  function watchRows() {
+    if (rows) document.querySelectorAll("[data-fade]").forEach(function (row) { rows.observe(row); });
+  }
+  document.addEventListener("htmx:afterSwap", function () { watchRows(); allEdges(); });
+  watchRows();
+  reshown();  // deferred: the page is parsed
 
   document.addEventListener("DOMContentLoaded", function () {
     place(document);

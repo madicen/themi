@@ -437,6 +437,18 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F74a | Idea: the frame goes full screen from a button in its corner, not on the first touch | Feedback | [x] 2026-12-03 |
 | F75a | Feedback: recipe lines with a typo read right; "each" is a unit the weighing tools take | Feedback | [x] 2026-12-03 |
 | F75b | Feedback: before making a weighing task, Themi checks it isn't a weight the guide already has | Feedback | [x] 2026-12-03 |
+| F76a | Feedback: a recipe to try is found by its name and cooked, even when a word of it names a section | Feedback | [x] 2026-12-04 |
+| F76b | Feedback: a new recipe to try goes with the unsorted ones at the top of the doc, never under Rejects | Feedback | [x] 2026-12-04 |
+| F76c | Feedback: Themi knows which tasks it just marked done, and says so | Feedback | [x] 2026-12-04 |
+| F76d | Idea: Themi asks itself whether an ingredient is worth weighing before it makes a task | Feedback | [x] 2026-12-04 |
+| F77a | Idea: Today is one shared track for the rest of the day | Feedback | [x] 2026-12-04 |
+| F77b | Idea: a fifth, sixth and seventh person get their own default colours | Feedback | [x] 2026-12-04 |
+| F77c | Idea: with four or more people, Together is a strip and people sit in rows of up to four | Feedback | [x] 2026-12-04 |
+| F77d | Idea: with two rows of people, the lists carousel is a one-line bar | Feedback | [x] 2026-12-04 |
+| F78a | Idea: the phone's People switcher scrolls sideways | Feedback | [x] 2026-12-04 |
+| F78b | Idea: on the phone, a day is a list, not the planner | Feedback | [x] 2026-12-04 |
+| F78c | Idea: with four or more people, the frame's day planner puts long stretches in rails | Feedback | [x] 2026-12-04 |
+| F78d | Idea: landscape's week ahead keeps its calendar chips to one line | Feedback | [x] 2026-12-04 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -22385,6 +22397,698 @@ Notes:
   Guides page note, Royal Icing all weighed), a name not in the guide ignored and asked once,
   a typo read as a guide name, a typo read as a new name (task named by it, and weighing it
   closes it), a busy model, no model.
+
+### F76a · Feedback (2026-12-04): a recipe to try is found by its name and cooked, even when a word of it names a section
+Status: [x] 2026-12-04
+Depends on: F42c, F49h, F49i, F64d, RC8b
+Read first: F42c, F49h, F49i and F64d's Notes; `recipes.py`'s `Recipes.find`, `search`,
+`_section_named`, `clear_match` and `wanted_words`; `recipe_groceries.resolve`;
+`cookbook_save.save_recipe_to_cookbook`; `cooking.start_cooking`'s description and
+`recipes.find_recipe`'s.
+
+What the Pi shows (bug #321, Michael, 4 Dec 10:28): "it's not finding the recipe and not
+letting me cook it. What's the point of an experimental cookbook if I can't try them to see
+if they should be moved?" Michael sent a fullofplants.com link at 10:25, tapped Save to try
+and Go ahead (action 1589). The recipe is stored as 221, `Vegan "Roast Pork"`, in Recipes to
+try (`book_id` 2). Then "Let's cook it" (reply 697) and "Let's cook the vegan roast pork"
+(698):
+- `start_cooking` with `Vegan "Roast Pork"` and with `Vegan Roast Pork` both came back
+  "could be: Celeriac Soup With Roast Mushrooms And Garlic Bread, Harissa Roast Tomatoes, …
+  Ask which one". `find_recipe` (book "Recipes to try") sent the same six as buttons. Recipe
+  221 was never among them. The cause: "vegan" is a word of the try doc's section "Sorted
+  Vegan Recipes", so `_section_named` narrows the search to that section. Only "roast" and
+  "pork" are left to match, and 221 is in another section (F76b). The name said word for
+  word (F42c's `exact`) never gets a look, because the narrowing comes first.
+- In reply 697 the model called `save_recipe_to_cookbook` with `Vegan "Roast Pork"`. That
+  takes `matches[0]` whatever it is, so it offered to move **Celeriac Soup** into the
+  cookbook under Sides (action 1590, still pending). Michael didn't tap it.
+- The model told Michael "That recipe is in Recipes to try, not the cookbook yet. Move it to
+  the cookbook first?" Nothing in Themi says that: `start_cooking` cooks a recipe to try (its
+  last card offers to keep it, F49i). But its description says "from the family cookbook",
+  and so does `find_recipe`'s.
+
+Build:
+- `search`: a recipe whose name is the one they said, word for word (`name_key`, so quotes
+  and curly quotes don't matter), is found before any section narrows the search. When a
+  section is named only by words that are also all in one recipe's name ("vegan roast pork"
+  and `Vegan "Roast Pork"`), the section doesn't narrow. "A vegan dessert" still means the
+  Desserts section, and "something from Sorted Vegan Recipes" still narrows.
+- `find` with a `book`: the exact name counts in that book too (it already filters drafts by
+  it). With `find_recipe`'s book "Recipes to try" and the query `Vegan Roast Pork`, recipe
+  221 is sent whole.
+- `save_recipe_to_cookbook` resolves its recipe as `resolve` does (`clear_match`, else the
+  one match, else "could be: … Ask which one"), never `matches[0]`. F49i's "the one to move"
+  (the to-try one with the same name) stays.
+- Descriptions: `start_cooking` says it cooks a recipe from the cookbook, Recipes to try or
+  another recipe book ("trying a recipe to try is what that doc is for"). `find_recipe`
+  says the same about where it looks. `resolve`'s "No recipe called … in the cookbook" says
+  "in the recipe books".
+
+Tests: unit (`search`): with a section "Sorted Vegan Recipes" holding roast recipes and
+`Vegan "Roast Pork"` in another section, "Vegan Roast Pork" and `Vegan "Roast Pork"` are
+both one clear match; "a vegan dessert" is still the Desserts section. Tools: `start_cooking`
+with reply 697's arguments, word for word, starts recipe 221's session.
+`save_recipe_to_cookbook` with a name matching several recipes loosely asks which, and makes
+no proposal. Scenario (`test_cooking*.py` or the recipes scenarios): a recipe saved to try
+from a link, then "let's cook it" by name, starts the cook card. The last step offers to
+keep it.
+
+**Energy:** none: how a recipe is found. No new data stream or outbox kind.
+
+Data/Setup: update the Pi. Michael declines action 1590 (Celeriac Soup into the cookbook),
+or lets it expire. Then "let's cook the vegan roast pork" again. Label replies 697 and 698
+when Michael asks (`themi feedback --wrong-tool 697 start_cooking`). Mark #321 reviewed once
+F76a and F76b are live.
+
+Notes:
+- `_section_named` (recipes.py): words that are all in one recipe's name name no section,
+  and `BOOK_FILLER` words ("vegan", "recipes") never name one. After a section narrows,
+  `BOOK_FILLER` words are dropped too, so "a vegan dessert" is the Desserts section. The
+  sections are tried in name order (they were a set).
+- `find` with a book needed nothing more: the same `search` does it.
+- `cookbook_save._surely`: `clear_match`, or one name kept twice (F49i), or the name said
+  exactly; anything looser is "could be: … Ask which one." Nothing is staged.
+- Descriptions of `start_cooking` and `find_recipe` changed (golden `tools.json`), and
+  `resolve`'s miss says "in the recipe books".
+- Tests: `test_recipe_search.py` (`test_bug_321_…`), `test_recipes_to_try.py` (a try doc
+  laid out as the Pi's: cooked by name with reply 697's arguments, found whole with the book,
+  a loose name not moved). The card's heading for 221 reads `(to try · Rejects)`.
+
+### F76b · Feedback (2026-12-04): a new recipe to try goes with the unsorted ones at the top of the doc, never under Rejects
+Status: [x] 2026-12-04
+Depends on: F49h, F76a
+Read first: F49h's Notes; `cookbook.insert_at`; `cookbook_save.offer_to_book` and its
+write (the `book.insert_at(book.parse(d), section)` call for a book of its own).
+
+What the Pi shows (bug #321, see F76a): recipe 221, `Vegan "Roast Pork"`, was saved to
+"Madicen Family Cooking Experiments" (Recipes to try) at 10:25. The doc now reads: 18
+recipes with no section at the top, then "Sorted Vegan Recipes" (25), then "Rejects" (2,
+and now 221 too). `insert_at` with no section puts an entry at the end of the doc, so a
+recipe Michael wants to try was filed as a reject. Read back, it's 221 with section
+"Rejects".
+
+Build:
+- `insert_at` for a book of its own (Recipes to try, a shelf book) with no section given:
+  just before the doc's first section heading, so it's with the unsorted entries at the
+  top. A doc with no section headings: the end, as now. The cookbook isn't changed: it is
+  always given a section (F49i asks for one).
+- A section named for leaving recipes out ("Rejects", "Rejected", "Didn't work", "Nope";
+  a short word list, matched on the heading's words) is never where an entry goes unless
+  they named it. The model's `section` for a to-try save is ignored when it's one of those.
+- The preview card's words ("Here's how it would go in Recipes to try:") name the place
+  when it goes under a heading, as the cookbook's do ("…, under Sorted Vegan Recipes").
+  Nothing is added for the top of the doc.
+
+Tests: unit (`insert_at`): a doc with unsorted entries, then "Sorted Vegan Recipes", then
+"Rejects" → the index of "Sorted Vegan Recipes"' heading; a doc with only sections → before
+the first; a doc with none → the end. Tools: Save to try with the fake Docs client holding
+that doc → the entry is written before "Sorted Vegan Recipes", and read back with section
+"". Scenario: bug #321's link saved to try, then the doc read back: the new recipe is with
+the unsorted ones.
+
+**Energy:** none: where a recipe is written in a doc. No new data stream or outbox kind.
+
+Data/Setup: update the Pi. Recipe 221 stays under Rejects until it's moved: Michael drags
+the "Vegan "Roast Pork"" entry above "Sorted Vegan Recipes" in the doc (the next sync reads
+its section as ""). Mark #321 reviewed once F76a and F76b are live.
+
+Notes:
+- `cookbook.insert_at(..., top=True)`: before the first section's heading; the saves for a
+  book other than the cookbook pass it (`_execute`). The cookbook and F49i's move don't.
+- `cookbook.left_out` (`LEFT_OUT`: reject(s), rejected, nope, didn't work, discarded):
+  `shelf_section` never picks one, and its name match skips `BOOK_FILLER` words (a "Vegan
+  Brownies" isn't "Sorted Vegan Recipes"). Recipes to try gets no section from the model at
+  all (as before), so it can't be filed under Rejects.
+- `offer_to_book`'s preview says ", under <section>" for a shelf book's section.
+- Tests: `test_cookbook_parser.py` (`test_bug_321_…`: the unit fixture reads a "T" block as
+  a section, so the unit doc has none), `test_recipes_to_try.py` (saved to try lands above
+  "Sorted Vegan Recipes", section "").
+
+### F76c · Feedback (2026-12-04): Themi knows which tasks it just marked done, and says so
+Status: [x] 2026-12-04
+Depends on: F61b, F65a, F65b
+Read first: F65a and F65b's Notes; `agent.py` where the reply is the tools' own words
+(`ctx.replies` against `ctx.outcomes`, bug #118); `tasks.py`'s `complete_task` (the "was
+already done" result), `_not_named`, `RELATED`, `JUST_DONE` and `open_items`;
+`gram_weights.weighed`, `TASK_DONE_TEXT`, `NOW_WITH_GRAMS` and `names_said`.
+
+What the Pi shows (bug #319, Michael, 4 Dec 09:36): "Themi doesn't seem to be able to reason
+about tasks marked as complete". At 09:32 Michael said "Both tea bags weigh 2g" (reply 693).
+`weighed_gram_weight` ran twice, and each saved the weight and closed its task: "Saved: 1
+Licorice Tea Bag: Weight in Grams 2g. Honey now show grams for it. And 'Weigh one licorice
+tea bag' is done." (tasks 194 and 195). The model then called `complete_task` 194 and 195
+too, and each said "was already done; nothing changed". Four outcomes and two tool replies,
+so bug #118's "the tools said it all" didn't apply, and the model wrote "Saved both." The
+done tasks were never said. Then:
+- 09:33 "Did you mark the related tasks as done?" (694): the model marked task 184, "Unjam
+  the vacuum". The name check refused it ("still open: I couldn't tell that's the one you
+  meant"). F65b was made for this question, but its `RELATED` wants "the related task", and
+  Michael said "tasks". Its `JUST_DONE` looks only at Themi's last message, which was
+  "Saved both."
+- 09:35 "No, I'm talking about the tasks to weigh tea bags" (695): the model added the
+  schedules tools and searched memory, and answered "there isn't an open task for weighing
+  tea bags. Should I create one?" Nothing it can see lists a task that's done: the open
+  items have open tasks only, and the history has messages only.
+Also seen in 693's result: "Honey now show grams for it", "show" for one recipe.
+
+Build:
+- A `complete_task` on a task this same turn already closed (another tool closed it, as
+  `weighed` does) isn't counted as its own outcome. Or its result goes into `ctx.replies`
+  as `'<title>' is done already.`, whichever keeps the rule simpler. Either way, a turn whose
+  tools said it all ends with their words, so 693 would have said both "Saved: …" lines with
+  "And '…' is done."
+- When the model writes its own reply and a tool closed tasks this turn, and the reply
+  names none of them (words in common with the title, as `meant_instead` counts them), the
+  "Marked done: <title>." lines are added under the reply. The CV "unbacked claims" guard
+  is the other half of this: it stops a claim nothing backs, and this adds what was done and
+  went unsaid.
+- Open items: "Done lately" lists the member's tasks (and either/shared ones) marked done in
+  the last 24 hours, newest first, at most 8, as "Task 194: Weigh one licorice tea bag,
+  done Fri 09:32 (by Themi, from a weight)". "By Themi, from a weight" shows when a tool, not
+  the person, closed it. The task store already has `completed_at`. Who closed it comes from
+  the existing completion record if there is one; otherwise it's left out.
+- `RELATED` matches "task" and "tasks" ("the related tasks", "those tasks", "the tasks for
+  …"). `_not_named` looks at the tasks done in the last 30 minutes (the same query as Done
+  lately) as well as Themi's last message. So "Did you mark the related tasks as done?"
+  gets "Yes: 'Weigh one licorice tea bag' and 'Weigh one echinacea tea bag' are done."
+- `NOW_WITH_GRAMS`: "shows" for one recipe, "show" for more.
+
+Tests: agent (scripted model): reply 693's calls, word for word (two `weighed_gram_weight`,
+then `complete_task` 194 and 195), and the model's "Saved both." The reply has both tasks
+named as done. Tools: `complete_task` 184 with "Did you mark the related tasks as done?"
+right after two tasks were closed by weights is refused, and its reply names the two. Open
+items: a task done an hour ago shows under Done lately, and one done two days ago doesn't.
+Unit: `RELATED` on "the related tasks", "those tasks"; "Honey now shows grams for it".
+Scenario (`test_gram_tasks.py`): bug #319's three messages. Michael weighs two tea bags, then
+asks "Did you mark the related tasks as done?", then "the tasks to weigh tea bags". Themi
+says both are done, never offers to make a new task, and never marks another.
+
+**Energy:** none: what Themi says about tasks already done, and open-items text for the
+model. No new data stream or outbox kind.
+
+Data/Setup: update the Pi. Label reply 694 when Michael asks
+(`themi feedback --wrong-tool 694 complete_task`). Mark #319 reviewed once live.
+
+Notes:
+- `ToolContext.closed` (task id → title, the tool's line): `weighed` fills it (`turn=`).
+  `complete_task` on one of them returns `Done(line, asked=True)`, the same line, so the
+  turn's lines dedupe and P2b ends it with the weights' own words (no model round).
+- `agent._closed_unsaid`: a closed task the model's reply doesn't name with a done word
+  (`SAYS_CLOSED`: done, ticked, marked, …) gets "Marked done: <title>." under the reply.
+  Naming the item without "done" ("Saved the licorice tea bag.") isn't enough.
+- `TaskBoard.done_lately(member, within, limit)`: one-offs by `completed_at`, repeating ones
+  by `task_runs` (missed rounds left out). Open items end with "Done lately (not open,
+  nothing to do): Task 194: …, done Fri 09:32; …". Deviation: no "by Themi, from a weight":
+  nothing records who closed a one-off.
+- `RELATED` takes "tasks", "related", "those"/"these". `just_done` is the last message's
+  done lines plus their tasks done in the last 30 minutes (`JUST_NOW`, at most 3).
+  `_check_meant` refuses only when the request names nothing of the task itself.
+  `_not_named` says them all: '"A" and "B" are done already.'
+- `NOW_WITH_GRAMS` takes "shows" for one recipe (`test_gram_tasks.py`'s Teff Pancakes line
+  changed with it).
+- Tests: `test_closed_unsaid.py` (unit), `test_gram_tasks.py` (`test_bug_319_…`: reply
+  693's four calls, then 694's question, then the open items).
+
+### F76d · Idea (2026-12-04): Themi asks itself whether an ingredient is worth weighing before it makes a task
+Status: [x] 2026-12-04
+Depends on: F75b
+Read first: F75b's prompt and Notes (`_check_same`, `SAME_SYSTEM`, `SAME_SCHEMA`,
+`checked_at`, `_checks_left`); `_make_tasks`, `_needed`, `_settle_task`, `OPEN_TASKS`; the
+weights guide's Guides page section; the Gram Conversion Plan's sections on weighing tasks.
+
+What the Pi shows (idea #320, Michael, 4 Dec 09:37): "is there a way to figure out if it
+makes any sense to weigh an ingredient?" It came right after Michael weighed two tea bags at
+2 g each (tasks 194, 195). The weighing tasks open now are 196 "Weigh 1 cup of vegetable
+broth when you're next cooking", 197 "Weigh one onion" and 198 "Weigh one clove", all made
+4 Dec 09:36. None of them buys much:
+- broth is water to a scale (1 cup ≈ 240 g, as the guide's milk lines already are);
+- an onion is used by count, and one onion's weight varies by more than the recipe cares;
+- a tea bag or a clove is a couple of grams, used whole, and nobody measures it on a scale.
+
+Build:
+- F75b's check (same call, same schema) gets one more answer for each name, `weigh`: one of
+  `yes`, `water` (a thin liquid that weighs like water: broth, stock, water, juice, plain
+  plant milk), `counted` (used whole and by count, where grams don't change the cooking:
+  an onion, a tea bag, a bay leaf, a garlic clove, an egg) or `tiny` (the recipe's amount is
+  under about 5 g, a pinch, a dash, to taste). The system text gives these examples and says
+  "when unsure, yes". `why` stays a few words.
+- `water`: a guide line is saved, as `1 Cup <Name>: 240g`, the source marked `estimate`
+  (shown on the Guides page as "about, as water"), and the task, if open, is cancelled
+  quietly. Recipes show grams for it, as for any line. A weight told later replaces the
+  estimate (`weighed`).
+- `counted` and `tiny`: no task is made, an open one is cancelled quietly, and the meta row
+  keeps `skip` with the reason (a new column, migration), so it's never asked again. The
+  recipe line shows as written, with no grams.
+- The Guides page gets a short "Not weighed" list under the guide: each name, its reason in
+  words ("used whole", "too little to matter", "weighs like water"), and a "Weigh it after
+  all" button. The button clears `skip` and makes the task at the next run. Telling Themi a
+  weight for a skipped name (`weighed_gram_weight`) saves it as usual and clears `skip`.
+- Names already checked by F75b (`checked_at` set) are asked once more for `weigh` only
+  while they have an open task (196, 197, 198 on the Pi), within the run's limit
+  (`SAME_PER_RUN`).
+- `same_as` still wins: a name that is the same as a guide line takes that line, whatever
+  `weigh` says.
+
+Tests: unit, with the scripted model: "vegetable broth" → `water` → a 240 g estimate line,
+task cancelled, no message; "onion" → `counted` → task cancelled, `skip` kept, not asked
+again next run; "clove" → `tiny` → the same; `yes` → the task as today; an answer with no
+`weigh` (an old script) → `yes`. Weighing a skipped name saves it and clears `skip`. "Weigh
+it after all" makes the task at the next run. The Guides page lists the skipped names with
+their reasons. Scenario (`test_gram_tasks.py`): idea #320's three open tasks (broth, onion,
+clove). After a run none is open, broth shows grams in its recipe, and nothing was sent to
+anyone.
+
+**Energy:** none: which weighing tasks exist, decided in the background with no message.
+Fewer low tasks, nothing new said. No new data stream or outbox kind.
+
+Data/Setup: update the Pi. At the next weights run, tasks 196 to 198 are checked and
+cancelled quietly if the model says so. Michael looks at the Guides page's "Not weighed"
+list once and taps "Weigh it after all" for any he'd rather weigh. Mark #320 reviewed once
+live.
+
+Notes:
+- F75b's call and schema gained `weigh` (`WEIGH_ANSWERS`); an answer without it is "yes".
+- Migration `gram_weights_schema/0005_worth_weighing.sql`: `gram_weights_meta.skip`
+  (`counted` or `tiny`) and `weigh_at`. A row checked before F76d is asked again while its
+  task is open and `weigh_at` is unset.
+- `_not_worth`: `water` (not for a count) saves `1 Cup <Name>: 240g` with source
+  `estimate` through `save` (the usual tier, as web weights are), which cancels the task;
+  the Guides page says "about, as water". `counted`/`tiny`: the task is cancelled quietly and
+  `skip` set. Skipped names are never candidates or tasks.
+- `record` clears `skip` for any source but `wanted`, so a weight told later is weighed.
+- Guides page: `GuideNotes.left_out` (name, why, action, key), rendered with a "Weigh it
+  after all" button posting to `/guides/weights/weigh` (`themi_home/web/gram_pages.py`,
+  golden `routes.json`). It clears `skip`; `_state` counts skips, so the next run makes the
+  task.
+- Tests: `test_gram_tasks.py` (`test_idea_320_…`: the Pi's three tasks, weighing after all
+  from the page, a skipped name weighed in chat, a new name checked once).
+
+### F77a · Idea (2026-12-04): Today is one shared track for the rest of the day
+Status: [x] 2026-12-04
+Depends on: WL3, F70g
+Read first: `lay_out_today`, `TodayLine`, `TimelineRow` and `Block` (`wall_view.py`);
+`window`, `Timeline` and `columns` (`themi/drawing/layout.py`); `_timeline.html` (`timeline`)
+and `_today.html`; the timeline rules in `wall.css` (`.tl-row`, `.tl-lanes-*`, `.tl-block`,
+`.tl-now`, `.tl-past`); `place` and `tick` in `wall.js`; F70g's Notes; the
+[wall household mock-up canvas](https://claude.ai/artifact/DJtzD39vs8CZxtyaXhJXiL), the
+"Today, more compact" row, "Today: shared track". Michael, 4 Dec, after comparing rows, thin
+rows, a shared track and now-and-next there: "Go with the shared track." Today's card takes
+too much of the frame's height, and more so with every person added.
+
+What the code does today: Today's card has one row per person plus Family (`timeline_rows`),
+each a line tall (F70g), across the whole day (8 am, or the first event, to 9 pm or the last
+end). Two people and Family is three rows; six people would be seven. Morning events stay on
+the card all day, greyed out (`past`).
+
+Build:
+- On the home screen (portrait and landscape), Today's card draws one track, not a row per
+  person. The track runs from the top of the current hour (or the day's start, if that's
+  later) to the day's end, as `window` gives it. Events that have ended are left off; an event
+  that started before the top of the hour starts at the track's left edge.
+- Every remaining timed event of every row shares the track, in its row's colour. Overlapping
+  events stack in lanes (`columns` over all of them; events that only touch don't overlap),
+  and the track is as many lines tall as its busiest cluster: `.tl-lanes-2` to `.tl-lanes-6`
+  (add the classes past 3). In practice it is one to three lines, whatever the household's
+  size.
+- Each block shows its title on one line, ellipsed, after a small white disc with the row's
+  initial in the row's colour (Family's has the house icon, as on Together's avatar). The
+  `aria-label` names the row: "Riley: Swim, 5:30 to 6:30 pm". A private event is "Busy", as
+  now. A tap opens the event's sheet, as now.
+- No name column: the track takes the card's whole width. Ticks as `Timeline.ticks` gives them
+  for the track's window (hourly up to 8 hours, else every two). The now line and the past
+  shade work as now: the card's `data-start` and `data-end` are the track's window, so
+  `tick()` moves the line between polls.
+- Nothing left today: the track's place is one line, "Nothing else today". Tapping the card
+  still opens the calendar's day (WL5a), where the whole day, mornings included, is.
+- All-day chips and the Tomorrow line are unchanged.
+- The data: `TodayLine` gets a `track` (its start, end, ticks, now and blocks, each block with
+  its row's key, name, initial and tone). `rows` stays, because the phone's agenda (WL12)
+  and the Day view use it. A new `track(t)` macro in `_timeline.html`; the Day view keeps
+  `timeline(t)` and the planner (F64h) is unchanged.
+- The phone's Today (the agenda list) is unchanged.
+
+Tests: `lay_out_today` at 3:40 pm with events before, across and after now: the track starts
+at 3 pm, drops the ended ones, clips the one in progress to the left edge, and lays two
+overlapping evening events in two lanes and touching ones in one; before the day starts the
+track is the whole day; after the last event it is empty and the card says "Nothing else
+today". Template: one `.tl-row` on the home screen's card, each block with its initial and
+an `aria-label` naming the row; the Day view still has a row per person. Browser at 1080 x
+1920 with six people: Today's card is shorter than three rows were with two people. Scenario:
+none (the wall's look; checked on the Pi).
+
+**Energy:** none: a different drawing of calendar events the wall already shows. No new data
+stream or outbox kind.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+- `TodayLine.track` (`TrackLine`: start, end, ticks, now, blocks, lanes), built by `_track` in
+  `wall_view.py` when the line is live; a Day view's line (`live=False`) has none. Each
+  `TrackBlock` has its row's key, name, initial ("" for Family) and tone, and `label`
+  ("Erin: Gym, 7–8 pm"). The track starts at the top of the hour, or the day's start if
+  later; after the day's end it's the last hour, with no blocks.
+- Lanes: `columns` over the clipped spans; every block carries the track's lane count as
+  `data-lanes`, so a lone event is one line at the top and `place` in `wall.js` is unchanged.
+  `.tl-lanes-4` to `-6` added (a line, 2.2rem, each).
+- Template: the `track(t)` macro in `_timeline.html`; `_today.html` uses it when there is a
+  track, and its `data-start`/`data-end` are the track's window, so `tick()` moves the now
+  line. `.tl-shared` sets `--name-w` to 0. Nothing left: "Nothing else today" (`.tl-none`).
+  The phone hides `.tl` as before and shows its agenda.
+- Changed tests, as the home card no longer has a row per person: WL3's
+  `test_events_are_busy_unless_their_owner_shares_the_details` reads the track's blocks at
+  9 am (at 7:42 pm both events have ended and aren't on the track); F70g's two tests look
+  for the track's row and its `tl-lanes-2`, and the label now names the person.
+- New: `tests/integration/test_wall_today_track.py` (9, one in Chrome at 1080 x 1920 with six
+  people).
+- **Setup:** update the Pi, reload the wall.
+
+### F77b · Idea (2026-12-04): a fifth, sixth and seventh person get their own default colours
+Status: [x] 2026-12-04
+Depends on: F53
+Read first: `DEFAULT_TONES`, `TONES` and `default_layout` (`wall_columns.py`); `tone_of` in
+`wall_view.py`; the `.tone-p4` to `.tone-p6` rules and their dark versions in `wall.css`;
+`tests/unit/test_wall_look.py`; the mock-up canvas's first row, "5 people" and "6 people".
+
+What the code does today: with no colours chosen on Wall frames, people are coloured by
+their place from `DEFAULT_TONES` (green, rose, blue, amber), cycling: a fifth person is
+green again and a sixth rose again, the same colours as the first two in their columns, the
+timeline and the week ahead. Teal, plum and slate (F53) are only there to be chosen.
+
+Build:
+- `DEFAULT_TONES` is all seven person tones in order: green, rose, blue, amber, teal, plum,
+  slate. Persons five to seven get teal, plum and slate; an eighth cycles back to green.
+- Nothing changes for a household of four or fewer, or for colours chosen on Wall frames.
+
+Tests: `default_layout` for six people gives six different tones and Together purple;
+chosen tones still win; an eighth person cycles to green. `test_wall_look.py` already checks
+p4 to p6 contrast (check it covers them as column colours). Scenario: none.
+
+**Energy:** none (colours only).
+
+Data/Setup: update the Pi.
+
+Notes:
+- `DEFAULT_TONES` in `wall_columns.py` is the seven person tones in order; `default_layout`
+  cycles through them as before, so an eighth person is green. Chosen colours win, as before.
+- `test_wall_look.py` already checks every tone Wall frames offers (`PEOPLE = tuple(TONES)`),
+  p4 to p6 included, so nothing new there.
+- New: `tests/unit/test_wall_default_tones.py` (3).
+- **Setup:** update the Pi.
+
+### F77c · Idea (2026-12-04): with four or more people, Together is a strip and the people sit in rows of up to four
+Status: [x] 2026-12-04
+Depends on: F53, F70e, F70f, F77b
+Read first: `default_layout` and `WallColumns.layout` (`wall_columns.py`); `columns` and
+`WallScreen` (`wall_view.py`); `_columns.html`; `home.html`; the column rules in `wall.css`
+and the landscape grid (`grid-template-areas`); `wall-fit.js` (`fitWall`, `fitColumn`); the
+drag code in `wall.js` (F70f: `data-to`, `data-drop`); `frames.html`; the mock-up canvas's
+"Options for more than 4 columns" and "Combined" rows. Michael, 4 Dec: "after 4 columns for
+tasks we could move to two rows", then the combined layout from the mock-up.
+
+What the code does today: every person and Together is a column in one row
+(`.wall-columns`, flex). Six people make seven columns about 125 px wide on the 1080 px frame:
+the headers cut off the names and the ↗, and task titles wrap a word a line.
+
+Build:
+- Up to three people: unchanged (Together a column among the people).
+- Four or more people on the portrait frame: the columns are the people only, in the wall's
+  order (Together's place in that order is skipped). They sit in rows of up to four,
+  balanced, the first row the fuller: rows = ceil(n / 4), per row = ceil(n / rows). So 4 is
+  one row of 4; 5 is 3 + 2; 6 is 3 + 3; 7 is 4 + 3; 8 is 4 + 4. The rows share the columns'
+  height equally, and each column fits and scrolls as F70e does (check `wall-fit.js` finds
+  columns inside the row wrappers).
+- Together becomes a strip across the frame, between the columns and the week ahead: its head
+  (house avatar, "Together", its summary, opening the Together page), its first three open
+  items in the column's order, each tickable as in the column ("Who did it?" opens under the
+  strip, across its width), "+N" for the rest (opening the Together page), and the ↗. The strip
+  is one item tall.
+- Moving tasks (F70f): the strip is a drop target for a held task (`data-to="family"`), as the
+  Together column was. Reordering Together's own tasks is on the Together page, not in the
+  strip.
+- Landscape (WL11): with four or more people, the same Together strip, under the columns in
+  the `cols` area; the people stay in one row (two rows don't fit the landscape frame's
+  height: each column would show about one task). From six people the columns are about
+  13.4rem, and the full head needs about 16rem, so each column's head is compact: the initial
+  over the name, the summary under it, no ↗ (the head itself opens the day). The canvas's
+  "Landscape, 6 people" row.
+- The phone (WL12) is unchanged: the People switcher still lists Together.
+- Wall frames: the order list keeps Together. With four or more people, a line under it:
+  "With four or more people, Together is a strip under the columns. Its place here counts
+  when there are fewer."
+- The data: `WallScreen` gets `column_rows` (the people's columns, split into rows) and
+  `together_strip` (Together's `WallColumn`, or None), worked out on the server; the template
+  only draws them.
+
+Tests: `column_rows` for 1 to 8 people (the splits above; Together among the columns up to
+three people and never from four); `together_strip` is None up to three people. Template: the
+strip's items tick through `/wall/tap` and the strip carries `data-to="family"`. Browser at
+1080 x 1920 with five and six people: two rows of columns, no column narrower than a
+quarter of the frame minus the gaps, every header's name and ↗ inside its column, and the
+strip between the columns and the week. Browser drag: a held task dropped on the strip moves
+to Together. Landscape with six people: one row of six with compact heads, every name whole
+inside its head, the strip under it; with five, the full heads. Existing column and drag
+tests for two people pass unchanged. Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi. Nothing changes for a two-person household; to see it, add test
+members on a dev instance.
+
+Notes:
+- `WallScreen` properties (`wall_view.py`): `together_strip` (a `TogetherStrip`: the Together
+  column, its first `STRIP_ITEMS` (3) open items, `more` counting the rest and the column's
+  own "+N more", and `kinds` for the drop lists) from `STRIP_FROM` (4) people; `column_rows`
+  (`row_sizes`: rows of up to `ROW_MOST`, balanced, first rows fuller); `compact_heads` from
+  `COMPACT_FROM` (6). Worked out from `columns`, so every part that renders `_columns.html`
+  (the poll, a tap, a move) gets them.
+- `_columns.html`: `.wall-col-rows` > `.wall-col-row` > `.wall-col`, then the strip
+  (`section.wall-col.wall-strip`, `id="col-together"`, `data-to="family"`), all inside
+  `#wall-columns`, so the strip sits right above the week ahead. The item markup is an
+  `entry` macro shared by the columns and the strip; a strip item has no `data-drag` (its
+  order is the Together page's). An item asking "Who did it?" gets `.asking` and takes the
+  strip's whole width. The strip's hidden `wall-spare` lists (one per kind Together has) are
+  what F70f's `overColumn` opens while a task is held over it; `wall.js` is unchanged.
+- CSS: `.wall-columns` is a column of the rows and the strip. Landscape: `.wall-col-rows` is
+  a row and `.wall-col-row` is `display: contents`, so the people stay one row;
+  `.compact-heads` stacks the head and hides the ↗ there. The phone hides `.wall-columns`,
+  strip included, as before.
+- Wall frames: `strip_from` passed to `frames.html`; the line shows with four or more people.
+- New: `tests/integration/test_wall_household_rows.py` (19: the splits, one row up to three,
+  the strip from four, two rows at five and six in the wall's order, the strip's items and
+  "+N", Who did it on the strip, Wall frames, and in Chrome two rows at 1080 x 1920 with every
+  head inside its column, landscape's compact heads at six and full at five, a held task
+  dropped on the strip). All 468 wall tests pass.
+- **Setup:** update the Pi. Nothing changes for a two-person household.
+
+### F77d · Idea (2026-12-04): with two rows of people, the lists carousel is a one-line bar
+Status: [x] 2026-12-04
+Depends on: F69b, F69c, F70d, F77c
+Read first: `_smalls.html` (`card`, `choose`, the flow); `wall-flow.js`; `SmallList` and
+`smalls` (`wall_view.py`); the `.wall-flow` and `.flow-slot` rules in `wall.css`; F70d's
+Notes; the mock-up canvas's "Combined" row.
+
+What the code does today: the lists carousel (F69c, three rows tall since F70d) is about 300
+px of the 1920 px frame. With two rows of people (F77c) that height decides whether a column
+shows one task or three.
+
+Build:
+- When the people take two rows (five or more people, portrait), the carousel is drawn as a
+  one-line bar instead: each list on the wall, in the chosen order, as a button with its name
+  and how many are left (`small.left`; Things to cook, its ideas). The first one also shows
+  its first items, ellipsed ("Milk, eggs, bread…"). A tap opens the list, as the card's head
+  does (Groceries' List view, Things to cook's dishes, another list's List view). Last comes
+  Choose lists, as an icon button (`aria-label="Choose lists"`).
+- No ticking from the bar; the list's view does that. More lists than fit scroll sideways in
+  the bar, with no scroll bar showing.
+- The bar is one touch target tall (at least 4.5rem), and the height it gives back goes to
+  the columns.
+- `wall-flow.js` doesn't start when the bar is drawn. Its stored middle list (F70d) is kept
+  for when the carousel comes back.
+- Up to four people, landscape and the phone: unchanged.
+
+Tests: template with five people: the bar, no `.wall-flow`; each button opens its list's
+view; Choose lists has its label; with four people the carousel as before. Browser at 1080 x
+1920 with six people: the bar is one line and the columns are taller than with the carousel.
+The F69c and F70d flow tests pass unchanged (they use two people). Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi.
+
+Notes: `WallScreen.lists_bar` is `len(column_rows) > 1`; `SmallList.view` (the card's head
+and the bar share it) and `first_items`. Deviation from "no `.wall-flow`": the carousel is
+still drawn after the bar, with `has-bar`, because the server doesn't know the shape and
+landscape and the phone keep the stacked cards. CSS hides it in portrait; `wall-flow.js`'s
+`barred()` keeps it unstarted (its kept middle list untouched), and `relay` starts it when the
+frame turns to landscape. Tests: `tests/integration/test_wall_lists_bar.py` (5).
+
+### F78a · Idea (2026-12-04): the phone's People switcher scrolls sideways
+Status: [x] 2026-12-04
+Depends on: WL12, F73a
+Read first: `home.html` (`#wall-people`, `.wall-who-pick`); the `.wall-people` and
+`.wall-who-pick` rules and the `phone-wide` rule that fixes the switcher at `width: 22rem`
+(`wall.css`); `openPerson` and the click handler in `wall.js`;
+`tests/integration/test_wall_phone_browser.py`; the
+[wall household mock-up canvas](https://claude.ai/artifact/DJtzD39vs8CZxtyaXhJXiL), row
+"Phone: the People switcher", "People switcher: scroll". Michael, 4 Dec: scroll was the pick.
+
+What the code does today: the switcher is one row of pills, `flex: 1` each, one per person
+plus Together, sharing about 358 px on a 390 px phone (352 px sideways). Two people and
+Together fit. With four people each pill is about 66 px, with six about 46 px; a bold name
+of six letters needs about 60 px and nothing clips it, so from about five people the names run
+into each other.
+
+Build:
+- On both phone shapes, each pill is as wide as its name (`flex: none`, side padding), never
+  narrower than 44 px, and the row scrolls sideways when they don't fit (`overflow-x: auto`, no
+  scroll bar, scroll snapping to pills). When there's more past an edge, that edge fades
+  (a mask, as F70e's column foot).
+- The chosen pill is scrolled into view (`scrollIntoView({inline: "nearest"})`) on load and on
+  every `openPerson`, and a tap on a half-hidden pill brings it fully in.
+- When everyone fits, the row looks as it does now: the pills share the width.
+- Sideways (`phone-wide`), the switcher keeps its place at the top right, with the same rules
+  inside its 22rem.
+- The frames never show the switcher: nothing changes there.
+
+Tests: browser at 390 x 844 with six people: every pill's text fits inside its pill (no
+overflow), the row scrolls, the chosen pill is fully visible after load and after choosing the
+last person, and the fade shows only on the side with more. With two people: the pills fill
+the row as before (WL12's and F73a's tests pass unchanged). At 844 x 390 the same with six
+people. Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi.
+
+Notes: pills are `flex: 1 0 0` with `min-width: max-content` (not `flex: none`), so when
+everyone fits they still share the row equally; a one-column grid of at least 1rem plus the
+padding keeps them 44 px or wider. `scroll-padding-inline` matches the row's padding, and the
+last pill snaps to the end. `showPick` in `wall.js` scrolls the row only (not the page; the
+first and last go to its very ends) on load, resize, a turn and every `openPerson`, and
+`peopleEdges` sets `more-before`/`more-after` for the fade. Tests:
+`tests/integration/test_wall_phone_people_scroll.py` (4).
+
+### F78b · Idea (2026-12-04): on the phone, a day is a list, not the planner
+Status: [x] 2026-12-04
+Depends on: F59f, F64h, WL12
+Read first: `_view_calendar.html` and `_view_day.html` (both call `planner`); `_today.html`'s
+`.wall-agenda` and `TodayLine.agenda` / `now_after` (`wall_view.py`); the `.pl` and
+`.wall-agenda` rules in `wall.css`; the mock-up canvas's row "The day view", "Day view: phone,
+planner (current)" and "Day view: phone, as a list".
+
+What the code does today: on the phone, Calendar's Day mode and the Day view draw the F64h
+planner, hours down the side and a column per person plus Family, with no phone rules. Two
+people make three columns of about 95 px; six people make seven of about 34 px, where names
+run together and titles are a letter or two. After F77a, Today's card shows only the rest of
+the day, so this view is where the morning is.
+
+Build:
+- On both phone shapes, a day (Calendar's Day mode and the Day view) is drawn as Today's
+  agenda list, not the planner: every timed event in order, its time, a bar and its title in
+  its row's colour, and whose it is ("Riley", "Family"); a private one is "Busy". A tap opens
+  the event, as the planner's blocks do.
+- Today's day has the now line (`now_after`) and dims what has ended, as the phone's Today
+  does; another day has neither. All-day chips stay above the list.
+- The same template draws both and CSS shows one per shape, as `_today.html` does with the
+  timeline and the agenda. Factor the agenda's markup into a macro both use.
+- The frames (portrait and landscape) keep the planner (F78c changes it for big households).
+
+Tests: template: a day's view has the agenda list with each event's time, title and whose,
+and the planner; Today's has the now line, another day's doesn't. Browser at 390 x 844: the
+planner is hidden and the list shows; at 1080 x 1920 the planner shows and the list is hidden.
+F59f's and F64h's tests pass unchanged. Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi. Michael's phone changes too (it shows the list from two people).
+
+Notes: the agenda is the `agenda(t, empty="")` macro in `_timeline.html`; Today's card,
+`_view_day.html` and `_view_calendar.html`'s Day mode call it, the two days with
+`empty="Nothing on the calendar"` (shown only on the phone). The line's own `live` (the day is
+today) gives the now line and the dimming. CSS hides `.wall-day .pl` on both phone shapes.
+Tests: `tests/integration/test_wall_phone_day_list.py` (5).
+
+### F78c · Idea (2026-12-04): with four or more people, the frame's day planner puts long stretches in rails
+Status: [x] 2026-12-04
+Depends on: F64h, F77b, F78b
+Read first: `planner` in `_timeline.html`; the `.pl-*` rules in `wall.css`; `place` in
+`wall.js` (`data-y`, `data-h`, `data-col`, `data-cols`); `lay_out_today` and `columns`
+(`wall_view.py`, `themi/drawing/layout.py`); the mock-up canvas's "Day view: frame, planner
+(current)" and "Day view: frame, long stretches as rails".
+
+What the code does today: the planner has a column per person plus Family. On the portrait
+frame's sheet, six people make seven columns about 100 px wide: readable, but titles are cut
+after a few letters. One shared column doesn't fix it: work, school and a shift overlap all
+morning, so it would need six events side by side.
+
+Build:
+- Up to three people: the planner is unchanged.
+- Four or more people (portrait and landscape): an event four hours or longer (work, school, a
+  shift; timed, not all-day) is drawn in a rail: a slim column per person who has one, in the
+  wall's order, about 2.25rem wide, between the hours and the rest. The rail's block has the
+  person's initial in a white disc at its top and its title written down it. A rail is narrow
+  but at least four hours tall, and a tap opens the event, as a block does.
+- Everything else shares one column, coloured by person with their initial, side by side only
+  where events overlap (`columns` over those events; ones that only touch don't overlap). The
+  block keeps its title and time, as now.
+- A key above, each person's initial and name in their colour, says whose initial is whose.
+  Small headings over the two parts: "All day long" over the rails and "Everything else" over
+  the column.
+- The data: the planner's line gets `rails` (per person: their long blocks) and `shared` (the
+  rest, each with its row's key, initial, tone and its `col`/`cols`), worked out on the server.
+  The rows and `agenda` stay as they are for the phone (F78b) and Today.
+- The now line and past shade cross both parts, as now.
+
+Tests: the layout function with six people's day (the canvas's: work 9–5, school 8:15–3 twice,
+nursery 9–1, a shift 12–6, and short evening events): the five long ones are rails, the
+evening events share the column in two lanes where they overlap, and touching ones don't
+overlap; with three people the line has no rails. Template: rails with initials and
+`aria-label`s naming the person, the key, both headings. Browser at 1080 x 1920 with six
+people: no shared block narrower than half the column. Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi. Nothing changes for a two-person household.
+
+Notes: `RAILS_FROM = 4`, `RAIL_HOURS = 4` (four hours exactly is a rail); `_rails` in
+`wall_view.py` gives `TodayLine.rails` (`PlanRail`s, in the wall's order, Family's last if it
+has one, its disc the house) and `shared` (`PlanBlock`s with `col`/`cols` from `columns`), both
+None below four people. The planner macro hands over to `railed(t)` when `shared` isn't None:
+the key, the two headings (the rails' wraps to "All day / long" with one or two rails, which
+take at least 5rem), a rail of 2.25rem per person and the shared column. The past shade is
+drawn in each column and the now line crosses both. Tests:
+`tests/integration/test_wall_planner_rails.py` (7).
+
+### F78d · Idea (2026-12-04): landscape's week ahead keeps its calendar chips to one line
+Status: [x] 2026-12-04
+Depends on: F55f, WL11
+Read first: `_week.html` (`.wk-cals`); the landscape rules for `.wall-week` in `wall.css`; the
+mock-up canvas's row "Landscape, 6 people".
+
+What the code does today: the week ahead's calendar chips (one per calendar, F55f) wrap in
+the landscape rail's 27rem. With six people and Family they take two lines or more, and the
+lists under the week get that much less room.
+
+Build:
+- In landscape, the chips are one line under the heading that scrolls sideways when they
+  don't fit (no scroll bar; the edge with more fades, as F78a). A tap still turns a calendar
+  off and on.
+- Portrait and the phone are unchanged.
+
+Tests: browser at 1920 x 1080 with seven calendars: the chips are one line and every chip
+can still be tapped after scrolling; with three calendars they look as before. Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi.
+
+Notes: the fade is now shared: a row marked `data-fade` (`#wall-people`, the week's
+`.wk-cals`) gets `more-before`/`more-after` from `fadeEdges` in `wall.js` on load, scroll,
+resize, a turn and every htmx swap, and one set of mask rules. In landscape the chips take
+their own line (`flex: 1 1 100%` in the wrapping head), keep to it and scroll; the first chip's
+`margin-left: auto` keeps a short row on the right, as before. Tests:
+`tests/integration/test_wall_week_chips_landscape.py` (2).
+
 ## Conversation mode
 
 From the spec "Themi AI Agent: Conversation Mode & Silent Sidecar State Engine" (shared

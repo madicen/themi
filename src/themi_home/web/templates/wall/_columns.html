@@ -1,11 +1,38 @@
 {#- WL9c: the header (with its ↗) and the foot both open the column's whole view: a person's
-    day, or the family's shared list. -#}
-{% for c in screen.columns %}
+    day, or the family's shared list. F77c: the columns in rows (one row up to three people;
+    from four, the people alone in rows of up to four), then Together's strip. -#}
+{% macro entry(i, kind="", strip=False) %}
+<li class="wall-entry{% if i.asking %} asking{% endif %}"{% if kind and not strip and i.tappable and not i.done and i.key.startswith("task-") %} data-drag="{{ kind }}" data-task="{{ i.key[5:] }}"{% endif %}>
+  {% if i.tappable %}
+  <button type="button" class="wall-item{% if i.done %} done{% endif %}" data-key="{{ i.key }}" aria-pressed="{{ 'true' if i.done else 'false' }}"
+    hx-post="/wall/tap" hx-vals='{"key": "{{ i.key }}"}' hx-target="#wall-columns" hx-swap="innerHTML">
+  {% else %}
+  <div class="wall-item{% if i.done %} done{% endif %}" data-key="{{ i.key }}">
+  {% endif %}
+    <span class="ring" aria-hidden="true"></span>{% if i.emoji %}
+    <span class="wall-emoji" aria-hidden="true">{{ i.emoji }}</span>{% endif %}
+    <span class="wall-words"><span class="wall-title">{{ i.title }}</span>{% if i.sub %}<span class="wall-sub">{{ i.sub }}</span>{% endif %}</span>
+  {% if i.tappable %}</button>{% else %}</div>{% endif %}
+  {% if i.asking %}
+  <div class="wall-who" role="group" aria-label="Who did it?">
+    <span>Who did it?</span>
+    {% for p in screen.people %}
+    <button type="button" class="tone-{{ p.tone }}" hx-post="/wall/tap" hx-vals='{"key": "{{ i.key }}", "by": "{{ p.id }}"}' hx-target="#wall-columns" hx-swap="innerHTML">{{ p.name }}</button>
+    {% endfor %}
+    <button type="button" class="wall-not-yet" hx-post="/wall/tap" hx-vals='{"cancel": "1"}' hx-target="#wall-columns" hx-swap="innerHTML">Not yet</button>
+  </div>
+  {% endif %}
+</li>
+{% endmacro %}
+<div class="wall-col-rows{% if screen.compact_heads %} compact-heads{% endif %}">
+{% for row in screen.column_rows %}
+<div class="wall-col-row">
+{% for c in row %}
 {% set opens = "/wall/view/person/" ~ c.member_id if c.member_id else "/wall/view/together" %}
 <section class="wall-col tone-{{ c.tone }}" aria-label="{{ c.name }}" data-to="{{ c.member_id or 'family' }}" id="col-{{ c.key }}">
   <button type="button" class="wall-col-head" hx-get="{{ opens }}" hx-target="#wall-view" hx-swap="innerHTML">
     <span class="wall-avatar" aria-hidden="true">{% if c.initial %}{{ c.initial }}{% else %}<svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z"/></svg>{% endif %}</span>
-    <span>
+    <span class="wall-col-words">
       <span class="wall-col-name">{{ c.name }}</span>
       <span class="wall-col-sum">{{ c.summary }}</span>
     </span>
@@ -19,29 +46,7 @@
     <h3{% if sec.sub %} class="wall-h-late"{% endif %}>{{ sec.title }}{% if sec.sub %} <span class="wall-h-sub">{{ sec.sub }}</span>{% endif %}</h3>
     {% if sec.items %}
     <ul{% if sec.kind %} data-drop="{{ sec.kind }}"{% endif %}>
-      {% for i in sec.items %}
-      <li class="wall-entry"{% if sec.kind and i.tappable and not i.done and i.key.startswith("task-") %} data-drag="{{ sec.kind }}" data-task="{{ i.key[5:] }}"{% endif %}>
-        {% if i.tappable %}
-        <button type="button" class="wall-item{% if i.done %} done{% endif %}" data-key="{{ i.key }}" aria-pressed="{{ 'true' if i.done else 'false' }}"
-          hx-post="/wall/tap" hx-vals='{"key": "{{ i.key }}"}' hx-target="#wall-columns" hx-swap="innerHTML">
-        {% else %}
-        <div class="wall-item{% if i.done %} done{% endif %}" data-key="{{ i.key }}">
-        {% endif %}
-          <span class="ring" aria-hidden="true"></span>{% if i.emoji %}
-          <span class="wall-emoji" aria-hidden="true">{{ i.emoji }}</span>{% endif %}
-          <span class="wall-words"><span class="wall-title">{{ i.title }}</span>{% if i.sub %}<span class="wall-sub">{{ i.sub }}</span>{% endif %}</span>
-        {% if i.tappable %}</button>{% else %}</div>{% endif %}
-        {% if i.asking %}
-        <div class="wall-who" role="group" aria-label="Who did it?">
-          <span>Who did it?</span>
-          {% for p in screen.people %}
-          <button type="button" class="tone-{{ p.tone }}" hx-post="/wall/tap" hx-vals='{"key": "{{ i.key }}", "by": "{{ p.id }}"}' hx-target="#wall-columns" hx-swap="innerHTML">{{ p.name }}</button>
-          {% endfor %}
-          <button type="button" class="wall-not-yet" hx-post="/wall/tap" hx-vals='{"cancel": "1"}' hx-target="#wall-columns" hx-swap="innerHTML">Not yet</button>
-        </div>
-        {% endif %}
-      </li>
-      {% endfor %}
+      {% for i in sec.items %}{{ entry(i, sec.kind) }}{% endfor %}
     </ul>
     {% elif not sec.folded %}
     <p class="wall-empty">{{ sec.empty }}</p>
@@ -59,6 +64,33 @@
   <button type="button" class="wall-col-foot" hx-get="{{ opens }}" hx-target="#wall-view" hx-swap="innerHTML">{{ "View full day" if c.member_id else "View shared list" }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
 </section>
 {% endfor %}
+</div>
+{% endfor %}
+</div>
+{% set strip = screen.together_strip %}
+{% if strip %}
+{#- F77c: Together as a strip under the columns: its head opens the shared list, its first
+    open items tick in place ("Who did it?" across the strip), "+N" and the arrow open the rest.
+    A held task dropped here goes to Together: its hidden drop lists open while one is over it. -#}
+{% set c = strip.column %}
+<section class="wall-col wall-strip tone-{{ c.tone }}" aria-label="{{ c.name }}" data-to="family" id="col-{{ c.key }}">
+  <button type="button" class="wall-col-head" hx-get="/wall/view/together" hx-target="#wall-view" hx-swap="innerHTML">
+    <span class="wall-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z"/></svg></span>
+    <span class="wall-col-words">
+      <span class="wall-col-name">{{ c.name }}</span>
+      <span class="wall-col-sum">{{ c.summary }}</span>
+    </span>
+  </button>
+  {% if strip.items %}
+  <ul class="strip-items">{% for i in strip.items %}{{ entry(i, strip=True) }}{% endfor %}</ul>
+  {% else %}
+  <p class="wall-empty strip-empty">Nothing shared to do</p>
+  {% endif %}
+  {% if strip.more %}<button type="button" class="wall-more strip-more" hx-get="/wall/view/together" hx-target="#wall-view" hx-swap="innerHTML" aria-label="{{ strip.more }} more shared">+{{ strip.more }}</button>{% endif %}
+  {% for kind in strip.kinds %}<div class="wall-spare" data-spare="{{ kind }}" hidden><ul data-drop="{{ kind }}"></ul></div>{% endfor %}
+  <button type="button" class="strip-go" aria-label="View shared list" hx-get="/wall/view/together" hx-target="#wall-view" hx-swap="innerHTML"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+</section>
+{% endif %}
 {#- F70f: a held task's Delete, over the lists strip; the Undo bar after a delete, and a
     repeating chore's question first (as the drilled-in pages, F64i). -#}
 <div class="drag-delete wall-drop-delete" hidden aria-hidden="true" data-to="delete">Delete</div>

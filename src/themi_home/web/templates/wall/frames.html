@@ -78,6 +78,10 @@ wall, never the rest of the website.</p>
       </li>
     {% endfor %}
     </ol>
+    {% if columns | selectattr("member") | list | length >= strip_from %}
+    <p class="muted">With four or more people, Together is a strip under the columns. Its place
+    here counts when there are fewer.</p>
+    {% endif %}
     <div class="actions">
       <button class="primary">Save colours</button>
       {% if chosen %}<button name="reset" value="1">Put them back</button>{% endif %}

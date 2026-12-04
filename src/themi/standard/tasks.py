@@ -452,6 +452,25 @@ class TaskBoard:
         )
         return [_task_from_row(r) for r in rows]
 
+    def done_lately(
+        self, member: Member, within: timedelta = timedelta(hours=24), limit: int = 8
+    ) -> list[tuple[Task, datetime]]:
+        """F76c (bug #319): their tasks (and either's or shared ones) done lately, newest
+        first: a one-off by when it was closed, a repeating one by its last round."""
+        since = to_utc_iso(clock.now() - within)
+        whose = "(t.assignee = ? OR t.shared = 1 OR t.either = 1)"
+        rows = self.db.query(
+            "SELECT * FROM ("
+            "SELECT t.*, t.completed_at AS done_when FROM tasks t WHERE t.status = 'done' "
+            f"AND t.completed_at >= ? AND {whose} "
+            "UNION ALL "
+            "SELECT t.*, r.done_at AS done_when FROM task_runs r JOIN tasks t ON t.id = r.task_id "
+            f"WHERE t.status != 'done' AND r.done_at >= ? AND {whose} AND IFNULL(r.missed, 0) = 0"
+            ") ORDER BY done_when DESC, id DESC LIMIT ?",
+            (since, member.id, since, member.id, limit),
+        )
+        return [(_task_from_row(r), datetime.fromisoformat(r["done_when"])) for r in rows]
+
     def runs(self, task_id: int) -> list[Run]:
         rows = self.db.query(
             "SELECT * FROM task_runs WHERE task_id = ? ORDER BY done_at, id", (task_id,)
@@ -533,6 +552,13 @@ class TaskBoard:
             items.append(
                 OpenItem(f"Task {t.id} ({whose}{due}{matters}): {t.title}.{schedule}{shown}{steps}")
             )
+        lately = self.done_lately(member)
+        if lately:  # F76c (bug #319): what's done, so "did you mark it?" has an answer
+            done = "; ".join(
+                f"Task {t.id}: {t.title}, done {when.astimezone(self._tz()):%a %H:%M}"
+                for t, when in lately
+            )
+            items.append(OpenItem(f"Done lately (not open, nothing to do): {done}."))
         return items
 
     # ----- changing -----------------------------------------------------------
@@ -2589,11 +2615,13 @@ def _not_settled(task: Task) -> None:
     "can't be found.",
     {"task_id": {"type": "integer"}},
 )
-async def complete_task(ctx: ToolContext, args: dict[str, Any]) -> str:
+async def complete_task(ctx: ToolContext, args: dict[str, Any]) -> str | DoneLine:
     try:
         task = _board(ctx).get(args["task_id"])
     except NotFound as exc:
         raise ToolFailed("There's no task with that number.") from exc
+    if task.id in ctx.closed:  # F76c (reply 693): closed this turn; its line says so
+        return DoneLine(ctx.closed[task.id][1], asked=True)
     _not_settled(task)
     if task.medicine and UNSURE.search(ctx.request_text):
         raise ToolFailed(  # Rx1, idea #48: "take it if you aren't sure" was the wrong advice
@@ -2636,10 +2664,15 @@ async def _check_meant(
     """What they said names this task, and not another open one: by meaning (P8b), or by
     words when that can't be told in time. `must_name`: a done needs its task named; a
     change only must not name another one."""
-    done = JUST_DONE.search(ctx.said_before + " ")
-    related = must_name and done and RELATED.search(ctx.request_text)
-    if related and done and (done.group(1) or done.group(2)) != task.title:
-        raise _not_named(task, ctx)  # F65b: they mean the one just closed
+    related = must_name and RELATED.search(ctx.request_text)
+    done = just_done(ctx) if related else []
+    if (
+        related
+        and done
+        and task.title not in done
+        and not words_in_common(ctx.request_text, task.title)
+    ):
+        raise _not_named(task, ctx)  # F65b, F76c: they mean the ones just closed
     board = _board(ctx)
     rows = board.db.query(
         f"SELECT id FROM tasks WHERE status IN ('open', 'snoozed') AND {board.shown()} AND id != ?",
@@ -2676,18 +2709,37 @@ def _names_other(task: Task, meant: Task, not_done: str) -> ToolFailed:
 
 
 # F65b (bug #282): "Check off the related task" right after Themi closed it with a weight
-RELATED = re.compile(r"\b(?:the related|that|the same|its) task\b", re.IGNORECASE)
+RELATED = re.compile(  # F76c (bug #319): "the related tasks", "those tasks" too
+    r"\b(?:the related|related|that|those|these|the same|its) tasks?\b", re.IGNORECASE
+)
+JUST_NOW = timedelta(minutes=30)  # F76c: done this long ago is "just marked done"
 JUST_DONE = re.compile(r"And '(.+?)' is done\.|Marked done: (.+?)\. ")
 
 
+def just_done(ctx: ToolContext) -> list[str]:
+    """F65b, F76c: the tasks Themi's last message said it marked done, and theirs done in
+    the last half hour (bug #319: the message was "Saved both.")."""
+    said = [a or b for a, b in JUST_DONE.findall(ctx.said_before + " ")]
+    board = ctx.services.maybe(keys.taskboard)
+    lately = [t.title for t, _ in board.done_lately(ctx.member, JUST_NOW, 3)] if board else []
+    return list(dict.fromkeys([*said, *lately]))
+
+
+def _titles_said(titles: list[str]) -> str:
+    quoted = [f'"{t}"' for t in titles]
+    if len(quoted) == 1:
+        return f"{quoted[0]} is done already."
+    return f"{', '.join(quoted[:-1])} and {quoted[-1]} are done already."
+
+
 def _not_named(task: Task, ctx: ToolContext | None = None) -> ToolFailed:
-    done = JUST_DONE.search(ctx.said_before + " ") if ctx is not None else None
+    done = just_done(ctx) if ctx is not None else []
     if ctx is not None and done and RELATED.search(ctx.request_text):
-        title = done.group(1) or done.group(2)
+        titles = " and ".join(done)
         return ToolFailed(
-            f"Not marked done: the task they mean is {title}, which Themi just marked done. "
-            f"Say it's done already; don't mark {task.title}.",
-            reply=f'"{title}" is done already.',
+            f"Not marked done: the tasks they mean are the ones Themi just marked done: "
+            f"{titles}. Say they're done already; don't mark {task.title}.",
+            reply=_titles_said(done),
             refused=naming.NOT_NAMED,
         )
     return ToolFailed(  # bug #119: the reply said "Marked done" anyway, so Themi says it

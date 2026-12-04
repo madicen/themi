@@ -1,24 +1,13 @@
-{% from "wall/_timeline.html" import timeline %}
+{% from "wall/_timeline.html" import agenda, timeline, track %}
 {% set t = screen.today %}
 {% if t %}
-<section class="wall-card wall-today" aria-label="Today" hx-get="/wall/calendar" hx-trigger="click[!event.target.closest('.tl-block, .agenda-item')]" hx-target="#wall-view" hx-swap="innerHTML" data-start="{{ t.start.isoformat() }}" data-end="{{ t.end.isoformat() }}">
+<section class="wall-card wall-today" aria-label="Today" hx-get="/wall/calendar" hx-trigger="click[!event.target.closest('.tl-block, .agenda-item')]" hx-target="#wall-view" hx-swap="innerHTML" data-start="{{ (t.track or t).start.isoformat() }}" data-end="{{ (t.track or t).end.isoformat() }}">
   <div class="wall-card-head">
     <h2>Today</h2>
     {% if t.all_day %}<div class="wall-chips"><span class="wall-label">All day</span>{% for c in t.all_day %}<span class="pill tone-{{ c.tone }}">{{ c.title }}</span>{% endfor %}</div>{% endif %}
   </div>
-  {{ timeline(t) }}
-  {#- WL12: the phone's Today: the same events as a list, top to bottom, with the now line -#}
-  {% if t.agenda %}
-  <ol class="wall-agenda">
-    {% for a in t.agenda %}
-    {% if loop.index0 == t.now_after and t.live %}<li class="agenda-now" aria-label="Now"><span>now</span></li>{% endif %}
-    <li class="agenda-item tone-{{ a.tone }}{% if a.past %} past{% endif %}">
-      <button type="button" hx-get="/wall/view/event?{{ a.ref }}" hx-target="#wall-view" hx-swap="innerHTML"><span class="agenda-when">{{ a.when }}</span><span class="agenda-bar" aria-hidden="true"></span><span class="agenda-title">{{ a.title }}</span><span class="agenda-who">{{ a.name }}</span></button>
-    </li>
-    {% endfor %}
-    {% if t.now_after == t.agenda | length and t.live %}<li class="agenda-now" aria-label="Now"><span>now</span></li>{% endif %}
-  </ol>
-  {% endif %}
+  {% if t.track %}{{ track(t) }}{% else %}{{ timeline(t) }}{% endif %}
+  {{ agenda(t) }}
   {% if t.tomorrow %}
   <p class="wall-tomorrow"><span class="wall-label">Tomorrow</span>{% for c in t.tomorrow %}<span class="dot-chip tone-{{ c.tone }}">{{ c.title }}</span>{% endfor %}</p>
   {% endif %}

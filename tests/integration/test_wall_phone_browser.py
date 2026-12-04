@@ -66,9 +66,14 @@ async def drawn(tab: Tab, page: str) -> None:
         "window.polls = []; document.addEventListener('htmx:beforeSend',"
         " e => window.polls.push(e.detail.elt.id));"
         f"window.srcs = {json.dumps(srcs)};"
-        "(function next(i) { if (i >= srcs.length) { window.loaded = true; return; }"
+        # the stylesheets first, as a real load runs a script only once the CSS before it
+        # is in: what a script measures on load (the people row's scroll, its fades) needs
+        # it, and a slow runner (CI) otherwise runs the scripts before the CSS arrives
+        "Promise.all([...document.querySelectorAll('link[rel=stylesheet]')].map(l =>"
+        " l.sheet ? 0 : new Promise(r => { l.onload = l.onerror = r; })))"
+        ".then(() => (function next(i) { if (i >= srcs.length) { window.loaded = true; return; }"
         " var s = document.createElement('script'); s.src = srcs[i];"
-        " s.onload = function () { next(i + 1); }; document.head.appendChild(s); })(0); true"
+        " s.onload = function () { next(i + 1); }; document.head.appendChild(s); })(0)); true"
     )
     assert await until(lambda: tab.value("window.loaded === true && !!window.htmx"))
     await tab.value(

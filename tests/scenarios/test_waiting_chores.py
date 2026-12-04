@@ -229,7 +229,7 @@ async def test_off_the_wall_while_it_waits(scenario: Scenario, fake_cozyla: Fake
 async def test_the_model_knows_why_it_waits(scenario: Scenario) -> None:
     await kitchen_and_declutter(scenario)
     items = [i.summary for i in board(scenario).open_items(scenario.member("Erin"))]
-    (line,) = [t for t in items if "Clean kitchen" in t]
+    (line,) = [t for t in items if "Clean kitchen" in t and t.startswith("Task ")]  # F76c
     assert "Waits until Declutter the kitchen is done first" in line
 
 

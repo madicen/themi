@@ -31,9 +31,10 @@ async def test_a_block_is_its_title_and_says_its_time_in_its_label(
     # the timeline's blocks; the phone's list (WL12) under it says the time in words
     line = re.sub(r'<ol class="wall-agenda">.*?</ol>', "", card, flags=re.S)
     assert "tl-when" not in line and "3:10" not in re.sub(r'aria-label="[^"]*"', "", line)
-    assert 'aria-label="Pick up Allie, 3:10\u20133:25 pm"' in card
+    # F77a: the home screen's track names whose it is in the label
+    assert 'aria-label="Erin: Pick up Allie, 3:10\u20133:25 pm"' in card
     assert '<span class="tl-title">Pick up Allie</span>' in card
-    assert re.search(r'class="tl-row tone-[a-z0-9]+" id=', card)  # one lane: one line
+    assert 'class="tl-row" id="tl-track"' in card  # one lane: one line (F77a: the track)
 
 
 async def test_a_row_with_events_at_once_is_a_line_per_lane(
@@ -44,4 +45,4 @@ async def test_a_row_with_events_at_once_is_a_line_per_lane(
     fake_gcal.add_event(ERIN, local(15, 30), local(16, 30), summary="Call")
     await calendar.run_periodic("calendar.busy")
     card = today_card(await screen(calendar))
-    assert re.search(r'class="tl-row tl-lanes-2 tone-[a-z0-9]+"', card)
+    assert 'class="tl-row tl-lanes-2" id="tl-track"' in card  # F77a: the track's lanes

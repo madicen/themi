@@ -334,3 +334,99 @@ async def test_not_yet_leaves_it(scenario: Scenario, both: FakeGdocs) -> None:
     await scenario.tap("Erin", "Not yet")
     assert "Snowy Earthquake Cookie" in cookbook_names(both, TRY_ID)
     assert not scenario.app.db.query("SELECT id FROM pending_actions")
+
+
+# ----- F76a (bug #321): found by its name, and cooked --------------------------------------
+
+ROAST_PORK = recipe(
+    'Vegan "Roast Pork"', ["4 TVP slices", "1/2 cup tapioca starch"], ["Soak.", "Steam."]
+)
+SORTED = [
+    ("H1", "Sorted Vegan Recipes"),
+    *recipe("Harissa Roast Tomatoes", ["4 tomatoes"], ["Roast."]),
+    *recipe("Celeriac Soup With Roast Mushrooms", ["1 celeriac"], ["Simmer."]),
+]
+
+
+@pytest.fixture
+async def sorted_try(scenario: Scenario, linked: FakeGdocs, site: httpx.AsyncClient) -> FakeGdocs:
+    """The Pi's try doc on 4 Dec: unsorted at the top, then Sorted Vegan Recipes, then Rejects,
+    with Vegan "Roast Pork" filed under Rejects."""
+    await choose(scenario, site)
+    linked.add_doc(
+        TRY_ID, "Recipes to try",
+        [("T", "Recipes to try"), *SNOWY, *SORTED, ("H1", "Rejects"), *ROAST_PORK],
+        shared_with=[ERIN],
+    )  # fmt: skip
+    await choose_try(scenario, site)
+    return linked
+
+
+async def test_bug_321_a_recipe_to_try_is_cooked_by_its_name(
+    scenario: Scenario, sorted_try: FakeGdocs
+) -> None:
+    from tests.unit.test_cook_screen import lines
+
+    scenario.primary.queue_structured(lines(["4 TVP slices", "1/2 cup tapioca starch"]))
+    scenario.primary.queue_tool_call(
+        "start_cooking",
+        {"scale": "", "recipe": 'Vegan "Roast Pork"'},  # reply 697's, as sent
+    )
+    scenario.primary.queue_text("Here we go.")
+    await scenario.say("Erin", "Let's cook the vegan roast pork")
+    cooking = scenario.app.services.maybe(keys.cooking)
+    assert cooking is not None
+    (going,) = cooking.open_sessions(scenario.member("Erin"))
+    assert cooking.name_of(going) == 'Vegan "Roast Pork"'
+
+
+async def test_bug_321_find_recipe_in_recipes_to_try_sends_it_whole(
+    scenario: Scenario, sorted_try: FakeGdocs
+) -> None:
+    scenario.primary.queue_tool_call(
+        "find_recipe", {"book": "Recipes to try", "query": "Vegan Roast Pork", "section": ""}
+    )
+    (card, *_) = await scenario.say("Erin", "Find the vegan roast pork")
+    assert card.startswith('Vegan "Roast Pork" (to try · Rejects)\n')
+
+
+async def test_bug_321_a_loose_name_isnt_moved_into_the_cookbook(
+    scenario: Scenario, sorted_try: FakeGdocs
+) -> None:
+    scenario.primary.queue_tool_call(
+        "save_recipe_to_cookbook", {"recipe": "roast", "section": "", "where": "cookbook"}
+    )
+    scenario.primary.queue_text("Which one?")
+    await scenario.say("Erin", "Move the roast one to the cookbook")
+    result = [
+        b.content
+        for m in scenario.primary.last_request.messages
+        for b in m.content
+        if isinstance(b, ToolResult)
+    ][-1]
+    assert "could be:" in result and "Ask which one." in result
+    assert not scenario.app.db.query("SELECT id FROM pending_actions")
+
+
+# ----- F76b (bug #321): a new one to try goes at the top --------------------------------------
+
+
+async def test_bug_321_a_recipe_saved_to_try_goes_with_the_unsorted_ones(
+    scenario: Scenario, sorted_try: FakeGdocs
+) -> None:
+    from tests.fakes.recipe_site import FakeRecipeSite, recipe_page
+    from tests.scenarios.test_cookbook_save import BROWNIES
+
+    fake = FakeRecipeSite()
+    fake.page(URL, recipe_page(BROWNIES))
+    scenario.app.services.maybe(keys.web_recipes).reader = fake.reader()  # type: ignore[union-attr]
+    await show(scenario)
+    await scenario.tap("Erin", "Save to try")
+    preview = scenario.inbox("Erin")[-2]
+    assert preview.splitlines()[0] == "Here's how it would go in Recipes to try:"
+    await scenario.tap("Erin", "Go ahead")
+    shown = ("HEADING_1", "HEADING_4")
+    headings = [t for t, style in sorted_try.paragraphs(TRY_ID) if style in shown]
+    assert headings.index("Vegan Brownies") < headings.index("Sorted Vegan Recipes")
+    brownies = next(r for r in recipes(scenario).all() if r.name == "Vegan Brownies")
+    assert (brownies.book, brownies.section) == ("to_try", "")

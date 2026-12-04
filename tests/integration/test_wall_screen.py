@@ -443,11 +443,11 @@ async def test_events_are_busy_unless_their_owner_shares_the_details(
     fake_gcal.add_event(ERIN, local(10), local(11), summary="Dentist", location="Smile Dental")
     fake_gcal.add_event(ERIN, local(12), local(13), summary="Lunch with Sam")
     await calendar.run_periodic("calendar.busy")
-    clock.advance(EVENING)
-    page = await screen(calendar)
-    erin = page[page.index(f'id="tl-m{calendar.member("Erin").id}"') :]
-    erin = erin[: erin.index('class="tl-row', 1)]
-    assert re.findall(r'<span class="tl-title">([^<]+)</span>', erin) == ["Busy", "Busy"]
+    page = await screen(calendar)  # 9 am: F77a's track has the rest of today, both still to come
+    erin = calendar.member("Erin").id
+    block = rf'data-row="m{erin}"[^>]*>\s*<span class="tl-who"[^>]*>E</span>'
+    titles = re.findall(block + r'<span class="tl-title">([^<]+)</span>', page)
+    assert titles == ["Busy", "Busy"]
     assert "Dentist" not in page and "Smile Dental" not in page and "Sam" not in page
     share(calendar)
     page = await screen(calendar)

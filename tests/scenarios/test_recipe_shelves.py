@@ -183,7 +183,7 @@ async def test_save_it_to_the_cheese_book_in_chat(scenario: Scenario, cheese: Fa
         "save_recipe_to_cookbook", {"recipe": "", "section": "", "where": "cheese"}
     )
     replies = await scenario.say("Erin", "Save that to the cheese book")
-    assert replies[0].startswith("Here's how it would go in Vegan cheese:")
+    assert replies[0].startswith("Here's how it would go in Vegan cheese, under Milks:")  # F76b
     assert 'Add "Cashew Oat Milk" to Vegan cheese under Milks' in scenario.inbox("Erin")[-1]
     await scenario.tap("Erin", "Go ahead")
     headings = [t for t, style in cheese.paragraphs(CHEESE_ID) if style == "HEADING_4"]

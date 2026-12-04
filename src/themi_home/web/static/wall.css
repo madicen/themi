@@ -115,7 +115,22 @@ body.wall {
 .wall-note-text { font-size: 1.6rem; line-height: 1.35; }
 
 /* the columns */
-.wall-columns { display: flex; gap: 1.25rem; flex: 1; min-height: 0; }
+.wall-columns { display: flex; flex-direction: column; gap: 1.25rem; flex: 1; min-height: 0; }
+/* F77c: the columns in rows (one row up to three people; from four, the people in rows of up
+   to four, sharing the height), then Together's strip */
+.wall-col-rows { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 1.25rem; }
+.wall-col-row { flex: 1 1 0; min-height: 0; display: flex; gap: 1.25rem; }
+.wall-col.wall-strip { flex: none; flex-direction: row; align-items: stretch; }
+.wall-strip .wall-col-head { width: auto; flex: none; }
+.strip-items { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  margin: 0; padding: 0.6rem; list-style: none; }
+.strip-items > li { flex: 1 1 0; min-width: 0; }
+.strip-items > li.asking { flex-basis: 100%; }
+.strip-empty { flex: 1 1 auto; align-self: center; margin: 0 1rem; }
+.strip-more { align-self: center; flex: none; }
+.wall-strip .wall-spare:not([hidden]) { flex: 0 0 14rem; align-self: center; }
+.strip-go { flex: none; width: 4.5rem; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--tint); }
+.strip-go svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: var(--tone); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .wall-col { flex: 1 1 0; min-width: 0; background: var(--card); border-radius: 1.75rem; overflow: hidden; display: flex; flex-direction: column; }
 .wall-col-head { display: flex; align-items: center; gap: 0.9rem; padding: 1.1rem 1.25rem; background: var(--tint); }
 .wall-col-head { width: 100%; border: 0; font: inherit; color: inherit; text-align: left; }
@@ -257,6 +272,25 @@ button.wall-col-head { cursor: pointer; }
 .flow-slot > .wall-choose svg { width: 3.5rem; height: 3.5rem; }
 .flow-slot > .wall-choose .wall-choose-words { align-items: center; }
 .flow-slot > .wall-choose .wall-choose-name { font-size: 2rem; }
+/* F77d: with the people in two rows, portrait's lists are one line: a button per list, then
+   Choose lists. It scrolls sideways when they don't fit; the carousel waits, unstarted. */
+.lists-bar { display: none; }
+html:not([data-shape="landscape"]):not([data-shape^="phone"]) .wall-flow.has-bar { display: none; }
+html:not([data-shape="landscape"]):not([data-shape^="phone"]) .lists-bar {
+  display: flex; gap: 0.75rem; min-height: 4.5rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.lists-bar::-webkit-scrollbar { display: none; }
+.lists-bar button { font: inherit; cursor: pointer; border: 0; }
+.lists-bar button:focus-visible { outline: 0.2rem solid var(--focus); outline-offset: -0.2rem; }
+.bar-list {
+  flex: none; max-width: 100%; min-height: 4.5rem; padding: 0 1.2rem 0 1.4rem; border-radius: 1.4rem; display: flex; align-items: center; gap: 0.65rem;
+  text-align: left; background: var(--tint); color: var(--tone);
+}
+.bar-list:first-child { flex: 0 1 auto; min-width: 0; }
+.bar-name { flex: none; font-size: 1.45rem; font-weight: 800; white-space: nowrap; }
+.bar-items { flex: 1 1 auto; min-width: 0; font-size: 1.25rem; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-choose { flex: none; width: 4.5rem; min-height: 4.5rem; border-radius: 1.4rem; display: grid; place-items: center; background: var(--tint); color: var(--tone); }
+.bar-choose svg { width: 2.25rem; height: 2.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .flow-shade { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: var(--bg);
   opacity: var(--shade, 0); transition: opacity 500ms ease; }
 .flow-bring { position: absolute; inset: 0; border: 0; padding: 0; border-radius: inherit; background: transparent; cursor: pointer; }
@@ -320,6 +354,19 @@ button.wall-col-head { cursor: pointer; }
 .tl-row { position: relative; height: 2.4rem; margin-top: 0.4rem; display: flex; }
 .tl-row.tl-lanes-2 { height: 4.6rem; }
 .tl-row.tl-lanes-3 { height: 6.8rem; }
+/* F77a: Today's shared track: no name column; up to six lanes; each block opens with whose
+   initial (Family's the house) in a white disc */
+.tl-shared { --name-w: 0rem; }
+.tl-row.tl-lanes-4 { height: 9rem; }
+.tl-row.tl-lanes-5 { height: 11.2rem; }
+.tl-row.tl-lanes-6 { height: 13.4rem; }
+.tl-shared .tl-block { flex-direction: row; align-items: center; justify-content: flex-start; gap: 0.4rem; padding: 0 0.4rem; }
+.tl-who { flex: none; width: 1.45rem; height: 1.45rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--card); color: var(--tone); font-size: 0.85rem; font-weight: 800; line-height: 1; }
+.tl-who svg { width: 0.95rem; height: 0.95rem; fill: var(--tone); }
+.tl-shared .tl-title { min-width: 0; white-space: nowrap; }
+.tl-none { height: 2.4rem; margin-top: 0.4rem; display: flex; align-items: center; padding: 0 0.9rem; border-radius: 0.75rem;
+  background: var(--soft); font-size: 1.2rem; color: var(--faint); }
 .tl-name { flex: none; width: var(--name-w); display: flex; align-items: center; font-size: 1.05rem; font-weight: 700; color: var(--tone); }
 .tl-track { position: relative; flex: 1; border-radius: 0.75rem; background: var(--soft); overflow: hidden; }
 .tl-past { position: absolute; top: 0; bottom: 0; left: 0; background: var(--past); }
@@ -368,6 +415,26 @@ button.wall-col-head { cursor: pointer; }
   position: absolute; left: -0.25rem; top: 50%; transform: translate(-100%, -50%); font-size: 0.85rem; font-weight: 700;
   color: var(--on-now); background: var(--now); padding: 0.1rem 0.5rem; border-radius: 999px;
 }
+/* F78c: four or more people: the long stretches in rails, the rest in one shared column */
+.pl-key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin: 0; font-size: 1.05rem; font-weight: 700; }
+.pl-key-one { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--tone); }
+.pl-key-one .pl-disc { background: var(--tone); color: var(--on-tone); }
+.pl-disc { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 0.95rem; font-weight: 800; line-height: 1; background: var(--card); color: var(--tone); }
+.pl-disc svg { width: 1rem; height: 1rem; fill: currentColor; }
+.pl-part { flex: 1; min-width: 0; font-size: 1rem; font-weight: 800; color: var(--sub); text-transform: uppercase; letter-spacing: 0.04em;
+  border-bottom: 0.2rem solid var(--line); padding-bottom: 0.3rem; white-space: nowrap; }
+.pl-rails { --rail: 2.25rem; --rail-gap: 0.35rem; flex: none; width: max(5rem, calc(var(--n) * var(--rail) + (var(--n) - 1) * var(--rail-gap))); }
+.pl-rails-1 { --n: 1; } .pl-rails-2 { --n: 2; } .pl-rails-3 { --n: 3; } .pl-rails-4 { --n: 4; }
+.pl-rails-5 { --n: 5; } .pl-rails-6 { --n: 6; } .pl-rails-7 { --n: 7; } .pl-rails-8 { --n: 8; }
+div.pl-rails { display: flex; gap: var(--rail-gap); }
+.pl-railed .pl-head { align-items: flex-end; }
+span.pl-rails { white-space: normal; line-height: 1.15; }  /* one or two rails: "All day / long" */
+.pl-rail { flex: none; width: var(--rail); background: transparent; }
+.pl-long { padding: 0.3rem 0 0.4rem; align-items: center; gap: 0.4rem; }
+.pl-down { writing-mode: vertical-rl; font-size: 1.05rem; font-weight: 700; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 0; }
+.pl-shared .pl-title { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
+.pl-shared .pl-title .pl-disc { width: 1.4rem; height: 1.4rem; font-size: 0.85rem; }
 .wall-tomorrow { display: flex; gap: 1.1rem; align-items: center; flex-wrap: wrap; padding-top: 0.6rem; font-size: 1.2rem; }
 .dot-chip { display: inline-flex; gap: 0.5rem; align-items: center; }
 .dot-chip::before { content: ""; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--tone); }
@@ -883,6 +950,14 @@ html[data-shape="landscape"] .wall-screen {
 html[data-shape="landscape"] .wall-top { grid-area: top; }
 html[data-shape="landscape"] #wall-today { grid-area: today; min-width: 0; }
 html[data-shape="landscape"] .wall-screen > .wall-columns { grid-area: cols; min-height: 0; }
+/* F77c: landscape keeps the people in one row (it's too short for two); from six people the
+   columns are too narrow for the full head, so the initial sits over the name, no ↗ */
+html[data-shape="landscape"] .wall-col-rows { flex-direction: row; }
+html[data-shape="landscape"] .wall-col-row { display: contents; }
+html[data-shape="landscape"] .compact-heads .wall-col-head { flex-direction: column; gap: 0.35rem; padding: 0.9rem 0.75rem; text-align: center; }
+html[data-shape="landscape"] .compact-heads .wall-col-go { display: none; }
+html[data-shape="landscape"] .compact-heads .wall-col-words { max-width: 100%; }
+html[data-shape="landscape"] .compact-heads .wall-col-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-shape="landscape"] #wall-week { grid-area: week; min-width: 0; }
 html[data-shape="landscape"] .wall-smalls { grid-area: lists; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 html[data-shape="landscape"] .wall-smalls::-webkit-scrollbar { display: none; }
@@ -902,6 +977,12 @@ html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wa
 html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wall-note .wall-note { background: var(--card); padding: 1rem 1.5rem; }
 /* the week ahead: a day a row, its events in a line */
 html[data-shape="landscape"] .wall-week .wall-card-head { flex-wrap: wrap; }
+/* F78d: the calendar chips are one line under the heading, scrolling sideways when they don't fit */
+html[data-shape="landscape"] .wall-week .wk-cals { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; justify-content: flex-start;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+html[data-shape="landscape"] .wall-week .wk-cals::-webkit-scrollbar { display: none; }
+html[data-shape="landscape"] .wall-week .wk-cal { flex: none; white-space: nowrap; }
+html[data-shape="landscape"] .wall-week .wk-cal:first-child { margin-left: auto; }
 html[data-shape="landscape"] .wk { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
 html[data-shape="landscape"] .wk-day { min-height: 3.5rem; flex-direction: row; align-items: center; gap: 0.75rem; padding: 0.4rem 0.9rem; overflow: hidden; }
 html[data-shape="landscape"] .wk-head { flex: none; width: 4.75rem; }
@@ -932,7 +1013,7 @@ html[data-shape="landscape"] #wall-view { position: absolute; width: 0; height: 
    the foot (upright) or a rail down the left (sideways, phone-wide); `data-tab` on <html> says
    which, from the address (`?tab=`) and wall.js. Plain phone sizes (1rem is 16 px, WL10),
    touch targets 44 px. The frames never show any of this. */
-.wall-tabs, .wall-people, .wall-agenda, .wk-list, .wall-date-short { display: none; }
+.wall-tabs, .wall-people, .wall-agenda, .agenda-empty, .wk-list, .wall-date-short { display: none; }
 html[data-shape^="phone"] body { overscroll-behavior: none; }
 html[data-shape^="phone"] .wall-screen {
   height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
@@ -983,6 +1064,10 @@ html[data-shape^="phone"] .wall-screen::-webkit-scrollbar { display: none; }
 html[data-shape^="phone"] .wall-card-head { margin-bottom: 0.4rem; flex-wrap: wrap; gap: 0.4rem; }
 html[data-shape^="phone"] .wall-card-head h2 { font-size: 0.75rem; }
 html[data-shape^="phone"] .wall-today .tl { display: none; }
+/* F78b: the phone's day (Calendar's Day mode, the Day view) is the agenda list, not the planner */
+html[data-shape^="phone"] .wall-day .pl { display: none; }
+html[data-shape^="phone"] .wall-day .agenda-empty { display: block; }
+html[data-shape^="phone"] .wall-day .wall-chips { margin-bottom: 0.5rem; }
 html[data-shape^="phone"] .wall-chips .pill { font-size: 0.8rem; }
 html[data-shape^="phone"] .wall-agenda { display: flex; flex-direction: column; gap: 0.15rem; list-style: none; margin: 0; padding: 0; }
 .agenda-item button { width: 100%; min-height: 2.75rem; display: grid; grid-template-columns: 6.5rem 0.25rem minmax(0, 1fr) auto; gap: 0.6rem;
@@ -1020,9 +1105,23 @@ html[data-shape^="phone"] .small-item { font-size: 1rem; }
 html[data-shape^="phone"] .wall-small { min-height: 0; }
 /* People: whose page, then that page under it in the view layer (no "The wall" links, no
    close after 2 minutes, wall.js) */
-.wall-people { gap: 0.3rem; padding: 0.25rem; border-radius: 999px; background: var(--card); }
-.wall-who-pick { flex: 1; min-height: 2.75rem; display: grid; place-items: center; border-radius: 999px; font-size: 0.95rem; font-weight: 700;
-  color: var(--muted); text-decoration: none; }
+/* F78a: each pill is at least its name (and 44 px) wide; when they don't fit the row scrolls
+   sideways, snapping to pills, with no bar, and an edge with more past it fades (wall.js).
+   When they fit they share the width as before. */
+.wall-people { gap: 0.3rem; padding: 0.25rem; border-radius: 999px; background: var(--card);
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 0.25rem; scrollbar-width: none; }
+.wall-people::-webkit-scrollbar { display: none; }
+/* F78a, F78d: a row that scrolls sideways (`data-fade`) fades at an edge with more past it */
+[data-fade].more-after { -webkit-mask-image: linear-gradient(to right, var(--fg) calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, var(--fg) calc(100% - 2.5rem), transparent); }
+[data-fade].more-before { -webkit-mask-image: linear-gradient(to left, var(--fg) calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to left, var(--fg) calc(100% - 2.5rem), transparent); }
+[data-fade].more-before.more-after {
+  -webkit-mask-image: linear-gradient(to right, transparent, var(--fg) 2.5rem, var(--fg) calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, transparent, var(--fg) 2.5rem, var(--fg) calc(100% - 2.5rem), transparent); }
+.wall-who-pick { flex: 1 0 0; min-width: max-content; grid-template-columns: minmax(1rem, max-content); padding: 0 0.9rem; min-height: 2.75rem; display: grid; place-items: center; border-radius: 999px;
+  font-size: 0.95rem; font-weight: 700; white-space: nowrap; scroll-snap-align: start; color: var(--muted); text-decoration: none; }
+.wall-who-pick:last-child { scroll-snap-align: end; }  /* F78a: the last one snaps fully in */
 .wall-who-pick.on { background: var(--tint); color: var(--tone); }
 /* F73a (bug #317): upright, the page is in the flow under the switcher and scrolls with the
    screen; a fixed sheet at a guessed top covered the switcher when the top bar was taller */

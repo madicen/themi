@@ -52,7 +52,7 @@
   </div>
   {#- WL12: the phone's People tab: whose page, which opens in the view layer under it -#}
   {% set opens = (("/wall/view/person/" ~ who.member_id) if who and who.member_id else "/wall/view/together") if who else "" %}
-  <div class="wall-people" id="wall-people" role="group" aria-label="Whose list">
+  <div class="wall-people" id="wall-people" role="group" aria-label="Whose list" data-fade>
     {% for c in screen.columns %}
     <a class="wall-who-pick tone-{{ c.tone }}{% if who and c.key == who.key %} on{% endif %}" href="/wall?tab=people&amp;who={{ c.member_id or 'together' }}" data-who="{{ c.member_id or 'together' }}" data-opens="{{ ('/wall/view/person/' ~ c.member_id) if c.member_id else '/wall/view/together' }}"{% if who and c.key == who.key %} aria-current="true"{% endif %}>{{ c.name }}</a>
     {% endfor %}

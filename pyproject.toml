@@ -13,6 +13,10 @@ dependencies = [
     "jsonschema>=4.23",
     "python-telegram-bot>=22.0",
     "fastapi>=0.115",
+    # FastAPI's native telemetry calls opentelemetry._logs.get_logger() positionally, which
+    # 1.46.0 made keyword-only: every request then fails with a 500. Lift once either side
+    # fixes it.
+    "opentelemetry-api<1.46",
     "uvicorn>=0.30",
     "jinja2>=3.1",
     "python-multipart>=0.0.9",
