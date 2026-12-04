@@ -448,7 +448,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F78a | Idea: the phone's People switcher scrolls sideways | Feedback | [x] 2026-12-04 |
 | F78b | Idea: on the phone, a day is a list, not the planner | Feedback | [x] 2026-12-04 |
 | F78c | Idea: with four or more people, the frame's day planner puts long stretches in rails | Feedback | [x] 2026-12-04 |
-| F78d | Idea: landscape's week ahead keeps its calendar chips to one line | Feedback | [ ] |
+| F78d | Idea: landscape's week ahead keeps its calendar chips to one line | Feedback | [x] 2026-12-04 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -23060,7 +23060,7 @@ drawn in each column and the now line crosses both. Tests:
 `tests/integration/test_wall_planner_rails.py` (7).
 
 ### F78d · Idea (2026-12-04): landscape's week ahead keeps its calendar chips to one line
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: F55f, WL11
 Read first: `_week.html` (`.wk-cals`); the landscape rules for `.wall-week` in `wall.css`; the
 mock-up canvas's row "Landscape, 6 people".
@@ -23082,7 +23082,12 @@ can still be tapped after scrolling; with three calendars they look as before. S
 
 Data/Setup: update the Pi.
 
-Notes:
+Notes: the fade is now shared: a row marked `data-fade` (`#wall-people`, the week's
+`.wk-cals`) gets `more-before`/`more-after` from `fadeEdges` in `wall.js` on load, scroll,
+resize, a turn and every htmx swap, and one set of mask rules. In landscape the chips take
+their own line (`flex: 1 1 100%` in the wrapping head), keep to it and scroll; the first chip's
+`margin-left: auto` keeps a short row on the right, as before. Tests:
+`tests/integration/test_wall_week_chips_landscape.py` (2).
 
 ## Conversation mode
 

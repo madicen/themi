@@ -977,6 +977,12 @@ html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wa
 html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wall-note .wall-note { background: var(--card); padding: 1rem 1.5rem; }
 /* the week ahead: a day a row, its events in a line */
 html[data-shape="landscape"] .wall-week .wall-card-head { flex-wrap: wrap; }
+/* F78d: the calendar chips are one line under the heading, scrolling sideways when they don't fit */
+html[data-shape="landscape"] .wall-week .wk-cals { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; justify-content: flex-start;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+html[data-shape="landscape"] .wall-week .wk-cals::-webkit-scrollbar { display: none; }
+html[data-shape="landscape"] .wall-week .wk-cal { flex: none; white-space: nowrap; }
+html[data-shape="landscape"] .wall-week .wk-cal:first-child { margin-left: auto; }
 html[data-shape="landscape"] .wk { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
 html[data-shape="landscape"] .wk-day { min-height: 3.5rem; flex-direction: row; align-items: center; gap: 0.75rem; padding: 0.4rem 0.9rem; overflow: hidden; }
 html[data-shape="landscape"] .wk-head { flex: none; width: 4.75rem; }
@@ -1105,11 +1111,12 @@ html[data-shape^="phone"] .wall-small { min-height: 0; }
 .wall-people { gap: 0.3rem; padding: 0.25rem; border-radius: 999px; background: var(--card);
   overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 0.25rem; scrollbar-width: none; }
 .wall-people::-webkit-scrollbar { display: none; }
-.wall-people.more-after { -webkit-mask-image: linear-gradient(to right, var(--fg) calc(100% - 2.5rem), transparent);
+/* F78a, F78d: a row that scrolls sideways (`data-fade`) fades at an edge with more past it */
+[data-fade].more-after { -webkit-mask-image: linear-gradient(to right, var(--fg) calc(100% - 2.5rem), transparent);
   mask-image: linear-gradient(to right, var(--fg) calc(100% - 2.5rem), transparent); }
-.wall-people.more-before { -webkit-mask-image: linear-gradient(to left, var(--fg) calc(100% - 2.5rem), transparent);
+[data-fade].more-before { -webkit-mask-image: linear-gradient(to left, var(--fg) calc(100% - 2.5rem), transparent);
   mask-image: linear-gradient(to left, var(--fg) calc(100% - 2.5rem), transparent); }
-.wall-people.more-before.more-after {
+[data-fade].more-before.more-after {
   -webkit-mask-image: linear-gradient(to right, transparent, var(--fg) 2.5rem, var(--fg) calc(100% - 2.5rem), transparent);
   mask-image: linear-gradient(to right, transparent, var(--fg) 2.5rem, var(--fg) calc(100% - 2.5rem), transparent); }
 .wall-who-pick { flex: 1 0 0; min-width: max-content; grid-template-columns: minmax(1rem, max-content); padding: 0 0.9rem; min-height: 2.75rem; display: grid; place-items: center; border-radius: 999px;

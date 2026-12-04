@@ -846,12 +846,14 @@
   }
   // F78a: the switcher scrolls sideways when the pills don't fit; the chosen one is brought
   // fully into view, and an edge with more past it fades (`more-before`, `more-after`).
-  function peopleEdges() {
-    var row = document.getElementById("wall-people");
-    if (!row) return;
+  // F78d: the landscape week's calendar chips too: any `data-fade` row.
+  function fadeEdges(row) {
     var left = row.scrollLeft, rest = row.scrollWidth - row.clientWidth - left;
     row.classList.toggle("more-before", left > 1);
     row.classList.toggle("more-after", rest > 1);
+  }
+  function allEdges() {
+    document.querySelectorAll("[data-fade]").forEach(fadeEdges);
   }
   function showPick(pick) {
     var row = document.getElementById("wall-people");
@@ -863,7 +865,7 @@
     else if (!pick.nextElementSibling) row.scrollLeft = row.scrollWidth;
     else if (p.left < r.left) row.scrollLeft -= r.left - p.left;
     else if (p.right > r.right) row.scrollLeft += p.right - r.right;
-    peopleEdges();
+    fadeEdges(row);
   }
   function openPerson(pick) {
     if (!pick) return;
@@ -929,11 +931,17 @@
   document.addEventListener("visibilitychange", hold);
 
   document.addEventListener("scroll", function (event) {
-    if (event.target && event.target.id === "wall-people") peopleEdges();
+    var row = event.target;
+    if (row && row.hasAttribute && row.hasAttribute("data-fade")) fadeEdges(row);
   }, true);
-  window.addEventListener("resize", function () { showPick(document.querySelector(".wall-who-pick.on")); });
-  window.addEventListener("wall-shape", function () { showPick(document.querySelector(".wall-who-pick.on")); });
-  showPick(document.querySelector(".wall-who-pick.on"));  // deferred: the page is parsed
+  function reshown() {
+    showPick(document.querySelector(".wall-who-pick.on"));
+    allEdges();
+  }
+  window.addEventListener("resize", reshown);
+  window.addEventListener("wall-shape", reshown);
+  document.addEventListener("htmx:afterSwap", allEdges);
+  reshown();  // deferred: the page is parsed
 
   document.addEventListener("DOMContentLoaded", function () {
     place(document);
