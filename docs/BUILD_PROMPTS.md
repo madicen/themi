@@ -441,7 +441,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F76b | Feedback: a new recipe to try goes with the unsorted ones at the top of the doc, never under Rejects | Feedback | [x] 2026-12-04 |
 | F76c | Feedback: Themi knows which tasks it just marked done, and says so | Feedback | [x] 2026-12-04 |
 | F76d | Idea: Themi asks itself whether an ingredient is worth weighing before it makes a task | Feedback | [x] 2026-12-04 |
-| F77a | Idea: Today is one shared track for the rest of the day | Feedback | [ ] |
+| F77a | Idea: Today is one shared track for the rest of the day | Feedback | [x] 2026-12-04 |
 | F77b | Idea: a fifth, sixth and seventh person get their own default colours | Feedback | [ ] |
 | F77c | Idea: with four or more people, Together is a strip and people sit in rows of up to four | Feedback | [ ] |
 | F77d | Idea: with two rows of people, the lists carousel is a one-line bar | Feedback | [ ] |
@@ -22684,7 +22684,7 @@ Notes:
   from the page, a skipped name weighed in chat, a new name checked once).
 
 ### F77a · Idea (2026-12-04): Today is one shared track for the rest of the day
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: WL3, F70g
 Read first: `lay_out_today`, `TodayLine`, `TimelineRow` and `Block` (`wall_view.py`);
 `window`, `Timeline` and `columns` (`themi/drawing/layout.py`); `_timeline.html` (`timeline`)
@@ -22742,6 +22742,25 @@ stream or outbox kind.
 Data/Setup: update the Pi, reload the wall.
 
 Notes:
+- `TodayLine.track` (`TrackLine`: start, end, ticks, now, blocks, lanes), built by `_track` in
+  `wall_view.py` when the line is live; a Day view's line (`live=False`) has none. Each
+  `TrackBlock` has its row's key, name, initial ("" for Family) and tone, and `label`
+  ("Erin: Gym, 7–8 pm"). The track starts at the top of the hour, or the day's start if
+  later; after the day's end it's the last hour, with no blocks.
+- Lanes: `columns` over the clipped spans; every block carries the track's lane count as
+  `data-lanes`, so a lone event is one line at the top and `place` in `wall.js` is unchanged.
+  `.tl-lanes-4` to `-6` added (a line, 2.2rem, each).
+- Template: the `track(t)` macro in `_timeline.html`; `_today.html` uses it when there is a
+  track, and its `data-start`/`data-end` are the track's window, so `tick()` moves the now
+  line. `.tl-shared` sets `--name-w` to 0. Nothing left: "Nothing else today" (`.tl-none`).
+  The phone hides `.tl` as before and shows its agenda.
+- Changed tests, as the home card no longer has a row per person: WL3's
+  `test_events_are_busy_unless_their_owner_shares_the_details` reads the track's blocks at
+  9 am (at 7:42 pm both events have ended and aren't on the track); F70g's two tests look
+  for the track's row and its `tl-lanes-2`, and the label now names the person.
+- New: `tests/integration/test_wall_today_track.py` (9, one in Chrome at 1080 x 1920 with six
+  people).
+- **Setup:** update the Pi, reload the wall.
 
 ### F77b · Idea (2026-12-04): a fifth, sixth and seventh person get their own default colours
 Status: [ ]

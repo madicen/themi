@@ -320,6 +320,19 @@ button.wall-col-head { cursor: pointer; }
 .tl-row { position: relative; height: 2.4rem; margin-top: 0.4rem; display: flex; }
 .tl-row.tl-lanes-2 { height: 4.6rem; }
 .tl-row.tl-lanes-3 { height: 6.8rem; }
+/* F77a: Today's shared track: no name column; up to six lanes; each block opens with whose
+   initial (Family's the house) in a white disc */
+.tl-shared { --name-w: 0rem; }
+.tl-row.tl-lanes-4 { height: 9rem; }
+.tl-row.tl-lanes-5 { height: 11.2rem; }
+.tl-row.tl-lanes-6 { height: 13.4rem; }
+.tl-shared .tl-block { flex-direction: row; align-items: center; justify-content: flex-start; gap: 0.4rem; padding: 0 0.4rem; }
+.tl-who { flex: none; width: 1.45rem; height: 1.45rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--card); color: var(--tone); font-size: 0.85rem; font-weight: 800; line-height: 1; }
+.tl-who svg { width: 0.95rem; height: 0.95rem; fill: var(--tone); }
+.tl-shared .tl-title { min-width: 0; white-space: nowrap; }
+.tl-none { height: 2.4rem; margin-top: 0.4rem; display: flex; align-items: center; padding: 0 0.9rem; border-radius: 0.75rem;
+  background: var(--soft); font-size: 1.2rem; color: var(--faint); }
 .tl-name { flex: none; width: var(--name-w); display: flex; align-items: center; font-size: 1.05rem; font-weight: 700; color: var(--tone); }
 .tl-track { position: relative; flex: 1; border-radius: 0.75rem; background: var(--soft); overflow: hidden; }
 .tl-past { position: absolute; top: 0; bottom: 0; left: 0; background: var(--past); }

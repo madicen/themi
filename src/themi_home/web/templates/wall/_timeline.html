@@ -24,6 +24,33 @@
 </div>
 {% endmacro %}
 
+{#- F77a (Michael, 4 Dec, from the mock-up): the rest of today on one track, everyone's events
+    in their colour with an initial (Family's the house), ones at once in lanes, a line per lane.
+    No name column: the track takes the card's width. -#}
+{% macro track(t) %}
+{% set k = t.track %}
+<div class="tl tl-shared">
+  <div class="tl-ticks">{% for tick in k.ticks %}<span class="tl-tick" data-x="{{ tick.x }}">{{ tick.label }}</span>{% endfor %}</div>
+  {% if k.blocks %}
+  <div class="tl-row{% if k.lanes > 1 %} tl-lanes-{{ [k.lanes, 6] | min }}{% endif %}" id="tl-track">
+    <div class="tl-track">
+      <span class="tl-past" data-w="{{ k.now }}"></span>
+      {% for tick in k.ticks %}<span class="tl-grid" data-x="{{ tick.x }}"></span>{% endfor %}
+      {% for b in k.blocks %}
+      <button type="button" class="tl-block tone-{{ b.tone }}" data-x="{{ b.x }}" data-w="{{ b.width }}" data-lane="{{ b.lane }}" data-lanes="{{ k.lanes }}" data-row="{{ b.row }}"
+        hx-get="/wall/view/event?{{ b.ref }}" hx-target="#wall-view" hx-swap="innerHTML" aria-label="{{ b.label }}">
+        <span class="tl-who" aria-hidden="true">{% if b.initial %}{{ b.initial }}{% else %}<svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z"/></svg>{% endif %}</span><span class="tl-title">{{ b.title }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <p class="tl-none">Nothing else today</p>
+  {% endif %}
+  <div class="tl-over" aria-hidden="true"><span class="tl-now" data-x="{{ k.now }}"><span>now</span></span></div>
+</div>
+{% endmacro %}
+
 {#- F64h (idea #272): the same day as a planner, down the portrait frame: hours down the left,
     a column per row (each person, then Family) with its colour at the head, events as blocks
     the height of their time, ones that overlap side by side in their column. The timeline's

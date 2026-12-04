@@ -215,6 +215,27 @@ class TimelineRow:
 
 
 @dataclass(frozen=True)
+class TrackBlock:
+    """F77a: an event on Today's shared track, with whose it is: its row's key, name, initial
+    ("" for Family, drawn as the house) and colour."""
+
+    title: str
+    when: str
+    x: float
+    width: float
+    lane: int
+    row: str
+    name: str
+    initial: str
+    tone: str
+    ref: str = ""
+
+    @property
+    def label(self) -> str:
+        return f"{self.name}: {self.title}, {self.when}"
+
+
+@dataclass(frozen=True)
 class Tick:
     label: str
     x: float
@@ -240,6 +261,20 @@ class AgendaItem:
 
 
 @dataclass(frozen=True)
+class TrackLine:
+    """F77a (Michael, 4 Dec, from the mock-up): the rest of today on one track, from the top of
+    the hour to the day's end. Every row's events that haven't ended, in their row's colour;
+    ones that overlap stacked in lanes, the track a line per lane."""
+
+    start: datetime
+    end: datetime
+    ticks: tuple[Tick, ...]
+    now: float
+    blocks: tuple[TrackBlock, ...]
+    lanes: int  # the most at once: the track is that many lines tall
+
+
+@dataclass(frozen=True)
 class TodayLine:
     """Today's timeline (WL3): the day card's rules laid sideways."""
 
@@ -251,6 +286,7 @@ class TodayLine:
     now: float  # % along the hours, held inside them
     tomorrow: tuple[Chip, ...]
     live: bool = True  # WL5a: today's, with a now line (a Day view's other days have none)
+    track: TrackLine | None = None  # F77a: the home screen's; None for a Day view's line
 
     @property
     def agenda(self) -> tuple[AgendaItem, ...]:
@@ -1477,6 +1513,7 @@ def lay_out_today(
                 )
             )
         placed.append(TimelineRow(key, name, tone, tuple(blocks)))
+    track = _track(now, start, end, rows, timed) if live else None
     return TodayLine(
         start=start,
         end=end,
@@ -1489,6 +1526,59 @@ def lay_out_today(
             for e in sorted(tomorrow, key=lambda e: (not e.all_day, e.start))[:TOMORROW_SHOWN]
         ),
         live=live,
+        track=track,
+    )
+
+
+def _track(
+    now: datetime,
+    start: datetime,
+    end: datetime,
+    rows: list[tuple[str, str, str]],
+    timed: list[WallEvent],
+) -> TrackLine:
+    """F77a: the rest of today on one track: from the top of the hour (or the day's start)
+    to the day's end; events that have ended are left off, and one under way starts at the
+    left edge. Events that overlap go in lanes (`columns`), the track a line per lane."""
+    from themi.drawing.layout import Span, Timeline, columns
+    from themi.standard.day_card import span_words
+
+    begins = min(max(start, now.replace(minute=0, second=0, microsecond=0)), end)
+    if begins >= end:
+        begins = end - timedelta(hours=1)
+    line = Timeline(begins, end, 0.0, 100.0)
+    who = {key: (name, tone) for key, name, tone in rows}
+    left = sorted(
+        (e for e in timed if e.row in who and e.end > now and e.start < end),
+        key=lambda e: (e.start, e.end, e.row),
+    )
+    spans = [Span(str(i), max(e.start, begins), e.end) for i, e in enumerate(left)]
+    lanes = columns(spans)
+    blocks = []
+    for span, e in zip(spans, left, strict=True):
+        name, tone = who[e.row]
+        x = line.y(span.start)
+        blocks.append(
+            TrackBlock(
+                title=e.title,
+                when=span_words(e.start, e.end),
+                x=round(x, 2),
+                width=round(max(line.y(e.end) - x, MIN_BLOCK), 2),
+                lane=lanes[span.key][0],
+                row=e.row,
+                name=name,
+                initial="" if e.row == "family" else name[:1].upper(),
+                tone=tone,
+                ref=e.ref,
+            )
+        )
+    return TrackLine(
+        start=begins,
+        end=end,
+        ticks=tuple(Tick(t.label, round(t.y, 2)) for t in line.ticks()),
+        now=round(line.y(now), 2),
+        blocks=tuple(blocks),
+        lanes=max((b.lane + 1 for b in blocks), default=1),
     )
 
 
