@@ -23,7 +23,7 @@ from tests.unit.test_cook_screen import lines
 from themi import clock
 from themi.core import keys
 from themi.localtime import to_utc_iso
-from themi_home.connectors.smarthq import UPPER
+from themi_home.connectors.smarthq import LOWER, UPPER
 from themi_home.connectors.smarthq import events as ov
 from themi_home.cooking_screen import FIRED_SHOWN
 from themi_home.wall_alerts import WallAlert, answer_alert
@@ -319,3 +319,53 @@ async def test_idea_316_a_timer_themi_set_isnt_shown_twice(
     await poll(scenario)
     assert len(kitchen_rows(scenario)) == 1  # the oven shows it
     assert on_the_wall(scenario) == []  # the cook timer's card stands (WA3)
+
+
+# ----- F73d (Michael, 2026-12-03): a bake's cook time on the wall ---------------------------
+
+
+async def test_f73d_a_bakes_cook_time_counts_down_on_the_wall(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    scenario, kitchen = walled, fake_smarthq
+    kitchen.start_by_hand(LOWER, ov.BAKE, 350)
+    kitchen.cook_time(LOWER, 45)
+    kitchen.writes.clear()
+    await poll(scenario)
+    (card,) = oven_cards(scenario)
+    assert (card.state, card.label, card.title, card.numerals, card.icon) == (
+        "running", "Cook time", "Lower oven · Bake 350°F", "45:00", "oven",
+    )  # fmt: skip
+    for _ in range(3):  # the minute-by-minute readings don't move it
+        await scenario.advance(minutes=15)
+        await poll(scenario)
+    (up,) = oven_cards(scenario)
+    assert (up.state, up.label, up.numerals) == ("up", "Lower oven · Bake 350°F", "Bake's done")
+    answer_alert(scenario.app.services, up.key, "got_it")
+    assert oven_cards(scenario) == []
+    assert kitchen.writes == []  # nothing sent to the oven
+
+
+async def test_f73d_an_oven_turned_off_early_shows_nothing(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    scenario, kitchen = walled, fake_smarthq
+    kitchen.start_by_hand(LOWER, ov.BAKE, 350)
+    kitchen.cook_time(LOWER, 45)
+    await poll(scenario)
+    await scenario.advance(minutes=10)
+    kitchen.receive(ov.code(LOWER, ov.COOK_MODE), ov.OFF_VALUE)  # off at the range
+    await poll(scenario)
+    assert oven_cards(scenario) == []
+
+
+async def test_f73d_a_kitchen_timer_and_a_cook_time_at_once(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    scenario, kitchen = walled, fake_smarthq
+    kitchen.start_by_hand(LOWER, ov.BAKE, 350)
+    kitchen.cook_time(LOWER, 45)
+    by_hand(kitchen, 10)
+    await poll(scenario)
+    (card,) = oven_cards(scenario)  # one running card: the soonest, the other its next line
+    assert card.title == "Oven timer" and card.next_line == "Then: Lower oven · Bake 350°F"

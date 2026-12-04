@@ -300,7 +300,8 @@ def kitchen_alerts(
                 state="up",
                 label=timer_title(row),
                 title="",
-                numerals="Kitchen time" if row["step"] else "Time's up",  # WA6: from chat
+                numerals=row.get("up_numerals")  # F73d: "Bake's done"
+                or ("Kitchen time" if row["step"] else "Time's up"),  # WA6: from chat
                 sub=up_words(minutes),
                 detail="",
                 ends_at=fired,
@@ -327,7 +328,8 @@ def kitchen_alerts(
                 key=key(row),
                 kind="kitchen",
                 state="running",
-                label="Back to the kitchen in" if row["step"] else "Timer",  # WA6: from chat
+                label=row.get("running_label")  # F73d: "Cook time"
+                or ("Back to the kitchen in" if row["step"] else "Timer"),  # WA6: from chat
                 title=timer_title(row),
                 numerals=countdown(left),
                 counts="down",

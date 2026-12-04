@@ -430,6 +430,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F73a | Feedback: on the phone, People's page starts under the switcher; the top bar stays one line | Feedback | [x] 2026-12-03 |
 | F73b | Idea: a timer set on the oven itself shows on the wall | Feedback | [x] 2026-12-03 |
 | F73c | Feedback: "When does Erin have to leave?" answers with her leave time, private or not | Feedback | [x] 2026-12-03 |
+| F73d | Idea: a bake's cook time left shows on the wall | Feedback | [x] 2026-12-03 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -21983,8 +21984,7 @@ Notes:
 - New: tests in `tests/scenarios/test_oven_timers.py` (4, with a `walled` fixture: the wall
   and the range) and `tests/unit/test_wall_alerts.py` (1).
 - Follow-up: the Wall Alerts Plan's open question ("oven events stay in chat") should say
-  the oven's own timer now comes to the wall. The oven's cook time (`cook_minutes_left`)
-  isn't shown; ask Michael if wanted.
+  the oven's own timer now comes to the wall. The oven's cook time: F73d.
 - **Setup:** the migration runs on update. Update the Pi. Mark #316 reviewed once live.
 
 ### F73c · Feedback (2026-12-03): "When does Erin have to leave?" answers with her leave time, private or not
@@ -22059,6 +22059,60 @@ Notes:
 - New: 6 tests in `tests/scenarios/test_travel.py` (`test_reply_682_*`).
 - **Setup:** update the Pi. Label reply 682 (`themi feedback --wrong-tool 682 drive_time`)
   when Michael asks.
+
+### F73d · Idea (2026-12-03): a bake's cook time left shows on the wall
+Status: [x] 2026-12-03
+Depends on: F73b
+Read first: F73b's prompt and Notes; `OvenReading.cook_minutes_left` (`COOK_TIME_REMAINING`,
+`connectors/smarthq/events.py`); `OvenControl._kitchen_timer` and `wall_timers`
+(`oven.py`); `kitchen_alerts` (`wall_alerts.py`); the fake range (`tests/fakes/smarthq.py`).
+
+What Michael asked (3 Dec, after F73b): "I like the idea of showing time left on a bake shown
+on the wall." F73b left the oven's cook time out (a timed bake, set on the range: the oven
+counts it down and ends the cook when it runs out).
+
+Build:
+- The oven's cook time is followed as F73b follows its kitchen timer, for each oven: a new
+  `kind` column on `oven_kitchen_timers` ('timer', 'cook'; migration
+  `0004_cook_times.sql`) and `what` ("Bake 350°F", from the reading when it starts). A cook
+  time back to 0 within a minute of its end ran out; earlier (the oven turned off, the time
+  cleared), it's gone with no card.
+- The wall's card: running, "Cook time" over the countdown, the title "Lower oven · Bake
+  350°F", the oven icon; run out, "Lower oven · Bake 350°F" and "Bake's done", counting up,
+  the kitchen trill, Got it (wall only). Behind Kitchen alerts, in the together colour.
+- Themi never sets a cook time, so none is left out as Themi's own (F73b's matching is for
+  the kitchen timer only).
+- The fake range keeps a cook time per oven (`cook_time(cavity, minutes)`), reports
+  `COOK_TIME_REMAINING` in whole minutes rounded up, and turns that oven off when it runs out.
+Energy: none. A wall card from readings the oven module already keeps; no new stream, no
+outbox kind.
+
+Tests: unit: a cook row's card words running and up. Scenario (`test_oven_timers.py`, the
+`walled` fixture): the lower oven started by hand on Bake 350°F with 45 minutes of cook time;
+the wall shows "Cook time" and "Lower oven · Bake 350°F" at 45:00; at the end, "Bake's done";
+Got it clears it, nothing is written to the oven. The oven turned off early: no card. The
+kitchen timer and a cook time at once: the soonest running one's card, the other on its
+"Then" line (WA3's one running card).
+
+Data/Setup: the migration runs on update. Update the Pi.
+
+Notes:
+- `oven_kitchen_timers` gets `kind` ('timer', 'cook') and `what` (migration
+  `0004_cook_times.sql`); `OvenControl._kitchen_timer(oven, minutes, kind, what)` follows both,
+  for every oven's reading (`cook_minutes_left`, 0 when off). F73b's "Themi set it" matching
+  is for `kind = 'timer'` only.
+- `wall_timers` words a cook row "Lower oven · Bake 350°F"; the row's `running_label` ("Cook
+  time") and `up_numerals` ("Bake's done", from the mode's words) are new optional keys
+  `kitchen_alerts` reads.
+- A cook time that stands still (if the range holds it during preheat) is more than a minute
+  off its row after a while, so it's re-opened ending from the new reading: it self-corrects,
+  with a new card key.
+- Tests: the prompt's "two cards" became one running card with the cook time on its "Then"
+  line, as WA3 shows two running timers.
+- Fake: `FakeSmartHQ.cook_time(cavity, minutes)`; `COOK_TIME_REMAINING` reported per oven, and
+  the oven turns off when it runs out.
+- New: 3 tests in `tests/scenarios/test_oven_timers.py`, 1 in `tests/unit/test_wall_alerts.py`.
+- **Setup:** the migration runs on update. Update the Pi.
 
 ## Conversation mode
 

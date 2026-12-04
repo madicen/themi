@@ -65,6 +65,7 @@ BUTTON = "oven"
 STALE = timedelta(minutes=10)  # a heat card older than this is refused, and refreshed
 LEFT_ON_AFTER = timedelta(minutes=30)  # after a cook session ended
 PROBE_NEAR_F = 5
+TIMER_KIND, COOK = "timer", "cook"  # F73b, F73d: oven_kitchen_timers.kind
 KITCHEN_TIMER_SLACK = timedelta(minutes=1)  # F73b: back to 0 this near its end: it ran out
 THEMIS_WITHIN = timedelta(minutes=2)  # F73b: an oven timer Themi set started this near it
 STARTED_WITHIN = timedelta(minutes=5)  # a heat-up begun this soon after Themi's write is its
@@ -285,6 +286,8 @@ class OvenControl:
             )
         if oven.cavity == ov.TIMER_OVEN and now.timer_minutes is not None:
             self._kitchen_timer(oven, now.timer_minutes)  # F73b: before anything's told
+        what = f"{ov.mode_words(now.mode)} {now.set_f}°F" if now.on else ""
+        self._kitchen_timer(oven, now.cook_minutes_left or 0, COOK, what)  # F73d: a timed bake
         if before is None:
             return  # the starting point: nothing to tell
         heatup = self.open_heatup(oven)
@@ -344,17 +347,20 @@ class OvenControl:
 
     # ----- F73b (idea #316): the oven's own timer, for the wall -------------------------
 
-    def _kitchen_timer(self, oven: Oven, minutes: int) -> None:
-        """Follow the kitchen timer as the oven shows it. A new one (or one given a new time
+    def _kitchen_timer(
+        self, oven: Oven, minutes: int, kind: str = TIMER_KIND, what: str = ""
+    ) -> None:
+        """Follow the kitchen timer (F73d: or, `kind` COOK, an oven's cook time, `what` it's
+        cooking) as the oven shows it. A new one (or one given a new time
         on the range, more than a minute off what's left) opens a row ending `minutes` from
         now; the readings are whole minutes rounded up, so the end is never early, and the
         minute-by-minute pushes don't move it. Back to 0 within a minute of its end, it ran
         out (fired); earlier, it was cleared."""
         at = clock.now()
         row = self.db.one(
-            "SELECT * FROM oven_kitchen_timers WHERE oven_id = ? AND ended_at IS NULL "
-            "ORDER BY id DESC LIMIT 1",
-            (oven.id,),
+            "SELECT * FROM oven_kitchen_timers WHERE oven_id = ? AND kind = ? "
+            "AND ended_at IS NULL ORDER BY id DESC LIMIT 1",
+            (oven.id, kind),
         )
         if row is not None:
             ends = datetime.fromisoformat(row["ends_at"])
@@ -368,10 +374,11 @@ class OvenControl:
             )
         if minutes > 0:
             self.db.execute(
-                "INSERT INTO oven_kitchen_timers (oven_id, minutes, started_at, ends_at) "
-                "VALUES (?, ?, ?, ?)",
-                (oven.id, minutes, to_utc_iso(at), to_utc_iso(at + timedelta(minutes=minutes))),
-            )
+                "INSERT INTO oven_kitchen_timers (oven_id, kind, what, minutes, started_at, "
+                "ends_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (oven.id, kind, what, minutes, to_utc_iso(at),
+                 to_utc_iso(at + timedelta(minutes=minutes))),
+            )  # fmt: skip
 
     def wall_timers(self, now: datetime, fired_shown: timedelta) -> list[dict[str, Any]]:
         """F73b: the oven's own timers the wall shows, in the shape `kitchen_alerts` reads:
@@ -380,19 +387,30 @@ class OvenControl:
         rows = self.db.query(
             "SELECT k.* FROM oven_kitchen_timers k WHERE (k.ended_at IS NULL OR "
             "(k.fired_at IS NOT NULL AND k.fired_at > ?)) AND NOT EXISTS (SELECT 1 FROM "
-            "oven_timers t WHERE t.oven_id = k.oven_id AND t.minutes > 0 AND "
+            "oven_timers t WHERE k.kind = 'timer' AND t.oven_id = k.oven_id AND t.minutes > 0 AND "
             "ABS(julianday(t.set_at) - julianday(k.started_at)) * 86400 <= ?) "
             "ORDER BY k.ends_at, k.id",
             (to_utc_iso(now - fired_shown), THEMIS_WITHIN.total_seconds()),
         )
-        return [
-            {
+        names = {o.id: o.name for o in self.watcher.ovens()}
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            row = {
                 "id": r["id"], "source": "oven", "member_id": None, "session_id": None,
                 "step": None, "recipe": "", "label": "Oven timer", "minutes": r["minutes"],
                 "ends_at": r["ends_at"], "fired_at": r["fired_at"],
-            }
-            for r in rows
-        ]  # fmt: skip
+            }  # fmt: skip
+            if r["kind"] == COOK:  # F73d: "Lower oven · Bake 350°F", "Bake's done"
+                name = names.get(r["oven_id"], "oven")
+                what = r["what"] or "Cooking"
+                mode = what.rsplit(" ", 1)[0] if what.endswith("°F") else what
+                row.update(
+                    label=f"{name[:1].upper()}{name[1:]} · {what}",
+                    running_label="Cook time",
+                    up_numerals=f"{mode}'s done",
+                )
+            out.append(row)
+        return out
 
     async def follow_timers(self) -> bool:
         """F45f (bug #215): a cook-screen timer cancelled or given more time reaches the

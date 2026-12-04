@@ -296,3 +296,17 @@ def test_idea_316_the_ovens_own_timer_counts_down_then_is_up() -> None:
     (up,) = kitchen_alerts([oven_row(fired_at=fired)], at(18, 6), LA, {})  # type: ignore[list-item]
     assert (up.key, up.state, up.label, up.icon) == ("oven-timer:3", "up", "Oven timer", "oven")
     assert up.sub == up_words(25) and up.sound == "kitchen" and up.up_for == "+1:00"
+
+
+def test_f73d_a_bakes_cook_time_counts_down_then_is_done() -> None:
+    bake = oven_row(
+        label="Lower oven · Bake 350°F", running_label="Cook time", up_numerals="Bake's done",
+        minutes=45,
+    )  # fmt: skip
+    (running,) = kitchen_alerts([bake], at(17, 20), LA, {})  # type: ignore[list-item]
+    assert (running.label, running.title, running.numerals) == (
+        "Cook time", "Lower oven · Bake 350°F", "45:00",
+    )  # fmt: skip
+    fired = at(18, 5).astimezone(ZoneInfo("UTC")).isoformat()
+    (up,) = kitchen_alerts([{**bake, "fired_at": fired}], at(18, 6), LA, {})  # type: ignore[list-item]
+    assert (up.label, up.numerals, up.icon) == ("Lower oven · Bake 350°F", "Bake's done", "oven")
