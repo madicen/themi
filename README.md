@@ -9,7 +9,7 @@ messages are suggestions, never demands.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/wall-dark.png">
-  <img alt="The wall page on a family frame: the time, today's timeline for each person, and each person's to-dos side by side" src="docs/images/wall.png">
+  <img alt="The wall on a landscape screen: the time, today's events on one track, Erin's, Together's and Sam's routines, chores and to-dos side by side, the week ahead and the grocery list down the right" src="docs/images/wall.png">
 </picture>
 
 <p align="center">
@@ -22,7 +22,8 @@ messages are suggestions, never demands.
 ## Just talk to it
 
 Plain words, a voice note or a photo. Themi turns them into tasks, reminders, events and
-grocery items, and speaks up when the house needs a hand.
+grocery items, and speaks up when the house needs a hand. Every message can act: "we're
+nearly out of coffee" puts coffee on the list, and the reply says what it did and where.
 
 <picture>
   <img alt="Three Telegram chats with Themi: the morning message with today's calendar and four buttons; the washer finished, the vacuum stuck in the kitchen, and when to leave for the dentist; and groceries, a reminder and a partner's day asked about in plain words" src="docs/images/chat.svg">
@@ -31,7 +32,13 @@ grocery items, and speaks up when the house needs a hand.
 - **One message in the morning.** Today's calendar, with everything else waiting behind a
   button. Tap "Just one thing" on a hard day.
 - **Timed to your energy.** Themi learns when each person tends to have room, and holds
-  the non-urgent until then. Urgent things always come through.
+  the non-urgent until then. It reads a full calendar, a long drive, a late night and a
+  gray week, and notices which kinds of message land at which times of day. It never shows
+  a score; the "My week" page says what it's learned in words. Urgent things always come
+  through.
+- **Think it through.** A problem rather than a request ("how do we stop losing the
+  pacifiers?") gets an offer to think it through: a question or two, a few options to pick
+  from, then the tasks and lists to make it happen, with a record to look back on.
 - **Gentle by design.** Every message is checked for pressure before it's sent, and there's
   a daily limit on what Themi brings up unasked.
 
@@ -55,9 +62,45 @@ and what's waiting. The week ahead, your tasks and the family's chores are a mes
 
 ## A wall for the whole family
 
-Put the **wall** page on a frame in the kitchen: the time, today's timeline for each person,
-everyone's to-dos, routines and chores side by side, the week ahead, parcels and the shared
-lists. Tick things off right there. It goes dim at bedtime and shows tomorrow's plan.
+Put the **wall** page on a frame in the kitchen: the time, today's events, everyone's
+routines, chores and to-dos side by side, the week ahead and the shared lists. It fits the
+screen it's on: an upright frame, a landscape screen, or a phone, where it becomes tabs for
+Today, Lists and People.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/wall-frame-dark.png">
+    <img width="35%" align="top" alt="The wall on an upright frame: the time, today's events on one track, three columns of routines, chores and to-dos, the week ahead, and the grocery list in a strip of lists" src="docs/images/wall-frame.png">
+  </picture>
+  &nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/wall-alert-dark.png">
+    <img width="35%" align="top" alt="An alert over the wall: almost time to go, the dentist at 3:00, a countdown of 3:59 to out the door at 2:25 with a 35-minute drive, and We're off and Quiet buttons" src="docs/images/wall-alert.png">
+  </picture>
+  &nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/wall-phone-dark.png">
+    <img width="22%" align="top" alt="The wall on a phone: the time, today's events as a list with a now line, the week ahead, and tabs for Today, Lists and People" src="docs/images/wall-phone.png">
+  </picture>
+</p>
+
+- **Use it, don't just read it.** Tick things off, hold a to-do to move it up, hand it to
+  someone else or delete it, edit its words and due date, and choose which lists show.
+  "Talk to Themi" and "Body double" are a tap away.
+- **Big when it matters.** A countdown to out the door that fills the screen as the time
+  gets close, kitchen timers from the cook screen, the oven or chat, and a doorstep alert
+  when a parcel's been delivered, each with its own short trill.
+- **Kind to the end of the day.** It goes dim at bedtime and shows tomorrow's plan, and
+  can keep yesterday's leftover routine as a "last chance" until the hour you choose.
+
+## Out the door on time
+
+The leave time counts everything between "start getting ready" and walking in: the drive
+with live traffic, a stop on the way ("we need to get gas on the way" finds a station along
+the route), parking and the walk in, and the minutes a person needs to settle. Themi asks
+once about a new place ("allowing about 6 minutes to park, going by the map") and remembers
+the answer. The heads-up comes in Telegram when it's time to get ready, and the wall counts
+down with you.
 
 ## The house looks after itself
 
@@ -74,6 +117,8 @@ room**, with a nudge a little later. If it sorts itself out first, nobody hears 
 Email works the same way. Themi reads each person's inbox, raises what's urgent, drafts
 replies for a yes, gathers the noise into one message, and notices when an expected bill
 doesn't arrive. Nothing is sent, moved or archived without the say-so you've given it.
+Parcels are followed from their shipping emails, with any carrier's tracking page, until
+they're on the doorstep.
 
 Every Themi has its own website too, for each person's settings, tasks, lists and recipes.
 It works on a phone.
@@ -100,11 +145,17 @@ chameleon on its stool for company.
 - **Set the mood** with built-in lofi or soft piano (or your own Spotify), picked to suit
   the dish.
 - **Scale it**: half, double, or "for 6".
+- **Two at once.** Start the mozzarella while the ricotta heats; each recipe keeps its
+  place and timers, and a tap switches between them.
+- **Notes for next time.** "Needs less salt" or "split this step", by tap or by voice.
+  When you're done, Themi shows each change to the recipe, before and after, and writes the
+  ones you keep into the cookbook.
 
 <img align="right" width="300" alt="A recipe card for pancakes: ingredients in cups with grams beside them, and five numbered steps with short titles" src="docs/images/recipe.png">
 
-The family cookbook lives in a Google Doc. Themi reads it, adds to it, and finds new
-recipes from a link, a web search or a photo of a page. Ask for a recipe in chat and it
+The family cookbook lives in Google Docs, as one or more recipe books (a book for the
+vegan cheeses can stay out of the everyday ones). Themi reads them, adds to them, and finds
+new recipes from a link, a web search or a photo of a page. Ask for a recipe in chat and it
 comes back as a card.
 
 Ingredients go onto the grocery list, which stays in step with OurGroceries and Google
