@@ -46,6 +46,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
   [Themi Energy Model Plan](https://claude.ai/artifact/JFWjYWepXKm83LAghT7u47): capacity and
   receptivity as two reads, states, the newer data streams as inputs, and calibration. Every
   plan and prompt that adds a data stream answers its energy checklist.
+- Spotify playback controls (MU prompts, at the end) have their own design doc, the
+  [Themi Spotify Playback Controls Plan](https://claude.ai/artifact/NFsesrCEXzDXS18S3dXUPg):
+  stop after this song, and moving the music to another speaker now or after the song.
 
 ## Progress
 
@@ -431,6 +434,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F73b | Idea: a timer set on the oven itself shows on the wall | Feedback | [x] 2026-12-03 |
 | F73c | Feedback: "When does Erin have to leave?" answers with her leave time, private or not | Feedback | [x] 2026-12-03 |
 | F73d | Idea: a bake's cook time left shows on the wall | Feedback | [x] 2026-12-03 |
+| F74a | Idea: the frame goes full screen from a button in its corner, not on the first touch | Feedback | [x] 2026-12-03 |
+| F75a | Feedback: recipe lines with a typo read right; "each" is a unit the weighing tools take | Feedback | [ ] |
+| F75b | Feedback: before making a weighing task, Themi checks it isn't a weight the guide already has | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -680,6 +686,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | WL10 | Wall: the screen's shape, sizes and the frame's setting | Wall | [x] 2026-12-03 |
 | WL11 | Wall: the landscape layout | Wall | [x] 2026-12-03 |
 | WL12 | Wall: the phone's tabs, upright and sideways | Wall | [x] 2026-12-03 |
+| MU1 | Spotify: stop after this song | Spotify playback | [ ] |
+| MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
+| MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 
 ## Fixed technical choices
 
@@ -22060,6 +22069,75 @@ Notes:
 - **Setup:** update the Pi. Label reply 682 (`themi feedback --wrong-tool 682 drive_time`)
   when Michael asks.
 
+### F74a · Idea (2026-12-03): the frame goes full screen from a button in its corner, not on the first touch
+Status: [x] 2026-12-03
+Depends on: F52a, WL12
+Read first: F52a's prompt and Notes; `wall.js`'s F52a block (`shownAs`, `fullScreen`, the
+`pointerdown` listener, the `Themi-Wall-Display` header); `DISPLAYS` in `wall.py`;
+`home.html`; `wall.css`'s phone rules (`html[data-shape^="phone"]`); `setup/wall.md`'s
+"Full screen after a touch"; the cook screen's [Full screen] button (`cook.js`
+`fullscreenButton`, `canFull`) and `tests/integration/test_kitchen_tablet_browser.py`'s
+`FAKE_FULLSCREEN`; `tests/integration/test_wall_fullscreen.py`.
+
+What Michael asked (3 Dec, with a mock-up on the real page): the wall shouldn't go full
+screen by itself on the first touch. It should have a button for it instead. Of the mock-up's
+three places (an icon in the top row, a labelled one, a faint button in the corner), the
+corner. Then, of the phone (where the corner landed on the People tab, and a tab-bar item was
+tried): "nix it on the phone interface for now. Have it not show up at all."
+
+Build:
+- The first touch no longer asks for full screen: `wall.js`'s `pointerdown` → `fullScreen`
+  listener goes. A touch only does what it was for.
+- A full screen button, `#wall-full`, in `home.html` outside the polled parts (so a refresh
+  never redraws it): a round, faint (about 55% opacity) icon button fixed in the bottom-right
+  corner, the four-corners "expand" icon, `aria-label="Full screen"`, no text. It sits above
+  the views and alerts (a view over the wall still gets it), and is gone at night.
+- Pressing it asks for full screen on the root element (`navigationUI: "hide"`), as F52a did.
+- It shows only where full screen is possible and not already on: hidden when
+  `document.fullscreenEnabled` is false or `requestFullscreen` is missing, when
+  `shownAs()` is `fullscreen` (the installed app) or `fullscreen-api`. It shows again when
+  full screen ends (Back, a swipe), on `fullscreenchange`.
+- Never on the phone: `html[data-shape^="phone"]` (upright and sideways) hides it, whatever
+  the browser offers. The phone gets no full screen from the page at all (the installed app's
+  manifest still opens full screen). The frames (portrait and landscape) show it.
+- Wall frames' `fullscreen-api` line reads "Full screen from its button"; `setup/wall.md`
+  says the wall goes full screen from the button in its corner (not "at its first touch").
+  The header's values don't change.
+
+Tests: browser (Chrome, the Fullscreen API faked as CK11 fakes it), the frame at 1280 x 800:
+the button shows in the bottom-right corner; a touch elsewhere on the wall asks for nothing;
+pressing it makes the root element full screen and hides it; leaving full screen shows it
+again. With no full screen in the browser it's hidden. At 390 x 844 and 844 x 390 (the phone)
+it isn't shown, and a touch asks for nothing. Integration: Wall frames says "Full screen from
+its button". Changed: F52a's `test_a_touch_asks_for_full_screen_on_the_root_element` (the
+touch is gone by design) becomes a check that the button asks on the root element.
+
+**Energy:** none: a display control on the frame, no new data stream or outbox kind.
+
+Data/Setup: update the Pi. On the frame, the wall stays in Chrome's bars until the corner
+button is pressed (an installed app is full screen already, with no button).
+
+Notes:
+- `#wall-full` sits in `home.html` after the tab bar, outside every polled part; `wall.css`
+  fixes it bottom right (z-index 12, over `#wall-view` and the alerts) and hides it when
+  `[hidden]`, at night (`body.night:not(.awake)`) and on `html[data-shape^="phone"]`.
+  `wall.js` keeps `shownAs` and `fullScreen` (now the button's click), drops the
+  `pointerdown` listener, and sets `hidden` on load and on `fullscreenchange`.
+- Changed tests: F52a's `test_a_touch_asks_for_full_screen_on_the_root_element` is now
+  `test_the_button_asks_for_full_screen_on_the_root_element` (the touch is gone by design;
+  it checks the click listener and that the `pointerdown` one is gone), and
+  `test_an_installed_frame_and_one_made_full_screen_by_a_touch` is now `..._by_its_button`,
+  with the new Wall frames line.
+- New: `tests/integration/test_wall_fullscreen_browser.py` (the frame at 1280 x 800, no full
+  screen in the browser, the phone at 390 x 844 and 844 x 390).
+- Found while testing: `tab.value("document.fullscreenElement")` comes back `None` even when
+  an element is full screen (an element isn't returned by value), so an `is None` check
+  never fails. The new tests compare with `=== null` in the page. CK11's
+  `test_full_screen_where_the_browser_offers_it` has that weak check after its exit (its
+  `=== document.documentElement` check before it is sound); a follow-up could tighten it.
+- **Setup:** update the Pi. The frame stays in Chrome's bars until the corner button is
+  pressed (the installed app is full screen with no button).
+
 ### F73d · Idea (2026-12-03): a bake's cook time left shows on the wall
 Status: [x] 2026-12-03
 Depends on: F73b
@@ -22113,6 +22191,152 @@ Notes:
   the oven turns off when it runs out.
 - New: 3 tests in `tests/scenarios/test_oven_timers.py`, 1 in `tests/unit/test_wall_alerts.py`.
 - **Setup:** the migration runs on update. Update the Pi.
+
+### F75a · Feedback (2026-12-03): recipe lines with a typo read right; "each" is a unit the weighing tools take
+Status: [ ]
+Depends on: GW4, F44b, F45d, F65a
+Read first: GW4's prompt and F44b, F45d and F65a's Notes; `quantities.py` (`NUMBER`,
+`SPOONS`, `AMOUNT`, `number`, `FRACTIONS`); `gram_weights.py`'s `read_amount`, `unit_of`,
+`UNIT_WORDS`, `SEEDED_ALIASES`, `weigh`, `_needed`, `_make_tasks`, `_settle_task` and
+`_said_unit`; `tests/scenarios/test_gram_tasks.py`.
+
+What the Pi shows (bug #318, Michael, 3 Dec, with a picture of the wall's to-do list):
+"the new tasks for weighing things exist because of typos. We should make the job that tries
+to figure this out smarter. We've already weighed plant milk, there's a missing space, and
+the 1/4 has the one spelled out". Three weighing tasks were made on 3 Dec (187, 188, 189), all
+from the cookbook's Royal Icing (recipe 7). The guide already has each of them:
+- `1 Cupconfectioners' sugar` (no space after "Cup") is read as one of something called
+  "Cupconfectioners' sugar": task 187, "Weigh one Cupconfectioners' sugar". The guide has
+  `1 Cup Powdered Sugar: 120g`, and confectioners' sugar is powdered sugar.
+- `1⁄4 tsp almond extract (or clear vanilla)` is written with U+2044, the fraction slash, not
+  `/`. `NUMBER` reads the `1` and stops, so the line is one of "⁄4 tsp almond extract":
+  task 189, "Weigh one ⁄4 tsp almond extract". The guide has `1 tsp Almond Extract: 4g`.
+- `2 tsp non-dairy milk substitute (like rice milk, or water)`: task 188. The guide has
+  `1 Cup Non Dairy Milk: 240g` and `1 Cup Plant-based Milk: 240g`. "substitute" is the only
+  extra word, but that's a matter of what it means, not of reading it: F75b.
+- Same fault, no task yet: Deming Rice Pudding's `⅓ C sugar` is a wanted weight called
+  "C sugar". `SPOONS` takes `c.` but not a bare `C`, though `UNIT_WORDS` has `c`.
+
+And the reply about it (691, 3 Dec 13:52, "A 4×8 inch piece of dried kombu seaweed typically
+weighs about 18 grams"): `weighed_gram_weight` was called three times and
+`correct_gram_weight` once, all with `unit: "each"`. All four were refused with "Give the
+amount as cups, tablespoons, teaspoons, ml, or 'each' for one of it", because
+`unit_of("each")` is None (only an empty unit means each). The model then marked task 161
+done, used `remember_fact`, and told Michael "Saved: 4 x 8 inch sheet of dried kombu is 18g",
+which wasn't true: the guide has no kombu line.
+
+Build:
+- The fraction slash: `quantities.py` reads `⁄` (U+2044) as `/` everywhere a number is read
+  (`NUMBER`, `number`), so `1⁄4` is ¼ and `1 1⁄2` is 1½. This is the shared reader, so the
+  cook screen's scaling and the shopping lines get it too.
+- A bare `c` or `C` followed by a space is a cup in `SPOONS` (`⅓ C sugar`, `2 c flour`), as
+  `c.` is. Nothing glued to it changes: `3 cloves` and `2 carrots` stay as they are.
+- A unit glued to the next word (`1 Cupconfectioners' sugar`, `2 tbspolive oil`): in
+  `gram_weights.read_amount`, when the amount has no unit and the name starts with a whole
+  unit word (cup(s), tablespoon(s), tbsp, teaspoon(s), tsp; never the one-letter `c`, `l`,
+  `g`), it's read as that unit and the rest is the name, but only when the guide knows the
+  rest (`WeightBook.has`, aliases counted). `2 cupcakes` stays as two cupcakes. `read_amount`
+  takes the book for this (an optional argument; the guide's own lines are read without it).
+- New `SEEDED_ALIASES`: "confectioners sugar", "confectioners' sugar", "icing sugar" and
+  "10x sugar" → "powdered sugar". (The guide names it "Powdered Sugar"; the alias resolves
+  through the guide's key.)
+- "each" is a unit: `unit_of("each")`, `unit_of("one")`, `unit_of("piece")` and
+  `unit_of("whole")` give "each". The weighing tools' descriptions already say so.
+- An open weighing task that no recipe needs any more (its key is gone from `_needed()`,
+  because the line now reads as something the guide has) is cancelled quietly in
+  `_make_tasks`, as a weight the guide now has is (`_settle_task(..., done=False)`). Its
+  `wanted` meta row goes too, so it never comes back. A wanted row with no task that no recipe
+  needs (like "C sugar") is dropped the same way. On the Pi this cancels 187 and 189 at the
+  next run.
+
+Tests: unit (`read_amount`): `1⁄4 tsp almond extract` → 0.25 tsp "almond extract";
+`1 1⁄2 cups flour` → 1.5 cup; `⅓ C sugar` → ⅓ cup "sugar"; `3 cloves garlic` unchanged;
+`1 Cupconfectioners' sugar` with a guide that has powdered sugar → 1 cup, and its grams are
+the guide's 120 g; `2 cupcakes` → 2 each "cupcakes"; without the book the glued line reads as
+before. `quantities.number("1⁄4")` → 0.25. `unit_of("each")` → "each". Tools:
+`weighed_gram_weight` with `unit: "each"` saves "1 4 x 8 inch sheet of dried kombu: 18g"
+(reply 691's arguments, word for word). Scenario (`test_gram_tasks.py`): the guide has
+powdered sugar and almond extract, the cookbook has Royal Icing's three lines and open tasks
+for "Cupconfectioners' sugar" and "⁄4 tsp almond extract". After a run both tasks are
+cancelled with no message, their wanted rows are gone, and no new task is made for them. The
+non-dairy milk line still makes one (F75b's job).
+
+**Energy:** none: how recipe lines are read and which weighing tasks exist. A cancelled task
+was low and had no due date. No new data stream or outbox kind.
+
+Data/Setup: update the Pi. At the next weights run, tasks 187 and 189 are cancelled quietly.
+Then Michael tells Themi again that a 4 x 8 inch sheet of dried kombu is 18 g (reply 691
+saved nothing). Label reply 691 when Michael asks
+(`themi feedback --wrong-tool 691 weighed_gram_weight`). Mark #318 reviewed once F75a and F75b
+are live.
+
+Notes:
+
+### F75b · Feedback (2026-12-03): before making a weighing task, Themi checks it isn't a weight the guide already has
+Status: [ ]
+Depends on: F75a
+Read first: F75a; GW3's `_read` (how a background model call is made: `router.client_for(...,
+AITask.RECIPES).structured(...)`, `CallKind.BACKGROUND`, `as_data`, `ReadLater` for a busy
+model); `_make_tasks`, `add_alias`, `same_task`, `gram_aliases`, `gram_weights_meta`; the GW3
+tests' scripted model (`tests/fakes/scripted_provider.py`).
+
+What the Pi shows (bug #318, see F75a): "We've already weighed plant milk". Task 188 is
+"Weigh 1 tablespoon of non-dairy milk substitute when you're next cooking". The guide has
+`1 Cup Non Dairy Milk: 240g` and `1 Cup Plant-based Milk: 240g`, and Themi can't know they're
+the same from the words alone. Michael asks for the job to be "smarter". Other wanted weights
+waiting their turn for a task are the same kind of thing: "dairy-free milk", "plain
+unsweetened non dairy milk", "non-dairy vanilla milk", "unsweetened cashew milk", "oat milk".
+Rules on the words can't settle these ("almond milk" is milk, "milk powder" isn't), so the
+model decides, once for each name.
+
+Build:
+- Before `_make_tasks` makes a weighing task for a wanted weight, it asks the model once
+  about that name. The call is background, through the router (`AITask.RECIPES`). Each data
+  block is delimited (`as_data`): the name as read; the recipe lines it came from, with their
+  recipes' names (at most 3); and the guide's ingredient names, one each, the way the guide
+  writes them. Several names can go in one call (up to 5 per run).
+- Its answer for each name (a schema): `same_as`, one of the guide's names given, or null;
+  `read_as`, the name as the line meant it when a typo spoiled it, or null; `why`, a few
+  words. The system text says `same_as` is only for the same ingredient by another name or
+  spelling, or one that weighs the same within about 10% ("non-dairy milk substitute" is
+  "Non Dairy Milk"). It isn't for a different form of the ingredient ("milk powder" isn't
+  "Milk", "almond butter" isn't "Almond Milk"). When unsure, null.
+- `same_as` that isn't exactly one of the names given is ignored. When it is one:
+  `add_alias(name, same_as)` with no member, the open task for it (if any, like 188) is
+  cancelled quietly, and the wanted row goes. Recipes with that line show grams from then on.
+- `read_as` (and no `same_as`): if the guide has `read_as`, it's an alias as above.
+  Otherwise the task is made with `read_as` as its name.
+- Neither: the task is made as today. The answer is kept on the meta row (a new `checked_at`
+  column, migration) so a name is asked about once, not every run. A wanted weight made
+  later under a new name is asked about then.
+- An open weighing task made before F75b and not yet asked about (188 on the Pi) is asked
+  about at the next run too, in the same call.
+- When the model is busy (`ReadLater`, as in GW3), nothing is made or cancelled this run and
+  it asks next time. When no model is set up (`needs_setup`), tasks are made as today.
+- Aliases made this way are marked as Themi's (`gram_aliases.member_id` NULL, and a new
+  `source` column: `model`). The weights guide's "uses the weight for" wording, where aliases
+  are shown, says "Themi took it for …". Telling a weight for that name later
+  (`weighed_gram_weight`) gives it its own line, as now.
+
+Tests: unit, with the scripted model: "non-dairy milk substitute" with a guide of Non Dairy
+Milk, Milk and Milk Powder → alias to Non Dairy Milk, task 188 cancelled, no message; the
+model naming "Plant Milk" (not in the guide) → ignored, the task is made; `read_as` "almond
+extract" with the guide having it → alias; `read_as` "confectioners' sugar" without a guide
+line → the task is named "confectioners' sugar"; a name asked about once isn't asked again
+(one call over two runs); a busy model → no task this run, one call next run; no model set
+up → the task as today. The data blocks hold the recipe lines and guide names, delimited.
+Scenario (`test_gram_tasks.py`): bug #318's Royal Icing with F75a: after a run there are no
+weighing tasks for its three lines, and Royal Icing shows grams for all of them.
+
+**Energy:** none: which weighing tasks exist, decided in the background with no message. No
+new data stream or outbox kind.
+
+Data/Setup: update the Pi. At the next weights run, task 188 is cancelled if the model takes
+it for Non Dairy Milk (or Plant-based Milk), and the other milk names waiting are checked
+before any becomes a task. Each check is one background model call for up to 5 names. Mark
+#318 reviewed once live.
+
+Notes:
 
 ## Conversation mode
 
@@ -32179,3 +32403,91 @@ Notes:
 - **Setup:** update the Pi; set `THEMI_CONVERSATION_MODE=on`; run
   `make evals EVAL_ARGS='-k conversation'` with a real key. Mark #30, #278, #291, #294, #295,
   #296, #299, #313, #314 and #315 reviewed once live.
+
+## Spotify playback
+
+Design source: the [Themi Spotify Playback Controls Plan](https://claude.ai/artifact/NFsesrCEXzDXS18S3dXUPg).
+Read it with the Claude Docs tools, like the other plans. Erin asked (2026-12-03) for "stop
+after this song is done" and "after this song, transfer to my speaker". Spotify's Web API has
+no stop-after-track setting and no song-ended event, so Themi watches the player near the
+song's end and acts when the song changes. The prefix is MU.
+Rules every MU prompt keeps:
+
+- Every wait uses `themi.clock` (`clock.sleep` in the watcher), so tests advance a frozen clock;
+  the far wait is a scheduler job, and the near wait a short-lived task that never holds up the
+  scheduler.
+- Each ask is staged once through `themi.autonomy.stage` (category `music`, interactive,
+  requested); the pause or move at the boundary carries it out and isn't staged again.
+- Any later message (speaker missing, Spotify stopped answering) goes through the outbox as a
+  reply to the ask. A stop or move that worked says nothing more.
+- No polling when no watch is active. The fake Spotify in `tests/fakes` gets a scripted player
+  (song, progress, length, device, playing) that moves with the frozen clock; no network.
+- Wording (the confirmations, the speaker-missing message) is checked with Michael before a
+  prompt is marked done.
+
+### MU1 · Spotify: stop after this song
+Status: [ ]
+Depends on: BD5b, F47a
+Read first: the plan's "What the family sees", "What Spotify allows" and "The track-end
+watcher"; `themi_home/music.py`; `themi_home/connectors/spotify.py`; `themi/scheduler.py`
+(`enqueue`, `handler`); `themi/clock.py` (`sleep`); `themi/runtime.py` (start-up).
+- `SpotifyClient.player(access)` (`GET /me/player`: track uri and name, `progress_ms`,
+  `duration_ms`, `is_playing`, device; None on 204) and `seek(access, position_ms)`.
+- Migration: `music_watches` (member, track uri, track name, songs left, action `stop`|`move`,
+  device name, expected end, status, created/updated). One active watch per member; a new ask
+  replaces it.
+- `stop_music_after(songs=1)` tool (1 to 5): reads the player; nothing playing → says so and
+  stores nothing; otherwise stages `music.stop_after`, whose executor stores the watch and
+  enqueues `music.watch` 30 s before the expected end, and answers with the song's name and
+  roughly when (minutes, or a clock time past 10 minutes).
+- The `music.watch` job starts a background watcher task and returns. The watcher reads the
+  player every 5 s, then every second under 5 s left; on each song change it counts down
+  `songs left`, and at zero pauses and seeks to 0. A seek recomputes the end; a skip follows the
+  new song; paused, it checks every 30 s and drops the watch quietly after 2 hours; a revoked
+  link or Spotify not answering 3 times drops it with one message.
+- `cancel_music_watch()` tool ("never mind, keep playing"). At start, active watches are re-armed
+  from the player's state.
+Tests: the plan's test list for stop (one song, two songs, seek, skip, long pause, restart,
+nothing playing, not linked, free account, a new ask replacing the old, cancel); no pause before
+the boundary; one scenario: Erin asks, the song ends, Spotify is paused and nothing is said.
+Energy: none. Playback controls asked for in the moment, not a data stream: no input to
+`services.energy`, no new outbox kind (the reply threads under the ask).
+
+Notes:
+
+### MU2 · Spotify: my speaker, and moving the music now
+Status: [ ]
+Depends on: MU1
+Read first: the plan's "Moving playback"; `music.py` (`pick_device`, `SpotifyPlayback`,
+`CHOSEN_KINDS`); the module page's Spotify part (`home_settings.py`).
+- `SpotifyClient.transfer(access, device_id, play=True)` (`PUT /me/player`).
+- Device matching: exact name ignoring case, then a name containing the words; two matches →
+  asks which, naming both; none → lists the devices Spotify sees. "My phone" / "my headphones"
+  is their one Smartphone device.
+- "My speaker": `SpotifyPlayback.my_speaker` (the device's name, not its id). `set_my_speaker`
+  tool; the first `mine` with none set asks which, offering the speakers listed. A field for it
+  on the Spotify part of their module page.
+- `move_music(device, when="now")` stages `music.move`, which reads the devices once more and
+  transfers; the song carries on where it was.
+Tests: exact and partial match, two matches, none, my speaker unset then set, back to my phone,
+the module page field saves and shows; a free account.
+Energy: none (as MU1).
+
+Notes:
+
+### MU3 · Spotify: moving the music after this song
+Status: [ ]
+Depends on: MU2
+Read first: the plan's "Moving playback" (after the song, speaker missing); MU1's and MU2's
+Notes.
+- `move_music(device, when="after_song")`: a watch with action `move` and the device's name,
+  through MU1's `music.stop_after` path. The confirmation names the song and the speaker.
+- At the boundary the watcher reads the devices again: listed → transfer, then seek to 0; not
+  listed → leaves the music where it is and sends one message ("Kitchen speaker wasn't on, so
+  it's still on your phone."), no retry.
+Tests: move after one song lands on the speaker from the next song's start; speaker missing at
+the boundary (one message, music still playing on the phone); a skip and a restart mid-watch as
+in MU1; one scenario for "after this song, move it to my speaker".
+Energy: none (as MU1).
+
+Notes:
