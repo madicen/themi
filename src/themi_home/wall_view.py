@@ -83,6 +83,10 @@ THEME_COLOR = {"light": "#e8ece6", "dark": "#111317"}
 MIN_BLOCK = 1.5  # % of the hours: the narrowest event drawn (a 5-minute one is still seen)
 WEEK_EVENTS = 3
 TOMORROW_SHOWN = 4
+STRIP_FROM = 4  # F77c: from this many people, Together is a strip and the people wrap
+ROW_MOST = 4  # F77c: the most columns in a row on the portrait frame
+STRIP_ITEMS = 3  # F77c: Together's open items on its strip
+COMPACT_FROM = 6  # F77c: from this many people, landscape's one row has compact heads
 
 
 @dataclass(frozen=True)
@@ -127,6 +131,35 @@ class WallColumn:
     sections: tuple[WallSection, ...]
     member_id: int | None = None
     focus: str = ""  # F60e: "Body double · 12 min left" while a session's going for them
+
+
+@dataclass(frozen=True)
+class TogetherStrip:
+    """F77c: Together as a strip across the frame: its column (head, tone, sections for the
+    drop targets), its first open items, and how many more."""
+
+    column: WallColumn
+    items: tuple[WallItem, ...]
+    more: int
+
+    @property
+    def kinds(self) -> tuple[str, ...]:
+        """The kinds a held task can be dropped as, for the strip's hidden drop lists."""
+        return tuple(dict.fromkeys(s.kind for s in self.column.sections if s.kind))
+
+
+def row_sizes(count: int) -> list[int]:
+    """F77c: `count` columns in rows of up to ROW_MOST, balanced, the first rows the fuller:
+    5 is 3 + 2, 6 is 3 + 3, 7 is 4 + 3."""
+    if count <= 0:
+        return []
+    rows = -(-count // ROW_MOST)
+    per = -(-count // rows)
+    sizes = []
+    while count > 0:
+        sizes.append(min(per, count))
+        count -= per
+    return sizes
 
 
 @dataclass(frozen=True)
@@ -406,6 +439,40 @@ class WallScreen:
     alerts: tuple[WallAlert, ...] = ()  # WA1: the big countdowns, at most two
     alert_volume: float = 1.0  # WA4: half at night
     short_day: str = ""  # F73a (bug #317): "Thu 19 Nov", the phone's slim top
+
+    @property
+    def people_count(self) -> int:
+        return sum(1 for c in self.columns if c.member_id is not None)
+
+    @property
+    def together_strip(self) -> TogetherStrip | None:
+        """F77c: with STRIP_FROM people or more, Together leaves the columns for a strip."""
+        if self.people_count < STRIP_FROM:
+            return None
+        together = next((c for c in self.columns if c.member_id is None), None)
+        if together is None:
+            return None
+        open_items = [i for s in together.sections for i in s.items if not i.done]
+        more = len(open_items) - STRIP_ITEMS + sum(s.more for s in together.sections)
+        return TogetherStrip(together, tuple(open_items[:STRIP_ITEMS]), max(0, more))
+
+    @property
+    def column_rows(self) -> tuple[tuple[WallColumn, ...], ...]:
+        """F77c: the columns as the portrait frame lays them: one row of everyone and Together
+        up to STRIP_FROM - 1 people; from then, the people alone in rows of up to ROW_MOST."""
+        if self.together_strip is None:
+            return (self.columns,)
+        people = [c for c in self.columns if c.member_id is not None]
+        rows, at = [], 0
+        for size in row_sizes(len(people)):
+            rows.append(tuple(people[at : at + size]))
+            at += size
+        return tuple(rows)
+
+    @property
+    def compact_heads(self) -> bool:
+        """F77c: landscape keeps one row; from COMPACT_FROM people its heads are compact."""
+        return self.people_count >= COMPACT_FROM
 
 
 class WallView:

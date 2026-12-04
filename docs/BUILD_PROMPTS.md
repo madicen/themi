@@ -443,7 +443,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F76d | Idea: Themi asks itself whether an ingredient is worth weighing before it makes a task | Feedback | [x] 2026-12-04 |
 | F77a | Idea: Today is one shared track for the rest of the day | Feedback | [x] 2026-12-04 |
 | F77b | Idea: a fifth, sixth and seventh person get their own default colours | Feedback | [x] 2026-12-04 |
-| F77c | Idea: with four or more people, Together is a strip and people sit in rows of up to four | Feedback | [ ] |
+| F77c | Idea: with four or more people, Together is a strip and people sit in rows of up to four | Feedback | [x] 2026-12-04 |
 | F77d | Idea: with two rows of people, the lists carousel is a one-line bar | Feedback | [ ] |
 | F78a | Idea: the phone's People switcher scrolls sideways | Feedback | [ ] |
 | F78b | Idea: on the phone, a day is a list, not the planner | Feedback | [ ] |
@@ -22796,7 +22796,7 @@ Notes:
 - **Setup:** update the Pi.
 
 ### F77c · Idea (2026-12-04): with four or more people, Together is a strip and the people sit in rows of up to four
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: F53, F70e, F70f, F77b
 Read first: `default_layout` and `WallColumns.layout` (`wall_columns.py`); `columns` and
 `WallScreen` (`wall_view.py`); `_columns.html`; `home.html`; the column rules in `wall.css`
@@ -22855,6 +22855,30 @@ Data/Setup: update the Pi. Nothing changes for a two-person household; to see it
 members on a dev instance.
 
 Notes:
+- `WallScreen` properties (`wall_view.py`): `together_strip` (a `TogetherStrip`: the Together
+  column, its first `STRIP_ITEMS` (3) open items, `more` counting the rest and the column's
+  own "+N more", and `kinds` for the drop lists) from `STRIP_FROM` (4) people; `column_rows`
+  (`row_sizes`: rows of up to `ROW_MOST`, balanced, first rows fuller); `compact_heads` from
+  `COMPACT_FROM` (6). Worked out from `columns`, so every part that renders `_columns.html`
+  (the poll, a tap, a move) gets them.
+- `_columns.html`: `.wall-col-rows` > `.wall-col-row` > `.wall-col`, then the strip
+  (`section.wall-col.wall-strip`, `id="col-together"`, `data-to="family"`), all inside
+  `#wall-columns`, so the strip sits right above the week ahead. The item markup is an
+  `entry` macro shared by the columns and the strip; a strip item has no `data-drag` (its
+  order is the Together page's). An item asking "Who did it?" gets `.asking` and takes the
+  strip's whole width. The strip's hidden `wall-spare` lists (one per kind Together has) are
+  what F70f's `overColumn` opens while a task is held over it; `wall.js` is unchanged.
+- CSS: `.wall-columns` is a column of the rows and the strip. Landscape: `.wall-col-rows` is
+  a row and `.wall-col-row` is `display: contents`, so the people stay one row;
+  `.compact-heads` stacks the head and hides the ↗ there. The phone hides `.wall-columns`,
+  strip included, as before.
+- Wall frames: `strip_from` passed to `frames.html`; the line shows with four or more people.
+- New: `tests/integration/test_wall_household_rows.py` (19: the splits, one row up to three,
+  the strip from four, two rows at five and six in the wall's order, the strip's items and
+  "+N", Who did it on the strip, Wall frames, and in Chrome two rows at 1080 x 1920 with every
+  head inside its column, landscape's compact heads at six and full at five, a held task
+  dropped on the strip). All 468 wall tests pass.
+- **Setup:** update the Pi. Nothing changes for a two-person household.
 
 ### F77d · Idea (2026-12-04): with two rows of people, the lists carousel is a one-line bar
 Status: [ ]
