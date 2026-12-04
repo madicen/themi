@@ -8,6 +8,14 @@
     fake_spotify.library_scope = False              # a link made before liked songs
     state, code = fake_spotify.approve(authorize_url)  # they say yes
     fake_spotify.revoke()                           # every token stops working
+    fake_spotify.play_songs(("Cardigan", 239), ("Willow", 214), at=120)  # MU1: a player
+    fake_spotify.seek_to(30); fake_spotify.skip(); fake_spotify.pause_here()
+    fake_spotify.resume(); fake_spotify.down = 3     # Spotify not answering 3 times
+
+The MU1 player moves with the frozen clock: a song that runs out goes on to the next one
+in `play_songs`, and after the last one nothing is playing. `GET /me/player` reads it;
+`PUT /me/player/pause`, `PUT /me/player/seek` and `POST /me/player/next` change it, and
+`pauses` and `seeks` keep when each happened (the clock) and on which song.
 
 PKCE is checked: the token request's verifier must hash to the authorize URL's challenge.
 Play without Premium answers 403 PREMIUM_REQUIRED; with no device, 404 NO_ACTIVE_DEVICE.
@@ -50,6 +58,14 @@ class FakeSpotify:
         self.paused = False
         self.shuffle = False  # Spotify's own shuffle state
         self.calls: list[str] = []
+        # MU1: the player
+        self.songs: list[dict] = []  # {"uri", "name", "duration_ms"}
+        self.song = 0  # the one playing, an index into songs
+        self.song_start: datetime | None = None  # when its progress was 0 (while playing)
+        self.held_ms = 0  # its progress while paused
+        self.pauses: list[tuple[datetime, str]] = []
+        self.seeks: list[tuple[datetime, str, int]] = []
+        self.down = 0  # GET /me/player answers 503 this many more times
         self.transport = httpx.MockTransport(self._handle)
 
     def client(self) -> SpotifyClient:
@@ -84,6 +100,84 @@ class FakeSpotify:
         entry = self._entry("track", name)
         self.liked.append(entry)
         return entry
+
+    # ----- MU1: the player ------------------------------------------------------------
+
+    def play_songs(self, *songs: tuple[str, float], at: float = 0) -> None:
+        """Play these songs (name, seconds long) in turn, `at` seconds into the first."""
+        self.songs = [
+            {"uri": f"spotify:track:{name.lower().replace(' ', '')}", "name": name,
+             "duration_ms": int(seconds * 1000)}
+            for name, seconds in songs
+        ]  # fmt: skip
+        self.song = 0
+        self.song_start = clock.now() - timedelta(seconds=at)
+        self.paused = False
+        if self.playing is None:
+            self.playing = {"uris": [s["uri"] for s in self.songs], "device_id": "dev-1"}
+
+    def _roll(self) -> dict | None:
+        """The song now, after any that ran out while playing; None after the last."""
+        while self.song < len(self.songs):
+            current = self.songs[self.song]
+            if self.paused or self.song_start is None:
+                return current
+            ends = self.song_start + timedelta(milliseconds=current["duration_ms"])
+            if clock.now() < ends:
+                return current
+            self.song += 1
+            self.song_start = ends
+        self.song_start = None
+        return None
+
+    def progress_ms(self) -> int:
+        if self.paused or self.song_start is None:
+            return self.held_ms
+        return int((clock.now() - self.song_start).total_seconds() * 1000)
+
+    def now_playing(self) -> str | None:
+        current = self._roll()
+        return current["name"] if current else None
+
+    def seek_to(self, seconds: float) -> None:
+        self._roll()
+        self.held_ms = int(seconds * 1000)
+        if not self.paused:
+            self.song_start = clock.now() - timedelta(seconds=seconds)
+
+    def skip(self) -> None:
+        self._roll()
+        self.song += 1
+        self.held_ms = 0
+        self.song_start = None if self.paused else clock.now()
+
+    def pause_here(self) -> None:
+        self._roll()
+        self.held_ms = self.progress_ms()
+        self.paused = True
+
+    def resume(self) -> None:
+        self._roll()
+        self.paused = False
+        self.song_start = clock.now() - timedelta(milliseconds=self.held_ms)
+
+    def _player(self) -> httpx.Response:
+        if self.down > 0:
+            self.down -= 1
+            return httpx.Response(503, json={"error": {"status": 503, "message": "down"}})
+        current = self._roll()
+        if current is None:
+            return httpx.Response(204)
+        device = next((d for d in self.devices if d["is_active"]), None) or (
+            self.devices[0] if self.devices else {"name": "Phone"}
+        )
+        return httpx.Response(200, json={
+            "is_playing": not self.paused,
+            "progress_ms": self.progress_ms(),
+            "item": {"uri": current["uri"], "name": current["name"],
+                     "duration_ms": current["duration_ms"]},
+            "device": {"name": device["name"]},
+        })  # fmt: skip
 
     def revoke(self) -> None:
         self.access.clear()
@@ -149,11 +243,32 @@ class FakeSpotify:
                 return httpx.Response(404, json={"error": {"reason": "NO_ACTIVE_DEVICE"}})
             self.shuffle = url.params.get("state") == "true"
             return httpx.Response(204)
+        if path == "/me/player" and request.method == "GET":
+            return self._player()
+        if path in ("/me/player/seek", "/me/player/next") and not self.premium:
+            return httpx.Response(403, json={"error": {"reason": "PREMIUM_REQUIRED"}})
+        if path == "/me/player/seek":
+            now = self.now_playing()
+            if now is None:
+                return httpx.Response(404, json={"error": {"reason": "NO_ACTIVE_DEVICE"}})
+            position = int(url.params.get("position_ms", 0))
+            self.seek_to(position / 1000)
+            self.seeks.append((clock.now(), now, position))
+            return httpx.Response(204)
+        if path == "/me/player/next":
+            if self.now_playing() is None:
+                return httpx.Response(404, json={"error": {"reason": "NO_ACTIVE_DEVICE"}})
+            self.skip()
+            return httpx.Response(204)
         if path == "/me/player/pause":
             if not self.premium:
                 return httpx.Response(403, json={"error": {"reason": "PREMIUM_REQUIRED"}})
             if self.playing is None:
                 return httpx.Response(404, json={"error": {"reason": "NO_ACTIVE_DEVICE"}})
+            if self.songs:
+                now = self.now_playing()
+                self.pause_here()
+                self.pauses.append((clock.now(), now or ""))
             self.paused = True
             return httpx.Response(204)
         return httpx.Response(404)

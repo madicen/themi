@@ -686,7 +686,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | WL10 | Wall: the screen's shape, sizes and the frame's setting | Wall | [x] 2026-12-03 |
 | WL11 | Wall: the landscape layout | Wall | [x] 2026-12-03 |
 | WL12 | Wall: the phone's tabs, upright and sideways | Wall | [x] 2026-12-03 |
-| MU1 | Spotify: stop after this song | Spotify playback | [ ] |
+| MU1 | Spotify: stop after this song | Spotify playback | [~] |
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 
@@ -32473,7 +32473,7 @@ Rules every MU prompt keeps:
   prompt is marked done.
 
 ### MU1 · Spotify: stop after this song
-Status: [ ]
+Status: [~]
 Depends on: BD5b, F47a
 Read first: the plan's "What the family sees", "What Spotify allows" and "The track-end
 watcher"; `themi_home/music.py`; `themi_home/connectors/spotify.py`; `themi/scheduler.py`
@@ -32501,9 +32501,53 @@ Energy: none. Playback controls asked for in the moment, not a data stream: no i
 `services.energy`, no new outbox kind (the reply threads under the ask).
 
 Notes:
-
+- Built and green (2026-12-03). **Waiting:** Michael's check of the wording (the MU rule):
+  "OK, I'll stop after Cardigan, about 2 minutes." (or "in under a minute", or "at about
+  10:09" past 10 minutes); "OK, I'll stop after 2 more songs, Cardigan first."; "Nothing's
+  playing on Spotify right now."; "Stopping after a song needs Spotify Premium."; "OK, I'll
+  leave it playing."; "There's no stop waiting, so the music plays on."; and the one later
+  message, "Spotify stopped answering, so I couldn't stop the music after Cardigan." (or
+  "Spotify isn't linked any more, ..."). Mark `[x]` once he's happy with them.
+- Deviation: for more than one song the answer gives no time ("at about 4:40" in the plan).
+  Only the playing song's length is known (the queue isn't read), so a time would be a guess.
+- `SpotifyClient.player` (a `Player`: track uri and name, progress, length, playing, device
+  name; None on 204, no device or no track) and `seek`. Migration: the Spotify module's first
+  track, `spotify_schema/0001_music_watches.sql` (`SpotifyModule.migrations`).
+- The watch: `_execute_stop_after` reads the player again, replaces any active watch
+  (`replaced`) and arms it. Far from the end (over `NEAR_MS`, 45 s) the scheduler holds it:
+  a `music.watch` job at `min(end - 30 s, now + 60 s)`. Deviation: the plan's job wakes only
+  30 s before the end. A read at least once a minute (`FAR_READ`) sees a seek forward, which
+  would otherwise look like a skip. It's about the plan's "3 calls while the job waits".
+  Near the end, a task (`_watch`) reads every 5 s, every second in the last 5, and goes back
+  to the scheduler if a seek leaves more than 45 s.
+- Skip or end: a song change counts as the song ending when it comes within 7 s
+  (`SKIP_MARGIN`) of the last worked-out end; earlier, it's a skip, and the watch follows the
+  new song (the plan's default, still an open question there). A seek forward and its song
+  ending between two reads also looks like a skip. With a read at least every minute that's
+  rare.
+- Paused, or nothing playing: read every 30 s, the end kept up to date, dropped quietly
+  (`dropped`) after 2 hours. Spotify not answering 3 reads in a row, or the link revoked:
+  `dropped`, with one message at `Priority.REPLY` (the outbox has no reply-threading, so it
+  isn't threaded under the ask). A pause that finds nothing playing (404) counts as done.
+- Restart: `music.rearm` runs every minute and reads only the table. An active watch with no
+  task reading it and no `music.watch` job queued or running (matched by payload) gets a job
+  now.
+- Tools: `stop_music_after(songs)` (`songs` is required, as every tool argument is here; 1
+  for this song) and `cancel_music_watch()`, in the music group with three new examples and
+  "keep playing" in its words. Not linked: declined; free: said, nothing stored; nothing
+  playing (or paused): said, nothing staged.
+- Fake Spotify: a player that moves with the frozen clock (`play_songs`, `seek_to`, `skip`,
+  `pause_here`, `resume`, `down`, and `pauses` and `seeks` recorded), plus
+  `GET /me/player`, `PUT /me/player/seek` and `POST /me/player/next`.
+- Tests: `tests/scenarios/test_music_stop_after.py` (15: one song, two songs, seek, skip,
+  long pause, paused then played, restart, Spotify down, nothing playing, paused, not linked,
+  free, replaced, never mind, a clock time). Time moves a second at a time, the scheduler
+  ticking every 15 s.
 ### MU2 · Spotify: my speaker, and moving the music now
-Status: [ ]
+Status: [ ] waiting (the plan: Erin's speaker and headphones are Bluetooth, so a Spotify
+transfer can't swap them; this waits for the locked-phone Shortcut test in the plan's
+"Swapping Bluetooth on Erin's iPhone", which decides between a Shortcut message and dropping
+the move)
 Depends on: MU1
 Read first: the plan's "Moving playback"; `music.py` (`pick_device`, `SpotifyPlayback`,
 `CHOSEN_KINDS`); the module page's Spotify part (`home_settings.py`).
@@ -32523,7 +32567,10 @@ Energy: none (as MU1).
 Notes:
 
 ### MU3 · Spotify: moving the music after this song
-Status: [ ]
+Status: [ ] waiting (the plan: Erin's speaker and headphones are Bluetooth, so a Spotify
+transfer can't swap them; this waits for the locked-phone Shortcut test in the plan's
+"Swapping Bluetooth on Erin's iPhone", which decides between a Shortcut message and dropping
+the move)
 Depends on: MU2
 Read first: the plan's "Moving playback" (after the song, speaker missing); MU1's and MU2's
 Notes.

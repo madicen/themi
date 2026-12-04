@@ -255,10 +255,10 @@ SPENDING = ToolGroup(
 
 MUSIC = ToolGroup(
     name="music",
-    description="their own music on Spotify: playing and pausing",
+    description="their own music on Spotify: playing, pausing, stopping after this song",
     words=(
         "spotify|playlist|\\bsong|\\balbum|\\bmusic\\b|play (?:some|my|the)\\b|pause (?:th"
-        "e|my) (?:music|spotify|song)|put on (?:some|my)"
+        "e|my) (?:music|spotify|song)|put on (?:some|my)|keep playing"
     ),
     examples=(
         "Play my focus playlist on Spotify",
@@ -273,10 +273,15 @@ MUSIC = ToolGroup(
         "Pause Spotify for a minute",
         "Play that new Taylor Swift album",
         "Music please, something upbeat",
+        "Stop after this song",  # MU1
+        "Stop the music after the next two songs",
+        "Never mind, keep playing",
     ),
     tools=(
         "play_music",
         "pause_music",
+        "stop_music_after",
+        "cancel_music_watch",
     ),
     order=130,
 )

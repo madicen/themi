@@ -139,6 +139,7 @@
     "music.pause",
     "music.play",
     "music.shuffle",
+    "music.stop_after",
     "parcels.remind",
     "routines.add_item",
     "safeway.fill",

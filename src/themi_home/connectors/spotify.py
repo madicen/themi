@@ -105,6 +105,22 @@ class Device:
     kind: str = ""  # Spotify's type: Computer, Smartphone, Speaker, TV...
 
 
+@dataclass(frozen=True)
+class Player:
+    """MU1: what their Spotify is playing now (`GET /me/player`)."""
+
+    track_uri: str
+    track_name: str
+    progress_ms: int
+    duration_ms: int
+    playing: bool
+    device_name: str = ""
+
+    @property
+    def left_ms(self) -> int:
+        return max(self.duration_ms - self.progress_ms, 0)
+
+
 def pkce_pair() -> tuple[str, str]:
     """A code verifier and its S256 challenge."""
     verifier = secrets.token_urlsafe(64)[:96]
@@ -235,6 +251,28 @@ class SpotifyClient:
     async def shuffle(self, access: Secret, on: bool, device_id: str | None = None) -> None:
         where = f"&device_id={device_id}" if device_id else ""
         await self._call("PUT", f"/me/player/shuffle?state={str(on).lower()}{where}", access)
+
+    async def player(self, access: Secret) -> Player | None:
+        """MU1: the song playing, how far in and how long, and whether it's playing; None
+        when nothing is (Spotify answers 204, or with no song, as for an ad or a podcast)."""
+        try:
+            body = await self._call("GET", "/me/player", access)
+        except NoDevice:
+            return None
+        item = body.get("item") or {}
+        if not body or not item.get("uri"):
+            return None
+        return Player(
+            str(item["uri"]),
+            str(item.get("name") or ""),
+            int(body.get("progress_ms") or 0),
+            int(item.get("duration_ms") or 0),
+            bool(body.get("is_playing")),
+            str((body.get("device") or {}).get("name") or ""),
+        )
+
+    async def seek(self, access: Secret, position_ms: int) -> None:
+        await self._call("PUT", f"/me/player/seek?position_ms={max(position_ms, 0)}", access)
 
     async def pause(self, access: Secret) -> None:
         await self._call("PUT", "/me/player/pause", access)
