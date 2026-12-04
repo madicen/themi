@@ -76,3 +76,22 @@
   </div>
 </div>
 {% endmacro %}
+
+{#- WL12: the phone's Today: the same events as a list, top to bottom, with the now line.
+    F78b: the phone's day (Calendar's Day mode, the Day view) too, its line not live past
+    today (no now line, nothing dimmed); `empty` says so when the day has nothing. -#}
+{% macro agenda(t, empty="") %}
+{% if t.agenda %}
+<ol class="wall-agenda">
+  {% for a in t.agenda %}
+  {% if loop.index0 == t.now_after and t.live %}<li class="agenda-now" aria-label="Now"><span>now</span></li>{% endif %}
+  <li class="agenda-item tone-{{ a.tone }}{% if a.past %} past{% endif %}">
+    <button type="button" hx-get="/wall/view/event?{{ a.ref }}" hx-target="#wall-view" hx-swap="innerHTML"><span class="agenda-when">{{ a.when }}</span><span class="agenda-bar" aria-hidden="true"></span><span class="agenda-title">{{ a.title }}</span><span class="agenda-who">{{ a.name }}</span></button>
+  </li>
+  {% endfor %}
+  {% if t.now_after == t.agenda | length and t.live %}<li class="agenda-now" aria-label="Now"><span>now</span></li>{% endif %}
+</ol>
+{% elif empty %}
+<p class="wall-empty agenda-empty">{{ empty }}</p>
+{% endif %}
+{% endmacro %}

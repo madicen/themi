@@ -78,30 +78,28 @@ async def test_six_people_scroll_and_the_chosen_one_shows(
         assert await fully_in(tab, on)
         assert await edges(tab) == [False, True]  # more to the right only
         last = drawn_pills[-1][0]
-        await tab.value(
-            "[...document.querySelectorAll('.wall-who-pick')].at(-1).click(); true"
-        )
+        await tab.value("[...document.querySelectorAll('.wall-who-pick')].at(-1).click(); true")
         assert await until(lambda: fully_in(tab, last))
         assert await until(lambda: edges_are(tab, [True, False]))
 
 
-async def test_the_chosen_last_person_shows_on_load(
-    leaving: Scenario, fake_gcal: FakeGcal
-) -> None:
+async def test_the_chosen_last_person_shows_on_load(leaving: Scenario, fake_gcal: FakeGcal) -> None:
     add(leaving, 4)
     page = await people_page(leaving, fake_gcal, who="together")
-    async with page_in_chrome(leaving, leaving.member("Erin"), "body", width=390, height=844) as tab:
+    async with page_in_chrome(
+        leaving, leaving.member("Erin"), "body", width=390, height=844
+    ) as tab:
         await drawn(tab, page)
         on = await tab.value("document.querySelector('.wall-who-pick.on').textContent.trim()")
         assert on == "Together"
         assert await fully_in(tab, "Together")
 
 
-async def test_two_people_share_the_row_as_before(
-    leaving: Scenario, fake_gcal: FakeGcal
-) -> None:
+async def test_two_people_share_the_row_as_before(leaving: Scenario, fake_gcal: FakeGcal) -> None:
     page = await people_page(leaving, fake_gcal)
-    async with page_in_chrome(leaving, leaving.member("Erin"), "body", width=390, height=844) as tab:
+    async with page_in_chrome(
+        leaving, leaving.member("Erin"), "body", width=390, height=844
+    ) as tab:
         await drawn(tab, page)
         row, drawn_pills = await rect(tab, ".wall-people"), await pills(tab)
         widths = [p[4] for p in drawn_pills]

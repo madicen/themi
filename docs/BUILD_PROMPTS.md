@@ -446,7 +446,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F77c | Idea: with four or more people, Together is a strip and people sit in rows of up to four | Feedback | [x] 2026-12-04 |
 | F77d | Idea: with two rows of people, the lists carousel is a one-line bar | Feedback | [x] 2026-12-04 |
 | F78a | Idea: the phone's People switcher scrolls sideways | Feedback | [x] 2026-12-04 |
-| F78b | Idea: on the phone, a day is a list, not the planner | Feedback | [ ] |
+| F78b | Idea: on the phone, a day is a list, not the planner | Feedback | [x] 2026-12-04 |
 | F78c | Idea: with four or more people, the frame's day planner puts long stretches in rails | Feedback | [ ] |
 | F78d | Idea: landscape's week ahead keeps its calendar chips to one line | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
@@ -22969,7 +22969,7 @@ first and last go to its very ends) on load, resize, a turn and every `openPerso
 `tests/integration/test_wall_phone_people_scroll.py` (4).
 
 ### F78b · Idea (2026-12-04): on the phone, a day is a list, not the planner
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: F59f, F64h, WL12
 Read first: `_view_calendar.html` and `_view_day.html` (both call `planner`); `_today.html`'s
 `.wall-agenda` and `TodayLine.agenda` / `now_after` (`wall_view.py`); the `.pl` and
@@ -23002,7 +23002,11 @@ F59f's and F64h's tests pass unchanged. Scenario: none.
 
 Data/Setup: update the Pi. Michael's phone changes too (it shows the list from two people).
 
-Notes:
+Notes: the agenda is the `agenda(t, empty="")` macro in `_timeline.html`; Today's card,
+`_view_day.html` and `_view_calendar.html`'s Day mode call it, the two days with
+`empty="Nothing on the calendar"` (shown only on the phone). The line's own `live` (the day is
+today) gives the now line and the dimming. CSS hides `.wall-day .pl` on both phone shapes.
+Tests: `tests/integration/test_wall_phone_day_list.py` (5).
 
 ### F78c · Idea (2026-12-04): with four or more people, the frame's day planner puts long stretches in rails
 Status: [ ]

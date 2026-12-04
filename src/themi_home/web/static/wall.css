@@ -987,7 +987,7 @@ html[data-shape="landscape"] #wall-view { position: absolute; width: 0; height: 
    the foot (upright) or a rail down the left (sideways, phone-wide); `data-tab` on <html> says
    which, from the address (`?tab=`) and wall.js. Plain phone sizes (1rem is 16 px, WL10),
    touch targets 44 px. The frames never show any of this. */
-.wall-tabs, .wall-people, .wall-agenda, .wk-list, .wall-date-short { display: none; }
+.wall-tabs, .wall-people, .wall-agenda, .agenda-empty, .wk-list, .wall-date-short { display: none; }
 html[data-shape^="phone"] body { overscroll-behavior: none; }
 html[data-shape^="phone"] .wall-screen {
   height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
@@ -1038,6 +1038,10 @@ html[data-shape^="phone"] .wall-screen::-webkit-scrollbar { display: none; }
 html[data-shape^="phone"] .wall-card-head { margin-bottom: 0.4rem; flex-wrap: wrap; gap: 0.4rem; }
 html[data-shape^="phone"] .wall-card-head h2 { font-size: 0.75rem; }
 html[data-shape^="phone"] .wall-today .tl { display: none; }
+/* F78b: the phone's day (Calendar's Day mode, the Day view) is the agenda list, not the planner */
+html[data-shape^="phone"] .wall-day .pl { display: none; }
+html[data-shape^="phone"] .wall-day .agenda-empty { display: block; }
+html[data-shape^="phone"] .wall-day .wall-chips { margin-bottom: 0.5rem; }
 html[data-shape^="phone"] .wall-chips .pill { font-size: 0.8rem; }
 html[data-shape^="phone"] .wall-agenda { display: flex; flex-direction: column; gap: 0.15rem; list-style: none; margin: 0; padding: 0; }
 .agenda-item button { width: 100%; min-height: 2.75rem; display: grid; grid-template-columns: 6.5rem 0.25rem minmax(0, 1fr) auto; gap: 0.6rem;

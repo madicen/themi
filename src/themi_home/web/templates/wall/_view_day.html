@@ -1,5 +1,5 @@
 {% from "wall/_sheet.html" import sheet, head with context %}
-{% from "wall/_timeline.html" import planner %}
+{% from "wall/_timeline.html" import agenda, planner %}
 {% call sheet(view.heading, tone=view.tone) %}
 <div class="sheet-nav">
   {% if view.before %}<button type="button" class="sheet-arrow" aria-label="The day before" hx-get="/wall/view/day/{{ view.before }}" hx-target="#wall-view" hx-swap="innerHTML">&lsaquo;</button>{% else %}<span class="sheet-arrow-gap"></span>{% endif %}
@@ -10,6 +10,7 @@
 <div class="wall-day">
   {% if view.line.all_day %}<div class="wall-chips"><span class="wall-label">All day</span>{% for c in view.line.all_day %}<span class="pill tone-{{ c.tone }}">{{ c.title }}</span>{% endfor %}</div>{% endif %}
   {{ planner(view.line) }}
+    {{ agenda(view.line, empty="Nothing on the calendar") }}{# F78b: the phone draws this instead #}
 </div>
 <div class="sheet-pair">
   <section class="sheet-box">
