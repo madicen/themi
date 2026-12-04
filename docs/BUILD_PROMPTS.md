@@ -437,10 +437,10 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F74a | Idea: the frame goes full screen from a button in its corner, not on the first touch | Feedback | [x] 2026-12-03 |
 | F75a | Feedback: recipe lines with a typo read right; "each" is a unit the weighing tools take | Feedback | [x] 2026-12-03 |
 | F75b | Feedback: before making a weighing task, Themi checks it isn't a weight the guide already has | Feedback | [x] 2026-12-03 |
-| F76a | Feedback: a recipe to try is found by its name and cooked, even when a word of it names a section | Feedback | [ ] |
-| F76b | Feedback: a new recipe to try goes with the unsorted ones at the top of the doc, never under Rejects | Feedback | [ ] |
-| F76c | Feedback: Themi knows which tasks it just marked done, and says so | Feedback | [ ] |
-| F76d | Idea: Themi asks itself whether an ingredient is worth weighing before it makes a task | Feedback | [ ] |
+| F76a | Feedback: a recipe to try is found by its name and cooked, even when a word of it names a section | Feedback | [x] 2026-12-04 |
+| F76b | Feedback: a new recipe to try goes with the unsorted ones at the top of the doc, never under Rejects | Feedback | [x] 2026-12-04 |
+| F76c | Feedback: Themi knows which tasks it just marked done, and says so | Feedback | [x] 2026-12-04 |
+| F76d | Idea: Themi asks itself whether an ingredient is worth weighing before it makes a task | Feedback | [x] 2026-12-04 |
 | F77a | Idea: Today is one shared track for the rest of the day | Feedback | [ ] |
 | F77b | Idea: a fifth, sixth and seventh person get their own default colours | Feedback | [ ] |
 | F77c | Idea: with four or more people, Together is a strip and people sit in rows of up to four | Feedback | [ ] |
@@ -22399,7 +22399,7 @@ Notes:
   closes it), a busy model, no model.
 
 ### F76a · Feedback (2026-12-04): a recipe to try is found by its name and cooked, even when a word of it names a section
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: F42c, F49h, F49i, F64d, RC8b
 Read first: F42c, F49h, F49i and F64d's Notes; `recipes.py`'s `Recipes.find`, `search`,
 `_section_named`, `clear_match` and `wanted_words`; `recipe_groceries.resolve`;
@@ -22460,8 +22460,22 @@ or lets it expire. Then "let's cook the vegan roast pork" again. Label replies 6
 when Michael asks (`themi feedback --wrong-tool 697 start_cooking`). Mark #321 reviewed once
 F76a and F76b are live.
 
+Notes:
+- `_section_named` (recipes.py): words that are all in one recipe's name name no section,
+  and `BOOK_FILLER` words ("vegan", "recipes") never name one. After a section narrows,
+  `BOOK_FILLER` words are dropped too, so "a vegan dessert" is the Desserts section. The
+  sections are tried in name order (they were a set).
+- `find` with a book needed nothing more: the same `search` does it.
+- `cookbook_save._surely`: `clear_match`, or one name kept twice (F49i), or the name said
+  exactly; anything looser is "could be: … Ask which one." Nothing is staged.
+- Descriptions of `start_cooking` and `find_recipe` changed (golden `tools.json`), and
+  `resolve`'s miss says "in the recipe books".
+- Tests: `test_recipe_search.py` (`test_bug_321_…`), `test_recipes_to_try.py` (a try doc
+  laid out as the Pi's: cooked by name with reply 697's arguments, found whole with the book,
+  a loose name not moved). The card's heading for 221 reads `(to try · Rejects)`.
+
 ### F76b · Feedback (2026-12-04): a new recipe to try goes with the unsorted ones at the top of the doc, never under Rejects
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: F49h, F76a
 Read first: F49h's Notes; `cookbook.insert_at`; `cookbook_save.offer_to_book` and its
 write (the `book.insert_at(book.parse(d), section)` call for a book of its own).
@@ -22498,8 +22512,20 @@ Data/Setup: update the Pi. Recipe 221 stays under Rejects until it's moved: Mich
 the "Vegan "Roast Pork"" entry above "Sorted Vegan Recipes" in the doc (the next sync reads
 its section as ""). Mark #321 reviewed once F76a and F76b are live.
 
+Notes:
+- `cookbook.insert_at(..., top=True)`: before the first section's heading; the saves for a
+  book other than the cookbook pass it (`_execute`). The cookbook and F49i's move don't.
+- `cookbook.left_out` (`LEFT_OUT`: reject(s), rejected, nope, didn't work, discarded):
+  `shelf_section` never picks one, and its name match skips `BOOK_FILLER` words (a "Vegan
+  Brownies" isn't "Sorted Vegan Recipes"). Recipes to try gets no section from the model at
+  all (as before), so it can't be filed under Rejects.
+- `offer_to_book`'s preview says ", under <section>" for a shelf book's section.
+- Tests: `test_cookbook_parser.py` (`test_bug_321_…`: the unit fixture reads a "T" block as
+  a section, so the unit doc has none), `test_recipes_to_try.py` (saved to try lands above
+  "Sorted Vegan Recipes", section "").
+
 ### F76c · Feedback (2026-12-04): Themi knows which tasks it just marked done, and says so
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: F61b, F65a, F65b
 Read first: F65a and F65b's Notes; `agent.py` where the reply is the tools' own words
 (`ctx.replies` against `ctx.outcomes`, bug #118); `tasks.py`'s `complete_task` (the "was
@@ -22563,8 +22589,28 @@ model. No new data stream or outbox kind.
 Data/Setup: update the Pi. Label reply 694 when Michael asks
 (`themi feedback --wrong-tool 694 complete_task`). Mark #319 reviewed once live.
 
+Notes:
+- `ToolContext.closed` (task id → title, the tool's line): `weighed` fills it (`turn=`).
+  `complete_task` on one of them returns `Done(line, asked=True)`, the same line, so the
+  turn's lines dedupe and P2b ends it with the weights' own words (no model round).
+- `agent._closed_unsaid`: a closed task the model's reply doesn't name with a done word
+  (`SAYS_CLOSED`: done, ticked, marked, …) gets "Marked done: <title>." under the reply.
+  Naming the item without "done" ("Saved the licorice tea bag.") isn't enough.
+- `TaskBoard.done_lately(member, within, limit)`: one-offs by `completed_at`, repeating ones
+  by `task_runs` (missed rounds left out). Open items end with "Done lately (not open,
+  nothing to do): Task 194: …, done Fri 09:32; …". Deviation: no "by Themi, from a weight":
+  nothing records who closed a one-off.
+- `RELATED` takes "tasks", "related", "those"/"these". `just_done` is the last message's
+  done lines plus their tasks done in the last 30 minutes (`JUST_NOW`, at most 3).
+  `_check_meant` refuses only when the request names nothing of the task itself.
+  `_not_named` says them all: '"A" and "B" are done already.'
+- `NOW_WITH_GRAMS` takes "shows" for one recipe (`test_gram_tasks.py`'s Teff Pancakes line
+  changed with it).
+- Tests: `test_closed_unsaid.py` (unit), `test_gram_tasks.py` (`test_bug_319_…`: reply
+  693's four calls, then 694's question, then the open items).
+
 ### F76d · Idea (2026-12-04): Themi asks itself whether an ingredient is worth weighing before it makes a task
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: F75b
 Read first: F75b's prompt and Notes (`_check_same`, `SAME_SYSTEM`, `SAME_SCHEMA`,
 `checked_at`, `_checks_left`); `_make_tasks`, `_needed`, `_settle_task`, `OPEN_TASKS`; the
@@ -22619,6 +22665,23 @@ Data/Setup: update the Pi. At the next weights run, tasks 196 to 198 are checked
 cancelled quietly if the model says so. Michael looks at the Guides page's "Not weighed"
 list once and taps "Weigh it after all" for any he'd rather weigh. Mark #320 reviewed once
 live.
+
+Notes:
+- F75b's call and schema gained `weigh` (`WEIGH_ANSWERS`); an answer without it is "yes".
+- Migration `gram_weights_schema/0005_worth_weighing.sql`: `gram_weights_meta.skip`
+  (`counted` or `tiny`) and `weigh_at`. A row checked before F76d is asked again while its
+  task is open and `weigh_at` is unset.
+- `_not_worth`: `water` (not for a count) saves `1 Cup <Name>: 240g` with source
+  `estimate` through `save` (the usual tier, as web weights are), which cancels the task;
+  the Guides page says "about, as water". `counted`/`tiny`: the task is cancelled quietly and
+  `skip` set. Skipped names are never candidates or tasks.
+- `record` clears `skip` for any source but `wanted`, so a weight told later is weighed.
+- Guides page: `GuideNotes.left_out` (name, why, action, key), rendered with a "Weigh it
+  after all" button posting to `/guides/weights/weigh` (`themi_home/web/gram_pages.py`,
+  golden `routes.json`). It clears `skip`; `_state` counts skips, so the next run makes the
+  task.
+- Tests: `test_gram_tasks.py` (`test_idea_320_…`: the Pi's three tasks, weighing after all
+  from the page, a skipped name weighed in chat, a new name checked once).
 
 ### F77a · Idea (2026-12-04): Today is one shared track for the rest of the day
 Status: [ ]
