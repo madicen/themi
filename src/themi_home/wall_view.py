@@ -54,6 +54,7 @@ from themi_home.wall_lists import CardRow, WallLists
 
 if TYPE_CHECKING:
     from themi.core.services import Services
+    from themi.drawing.layout import Timeline
     from themi.standard.routines import Routine, Routines
     from themi.standard.tasks import Task
 
@@ -87,6 +88,8 @@ STRIP_FROM = 4  # F77c: from this many people, Together is a strip and the peopl
 ROW_MOST = 4  # F77c: the most columns in a row on the portrait frame
 STRIP_ITEMS = 3  # F77c: Together's open items on its strip
 COMPACT_FROM = 6  # F77c: from this many people, landscape's one row has compact heads
+RAILS_FROM = 4  # F78c: from this many people, the planner's long stretches go in rails
+RAIL_HOURS = 4  # F78c: an event this long or longer is a long stretch
 
 
 @dataclass(frozen=True)
@@ -285,6 +288,41 @@ class TrackBlock:
 
 
 @dataclass(frozen=True)
+class PlanBlock:
+    """F78c: an event in the big household's planner: in a person's rail (a long stretch) or
+    in the one shared column, with whose it is and its place side by side (`col` of `cols`,
+    only where events overlap)."""
+
+    title: str
+    when: str
+    x: float  # top, % down the day
+    width: float  # height, % of the day
+    col: int
+    cols: int
+    row: str
+    name: str
+    initial: str  # "" for Family, drawn as the house
+    tone: str
+    past: bool = False
+    ref: str = ""
+
+    @property
+    def label(self) -> str:
+        return f"{self.name}: {self.title}, {self.when}"
+
+
+@dataclass(frozen=True)
+class PlanRail:
+    """F78c: one person's rail: their long stretches (work, school, a shift)."""
+
+    key: str
+    name: str
+    initial: str
+    tone: str
+    blocks: tuple[PlanBlock, ...]
+
+
+@dataclass(frozen=True)
 class Tick:
     label: str
     x: float
@@ -336,6 +374,10 @@ class TodayLine:
     tomorrow: tuple[Chip, ...]
     live: bool = True  # WL5a: today's, with a now line (a Day view's other days have none)
     track: TrackLine | None = None  # F77a: the home screen's; None for a Day view's line
+    # F78c: with RAILS_FROM people or more, the planner's long stretches in rails and the rest
+    # in one shared column; None below that (a column per person, as `rows`)
+    rails: tuple[PlanRail, ...] | None = None
+    shared: tuple[PlanBlock, ...] | None = None
 
     @property
     def agenda(self) -> tuple[AgendaItem, ...]:
@@ -1602,6 +1644,7 @@ def lay_out_today(
             )
         placed.append(TimelineRow(key, name, tone, tuple(blocks)))
     track = _track(now, start, end, rows, timed) if live else None
+    rails, shared = _rails(now, line, rows, timed, live=live)
     return TodayLine(
         start=start,
         end=end,
@@ -1615,7 +1658,66 @@ def lay_out_today(
         ),
         live=live,
         track=track,
+        rails=rails,
+        shared=shared,
     )
+
+
+def _rails(
+    now: datetime,
+    line: Timeline,
+    rows: list[tuple[str, str, str]],
+    timed: list[WallEvent],
+    *,
+    live: bool,
+) -> tuple[tuple[PlanRail, ...] | None, tuple[PlanBlock, ...] | None]:
+    """F78c: from RAILS_FROM people, events of RAIL_HOURS or longer go in their person's rail
+    (in the wall's order, Family's last) and everything else shares one column, side by side
+    only where events overlap (`columns`: ones that touch don't)."""
+    from themi.drawing.layout import Span, columns
+    from themi.standard.day_card import span_words
+
+    if sum(1 for key, _, _ in rows if key != "family") < RAILS_FROM:
+        return None, None
+    who = {key: (name, tone) for key, name, tone in rows}
+    mine = sorted((e for e in timed if e.row in who), key=lambda e: (e.start, e.end, e.row))
+
+    def long(e: WallEvent) -> bool:
+        return e.end - e.start >= timedelta(hours=RAIL_HOURS)
+
+    def placed(events: list[WallEvent]) -> list[PlanBlock]:
+        spans = [Span(str(i), e.start, e.end) for i, e in enumerate(events)]
+        lanes = columns(spans)
+        blocks = []
+        for span, e in zip(spans, events, strict=True):
+            name, tone = who[e.row]
+            x = line.y(e.start)
+            col, cols = lanes[span.key]
+            blocks.append(
+                PlanBlock(
+                    title=e.title,
+                    when=span_words(e.start, e.end),
+                    x=round(x, 2),
+                    width=round(max(line.y(e.end) - x, MIN_BLOCK), 2),
+                    col=col,
+                    cols=cols,
+                    row=e.row,
+                    name=name,
+                    initial="" if e.row == "family" else name[:1].upper(),
+                    tone=tone,
+                    past=live and e.end <= now,
+                    ref=e.ref,
+                )
+            )
+        return blocks
+
+    rails = []
+    for key, name, tone in rows:
+        stretches = [e for e in mine if e.row == key and long(e)]
+        if stretches:
+            initial = "" if key == "family" else name[:1].upper()
+            rails.append(PlanRail(key, name, initial, tone, tuple(placed(stretches))))
+    return tuple(rails), tuple(placed([e for e in mine if not long(e)]))
 
 
 def _track(

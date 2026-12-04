@@ -447,7 +447,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F77d | Idea: with two rows of people, the lists carousel is a one-line bar | Feedback | [x] 2026-12-04 |
 | F78a | Idea: the phone's People switcher scrolls sideways | Feedback | [x] 2026-12-04 |
 | F78b | Idea: on the phone, a day is a list, not the planner | Feedback | [x] 2026-12-04 |
-| F78c | Idea: with four or more people, the frame's day planner puts long stretches in rails | Feedback | [ ] |
+| F78c | Idea: with four or more people, the frame's day planner puts long stretches in rails | Feedback | [x] 2026-12-04 |
 | F78d | Idea: landscape's week ahead keeps its calendar chips to one line | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
@@ -23009,7 +23009,7 @@ today) gives the now line and the dimming. CSS hides `.wall-day .pl` on both pho
 Tests: `tests/integration/test_wall_phone_day_list.py` (5).
 
 ### F78c · Idea (2026-12-04): with four or more people, the frame's day planner puts long stretches in rails
-Status: [ ]
+Status: [x] 2026-12-04
 Depends on: F64h, F77b, F78b
 Read first: `planner` in `_timeline.html`; the `.pl-*` rules in `wall.css`; `place` in
 `wall.js` (`data-y`, `data-h`, `data-col`, `data-cols`); `lay_out_today` and `columns`
@@ -23050,7 +23050,14 @@ people: no shared block narrower than half the column. Scenario: none.
 
 Data/Setup: update the Pi. Nothing changes for a two-person household.
 
-Notes:
+Notes: `RAILS_FROM = 4`, `RAIL_HOURS = 4` (four hours exactly is a rail); `_rails` in
+`wall_view.py` gives `TodayLine.rails` (`PlanRail`s, in the wall's order, Family's last if it
+has one, its disc the house) and `shared` (`PlanBlock`s with `col`/`cols` from `columns`), both
+None below four people. The planner macro hands over to `railed(t)` when `shared` isn't None:
+the key, the two headings (the rails' wraps to "All day / long" with one or two rails, which
+take at least 5rem), a rail of 2.25rem per person and the shared column. The past shade is
+drawn in each column and the now line crosses both. Tests:
+`tests/integration/test_wall_planner_rails.py` (7).
 
 ### F78d · Idea (2026-12-04): landscape's week ahead keeps its calendar chips to one line
 Status: [ ]

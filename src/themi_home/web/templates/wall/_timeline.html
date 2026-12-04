@@ -55,7 +55,9 @@
     a column per row (each person, then Family) with its colour at the head, events as blocks
     the height of their time, ones that overlap side by side in their column. The timeline's
     `x` and `width` are its top and height here; its lanes are side by side. -#}
+{% macro who(initial) %}<span class="pl-disc" aria-hidden="true">{% if initial %}{{ initial }}{% else %}<svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z"/></svg>{% endif %}</span>{% endmacro %}
 {% macro planner(t) %}
+{% if t.shared is not none %}{{ railed(t) }}{% else %}
 <div class="pl" data-start="{{ t.start.isoformat() }}" data-end="{{ t.end.isoformat() }}">
   <div class="pl-head" aria-hidden="true"><span class="pl-corner"></span>{% for r in t.rows %}<span class="pl-name tone-{{ r.tone }}">{{ r.name }}</span>{% endfor %}</div>
   <div class="pl-body">
@@ -72,6 +74,47 @@
       {% endfor %}
     </div>
     {% endfor %}
+    {% if t.live %}<span class="pl-now" data-y="{{ t.now }}" aria-hidden="true"><span>now</span></span>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endmacro %}
+
+{#- F78c: with four or more people, a column each is too thin. A long stretch (four hours or
+    more: work, school, a shift) goes in its person's rail, a slim column with their initial
+    at the top and the title written down it; everything else shares one column, coloured by
+    person with their initial, side by side only where events overlap. A key says whose
+    initial is whose. -#}
+{% macro railed(t) %}
+{% set n = t.rails | length %}
+<div class="pl pl-railed" data-start="{{ t.start.isoformat() }}" data-end="{{ t.end.isoformat() }}">
+  <p class="pl-key">{% for r in t.rows %}<span class="pl-key-one tone-{{ r.tone }}">{{ who("" if r.key == "family" else r.name[:1] | upper) }}{{ r.name }}</span>{% endfor %}</p>
+  <div class="pl-head" aria-hidden="true"><span class="pl-corner"></span>{% if n %}<span class="pl-part pl-rails pl-rails-{{ n }}">All day long</span>{% endif %}<span class="pl-part pl-part-rest">Everything else</span></div>
+  <div class="pl-body">
+    <div class="pl-hours" aria-hidden="true">{% for k in t.ticks %}<span class="pl-hour" data-y="{{ k.x }}">{{ k.label }}</span>{% endfor %}</div>
+    {% if n %}
+    <div class="pl-rails pl-rails-{{ n }}">
+      {% for r in t.rails %}
+      <div class="pl-col pl-rail tone-{{ r.tone }}" id="pl-rail-{{ r.key }}" role="group" aria-label="{{ r.name }}, all day long">
+        {% if t.live %}<span class="pl-past" data-h="{{ t.now }}"></span>{% endif %}
+        {% for b in r.blocks %}
+        <button type="button" class="pl-block pl-long{% if b.past %} past{% endif %}" data-y="{{ b.x }}" data-h="{{ b.width }}" data-col="{{ b.col }}" data-cols="{{ b.cols }}" aria-label="{{ b.label }}"
+          hx-get="/wall/view/event?{{ b.ref }}" hx-target="#wall-view" hx-swap="innerHTML">{{ who(b.initial) }}<span class="pl-down">{{ b.title }}</span></button>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="pl-col pl-shared" id="pl-shared" role="group" aria-label="Everything else">
+      {% if t.live %}<span class="pl-past" data-h="{{ t.now }}"></span>{% endif %}
+      {% for k in t.ticks %}<span class="pl-grid" data-y="{{ k.x }}"></span>{% endfor %}
+      {% for b in t.shared %}
+      <button type="button" class="pl-block tone-{{ b.tone }}{% if b.past %} past{% endif %}" data-y="{{ b.x }}" data-h="{{ b.width }}" data-col="{{ b.col }}" data-cols="{{ b.cols }}" aria-label="{{ b.label }}"
+        hx-get="/wall/view/event?{{ b.ref }}" hx-target="#wall-view" hx-swap="innerHTML">
+        <span class="pl-title">{{ who(b.initial) }}{{ b.title }}</span><span class="pl-when">{{ b.when }}</span>
+      </button>
+      {% endfor %}
+    </div>
     {% if t.live %}<span class="pl-now" data-y="{{ t.now }}" aria-hidden="true"><span>now</span></span>{% endif %}
   </div>
 </div>
