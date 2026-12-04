@@ -436,7 +436,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F73d | Idea: a bake's cook time left shows on the wall | Feedback | [x] 2026-12-03 |
 | F74a | Idea: the frame goes full screen from a button in its corner, not on the first touch | Feedback | [x] 2026-12-03 |
 | F75a | Feedback: recipe lines with a typo read right; "each" is a unit the weighing tools take | Feedback | [x] 2026-12-03 |
-| F75b | Feedback: before making a weighing task, Themi checks it isn't a weight the guide already has | Feedback | [ ] |
+| F75b | Feedback: before making a weighing task, Themi checks it isn't a weight the guide already has | Feedback | [x] 2026-12-03 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -22291,7 +22291,7 @@ Notes:
   Michael.
 
 ### F75b · Feedback (2026-12-03): before making a weighing task, Themi checks it isn't a weight the guide already has
-Status: [ ]
+Status: [x] 2026-12-03
 Depends on: F75a
 Read first: F75a; GW3's `_read` (how a background model call is made: `router.client_for(...,
 AITask.RECIPES).structured(...)`, `CallKind.BACKGROUND`, `as_data`, `ReadLater` for a busy
@@ -22355,7 +22355,36 @@ before any becomes a task. Each check is one background model call for up to 5 n
 #318 reviewed once live.
 
 Notes:
-
+- `GramWeights._check_same` runs in `_make_tasks`, after `_drop_unneeded`. Deviation from
+  "up to 5 per run": it asks only about the candidates, meaning the open tasks not asked
+  about yet and the next ones to fill the free slots of `OPEN_TASKS` (3). Asking about every
+  wanted name broke F44c's "nothing changed reads nothing" (`_checks_left` kept the job
+  running) and spends calls on names that wouldn't become tasks yet. Still at most
+  `SAME_PER_RUN` (5) a call.
+- Answers: `same_as` must match a guide name (case and spaces ignored) or it's dropped.
+  `read_as` that the book has is treated as `same_as`. `read_as` the book doesn't have:
+  alias (source `model`) from the old name to it, the meta row's `name` becomes it (the
+  open task is reworded by `_reword_task`), and the key stays the same, so `_needed` still
+  lines up. `checked_at` on the meta row means asked once. The schema uses `""` for none,
+  not null.
+- Busy model (`needs_setup` False): no unasked task this run, and `_checks_left` makes the
+  next 15-minute run go even with nothing changed. No model or no guide names: tasks as
+  before. A same-as answer that frees a slot sets `_checks_left` too, so the next candidate
+  is asked about at the next run and never made unasked.
+- Migration `gram_weights_schema/0004_same_check.sql`: `gram_weights_meta.checked_at`,
+  `gram_aliases.source` (default `family`) and `gram_aliases.name`. `add_alias(..., source=)`.
+- The Guides page: a model alias shows beside the guide line it uses, "Themi also uses it
+  for non-dairy milk substitute", after the line's source note if it has one.
+- `weighed` also closes an open task whose name aliases to what they weighed
+  (`_task_for_alias`: the key, what the book resolves it to, and its seeded alias, since
+  "confectioners' sugar" is seeded as powdered sugar).
+- Tests: the scripted model got `structured_with` (system text to an answer, or None to
+  fail as before). The scenario harness answers F75b's check with `{"names": []}` when a
+  test scripts nothing, so existing gram tests keep their assertions unchanged. New in
+  `test_gram_tasks.py`: bug #318's milk (alias, task cancelled quietly, delimited blocks,
+  Guides page note, Royal Icing all weighed), a name not in the guide ignored and asked once,
+  a typo read as a guide name, a typo read as a new name (task named by it, and weighing it
+  closes it), a busy model, no model.
 ## Conversation mode
 
 From the spec "Themi AI Agent: Conversation Mode & Silent Sidecar State Engine" (shared

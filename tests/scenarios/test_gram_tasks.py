@@ -512,3 +512,150 @@ async def test_reply_691_a_weight_for_each_is_saved(
     replies = await scenario.say("Erin", "A 4×8 inch piece of dried kombu weighs 18 grams")
     assert replies and replies[0].startswith("Saved:")
     assert weights.book().grams("4 x 8 inch sheet of dried kombu", 1, "each") == 18
+
+
+# ----- F75b (bug #318): before a weighing task, is it a weight the guide already has? -------
+
+
+def same_checks(scenario: Scenario) -> list:
+    from themi_home.gram_weights import SAME_SYSTEM
+
+    return [
+        r for p in (scenario.primary, scenario.fallback) for r in p.requests
+        if r.op == "structured" and r.system == SAME_SYSTEM
+    ]  # fmt: skip
+
+
+def answer(scenario: Scenario, *answers: dict) -> None:
+    names = [{"same_as": "", "read_as": "", "why": "", **a} for a in answers]
+    scenario.primary.queue_structured({"names": names})
+
+
+def add_lines(weights: GramWeights, scenario: Scenario, *lines: str) -> None:
+    guides = scenario.app.services.maybe(keys.guides)
+    guide = weights.guide()
+    assert guides is not None and guide is not None
+    for line in lines:
+        guides.append_line(guide.id, line)
+
+
+async def old_task(scenario: Scenario, weights: GramWeights, name: str) -> int:
+    """A weighing task made before F75b, as on the Pi (188)."""
+    board = scenario.app.services.get(keys.taskboard)
+    weights.record(name, "wanted")
+    task = await board.create(scenario.member("Erin"), f"Weigh {name}", "physical", 1,
+                              importance="low", nudge=False)  # fmt: skip
+    scenario.app.db.execute(
+        "UPDATE gram_weights_meta SET task_id = ? WHERE key = ?", (task.id, key(name))
+    )
+    return task.id
+
+
+async def test_bug_318_non_dairy_milk_substitute_is_the_guides_non_dairy_milk(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    add_lines(weights, scenario, "1 Cup Non Dairy Milk: Weight in Grams 240g",
+              "1 Tbsp Milk Powder: Weight in Grams 8g",
+              "1 Cup Powdered Sugar: Weight in Grams 120g",
+              "1 tsp Almond Extract: Weight in Grams 4g")  # fmt: skip
+    cookbook_recipe(scenario, "Royal Icing", ROYAL_ICING)
+    task_id = await old_task(scenario, weights, "non-dairy milk substitute")
+    before = len(scenario.inbox("Erin"))
+    answer(scenario, {"number": 1, "same_as": "non dairy milk", "why": "the same milk"})
+    await weights.look_up()
+    status = scenario.app.db.scalar("SELECT status FROM tasks WHERE id = ?", (task_id,))
+    assert status == "cancelled"
+    assert weights.meta(key("non-dairy milk substitute")) is None
+    alias = scenario.app.db.one("SELECT * FROM gram_aliases WHERE alias = ?",
+                                (key("non-dairy milk substitute"),))  # fmt: skip
+    assert alias is not None and (alias["source"], alias["key"], alias["member_id"]) == (
+        "model", key("non dairy milk"), None)  # fmt: skip
+    assert weights.book().grams("non-dairy milk substitute", 1, "cup") == 240
+    assert scenario.inbox("Erin")[before:] == []  # quietly
+    (asked,) = same_checks(scenario)
+    assert '<data source="ingredient 1">\nnon-dairy milk substitute\n' in asked.prompt
+    assert "- 2 tsp non-dairy milk substitute (like rice milk, or water) (in Royal Icing)" in (
+        asked.prompt
+    )
+    assert '<data source="guide names">' in asked.prompt and "Milk Powder" in asked.prompt
+    guide = weights.guide()
+    assert guide is not None
+    notes = weights.notes(guide)
+    assert notes is not None
+    assert ("1 Cup Non Dairy Milk: Weight in Grams 240g",
+            "Themi also uses it for non-dairy milk substitute") in notes.notes  # fmt: skip
+    await weights.look_up()
+    assert titles(scenario) == []  # all three of Royal Icing's lines weigh now
+
+
+async def test_a_name_not_in_the_guide_is_ignored_and_asked_about_once(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    cookbook_recipe(scenario, "Teff Pancakes", ["1 cup teff flour"])
+    weights.record("teff flour", "wanted")
+    answer(scenario, {"number": 1, "same_as": "Plant Milk"})  # not one of the guide's
+    await weights.look_up()
+    assert titles(scenario) == ["Weigh 1 cup of teff flour when you're next cooking"]
+    meta = weights.meta(key("teff flour"))
+    assert meta is not None and meta["checked_at"]
+    await scenario.advance(minutes=20)
+    await weights.look_up()
+    assert len(same_checks(scenario)) == 1
+
+
+async def test_a_typo_read_as_a_guide_name_is_that_one(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    add_lines(weights, scenario, "1 tsp Almond Extract: Weight in Grams 4g")
+    cookbook_recipe(scenario, "Kransekake", ["1 tsp almond extrct"])
+    weights.record("almond extrct", "wanted")
+    answer(scenario, {"number": 1, "read_as": "almond extract"})
+    await weights.look_up()
+    assert titles(scenario) == []
+    assert weights.book().grams("almond extrct", 1, "tsp") == 4
+
+
+async def test_a_typo_read_as_a_new_name_names_the_task_and_weighing_it_closes_it(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    cookbook_recipe(scenario, "Royal Icing", ["1 Cupconfectioners' sugar"])
+    weights.record("Cupconfectioners' sugar", "wanted")
+    answer(scenario, {"number": 1, "read_as": "confectioners' sugar"})
+    await weights.look_up()
+    assert titles(scenario) == ["Weigh one confectioners' sugar"]
+    scenario.primary.queue_tool_call(
+        "weighed_gram_weight",
+        {"ingredient": "confectioners' sugar", "amount": 1, "unit": "cup", "grams": 120},
+    )
+    replies = await scenario.say("Erin", "a cup of confectioners' sugar is 120 g")
+    assert "And 'Weigh one confectioners' sugar' is done." in replies[0]
+    assert titles(scenario) == []
+
+
+async def test_a_busy_model_makes_the_task_wait_for_the_next_run(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    from themi.ai.errors import MalformedOutputError
+
+    cookbook_recipe(scenario, "Teff Pancakes", ["1 cup teff flour"])
+    weights.record("teff flour", "wanted")
+    scenario.primary.queue_error(MalformedOutputError("not JSON"), op="structured")
+    scenario.fallback.queue_error(MalformedOutputError("not JSON"), op="structured")
+    await weights.look_up()
+    assert titles(scenario) == []
+    await weights.look_up()  # nothing else changed: it asks again
+    assert titles(scenario) == ["Weigh 1 cup of teff flour when you're next cooking"]
+    assert len(same_checks(scenario)) == 3  # primary and fallback, then the default
+
+
+async def test_no_model_makes_the_task_as_before(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    from themi.ai.errors import PermanentError
+
+    cookbook_recipe(scenario, "Teff Pancakes", ["1 cup teff flour"])
+    weights.record("teff flour", "wanted")
+    scenario.primary.queue_error(PermanentError("no key"), op="structured")
+    scenario.fallback.queue_error(PermanentError("no key"), op="structured")
+    await weights.look_up()
+    assert titles(scenario) == ["Weigh 1 cup of teff flour when you're next cooking"]
