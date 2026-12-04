@@ -6,6 +6,7 @@ pictures; this page has the detail.
 
 - [How Themi talks](#how-themi-talks)
 - [Your day](#your-day)
+- [The wall](#the-wall)
 - [Tasks, chores and routines](#tasks-chores-and-routines)
 - [Email](#email)
 - [Food: groceries, meals and cooking](#food-groceries-meals-and-cooking)
@@ -19,10 +20,24 @@ pictures; this page has the detail.
 
 - **Telegram** for the family, **Slack** DMs for a work Themi, and a chat on the website.
   Each person has their own chat; a family group works too ("Themi, ...").
+- **Every message can act.** Each message goes to Themi with its tools, so "we're nearly
+  out of coffee" or "at some point we need to spray the roses" is kept (as a grocery item or
+  a task), and the reply says plainly what was done and where. A reply that's unsure what
+  was meant offers one tap to settle it. Themi can look things up on the web mid-chat.
+- **Think it through.** A problem-shaped question gets "Want to think it through?" (or
+  start one with `/think`). Themi asks at most two short questions, offers three or four
+  options as buttons, helps settle the details, then makes the tasks, lists and events
+  you agree to. Each talk ends with a short summary, kept on the website's Talks page and
+  found again later ("what did we decide about the pacifiers?").
 - **Timed to each person's energy.** Themi learns when someone tends to have room for
-  things (from their calendar, how busy their list is, how they react to messages and what
-  they tell it) and holds non-urgent prompts for a good moment. It never shows anyone a
-  score; the private "How Themi sees your week" page says it all in words.
+  things and holds non-urgent prompts for a good moment. It reads what they tell it, what
+  they get done (credited to whoever did it), the load of their calendar, the road and
+  work, and things that tend to weigh on a day: a gray stretch, a hot day, early dark, a
+  late night or a heavy day before. It learns which kinds of message land at which times,
+  and holds a kind back from the part of the day it does worst in. Sick days, breaks and
+  burnout are states of their own, and what people say about their energy ("today's a
+  lot") tunes the read. It never shows anyone a score; the private "My week" page says what
+  it learned, and from what, in words. Each input has its own switch.
 - **Never a demand.** Every message passes a check that softens commands and pressure
   ("You need to..." becomes a question with an easy way out). How strict is up to each
   person.
@@ -47,16 +62,56 @@ pictures; this page has the detail.
 - **Calendars**: reads each person's Google calendars (privately, unless they share),
   creates and moves events after a yes, spots the same event twice, and blocks time for
   tasks.
-- **When to leave**: drive times with live traffic (TomTom, or OpenStreetMap for free), a
-  "start getting ready" heads-up, and stops on the way.
+- **When to leave**: drive times with live traffic (TomTom, or OpenStreetMap for free) and
+  a "start getting ready" heads-up. The leave time covers the whole way in:
+  - **A stop on the way.** "We need to get gas on the way" finds stations along the route
+    and picks the one that adds the least time, or a preferred brand if it's nearly as
+    quick (brands to prefer or avoid are a setting). "What are my options?" lists three;
+    "use the Costco instead" or "skip the gas" changes it. The drive is timed through the
+    stop.
+  - **Parking and the walk in**, per place, guessed from the map (TomTom or
+    OpenStreetMap) until someone says. Themi asks once about a new place, in the days
+    before the first event there.
+  - **Time to settle**, per person: the minutes someone likes to have on arrival.
+  - The heads-up message has the address and a Google Maps link, and "the same place as"
+    another event copies its address.
 - **Weather**: a line in the morning only when the day's weather is worth knowing (rain,
   snow, a freeze, real heat, strong wind), with US warnings from the National Weather
   Service.
-- **The wall**: a page for the family's wall frame (a Cozyla, or any tablet): the time, today's
-  timeline for each person, everyone's to-dos, routines and chores, the week ahead, parcels
-  and the shared lists. It dims at bedtime and shows tomorrow.
-- **Parcels**: tracking numbers from shipping emails and carriers' alerts, checked with UPS
-  and USPS, on the wall and in the morning.
+- **The wall**: a page for the family's wall frame (a Cozyla, or any tablet or screen):
+  the time, today's events on one track, everyone's routines, chores and to-dos, the week
+  ahead with each calendar's colour, and the shared lists. See [The wall](#the-wall).
+- **Parcels**: any carrier's tracking number from shipping emails and carriers' alerts,
+  checked with UPS and USPS or read from the carrier's own tracking page (plainly, or
+  through Tavily within a monthly budget), on the wall and in the morning. A delivered
+  parcel raises a doorstep alert on the wall; "Not there" starts Themi's follow-up.
+
+## The wall
+
+A page for a frame in the kitchen, a spare tablet or a phone, signed in once with a
+code from the website.
+
+- **It fits the screen.** An upright frame stacks the day, the columns, the week and a
+  strip of lists. A landscape screen puts the week and the lists down a rail. A phone has
+  Today, Lists and People tabs, upright or sideways. Each frame can follow the screen or
+  stay upright or landscape.
+- **Today** is one track for the rest of the day, each event in its person's colour with
+  their initial; tap it for the day as a planner down the screen. With four or more people,
+  long stretches get a rail of their own and people sit in rows.
+- **Columns** for each person and for Together: routines, chores and to-dos, as many as
+  fit, scrolling for the rest. Tick things off; hold one to reorder it, move it to someone
+  else or delete it. On a person's page, tap a task's words to change them or its due date.
+- **Lists**: the family picks which lists show, pinned ones first, each a card of items
+  to tick, in a strip you flick through. Things to cook can be edited there too.
+- **Alerts** over everything when they matter: a countdown to out the door (time to get
+  ready, almost time to go, time to go, running behind), kitchen timers from the cook
+  screen, the oven or chat ("set a 10-minute timer"), a bake's time left, and a doorstep
+  alert for a delivered parcel. Each has a short trill (once, half volume after bedtime);
+  a tap tucks them into a strip while the wall is in use.
+- **Talk to Themi** with the wall's mic, and start a **body double** session there.
+- **Night**: it dims at bedtime and shows tomorrow. A "last chance" setting keeps
+  yesterday's leftover routine and chores on the wall until a set hour.
+- A button in the corner goes full screen.
 
 ## Tasks, chores and routines
 
@@ -97,11 +152,20 @@ pictures; this page has the detail.
 - **The Safeway cart** filled from the list by a Chrome extension, remembering the products
   you pick.
 - **Meal ideas** from the family cookbook, and a takeout rescue on nights that need one.
-- **The family cookbook** read from a Google Doc. Recipes from a link, a web search or a
-  photo; scaled; ingredients onto the grocery list; keepers saved to the cookbook.
+- **The family cookbook** read from Google Docs, as one or more recipe books (one can be
+  kept out of everyday suggestions, like a book of vegan cheeses). Recipes from a link, a
+  web search or a photo; scaled; ingredients onto the grocery list; keepers saved to the
+  cookbook; a misspelt name still found.
 - **The cook screen**: a full-screen kitchen companion on a phone or tablet: gather, prep,
   one step at a time with this step's amounts in cups and grams, timers on a rail, push-to-talk
   questions, look-ahead, swaps, music for the mood, and Themi the chameleon for company.
+  Up to three recipes can be on the go at once, each keeping its place and timers; a tap
+  switches between them.
+- **Notes while cooking**: a Note button on each step and line ("missing ingredients",
+  "split this step", "wrong amount"), or "next time, less salt" by chat or voice. Themi
+  sorts them: a display fix it makes on its own side (and reports), or a change to the
+  recipe. After All done, each change is shown before and after, to make in the cookbook,
+  keep as a note, or leave for later. A recipe's page shows "From last time".
 - **The oven**: the recipe's preheat, proof and timers sent to a GE Café range through
   SmartHQ, and off when you're done.
 
@@ -132,7 +196,9 @@ a nudge a little later. If the problem sorts itself out first, nothing is sent.
   partner, or a guided step-through with a picture for each step and music that suits the
   task (built-in or your own Spotify).
 - **Calls**: a short script for calling a company or vendor, and a nudge before they close.
-- **Web search**: Themi can look things up and read a page, near home when it matters.
+- **Web search**: Themi can look things up and read a page, near home when it matters,
+  including opening hours and the time anywhere.
+- **Contacts**: Themi can look a person up in a linked Google account's contacts.
 
 ## Trust: what Themi does on its own
 
