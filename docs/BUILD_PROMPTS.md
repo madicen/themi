@@ -441,6 +441,10 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F76b | Feedback: a new recipe to try goes with the unsorted ones at the top of the doc, never under Rejects | Feedback | [ ] |
 | F76c | Feedback: Themi knows which tasks it just marked done, and says so | Feedback | [ ] |
 | F76d | Idea: Themi asks itself whether an ingredient is worth weighing before it makes a task | Feedback | [ ] |
+| F77a | Idea: Today is one shared track for the rest of the day | Feedback | [ ] |
+| F77b | Idea: a fifth, sixth and seventh person get their own default colours | Feedback | [ ] |
+| F77c | Idea: with four or more people, Together is a strip and people sit in rows of up to four | Feedback | [ ] |
+| F77d | Idea: with two rows of people, the lists carousel is a one-line bar | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -22611,6 +22615,186 @@ Data/Setup: update the Pi. At the next weights run, tasks 196 to 198 are checked
 cancelled quietly if the model says so. Michael looks at the Guides page's "Not weighed"
 list once and taps "Weigh it after all" for any he'd rather weigh. Mark #320 reviewed once
 live.
+
+### F77a · Idea (2026-12-04): Today is one shared track for the rest of the day
+Status: [ ]
+Depends on: WL3, F70g
+Read first: `lay_out_today`, `TodayLine`, `TimelineRow` and `Block` (`wall_view.py`);
+`window`, `Timeline` and `columns` (`themi/drawing/layout.py`); `_timeline.html` (`timeline`)
+and `_today.html`; the timeline rules in `wall.css` (`.tl-row`, `.tl-lanes-*`, `.tl-block`,
+`.tl-now`, `.tl-past`); `place` and `tick` in `wall.js`; F70g's Notes; the
+[wall household mock-up canvas](https://claude.ai/artifact/DJtzD39vs8CZxtyaXhJXiL), the
+"Today, more compact" row, "Today: shared track". Michael, 4 Dec, after comparing rows, thin
+rows, a shared track and now-and-next there: "Go with the shared track." Today's card takes
+too much of the frame's height, and more so with every person added.
+
+What the code does today: Today's card has one row per person plus Family (`timeline_rows`),
+each a line tall (F70g), across the whole day (8 am, or the first event, to 9 pm or the last
+end). Two people and Family is three rows; six people would be seven. Morning events stay on
+the card all day, greyed out (`past`).
+
+Build:
+- On the home screen (portrait and landscape), Today's card draws one track, not a row per
+  person. The track runs from the top of the current hour (or the day's start, if that's
+  later) to the day's end, as `window` gives it. Events that have ended are left off; an event
+  that started before the top of the hour starts at the track's left edge.
+- Every remaining timed event of every row shares the track, in its row's colour. Overlapping
+  events stack in lanes (`columns` over all of them; events that only touch don't overlap),
+  and the track is as many lines tall as its busiest cluster: `.tl-lanes-2` to `.tl-lanes-6`
+  (add the classes past 3). In practice it is one to three lines, whatever the household's
+  size.
+- Each block shows its title on one line, ellipsed, after a small white disc with the row's
+  initial in the row's colour (Family's has the house icon, as on Together's avatar). The
+  `aria-label` names the row: "Riley: Swim, 5:30 to 6:30 pm". A private event is "Busy", as
+  now. A tap opens the event's sheet, as now.
+- No name column: the track takes the card's whole width. Ticks as `Timeline.ticks` gives them
+  for the track's window (hourly up to 8 hours, else every two). The now line and the past
+  shade work as now: the card's `data-start` and `data-end` are the track's window, so
+  `tick()` moves the line between polls.
+- Nothing left today: the track's place is one line, "Nothing else today". Tapping the card
+  still opens the calendar's day (WL5a), where the whole day, mornings included, is.
+- All-day chips and the Tomorrow line are unchanged.
+- The data: `TodayLine` gets a `track` (its start, end, ticks, now and blocks, each block with
+  its row's key, name, initial and tone). `rows` stays, because the phone's agenda (WL12)
+  and the Day view use it. A new `track(t)` macro in `_timeline.html`; the Day view keeps
+  `timeline(t)` and the planner (F64h) is unchanged.
+- The phone's Today (the agenda list) is unchanged.
+
+Tests: `lay_out_today` at 3:40 pm with events before, across and after now: the track starts
+at 3 pm, drops the ended ones, clips the one in progress to the left edge, and lays two
+overlapping evening events in two lanes and touching ones in one; before the day starts the
+track is the whole day; after the last event it is empty and the card says "Nothing else
+today". Template: one `.tl-row` on the home screen's card, each block with its initial and
+an `aria-label` naming the row; the Day view still has a row per person. Browser at 1080 x
+1920 with six people: Today's card is shorter than three rows were with two people. Scenario:
+none (the wall's look; checked on the Pi).
+
+**Energy:** none: a different drawing of calendar events the wall already shows. No new data
+stream or outbox kind.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+
+### F77b · Idea (2026-12-04): a fifth, sixth and seventh person get their own default colours
+Status: [ ]
+Depends on: F53
+Read first: `DEFAULT_TONES`, `TONES` and `default_layout` (`wall_columns.py`); `tone_of` in
+`wall_view.py`; the `.tone-p4` to `.tone-p6` rules and their dark versions in `wall.css`;
+`tests/unit/test_wall_look.py`; the mock-up canvas's first row, "5 people" and "6 people".
+
+What the code does today: with no colours chosen on Wall frames, people are coloured by
+their place from `DEFAULT_TONES` (green, rose, blue, amber), cycling: a fifth person is
+green again and a sixth rose again, the same colours as the first two in their columns, the
+timeline and the week ahead. Teal, plum and slate (F53) are only there to be chosen.
+
+Build:
+- `DEFAULT_TONES` is all seven person tones in order: green, rose, blue, amber, teal, plum,
+  slate. Persons five to seven get teal, plum and slate; an eighth cycles back to green.
+- Nothing changes for a household of four or fewer, or for colours chosen on Wall frames.
+
+Tests: `default_layout` for six people gives six different tones and Together purple;
+chosen tones still win; an eighth person cycles to green. `test_wall_look.py` already checks
+p4 to p6 contrast (check it covers them as column colours). Scenario: none.
+
+**Energy:** none (colours only).
+
+Data/Setup: update the Pi.
+
+Notes:
+
+### F77c · Idea (2026-12-04): with four or more people, Together is a strip and the people sit in rows of up to four
+Status: [ ]
+Depends on: F53, F70e, F70f, F77b
+Read first: `default_layout` and `WallColumns.layout` (`wall_columns.py`); `columns` and
+`WallScreen` (`wall_view.py`); `_columns.html`; `home.html`; the column rules in `wall.css`
+and the landscape grid (`grid-template-areas`); `wall-fit.js` (`fitWall`, `fitColumn`); the
+drag code in `wall.js` (F70f: `data-to`, `data-drop`); `frames.html`; the mock-up canvas's
+"Options for more than 4 columns" and "Combined" rows. Michael, 4 Dec: "after 4 columns for
+tasks we could move to two rows", then the combined layout from the mock-up.
+
+What the code does today: every person and Together is a column in one row
+(`.wall-columns`, flex). Six people make seven columns about 125 px wide on the 1080 px frame:
+the headers cut off the names and the ↗, and task titles wrap a word a line.
+
+Build:
+- Up to three people: unchanged (Together a column among the people).
+- Four or more people on the portrait frame: the columns are the people only, in the wall's
+  order (Together's place in that order is skipped). They sit in rows of up to four,
+  balanced, the first row the fuller: rows = ceil(n / 4), per row = ceil(n / rows). So 4 is
+  one row of 4; 5 is 3 + 2; 6 is 3 + 3; 7 is 4 + 3; 8 is 4 + 4. The rows share the columns'
+  height equally, and each column fits and scrolls as F70e does (check `wall-fit.js` finds
+  columns inside the row wrappers).
+- Together becomes a strip across the frame, between the columns and the week ahead: its head
+  (house avatar, "Together", its summary, opening the Together page), its first three open
+  items in the column's order, each tickable as in the column ("Who did it?" opens under the
+  strip, across its width), "+N" for the rest (opening the Together page), and the ↗. The strip
+  is one item tall.
+- Moving tasks (F70f): the strip is a drop target for a held task (`data-to="family"`), as the
+  Together column was. Reordering Together's own tasks is on the Together page, not in the
+  strip.
+- Landscape (WL11): with four or more people, the same Together strip, under the columns in
+  the `cols` area; the people stay in one row (the landscape frame has the width).
+- The phone (WL12) is unchanged: the People switcher still lists Together.
+- Wall frames: the order list keeps Together. With four or more people, a line under it:
+  "With four or more people, Together is a strip under the columns. Its place here counts
+  when there are fewer."
+- The data: `WallScreen` gets `column_rows` (the people's columns, split into rows) and
+  `together_strip` (Together's `WallColumn`, or None), worked out on the server; the template
+  only draws them.
+
+Tests: `column_rows` for 1 to 8 people (the splits above; Together among the columns up to
+three people and never from four); `together_strip` is None up to three people. Template: the
+strip's items tick through `/wall/tap` and the strip carries `data-to="family"`. Browser at
+1080 x 1920 with five and six people: two rows of columns, no column narrower than a
+quarter of the frame minus the gaps, every header's name and ↗ inside its column, and the
+strip between the columns and the week. Browser drag: a held task dropped on the strip moves
+to Together. Landscape with six people: one row of six, the strip under it. Existing column
+and drag tests for two people pass unchanged. Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi. Nothing changes for a two-person household; to see it, add test
+members on a dev instance.
+
+Notes:
+
+### F77d · Idea (2026-12-04): with two rows of people, the lists carousel is a one-line bar
+Status: [ ]
+Depends on: F69b, F69c, F70d, F77c
+Read first: `_smalls.html` (`card`, `choose`, the flow); `wall-flow.js`; `SmallList` and
+`smalls` (`wall_view.py`); the `.wall-flow` and `.flow-slot` rules in `wall.css`; F70d's
+Notes; the mock-up canvas's "Combined" row.
+
+What the code does today: the lists carousel (F69c, three rows tall since F70d) is about 300
+px of the 1920 px frame. With two rows of people (F77c) that height decides whether a column
+shows one task or three.
+
+Build:
+- When the people take two rows (five or more people, portrait), the carousel is drawn as a
+  one-line bar instead: each list on the wall, in the chosen order, as a button with its name
+  and how many are left (`small.left`; Things to cook, its ideas). The first one also shows
+  its first items, ellipsed ("Milk, eggs, bread…"). A tap opens the list, as the card's head
+  does (Groceries' List view, Things to cook's dishes, another list's List view). Last comes
+  Choose lists, as an icon button (`aria-label="Choose lists"`).
+- No ticking from the bar; the list's view does that. More lists than fit scroll sideways in
+  the bar, with no scroll bar showing.
+- The bar is one touch target tall (at least 4.5rem), and the height it gives back goes to
+  the columns.
+- `wall-flow.js` doesn't start when the bar is drawn. Its stored middle list (F70d) is kept
+  for when the carousel comes back.
+- Up to four people, landscape and the phone: unchanged.
+
+Tests: template with five people: the bar, no `.wall-flow`; each button opens its list's
+view; Choose lists has its label; with four people the carousel as before. Browser at 1080 x
+1920 with six people: the bar is one line and the columns are taller than with the carousel.
+The F69c and F70d flow tests pass unchanged (they use two people). Scenario: none.
+
+**Energy:** none (layout only).
+
+Data/Setup: update the Pi.
+
+Notes:
 
 ## Conversation mode
 
