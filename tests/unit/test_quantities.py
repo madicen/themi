@@ -21,7 +21,7 @@ from themi_home.quantities import (
 @pytest.mark.parametrize(
     ("text", "value"),
     [("1½", 1.5), ("1 ½", 1.5), ("1 1/2", 1.5), ("1/2", 0.5), ("1.5", 1.5), ("½", 0.5),
-     ("⅓", 1 / 3), ("2", 2.0), ("¾", 0.75)],
+     ("⅓", 1 / 3), ("2", 2.0), ("¾", 0.75), ("1⁄4", 0.25), ("1 1⁄2", 1.5)],
 )  # fmt: skip
 def test_numbers(text: str, value: float) -> None:
     assert number(text) == pytest.approx(value)

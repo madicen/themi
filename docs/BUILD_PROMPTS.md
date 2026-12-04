@@ -435,7 +435,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F73c | Feedback: "When does Erin have to leave?" answers with her leave time, private or not | Feedback | [x] 2026-12-03 |
 | F73d | Idea: a bake's cook time left shows on the wall | Feedback | [x] 2026-12-03 |
 | F74a | Idea: the frame goes full screen from a button in its corner, not on the first touch | Feedback | [x] 2026-12-03 |
-| F75a | Feedback: recipe lines with a typo read right; "each" is a unit the weighing tools take | Feedback | [ ] |
+| F75a | Feedback: recipe lines with a typo read right; "each" is a unit the weighing tools take | Feedback | [x] 2026-12-03 |
 | F75b | Feedback: before making a weighing task, Themi checks it isn't a weight the guide already has | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
@@ -22193,7 +22193,7 @@ Notes:
 - **Setup:** the migration runs on update. Update the Pi.
 
 ### F75a · Feedback (2026-12-03): recipe lines with a typo read right; "each" is a unit the weighing tools take
-Status: [ ]
+Status: [x] 2026-12-03
 Depends on: GW4, F44b, F45d, F65a
 Read first: GW4's prompt and F44b, F45d and F65a's Notes; `quantities.py` (`NUMBER`,
 `SPOONS`, `AMOUNT`, `number`, `FRACTIONS`); `gram_weights.py`'s `read_amount`, `unit_of`,
@@ -22245,9 +22245,8 @@ Build:
 - An open weighing task that no recipe needs any more (its key is gone from `_needed()`,
   because the line now reads as something the guide has) is cancelled quietly in
   `_make_tasks`, as a weight the guide now has is (`_settle_task(..., done=False)`). Its
-  `wanted` meta row goes too, so it never comes back. A wanted row with no task that no recipe
-  needs (like "C sugar") is dropped the same way. On the Pi this cancels 187 and 189 at the
-  next run.
+  `wanted` meta row goes too, so it never comes back. On the Pi this cancels 187 and 189 at the
+  next run. ("C sugar" has no task and never gets one now: its line reads as sugar.)
 
 Tests: unit (`read_amount`): `1⁄4 tsp almond extract` → 0.25 tsp "almond extract";
 `1 1⁄2 cups flour` → 1.5 cup; `⅓ C sugar` → ⅓ cup "sugar"; `3 cloves garlic` unchanged;
@@ -22271,6 +22270,25 @@ saved nothing). Label reply 691 when Michael asks
 are live.
 
 Notes:
+- `quantities.py`: `NUMBER` takes `[/⁄]`, `number` reads `⁄` as `/`, and `SPOONS` has
+  `c(?=\s)` (`_kind` already counted "C" as a spoon through its `c.` check).
+- `gram_weights.unglued(line, book)` puts the space back after a glued unit word
+  (`GLUED_UNITS`, longest first) when the book knows the rest; `weigh` calls it first and
+  `read_amount` takes an optional `book`. So the cook screen shows Royal Icing's line as
+  "1 Cup (120 g) confectioners' sugar", with the space.
+- `EACH_WORDS` ("each", "one", "piece", "whole") in `unit_of`.
+- `_drop_unneeded` (in `_make_tasks`, after `_needed`): an open task whose key no cooked or
+  cookbook recipe needs is cancelled quietly. Its wanted row goes only when no recipe at all
+  (browsed ones too, `_missing_anywhere`) still misses it, so a web recipe's wanted weight
+  isn't looked up online again. Deviation: a wanted row with no open task is left alone, not
+  dropped. A recipe seen only on the website has no `recipes` row, so dropping it broke
+  `test_gram_lookups.py` (it would be looked up again on every view). "C sugar" stays a
+  wanted row that never becomes a task.
+- Tests: `test_gram_weights.py` (`test_bug_318_typos_in_a_recipe_line_read_right`,
+  `test_each_is_a_unit`), `test_quantities.py` (two `1⁄4` numbers), `test_gram_tasks.py`
+  (`test_bug_318_tasks_made_from_a_typo_are_cancelled_quietly`,
+  `test_reply_691_a_weight_for_each_is_saved`). The scenario uses Erin: the harness has no
+  Michael.
 
 ### F75b · Feedback (2026-12-03): before making a weighing task, Themi checks it isn't a weight the guide already has
 Status: [ ]

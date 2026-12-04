@@ -20,6 +20,8 @@ from themi_home.gram_weights import (
     key,
     parse_line,
     read_amount,
+    unit_of,
+    weigh,
 )
 
 
@@ -116,6 +118,43 @@ def test_read_amount() -> None:
     assert read_amount("salt to taste") is None
     found = read_amount("1 cup of rolled oats (or quick oats)")
     assert found is not None and found.name == "rolled oats"
+
+
+ICING_GUIDE = (
+    "1 Cup Powdered Sugar: Weight in Grams 120g\n1 tsp Almond Extract: Weight in Grams 4g"
+)
+
+
+def test_bug_318_typos_in_a_recipe_line_read_right() -> None:
+    """F75a (bug #318): Royal Icing's lines made weighing tasks for "Cupconfectioners'
+    sugar" and "⁄4 tsp almond extract", both in the guide."""
+    icing = book(ICING_GUIDE)
+    found = read_amount("1⁄4 tsp almond extract (or clear vanilla)")
+    assert found is not None and (found.low, found.unit, found.name) == (0.25, "tsp",
+                                                                         "almond extract")  # fmt: skip
+    found = read_amount("1 1⁄2 cups flour")
+    assert found is not None and (found.low, found.unit) == (1.5, "cup")
+    found = read_amount("⅓ C sugar")
+    assert found is not None and (found.low, found.unit, found.name) == (pytest.approx(1 / 3),
+                                                                         "cup", "sugar")  # fmt: skip
+    found = read_amount("3 cloves garlic")
+    assert found is not None and (found.unit, found.name) == ("each", "clove garlic")
+    found = read_amount("1 Cupconfectioners' sugar", icing)
+    assert found is not None and (found.unit, found.name) == ("cup", "confectioners' sugar")
+    assert weigh("1 Cupconfectioners' sugar", icing).grams == 120  # an alias of powdered
+    assert weigh("1⁄4 tsp almond extract (or clear vanilla)", icing).grams == 1
+    found = read_amount("2 cupcakes", icing)
+    assert found is not None and (found.unit, found.name) == ("each", "cupcakes")
+    found = read_amount("1 Cupconfectioners' sugar")  # no book: as before
+    assert found is not None and (found.unit, found.name) == ("each", "Cupconfectioners' sugar")
+    found = read_amount("1 Cupconfectioners' sugar", book(""))  # the guide doesn't know it
+    assert found is not None and found.unit == "each"
+
+
+def test_each_is_a_unit() -> None:
+    """F75a (reply 691): the weighing tools offer 'each' and now take it."""
+    assert [unit_of(w) for w in ("each", "Each", "one", "piece", "whole", "")] == ["each"] * 6
+    assert unit_of("can") is None
 
 
 def test_a_new_line_in_the_familys_style() -> None:

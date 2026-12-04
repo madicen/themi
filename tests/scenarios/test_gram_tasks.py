@@ -452,3 +452,63 @@ async def test_two_tasks_for_one_ingredient_close_neither_by_measure(
     weights.record("heaped tsp onion powder", "wanted")
     await weights.look_up()
     assert weights.task_for_measure("onion powder") is None
+
+
+# ----- F75a (bug #318): weighing tasks made from a recipe line's typo -------------------
+
+ROYAL_ICING = [
+    "1 Cupconfectioners' sugar",
+    "2 tsp non-dairy milk substitute (like rice milk, or water)",
+    "1⁄4 tsp almond extract (or clear vanilla)",
+]
+
+
+async def test_bug_318_tasks_made_from_a_typo_are_cancelled_quietly(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    guides = scenario.app.services.maybe(keys.guides)
+    guide = weights.guide()
+    assert guides is not None and guide is not None
+    for line in ("1 Cup Powdered Sugar: Weight in Grams 120g",
+                 "1 tsp Almond Extract: Weight in Grams 4g"):  # fmt: skip
+        guides.append_line(guide.id, line)
+    cookbook_recipe(scenario, "Royal Icing", ROYAL_ICING)
+    board = scenario.app.services.get(keys.taskboard)
+    erin = scenario.member("Erin")
+    for name in ("Cupconfectioners' sugar", "⁄4 tsp almond extract"):  # as the Pi read them
+        weights.record(name, "wanted")
+        task = await board.create(erin, f"Weigh one {name}", "physical", 1, importance="low",
+                                  nudge=False)
+        scenario.app.db.execute(
+            "UPDATE gram_weights_meta SET task_id = ? WHERE key = ?", (task.id, key(name))
+        )
+    weights.record("non-dairy milk substitute", "wanted")
+    weights.record("C sugar", "wanted")  # "⅓ C sugar" as the Pi read it: never a task now
+    before = len(scenario.inbox("Erin"))
+    await weights.look_up()
+    statuses = {t["title"]: t["status"] for t in tasks(scenario)}
+    assert statuses["Weigh one Cupconfectioners' sugar"] == "cancelled"
+    assert statuses["Weigh one ⁄4 tsp almond extract"] == "cancelled"
+    for name in ("Cupconfectioners' sugar", "⁄4 tsp almond extract"):
+        assert weights.meta(key(name)) is None
+    assert titles(scenario) == [  # F75b's job
+        "Weigh 1 tablespoon of non-dairy milk substitute when you're next cooking"
+    ]
+    said = scenario.inbox("Erin")[before:]  # only the new task's nudge
+    assert not [m for m in said if "sugar" in m or "almond" in m]
+    await weights.look_up()
+    assert len(titles(scenario)) == 1  # they don't come back
+
+
+async def test_reply_691_a_weight_for_each_is_saved(
+    scenario: Scenario, weights: GramWeights
+) -> None:
+    """F75a: 'each' was refused four times, and the model said 'Saved' anyway."""
+    scenario.primary.queue_tool_call(
+        "weighed_gram_weight",
+        {"ingredient": "4 x 8 inch sheet of dried kombu", "unit": "each", "amount": 1,
+         "grams": 18},
+    )  # fmt: skip
+    replies = await scenario.say("Erin", "A 4×8 inch piece of dried kombu weighs 18 grams")
+    assert replies and replies[0].startswith("Saved:")
+    assert weights.book().grams("4 x 8 inch sheet of dried kombu", 1, "each") == 18

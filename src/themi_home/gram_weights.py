@@ -104,6 +104,11 @@ SEEDED_ALIASES = {
     "ground flaxseed": "ground flax seed",
     "flax meal": "ground flax seed",
     "nutritional yeast flakes": "nutritional yeast",
+    # F75a (bug #318): confectioners' sugar is powdered sugar
+    "confectioners sugar": "powdered sugar",
+    "confectioners' sugar": "powdered sugar",
+    "icing sugar": "powdered sugar",
+    "10x sugar": "powdered sugar",
 }
 # GW3: looking weights up online
 LOOKUPS_PER_RECIPE = 5
@@ -183,11 +188,19 @@ LEAD_IN = re.compile(
 ITEM_SPLIT = re.compile(r"\s/\s")
 
 
+# F75a (reply 691): the weighing tools offer "each", so "each" (and its like) is one of it
+EACH_WORDS = frozenset({"each", "one", "piece", "whole"})
+# F75a (bug #318): a whole unit word glued to the name ("1 Cupconfectioners' sugar"); never
+# a one-letter unit, and longest first so "tbsps" is tried before "tbsp"
+GLUED_UNITS = ("tablespoons", "tablespoon", "teaspoons", "teaspoon", "tbsps", "tbsp", "tsps",
+               "tsp", "cups", "cup")  # fmt: skip
+
+
 def unit_of(text: str) -> str | None:
     """'Cups' -> 'cup', 'Tbsp.' -> 'tbsp', '' -> 'each'; None for a unit with no weight
     of its own (a can, a pinch)."""
     word = text.lower().strip().rstrip(".")
-    if not word:
+    if not word or word in EACH_WORDS:
         return "each"
     for unit, pattern in UNIT_WORDS.items():
         if re.fullmatch(pattern, word):
@@ -247,9 +260,35 @@ class Amount:
     end: int  # where the amount ends in the text
 
 
-def read_amount(text: str) -> Amount | None:
+def unglued(line: str, book: WeightBook | None) -> str:
+    """F75a (bug #318): `line` with a space put back between its amount's unit and the name
+    glued to it ("1 Cupconfectioners' sugar" -> "1 Cup confectioners' sugar"), only when the
+    book knows the name that leaves ("2 cupcakes" stays). As written otherwise."""
+    from themi_home.quantities import LEADING_WORDS
+
+    if book is None:
+        return line
+    prefix = LEADING_WORDS.match(line)
+    found = AMOUNT.match(line, prefix.end() if prefix else 0)
+    if found is None or found.group("unit"):
+        return line
+    gap = re.match(r"\s*", line[found.end() :])
+    at = found.end() + (gap.end() if gap else 0)
+    rest = line[at:]
+    for word in GLUED_UNITS:
+        if not rest.lower().startswith(word):
+            continue
+        after = rest[len(word) :]
+        if after[:1].isalpha() and book.has(clean_name(after)):
+            return f"{line[: at + len(word)]} {after}"
+    return line
+
+
+def read_amount(text: str, book: WeightBook | None = None) -> Amount | None:
     """The amount at the start of `text` and the name after it; None when there's no
-    amount or its unit has no weight (a can, a pinch)."""
+    amount or its unit has no weight (a can, a pinch). With a book, a unit glued to the
+    name is read as a unit when the book knows the name (F75a)."""
+    text = unglued(text, book)
     found = AMOUNT.match(text)
     if found is None:
         return None
@@ -469,6 +508,7 @@ def weigh(line: str, book: WeightBook) -> Weighed:
 
     if STATED.search(line):
         return Weighed(with_grams(line))
+    line = unglued(line, book)  # F75a: "1 Cupconfectioners' sugar"
     prefix = LEADING_WORDS.match(line)
     pos = prefix.end() if prefix else 0
     parts: list[re.Match[str]] = []
@@ -1078,6 +1118,10 @@ class GramWeights:
                 self.db.execute("DELETE FROM gram_weights_meta WHERE key = ?", (row["key"],))
                 continue
         needed = self._needed()
+        await self._drop_unneeded(member, needed)
+        rows = self.db.query(
+            "SELECT * FROM gram_weights_meta WHERE source = 'wanted' ORDER BY found_at, key"
+        )
         for row in rows:
             if self._open_task(row["task_id"]):
                 open_count += 1
@@ -1103,6 +1147,34 @@ class GramWeights:
                 "UPDATE gram_weights_meta SET task_id = ? WHERE key = ?", (task.id, row["key"])
             )
             open_count += 1
+
+    async def _drop_unneeded(self, member: Member, needed: dict[str, set[int]]) -> None:
+        """F75a (bug #318): a wanted weight no cooked or cookbook recipe needs any more (its
+        line reads as something the guide has now, or the recipe went) loses its open
+        weighing task, quietly. Its wanted row goes too, unless some other recipe still
+        misses it (kept so it isn't looked up online again). A wanted row with no open task
+        is left alone: a recipe seen only on the website has no row in `recipes`."""
+        rows = self.db.query("SELECT * FROM gram_weights_meta WHERE source = 'wanted'")
+        missing: set[str] | None = None
+        for row in rows:
+            if row["key"] in needed or not self._open_task(row["task_id"]):
+                continue
+            await self._settle_task(int(row["task_id"]), member, done=False)
+            if missing is None:
+                missing = self._missing_anywhere()
+            if row["key"] not in missing:
+                self.db.execute("DELETE FROM gram_weights_meta WHERE key = ?", (row["key"],))
+
+    def _missing_anywhere(self) -> set[str]:
+        """Keys any recipe (not removed, browsed ones too) has a line the book can't weigh."""
+        book = self.book()
+        found: set[str] = set()
+        for row in self.db.query("SELECT ingredients FROM recipes WHERE removed_at IS NULL"):
+            for item in json.loads(row["ingredients"]):
+                weighed = weigh(str(item.get("text") or ""), book)
+                if weighed.missing:
+                    found.add(key(weighed.missing))
+        return found
 
     async def _reword_task(
         self, board: TaskBoard, member: Member, task_id: int, row: dict[str, Any]

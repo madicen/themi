@@ -24,8 +24,10 @@ FRACTIONS = {
 }  # fmt: skip
 GLYPHS = "".join(FRACTIONS)
 DASHES = "-–—"
-NUMBER = rf"(?:\d+\s*[{GLYPHS}]|\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?|[{GLYPHS}])"
-SPOONS = r"cups?|c\.|tbsps?\.?|tablespoons?|tsps?\.?|teaspoons?"
+# F75a (bug #318): "1⁄4" with U+2044, the fraction slash, is a quarter as "1/4" is.
+NUMBER = rf"(?:\d+\s*[{GLYPHS}]|\d+\s+\d+[/⁄]\d+|\d+[/⁄]\d+|\d+(?:\.\d+)?|[{GLYPHS}])"
+# F75a: a bare "C" before a space is a cup ("⅓ C sugar"), as "C." is.
+SPOONS = r"cups?|c\.|c(?=\s)|tbsps?\.?|tablespoons?|tsps?\.?|teaspoons?"
 METRIC = r"g|grams?|kg|ml|mls|millilit(?:er|re)s?|l|lit(?:er|re)s?"
 WEIGHTS = r"oz\.?|ounces?|lbs?\.?|pounds?"
 WHOLE = (
@@ -63,7 +65,7 @@ LEADING_WORDS = re.compile(r"^\s*(?:optional\s*:\s*|about\s+|approx\.?\s+|~\s*)"
 
 def number(text: str) -> float:
     """'1½', '1 1/2', '1/2', '1.5', '½' -> a number."""
-    text = text.strip()
+    text = text.strip().replace("⁄", "/")
     total = 0.0
     for glyph, value in FRACTIONS.items():
         if glyph in text:
