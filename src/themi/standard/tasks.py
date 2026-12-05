@@ -2303,6 +2303,9 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
     except ValueError as exc:
         return f"Not created: {exc}"
     ctx.tasks.append(task.id)
+    from themi.standard.lists import taken_off_for_task  # lists builds on tasks' groups
+
+    off = taken_off_for_task(ctx, task.title)  # F80g: "make it a task, not a list item"
     # CV2: the reply opens with where it went, unless the model's own words name it.
     ctx.made.append((task.title, _board(ctx).where_line(task, ctx.member.id)))
     assignee = ctx.services.store.get_member(task.assignee) if task.assignee else ctx.member
@@ -2329,7 +2332,7 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
         else ""
     )
     return (
-        f"Task {task.id} created {who}{due}."
+        f"Task {task.id} created {who}{due}.{off}"
         + ("" if both else f" Why: {task.assign_reason}")
         + f" {nudged} a gentle nudge at a good moment.{tell}{rename} Say its title "
         "and when in one line."

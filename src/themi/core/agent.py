@@ -42,7 +42,7 @@ from themi.core.capabilities import PICTURES, VOICE_NOTES
 from themi.core.energy_catch import catch_energy, energy_mark
 from themi.core.kept_pictures import points_at_picture
 from themi.core.prompts import build_system, build_turn
-from themi.core.routing import recent_groups
+from themi.core.routing import edit_groups, recent_groups
 from themi.core.services import AwaitingItem, Decision, Services, their_last
 from themi.core.tools import PICTURE_GROUPS, ToolContext, twins_text
 from themi.core.wording import name_key, offer_lookup, words_in_common
@@ -871,6 +871,8 @@ class Agent:
             groups |= source(member)
         for named in services.text_group_sources:  # F60a: "check off take meds"
             groups |= named(member, text)
+        if routing != "all":  # F80g: what was just added can be changed
+            groups |= edit_groups(services.store.db, member.id, tools.group_of)
         if routing == "embeddings" and services.group_router is not None:
             # P7b: by meaning too, over this message and the person's last two; and the
             # groups used lately, which short follow-ups lean on.

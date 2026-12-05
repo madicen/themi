@@ -1028,6 +1028,32 @@
    "tools": [
     "start_talk"
    ]
+  },
+  {
+   "id": "mimi-add",
+   "kind": "plain",
+   "message": "We need to buy more Meow Meow food.",
+   "tools": [
+    "add_to_things_to_buy"
+   ]
+  },
+  {
+   "id": "mimi-move",
+   "kind": "follow-up",
+   "message": "Move it to a task and make it Mimi, not Meow Meow",
+   "before": "We need to buy more Meow Meow food.",
+   "tools": [
+    "change_list_item"
+   ]
+  },
+  {
+   "id": "mimi-task",
+   "kind": "follow-up",
+   "message": "Make it a task, not an item in a list",
+   "before": "Move it to a task and make it Mimi, not Meow Meow",
+   "tools": [
+    "create_task"
+   ]
   }
  ]
 }

@@ -73,7 +73,7 @@
   },
   "change_calendar_event": {
     "group": "calendar",
-    "spec": "ef59aa0ea247"
+    "spec": "599fc05db44b"
   },
   "change_chore_chart": {
     "group": "wall",
@@ -82,6 +82,10 @@
   "change_expense_sheet": {
     "group": "spending",
     "spec": "3f01f6abc00b"
+  },
+  "change_list_item": {
+    "group": "lists",
+    "spec": "ca9c5efbbc88"
   },
   "choose_session_sound": {
     "group": "body_double",

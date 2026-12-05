@@ -225,6 +225,7 @@ LISTS = ToolGroup(
         "add_to_list",
         "tick_list_items",
         "remove_from_list",
+        "change_list_item",  # F80g
         "show_lists",
         "delete_list",
         "put_list_on_wall",

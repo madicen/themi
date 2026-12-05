@@ -458,7 +458,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F80d | Bug: Things to Buy can be on the wall | Feedback | [x] 2026-12-05 |
 | F80e | Bug: an errand before an event is its own event, timed from the drives, never "gas" | Feedback | [x] 2026-12-05 |
 | F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [x] 2026-12-05 |
-| F80g | Bug: "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one | Feedback | [ ] |
+| F80g | Bug: "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one | Feedback | [x] 2026-12-05 |
 | F80h | Idea: evals for messages that ask several things, from two asks up to a chain that depends on itself | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
@@ -23634,7 +23634,7 @@ Notes:
   2-3 pm, ativan before it).
 
 ### F80g · Bug (2026-12-05): "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one
-Status: [ ]
+Status: [x] 2026-12-05
 Depends on: L2a, F24a
 Read first: `themi/core/routing.py` (`recent_groups`, `STICKY_REPLIES`), `themi/core/agent.py`
 (where `recent_groups` is added, about line 879), `themi/core/groups.py` (`LISTS`),
@@ -23711,6 +23711,40 @@ kind.
 Data/Setup: update the Pi. After it's live, tell Themi "take Meow Meow food and Mimi food off
 Things to Buy" (items 113 and 114: task 203 covers it), or tick them on the wall with F80d.
 Nothing in the live database is changed by hand.
+
+Notes:
+- Carry-over: `routing.edit_groups` maps `add_to_things_to_buy` and `add_to_list` (core) to
+  the group holding `change_list_item` (lists). The agent adds it in word routing too. The
+  Pi runs `groups` (word) routing, where `recent_groups` never ran, which is why reply 702
+  got no list tools. Not with `all`, which sends everything already.
+- `change_list_item` (lists group): `rename` and/or `to_task`. Renames go through
+  `Lists.rename_item` (the mirror follows), and Things to Buy remembers the new name as not
+  food. `to_task` makes the asker's task through `TaskBoard.create` ("Buy <item>" on Things to
+  Buy unless it starts with buy, get, order or pick up; else the item's words), then removes
+  the item.
+- `lists.refuse_correction`, in `add_to_list` and `add_to_things_to_buy` after their
+  already-on check: an open item this person added in the last 10 minutes, not the one being
+  added, plus "make it", "change it", "move it", "instead", "I mean", "actually", or "not
+  <its first word>". The add is refused with the `change_list_item` hint. "too", "also" or
+  "another" lets it add.
+- `create_task`: with "a task", "as a task", "to my tasks" or "not an item/list" in the
+  request, an item this person added in the last 10 minutes whose words are in the task's
+  title is taken off its list. The result says "It took X off <list>."
+- Guidance: one line in the food-and-buying twins (`tools.py`).
+- Deviation: groceries aren't covered (`add_to_grocery_list` has no carry, and
+  `change_list_item` is for Themi's lists). Groceries keep their own store with no rename
+  tool; a follow-up if it comes up.
+- Golden file changed on purpose: `tests/golden/tools.json` gains `change_list_item`, and
+  `change_calendar_event`'s spec hash changes for F80e's `before`. F80e's commit missed the
+  hash change, so both are in this commit.
+- `routing_cases.json`: 3 cases (the 4 Dec lines). `mimi-move` is a known miss for word
+  routing alone: the carry comes from the last reply's tools, which the routing eval doesn't
+  model. Recall stays above the baseline.
+- Tests: `tests/scenarios/test_list_corrections.py` (5). The exchange scenario fails without
+  the carry-over (checked).
+
+Data/Setup reminder: after the update, items 113 (Meow Meow food) and 114 (Mimi food) can
+come off Things to Buy from the wall (F80d) or by asking Themi; task 203 covers them.
 
 ### F80h · Idea (2026-12-05): evals for messages that ask several things, from two asks up to a chain that depends on itself
 Status: [ ]

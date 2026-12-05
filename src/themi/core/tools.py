@@ -310,7 +310,8 @@ Food and buying are four different places:
 - add_to_list is one of Themi's named lists, by its name ("add sunscreen to the packing
   list").
 When it could go on more than one list, ask_which_list asks with buttons; don't guess,
-and don't ask in words.""",
+and don't ask in words. A change to what was just added (another name, a task instead)
+changes it with change_list_item; never add it again.""",
     ),
     Twins(
         "quiet time",
