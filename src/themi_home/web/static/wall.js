@@ -629,8 +629,32 @@
     if (on) awake = setTimeout(function () { wake(false); }, 120000);
     if (on) fit();  // F58c: hidden at night, the columns had no height to fit into
   }
-  document.addEventListener("pointerdown", function () {
-    if (document.body.classList.contains("night")) wake(true);
+  // F80b (bug #325): the touch that wakes the wall is only a wake. The screen shows at once,
+  // so without this the same touch's click lands on whatever is now under the finger (a
+  // task's tick). On the window, capturing, so it runs before anything else hears it.
+  var waking = null;
+  function asleep() {
+    return document.body.classList.contains("night") && !document.body.classList.contains("awake");
+  }
+  function swallowWake(event) {
+    if (!waking) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // a touch's end cancelled means no click follows it; a mouse's ends with the click
+    if (event.type === "click" || event.type === "touchend") { clearTimeout(waking); waking = null; }
+  }
+  window.addEventListener("pointerdown", function (event) {
+    if (!document.body.classList.contains("night")) return;
+    if (asleep()) {
+      if (waking) clearTimeout(waking);
+      waking = setTimeout(function () { waking = null; }, 700);  // no click came: let go
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    wake(true);
+  }, true);
+  ["pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click"].forEach(function (type) {
+    window.addEventListener(type, swallowWake, { capture: true, passive: false });
   });
 
   // F52a: how the frame shows the wall, for Wall frames. F74a (Michael, 3 Dec): full screen

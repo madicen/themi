@@ -453,7 +453,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F79b | Feedback: weights given up on before F79a get one more try | Feedback | [x] 2026-12-04 |
 | F79c | Feedback: no weighing task while a lookup may still find it; "Found grams" goes to the cook | Feedback | [x] 2026-12-04 |
 | F80a | Bug: in landscape, Themi's note no longer covers the timeline's hours | Feedback | [x] 2026-12-05 |
-| F80b | Bug: the touch that wakes the wall at night does nothing else | Feedback | [ ] |
+| F80b | Bug: the touch that wakes the wall at night does nothing else | Feedback | [x] 2026-12-05 |
 | F80c | Bug: the wall's Talk box empties at Send, and the exchange keeps to its newest line | Feedback | [ ] |
 | F80d | Bug: Things to Buy can be on the wall | Feedback | [ ] |
 | F80e | Bug: an errand before an event is its own event, timed from the drives, never "gas" | Feedback | [ ] |
@@ -23332,7 +23332,7 @@ Notes:
   the track). Before the fix the note overlapped the track by about 8px at 1920 x 1080.
 
 ### F80b · Bug (2026-12-05): the touch that wakes the wall at night does nothing else
-Status: [ ]
+Status: [x] 2026-12-05
 Depends on: WL6
 Read first: `wall.js` (`nightMode`, `wake`, the `pointerdown` listener), `wall.css`
 (`body.night:not(.awake)`), `tests/integration/test_wall_night.py`.
@@ -23360,6 +23360,19 @@ a first tap ticks at once. Scenario: none.
 
 Data/Setup: update the Pi. Mark #325 reviewed once live. Michael may want to check whether
 anything was ticked by mistake at night lately (`wall` changes after 21:30 in the task log).
+
+Notes:
+- `wall.js`: the wake moved to a capture listener on the window. Asleep, the `pointerdown`
+  is cancelled and a short guard (`waking`, 700 ms at most) cancels that gesture's
+  `pointerup`, `mousedown`, `mouseup`, `touchstart`, `touchend` and `click`. It lets go at the
+  `touchend` (a cancelled touchend means no click follows) or the `click` (a mouse's).
+- Only a finger shows the bug: a mouse's click goes to what was under the press (the night
+  screen), but a touch's click is aimed where the finger lifts, after the wall has woken. The
+  test uses CDP touch events. Without the fix it fails with "the waking touch went through to
+  the to-do".
+- With alerts over the night, the waking touch no longer tucks them (WA7): it only wakes, as
+  the prompt says. The next touch tucks.
+- Test: `test_wall_night_wake_browser.py`.
 
 ### F80c · Bug (2026-12-05): the wall's Talk box empties at Send, and the exchange keeps to its newest line
 Status: [ ]
