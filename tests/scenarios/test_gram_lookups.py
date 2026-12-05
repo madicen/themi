@@ -515,30 +515,41 @@ async def given_up_on(scenario: Scenario, weights: GramWeights, name: str, *,
     return made.id
 
 
-async def test_f79b_tahini_given_up_on_is_found_and_its_task_cancelled(
-    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
-) -> None:
-    hummus(scenario)
-    await given_up_on(scenario, weights, "teff flour")  # no task, no recipe: after tahini
-    task_id = await given_up_on(scenario, weights, "Tahini", task=True)
-    fake_search.result("tahini 1 tablespoon", "Tahini weights", GI,
-                       "1 tablespoon of tahini = 15 grams")  # fmt: skip
+def cooked(scenario: Scenario, recipe_id: int, name: str) -> None:
+    scenario.app.db.execute(
+        "INSERT INTO cooking_sessions (member_id, recipe_id, phase, started_at, last_tap_at) "
+        "VALUES (?, ?, 'done', '2026-10-20', '2026-10-20')",
+        (scenario.member(name).id, recipe_id),
+    )
+
+
+def tahini_found(fake_search: FakeSearch, scenario: Scenario) -> None:
+    fake_search.result(
+        "tahini 1 tablespoon", "Tahini weights", GI, "1 tablespoon of tahini = 15 grams"
+    )
     fake_search.result("tahini 1 tablespoon", "Nut butters", SE, "Tahini, 1 tbsp: 15 g")
     scenario.primary.queue_structured({"weights": [
         quote(1, 15, "1 tablespoon of tahini = 15 grams", "tbsp"),
         quote(2, 15, "tahini, 1 tbsp: 15 g", "tbsp"),
     ]})  # fmt: skip
-    before = len(scenario.inbox("Erin"))
+
+
+async def test_f79b_tahini_given_up_on_is_found_and_its_task_cancelled(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    cooked(scenario, hummus(scenario), "Husband")  # Michael cooked it: he hears (F79c)
+    await given_up_on(scenario, weights, "teff flour")  # no task, no recipe: after tahini
+    task_id = await given_up_on(scenario, weights, "Tahini", task=True)
+    tahini_found(fake_search, scenario)
     await weights.look_up()
     assert fake_search.queries() == ["Tahini 1 tablespoon in grams", "teff flour 1 cup in grams"]
     assert weights.book().grams("tahini", 1, "tbsp") == 15
     status = scenario.app.db.scalar("SELECT status FROM tasks WHERE id = ?", (task_id,))
     assert status == "cancelled"
-    assert queued(scenario, "Erin")[-1:] == [
+    assert queued(scenario, "Husband")[-1:] == [
         "Found grams for Tahini online and added them to your weights guide."
     ]
-    assert all("Tahini" not in t or "Found grams" in t
-               for t in scenario.inbox("Erin")[before:])  # fmt: skip
+    assert not any("Found grams" in t for t in queued(scenario, "Erin"))
     teff = weights.meta(key("teff flour"))
     assert teff is not None and (teff["source"], teff["looked"]) == ("wanted", 1)
     await scenario.advance(minutes=20)
@@ -546,19 +557,88 @@ async def test_f79b_tahini_given_up_on_is_found_and_its_task_cancelled(
     assert len(fake_search.queries()) == 2  # once only
 
 
-async def test_f79b_not_found_again_keeps_its_task(
+async def test_f79b_not_found_again_makes_the_task_afresh(
     scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
 ) -> None:
     hummus(scenario)
     task_id = await given_up_on(scenario, weights, "Tahini", task=True)
     await weights.look_up()  # nothing online this time
     assert fake_search.queries() == ["Tahini 1 tablespoon in grams"]
-    meta = weights.meta(key("tahini"))
-    assert meta is not None and (meta["source"], meta["looked"], meta["task_id"]) == (
-        "wanted", 1, task_id,
-    )  # fmt: skip
     status = scenario.app.db.scalar("SELECT status FROM tasks WHERE id = ?", (task_id,))
-    assert status == "open"
+    assert status == "cancelled"  # F79c: dropped while it was looked up again
+    meta = weights.meta(key("tahini"))
+    assert meta is not None and (meta["source"], meta["looked"]) == ("wanted", 1)
+    assert meta["task_id"] not in (None, task_id)  # needed after all: made again
+    title = scenario.app.db.scalar("SELECT title FROM tasks WHERE id = ?", (meta["task_id"],))
+    assert title == "Weigh 1 tablespoon of Tahini when you're next cooking"
+
+
+# ----- F79c: no weighing task while a lookup may still find it; who hears "Found grams" ---
+
+
+async def test_f79c_no_task_while_its_queued(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    hummus(scenario)
+    weights.record("Tahini", "wanted")
+    scenario.app.db.execute(  # looked up by F79a over 30 days ago: asked again
+        "UPDATE gram_weights_meta SET looked = 1, found_at = '2026-09-01T00:00:00+00:00'"
+    )
+    for _ in range(DAILY_CAP // 2):  # and today's background lookups are used up
+        scenario.app.db.execute(
+            "INSERT INTO web_lookups (member_id, kind, created_at) "
+            "VALUES (1, 'search', '2026-10-21T15:00:00+00:00')"
+        )
+    weights.ask("Tahini", "tbsp", None, None)
+    await weights.look_up()
+    assert [r["name"] for r in weights.queued()] == ["Tahini"]
+    assert scenario.app.db.query("SELECT id FROM tasks") == []
+
+
+async def test_f79c_the_pis_open_tasks_are_dropped_even_before_the_lookup(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    hummus(scenario)
+    task_id = await given_up_on(scenario, weights, "Tahini", task=True)
+    for _ in range(DAILY_CAP // 2):  # no lookups left today
+        scenario.app.db.execute(
+            "INSERT INTO web_lookups (member_id, kind, created_at) "
+            "VALUES (1, 'search', '2026-10-21T15:00:00+00:00')"
+        )
+    before = {n: len(scenario.inbox(n)) for n in ("Erin", "Husband")}
+    await weights.look_up()
+    status = scenario.app.db.scalar("SELECT status FROM tasks WHERE id = ?", (task_id,))
+    assert status == "cancelled"
+    assert scenario.app.db.query("SELECT id FROM tasks WHERE status = 'open'") == []
+    assert {n: len(scenario.inbox(n)) for n in before} == before  # quietly
+
+
+async def test_f79c_found_for_a_cookbook_recipe_nobody_cooked_tells_nobody(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    recipe_id = hummus(scenario)
+    weights.ask("Tahini", "tbsp", recipe_id, scenario.member("Erin").id)  # as the sync asks
+    tahini_found(fake_search, scenario)
+    await weights.look_up()
+    assert weights.book().grams("tahini", 1, "tbsp") == 15
+    assert not any("Found grams" in t for n in ("Erin", "Husband") for t in queued(scenario, n))
+    guide = weights.guide()
+    assert guide is not None
+    notes = weights.notes(guide)
+    assert notes is not None and any("found online" in why for _, why in notes.notes)
+
+
+async def test_f79c_a_weighing_task_isnt_said_to_be_erins(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    cooked(scenario, hummus(scenario), "Husband")
+    weights.record("Tahini", "wanted")
+    scenario.app.db.execute("UPDATE gram_weights_meta SET looked = 1")
+    await weights.look_up()
+    (task,) = scenario.app.db.query("SELECT * FROM tasks")
+    assert task["assignee"] == scenario.member("Husband").id
+    texts = [t for t in queued(scenario, "Husband") if "Tahini" in t]
+    assert texts and not any("added this for you" in t for t in texts)
 
 
 async def test_f79b_skipped_or_already_looked_isnt_queued(

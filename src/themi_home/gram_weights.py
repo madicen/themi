@@ -869,6 +869,8 @@ class GramWeights:
         board = self._board()
         if board is not None:
             board.display_notes.append(self._task_note)  # F45d
+            # F79c: Themi made it, so no "(Erin added this for you)" on its nudge
+            board.handed_on.append(lambda task: task.assign_reason == WEIGH_REASON)
 
     def _task_note(self, task: Any) -> str:
         """F45d (reply 491): "the weighing tasks" finds them in the open items."""
@@ -1081,10 +1083,14 @@ class GramWeights:
         lookup tried it (F79b)."""
         self.record(name, "wanted", agrees=agrees, urls=urls, looked=1 if looked else None)
 
-    def _look_again(self) -> None:
+    async def _look_again(self) -> None:
         """F79b: a weight the old lookup gave up on (`looked` NULL) is queued once more for
         F79a's: those with an open weighing task first, then those a recipe needs, then the
-        rest."""
+        rest. F79c: an open weighing task for it is dropped quietly meanwhile; it's made
+        again only if the lookup fails. Nothing to do with no search set up."""
+        web = self.services.maybe(keys.web_search)
+        if web is None or web.backend is None:
+            return
         rows = self.db.query(
             "SELECT * FROM gram_weights_meta WHERE source = 'wanted' AND looked IS NULL "
             "AND skip IS NULL ORDER BY found_at, key"
@@ -1092,6 +1098,7 @@ class GramWeights:
         if not rows:
             return
         member = self.first_admin()
+        board = self._board()
         needed = self._needed()
         units = self._units({row["key"] for row in rows})
         rows.sort(key=lambda r: (not self._open_task(r["task_id"]), r["key"] not in needed))
@@ -1101,11 +1108,21 @@ class GramWeights:
             self.db.execute(
                 "INSERT INTO gram_weights_queue (key, name, unit, recipe_id, member_id, asked_at) "
                 "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(key) DO NOTHING",
-                (row["key"], row["name"], units.get(row["key"], "cup"),
-                 recipe_ids[0] if recipe_ids else None, member.id if member else None,
-                 to_utc_iso(now + timedelta(microseconds=n))),
-            )  # fmt: skip
+                (
+                    row["key"],
+                    row["name"],
+                    units.get(row["key"], "cup"),
+                    recipe_ids[0] if recipe_ids else None,
+                    None,
+                    to_utc_iso(now + timedelta(microseconds=n)),
+                ),
+            )  # fmt: skip  (no member: F79c, nobody's view asked for it)
             self.db.execute("UPDATE gram_weights_meta SET looked = 0 WHERE key = ?", (row["key"],))
+            if board is not None and member is not None and self._open_task(row["task_id"]):
+                await self._settle_task(int(row["task_id"]), member, done=False)
+                self.db.execute(
+                    "UPDATE gram_weights_meta SET task_id = NULL WHERE key = ?", (row["key"],)
+                )
 
     async def _look_up_queue(self) -> None:
         """Up to 5 lookups a recipe: a search, one call to read the weights out of the top
@@ -1120,6 +1137,7 @@ class GramWeights:
             await web.refresh()  # F44a: today's pace
         done: dict[int, list[str]] = {}
         per_recipe: dict[int | None, int] = {}
+        needed: dict[str, set[int]] | None = None
         for row in rows:
             name, unit = row["name"], row["unit"]
             if self.book().has(name):
@@ -1156,14 +1174,29 @@ class GramWeights:
                               [f.url for f in found], looked=True)  # fmt: skip
                 continue
             weight, sources = settled
-            if await self.save(member, name, 1, unit, weight, "web",
-                               urls=[f.url for f in sources], agrees=len(sources)):  # fmt: skip
-                done.setdefault(member.id, []).append(name)
+            if needed is None:
+                needed = self._needed()  # before the save: then the guide has it
+            told = self._to_tell(row, needed)
+            saved = await self.save(member, name, 1, unit, weight, "web",
+                                    urls=[f.url for f in sources], agrees=len(sources))  # fmt: skip
+            if saved and told is not None:
+                done.setdefault(told.id, []).append(name)
         for member_id, names in done.items():
             member = self.services.store.get_member(member_id)
             await self.services.outbox.send(
                 member, FOUND_TEXT.format(names=names_said(names)), priority=Priority.LOW
             )
+
+    def _to_tell(self, row: dict[str, Any], needed: dict[str, set[int]]) -> Member | None:
+        """F79c: who hears "Found grams for ...": whoever cooked (else saved) a recipe that
+        needed it (F45d's rule); else the person whose view asked for it (`shown`, no
+        recipe); else nobody, and the Guides page says where it came from."""
+        cook = self._cook(needed.get(row["key"], set()))
+        if cook is not None:
+            return cook
+        if row["recipe_id"] is None and row["member_id"] is not None:
+            return self._member(row["member_id"])
+        return None
 
     async def _find(
         self, member: Member, web: Any, backend: Any, name: str, unit: str
@@ -1361,8 +1394,14 @@ class GramWeights:
             "SELECT * FROM gram_weights_meta WHERE source = 'wanted' ORDER BY found_at, key"
         )
         opened = [row for row in rows if self._open_task(row["task_id"])]
+        waiting = {r["key"] for r in self.queued()}  # F79c: a lookup may still find it
         coming = [
-            row for row in rows if not row["task_id"] and row["key"] in needed and not row["skip"]
+            row
+            for row in rows
+            if not row["task_id"]
+            and row["key"] in needed
+            and not row["skip"]
+            and row["key"] not in waiting
         ]
         ask_first = await self._check_same(  # F75b: the open tasks, and the next to be made
             member, needed, [*opened, *coming[: max(OPEN_TASKS - len(opened), 0)]]
@@ -1381,6 +1420,8 @@ class GramWeights:
                 break
             if row["task_id"] or row["key"] not in needed or row["skip"]:
                 continue  # one task per ingredient, ever; only for recipes they use; F76d
+            if row["key"] in waiting:
+                continue  # F79c: not while it's queued to be looked up
             if ask_first and not row["checked_at"]:
                 continue  # F75b: asked about first (the model was busy, or the next run)
             unit = self._wanted_unit(row["key"])
@@ -2126,7 +2167,7 @@ class GramWeights:
                 "seen_at = excluded.seen_at",
                 (row["id"], digest, to_utc_iso(clock.now())),
             )
-        self._look_again()  # F79b: once, for what the old lookup gave up on
+        await self._look_again()  # F79b: once, for what the old lookup gave up on
         if self._queue_ready():
             await self._look_up_queue()
         await self._make_tasks()
