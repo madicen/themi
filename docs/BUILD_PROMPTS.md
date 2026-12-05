@@ -458,6 +458,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F80d | Bug: Things to Buy can be on the wall | Feedback | [ ] |
 | F80e | Bug: an errand before an event is its own event, timed from the drives, never "gas" | Feedback | [ ] |
 | F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [ ] |
+| F80g | Bug: "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -23529,6 +23530,85 @@ before it).
 **Energy:** none.
 
 Data/Setup: update the Pi. Mark #324 reviewed once live (with F80e).
+
+### F80g · Bug (2026-12-05): "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one
+Status: [ ]
+Depends on: L2a, F24a
+Read first: `themi/core/routing.py` (`recent_groups`, `STICKY_REPLIES`), `themi/core/agent.py`
+(where `recent_groups` is added, about line 879), `themi/core/groups.py` (`LISTS`),
+`themi/core/tools.py` (the core tools' guidance about lines 300-330), `themi/standard/lists.py`
+(`remove_from_list`, `move_list_item`, `ListStore.rename_item`), `themi_home/buying.py`
+(`add_to_things_to_buy`, its rename path about line 425), `themi/standard/tasks.py`
+(`create_task`), `tests/evals/routing_cases.json`.
+
+What the Pi shows (seen in bug #322's conversation; Michael asked for it to be fixed on 5 Dec).
+On 4 Dec at 10:02 pm, talking at the frame:
+1. Michael (said): "We need to buy more Meow Meow food." → reply 701:
+   `add_to_things_to_buy` "Meow Meow food" (list item 113). Right.
+2. Michael (wall): "Move it to a task and make it Mimi, not Meow Meow" → reply 702, groups
+   devices, schedules, wall, web: `add_to_things_to_buy` "Mimi food" (item 114). "Added Mimi
+   food to Things to Buy." No task, and item 113 is still there.
+3. Michael (wall): "Make it a task, not an item in a list" → reply 703, groups lists:
+   `add_to_things_to_buy` "Mimi food" again ("Already on Things to Buy… Nothing was added"),
+   then `create_task` "Buy Mimi food" (task 203). Neither item came off.
+Today, Things to Buy still has both "Meow Meow food" (113) and "Mimi food" (114), as well as
+task 203.
+
+Why:
+- `add_to_things_to_buy` and `create_task` are core tools. `recent_groups` drops core, so
+  reply 702 wasn't offered the lists group, and had no `remove_from_list`. Its words ("move",
+  "make it") match no group's words.
+- No tool renames an item from chat (`rename_item` is only used by the wall and buying's
+  sync), and none turns an item into a task. "Move it to a task" can only be done as two
+  calls, a remove and a create, and the model did neither in full.
+- Nothing stops an add that is really a correction ("make it Mimi, not Meow Meow") from
+  adding a second item.
+
+Build:
+- **Carry-over:** a reply whose tools added to a list (`add_to_things_to_buy`, `add_to_list`,
+  `add_to_grocery_list`) or made a task brings the lists group (and tasks' editing tools,
+  where they're in a group) into the next `STICKY_REPLIES` replies, as `recent_groups` does for
+  grouped tools. Add a map from core tool to the group holding its edits, so it's one place.
+- **`change_list_item`** (lists group, and offered with the carry-over above): `list`, `item`,
+  and one of `rename` (new words) or `to_task` (true). For Things to Buy and groceries it goes
+  through their own stores (buying's rename path, so the Cozyla mirror follows). `to_task`
+  makes the task through `TaskBoard.create`, with the same defaults `create_task` would pick
+  for "Buy <item>" (kind errand, the asker's, unless they named someone), then takes the item
+  off its list. Both can come in one call ("move it to a task and make it Mimi"): the rename
+  first, then the task "Buy Mimi food". Its line says both: "Moved Mimi food (was Meow Meow
+  food) off Things to Buy and into your tasks: Buy Mimi food."
+  "it" in their words means the item the last reply added; the tool's description says so.
+- **No second item for a correction:** `add_to_things_to_buy`, `add_to_list` and
+  `add_to_grocery_list` refuse when the item was added by this person in the last 10 minutes
+  and the request reads as a change of it rather than another thing to buy. That means
+  "make it", "change it", "not <the added item's words>", "instead", "move it". The refusal
+  says: "That changes <item> (just added): use change_list_item, with rename and/or to_task."
+  Plain "add Mimi food too" still adds.
+- **`create_task` after an add:** when the task's title holds an open item this person added
+  in the last 10 minutes ("Buy Mimi food" / "Mimi food") and the request says task ("make it
+  a task", "as a task", "not … a list"), the item comes off its list in the same call. The
+  line says so: "…and took Mimi food off Things to Buy."
+- Core tools' guidance (`tools.py`): one line under the list tools: "A change to what you
+  just added (another name, a task instead) changes it with change_list_item; never add it
+  again."
+
+Tests: routing: after reply 701's `add_to_things_to_buy`, "Move it to a task and make it Mimi,
+not Meow Meow" is offered lists (and so `change_list_item`). Add the three 4 Dec lines to
+`routing_cases.json`. Tools: `change_list_item` renames on Things to Buy (the Cozyla fake
+sees the rename); with `to_task` it makes "Buy Mimi food" for the asker and takes the item
+off; rename and to_task together; an item not on the list says which are. The add refusal:
+"Make it Mimi, not Meow Meow" within 10 minutes of the add is refused with the hint, and
+after 10 minutes, or with "too", it adds. `create_task` "Buy Mimi food" with "make it a task"
+right after the add takes the item off. Scenario: the 4 Dec exchange replayed: after the
+second line, Things to Buy has no Meow Meow or Mimi food, and Michael has the task "Buy Mimi
+food". One reply, one line.
+
+**Energy:** none: same tasks and list items, fewer duplicates. No new data stream or outbox
+kind.
+
+Data/Setup: update the Pi. After it's live, tell Themi "take Meow Meow food and Mimi food off
+Things to Buy" (items 113 and 114: task 203 covers it), or tick them on the wall with F80d.
+Nothing in the live database is changed by hand.
 
 ## Conversation mode
 
