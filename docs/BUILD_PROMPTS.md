@@ -23862,6 +23862,22 @@ Notes:
   (`GEMINI_TEST_API_KEY`, flash-lite and its fallback, about 80 requests):
   `make evals EVAL_ARGS='-k multi'`. Record the rungs here; the failures become the next F
   prompts.
+- **Baseline (2026-12-05, gemini-3.5-flash-lite with 3.1 as fallback, word routing):** 16/19
+  passed (84%), every reply PDA-safe. By rung: 1: 3/3, 2: 4/4, 3: 4/4, 4: 2/2, 5: 2/3,
+  6: 1/3. The failures:
+  - `multi-allie-exchange` (15 calls over 4 turns). The first turn put ativan at 2-3 pm,
+    beside Allie: a call with `start` and no `before` goes through, though the message said
+    "Before that". The second turn timed it right (1:35-1:50 pm). The last turn sent
+    `start "1:35"`, `end "1:50"` with `before`, and it went on at 1:35-1:50 am. A time
+    without am/pm, given with `before`, should never land 12 hours from the event it comes
+    before.
+  - `multi-tomorrows-plan`. The drop-off was sent with `stop: "Costco"`, refused (F80e: not
+    a kind of stop) and never sent again. Milk and eggs never went on the groceries. The
+    reply told of the dentist, the plumber and Costco, and said nothing about the two asks
+    that didn't happen.
+  - `multi-vet-haircut-carrier`. "Remind me tomorrow morning to bring the cat carrier"
+    became `add_reminder` at 9 am, not a task. That's arguably right (a nudge, as
+    `reminder-green-tea`); the case could accept a reminder.
 
 ## Conversation mode
 
