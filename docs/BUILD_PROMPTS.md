@@ -451,6 +451,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F78d | Idea: landscape's week ahead keeps its calendar chips to one line | Feedback | [x] 2026-12-04 |
 | F79a | Feedback: a weight lookup reads the pages and searches a second way before it gives up | Feedback | [x] 2026-12-04 |
 | F79b | Feedback: weights given up on before F79a get one more try | Feedback | [x] 2026-12-04 |
+| F79c | Feedback: no weighing task while a lookup may still find it; "Found grams" goes to the cook | Feedback | [x] 2026-12-04 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -23228,6 +23229,61 @@ Notes:
   changed.
 - Tests: 3 new in `test_gram_lookups.py` (`test_f79b_*`). The gram task tests didn't change.
   They have no search backend, so a backlog row goes straight back to `wanted`.
+
+### F79c · Feedback (2026-12-04): no weighing task while a lookup may still find it; "Found grams" goes to the cook
+Status: [x] 2026-12-04
+Depends on: F79b, F45d
+Read first: F79a, F79b; `_make_tasks`, `_look_again`, `_look_up_queue`, `_cook`, `_member`,
+`first_admin`; `themi/standard/tasks.py` (`handed_on`, `ADDED_BY`).
+
+What the Pi shows (Michael in the session of 2026-12-04, asking whether tasks appear for
+weights a lookup could find, and "why all of the chats about items getting converted to
+grams are going to my wife"):
+- `_make_tasks` makes a task for any `wanted` weight a cooked or cookbook recipe needs,
+  even when it's in the lookup queue again (F79b's backlog of about 200, or a weight asked
+  again after 30 days). The backlog takes a couple of weeks, so a task could be made and then
+  cancelled when the lookup finds it.
+- All 16 "Found grams for ... online" lines (15 Nov to 30 Nov) went to Erin. `look_up` queues
+  a cookbook recipe's misses under `first_admin()`, member 1, Erin, and the line goes to the
+  queue row's member. Nobody imported the cookbook; it was only the fallback.
+- Michael's weighing to-dos say "(Erin added this for you)" (outbox 3074, 3076, 3078 on 4 Dec).
+  `board.create` takes the first admin as creator, and the nudge names the creator.
+
+Build:
+- No weighing task is made for a `wanted` weight whose key is in `gram_weights_queue`.
+- Michael: "drop the current tasks until they are actually needed". When F79b queues a
+  backlog weight that has an open weighing task, the task is cancelled quietly and `task_id`
+  cleared. If the lookup fails, it's `wanted` with `looked = 1` and gets a task again by the
+  usual rules (needed, a free slot). Only with a search backend set up: with none there's
+  nothing to look up, and the tasks stay.
+- "Found grams for ...": whoever last cooked a recipe that needed it, else whoever saved one
+  to the cookbook (F45d's `_cook`). Otherwise the person whose "With grams" view asked for it
+  (a queue row with no recipe and a member). Otherwise nobody; the Guides page shows "found
+  online". (Michael chose "the cook, else nobody".) Backlog rows are queued with no member.
+- A weighing task's nudge doesn't say who added it (`board.handed_on`, by `WEIGH_REASON`).
+
+Tests (`test_gram_lookups.py`): a queued wanted weight gets no task; the Pi's open tasks are
+dropped quietly before their lookup can run; a lookup that fails makes the task again (F79b's
+test, changed: the old task is cancelled and a new one made); found → the line goes to the
+cook (F79b's test, changed: it was Erin); a cookbook recipe nobody cooked → no line; a
+weighing task's nudge has no "added this for you".
+
+**Energy:** none: fewer low tasks with no due date, and a background line to a different
+person. No new data stream or outbox kind.
+
+Data/Setup: update the Pi (with F79a and F79b). At the first run, tasks 200, 201 and 202 are
+cancelled quietly and their weights looked up again first. Any that still aren't found come
+back as tasks for the cook.
+
+Notes:
+- `_look_again` is async now (it cancels through `_settle_task`). `_to_tell` picks who
+  hears. `needed` is worked out once a run, before the first save, while the guide still
+  misses the weight.
+- The 2 F79b tests changed are this session's own (`test_f79b_not_found_again_keeps_its_task`
+  became `..._makes_the_task_afresh`; the found test's line goes to Michael, who cooked
+  Hummus). No older test changed.
+- Tests: 4 new (`test_f79c_*`). With the hook taken out, the "added this for you" test fails
+  with the Pi's own text.
 
 ## Conversation mode
 
