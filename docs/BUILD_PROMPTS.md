@@ -459,6 +459,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F80e | Bug: an errand before an event is its own event, timed from the drives, never "gas" | Feedback | [ ] |
 | F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [ ] |
 | F80g | Bug: "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one | Feedback | [ ] |
+| F80h | Idea: evals for messages that ask several things, from two asks up to a chain that depends on itself | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -23609,6 +23610,86 @@ kind.
 Data/Setup: update the Pi. After it's live, tell Themi "take Meow Meow food and Mimi food off
 Things to Buy" (items 113 and 114: task 203 covers it), or tick them on the wall with F80d.
 Nothing in the live database is changed by hand.
+
+### F80h · Idea (2026-12-05): evals for messages that ask several things, from two asks up to a chain that depends on itself
+Status: [ ]
+Depends on: F80e, F80f, F80g (their cases fail until they're built; that's expected)
+Read first: `tests/evals/README.md`, `runner.py` (`apply_setup`, `run_case`), `scoring.py`
+(`Case`, `load_cases`), `cases.json`, `routing_cases.json` (its `two-asks` kind),
+`tests/scenarios/test_router_eval.py`, `tests/fakes/gcal_api.py`, `tests/fakes/travel.py`.
+
+Why (Michael, 5 Dec, after bugs #324 and the Mimi food exchange: "It seems like [several
+things in one message] often causes problems"):
+- Of the last sessions' agent bugs, most came from a message that asked for two or more
+  things, or a correction of the last reply: #324 (an event and an errand before it), the Mimi
+  food exchange (a move and a rename), bug #199 (a drop-off before an appointment), reply 426
+  ("add that to our calendar and recalculate the drive times").
+- What tests them now: `routing_cases.json` has 11 `two-asks` cases, but they only check the
+  tool groups offered, with no model. `cases.json`'s 119 model cases each ask one thing (none
+  expects two tools), have no calendar or travel case, and check which tools ran, never what
+  the household looks like afterwards. Nothing runs a second turn that corrects the first.
+
+Build:
+- **Runner.** A case can have:
+  - `turns`: a list of messages from the speaker, run one after another in the same
+    household (a correction case). `message` stays for one turn.
+  - `setup` steps `event` (title, day, start, end, location, calendar) and `place` (a saved
+    place with its address), using the calendar fake and the travel fake (fixed drive
+    minutes per pair of places, 13 to park), so drive_time and F41d's `before` can run.
+  - `state`: what must be true after the last turn, checked from the stores, not the tool
+    calls: `events` (title words, start, end, all_day false), `tasks` (title words, whose,
+    importance, due), `list_items` (list, present and absent words), `groceries`,
+    `no_duplicates` (no two open items or tasks with the same words). The model may get there
+    by any tools.
+  - `order`: pairs of events whose times must be in that order with the drive between them
+    (`["Pick up ativan", "Pick up Allie"]`: the errand ends by the leave time).
+  - `reply_must` for each ask (one regex each), so a reply that does three things but tells
+    of two fails.
+- **Scoring.** A multi case's result lists each part as passed or failed ("event ok, errand
+  all-day ✗, no dup ok"), and the summary gives the pass rate by rung (below) as well as
+  by category. A new category `multi`.
+- **Cases**, about 20 in `cases.json` (category `multi`, with `rung`), a few per rung:
+  1. *Two asks that don't touch.* "Add milk to the groceries and remind me to call the vet
+     tomorrow"; "Put AA batteries on Things to Buy and take bread off the grocery list";
+     "Make vacuuming weekly and put it on the chore chart".
+  2. *The second refers to the first.* "Make a task to renew the car registration, it's
+     important and due Friday"; "Add Sam's party Saturday at 2 at 12 Elm St, and tell Erin
+     about it"; "Add Mimi food to Things to Buy, actually make it a task".
+  3. *One depends on another's result.* "Pick up Allie from the in-laws at 2, and before
+     that pick up meds at our pharmacy" (#324's first line); "Drop the kid at the in-laws
+     before the dentist at 3"; "Soccer at 10 at the park, and we need gas on the way".
+  4. *A correction inside the message.* "Add eggs, no wait, oat milk"; "Buy Meow Meow food,
+     I mean Mimi food".
+  5. *A correction over turns* (`turns`). The 5 Dec Allie exchange (four turns, ending with
+     both events timed and nothing all-day). The 4 Dec Mimi exchange (ending with the task
+     and no item). "Add the dentist Tuesday at 3" then "make it Wednesday".
+  6. *A whole plan that hangs together.* "Tomorrow: dentist at 9 downtown, then drop Allie at
+     school, then Costco on the way home for milk and eggs, and remind me to call the plumber
+     after lunch" (two events in order with drives, a stop or errand, two groceries, a task
+     for the afternoon). "Saturday we're making the vegan roast pork: add what we're missing
+     to the groceries, remind me Friday evening to soak the TVP, and put cooking at 4 on the
+     family calendar" (recipe found, pantry-checked groceries, a dated task, an event).
+     "Erin's got the vet at 11 and I've got the kids, so move my 11 o'clock call to 1 and
+     put the vet on the family calendar".
+  Each uses the seeded family. Erin's real wording is used only with her say-so (as CV8).
+- **Routing too.** Each case's message (and each turn) goes into `routing_cases.json` as kind
+  `multi` with the tools it needs, so `make router-eval` (no model, no keys) catches a
+  missing group at once. That is what would have caught F80g's carry-over gap.
+- **Cost.** These take several model calls each: about 80 requests for the set. They run
+  only as their own slice (`make evals EVAL_ARGS='-k multi'`), not in the nightly run until
+  they're mostly green. Say the count in the README.
+
+Tests (default run, no model): `tests/integration/test_eval_runner.py` gains a `turns` case,
+an `event`/`place` setup and a `state` check run with the scripted provider; a `state` check
+that fails says which part. `test_router_eval.py` reports the `multi` kind's recall.
+Scenario: none (the evals are the check).
+
+**Energy:** none: tests only.
+
+Data/Setup: none on the Pi. After it's built, one run with the free-tier key
+(`GEMINI_TEST_API_KEY`, flash-lite and its fallback as the README says). Record the pass rate
+by rung in Notes as the baseline. The failures become the next F prompts (or confirm
+F80e-g). Run it again after each of those.
 
 ## Conversation mode
 
