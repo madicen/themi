@@ -23903,6 +23903,18 @@ Notes:
 
   Flash-lite varies run to run (rung 3 and 6 moved both ways). Compare two runs before
   calling a change better or worse.
+- **Third run (2026-12-05, after F81d):** 17/19, every reply PDA-safe. By rung: 1: 3/3,
+  2: 4/4, 3: 4/4, 4: 2/2, 5: 2/3, 6: 2/3.
+  - `multi-saturday-party`: the reply now tells of each of the four (F81d). It fails only
+    because "remind me Friday evening to clean the bathroom" became a 6 pm reminder, not a
+    task (the same reading as the cat carrier).
+  - `multi-allie-exchange` (17 calls). After turn 1 the ativan errand was right (1:35-1:50
+    pm). In the correction turns the model deleted it and added it again. The new add
+    wasn't asked for in that turn's words ("Adjust the calendar events…"), so it became an
+    approval card. The model then called `answer_waiting_item` yes itself (refused: only
+    they can say yes), and once sent a 2025 date. It ended with no ativan event, the card
+    waiting, and the reply '"Pick up ativan" is set for right before "Pick up Allie" on your
+    calendar.', which claims a pending card is done.
 
 ### F81a · Bug (2026-12-05): an errand said to come before an event never lands beside it or 12 hours away
 Status: [x] 2026-12-05
