@@ -5,6 +5,8 @@ Wednesday 21 October 2026, 9 am."""
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from tests.fakes.search import FakeSearch
@@ -343,3 +345,230 @@ async def test_f44c_the_guide_is_checked_again_only_after_an_edit(
                 WEIGHTS_GUIDE + "\n1 cup teff flour 92g", personal=False)  # fmt: skip
     await weights.check_guide()
     assert calls == [1]
+
+
+# ----- F79a: the pages, then one more search, before giving up ----------------------------
+
+GT = "https://goldandthyme.example/conversion-table"
+GI = "https://gramsinacup.example/tahini"
+SE = "https://seriouseats.example/tahini"
+
+
+async def test_f79a_the_pages_give_the_second_source(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    almond_results(fake_search)
+    fake_search.page(KA, "Almond flour: 1 cup = 96 grams.")
+    fake_search.page(BB, "# Baking chart\n\nSugar | 1 cup | 200 g\n\n" + "Filler line.\n" * 40
+                     + "Nuts\n| Ingredient | Volume | Weight |\n| Almond flour | 1 cup | 100 g |\n"
+                     + "| Coconut flour | 1 cup | 112 g |")  # fmt: skip
+    fake_search.page(OT, "Pecans are a tree nut.")  # doesn't name it: not sent
+    weights.ask("almond flour", "cup", None, scenario.member("Erin").id)
+    scenario.primary.queue_structured({"weights": [quote(1, 96, "almond flour: 1 cup = 96 grams")]})
+    scenario.primary.queue_structured({"weights": [
+        quote(2, 100, "| almond flour | 1 cup | 100 g |"),
+    ]})  # fmt: skip
+    await weights.look_up()
+    assert fake_search.count("read") == 1  # the three pages in one extract call
+    assert fake_search.queries() == ["almond flour 1 cup in grams"]  # settled: no second search
+    assert weights.book().grams("almond flour", 1, "cup") == 98
+    meta = weights.meta(key("almond flour"))
+    assert meta is not None and (meta["source"], meta["agrees"]) == ("web", 2)
+    pages = scenario.primary.requests[-1].prompt
+    assert "| Almond flour | 1 cup | 100 g |" in pages and "| Ingredient | Volume |" in pages
+    assert "Pecans" not in pages and "Sugar | 1 cup" not in pages  # only lines about it
+    assert queued(scenario, "Erin") == [
+        "Found grams for almond flour online and added them to your weights guide."
+    ]
+
+
+async def test_f79a_a_page_quote_that_isnt_on_the_page_is_dropped(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    almond_results(fake_search)
+    fake_search.page(BB, "Almond flour is finely ground blanched almonds.")
+    weights.ask("almond flour", "cup", None, None)
+    scenario.primary.queue_structured({"weights": [quote(1, 96, "almond flour: 1 cup = 96 grams")]})
+    scenario.primary.queue_structured({"weights": [quote(2, 100, "almond flour: 1 cup = 100 g")]})
+    await weights.look_up()
+    assert not weights.book().has("almond flour")
+    meta = weights.meta(key("almond flour"))
+    assert meta is not None and (meta["source"], meta["agrees"]) == ("wanted", 1)
+
+
+def tahini_results(fake_search: FakeSearch) -> None:
+    """The Pi's 15 Nov lookup: two sites more than 10% apart."""
+    fake_search.result("tahini 1 cup", "Conversion table for cooking", GT,
+                       "Tahini 1 cup 240 g. Peanut butter 1 cup 258 g.")  # fmt: skip
+    fake_search.result("tahini 1 cup", "Tahini grams in a cup", GI,
+                       "1 cup of tahini = 270 grams")  # fmt: skip
+    fake_search.result("1 tablespoon of tahini", "Conversion table for cooking", GT,
+                       "Tahini 1 cup 240 g.")  # fmt: skip
+    fake_search.result("1 tablespoon of tahini", "All about tahini", SE,
+                       "One tablespoon of tahini weighs 15 grams.")  # fmt: skip
+
+
+async def test_f79a_tahini_a_second_search_settles_two_that_disagree(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    tahini_results(fake_search)  # no pages: none can be read
+    weights.ask("Tahini", "cup", None, scenario.member("Erin").id)
+    scenario.primary.queue_structured({"weights": [
+        quote(1, 240, "tahini 1 cup 240 g"), quote(2, 270, "1 cup of tahini = 270 grams"),
+    ]})  # fmt: skip
+    scenario.primary.queue_structured({"weights": [
+        quote(1, 15, "one tablespoon of tahini weighs 15 grams", "tbsp"),
+    ]})  # fmt: skip
+    await weights.look_up()
+    assert fake_search.queries() == [
+        "Tahini 1 cup in grams",
+        "how many grams in 1 tablespoon of Tahini",
+    ]
+    second = scenario.primary.requests[-1].prompt
+    assert SE in second and GT not in second  # only a site not seen yet is read
+    assert "One tablespoon of tahini weighs 15 grams." in second  # its summary: no page
+    assert round(weights.book().grams("tahini", 1, "tbsp") or 0) == 15
+    meta = weights.meta(key("tahini"))
+    assert meta is not None and (meta["source"], meta["agrees"]) == ("web", 2)
+    assert sorted(json.loads(meta["urls"])) == sorted([GT, SE])
+    assert queued(scenario, "Erin") == [
+        "Found grams for Tahini online and added them to your weights guide."
+    ]
+
+
+async def test_f79a_still_unsettled_is_wanted_after_both_tries(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    tahini_results(fake_search)
+    weights.ask("Tahini", "cup", None, None)
+    scenario.primary.queue_structured({"weights": [
+        quote(1, 240, "tahini 1 cup 240 g"), quote(2, 270, "1 cup of tahini = 270 grams"),
+    ]})  # fmt: skip
+    scenario.primary.queue_structured({"weights": []})
+    await weights.look_up()
+    meta = weights.meta(key("tahini"))
+    assert meta is not None and (meta["source"], meta["agrees"]) == ("wanted", 0)
+    assert len(fake_search.queries()) == 2 and fake_search.count("read") == 2
+    assert weights.queued() == []
+
+
+async def test_f79a_a_page_read_that_cant_be_spent_waits_for_tomorrow(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    for _ in range(DAILY_CAP // 2 - 1):  # one background lookup left today
+        scenario.app.db.execute(
+            "INSERT INTO web_lookups (member_id, kind, created_at) "
+            "VALUES (1, 'search', '2026-10-21T15:00:00+00:00')"
+        )
+    almond_results(fake_search)
+    weights.ask("almond flour", "cup", None, None)
+    scenario.primary.queue_structured({"weights": [quote(1, 96, "almond flour: 1 cup = 96 grams")]})
+    await weights.look_up()
+    assert fake_search.count("read") == 0
+    assert weights.meta(key("almond flour")) is None  # not given up on
+    assert [r["name"] for r in weights.queued()] == ["almond flour"]
+    await weights.look_up()
+    assert len(fake_search.queries()) == 1  # not again today
+
+
+async def test_f79a_no_results_is_one_search_only(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    weights.ask("teff flour", "cup", None, None)
+    await weights.look_up()
+    assert fake_search.queries() == ["teff flour 1 cup in grams"]
+    assert fake_search.count("read") == 0
+    assert scenario.primary.requests == []
+
+
+# ----- F79b: weights the old lookup gave up on get one more try --------------------------
+
+
+def hummus(scenario: Scenario) -> int:
+    return scenario.app.db.execute(
+        "INSERT INTO recipes (key, source, name, ingredients, created_at, updated_at) "
+        "VALUES ('doc:hummus', 'doc', 'Hummus', ?, '2026-10-21', '2026-10-21')",
+        (
+            json.dumps(
+                [{"text": "2 Tbsp tahini", "group": ""}, {"text": "1 can chickpeas", "group": ""}]
+            ),
+        ),
+    )
+
+
+async def given_up_on(scenario: Scenario, weights: GramWeights, name: str, *,
+                      task: bool = False) -> int | None:  # fmt: skip
+    """A wanted weight from before F79a (as tahini's of 15 Nov), with its weighing task."""
+    weights.record(name, "wanted")
+    scenario.app.db.execute(
+        "UPDATE gram_weights_meta SET found_at = '2026-10-15T00:38:06+00:00' WHERE key = ?",
+        (key(name),),
+    )
+    if not task:
+        return None
+    board = scenario.app.services.get(keys.taskboard)
+    made = await board.create(scenario.member("Erin"), f"Weigh 1 tablespoon of {name}",
+                              "physical", 1, importance="low", nudge=False)  # fmt: skip
+    scenario.app.db.execute(
+        "UPDATE gram_weights_meta SET task_id = ? WHERE key = ?", (made.id, key(name))
+    )
+    return made.id
+
+
+async def test_f79b_tahini_given_up_on_is_found_and_its_task_cancelled(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    hummus(scenario)
+    await given_up_on(scenario, weights, "teff flour")  # no task, no recipe: after tahini
+    task_id = await given_up_on(scenario, weights, "Tahini", task=True)
+    fake_search.result("tahini 1 tablespoon", "Tahini weights", GI,
+                       "1 tablespoon of tahini = 15 grams")  # fmt: skip
+    fake_search.result("tahini 1 tablespoon", "Nut butters", SE, "Tahini, 1 tbsp: 15 g")
+    scenario.primary.queue_structured({"weights": [
+        quote(1, 15, "1 tablespoon of tahini = 15 grams", "tbsp"),
+        quote(2, 15, "tahini, 1 tbsp: 15 g", "tbsp"),
+    ]})  # fmt: skip
+    before = len(scenario.inbox("Erin"))
+    await weights.look_up()
+    assert fake_search.queries() == ["Tahini 1 tablespoon in grams", "teff flour 1 cup in grams"]
+    assert weights.book().grams("tahini", 1, "tbsp") == 15
+    status = scenario.app.db.scalar("SELECT status FROM tasks WHERE id = ?", (task_id,))
+    assert status == "cancelled"
+    assert queued(scenario, "Erin")[-1:] == [
+        "Found grams for Tahini online and added them to your weights guide."
+    ]
+    assert all("Tahini" not in t or "Found grams" in t
+               for t in scenario.inbox("Erin")[before:])  # fmt: skip
+    teff = weights.meta(key("teff flour"))
+    assert teff is not None and (teff["source"], teff["looked"]) == ("wanted", 1)
+    await scenario.advance(minutes=20)
+    await weights.look_up()
+    assert len(fake_search.queries()) == 2  # once only
+
+
+async def test_f79b_not_found_again_keeps_its_task(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    hummus(scenario)
+    task_id = await given_up_on(scenario, weights, "Tahini", task=True)
+    await weights.look_up()  # nothing online this time
+    assert fake_search.queries() == ["Tahini 1 tablespoon in grams"]
+    meta = weights.meta(key("tahini"))
+    assert meta is not None and (meta["source"], meta["looked"], meta["task_id"]) == (
+        "wanted", 1, task_id,
+    )  # fmt: skip
+    status = scenario.app.db.scalar("SELECT status FROM tasks WHERE id = ?", (task_id,))
+    assert status == "open"
+
+
+async def test_f79b_skipped_or_already_looked_isnt_queued(
+    scenario: Scenario, weights: GramWeights, fake_search: FakeSearch
+) -> None:
+    await given_up_on(scenario, weights, "onion")
+    scenario.app.db.execute("UPDATE gram_weights_meta SET skip = 'counted' WHERE key = 'onion'")
+    await given_up_on(scenario, weights, "teff flour")
+    scenario.app.db.execute("UPDATE gram_weights_meta SET looked = 1 WHERE key = ?",
+                            (key("teff flour"),))  # fmt: skip
+    await weights.look_up()
+    assert fake_search.queries() == []
+    assert weights.queued() == []
