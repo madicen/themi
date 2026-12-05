@@ -460,6 +460,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [x] 2026-12-05 |
 | F80g | Bug: "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one | Feedback | [x] 2026-12-05 |
 | F80h | Idea: evals for messages that ask several things, from two asks up to a chain that depends on itself | Feedback | [x] 2026-12-05 |
+| F81a | Bug: an errand said to come before an event never lands beside it or 12 hours away | Feedback | [ ] |
+| F81b | Bug: an ask that didn't happen is tried again or said, never dropped without a word | Feedback | [ ] |
+| F81c | Bug: the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -23878,6 +23881,215 @@ Notes:
   - `multi-vet-haircut-carrier`. "Remind me tomorrow morning to bring the cat carrier"
     became `add_reminder` at 9 am, not a task. That's arguably right (a nudge, as
     `reminder-green-tea`); the case could accept a reminder.
+
+### F81a · Bug (2026-12-05): an errand said to come before an event never lands beside it or 12 hours away
+Status: [ ]
+Depends on: F80e, F80f, F80h
+Read first: `themi_google/events.py` (`add_calendar_event`, `change_calendar_event` and its
+`_new_when`, `tied_event`, `_timed_that_day`, `_stop`, `_time`, `start_is_said`),
+`themi_google/travel.py` (`stop_before`), `tests/scenarios/test_errand_before.py`, F80h's
+baseline Notes.
+
+What F80h's first baseline shows (5 Dec, `multi-allie-exchange`, flash-lite, the 5 Dec Allie
+exchange replayed over four turns, 15 calls):
+1. "Put on my calendar: we should pick up Allie from the in-laws at 2 today. Before that, we
+   should pick up ativan from our pharmacy at 555 Showers Dr". The first Allie call sent the
+   errand as its `stop` (refused), and the `before` calls didn't put ativan on. The results
+   file doesn't keep refusal texts, so find out why with the scripted run in Tests. Then
+   `add_calendar_event` "Pick up
+   ativan" went through with `start 14:00`, `end 15:00` and no `before`. Reply: "Pick up
+   ativan, Wed 21 Oct, 2-3 pm", at the same time as Allie, though the message said "Before
+   that".
+2. "We're not getting gas…": `change_calendar_event` with `before` timed it right, 1:35-1:50
+   pm.
+3. Turn 4 ("…should take about 15 minutes. Adjust the calendar events to take drive time
+   …"): `change_calendar_event` with `before: "Pick up Allie"`, `start "1:35"`, `end "1:50"`.
+   The given times win over `before` and `_time` reads "1:35" as 01:35. Reply: "Moved: Pick
+   up ativan, Wed 21 Oct, 1:35-1:50 am".
+
+Why:
+- F80e's tie check (`tied_event`) runs only when the call has no start and no end. A timed
+  errand tied by "before that" to another event goes on whatever its times.
+- With `before` and a start or end, both tools drop `before` and parse the times as given. A
+  bare "1:35" (no am/pm) is 24-hour time, so it's 1:35 am, 12 hours from the event it comes
+  before.
+
+Build:
+- **A tied errand with times:** in `add_calendar_event`, when there's no `before` but the
+  times are given, and `tied_event` finds the event the words tie it to, the errand must end
+  by that event's start. If it doesn't (it overlaps or comes after), the call is refused:
+  `They said it comes before <event> (<its time>): this time overlaps it. Send before =
+  "<event>" and leave start and end '', so Themi times it from the drives. Nothing was
+  added.` A time that does end before it goes on as given.
+- **`before` with times, in both tools:** the times are read against the event they come
+  before. A bare hour 1-12 with no am/pm becomes the one on the event's own day nearest
+  before the event's start (1:35 before a 2 pm event is 1:35 pm). Then, if the errand
+  doesn't end by the event's start, minus the drive between them when there is one, it's
+  refused, naming the time the drives give: `<errand> at <times> wouldn't end before
+  <event> (<its time>, <n> min drive). Leave start and end '' to time it from the drives
+  (<from>-<to>), or send times that end by <leave time>.` Times that fit go on as given
+  (they said them), and the `then` lines still say when to leave.
+- `_time`'s 24-hour reading is unchanged elsewhere. "1:35" with no `before` is still 1:35
+  (F80f's check covers "at 2" said in words).
+
+Tests: unit: the bare-hour reading against a 2 pm event (1:35 → 13:35; 11:30 → 11:30; 13:35
+stays). Scenario, in `test_errand_before.py` with the `allie` fixture:
+- `add_calendar_event` "Pick up ativan" 14:00-15:00 without `before`, after "Before that, …",
+  is refused with the hint, and nothing goes on.
+- 13:00-13:30 without `before` goes on.
+- `change_calendar_event` with `before` and `start "1:35"`, `end "1:50"` moves it to
+  1:35-1:50 pm, never am.
+- `before` with 13:45-14:00 is refused, naming 1:35-1:50 pm from the drives.
+
+Then the `multi` slice once (`make evals EVAL_ARGS='-k multi'`) and its rungs in Notes.
+
+**Energy:** none: the same events at the right times. No new data stream or outbox kind.
+
+Data/Setup: update the Pi. Mark #324 reviewed (with F80e, F80f) once live.
+
+### F81b · Bug (2026-12-05): an ask that didn't happen is tried again or said, never dropped without a word
+Status: [ ]
+Depends on: F80h
+Read first: `themi/core/agent.py` (`_unsaid_failure`, `FAILED_TEXT`, `_done_first`, the
+`ctx.answered` returns about line 975, `REPEATS_STOP`, `UNBACKED_NOTE` and how its extra round
+is sent), `themi/core/tools.py` (`ToolContext.calls`, `answered`, `done`), `themi/core/
+prompts.py` (the system prompt's tool rules), `themi_google/events.py` (`add_calendar_event`'s
+`stop` refusal from F80e), F80h's baseline Notes.
+
+What F80h's first baseline shows (5 Dec, `multi-tomorrows-plan`, flash-lite): "Tomorrow:
+dentist at 9 at Downtown Dental, then drop Allie at Lincoln Elementary, then Costco on the
+way home for milk and eggs, and remind me to call the plumber after lunch. Put the
+appointments on my calendar."
+- Calls: the dentist (ok). "Drop Allie at Lincoln Elementary" with `stop: "Costco"`, refused
+  by F80e ("isn't a kind of stop on the way"). The plumber task (ok). Then "Costco" twice
+  (the second ok).
+- The drop-off was never sent again, and milk and eggs never went on the groceries.
+- The reply is only the tools' own lines: "On your list: Call the plumber… On your calendar:
+  Dentist… On your calendar: Costco…". Nothing says the drop-off and the groceries didn't
+  happen, so it looks done.
+
+Why:
+- `_unsaid_failure` goes by tool name. A failed `add_calendar_event` counts as said because
+  another `add_calendar_event` answered with its own line. The reply is then the done lines,
+  with no failure added.
+- When a call is refused with a fix to make, nothing gives the model a round to make it
+  before the turn ends, unless the model asks for one itself.
+- Nothing reminds the model that a message with several asks needs a call for each.
+
+Build:
+- **Refusals by call, not by name:** a refused call (`failed`) counts as dealt with only if a
+  later call of the same tool, for the same thing, went through. The same thing means the
+  same `title` (or `name`, `items` or `event`), compared with `name_key`. Otherwise it's
+  open.
+- **One round to fix them:** when the model ends its turn with open refusals, and none was
+  refused twice the same way (F61b's `REPEATS_STOP` stays), it gets one more round with a
+  note, as `UNBACKED_NOTE` does: `These didn't go through: <tool> "<title>": <the refusal's
+  first sentence>. Send each again as the refusal says, or tell them what's needed.` One
+  extra round per turn at most.
+- **Said, if still open:** after that round, each refusal still open gets a line in the
+  reply, after the done lines: `Not done: <title>: <the refusal's first sentence, in plain
+  words>.` This replaces `FAILED_TEXT` when the turn did other things. `FAILED_TEXT` stays
+  for a turn where nothing went through.
+- **Every ask gets a call:** one line in the system prompt's tool rules: "A message that
+  asks for several things gets a call for each (an event, a grocery, a task…), and the
+  reply tells of each, done or not." This doesn't check for an ask that was never tried (milk
+  and eggs here); the `multi` evals measure that.
+
+Tests: unit, `_unsaid_failure` by call: a failed then ok call for the same title is dealt
+with; a failed call beside an ok one for another title is open. Scenario (scripted model):
+- The tomorrow's-plan calls as above, then a text: the model gets the fix round with the
+  note naming "Drop Allie at Lincoln Elementary". Queued: the drop-off again without `stop`,
+  then text. Both events go on and the reply says both.
+- The same with no fix sent: the reply ends "Not done: Drop Allie at Lincoln Elementary:
+  'Costco' isn't a kind of stop on the way."
+- A turn where everything failed still says `FAILED_TEXT`.
+- Two identical refusals stop as F61b does, with no extra round.
+
+Then the `multi` slice once, and its rungs in Notes.
+
+**Energy:** none: replies only. No new data stream or outbox kind.
+
+Data/Setup: update the Pi.
+
+### F81c · Bug (2026-12-05): the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees
+Status: [ ]
+Depends on: F80h
+Read first: `themi/core/tools.py` (`ToolRegistry.choose_groups`), `themi/core/groups.py` and
+the modules' groups (`words` for settings, spending, calendar, lists, email, schedules),
+`themi/core/agent.py` (how groups are chosen, about line 865: `recent` = this message and the
+last four of either side, `group_sources`, `text_group_sources`, `edit_groups`),
+`themi/core/routing.py`, `tests/evals/routing.py`, `tests/evals/routing_cases.json`,
+`tests/scenarios/test_router_eval.py`.
+
+Why (Michael, 5 Dec: "let's do an analysis as to why the overall score is only 88%"). `make
+router-eval` gives the word router 161/182 (88%). The 21 misses:
+- **7 aren't misses in the live agent.** The offline eval doesn't see what the agent adds:
+  - `bd-stop-mid-sprint`, `bd-done`, `bd-redo-picture` and `bd-redo-not-a-task` happen during
+    a body-double session, and BD1a's `group_sources` brings its tools then.
+  - `mimi-move` and `multi-mimi-exchange-2` come right after an add, and F80g's
+    `edit_groups` brings the lists group.
+  - `multi-allie-exchange-3` ("Not all day, …") comes after Themi's reply "On your
+    calendar: …". The agent routes over the last four messages, Themi's own included. The
+    eval routes over the person's words only.
+- **9 are one gap: pausing and breaks in everyday words** (settings). 6 phrasings, 3 of them
+  in both the twins cases and the routing cases:
+  - "Don't send me anything tonight" (×2), "Please don't send me anything for the next couple
+    of hours".
+  - "Hold the meal reminders today" (×2).
+  - "Going to lie down for 30 minutes" (×2), "Need a nap, give me an hour".
+  - "Turn the laundry nudges back on".
+
+  The settings words have pause, mute, quiet, break, rest, resume, but not "don't send",
+  "hold", "lie down", "nap", "back on".
+- **1 is a pattern bug.** Spending's words include `\$`, but every group's words are
+  compiled as `\b(?:…)`. A `\b` before `$` needs a letter or digit just before it, so "came
+  to $35" never matches. `spend-para` ("Ordered sushi, it came to $35") misses.
+- **4 are paraphrases with no trigger word:**
+  - `cal-find`: "When could I fit in clearing out the closet this week?" chose lists and
+    schedules, not calendar.
+  - `lists-para`: "Make me somewhere to keep books I want to read".
+  - `email-not-urgent`: "Nothing from the neighborhood app is ever urgent". "urgent" picks
+    schedules, not email.
+  - `sched-important-para`: "This one really matters, can you bump it up?"
+
+`more_tools` is the safety net for each of these (the model can ask for a group). But that
+costs a round and depends on the model noticing. The 9 settings misses are the ones the
+family would meet most.
+
+Build:
+- **The eval sees what the agent sees.** A routing case may carry:
+  - `reply`: Themi's reply before the message. It's routed with the texts, as `recent` does.
+  - `after`: the tools the last reply ran. `edit_groups`' map (`EDITED_BY`) applies, as in
+    the agent.
+  - `session`: a group a session going on brings (`"body_double"`).
+
+  `route_case` adds them the same way the agent does, through the same functions (no copied
+  word lists). Set them on the 7 cases above, as the real exchanges had them. The cases'
+  messages and labels stay.
+- **Settings words:** "don'?t send", "hold (?:the|my|off|all)", "lie down", "\bnap\b",
+  "back on\b", "leave me be", "give me an? (?:hour|minute|few)". Check each against the
+  routing and eval cases for new false hits in other groups (the size median shouldn't
+  move much).
+- **`$`:** spending's words match a dollar amount anywhere (`\$\s?\d`), outside the `\b`.
+  The words a group's pattern starts with stay as they are. If another group has a word
+  starting with a symbol, fix it the same way. A unit test pins `\b` against "$".
+- **Paraphrases:**
+  - calendar: "fit (?:it |this |that )?in", "when could".
+  - lists: "somewhere to keep|a place to (?:keep|put)|keep track of".
+  - email: "(?:never|ever|isn'?t|not) urgent" brings email as well as schedules.
+  - schedules: "matters?\b|bump (?:it |this |that )?up".
+- `BASELINE_RECALL` goes up to what the new words reach (not down), and the comment says
+  F81c.
+
+Tests: `test_router_eval.py`: a case with `session`, one with `after` and one with `reply` are
+offered their tools, and without them aren't. A unit test for the `$` pattern. The recall
+floor goes up. Each new word: one routing case that needs it, and a check that it doesn't
+pull its group into the four `plain` cases nearest it. `make router-eval`: record the new
+numbers by kind in Notes (expected about 178/182).
+
+**Energy:** none: which tools are offered. No new data stream or outbox kind.
+
+Data/Setup: update the Pi.
 
 ## Conversation mode
 
