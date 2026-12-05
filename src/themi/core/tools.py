@@ -97,6 +97,8 @@ class ToolContext:
     staged: list[str] = field(default_factory=list)
     # Each call this turn: (tool, outcome, result text), for replies checked by tool (F30a).
     calls: list[tuple[str, str, str]] = field(default_factory=list)
+    # F81b: each call's arguments, beside `calls`, for a refusal nothing put right.
+    arguments: list[dict[str, Any]] = field(default_factory=list)
     # F76c (bug #319): tasks a tool closed this turn as a side of its own job (a weight
     # told closes its weighing task): task id -> (title, the line the tool said).
     closed: dict[int, tuple[str, str]] = field(default_factory=dict)
@@ -554,6 +556,7 @@ class ToolRegistry:
             ctx.refused.add(key)
         ctx.outcomes.append(outcome)
         ctx.calls.append((call.name, outcome, result.content))
+        ctx.arguments.append(dict(call.arguments))
         task_id = call.arguments.get("task_id")
         if outcome == "ok" and isinstance(task_id, int) and task_id > 0:  # 0 is none (F23e)
             ctx.tasks.append(task_id)

@@ -36,7 +36,7 @@ from themi.ai.types import PDF, ChatResponse, ImageBlock, Message, TextBlock
 from themi.channels.events import InboundEvent, Picture
 from themi.channels.family_group import group_replies
 from themi.channels.outbox import OutboxResult, Priority
-from themi.core import keys, listening, pronouns
+from themi.core import keys, listening, pronouns, refusals
 from themi.core.approvals import ASK_TEXT
 from themi.core.capabilities import PICTURES, VOICE_NOTES
 from themi.core.energy_catch import catch_energy, energy_mark
@@ -813,6 +813,29 @@ class Agent:
         *,
         earlier: tuple[Picture, ...] = (),
     ) -> str:
+        seen: list[ToolContext] = []
+        reply = await self._converse_turn(member, text, event, timer, seen, earlier=earlier)
+        if not seen:
+            return reply
+        ctx = seen[0]
+        still = refusals.open_refusals(ctx.calls, ctx.arguments)
+        if not still or not reply:  # nothing open, or the tools said it all (a card)
+            return reply
+        if "ok" in ctx.outcomes:  # F81b: what didn't happen, by name, not "nothing changed"
+            reply = reply.replace(FAILED_TEXT, "").strip()
+            return refusals.with_not_done(reply, still)
+        return reply
+
+    async def _converse_turn(
+        self,
+        member: Member,
+        text: str,
+        event: InboundEvent,
+        timer: ReplyTimer,
+        seen: list[ToolContext],
+        *,
+        earlier: tuple[Picture, ...] = (),
+    ) -> str:
         services = self.services
         if services.maybe(keys.calendars) is not None and JUST_ADDED.search(text):
             try:  # F34d, bug #174: an event they've just added isn't read yet
@@ -891,6 +914,7 @@ class Agent:
             images=shown,
             images_before=services.kept_pictures.before(member.id) if shown else (),
         )
+        seen.append(ctx)
         quiet = event.picture is not None and not event.text.strip()
         offered = frozenset(groups)  # P3: what the words chose, before more_tools adds any
         allowed = services.allowed_modules(member)  # CR9: their role's
@@ -903,6 +927,7 @@ class Agent:
         claimed = False  # CV1: one more step after a claim no tool made
         filler = False  # CV4: one more step after a reply that only sympathises
         looked = False  # F60a: one more step after "couldn't find" with nothing looked in
+        fixing = False  # F81b: one more step to send again what was refused
         finishing = False  # F61b: out of steps or repeating itself: one call with no tools
         try:
             for step in range(1, self.max_steps + 3):
@@ -932,6 +957,12 @@ class Agent:
                     log.warning("A tool call on a picture with no words; not run")
                     return _unquoted(response.text) or PICTURE_ASK_TEXT
                 if not response.tool_calls:
+                    still = refusals.open_refusals(ctx.calls, ctx.arguments)
+                    if still and not fixing and not finishing and not ctx.repeats:
+                        fixing = True  # F81b: refused, and not sent again
+                        messages.append(response.message)
+                        messages.append(Message.user(refusals.refused_note(still)))
+                        continue
                     if ctx.replies and len(ctx.replies) == len(ctx.outcomes):
                         # The tools said it all (bug #118); a retry's repeat once (#119).
                         return "\n".join(dict.fromkeys(ctx.replies))

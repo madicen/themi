@@ -461,7 +461,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F80g | Bug: "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one | Feedback | [x] 2026-12-05 |
 | F80h | Idea: evals for messages that ask several things, from two asks up to a chain that depends on itself | Feedback | [x] 2026-12-05 |
 | F81a | Bug: an errand said to come before an event never lands beside it or 12 hours away | Feedback | [x] 2026-12-05 |
-| F81b | Bug: an ask that didn't happen is tried again or said, never dropped without a word | Feedback | [~] |
+| F81b | Bug: an ask that didn't happen is tried again or said, never dropped without a word | Feedback | [x] 2026-12-05 |
 | F81c | Bug: the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees | Feedback | [~] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
@@ -23965,7 +23965,7 @@ Notes:
   before (checked).
 
 ### F81b · Bug (2026-12-05): an ask that didn't happen is tried again or said, never dropped without a word
-Status: [~]
+Status: [x] 2026-12-05
 Depends on: F80h
 Read first: `themi/core/agent.py` (`_unsaid_failure`, `FAILED_TEXT`, `_done_first`, the
 `ctx.answered` returns about line 975, `REPEATS_STOP`, `UNBACKED_NOTE` and how its extra round
@@ -24027,6 +24027,24 @@ Then the `multi` slice once, and its rungs in Notes.
 **Energy:** none: replies only. No new data stream or outbox kind.
 
 Data/Setup: update the Pi.
+
+Notes:
+- 2026-12-05. `themi/core/refusals.py`: `open_refusals` goes call by call
+  (`ToolContext.arguments` now sits beside `calls`). A refused call is put right when a
+  later call that went through (ok, declined or asked), by any tool, has half or more of
+  its subject's words in its arguments. F80g's refused add, then `change_list_item`
+  renaming it, counts. The subject is the first of title, name, event, item, items or text;
+  a refusal with none is left to the old checks.
+- Agent: when the model ends its turn with open refusals (and no F61b repeat), it gets one
+  round with `REFUSED_NOTE` listing each one. `_converse` now wraps `_converse_turn` (which
+  hands its context back). After the turn, if something went through, `FAILED_TEXT` is
+  dropped and each refusal the reply doesn't name already gets "Not done: <subject>: <its
+  first sentence>". The reason is left off when it's written for the model ("send", "use",
+  "_", "=", …): "Not done: <subject>." A turn where nothing went through is unchanged.
+- System prompt: one line under the core's "Use the tools" rule. Golden
+  `system_prompt.txt` regenerated, with only that line changed.
+- Tests: `tests/unit/test_refusals.py` (5) and `tests/scenarios/test_refused_asks.py` (4).
+  The two bug scenarios fail on the agent before (checked).
 
 ### F81c · Bug (2026-12-05): the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees
 Status: [~]

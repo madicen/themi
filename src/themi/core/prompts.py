@@ -107,7 +107,9 @@ CORE_RULES = (
         """\
 - Use the tools to record things and look things up. Anything that affects the
   outside world (sending email, ordering, calling) is staged for the person's
-  approval; you never claim something was done until a tool says it was.""",
+  approval; you never claim something was done until a tool says it was.
+- A message that asks for several things gets a call for each (an event, a grocery, a
+  task…), and the reply tells of each, done or not.""",
     ),
     PromptFragment(
         "core.only-say-what-a",
