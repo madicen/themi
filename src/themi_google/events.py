@@ -177,6 +177,55 @@ STAY = re.compile(
 )
 
 
+# F80f (bug #324): "pick up Allie at 2" is when it starts. One clock time said with "at",
+# and nothing that makes it a range or a deadline ("from 1 to 2", "until 2", "by 2").
+AT_TIME = re.compile(r"\bat (\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?|o'?clock)?(?![\d:])", re.I)
+RANGE = re.compile(
+    r"\b(from|between|until|till|til|by|to|through|thru|ends?|ending|finish(es)?)\s+\d|"
+    r"\d\s*(-|\u2013|to)\s*\d",
+    re.I,
+)
+
+
+def said_start(text: str) -> tuple[time, ...]:
+    """The times one "at <time>" can mean (2 → 2 am or 2 pm), when it's the only clock time
+    they said and not a range or deadline; () otherwise."""
+    if RANGE.search(text or ""):
+        return ()
+    found = AT_TIME.findall(text or "")
+    if len(found) != 1:
+        return ()
+    hour, minute, part = int(found[0][0]), int(found[0][1] or 0), found[0][2].lower()
+    if hour > 23 or minute > 59:
+        return ()
+    if part.startswith("a"):
+        return (time(hour % 12, minute),)
+    if part.startswith("p"):
+        return (time(hour % 12 + 12, minute),)
+    if hour > 12:
+        return (time(hour, minute),)
+    return (time(hour % 12, minute), time(hour % 12 + 12, minute))
+
+
+def start_is_said(text: str, start: str, end: str) -> None:
+    """Refuse a call that made the time they said "at" its end, not its start."""
+    meant = said_start(text)
+    if not meant or not end.strip():
+        return
+    try:
+        begins = _time(start) if start.strip() else None
+        ends = _time(end)
+    except ToolFailed:
+        return
+    if ends in meant and begins not in meant:
+        part = "am" if ends.hour < 12 else "pm"
+        at = f"{ends.hour % 12 or 12}{f':{ends.minute:02d}' if ends.minute else ''} {part}"
+        raise ToolFailed(
+            f"They said at {at}: that's when it starts. Send start {ends:%H:%M} (and end '' "
+            "or later). Nothing was changed."
+        )
+
+
 def said_stay(*texts: str) -> timedelta | None:
     """How long they said the errand takes ("should take about 15 minutes"), or None."""
     for text in texts:
@@ -1396,6 +1445,7 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
         events.own_account(ctx.member)  # fails early, with what to do, if there's none
         _not_for_tasks(ctx)
     start, end = str(args["start"]), str(args["end"])
+    start_is_said(ctx.request_text, start, end)  # F80f
     meal = MEAL.search(name_key(title))
     if meal and not start.strip():
         start, end = MEALS[meal.group(1)], ""
@@ -1596,6 +1646,7 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
         stop = await _stop(ctx, before, location or found.location, said or found.location)
         when = When(stop.starts, stop.ends, False)
     else:
+        start_is_said(ctx.request_text, str(args.get("start") or ""), str(args.get("end") or ""))
         when = _new_when(found.when, args, events._today(), tz)
     notes = str(args.get("notes") or "").strip()[:MAX_NOTES]
     changes: list[str] = []

@@ -457,7 +457,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F80c | Bug: the wall's Talk box empties at Send, and the exchange keeps to its newest line | Feedback | [x] 2026-12-05 |
 | F80d | Bug: Things to Buy can be on the wall | Feedback | [x] 2026-12-05 |
 | F80e | Bug: an errand before an event is its own event, timed from the drives, never "gas" | Feedback | [x] 2026-12-05 |
-| F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [ ] |
+| F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [x] 2026-12-05 |
 | F80g | Bug: "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one | Feedback | [ ] |
 | F80h | Idea: evals for messages that ask several things, from two asks up to a chain that depends on itself | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
@@ -23592,7 +23592,7 @@ Notes:
   ativan 1:35-1:50 pm).
 
 ### F80f · Bug (2026-12-05): "at 2" is when an event starts, not when it ends
-Status: [ ]
+Status: [x] 2026-12-05
 Depends on: F41d
 Read first: `themi_google/events.py` (`add_calendar_event`, `change_calendar_event`, how
 `start`/`end` become `when`), any existing check of times said in `ctx.request_text`
@@ -23620,6 +23620,18 @@ before it).
 **Energy:** none.
 
 Data/Setup: update the Pi. Mark #324 reviewed once live (with F80e).
+
+Notes:
+- `events.said_start(text)`: the times one "at <time>" can mean (a bare 2 is 2 am or 2 pm,
+  "2 pm" only 2 pm). It gives () when they said a range or a deadline (`RANGE`: from, between,
+  until, by, to, "1-2") or more than one "at" time. `start_is_said` refuses a call whose end is
+  that time and whose start isn't: "They said at 2 pm: that's when it starts. Send start 14:00
+  (and end '' or later)."
+- Used in `add_calendar_event` (before the meal default) and `change_calendar_event` (unless
+  it's timed with `before`). Only the request's own words count, not the message before.
+- Tests: 3 in `test_errand_before.py` (F80f section): the 1-2 pm call refused, 2-3 pm goes on,
+  and which said times count. The scenario with the errand is F80e's one-message test (Allie at
+  2-3 pm, ativan before it).
 
 ### F80g · Bug (2026-12-05): "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one
 Status: [ ]

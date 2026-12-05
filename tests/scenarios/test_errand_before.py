@@ -172,3 +172,46 @@ async def test_both_in_one_message_two_timed_events(
     assert events[ALLIE]["start"]["dateTime"] == local(14)
     assert events["Pick up ativan"]["start"]["dateTime"] == local(13, 35)
     assert events["Pick up ativan"]["end"]["dateTime"] == local(13, 50)
+
+
+# ----- F80f (bug #324, reply 704): "at 2" is when it starts, not when it ends -------------
+
+
+def allie_at(start: str, end: str) -> dict[str, str]:
+    return {"title": ALLIE, "date": "2026-10-21", "start": start, "end": end,
+            "location": IN_LAWS, "calendar": "mine", "details": "", "unread": ""}  # fmt: skip
+
+
+async def test_at_two_made_the_end_is_refused(scenario: Scenario, ready: FakeGcal) -> None:
+    scenario.primary.queue_tool_call("add_calendar_event", allie_at("13:00", "14:00"))
+    scenario.primary.queue_text("When?")
+    await scenario.say("Erin", "Put picking up Allie on my calendar at 2 today")
+    assert "They said at 2 pm: that's when it starts. Send start 14:00" in tool_result(scenario)
+    assert ALLIE not in on_primary(ready)
+
+
+async def test_at_two_as_the_start_goes_on(scenario: Scenario, ready: FakeGcal) -> None:
+    scenario.primary.queue_tool_call("add_calendar_event", allie_at("14:00", ""))
+    scenario.primary.queue_text("Done.")
+    replies = await scenario.say("Erin", "Put picking up Allie on my calendar at 2 today")
+    assert replies[0].startswith("On your calendar: Pick up Allie, Wed 21 Oct, 2-3 pm")
+
+
+def test_which_said_times_are_a_start() -> None:
+    from datetime import time
+
+    from themi.core.tools import ToolFailed
+    from themi_google.events import said_start, start_is_said
+
+    assert said_start("pick up Allie at 2 today") == (time(2), time(14))
+    assert said_start("at 2:30 pm") == (time(14, 30),)
+    assert said_start("from 1 to 2") == ()
+    assert said_start("the party is 1-2, be there at 1") == ()  # a range said
+    assert said_start("be there by 2") == ()
+    assert said_start("at 2, then at 4") == ()  # two times: not this check's to read
+    with pytest.raises(ToolFailed, match="at 2:30 pm"):
+        start_is_said("the call at 2:30", "13:30", "14:30")
+    start_is_said("pick up Allie at 2", "14:00", "")  # the start: fine
+    start_is_said("pick up Allie at 2", "14:00", "15:00")
+    start_is_said("from 1 to 2", "13:00", "14:00")  # a range: fine
+    start_is_said("by 2", "13:00", "14:00")
