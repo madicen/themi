@@ -452,6 +452,12 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F79a | Feedback: a weight lookup reads the pages and searches a second way before it gives up | Feedback | [x] 2026-12-04 |
 | F79b | Feedback: weights given up on before F79a get one more try | Feedback | [x] 2026-12-04 |
 | F79c | Feedback: no weighing task while a lookup may still find it; "Found grams" goes to the cook | Feedback | [x] 2026-12-04 |
+| F80a | Bug: in landscape, Themi's note no longer covers the timeline's hours | Feedback | [ ] |
+| F80b | Bug: the touch that wakes the wall at night does nothing else | Feedback | [ ] |
+| F80c | Bug: the wall's Talk box empties at Send, and the exchange keeps to its newest line | Feedback | [ ] |
+| F80d | Bug: Things to Buy can be on the wall | Feedback | [ ] |
+| F80e | Bug: an errand before an event is its own event, timed from the drives, never "gas" | Feedback | [ ] |
+| F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -23284,6 +23290,245 @@ Notes:
   Hummus). No older test changed.
 - Tests: 4 new (`test_f79c_*`). With the hook taken out, the "added this for you" test fails
   with the Pi's own text.
+
+### F80a · Bug (2026-12-05): in landscape, Themi's note no longer covers the timeline's hours
+Status: [ ]
+Depends on: F59d, WL11
+Read first: `wall.css` (the landscape block: `#wall-note`, `.wall-today .wall-card-head`),
+`wall/_note.html`, `wall/_today.html`, `tests/integration/test_wall_landscape_browser.py`.
+
+What the Pi shows (Michael's bug #322, 5 Dec 10:06, with a screenshot of the frame in
+landscape: "the banner on the landscape view of the frame needs to be fixed"):
+- The note ("Coastal Flood Advisory until 2 pm. Worth a look before heading …", its ✕) sits
+  on top of the Today card's timeline: the hour labels (4 pm, 6 pm, 8 pm) show through it.
+- In landscape `#wall-note` shares the `today` grid area with `#wall-today`, placed over its
+  top right with `z-index: 1`. The heading only reserves `padding-right: 46%`, not the note's
+  height: the note is a 2.5rem picture and a 3rem ✕ plus a 0.9rem margin, taller than the
+  "Today" heading, so it runs down onto the track.
+
+Build:
+- In landscape, with a note and a timeline, the Today card's heading is at least as tall as
+  the note (a `min-height` from the same sizes, or the note's own row in the card's grid),
+  so the track starts under the note. The note stays one line on the heading's line,
+  cut short, with its ✕ (F59d).
+- No note: the heading is as it is now. No timeline: the note is its own card (as now).
+- Portrait and the phone don't change.
+
+Tests (`test_wall_landscape_browser.py`): at the frame's landscape size with a note and a
+timeline, the note's box doesn't overlap the track's box or any hour label; with no note,
+the track starts where it does today. Scenario: none (the browser test is what's seen).
+
+**Energy:** none: layout only.
+
+Data/Setup: update the Pi. Mark #322 reviewed once live.
+
+### F80b · Bug (2026-12-05): the touch that wakes the wall at night does nothing else
+Status: [ ]
+Depends on: WL6
+Read first: `wall.js` (`nightMode`, `wake`, the `pointerdown` listener), `wall.css`
+(`body.night:not(.awake)`), `tests/integration/test_wall_night.py`.
+
+What the Pi shows (Michael's bug #325, 5 Dec 10:14: "the night mode of the wall frame can
+be dismissed with a tap, but that tap can interact with elements on the normal page (e.g.
+tapping to see the screen can check off tasks)"):
+- `wake(true)` runs on `pointerdown`. It shows `.wall-screen` at once, so the same touch's
+  `click` lands on whatever is now under the finger: a task's tick, a list item, a button.
+
+Build:
+- While the wall is asleep (`body.night:not(.awake)`), the touch that wakes it is only a
+  wake. A capture-phase listener takes that gesture's `pointerup` and `click` (and
+  `touchend`), with `preventDefault` and `stopPropagation`, so nothing underneath sees it.
+  The next touch acts as normal.
+- The same when the alerts sheet is showing over the night (`body.alerting`): the waking
+  touch only wakes.
+- Nothing changes in the daytime, or when the wall is already awake.
+
+Tests (`test_wall_night.py`, a browser test): asleep, a tap where a task's tick would be
+wakes the wall and leaves the task open (no `/wall/...` post); a second tap ticks it; awake,
+a first tap ticks at once. Scenario: none.
+
+**Energy:** none: fewer stray taps, no new data.
+
+Data/Setup: update the Pi. Mark #325 reviewed once live. Michael may want to check whether
+anything was ticked by mistake at night lately (`wall` changes after 21:30 in the task log).
+
+### F80c · Bug (2026-12-05): the wall's Talk box empties at Send, and the exchange keeps to its newest line
+Status: [ ]
+Depends on: F59g, F60d
+Read first: `wall/_view_talk.html`, `wall/_talk_lines.html`, `wall.py` (`talk`, `say`,
+`hand_over`, `talk_sheet`, `talk_lines`), `wall_talk.py`, `wall.js` (the mic, `talkStatus`),
+`wall.css` (`.talk-log`), `tests/integration/test_wall_talk.py`,
+`tests/integration/test_wall_mic_browser.py`.
+
+What the Pi shows (Michael's bugs #326 and #327, 5 Dec 10:14 and 10:15, about the evening
+before, when he talked to Themi from the frame):
+- #327: "sent messages on the wall frame that have been typed into the box aren't cleared
+  from the box once they're sent. They have to be deleted manually so a new message can be
+  typed." `POST /wall/talk` awaits `hand_over`, the whole agent run, before it answers with
+  the sheet. On 4 Dec the two typed lines took 19 s and 22 s (message_log 5237→5238,
+  5239→5240). All that time the box keeps its words and looks unsent.
+- #326: "the chat doesn't move down when new messages arrive. The user has to keep
+  scrolling down to see replies." `.talk-log` is a 40vh scroller, polled every 3 s with an
+  `innerHTML` swap, and nothing scrolls it to the newest line.
+
+Build:
+- Send empties the box at once (htmx `before-request` on the form, or `wall.js`), keeps the
+  focus in it, and shows their line in the exchange straight away with "Working it out…"
+  under it (F60d's status line), until Themi's answer arrives.
+- `POST /wall/talk` logs their line and starts the agent run in the background
+  (`asyncio.create_task`, kept on the app so it isn't collected, errors logged), then answers
+  at once. The answer comes into the exchange through the 3 s poll as now. The mic's
+  `/wall/say` keeps waiting, because F60d's "I didn't catch that" needs to know whether a
+  transcript was heard.
+- The exchange opens scrolled to its newest line. After each poll or post it scrolls to the
+  newest line, unless the person has scrolled up to read (more than a line's height from the
+  bottom). Then it stays put until they come back down.
+- A second line sent while the first is still being answered goes in turn, the way two
+  Telegram messages do. It isn't dropped.
+
+Tests: `test_wall_talk.py`: the post answers before the agent run finishes (a fake handler
+that waits on an event), and the line is in `message_log` at once; the reply shows in the
+next `/wall/talk/lines`. Browser: after Send the box is empty and their line is in the
+exchange before the reply; with more lines than fit, the log is scrolled to the bottom after
+a poll; scrolled up, a poll leaves it where it was. Scenario: none (the browser tests are
+what's seen).
+
+**Energy:** none: same messages, same kinds, quicker to show.
+
+Data/Setup: update the Pi. Mark #326 and #327 reviewed once live.
+
+### F80d · Bug (2026-12-05): Things to Buy can be on the wall
+Status: [ ]
+Depends on: F69a, F69b, L2a
+Read first: `wall_lists.py` (`offered`), `wall_views.py` (`_named_list`, the `smalls`
+filter near `COOKING`), `themi/standard/lists.py` (`THINGS_TO_BUY`, `NamedList.purpose`),
+`themi/core/buying.py`, F69a's prompt and Notes.
+
+What the Pi shows (Michael's bug #323, 5 Dec 10:08: "why is the things to buy list not
+viewable on the wall? Is it a private list?"):
+- Things to Buy is list 1, a household list (`owner_id` NULL) with `purpose =
+  'things_to_buy'`. It has 10 open items and is mirrored to Cozyla's own list app
+  (`wall_lists`), which is why the family thinks of it as "on the wall".
+- F69a offers only Groceries and household lists "never … one with a `purpose`", and
+  `_named_list` refuses a purpose list, so it can't be on the strip, in Choose lists, or
+  opened. That rule came from WL's "a screen guests can see", which is about personal lists.
+  The Wall Plan says nothing about Things to Buy. It isn't private: it's the household's, as
+  Groceries is.
+
+Build:
+- Things to Buy is offered like any household list: in Choose lists, on the strip, and
+  opened as a list view where items can be ticked and added. Ticking and adding go through
+  the same path as Telegram (`ThingsToBuy`, with its food/non-food check and its Cozyla
+  mirror), not a raw `list_items` write.
+- With no `wall_strip_lists` row for it, it's shown, right after Groceries. On the Pi the
+  family already chose (rows from 1 Dec), so the "made after a choice" rule would put it
+  last. This prompt puts it after Groceries once, the first time it's offered.
+- Its card shows names only: no prices, stores or links, the same rule as the other cards.
+- Other purpose lists, if a later prompt adds one, stay off unless that prompt says
+  otherwise. The check is `purpose not in WALL_PURPOSES`, a tuple holding only
+  `THINGS_TO_BUY`.
+
+Tests (`test_wall_lists.py`, `test_wall_list_views.py`): Things to Buy is in `offered` and
+`smalls` with its open items, after Groceries; it can be turned off and pinned; ticking from
+its view marks it bought through `ThingsToBuy` (the Cozyla fake sees the tick); adding food
+from its view goes to Groceries as from Telegram; a personal list still never shows. The
+F69a test "a purpose list is never in the sheet or the strip" changes on purpose: it now uses
+a made-up purpose not in `WALL_PURPOSES`. The commit says so. Scenario: Michael opens Things
+to Buy on the wall and ticks "Mimi food".
+
+**Energy:** none: an existing list on another screen. No new data stream or outbox kind.
+
+Data/Setup: update the Pi. Things to Buy shows after Groceries. Turn it off in Choose lists
+if it's too long for the strip. Mark #323 reviewed once live.
+
+### F80e · Bug (2026-12-05): an errand before an event is its own event, timed from the drives, never "gas"
+Status: [ ]
+Depends on: F41d, RS5, PW1
+Read first: `themi_google/events.py` (`add_calendar_event`'s description, `before`, `stop`,
+`_stop`), `themi_google/route_stops.py` (`kind_for`, `is_generic`, `named_part`, `KINDS`),
+`themi_google/travel.py` (`plan_stop`, `plan_stop_for_new`, `stop_before`), the Route Stops
+Plan's "what a stop is".
+
+What the Pi shows (Michael's bug #324, 5 Dec 10:13: "This exchange was like pulling teeth.
+Why couldn't it have just done the right thing from the beginning"). Replies 704 to 707:
+1. "We should pick up Allie from the in-laws at 2 today. Before that, we should pick up
+   ativan from our pharmacy" → `add_calendar_event` with `stop: "CVS"` (F80f covers the 1-2
+   pm). Themi said "Gas at the CVS, 555 Showers Dr is the family's pharmacy on the way, 10
+   min there." `plan_stop` takes `kind_for(said) or … or KINDS[0]`, so any named place with
+   no kind words is planned and worded as gas.
+2. "We're not getting gas, we're picking up medication" → `add_calendar_event` "Pick up
+   ativan" with `start`, `end` and `before` all '' → an **all-day** event.
+3. "Not all day, we're picking up ativan at the pharmacy right before we pick up Allie" →
+   `change_calendar_event` 12:30-1 pm, a time the model made up, with no drive between.
+4. Only "should take about 15 minutes. Adjust the calendar events to take drive time between
+   the events into consideration" got 12:30-12:45 and Allie's leave time from the pharmacy.
+The tool description already says an errand before an event goes in `before` (F41d). The
+flash-lite model didn't follow it, and nothing caught that.
+
+Build:
+- `stop` is only for a kind of stop (`kind_for` finds one: gas today). A `stop` with no
+  kind words ("CVS", "the pharmacy", "pick up ativan") isn't planned as a route stop. The
+  event is still added, and the tool's result tells the model: "'CVS' isn't a kind of stop
+  on the way: if they're doing something there, add it as its own event with before =
+  '<this event's title>'." `plan_stop` never falls back to `KINDS[0]`: no kind, no stop.
+- An untimed event (no `start`) with no `before` on a day that has a timed event the
+  request's words point to ("before that", "right before", "on the way to", "first", "then",
+  or the other event's title words in the same message) is refused: "They said it comes
+  before <event>: send before = '<event>' and leave start and end '', so Themi times it from
+  the drives." All-day stays possible when nothing in the words ties it to another event
+  ("Pick up ativan Saturday").
+- `change_calendar_event` gets `before` too (same meaning as `add_calendar_event`'s), so
+  "not all day, right before we pick up Allie" times it from the drives with
+  `travel.stop_before`. A start the person didn't say isn't made up.
+- How long an errand takes: their words ("about 15 minutes"), else the place's saved
+  minutes, else 15 for a pick-up or drop-off errand (pharmacy, pick up, drop off), else
+  F41d's default. Themi says the length it used in the line ("Pick up ativan, 12:23-12:38
+  pm: 15 min there, then 10 min to Allie's"), so it can be corrected.
+- With the errand timed before the event, the event's leave time is from the errand's
+  place (as F41d does now), and the get-ready heads-up is for the errand's leave time.
+
+Tests (`tests/scenarios/test_travel.py` beside F41d's, and `test_route_stops.py`): the 5 Dec exchange replayed with the
+FakeLLM making the same calls: turn 1's `stop: "CVS"` isn't planned, nothing says "gas", and
+the result points to `before`; turn 2's all-day add with "before that" in the request is
+refused with the `before` hint; with `before: "Pick up Allie"`, the errand is timed from the
+drives (fake travel: 10 min, 13 to park), 15 min long, ending at Allie's leave time;
+`change_calendar_event` with `before` moves an all-day errand to that time; "gas" as a stop
+still plans a station (RS5's tests unchanged). Scenario: "Pick up Allie at 2, before that
+pick up ativan at our pharmacy" gives two timed events and one leave heads-up, in one reply.
+
+**Energy:** none: calendar events and heads-ups of the kinds there are now.
+
+Data/Setup: update the Pi. Mark #324 reviewed once live (with F80f).
+
+### F80f · Bug (2026-12-05): "at 2" is when an event starts, not when it ends
+Status: [ ]
+Depends on: F41d
+Read first: `themi_google/events.py` (`add_calendar_event`, `change_calendar_event`, how
+`start`/`end` become `when`), any existing check of times said in `ctx.request_text`
+(grep `request_text` in `events.py`).
+
+What the Pi shows (bug #324, reply 704): "We should pick up Allie from the in-laws at 2
+today" → `add_calendar_event` `start: "13:00"`, `end: "14:00"`: "Pick up Allie, Sat 05 Dec,
+1-2 pm". The time they said became the end. Then `drive_time arrive_by 14:00` was refused
+("2 pm is after it starts"), which led to a 1 pm pick-up nobody asked for.
+
+Build:
+- When the request names one clock time for the event ("at 2", "at 2 pm", "2 o'clock"),
+  with no range ("2 to 3", "until 2", "by 2", "2-3"), and the call's `end` is that time but
+  its `start` isn't, the call is refused: "They said at 2 pm: that's when it starts. Send
+  start 14:00 (and end '' or later)." "By 2" and "arrive by 2" stay as they are (`arrive_by`).
+- Times are read in the member's zone, am/pm as the tool reads them now (a bare "2" in the
+  day is 2 pm).
+- The same check in `change_calendar_event` for a new time.
+
+Tests: "at 2" with start 13:00/end 14:00 refused with the hint; start 14:00 passes; "from 1
+to 2" with 13:00/14:00 passes; "by 2" untouched; "at 2:30" with end 14:30 refused. Scenario:
+the 5 Dec first line gives "Pick up Allie, Sat 05 Dec, 2-3 pm" (with F80e, the ativan errand
+before it).
+
+**Energy:** none.
+
+Data/Setup: update the Pi. Mark #324 reviewed once live (with F80e).
 
 ## Conversation mode
 
