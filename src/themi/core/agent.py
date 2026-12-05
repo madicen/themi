@@ -434,6 +434,16 @@ def _closed_unsaid(reply: str, ctx: ToolContext) -> str:
     return "\n".join([reply, *unsaid]) if reply and reply != "Done." else "\n".join(unsaid)
 
 
+def _changed_something(ctx: ToolContext) -> bool:
+    """F81b: a call this turn that changes something went through (a look-up doesn't count:
+    a refused change beside a day summary is still "nothing has changed")."""
+    for name, outcome, _ in ctx.calls:
+        tool = ctx.services.tools.get(name) if outcome == "ok" else None
+        if tool is not None and tool.spec.side_effect:
+            return True
+    return False
+
+
 def _done_first(done: Sequence[str], reply: str) -> str:
     if not done:
         return reply
@@ -821,7 +831,7 @@ class Agent:
         still = refusals.open_refusals(ctx.calls, ctx.arguments)
         if not still or not reply:  # nothing open, or the tools said it all (a card)
             return reply
-        if "ok" in ctx.outcomes:  # F81b: what didn't happen, by name, not "nothing changed"
+        if _changed_something(ctx):  # F81b: what didn't happen, by name, not "nothing changed"
             reply = reply.replace(FAILED_TEXT, "").strip()
             return refusals.with_not_done(reply, still)
         return reply
@@ -957,9 +967,17 @@ class Agent:
                     log.warning("A tool call on a picture with no words; not run")
                     return _unquoted(response.text) or PICTURE_ASK_TEXT
                 if not response.tool_calls:
-                    still = refusals.open_refusals(ctx.calls, ctx.arguments)
-                    if still and not fixing and not finishing and not ctx.repeats:
-                        fixing = True  # F81b: refused, and not sent again
+                    still = refusals.unsaid(
+                        refusals.open_refusals(ctx.calls, ctx.arguments), response.text or ""
+                    )
+                    if (
+                        still
+                        and _changed_something(ctx)
+                        and not fixing
+                        and not finishing
+                        and not ctx.repeats
+                    ):  # F81b: refused beside what went through, not sent again or said
+                        fixing = True
                         messages.append(response.message)
                         messages.append(Message.user(refusals.refused_note(still)))
                         continue

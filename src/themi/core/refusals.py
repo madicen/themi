@@ -84,9 +84,10 @@ def open_refusals(
         want = _words(subject)
         if not want:
             continue  # nothing to name it by: the turn's other checks say it
-        if any(
-            o in WENT_THROUGH and _names(want, arguments[j])
-            for j, (_, o, _) in enumerate(calls[i + 1 :], start=i + 1)
+        if any(  # it names the same thing, or is the tool the refusal pointed to
+            o in WENT_THROUGH
+            and (_names(want, arguments[j]) or (later != tool and later in content))
+            for j, (later, o, _) in enumerate(calls[i + 1 :], start=i + 1)
             if j < len(arguments)
         ):
             continue
@@ -99,13 +100,17 @@ def refused_note(refusals: Sequence[Refusal]) -> str:
     return REFUSED_NOTE.format(lines=lines)
 
 
+def unsaid(refusals: Sequence[Refusal], reply: str) -> list[Refusal]:
+    """The refusals this reply doesn't name, in its own words."""
+    return [r for r in refusals if not _names(_words(r.subject), {"reply": reply})]
+
+
 def with_not_done(reply: str, refusals: Sequence[Refusal]) -> str:
     """The reply, with a line for each refusal it doesn't name already."""
     lines = [
         NOT_DONE.format(subject=r.subject)
         + (f": {r.why}" if r.why and not FOR_THE_MODEL.search(r.why) else ".")
-        for r in refusals
-        if not _names(_words(r.subject), {"reply": reply})  # said in its own words
+        for r in unsaid(refusals, reply)
     ]
     if not lines:
         return reply

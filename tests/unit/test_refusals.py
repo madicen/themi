@@ -48,3 +48,11 @@ def test_the_not_done_line() -> None:
     ]
     said = "I couldn't add the drop-off for Allie at Lincoln."
     assert with_not_done(said, [plain]) == said  # said already, in its own words
+
+
+def test_put_right_by_the_tool_the_refusal_pointed_to() -> None:
+    """A rule refused with "use set_sender_levels", then set_sender_levels went through."""
+    calls = [("propose_rule", "failed", "Not a rule: use set_sender_levels for a sender."),
+             ("set_sender_levels", "ok", "Set.")]  # fmt: skip
+    args = [{"text": "No alerts for the Stanford message"}, {"sender": "Joyous Care"}]
+    assert open_refusals(calls, args) == []
