@@ -971,7 +971,10 @@ html[data-shape="landscape"] #wall-note .wall-note-open { gap: 0.75rem; }
 html[data-shape="landscape"] #wall-note .wall-t { width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; }
 html[data-shape="landscape"] #wall-note .wall-note-text { font-size: 1.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 html[data-shape="landscape"] #wall-note .wall-note-x { width: 3rem; height: 3rem; }
-html[data-shape="landscape"] .wall-screen:has(#wall-note .wall-note) .wall-today .wall-card-head { padding-right: 46%; }
+/* F80a (bug #322): the note is taller than the heading (0.9rem down, a 3rem ✕), so the heading
+   is at least as tall as the note reaches (3.9rem less the card's 1.4rem padding), and the
+   track starts under it */
+html[data-shape="landscape"] .wall-screen:has(#wall-note .wall-note) .wall-today .wall-card-head { padding-right: 46%; min-height: 2.75rem; }
 /* no timeline (no calendar): the note is its own card in the timeline's place */
 html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wall-note { margin: 0; justify-self: stretch; max-width: none; }
 html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wall-note .wall-note { background: var(--card); padding: 1rem 1.5rem; }

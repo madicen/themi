@@ -452,7 +452,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F79a | Feedback: a weight lookup reads the pages and searches a second way before it gives up | Feedback | [x] 2026-12-04 |
 | F79b | Feedback: weights given up on before F79a get one more try | Feedback | [x] 2026-12-04 |
 | F79c | Feedback: no weighing task while a lookup may still find it; "Found grams" goes to the cook | Feedback | [x] 2026-12-04 |
-| F80a | Bug: in landscape, Themi's note no longer covers the timeline's hours | Feedback | [ ] |
+| F80a | Bug: in landscape, Themi's note no longer covers the timeline's hours | Feedback | [x] 2026-12-05 |
 | F80b | Bug: the touch that wakes the wall at night does nothing else | Feedback | [ ] |
 | F80c | Bug: the wall's Talk box empties at Send, and the exchange keeps to its newest line | Feedback | [ ] |
 | F80d | Bug: Things to Buy can be on the wall | Feedback | [ ] |
@@ -23294,7 +23294,7 @@ Notes:
   with the Pi's own text.
 
 ### F80a · Bug (2026-12-05): in landscape, Themi's note no longer covers the timeline's hours
-Status: [ ]
+Status: [x] 2026-12-05
 Depends on: F59d, WL11
 Read first: `wall.css` (the landscape block: `#wall-note`, `.wall-today .wall-card-head`),
 `wall/_note.html`, `wall/_today.html`, `tests/integration/test_wall_landscape_browser.py`.
@@ -23323,6 +23323,13 @@ the track starts where it does today. Scenario: none (the browser test is what's
 **Energy:** none: layout only.
 
 Data/Setup: update the Pi. Mark #322 reviewed once live.
+
+Notes:
+- The landscape heading gets `min-height: 2.75rem` when a note shows: the note reaches 3.9rem
+  down the card (0.9rem margin and the 3rem ✕), less the card's 1.4rem padding. The note's own
+  look is unchanged.
+- Test: `test_wall_note_landscape_browser.py` (a yesterday's chore for the note, an event for
+  the track). Before the fix the note overlapped the track by about 8px at 1920 x 1080.
 
 ### F80b · Bug (2026-12-05): the touch that wakes the wall at night does nothing else
 Status: [ ]
