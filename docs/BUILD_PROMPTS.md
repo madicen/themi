@@ -449,6 +449,8 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F78b | Idea: on the phone, a day is a list, not the planner | Feedback | [x] 2026-12-04 |
 | F78c | Idea: with four or more people, the frame's day planner puts long stretches in rails | Feedback | [x] 2026-12-04 |
 | F78d | Idea: landscape's week ahead keeps its calendar chips to one line | Feedback | [x] 2026-12-04 |
+| F79a | Feedback: a weight lookup reads the pages and searches a second way before it gives up | Feedback | [x] 2026-12-04 |
+| F79b | Feedback: weights given up on before F79a get one more try | Feedback | [x] 2026-12-04 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -23088,6 +23090,144 @@ resize, a turn and every htmx swap, and one set of mask rules. In landscape the 
 their own line (`flex: 1 1 100%` in the wrapping head), keep to it and scroll; the first chip's
 `margin-left: auto` keeps a short row on the right, as before. Tests:
 `tests/integration/test_wall_week_chips_landscape.py` (2).
+
+### F79a · Feedback (2026-12-04): a weight lookup reads the pages and searches a second way before it gives up
+Status: [x] 2026-12-04
+Depends on: GW3, F44c, F75b
+Read first: GW3's prompt and Notes, F44c's Notes; `gram_weights.py` (`_look_up_queue`,
+`_read`, `checked`, `agreed`, `query_for`, `EXTRACT_SYSTEM`, `ReadLater`);
+`themi/connectors/search.py` (`TavilySearch.extract`, `read`, `MAX_PAGE`); `web_recipes.py`
+(`web.spend(member.id, "read")`); the Gram Conversion Plan's "Web lookup" (a weight is saved
+only when its figure is written on the page it came from; two sources within 10%).
+
+What the Pi shows (Michael in the session of 2026-12-04: "1 Tbsp of tahini is easily
+searchable. What's stopping it from figuring it out on its own?"): task 202, "Weigh 1
+tablespoon of Tahini when you're next cooking", made 4 Dec. Tahini was looked up on 15 Nov:
+one search ("Tahini 1 cup in grams"), the top 3 results' short summaries (Tavily's `content`)
+read by the model, goldandthyme.com and gramsinacup.com (three times; one site counts once)
+gave figures more than 10% apart, so it became `wanted`, with no second try for 30 days. Of
+about 243 lookups, 43 were saved (`web`) and 200 are `wanted`: 144 with no source kept at
+all, 37 with one, 19 that disagreed. The summaries are a few hundred characters cut from a
+page. A conversion table loses its row, or the model's quote isn't word for word in the
+summary, and `checked` drops it. The pages themselves are never read, though the backend can
+read them (`extract`, PD2).
+
+Build:
+- When the summaries don't settle it (fewer than two sources agree), the same results' pages
+  are read: one `extract` call for the top 3 (basic depth, about 1 credit), or `read` for each
+  with Firecrawl. It's spent as one `read` through `WebSearch.spend(..., background=True)`
+  (each page with Firecrawl). From each page only the lines that name the ingredient, with
+  two lines before and one after, go to the model (at most 2,500 characters a page). A page
+  that doesn't name it isn't sent. The same `checked` runs on what the model quotes, against
+  that page text. The plan's rule holds: the figure must be on the page.
+- Still not settled, and the first search found something: one more search, the other way
+  round: "how many grams in 1 tablespoon of <name>" when the first asked for a cup, "how many
+  grams in 1 cup of <name>" otherwise; "average weight of one <name> in grams" for a count.
+  `checked` already converts a tablespoon to a cup. Only results from sites not seen yet are
+  read, their pages straight away (snippet text when a page can't be read), in one model
+  call.
+- What every step kept counts together: `agreed` runs over all the sources found for that
+  ingredient, one per site. Two sites within 10% save it, as now (`web`, `agrees`).
+- At most 2 searches and 2 page reads an ingredient, and 3 model calls. A step that can't be
+  spent (the day's background half used up) stops the run with the ingredient still queued
+  for tomorrow, as F44c does. A busy model (`ReadLater`) does the same. With no model at
+  all, it's `wanted`, as now.
+- The model is never a source on its own (the plan's open question, decided: two agreeing
+  sources, each a page).
+
+Tests (`tests/scenarios/test_gram_lookups.py`, the fake backend's pages): the summaries give
+one source and the pages give a second that agrees → saved with `agrees = 2`, the extract
+called once; a page that doesn't name the ingredient isn't sent to the model; a page quote
+that isn't on the page is dropped; one source and a disagreeing one, then the second search
+("how many grams in 1 tablespoon of tahini") finds a new site that agrees with one of them →
+saved, per cup; only new sites are read the second time; the cap: a page read that can't be
+spent leaves the ingredient queued, not `wanted`; no results at all → one search only (the
+existing tests' counts hold). Scenario: tahini, the Pi's case. Task 202 (open, for tahini) is
+cancelled quietly when the second step saves it, and the "Found grams for tahini online"
+line goes to the person in the queue row.
+
+**Energy:** none: how a background lookup reads the web. No new data stream or outbox kind
+(the "Found grams" line is GW3's, unchanged).
+
+Data/Setup: update the Pi. Lookups after this cost up to 4 of the day's lookups an
+ingredient instead of 1, inside the background half (F44a), so a big backlog takes more days.
+
+Notes:
+- `GramWeights._find` does the steps; the caller still spends the first search.
+  `_pages` reads with `extract(..., render=False)` (one `read` spent) when the backend has
+  it, else `read` a page at a time (one `read` each). `excerpt` keeps the lines naming every
+  word of the name (else its longest word), 2 before and 1 after, `...` between runs, at
+  most `PAGE_CHARS`. A line over 400 characters is split into sentences first (Tavily's
+  `raw_content` can be one long line). `other_query` gives the second search: "how many
+  grams in 1 tablespoon of <name>" (or "1 cup" when the first asked for a spoon; "average
+  weight of one <name> in grams" for a count). It asks for 6 results and reads the first 3
+  from sites not seen yet. A model call is made only when there's text to read, so no pages
+  and no new sites cost no call.
+- `NotToday` (a step that can't be spent) and `ReadLater` leave the ingredient queued and the
+  queue waiting for tomorrow. A `SearchError` from the second search stops the run (next run
+  again), as the first one's did. A page that can't be read is just left out.
+- `EXTRACT_SYSTEM` now says a block may be "part of a web page".
+- The model is still never a source by itself (the plan's decided question: two sources
+  that agree, each a page). Asked in the session; left out for that reason.
+- Not built: a Firecrawl test (the harness picks the backend before a test can set
+  `fake_search.backend`). The code path is `read` per page, as `web_recipes` uses.
+- The Pi scenario (task 202 cancelled when tahini is found) is F79b's test, where the
+  backlog row and its task exist.
+- Tests: 6 new in `tests/scenarios/test_gram_lookups.py` (`test_f79a_*`). No existing test
+  changed.
+
+### F79b · Feedback (2026-12-04): weights given up on before F79a get one more try
+Status: [x] 2026-12-04
+Depends on: F79a
+Read first: F79a; `ask`, `LOOK_AGAIN`, `_look_up_queue`, `_wanted_unit`, `_needed`,
+`_make_tasks`, `record`; `gram_weights_schema/0005_worth_weighing.sql`.
+
+What the Pi shows: the 200 `wanted` weights were all given up on by the old lookup, which read
+only the summaries. Each waits 30 days from its `found_at` (`LOOK_AGAIN`), and those needed by
+a cooked or cookbook recipe become weighing tasks meanwhile (tahini's 202, chicken broth
+powder's 201, poultry seasoning's 200 on 4 Dec).
+
+Build:
+- Migration: `gram_weights_meta.looked` (INTEGER, NULL before F79a). A lookup made by F79a's
+  steps records `looked = 1` on the row it writes (`record`).
+- `look_up` queues each `wanted` row with `looked` NULL and no `skip` once, whatever its
+  `found_at`: those with an open weighing task first, then those a cooked or cookbook recipe
+  needs, then the rest. The unit is `_wanted_unit`'s, the recipe one that needs it (or none),
+  the member the first admin. The row is marked `looked = 0` when it's queued, so it's
+  queued once.
+- These take their turn in the queue's order (`asked_at`), inside F44a's background half,
+  so the backlog takes days. Nothing is said about it. A weight found cancels its open task
+  quietly (as any save does now) and sends GW3's "Found grams for ..." line to the first
+  admin. One that's still not found stays `wanted` with `looked = 1`, its task left as it is.
+- A `wanted` row with `looked` set follows `LOOK_AGAIN` as now.
+
+Tests: a wanted row from before (looked NULL) with an open task is queued ahead of one with
+no task, once; a second run doesn't queue it again; found → saved, its task cancelled with no
+message but the "Found grams" line; not found → `looked = 1` and the task still open; a
+skipped row isn't queued. Scenario: the tahini row of 15 Nov, with task 202 open, is found at
+the next run.
+
+**Energy:** none: background lookups, a cancelled low task with no due date.
+
+Data/Setup: update the Pi. About 200 weights get one more try over the coming days; tasks 200
+to 202 may be cancelled quietly along the way. Watch the day's lookups (the usage card) for a
+week.
+
+Notes:
+- Migration `gram_weights_schema/0006_looked_again.sql`: `gram_weights_meta.looked`.
+  `record(..., looked=)` sets it; `None` keeps what the row had (`COALESCE`), so a later
+  `wanted` with no search set up doesn't queue it again. `_wanted(..., looked=True)` from
+  F79a's lookup (read, and not two sources agreeing).
+- `_look_again` runs at each `look_up` before the queue, and does nothing once no row has
+  `looked` NULL. The queue's `asked_at` is now plus n microseconds, so open-task rows go
+  first, then needed ones, then the rest. The recipe is the lowest-id one that needs it (for
+  the 5-a-recipe cap), the member the first admin (Erin on the Pi, who gets the "Found grams"
+  line).
+- `_units` works out `_wanted_unit` for many keys in one pass over the recipes (the backlog's
+  200 would have been 200 passes). `_wanted_unit` now calls it, and its answers haven't
+  changed.
+- Tests: 3 new in `test_gram_lookups.py` (`test_f79b_*`). The gram task tests didn't change.
+  They have no search backend, so a backlog row goes straight back to `wanted`.
 
 ## Conversation mode
 
