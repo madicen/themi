@@ -463,7 +463,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F81a | Bug: an errand said to come before an event never lands beside it or 12 hours away | Feedback | [x] 2026-12-05 |
 | F81b | Bug: an ask that didn't happen is tried again or said, never dropped without a word | Feedback | [x] 2026-12-05 |
 | F81c | Bug: the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees | Feedback | [x] 2026-12-05 |
-| F81d | Bug: every ask that was done is told of, not only the events and tasks | Feedback | [ ] |
+| F81d | Bug: every ask that was done is told of, not only the events and tasks | Feedback | [x] 2026-12-05 |
+| F81e | Bug: a drive line never opens with an event title that reads as an order | Feedback | [ ] |
+| F81f | Bug: an errand asked for on the calendar is its own event, not a note on the event it comes before | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -24185,7 +24187,7 @@ Notes:
   "Taking five on the couch" (still a miss for the words, a hit for the topic embedder).
 
 ### F81d · Bug (2026-12-05): every ask that was done is told of, not only the events and tasks
-Status: [ ]
+Status: [x] 2026-12-05
 Depends on: F81b
 Read first: `themi/core/agent.py` (`_done_first`, `_where`, `_without_bare_claims`, the
 reply's assembly after the model's last text, about line 975-1020), `themi/core/tools.py`
@@ -24226,6 +24228,114 @@ the reminder's line is in. A reply whose own words name the groceries doesn't ge
 grocery line twice. Then the `multi` slice once, its rungs in F80h's Notes.
 
 **Energy:** none: replies only. No new data stream or outbox kind.
+
+Data/Setup: update the Pi.
+
+Notes:
+- 2026-12-05. Each change that went through leaves a line with its subject in
+  `ToolContext.confirmed`:
+  - A staged change that ran (in `_stage`, given the call's subject): `proposal.said`, else
+    the done message ("Added chips and salsa to the grocery list.").
+  - A `Done` result: its `said`.
+  - `add_reminder` adds its own ("Reminder set for … : "Bring the cat carrier".").
+- `ToolContext.changes` lists the calls that changed something: a side-effect tool that went
+  through, or any call that left a confirmed line. F81b's "something changed" now reads it
+  too.
+- In `_converse`, when a turn made two or more changes, each confirmed line whose subject
+  the reply doesn't name (half its words, as F81b) goes after the reply. A bare "Done."
+  gives way to them. A single change is unchanged.
+- Tests: `tests/scenarios/test_every_ask_told.py` (3): the Saturday plan says the chips and
+  salsa and the folding chairs, the vet plan says the reminder, and a reply that names the
+  groceries ("the chairs too") gets no repeat. The party test fails before the change
+  (checked).
+
+### F81e · Bug (2026-12-05): a drive line never opens with an event title that reads as an order
+Status: [ ]
+Depends on: F80h
+Read first: `themi_google/travel.py` (`_leave_line` and its `head`, `stop_before`'s line, the
+other lines that start with `entry.title`), `themi/core/agent.py` (`_titles_quoted`, which
+does this for tasks), `themi/channels/pda.py` (`find_demands`), `tests/evals/scoring.py`
+(the PDA check), F80h's Notes (the second run).
+
+What F80h's second run shows (5 Dec, `multi-allie-exchange`): the calendar ended up right,
+and the case failed only on the PDA check. Two drive_time replies opened with the event's
+title:
+- "No stop on the way now. pick up ativan from pharmacy at 1:35 pm: about 8 min with
+  traffic. Leave around 1:27 pm…"
+- "pick up Allie from the in-laws at 2 pm: about 10 min from 555 Showers Dr…"
+
+`find_demands` flags "pick" at the start of a sentence at strictness 2 and 3, whatever the
+case. It doesn't flag the same title inside quotes, or after "On your calendar:".
+
+Why: `_leave_line`'s head is `f"{whose}{entry.title} at {time}"`. For their own event
+`whose` is empty, so the title opens the sentence. An errand's title is often an order
+("Pick up Allie", "Drop off the dry cleaning"), so the PDA shield, and Erin, read it as one.
+Tasks have had the same fix since the 2026-10-31 evals (`_titles_quoted`); event titles in
+Themi's own lines haven't.
+
+Build:
+- In travel.py's lines, a title that would open a sentence is quoted: "\"Pick up Allie\" at
+  2 pm: about 10 min…". The same goes for any other line that starts with `entry.title`
+  (look for each). Only when the title starts a sentence. Mid-line ("…for Pick up Allie at 2
+  pm") it stays as it is.
+- The first letter of an event title Themi makes (`add_calendar_event`, a `title` in
+  `change_calendar_event`) is a capital ("pick up ativan from pharmacy" → "Pick up ativan
+  from pharmacy"). The rest is as sent.
+- `done_keys` and the drop-again checks (F41c) still find the title through the quotes.
+
+Tests: unit: `_leave_line` for "pick up Allie" gives `"Pick up Allie" at 2 pm: …`, and
+`find_demands` at strictness 3 finds nothing in it. Scenario: drive_time for a "pick up
+ativan" event: the reply opens with the quoted title. An event added as "pick up ativan" is
+on the calendar as "Pick up ativan". F41c's done-line checks still drop the model's repeat
+of the line.
+
+**Energy:** none: wording only. No new data stream or outbox kind.
+
+Data/Setup: update the Pi.
+
+### F81f · Bug (2026-12-05): an errand asked for on the calendar is its own event, not a note on the event it comes before
+Status: [ ]
+Depends on: F80e, F81a
+Read first: `themi_google/events.py` (`change_calendar_event`, its `notes`, `INTENT`,
+`BEFORE_CUE`, `tied_event`, `asked_for`), `themi/core/tools.py` (how a call with an
+argument the tool doesn't have is refused), F80h's Notes (the second run).
+
+What F80h's second run shows (5 Dec, `multi-snacks-before-practice`): "Add picking up snacks
+at the Safeway at 100 Oak St on the way to soccer practice to my calendar". Soccer practice
+(5-6 pm at Central Park) was already on Erin's calendar.
+1. `change_calendar_event` "Soccer practice" with `stop: "picking up snacks at Safeway at 100
+   Oak St"`. `change_calendar_event` has no `stop`, so the call was refused.
+2. `change_calendar_event` "Soccer practice" with `notes: "picking up snacks at Safeway at
+   100 Oak St"`. The practice isn't Themi's, so this became an approval card: "Soccer
+   practice, Wed 21 Oct, 5-6 pm: notes: …. Go ahead, or not now?"
+
+No event, no time, and the card was the only reply. They asked for the errand on their
+calendar.
+
+Why:
+- Nothing stops a note on one event from standing in for another event that was asked for.
+- `change_calendar_event`'s description says what `before` is for, but not that an errand
+  "on the way to" an event they ask to add is a new event.
+
+Build:
+- **`change_calendar_event` refuses a note that's an errand asked for on the calendar:**
+  `notes` given, the request asks to add or put something on the calendar (`INTENT`, as
+  `asked_for` reads it), a `BEFORE_CUE` ties it to this event, and the note names a place or
+  an errand (a verb such as pick up, get, drop, buy, grab, or an address). The call is
+  refused: `They asked for "<note>" on their calendar, before <event>: that's its own event.
+  Use add_calendar_event with the errand as its title, its place as location, and before =
+  "<event>", so Themi times it from the drives. Nothing was changed.`
+- Notes they asked for in those words ("add a note to soccer practice: bring snacks") still
+  go on.
+- `change_calendar_event`'s description gets one clause: an errand on the way to an event,
+  asked for on the calendar, is `add_calendar_event` with `before`, never a note or a `stop`.
+
+Tests: scenario: the snacks message, then the notes call. It's refused with the hint, and
+nothing is staged. Then `add_calendar_event` "Pick up snacks" at 100 Oak St with `before:
+"Soccer practice"` goes on, timed from the drives. "Add a note to soccer practice: bring
+snacks" still stages the note. Then the `multi` slice once.
+
+**Energy:** none: calendar events only. No new data stream or outbox kind.
 
 Data/Setup: update the Pi.
 
