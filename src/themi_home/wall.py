@@ -46,6 +46,7 @@ from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
 from themi.modules.web import MenuEntry
+from themi.standard.lists import THINGS_TO_BUY
 from themi.storage.db import Database
 from themi.web import icons
 from themi_home import wall_focus, wall_talk
@@ -380,6 +381,9 @@ class WallTaps:
             return "That list isn't there any more."
         if op == "list_add":
             added = lists.add(nl, [text], by)
+            buying = self.services.maybe(keys.buying)
+            if added and buying is not None and nl.purpose == THINGS_TO_BUY:
+                buying.remember(text, kind="other")  # F80d: as buying's own add keeps it
             return f"Added {text} to {nl.name}." if added else f"{text} is on {nl.name} already."
         item = next((i for i in nl.items if i.id == int(payload["item"])), None)
         if item is None:

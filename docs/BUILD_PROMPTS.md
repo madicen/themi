@@ -455,7 +455,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F80a | Bug: in landscape, Themi's note no longer covers the timeline's hours | Feedback | [x] 2026-12-05 |
 | F80b | Bug: the touch that wakes the wall at night does nothing else | Feedback | [x] 2026-12-05 |
 | F80c | Bug: the wall's Talk box empties at Send, and the exchange keeps to its newest line | Feedback | [x] 2026-12-05 |
-| F80d | Bug: Things to Buy can be on the wall | Feedback | [ ] |
+| F80d | Bug: Things to Buy can be on the wall | Feedback | [x] 2026-12-05 |
 | F80e | Bug: an errand before an event is its own event, timed from the drives, never "gas" | Feedback | [ ] |
 | F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [ ] |
 | F80g | Bug: "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one | Feedback | [ ] |
@@ -23439,7 +23439,7 @@ Notes:
   events stood in for). Without the script change both browser tests fail.
 
 ### F80d · Bug (2026-12-05): Things to Buy can be on the wall
-Status: [ ]
+Status: [x] 2026-12-05
 Depends on: F69a, F69b, L2a
 Read first: `wall_lists.py` (`offered`), `wall_views.py` (`_named_list`, the `smalls`
 filter near `COOKING`), `themi/standard/lists.py` (`THINGS_TO_BUY`, `NamedList.purpose`),
@@ -23481,6 +23481,27 @@ to Buy on the wall and ticks "Mimi food".
 
 Data/Setup: update the Pi. Things to Buy shows after Groceries. Turn it off in Choose lists
 if it's too long for the strip. Mark #323 reviewed once live.
+
+Notes:
+- `wall_lists.WALL_PURPOSES = (THINGS_TO_BUY,)` and `on_the_wall(nl)`, used by `offered` and
+  `wall_views._named_list`. Choose lists, the strip, the Wall frames page and the list view
+  all follow from those two.
+- Placement: with no `wall_strip_lists` rows, Things to Buy (list 1 on the Pi, the oldest)
+  already comes right after Groceries. With rows (the Pi's, from 1 Dec), an unsaved Things to
+  Buy is put after Groceries, not last. The next change saves it there.
+- Ticks from its view go through `Lists.tick`, the same call `tick_list_items` makes, which
+  keeps the Cozyla mirror in step (covered by `test_wall_lists.py`). An add goes through
+  `Lists.add` and is remembered as not food (`ThingsToBuy.remember(kind="other")`), as
+  buying's own add does.
+- Deviation: the prompt said food added from its view goes to Groceries "as from Telegram".
+  In Telegram, words that name the list put it on Things to Buy (`asked`), and typing it in
+  the list's own box does the same. So it stays on Things to Buy.
+- Test changed on purpose: `test_a_personal_list_and_a_purpose_list_are_never_offered` uses a
+  made-up purpose ("receipts") instead of Things to Buy. It also checks that list's view is
+  refused.
+- Tests: 3 new in `test_wall_strip_lists.py` (`test_bug_323_*`). The scenario is the third of
+  them (open it, tick Mimi food, add light bulbs), as an integration test with the wall's own
+  posts. There's no separate `tests/scenarios` file.
 
 ### F80e · Bug (2026-12-05): an errand before an event is its own event, timed from the drives, never "gas"
 Status: [ ]
