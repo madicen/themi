@@ -33,6 +33,9 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         return
     repeat = max(1, int(metafunc.config.getoption("--repeat") or 1))
     cases = load_cases()
+    if "multi" not in str(metafunc.config.getoption("-k") or ""):
+        # F80h: several model calls each, about 80 requests: only as their own slice
+        cases = [c for c in cases if c.category != "multi"]
     params = [(case, run) for case in cases for run in range(1, repeat + 1)]
     ids = [case.id if repeat == 1 else f"{case.id}-run{run}" for case, run in params]
     metafunc.parametrize(("case", "run"), params, ids=ids)

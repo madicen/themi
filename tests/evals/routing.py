@@ -27,7 +27,7 @@ from themi.core.tools import ToolRegistry
 
 Router = Callable[[Sequence[str]], set[str]]
 ROUTING_FILE = Path(__file__).parent / "routing_cases.json"
-KINDS = ("plain", "paraphrase", "follow-up", "two-asks")
+KINDS = ("plain", "paraphrase", "follow-up", "two-asks", "multi")  # F80h: multi
 
 
 @dataclass(frozen=True)

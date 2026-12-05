@@ -16,7 +16,7 @@ import pytest
 from tests.evals.conftest import OUTCOMES
 from tests.evals.pacing import PacedFactory
 from tests.evals.providers import EvalBackend
-from tests.evals.runner import missing_tools, needs_gmail, needs_wall, run_case
+from tests.evals.runner import missing_tools, needs_calendar, needs_gmail, needs_wall, run_case
 from tests.evals.scoring import Case
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fixtures.family import SeededFamily
@@ -45,11 +45,18 @@ async def test_case(
         else (None, None)
     )
     wall = request.getfixturevalue("fake_cozyla") if needs_wall(case) else None
+    gcal = travel = None
+    if needs_calendar(case):  # F80h: Erin's calendar, places and drives
+        google = google or request.getfixturevalue("fake_google")
+        gcal = request.getfixturevalue("fake_gcal")
+        travel = request.getfixturevalue("fake_travel")
     scenario = Scenario(
         family,
         fake_telegram,
         google,
         gmail,
+        gcal=gcal,
+        travel=travel,
         cozyla=wall,
         real_models=True,
         provider_factory=eval_factory,

@@ -459,7 +459,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F80e | Bug: an errand before an event is its own event, timed from the drives, never "gas" | Feedback | [x] 2026-12-05 |
 | F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [x] 2026-12-05 |
 | F80g | Bug: "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one | Feedback | [x] 2026-12-05 |
-| F80h | Idea: evals for messages that ask several things, from two asks up to a chain that depends on itself | Feedback | [ ] |
+| F80h | Idea: evals for messages that ask several things, from two asks up to a chain that depends on itself | Feedback | [x] 2026-12-05 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -23747,7 +23747,7 @@ Data/Setup reminder: after the update, items 113 (Meow Meow food) and 114 (Mimi 
 come off Things to Buy from the wall (F80d) or by asking Themi; task 203 covers them.
 
 ### F80h · Idea (2026-12-05): evals for messages that ask several things, from two asks up to a chain that depends on itself
-Status: [ ]
+Status: [x] 2026-12-05
 Depends on: F80e, F80f, F80g (their cases fail until they're built; that's expected)
 Read first: `tests/evals/README.md`, `runner.py` (`apply_setup`, `run_case`), `scoring.py`
 (`Case`, `load_cases`), `cases.json`, `routing_cases.json` (its `two-asks` kind),
@@ -23825,6 +23825,43 @@ Data/Setup: none on the Pi. After it's built, one run with the free-tier key
 (`GEMINI_TEST_API_KEY`, flash-lite and its fallback as the README says). Record the pass rate
 by rung in Notes as the baseline. The failures become the next F prompts (or confirm
 F80e-g). Run it again after each of those.
+
+Notes:
+- 2026-12-05. 19 `multi` cases in `cases.json`, three or four per rung. Rung 5's cases are
+  the 5 Dec Allie exchange (four turns), the 4 Dec Mimi exchange (as Husband) and the dentist
+  moved from Tuesday to Wednesday. Each case has a `state` and most have `reply_each`. A full
+  `make evals` leaves them out (`conftest.pytest_generate_tests`); `-k multi` runs them.
+- Runner: `turns`, and the setup steps `home` (Erin's calendar linked through the fake Google,
+  the family home saved), `place` (with `from_home` minutes), `leg`, `event` (on Erin's
+  calendar, then `calendar.busy`) and `fact`. `tests/evals/state.py` reads the household:
+  Themi's events (`themi_events`), the calendars already there (for `order`), every open
+  task, Erin's lists and the groceries. `state_problems` says each part that's wrong, and
+  `state_parts` gives the line "events ok, order ✗, no_duplicates ok". The summary adds
+  "multi by rung".
+- Deviations from the prompt:
+  - The state keys are `lists` (not `list_items`) and `no_event`/`no_task`. Task
+    `importance` isn't checked.
+  - Every calendar case says "on my calendar", since only events Themi made are read.
+  - Cases changed from the prompt's list. These need fakes the eval setup doesn't have, so
+    they're left out: the vegan roast plan (recipe and pantry checks), "move my 11 o'clock
+    call" (two calendars), "tell Erin about it" (Erin is the speaker) and "take bread off".
+    Bug #199's drop-off before the dentist, snacks at the Safeway before practice, a
+    Saturday party plan and the vet and haircut plan take their places. Vacuuming weekly on
+    the chore chart is already a `two-asks` routing case.
+- Routing: 24 `multi` entries in `routing_cases.json` (each message, and each turn with the
+  one before). The case cap in `test_router_eval.py` goes from 130 to 170 (a test changed
+  on purpose: its bound, nothing loosened). Word routing's multi recall is 14/16, and the
+  whole set is 161/182 (88%, floor 87%). Misses:
+  - `multi-allie-exchange-3` ("Not all day, …": no calendar word).
+  - `multi-mimi-exchange-2`, like F80g's `mimi-move`. F80g's carry-over is in the agent (the
+    last turn's tools), which the offline router eval doesn't model.
+- Tests: `tests/unit/test_eval_state.py` (8). `test_eval_runner.py` gains a turns case with
+  the calendar setup that passes, and a drop-off after the dentist whose result names
+  `order ✗` first.
+- Setup (Michael): the baseline by rung still needs one run with the free-tier key
+  (`GEMINI_TEST_API_KEY`, flash-lite and its fallback, about 80 requests):
+  `make evals EVAL_ARGS='-k multi'`. Record the rungs here; the failures become the next F
+  prompts.
 
 ## Conversation mode
 

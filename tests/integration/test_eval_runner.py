@@ -7,13 +7,15 @@ without a key. `make evals` runs the same code against the real service.
 from __future__ import annotations
 
 from tests.evals.providers import EvalBackend
-from tests.evals.runner import needs_gmail, needs_wall, run_case
+from tests.evals.runner import needs_calendar, needs_gmail, needs_wall, run_case
 from tests.evals.scoring import load_cases
 from tests.fakes.cozyla import FakeCozyla
+from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.gmail_api import FakeGmail
 from tests.fakes.google_oauth import FakeGoogle
 from tests.fakes.http_ai import FakeAIServer, gemini_function_call, gemini_text
 from tests.fakes.telegram_api import FakeTelegram
+from tests.fakes.travel import FakeTravel
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import Scenario
 from themi.storage.secrets import Secret
@@ -128,3 +130,76 @@ async def test_the_list_setup_makes_a_named_list(
     assert outcome.passed, outcome.problems
     (request,) = fake_ai.requests  # P2b: the add's own reply, without a second round
     assert "Packing" in str(request.json)
+
+
+# ----- F80h: messages that ask several things ---------------------------------------------
+
+
+def event_args(title: str, day: str, start: str, location: str = "") -> dict[str, str]:
+    return {"title": title, "date": day, "start": start, "end": "", "location": location,
+            "calendar": "mine", "details": "", "unread": "", "before": ""}  # fmt: skip
+
+
+def calendar_scenario(
+    family: SeededFamily, telegram: FakeTelegram, google: FakeGoogle, gcal: FakeGcal,
+    travel: FakeTravel,
+) -> Scenario:  # fmt: skip
+    return Scenario(family, telegram, google, gcal=gcal, travel=travel, real_models=True)
+
+
+async def test_a_turns_case_says_each_turn_and_checks_the_state(
+    family: SeededFamily,
+    fake_telegram: FakeTelegram,
+    fake_ai: FakeAIServer,
+    fake_google: FakeGoogle,
+    fake_gcal: FakeGcal,
+    fake_travel: FakeTravel,
+) -> None:
+    """'Add the dentist Tuesday at 3', then 'make it Wednesday': one event, on Wednesday."""
+    case = CASES["multi-dentist-then-wednesday"]
+    assert needs_calendar(case) and case.said == tuple(case.turns) and len(case.said) == 2
+    fake_ai.queue(
+        gemini_function_call("add_calendar_event", event_args("Dentist", "2026-10-27", "15:00"))
+    )
+    fake_ai.queue(gemini_text("On your calendar for Tuesday."))
+    fake_ai.queue(
+        gemini_function_call(
+            "change_calendar_event",
+            {"event": "Dentist", "on": "2026-10-27", "calendar": "", "date": "2026-10-28",
+             "start": "", "end": "", "location": "", "title": "", "notes": "",
+             "notes_mode": "", "before": ""},
+        )
+    )  # fmt: skip
+    fake_ai.queue(gemini_text("Moved to Wednesday."))
+    scenario = calendar_scenario(family, fake_telegram, fake_google, fake_gcal, fake_travel)
+    outcome = await run_case(scenario, case, fake_gemini(fake_ai))
+    assert [name for name, _ in outcome.calls] == ["add_calendar_event", "change_calendar_event"]
+    assert outcome.passed, outcome.problems
+    assert outcome.case.rung == 5
+
+
+async def test_a_failing_state_says_which_part(
+    family: SeededFamily,
+    fake_telegram: FakeTelegram,
+    fake_ai: FakeAIServer,
+    fake_google: FakeGoogle,
+    fake_gcal: FakeGcal,
+    fake_travel: FakeTravel,
+) -> None:
+    """The drop-off goes on after the dentist (from the `event` setup) it should come before."""
+    case = CASES["multi-dropoff-before-dentist"]
+    in_laws = next(s["place"] for s in case.setup if "place" in s and "La Para" in s["place"])
+    fake_ai.queue(
+        gemini_function_call(
+            "add_calendar_event",
+            event_args("Drop off the kid at the in-laws", "2026-10-21", "16:30", in_laws),
+        )
+    )
+    fake_ai.queue(gemini_text("Added the drop-off."))
+    scenario = calendar_scenario(family, fake_telegram, fake_google, fake_gcal, fake_travel)
+    outcome = await run_case(scenario, case, fake_gemini(fake_ai))
+    assert not outcome.passed
+    assert outcome.problems[0] == "events ok, order ✗, no_duplicates ok"
+    assert "state: 'Drop off the kid at the in-laws' ends 17:30, after 'Dentist' starts 15:00" in (
+        outcome.problems
+    )

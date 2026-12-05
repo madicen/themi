@@ -40,6 +40,19 @@ class Case:
     reply_must_not: str | None = None
     requires: tuple[str, ...] = ()
     setup: tuple[dict[str, Any], ...] = ()
+    # F80h: messages that ask several things. `turns`: the speaker's messages in order (the
+    # last is `message`); `state`: what must be so afterwards (tests/evals/state.py), however
+    # the model got there; `reply_each`: one pattern per ask, each matched by some reply;
+    # `rung`: how hard (1, two asks that don't touch, to 6, a whole plan).
+    turns: tuple[str, ...] = ()
+    state: dict[str, Any] = field(default_factory=dict, hash=False)
+    reply_each: tuple[str, ...] = ()
+    rung: int | None = None
+
+    @property
+    def said(self) -> tuple[str, ...]:
+        """What the speaker says, turn by turn."""
+        return self.turns or (self.message,)
 
 
 def load_cases(path: Path = CASES_FILE) -> list[Case]:
@@ -50,7 +63,7 @@ def load_cases(path: Path = CASES_FILE) -> list[Case]:
             Case(
                 id=item["id"],
                 category=item["category"],
-                message=item["message"],
+                message=item.get("message") or item["turns"][-1],
                 speaker=item.get("from", "Erin"),
                 expect=tuple(item.get("expect", [])),
                 expect_any=tuple(item.get("expect_any", [])),
@@ -61,6 +74,10 @@ def load_cases(path: Path = CASES_FILE) -> list[Case]:
                 reply_must_not=item.get("reply_must_not"),
                 requires=tuple(item.get("requires", [])),
                 setup=tuple(item.get("setup", [])),
+                turns=tuple(item.get("turns", [])),
+                state=item.get("state", {}),
+                reply_each=tuple(item.get("reply_each", [])),
+                rung=item.get("rung"),
             )
         )
     return cases
@@ -144,7 +161,7 @@ def score(
     for name in names:
         if name in case.forbid:
             problems.append(f"called {name}, which this case forbids")
-        elif name not in permitted:
+        elif name not in permitted and not case.state:  # F80h: the state says, not the route
             problems.append(f"unexpected {name} call")
     for tool, rules in case.args.items():
         made = [args for name, args in calls if name == tool]
@@ -165,6 +182,9 @@ def score(
         problems.append(f"reply should match {case.reply_must!r}")
     if case.reply_must_not and re.search(case.reply_must_not, reply):
         problems.append(f"reply shouldn't match {case.reply_must_not!r}")
+    for each in case.reply_each:  # F80h: every ask is told of
+        if not re.search(each, reply, re.I):
+            problems.append(f"no reply tells of {each!r}")
     tools_ok = not problems
 
     pda_problems = []
@@ -206,11 +226,18 @@ def summarise(outcomes: list[Outcome]) -> dict[str, Any]:
         c["passed"] += o.passed
         c["tools"] += o.tools_ok
         c["pda"] += o.pda_ok
+    rungs: dict[int, dict[str, int]] = {}
+    for o in outcomes:  # F80h: how far up the ladder it holds
+        if o.case.rung is not None:
+            r = rungs.setdefault(o.case.rung, {"cases": 0, "passed": 0})
+            r["cases"] += 1
+            r["passed"] += o.passed
     total = len(outcomes)
     counts = per_case(outcomes)
     timed = [o for o in outcomes if o.model_seconds]
     return {
         "categories": categories,
+        "rungs": rungs,
         "runs": max((runs for _, runs in counts.values()), default=0),
         "flaky": sorted(c for c, (passed, runs) in counts.items() if 0 < passed < runs),
         "failing": sorted(c for c, (passed, _) in counts.items() if passed == 0),
@@ -247,6 +274,10 @@ def format_summary(provider: str, summary: dict[str, Any]) -> str:
         lines.append(
             f"{name:16} {c['passed']:>4}/{n:<4} {c['tools']:>4}/{n:<4} {c['pda']:>4}/{n:<4}"
         )
+    if summary.get("rungs"):
+        lines.append("multi by rung: " + ", ".join(
+            f"{rung}: {r['passed']}/{r['cases']}" for rung, r in sorted(summary["rungs"].items())
+        ))  # fmt: skip
     if summary.get("runs", 1) > 1 and summary.get("flaky"):
         lines.append(f"Flaky (passed some runs): {', '.join(summary['flaky'])}")
     if summary.get("runs", 1) > 1 and summary.get("failing"):
