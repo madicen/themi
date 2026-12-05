@@ -215,3 +215,83 @@ def test_which_said_times_are_a_start() -> None:
     start_is_said("pick up Allie at 2", "14:00", "15:00")
     start_is_said("from 1 to 2", "13:00", "14:00")  # a range: fine
     start_is_said("by 2", "13:00", "14:00")
+
+
+# ----- F81a (F80h's baseline): an errand before an event, with times sent -------------------
+
+
+def test_a_bare_hour_before_an_event_is_the_one_before_it() -> None:
+    from zoneinfo import ZoneInfo
+
+    from themi_google.events import before_hour
+
+    two = datetime(2026, 10, 21, 14, tzinfo=ZoneInfo("America/Los_Angeles"))
+    assert before_hour("1:35", two) == "13:35"
+    assert before_hour("1", two) == "13:00"
+    assert before_hour("11:30", two) == "11:30"
+    assert before_hour("12:15", two) == "12:15"
+    assert before_hour("2", two) == "14:00"  # ends as it starts: the drive check says
+    assert before_hour("13:35", two) == "13:35"  # 24-hour: as given
+    assert before_hour("1:35 pm", two) == "1:35 pm"
+    assert before_hour("3", two) == "03:00"  # 3 pm is after it: the morning
+
+
+async def test_an_errand_timed_beside_its_event_is_refused(
+    scenario: Scenario, allie: FakeGcal
+) -> None:
+    """The baseline's first turn: ativan 2-3 pm, no before, after "Before that"."""
+    scenario.primary.queue_tool_call("add_calendar_event", ativan(start="14:00", end="15:00"))
+    scenario.primary.queue_text("When?")
+    await scenario.say("Erin", "Put on my calendar: " + FIRST)
+    result = tool_result(scenario)
+    assert f"They said it comes before {ALLIE} (2:00 pm)" in result
+    assert f'Send before = "{ALLIE}"' in result
+    assert "Pick up ativan" not in on_primary(allie)
+
+
+async def test_an_errand_timed_well_before_goes_on(scenario: Scenario, allie: FakeGcal) -> None:
+    scenario.primary.queue_tool_call("add_calendar_event", ativan(start="13:00", end="13:30"))
+    scenario.primary.queue_text("Done.")
+    await scenario.say("Erin", "Put on my calendar: " + FIRST)
+    assert on_primary(allie)["Pick up ativan"]["start"]["dateTime"] == local(13)
+
+
+async def put_ativan_on(scenario: Scenario) -> None:
+    scenario.primary.queue_tool_call("add_calendar_event", ativan(before=ALLIE))
+    scenario.primary.queue_text("Done.")
+    await scenario.say("Erin", "Put picking up ativan on my calendar before we pick up Allie")
+
+
+def change_ativan(start: str, end: str) -> dict[str, str]:
+    return {"event": "Pick up ativan", "on": "2026-10-21", "calendar": "", "date": "",
+            "start": start, "end": end, "location": "", "title": "", "notes": "",
+            "notes_mode": "", "before": ALLIE}  # fmt: skip
+
+
+async def test_a_bare_time_with_before_is_pm_not_am(scenario: Scenario, allie: FakeGcal) -> None:
+    """The baseline's last turn: start "1:35", end "1:50" with before went on at 1:35 am."""
+    await put_ativan_on(scenario)
+    scenario.primary.queue_tool_call("change_calendar_event", change_ativan("1:30", "1:45"))
+    scenario.primary.queue_text("Moved.")
+    replies = await scenario.say(
+        "Erin", "Adjust the calendar events to take drive time between the events into account"
+    )
+    event = on_primary(allie)["Pick up ativan"]
+    assert event["start"]["dateTime"] == local(13, 30)
+    assert event["end"]["dateTime"] == local(13, 45)
+    said = " ".join(replies)
+    assert "am" not in said.replace("Leave", "")
+    assert "Leave there by 1:50 pm for Pick up Allie at 2:00 pm." in said
+
+
+async def test_times_with_before_that_dont_leave_the_drive_are_refused(
+    scenario: Scenario, allie: FakeGcal
+) -> None:
+    await put_ativan_on(scenario)
+    scenario.primary.queue_tool_call("change_calendar_event", change_ativan("13:45", "14:00"))
+    scenario.primary.queue_text("Hmm.")
+    await scenario.say("Erin", "Move picking up ativan to right before Allie")
+    result = tool_result(scenario)
+    assert "doesn't end before Pick up Allie (2:00 pm, 10 min drive)" in result
+    assert "(1:35 pm-1:50 pm)" in result and "end by 1:50 pm" in result
+    assert on_primary(allie)["Pick up ativan"]["start"]["dateTime"] == local(13, 35)

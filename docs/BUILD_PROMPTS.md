@@ -460,9 +460,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [x] 2026-12-05 |
 | F80g | Bug: "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one | Feedback | [x] 2026-12-05 |
 | F80h | Idea: evals for messages that ask several things, from two asks up to a chain that depends on itself | Feedback | [x] 2026-12-05 |
-| F81a | Bug: an errand said to come before an event never lands beside it or 12 hours away | Feedback | [ ] |
-| F81b | Bug: an ask that didn't happen is tried again or said, never dropped without a word | Feedback | [ ] |
-| F81c | Bug: the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees | Feedback | [ ] |
+| F81a | Bug: an errand said to come before an event never lands beside it or 12 hours away | Feedback | [x] 2026-12-05 |
+| F81b | Bug: an ask that didn't happen is tried again or said, never dropped without a word | Feedback | [~] |
+| F81c | Bug: the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees | Feedback | [~] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -23883,7 +23883,7 @@ Notes:
     `reminder-green-tea`); the case could accept a reminder.
 
 ### F81a · Bug (2026-12-05): an errand said to come before an event never lands beside it or 12 hours away
-Status: [ ]
+Status: [x] 2026-12-05
 Depends on: F80e, F80f, F80h
 Read first: `themi_google/events.py` (`add_calendar_event`, `change_calendar_event` and its
 `_new_when`, `tied_event`, `_timed_that_day`, `_stop`, `_time`, `start_is_said`),
@@ -23947,8 +23947,25 @@ Then the `multi` slice once (`make evals EVAL_ARGS='-k multi'`) and its rungs in
 
 Data/Setup: update the Pi. Mark #324 reviewed (with F80e, F80f) once live.
 
+Notes:
+- 2026-12-05. `events.before_hour` reads a time with no am/pm, sent with `before`, as the
+  one nearest before the event's start ("1:35" before 2 pm is 13:35; "3" before 2 pm stays
+  03:00). `_given_before` (both tools): with `before` and times, it finds the event
+  (`travel.next_event`). If the times don't end by the drive-timed leave time (`_stop`'s
+  `ends`), or by the event's start when there are no drives, the call is refused with the
+  drive-timed times and the latest end. Times that fit go on as sent, with one `then` line:
+  "Leave there by 1:50 pm for Pick up Allie at 2:00 pm."
+- `_tied_overlap` in `add_calendar_event`, without `before`: a timed event their words tie
+  to another (F80e's `tied_event`, over `_timed_that_day_at`, which now returns times too)
+  is refused when it overlaps that event.
+- Deviation: only an overlap is refused, not an errand placed after the event. "Allie at 2.
+  Before that, ativan" ties the Allie call itself to ativan once ativan is on, and Allie
+  rightly comes after it, so refusing "after" would refuse Allie.
+- Tests: 5 in `test_errand_before.py` (F81a section). The four bug tests fail on the code
+  before (checked).
+
 ### F81b · Bug (2026-12-05): an ask that didn't happen is tried again or said, never dropped without a word
-Status: [ ]
+Status: [~]
 Depends on: F80h
 Read first: `themi/core/agent.py` (`_unsaid_failure`, `FAILED_TEXT`, `_done_first`, the
 `ctx.answered` returns about line 975, `REPEATS_STOP`, `UNBACKED_NOTE` and how its extra round
@@ -24012,7 +24029,7 @@ Then the `multi` slice once, and its rungs in Notes.
 Data/Setup: update the Pi.
 
 ### F81c · Bug (2026-12-05): the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees
-Status: [ ]
+Status: [~]
 Depends on: F80h
 Read first: `themi/core/tools.py` (`ToolRegistry.choose_groups`), `themi/core/groups.py` and
 the modules' groups (`words` for settings, spending, calendar, lists, email, schedules),

@@ -1472,11 +1472,20 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
                 "time). Nothing was added."
             )
     stop = None
+    given: tuple[When, tuple[str, ...]] | None = None
     if before and not start.strip() and not end.strip():  # F41d: timed from the drives
         stop = await _stop(ctx, before, location, said_location)
         when = When(stop.starts, stop.ends, False)
-    else:
-        when = parse_when(args["date"], start, end, events._today(), events._tz())
+    elif before:  # F81a: their times, read against the event it comes before
+        given = await _given_before(ctx, before, location, said_location, args, events._tz())
+    if stop is None:
+        when = (
+            given[0]
+            if given is not None
+            else parse_when(args["date"], start, end, events._today(), events._tz())
+        )
+    if not before and not from_picture(ctx):
+        _tied_overlap(ctx, events, args, title, when)
     calendar = str(args["calendar"])
     where = "the family calendar" if calendar == "family" else "your calendar"
     tz = events._tz()
@@ -1517,6 +1526,8 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     asked = asked_for(title, ctx.request_text) or answers_event_question(ctx, title, when, tz)
     if stop is not None:
         proposal = replace(proposal, then=stop.lines, then_keys=stop.keys)
+    elif given is not None:
+        proposal = replace(proposal, then=given[1])
     elif said_stop:
         proposal = replace(proposal, then=(said_stop,))
     # Over by then, it's no use (bug #90's thread: Tuesday's card still waited on Thursday).
@@ -1544,32 +1555,119 @@ async def _stop(ctx: ToolContext, before: str, address: str, said: str) -> Stop:
     return planned
 
 
+BARE_HOUR = re.compile(r"\s*(\d{1,2})(?::(\d{2}))?\s*")
+
+
+def before_hour(text: str, event_start: datetime) -> str:
+    """F81a: a time with no am/pm, for an errand before an event, is the one nearest before
+    the event's start ("1:35" before a 2 pm event is 13:35, never 1:35 am). Anything else is
+    left as given."""
+    m = BARE_HOUR.fullmatch(text)
+    if not m or not 1 <= int(m.group(1)) <= 12:
+        return text
+    hour, minute = int(m.group(1)) % 12, int(m.group(2) or 0)
+    if minute > 59:
+        return text
+    starts = event_start.hour * 60 + event_start.minute
+    fits = [h for h in (hour, hour + 12) if h * 60 + minute <= starts]
+    return f"{max(fits):02d}:{minute:02d}" if fits else text
+
+
+async def _given_before(
+    ctx: ToolContext, before: str, address: str, said: str, args: dict[str, Any], tz: ZoneInfo
+) -> tuple[When, tuple[str, ...]] | None:
+    """F81a (F80h's baseline: "1:35-1:50 am" before a 2 pm pick-up): times sent with
+    `before`, read against that event, and refused when they don't end in time to drive
+    there. None when the event isn't found (the times are then read as given)."""
+    travel = ctx.services.maybe(keys.travel)
+    found = travel.next_event(ctx.member, before) if travel is not None else None
+    if found is None:
+        return None
+    entry = found[1]
+    event_start = entry.starts_at.astimezone(tz)
+    start = before_hour(str(args.get("start") or "").strip(), event_start)
+    end = before_hour(str(args.get("end") or "").strip(), event_start)
+    day = str(args.get("date") or "").strip() or event_start.date().isoformat()
+    when = parse_when(day, start, end, clock.now().astimezone(tz).date(), tz)
+    try:
+        plan: Stop | None = await _stop(ctx, before, address, said)
+    except ToolFailed:  # no drives to go by: it ends by the event's start
+        plan = None
+    latest = plan.ends.astimezone(tz) if plan is not None else event_start
+    if when.ends > latest:
+        drive = int((event_start - latest).total_seconds() // 60)
+        why = f"{_clock(event_start)}, {drive} min drive" if drive else _clock(event_start)
+        timed = (
+            f"Leave start and end '' to time it from the drives "
+            f"({_clock(plan.starts.astimezone(tz))}-{_clock(latest)}), or send"
+            if plan is not None
+            else "Send"
+        )
+        raise ToolFailed(
+            f"That would be {when_words(when, tz)}, which doesn't end before {entry.title} "
+            f"({why}). {timed} times that end by {_clock(latest)}. Nothing was changed."
+        )
+    line = f"Leave there by {_clock(latest)} for {entry.title} at {_clock(event_start)}."
+    return when, (line,)
+
+
+def _tied_overlap(
+    ctx: ToolContext, events: Any, args: dict[str, Any], title: str, when: When
+) -> None:
+    """F81a (F80h's baseline: ativan 2-3 pm beside Allie at 2, after "Before that"): a timed
+    event their words tie to another that day can't overlap it."""
+    if when.all_day:
+        return
+    timed = _timed_that_day_at(ctx, events, args)
+    tied = tied_event([ctx.request_text, ctx.previous_text], title, [t for t, _, _ in timed])
+    if tied is None:
+        return
+    tz = events._tz()
+    for other, starts, ends in timed:
+        if other == tied and when.starts < ends and when.ends > starts:
+            raise ToolFailed(
+                f"They said it comes before {tied} ({_clock(starts.astimezone(tz))}): "
+                f'{when_words(when, tz)} overlaps it. Send before = "{tied}" and leave start '
+                "and end '', so Themi times it from the drives. Nothing was added."
+            )
+
+
 def _timed_that_day(ctx: ToolContext, events: Any, args: dict[str, Any]) -> list[str]:
-    """The titles of the timed events on that day that this person can see: Themi's own
-    (just made, maybe not synced yet) and their calendars'."""
+    return [title for title, _, _ in _timed_that_day_at(ctx, events, args)]
+
+
+def _timed_that_day_at(
+    ctx: ToolContext, events: Any, args: dict[str, Any]
+) -> list[tuple[str, datetime, datetime]]:
+    """The timed events on that day that this person can see, with their times: Themi's
+    own (just made, maybe not synced yet) and their calendars'."""
     tz = events._tz()
     try:
         day = date.fromisoformat(str(args.get("date") or "").strip())
     except ValueError:
         day = events._today()
     start = _at(day, time(0), tz)
-    titles = [
-        str(r["title"])
+    found = [
+        (
+            str(r["title"]),
+            datetime.fromisoformat(r["starts_at"]),
+            datetime.fromisoformat(r["ends_at"]),
+        )
         for r in events.db.query(
-            "SELECT title FROM themi_events WHERE deleted_at IS NULL AND all_day = 0 "
-            "AND source NOT LIKE ? AND starts_at >= ? AND starts_at < ?",
+            "SELECT title, starts_at, ends_at FROM themi_events WHERE deleted_at IS NULL "
+            "AND all_day = 0 AND source NOT LIKE ? AND starts_at >= ? AND starts_at < ?",
             (f"{TASK_BLOCK}%", to_utc_iso(start), to_utc_iso(start + timedelta(days=1))),
         )
     ]
     reader = ctx.services.maybe(keys.calendars)
     if reader is not None:
-        titles += [
-            e.title
+        found += [
+            (e.title, e.starts_at, e.ends_at)
             for owner in reader.visible_to(ctx.member)
             for e in reader.entries(owner, start, start + timedelta(days=1))
             if not e.all_day
         ]
-    return titles
+    return found
 
 
 CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
@@ -1641,13 +1739,18 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
         location = _located(ctx, said)
     before = " ".join(str(args.get("before") or "").split())
     stop = None
+    given: tuple[When, tuple[str, ...]] | None = None
     if before and not any(str(args.get(k) or "").strip() for k in ("start", "end")):
         # F80e (bug #324): "right before we pick up Allie", timed from the drives
         stop = await _stop(ctx, before, location or found.location, said or found.location)
         when = When(stop.starts, stop.ends, False)
     else:
         start_is_said(ctx.request_text, str(args.get("start") or ""), str(args.get("end") or ""))
-        when = _new_when(found.when, args, events._today(), tz)
+        if before:  # F81a: their times, read against the event it comes before
+            given = await _given_before(
+                ctx, before, location or found.location, said or found.location, args, tz
+            )
+        when = given[0] if given is not None else _new_when(found.when, args, events._today(), tz)
     notes = str(args.get("notes") or "").strip()[:MAX_NOTES]
     changes: list[str] = []
     if when != found.when:
@@ -1694,6 +1797,8 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
     proposal = Proposal(OWN if themi_made else CHANGE, summary, MOVE, payload)
     if stop is not None:  # F80e: the leave times, said by Themi itself
         proposal = replace(proposal, then=stop.lines, then_keys=stop.keys)
+    elif given is not None:
+        proposal = replace(proposal, then=given[1])
     # No use once the time it moves to has come (bug #90: it came back at 1:33 for 12).
     return replace(
         proposal, requested=themi_made, expires=when.starts if when != found.when else when.ends
