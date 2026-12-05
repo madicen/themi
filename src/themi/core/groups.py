@@ -29,6 +29,7 @@ SCHEDULES = ToolGroup(
         # F42f (bug #206): "Erin's run summary", "a picture of my run"
         "|step.?up|(?:run|running|walk|push.?ups?)'?s?\\W+(?:plan|summary|progress|picture)"
         "|picture of (?:\\w+'s |my |her |his )?(?:run|walk)"
+        "|matters?\\b|bump (?:it |this |that )?up"  # F81c: "this one really matters"
     ),
     examples=(
         "Make this chore repeat every Monday",
@@ -96,6 +97,7 @@ CALENDAR = ToolGroup(
         "ednesday|thursday|friday|saturday|sunday|weekend|drive|leave|traffic|block|t"
         "ime for|find (?:me )?time|summary|my week|the week|week ahead|weather|forecast|"
         "rain|snow|umbrella|my day\\b|morning picture"  # F42g: show_day
+        "|fit (?:it |this |that )?in|when could"  # F81c: "when could I fit in …"
     ),
     examples=(
         "What's on my calendar today?",
@@ -205,6 +207,7 @@ LISTS = ToolGroup(
     words=(
         "list|packing|ideas|tick|cross|check off|clear|things to cook|store|amazon|ta"
         "rget|costco|home depot"
+        "|somewhere to keep|a place to (?:keep|put)|keep track of"  # F81c
     ),
     examples=(
         "Make a list for the camping trip",

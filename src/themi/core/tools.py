@@ -253,6 +253,9 @@ SETTINGS = ToolGroup(  # CR8b: the core's own group; the breaks and burnout modu
         "pause|mute|quiet|stop (?:sending|messaging)|resume|phrasing|wording|tone|gen"
         "tle|plain|pushy|too many|limit|break\\b|\\brest\\b|i'?m back|burnout|check-?ins"
         "?\\b"
+        # F81c: pausing and breaks in everyday words
+        "|don'?t send|hold (?:the|my|off|all)|lie down|\\bnap\\b|back on\\b|leave me be"
+        "|give me an? (?:hour|minute|few)"
     ),
     examples=(
         "I'm going to rest for twenty minutes",
@@ -455,7 +458,9 @@ class ToolRegistry:
         """The groups these messages call for (this one and the last few)."""
         if self._words is None:
             self._words = {
-                g.name: re.compile(rf"\b(?:{g.words})", re.IGNORECASE) for g in self.groups()
+                # F81c: a word starting with a symbol ("$") has no \b before it after a space
+                g.name: re.compile(rf"(?:\b|(?=\W))(?:{g.words})", re.IGNORECASE)
+                for g in self.groups()
             }
         joined = " ".join(texts)
         return {name for name, pattern in self._words.items() if pattern.search(joined)}

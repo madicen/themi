@@ -23,6 +23,7 @@ from pathlib import Path
 
 from tests.evals.scoring import Case, load_cases
 from tests.fakes.groups import TOOL_GROUPS, choose_groups
+from themi.core.routing import edited_groups
 from themi.core.tools import ToolRegistry
 
 Router = Callable[[Sequence[str]], set[str]]
@@ -40,11 +41,24 @@ class Routable:
     needs: tuple[str, ...]  # every one of these tools must be sent
     needs_any: tuple[str, ...] = ()  # and one of these
     requires: tuple[str, ...] = ()  # left out until these tools are built
+    # F81c: what the agent sees besides their words: Themi's reply before (routed with the
+    # texts, as the agent routes the last messages of either side), the tools that reply
+    # ran (F80g's carry-over), and a group a session going on brings (BD1a).
+    reply: str = ""
+    after: tuple[str, ...] = ()
+    session: tuple[str, ...] = ()
 
 
 def from_case(case: Case) -> Routable:
+    session = ("body_double",) if any("body_double" in s for s in case.setup) else ()
     return Routable(
-        case.id, case.category, (case.message,), case.expect, case.expect_any, case.requires
+        case.id,
+        case.category,
+        (case.message,),
+        case.expect,
+        case.expect_any,
+        case.requires,
+        session=session,  # F81c: its setup starts one
     )
 
 
@@ -57,6 +71,9 @@ def load_routing_cases(path: Path = ROUTING_FILE) -> list[Routable]:
             texts=(item["message"], *([item["before"]] if item.get("before") else [])),
             needs=tuple(item.get("tools", [])),
             needs_any=tuple(item.get("any_of", [])),
+            reply=item.get("reply", ""),
+            after=tuple(item.get("after", [])),
+            session=tuple(item.get("session", [])),
         )
         for item in raw
     ]
@@ -86,7 +103,12 @@ class Totals:
 
 def route_case(case: Case | Routable, router: Router, registry: ToolRegistry) -> Routed:
     case = from_case(case) if isinstance(case, Case) else case
-    groups = frozenset(router(case.texts))
+    texts = (*case.texts, case.reply) if case.reply else case.texts
+    groups = frozenset(
+        router(texts)
+        | edited_groups(case.after, lambda name: TOOL_GROUPS.get(name, "core"))
+        | set(case.session)
+    )
     sent = {spec.name for spec in registry.specs(set(groups))}
     missing = tuple(name for name in case.needs if name not in sent)
     if case.needs_any and not sent & set(case.needs_any):

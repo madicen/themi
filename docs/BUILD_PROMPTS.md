@@ -462,7 +462,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F80h | Idea: evals for messages that ask several things, from two asks up to a chain that depends on itself | Feedback | [x] 2026-12-05 |
 | F81a | Bug: an errand said to come before an event never lands beside it or 12 hours away | Feedback | [x] 2026-12-05 |
 | F81b | Bug: an ask that didn't happen is tried again or said, never dropped without a word | Feedback | [x] 2026-12-05 |
-| F81c | Bug: the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees | Feedback | [~] |
+| F81c | Bug: the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees | Feedback | [x] 2026-12-05 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -24047,7 +24047,7 @@ Notes:
   The two bug scenarios fail on the agent before (checked).
 
 ### F81c · Bug (2026-12-05): the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees
-Status: [~]
+Status: [x] 2026-12-05
 Depends on: F80h
 Read first: `themi/core/tools.py` (`ToolRegistry.choose_groups`), `themi/core/groups.py` and
 the modules' groups (`words` for settings, spending, calendar, lists, email, schedules),
@@ -24125,6 +24125,34 @@ numbers by kind in Notes (expected about 178/182).
 **Energy:** none: which tools are offered. No new data stream or outbox kind.
 
 Data/Setup: update the Pi.
+
+Notes:
+- 2026-12-05. The router eval routes what the agent sees:
+  - A routing case's `reply` (Themi's reply before) is routed with the texts.
+  - `after` (the tools it ran) goes through `routing.edited_groups`, now shared with
+    `edit_groups`.
+  - `session` adds its group. An eval case whose setup starts a body-double session gets
+    `session` from it.
+  - Set on `mimi-move` and `multi-mimi-exchange-2` (`after`), and `multi-allie-exchange-3`
+    (`reply`: the all-day line the Pi sent). The four `bd-*` misses get it from their setup.
+- Words:
+  - settings: don't send, hold (the/my/off/all), lie down, nap, back on, leave me be, give
+    me an hour/minute/few.
+  - spending: `\$\s?\d`.
+  - calendar: fit (it) in, when could.
+  - lists: somewhere to keep, a place to keep/put, keep track of.
+  - email: never/ever/isn't/not urgent.
+  - schedules: matters, bump (it) up.
+- `choose_groups` compiles each group as `(?:\b|(?=\W))(?:words)`: a word starting with a
+  symbol matches after a space, and a word starting with a letter still needs a boundary.
+- Recall: 182/182, then 193/193 with 11 fresh `f81c-*` cases (one per new word, not the
+  cases the words came from). The median tools sent stays 62. `BASELINE_RECALL` is 193/193.
+  New false hits in the existing cases: two, each adding one group ("Had a great nap" →
+  settings, "keep track of that" → lists).
+- The 100% is partly fitted: the words were written from these misses. Watch the Pi's
+  `more_tools` calls for the next misses.
+- Tests: 2 in `test_router_eval.py` (with and without reply/after/session; the `$`
+  boundary).
 
 ## Conversation mode
 

@@ -14,6 +14,7 @@ EMAIL = ToolGroup(
         "e-?mail|inbox|gmail|sender|expect|bill|statement|confirmation|unsubscribe|au"
         "dit|time.sensitive|archive|noise|junk|spam|mark(?:ed)? (?:as )?read|forward|p"
         "arcel|package|deliver|shipp|tracking|my order"
+        "|(?:never|ever|isn'?t|not) urgent"  # F81c: a sender that's never urgent
     ),
     examples=(
         "Is there anything in my inbox I should see?",

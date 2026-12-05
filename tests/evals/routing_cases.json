@@ -1044,6 +1044,9 @@
    "before": "We need to buy more Meow Meow food.",
    "tools": [
     "change_list_item"
+   ],
+   "after": [
+    "add_to_things_to_buy"
    ]
   },
   {
@@ -1188,7 +1191,8 @@
    "before": "We're not getting gas, we're picking up medication",
    "tools": [
     "change_calendar_event"
-   ]
+   ],
+   "reply": "On your calendar: Pick up ativan, Wed 21 Oct, all day (at 555 Showers Dr)."
   },
   {
    "id": "multi-allie-exchange-4",
@@ -1214,6 +1218,9 @@
    "before": "We need to buy more Meow Meow food.",
    "tools": [
     "change_list_item"
+   ],
+   "after": [
+    "add_to_things_to_buy"
    ]
   },
   {
@@ -1261,6 +1268,96 @@
    "tools": [
     "add_calendar_event",
     "create_task"
+   ]
+  },
+  {
+   "id": "f81c-dont-send",
+   "kind": "paraphrase",
+   "message": "Don't send me reminders while I'm at the dentist",
+   "tools": [
+    "pause_messages"
+   ]
+  },
+  {
+   "id": "f81c-hold-off",
+   "kind": "paraphrase",
+   "message": "Hold off on the nudges until tomorrow",
+   "tools": [
+    "pause_messages"
+   ]
+  },
+  {
+   "id": "f81c-lie-down",
+   "kind": "paraphrase",
+   "message": "I need to lie down for a bit",
+   "tools": [
+    "start_break"
+   ]
+  },
+  {
+   "id": "f81c-nap",
+   "kind": "paraphrase",
+   "message": "Taking a quick nap",
+   "tools": [
+    "start_break"
+   ]
+  },
+  {
+   "id": "f81c-back-on",
+   "kind": "plain",
+   "message": "You can turn the reminders back on now",
+   "tools": [
+    "resume_messages"
+   ]
+  },
+  {
+   "id": "f81c-give-me",
+   "kind": "paraphrase",
+   "message": "Give me an hour, I'm wiped",
+   "any_of": [
+    "start_break",
+    "pause_messages"
+   ]
+  },
+  {
+   "id": "f81c-dollars",
+   "kind": "paraphrase",
+   "message": "Lunch with the team was $62",
+   "tools": [
+    "log_spending"
+   ]
+  },
+  {
+   "id": "f81c-fit-in",
+   "kind": "paraphrase",
+   "message": "When could I fit in the gutter cleaning?",
+   "tools": [
+    "find_time_for_task"
+   ]
+  },
+  {
+   "id": "f81c-place-to-keep",
+   "kind": "paraphrase",
+   "message": "I want a place to keep restaurants we should try",
+   "tools": [
+    "create_list"
+   ]
+  },
+  {
+   "id": "f81c-never-urgent",
+   "kind": "paraphrase",
+   "message": "School newsletters are never urgent",
+   "any_of": [
+    "set_sender_levels",
+    "set_urgent_senders"
+   ]
+  },
+  {
+   "id": "f81c-matters",
+   "kind": "paraphrase",
+   "message": "Renewing the passports matters more than the rest",
+   "tools": [
+    "set_task_importance"
    ]
   }
  ]

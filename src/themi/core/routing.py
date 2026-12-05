@@ -181,7 +181,12 @@ def edit_groups(
         "(SELECT id FROM replies WHERE member_id = ? ORDER BY id DESC LIMIT ?)",
         (member_id, replies),
     )
-    return {group_of(EDITED_BY[r["name"]]) for r in rows if r["name"] in EDITED_BY} - {"core"}
+    return edited_groups([str(r["name"]) for r in rows], group_of)
+
+
+def edited_groups(ran: Sequence[str], group_of: Callable[[str], str]) -> set[str]:
+    """F81c: the groups holding the edits of these tools (shared with the router eval)."""
+    return {group_of(EDITED_BY[name]) for name in ran if name in EDITED_BY} - {"core"}
 
 
 def recent_groups(
