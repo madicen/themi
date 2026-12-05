@@ -135,3 +135,15 @@ def test_the_multi_cases_climb_every_rung() -> None:
     assert all(c.state for c in cases)
     assert all(len(c.turns) >= 2 for c in cases if c.rung == 5)
     assert all(c.message == c.said[-1] for c in cases)
+
+
+def test_a_reminder_can_stand_for_a_task_when_the_case_allows() -> None:
+    """The baseline's vet case: "remind me tomorrow morning to bring the cat carrier" became a
+    9 am reminder, a fair reading (as reminder-green-tea)."""
+    snap = household()
+    snap.reminders.append(("Reminder: Bring the cat carrier", TODAY + timedelta(days=1)))
+    want = {"title": "carrier", "due": "tomorrow"}
+    assert state_problems({"tasks": [want]}, snap) == ["state: no open task with 'carrier'"]
+    assert state_problems({"tasks": [{**want, "or_reminder": True}]}, snap) == []
+    late = {"tasks": [{"title": "carrier", "due": "2026-10-23", "or_reminder": True}]}
+    assert state_problems(late, snap) == ["state: no open task with 'carrier'"]

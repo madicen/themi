@@ -9,7 +9,8 @@ A case's `state`:
   (never all day), with those times if given.
 - `no_event`: [words]: no event Themi made has them.
 - `order`: [[a, b], ...]: event a ends no later than event b starts.
-- `tasks`: [{"title": words, "whose": name, "due": day}]: an open task with those words.
+- `tasks`: [{"title": words, "whose": name, "due": day, "or_reminder": true}]: an open task
+  with those words. With `or_reminder`, a reminder with the words (on that day) does too.
 - `no_task`: [words].
 - `lists`: [{"list": name words, "has": [words], "lacks": [words]}]: open items.
 - `groceries`: {"has": [words], "lacks": [words]}.
@@ -53,6 +54,7 @@ class Snapshot:
     tasks: list[OpenTask] = field(default_factory=list)
     lists: dict[str, list[str]] = field(default_factory=dict)  # list name → open items
     groceries: list[str] = field(default_factory=list)
+    reminders: list[tuple[str, date]] = field(default_factory=list)  # text, local day
 
 
 def _has(words: str, text: str) -> bool:
@@ -89,6 +91,8 @@ def state_problems(spec: dict[str, Any], snap: Snapshot) -> list[str]:
             )
     for want in spec.get("tasks", []):
         found = [t for t in snap.tasks if _has(want["title"], t.title)]
+        if not found and want.get("or_reminder") and _reminded(want, snap):
+            continue
         if not found:
             problems.append(f"state: no open task with '{want['title']}'")
             continue
@@ -125,6 +129,11 @@ def state_parts(spec: dict[str, Any], snap: Snapshot) -> str:
         for part in PARTS
         if part in spec
     )
+
+
+def _reminded(want: dict[str, Any], snap: Snapshot) -> bool:
+    due = _day(want["due"], snap.today) if "due" in want else None
+    return any(_has(want["title"], text) and due in (None, day) for text, day in snap.reminders)
 
 
 def _event_problems(want: dict[str, Any], snap: Snapshot) -> list[str]:
@@ -223,6 +232,9 @@ def snapshot(scenario: Scenario) -> Snapshot:
         erin = scenario.member("Erin")
         for nl in lists.visible(erin):
             snap.lists[nl.name] = [i.name for i in nl.open_items]
+    for row in scenario.app.db.query("SELECT text, send_after FROM outbox WHERE kind = 'reminder'"):
+        day = datetime.fromisoformat(row["send_after"]).astimezone(tz).date()
+        snap.reminders.append((str(row["text"]), day))
     groceries = services.maybe(keys.groceries)
     if groceries is not None:
         snap.groceries = [g.name for g in groceries.needed()]
