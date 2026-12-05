@@ -62,6 +62,28 @@ def kind_named(name: str) -> StopKind | None:
     return next((k for k in KINDS if k.name == name), None)
 
 
+# F80e (bug #324): a stop named with no kind words is gas only when it names a fuel brand
+# (theirs to prefer or avoid, or one of these); "CVS" or "the pharmacy" is an errand.
+FUEL_BRANDS = (
+    "shell", "chevron", "arco", "76", "mobil", "exxon", "bp", "valero", "texaco", "sinclair",
+    "speedway", "circle k", "marathon", "citgo", "sunoco", "phillips 66", "conoco", "union 76",
+)  # fmt: skip
+
+
+def kind_of_named(words: str, prefs: StopPrefs | None = None) -> StopKind | None:
+    """The kind a stop's words mean: their kind words ("gas"), else gas for a fuel brand
+    ("the Shell on Oak"), else None (an errand: its own event, not a stop on the way)."""
+    kind = kind_for(words)
+    if kind is not None:
+        return kind
+    plain = " ".join(re.sub(r"[^\w ]", " ", (words or "").lower()).split())
+    said = f" {plain} "
+    brands = FUEL_BRANDS + tuple(
+        b.lower() for b in ((prefs.preferred + prefs.avoided) if prefs else ())
+    )
+    return KINDS[0] if any(f" {b} " in said for b in brands) else None
+
+
 @dataclass(frozen=True)
 class KeptStop:
     """A stop kept with an event (`travel_plans`)."""
@@ -233,6 +255,7 @@ def as_kept(kind: StopKind, station: Station, minutes: int) -> KeptStop:
 
 
 __all__ = [
+    "FUEL_BRANDS",
     "KINDS",
     "KeptStop",
     "RouteStopSettings",
@@ -245,6 +268,7 @@ __all__ = [
     "kept_from",
     "kind_for",
     "kind_named",
+    "kind_of_named",
     "matches",
     "named_part",
     "stop_prefs",

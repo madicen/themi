@@ -456,7 +456,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F80b | Bug: the touch that wakes the wall at night does nothing else | Feedback | [x] 2026-12-05 |
 | F80c | Bug: the wall's Talk box empties at Send, and the exchange keeps to its newest line | Feedback | [x] 2026-12-05 |
 | F80d | Bug: Things to Buy can be on the wall | Feedback | [x] 2026-12-05 |
-| F80e | Bug: an errand before an event is its own event, timed from the drives, never "gas" | Feedback | [ ] |
+| F80e | Bug: an errand before an event is its own event, timed from the drives, never "gas" | Feedback | [x] 2026-12-05 |
 | F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [ ] |
 | F80g | Bug: "make it a task, and Mimi not Meow Meow" changes the item just added, not a second one | Feedback | [ ] |
 | F80h | Idea: evals for messages that ask several things, from two asks up to a chain that depends on itself | Feedback | [ ] |
@@ -23504,7 +23504,7 @@ Notes:
   posts. There's no separate `tests/scenarios` file.
 
 ### F80e · Bug (2026-12-05): an errand before an event is its own event, timed from the drives, never "gas"
-Status: [ ]
+Status: [x] 2026-12-05
 Depends on: F41d, RS5, PW1
 Read first: `themi_google/events.py` (`add_calendar_event`'s description, `before`, `stop`,
 `_stop`), `themi_google/route_stops.py` (`kind_for`, `is_generic`, `named_part`, `KINDS`),
@@ -23561,6 +23561,35 @@ pick up ativan at our pharmacy" gives two timed events and one leave heads-up, i
 **Energy:** none: calendar events and heads-ups of the kinds there are now.
 
 Data/Setup: update the Pi. Mark #324 reviewed once live (with F80f).
+
+Notes:
+- `route_stops.kind_of_named(words, prefs)`: kind words ("gas"), else gas when the words name a
+  fuel brand (`FUEL_BRANDS`, or the family's or person's preferred or avoided brands), else
+  None. `plan_stop` uses it and never falls back to `KINDS[0]`. A kept kind still covers "the
+  Costco" after gas was asked. With no kind, `drive_time` and `add_calendar_event` are refused
+  with the `before` hint.
+- Deviation: the prompt said the event is still added and the result points to `before`. A
+  `Proposal` has no line meant only for the model, so the whole call is refused ("Nothing was
+  added or planned"), and the model sends the event and the errand again. The 5 Dec turn would
+  have gone: refused, then both, in one reply.
+- `events.tied_event` / `BEFORE_CUE`: an untimed `add_calendar_event` with no `before` is
+  refused when this message or the one before has a cue ("before that", "right before", "on
+  the way") and the day has a timed event whose title words they said. With only one timed
+  event that day, that one is meant. The day's timed events come from `themi_events` (made
+  moments ago, maybe not synced) and the calendars they can see. A picture's event is left
+  alone.
+- `change_calendar_event` gets `before` (as `add_calendar_event`'s): times it with
+  `travel.stop_before` and says the leave lines itself (`then`).
+- Length: `said_stay` reads "takes about 20 minutes" from this message or the one before, else
+  F41d's 15. `stop_before(..., stay=)`, and its line says "(N min there)". Deviation: no "the
+  place's saved minutes", since places keep parking and walk-in minutes, not time spent there.
+- Test changed on purpose: `test_reply_426_the_stop_is_timed_from_the_drives` expects "(15 min
+  there)" in the line.
+- Tests: `tests/scenarios/test_errand_before.py` (7): the CVS stop refused and no "Gas"; the
+  all-day errand after "Before that" refused; `before` with "about 20 minutes" gives
+  1:30-1:50; `change_calendar_event` with `before` moves an all-day errand to 1:35-1:50; fuel
+  brands; the cue and length words; and the scenario, both in one reply (Allie at 2,
+  ativan 1:35-1:50 pm).
 
 ### F80f · Bug (2026-12-05): "at 2" is when an event starts, not when it ends
 Status: [ ]

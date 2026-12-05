@@ -163,6 +163,47 @@ def named_as_anchor(title: str, request_text: str) -> bool:
     return bool(hits) and all(ANCHOR.search(" ".join(said[max(0, i - 3) : i]) + " ") for i in hits)
 
 
+# F80e (bug #324): words that tie an errand to another event ("before that", "right before
+# we pick up Allie", "on the way to"), and how long they said it takes ("about 15 minutes").
+BEFORE_CUE = re.compile(
+    r"\b(before (that|then|it|we|i|you|the|my|our|his|her|their|going|heading)|right before|"
+    r"just before|on (the|our|my) way( to| there)?|beforehand|ahead of)\b",
+    re.I,
+)
+STAY = re.compile(
+    r"\b(?:takes?|take|taking|for|spend|need|needs)\s+(?:about\s+|around\s+|roughly\s+|"
+    r"maybe\s+)?(\d{1,3})\s*(?:min|mins|minutes)\b",
+    re.I,
+)
+
+
+def said_stay(*texts: str) -> timedelta | None:
+    """How long they said the errand takes ("should take about 15 minutes"), or None."""
+    for text in texts:
+        m = STAY.search(text or "")
+        if m and 0 < int(m.group(1)) <= 180:
+            return timedelta(minutes=int(m.group(1)))
+    return None
+
+
+def _title_words(text: str) -> set[str]:
+    return {w for w in name_key(text).split() if len(w) > 2 and w not in FILLER}
+
+
+def tied_event(texts: list[str], title: str, timed: list[str]) -> str | None:
+    """The other event an untimed errand comes before, when their words tie it to one:
+    a cue ("before that") and that event's title words, or the day's only timed event."""
+    if not any(BEFORE_CUE.search(t or "") for t in texts):
+        return None
+    own = _title_words(title)
+    said = _title_words(" ".join(texts)) - own
+    others = [t for t in dict.fromkeys(timed) if name_key(t) != name_key(title)]
+    named = [t for t in others if (_title_words(t) - own) & said]
+    if named:
+        return named[0]
+    return others[0] if len(others) == 1 else None
+
+
 def asked_for(title: str, request_text: str) -> bool:
     """They asked for this event in their own words: the calendar (or booking) is
     mentioned, and so is every word of the title that matters."""
@@ -1370,6 +1411,16 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
             f"'{before}' and stop 'gas' (or its kind): Themi finds it along the way. "
             "Nothing was added."
         )
+    if not before and not start.strip() and not end.strip() and not from_picture(ctx):
+        tied = tied_event(
+            [ctx.request_text, ctx.previous_text], title, _timed_that_day(ctx, events, args)
+        )
+        if tied:  # F80e (bug #324): "before that" made an all-day errand
+            raise ToolFailed(
+                f'They said it comes before {tied}: send before = "{tied}" and leave start and '
+                "end '', so Themi times it from the drives (never all day, never a made-up "
+                "time). Nothing was added."
+            )
     stop = None
     if before and not start.strip() and not end.strip():  # F41d: timed from the drives
         stop = await _stop(ctx, before, location, said_location)
@@ -1432,10 +1483,43 @@ async def _stop(ctx: ToolContext, before: str, address: str, said: str) -> Stop:
             "The stop can't be timed from the drives (no travel times, or no place for it). "
             "Ask them what time, and don't make one up."
         )
-    planned = await travel.stop_before(ctx.member, before, address, said)
+    stay = said_stay(ctx.request_text, ctx.previous_text)  # F80e: as long as they said
+    planned = await (
+        travel.stop_before(ctx.member, before, address, said, stay)
+        if stay
+        else travel.stop_before(ctx.member, before, address, said)
+    )
     if not isinstance(planned, Planned):
         raise ToolFailed(f"{planned} Ask them what time, and don't make one up.")
     return planned
+
+
+def _timed_that_day(ctx: ToolContext, events: Any, args: dict[str, Any]) -> list[str]:
+    """The titles of the timed events on that day that this person can see: Themi's own
+    (just made, maybe not synced yet) and their calendars'."""
+    tz = events._tz()
+    try:
+        day = date.fromisoformat(str(args.get("date") or "").strip())
+    except ValueError:
+        day = events._today()
+    start = _at(day, time(0), tz)
+    titles = [
+        str(r["title"])
+        for r in events.db.query(
+            "SELECT title FROM themi_events WHERE deleted_at IS NULL AND all_day = 0 "
+            "AND source NOT LIKE ? AND starts_at >= ? AND starts_at < ?",
+            (f"{TASK_BLOCK}%", to_utc_iso(start), to_utc_iso(start + timedelta(days=1))),
+        )
+    ]
+    reader = ctx.services.maybe(keys.calendars)
+    if reader is not None:
+        titles += [
+            e.title
+            for owner in reader.visible_to(ctx.member)
+            for e in reader.entries(owner, start, start + timedelta(days=1))
+            if not e.all_day
+        ]
+    return titles
 
 
 CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
@@ -1454,8 +1538,10 @@ CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
     "location; the place of another event, 'the same place as Tuesday's appointment', is "
     "location_from, never guessed from the context). notes: text for its description, or "
     "''; notes_mode 'add' (after what's there) or 'replace'. Wanting to arrive early isn't a "
-    "new time: that's drive_time arrive_by, and the event stays. Events Themi made change at "
-    "once; others need their yes.",
+    "new time: that's drive_time arrive_by, and the event stays. An errand moved to just "
+    "before another event ('right before we pick up Allie'): before has that event's words "
+    "and date, start and end stay '', so Themi times it from the drives. Events Themi made "
+    "change at once; others need their yes.",
     {
         "event": {"type": "string"},
         "on": {"type": "string"},
@@ -1478,6 +1564,12 @@ CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
             "default": "",
             "description": "That event's date, YYYY-MM-DD (past days too), or ''.",
         },
+        "before": {  # F80e
+            "type": "string",
+            "default": "",
+            "description": "Another event this one now comes just before, its words, with "
+            "date, start and end ''; or ''.",
+        },
     },
 )
 async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
@@ -1491,13 +1583,20 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
             "otherwise ask which one."
         )
     tz = events._tz()
-    when = _new_when(found.when, args, events._today(), tz)
     title = " ".join(str(args.get("title") or "").split())[:MAX_TITLE]
     said = " ".join(str(args.get("location") or "").split())[:200]
     if str(args.get("location_from") or "").strip():  # F71b: as written on that event
         location = await _location_from(ctx, args, said)
     else:
         location = _located(ctx, said)
+    before = " ".join(str(args.get("before") or "").split())
+    stop = None
+    if before and not any(str(args.get(k) or "").strip() for k in ("start", "end")):
+        # F80e (bug #324): "right before we pick up Allie", timed from the drives
+        stop = await _stop(ctx, before, location or found.location, said or found.location)
+        when = When(stop.starts, stop.ends, False)
+    else:
+        when = _new_when(found.when, args, events._today(), tz)
     notes = str(args.get("notes") or "").strip()[:MAX_NOTES]
     changes: list[str] = []
     if when != found.when:
@@ -1542,6 +1641,8 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
         summary = f"{found.title}, {when_words(found.when, tz)}: {', '.join(changes)}{both}"
     themi_made = all(each.themi_id is not None for each in copies)
     proposal = Proposal(OWN if themi_made else CHANGE, summary, MOVE, payload)
+    if stop is not None:  # F80e: the leave times, said by Themi itself
+        proposal = replace(proposal, then=stop.lines, then_keys=stop.keys)
     # No use once the time it moves to has come (bug #90: it came back at 1:33 for 12).
     return replace(
         proposal, requested=themi_made, expires=when.starts if when != found.when else when.ends

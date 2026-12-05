@@ -1,0 +1,174 @@
+"""F80e (Michael's bug #324, 5 Dec: "This exchange was like pulling teeth. Why couldn't it have
+just done the right thing from the beginning"): an errand before an event is its own event,
+timed from the drives, never a gas stop and never all day. The scenario's day is Wednesday
+21 October 2026, from 9 am, Los Angeles; Erin's calendar is linked, home is 12 Main St."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+import pytest
+
+from tests.fakes.gcal_api import FakeGcal
+from tests.fakes.travel import FakeTravel
+from tests.scenarios.harness import Scenario
+from tests.scenarios.test_calendar_events import on_primary
+from tests.scenarios.test_travel import HOME, IN_LAWS, local, ready, remember, tool_result
+from tests.scenarios.test_triage import ERIN
+from themi_google.events import said_stay, tied_event
+from themi_google.route_stops import KINDS, StopPrefs, kind_of_named
+
+__all__ = ["ready"]  # the fixture
+
+PHARMACY = "555 Showers Dr"
+ALLIE = "Pick up Allie"
+FIRST = (
+    "We should pick up Allie from the in-laws at 2 today. Before that, we should pick up "
+    "ativan from our pharmacy"
+)
+
+
+@pytest.fixture
+async def allie(scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel) -> FakeGcal:
+    """Pick up Allie at the in-laws at 2 pm on Erin's calendar; home → the pharmacy 8 min,
+    the pharmacy → the in-laws 10."""
+    fake_travel.place(IN_LAWS, 37.75, -122.45)
+    fake_travel.place(PHARMACY, 37.72, -122.43)
+    remember(scenario, f"Husband's parents live at {IN_LAWS}.")
+    fake_travel.leg(HOME, PHARMACY, 8)
+    fake_travel.leg(PHARMACY, IN_LAWS, 10)
+    ready.add_event(ERIN, local(14), local(15), summary=ALLIE, location=IN_LAWS)
+    await scenario.run_periodic("calendar.busy")
+    return ready
+
+
+def ativan(**more: str) -> dict[str, str]:
+    return {"title": "Pick up ativan", "date": "2026-10-21", "start": "", "end": "",
+            "location": PHARMACY, "calendar": "mine", "details": "", "unread": "",
+            "before": "", **more}  # fmt: skip
+
+
+def minutes(event: dict) -> float:
+    start = datetime.fromisoformat(event["start"]["dateTime"])
+    end = datetime.fromisoformat(event["end"]["dateTime"])
+    return (end - start).total_seconds() / 60
+
+
+async def test_an_errand_given_as_a_stop_on_the_way_isnt_gas(
+    scenario: Scenario, allie: FakeGcal
+) -> None:
+    """Reply 704: stop "CVS" was planned and said as "Gas at the CVS"."""
+    scenario.primary.queue_tool_call(
+        "add_calendar_event",
+        {"title": "Visit Grandma", "date": "2026-10-21", "start": "16:00", "end": "",
+         "location": IN_LAWS, "calendar": "mine", "details": "", "unread": "", "stop": "CVS"},
+    )  # fmt: skip
+    scenario.primary.queue_text("Which time for the pharmacy?")
+    replies = await scenario.say("Erin", "Visit Grandma at 4 at the in-laws, stop at CVS first")
+    result = tool_result(scenario)
+    assert "isn't a kind of stop on the way" in result
+    assert 'before = "Visit Grandma"' in result
+    assert not any("Gas" in r for r in replies)
+    assert "Visit Grandma" not in on_primary(allie)
+
+
+async def test_an_untimed_errand_tied_to_another_event_isnt_all_day(
+    scenario: Scenario, allie: FakeGcal
+) -> None:
+    """Reply 705: "Pick up ativan" went on as an all-day event; the message before said
+    "Before that"."""
+    scenario.primary.queue_text("Got it.")
+    await scenario.say("Erin", FIRST)
+    scenario.primary.queue_tool_call("add_calendar_event", ativan())
+    scenario.primary.queue_text("When?")
+    await scenario.say("Erin", "We're not getting gas, we're picking up medication")
+    result = tool_result(scenario)
+    assert f'They said it comes before {ALLIE}: send before = "{ALLIE}"' in result
+    assert "Pick up ativan" not in on_primary(allie)
+
+
+async def test_with_before_its_timed_from_the_drives_as_long_as_they_said(
+    scenario: Scenario, allie: FakeGcal
+) -> None:
+    scenario.primary.queue_tool_call("add_calendar_event", ativan(before=ALLIE))
+    scenario.primary.queue_text("Done.")
+    replies = await scenario.say(
+        "Erin",
+        "Put picking up ativan on my calendar before we pick up Allie, it should take about "
+        "20 minutes",
+    )
+    event = on_primary(allie)["Pick up ativan"]
+    assert minutes(event) == 20
+    assert "(20 min there)" in replies[0]
+    assert event["start"]["dateTime"] == local(13, 30)  # 20 min there, 10 to the in-laws
+    assert event["end"]["dateTime"] == local(13, 50)
+
+
+async def test_an_all_day_errand_is_moved_to_just_before(
+    scenario: Scenario, allie: FakeGcal
+) -> None:
+    """Reply 706: "Not all day, right before we pick up Allie" was moved to a made-up 12:30.
+    Now change_calendar_event takes before, and times it from the drives."""
+    allie.add_event(ERIN, "2026-10-21", "2026-10-22", summary="Pick up ativan",
+                    location=PHARMACY)  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    scenario.primary.queue_tool_call(
+        "change_calendar_event",
+        {"event": "Pick up ativan", "on": "2026-10-21", "calendar": "", "date": "",
+         "start": "", "end": "", "location": "", "title": "", "notes": "", "notes_mode": "",
+         "before": ALLIE},
+    )  # fmt: skip
+    scenario.primary.queue_text("Moved.")
+    replies = await scenario.say(
+        "Erin", "Not all day, we're picking up ativan right before we pick up Allie"
+    )
+    said = " ".join(replies)
+    assert "Pick up ativan" in said and "1:35" in said and "1:50" in said  # 15 min, then 10
+    assert "all day" not in said
+
+
+def test_a_named_stop_is_gas_only_for_a_fuel_brand() -> None:
+    gas = KINDS[0]
+    assert kind_of_named("gas") is gas
+    assert kind_of_named("the Shell on Oak") is gas
+    assert kind_of_named("Chevron") is gas
+    assert kind_of_named("CVS") is None
+    assert kind_of_named("the pharmacy") is None
+    assert kind_of_named("pick up ativan") is None
+    assert kind_of_named("Costco", StopPrefs(("Costco",), (), 10)) is gas
+
+
+def test_tied_and_stay_words() -> None:
+    timed = [ALLIE, "Dentist"]
+    assert tied_event([FIRST], "Pick up ativan", timed) == ALLIE
+    assert tied_event(["Pick up ativan Saturday"], "Pick up ativan", timed) is None
+    assert tied_event(["Get the cake on the way"], "Get the cake", ["Party"]) == "Party"
+    assert tied_event(["Get the cake on the way"], "Get the cake", ["Party", "Gym"]) is None
+    assert said_stay("Picking up ativan should take about 15 minutes") is not None
+    assert said_stay("Picking up ativan should take about 15 minutes").seconds == 900  # type: ignore[union-attr]
+    assert said_stay("pick up ativan at 15:00") is None
+
+
+async def test_both_in_one_message_two_timed_events(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    """The scenario: the 5 Dec first line, done right in one reply: Allie at 2 (F80f), and
+    the ativan errand before it, timed from the drives."""
+    fake_travel.place(IN_LAWS, 37.75, -122.45)
+    fake_travel.place(PHARMACY, 37.72, -122.43)
+    fake_travel.leg(HOME, PHARMACY, 8)
+    fake_travel.leg(PHARMACY, IN_LAWS, 10)
+    scenario.primary.queue_tool_calls(
+        [
+            ("add_calendar_event",
+             {"title": ALLIE, "date": "2026-10-21", "start": "14:00", "end": "",
+              "location": IN_LAWS, "calendar": "mine", "details": "", "unread": ""}, None),
+            ("add_calendar_event", ativan(before=ALLIE), None),
+        ]
+    )  # fmt: skip
+    scenario.primary.queue_text("Both on.")
+    await scenario.say("Erin", "Put on my calendar: " + FIRST)
+    events = on_primary(ready)
+    assert events[ALLIE]["start"]["dateTime"] == local(14)
+    assert events["Pick up ativan"]["start"]["dateTime"] == local(13, 35)
+    assert events["Pick up ativan"]["end"]["dateTime"] == local(13, 50)
