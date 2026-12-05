@@ -463,6 +463,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F81a | Bug: an errand said to come before an event never lands beside it or 12 hours away | Feedback | [x] 2026-12-05 |
 | F81b | Bug: an ask that didn't happen is tried again or said, never dropped without a word | Feedback | [x] 2026-12-05 |
 | F81c | Bug: the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees | Feedback | [x] 2026-12-05 |
+| F81d | Bug: every ask that was done is told of, not only the events and tasks | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -23881,6 +23882,25 @@ Notes:
   - `multi-vet-haircut-carrier`. "Remind me tomorrow morning to bring the cat carrier"
     became `add_reminder` at 9 am, not a task. That's arguably right (a nudge, as
     `reminder-green-tea`); the case could accept a reminder.
+- The vet case now accepts a reminder (`or_reminder`; state reads reminders from the
+  outbox).
+- **Second run (2026-12-05, after F81a-c, same models):** 14/19. By rung: 1: 3/3, 2: 4/4,
+  3: 3/4, 4: 2/2, 5: 2/3, 6: 0/3. Every rung-1 to rung-4 state still holds. The failures:
+  - `multi-allie-exchange`: the state now passes (F81a: 1:35-1:50 pm, nothing beside
+    Allie). It fails on the PDA check only. The model titled the events in lowercase ("pick
+    up ativan from pharmacy"), and drive_time's lines starting with the title read as
+    orders.
+  - `multi-tomorrows-plan`: milk and eggs went on and the drop-off went on (F81b's round).
+    But it was sent with `before: "Dentist"` (8:15 am) although the message said "dentist
+    at 9, then drop Allie", and the reply didn't tell of the groceries.
+  - `multi-saturday-party`, `multi-vet-haircut-carrier`: everything was done, and the reply
+    left out the grocery, Things to Buy and reminder lines (F81d).
+  - `multi-snacks-before-practice`: the model put the snacks in the practice's notes (a
+    change card) instead of adding an event. The `stop` it sent first isn't an argument of
+    `change_calendar_event`.
+
+  Flash-lite varies run to run (rung 3 and 6 moved both ways). Compare two runs before
+  calling a change better or worse.
 
 ### F81a · Bug (2026-12-05): an errand said to come before an event never lands beside it or 12 hours away
 Status: [x] 2026-12-05
@@ -24043,8 +24063,15 @@ Notes:
   "_", "=", …): "Not done: <subject>." A turn where nothing went through is unchanged.
 - System prompt: one line under the core's "Use the tools" rule. Golden
   `system_prompt.txt` regenerated, with only that line changed.
-- Tests: `tests/unit/test_refusals.py` (5) and `tests/scenarios/test_refused_asks.py` (4).
+- Tests: `tests/unit/test_refusals.py` (6) and `tests/scenarios/test_refused_asks.py` (4).
   The two bug scenarios fail on the agent before (checked).
+- Deviation, narrower than the prompt (the full run's 11 failures showed why). The fix round
+  and "Not done" come only when the refusals sit beside a change that went through. A
+  look-up doesn't count (`_changed_something`: an ok call of a side-effect tool), and the
+  model's own last words mustn't name the refusal already. A refusal is also put right by a
+  later ok call of the tool it pointed to ("use set_sender_levels"). Otherwise a turn that
+  explained its own refusal ("too long for the wall", "can't say yes for them", a rule
+  refused for a sender level) got an extra round it didn't need.
 
 ### F81c · Bug (2026-12-05): the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees
 Status: [x] 2026-12-05
@@ -24153,6 +24180,54 @@ Notes:
   `more_tools` calls for the next misses.
 - Tests: 2 in `test_router_eval.py` (with and without reply/after/session; the `$`
   boundary).
+- Changed on purpose: three tests in `test_embedding_routing.py` used "Going to lie down for
+  half an hour" as a phrase the word lists miss. They now know it, so those tests say
+  "Taking five on the couch" (still a miss for the words, a hit for the topic embedder).
+
+### F81d · Bug (2026-12-05): every ask that was done is told of, not only the events and tasks
+Status: [ ]
+Depends on: F81b
+Read first: `themi/core/agent.py` (`_done_first`, `_where`, `_without_bare_claims`, the
+reply's assembly after the model's last text, about line 975-1020), `themi/core/tools.py`
+(`ToolContext.done`, `made`, `replies`, `asked`), `themi/standard/groceries.py`
+(`add_to_grocery_list`'s line), `themi_home/buying.py` (`add_to_things_to_buy`),
+`themi/standard/reminders.py` (`add_reminder`), F80h's Notes (the second run).
+
+What F80h's second run shows (5 Dec, after F81a-c, flash-lite):
+- `multi-saturday-party`: the event, "chips and salsa" on the groceries, the bathroom task
+  and "folding chairs" on Things to Buy all went through. The reply: "On your list: Clean
+  the bathroom (due Fri 23 Oct, 6 pm). On your calendar: Having people over, Sat 24 Oct,
+  6-7 pm". Nothing about the chips and salsa or the chairs.
+- `multi-vet-haircut-carrier`: both events and the 9 am cat-carrier reminder went through.
+  The reply gave the two events only. In the first run the same calls got "…Reminder set
+  for tomorrow at 9 am." from the model's own words.
+- `multi-tomorrows-plan`: the groceries went on, and the reply didn't say so.
+
+Why: the reply opens with the lines the calendar tools leave (`ctx.done`) and the lines for
+tasks made (`ctx.made` through `_where`). A grocery add, a Things to Buy add and a reminder
+only say what they did in their tool result. When the model's last text is "Done.", or a
+short claim that `_without_bare_claims` drops, those confirmations aren't anywhere in the
+reply. With one ask that's fine (the model's words say it). With several, the ones without
+a line of their own go unsaid.
+
+Build:
+- When the reply is built from `done` and `where` lines and the turn has other calls that
+  went through, each such call that left a line of its own (`ctx.replies`, a list add's
+  "Added chips and salsa to the grocery list") and that nothing in the reply names (words in
+  common with its subject, as `_where` checks titles) gets that line, after the done lines.
+  Apply the same check whatever the model's text, so a reply that names two of three still
+  gets the third.
+- The `asked` early return (P2b) is unchanged: there every call's line is the reply already.
+- No new wording: each tool's own confirmation line, as it reads today.
+
+Tests: scenario (scripted model): the Saturday-party calls, then "Done." The reply has the
+event and task lines, "chips and salsa" and "folding chairs". The vet calls, then "Done.":
+the reminder's line is in. A reply whose own words name the groceries doesn't get the
+grocery line twice. Then the `multi` slice once, its rungs in F80h's Notes.
+
+**Energy:** none: replies only. No new data stream or outbox kind.
+
+Data/Setup: update the Pi.
 
 ## Conversation mode
 
