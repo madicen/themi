@@ -1476,9 +1476,9 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     if before and not start.strip() and not end.strip():  # F41d: timed from the drives
         stop = await _stop(ctx, before, location, said_location)
         when = When(stop.starts, stop.ends, False)
-    elif before:  # F81a: their times, read against the event it comes before
-        given = await _given_before(ctx, before, location, said_location, args, events._tz())
-    if stop is None:
+    else:
+        if before:  # F81a: their times, read against the event it comes before
+            given = await _given_before(ctx, before, location, said_location, args, events._tz())
         when = (
             given[0]
             if given is not None
