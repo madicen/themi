@@ -401,6 +401,7 @@ async def add_reminder(ctx: ToolContext, args: dict[str, Any]) -> str:
         dedupe_key=f"reminder-{to_utc_iso(moment)}-{text.casefold()}",
     )
     log.info("Reminder for member %s at %s", ctx.member.id, to_utc_iso(moment))
+    ctx.confirmed.append((text, f'Reminder set for {when}: "{text}".'))  # F81d
     return (
         f'Reminder set for {when}: "{text}". It\'s a message then, not a task: nothing to '
         "tick off. Tell them the day and time."

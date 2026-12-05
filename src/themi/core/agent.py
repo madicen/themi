@@ -434,14 +434,16 @@ def _closed_unsaid(reply: str, ctx: ToolContext) -> str:
     return "\n".join([reply, *unsaid]) if reply and reply != "Done." else "\n".join(unsaid)
 
 
+def _changes(ctx: ToolContext) -> int:
+    """The calls this turn that changed something and went through (`ToolContext.changes`:
+    a look-up isn't one)."""
+    return len(ctx.changes)
+
+
 def _changed_something(ctx: ToolContext) -> bool:
     """F81b: a call this turn that changes something went through (a look-up doesn't count:
     a refused change beside a day summary is still "nothing has changed")."""
-    for name, outcome, _ in ctx.calls:
-        tool = ctx.services.tools.get(name) if outcome == "ok" else None
-        if tool is not None and tool.spec.side_effect:
-            return True
-    return False
+    return _changes(ctx) > 0
 
 
 def _done_first(done: Sequence[str], reply: str) -> str:
@@ -828,6 +830,8 @@ class Agent:
         if not seen:
             return reply
         ctx = seen[0]
+        if reply and _changes(ctx) >= 2:  # F81d: several things done, each one said
+            reply = refusals.with_confirmed(reply, ctx.confirmed)
         still = refusals.open_refusals(ctx.calls, ctx.arguments)
         if not still or not reply:  # nothing open, or the tools said it all (a card)
             return reply

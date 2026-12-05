@@ -99,6 +99,13 @@ class ToolContext:
     calls: list[tuple[str, str, str]] = field(default_factory=list)
     # F81b: each call's arguments, beside `calls`, for a refusal nothing put right.
     arguments: list[dict[str, Any]] = field(default_factory=list)
+    # F81d: what a change that went through did, in their words, with what it was about
+    # (a list add's "Added chips and salsa…", a reminder's line): when a turn did several
+    # things, the reply says each one its own words leave out.
+    confirmed: list[tuple[str, str]] = field(default_factory=list)
+    # F81b, F81d: the calls this turn that changed something and went through (staged ones,
+    # and those that said what they changed); a look-up isn't one.
+    changes: list[str] = field(default_factory=list)
     # F76c (bug #319): tasks a tool closed this turn as a side of its own job (a weight
     # told closes its weighing task): task id -> (title, the line the tool said).
     closed: dict[int, tuple[str, str]] = field(default_factory=dict)
@@ -556,7 +563,10 @@ class ToolRegistry:
         if key in ctx.refused:  # F61b: asked again, it would be refused again
             ctx.repeats.append(t.spec.name)
             return ToolResult(call.id, REPEATED_TEXT, is_error=True)
+        confirmed = len(ctx.confirmed)
         result, outcome = await self._run(t, call, ctx)
+        if outcome == "ok" and (t.spec.side_effect or len(ctx.confirmed) > confirmed):
+            ctx.changes.append(t.spec.name)
         if outcome == "failed":
             ctx.refused.add(key)
         ctx.outcomes.append(outcome)
@@ -573,6 +583,8 @@ class ToolRegistry:
         return result
 
     async def _run(self, t: Tool, call: ToolCall, ctx: ToolContext) -> tuple[ToolResult, str]:
+        from themi.core.refusals import subject_of  # F81d; refusals reads wording, which reads this
+
         call = replace(call, arguments=_as_typed(call.arguments, t.spec.input_schema))
         defaults = {  # F29g: a field added later, with its default, when a call leaves it out
             k: p["default"] for k, p in t.spec.input_schema["properties"].items() if "default" in p
@@ -586,11 +598,12 @@ class ToolRegistry:
         try:
             output = await t.handler(ctx, call.arguments)
             if t.proposes:
-                output = await self._stage(output, ctx)
+                output = await self._stage(output, ctx, subject_of(call.arguments))
             elif isinstance(output, Done):
                 if output.asked:  # otherwise the model says it, as before F33a
                     ctx.replies.append(output.said)
                     ctx.asked.append(output.said)
+                ctx.confirmed.append((subject_of(call.arguments), output.said))  # F81d
                 output = output.said
             elif not isinstance(output, str):
                 raise TypeError(f"tool {call.name} returned {type(output).__name__}, not text")
@@ -615,7 +628,7 @@ class ToolRegistry:
         return ToolResult(call.id, output), "ok"
 
     @staticmethod
-    async def _stage(proposal: Any, ctx: ToolContext) -> str:
+    async def _stage(proposal: Any, ctx: ToolContext, subject: str = "") -> str:
         if not isinstance(proposal, Proposal):
             raise TypeError("a staged tool must return a Proposal")
         outcome = await ctx.services.autonomy.stage(
@@ -636,6 +649,7 @@ class ToolRegistry:
                 "until they say yes; don't describe it as done."
             )
         if action.status == "done":
+            ctx.confirmed.append((subject, proposal.said or outcome.message))  # F81d
             if proposal.said:
                 ctx.replies.append(proposal.said)
                 if proposal.requested:

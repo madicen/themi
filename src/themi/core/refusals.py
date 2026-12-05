@@ -115,3 +115,18 @@ def with_not_done(reply: str, refusals: Sequence[Refusal]) -> str:
     if not lines:
         return reply
     return "\n".join([reply, *lines]) if reply else "\n".join(lines)
+
+
+def with_confirmed(reply: str, confirmed: Sequence[tuple[str, str]]) -> str:
+    """F81d (F80h's second run: the chips and salsa, the folding chairs and the cat-carrier
+    reminder went through and weren't said): each change's own line that the reply doesn't
+    name, after it. A bare "Done." gives way to them."""
+    lines: list[str] = []
+    for subject, line in confirmed:
+        want = _words(subject) or _words(line)
+        if not _names(want, {"reply": "\n".join([reply, *lines])}):
+            lines.append(line)
+    if not lines:
+        return reply
+    rest = "" if reply.strip() in ("", "Done.") else reply
+    return "\n".join([rest, *lines]) if rest else "\n".join(lines)
