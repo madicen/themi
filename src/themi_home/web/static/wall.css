@@ -709,6 +709,7 @@ body.wall-holding .wall-col-body { -webkit-mask-image: none; mask-image: none; }
 .talk-line { align-self: flex-start; max-width: 85%; padding: 0.7rem 1rem; border-radius: 1.1rem; background: var(--soft); font-size: 1.25rem; white-space: pre-line; }
 .talk-line.mine { align-self: flex-end; background: var(--field); border: 0.12rem solid var(--edge); }
 .talk-line .wall-sub { display: block; margin-top: 0.3rem; }
+.talk-line.talk-working { color: var(--muted); font-style: italic; }  /* F80c */
 .talk-mic { display: inline-flex; align-items: center; gap: 0.4rem; }
 /* F60d (idea #264): listening is red with a stop square and a pulsing dot; working spins */
 .talk-mic .stop-icon, .talk-mic .talk-spin { display: none; }

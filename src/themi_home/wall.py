@@ -984,6 +984,7 @@ def routes(kit: Kit) -> APIRouter:
     # ----- F59g (idea #257): talk to Themi from the wall --------------------------------
 
     talking = wall_talk.Talking()
+    answering: wall_talk.Answering = kit.app.services.get(wall_talk.Answering)
 
     def talk_sheet(
         request: Request, token: str, member_id: int | None = None, missed: bool = False
@@ -996,8 +997,10 @@ def routes(kit: Kit) -> APIRouter:
         if member is not None:
             talking.keep(token, member.id)
         found = wall_talk.lines(kit.app.services, member, view.tz()) if member else ()
+        working = member is not None and answering.busy(member.id)
         return sheet(
             request, "_view_talk.html", member=member, lines=found, missed=missed,
+            working=working,
             people=[(m.id, m.name, view.tone_of(m)) for m in people],
         )  # fmt: skip
 
@@ -1034,7 +1037,10 @@ def routes(kit: Kit) -> APIRouter:
         if chosen is None:
             return HTMLResponse("", status_code=404)
         found = wall_talk.lines(kit.app.services, chosen, WallView(kit.app.services).tz())
-        return kit.page(request, "wall/_talk_lines.html", member=chosen, lines=found)
+        return kit.page(
+            request, "wall/_talk_lines.html", member=chosen, lines=found,
+            working=answering.busy(chosen.id),
+        )  # fmt: skip
 
     @router.post("/wall/talk", response_class=HTMLResponse)
     async def talk(request: Request) -> Response:
@@ -1047,7 +1053,9 @@ def routes(kit: Kit) -> APIRouter:
         member = speaker(form["member"])
         if member is None:
             return HTMLResponse("", status_code=404)
-        await hand_over(wall_talk.typed(kit.app.services, member, form.get("text", "")))
+        event = wall_talk.typed(kit.app.services, member, form.get("text", ""))
+        if event is not None:  # F80c: answered in the background; the poll brings it
+            answering.start(member.id, lambda: hand_over(event))
         return talk_sheet(request, token, member.id)
 
     @router.post("/wall/say", response_class=HTMLResponse)
@@ -1879,6 +1887,7 @@ class WallModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.provide(WallDevices(ctx.services.store.db))
+        ctx.provide(wall_talk.Answering())  # F80c
         ctx.executor(TAP, WallTaps(ctx.services).execute)
         ctx.web(
             routes,

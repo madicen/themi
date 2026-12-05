@@ -454,7 +454,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F79c | Feedback: no weighing task while a lookup may still find it; "Found grams" goes to the cook | Feedback | [x] 2026-12-04 |
 | F80a | Bug: in landscape, Themi's note no longer covers the timeline's hours | Feedback | [x] 2026-12-05 |
 | F80b | Bug: the touch that wakes the wall at night does nothing else | Feedback | [x] 2026-12-05 |
-| F80c | Bug: the wall's Talk box empties at Send, and the exchange keeps to its newest line | Feedback | [ ] |
+| F80c | Bug: the wall's Talk box empties at Send, and the exchange keeps to its newest line | Feedback | [x] 2026-12-05 |
 | F80d | Bug: Things to Buy can be on the wall | Feedback | [ ] |
 | F80e | Bug: an errand before an event is its own event, timed from the drives, never "gas" | Feedback | [ ] |
 | F80f | Bug: "at 2" is when an event starts, not when it ends | Feedback | [ ] |
@@ -23375,7 +23375,7 @@ Notes:
 - Test: `test_wall_night_wake_browser.py`.
 
 ### F80c · Bug (2026-12-05): the wall's Talk box empties at Send, and the exchange keeps to its newest line
-Status: [ ]
+Status: [x] 2026-12-05
 Depends on: F59g, F60d
 Read first: `wall/_view_talk.html`, `wall/_talk_lines.html`, `wall.py` (`talk`, `say`,
 `hand_over`, `talk_sheet`, `talk_lines`), `wall_talk.py`, `wall.js` (the mic, `talkStatus`),
@@ -23418,6 +23418,25 @@ what's seen).
 **Energy:** none: same messages, same kinds, quicker to show.
 
 Data/Setup: update the Pi. Mark #326 and #327 reviewed once live.
+
+Notes:
+- `wall_talk.Answering` (provided by the wall module, like web chat's `settle`): `start`
+  runs a typed line's answer in the background, one at a time per person (a lock each).
+  `busy` says whether one is still being worked out, and `settle` waits for them (tests).
+  `POST /wall/talk` logs the line, starts the answer and returns the sheet at once.
+  `/wall/say` still waits (F60d's "I didn't catch that").
+- While an answer is still being worked out, the sheet and the poll's lines end with
+  "Working it out…" (`talk-working`, muted). It goes when the answer arrives.
+- `wall.js`: `htmx:beforeRequest` from `.talk-form` empties `#wall-talk`. After the sheet
+  comes back the box gets the focus again (only after a Send). The log goes to its newest line
+  when the sheet opens and after each poll, unless it was scrolled up by more than a line's
+  height before the swap.
+- Test changed on purpose: `test_a_typed_line_is_their_message_and_the_answer_shows` now
+  awaits `Answering.settle()` before reading the model's request, since the answer is in the
+  background. Nothing else in it changed.
+- Tests: 2 new in `test_wall_talk.py` (`test_bug_327_*`: Send returns while the handler is
+  held; a second line waits its turn). 2 in the new `test_wall_talk_browser.py` (htmx's
+  events stood in for). Without the script change both browser tests fail.
 
 ### F80d · Bug (2026-12-05): Things to Buy can be on the wall
 Status: [ ]

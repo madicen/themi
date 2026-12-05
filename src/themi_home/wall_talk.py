@@ -12,6 +12,9 @@ Approval cards are answered in Telegram; the sheet says the card went there.
 
 from __future__ import annotations
 
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
@@ -25,6 +28,8 @@ if TYPE_CHECKING:
 
     from themi.accounts import Member
     from themi.core.services import Services
+
+log = logging.getLogger(__name__)
 
 TALK_KEEP = timedelta(minutes=5)  # who's talking, kept this long after the last use
 LINES_SHOWN = 10
@@ -59,6 +64,45 @@ class Talking:
 
     def forget(self, viewer: str) -> None:
         self._who.pop(viewer, None)
+
+
+class Answering:
+    """F80c (bug #327): a typed line is answered in the background, so Send comes back at
+    once and the box empties; the answer arrives through the sheet's poll. Each person's
+    lines go in turn, as two Telegram messages do."""
+
+    def __init__(self) -> None:
+        self._runs: set[asyncio.Task[None]] = set()
+        self._turns: dict[int, asyncio.Lock] = {}
+        self._busy: dict[int, int] = {}
+
+    def start(self, member_id: int, answer: Callable[[], Awaitable[None]]) -> None:
+        self._busy[member_id] = self._busy.get(member_id, 0) + 1
+        task = asyncio.create_task(self._in_turn(member_id, answer))
+        self._runs.add(task)
+        task.add_done_callback(self._done)
+
+    def busy(self, member_id: int) -> bool:
+        """Still working out an answer for them (the sheet says so under their line)."""
+        return self._busy.get(member_id, 0) > 0
+
+    async def settle(self) -> None:
+        """Wait for the answers still being worked out (tests; stopping)."""
+        while self._runs:
+            await asyncio.gather(*self._runs, return_exceptions=True)
+
+    async def _in_turn(self, member_id: int, answer: Callable[[], Awaitable[None]]) -> None:
+        turn = self._turns.setdefault(member_id, asyncio.Lock())
+        try:
+            async with turn:
+                await answer()
+        finally:
+            self._busy[member_id] -= 1
+
+    def _done(self, task: asyncio.Task[None]) -> None:
+        self._runs.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            log.error("The wall's answer failed", exc_info=task.exception())
 
 
 def lines(services: Services, member: Member, tz: ZoneInfo) -> tuple[TalkLine, ...]:

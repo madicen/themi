@@ -5,14 +5,17 @@ the answer shows in the sheet and in Telegram. The scenario starts Wednesday 21 
 
 from __future__ import annotations
 
+import asyncio
 import re
 from datetime import timedelta
+from typing import Any
 
 from tests.fixtures.web import web_client
 from tests.integration.test_wall_list_views import csrf, get, post
 from tests.integration.test_wall_screen import frame, wall, words
 from tests.scenarios.harness import Scenario
 from themi import clock
+from themi_home.wall_talk import Answering
 
 __all__ = ["wall"]  # the fixture
 
@@ -30,6 +33,7 @@ async def test_a_typed_line_is_their_message_and_the_answer_shows(wall: Scenario
     wall.primary.queue_text("Oat milk's on the grocery list.")
     sheet = (await post(wall, "/wall/talk", member=str(husband.id),
                         text="add oat milk to groceries")).text  # fmt: skip
+    await wall.app.services.get(Answering).settle()  # F80c: answered in the background
     turn = wall.primary.requests[-1].messages[0].text
     assert turn.endswith("Husband says:\nadd oat milk to groceries")  # as their own message
     assert "add oat milk to groceries" in sheet  # what they said, in the sheet
@@ -123,3 +127,59 @@ async def test_idea_264_nothing_heard_says_so_on_the_sheet(wall: Scenario) -> No
         ).text
     assert "I didn't catch that. Try again, or type it." in sheet
     assert re.search(r'class="talk-status missed"', sheet)
+
+
+# ----- F80c (bugs #326, #327): Send comes back at once; the answer comes through the poll ---
+
+
+def held(s: Scenario) -> tuple[asyncio.Event, list[str]]:
+    """The agent's handler, made to wait until the event is set; what it was given, in order."""
+    handler = s.app.channel.handler
+    assert handler is not None
+    real = handler.handle
+    go, seen = asyncio.Event(), []
+
+    async def handle(event: Any, channel: Any) -> None:
+        seen.append(event.text)
+        await go.wait()
+        await real(event, channel)
+
+    handler.handle = handle  # type: ignore[method-assign]
+    return go, seen
+
+
+async def test_bug_327_send_comes_back_before_the_answer(wall: Scenario) -> None:
+    husband = wall.member("Husband")
+    go, seen = held(wall)
+    wall.primary.queue_text("Oat milk's on the grocery list.")
+    sheet = (await post(wall, "/wall/talk", member=str(husband.id),
+                        text="add oat milk to groceries")).text  # fmt: skip
+    assert "add oat milk to groceries" in sheet  # their line, at once
+    assert 'id="wall-talk"' in sheet and 'value="add oat milk' not in sheet  # an empty box
+    assert "Working it out…" in sheet
+    logged = wall.app.db.query(
+        "SELECT text FROM message_log WHERE member_id = ? AND direction = 'in'", (husband.id,)
+    )
+    assert [r["text"] for r in logged][-1] == "add oat milk to groceries"
+    await asyncio.sleep(0)
+    assert seen == ["add oat milk to groceries"] and not wall.primary.requests
+    go.set()
+    await wall.app.services.get(Answering).settle()
+    await wall.app.outbox.flush()
+    lines = (await get(wall, f"/wall/talk/lines?member={husband.id}")).text
+    assert "Oat milk&#39;s on the grocery list." in lines and "Working it out" not in lines
+
+
+async def test_bug_327_a_second_line_waits_its_turn(wall: Scenario) -> None:
+    husband = wall.member("Husband")
+    go, seen = held(wall)
+    wall.primary.queue_text("Added oat milk.").queue_text("Added eggs.")
+    for text in ("add oat milk to groceries", "and eggs"):
+        await post(wall, "/wall/talk", member=str(husband.id), text=text)
+    await asyncio.sleep(0)
+    assert seen == ["add oat milk to groceries"]  # the second waits for the first
+    go.set()
+    await wall.app.services.get(Answering).settle()
+    assert seen == ["add oat milk to groceries", "and eggs"]
+    turns = [r.messages[0].text for r in wall.primary.requests if r.messages]
+    assert any(t.endswith("and eggs") for t in turns)

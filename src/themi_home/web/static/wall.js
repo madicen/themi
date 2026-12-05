@@ -226,6 +226,44 @@
   });
   document.addEventListener("htmx:afterSwap", function (event) { showMics(event.target); });
 
+  // F80c (bugs #326, #327): Send empties the box at once and keeps the finger's place in it;
+  // the exchange opens at its newest line and follows each new one, unless they've scrolled
+  // up to read (then it stays put until they come back down).
+  var talkTyping = false, talkAtFoot = true;
+  function talkLog() { return document.querySelector(".talk-log"); }
+  function atFoot(log) {
+    var line = log.querySelector(".talk-line");
+    var room = line ? line.getBoundingClientRect().height : 48;
+    return log.scrollHeight - log.scrollTop - log.clientHeight <= room;
+  }
+  function toFoot() {
+    var log = talkLog();
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+  document.addEventListener("htmx:beforeRequest", function (event) {
+    var form = event.detail.elt;
+    if (!form || !form.classList || !form.classList.contains("talk-form")) return;
+    var box = form.querySelector("#wall-talk");
+    if (box) { box.value = ""; talkTyping = true; }
+  });
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var log = talkLog();
+    if (log && event.detail.target === log) talkAtFoot = atFoot(log);
+  });
+  document.addEventListener("htmx:afterSwap", function (event) {
+    var log = talkLog();
+    if (!log) return;
+    if (event.target === log) {
+      if (talkAtFoot) toFoot();
+    } else if (event.target.contains(log)) {  // the sheet, opened or after a Send
+      toFoot();
+      talkAtFoot = true;
+      var box = document.getElementById("wall-talk");
+      if (box && talkTyping) box.focus();
+      talkTyping = false;
+    }
+  });
+
   // F60e (idea #263): the body double's timer counts between the server's redraws (from
   // its end or start and the server's now), and a finished session closes after 10 s.
   var skew = 0;
