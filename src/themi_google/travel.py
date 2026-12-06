@@ -62,7 +62,6 @@ from themi.standard.lists import name_key
 from themi.standard.places import NOT_SURE_TEXT, Places, SavedPlace, day_label, named_place
 from themi_google.events import When, title_matches, when_words
 from themi_google.route_stops import (
-    KINDS,
     MAX_DETOUR,
     KeptStop,
     RouteStopSettings,
@@ -72,8 +71,8 @@ from themi_google.route_stops import (
     choose_stations,
     is_generic,
     kept_from,
-    kind_for,
     kind_named,
+    kind_of_named,
     named_part,
     stop_prefs,
 )
@@ -1266,11 +1265,14 @@ class TravelHeadsUps:
             return Origin(place, f"{before.title} ({_short(address or '')})", before.starts_at)
         return None
 
-    async def stop_before(self, member: Member, words: str, address: str, said: str) -> Stop | str:
+    async def stop_before(
+        self, member: Member, words: str, address: str, said: str, stay: timedelta = STOP
+    ) -> Stop | str:
         """F41d: a stop at `address` on the way to their next event matching `words`,
-        worked back from it: leave the stop in time to drive there, 15 minutes at the stop,
-        leave home in time to drive to the stop, and getting ready before that. Words when
-        it can't be worked out (the time is then asked, never made up)."""
+        worked back from it: leave the stop in time to drive there, `stay` at the stop (15
+        minutes unless they said; F80e), leave home in time to drive to the stop, and
+        getting ready before that. Words when it can't be worked out (the time is then
+        asked, never made up)."""
         found = self.next_event(member, words)
         home = self.home()
         if found is None:
@@ -1289,7 +1291,7 @@ class TravelHeadsUps:
         await self.guess_parking(there, entry.location or "")  # PW3
         walk = self.walk_in(owner, entry, there)  # PW1: on the leg to the event only
         leave_stop = entry.starts_at - timedelta(minutes=onward.minutes + walk.minutes)
-        arrive = leave_stop - STOP
+        arrive = leave_stop - stay
         inward = await self._route(home[1], stop, arrive)
         leave_home = arrive - timedelta(minutes=inward.minutes)
         ready = leave_home - timedelta(
@@ -1310,7 +1312,8 @@ class TravelHeadsUps:
             )
         )
         line = (
-            f"{home_part} to reach {name} by {_clock(arrive.astimezone(tz))}; leave there "
+            f"{home_part} to reach {name} by {_clock(arrive.astimezone(tz))} "
+            f"({int(stay.total_seconds() // 60)} min there); leave there "
             f"around {_clock(leave_stop.astimezone(tz))} for {entry.title} at "
             f"{_clock(entry.starts_at.astimezone(tz))}."
         )
@@ -1521,12 +1524,20 @@ class TravelHeadsUps:
             raise ToolFailed("There's no home address yet, so the drive can't be searched.")
         home = found_home[1]
         kept = self.kept_stop(owner, entry)
-        kind = kind_for(said) or (kind_named(kept.kind) if kept else None) or KINDS[0]
+        prefs = self.stop_prefs(owner, entry)
+        # F80e (bug #324): no kind and no kept one is an errand, never gas
+        kind = kind_of_named(said, prefs) or (kind_named(kept.kind) if kept else None)
+        if kind is None:
+            raise ToolFailed(
+                f"\"{said}\" isn't a kind of stop on the way (gas is). If they're doing "
+                f"something there, it's its own event: add_calendar_event with before = "
+                f"\"{entry.title}\" and start and end '', so Themi times it from the drives. "
+                "Nothing was added or planned."
+            )
         place = await self._event_place(owner, entry, home)
         if isinstance(place, str):
             raise ToolFailed(f"{place} So a stop on the way can't be found.")
         start, _, arrive = await self._planned_start(owner, entry, home)
-        prefs = self.stop_prefs(owner, entry)
         name = "" if is_generic(said) else named_part(said)
         found: list[Station] = []
         reach: datetime | None = None

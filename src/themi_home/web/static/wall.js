@@ -226,6 +226,44 @@
   });
   document.addEventListener("htmx:afterSwap", function (event) { showMics(event.target); });
 
+  // F80c (bugs #326, #327): Send empties the box at once and keeps the finger's place in it;
+  // the exchange opens at its newest line and follows each new one, unless they've scrolled
+  // up to read (then it stays put until they come back down).
+  var talkTyping = false, talkAtFoot = true;
+  function talkLog() { return document.querySelector(".talk-log"); }
+  function atFoot(log) {
+    var line = log.querySelector(".talk-line");
+    var room = line ? line.getBoundingClientRect().height : 48;
+    return log.scrollHeight - log.scrollTop - log.clientHeight <= room;
+  }
+  function toFoot() {
+    var log = talkLog();
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+  document.addEventListener("htmx:beforeRequest", function (event) {
+    var form = event.detail.elt;
+    if (!form || !form.classList || !form.classList.contains("talk-form")) return;
+    var box = form.querySelector("#wall-talk");
+    if (box) { box.value = ""; talkTyping = true; }
+  });
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var log = talkLog();
+    if (log && event.detail.target === log) talkAtFoot = atFoot(log);
+  });
+  document.addEventListener("htmx:afterSwap", function (event) {
+    var log = talkLog();
+    if (!log) return;
+    if (event.target === log) {
+      if (talkAtFoot) toFoot();
+    } else if (event.target.contains(log)) {  // the sheet, opened or after a Send
+      toFoot();
+      talkAtFoot = true;
+      var box = document.getElementById("wall-talk");
+      if (box && talkTyping) box.focus();
+      talkTyping = false;
+    }
+  });
+
   // F60e (idea #263): the body double's timer counts between the server's redraws (from
   // its end or start and the server's now), and a finished session closes after 10 s.
   var skew = 0;
@@ -629,8 +667,32 @@
     if (on) awake = setTimeout(function () { wake(false); }, 120000);
     if (on) fit();  // F58c: hidden at night, the columns had no height to fit into
   }
-  document.addEventListener("pointerdown", function () {
-    if (document.body.classList.contains("night")) wake(true);
+  // F80b (bug #325): the touch that wakes the wall is only a wake. The screen shows at once,
+  // so without this the same touch's click lands on whatever is now under the finger (a
+  // task's tick). On the window, capturing, so it runs before anything else hears it.
+  var waking = null;
+  function asleep() {
+    return document.body.classList.contains("night") && !document.body.classList.contains("awake");
+  }
+  function swallowWake(event) {
+    if (!waking) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // a touch's end cancelled means no click follows it; a mouse's ends with the click
+    if (event.type === "click" || event.type === "touchend") { clearTimeout(waking); waking = null; }
+  }
+  window.addEventListener("pointerdown", function (event) {
+    if (!document.body.classList.contains("night")) return;
+    if (asleep()) {
+      if (waking) clearTimeout(waking);
+      waking = setTimeout(function () { waking = null; }, 700);  // no click came: let go
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    wake(true);
+  }, true);
+  ["pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click"].forEach(function (type) {
+    window.addEventListener(type, swallowWake, { capture: true, passive: false });
   });
 
   // F52a: how the frame shows the wall, for Wall frames. F74a (Michael, 3 Dec): full screen

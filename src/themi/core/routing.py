@@ -160,6 +160,35 @@ def pieces(texts: Sequence[str]) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+# F80g (the Mimi food exchange): a core tool that put something on a list brings the group
+# that changes it into the next replies; `recent_groups` leaves core out, and word routing
+# never sees "move it to a task and make it Mimi" as being about a list.
+EDITED_BY = {
+    "add_to_things_to_buy": "change_list_item",
+    "add_to_list": "change_list_item",
+}
+
+
+def edit_groups(
+    db: Database,
+    member_id: int,
+    group_of: Callable[[str], str],
+    replies: int = STICKY_REPLIES,
+) -> set[str]:
+    """The groups holding the edits of what this person's last few replies added."""
+    rows = db.query(
+        "SELECT DISTINCT t.name FROM reply_tools t WHERE t.reply_id IN "
+        "(SELECT id FROM replies WHERE member_id = ? ORDER BY id DESC LIMIT ?)",
+        (member_id, replies),
+    )
+    return edited_groups([str(r["name"]) for r in rows], group_of)
+
+
+def edited_groups(ran: Sequence[str], group_of: Callable[[str], str]) -> set[str]:
+    """F81c: the groups holding the edits of these tools (shared with the router eval)."""
+    return {group_of(EDITED_BY[name]) for name in ran if name in EDITED_BY} - {"core"}
+
+
 def recent_groups(
     db: Database,
     member_id: int,

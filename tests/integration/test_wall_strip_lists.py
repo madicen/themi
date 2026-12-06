@@ -11,6 +11,7 @@ from tests.fixtures.web import sign_in, web_client
 from tests.integration.test_wall_list_views import get, post
 from tests.integration.test_wall_screen import screen, wall, words
 from tests.scenarios.harness import Scenario
+from themi import clock
 from themi.accounts import SYSTEM
 from themi.core import keys
 from themi.standard.lists import NamedList
@@ -110,10 +111,11 @@ def test_skip_empty_lists(wall: Scenario) -> None:
 
 
 async def test_a_personal_list_and_a_purpose_list_are_never_offered(wall: Scenario) -> None:
+    """F80d changed this on purpose: Things to Buy is offered now (WALL_PURPOSES), so the
+    purpose list here is one with a made-up purpose, which still never is."""
     make(wall, "Erin's secret", ["a gift"], personal=True)
-    lists = wall.app.services.get(keys.lists)
-    buy = lists.things_to_buy(wall.member("Erin"))
-    lists.add(buy, ["Lamp"], wall.member("Erin"))
+    other = make(wall, "Medical receipts", ["Lamp"])
+    wall.app.db.execute("UPDATE lists SET purpose = 'receipts' WHERE id = ?", (other.id,))
     four(wall)
     sheet = (await get(wall, "/wall/view/lists")).text
     page = await screen(wall)
@@ -122,6 +124,55 @@ async def test_a_personal_list_and_a_purpose_list_are_never_offered(wall: Scenar
     offered = WallLists(wall.app.services).offered(WallView(wall.app.services).people())
     assert all(o.named is None or (not o.named.personal and o.named.purpose is None)
                for o in offered)  # fmt: skip
+    assert (await get(wall, f"/wall/view/list/list/{other.id}")).text == ""
+
+
+# ----- F80d (bug #323): Things to Buy can be on the wall --------------------------------------
+
+
+def things_to_buy(s: Scenario, items: list[str]) -> NamedList:
+    lists = s.app.services.get(keys.lists)
+    buy = lists.things_to_buy(s.member("Erin"))
+    lists.add(buy, items, s.member("Husband"))
+    return lists.reload(buy)
+
+
+def test_bug_323_things_to_buy_is_on_the_wall_after_groceries(wall: Scenario) -> None:
+    buy = things_to_buy(wall, ["Mimi food", "AA batteries"])
+    four(wall)
+    smalls = WallView(wall.app.services).smalls()
+    assert [s.name for s in smalls][:2] == ["Groceries", "Things to Buy"]
+    people = WallView(wall.app.services).people()
+    strip = WallLists(wall.app.services)
+    offered = next(o for o in strip.offered(people) if o.key == key(buy))
+    page_rows = [r.name for r in strip.card_rows(offered, clock.now())]
+    assert page_rows == ["Mimi food", "AA batteries"]  # names only
+    change(wall, key(buy), "pin")
+    change(wall, key(buy), "show")
+    assert "Things to Buy" not in names(wall)
+
+
+def test_bug_323_chosen_before_it_comes_after_groceries_not_last(wall: Scenario) -> None:
+    lists = four(wall)
+    change(wall, key(lists[3]), "up")  # the family chose before Things to Buy was offered
+    things_to_buy(wall, ["Mimi food"])
+    assert names(wall)[:2] == ["Groceries", "Things to Buy"]
+    change(wall, key(lists[0]), "down")  # the next change keeps it where it is
+    assert names(wall)[:2] == ["Groceries", "Things to Buy"]
+
+
+async def test_bug_323_its_view_ticks_and_adds_as_telegram_does(wall: Scenario) -> None:
+    buy = things_to_buy(wall, ["Mimi food"])
+    path = f"/wall/view/list/list/{buy.id}"
+    view = (await get(wall, path)).text
+    assert "Things to Buy" in view and "Mimi food" in view
+    item = buy.open_items[0]
+    await post(wall, path, op="tick", id=str(item.id))
+    lists = wall.app.services.get(keys.lists)
+    assert not lists.reload(buy).open_items  # Lists.tick: the same as tick_list_items
+    await post(wall, path, op="add", text="Light bulbs")
+    assert [i.name for i in lists.reload(buy).open_items] == ["Light bulbs"]
+    assert wall.app.services.get(keys.buying).kind_of("Light bulbs") == "other"
 
 
 async def test_choose_lists_is_after_the_cards_and_opens_the_sheet(wall: Scenario) -> None:

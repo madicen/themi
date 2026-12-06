@@ -118,3 +118,29 @@ The end of the run prints precision (nothing made that wasn't meant) and recall 
 meant that was missed) for each kind of item, and saves them to `results/sidecar-*.json`.
 Precision is the one to watch: a wrong task is worse than a missed one. The scoring itself
 is unit-tested without a model (`tests/unit/test_sidecar_scoring.py`).
+
+## Several things in one message (F80h)
+
+The `multi` cases in `cases.json` ask for several things at once, on a ladder of six
+`rung`s: two asks that don't touch (1), the second refers to the first (2), one depends on
+another's result, such as an errand before an event (3), a correction inside the message
+(4), a correction over `turns` (5), and a whole plan that hangs together (6). They come
+from bug #324 and the Mimi food exchange of 4 Dec.
+
+They're checked by what the household looks like afterwards, not by which tools ran
+(`state`, read from the stores by `state.py`): the events (timed, never all day, in
+`order`), the tasks, the list items and groceries, and `no_duplicates`. A failing case
+lists each part first ("events ok, order ✗, no_duplicates ok"), then what's wrong. Each
+`reply_each` pattern must match some reply, so a reply that does three things but tells of
+two fails. Calendar cases set up Erin's linked calendar, the home (`home`), places with their
+drives (`place`, `leg`), events already there (`event`) and facts (`fact`), all on fakes.
+
+They take several model calls each, about 80 requests for the set, so a full run leaves
+them out. Run them as their own slice:
+
+```sh
+make evals EVAL_ARGS='-k multi'
+```
+
+The summary adds the pass rate by rung. Each message and turn is in `routing_cases.json`
+too, as kind `multi`, so `make router-eval` (no model) catches a missing tool group.

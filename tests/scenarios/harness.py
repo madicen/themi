@@ -149,6 +149,8 @@ class Scenario:
         self.telegram = telegram
         self.google = google
         self.gmail = gmail
+        self.gcal = gcal  # F80h: the evals' calendar and travel setup
+        self.travel = travel
         self.models = ModelBank()
         self.cozyla = cozyla
         self.cozyla_list = wall_list(cozyla) if cozyla else 0  # the synced list's id

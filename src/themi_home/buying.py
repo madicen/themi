@@ -45,6 +45,7 @@ from themi.standard.lists import (
     Lists,
     NamedList,
     name_key,
+    refuse_correction,
 )
 from themi_home.groceries import and_list, asks_to_add, picture_asks_to_add, refuse_spending
 from themi_home.groups import GROCERIES
@@ -352,6 +353,7 @@ async def add_to_things_to_buy(ctx: ToolContext, args: dict[str, Any]) -> Propos
             raise ToolDeclined(f"Already on {nl.name}: {and_list(skipped)}. Nothing was added.")
         raise ToolFailed("There were no items to add.")
     names = [e["name"] for e in entries]
+    refuse_correction(buying.lists, ctx, names)  # F80g: "make it Mimi, not Meow Meow"
     refuse_spending(names, ctx.request_text)
     asked = (
         _said(names, ctx.request_text)

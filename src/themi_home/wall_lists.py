@@ -1,11 +1,13 @@
 """F69a (Michael, 2026-11-30: "If there's more than three available, what happens?"): which
 lists the wall's strip shows, which are pinned first, and their order.
 
-Only Groceries and the household's lists are ever offered: never a personal list or one with
-a purpose (the wall is a screen guests can see). Nothing chosen is the wall as it was:
-Groceries pinned, then the household lists oldest first, all shown. A list made after a
-choice is shown, after the others, until someone turns it off. A deleted list's row is
-dropped at the next change.
+Only Groceries and the household's lists are ever offered: never a personal list (the wall is
+a screen guests can see). A list with a purpose only when it's in WALL_PURPOSES: F80d (bug
+#323) put Things to Buy there, the household's own as Groceries is.
+
+Nothing chosen is the wall as it was: Groceries pinned, then the household lists oldest first,
+all shown. A list made after a choice is shown, after the others, until someone turns it
+off. A deleted list's row is dropped at the next change.
 """
 
 from __future__ import annotations
@@ -19,12 +21,19 @@ from themi import clock
 from themi.accounts import Member
 from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi.standard.lists import THINGS_TO_BUY
 
 if TYPE_CHECKING:
     from themi.core.services import Services
     from themi.standard.lists import NamedList
 
 GROCERIES = "groceries"
+WALL_PURPOSES = (THINGS_TO_BUY,)  # F80d: the purpose lists the wall may show
+
+
+def on_the_wall(nl: NamedList) -> bool:
+    """A list the wall can offer: the household's, with no purpose or one in WALL_PURPOSES."""
+    return not nl.personal and (nl.purpose is None or nl.purpose in WALL_PURPOSES)
 
 
 def key_of(nl: NamedList) -> str:
@@ -77,7 +86,7 @@ class WallLists:
             found += [
                 OfferedList(key_of(nl), nl.name, tuple(i.name for i in nl.open_items), named=nl)
                 for nl in lists.visible(people[0])
-                if not nl.personal and nl.purpose is None
+                if on_the_wall(nl)
             ]
         rows = {r["key"]: r for r in self.db.query("SELECT * FROM wall_strip_lists")}
         chosen = [
@@ -86,7 +95,15 @@ class WallLists:
             if o.key in rows
         ]
         chosen.sort(key=lambda o: int(rows[o.key]["position"]))
-        return chosen + [o for o in found if o.key not in rows]
+        later = [o for o in found if o.key not in rows]
+        # F80d: Things to Buy, new to a wall whose lists were chosen before it could be
+        # offered, goes after Groceries rather than last (until the next change saves it)
+        buying = [o for o in later if o.named is not None and o.named.purpose == THINGS_TO_BUY]
+        if rows and buying:
+            at = next((i + 1 for i, o in enumerate(chosen) if o.key == GROCERIES), 0)
+            chosen[at:at] = buying
+            later = [o for o in later if o not in buying]
+        return chosen + later
 
     def shown(self, people: Sequence[Member], *, skip_empty: bool) -> list[OfferedList]:
         """What the strip shows: the pinned ones first, then the rest, each in the family's

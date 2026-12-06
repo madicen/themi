@@ -5,14 +5,16 @@ from __future__ import annotations
 import json
 import time as timer
 from collections.abc import Sequence
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from tests.evals.pacing import PacedFactory
 from tests.evals.providers import EvalBackend
 from tests.evals.scoring import Case, Outcome, model_replies, score
+from tests.evals.state import snapshot, state_parts, state_problems
 from tests.fakes.google_oauth import _Refresh
 from tests.scenarios.harness import Scenario
+from themi import clock
 from themi.accounts import Member
 from themi.ai.adapters.gemini import DEFAULT_EMBEDDING_MODEL as GEMINI_EMBEDDING_MODEL
 from themi.ai.settings import AITask, RouteEntry
@@ -73,6 +75,25 @@ async def apply_setup(scenario: Scenario, case: Case) -> None:
             assert services.maybe(keys.body_double) is not None
             mode = MODE_WORDS[step["body_double"]]
             await services.get(keys.body_double).start(member, mode=mode, label="my work")
+        elif "home" in step:  # F80h: Erin's calendar linked and the family's home saved
+            await _home(scenario, str(step["home"]))
+        elif "place" in step:  # F80h: {"place": address, "from_home": minutes}
+            _place(scenario, step)
+        elif "leg" in step:  # F80h: {"leg": [from, to, minutes]}
+            travel = scenario.travel
+            assert travel is not None, "a leg needs the fake travel"
+            start, end, minutes = step["leg"]
+            travel.leg(start, end, int(minutes))
+        elif "event" in step:  # F80h: on Erin's calendar, then read
+            _event(scenario, step["event"])
+            await scenario.run_periodic("calendar.busy")
+        elif "fact" in step:  # F80h: something the family told Themi ("places")
+            now = clock.now().isoformat()
+            scenario.app.db.execute(
+                "INSERT INTO facts (scope, member_id, subject, fact, created_at, updated_at) "
+                "VALUES ('family', NULL, ?, ?, ?, ?)",
+                (step.get("subject", "places"), step["fact"], now, now),
+            )
         elif "routine" in step:
             assert scenario.cozyla is not None, "a routine case needs the fake wall"
             uid = f"m-{case.speaker.lower()}"
@@ -103,6 +124,63 @@ async def _task(scenario: Scenario, member: Member, step: dict[str, Any]) -> Non
     )
     if step.get("both"):
         await board.make_either(task.id)
+
+
+CALENDAR_STEPS = ("home", "place", "leg", "event")
+ERIN_ADDRESS = "erin@gmail.com"  # the address the fake Google links for Erin
+HOME_SPOT = (37.700, -122.400)
+
+
+def needs_calendar(case: Case) -> bool:
+    """F80h: a case with Erin's calendar, places and drives gets the fake Google, Calendar
+    and travel."""
+    return any(k in step for step in case.setup for k in CALENDAR_STEPS)
+
+
+async def _home(scenario: Scenario, address: str) -> None:
+    from urllib.parse import urlsplit
+
+    from tests.fixtures.web import sign_in, web_client
+
+    google, travel = scenario.google, scenario.travel
+    assert google is not None and travel is not None, "a calendar case needs the fakes"
+    travel.place(address, *HOME_SPOT)
+    async with web_client(scenario) as site:
+        (reply,) = await scenario.say("Erin", "/link gmail")
+        callback = urlsplit(google.consent(reply.splitlines()[-1], ERIN_ADDRESS))
+        assert (await site.get(f"{callback.path}?{callback.query}")).status_code == 200
+        csrf = await sign_in(scenario, site, "Erin")
+        await site.post("/family/home", data={"csrf": csrf, "address": address})
+
+
+def _place(scenario: Scenario, step: dict[str, Any]) -> None:
+    """A place on the fake map, a little way from home, and its drive from home."""
+    travel = scenario.travel
+    assert travel is not None, "a place needs the fake travel"
+    n = len(travel.places)
+    travel.place(str(step["place"]), HOME_SPOT[0] + 0.02 * (n + 1), HOME_SPOT[1] - 0.01 * (n + 1))
+    home = scenario.app.db.one("SELECT address FROM family_home WHERE id = 1")
+    if "from_home" in step and home is not None:
+        travel.leg(str(home["address"]), str(step["place"]), int(step["from_home"]))
+
+
+def _event(scenario: Scenario, event: dict[str, Any]) -> None:
+    """{"title", "start": "HH:MM", "end": "HH:MM", "day": "today"|"tomorrow"|date,
+    "location"}: on Erin's own calendar."""
+    from zoneinfo import ZoneInfo
+
+    gcal = scenario.gcal
+    assert gcal is not None, "an event needs the fake calendar"
+    family = scenario.app.store.get_family()
+    tz = ZoneInfo(family.timezone if family else "UTC")
+    day = {"today": scenario.today(), "tomorrow": scenario.today() + timedelta(days=1)}.get(
+        str(event.get("day", "today"))
+    ) or date.fromisoformat(str(event["day"]))
+    at = lambda hhmm: datetime.combine(day, time.fromisoformat(hhmm), tz).isoformat()  # noqa: E731
+    gcal.add_event(
+        ERIN_ADDRESS, at(event["start"]), at(event["end"]), summary=event["title"],
+        location=event.get("location", ""),
+    )  # fmt: skip
 
 
 def needs_gmail(case: Case) -> bool:
@@ -213,7 +291,8 @@ async def run_case(
         await apply_setup(scenario, case)
         member = scenario.member(case.speaker)
         mark = scenario.app.db.scalar("SELECT COALESCE(MAX(id), 0) FROM outbox")
-        await scenario.say(case.speaker, case.message)
+        for said in case.said:  # F80h: a correction case says several things in turn
+            await scenario.say(case.speaker, said)
         sent = [
             (r["kind"], r["text"])
             for r in scenario.app.db.query(
@@ -223,6 +302,12 @@ async def run_case(
             )
         ]
         outcome = score(case, calls, model_replies(sent), member.pda_strength)
+        if case.state and not outcome.unavailable:  # F80h: how the household ended up
+            snap = snapshot(scenario)
+            found = state_problems(case.state, snap)
+            if found:  # the parts first, then what's wrong with each
+                outcome.problems[:0] = [state_parts(case.state, snap), *found]
+            outcome.tools_ok = outcome.tools_ok and not found
         outcome.sent = sent
         outcome.call_steps = steps
         outcome.run = run

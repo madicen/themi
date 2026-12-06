@@ -1,9 +1,11 @@
-{#- F59g: the exchange in the Talk sheet, polled while it's open. -#}
+{#- F59g: the exchange in the Talk sheet, polled while it's open. F80c: while Themi is still
+    working out an answer, a line under theirs says so. -#}
 {% if lines %}
 <ol class="talk-lines">
   {% for l in lines %}
   <li class="talk-line{% if l.mine %} mine{% endif %}">{{ l.text }}{% if l.card %}<span class="wall-sub">I've sent {{ member.name }} the card in Telegram.</span>{% endif %}</li>
   {% endfor %}
+  {% if working %}<li class="talk-line talk-working">Working it out…</li>{% endif %}
 </ol>
 {% else %}
 <p class="wall-empty">Nothing said today yet.</p>

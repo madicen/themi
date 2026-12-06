@@ -3,10 +3,14 @@ word lists set the floor; a change that loses recall fails here."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from tests.evals.routing import (
     KINDS,
+    Routable,
     format_routing,
     load_routing_cases,
+    route_case,
     route_cases,
     totals,
 )
@@ -14,7 +18,7 @@ from tests.evals.scoring import Case, load_cases
 from tests.fakes.cozyla import FakeCozyla
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.gmail_api import FakeGmail
-from tests.fakes.groups import GROUP_EXAMPLES, GROUPS, TOOL_GROUPS
+from tests.fakes.groups import GROUP_EXAMPLES, GROUPS, TOOL_GROUPS, choose_groups
 from tests.fakes.ourgroceries import FakeOurGroceries
 from tests.fakes.spotify import FakeSpotify
 from tests.fakes.travel import FakeTravel
@@ -22,7 +26,10 @@ from tests.scenarios.harness import Scenario
 
 # choose_groups: 11/12 on 2026-10-29 (P3's Notes); 21/25 once P6 added the twins cases;
 # 95/109 once P7a added the routing cases (74/84 of those; paraphrases miss most).
-BASELINE_RECALL = 95 / 109
+# F81c: 193/193 once the eval saw what the agent sees (Themi's reply before, the tools it
+# ran, a session) and the settings, spending, calendar, lists, email and schedules words
+# grew (161/182 before; 11 fresh cases for the new words).
+BASELINE_RECALL = 193 / 193
 
 
 def case(id: str, message: str, *expect: str, any_of: tuple[str, ...] = ()) -> Case:
@@ -99,7 +106,7 @@ async def test_the_routing_cases_load_and_name_built_tools(
     fake_spotify: FakeSpotify,
 ) -> None:
     cases = load_routing_cases()
-    assert 80 <= len(cases) <= 130
+    assert 80 <= len(cases) <= 170  # F80h: 24 multi messages and turns
     assert len({c.id for c in cases}) == len(cases)
     assert {c.category for c in cases} == set(KINDS)
     built = {s.name for s in scenario.app.services.tools.specs()}
@@ -128,3 +135,37 @@ def test_no_example_is_also_a_case() -> None:
     cases |= {_key(c.message) for c in load_cases()}
     examples = {_key(e) for examples in GROUP_EXAMPLES.values() for e in examples}
     assert not examples & cases
+
+
+# ----- F81c: what the agent sees besides their words ---------------------------------------
+
+
+async def test_a_session_the_tools_last_run_and_themis_reply_are_routed_with_the_words(
+    scenario: Scenario, fake_gcal: FakeGcal
+) -> None:
+    registry = scenario.app.services.tools
+    done = Routable("bd", "t", ("I'm done!",), ("end_body_double",))
+    moved = Routable(
+        "mimi",
+        "t",
+        ("Move it to a task and make it Mimi, not Meow Meow", "We need more Meow Meow food."),
+        ("change_list_item",),
+    )
+    all_day = Routable(
+        "allie", "t", ("Not all day, right before we pick up Allie",), ("change_calendar_event",)
+    )
+    assert not any(route_case(c, choose_groups, registry).offered for c in (done, moved, all_day))
+    with_them = [
+        replace(done, session=("body_double",)),
+        replace(moved, after=("add_to_things_to_buy",)),
+        replace(all_day, reply="On your calendar: Pick up ativan, Wed 21 Oct, all day."),
+    ]
+    assert all(route_case(c, choose_groups, registry).offered for c in with_them)
+
+
+def test_a_word_starting_with_a_symbol_matches_after_a_space() -> None:
+    """Every group's words follow a \\b, and "it came to $35" has none before the "$"."""
+    assert "spending" in choose_groups(["Ordered sushi, it came to $35"])
+    assert "spending" in choose_groups(["$35 for sushi"])
+    assert "spending" not in choose_groups(["Is it worth it?"])
+    assert "lists" not in choose_groups(["Unlisted"])  # a word still starts at a boundary

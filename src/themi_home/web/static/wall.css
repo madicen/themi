@@ -709,6 +709,7 @@ body.wall-holding .wall-col-body { -webkit-mask-image: none; mask-image: none; }
 .talk-line { align-self: flex-start; max-width: 85%; padding: 0.7rem 1rem; border-radius: 1.1rem; background: var(--soft); font-size: 1.25rem; white-space: pre-line; }
 .talk-line.mine { align-self: flex-end; background: var(--field); border: 0.12rem solid var(--edge); }
 .talk-line .wall-sub { display: block; margin-top: 0.3rem; }
+.talk-line.talk-working { color: var(--muted); font-style: italic; }  /* F80c */
 .talk-mic { display: inline-flex; align-items: center; gap: 0.4rem; }
 /* F60d (idea #264): listening is red with a stop square and a pulsing dot; working spins */
 .talk-mic .stop-icon, .talk-mic .talk-spin { display: none; }
@@ -971,7 +972,10 @@ html[data-shape="landscape"] #wall-note .wall-note-open { gap: 0.75rem; }
 html[data-shape="landscape"] #wall-note .wall-t { width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; }
 html[data-shape="landscape"] #wall-note .wall-note-text { font-size: 1.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 html[data-shape="landscape"] #wall-note .wall-note-x { width: 3rem; height: 3rem; }
-html[data-shape="landscape"] .wall-screen:has(#wall-note .wall-note) .wall-today .wall-card-head { padding-right: 46%; }
+/* F80a (bug #322): the note is taller than the heading (0.9rem down, a 3rem ✕), so the heading
+   is at least as tall as the note reaches (3.9rem less the card's 1.4rem padding), and the
+   track starts under it */
+html[data-shape="landscape"] .wall-screen:has(#wall-note .wall-note) .wall-today .wall-card-head { padding-right: 46%; min-height: 2.75rem; }
 /* no timeline (no calendar): the note is its own card in the timeline's place */
 html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wall-note { margin: 0; justify-self: stretch; max-width: none; }
 html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wall-note .wall-note { background: var(--card); padding: 1rem 1.5rem; }

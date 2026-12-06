@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from pydantic import field_validator
@@ -159,7 +159,7 @@ class Lists:
         s.autonomy.executors.register(DELETE_EXECUTOR)(self._execute_delete)
         for t in (
             create_list, add_to_list, tick_list_items, remove_from_list, show_lists,
-            move_list_item,
+            move_list_item, change_list_item,
         ):  # fmt: skip
             s.tools.register(t)
         s.tools.register(delete_list)
@@ -609,6 +609,7 @@ async def add_to_list(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
         if skipped:
             raise ToolDeclined(f"Already on {nl.name}: {and_list(skipped)}. Nothing was added.")
         raise ToolFailed("There were no items to add.")
+    refuse_correction(lists, ctx, names)  # F80g
     refuse_spending(names, ctx.request_text, prices=nl.purpose == THINGS_TO_BUY)
     text = and_list(names)
     summary = f"{text[:1].upper()}{text[1:]} for {nl.name}"
@@ -762,6 +763,133 @@ async def move_list_item(ctx: ToolContext, args: dict[str, Any]) -> str:
     assert fresh is not None
     where = f"under {parent.name}" if parent else "at the top level"
     return f"Moved {item.name} {where}. Now: {words(fresh)}"
+
+
+# ----- F80g: a change to what was just added changes it ------------------------------------
+
+JUST_ADDED = timedelta(minutes=10)
+CHANGE_CUE = re.compile(
+    r"\b(make (it|that|this)|change (it|that)|move (it|that)|switch (it|that)|rename (it|that)|"
+    r"instead|i mean|i meant|no wait|actually)\b",
+    re.I,
+)
+ALSO_CUE = re.compile(r"\b(too|also|as well|another|one more)\b", re.I)
+TASK_CUE = re.compile(
+    r"\b((a|as a|to a|into a|into my|to my|on my) tasks?|not (an? |the )?(item|list))\b", re.I
+)
+
+
+def just_added(lists: Lists, member: Member) -> list[tuple[NamedList, ListItem]]:
+    """Open items this person put on a list in the last JUST_ADDED, newest first."""
+    rows = lists.db.query(
+        "SELECT id, list_id FROM list_items WHERE added_by = ? AND done = 0 AND added_at >= ? "
+        "ORDER BY added_at DESC, id DESC",
+        (member.id, to_utc_iso(clock.now() - JUST_ADDED)),
+    )
+    found = []
+    for row in rows:
+        nl = lists.get(int(row["list_id"]), member)
+        item = next((i for i in nl.items if i.id == row["id"]), None) if nl else None
+        if nl is not None and item is not None:
+            found.append((nl, item))
+    return found
+
+
+def correction_of(
+    lists: Lists, member: Member, request_text: str, names: list[str]
+) -> tuple[NamedList, ListItem] | None:
+    """The item just added that this message changes ("make it Mimi, not Meow Meow", "move
+    it to a task"), when it reads as a change, not one more thing ("Mimi food too")."""
+    if ALSO_CUE.search(request_text):
+        return None
+    adding = {name_key(n) for n in names}
+    recent = [(nl, i) for nl, i in just_added(lists, member) if name_key(i.name) not in adding]
+    if not recent:
+        return None
+    said = name_key(request_text)
+    for nl, item in recent:
+        first = name_key(item.name).split()[0] if name_key(item.name) else ""
+        if first and re.search(rf"\bnot (an? |the )?{re.escape(first)}\b", said):
+            return nl, item
+    return recent[0] if CHANGE_CUE.search(request_text) else None
+
+
+def refuse_correction(lists: Lists, ctx: ToolContext, names: list[str]) -> None:
+    """F80g: an add that's really a change of the item just added is refused, with the tool
+    that changes it, so there's never a second item."""
+    found = correction_of(lists, ctx.member, ctx.request_text, names)
+    if found is None:
+        return
+    nl, item = found
+    raise ToolFailed(
+        f"That changes {item.name} on {nl.name}, added just now: use change_list_item (list "
+        f'"{nl.name}", item "{item.name}", with rename and/or to_task). Nothing was added.'
+    )
+
+
+def taken_off_for_task(ctx: ToolContext, title: str) -> str:
+    """F80g: a task made from an item just added ("make it a task") takes the item off its
+    list. Returns the words to add to the line, or ""."""
+    if not TASK_CUE.search(ctx.request_text):
+        return ""
+    lists = ctx.services.maybe(keys.lists)
+    if not isinstance(lists, Lists):
+        return ""
+    words = name_key(title)
+    for nl, item in just_added(lists, ctx.member):
+        key = name_key(item.name)
+        if key and re.search(rf"\b{re.escape(key)}\b", words):
+            lists.remove(item)
+            return f" It took {item.name} off {nl.name}."
+    return ""
+
+
+BUY_WORD = re.compile(r"^(buy|get|order|pick up)\b", re.I)
+
+
+@tool(
+    "change_list_item",
+    "Change an item on one of Themi's lists, Things to Buy too: rename it ('make it Mimi, "
+    "not Meow Meow') and/or make it a task instead (to_task true: it comes off the list and "
+    "becomes the asker's task, 'Buy <item>' for something to buy). 'it' is the item the last "
+    "reply added. To change what was just added, use this; never add it again.",
+    {
+        "list": {"type": "string"},
+        "item": {"type": "string"},
+        "rename": {"type": "string", "default": ""},
+        "to_task": {"type": "boolean", "default": False},
+    },
+)
+async def change_list_item(ctx: ToolContext, args: dict[str, Any]) -> str:
+    lists = _lists(ctx)
+    nl = lists.find(ctx.member, args["list"])
+    (item,) = lists.match(nl, [args["item"]], ticked=False)
+    rename = " ".join(str(args.get("rename") or "").split())[: item_limit(nl)]
+    to_task = bool(args.get("to_task"))
+    if not rename and not to_task:
+        raise ToolFailed("Nothing to change: give rename, to_task, or both.")
+    name, was = item.name, ""
+    if rename and name_key(rename) != name_key(item.name):
+        lists.rename_item(item, rename)
+        name, was = rename, item.name
+        buying = ctx.services.maybe(keys.buying)
+        if buying is not None and nl.purpose == THINGS_TO_BUY:
+            buying.remember(rename, kind="other")
+    if not to_task:
+        return f"Renamed {was} to {name} on {nl.name}." if was else f"It reads {name} already."
+    board = ctx.services.maybe(keys.taskboard)
+    if board is None:
+        raise ToolFailed("Tasks aren't set up, so it can't become one.")
+    buys = nl.purpose == THINGS_TO_BUY and not BUY_WORD.match(name)
+    title = f"Buy {name}" if buys else name
+    task = await board.create(ctx.member, title, "errand", 1, interactive=True, assignee=ctx.member)
+    lists.remove(item)
+    ctx.tasks.append(task.id)
+    once = f" (was {was})" if was else ""
+    return (
+        f"Moved {name}{once} off {nl.name} and into {ctx.member.name}'s tasks: {task.title} "
+        f"(task {task.id}). Say that in one line."
+    )
 
 
 # CR8a: the system prompt's rules about this module's feature.

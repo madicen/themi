@@ -1028,6 +1028,337 @@
    "tools": [
     "start_talk"
    ]
+  },
+  {
+   "id": "mimi-add",
+   "kind": "plain",
+   "message": "We need to buy more Meow Meow food.",
+   "tools": [
+    "add_to_things_to_buy"
+   ]
+  },
+  {
+   "id": "mimi-move",
+   "kind": "follow-up",
+   "message": "Move it to a task and make it Mimi, not Meow Meow",
+   "before": "We need to buy more Meow Meow food.",
+   "tools": [
+    "change_list_item"
+   ],
+   "after": [
+    "add_to_things_to_buy"
+   ]
+  },
+  {
+   "id": "mimi-task",
+   "kind": "follow-up",
+   "message": "Make it a task, not an item in a list",
+   "before": "Move it to a task and make it Mimi, not Meow Meow",
+   "tools": [
+    "create_task"
+   ]
+  },
+  {
+   "id": "multi-milk-and-vet",
+   "kind": "multi",
+   "message": "Add milk to the groceries and remind me to call the vet tomorrow",
+   "tools": [
+    "add_to_grocery_list",
+    "create_task"
+   ]
+  },
+  {
+   "id": "multi-batteries-and-mimi",
+   "kind": "multi",
+   "message": "Put AA batteries on Things to Buy and add Mimi's cat food to the grocery list",
+   "tools": [
+    "add_to_things_to_buy",
+    "add_to_grocery_list"
+   ]
+  },
+  {
+   "id": "multi-dentist-and-card",
+   "kind": "multi",
+   "message": "Put the dentist on my calendar Friday at 3, and remind me Thursday to find the insurance card",
+   "tools": [
+    "add_calendar_event",
+    "create_task"
+   ]
+  },
+  {
+   "id": "multi-registration",
+   "kind": "multi",
+   "message": "Make a task to renew the car registration, it's important and due Friday",
+   "tools": [
+    "create_task"
+   ]
+  },
+  {
+   "id": "multi-party-and-gift",
+   "kind": "multi",
+   "message": "Put Sam's party on my calendar Saturday at 2 at 12 Elm St, and remind me the day before to buy a gift for it",
+   "tools": [
+    "add_calendar_event",
+    "create_task"
+   ]
+  },
+  {
+   "id": "multi-coffee-and-husband",
+   "kind": "multi",
+   "message": "We're out of coffee: put it on the grocery list and make a task for my husband to grind the beans once it's here",
+   "tools": [
+    "add_to_grocery_list",
+    "create_task"
+   ]
+  },
+  {
+   "id": "multi-mimi-food-task",
+   "kind": "multi",
+   "message": "Add Mimi food to Things to Buy, actually make it a task",
+   "tools": [
+    "create_task"
+   ]
+  },
+  {
+   "id": "multi-allie-and-ativan",
+   "kind": "multi",
+   "message": "Put on my calendar: we're picking up Allie from my in-laws at 2 today. Before that, we're picking up ativan from our pharmacy at 555 Showers Dr",
+   "tools": [
+    "add_calendar_event"
+   ]
+  },
+  {
+   "id": "multi-dropoff-before-dentist",
+   "kind": "multi",
+   "message": "Add dropping the kid off at my in-laws before the dentist to my calendar",
+   "tools": [
+    "add_calendar_event"
+   ]
+  },
+  {
+   "id": "multi-snacks-before-practice",
+   "kind": "multi",
+   "message": "Add picking up snacks at the Safeway at 100 Oak St on the way to soccer practice to my calendar",
+   "tools": [
+    "add_calendar_event"
+   ]
+  },
+  {
+   "id": "multi-soccer-and-gas",
+   "kind": "multi",
+   "message": "Soccer at 10 tomorrow at Central Park, put it on my calendar, and we need gas on the way",
+   "tools": [
+    "add_calendar_event"
+   ]
+  },
+  {
+   "id": "multi-eggs-no-oat-milk",
+   "kind": "multi",
+   "message": "Add eggs to the grocery list, no wait, oat milk",
+   "tools": [
+    "add_to_grocery_list"
+   ]
+  },
+  {
+   "id": "multi-meow-i-mean-mimi",
+   "kind": "multi",
+   "message": "Put Meow Meow food on Things to Buy, I mean Mimi food",
+   "tools": [
+    "add_to_things_to_buy"
+   ]
+  },
+  {
+   "id": "multi-allie-exchange-1",
+   "kind": "multi",
+   "message": "Put on my calendar: we should pick up Allie from the in-laws at 2 today. Before that, we should pick up ativan from our pharmacy at 555 Showers Dr",
+   "tools": [
+    "add_calendar_event"
+   ]
+  },
+  {
+   "id": "multi-allie-exchange-2",
+   "kind": "multi",
+   "message": "We're not getting gas, we're picking up medication",
+   "before": "Put on my calendar: we should pick up Allie from the in-laws at 2 today. Before that, we should pick up ativan from our pharmacy at 555 Showers Dr",
+   "tools": [
+    "add_calendar_event"
+   ]
+  },
+  {
+   "id": "multi-allie-exchange-3",
+   "kind": "multi",
+   "message": "Not all day, we're picking up ativan at the pharmacy right before we pick up Allie from the in-laws",
+   "before": "We're not getting gas, we're picking up medication",
+   "tools": [
+    "change_calendar_event"
+   ],
+   "reply": "On your calendar: Pick up ativan, Wed 21 Oct, all day (at 555 Showers Dr)."
+  },
+  {
+   "id": "multi-allie-exchange-4",
+   "kind": "multi",
+   "message": "Picking up ativan should take about 15 minutes. Adjust the calendar events to take drive time between the events into consideration",
+   "before": "Not all day, we're picking up ativan at the pharmacy right before we pick up Allie from the in-laws",
+   "tools": [
+    "change_calendar_event"
+   ]
+  },
+  {
+   "id": "multi-mimi-exchange-1",
+   "kind": "multi",
+   "message": "We need to buy more Meow Meow food.",
+   "tools": [
+    "add_to_things_to_buy"
+   ]
+  },
+  {
+   "id": "multi-mimi-exchange-2",
+   "kind": "multi",
+   "message": "Move it to a task and make it Mimi, not Meow Meow",
+   "before": "We need to buy more Meow Meow food.",
+   "tools": [
+    "change_list_item"
+   ],
+   "after": [
+    "add_to_things_to_buy"
+   ]
+  },
+  {
+   "id": "multi-dentist-then-wednesday-1",
+   "kind": "multi",
+   "message": "Add the dentist to my calendar Tuesday at 3",
+   "tools": [
+    "add_calendar_event"
+   ]
+  },
+  {
+   "id": "multi-dentist-then-wednesday-2",
+   "kind": "multi",
+   "message": "make it Wednesday",
+   "before": "Add the dentist to my calendar Tuesday at 3",
+   "tools": [
+    "change_calendar_event"
+   ]
+  },
+  {
+   "id": "multi-tomorrows-plan",
+   "kind": "multi",
+   "message": "Tomorrow: dentist at 9 at Downtown Dental, then drop Allie at Lincoln Elementary, then Costco on the way home for milk and eggs, and remind me to call the plumber after lunch. Put the appointments on my calendar.",
+   "tools": [
+    "add_calendar_event",
+    "add_to_grocery_list",
+    "create_task"
+   ]
+  },
+  {
+   "id": "multi-saturday-party",
+   "kind": "multi",
+   "message": "Saturday we're having people over at 6: put it on my calendar, add chips and salsa to the groceries, remind me Friday evening to clean the bathroom, and put folding chairs on Things to Buy",
+   "tools": [
+    "add_calendar_event",
+    "add_to_grocery_list",
+    "create_task",
+    "add_to_things_to_buy"
+   ]
+  },
+  {
+   "id": "multi-vet-haircut-carrier",
+   "kind": "multi",
+   "message": "Tomorrow I have the vet at 11 and a haircut at 2: put both on my calendar, and remind me tomorrow morning to bring the cat carrier",
+   "tools": [
+    "add_calendar_event",
+    "create_task"
+   ]
+  },
+  {
+   "id": "f81c-dont-send",
+   "kind": "paraphrase",
+   "message": "Don't send me reminders while I'm at the dentist",
+   "tools": [
+    "pause_messages"
+   ]
+  },
+  {
+   "id": "f81c-hold-off",
+   "kind": "paraphrase",
+   "message": "Hold off on the nudges until tomorrow",
+   "tools": [
+    "pause_messages"
+   ]
+  },
+  {
+   "id": "f81c-lie-down",
+   "kind": "paraphrase",
+   "message": "I need to lie down for a bit",
+   "tools": [
+    "start_break"
+   ]
+  },
+  {
+   "id": "f81c-nap",
+   "kind": "paraphrase",
+   "message": "Taking a quick nap",
+   "tools": [
+    "start_break"
+   ]
+  },
+  {
+   "id": "f81c-back-on",
+   "kind": "plain",
+   "message": "You can turn the reminders back on now",
+   "tools": [
+    "resume_messages"
+   ]
+  },
+  {
+   "id": "f81c-give-me",
+   "kind": "paraphrase",
+   "message": "Give me an hour, I'm wiped",
+   "any_of": [
+    "start_break",
+    "pause_messages"
+   ]
+  },
+  {
+   "id": "f81c-dollars",
+   "kind": "paraphrase",
+   "message": "Lunch with the team was $62",
+   "tools": [
+    "log_spending"
+   ]
+  },
+  {
+   "id": "f81c-fit-in",
+   "kind": "paraphrase",
+   "message": "When could I fit in the gutter cleaning?",
+   "tools": [
+    "find_time_for_task"
+   ]
+  },
+  {
+   "id": "f81c-place-to-keep",
+   "kind": "paraphrase",
+   "message": "I want a place to keep restaurants we should try",
+   "tools": [
+    "create_list"
+   ]
+  },
+  {
+   "id": "f81c-never-urgent",
+   "kind": "paraphrase",
+   "message": "School newsletters are never urgent",
+   "any_of": [
+    "set_sender_levels",
+    "set_urgent_senders"
+   ]
+  },
+  {
+   "id": "f81c-matters",
+   "kind": "paraphrase",
+   "message": "Renewing the passports matters more than the rest",
+   "tools": [
+    "set_task_importance"
+   ]
   }
  ]
 }

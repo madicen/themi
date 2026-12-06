@@ -36,13 +36,13 @@ from themi.ai.types import PDF, ChatResponse, ImageBlock, Message, TextBlock
 from themi.channels.events import InboundEvent, Picture
 from themi.channels.family_group import group_replies
 from themi.channels.outbox import OutboxResult, Priority
-from themi.core import keys, listening, pronouns
+from themi.core import keys, listening, pronouns, refusals
 from themi.core.approvals import ASK_TEXT
 from themi.core.capabilities import PICTURES, VOICE_NOTES
 from themi.core.energy_catch import catch_energy, energy_mark
 from themi.core.kept_pictures import points_at_picture
 from themi.core.prompts import build_system, build_turn
-from themi.core.routing import recent_groups
+from themi.core.routing import edit_groups, recent_groups
 from themi.core.services import AwaitingItem, Decision, Services, their_last
 from themi.core.tools import PICTURE_GROUPS, ToolContext, twins_text
 from themi.core.wording import name_key, offer_lookup, words_in_common
@@ -434,6 +434,18 @@ def _closed_unsaid(reply: str, ctx: ToolContext) -> str:
     return "\n".join([reply, *unsaid]) if reply and reply != "Done." else "\n".join(unsaid)
 
 
+def _changes(ctx: ToolContext) -> int:
+    """The calls this turn that changed something and went through (`ToolContext.changes`:
+    a look-up isn't one)."""
+    return len(ctx.changes)
+
+
+def _changed_something(ctx: ToolContext) -> bool:
+    """F81b: a call this turn that changes something went through (a look-up doesn't count:
+    a refused change beside a day summary is still "nothing has changed")."""
+    return _changes(ctx) > 0
+
+
 def _done_first(done: Sequence[str], reply: str) -> str:
     if not done:
         return reply
@@ -813,6 +825,31 @@ class Agent:
         *,
         earlier: tuple[Picture, ...] = (),
     ) -> str:
+        seen: list[ToolContext] = []
+        reply = await self._converse_turn(member, text, event, timer, seen, earlier=earlier)
+        if not seen:
+            return reply
+        ctx = seen[0]
+        if reply and _changes(ctx) >= 2:  # F81d: several things done, each one said
+            reply = refusals.with_confirmed(reply, ctx.confirmed)
+        still = refusals.open_refusals(ctx.calls, ctx.arguments)
+        if not still or not reply:  # nothing open, or the tools said it all (a card)
+            return reply
+        if _changed_something(ctx):  # F81b: what didn't happen, by name, not "nothing changed"
+            reply = reply.replace(FAILED_TEXT, "").strip()
+            return refusals.with_not_done(reply, still)
+        return reply
+
+    async def _converse_turn(
+        self,
+        member: Member,
+        text: str,
+        event: InboundEvent,
+        timer: ReplyTimer,
+        seen: list[ToolContext],
+        *,
+        earlier: tuple[Picture, ...] = (),
+    ) -> str:
         services = self.services
         if services.maybe(keys.calendars) is not None and JUST_ADDED.search(text):
             try:  # F34d, bug #174: an event they've just added isn't read yet
@@ -871,6 +908,8 @@ class Agent:
             groups |= source(member)
         for named in services.text_group_sources:  # F60a: "check off take meds"
             groups |= named(member, text)
+        if routing != "all":  # F80g: what was just added can be changed
+            groups |= edit_groups(services.store.db, member.id, tools.group_of)
         if routing == "embeddings" and services.group_router is not None:
             # P7b: by meaning too, over this message and the person's last two; and the
             # groups used lately, which short follow-ups lean on.
@@ -889,6 +928,7 @@ class Agent:
             images=shown,
             images_before=services.kept_pictures.before(member.id) if shown else (),
         )
+        seen.append(ctx)
         quiet = event.picture is not None and not event.text.strip()
         offered = frozenset(groups)  # P3: what the words chose, before more_tools adds any
         allowed = services.allowed_modules(member)  # CR9: their role's
@@ -901,6 +941,7 @@ class Agent:
         claimed = False  # CV1: one more step after a claim no tool made
         filler = False  # CV4: one more step after a reply that only sympathises
         looked = False  # F60a: one more step after "couldn't find" with nothing looked in
+        fixing = False  # F81b: one more step to send again what was refused
         finishing = False  # F61b: out of steps or repeating itself: one call with no tools
         try:
             for step in range(1, self.max_steps + 3):
@@ -930,6 +971,20 @@ class Agent:
                     log.warning("A tool call on a picture with no words; not run")
                     return _unquoted(response.text) or PICTURE_ASK_TEXT
                 if not response.tool_calls:
+                    still = refusals.unsaid(
+                        refusals.open_refusals(ctx.calls, ctx.arguments), response.text or ""
+                    )
+                    if (
+                        still
+                        and _changed_something(ctx)
+                        and not fixing
+                        and not finishing
+                        and not ctx.repeats
+                    ):  # F81b: refused beside what went through, not sent again or said
+                        fixing = True
+                        messages.append(response.message)
+                        messages.append(Message.user(refusals.refused_note(still)))
+                        continue
                     if ctx.replies and len(ctx.replies) == len(ctx.outcomes):
                         # The tools said it all (bug #118); a retry's repeat once (#119).
                         return "\n".join(dict.fromkeys(ctx.replies))

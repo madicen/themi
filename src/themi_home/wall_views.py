@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi_home.wall_lists import on_the_wall
 from themi_home.wall_view import (
     COOKING,
     Chip,
@@ -688,14 +689,15 @@ def list_view(views: WallViews, which: str, opened: int = 0, said: str = "") -> 
 def _named_list(views: WallViews, which: str, said: str) -> ListView | None:
     """F59e (idea #254): a household list from the wall's bottom strip, all of it: tap to
     tick off, the last week's ticks to put back, and an add box. Not a personal list, nor
-    one with a purpose of its own (Things to Buy)."""
+    one with a purpose of its own, except Things to Buy (F80d, `on_the_wall`)."""
+
     lists = views.services.maybe(keys.lists)
     people = views.view.people()
     list_id = which.removeprefix("list/")
     if lists is None or not people or not list_id.isdigit():
         return None
     nl = lists.get(int(list_id), people[0])
-    if nl is None or nl.personal or nl.purpose is not None:
+    if nl is None or not on_the_wall(nl):
         return None
     since = to_utc_iso(clock.now() - LATELY)
     rows = views.services.store.db.query(

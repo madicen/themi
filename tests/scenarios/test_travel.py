@@ -505,8 +505,8 @@ async def test_reply_426_the_stop_is_timed_from_the_drives(
     assert replies == [
         f"On your calendar: Drop off kid at in-laws, Wed 21 Oct, 12:36-12:51 pm (at {IN_LAWS}).\n"
         "Leave home around 12:26 pm (start getting ready around 12:11 pm) to reach the in-laws "
-        "by 12:36 pm; leave there around 12:51 pm for ND psych in person at 1 pm."
-    ]
+        "by 12:36 pm (15 min there); leave there around 12:51 pm for ND psych in person at 1 pm."
+    ]  # F80e: the minutes at the stop are said, so they can be corrected
     event = on_primary(in_laws)["Drop off kid at in-laws"]
     assert event["start"]["dateTime"] == local(12, 36)
     assert event["end"]["dateTime"] == local(12, 51)
