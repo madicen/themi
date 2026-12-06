@@ -720,6 +720,10 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MU1 | Spotify: stop after this song | Spotify playback | [~] |
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
+| FD1 | Food deliveries: a drop-off email makes a delivered food order | Food deliveries | [ ] |
+| FD2 | Food deliveries: the food card on the wall, and Not there | Food deliveries | [ ] |
+| FD3 | Food deliveries: on its way, from the order confirmation | Food deliveries | [ ] |
+| FD4 | Food deliveries: on the frame | Food deliveries | [ ] |
 
 ## Fixed technical choices
 
@@ -34666,5 +34670,172 @@ Tests: move after one song lands on the speaker from the next song's start; spea
 the boundary (one message, music still playing on the phone); a skip and a restart mid-watch as
 in MU1; one scenario for "after this song, move it to my speaker".
 Energy: none (as MU1).
+
+Notes:
+
+## Food deliveries
+
+Design source: this section, building on the doorstep alert in the [Themi Parcel Lookup and
+Doorstep Plan](https://claude.ai/artifact/U4tSzd55jRRNPauAdyaFsN) ("The doorstep alert",
+"Not there: the follow-up"). There is no plan of its own; where this section and the PD plan
+differ for a food order, this section wins. On 2026-12-06 Michael asked for the wall's
+doorstep alert when a DoorDash order arrives. The Pi's mail (kept since 2026-10-20) shows
+DoorDash sends two emails per order, both from `no-reply@doordash.com`, and triage sorts both
+as `receipt` with no parcels, so the wall never hears of them:
+
+- at ordering: "Order Confirmation for Michael from Chipotle Mexican Grill", with "The
+  estimated delivery time for your order is 6:03 PM - 6:17 PM";
+- at drop-off: "Details of your no-contact delivery from Chipotle Mexican Grill", with "Your
+  Dasher, … dropped off your no-contact order", a link to the drop-off photo, and "you can
+  contact your Dasher through the DoorDash app up to 30 minutes after they dropped it off".
+  On 2026-12-05 it came at 6:18 pm, at the end of the window. Six orders since 2026-10-27
+  (Chipotle, Sweetgreen, Tane Vegan Izakaya), every one no-contact.
+
+The other services: the Pi has no Uber Eats, Instacart or Grubhub order emails (one Grubhub
+terms update), and their delivered emails' wording couldn't be confirmed from their help pages.
+So DoorDash gets an exact rule, and the rest are left to the triage model, accepted only from
+a known delivery service's sender. A hand-it-to-me DoorDash order's email hasn't been seen;
+the rule allows "Details of your delivery from …" as a guess (FD4 checks it with a real one).
+Michael approved the card's words on 2026-12-06 ("Dinner's here!", "From Chipotle Mexican
+Grill"). The prefix is FD.
+Rules every FD prompt keeps:
+
+- A food order is a parcel with `kind = 'food'`: one table, one doorstep path. Food and
+  parcels never join or fold into each other.
+- Only the restaurant's name reaches the wall: never the items, the total, the Dasher's
+  name, the address or the photo link.
+- An email's text reaches the model only inside its delimited data block, as triage does
+  today. The DoorDash rule reads only the sender and the subject.
+- The order's spending is untouched: the emails stay `receipt`, and expenses keep reading them.
+- Messages go through the outbox; time comes from `themi.clock`; the default run makes no
+  network calls. Fixtures are the real emails anonymised (name, address, Dasher, links), in
+  `tests/fixtures/food_emails/`, each saying where its shape came from.
+
+### FD1 · Food deliveries: a drop-off email makes a delivered food order
+Status: [ ]
+Depends on: PD4, PD5
+Read first: this section's opening; `themi_google/deliveries.py` (`on_verdict`, `record`,
+`_numberless_target`, `_fold`, `news`, `on`, `at_the_door`); `triage.py`'s parcels paragraph
+and schema; `parcel_words.py`'s chat answer (line ~229); `parcel_reread.py`.
+- Migration: `parcels.kind TEXT NOT NULL DEFAULT 'parcel'` (`parcel` or `food`) and
+  `parcels.service TEXT NOT NULL DEFAULT ''` ("DoorDash", for FD2's words). `Fact` and
+  `Parcel` carry both.
+- `themi_google/food_orders.py`: `SERVICES`, a sender's domain to the service's name:
+  doordash.com DoorDash; ubereats.com and uber.com Uber Eats; grubhub.com Grubhub;
+  seamless.com Seamless; postmates.com Postmates; trycaviar.com Caviar; instacart.com
+  Instacart; gopuff.com Gopuff. Subdomains count (`messages.doordash.com`).
+- The DoorDash rule: from doordash.com with the subject `Details of your (no-contact )?delivery
+  from (?P<shop>.+)` is a food order delivered at the email's `received_at`, its shop the
+  restaurant's name (`MAX_SHOP`). It's applied in `Deliveries.on_verdict` whatever the model
+  said, and the model's parcels for that email are dropped, so an order is never counted twice.
+- The model fallback, for the other services: the triage prompt's parcels paragraph gains one
+  sentence: a food or grocery order from a delivery service that says it was dropped off or
+  delivered is a parcel (shop: the restaurant or store; status: delivered; `food`: true). The
+  schema's parcel item gets `food` (boolean). `on_verdict` takes `food` only from a sender in
+  `SERVICES` and only with status `delivered`; otherwise that parcel is dropped (no food
+  orders from a restaurant's own email yet). The service name comes from the sender's domain.
+- Food never mixes with parcels: `_numberless_target` and `_fold` match within a kind only.
+  A food order goes the day after it was delivered (not `KEEP_DELIVERED`).
+- Until FD2, nothing shows a food order: `at_the_door`, `news` (the wall's note, the morning
+  line), `on`, the chat's parcels answer and PD3's looks all leave `kind = 'food'` out. (FD2
+  gives the wall its own card. Nothing else shows food orders.)
+- `parcels_again` (PD1, last month read again) may make old food orders. They're delivered
+  long ago and never shown. A test says so.
+Tests: the drop-off fixture becomes one food order (shop, delivered, at the email's time,
+service DoorDash) with no model call needed for it; every DoorDash subject on the Pi since
+2026-10-20 (promotions, confirmations, drop-offs: read them read-only from `emails` and copy
+them into the test) gives exactly the six drop-offs; a model verdict saying DoorDash's drop-off is a parcel doesn't make
+a second one; a scripted Uber Eats delivered email (an invented fixture, marked as invented)
+with `food` makes a food order, the same verdict from an unknown sender makes none, and
+`food` with status `on_the_way` makes none; a Chipotle food order and a numberless parcel
+from a carrier on the same day stay two rows; `news`, `on`, the morning line, the chat answer
+and `at_the_door` leave food out; the drop-off email's category stays `receipt`.
+Energy: none new. What a drop-off says: a meal came, not who is tired or how receptive; the
+spend already reaches expenses, and the takeout kind (EM2b, receptivity) stays the only energy
+input about takeout. Whose: the account's member. No `services.energy` push, no switch, no
+kinds-table row, no new outbox kind.
+
+Notes:
+
+### FD2 · Food deliveries: the food card on the wall, and Not there
+Status: [ ]
+Depends on: FD1
+Read first: `themi_home/wall_alerts.py` (`parcel_alerts`, `_came_line`, `answer_parcel`,
+`ranked`); `themi_home/wall_view.py` (~line 629, the doorstep alerts);
+`themi_google/parcel_follow_up.py`; `parcel_words.py`; PD4's and PD5's Notes.
+- `Deliveries.food_at_the_door(since, now)`: food orders delivered in the last 2 hours,
+  since the wall's last wake, not answered. A drop-off while the wall sleeps never shows (cold
+  food at the morning wake helps nobody).
+- Its own card, key `food`, kind `parcel` (its look, its blue, the `doorstep` scene), apart
+  from the parcels card, so Got it on dinner doesn't answer for a box:
+  - label "At the front door"; numerals by the drop-off's local time: before 11:00
+    "Breakfast's here!", before 16:00 "Lunch is here!", otherwise "Dinner's here!"; title
+    "From Chipotle Mexican Grill"; sub "Dropped off at 6:18."
+  - two orders: a row each ("From Chipotle Mexican Grill", "Dropped off at 6:18.", Not there)
+    and "Got them both", as the parcels card does.
+  - buttons Got it (sets `collected_at`) and Not there (one order), through the existing
+    `POST /wall/alert` and `answer_parcel`.
+  - the "Parcel's here" trill, once per arrival, following Alert sounds as PD4's does.
+  - shows until a tap, 2 hours after the drop-off, or the wall's bedtime.
+  - ranked below a fired kitchen timer and leaving, above a running timer and the parcels card
+    (renumber `rank` if needed, and say so in Notes).
+- Not there on a food order (PD5's listener, branching on `kind`): the 20-second "looking"
+  card says "I'll let Michael know" (the person whose email it came from) and "The Dasher can
+  be messaged in the DoorDash app until 6:48." (drop-off + 30 min, DoorDash only; other
+  services: "You can reach them in the Uber Eats app."). One message through the outbox (kind
+  `parcels`, normal urgency): "The Chipotle Mexican Grill order isn't at the door. You can
+  message the Dasher in the DoorDash app until 6:48; after that, DoorDash support can help."
+  with one button, Found it. No page check, no Remind me task: there's no tracking page, and
+  a lost dinner isn't tomorrow's job. Found it (here or on the wall) sets it collected, as
+  for a parcel.
+Tests: part HTML for one order at 12:10 (Lunch), one at 18:18 (Dinner), two orders; a food
+order and a parcel at the door at once give two cards, and Got it on one leaves the other; the
+2-hour end; a drop-off while the wall sleeps never shows; the ranking against leaving, a fired
+timer, a running timer and the parcels card; the chirp once per arrival; Not there's card and
+message for DoorDash (with the until time) and Uber Eats (without it), with no page check
+scheduled and no Remind me button; Found it from Telegram clears it; no items, total, Dasher
+or address on the card (from the fixture's own text). Scenario: the Chipotle drop-off email
+comes in, the next wall poll shows "Dinner's here!" with a chirp, Got it clears it.
+Energy: none new. The card is not an outbox message, and Not there's message uses PD5's
+existing outbox kind `parcels` (its kinds-table row as it is).
+
+Notes:
+- Wording: the card's words were approved by Michael on 2026-12-06. Check Not there's card and
+  message with him before marking done.
+
+### FD3 · Food deliveries: on its way, from the order confirmation
+Status: [ ]
+Depends on: FD2
+Read first: `wall_view.py`'s note (~line 1212, `news`); `parcel_words.py`'s note sentences;
+the confirmation fixture.
+- The DoorDash rule's second subject: `Order Confirmation for .+ from (?P<shop>.+)` with "The
+  estimated delivery time for your order is (h:mm AM|PM) - (h:mm AM|PM)" in the body makes a
+  food order `on_the_way` for that day, with its window. A confirmation without that sentence
+  (a pickup order, a scheduled order worded otherwise) makes nothing. The drop-off email then
+  finds it (same shop, same day, same kind) and marks it delivered.
+- The model fallback's sentence takes `on_the_way` with a window too, for the other services.
+- The wall's note gains one line for a food order on its way: "Chipotle Mexican Grill is on
+  its way, 6:03 to 6:17." It goes when the order is delivered, or an hour after the window ends
+  with no drop-off (cancelled, or the email never came). The food card is unchanged. The
+  morning line and the chat answer still leave food out.
+Tests: the confirmation fixture makes an on-the-way order with the window; then the drop-off
+fixture makes the same row delivered (one row); the note line, and its going at delivery and
+at window end + 1 hour; a confirmation with no window makes nothing; part HTML for the note.
+Energy: none new (as FD1).
+
+Notes:
+- Wording to confirm with Michael: the note's line.
+
+### FD4 · Food deliveries: on the frame
+Status: [ ]
+Depends on: FD2 (FD3 if built)
+Read first: FD1 to FD3's Notes.
+- With Michael, one real DoorDash order followed end to end on the Cozyla: the confirmation
+  (FD3), the drop-off email's lag behind the actual drop-off, the card and chirp, Got it. If
+  one order is hand-it-to-me, check its email's subject against the rule's guess and fix the
+  pattern. If an Uber Eats or Instacart email turns up in anyone's mail, add its exact rule
+  to `food_orders.py` with a fixture.
+Tests: notes from the frame; any fix starts with a failing test.
+Energy: none.
 
 Notes:
