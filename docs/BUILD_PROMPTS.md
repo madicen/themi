@@ -466,6 +466,8 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F81d | Bug: every ask that was done is told of, not only the events and tasks | Feedback | [x] 2026-12-05 |
 | F81e | Bug: a drive line never opens with an event title that reads as an order | Feedback | [ ] |
 | F81f | Bug: an errand asked for on the calendar is its own event, not a note on the event it comes before | Feedback | [ ] |
+| F81g | Bug: a correction moves the event it corrects, and a card is never said as done | Feedback | [ ] |
+| F81h | Bug: no wall card for a drive that starts at an earlier stop, however the start was said | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -24348,6 +24350,121 @@ nothing is staged. Then `add_calendar_event` "Pick up snacks" at 100 Oak St with
 snacks" still stages the note. Then the `multi` slice once.
 
 **Energy:** none: calendar events only. No new data stream or outbox kind.
+
+Data/Setup: update the Pi.
+
+### F81g · Bug (2026-12-05): a correction moves the event it corrects, and a card is never said as done
+Status: [ ]
+Depends on: F81d
+Read first: `themi_google/events.py` (`asked_for`, `INTENT`, where `add_calendar_event`
+stages a card, `delete_calendar_event`), `themi/core/agent.py` (`_converse`, the P2b early
+return, `with_confirmed`), `themi/core/tools.py` (`ctx.asked`, `ctx.cards`), F80h's Notes
+(the third run).
+
+What F80h's third run shows (5 Dec, `multi-allie-exchange`, the only rung-5 failure). After
+the first message, "Pick up ativan" was right: 1:35-1:50 pm, before Allie at 2. In the
+correction turns ("Not all day, we're picking up ativan…", "Picking up ativan should take
+about 15 minutes…") the model:
+1. deleted "Pick up ativan" and added it again, rather than moving it with
+   `change_calendar_event`;
+2. had the add staged as an approval card, because that turn's words ("Not all day, …")
+   don't name the calendar, so `asked_for` read it as Themi's own idea;
+3. tried `answer_waiting_item` yes on its own card (refused, rightly), and once sent a 2025
+   date;
+4. hit the step limit, and the reply said `"Pick up ativan" is set for right before "Pick up
+   Allie" on your calendar.` Nothing was set: only the card waited.
+
+The family lost an event they had asked for, and were told it was there.
+
+Why:
+- `asked_for` reads only this message. A correction re-making an event they asked for a
+  message ago is the same ask, but reads as new.
+- Nothing points the model to moving the event: a delete and an add are both allowed.
+- A reply that says a staged event is done isn't checked against `ctx.cards`/`ctx.asked`.
+  F81d adds lines for changes that went through, but leaves a wrong claim in place.
+
+Build:
+- **A correction is the same ask:** `add_calendar_event` counts as asked when an event with
+  the same title words (`title_matches`) was made by Themi for this person in the last hour,
+  and is still there or was deleted this turn. It then goes through as the first one did.
+- **Move, don't re-make:** `delete_calendar_event` on an event Themi made in the last hour,
+  in a turn whose message changes its time or place (not "cancel", "remove", "delete",
+  "don't need"), is refused: `To change "<title>", use change_calendar_event (start, end,
+  location). It stays one event. Nothing was changed.`
+- **A card is never said as done:** when a turn staged a card for a subject (an event title
+  in `ctx.cards`/`ctx.asked`), and the reply says that subject is set, added, on the
+  calendar or done, that sentence is dropped. The card's own line ("…Go ahead, or not
+  now?") goes in its place, if the reply doesn't already carry it.
+- Look at the 2025 date: the call's `date` was in the past. If `add_calendar_event` takes a
+  date more than a day back without refusing, it refuses with today's date ("That's
+  <date>, which has gone by; today is <today>. Nothing was added."). If it already does,
+  say so in Notes.
+
+Tests: scenario: "Put on my calendar: pick up ativan at 555 Showers Dr before picking up
+Allie at 2", then "Not all day, it's right before Allie". A delete of the ativan event is
+refused with the hint, and a `change_calendar_event` moves it. Scenario: the same first
+message, then a delete and an add with the same title, from a message with no calendar
+words. The add goes on with no card. Unit: a reply "\"Pick up ativan\" is set for 1:35"
+with a card staged for "Pick up ativan" loses that sentence and gains the card's line.
+"Remove pick up ativan" still deletes. Then the `multi` slice once.
+
+**Energy:** none: calendar events and reply wording. No new data stream or outbox kind.
+
+Data/Setup: update the Pi.
+
+### F81h · Bug (2026-12-05): no wall card for a drive that starts at an earlier stop, however the start was said
+Status: [ ]
+Depends on: RS1, F41d
+Read first: `themi_google/travel.py` (`_planned_start`, `_named_origin`, `_event_before`,
+`_before`, `_ready_for`, `_send`'s `away`, `leavings`), RS1 and its Notes,
+`tests/scenarios/test_travel.py`'s RS1 tests.
+
+What the Pi shows (Michael, 5 Dec). Two events today:
+- "Pick up ativan" at 3:30 pm at 555 Showers Dr: leave by 3:20.
+- "Pick up Allie" at 4 pm at the in-laws: leave the pharmacy by 3:37.
+
+They left home for the pharmacy, tapped We're off on its card at 3:17, and were gone. At
+3:22 the wall showed a second card, "Time to get ready" for Pick up Allie, and played its
+trills to an empty house. It counted down until We're off was tapped at 3:54.
+
+The `travel_headsups` rows for Pick up Allie:
+- Erin's (sent 3:26, "about 10 min from Pick up ativan (555 Showers Dr) … leave there")
+  has `away = 1`. `_before` found the pharmacy event, so `Origin.stop_start` was set.
+- Michael's (sent 3:22, "about 10 min from 555 Showers Dr … leave there") has `away = 0`.
+  At 10:12 am he'd said, through `drive_time`, `from: "555 Showers Dr"`. That's kept in
+  `travel_plans.origin`, and `_planned_start` uses a kept origin before `_before`.
+  `_named_origin` matches its words against event titles only (`_event_before` →
+  `title_matches`). An address isn't a title, so it fell to the plain-address branch,
+  which sets no `stop_start`.
+
+`leavings()` skips only rows with `away = 1`, and merges both people's rows into one card,
+so Michael's row alone put it on the wall. His heads-up also came at the full getting-ready
+time (3:22, while they were at the pharmacy) instead of RS1's cut, the same root cause.
+
+Why: RS1 treats "away" as "the drive starts at `_before`'s event", by design ("not home or a
+said place"). But a said place that is the place of their own event just before is the same
+stop, said another way.
+
+Build:
+- `_named_origin` also finds the event by its place. When the words aren't a title match,
+  and the address they name (`address_for`) is the address of an event of theirs that ends
+  before `before`, the same day, within `BACK_TO_BACK`, it returns that event's `Origin`
+  (label and `stop_start`), as the title match does.
+- So the heads-up takes RS1's cut getting-ready time, says "leave there", and its row has
+  `away = 1`.
+- `leavings()` is unchanged: one row with `away = 0` still keeps a card, as it should for
+  someone leaving from home.
+- Not changed: a said place that's no event of theirs ("from work") still gets a card.
+  Whether it should is open question 6 of the Route Stops Plan: ask Michael before changing
+  it, and note the answer.
+
+Tests: starts with a failing scenario, today's: ativan 3:30-3:45 at 555 Showers Dr, Allie
+at 4 at the in-laws, both people's heads-ups, and Michael's `drive_time from: "555 Showers
+Dr"` for Allie. At 3:22 and 3:30 no Allie card on the wall, and both Allie heads-ups say
+"leave there" with no getting ready. A drive_time `from: "Pick up ativan"` (the title)
+gives the same as before. A `from: "the office"` (no event) still gets the card.
+
+**Energy:** none: when the wall shows a card. No new data stream or outbox kind.
 
 Data/Setup: update the Pi.
 
