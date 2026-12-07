@@ -207,6 +207,36 @@ class FakeThinq(Snapshots):
         self.connections.append(connection)
         return connection
 
+    def _control(self, device_id: str, body: Any, headers: Any) -> httpx.Response:
+        """FX5: the fridge takes a control, as its state; recorded in `controls`."""
+        if device_id not in self.devices:
+            return _error(404, "1205", "Not exist device")
+        if device_id in self._offline:
+            return _error(400, "1222", "Not connected device")
+        assert headers.get("x-conditional-control") == "true"
+        self.controls.append((device_id, body))
+        state = self.states[device_id]
+        if "refrigeration" in body:
+            state["refrigeration"].update(body["refrigeration"])
+        elif "temperatureInUnits" in body:
+            change = body["temperatureInUnits"]
+            where = change["locationName"]
+            if "targetTemperatureF" in change:  # the fridge keeps both, as LG's does
+                f = change["targetTemperatureF"]
+                c = round((f - 32) * 5 / 9)
+            else:
+                c = change["targetTemperatureC"]
+                f = round(c * 9 / 5 + 32)
+            for place in state["temperatureInUnits"]:
+                if place["locationName"] == where:
+                    place.update(targetTemperatureF=f, targetTemperatureC=c)
+            for place in state.get("temperature", []):
+                if place["locationName"] == where:
+                    place["targetTemperature"] = f if place["unit"] == "F" else c
+        else:
+            return _error(400, "2201", "Invalid command")
+        return _ok({})
+
     # ----- the wire ---------------------------------------------------------------------
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
@@ -238,6 +268,8 @@ class FakeThinq(Snapshots):
             if parts[1] not in self.profiles:
                 return _error(404, "1205", "Not exist device")
             return _ok(self.profiles[parts[1]])
+        if method == "POST" and len(parts) == 3 and parts[0] == "devices" and parts[2] == "control":
+            return self._control(parts[1], body, headers)
         if (method, path) == ("POST", "/client"):
             assert body and body["type"] == "MQTT"
             self.clients.add(client_id)

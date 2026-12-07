@@ -16,14 +16,16 @@ from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import web_client
 from tests.integration.test_wall_screen import frame, with_wall
 from tests.scenarios.harness import Scenario
-from tests.scenarios.test_appliance_status import tool_result
+from tests.scenarios.test_appliance_status import tool_names, tool_result
 from themi import clock
 from themi.app import family_modules
 from themi.config import available_modules
 from themi.core import keys
 from themi.energy.model import EnergyModel
 from themi.modules.groups import guests, members
+from themi_home.connectors.thinq.client import ThinqError
 from themi_home.connectors.thinq.fridge import OPEN, SHUT
+from themi_home.fridge_controls import MINUS
 from themi_home.fridge_device import FridgeDevice, FridgePreferences, LgFridgeModule
 from themi_home.fridge_filters import FridgeFilters
 from themi_home.groups import FRIDGE, HOME
@@ -529,3 +531,167 @@ async def test_a_new_filter_finishes_the_offer(scenario: Scenario, kitchen: Fake
     assert maintenance(scenario).open_task(water) is None
     assert [r[2] for r in fridge_runs(scenario)] == [None]
     assert who
+
+
+# ----- FX5 ---------------------------------------------------------------------------------
+
+
+async def control(scenario: Scenario, text: str, args: dict[str, Any]) -> str:
+    """Erin asks; the model calls fridge_control; what the tool answered."""
+    scenario.primary.queue_tool_call("fridge_control", args)
+    scenario.primary.queue_text("Over to you.")
+    await scenario.say("Erin", text)
+    return tool_result(scenario)
+
+
+def pending(scenario: Scenario) -> dict[str, Any] | None:
+    return scenario.app.db.one("SELECT * FROM pending_actions WHERE category = 'fridge_control'")
+
+
+async def test_express_freeze_waits_for_a_yes(scenario: Scenario, kitchen: FakeThinq) -> None:
+    await control(
+        scenario,
+        "Turn on express freeze, we just did a big shop",
+        {"setting": "express_freeze", "on": True},
+    )
+    assert "fridge_control" in tool_names(scenario)
+    assert kitchen.controls == []  # nothing sent before yes
+    action = pending(scenario)
+    assert action is not None and action["status"] == "pending"
+    await scenario.tap("Erin", "Go ahead")
+    assert kitchen.controls == [(FRIDGE_ID, {"refrigeration": {"expressMode": True}})]
+    assert scenario.edits("Erin")[-1]["text"].endswith(
+        "turn on the fridge's express freeze\nDone. Turned express freeze on. "
+        "The fridge reads express freeze on now."
+    )
+    assert fridge(scenario).reading().modes["express_mode"] is True
+
+
+async def test_express_freeze_off(scenario: Scenario, kitchen: FakeThinq) -> None:
+    kitchen.fridge(FRIDGE_ID, express=True)
+    await control(scenario, "Turn express freeze off", {"setting": "express_freeze", "on": False})
+    await scenario.tap("Erin", "Go ahead")
+    assert kitchen.controls == [(FRIDGE_ID, {"refrigeration": {"expressMode": False}})]
+
+
+async def test_set_the_fridge_to_36(scenario: Scenario, kitchen: FakeThinq) -> None:
+    await control(
+        scenario,
+        "Set the fridge to 36",
+        {"setting": "temperature", "part": "fridge", "degrees": 36},
+    )
+    assert kitchen.controls == []
+    await scenario.tap("Erin", "Go ahead")
+    assert kitchen.controls == [
+        (FRIDGE_ID, {"temperatureInUnits": {"locationName": "FRIDGE", "targetTemperatureF": 36}})
+    ]
+    assert scenario.edits("Erin")[-1]["text"].endswith(
+        "et the fridge to 36°F\nDone. Set the fridge to 36°F. The fridge reads 36°F now."
+    )
+
+
+async def test_in_celsius(scenario: Scenario, kitchen: FakeThinq) -> None:
+    await control(
+        scenario,
+        "Set the freezer to -18 C",
+        {"setting": "temperature", "part": "freezer", "degrees": -18, "unit": "C"},
+    )
+    await scenario.tap("Erin", "Go ahead")
+    assert kitchen.controls == [
+        (FRIDGE_ID, {"temperatureInUnits": {"locationName": "FREEZER", "targetTemperatureC": -18}})
+    ]
+
+
+async def test_out_of_range_is_refused_with_the_range(
+    scenario: Scenario, kitchen: FakeThinq
+) -> None:
+    said = await control(
+        scenario,
+        "Set the freezer to 10",
+        {"setting": "temperature", "part": "freezer", "degrees": 10},
+    )
+    assert f"The freezer goes from {MINUS}7 to 5°F." in said
+    said = await control(
+        scenario,
+        "Set the fridge to 0 C",
+        {"setting": "temperature", "part": "fridge", "degrees": 0, "unit": "C"},
+    )
+    assert "The fridge goes from 1 to 7°C." in said
+    assert pending(scenario) is None and kitchen.controls == []
+
+
+async def test_the_flex_drawer_takes_only_its_steps(scenario: Scenario, kitchen: FakeThinq) -> None:
+    said = await control(
+        scenario,
+        "Set the flex drawer to 36",
+        {"setting": "temperature", "part": "flex drawer", "degrees": 36},
+    )
+    assert "The flex drawer takes 30, 33, 37 or 41°F." in said  # the Leftovers place (FR1)
+    await control(
+        scenario,
+        "Set the flex drawer to 33",
+        {"setting": "temperature", "part": "flex drawer", "degrees": 33},
+    )
+    assert pending(scenario) is not None
+
+
+async def test_what_this_fridge_lacks_is_refused_in_words(
+    scenario: Scenario, kitchen: FakeThinq
+) -> None:
+    said = await control(scenario, "Turn on rapid freeze", {"setting": "rapid_freeze"})
+    assert "This fridge has no rapid freeze that Themi can set." in said
+    said = await control(
+        scenario,
+        "Put the fresh-air filter on auto",
+        {"setting": "fresh_air_filter", "mode": "auto"},
+    )
+    assert "This fridge's fresh-air filter has no setting Themi can change." in said
+    assert pending(scenario) is None and kitchen.controls == []
+
+
+async def test_a_fresh_air_word_not_in_the_profile(scenario: Scenario, kitchen: FakeThinq) -> None:
+    profile = kitchen.profiles[FRIDGE_ID]["property"]["refrigeration"]
+    profile["freshAirFilter"] = {
+        "type": "enum",
+        "mode": ["r", "w"],
+        "value": {"r": ["AUTO", "POWER", "OFF"], "w": ["AUTO", "POWER", "OFF"]},
+    }
+    scenario.app.db.execute("DELETE FROM fridge_profiles")  # read again
+    said = await control(
+        scenario,
+        "Put the fresh-air filter on turbo",
+        {"setting": "fresh_air_filter", "mode": "turbo"},
+    )
+    assert "The fresh-air filter's settings are auto, power, off." in said
+    await control(
+        scenario,
+        "Put the fresh-air filter on power",
+        {"setting": "fresh_air_filter", "mode": "power"},
+    )
+    await scenario.tap("Erin", "Go ahead")
+    assert kitchen.controls == [(FRIDGE_ID, {"refrigeration": {"freshAirFilter": "POWER"}})]
+
+
+async def test_the_client_refuses_any_other_payload(scenario: Scenario, kitchen: FakeThinq) -> None:
+    account = scenario.app.services.get(keys.thinq).account
+    for payload in (
+        {"operation": {"washerOperationMode": "START"}},
+        {"refrigeration": {"expressMode": "yes"}},
+        {"refrigeration": {"expressMode": True, "rapidFreeze": True}},
+        {"powerSave": {"powerSaveEnabled": True}},
+        {"temperatureInUnits": {"locationName": "GARAGE", "targetTemperatureF": 36}},
+        {"temperatureInUnits": {"locationName": "FRIDGE", "targetTemperatureF": 36, "x": 1}},
+    ):
+        with pytest.raises(ThinqError):
+            await account.control(FRIDGE_ID, payload)
+    assert kitchen.controls == []
+    assert not any("control" in c for c in kitchen.calls)
+
+
+async def test_offline_the_action_fails(scenario: Scenario, kitchen: FakeThinq) -> None:
+    await control(scenario, "Turn on express freeze", {"setting": "express_freeze"})
+    kitchen.offline(FRIDGE_ID)
+    await scenario.tap("Erin", "Go ahead")
+    action = pending(scenario)
+    assert action is not None and action["status"] == "failed"
+    assert kitchen.controls == []

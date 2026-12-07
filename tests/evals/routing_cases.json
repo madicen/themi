@@ -1520,6 +1520,22 @@
    "tools": [
     "show_fridge"
    ]
+  },
+  {
+   "id": "fridge-device-express-freeze",
+   "kind": "plain",
+   "message": "Can you put the freezer on express freeze? Just unpacked a huge Costco run",
+   "tools": [
+    "fridge_control"
+   ]
+  },
+  {
+   "id": "fridge-device-set-temperature",
+   "kind": "plain",
+   "message": "Turn the fridge down to 35",
+   "tools": [
+    "fridge_control"
+   ]
   }
  ]
 }

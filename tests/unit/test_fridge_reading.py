@@ -61,3 +61,38 @@ def test_the_older_list_fills_in_and_odd_reports_say_nothing() -> None:
         "unit.FREEZER": "C",
     }
     assert fields([]) == {} and fields(None) == {}
+
+
+def test_what_the_real_fridge_can_set() -> None:
+    """FX5: from the profile read 2026-12-07: express freeze and the three set temperatures;
+    no rapid freeze, express fridge or fresh-air mode."""
+    from themi_home.connectors.thinq.fridge import Range, writable
+
+    can = writable(fridge_payload("profile"))
+    assert can.switches == ("express_mode",)
+    assert can.fresh_air_words == ()
+    assert can.temperatures["FRIDGE"] == {"F": Range(33, 43), "C": Range(1, 7)}
+    assert can.temperatures["FREEZER"] == {"F": Range(-7, 5), "C": Range(-23, -15)}
+    drawer = can.temperatures["CONVERTIBLE"]
+    assert drawer["F"].values() == [30, 33, 37, 41]
+    assert drawer["C"].values() == [-1, 1, 3, 5]
+
+
+def test_only_its_payloads_are_allowed() -> None:
+    from themi_home.connectors.thinq.fridge import (
+        allowed_payload,
+        fresh_air_payload,
+        switch_payload,
+        temperature_payload,
+    )
+
+    assert allowed_payload(switch_payload("express_mode", True))
+    assert allowed_payload(switch_payload("rapid_freeze", False))
+    assert allowed_payload(temperature_payload("FREEZER", "C", -18))
+    assert allowed_payload(fresh_air_payload("AUTO"))
+    assert not allowed_payload(switch_payload("power_save", True))  # read-only
+    assert not allowed_payload(
+        {"temperatureInUnits": {"locationName": "FRIDGE", "targetTemperatureF": True}}
+    )
+    assert not allowed_payload({"refrigeration": {"freshAirFilter": ""}})
+    assert not allowed_payload([])

@@ -199,6 +199,10 @@
     "group": "email",
     "spec": "3adeccc06083"
   },
+  "fridge_control": {
+    "group": "devices",
+    "spec": "5e73083f49db"
+  },
   "fridge_update": {
     "group": "fridge",
     "spec": "2d184d5cd852"
@@ -289,7 +293,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "6274757a38c4"
+    "spec": "addb04d799fb"
   },
   "move_expense": {
     "group": "spending",
