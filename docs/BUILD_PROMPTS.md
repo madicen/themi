@@ -748,7 +748,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FX3 | Fridge device: the door left open | Fridge device | [x] 2026-12-07 |
 | FX4 | Fridge device: filters into Maintenance | Fridge device | [x] 2026-12-07 |
 | FX5 | Fridge device: controlling the fridge, staged | Fridge device | [x] 2026-12-07 |
-| FX6 | Fridge device: too warm, and not heard from | Fridge device | [ ] |
+| FX6 | Fridge device: too warm, and not heard from | Fridge device | [x] 2026-12-07 |
 
 ## Fixed technical choices
 
@@ -35920,7 +35920,7 @@ Notes:
   more_tools, handlers.json (also FX4's `fridge_filter` button, missed in FX4's commit).
 
 ### FX6 · Fridge device: too warm, and not heard from
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: FX3
 Read first: the plan's "Too warm" and "Fridge offline"; FX1's Notes (is there a current
 temperature?); FX3's Notes.
@@ -35943,3 +35943,20 @@ Energy: none new. Both ride `fridge_door` (time-critical, at once); nothing abou
 energy, the household's, no switch.
 
 Notes:
+- Too warm: **skipped**, as the prompt says: the family's fridge reports only what each
+  part is set to, no current temperature (FX1's read of the real fridge). Nothing was built
+  for it; a test checks hours of a normal fridge say nothing.
+- `themi_home/fridge_offline.py` (`FridgeOffline`), job `fridge.offline` every 5 minutes;
+  migration `0005_fridge_outages.sql` (kept 30 days after it's back).
+- "LG answers" is the new `ThinqWatcher.reached_at`: set by a poll when LG hands back any
+  appliance's report, or says the appliance isn't connected (1222). The message goes when
+  the fridge has been quiet 2 hours and LG answered after it went quiet, within the last
+  90 minutes (polls are hourly while pushes come in). LG down (a 503, the token refused,
+  rate limited) never sets it, so says nothing. Pushes received don't count as LG
+  answering; only polls do.
+- One message per outage to members with fridge alerts on; the back line ("Themi can hear
+  the fridge again.") only to those told. Both `fridge_door`, urgent.
+- Follow-up to watch on the Pi: whether LG answers a powered-off fridge's state with
+  "not connected" (what this assumes) or with its last state; if the latter, Themi keeps
+  hearing it and never says it's quiet.
+
