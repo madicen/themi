@@ -53,6 +53,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
   [Themi Fridge and Leftovers Plan](https://claude.ai/artifact/KMYz55TPg2JP3sPYeLcY4s): a
   Fridge group on the Modules page, and a list of food in the fridge to get to, each with
   the day it's best by.
+- The LG fridge itself (FX prompts, at the end) has its own design doc, the
+  [Themi Fridge Device Plan](https://claude.ai/artifact/2RDRuC5ufKwjQH49cJCcGB): the door
+  left open, filters into Maintenance, asking about it, and express freeze.
 
 ## Progress
 
@@ -740,6 +743,11 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FR4 | Fridge: the morning line and the wall's note | Fridge | [ ] |
 | FR5 | Fridge: one check after the best-by day | Fridge | [ ] |
 | FR6 | Fridge: leftovers from cooking and takeout | Fridge | [ ] |
+| FX1 | Fridge device: the real profile, the module, and reading the fridge | Fridge device | [ ] |
+| FX2 | Fridge device: asking about the fridge | Fridge device | [ ] |
+| FX3 | Fridge device: the door left open | Fridge device | [ ] |
+| FX4 | Fridge device: filters into Maintenance | Fridge device | [ ] |
+| FX5 | Fridge device: express freeze, staged | Fridge device | [ ] |
 
 ## Fixed technical choices
 
@@ -35375,9 +35383,12 @@ On 2026-12-07 Michael asked for a fridge module group and a way to note leftover
 to: "a serving of ramen we should eat in the next 2 days", "a half block of tofu we should
 use soon", "the avocados will be perfect tomorrow". The pantry knows only stock (plenty,
 low, out) and an optional use-by date, so this is a module of its own. The prefix is FR.
-The plan's open questions (name, guessed days, who gets the morning line, the pantry's
-use-by, a wall list, the LG fridge) are Michael's: check the plan for his answers before
-FR1, and where he hasn't answered, build what the plan says.
+Michael answered the plan's questions on 2026-12-07: the group is "Fridge" but any word
+for it works (refrigerator, freezer, icebox...); a guessed day is said back, never asked
+for; the morning line goes only to the person who added the item; dated talk about fridge
+and freezer food goes to Leftovers, and the pantry's `expiry` keeps non-refrigerated
+things; one line in the wall's note is enough for now; the LG fridge gets its own module
+(the FX prompts, after these).
 
 Rules every FR prompt keeps:
 
@@ -35410,13 +35421,18 @@ Read first: the plan's "The Fridge group" and "The Leftovers module"; `themi_hom
   first; freezer only when asked). FR1 takes `best_by` as the model gives it; FR2 adds the
   guessing and saying back.
 - The `fridge` group's words and examples: leftovers, "in the fridge", use soon, ripe, best
-  by, eat by. "The chicken needs using by Wednesday" moves from `PANTRY` to `FRIDGE`.
-  `update_pantry`'s and `add_to_fridge`'s descriptions tell them apart (stock level vs one
-  thing to eat by a day).
+  by, eat by, and every word for it: fridge, refrigerator (and "frig", "refridgerator"),
+  freezer, deep freeze, chest freezer, icebox, cooler. The module's aliases and the Modules
+  page search take the same words. "What's in the freezer?" shows freezer items. "The
+  chicken needs using by Wednesday" moves from `PANTRY` to `FRIDGE`.
+- `update_pantry`'s and `add_to_fridge`'s descriptions tell them apart: the pantry is stock
+  levels, and use-by dates for things kept outside the fridge and freezer (bread, a jar on
+  the shelf); the fridge is one thing in the fridge or freezer to eat by a day.
 Tests: the Modules page lists Fridge with Leftovers in it and Meal ideas as a guest; the
 three sentences make the plan's three rows (scripted model); some used lowers servings, and
 at zero it's eaten; eaten and tossed leave `show_fridge`; routing evals for the fridge
-examples, and the pantry near-twins sent both ways. Scenario: "we put a serving of ramen in
+examples and for each word for it, and the pantry near-twins sent both ways ("the bread is
+good till Friday" stays pantry). Scenario: "we put a serving of ramen in
 the fridge, eat in the next 2 days", then "what's in the fridge to use up?".
 Energy: none new. What it says: food in the house and when it's best, nothing about anyone's
 energy. Whose: the household's, or a member's. No `services.energy` push, no switch, no
@@ -35467,14 +35483,14 @@ Depends on: FR2
 Read first: the plan's "Where the list shows up"; `themi/standard/morning.py` (`text`,
 `parcels_line`, `_worth_sending`); `themi_home/wall_view.py` (`note`, `_deliveries`).
 - `Leftovers.morning_line(member, day)`: "In the fridge: the ramen is best today, and the
-  avocados are ready." Items best by that day or ready that day, the household's and the
-  member's own. After the parcels line; counts in `_worth_sending`. A member preference
+  avocados are ready." Items best by that day or ready that day that this member added
+  (Michael's answer: only the person who added it). After the parcels line; counts in `_worth_sending`. A member preference
   (default on) turns it off.
 - The wall's note: one line after parcels and before chores ("The tofu is best used by
   Thursday."), keyed per item and day so Got it and Later work as for other notes. Only the
   household's items (the wall is shared).
-Tests: the line appears for best-today and ready-today and not otherwise; someone's own
-item only in their message; the preference; the wall note's order, Got it, Later, and never
+Tests: the line appears for best-today and ready-today and not otherwise; only in the
+morning message of the person who added the item; the preference; the wall note's order, Got it, Later, and never
 someone's own item. Scenario: the morning message the day the ramen is best.
 Energy: none new. The line rides the morning message and the wall's note, which exist; no
 new outbox kind.
@@ -35517,5 +35533,139 @@ Tests: a session with servings left asks once and only once; Yes adds the row; N
 nothing; a session with nothing left doesn't ask; takeout talk adds an item. Scenario:
 cooking the lasagna, then "two servings going in the fridge".
 Energy: none new (as FR1).
+
+Notes:
+
+## Fridge device
+
+Design source: the [Themi Fridge Device Plan](https://claude.ai/artifact/2RDRuC5ufKwjQH49cJCcGB).
+On 2026-12-07 Michael asked for the LG fridge (LRMVS3006S) as an integration module, like
+the other appliances, in the Fridge group (FR1 makes the group). ThinQ already discovers it
+as `DEVICE_REFRIGERATOR` and leaves it "Not used". LG's SDK (`thinqconnect`'s
+`refrigerator.py`, read 2026-12-07) gives the key paths: `doorStatus.doorState` (location
+MAIN only), `temperatureInUnits.targetTemperatureC/F` and `unit` (FRIDGE, FREEZER,
+CONVERTIBLE), `waterFilterInfo.*`, `refrigeration.freshAirFilter*`, `expressMode`,
+`rapidFreeze`, `expressFridge`. It gives no enum words, units, push codes or current
+temperature: those come from the fridge's own profile, which FX1 reads first. The prefix is
+FX. The plan's open questions (door timing, who's told, waking the wall, too warm, power or
+Wi-Fi out, whether to build FX5) are Michael's: check the plan for his answers first, and
+where he hasn't answered, build what the plan says.
+
+Rules every FX prompt keeps:
+
+- One LG account, watcher and push connection: the fridge rides `thinq`'s, never a second.
+- A reading Themi didn't get is unknown, never assumed: "set to" is never told as the
+  fridge's actual temperature.
+- Only FX5 may change the fridge, through the trust tiers; everything else is read-only.
+- Fixtures are the real fridge's profile and state, anonymised (device id, alias), in
+  `tests/fixtures/thinq_fridge/`, with a README saying when and how they were read.
+- Messages go through the outbox; time comes from `themi.clock`; the default run makes no
+  network calls (the fake ThinQ in `tests/fakes/thinq.py` grows a fridge).
+
+### FX1 · Fridge device: the real profile, the module, and reading the fridge
+Status: [ ]
+Depends on: FR1
+Read first: the plan's "What LG tells Themi" and "The module";
+`themi_home/connectors/thinq/` (`client.py`, `events.py`, `watch.py`, `push.py`);
+`ThinqModule` in `themi_home/home_modules.py`; `themi/accounts/store.py` (`APPLIANCES`).
+- **With Michael first** (needs the family's LG token, so it's his to approve): on the Pi,
+  read the fridge's `GET /devices/{id}/profile` and `/state` once, through `ThinqAccount`,
+  with the database opened read-only. Save both anonymised as fixtures. Note in Notes what
+  they show: the door words, whether a current temperature exists, the filter fields and
+  units, the modes this model has, and the `notification.push` codes. Correct the plan
+  where it guessed.
+- `connectors/thinq/fridge.py`: `FridgeReading` (door, set temperatures by location with
+  their unit, filter percents and state, modes) from a state report or a status push; a
+  partial push changes only what it names. `ThinqClient.profile(device_id)`.
+- `appliance` `fridge` added to `APPLIANCES`; `DEVICE_REFRIGERATOR` maps itself to it when
+  `lg_fridge` is on, and stays unmapped otherwise. The watcher hands fridge reports and
+  pushes to the fridge reader instead of `read_report`'s run states.
+- Module `lg_fridge` (title "Fridge (LG ThinQ)", group FRIDGE, `also_in` HOME, kind
+  connector, requires `thinq`), `themi_home/fridge_device.py`; migration with
+  `fridge_readings` (latest value and when it changed, per field). `ThinqModule`'s title
+  becomes "LG ThinQ", summary "The LG washer, dryer and fridge."
+Tests: the fixtures read into every field; a partial push; mapping with and without the
+module; the washer, dryer and WashTower tests pass unchanged; the Modules page lists Fridge
+(LG ThinQ) under Fridge and as a guest in Home and devices.
+Energy: none new. What it says: the door, settings and filter life, nothing about anyone's
+energy. Whose: the household's. No `services.energy` push, no switch, no kinds-table row, no
+outbox kind.
+
+Notes:
+
+### FX2 · Fridge device: asking about the fridge
+Status: [ ]
+Depends on: FX1
+Read first: the plan's "Asking, and express freeze"; `themi_home/appliances.py`;
+`home_groups.DEVICES`; FR1's `fridge` tool group.
+- `appliance_status` takes `fridge`: door (with how long ago), set temperatures ("set to",
+  and said as set, not actual, unless FX1 found a current temperature), filter life. Live
+  read, kept as a poll would; last seen with its time when LG can't be reached.
+- `DEVICES` gains fridge, freezer and filter words and examples ("Is the fridge door
+  shut?", "What's the freezer set to?"). "What's in the freezer?" stays Leftovers' (food).
+Tests: each answer live and as last seen; never seen; routing evals both ways against the
+Leftovers near-twins.
+Energy: none new (as FX1).
+
+Notes:
+
+### FX3 · Fridge device: the door left open
+Status: [ ]
+Depends on: FX1, and the wall alerts (WA prompts)
+Read first: the plan's "Door left open"; `themi_home/wall_alerts.py` (`WallAlert`,
+`kitchen_alerts`, `AlertAnswers`, `ranked`); `themi_home/trills.py`.
+- `fridge_door_openings` (opened, closed, how seen: push or poll), kept 30 days.
+- Open 3 minutes: a wall alert (key `fridge-door-<opening id>`, counting up, one chirp, Got
+  it), shown whether the wall is awake or asleep. Open 10 minutes and no Got it: one
+  `fridge_door` message to each member with fridge alerts on (a member preference, default
+  on). Still open 30 minutes after Got it: that message once more. Closed: the card goes,
+  and "The fridge door is shut now." follows only where a message went.
+- Times count from the first sighting; from polling the words say "at least". A door push
+  code from FX1's profile counts as open at once.
+Tests: each step with the clock advanced; Got it; closed before 3 minutes says nothing;
+polling's "at least"; the push code; once per opening; the preference. Scenario: the door
+left open 12 minutes, then shut.
+Energy: one new outbox kind, `fridge_door`. What it says: nothing about energy. Whose: the
+household's, sent to members with the preference on. How it enters: not as an input; its
+kinds-table row: time-critical, sent at once, never held for a good window, once per
+opening. No switch.
+
+Notes:
+
+### FX4 · Fridge device: filters into Maintenance
+Status: [ ]
+Depends on: FX1
+Read first: the plan's "Filters"; `themi_home/maintenance.py` (`Maintenance.set`, `find`,
+`log`, `due`, `offer`).
+- With `maintenance` on: a "Fridge water filter" item made once (an existing one matched by
+  `find`), and "Fridge fresh-air filter" when the fridge reports one. While the fridge
+  reports, the item is due at 10% or less left, or when the filter state asks for a change,
+  instead of its every-N-days timing.
+- Remaining life jumping from under 50% to over 90% logs the item done, source `fridge`, no
+  member; a person's log the same day isn't doubled.
+- The due offer may add a filter to the things-to-buy list, named from the item's notes;
+  no part number is guessed.
+Tests: made once and matched; due at 10%; the jump logs once; same-day person log; no
+fresh-air item without one; the buy offer with and without notes.
+Energy: none new. The logged change has no member, so it's nobody's effort; the offer uses
+Maintenance's existing kind.
+
+Notes:
+
+### FX5 · Fridge device: express freeze, staged
+Status: [ ]
+Depends on: FX2
+Read first: the plan's "Asking, and express freeze"; `themi/autonomy/stage.py`; another
+staged device action (e.g. `feed_pet`, `litter_box_clean`).
+- `ThinqClient.control(device_id, payload)` (`POST /devices/{id}/control`); the module
+  docstring stops saying it's read-only and says what it can send: only the fridge's
+  express modes.
+- Tool `fridge_mode` (express freeze, rapid freeze or express fridge, whichever FX1's
+  profile has; on only): a `fridge_mode` action through the trust tiers, starting at Ask
+  first. Themi never turns a mode off.
+Tests: staged, nothing sent before yes; each payload; a mode the profile lacks is refused
+in words; the client can't send other payloads. Scenario: "turn on express freeze, we just
+did a big shop".
+Energy: none new. The approval uses the tiers' existing kind.
 
 Notes:
