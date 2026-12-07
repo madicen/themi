@@ -720,7 +720,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MU1 | Spotify: stop after this song | Spotify playback | [~] |
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
-| FD1 | Food deliveries: a drop-off email makes a delivered food order | Food deliveries | [ ] |
+| FD1 | Food deliveries: a drop-off email makes a delivered food order | Food deliveries | [x] 2026-12-06 |
 | FD2 | Food deliveries: the food card on the wall, and Not there | Food deliveries | [ ] |
 | FD3 | Food deliveries: on its way, from the order confirmation | Food deliveries | [ ] |
 | FD4 | Food deliveries: on the frame | Food deliveries | [ ] |
@@ -34712,7 +34712,7 @@ Rules every FD prompt keeps:
   `tests/fixtures/food_emails/`, each saying where its shape came from.
 
 ### FD1 · Food deliveries: a drop-off email makes a delivered food order
-Status: [ ]
+Status: [x] 2026-12-06
 Depends on: PD4, PD5
 Read first: this section's opening; `themi_google/deliveries.py` (`on_verdict`, `record`,
 `_numberless_target`, `_fold`, `news`, `on`, `at_the_door`); `triage.py`'s parcels paragraph
@@ -34756,6 +34756,24 @@ input about takeout. Whose: the account's member. No `services.energy` push, no 
 kinds-table row, no new outbox kind.
 
 Notes:
+- Migration 0207: `parcels.kind` ('parcel' or 'food') and `parcels.service`. The rule and
+  `SERVICES` are in `themi_google/food_orders.py`; `Deliveries.on_verdict` applies the rule
+  first and then returns, so the model's parcels for a drop-off email are never kept.
+- `Deliveries.parcels()` now gives parcels only by default (`kind=None` for both, `"food"`
+  for food orders); with `ids` it gives any kind. So `news`, `at_the_door`, the chat's
+  `parcel_status`, the wall's Not there note and PD5's lookups leave food out without
+  changes of their own; `on()` filters in its SQL.
+- The rule runs in a verdict listener, so a drop-off waits for triage's model call: with no
+  model reachable the email stays pending (as all mail does), and after `MAX_ATTEMPTS` the
+  fallback verdict still reaches the listener. Fine for now; FD4 times the lag on the frame.
+- A food order is deleted a day after its drop-off (`KEEP_FOOD`), in `_clean_up`. So PD1's
+  "last month read again" never keeps an old one.
+- The model's `food` is parsed as `"1"` or `""` in the parcel dict (it stays `dict[str, str]`).
+- Tests changed: `test_deliveries.py`'s schema test lists `food` and checks the prompt's new
+  sentence; `test_a_parcel_needs_a_shop_and_a_known_status` expects `"food": ""` in
+  `parse()`'s dict (the new field, nothing loosened).
+- Fixtures: `tests/fixtures/food_emails/` (README says where each came from; the Uber Eats
+  one is invented and marked so).
 
 ### FD2 · Food deliveries: the food card on the wall, and Not there
 Status: [ ]

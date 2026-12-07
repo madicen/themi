@@ -35,6 +35,8 @@ from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.localtime import to_utc_iso
+from themi_google import food_orders
+from themi_google.food_orders import FOOD, PARCEL
 from themi_google.tracking import from_json
 
 if TYPE_CHECKING:
@@ -45,6 +47,7 @@ if TYPE_CHECKING:
 STATUSES = ("on_the_way", "out_for_delivery", "problem", "delivered")
 DATED = ("out_for_delivery", "delivered")  # undated, these happened the day the email came
 KEEP_DELIVERED = timedelta(days=14)
+KEEP_FOOD = timedelta(days=1)  # FD1: a food order goes the day after
 KEEP_QUIET = timedelta(days=30)  # a parcel with no news for this long is dropped
 NEAR_DAYS = 3
 OTHER = "other"  # PD1: a carrier no email has named yet
@@ -97,6 +100,8 @@ class Parcel:
     page_failures: int = 0  # PD2: looks running that got no page
     collected_at: datetime | None = None  # PD4: Got it on the wall's doorstep alert
     missing_at: datetime | None = None  # PD4: Not there; PD5 follows it up
+    kind: str = PARCEL  # FD1: "parcel" or "food" (a DoorDash order and the like)
+    service: str = ""  # FD1: a food order's delivery service ("DoorDash")
 
     @property
     def carriers(self) -> list[str]:
@@ -121,6 +126,8 @@ class Fact:
     left_at: str = ""
     signature: bool = False
     link: str = ""  # PD1: the tracking page's link, from the email
+    kind: str = PARCEL  # FD1
+    service: str = ""  # FD1
 
 
 def is_carrier_name(shop: str) -> bool:
@@ -152,6 +159,7 @@ def parse(raw: Any, numbers: Collection[str] = ()) -> dict[str, str] | None:
     tracking = re.sub(r"\s+", "", str(raw.get("tracking") or "")).upper()
     problem = _clean(raw.get("problem"), MAX_PROBLEM) if status == "problem" else ""
     start, end = _window(raw.get("window"))
+    food = raw.get("food") is True  # FD1: a delivery service's food or grocery order
     return {
         "shop": shop,
         "tracking": tracking if tracking in numbers else "",
@@ -160,6 +168,7 @@ def parse(raw: Any, numbers: Collection[str] = ()) -> dict[str, str] | None:
         "problem": problem,
         "window_start": start,
         "window_end": end,
+        "food": "1" if food else "",
     }
 
 
@@ -214,6 +223,8 @@ def _parcel(r: dict[str, Any]) -> Parcel:
         r["page_failures"],
         _when(r["collected_at"]),
         _when(r["missing_at"]),
+        r["kind"],
+        r["service"],
     )
 
 
@@ -252,9 +263,26 @@ class Deliveries:
     async def on_verdict(
         self, member: Member, account: LinkedAccount, row: dict[str, Any], verdict: Verdict
     ) -> None:
-        """A verdict listener: keep the parcels an email is about."""
+        """A verdict listener: keep the parcels an email is about. FD1: DoorDash's drop-off
+        email is a food order by its own rule, whatever the model said; the model's `food`
+        counts only from a delivery service's address, and only when delivered."""
+        received = datetime.fromisoformat(row["received_at"])
+        order = food_orders.from_email(row)
+        if order is not None:
+            self.record(
+                member.id,
+                Fact(
+                    shop=order.shop,
+                    status=order.status,
+                    at=received,
+                    kind=FOOD,
+                    service=order.service,
+                ),
+            )
+            return
         if not verdict.parcels:
             return
+        service = food_orders.service(row.get("from_address") or "")
         carriers: dict[str, list[str]] = {}
         links: dict[str, str] = {}
         for f in from_json(row.get("tracking")):
@@ -265,8 +293,15 @@ class Deliveries:
         if len(parcels) == 1 and not parcels[0]["tracking"] and len(carriers) == 1:
             # one parcel, one number: the model left it out, but there's no doubt
             parcels[0] = {**parcels[0], "tracking": next(iter(carriers))}
-        received = datetime.fromisoformat(row["received_at"])
         for p in parcels:
+            if p.get("food"):
+                if service and p["status"] == "delivered":
+                    self.record(
+                        member.id,
+                        Fact(shop=p["shop"], status="delivered", at=received, day=_day(p["date"]),
+                             kind=FOOD, service=service),
+                    )  # fmt: skip
+                continue
             number = p["tracking"]
             self.record(
                 member.id,
@@ -323,7 +358,8 @@ class Deliveries:
         """The parcel a numberless email is about: one from the same shop already on that
         day, else the nearest open one due within NEAR_DAYS (or undated)."""
         rows = self.db.query(
-            "SELECT * FROM parcels WHERE shop_key = ? ORDER BY id", (_key(fact.shop),)
+            "SELECT * FROM parcels WHERE shop_key = ? AND kind = ? ORDER BY id",
+            (_key(fact.shop), fact.kind),
         )
         parcels = [_parcel(r) for r in rows]
         if fact.day is not None:
@@ -345,8 +381,8 @@ class Deliveries:
         return self.db.execute(
             "INSERT INTO parcels (member_id, carrier, number, shop, shop_key, status, "
             "expected_day, window_start, window_end, problem, delivered_at, left_at, source, "
-            "updated_at, created_at, signature, tracking_url) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "updated_at, created_at, signature, tracking_url, kind, service) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 member_id,
                 " ".join(fact.carriers),
@@ -365,6 +401,8 @@ class Deliveries:
                 to_utc_iso(clock.now()),
                 int(fact.signature),
                 fact.link,
+                fact.kind,
+                fact.service,
             ),
         )
 
@@ -420,8 +458,9 @@ class Deliveries:
         if parcel is None or parcel.expected_day is None:
             return
         rows = self.db.query(
-            "SELECT * FROM parcels WHERE number = '' AND expected_day = ? AND id != ? ORDER BY id",
-            (parcel.expected_day.isoformat(), parcel.id),
+            "SELECT * FROM parcels WHERE number = '' AND expected_day = ? AND id != ? "
+            "AND kind = ? ORDER BY id",  # FD1: food and parcels never fold
+            (parcel.expected_day.isoformat(), parcel.id, parcel.kind),
         )
         same = [r for r in rows if r["shop_key"] == _key(parcel.shop)]
         if not same and is_carrier_name(parcel.shop) and len(rows) == 1:
@@ -447,8 +486,14 @@ class Deliveries:
         now = clock.now()
         self.db.execute(
             "DELETE FROM parcels WHERE (status = 'delivered' AND "
-            "COALESCE(delivered_at, updated_at) < ?) OR updated_at < ?",
-            (to_utc_iso(now - KEEP_DELIVERED), to_utc_iso(now - KEEP_QUIET)),
+            "COALESCE(delivered_at, updated_at) < ?) OR updated_at < ? "
+            "OR (kind = ? AND COALESCE(delivered_at, updated_at) < ?)",
+            (
+                to_utc_iso(now - KEEP_DELIVERED),
+                to_utc_iso(now - KEEP_QUIET),
+                FOOD,
+                to_utc_iso(now - KEEP_FOOD),
+            ),
         )
 
     # ----- PD4: the doorstep ------------------------------------------------------------
@@ -486,11 +531,18 @@ class Deliveries:
 
     # ----- reading ---------------------------------------------------------------------
 
-    def parcels(self, ids: Iterable[int] | None = None) -> list[Parcel]:
-        """Every parcel kept, or those with these ids, oldest first."""
-        wanted = set(ids) if ids is not None else None
-        rows = self.db.query("SELECT * FROM parcels ORDER BY id")
-        return [_parcel(r) for r in rows if wanted is None or r["id"] in wanted]
+    def parcels(self, ids: Iterable[int] | None = None, kind: str | None = PARCEL) -> list[Parcel]:
+        """Every parcel kept of a kind (FD1: parcels, not food orders, unless asked; None
+        for both), or those with these ids whatever their kind, oldest first."""
+        if ids is not None:
+            wanted = set(ids)
+            rows = self.db.query("SELECT * FROM parcels ORDER BY id")
+            return [_parcel(r) for r in rows if r["id"] in wanted]
+        if kind is None:
+            rows = self.db.query("SELECT * FROM parcels ORDER BY id")
+        else:
+            rows = self.db.query("SELECT * FROM parcels WHERE kind = ? ORDER BY id", (kind,))
+        return [_parcel(r) for r in rows]
 
     def news(self, day: date) -> list[Parcel]:
         """PT6a: the parcels with something to say on a day: due or delivered that day,
@@ -516,7 +568,8 @@ class Deliveries:
     def on(self, day: date) -> list[Delivery]:
         """What's due or came on a day: a line per parcel, by shop."""
         rows = self.db.query(
-            "SELECT shop, status FROM parcels WHERE expected_day = ? ORDER BY shop_key, id",
-            (day.isoformat(),),
+            "SELECT shop, status FROM parcels WHERE expected_day = ? AND kind = ? "
+            "ORDER BY shop_key, id",
+            (day.isoformat(), PARCEL),
         )
         return [Delivery(r["shop"], r["status"]) for r in rows]

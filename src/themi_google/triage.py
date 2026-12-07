@@ -144,7 +144,10 @@ post office"), otherwise empty; window is the delivery window the email gives, a
 HH:MM-HH:MM ("14:15-16:15"), otherwise empty. A carrier's own email (USPS Informed
 Delivery's digest, UPS My Choice, FedEx Delivery Manager) is about parcels even when it
 lists several: list each package it names, with shop the shop or sender it names for that
-package ("Chewy"), or the carrier ("USPS") when it names none. Otherwise leave parcels empty.
+package ("Chewy"), or the carrier ("USPS") when it names none. A food or grocery order from
+a delivery service (DoorDash, Uber Eats, Grubhub, Instacart and the like) that says it was
+dropped off or delivered is a parcel too: shop is the restaurant or store, status delivered,
+and food is true; food is false for every other parcel. Otherwise leave parcels empty.
 
 For a confirmation or receipt, give amount_paid: what the reader paid, was charged,
 pledged or owes, exactly as the email writes it ("$179.00"). Leave it empty when the
@@ -202,6 +205,7 @@ SCHEMA: dict[str, Any] = {
                                 "status": {"type": "string", "enum": list(PARCEL_STATUSES)},
                                 "problem": {"type": "string"},
                                 "window": {"type": "string"},
+                                "food": {"type": "boolean"},  # FD1
                             },
                             "required": [
                                 "shop",
@@ -210,6 +214,7 @@ SCHEMA: dict[str, Any] = {
                                 "status",
                                 "problem",
                                 "window",
+                                "food",
                             ],
                             "additionalProperties": False,
                         },
@@ -264,7 +269,8 @@ class Verdict:
     # F28b: what the reader paid, as the email writes it; "" for none, None when the
     # model didn't say (then the email's labelled amount is used).
     amount_paid: str | None = None
-    # WL8, PT2: the parcels it's about (shop, tracking, date, status, problem); () for none.
+    # WL8, PT2: the parcels it's about (shop, tracking, date, status, problem; FD1: food);
+    # () for none.
     parcels: tuple[dict[str, str], ...] = ()
 
 
