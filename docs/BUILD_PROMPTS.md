@@ -55,7 +55,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
   the day it's best by.
 - The LG fridge itself (FX prompts, at the end) has its own design doc, the
   [Themi Fridge Device Plan](https://claude.ai/artifact/2RDRuC5ufKwjQH49cJCcGB): the door
-  left open, filters into Maintenance, asking about it, and express freeze.
+  left open, too warm, not heard from, filters into Maintenance, asking, and controls.
 
 ## Progress
 
@@ -747,7 +747,8 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FX2 | Fridge device: asking about the fridge | Fridge device | [ ] |
 | FX3 | Fridge device: the door left open | Fridge device | [ ] |
 | FX4 | Fridge device: filters into Maintenance | Fridge device | [ ] |
-| FX5 | Fridge device: express freeze, staged | Fridge device | [ ] |
+| FX5 | Fridge device: controlling the fridge, staged | Fridge device | [ ] |
+| FX6 | Fridge device: too warm, and not heard from | Fridge device | [ ] |
 
 ## Fixed technical choices
 
@@ -35547,16 +35548,18 @@ MAIN only), `temperatureInUnits.targetTemperatureC/F` and `unit` (FRIDGE, FREEZE
 CONVERTIBLE), `waterFilterInfo.*`, `refrigeration.freshAirFilter*`, `expressMode`,
 `rapidFreeze`, `expressFridge`. It gives no enum words, units, push codes or current
 temperature: those come from the fridge's own profile, which FX1 reads first. The prefix is
-FX. The plan's open questions (door timing, who's told, waking the wall, too warm, power or
-Wi-Fi out, whether to build FX5) are Michael's: check the plan for his answers first, and
-where he hasn't answered, build what the plan says.
+FX. Michael answered the plan's questions on 2026-12-07: the door's 3 and 10 minutes, the
+message to everyone with fridge alerts on, and waking the wall stay as planned; a too-warm
+warning follows the FDA and USDA limits (FX6, only if the fridge reports a current
+temperature); a message after 2 hours without hearing from the fridge (FX6); and FX5 builds
+every control LG's API allows that makes sense for a person.
 
 Rules every FX prompt keeps:
 
 - One LG account, watcher and push connection: the fridge rides `thinq`'s, never a second.
 - A reading Themi didn't get is unknown, never assumed: "set to" is never told as the
   fridge's actual temperature.
-- Only FX5 may change the fridge, through the trust tiers; everything else is read-only.
+- Only FX5 may change the fridge, through the trust tiers; everything else reads.
 - Fixtures are the real fridge's profile and state, anonymised (device id, alias), in
   `tests/fixtures/thinq_fridge/`, with a README saying when and how they were read.
 - Messages go through the outbox; time comes from `themi.clock`; the default run makes no
@@ -35652,20 +35655,57 @@ Maintenance's existing kind.
 
 Notes:
 
-### FX5 · Fridge device: express freeze, staged
+### FX5 · Fridge device: controlling the fridge, staged
 Status: [ ]
 Depends on: FX2
-Read first: the plan's "Asking, and express freeze"; `themi/autonomy/stage.py`; another
-staged device action (e.g. `feed_pet`, `litter_box_clean`).
-- `ThinqClient.control(device_id, payload)` (`POST /devices/{id}/control`); the module
-  docstring stops saying it's read-only and says what it can send: only the fridge's
-  express modes.
-- Tool `fridge_mode` (express freeze, rapid freeze or express fridge, whichever FX1's
-  profile has; on only): a `fridge_mode` action through the trust tiers, starting at Ask
-  first. Themi never turns a mode off.
-Tests: staged, nothing sent before yes; each payload; a mode the profile lacks is refused
-in words; the client can't send other payloads. Scenario: "turn on express freeze, we just
-did a big shop".
+Read first: the plan's "Asking, and controlling the fridge"; `themi/autonomy/stage.py`;
+another staged device action (e.g. `feed_pet`, `litter_box_clean`); FX1's Notes (which
+properties the profile marks writable, the temperature ranges, the fresh-air filter's
+words).
+- `ThinqClient.control(device_id, payload)` (`POST /devices/{id}/control`). The module
+  docstring stops saying it's read-only and lists what it can send; anything else is
+  refused before it leaves Themi.
+- Tool `fridge_control`, one `fridge_control` action through the trust tiers, starting at
+  Ask first. It covers what the profile marks writable, of:
+  - express freeze, rapid freeze, express fridge, on or off
+    (`{"refrigeration": {"expressMode" | "rapidFreeze" | "expressFridge": bool}}`);
+  - the set temperature of the fridge, freezer or convertible drawer
+    (`{"temperatureInUnits": {"locationName": ..., "targetTemperatureF" | "C": n}}`) in the
+    household's unit, within the profile's range; outside it, refused with the range ("The
+    freezer goes from −8 to 5°F.");
+  - the fresh-air filter mode (`{"refrigeration": {"freshAirFilter": word}}`), one of the
+    profile's words.
+- Door, filter life, eco, power save and sabbath stay read-only (no setter in LG's SDK);
+  if FX1 found any marked writable, add it here and say so in Notes.
+- After a change is sent, the fridge is read again, and the answer says what it reads now.
+Tests: staged, nothing sent before yes; each payload; on and off; a temperature in and out
+of range, in °F and °C; a filter word not in the profile; a control the profile lacks is
+refused in words; the client refuses any other payload. Scenarios: "turn on express freeze,
+we just did a big shop"; "set the fridge to 36".
 Energy: none new. The approval uses the tiers' existing kind.
+
+Notes:
+
+### FX6 · Fridge device: too warm, and not heard from
+Status: [ ]
+Depends on: FX3
+Read first: the plan's "Too warm" and "Fridge offline"; FX1's Notes (is there a current
+temperature?); FX3's Notes.
+- Too warm, only if FX1 found a current temperature: the fridge above 40°F (4°C) or the
+  freezer above 0°F (−18°C) for 30 minutes, one message to each member with fridge alerts
+  on; still above at 2 hours, one stronger message (perishables that long above 40°F should
+  be thrown out, per the USDA and FDA pages the plan cites). Once each per warm spell; one
+  line when it's back under. Without a current temperature, this part is skipped and Notes
+  say so.
+- Not heard from: no report or push from the fridge for 2 hours, one message: "Themi hasn't
+  heard from the fridge for 2 hours. It may have lost power or Wi-Fi." Once per outage, one
+  line when it's back. LG being unreachable for every device (Themi's side, or LG's) isn't
+  the fridge's outage and sends nothing.
+- Both ride the `fridge_door` kind.
+Tests: 29 and 31 minutes warm; the 2-hour message; a spell that cools at 1 hour; once per
+spell; °C reports; skipped without a current temperature; 2 hours of silence; back; LG down
+for every device says nothing.
+Energy: none new. Both ride `fridge_door` (time-critical, at once); nothing about anyone's
+energy, the household's, no switch.
 
 Notes:
