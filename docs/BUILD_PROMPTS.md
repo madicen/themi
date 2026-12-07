@@ -468,7 +468,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F81f | Bug: an errand asked for on the calendar is its own event, not a note on the event it comes before | Feedback | [x] 2026-12-07 |
 | F81g | Bug: a correction moves the event it corrects, and a card is never said as done | Feedback | [x] 2026-12-07 |
 | F81h | Bug: no wall card for a drive that starts at an earlier stop, however the start was said | Feedback | [x] 2026-12-07 |
-| F82a | Bug: in landscape, Themi's note sits in the top bar, not in the Today card | Feedback | [ ] |
+| F82a | Bug: in landscape, Themi's note sits in the top bar, not in the Today card | Feedback | [x] 2026-12-07 |
 | F82b | Bug: a spoken line's exchange opens at its newest line and follows the answers | Feedback | [x] 2026-12-07 |
 | F82c | Bug: a house on a residential street isn't guessed as parking at a far-off lot | Feedback | [x] 2026-12-07 |
 | F82d | Bug: a parking question held overnight says the right day when it goes | Feedback | [x] 2026-12-07 |
@@ -24545,7 +24545,7 @@ Notes:
   title: no heads-up while they're getting there, "leave there", `away = 1`).
 
 ### F82a · Bug (2026-12-06): in landscape, Themi's note sits in the top bar, not in the Today card
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: F80a
 Read first: F80a and its Notes; `wall.css` (the landscape block: `#wall-note`,
 `.wall-top`, the `:has(#wall-note .wall-note)` rules), `wall/_top.html`, `wall/_note.html`,
@@ -24587,6 +24587,22 @@ no timeline, the same. At the tight widths the clock and weather stay whole. Sce
 **Energy:** none: layout only.
 
 Data/Setup: update the Pi. Mark #322, #329 and #330 reviewed once live.
+
+Notes:
+- `wall.css`: in landscape `.wall-top` is `display: contents`, and the screen's grid is
+  `auto auto minmax(0, 1fr) 27rem` with areas `when asks note weather` across the top. The
+  clock, the talk buttons and the weather keep their cells; `#wall-note` takes the third,
+  one line cut short with an ellipsis, so it's the part that gives way. The top bar's
+  element stays (its 30 s htmx refresh still swaps its parts in). F80a's Today-heading rules
+  and the no-timeline note card are gone.
+- `wall-fit.js`: `fitTop` does nothing for a bar that's `display: contents` (it has no box
+  to measure, and the note gives way instead of the buttons).
+- Tests: `test_wall_note_landscape_browser.py` rewritten for the new place (the move is the
+  prompt): the note inside the top row, right of the clock and the talk buttons, left of
+  the weather, outside the Today card; the Today heading the same height with and without a
+  note; the clock the same width; the text cut with an ellipsis. Changed on purpose:
+  `test_wall_landscape_browser.py`'s rail test measured `.wall-top`'s own box, which a
+  `display: contents` bar hasn't got; it now measures the row's parts.
 
 ### F82b · Bug (2026-12-06): a spoken line's exchange opens at its newest line and follows the answers
 Status: [x] 2026-12-07
