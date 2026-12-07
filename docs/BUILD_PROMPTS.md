@@ -35432,7 +35432,9 @@ Read first: the plan's "The Fridge group" and "The Leftovers module"; `themi_hom
 - Places (the plan's "Places"; Michael, 2026-12-07: "we have 3 total fridges"): a household
   setting `places` on `LeftoversSettings`, each with a name, a kind (`fridge`, `freezer`,
   `aging`), its words, and one default. It starts with Kitchen fridge (default), Kitchen
-  freezer, Flex drawer, Garage fridge and Cheese fridge, with the plan's words.
+  freezer, Flex drawer, Garage fridge, Garage freezer and Cheese fridge, with the plan's
+  words ("the garage" alone fits both garage places, so it asks). The Cheese fridge only
+  gets the `aging` kind here; its aging-cheese features come under a later plan.
   `fridge_items.place` is the place's id. "In the fridge" with no place goes to the default;
   the tools take the place by its words and ask "which one?" only on an equal match.
   `show_fridge` lists by place and takes one place. Removing a place moves its items to the
@@ -35440,8 +35442,8 @@ Read first: the plan's "The Fridge group" and "The Leftovers module"; `themi_hom
   drawer and cheese; the settings page flags a place whose words contain none of them.
 Tests: the Modules page lists Fridge with Leftovers in it and Meal ideas as a guest; the
 three sentences make the plan's three rows (scripted model); some used lowers servings, and
-at zero it's eaten; eaten and tossed leave `show_fridge`; the five starting places and
-their words, the default, "what's in the garage fridge?" showing only that place, a new
+at zero it's eaten; eaten and tossed leave `show_fridge`; the six starting places and
+their words, "the garage" asking which one, the default, "what's in the garage fridge?" showing only that place, a new
 place, and removing one; routing evals for the fridge
 examples and for each word for it, and the pantry near-twins sent both ways ("the bread is
 good till Friday" stays pantry). Scenario: "we put a serving of ramen in
