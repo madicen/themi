@@ -161,3 +161,109 @@ class FridgeReading:
 
 def reading(report: Any) -> FridgeReading:
     return FridgeReading.from_fields(fields(report))
+
+
+# ----- FX5: what can be set, and the payloads -------------------------------------------
+
+# The switches a person may set, by field (the rest of MODES are read-only in LG's SDK).
+SWITCHES = ("express_mode", "rapid_freeze", "express_fridge")
+TARGET = {"F": "targetTemperatureF", "C": "targetTemperatureC"}
+
+
+@dataclass(frozen=True)
+class Range:
+    """A writable temperature's range, from the profile: min to max in steps, but not the
+    `except` values (the real convertible drawer skips 31, 32, 34, 35, 36, 38, 39, 40°F)."""
+
+    low: int
+    high: int
+    step: int = 1
+    skipped: tuple[int, ...] = ()
+
+    def allows(self, n: int) -> bool:
+        return (
+            self.low <= n <= self.high
+            and (n - self.low) % max(self.step, 1) == 0
+            and n not in self.skipped
+        )
+
+    def values(self) -> list[int]:
+        return [n for n in range(self.low, self.high + 1) if self.allows(n)]
+
+
+@dataclass(frozen=True)
+class Writable:
+    """FX5: what this fridge's profile marks writable."""
+
+    switches: tuple[str, ...] = ()  # of SWITCHES
+    temperatures: dict[str, dict[str, Range]] = field(default_factory=dict)  # LOC: unit: range
+    fresh_air_words: tuple[str, ...] = ()  # the fresh-air filter's modes, when writable
+
+
+def _writes(prop: Any) -> bool:
+    return isinstance(prop, dict) and "w" in (prop.get("mode") or [])
+
+
+def _range(prop: Any) -> Range | None:
+    w = prop.get("value", {}).get("w") if _writes(prop) else None
+    if not isinstance(w, dict) or "min" not in w or "max" not in w:
+        return None
+    skipped = tuple(int(n) for n in w.get("except") or [])
+    return Range(int(w["min"]), int(w["max"]), int(w.get("step") or 1), skipped)
+
+
+def writable(profile: Any) -> Writable:
+    props = profile.get("property", {}) if isinstance(profile, dict) else {}
+    props = props if isinstance(props, dict) else {}
+    refrigeration = props.get("refrigeration") or {}
+    switches = tuple(name for name in SWITCHES if _writes(refrigeration.get(MODES[name][1])))
+    temperatures: dict[str, dict[str, Range]] = {}
+    for place in _located(props.get("temperatureInUnits")):
+        where = str(place.get("locationName") or "").upper()
+        if where not in LOCATIONS:
+            continue
+        ranges = {u: r for u in UNITS if (r := _range(place.get(TARGET[u]))) is not None}
+        if ranges:
+            temperatures[where] = ranges
+    fresh = refrigeration.get("freshAirFilter")
+    words: tuple[str, ...] = ()
+    if isinstance(fresh, dict) and _writes(fresh):
+        found = fresh.get("value", {}).get("w") or []
+        words = tuple(str(w) for w in found) if isinstance(found, list) else ()
+    return Writable(switches, temperatures, words)
+
+
+def switch_payload(name: str, on: bool) -> dict[str, Any]:
+    return {"refrigeration": {MODES[name][1]: on}}
+
+
+def temperature_payload(location: str, unit: str, degrees: int) -> dict[str, Any]:
+    return {"temperatureInUnits": {"locationName": location, TARGET[unit]: degrees}}
+
+
+def fresh_air_payload(word: str) -> dict[str, Any]:
+    return {"refrigeration": {"freshAirFilter": word}}
+
+
+def allowed_payload(payload: Any) -> bool:
+    """The only payloads Themi sends a fridge (FX5): one switch on or off, one part's set
+    temperature, or the fresh-air filter's mode. Anything else is refused before it leaves."""
+    if not isinstance(payload, dict) or len(payload) != 1:
+        return False
+    ((key, body),) = payload.items()
+    if not isinstance(body, dict):
+        return False
+    if key == "refrigeration" and len(body) == 1:
+        ((name, value),) = body.items()
+        if name in {MODES[s][1] for s in SWITCHES}:
+            return isinstance(value, bool)
+        return name == "freshAirFilter" and isinstance(value, str) and bool(value)
+    if key == "temperatureInUnits" and len(body) == 2:
+        target = [k for k in body if k in TARGET.values()]
+        value = body.get(target[0]) if len(target) == 1 else None
+        return (
+            body.get("locationName") in LOCATIONS
+            and isinstance(value, int)
+            and not isinstance(value, bool)
+        )
+    return False

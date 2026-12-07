@@ -267,16 +267,9 @@ class Appliances:
         return "; ".join(parts) or "it hasn't said anything Themi can read"
 
     def _part_name(self, location: str) -> str:
-        """FX2: the fridge's parts in the family's words: the convertible drawer is the
-        Leftovers place whose words include "flex drawer" (FR1), when there is one."""
-        if location == "CONVERTIBLE":
-            leftovers = self.services.maybe(keys.leftovers)
-            if leftovers is not None:
-                for place in leftovers.places():
-                    if "flex drawer" in place.phrases:
-                        return place.name.lower()
-            return "convertible drawer"
-        return location.lower()
+        from themi_home.fridge_device import part_name
+
+        return part_name(self.services, location)
 
     def _ovens(self) -> list[Oven]:
         watcher = self.services.maybe(keys.smarthq)

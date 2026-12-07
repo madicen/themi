@@ -33,6 +33,7 @@ from themi_home.connectors.thinq.fridge import KIND, FridgeReading, fields, push
 from themi_home.groups import FRIDGE, HOME
 
 if TYPE_CHECKING:
+    from themi_home.fridge_controls import FridgeControls
     from themi_home.fridge_door import FridgeDoor
     from themi_home.fridge_filters import FridgeFilters
 
@@ -75,6 +76,7 @@ class FridgeDevice:
         self.listeners: list[FridgeListener] = []
         self.door: FridgeDoor | None = None  # FX3
         self.filters: FridgeFilters | None = None  # FX4, with maintenance on
+        self.controls: FridgeControls | None = None  # FX5
 
     def install(self) -> None:
         self.services.provide(keys.fridge_device, self)
@@ -186,6 +188,19 @@ class FridgeDevice:
         return change
 
 
+def part_name(services: Services, location: str) -> str:
+    """FX2: the fridge's parts in the family's words: the convertible drawer is the
+    Leftovers place whose words include "flex drawer" (FR1), when there is one."""
+    if location == "CONVERTIBLE":
+        leftovers = services.maybe(keys.leftovers)
+        if leftovers is not None:
+            for place in leftovers.places():
+                if "flex drawer" in place.phrases:
+                    return place.name.lower()
+        return "convertible drawer"
+    return location.lower()
+
+
 class LgFridgeModule(Module):
     """FX1: the LG fridge, read through LG ThinQ."""
 
@@ -212,6 +227,10 @@ class LgFridgeModule(Module):
         fridge.door = FridgeDoor(ctx.services, fridge)  # FX3
         fridge.door.install()
         ctx.periodic("fridge.door", CHECK_EVERY, fridge.door.check)
+        from themi_home.fridge_controls import FridgeControls
+
+        fridge.controls = FridgeControls(ctx.services, fridge)  # FX5
+        fridge.controls.install()
         maintenance = ctx.services.maybe(keys.maintenance)
         if maintenance is not None:  # FX4
             from themi_home.fridge_filters import FridgeFilters

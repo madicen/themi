@@ -158,7 +158,7 @@ DEVICES = ToolGroup(
         "the fridge: running, done, time left, stuck, food left, last fed, sani-solution, "
         "errors, on, preheated, the fridge door, what the fridge and freezer are set to, its "
         "filters; feeding a pet from its feeder now; starting or stopping the litter "
-        "box's clean and its settings"
+        "box's clean and its settings; setting the fridge's temperatures and express freeze"
     ),
     words=(
         "wash(?:er|ing)?\\b|dryer|drying|dishwasher|laundry|cycle|load\\b|appliance|how"
@@ -171,6 +171,9 @@ DEVICES = ToolGroup(
         "|(?:fridge|freezer|refrigerator) door|door (?:is |was |been |left )*(?:open|shut|closed)"
         "|(?:fridge|freezer|refrigerator|drawer)(?:'s| is)? (?:set|temp)|set to\\b"
         "|express freeze|water filter|fresh.?air filter|how cold"
+        # FX5: setting the fridge
+        "|(?:set|turn|put) (?:the )?(?:fridge|freezer|refrigerator|flex drawer|drawer)"
+        "|rapid freeze|express fridge"
     ),
     examples=(
         "How much longer on the wash?",
@@ -178,8 +181,6 @@ DEVICES = ToolGroup(
         "Is the dishwasher still running?",
         "Has the washer finished?",
         "Is anything running right now?",
-        "When will the dryer be done?",
-        "How far along is the dishwasher?",
         "Is the robot vacuum still cleaning?",
         "Where's the vacuum stuck?",
         "Has the cat been fed this morning?",
@@ -193,6 +194,8 @@ DEVICES = ToolGroup(
         "What's the freezer set to?",
         "What's the flex drawer set to?",
         "How much life is left on the fridge water filter?",
+        "Turn on express freeze, we just did a big shop",  # FX5
+        "Set the fridge to 36",
     ),
     tools=(
         "appliance_status",
@@ -200,6 +203,7 @@ DEVICES = ToolGroup(
         "name_litter_code",  # F60b
         "litter_box_clean",
         "litter_box_settings",  # F63b
+        "fridge_control",  # FX5
     ),
     order=100,
 )

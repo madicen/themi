@@ -11,9 +11,12 @@ Its API (thinq.developer.lge.com, and LG's own SDK `thinqconnect`, checked 2026-
   as `{"response": ...}`, errors as `{"error": {"code", "message"}}`.
 - LG publishes no call limit; too many calls answer error 1306 for a while.
 - Pushes (status changes, "washing is complete") come over MQTT: see `push.py`.
+- `POST /devices/{id}/control` sets something (FX5). Themi sends only the fridge's
+  payloads in `fridge.allowed_payload`: express freeze, rapid freeze or express fridge on or
+  off, one part's set temperature, the fresh-air filter's mode. Anything else is refused
+  here, before it leaves Themi; nothing controls the washer or dryer.
 
 `ThinqClient` is only the wire. `ThinqAccount` keeps the family's one token, encrypted.
-Read-only: nothing here can control an appliance.
 """
 
 from __future__ import annotations
@@ -34,6 +37,7 @@ from themi.localtime import to_utc_iso
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, Secret
 from themi.usage import NO_TALLY, Tally
+from themi_home.connectors.thinq.fridge import allowed_payload
 
 log = logging.getLogger(__name__)
 
@@ -154,6 +158,15 @@ class ThinqClient:
         and its push codes (`notification.push`)."""
         return await self._call("GET", f"/devices/{device_id}/profile")
 
+    async def control(self, device_id: str, payload: dict[str, Any]) -> Any:
+        """FX5: set something on the fridge. Only `fridge.allowed_payload`'s shapes go;
+        anything else raises before a call is made."""
+        if not allowed_payload(payload):
+            raise ThinqError("Themi doesn't send that to an appliance")
+        return await self._call(
+            "POST", f"/devices/{device_id}/control", json=payload, conditional=True
+        )
+
     # ----- pushes (push.py) -------------------------------------------------------------
 
     async def route(self) -> str:
@@ -202,9 +215,14 @@ class ThinqClient:
             "x-service-phase": SERVICE_PHASE,
         }
 
-    async def _call(self, method: str, path: str, json: Any = None) -> Any:
+    async def _call(
+        self, method: str, path: str, json: Any = None, *, conditional: bool = False
+    ) -> Any:
+        headers = self._headers()
+        if conditional:  # as LG's SDK sends a control: only if the appliance can take it now
+            headers["x-conditional-control"] = "true"
         try:
-            response = await self._http.request(method, path, headers=self._headers(), json=json)
+            response = await self._http.request(method, path, headers=headers, json=json)
         except httpx.HTTPError as exc:
             raise ThinqError(f"LG ThinQ couldn't be reached ({type(exc).__name__})") from exc
         self.tally(response.status_code)
@@ -295,6 +313,9 @@ class ThinqAccount:
 
     async def profile(self, device_id: str) -> Any:
         return await self._with_client(lambda c: c.profile(device_id))
+
+    async def control(self, device_id: str, payload: dict[str, Any]) -> Any:
+        return await self._with_client(lambda c: c.control(device_id, payload))
 
     def client(self) -> ThinqClient:
         """The client for the stored token (pushes use it directly)."""
