@@ -231,6 +231,12 @@ class LgFridgeModule(Module):
 
         fridge.controls = FridgeControls(ctx.services, fridge)  # FX5
         fridge.controls.install()
+        from themi_home.fridge_offline import CHECK_EVERY as QUIET_CHECK
+        from themi_home.fridge_offline import FridgeOffline
+
+        offline = FridgeOffline(ctx.services, fridge)  # FX6
+        offline.install()
+        ctx.periodic("fridge.offline", QUIET_CHECK, offline.check)
         maintenance = ctx.services.maybe(keys.maintenance)
         if maintenance is not None:  # FX4
             from themi_home.fridge_filters import FridgeFilters

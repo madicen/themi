@@ -72,6 +72,9 @@ class ThinqWatcher:
         self.readers: dict[str, DeviceReader] = {}  # FX1: appliance -> its own reader
         self.kinds: dict[str, str] = {}  # FX1: LG kind -> appliance, for those readers
         self._mapped = False
+        # FX6: when LG last answered a read (a report, or "not connected"): the fridge going
+        # quiet while LG answers is the fridge's outage, not LG's
+        self.reached_at: datetime | None = None
 
     def watch_kind(self, lg_kind: str, appliance: str, reader: DeviceReader) -> None:
         """FX1: LG's `lg_kind` is `appliance`, read by `reader` (a module that's on)."""
@@ -175,6 +178,7 @@ class ThinqWatcher:
             try:
                 report = await self.account.state(lg_id)
             except DeviceOffline:
+                self.reached_at = clock.now()  # LG answered: it's the appliance that's away
                 continue  # says nothing either way
             except RateLimited as exc:
                 log.warning("LG ThinQ asked to wait %s; the laundry read waits", exc.wait)
@@ -185,6 +189,7 @@ class ThinqWatcher:
             except ThinqError as exc:
                 log.warning("Couldn't read an LG appliance: %s", exc)
                 continue
+            self.reached_at = clock.now()
             device = self._device(lg_id)
             reader = self.reader_for(device)
             if reader is not None and device is not None:  # FX1: the fridge's own
