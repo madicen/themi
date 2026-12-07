@@ -737,7 +737,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FD2 | Food deliveries: the food card on the wall, and Not there | Food deliveries | [x] 2026-12-06 |
 | FD3 | Food deliveries: on its way, from the order confirmation | Food deliveries | [x] 2026-12-06 |
 | FD4 | Food deliveries: on the frame | Food deliveries | [ ] |
-| FR1 | Fridge: the group, the Leftovers module and its tools | Fridge | [ ] |
+| FR1 | Fridge: the group, the Leftovers module and its tools | Fridge | [x] 2026-12-07 |
 | FR2 | Fridge: best-by days, ripening and the freezer | Fridge | [ ] |
 | FR3 | Fridge: meal ideas and meal reminders use it | Fridge | [ ] |
 | FR4 | Fridge: the morning line and the wall's note | Fridge | [ ] |
@@ -35404,7 +35404,7 @@ Rules every FR prompt keeps:
 - Messages go through the outbox; the default run makes no network calls.
 
 ### FR1 · Fridge: the group, the Leftovers module and its tools
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: none
 Read first: the plan's "The Fridge group" and "The Leftovers module"; `themi_home/groups.py`;
 `themi/modules/groups.py`; `themi_home/pantry.py` (tools, `PantryModule`);
@@ -35453,6 +35453,33 @@ energy. Whose: the household's, or a member's. No `services.energy` push, no swi
 kinds-table row, no outbox kind.
 
 Notes:
+- `themi_home/leftovers.py`, migration `leftovers_schema/0001_fridge_items.sql` (packaged in
+  pyproject), `keys.leftovers`. The module is after `meals` in `family_modules` and
+  `family.toml`, and has an entry point (a fresh checkout needs `make install` again).
+- Places are a household setting of lines, `Name (kind): words, words` (the Modules page
+  shows a tuple as one per line; there's no form for a list of records). The first is the
+  default; a place's id is its name as a slug, and an item whose place is gone (removed or
+  renamed) counts as the default's, so nothing is lost. "Flags a place Themi may not
+  notice" is a refusal on save, with the reason, since a household setting can't warn.
+- Matching: the longest of a place's words found in what they said wins; none found, a
+  word of a place's name that isn't fridge/freezer/drawer/kitchen ("garage", "cheese");
+  two equally, `ToolAsks` "Which one". `add_to_fridge` works out every item's place before
+  saving any. `show_fridge` with "fridge", "the fridge" or "refrigerator" lists every
+  place but freezers.
+- Days come as their words ("in the next 2 days", "Thursday", "tomorrow", "3 weeks", an ISO
+  date) and are worked out in code from the household day (`day_from`), not by the model.
+- `Module.aliases` (new, core): words the Modules page search also matches. Leftovers has
+  fridge, refrigerator, freezer, deep freeze, chest freezer, icebox, cooler, leftovers.
+- `add_to_fridge` joined the "food and buying" twin set (now five places), so it's sent
+  whenever `update_pantry` is. `update_pantry`'s and `suggest_meals`' descriptions point at
+  it; "The chicken needs using by Wednesday" and "What do we have in the fridge?" moved from
+  `PANTRY`'s examples to `FRIDGE`'s.
+- Tests changed: routing case `pantry-expiry` ("The yogurt goes off Friday") now expects
+  `add_to_fridge` (yogurt is fridge food, Michael's answer) and `pantry-expiry-shelf` ("The
+  bread is good till Friday") keeps `update_pantry`; the live eval `pantry-spinach-expiry`
+  likewise, with `pantry-bread-expiry` new. The routing-case count's bound went from 170 to
+  190 (15 fridge cases) and the key count from 79 to 80. Golden `tools.json` regenerated:
+  three new tools, and new specs for `update_pantry`, `suggest_meals` and `more_tools`.
 
 ### FR2 · Fridge: best-by days, ripening and the freezer
 Status: [ ]
