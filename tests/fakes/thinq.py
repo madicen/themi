@@ -86,6 +86,7 @@ class FakeThinq(Snapshots):
         self.broker_up = True  # new connections come up straight away
         self._offline: set[str] = set()
         self._limited = 0
+        self.down = False  # FX6: LG unreachable for every device
         self.transport = httpx.MockTransport(self._handle)
 
     def config(self, *, pushes: bool = True) -> ThinqConfig:
@@ -247,6 +248,8 @@ class FakeThinq(Snapshots):
             return _error(400, "1216", "Incorrect header")
         if headers.get("x-country") != "US":
             return _error(400, "1307", "Not supported country")
+        if self.down:
+            return _error(503, "", "Service unavailable")
         if self._limited:
             self._limited -= 1
             return _error(429, "1306", "Exceeded API calls")

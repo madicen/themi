@@ -59,7 +59,7 @@ CONNECTOR_MODULES = {
     "cozyla_chores": {"cozyla.chores", "cozyla.routines", "routines.wall"},
     "home_connect": {"devices.dishwasher", "devices.dishwasher_pace"},
     "thinq": {"devices.thinq", "devices.thinq_push", "laundry.fresh"},
-    "lg_fridge": {"fridge.door"},  # FX1: rides thinq's jobs; FX3: the door
+    "lg_fridge": {"fridge.door", "fridge.offline"},  # FX1: rides thinq's jobs; FX3: the door
     "roborock": {"devices.vacuum", "vacuum.wall"},
     "tuya": {"devices.feeders"},
     "catgenie": {"devices.litter_box"},

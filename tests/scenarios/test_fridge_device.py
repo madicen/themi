@@ -695,3 +695,78 @@ async def test_offline_the_action_fails(scenario: Scenario, kitchen: FakeThinq) 
     action = pending(scenario)
     assert action is not None and action["status"] == "failed"
     assert kitchen.controls == []
+
+
+# ----- FX6 ---------------------------------------------------------------------------------
+
+
+async def hours_on(scenario: Scenario, hours: float) -> list[str]:
+    """Five minutes at a time: the ThinQ poll (hourly, with pushes connected) and the quiet
+    check; what was sent."""
+    before = len(scenario.telegram.calls_in_order("sendMessage"))
+    for _ in range(round(hours * 12)):
+        clock.advance(timedelta(minutes=5))
+        await scenario.run_periodic("devices.thinq")
+        await scenario.run_periodic("fridge.offline")
+        await scenario.advance()
+    return [p["text"] for _, p in scenario.telegram.calls_in_order("sendMessage")[before:]]
+
+
+QUIET = "Themi hasn't heard from the fridge for 2 hours. It may have lost power or Wi-Fi."
+BACK = "Themi can hear the fridge again."
+
+
+async def test_heard_from_every_hour_says_nothing(scenario: Scenario, kitchen: FakeThinq) -> None:
+    """And nothing about too warm: the fridge reports no current temperature (FX1)."""
+    assert await hours_on(scenario, 5) == []
+
+
+async def test_two_hours_quiet_then_back(scenario: Scenario, kitchen: FakeThinq) -> None:
+    kitchen.offline(FRIDGE_ID)  # LG answers: "not connected"
+    assert await hours_on(scenario, 1.9) == []
+    sent = await hours_on(scenario, 0.2)
+    assert sent == [QUIET] * 2  # Erin and her husband, fridge alerts on
+    assert await hours_on(scenario, 3) == []  # once per outage
+    kitchen.fridge(FRIDGE_ID)  # it's back
+    assert await hours_on(scenario, 1) == [BACK] * 2
+    assert await hours_on(scenario, 1) == []
+
+
+async def test_a_second_outage_is_told_again(scenario: Scenario, kitchen: FakeThinq) -> None:
+    kitchen.offline(FRIDGE_ID)
+    await hours_on(scenario, 2.1)
+    kitchen.fridge(FRIDGE_ID)
+    await hours_on(scenario, 1)
+    kitchen.offline(FRIDGE_ID)
+    assert await hours_on(scenario, 2.1) == [QUIET] * 2
+
+
+async def test_only_those_with_fridge_alerts_on_and_back_to_those_told(
+    scenario: Scenario, kitchen: FakeThinq
+) -> None:
+    husband = scenario.member("Husband")
+    scenario.app.store.save_preferences(husband, husband.id, FridgePreferences, fridge_alerts=False)
+    kitchen.offline(FRIDGE_ID)
+    assert await hours_on(scenario, 2.1) == [QUIET]
+    scenario.app.store.save_preferences(husband, husband.id, FridgePreferences, fridge_alerts=True)
+    kitchen.fridge(FRIDGE_ID)
+    assert await hours_on(scenario, 1) == [BACK]
+
+
+async def test_lg_down_for_every_device_says_nothing(
+    scenario: Scenario, kitchen: FakeThinq
+) -> None:
+    kitchen.down = True
+    assert await hours_on(scenario, 4) == []
+    kitchen.down = False
+    assert await hours_on(scenario, 1) == []  # heard again: nothing was told, nothing to say
+
+
+async def test_the_quiet_rides_the_door_kind(scenario: Scenario, kitchen: FakeThinq) -> None:
+    kitchen.offline(FRIDGE_ID)
+    await hours_on(scenario, 2.1)
+    kinds = {
+        r["kind"]
+        for r in scenario.app.db.query("SELECT kind FROM outbox WHERE text LIKE 'Themi hasn%'")
+    }
+    assert kinds == {"fridge_door"}
