@@ -665,7 +665,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PT4 | Package tracking: the UPS and USPS lookup | Package tracking | [x] 2026-11-21 |
 | PT5 | Package tracking: asking on a schedule | Package tracking | [x] 2026-11-21 |
 | PT6a | Package tracking: what the family reads (wall, morning line, chat) | Package tracking | [x] 2026-12-06 |
-| PT6b | Package tracking: what Telegram tells them (problems, delivered) | Package tracking | [ ] |
+| PT6b | Package tracking: what Telegram tells them (problems, delivered) | Package tracking | [~] |
 | PT7 | Package tracking: the FedEx lookup | Package tracking | deferred |
 | CF1 | Cooking feedback: step links for ingredient groups and collective words | Cooking feedback | [x] 2026-11-27 |
 | CF2 | Cooking feedback: notes while cooking | Cooking feedback | [x] 2026-11-27 |
@@ -32761,7 +32761,7 @@ Notes:
   group's words now include parcel, package, deliver, shipp, tracking, "my order".
 
 ### PT6b · Package tracking: what Telegram tells them (problems, delivered)
-Status: [ ]
+Status: [~] 2026-12-07 (built and green; waiting for Michael to approve the wording)
 Depends on: PT6a
 Read first: PT6 above; the plan's "A nudge for problems"; `themi/channels/outbox.py`;
 `themi.autonomy.stage`.
@@ -32776,6 +32776,34 @@ Tests: the nudge once per problem, quiet hours, the signature exception, the set
 reminder offer staged; the delivered message on and off.
 Scenario: a UPS lookup's "delivery attempted" sends Michael one nudge and shows on the
 wall, and the next day's "delivered" replaces it.
+**Energy:** no new stream or kind. The messages use the existing outbox kind `parcels`
+(declared by the Parcels module as a receptivity kind in EM2b), so they count as Themi
+reaching out like PD5's; they say nothing about anyone's energy, and add no switch.
+Notes:
+- Built and green (2026-12-07). Waiting for Michael's OK on the wording before it's [x]. The
+  sentences, all in `parcel_words.py` (the problem part is PT6a's approved sentence):
+  - Problem: "UPS couldn't deliver the parcel from Chewy. It's now due tomorrow. Want me to
+    put a reminder in for the morning?" [Remind me]. A held parcel: "The delivery from Etsy
+    has a hitch (Held at Post Office). Want me to ...?"
+  - Remind me (the tap is their yes, so it's done, then told): a task at 9 the next
+    morning, "Look out for the parcel from Chewy" (attempted) or "Check on the parcel from
+    Chewy"; the reply "I'll remind you tomorrow at 9 am about the parcel from Chewy."
+  - Signature today (urgent, at once): "The parcel from Chewy needs someone to sign for it
+    when it comes today, between 2:15 and 4:15 pm." It has no reminder button (decided
+    here: it's for today, so a morning reminder doesn't fit).
+  - Delivered (off by default): "The parcel from Chewy came at 1:40 pm. It was left at the
+    front door." From email alone: "The parcel from Chewy came today. It may be at the
+    door."
+- `parcels.tell` (every minute) in the Parcels module: what's been told is kept in
+  `parcel_told` (migration 0211), one row per parcel per problem kind ("attempted", or the
+  carrier's words), signature day, or delivered. Only news from the last day is told, and
+  news seen while a setting is off is marked told, so turning it on brings nothing old.
+- The settings are `ParcelsPreferences` (`parcel_problems` on, `parcel_delivered` off),
+  on the Parcels module's page and a "My parcels" row on Settings (`settings/parcels.html`):
+  the Settings form saves every module's checkboxes, so the row has to be there.
+- New action category `parcel_problem_remind` (member, can be automatic, like PD5's).
+- The scenario uses Erin (the seed family's linked inbox) for "Michael"; a new fake
+  answer `ups_delivered_next_day.json` is UPS's delivered a day later.
 
 ### PT7 · Package tracking: the FedEx lookup (deferred)
 Status: deferred

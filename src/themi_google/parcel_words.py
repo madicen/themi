@@ -204,6 +204,34 @@ def morning(parcels: list[Parcel], today: date) -> str | None:
     return " ".join(parts) or None
 
 
+# ----- Telegram (PT6b) -----------------------------------------------------------------------
+
+REMIND_OFFER = "Want me to put a reminder in for the morning?"
+
+
+def problem_nudge(p: Parcel, today: date) -> str:
+    """The problem nudge: what happened, as information, with an offer (the plan's "A nudge
+    for problems")."""
+    return f"{problem(p, today)} {REMIND_OFFER}"
+
+
+def signature_nudge(p: Parcel) -> str:
+    """A signature needed today, sent at once."""
+    when = window(p)
+    text = f"The parcel from {p.shop} needs someone to sign for it when it comes today"
+    return text + (f", {when}." if when else ".")
+
+
+def delivered_message(p: Parcel, tz: ZoneInfo) -> str:
+    """ "The parcel from Chewy came at 1:40 pm. It was left at the front door." """
+    if p.source in LOOKED and p.delivered_at is not None:
+        at = p.delivered_at.astimezone(tz)
+        text = f"The parcel from {p.shop} came at {clock(f'{at:%H:%M}')}."
+        where = p.left_at.lower()
+        return text + (f" It was left at the {where}." if where else " It may be at the door.")
+    return f"The parcel from {p.shop} came today. It may be at the door."
+
+
 def food_on_the_way(p: Parcel) -> str:
     """FD3: "Chipotle Mexican Grill is on its way, 6:03 to 6:17." (the minutes always
     shown, as on the food card)."""

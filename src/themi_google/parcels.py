@@ -32,6 +32,8 @@ from themi_google.groups import EMAIL
 from themi_google.parcel_checks import EVERY, ParcelChecks
 from themi_google.parcel_follow_up import EVERY as FOLLOW_EVERY
 from themi_google.parcel_follow_up import ParcelFollowUp
+from themi_google.parcel_nudges import EVERY as TELL_EVERY
+from themi_google.parcel_nudges import ParcelNudges, ParcelsPreferences
 from themi_google.parcel_pages import PageBudget, ParcelPages, Resolver, resolve
 
 NAME = "parcels"
@@ -71,6 +73,7 @@ class ParcelsModule(Module):
     cost = "Free"
     requires = ("email_triage",)
     settings = ParcelsSettings
+    preferences = ParcelsPreferences  # PT6b: what Telegram tells each person
     website = "Sign up for the carriers' alert emails (this page's guide)."
 
     def __init__(
@@ -139,6 +142,10 @@ class ParcelsModule(Module):
         checks = ctx.provide(ParcelChecks(deliveries, carriers, pages, budget))
         if carriers or pages is not None:  # PT5, PD2: on a schedule
             ctx.periodic("parcels.check", EVERY, checks.run)
+        nudges = ctx.provide(ParcelNudges(ctx.services, deliveries))  # PT6b
+        nudges.install()
+        ctx.periodic("parcels.tell", TELL_EVERY, nudges.run)
+        ctx.settings_section("settings/parcels.html", 72)
 
 
 def tavily_from(setup: ModuleSetup) -> TavilySearch | None:
