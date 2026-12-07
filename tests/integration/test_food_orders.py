@@ -179,10 +179,9 @@ async def test_a_second_order_from_the_same_place_is_its_own(
 async def test_the_same_drop_off_read_twice_is_one_order(
     parcels: Deliveries, family: SeededFamily
 ) -> None:
+    drop_off = email("no-reply@doordash.com", DROP_OFF)
     for _ in range(2):
-        await parcels.on_verdict(
-            family.erin, None, email("no-reply@doordash.com", DROP_OFF), verdict()
-        )  # type: ignore[arg-type]
+        await parcels.on_verdict(family.erin, None, drop_off, verdict())  # type: ignore[arg-type]
     assert len(parcels.parcels(kind="food")) == 1
 
 
