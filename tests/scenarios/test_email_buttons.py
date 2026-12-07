@@ -70,12 +70,14 @@ async def test_an_urgent_alert_has_the_four_buttons(scenario: Scenario, inbox: F
     assert "callback_data" not in opened
 
 
-async def test_not_important_quiets_the_sender_and_undo_puts_it_back(
+async def test_quiet_all_quiets_the_sender_and_undo_puts_it_back(
     scenario: Scenario, inbox: FakeGmail
 ) -> None:
+    """F50c's Not important, moved to its own button by F82f (bug #332)."""
     await alert(scenario, inbox, SCHWAB, SCHWAB_SUMMARY)
     await scenario.tap("Erin", "Not important")
-    assert last_edit(scenario).endswith("\n\nMail from Schwab won't alert you again.")
+    await scenario.tap("Erin", "Quiet all from Schwab")
+    assert last_edit(scenario).endswith("\nMail from Schwab won't alert you again.")
     assert labels(scenario) == ["Open in Gmail", "Mark read", "Make it a task", "Undo"]
     audit = scenario.app.services.get(keys.email_audit)
     account = scenario.app.store.linked_account_by_address("gmail", ERIN)
@@ -84,14 +86,79 @@ async def test_not_important_quiets_the_sender_and_undo_puts_it_back(
 
     await scenario.tap("Erin", "Undo")
     assert last_edit(scenario).endswith("Mail from Schwab alerts you as before.")
-    assert labels(scenario) == ["Open in Gmail", "Not important", "Mark read", "Make it a task"]
+    assert labels(scenario) == [
+        "Open in Gmail",
+        "Quiet all from Schwab",
+        "Mark read",
+        "Make it a task",
+    ]
     assert not audit.no_rush(account.id, "donotreply@email.schwab.com")
     assert audit.sender_levels(account.id, "donotreply@email.schwab.com") == (0, 0)
 
-    await scenario.tap("Erin", "Not important")
+    await scenario.tap("Erin", "Quiet all from Schwab")
     before = len(alerts(scenario))
     await alert(scenario, inbox, {**SCHWAB, "subject": "Your December snapshot"}, SCHWAB_SUMMARY)
     assert len(alerts(scenario)) == before  # next month's sends nothing
+
+
+AWS = {
+    "sender": "Amazon Web Services <no-reply@amazonaws.com>",
+    "subject": "AWS account reinstated",
+    "text": "Your AWS account has been reinstated.",
+}
+AWS_SUMMARY = "AWS account has been reinstated"
+
+
+async def test_f82f_not_important_is_this_email_only(scenario: Scenario, inbox: FakeGmail) -> None:
+    """Bug #332: Not important on AWS's "account reinstated" quieted all of AWS's mail."""
+    email_id = await alert(scenario, inbox, AWS, AWS_SUMMARY)
+    await scenario.tap("Erin", "Not important")
+    assert last_edit(scenario).endswith("\n\nGot it: this one wasn't time-sensitive.")
+    assert labels(scenario) == [
+        "Open in Gmail", "Quiet all from Amazon Web Services", "Mark read", "Make it a task",
+        "Undo",
+    ]  # fmt: skip
+    audit = scenario.app.services.get(keys.email_audit)
+    account = scenario.app.store.linked_account_by_address("gmail", ERIN)
+    assert account is not None
+    assert audit.sender_levels(account.id, "no-reply@amazonaws.com") == (0, 0)
+    assert not audit.no_rush(account.id, "no-reply@amazonaws.com")
+    row = scenario.app.db.one("SELECT * FROM triage_corrections")
+    assert (row["email_id"], row["subject"], row["was"]) == (
+        email_id,
+        "AWS account reinstated",
+        "urgent",
+    )
+    category = "SELECT category FROM emails WHERE id = ?"
+    assert scenario.app.db.scalar(category, (email_id,)) == "routine"
+
+    before = len(alerts(scenario))  # a sign-in alert the next day still alerts
+    await alert(scenario, inbox, {**AWS, "subject": "New sign-in to AWS"}, "New AWS sign-in")
+    assert len(alerts(scenario)) == before + 1
+
+
+async def test_f82f_undo_takes_back_this_email_only(scenario: Scenario, inbox: FakeGmail) -> None:
+    email_id = await alert(scenario, inbox, AWS, AWS_SUMMARY)
+    await scenario.tap("Erin", "Not important")
+    await scenario.tap("Erin", "Undo")
+    assert last_edit(scenario).endswith("This one counts as time-sensitive again.")
+    assert "Not important" in labels(scenario)
+    assert scenario.app.db.one("SELECT 1 FROM triage_corrections") is None
+    category = "SELECT category FROM emails WHERE id = ?"
+    assert scenario.app.db.scalar(category, (email_id,)) == "urgent"
+
+
+async def test_f82f_triage_is_told_of_the_emails_said_not_time_sensitive(
+    scenario: Scenario, inbox: FakeGmail
+) -> None:
+    await alert(scenario, inbox, AWS, AWS_SUMMARY)
+    await scenario.tap("Erin", "Not important")
+    await alert(scenario, inbox, {**AWS, "subject": "AWS account restored"}, AWS_SUMMARY)
+    prompt = scenario.primary.requests[-1].prompt
+    assert "said were not time-sensitive" in prompt
+    block = prompt[: prompt.index("email_id:")]
+    assert "Subject: AWS account reinstated" in block
+    assert "Your AWS account has been reinstated." not in block  # never the body
 
 
 async def test_mark_read_is_done_and_asks_first_while_its_paused(

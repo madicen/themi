@@ -466,14 +466,14 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F81d | Bug: every ask that was done is told of, not only the events and tasks | Feedback | [x] 2026-12-05 |
 | F81e | Bug: a drive line never opens with an event title that reads as an order | Feedback | [x] 2026-12-06 |
 | F81f | Bug: an errand asked for on the calendar is its own event, not a note on the event it comes before | Feedback | [x] 2026-12-07 |
-| F81g | Bug: a correction moves the event it corrects, and a card is never said as done | Feedback | [ ] |
-| F81h | Bug: no wall card for a drive that starts at an earlier stop, however the start was said | Feedback | [ ] |
+| F81g | Bug: a correction moves the event it corrects, and a card is never said as done | Feedback | [x] 2026-12-07 |
+| F81h | Bug: no wall card for a drive that starts at an earlier stop, however the start was said | Feedback | [x] 2026-12-07 |
 | F82a | Bug: in landscape, Themi's note sits in the top bar, not in the Today card | Feedback | [ ] |
 | F82b | Bug: a spoken line's exchange opens at its newest line and follows the answers | Feedback | [ ] |
-| F82c | Bug: a house on a residential street isn't guessed as parking at a far-off lot | Feedback | [ ] |
-| F82d | Bug: a parking question held overnight says the right day when it goes | Feedback | [ ] |
-| F82e | Bug: "1 minute" after a parking question is its answer, never a copy of an old bug report | Feedback | [ ] |
-| F82f | Bug: Not important is about this email, not everything from its sender | Feedback | [ ] |
+| F82c | Bug: a house on a residential street isn't guessed as parking at a far-off lot | Feedback | [x] 2026-12-07 |
+| F82d | Bug: a parking question held overnight says the right day when it goes | Feedback | [x] 2026-12-07 |
+| F82e | Bug: "1 minute" after a parking question is its answer, never a copy of an old bug report | Feedback | [x] 2026-12-07 |
+| F82f | Bug: Not important is about this email, not everything from its sender | Feedback | [x] 2026-12-07 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -24395,7 +24395,7 @@ Notes:
   pick up Allie on my calendar: bring snacks" still goes through).
 
 ### F81g · Bug (2026-12-05): a correction moves the event it corrects, and a card is never said as done
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: F81d
 Read first: `themi_google/events.py` (`asked_for`, `INTENT`, where `add_calendar_event`
 stages a card, `delete_calendar_event`), `themi/core/agent.py` (`_converse`, the P2b early
@@ -24453,8 +24453,29 @@ with a card staged for "Pick up ativan" loses that sentence and gains the card's
 
 Data/Setup: update the Pi.
 
+Notes:
+- A correction is the same ask: `events._correcting` (an event with the same title words,
+  both ways, that Themi made for them in the last hour, still there or taken off by a
+  `delete_calendar_event` that went through this turn) makes `add_calendar_event` count as
+  asked.
+- Move, don't re-make: `delete_calendar_event` refuses with the hint when every copy was
+  made by Themi in the last hour (`themi_events.created_at`) and the message changes a time
+  or place (`CORRECTS`: a number, before, after, earlier, later, instead, "not all day",
+  minutes, actually, wrong…) without taking it away (`TAKES_AWAY`: cancel, remove,
+  delete, don't need, no longer, scrap…).
+- A card is never said as done: `agent._cards_not_done` runs after `_honest`. For each card
+  staged this turn (`ctx.staged`), its subject is the summary's title; a sentence that names
+  it and says it's set, added, scheduled, booked, moved or on the calendar goes, and the
+  card's line (`WAITING_TEXT`) is added unless the reply says it's waiting already.
+- The 2025 date: `parse_when` already refuses a date that has gone by ("Tue 20 Oct has
+  already gone by"). Nothing changed there.
+- Not run: the `multi` eval slice (live model).
+- Tests: 4 new in `test_errand_before.py` (`test_f81g_*`: the delete refused and the move
+  made; a re-made event with no calendar words goes on with no card; "Remove pick up
+  ativan" still deletes; the reply check).
+
 ### F81h · Bug (2026-12-05): no wall card for a drive that starts at an earlier stop, however the start was said
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: RS1, F41d
 Read first: `themi_google/travel.py` (`_planned_start`, `_named_origin`, `_event_before`,
 `_before`, `_ready_for`, `_send`'s `away`, `leavings`), RS1 and its Notes,
@@ -24508,6 +24529,20 @@ gives the same as before. A `from: "the office"` (no event) still gets the card.
 **Energy:** none: when the wall shows a card. No new data stream or outbox kind.
 
 Data/Setup: update the Pi.
+
+Notes:
+- `_named_origin`: an address (or named place) that isn't a title match is checked
+  against their events by place (`_event_at`): one at that place (within `SAME_PLACE_KM`,
+  100 m) ending back to back before the drive, the same day, gives that event's `Origin`
+  with its `stop_start`, so the leg takes no getting ready, says "leave there", and the row
+  has `away = 1`.
+- Deviation: the title match (`from: "Pick up ativan"`) now sets `stop_start` too when that
+  event is back to back, the same day. Before, it gave the full getting ready and a wall
+  card, the same bug said another way (the prompt's title: "however the start was said").
+- Not changed: a said place that's no event of theirs still gets a card. Open question 6
+  of the Route Stops Plan stays open for Michael.
+- Tests: 2 new in `test_travel.py` (`test_f81h_*`: `from` the stop's address, and its
+  title: no heads-up while they're getting there, "leave there", `away = 1`).
 
 ### F82a · Bug (2026-12-06): in landscape, Themi's note sits in the top bar, not in the Today card
 Status: [ ]
@@ -24589,7 +24624,7 @@ first assertion fails today with the log at the top. Scenario: none.
 Data/Setup: update the Pi. Mark #326 and #333 reviewed once live.
 
 ### F82c · Bug (2026-12-06): a house on a residential street isn't guessed as parking at a far-off lot
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: PW3
 Read first: the Parking and Walk-in Plan's guess (PW3's part); PW3's Notes;
 `themi/connectors/travel.py` (`walk_guess`, `parking_near`, `PARKING_RADIUS_M`,
@@ -24611,10 +24646,8 @@ residential area with street parking?"):
 
 Build:
 - `walk_guess`: when the nearest lot is more than `STREET_PARK_M` (400 m in a straight
-  line) from the door, the guess is street parking: `STREET_MINUTES` (2: a minute to park, a
-  minute to walk), note "street parking, likely". No lot found at all gives the same, in
-  place of today's "no lot found nearby" with no minutes. Check the plan's PW3 part first:
-  if it says something else about a place with no lot near, the plan wins; say so in Notes.
+  line) from the door, it counts as no lot found: the plan's "no lot found nearby", and the
+  person's default applies (the plan's PW3 part; see Notes).
 - Guesses already kept by the old rule are worked out again once: a migration clears
   `estimated_at` on `source = 'estimate'` rows whose note is a lot more than about 520 m'
   walk away (400 m x `STREET_FACTOR`) or "no lot found nearby", so the next `guess_parking`
@@ -24632,8 +24665,23 @@ Data/Setup: update the Pi. After the update 790 La Para's guess becomes 2 minute
 "1 minute" was lost (F82e), so he can say it again ("parking at the in-laws takes a
 minute") or leave the guess. Mark #331 reviewed once live, with F82d and F82e.
 
+Notes:
+- The plan wins on a place with no lot near: PW3 says "Nothing found within 800 m: use the
+  person's default and mark it 'no lot found nearby'. That usually means street parking."
+  So in place of the prompt's 2-minute street guess, a lot more than `STREET_PARK_M` (400 m
+  in a straight line) from the door counts as no lot found (`walk_guess` returns None), and
+  the person's default applies (Michael 0, Erin 5). The prompt's Build was wrong there.
+- Migration 0208 sets the guesses already kept from a lot more than 520 m' walk away to no
+  lot found (minutes NULL, note "no lot found nearby"), since a place already asked about
+  isn't guessed again. A said row is never touched. On the Pi that's 790 La Para.
+- Tests changed on purpose: `test_parking_guess.py`'s `test_the_nearest_counts_and_its_at_most_20`
+  lost its 1 km lot's "20" (that lot is no lot now); the 20-minute cap stays in the code but
+  can't be reached within 400 m.
+- Tests: 2 new in `test_parking_guess.py` (`test_f82c_*`: the Pi's 590 m lot is no lot, a
+  245 m lot still is; the migration).
+
 ### F82d · Bug (2026-12-06): a parking question held overnight says the right day when it goes
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: PW4, MM2
 Read first: PW4 and its Notes; `themi_google/travel.py` (`_ask_new_places`,
 `_new_place_question`, `PARKING_KIND`); `themi/channels/outbox.py` (`refreshers`,
@@ -24674,8 +24722,22 @@ kinds table row is unchanged.
 
 Data/Setup: update the Pi.
 
+Notes:
+- Migration 0209: `walk_in_asks` keeps the event's `title`, `location`, `starts_at` and
+  `ends_at`. `_parking_as_it_stands` is the `parking_question` refresher.
+- When it goes: someone said the minutes → taken back, and the ask row goes. The event is
+  found again by title and start, else another of theirs at the same address in
+  `ASK_AHEAD`; neither → taken back, ask row gone (asked again for the next one). Still to
+  come → `_new_place_question` as at the time it goes ("Today's", "Tomorrow's", the
+  weekday, the minutes kept now). Over → `"Dentist" on Wednesday was somewhere new to me
+  (Smile Dental). If you know, for next time: about how long from parking to the door?
+  Fine to skip.` (the title quoted, F81e; "today" for an event earlier the same day).
+- A question queued before F82d (no event kept) goes as it was.
+- Tests: 4 new in `test_walk_in.py` (`test_f82d_*`: held overnight, held two hours,
+  answered before it goes, the event deleted then the place asked again).
+
 ### F82e · Bug (2026-12-06): "1 minute" after a parking question is its answer, never a copy of an old bug report
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: PW4, F1
 Read first: PW4's Notes ("The reply reaches set_place_parking through the model");
 `themi_google/travel.py` (`set_place_parking`, `set_parking`); `themi/standard/feedback.py`
@@ -24728,8 +24790,26 @@ stream.
 
 Data/Setup: update the Pi. Mark #330 reviewed (with #329, F82a) and #331 once live.
 
+Notes:
+- `Travel.on_parking_answer`, a text handler (before the agent): `bare_minutes` reads "1
+  minute", "about 10", "10 mins", "5-10 minutes" (10), "none"/"zero" (0); "no idea" or
+  anything more isn't one. Within `ANSWER_WITHIN` (12 h) of their last sent
+  `parking_question`, with no other message from them since, the minutes go on the place as
+  `said` and the reply is "Done: 1 min to park and walk in at Smile Dental. It counts from
+  the next time to leave." Deviation from PW4 (every reply through the model), as the
+  prompt says.
+- `log_feedback` refuses a summary that's word for word (case and spacing aside) one of
+  this person's reports from the last 7 days, unless their message has at least half of its
+  longer words ("same bug again, the alert bar…" is saved).
+- No eval case: the fast path answers "1 minute" before the model, so a routing or agent
+  eval would test a path that no longer runs. The scenario covers it.
+- #330 is the made-up report: review it with #329.
+- Tests: 3 new in `test_walk_in.py` (`test_f82e_*`: the bare answer without a model call;
+  more words go to the agent; 13 hours later goes to the agent), 2 in `test_feedback.py`
+  (the copy refused; the same bug said again saved).
+
 ### F82f · Bug (2026-12-06): Not important is about this email, not everything from its sender
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: F50c, F16c
 Read first: `themi_google/email_buttons.py` (`on_quiet`, `on_undo`, `notice_buttons`,
 `QUIET_TEXT`), `themi_google/email_audit.py` (`set_levels`, `sender_levels`,
@@ -24782,6 +24862,25 @@ anyone's energy. `triage_corrections` isn't an energy input.
 Data/Setup: update the Pi. AWS's urgency level is 0 since 09:26 on 6 Dec; put it back
 (Undo on that notice, if the button's still there, or the email audit's levels for
 no-reply@amazonaws.com) once this is live. Mark #332 reviewed once live.
+
+Notes:
+- Migration 0210: `triage_corrections` (email, account, member, sender, subject, summary,
+  the category it had, when).
+- Not important (`email_quiet`): records the correction, sets the email's category to
+  `routine`, leaves the sender's levels alone, and redraws with "Got it: this one wasn't
+  time-sensitive." Its button is replaced by "Quiet all from {sender}" (`email_quiet_all`,
+  F50c's old Not important). Undo takes back whichever was done last ("This one counts as
+  time-sensitive again.", or "… alerts you as before.").
+- Triage: `email_prompt` opens with a data block per inbox of its latest 10 corrections
+  (sender, subject, summary; never the body), "emails the owner of … said were not
+  time-sensitive" (the data block's source can't hold an apostrophe). `SYSTEM` gains the
+  line about mail like those, and that a notice of something put right is a confirmation.
+- Tests changed on purpose: `test_not_important_quiets_the_sender_and_undo_puts_it_back`
+  became `test_quiet_all_quiets_the_sender_and_undo_puts_it_back` (Not important, then
+  Quiet all from Schwab).
+- Tests: 3 new in `test_email_buttons.py` (`test_f82f_*`: this email only, and a sign-in
+  alert from AWS still alerts; Undo; triage's request carries the correction, no body).
+- Michael: AWS's level is 0 on the Pi since 6 Dec 09:26. Put it back once this is live.
 
 ## Conversation mode
 

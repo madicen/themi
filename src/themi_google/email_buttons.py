@@ -16,10 +16,12 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
+from themi import clock
 from themi.accounts import LinkedAccount
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys
+from themi.localtime import to_utc_iso
 from themi_google.connectors.gmail.parse import web_link
 
 if TYPE_CHECKING:
@@ -35,6 +37,9 @@ NOTICE_KIND = "email"  # the outbox kind of triage's alerts
 NOTICE_KEY = "email-urgent:"  # their dedupe key, before the email's id
 
 QUIET_TEXT = "Mail from {label} won't alert you again."
+QUIET_ALL_LABEL = "Quiet all from {label}"  # F82f: what Not important did before
+NOT_THIS_TEXT = "Got it: this one wasn't time-sensitive."  # F82f
+NOT_THIS_UNDONE_TEXT = "This one counts as time-sensitive again."
 QUIET_UNDONE_TEXT = "Mail from {label} alerts you as before."
 READ_TEXT = "Marked read."
 TASK_TEXT = "Task added: {title}."
@@ -71,6 +76,11 @@ def open_link(services: Services, row: dict[str, Any], account: LinkedAccount) -
     return f"{base}{OPEN_PATH}{row['id']}?s={signature}"
 
 
+def _sender_words(row: dict[str, Any]) -> str:
+    name, address = row.get("from_name") or "", row.get("from_address") or ""
+    return f"{name} <{address}>" if name else address
+
+
 def notice_buttons(
     services: Services,
     row: dict[str, Any],
@@ -91,8 +101,11 @@ def notice_buttons(
     }
     used = set(state["used"])
     out = [Button(OPEN_LABEL, "email_open", url=open_link(services, row, account))]
-    if "quiet" not in used and services.maybe(keys.email_audit) is not None:
+    if "quiet" not in used:  # F82f: this email only
         out.append(Button(QUIET_LABEL, "email_quiet", state))
+    elif "quiet_all" not in used and services.maybe(keys.email_audit) is not None:
+        label = row["from_name"] or row["from_address"]
+        out.append(Button(QUIET_ALL_LABEL.format(label=label)[:60], "email_quiet_all", state))
     if "read" not in used:
         out.append(Button(READ_LABEL, "email_read", state))
     if "task" not in used and services.maybe(keys.taskboard) is not None:
@@ -119,6 +132,7 @@ class EmailNoticeButtons:
     def install(self) -> None:
         handlers = self.services.button_handlers
         handlers["email_quiet"] = self.on_quiet
+        handlers["email_quiet_all"] = self.on_quiet_all  # F82f
         handlers["email_read"] = self.on_read
         handlers["email_task"] = self.on_task
         handlers["email_undo"] = self.on_undo
@@ -143,6 +157,28 @@ class EmailNoticeButtons:
     # ----- the taps ------------------------------------------------------------------
 
     async def on_quiet(self, event: InboundEvent) -> None:
+        """F82f (bug #332): Not important is about this email: it's taken as not
+        time-sensitive and kept as an example for triage. The sender alerts as before;
+        "Quiet all from …" takes its place, for when that's what they mean."""
+        found = await self._open(event)
+        if found is None:
+            return
+        state, row, account = found
+        correction = self.db.execute(
+            "INSERT INTO triage_corrections (email_id, account_id, member_id, sender, subject, "
+            "summary, was, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (row["id"], account.id, event.member.id, _sender_words(row),
+             str(row["subject"] or "")[:200], str(row["summary"] or "")[:300],
+             str(row["category"] or ""), to_utc_iso(clock.now())),
+        )  # fmt: skip
+        self.db.execute("UPDATE emails SET category = 'routine' WHERE id = ?", (row["id"],))
+        await self._redraw(
+            event, row, state, NOT_THIS_TEXT, use="quiet",
+            undo={"what": "one", "correction": correction, "was": row["category"]},
+        )  # fmt: skip
+
+    async def on_quiet_all(self, event: InboundEvent) -> None:
+        """F50c's Not important, now its own button: mail from this sender never alerts."""
         found = await self._open(event)
         audit = self.services.maybe(keys.email_audit)
         if found is None or audit is None:
@@ -153,7 +189,7 @@ class EmailNoticeButtons:
         _, importance = audit.sender_levels(account.id, row["from_address"])
         await audit.set_levels(account, row["from_address"], label, 0, importance)
         await self._redraw(
-            event, row, state, QUIET_TEXT.format(label=label), use="quiet",
+            event, row, state, QUIET_TEXT.format(label=label), use="quiet_all",
             undo={"what": "quiet", "snapshot": snapshot},
         )  # fmt: skip
 
@@ -205,7 +241,15 @@ class EmailNoticeButtons:
             if audit is not None:
                 await audit.restore_levels(account, row["from_address"], undo["snapshot"])
             label = row["from_name"] or row["from_address"]
-            line, gives_back = QUIET_UNDONE_TEXT.format(label=label), "quiet"
+            line, gives_back = QUIET_UNDONE_TEXT.format(label=label), "quiet_all"
+        elif undo.get("what") == "one":  # F82f
+            self.db.execute(
+                "DELETE FROM triage_corrections WHERE id = ?", (int(undo["correction"]),)
+            )
+            self.db.execute(
+                "UPDATE emails SET category = ? WHERE id = ?", (undo.get("was"), row["id"])
+            )
+            line, gives_back = NOT_THIS_UNDONE_TEXT, "quiet"
         elif undo.get("what") == "task":
             board = self.services.maybe(keys.taskboard)
             if board is not None:

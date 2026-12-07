@@ -107,12 +107,17 @@ one category:
   inspections, insurance), family (school, health, relatives), security (sign-in
   alerts, new access to an account, a password reset nobody asked for; these are not
   money unless money moved).
+  A notice that something is already put right (an account reinstated or restored, a
+  hold lifted, a password change they made) is a confirmation, not urgent.
 - confirmation: confirms something already done (a booking, a payment made,
   a password change the person asked for).
 - receipt: a purchase receipt or order total (groceries, takeout, deliveries).
 - needs_reply: a real person is waiting on an answer from the family.
 - routine: worth keeping, nothing to do.
 - noise: newsletters, promotions, notifications nobody reads.
+
+Mail like the emails this person said weren't time-sensitive (when listed) is
+routine for them too, unless the new one says something is going wrong now.
 
 Urgent is about this family's own affairs. "Tenant" means a tenant of theirs, about a
 property they own or rent out. A post, digest or alert from a community site (Nextdoor,
@@ -307,8 +312,42 @@ def _numbers(row: dict[str, Any]) -> set[str]:
     return {f.number for f in tracking_from_json(row.get("tracking"))}
 
 
-def email_prompt(rows: list[dict[str, Any]], accounts: dict[int, LinkedAccount]) -> str:
+CORRECTIONS_SHOWN = 10  # F82f: the latest examples per inbox
+
+
+def corrections(db: Any, account_ids: set[int]) -> list[dict[str, Any]]:
+    """F82f (bug #332): the latest emails each inbox's owner said weren't time-sensitive
+    (Not important on a notice): sender, subject and summary only, never the body."""
+    found: list[dict[str, Any]] = []
+    for account_id in sorted(account_ids):
+        found += db.query(
+            "SELECT account_id, sender, subject, summary FROM triage_corrections "
+            "WHERE account_id = ? ORDER BY id DESC LIMIT ?",
+            (account_id, CORRECTIONS_SHOWN),
+        )
+    return found
+
+
+def email_prompt(
+    rows: list[dict[str, Any]],
+    accounts: dict[int, LinkedAccount],
+    said: list[dict[str, Any]] | None = None,
+) -> str:
     parts = []
+    for account_id in sorted({c["account_id"] for c in said or []}):  # F82f
+        lines = [
+            f"From: {c['sender']}\nSubject: {c['subject']}\nSummary: {c['summary']}"
+            for c in said or []
+            if c["account_id"] == account_id and account_id in accounts
+        ]
+        if lines:
+            parts.append(
+                as_data(
+                    f"emails the owner of {accounts[account_id].address} said were not "
+                    "time-sensitive",
+                    "\n\n".join(lines),
+                )
+            )
     for row in rows:
         account = accounts[row["account_id"]]
         attachments = ", ".join(a["filename"] for a in json.loads(row["attachments"]))
@@ -493,9 +532,10 @@ class EmailTriage:
         self, member: Member, rows: list[dict[str, Any]], accounts: dict[int, LinkedAccount]
     ) -> int:
         batch_accounts = {r["account_id"]: accounts[r["account_id"]] for r in rows}
+        said = corrections(self.db, set(batch_accounts))  # F82f
         response = await self.services.router.client_for(member.id, AITask.EMAIL_TRIAGE).structured(
             SYSTEM,
-            email_prompt(rows, batch_accounts),
+            email_prompt(rows, batch_accounts, said),
             SCHEMA,
             max_tokens=4000,
             kind=CallKind.BACKGROUND,
