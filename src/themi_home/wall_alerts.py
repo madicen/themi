@@ -16,6 +16,9 @@ sound a state names.
   of the front door with the box, when a parcel reads as delivered, with Got it and Not
   there. One card for every parcel at the door; it chirps again only for a new one. Not
   there shows "I'll look into it" for 20 seconds, with Found it after all.
+- The fridge door left open (FX3, the Fridge Device Plan): from 3 minutes open, counting up
+  from when Themi first saw it open ("at least" when a poll saw it), one chirp, Got it. It
+  shows whether the wall is awake or asleep, above everything else.
 - Food at the door (FD2, the Food deliveries prompts): a DoorDash order (and the like)
   dropped off, on its own card ("Dinner's here!"), for up to two hours. Not there says
   where the Dasher can be reached, for 20 seconds.
@@ -62,9 +65,10 @@ FOOD = "food"  # FD2: the food card's key, apart from the parcels'
 DASHER = timedelta(minutes=30)  # FD2: DoorDash's Dasher can be messaged this long after
 # The cards' order (`rank`, then `ends_at`): FD2 put food above a running timer.
 RANK_UP, RANK_LEAVE, RANK_FOOD, RANK_RUNNING, RANK_PARCEL = 0, 1, 2, 3, 4
+RANK_FRIDGE = 0  # FX3: the door left open, with a timer that's up
 LOOKING = timedelta(seconds=20)  # PD4: "I'll look into it" stays this long after Not there
 
-Kind = Literal["leave", "kitchen", "parcel"]
+Kind = Literal["leave", "kitchen", "parcel", "fridge"]
 
 
 @dataclass(frozen=True)
@@ -565,6 +569,28 @@ async def answer_parcel(services: Services, key: str, answer: str, alert: WallAl
                     log.exception("A Not there listener failed for parcel %s", parcel_id)
 
 
+def fridge_alert(opening: Any, now: datetime, tz: ZoneInfo) -> WallAlert:
+    """FX3: the fridge door left open, counting up from when Themi first saw it open."""
+    since = short_time(opening.opened_at.astimezone(tz))
+    return WallAlert(
+        key=opening.key,
+        kind="fridge",
+        state="open",
+        label="The fridge door is open",
+        title="",
+        numerals=countdown((now - opening.opened_at).total_seconds()),
+        counts="up",
+        sub=f"Open since {'at least ' if opening.at_least else ''}{since}",
+        detail="",
+        ends_at=opening.opened_at,
+        rank=RANK_FRIDGE,
+        sound="got-it",  # one chirp
+        sound_key=opening.key,
+        icon="fridge",
+        buttons=(Button("got_it", "Got it", main=True),),
+    )
+
+
 def heard(alert: WallAlert, sounds: str) -> WallAlert:
     """WA4: the alert with no sound when the wall's setting (On, Kitchen only, Off) or its
     Quiet says so. Only a kitchen timer that's up plays a second time."""
@@ -616,6 +642,10 @@ def answer_alert(services: Services, key: str, answer: str) -> None:
     """A tap on a card, kept so every frame agrees (WA2). Got it on a timer clears it as a
     tap on the cook screen does (WA3), so the two agree."""
     AlertAnswers(services.store.db).answer(key, answer)
+    if answer == "got_it" and key.startswith("fridge-door-"):  # FX3: the message waits
+        fridge = services.maybe(keys.fridge_device)
+        if fridge is not None and fridge.door is not None:
+            fridge.door.got_it(int(key.removeprefix("fridge-door-")))
     if answer == "got_it" and key.startswith("timer:"):
         cooking = services.maybe(keys.cooking)
         timer_id = int(key.removeprefix("timer:"))

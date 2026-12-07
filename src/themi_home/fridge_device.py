@@ -17,10 +17,13 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, ClassVar
+
+from pydantic import Field
 
 from themi import clock
 from themi.accounts import Device
+from themi.accounts.preferences import Preferences
 from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
@@ -29,9 +32,23 @@ from themi_home.connectors.thinq import ThinqError, ThinqWatcher
 from themi_home.connectors.thinq.fridge import KIND, FridgeReading, fields, push_fields
 from themi_home.groups import FRIDGE, HOME
 
+if TYPE_CHECKING:
+    from themi_home.fridge_door import FridgeDoor
+
 log = logging.getLogger(__name__)
 
 APPLIANCE = "fridge"
+
+
+class FridgePreferences(Preferences):
+    """FX3: each person's say in the fridge's messages (on for everyone)."""
+
+    module: ClassVar[str] = "lg_fridge"
+    fridge_alerts: bool = Field(
+        default=True,
+        title="Fridge alerts",
+        description="A message when the fridge door is left open, or the fridge goes quiet.",
+    )
 
 
 @dataclass(frozen=True)
@@ -55,6 +72,7 @@ class FridgeDevice:
         self.db = services.store.db
         self.watcher = watcher
         self.listeners: list[FridgeListener] = []
+        self.door: FridgeDoor | None = None  # FX3
 
     def install(self) -> None:
         self.services.provide(keys.fridge_device, self)
@@ -179,7 +197,15 @@ class LgFridgeModule(Module):
     website = "Uses the LG ThinQ token added for the washer and dryer (/accounts)."
     requires = ("thinq",)
     migrations = Path(__file__).parent / "fridge_device_schema"
+    # FX3: the door left open; nothing about anyone's energy, sent at once (urgent)
+    energy_kinds = (("fridge_door", "neither"),)
+    preferences = FridgePreferences
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi_home.fridge_door import CHECK_EVERY, FridgeDoor
+
         fridge = ctx.provide(FridgeDevice(ctx.services, ctx.services.get(keys.thinq)))
         fridge.install()
+        fridge.door = FridgeDoor(ctx.services, fridge)  # FX3
+        fridge.door.install()
+        ctx.periodic("fridge.door", CHECK_EVERY, fridge.door.check)

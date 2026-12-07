@@ -46,6 +46,7 @@ from themi_home.wall_alerts import (
     AlertAnswers,
     WallAlert,
     food_alerts,
+    fridge_alert,
     heard,
     kitchen_alerts,
     leave_alert,
@@ -598,6 +599,10 @@ class WallView:
         if settings.kitchen_alerts:
             found += self.kitchen(now, tz)
         found += self.parcel_alerts(now, tz, settings)
+        fridge = self.services.maybe(keys.fridge_device)  # FX3: awake or asleep
+        opening = fridge.door.card(now) if fridge is not None and fridge.door else None
+        if opening is not None:
+            found.append(fridge_alert(opening, now, tz))
         kept = AlertAnswers(self.services.store.db).apply(found)
         return tuple(heard(a, settings.alert_sounds) for a in ranked(kept))
 
