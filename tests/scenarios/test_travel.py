@@ -762,3 +762,39 @@ async def test_f81e_an_added_event_title_starts_with_a_capital(
     from tests.scenarios.test_calendar_events import tool_result as told
 
     assert "Pick up ativan from pharmacy" in on_primary(ready), told(scenario)
+
+
+async def f81h_from(scenario: Scenario, in_laws: FakeGcal, said: str) -> None:
+    erin = scenario.member("Erin")
+    scenario.app.store.save_preferences(erin, erin.id, TravelPreferences, getting_ready_minutes=30)
+    in_laws.add_event(ERIN, local(12, 36), local(12, 51), summary="Drop off kid at in-laws",
+                      location=IN_LAWS)  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    scenario.primary.queue_tool_call(
+        "drive_time", {"event": "ND psych", "address": "", "from": said}
+    )
+    scenario.primary.queue_text("Then.")
+    await scenario.say("Erin", f"We'll go to ND psych from {said}")
+
+
+async def test_f81h_a_start_said_as_the_stops_address_is_that_stop(
+    scenario: Scenario, in_laws: FakeGcal
+) -> None:
+    """Michael's 5 Dec: `from: "555 Showers Dr"`, the pharmacy event's address, gave his
+    heads-up the full getting ready and a wall card while they were out."""
+    await f81h_from(scenario, in_laws, "790 La Para Ave")
+    assert len(await at(scenario, 12, 25)) == 1  # not while they're getting there
+    assert (await at(scenario, 12, 31))[-1] == (
+        '"ND psych in person" at 1 pm, about 9 min from Drop off kid at in-laws (790 La Para '
+        "Ave) with traffic: leave there around 12:51 pm."
+    )
+    row = scenario.app.db.one("SELECT away FROM travel_headsups WHERE title = 'ND psych in person'")
+    assert row["away"] == 1
+
+
+async def test_f81h_a_start_said_as_the_stops_title_is_as_before(
+    scenario: Scenario, in_laws: FakeGcal
+) -> None:
+    await f81h_from(scenario, in_laws, "Drop off kid")
+    assert len(await at(scenario, 12, 25)) == 1
+    assert "leave there around 12:51 pm" in (await at(scenario, 12, 31))[-1]

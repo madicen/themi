@@ -88,6 +88,10 @@ MAX_POINTS = 400  # RS2: route points sent to the search; TomTom states no cap, 
 # checks these ids against TomTom's poiCategories.
 PARKING_CATEGORIES = {"7313": "PARKING_GARAGE", "7369": "OPEN_PARKING_AREA"}
 PARKING_RADIUS_M = 800
+# F82c (bug #331): a lot further than this from the door, in a straight line, isn't where
+# anyone parks for it (a house on a residential street, a lot 590 m away): it counts as no
+# lot found, and the person's default applies, as the plan says for nothing found.
+STREET_PARK_M = 400
 WALK_M_PER_MIN = 75.0  # an easy walking pace
 STREET_FACTOR = 1.3  # the walk follows streets, not a straight line
 PARK_LOT_MINUTES, PARK_GARAGE_MINUTES = 2, 4  # finding a space; ramps, levels and the lift
@@ -105,11 +109,14 @@ class Lot:
 
 def walk_guess(door: Place, lots: list[Lot]) -> tuple[int, str] | None:
     """PW3: minutes from parking at the nearest lot to the door, and a few words on where;
-    None with no lot. The walk is the straight line times `STREET_FACTOR`, at an easy pace,
-    plus the minutes to park; rounded up, at most `MOST_WALK_IN`."""
+    None with no lot, or none within `STREET_PARK_M` (F82c). The walk is the straight line
+    times `STREET_FACTOR`, at an easy pace, plus the minutes to park; rounded up, at most
+    `MOST_WALK_IN`."""
     if not lots:
         return None
     lot = min(lots, key=lambda each: distance_km(door, each.place))
+    if distance_km(door, lot.place) * 1000 > STREET_PARK_M:  # F82c
+        return None
     metres = distance_km(door, lot.place) * 1000 * STREET_FACTOR
     park = PARK_GARAGE_MINUTES if lot.garage else PARK_LOT_MINUTES
     minutes = min(math.ceil(metres / WALK_M_PER_MIN) + park, MOST_WALK_IN)

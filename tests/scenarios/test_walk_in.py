@@ -542,3 +542,138 @@ async def test_quiet_hours_hold_the_question(scenario: Scenario, ready: FakeGcal
     clock.advance(datetime(2026, 10, 21, 12, 30, tzinfo=PACIFIC) - clock.now())
     await scenario.app.outbox.flush()
     assert asked in scenario.inbox("Erin")
+
+
+def f82d_quiet(scenario: Scenario, start: str, end: str) -> None:
+    erin = scenario.member("Erin")
+    scenario.app.db.execute(
+        "UPDATE members SET quiet_start = ?, quiet_end = ? WHERE id = ?", (start, end, erin.id)
+    )
+
+
+async def f82d_flush(scenario: Scenario, hour: int, minute: int = 0, day: int = 21) -> None:
+    clock.advance(datetime(2026, 10, day, hour, minute, tzinfo=PACIFIC) - clock.now())
+    await scenario.run_periodic("calendar.busy")
+    await scenario.app.outbox.flush()
+
+
+def f82d_sent(scenario: Scenario) -> list[str]:
+    return [t for t in scenario.inbox("Erin") if "somewhere new to me" in t]
+
+
+async def test_f82d_a_question_held_overnight_is_for_next_time(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    """The Pi's 5 Dec: asked at 10:16 for that afternoon, sent the next morning saying
+    "Today's Pick up Allie" and "For now I'm allowing about 13 minutes"."""
+    fake_travel.lot("Oak St Garage", 37.7809, -122.420, garage=True)
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    await scenario.run_periodic("calendar.busy")
+    f82d_quiet(scenario, "10:30", "09:00")
+    await ask_at(scenario, 11)
+    assert f82d_sent(scenario) == []
+    await f82d_flush(scenario, 9, 30, day=22)
+    assert f82d_sent(scenario) == [
+        '"Dentist" on Wednesday was somewhere new to me (Smile Dental). If you know, for next '
+        "time: about how long from parking to the door? Fine to skip."
+    ]
+
+
+async def test_f82d_held_a_few_hours_the_same_day_is_still_today(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.lot("Oak St Garage", 37.7809, -122.420, garage=True)
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    await scenario.run_periodic("calendar.busy")
+    f82d_quiet(scenario, "10:30", "13:00")
+    await ask_at(scenario, 11)
+    await f82d_flush(scenario, 13, 30)
+    (said,) = f82d_sent(scenario)
+    assert said.startswith("Today's Dentist is somewhere new to me (Smile Dental).")
+    assert "For now I'm allowing about 6 minutes" in said
+
+
+async def test_f82d_said_before_it_goes_is_never_sent(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    ready.add_event(ERIN, local(15, day=22), local(16, day=22), summary="Dentist",
+                    location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    f82d_quiet(scenario, "10:30", "13:00")
+    await ask_at(scenario, 11)
+    await parking(scenario, "Erin", "Parking at Smile Dental takes 4 minutes",
+                  place="Smile Dental", minutes=4)  # fmt: skip
+    await f82d_flush(scenario, 13, 30)
+    assert f82d_sent(scenario) == []
+    assert scenario.app.db.one("SELECT 1 FROM outbox WHERE kind = 'parking_question'") is None
+
+
+async def test_f82d_a_deleted_events_question_goes_and_the_place_is_asked_again(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    first = ready.add_event(ERIN, local(15, day=22), local(16, day=22), summary="Dentist",
+                            location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    f82d_quiet(scenario, "10:30", "13:00")
+    await ask_at(scenario, 11)
+    ready.delete_event(ERIN, first)
+    await f82d_flush(scenario, 13, 30)
+    assert f82d_sent(scenario) == []
+    assert scenario.app.db.one("SELECT 1 FROM walk_in_asks WHERE kind = 'new'") is None
+    ready.add_event(ERIN, local(15, day=24), local(16, day=24), summary="Cleaning",
+                    location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    f82d_quiet(scenario, "22:00", "07:00")
+    await ask_at(scenario, 10, day=22)
+    assert any(t.startswith("Saturday's Cleaning is somewhere new") for t in f82d_sent(scenario))
+
+
+def chats(scenario: Scenario) -> int:
+    return len([r for r in scenario.primary.requests if r.op == "chat"])
+
+
+async def f82e_asked(scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel) -> None:
+    fake_travel.lot("Oak St Garage", 37.7809, -122.420, garage=True)
+    ready.add_event(ERIN, local(15, day=22), local(16, day=22), summary="Dentist",
+                    location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    await ask_at(scenario, 10)
+    assert questions(scenario) == [("Erin", NEW_DENTIST)]
+
+
+async def test_f82e_one_minute_after_the_question_is_its_answer(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    """Michael's "1 minute" (6 Dec 09:25) went to log_feedback with bug #329's text."""
+    await f82e_asked(scenario, ready, fake_travel)
+    before = chats(scenario)
+    replies = await scenario.say("Erin", "1 minute")
+    assert replies == [
+        "Done: 1 min to park and walk in at Smile Dental. It counts from the next time to leave."
+    ]
+    assert chats(scenario) == before  # no model call
+    row = scenario.app.db.one("SELECT minutes, source FROM place_walkins")
+    assert (row["minutes"], row["source"]) == (1, "said")
+
+
+async def test_f82e_more_than_a_number_goes_to_the_agent(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    await f82e_asked(scenario, ready, fake_travel)
+    before = chats(scenario)
+    await parking(scenario, "Erin", "about 10, the garage", place="Smile Dental", minutes=10,
+                  note="the garage")  # fmt: skip
+    assert chats(scenario) > before
+
+
+async def test_f82e_a_number_long_after_the_question_goes_to_the_agent(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    await f82e_asked(scenario, ready, fake_travel)
+    clock.advance(timedelta(hours=13))
+    before = chats(scenario)
+    scenario.primary.queue_text("Sorry, a minute for what?")
+    await scenario.say("Erin", "1 minute")
+    assert chats(scenario) > before
+    row = scenario.app.db.one("SELECT source FROM place_walkins")
+    assert row is None or row["source"] != "said"
