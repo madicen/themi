@@ -744,7 +744,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FR5 | Fridge: one check after the best-by day | Fridge | [x] 2026-12-07 |
 | FR6 | Fridge: leftovers from cooking and takeout | Fridge | [x] 2026-12-07 |
 | FX1 | Fridge device: the real profile, the module, and reading the fridge | Fridge device | [x] 2026-12-07 |
-| FX2 | Fridge device: asking about the fridge | Fridge device | [ ] |
+| FX2 | Fridge device: asking about the fridge | Fridge device | [x] 2026-12-07 |
 | FX3 | Fridge device: the door left open | Fridge device | [ ] |
 | FX4 | Fridge device: filters into Maintenance | Fridge device | [ ] |
 | FX5 | Fridge device: controlling the fridge, staged | Fridge device | [ ] |
@@ -35739,7 +35739,7 @@ Notes:
   (no jobs, needs thinq).
 
 ### FX2 · Fridge device: asking about the fridge
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: FX1
 Read first: the plan's "Asking, and express freeze"; `themi_home/appliances.py`;
 `home_groups.DEVICES`; FR1's `fridge` tool group.
@@ -35755,6 +35755,28 @@ Leftovers near-twins.
 Energy: none new (as FX1).
 
 Notes:
+- `appliance_status` takes `fridge`, through `FridgeDevice.read_now` (kept as a poll would).
+  For example: "Refrigerator (fridge), read just now: the door is shut (since 9:05 am today);
+  set to: the fridge 37°F, the freezer -2°F, the flex drawer 37°F (what each part is set to;
+  the fridge doesn't report its actual temperature, so never say it is that cold); the water
+  filter has about 31% left; the fresh-air filter has about 0% left". The fridge has no
+  current temperature (FX1), so it's always "set to".
+- The units are the fridge's own (it shows °F). A part reported only in the other unit is
+  said in that one.
+- A filter-change push code adds "(the fridge says it's time to change it)". Express freeze
+  is said when it's on.
+- As last seen: "couldn't be read just now. As of 9 am today: …", using `fridge_heard`'s time.
+  Never seen: "…and Themi hasn't seen it yet."
+- CONVERTIBLE is named for the Leftovers place whose words include "flex drawer" ("the flex
+  drawer"), else "the convertible drawer".
+- `DEVICES` gained fridge-door, set-to, express-freeze, filter and "how cold" words, and four
+  fridge examples. The group allows 20, so four near-duplicate laundry examples went ("How
+  long is left on the laundry?", "Is the dishwasher finished?", "What's the dryer at?", "Is
+  the load of towels still going?"). Routing cases `fridge-device-*` cover four appliance
+  questions and one food one ("anything in the freezer we should use?" goes to
+  `show_fridge`).
+- Golden: `appliance_status`' spec, `more_tools` (the devices description), and the
+  system prompt's appliance rule.
 
 ### FX3 · Fridge device: the door left open
 Status: [ ]
