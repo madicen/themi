@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+import re
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from tests.fixtures.web import sign_in, web_client
-from tests.scenarios.test_meals_calls import MEALS
+from tests.integration.test_wall_screen import frame, task, wall  # noqa: F401
 from tests.scenarios.harness import Scenario
+from tests.scenarios.test_meals_calls import MEALS
 from themi import clock
 from themi.core import keys
-from themi_home.leftovers import DEFAULT_PLACES, Item, Leftovers, LeftoversSettings
+from themi.standard.day_summary import DaySummaryPreferences
+from themi_home.leftovers import (
+    DEFAULT_PLACES,
+    Item,
+    Leftovers,
+    LeftoversPreferences,
+    LeftoversSettings,
+)
+from themi_home.wall_view import WallView
 
 
 def leftovers(scenario: Scenario) -> Leftovers:
@@ -114,7 +124,9 @@ async def test_some_eaten_then_the_rest_and_tossed_leave_the_list(scenario: Scen
     assert "all eaten" in await updated(
         scenario, "Finished the stew", item="the stew", action="some_eaten", servings_eaten=1
     )
-    assert "salsa: tossed" in await updated(scenario, "Tossed the salsa", item="salsa", action="tossed")
+    assert "salsa: tossed" in await updated(
+        scenario, "Tossed the salsa", item="salsa", action="tossed"
+    )
     assert leftovers(scenario).items() == []
     assert "Nothing noted" in await shown(scenario, "What's in the fridge?", "fridge")
 
@@ -187,13 +199,13 @@ LA = ZoneInfo("America/Los_Angeles")
 async def test_next_two_days_late_on_a_monday_is_wednesday(scenario: Scenario) -> None:
     clock.freeze(datetime(2026, 10, 26, 23, 30, tzinfo=LA))  # Monday, 11:30 pm
     await noted(scenario, "Ramen, eat in the next 2 days", entry("ramen", best_by="next 2 days"))
-    assert only(scenario, "ramen").best_by == datetime(2026, 10, 28).date()  # Wednesday
+    assert only(scenario, "ramen").best_by == date(2026, 10, 28)  # Wednesday
 
 
 async def test_next_two_days_across_the_clocks_going_back(scenario: Scenario) -> None:
     clock.freeze(datetime(2026, 10, 31, 23, 30, tzinfo=LA))  # Saturday; Sunday is 25 hours
     await noted(scenario, "Soup, next 2 days", entry("soup", best_by="in the next 2 days"))
-    assert only(scenario, "soup").best_by == datetime(2026, 11, 2).date()  # Monday
+    assert only(scenario, "soup").best_by == date(2026, 11, 2)  # Monday
 
 
 async def test_soon_is_guessed_and_said_back(scenario: Scenario) -> None:
@@ -274,8 +286,12 @@ async def test_meal_ideas_list_the_fridge_first_and_ripening_from_its_day(
     scenario: Scenario,
 ) -> None:
     await noted(scenario, "Ramen, by tomorrow", entry("ramen", servings=1, best_by="tomorrow"))
-    await noted(scenario, "Chili, by Friday", entry("chili", place="garage fridge", best_by="Friday"))
-    await noted(scenario, "Avocados ready tomorrow", entry("avocados", kind="ripening", ready_on="tomorrow"))
+    await noted(
+        scenario, "Chili, by Friday", entry("chili", place="garage fridge", best_by="Friday")
+    )
+    await noted(
+        scenario, "Avocados ready tomorrow", entry("avocados", kind="ripening", ready_on="tomorrow")
+    )
     await noted(scenario, "Peas in the freezer", entry("peas", place="freezer"))
     await noted(scenario, "My lasagna", entry("lasagna", for_me=True), who="Husband")
     prompt = meal_prompt(scenario, "Erin")
@@ -342,3 +358,118 @@ async def test_ramen_in_the_fridge_then_whats_for_lunch(scenario: Scenario) -> N
     (request,) = [r for r in scenario.primary.requests if r.op == "structured"]
     assert "In the fridge, eat first:\n- ramen, best by Friday (the fridge)" in request.prompt
     assert "fridge list" in request.system
+
+
+# ----- FR4: the morning line and the wall's note -------------------------------------------
+
+
+async def morning(scenario: Scenario, who: str = "Erin") -> str:
+    """Their morning message on Thursday 22 Oct, at 7:15."""
+    member = scenario.member(who)
+    scenario.app.store.save_preferences(
+        member, member.id, DaySummaryPreferences, morning_summary="07:15"
+    )
+    seven = datetime(2026, 10, 22, 7, 15, tzinfo=LA)
+    clock.advance(seven - clock.now())
+    await scenario.run_periodic("calendar.morning")
+    sent = await scenario.advance(minutes=45)
+    [message] = [m for m in sent if m.startswith(f"Morning, {who}.")]
+    return message
+
+
+def thursday() -> date:
+    return date(2026, 10, 22)
+
+
+async def test_the_morning_line_is_whats_best_or_ready_today(scenario: Scenario) -> None:
+    await noted(scenario, "Ramen, by tomorrow", entry("ramen", best_by="tomorrow"))
+    await noted(
+        scenario, "Avocados ready tomorrow", entry("avocados", kind="ripening", ready_on="tomorrow")
+    )
+    await noted(scenario, "Stew, by Friday", entry("stew", best_by="Friday"))
+    await noted(
+        scenario,
+        "Lasagna, garage, tomorrow",
+        entry("lasagna", place="garage fridge", best_by="tomorrow"),
+    )
+    await noted(scenario, "Peas in the freezer", entry("peas", place="freezer", best_by="tomorrow"))
+    await noted(
+        scenario,
+        "Brie ready tomorrow",
+        entry("cashew brie", kind="ripening", place="cheese fridge", ready_on="tomorrow"),
+    )
+    line = leftovers(scenario).morning_line(scenario.member("Erin"), thursday())
+    assert line == (
+        "In the fridge: the ramen is best today, and the avocados are ready. "
+        "In the garage fridge: the lasagna is best today. "
+        "In the cheese fridge: the cashew brie is ready."
+    )
+    assert leftovers(scenario).morning_line(scenario.member("Erin"), date(2026, 10, 21)) is None
+
+
+async def test_the_morning_line_is_only_for_who_added_it_and_can_be_turned_off(
+    scenario: Scenario,
+) -> None:
+    await noted(scenario, "Ramen, by tomorrow", entry("ramen", best_by="tomorrow"))
+    found = leftovers(scenario)
+    husband = scenario.member("Husband")
+    assert found.morning_line(husband, thursday()) is None  # Erin added it
+    erin = scenario.member("Erin")
+    assert found.morning_line(erin, thursday()) == "In the fridge: the ramen is best today."
+    scenario.app.store.save_preferences(
+        erin, erin.id, LeftoversPreferences, fridge_in_morning=False
+    )
+    assert found.morning_line(erin, thursday()) is None
+
+
+async def test_the_morning_message_the_day_the_ramen_is_best(scenario: Scenario) -> None:
+    await noted(scenario, "Ramen in the fridge, next 2 days", entry("ramen", best_by="tomorrow"))
+    message = await morning(scenario)
+    assert message.endswith("\nIn the fridge: the ramen is best today.")
+
+
+async def note_text(scenario: Scenario) -> str | None:
+    note = WallView(scenario.app.services).note()
+    return note.text if note is not None else None
+
+
+async def answer(scenario: Scenario, said: str) -> None:
+    async with web_client(scenario) as client:
+        await frame(scenario, client)
+        page = await client.get("/wall")
+        csrf = re.search(r'"X-CSRF-Token": "([^"]+)"', page.text)
+        assert csrf
+        view = await client.get("/wall/view/note", headers={"HX-Request": "true"})
+        assert "Got it" in view.text and "Later tonight" in view.text
+        await client.post(
+            "/wall/view/note",
+            data={"answer": said},
+            headers={"X-CSRF-Token": csrf[1], "HX-Request": "true"},
+        )
+
+
+async def test_the_walls_note_is_the_households_and_comes_before_chores(wall: Scenario) -> None:  # noqa: F811
+    await noted(wall, "My lasagna", entry("lasagna", for_me=True, best_by="today"), who="Husband")
+    assert await note_text(wall) is None  # his own: never on the shared wall
+    yesterday = wall.today() - timedelta(days=1)
+    await task(wall, "Erin", "Bring bins in", due=yesterday, chore=True, both="either")
+    assert "Bring bins in" in (await note_text(wall) or "")
+    await noted(wall, "Tofu, best today", entry("tofu", kind="use_soon", best_by="today"))
+    await noted(wall, "Avocados ready today", entry("avocados", kind="ripening", ready_on="today"))
+    assert await note_text(wall) == "The tofu is best used today."
+
+
+async def test_got_it_and_later_quiet_one_fridge_note(wall: Scenario) -> None:  # noqa: F811
+    await noted(wall, "Tofu, best today", entry("tofu", kind="use_soon", best_by="today"))
+    await noted(
+        wall,
+        "Garage avocados",
+        entry("avocados", kind="ripening", place="garage fridge", ready_on="today"),
+    )
+    assert await note_text(wall) == "The tofu is best used today."
+    await answer(wall, "ok")
+    assert await note_text(wall) == "The avocados (garage fridge) are ready today."
+    await answer(wall, "later")
+    assert await note_text(wall) is None
+    clock.advance(timedelta(hours=12, minutes=30))  # 9:30 pm: Later is over, Got it isn't
+    assert await note_text(wall) == "The avocados (garage fridge) are ready today."
