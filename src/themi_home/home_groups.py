@@ -154,9 +154,10 @@ CALLS = ToolGroup(
 DEVICES = ToolGroup(
     name="devices",
     description=(
-        "the washer, dryer, dishwasher, robot vacuum, pet feeders, litter box and oven"
-        "s: running, done, time left, stuck, food left, last fed, sani-solution, errors"
-        ", on, preheated; feeding a pet from its feeder now; starting or stopping the litter "
+        "the washer, dryer, dishwasher, robot vacuum, pet feeders, litter box, ovens and "
+        "the fridge: running, done, time left, stuck, food left, last fed, sani-solution, "
+        "errors, on, preheated, the fridge door, what the fridge and freezer are set to, its "
+        "filters; feeding a pet from its feeder now; starting or stopping the litter "
         "box's clean and its settings"
     ),
     words=(
@@ -166,18 +167,18 @@ DEVICES = ToolGroup(
         "cat|dog)s?|pet food|c"
         "at food|dog food|litter|cat ?genie|whoosh|sani.?solution|cartridge|granules?\\b|\\bo"
         "vens?\\b|preheat"
+        # FX2: the fridge as an appliance (what's in it is the fridge group's)
+        "|(?:fridge|freezer|refrigerator) door|door (?:is |was |been |left )*(?:open|shut|closed)"
+        "|(?:fridge|freezer|refrigerator|drawer)(?:'s| is)? (?:set|temp)|set to\\b"
+        "|express freeze|water filter|fresh.?air filter|how cold"
     ),
     examples=(
         "How much longer on the wash?",
         "Is the dryer done yet?",
         "Is the dishwasher still running?",
-        "How long is left on the laundry?",
         "Has the washer finished?",
         "Is anything running right now?",
         "When will the dryer be done?",
-        "Is the dishwasher finished?",
-        "What's the dryer at?",
-        "Is the load of towels still going?",
         "How far along is the dishwasher?",
         "Is the robot vacuum still cleaning?",
         "Where's the vacuum stuck?",
@@ -188,6 +189,10 @@ DEVICES = ToolGroup(
         "Is the litter box working?",
         "How much sani-solution is left?",
         "Run the Whoosh",  # F63b
+        "Is the fridge door shut?",  # FX2
+        "What's the freezer set to?",
+        "What's the flex drawer set to?",
+        "How much life is left on the fridge water filter?",
     ),
     tools=(
         "appliance_status",

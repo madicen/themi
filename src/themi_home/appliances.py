@@ -4,7 +4,8 @@
 dryer?" "The dryer isn't running", both made up: no tool read the appliances. Now
 `appliance_status` reads each one live (LG ThinQ for the washer and dryer, Home Connect for
 the dishwasher, Roborock for the vacuum, V1, Tuya for the pet feeders, 32, CatGenie for the
-litter box, CG1a, SmartHQ for the range's two ovens, OV2), keeps what it
+litter box, CG1a, SmartHQ for the range's two ovens, OV2, LG ThinQ for the fridge,
+FX2), keeps what it
 saw as a poll would, and says the time left when the appliance reports it. One that can't be
 read now is told as it was last seen, with the time, and one that was never seen says so.
 Reading changes nothing in the house, so it isn't staged through the trust tiers.
@@ -35,13 +36,14 @@ from themi_home.connectors.roborock.events import problems, state_word
 from themi_home.connectors.smarthq import Oven, OvenReading, SmartHQError
 from themi_home.connectors.smarthq.events import state_words as oven_words
 from themi_home.connectors.thinq import FINISHED, IDLE, RUNNING, ThinqError
+from themi_home.connectors.thinq.fridge import FridgeReading
 from themi_home.connectors.tuya import TuyaError
 from themi_home.connectors.tuya.events import state_word as feeder_words
 from themi_home.groups import HOME
 
 log = logging.getLogger(__name__)
 
-APPLIANCES = ("washer", "dryer", "dishwasher", "vacuum", "feeder", "litter_box", "oven")
+APPLIANCES = ("washer", "dryer", "dishwasher", "vacuum", "feeder", "litter_box", "oven", "fridge")
 IN_WORDS = ("vacuum", "feeder", "litter_box")  # their states are kept in words already
 # Home Connect's words, as LG's three (and its own few that are neither).
 HOME_CONNECT = {
@@ -53,7 +55,8 @@ HOME_CONNECT = {
     "Aborting": IDLE,
 }
 NONE_LINKED = (
-    "No washer, dryer, dishwasher, vacuum, feeder, litter box or oven is linked to Themi, so "
+    "No washer, dryer, dishwasher, vacuum, feeder, litter box, oven or fridge is linked to "
+    "Themi, so "
     "Themi can't see them. An admin can link them on the website's Accounts page. Say so; "
     "don't guess how they're doing."
 )
@@ -127,6 +130,8 @@ class Appliances:
             return await self._feeder(device, name)
         if device.provider == "catgenie":
             return await self._litter_box(device, name)
+        if device.appliance == "fridge":
+            return await self._fridge(device, name)
         try:
             state, minutes = await self._read(device)
         except (ThinqError, HomeConnectError) as exc:
@@ -206,6 +211,72 @@ class Appliances:
         litter_box = self.services.maybe(keys.litter_box)
         chores = litter_box.chores(device.id) if litter_box is not None else []  # and whose
         return " ".join([f"{name}, read just now: {said}.", *chores])
+
+    async def _fridge(self, device: Device, name: str) -> str:
+        """FX2: the fridge: its door, what each part is set to, its filters and express
+        freeze; as last seen when LG can't be reached."""
+        fridge = self.services.maybe(keys.fridge_device)
+        if fridge is None:
+            return f"{name}: Themi doesn't read the fridge (the LG fridge module is off)."
+        try:
+            reading = await fridge.read_now()
+        except ThinqError as exc:
+            log.info("Couldn't read the fridge for a status question: %s", exc)
+            heard = fridge.heard(device)
+            if heard is None or not fridge.values(device):
+                return f"{name}: couldn't be read just now, and Themi hasn't seen it yet."
+            seen = self._local_words(heard[0]) + self._day_words(heard[0])
+            return (
+                f"{name}: couldn't be read just now. As of {seen}: "
+                f"{self._fridge_words(fridge, device, fridge.reading(device))}."
+            )
+        return f"{name}, read just now: {self._fridge_words(fridge, device, reading)}."
+
+    def _fridge_words(self, fridge: Any, device: Device, reading: FridgeReading) -> str:
+        parts = []
+        if reading.door is not None:
+            since = fridge.changed_at("door", device)
+            parts.append(
+                f"the door is {reading.door}"
+                + (f" (since {self._local_words(since)}{self._day_words(since)})" if since else "")
+            )
+        unit = next((t.unit for t in reading.set_to.values()), "F")
+        temps = []
+        for where, temp in reading.set_to.items():
+            degrees = temp.degrees(unit)
+            if degrees is not None:
+                temps.append(f"the {self._part_name(where)} {degrees[0]}°{degrees[1]}")
+        if temps:
+            parts.append(
+                "set to: " + ", ".join(temps) + " (what each part is set to; the fridge "
+                "doesn't report its actual temperature, so never say it is that cold)"
+            )
+        for label, percent, state in (
+            ("water filter", reading.water_filter_percent, reading.water_filter_state),
+            ("fresh-air filter", reading.fresh_air_filter_percent, reading.fresh_air_filter_state),
+        ):
+            if percent is not None or state == "REPLACE":
+                said = f"the {label}" + (
+                    f" has about {percent}% left" if percent is not None else ""
+                )
+                if state == "REPLACE":
+                    said += " (the fridge says it's time to change it)"
+                parts.append(said)
+        if reading.modes.get("express_mode"):
+            parts.append("express freeze is on")
+        return "; ".join(parts) or "it hasn't said anything Themi can read"
+
+    def _part_name(self, location: str) -> str:
+        """FX2: the fridge's parts in the family's words: the convertible drawer is the
+        Leftovers place whose words include "flex drawer" (FR1), when there is one."""
+        if location == "CONVERTIBLE":
+            leftovers = self.services.maybe(keys.leftovers)
+            if leftovers is not None:
+                for place in leftovers.places():
+                    if "flex drawer" in place.phrases:
+                        return place.name.lower()
+            return "convertible drawer"
+        return location.lower()
 
     def _ovens(self) -> list[Oven]:
         watcher = self.services.maybe(keys.smarthq)
@@ -311,13 +382,15 @@ def _minutes(minutes: int) -> str:
 
 @tool(
     "appliance_status",
-    "How the washer, dryer, dishwasher, robot vacuum, pet feeder, litter box or oven is doing "
-    "right now: running or not, the time left when the appliance says, what the vacuum needs, "
-    "the feeder's food and last feeding, the litter box's sani-solution, errors and last "
-    "clean, and each oven's mode, temperature, timer and probe. Use it for any question about "
-    "them ('how long on the wash?', 'is the dryer done?', 'where's the vacuum?', 'has the cat "
-    "been fed?', 'is the litter box ok?', 'is the oven still on?', 'is it preheated?'); never "
-    "answer those from memory or the conversation.",
+    "How the washer, dryer, dishwasher, robot vacuum, pet feeder, litter box, oven or fridge "
+    "is doing right now: running or not, the time left when the appliance says, what the "
+    "vacuum needs, the feeder's food and last feeding, the litter box's sani-solution, errors "
+    "and last clean, each oven's mode, temperature, timer and probe, and the fridge's door, "
+    "what it and the freezer are set to, and its filters. Use it for any question about them "
+    "('how long on the wash?', 'is the dryer done?', 'where's the vacuum?', 'has the cat been "
+    "fed?', 'is the litter box ok?', 'is the oven still on?', 'is the fridge door shut?', "
+    "'what's the freezer set to?'); never answer those from memory or the conversation. "
+    "What's in the fridge (food) is show_fridge, not this.",
     {
         "appliance": {
             "type": "string",
@@ -340,9 +413,9 @@ PROMPT_RULES = (
         "speak",
         80,
         """\
-- How the washer, dryer, dishwasher, robot vacuum or oven is doing (running, done, time
-  left, stuck, on, preheated) comes only from appliance_status, asked each time: never from
-  memory or the conversation.""",
+- How the washer, dryer, dishwasher, robot vacuum, oven or fridge is doing (running, done,
+  time left, stuck, on, preheated, the fridge door, what it's set to) comes only from
+  appliance_status, asked each time: never from memory or the conversation.""",
     ),
 )
 
