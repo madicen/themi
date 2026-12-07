@@ -130,6 +130,7 @@ from themi_home.cookbook_save import CookbookSaveModule
 from themi_home.cooking import CookingModule
 from themi_home.cooking_timers import CookingTimersModule
 from themi_home.expense_sync import ExpenseSyncModule
+from themi_home.fridge_device import LgFridgeModule
 from themi_home.gram_weights import GramWeightsModule
 from themi_home.groceries import GroceriesModule
 from themi_home.home_modules import (
@@ -299,7 +300,7 @@ def family_modules(
         *([CozylaTodosModule(cozyla)] if cozyla and cozyla.config.todo_list else []),
         *([CozylaChoresModule(cozyla)] if cozyla and cozyla.config.chores else []),
         *([HomeConnectModule(home_connect)] if home_connect else []),
-        *([ThinqModule(thinq)] if thinq else []),
+        *([ThinqModule(thinq), LgFridgeModule()] if thinq else []),  # FX1: the fridge rides it
         *([RoborockModule(roborock)] if roborock else []),
         *([TuyaModule(tuya)] if tuya else []),
         *([CatGenieModule(catgenie)] if catgenie else []),

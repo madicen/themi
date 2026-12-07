@@ -16,6 +16,7 @@
     <select name="appliance" aria-label="What {{ device.name }} is">
       <option value="washer" {% if device.appliance == "washer" %}selected{% endif %}>Washer</option>
       <option value="dryer" {% if device.appliance == "dryer" %}selected{% endif %}>Dryer</option>
+      {% if thinq.fridge or device.appliance == "fridge" %}<option value="fridge" {% if device.appliance == "fridge" %}selected{% endif %}>Fridge</option>{% endif %}
       <option value="" {% if not device.appliance %}selected{% endif %}>Not used</option>
     </select>
     <button class="small">Save</button>

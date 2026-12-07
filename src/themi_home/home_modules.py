@@ -242,13 +242,14 @@ class HomeConnectModule(Module):
 
 
 class ThinqModule(Module):
-    """30: the washer and dryer, through LG ThinQ, and laundry that's waiting."""
+    """30: the washer and dryer, through LG ThinQ, and laundry that's waiting; FX1: the
+    fridge rides the same link (`lg_fridge`)."""
 
     name = "thinq"
     energy_kinds = (("laundry", "capacity"),)  # EM2b
-    title = "Washer and dryer (LG ThinQ)"
+    title = "LG ThinQ"
     group = HOME
-    summary = "Says when the laundry is done and nudges someone to move it."
+    summary = "The LG washer, dryer and fridge."
     cost = "Free"
     kind = "connector"
     website = "An admin adds the ThinQ token on Accounts (/accounts)."

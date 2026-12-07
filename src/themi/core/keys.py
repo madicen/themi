@@ -75,6 +75,7 @@ if TYPE_CHECKING:
     from themi_home.expense_sync import ExpenseSync
     from themi_home.expenses import Expenses
     from themi_home.feeders import Feeders
+    from themi_home.fridge_device import FridgeDevice
     from themi_home.groceries import GroceryList
     from themi_home.laundry import Laundry
     from themi_home.leftovers import Leftovers
@@ -157,6 +158,7 @@ follow_ups: Key[FollowUps] = Key("FollowUps")
 home_connect: Key[HomeConnectAccount] = Key("HomeConnectAccount")
 dishwasher: Key[Dishwasher] = Key("Dishwasher")
 thinq: Key[ThinqWatcher] = Key("ThinqWatcher")
+fridge_device: Key[FridgeDevice] = Key("FridgeDevice")  # FX1: the LG fridge
 laundry: Key[Laundry] = Key("Laundry")
 maintenance: Key[Maintenance] = Key("Maintenance")
 appliances: Key[Appliances] = Key("Appliances")

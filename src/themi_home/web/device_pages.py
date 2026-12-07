@@ -65,6 +65,7 @@ def _thinq(services: Any) -> dict[str, Any] | None:
         "linked": watcher.account.linked(),
         "country": watcher.account.country() or "US",
         "pushes": watcher.push.connected(),
+        "fridge": "fridge" in watcher.readers,  # FX1: the fridge module is on
         "devices": [(d, states.get(d.id)) for d in watcher.devices()],
     }
 
@@ -235,7 +236,8 @@ def thinq_routes(kit: Kit) -> APIRouter:
         if watcher is None or device_id not in {d.id for d in watcher.devices()}:
             return kit.redirect(to, "That appliance isn't one of LG ThinQ's.")
         appliance = str(form.get("appliance", "")) or None
-        if appliance not in (None, "washer", "dryer"):
+        allowed = (None, "washer", "dryer", *(("fridge",) if watcher.readers.get("fridge") else ()))
+        if appliance not in allowed:
             return kit.redirect(to, "An LG appliance is the washer, the dryer, or neither.")
         device = store.set_device_appliance(session.member, device_id, appliance)
         return kit.redirect(to, f"{device.name}: {appliance or 'not used'}.")

@@ -1,4 +1,4 @@
-"""LG ThinQ: the washer and dryer, through LG's official ThinQ Connect API (30).
+"""LG ThinQ: the washer, dryer and fridge (FX1), through LG's official ThinQ Connect API (30).
 
 Its API (thinq.developer.lge.com, and LG's own SDK `thinqconnect`, checked 2026-10-31):
 
@@ -149,6 +149,11 @@ class ThinqClient:
         """The appliance's state report: a dict, or a list of one per drum ("location")."""
         return await self._call("GET", f"/devices/{device_id}/state")
 
+    async def profile(self, device_id: str) -> Any:
+        """FX1: what the appliance has: each property, whether it's writable and its range,
+        and its push codes (`notification.push`)."""
+        return await self._call("GET", f"/devices/{device_id}/profile")
+
     # ----- pushes (push.py) -------------------------------------------------------------
 
     async def route(self) -> str:
@@ -287,6 +292,9 @@ class ThinqAccount:
 
     async def state(self, device_id: str) -> Any:
         return await self._with_client(lambda c: c.state(device_id))
+
+    async def profile(self, device_id: str) -> Any:
+        return await self._with_client(lambda c: c.profile(device_id))
 
     def client(self) -> ThinqClient:
         """The client for the stored token (pushes use it directly)."""

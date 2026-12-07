@@ -90,6 +90,7 @@ modules = [
     "cozyla_chores",
     "home_connect",
     "thinq",
+    "lg_fridge",  # FX1: the LG fridge, on ThinQ's link
     "roborock",
     "tuya",
     "catgenie",
