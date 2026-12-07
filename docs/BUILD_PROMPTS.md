@@ -742,7 +742,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FR3 | Fridge: meal ideas and meal reminders use it | Fridge | [x] 2026-12-07 |
 | FR4 | Fridge: the morning line and the wall's note | Fridge | [x] 2026-12-07 |
 | FR5 | Fridge: one check after the best-by day | Fridge | [x] 2026-12-07 |
-| FR6 | Fridge: leftovers from cooking and takeout | Fridge | [ ] |
+| FR6 | Fridge: leftovers from cooking and takeout | Fridge | [x] 2026-12-07 |
 | FX1 | Fridge device: the real profile, the module, and reading the fridge | Fridge device | [ ] |
 | FX2 | Fridge device: asking about the fridge | Fridge device | [ ] |
 | FX3 | Fridge device: the door left open | Fridge device | [ ] |
@@ -35615,7 +35615,7 @@ Notes:
 - `energy_kinds = (("fridge_check", "receptivity"),)` on `LeftoversModule`.
 
 ### FR6 · Fridge: leftovers from cooking and takeout
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: FR1 (FR2 for the guessed day)
 Read first: the plan's "Where items come from besides chat"; `themi_home/cooking_wrap.py`;
 `themi_home/takeout.py`.
@@ -35631,6 +35631,18 @@ cooking the lasagna, then "two servings going in the fridge".
 Energy: none new (as FR1).
 
 Notes:
+- The cook screen's wrap-up (`cooking_wrap.offer`) asks "Any going in the fridge?" after
+  "Anything used up?" and before cleanup, once, when Leftovers is on and the recipe has a
+  yield: what it makes at the session's scale less one serving per household member
+  (`servings_left`). There is no record of how many ate, so the household's size stands
+  in. The template shows "Yes, N servings" and "No" (`wrap_fridge`, `wrap_fridge_no`). Yes
+  adds a `leftover` named for the recipe, best by 3 days on (guessed), source `cooking`,
+  and the screen says it back once.
+- `add_to_fridge` items take `source` (said, cooking, takeout), and its description covers
+  takeout ("half the pad thai is left"; don't ask after an order). "Two servings going in
+  the fridge" after cooking reaches the same tool with source `cooking`.
+- Golden: `tools.json` (`add_to_fridge`'s spec); `handlers.json` and `jobs.json` gained
+  FR5's `fridge_check` handler and `leftovers.checks` job, regenerated here.
 
 ## Fridge device
 
