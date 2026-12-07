@@ -89,7 +89,9 @@ async def test_her_time_to_settle_moves_a_family_events_leave_time_for_both(
         ERIN, local(15), local(16), summary="Dentist", location="Smile Dental", calendar=shared
     )
     await at(scenario, 13, 59)  # leave 2:20 (35 + 5), getting ready from 2:05, up to 5 early
-    said = "Dentist at 3 pm, about 35 min with traffic, plus 5 to settle in: leave around 2:20 pm."
+    said = (
+        '"Dentist" at 3 pm, about 35 min with traffic, plus 5 to settle in: leave around 2:20 pm.'
+    )
     assert sent_to(scenario, "Erin") == [] and sent_to(scenario, "Husband") == []
     await at(scenario, 14)
     assert sent_to(scenario, "Erin") == [said]
@@ -105,7 +107,7 @@ async def test_a_personal_event_uses_its_persons_own(
     settle(scenario, "Husband", 10)
     ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
     assert await at(scenario, 14, 10) == [
-        "Dentist at 3 pm, about 35 min with traffic: leave around 2:25 pm."
+        '"Dentist" at 3 pm, about 35 min with traffic: leave around 2:25 pm.'
     ]  # his 10 minutes aren't hers
 
 
@@ -119,7 +121,7 @@ async def test_the_largest_of_the_two_on_a_family_event(
     )
     await at(scenario, 14)
     assert sent_to(scenario, "Erin") == [
-        "Dentist at 3 pm, about 35 min with traffic, plus 8 to settle in: leave around 2:17 pm."
+        '"Dentist" at 3 pm, about 35 min with traffic, plus 8 to settle in: leave around 2:17 pm.'
     ]
 
 
@@ -134,7 +136,7 @@ async def test_none_adds_no_words_and_drive_time_gives_the_breakdown(
     scenario.primary.queue_text("OK.")
     replies = await scenario.say("Erin", "When do we leave for the dentist?")
     assert replies[0].startswith(
-        "Dentist at 3 pm: about 35 min with traffic, plus 5 to settle in. Leave around 2:20 pm;"
+        '"Dentist" at 3 pm: about 35 min with traffic, plus 5 to settle in. Leave around 2:20 pm;'
         " start getting ready around 2:05 pm."
     )
     assert "with traffic, 5 to settle: leave around 2:20 pm" in tool_result(scenario)
@@ -183,7 +185,7 @@ async def test_setting_it_in_chat(scenario: Scenario, ready: FakeGcal) -> None:
     assert prefs.arrive_settle_minutes == 5
     ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
     assert await at(scenario, 14, 5) == [
-        "Dentist at 3 pm, about 35 min with traffic, plus 5 to settle in: leave around 2:20 pm."
+        '"Dentist" at 3 pm, about 35 min with traffic, plus 5 to settle in: leave around 2:20 pm.'
     ]
 
 
@@ -216,7 +218,7 @@ async def test_said_for_a_place_counts_for_its_other_spelling(
         ERIN, local(15), local(16), summary="Dentist", location="100 Smile Way, Springfield"
     )
     assert await at(scenario, 13, 59) == [  # getting ready from 2:03
-        "Dentist at 3 pm, about 35 min with traffic, plus 7 to park and get in: leave around "
+        '"Dentist" at 3 pm, about 35 min with traffic, plus 7 to park and get in: leave around '
         "2:18 pm."
     ]
 
@@ -229,7 +231,7 @@ async def test_the_persons_default_where_nothing_is_known_and_said_beats_it(
     ready.add_event(ERIN, local(18), local(19), summary="Dinner", location="Next town")
     texts = await at(scenario, 14, 5)
     assert texts == [
-        "Dentist at 3 pm, about 35 min with traffic, plus 5 to park and get in: leave around "
+        '"Dentist" at 3 pm, about 35 min with traffic, plus 5 to park and get in: leave around '
         "2:20 pm."
     ]
     await parking(scenario, "Erin", "parking at smile dental is right at the door, 0",
@@ -255,7 +257,7 @@ async def test_a_family_event_somewhere_unknown_takes_the_largest_default(
     )
     await at(scenario, 14)
     expected = (
-        "Dentist at 3 pm, about 35 min with traffic, plus 5 to park and get in: leave around "
+        '"Dentist" at 3 pm, about 35 min with traffic, plus 5 to park and get in: leave around '
         "2:20 pm."
     )
     assert sent_to(scenario, "Erin") == [expected] and sent_to(scenario, "Husband") == [expected]
@@ -318,7 +320,7 @@ async def test_yes_moves_the_minutes_without_counting_them_twice(
     assert row is not None and (row["arrive_early"], row["early_check"]) == (0, "done")
     ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
     assert await at(scenario, 13, 56) == [  # getting ready from 2:00
-        "Dentist at 3 pm, about 35 min with traffic, plus 10 to park and get in: leave around "
+        '"Dentist" at 3 pm, about 35 min with traffic, plus 10 to park and get in: leave around '
         "2:15 pm."
     ]  # not 2:05: ten minutes, once
 
@@ -366,7 +368,7 @@ async def test_a_garage_near_the_dentist_is_the_guess_worked_out_once(
     fake_travel.lot("Oak St Garage", 37.7809, -122.420, garage=True)  # 100 m from Smile Dental
     ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
     assert await at(scenario, 13, 59) == [
-        "Dentist at 3 pm, about 35 min with traffic, plus 6 to park and get in: leave around "
+        '"Dentist" at 3 pm, about 35 min with traffic, plus 6 to park and get in: leave around '
         "2:19 pm."
     ]
     assert fake_travel.count("nearby") == 1 and fake_travel.count("overpass") == 0
@@ -413,7 +415,7 @@ async def test_without_a_key_openstreetmap_finds_the_lot(
     await hub.set_home("12 Main St, Springfield")
     fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
     assert await at(scenario, 14, 12) == [
-        "Dentist at 3 pm, about 25 min (a rough guess, without traffic), plus 4 to park and get "
+        '"Dentist" at 3 pm, about 25 min (a rough guess, without traffic), plus 4 to park and get '
         "in: leave around 2:31 pm."
     ]
     assert fake_travel.count("overpass") == 1 and fake_travel.count("nearby") == 0
@@ -433,7 +435,7 @@ async def test_a_failed_search_is_the_default_and_tried_again_the_next_day(
     ready.add_event(ERIN, local(16, day=22), local(17, day=22), summary="Cleaning",
                     location="Smile Dental")  # fmt: skip
     assert (await at(scenario, 14, 59, day=22))[-1] == (  # a day after it failed
-        "Cleaning at 4 pm, about 35 min with traffic, plus 6 to park and get in: leave around "
+        '"Cleaning" at 4 pm, about 35 min with traffic, plus 6 to park and get in: leave around '
         "3:19 pm."
     )
     assert fake_travel.count("nearby") == 2
@@ -481,7 +483,7 @@ async def test_a_new_place_is_asked_about_and_the_answer_moves_the_heads_up(
         "the garage is across the street",
     )
     assert await at(scenario, 13, 56, day=22) == [
-        "Dentist at 3 pm, about 35 min with traffic, plus 10 to park and get in: leave around "
+        '"Dentist" at 3 pm, about 35 min with traffic, plus 10 to park and get in: leave around '
         "2:15 pm."
     ]
     await ask_at(scenario, 10, day=23)
@@ -540,3 +542,139 @@ async def test_quiet_hours_hold_the_question(scenario: Scenario, ready: FakeGcal
     clock.advance(datetime(2026, 10, 21, 12, 30, tzinfo=PACIFIC) - clock.now())
     await scenario.app.outbox.flush()
     assert asked in scenario.inbox("Erin")
+
+
+def f82d_quiet(scenario: Scenario, start: str, end: str) -> None:
+    erin = scenario.member("Erin")
+    scenario.app.db.execute(
+        "UPDATE members SET quiet_start = ?, quiet_end = ? WHERE id = ?", (start, end, erin.id)
+    )
+
+
+async def f82d_flush(scenario: Scenario, hour: int, minute: int = 0, day: int = 21) -> None:
+    clock.advance(datetime(2026, 10, day, hour, minute, tzinfo=PACIFIC) - clock.now())
+    await scenario.run_periodic("calendar.busy")
+    await scenario.app.outbox.flush()
+
+
+def f82d_sent(scenario: Scenario) -> list[str]:
+    return [t for t in scenario.inbox("Erin") if "somewhere new to me" in t]
+
+
+async def test_f82d_a_question_held_overnight_is_for_next_time(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    """The Pi's 5 Dec: asked at 10:16 for that afternoon, sent the next morning saying
+    "Today's Pick up Allie" and "For now I'm allowing about 13 minutes"."""
+    fake_travel.lot("Oak St Garage", 37.7809, -122.420, garage=True)
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    await scenario.run_periodic("calendar.busy")
+    f82d_quiet(scenario, "10:30", "09:00")
+    await ask_at(scenario, 11)
+    assert f82d_sent(scenario) == []
+    await f82d_flush(scenario, 9, 30, day=22)
+    assert f82d_sent(scenario) == [
+        '"Dentist" on Wednesday was somewhere new to me (Smile Dental). If you know, for next '
+        "time: about how long from parking to the door? Fine to skip."
+    ]
+
+
+async def test_f82d_held_a_few_hours_the_same_day_is_still_today(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.lot("Oak St Garage", 37.7809, -122.420, garage=True)
+    ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    await scenario.run_periodic("calendar.busy")
+    f82d_quiet(scenario, "10:30", "13:00")
+    await ask_at(scenario, 11)
+    await f82d_flush(scenario, 13, 30)
+    (said,) = f82d_sent(scenario)
+    assert said.startswith("Today's Dentist is somewhere new to me (Smile Dental).")
+    assert "For now I'm allowing about 6 minutes" in said
+
+
+async def test_f82d_said_before_it_goes_is_never_sent(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    ready.add_event(ERIN, local(15, day=22), local(16, day=22), summary="Dentist",
+                    location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    f82d_quiet(scenario, "10:30", "13:00")
+    await ask_at(scenario, 11)
+    await parking(scenario, "Erin", "Parking at Smile Dental takes 4 minutes",
+                  place="Smile Dental", minutes=4)  # fmt: skip
+    await f82d_flush(scenario, 13, 30)
+    assert f82d_sent(scenario) == []
+    assert scenario.app.db.one("SELECT 1 FROM outbox WHERE kind = 'parking_question'") is None
+
+
+async def test_f82d_a_deleted_events_question_goes_and_the_place_is_asked_again(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    first = ready.add_event(ERIN, local(15, day=22), local(16, day=22), summary="Dentist",
+                            location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    f82d_quiet(scenario, "10:30", "13:00")
+    await ask_at(scenario, 11)
+    ready.delete_event(ERIN, first)
+    await f82d_flush(scenario, 13, 30)
+    assert f82d_sent(scenario) == []
+    assert scenario.app.db.one("SELECT 1 FROM walk_in_asks WHERE kind = 'new'") is None
+    ready.add_event(ERIN, local(15, day=24), local(16, day=24), summary="Cleaning",
+                    location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    f82d_quiet(scenario, "22:00", "07:00")
+    await ask_at(scenario, 10, day=22)
+    assert any(t.startswith("Saturday's Cleaning is somewhere new") for t in f82d_sent(scenario))
+
+
+def chats(scenario: Scenario) -> int:
+    return len([r for r in scenario.primary.requests if r.op == "chat"])
+
+
+async def f82e_asked(scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel) -> None:
+    fake_travel.lot("Oak St Garage", 37.7809, -122.420, garage=True)
+    ready.add_event(ERIN, local(15, day=22), local(16, day=22), summary="Dentist",
+                    location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    await ask_at(scenario, 10)
+    assert questions(scenario) == [("Erin", NEW_DENTIST)]
+
+
+async def test_f82e_one_minute_after_the_question_is_its_answer(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    """Michael's "1 minute" (6 Dec 09:25) went to log_feedback with bug #329's text."""
+    await f82e_asked(scenario, ready, fake_travel)
+    before = chats(scenario)
+    replies = await scenario.say("Erin", "1 minute")
+    assert replies == [
+        "Done: 1 min to park and walk in at Smile Dental. It counts from the next time to leave."
+    ]
+    assert chats(scenario) == before  # no model call
+    row = scenario.app.db.one("SELECT minutes, source FROM place_walkins")
+    assert row is not None
+    assert (row["minutes"], row["source"]) == (1, "said")
+
+
+async def test_f82e_more_than_a_number_goes_to_the_agent(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    await f82e_asked(scenario, ready, fake_travel)
+    before = chats(scenario)
+    await parking(scenario, "Erin", "about 10, the garage", place="Smile Dental", minutes=10,
+                  note="the garage")  # fmt: skip
+    assert chats(scenario) > before
+
+
+async def test_f82e_a_number_long_after_the_question_goes_to_the_agent(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    await f82e_asked(scenario, ready, fake_travel)
+    clock.advance(timedelta(hours=13))
+    before = chats(scenario)
+    scenario.primary.queue_text("Sorry, a minute for what?")
+    await scenario.say("Erin", "1 minute")
+    assert chats(scenario) > before
+    row = scenario.app.db.one("SELECT source FROM place_walkins")
+    assert row is None or row["source"] != "said"

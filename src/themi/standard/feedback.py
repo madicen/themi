@@ -32,7 +32,8 @@ from themi.channels.events import InboundEvent, Picture
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences
-from themi.core.tools import ToolContext, tool
+from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.core.wording import name_key
 from themi.localtime import to_local, to_utc_iso
 from themi.logs import recent_logs, redact
 from themi.modules import Module, ModuleContext, as_job
@@ -499,6 +500,12 @@ async def log_feedback(ctx: ToolContext, args: dict[str, Any]) -> str:
     chat = ctx.services.maybe(keys.feedback)
     if chat is None:
         return "Feedback isn't set up on this server."
+    copied = _copied_report(ctx, str(args.get("summary") or ""))
+    if copied is not None:  # F82e (bug #330): an old report's text, for "1 minute"
+        raise ToolFailed(
+            f"Not saved: that's report #{copied}'s text, and their message doesn't say it. "
+            "Reply to what they said."
+        )
     sent = ctx.image if ctx.picture else None
     pictures = chat.pictures_for(ctx.member, sent, ctx.request_text)
     item_id = chat.record(
@@ -506,6 +513,31 @@ async def log_feedback(ctx: ToolContext, args: dict[str, Any]) -> str:
     )
     kept = " Their screenshot is saved with it; say so." if pictures else ""
     return f"Saved as {NAMES[args['kind']].lower()} #{item_id}. Tell them it's noted.{kept}"
+
+
+COPY_WINDOW = timedelta(days=7)
+
+
+def _copied_report(ctx: ToolContext, summary: str) -> int | None:
+    """F82e: the id of this person's report from the last week whose text the summary
+    repeats (case and spacing aside), when their message doesn't say it; else None. "Same
+    bug again, the alert bar is still on top" says it, and is saved."""
+    said = " ".join(summary.lower().split())
+    if not said:
+        return None
+    rows = ctx.services.store.db.query(
+        "SELECT id, text FROM feedback WHERE member_id = ? AND created_at >= ? ORDER BY id DESC",
+        (ctx.member.id, to_utc_iso(clock.now() - COPY_WINDOW)),
+    )
+    message = name_key(ctx.request_text)
+    for row in rows:
+        if " ".join(str(row["text"]).lower().split()) != said:
+            continue
+        words = [w for w in name_key(summary).split() if len(w) > 3]
+        if words and sum(w in message.split() for w in words) * 2 >= len(words):
+            return None  # their message says it again
+        return int(row["id"])
+    return None
 
 
 __all__ = ["FeedbackBook", "FeedbackChat", "FeedbackItem", "log_feedback"]

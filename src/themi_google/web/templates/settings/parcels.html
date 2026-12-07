@@ -1,0 +1,7 @@
+{# PT6b: a section of the settings form, the Parcels module's: what Telegram tells me about my own parcels. #}
+{% from "_row.html" import row %}
+  {% if prefs.parcels %}{% set p = prefs.parcels %}{% call(part) row("My parcels", meta=("Problems" if p.parcel_problems else "") ~ (" and deliveries" if p.parcel_problems and p.parcel_delivered else ("Deliveries" if p.parcel_delivered else "")) or "No messages", id="parcels") %}{% if part == "body" %}
+    <label class="check"><input type="checkbox" name="parcel_problems" {% if p.parcel_problems %}checked{% endif %}> Tell me about problems: a parcel from my email that couldn't be delivered or is held, or one due today that needs signing for</label>
+    <label class="check"><input type="checkbox" name="parcel_delivered" {% if p.parcel_delivered %}checked{% endif %}> Tell me when it's delivered, and where it was left</label>
+    <p class="muted">Only parcels found in my email. The wall shows everyone's either way, by shop only.</p>
+  {% endif %}{% endcall %}{% endif %}

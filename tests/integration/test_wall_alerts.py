@@ -127,11 +127,11 @@ async def test_bug_312_the_heads_up_waits_for_getting_ready(
     assert {r["kind"] for r in held} == {TRAVEL_KIND, TRAVEL_MAP_KIND}
     assert {r["send_after"] for r in held} == {when(14, 10)}
     await leaving.app.outbox.flush()
-    assert not any(t.startswith("Dentist at 3 pm") for t in leaving.inbox("Erin"))
+    assert not any(t.startswith('"Dentist" at 3 pm') for t in leaving.inbox("Erin"))
     assert WallView(leaving.app.services).alerts() == ()
     await at(leaving, 14, 10)
     await leaving.app.outbox.flush()
-    assert any(t.startswith("Dentist at 3 pm") for t in leaving.inbox("Erin"))
+    assert any(t.startswith('"Dentist" at 3 pm') for t in leaving.inbox("Erin"))
     (alert,) = WallView(leaving.app.services).alerts()
     assert (alert.state, alert.numerals, alert.bar) == ("ready", "15:00", 100)
     assert alert.bar_from == "Ready from 2:10"
@@ -378,7 +378,7 @@ async def test_rs6_skip_gas_times_the_direct_drive_again(
     texts = [r["text"] for r in leaving.app.db.query(
         "SELECT text FROM outbox WHERE kind = 'travel' ORDER BY id")]  # fmt: skip
     assert texts[-1] == (  # getting ready for the direct drive began at 2:10
-        "Dentist at 3 pm, about 35 min with traffic: leave around 2:25 pm, so start getting "
+        '"Dentist" at 3 pm, about 35 min with traffic: leave around 2:25 pm, so start getting '
         "ready now."
     )
     assert leaving.app.db.one("SELECT 1 FROM wall_alert_answers") is None

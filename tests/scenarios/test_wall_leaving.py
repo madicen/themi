@@ -29,7 +29,7 @@ async def test_a_dentist_trip_on_the_wall(leaving: Scenario, fake_gcal: FakeGcal
         await frame(leaving, wall)
         await at(leaving, 14, 10)
         await leaving.app.outbox.flush()
-        assert any(t.startswith("Dentist at 3 pm") for t in leaving.inbox("Erin"))
+        assert any(t.startswith('"Dentist" at 3 pm') for t in leaving.inbox("Erin"))
         page = (await wall.get("/wall")).text
         card = words(page[page.index('<section class="wall-alert ') :])
         assert card.startswith("Time to get ready Dentist at 3:00 15:00 until we leave at 2:25")
@@ -71,11 +71,11 @@ async def test_the_heads_up_and_the_card_wait_for_getting_ready(
         await frame(leaving, wall)
         await at(leaving, 13, 54)
         await leaving.app.outbox.flush()
-        assert not any(t.startswith("Dentist at 3 pm") for t in leaving.inbox("Erin"))
+        assert not any(t.startswith('"Dentist" at 3 pm') for t in leaving.inbox("Erin"))
         assert "wall-alert" not in (await wall.get("/wall/part/alerts")).text
         await at(leaving, 13, 58)
         await leaving.app.outbox.flush()
-        assert any(t.startswith("Dentist at 3 pm") for t in leaving.inbox("Erin"))
+        assert any(t.startswith('"Dentist" at 3 pm') for t in leaving.inbox("Erin"))
         card = words((await wall.get("/wall/part/alerts")).text)
         assert card.startswith("Time to get ready Dentist at 3:00 15:00 until we leave at 2:13")
         assert "Ready from 1:58 Out the door 2:13" in card

@@ -3,6 +3,7 @@
 import logging
 
 from tests.scenarios.harness import Scenario
+from themi.ai.types import ToolResult
 from themi.logs import recent_logs
 from themi.standard.feedback import HOW_TO, THANKS, FeedbackBook
 
@@ -182,3 +183,34 @@ async def test_bug_161_a_heading_for_three_suggestions_isnt_sent(scenario: Scena
     item = book(scenario).items()[-1]
     report = book(scenario).report([item])
     assert "Gentle phrasing changed" in report and "Check old bank statements" in report
+
+
+ALERT_BAR = (
+    "the alert bar is still rendering over the top of the Today section on the landscape wall frame"
+)
+
+
+async def test_f82e_an_old_reports_text_isnt_saved_again(scenario: Scenario) -> None:
+    """Bug #330: "1 minute", answering a parking question, became a copy of bug #329."""
+    await scenario.say("Erin", f"/bug {ALERT_BAR}")
+    scenario.primary.queue_tool_call("log_feedback", {"kind": "bug", "summary": ALERT_BAR})
+    scenario.primary.queue_text("Noted, thanks.")
+    await scenario.say("Erin", "1 minute")
+    assert len(book(scenario).items()) == 1
+    results = [
+        block.content
+        for message in scenario.primary.last_request.messages
+        for block in message.content
+        if isinstance(block, ToolResult)
+    ]
+    assert any("Not saved: that's report #" in r for r in results)
+
+
+async def test_f82e_the_same_bug_said_again_is_saved(scenario: Scenario) -> None:
+    await scenario.say("Erin", f"/bug {ALERT_BAR}")
+    scenario.primary.queue_tool_call("log_feedback", {"kind": "bug", "summary": ALERT_BAR})
+    scenario.primary.queue_text("Noted, thanks.")
+    await scenario.say(
+        "Erin", "same bug again, the alert bar is still on top of the Today section on the wall"
+    )
+    assert len(book(scenario).items()) == 2

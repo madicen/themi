@@ -67,11 +67,11 @@ async def test_the_heads_up_comes_when_its_time_to_get_ready(
     assert fake_travel.count("route") == 0  # not close yet: no lookup
     assert await at(scenario, 14) == []  # leave 2:25, get ready from 2:10
     assert await at(scenario, 14, 10) == [
-        "Dentist at 3 pm, about 35 min with traffic: leave around 2:25 pm."
+        '"Dentist" at 3 pm, about 35 min with traffic: leave around 2:25 pm.'
     ]
-    assert any(t.startswith("Dentist at 3 pm") for t in scenario.inbox("Erin"))
+    assert any(t.startswith('"Dentist" at 3 pm') for t in scenario.inbox("Erin"))
     assert await at(scenario, 14, 15) == [
-        "Dentist at 3 pm, about 35 min with traffic: leave around 2:25 pm."
+        '"Dentist" at 3 pm, about 35 min with traffic: leave around 2:25 pm.'
     ]  # once
 
 
@@ -84,7 +84,7 @@ async def test_the_heads_up_isnt_held_to_the_leave_time(
     scenario.app.db.execute("UPDATE members SET daily_limit = 0 WHERE id = ?", (erin.id,))
     ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
     await at(scenario, 14, 10)
-    assert any(t.startswith("Dentist at 3 pm") for t in scenario.inbox("Erin"))
+    assert any(t.startswith('"Dentist" at 3 pm') for t in scenario.inbox("Erin"))
 
 
 async def test_nothing_for_calls_all_day_things_or_home(
@@ -117,7 +117,7 @@ async def test_without_a_key_its_a_rough_guess(
     await travel.set_home(HOME)
     fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
     assert await at(scenario, 14, 20) == [  # F38b: at 2:30 it's late, and says so
-        "Dentist at 3 pm, about 25 min (a rough guess, without traffic): leave around 2:35 pm."
+        '"Dentist" at 3 pm, about 25 min (a rough guess, without traffic): leave around 2:35 pm.'
     ]
     assert fake_travel.count("nominatim") == 2 and fake_travel.count("route") == 0
 
@@ -134,7 +134,7 @@ async def test_a_moved_event_gets_a_new_one_and_settings_count(
     scenario.app.store.save_preferences(erin, erin.id, TravelPreferences, getting_ready_minutes=30)
     assert len(await at(scenario, 15, 45)) == 1  # leave 4:25, get ready from 3:55 (F38b: SLACK 5)
     assert (await at(scenario, 15, 55))[-1] == (
-        "Dentist at 5 pm, about 35 min with traffic: leave around 4:25 pm."
+        '"Dentist" at 5 pm, about 35 min with traffic: leave around 4:25 pm.'
     )
     scenario.app.store.save_preferences(erin, erin.id, TravelPreferences, leave_heads_up=False)
     ready.add_event(ERIN, local(20), local(21), summary="Dinner", location="Smile Dental")
@@ -147,7 +147,7 @@ async def test_a_failed_route_falls_back_to_an_estimate(
     ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
     fake_travel.fail("route", 500)
     assert await at(scenario, 14, 20) == [  # F38b: at 2:30 it's late, and says so
-        "Dentist at 3 pm, about 25 min (a rough guess, without traffic): leave around 2:35 pm."
+        '"Dentist" at 3 pm, about 25 min (a rough guess, without traffic): leave around 2:35 pm.'
     ]
 
 
@@ -371,10 +371,10 @@ async def test_drive_time_says_when_to_leave_and_get_ready_itself(
                     location="Smile Dental")  # fmt: skip
     await scenario.run_periodic("calendar.busy")
     scenario.primary.queue_tool_call("drive_time", {"event": "ND psych", "address": ""})
-    scenario.primary.queue_text("Leave at 12:25 PM.")  # the model cut it short
+    scenario.primary.queue_text('"Leave" at 12:25 PM.')  # the model cut it short
     replies = await scenario.say("Erin", "What time do we need to leave?")
     assert replies == [
-        "ND psych in person at 1 pm: about 35 min with traffic. Leave around 12:25 pm; start "
+        '"ND psych in person" at 1 pm: about 35 min with traffic. Leave around 12:25 pm; start '
         "getting ready around 12:05 pm."
     ]
 
@@ -396,13 +396,13 @@ async def test_an_event_made_and_its_drive_both_said(
          "location": "Smile Dental", "calendar": "mine", "details": "", "unread": ""},
     )  # fmt: skip
     scenario.primary.queue_tool_call("drive_time", {"event": "dentist", "address": ""})
-    scenario.primary.queue_text("Added the dentist at 3. Leave at 2:25.")
+    scenario.primary.queue_text('"Added the dentist" at 3. "Leave" at 2:25.')
     replies = await scenario.say(
-        "Erin", "Put the dentist on my calendar today at 3 at Smile Dental, and when do I leave?"
+        "Erin", '"Put the dentist on my calendar today" at 3 at Smile Dental, and when do I leave?'
     )
     assert replies == [
         "On your calendar: Dentist, Wed 21 Oct, 3-4 pm (at Smile Dental).\n"
-        "Dentist at 3 pm: about 35 min with traffic. Leave around 2:25 pm; start getting "
+        '"Dentist" at 3 pm: about 35 min with traffic. Leave around 2:25 pm; start getting '
         "ready around 2:10 pm."
     ]
 
@@ -432,10 +432,10 @@ async def test_drive_time_from_the_in_laws(
     scenario.primary.queue_tool_call(
         "drive_time", {"event": "ND psych", "address": "", "from": "in-laws"}
     )
-    scenario.primary.queue_text("Leave at 12:51.")
+    scenario.primary.queue_text('"Leave" at 12:51.')
     replies = await scenario.say("Erin", "When do we leave the in-laws for ND psych?")
     assert replies == [
-        "ND psych in person at 1 pm: about 9 min from the in-laws (790 La Para Ave) with "
+        '"ND psych in person" at 1 pm: about 9 min from the in-laws (790 La Para Ave) with '
         "traffic. Leave there around 12:51 pm; start getting ready around 12:36 pm."
     ]
     assert (
@@ -451,11 +451,11 @@ async def test_back_to_back_the_next_drive_is_from_the_first_place(
                       location=IN_LAWS)  # fmt: skip
     assert await at(scenario, 12, 5) == []  # SLACK: up to 5 minutes early (F38b)
     assert await at(scenario, 12, 11) == [
-        "Drop off kid at in-laws at 12:36 pm, about 10 min with traffic: leave around 12:26 pm."
+        '"Drop off kid at in-laws" at 12:36 pm, about 10 min with traffic: leave around 12:26 pm.'
     ]
     assert len(await at(scenario, 12, 30)) == 1  # leave the in-laws 12:51, get ready 12:36
     assert (await at(scenario, 12, 36))[-1] == (
-        "ND psych in person at 1 pm, about 9 min from Drop off kid at in-laws (790 La Para "
+        '"ND psych in person" at 1 pm, about 9 min from Drop off kid at in-laws (790 La Para '
         "Ave) with traffic: leave there around 12:51 pm."
     )
 
@@ -470,11 +470,11 @@ async def test_rs1_the_leg_from_a_stop_takes_no_getting_ready(
     in_laws.add_event(ERIN, local(12, 36), local(12, 51), summary="Drop off kid at in-laws",
                       location=IN_LAWS)  # fmt: skip
     assert await at(scenario, 11, 52) == [
-        "Drop off kid at in-laws at 12:36 pm, about 10 min with traffic: leave around 12:26 pm."
+        '"Drop off kid at in-laws" at 12:36 pm, about 10 min with traffic: leave around 12:26 pm.'
     ]
     assert len(await at(scenario, 12, 25)) == 1  # not while they're getting there
     assert (await at(scenario, 12, 31))[-1] == (
-        "ND psych in person at 1 pm, about 9 min from Drop off kid at in-laws (790 La Para "
+        '"ND psych in person" at 1 pm, about 9 min from Drop off kid at in-laws (790 La Para '
         "Ave) with traffic: leave there around 12:51 pm."
     )
 
@@ -484,7 +484,7 @@ async def test_two_hours_apart_its_from_home(scenario: Scenario, in_laws: FakeGc
                       location=IN_LAWS)  # fmt: skip
     await at(scenario, 10, 30)
     assert (await at(scenario, 12, 10))[-1] == (
-        "ND psych in person at 1 pm, about 35 min with traffic: leave around 12:25 pm."
+        '"ND psych in person" at 1 pm, about 35 min with traffic: leave around 12:25 pm.'
     )
 
 
@@ -500,7 +500,7 @@ async def test_reply_426_the_stop_is_timed_from_the_drives(
          "location": "in-laws", "calendar": "mine", "details": "", "unread": "",
          "before": "ND psych"},
     )  # fmt: skip
-    scenario.primary.queue_text("Leave at 12:26.")
+    scenario.primary.queue_text('"Leave" at 12:26.')
     replies = await scenario.say("Erin", REQUEST_426)
     assert replies == [
         f"On your calendar: Drop off kid at in-laws, Wed 21 Oct, 12:36-12:51 pm (at {IN_LAWS}).\n"
@@ -513,7 +513,7 @@ async def test_reply_426_the_stop_is_timed_from_the_drives(
     # The heads-ups follow the same chain: home at 12:11, the in-laws at 12:36.
     assert (await at(scenario, 12, 11))[-1].endswith("leave around 12:26 pm.")
     assert (await at(scenario, 12, 36))[-1] == (
-        "ND psych in person at 1 pm, about 9 min from Drop off kid at in-laws (790 La Para "
+        '"ND psych in person" at 1 pm, about 9 min from Drop off kid at in-laws (790 La Para '
         "Ave) with traffic: leave there around 12:51 pm."
     )
 
@@ -569,7 +569,7 @@ async def test_bug_191_the_heads_up_isnt_held_by_busy_times_or_the_limit(
     assert sent_at(scenario) == []  # F72a: found now, held until getting ready starts
     await at(scenario, 11, 28)
     assert sent_at(scenario) == [datetime(2026, 10, 21, 11, 28, tzinfo=PACIFIC)]
-    assert any(t.startswith("Samuel at 12 pm") for t in scenario.inbox("Erin"))
+    assert any(t.startswith('"Samuel" at 12 pm') for t in scenario.inbox("Erin"))
     assert scenario.app.outbox.sent_today(scenario.member("Erin").id) == 0  # not counted
     await at(scenario, 17, 5)
     assert len(sent_at(scenario)) == 1  # nothing after noon
@@ -616,12 +616,12 @@ async def test_first_seen_after_getting_ready_should_have_started(
     clock.advance(datetime(2026, 10, 21, 11, 33, tzinfo=PACIFIC) - clock.now())
     ready.add_event(ERIN, local(12), local(13), summary="Samuel", location="Smile Dental")
     assert await at(scenario, 11, 33) == [
-        "Samuel at 12 pm, about 17 min with traffic: leave around 11:43 am, so start getting "
+        '"Samuel" at 12 pm, about 17 min with traffic: leave around 11:43 am, so start getting '
         "ready now."
     ]
     ready.add_event(ERIN, local(15), local(16), summary="Late", location="Smile Dental")
     assert (await at(scenario, 14, 50))[-1] == (
-        "Late at 3 pm, about 17 min with traffic: time to head out."
+        '"Late" at 3 pm, about 17 min with traffic: time to head out.'
     )
 
 
@@ -731,3 +731,71 @@ async def test_reply_682_the_partners_plan_isnt_changed_from_here(
 async def test_reply_682_nothing_to_leave_for(scenario: Scenario, ready: FakeGcal) -> None:
     result = await ask_whose(scenario, "Husband", "partner", "When does Erin have to leave?")
     assert "Erin has nothing to leave for today that I can see." in result
+
+
+async def test_f81e_a_drive_line_opens_with_the_title_quoted(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    from themi.channels.pda import find_demands
+
+    ready.add_event(ERIN, local(13, 35), local(13, 50), summary="pick up ativan from pharmacy",
+                    location="Smile Dental")  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    scenario.primary.queue_tool_call("drive_time", {"event": "ativan", "address": ""})
+    scenario.primary.queue_text("Leave at 12:45 PM.")
+    replies = await scenario.say("Erin", "When do we leave for the pharmacy?")
+    assert replies[0].startswith('"Pick up ativan from pharmacy" at 1:35 pm: about 35 min')
+    assert find_demands(replies[0], 3) == []
+
+
+async def test_f81e_an_added_event_title_starts_with_a_capital(
+    scenario: Scenario, ready: FakeGcal
+) -> None:
+    from tests.scenarios.test_calendar_events import dentist, say
+
+    await say(
+        scenario,
+        "Put pick up ativan from pharmacy on my calendar Tuesday at 3",
+        "add_calendar_event",
+        dentist(title="pick up ativan from pharmacy"),
+    )
+    from tests.scenarios.test_calendar_events import tool_result as told
+
+    assert "Pick up ativan from pharmacy" in on_primary(ready), told(scenario)
+
+
+async def f81h_from(scenario: Scenario, in_laws: FakeGcal, said: str) -> None:
+    erin = scenario.member("Erin")
+    scenario.app.store.save_preferences(erin, erin.id, TravelPreferences, getting_ready_minutes=30)
+    in_laws.add_event(ERIN, local(12, 36), local(12, 51), summary="Drop off kid at in-laws",
+                      location=IN_LAWS)  # fmt: skip
+    await scenario.run_periodic("calendar.busy")
+    scenario.primary.queue_tool_call(
+        "drive_time", {"event": "ND psych", "address": "", "from": said}
+    )
+    scenario.primary.queue_text("Then.")
+    await scenario.say("Erin", f"We'll go to ND psych from {said}")
+
+
+async def test_f81h_a_start_said_as_the_stops_address_is_that_stop(
+    scenario: Scenario, in_laws: FakeGcal
+) -> None:
+    """Michael's 5 Dec: `from: "555 Showers Dr"`, the pharmacy event's address, gave his
+    heads-up the full getting ready and a wall card while they were out."""
+    await f81h_from(scenario, in_laws, "790 La Para Ave")
+    assert len(await at(scenario, 12, 25)) == 1  # not while they're getting there
+    assert (await at(scenario, 12, 31))[-1] == (
+        '"ND psych in person" at 1 pm, about 9 min from Drop off kid at in-laws (790 La Para '
+        "Ave) with traffic: leave there around 12:51 pm."
+    )
+    row = scenario.app.db.one("SELECT away FROM travel_headsups WHERE title = 'ND psych in person'")
+    assert row is not None
+    assert row["away"] == 1
+
+
+async def test_f81h_a_start_said_as_the_stops_title_is_as_before(
+    scenario: Scenario, in_laws: FakeGcal
+) -> None:
+    await f81h_from(scenario, in_laws, "Drop off kid")
+    assert len(await at(scenario, 12, 25)) == 1
+    assert "leave there around 12:51 pm" in (await at(scenario, 12, 31))[-1]

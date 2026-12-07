@@ -181,3 +181,26 @@ def test_a_tracking_page_counts_as_the_carriers_own_word() -> None:
     )
     unknown = replace(page, carrier="smallcarrier")
     assert words.why(unknown, "so") == "The carrier's tracking says so."
+
+
+def test_pt6b_telegrams_words() -> None:
+    held = replace(CHEWY, status="problem", problem="Held at Post Office")
+    assert words.problem_nudge(held, TODAY) == (
+        "The delivery from Chewy has a hitch (Held at Post Office). "
+        "Want me to put a reminder in for the morning?"
+    )
+    assert words.signature_nudge(replace(CHEWY, signature=True)) == (
+        "The parcel from Chewy needs someone to sign for it when it comes today."
+    )
+    came = replace(
+        CHEWY, status="delivered", delivered_at=datetime(2026, 10, 21, 20, 40, tzinfo=UTC)
+    )
+    assert words.delivered_message(came, LA) == (  # from email: no time, no place
+        "The parcel from Chewy came today. It may be at the door."
+    )
+    looked = replace(came, source="lookup")
+    assert words.delivered_message(looked, LA) == (
+        "The parcel from Chewy came at 1:40 pm. It may be at the door."
+    )
+    for text in (words.problem_nudge(held, TODAY), words.delivered_message(looked, LA)):
+        assert CHEWY.number not in text

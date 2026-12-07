@@ -81,8 +81,15 @@ async def test_the_landscape_wall_puts_the_lists_and_week_down_a_rail(wall: Scen
         columns = await box(tab, ".wall-screen > .wall-columns")
         week = await box(tab, "#wall-week")
         lists_ = await box(tab, ".wall-smalls")
-        top = await box(tab, ".wall-top")
-        assert top["width"] > 1800  # across the screen
+        # F82a: the top bar's parts are cells of the grid (the bar has no box of its own);
+        # without weather the last column is empty, so the row is measured by what's in it
+        across = await tab.value(
+            "(() => { const r = [...document.querySelectorAll('.wall-top > *, #wall-note')]"
+            ".map(e => e.getBoundingClientRect()).filter(b => b.width > 0);"
+            " return Math.max(...r.map(b => b.right)) - Math.min(...r.map(b => b.left)); })()"
+        )
+        today_card = await box(tab, "#wall-today")
+        assert across >= today_card["width"] - 1  # across the timeline's width, at least
         assert columns["right"] < week["left"] and columns["right"] < lists_["left"]
         assert week["width"] == pytest.approx(27 * 16, abs=2)
         assert lists_["top"] > week["bottom"] - 1  # the lists under the week

@@ -226,6 +226,32 @@ def start_is_said(text: str, start: str, end: str) -> None:
         )
 
 
+# F81f: a note that's really an errand: an errand's verb, or a street address.
+ERRAND = re.compile(
+    r"\b(?:pick(?:s|ing|ed)? up|get(?:ting)?|grab(?:bing)?|drop(?:s|ping)? off|buy(?:ing)?|"
+    r"fill(?:ing)? up|gas|groceries|errand)\b|\b\d{1,6}\s+\w+(?:\s+\w+)?\s+(?:st|street|ave|"
+    r"avenue|rd|road|blvd|dr|drive|way|ln|lane|ct|pl)\b",
+    re.I,
+)
+NOTE_ASKED = re.compile(
+    r"\b(?:notes?|description|details?|remind(?:er)? (?:me|us) to bring)\b", re.I
+)
+
+
+def errand_as_note(request_text: str, notes: str) -> bool:
+    """F81f: they asked for an errand on their calendar, on the way to an event, and the
+    note would stand in for that errand's own event. A note they asked for in those words
+    ("add a note to soccer practice: bring snacks") isn't one."""
+    said = request_text or ""
+    return (
+        bool(notes)
+        and bool(INTENT.search(name_key(said)))
+        and bool(BEFORE_CUE.search(said))
+        and not NOTE_ASKED.search(said)
+        and bool(ERRAND.search(notes))
+    )
+
+
 def said_stay(*texts: str) -> timedelta | None:
     """How long they said the errand takes ("should take about 15 minutes"), or None."""
     for text in texts:
@@ -1435,7 +1461,7 @@ def _not_for_tasks(ctx: ToolContext) -> None:
 )
 async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
     events = _events(ctx)
-    title = " ".join(str(args["title"]).split())[:MAX_TITLE]
+    title = _capital(" ".join(str(args["title"]).split())[:MAX_TITLE])  # F81e
     if not title:
         raise ToolFailed("An event needs a title.")
     unread = " ".join(str(args.get("unread") or "").split())
@@ -1523,7 +1549,11 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
         ADD,
         payload,
     )
-    asked = asked_for(title, ctx.request_text) or answers_event_question(ctx, title, when, tz)
+    asked = (
+        asked_for(title, ctx.request_text)
+        or answers_event_question(ctx, title, when, tz)
+        or _correcting(ctx, title)  # F81g
+    )
     if stop is not None:
         proposal = replace(proposal, then=stop.lines, then_keys=stop.keys)
     elif given is not None:
@@ -1688,8 +1718,9 @@ CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
     "''; notes_mode 'add' (after what's there) or 'replace'. Wanting to arrive early isn't a "
     "new time: that's drive_time arrive_by, and the event stays. An errand moved to just "
     "before another event ('right before we pick up Allie'): before has that event's words "
-    "and date, start and end stay '', so Themi times it from the drives. Events Themi made "
-    "change at once; others need their yes.",
+    "and date, start and end stay '', so Themi times it from the drives. An errand on the "
+    "way to an event, asked for on the calendar, is add_calendar_event with before, never a "
+    "note or a stop. Events Themi made change at once; others need their yes.",
     {
         "event": {"type": "string"},
         "on": {"type": "string"},
@@ -1731,7 +1762,7 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
             "otherwise ask which one."
         )
     tz = events._tz()
-    title = " ".join(str(args.get("title") or "").split())[:MAX_TITLE]
+    title = _capital(" ".join(str(args.get("title") or "").split())[:MAX_TITLE])  # F81e
     said = " ".join(str(args.get("location") or "").split())[:200]
     if str(args.get("location_from") or "").strip():  # F71b: as written on that event
         location = await _location_from(ctx, args, said)
@@ -1752,6 +1783,13 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
             )
         when = given[0] if given is not None else _new_when(found.when, args, events._today(), tz)
     notes = str(args.get("notes") or "").strip()[:MAX_NOTES]
+    if errand_as_note(ctx.request_text, notes):  # F81f
+        raise ToolFailed(
+            f'They asked for "{notes}" on their calendar, before {found.title}: that\'s its own '
+            "event. Use add_calendar_event with the errand as its title, its place as "
+            f'location, and before = "{found.title}", so Themi times it from the drives. '
+            "Nothing was changed."
+        )
     changes: list[str] = []
     if when != found.when:
         changes.append(f"to {when_words(when, tz)}")
@@ -1876,6 +1914,11 @@ async def delete_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
     events = _events(ctx)
     copies = events.find(ctx.member, args["event"], args["on"], str(args.get("calendar") or ""))
     found = copies[0]
+    if _just_made(ctx, copies) and _corrects(ctx.request_text):  # F81g: move, don't re-make
+        raise ToolFailed(
+            f'To change "{found.title}", use change_calendar_event (start, end, location). It '
+            "stays one event. Nothing was changed."
+        )
     for each in copies:
         await events.withdraw_changes(each.event_id)
     both = "both calendars" if len(copies) > 1 else "the calendar"
@@ -1914,3 +1957,66 @@ async def unskip_email_sender(ctx: ToolContext, args: dict[str, Any]) -> Done:
         events.unskip(ctx.member, row["address"], row["category"])
     named = " and ".join(row["name"] or row["address"] for row in found)
     return Done(f"Calendar offers from {named} will come again.")
+
+
+def _capital(title: str) -> str:
+    """F81e: a title Themi makes starts with a capital ("pick up ativan from pharmacy" →
+    "Pick up ativan from pharmacy"); the rest is as sent."""
+    return title[:1].upper() + title[1:]
+
+
+# F81g: how recent "made a moment ago" is, and the words that say they're correcting an
+# event's time or place, not taking it away.
+JUST_MADE = timedelta(hours=1)
+CORRECTS = re.compile(
+    r"\b(?:\d|before|after|earlier|later|instead|not all day|all day|minutes?|mins?|hours?|"
+    r"move|moved|right before|just before|o'?clock|noon|morning|afternoon|evening|at the|"
+    r"should take|takes?|actually|wrong)\b",
+    re.I,
+)
+TAKES_AWAY = re.compile(
+    r"\b(?:cancel(?:led)?|remove|delete|don'?t need|do not need|no longer|not going|scrap|"
+    r"take (?:it|that|this) off|get rid)\b",
+    re.I,
+)
+
+
+def _corrects(text: str) -> bool:
+    """F81g: the message changes an event's time or place ("Not all day, it's right before
+    Allie"), and doesn't take it away ("cancel it", "remove pick up ativan")."""
+    return bool(CORRECTS.search(text or "")) and not TAKES_AWAY.search(text or "")
+
+
+def _just_made(ctx: ToolContext, copies: list[Found]) -> bool:
+    """F81g: Themi made every copy of this event for them in the last hour."""
+    since = to_utc_iso(clock.now() - JUST_MADE)
+    for each in copies:
+        if each.themi_id is None:
+            return False
+        made = ctx.services.store.db.scalar(
+            "SELECT created_at FROM themi_events WHERE id = ?", (each.themi_id,)
+        )
+        if made is None or str(made) < since:
+            return False
+    return True
+
+
+def _correcting(ctx: ToolContext, title: str) -> bool:
+    """F81g: an event with the same title words Themi made for them in the last hour, still
+    there or taken off this turn: this add is the same ask, put right, and goes through as
+    the first one did."""
+    rows = ctx.services.store.db.query(
+        "SELECT title, deleted_at FROM themi_events WHERE member_id = ? AND created_at >= ?",
+        (ctx.member.id, to_utc_iso(clock.now() - JUST_MADE)),
+    )
+    deleted_now = [
+        str(args.get("event") or "")
+        for (name, outcome, _), args in zip(ctx.calls, ctx.arguments, strict=False)
+        if name == "delete_calendar_event" and outcome == "ok"
+    ]
+    for row in rows:
+        if not (title_matches(row["title"], title) and title_matches(title, row["title"])):
+            continue
+        if row["deleted_at"] is None or any(title_matches(w, row["title"]) for w in deleted_now):
+            return True
+    return False

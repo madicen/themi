@@ -38,7 +38,7 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
-from themi.channels.events import Button
+from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import TRAVEL_KIND, TRAVEL_MAP_KIND, Priority
 from themi.connectors.travel import (
     Place,
@@ -90,6 +90,7 @@ PLACES_FOR = timedelta(hours=3)
 
 LOOK_AHEAD = timedelta(hours=24)
 AT_HOME_KM = 0.5  # closer than this is home: nothing to drive to
+SAME_PLACE_KM = 0.1  # F81h: a said place this close to an event's place is that place
 LEAVE_WORDS = {"leave", "leaving", "head", "heading", "time", "remind", "reminder", "drive"}
 FAR_KM = 100  # a place named with no street or town found further away is checked first
 MARGIN = timedelta(minutes=45)  # traffic can be worse than the estimate: look early
@@ -323,6 +324,8 @@ class TravelHeadsUps:
         self.services.tools.register(set_time_to_settle)  # PW1
         self.services.tools.register(set_place_parking)  # PW2
         self.services.outbox.refreshers[TRAVEL_KIND] = self._as_it_stands
+        self.services.outbox.refreshers[PARKING_KIND] = self._parking_as_it_stands  # F82d
+        self.services.text_handlers.append(self.on_parking_answer)  # F82e
 
     def _as_it_stands(self, member: Member, row: dict[str, Any]) -> str:
         """F49b (bugs #227, #228): a heads-up that couldn't go out until after its leave
@@ -610,7 +613,7 @@ class TravelHeadsUps:
             else ""
         )  # F46d, F67b
         text = (
-            f"{entry.title} at {_clock(entry.starts_at.astimezone(tz))}{there_by}, about "
+            f"{opening(entry.title)} at {_clock(entry.starts_at.astimezone(tz))}{there_by}, about "
             f"{drive}: {when}."
         )
         self.db.execute(
@@ -913,7 +916,8 @@ class TravelHeadsUps:
             f"It started at {start} and runs to {end}, so there's no start to time the drive "
             "to. Ask when they want to be there, then drive_time with arrive_by. Nothing was "
             "changed.",
-            f"{entry.title} started at {start} and runs to {end}. When do you want to be there?",
+            f"{opening(entry.title)} started at {start} and runs to {end}. When do you want to "
+            "be there?",
         )
 
     def event_at(self, viewer: Member, address: str) -> tuple[Member, Entry] | str | None:
@@ -1105,7 +1109,8 @@ class TravelHeadsUps:
         says when to start getting ready (Michael, 2026-11-11)."""
         tz = self._tz()
         leave = _clock(leave_by.astimezone(tz))
-        head = f"{whose}{entry.title} at {_clock(entry.starts_at.astimezone(tz))}"
+        title = entry.title if whose else opening(entry.title)  # F81e
+        head = f"{whose}{title} at {_clock(entry.starts_at.astimezone(tz))}"
         if arrive is not None:  # F46d; F67b: "there around 1:30 pm" for a late arrival
             head += self._arrival(entry, arrive)
         drive = f"about {_duration(route.minutes)} {how}"
@@ -1115,7 +1120,7 @@ class TravelHeadsUps:
         key = _key(leave)
         if arrive is not None and arrive <= now:  # F55a
             by = _clock(arrive.astimezone(tz))
-            head = f"{whose}{entry.title} at {_clock(entry.starts_at.astimezone(tz))}"
+            head = f"{whose}{title} at {_clock(entry.starts_at.astimezone(tz))}"
             reach = _clock((now + (arrive - leave_by)).astimezone(tz))  # RS4: with any stop
             return (
                 f"{head}: {drive}. To be there by {by} you'd have needed to leave{there} at "
@@ -1217,15 +1222,51 @@ class TravelHeadsUps:
             address = self.address_for(member, event.location)
             place = await self._place(address) if address else None
             if place is not None:
-                return Origin(place, f"{event.title} ({_short(address or '')})")
+                tz = self._tz()
+                back_to_back = (
+                    before - BACK_TO_BACK <= event.ends_at <= before
+                    and event.ends_at.astimezone(tz).date() == before.astimezone(tz).date()
+                )  # F81h: then the drive starts at that stop, as `_before`'s does
+                return Origin(
+                    place,
+                    f"{event.title} ({_short(address or '')})",
+                    event.starts_at if back_to_back else None,
+                )
         address = self.address_for(member, said)
         if address is None:
             return NOT_SURE_TEXT.format(phrase=said)
         place = await self._place(address)
         if place is None:
             return f"{said} wasn't found on the map. Adding the city might help."
+        stop = await self._event_at(member, place, before)
+        if stop is not None:  # F81h: their event just before, said by its place
+            return stop
         label = said if address == said else f"{_the(said)} ({_short(address)})"
         return Origin(place, label)
+
+    async def _event_at(self, member: Member, place: Place, before: datetime) -> Origin | None:
+        """F81h: their event at `place` that ends before `before`, the same day, back to back
+        (`BACK_TO_BACK`): a place they said that's the place of that event is that stop,
+        said another way, so the drive starts there ("leave there", no getting ready)."""
+        reader = self.services.maybe(keys.calendars)
+        if reader is None:
+            return None
+        tz = self._tz()
+        day = before.astimezone(tz).date()
+        candidates = [
+            e
+            for e in reader.entries(member, before - timedelta(hours=12), before)
+            if not e.all_day and not e.video and e.location
+            and e.starts_at < before
+            and before - BACK_TO_BACK <= e.ends_at <= before
+            and e.ends_at.astimezone(tz).date() == day
+        ]  # fmt: skip
+        for event in sorted(candidates, key=lambda e: e.ends_at, reverse=True):
+            address = self.address_for(member, event.location)
+            found = await self._place(address) if address else None
+            if found is not None and distance_km(found, place) < SAME_PLACE_KM:
+                return Origin(found, f"{event.title} ({_short(address or '')})", event.starts_at)
+        return None
 
     def _event_before(self, member: Member, words: str, before: datetime) -> Entry | None:
         reader = self.services.maybe(keys.calendars)
@@ -1936,13 +1977,120 @@ class TravelHeadsUps:
                 dedupe_key=f"parking-new-{key}",
             )
             self.db.execute(
-                "INSERT INTO walk_in_asks (member_id, kind, spot, asked_at) "
-                "VALUES (?, 'new', ?, ?)",
-                (member.id, key, to_utc_iso(now)),
-            )
+                "INSERT INTO walk_in_asks (member_id, kind, spot, asked_at, title, location, "
+                "starts_at, ends_at) VALUES (?, 'new', ?, ?, ?, ?, ?, ?)",
+                (member.id, key, to_utc_iso(now), entry.title, entry.location,
+                 to_utc_iso(entry.starts_at), to_utc_iso(entry.ends_at)),
+            )  # fmt: skip
             free.remove(member)
             asked += 1
         return asked
+
+    async def on_parking_answer(self, event: InboundEvent, member: Member, text: str) -> bool:
+        """F82e (bug #331): a message that's only a number of minutes ("1 minute", "about
+        10", "5-10 minutes": the larger, "none") within 12 hours of Themi's parking question
+        to them, with nothing else said since, is its answer: kept without the model. PW4
+        sends every reply through the model; anything but a bare number still goes there."""
+        minutes = bare_minutes(text)
+        if minutes is None or event.in_group:
+            return False
+        now = clock.now()
+        asked = self.db.one(
+            "SELECT dedupe_key, sent_at FROM outbox WHERE member_id = ? AND kind = ? "
+            "AND status = 'sent' AND sent_at >= ? ORDER BY sent_at DESC LIMIT 1",
+            (member.id, PARKING_KIND, to_utc_iso(now - ANSWER_WITHIN)),
+        )
+        if asked is None or not str(asked["dedupe_key"] or "").startswith("parking-new-"):
+            return False
+        said_since = self.db.scalar(
+            "SELECT COUNT(*) FROM message_log WHERE member_id = ? AND direction = 'in' "
+            "AND kind IN ('chat', 'transcript') AND created_at > ? AND text != ?",
+            (member.id, asked["sent_at"], text),
+        )
+        if int(said_since or 0):  # something else was said since the question
+            return False
+        key = str(asked["dedupe_key"]).removeprefix("parking-new-")
+        lat, _, lon = key.partition(",")
+        place = Place(float(lat), float(lon))
+        ask = self.db.one(
+            "SELECT location FROM walk_in_asks WHERE member_id = ? AND kind = 'new' "
+            "AND spot = ? ORDER BY id DESC LIMIT 1",
+            (member.id, key),
+        )
+        kept = self.walk_ins.get(place)
+        name = (ask["location"] if ask and ask["location"] else "") or (kept.name if kept else "")
+        name = name or "that place"
+        self.walk_ins.said(place, name, minutes, "")
+        await self.services.outbox.send(
+            member,
+            f"Done: {minutes} min to park and walk in at {name}. It counts from the next time "
+            "to leave.",
+            priority=Priority.REPLY,
+        )
+        return True
+
+    def _parking_as_it_stands(self, member: Member, row: dict[str, Any]) -> str | None:
+        """F82d (around bug #331): a new-place question is worded again as it goes, from the
+        event and the place as they are now: the day said from when it goes, and for an event
+        already over, "… was somewhere new to me … for next time". Taken back when someone
+        has said the minutes by then, or the event is gone and nothing else of theirs is at
+        that place soon; its ask goes too, so the place can be asked about again."""
+        key = str(row.get("dedupe_key") or "").removeprefix("parking-new-")
+        ask = self.db.one(
+            "SELECT * FROM walk_in_asks WHERE member_id = ? AND kind = 'new' AND spot = ? "
+            "ORDER BY id DESC LIMIT 1",
+            (member.id, key),
+        )
+        if not key or ask is None or not ask["starts_at"]:
+            return str(row["text"])  # queued before F82d: as it was
+        lat, _, lon = key.partition(",")
+        place = Place(float(lat), float(lon))
+        kept = self.walk_ins.get(place)
+        if kept is not None and kept.source == "said":
+            self.db.execute("DELETE FROM walk_in_asks WHERE id = ?", (ask["id"],))
+            return None
+        starts = datetime.fromisoformat(ask["starts_at"])
+        ends = datetime.fromisoformat(ask["ends_at"] or ask["starts_at"])
+        entry = self._asked_event(member, ask["title"], ask["location"], starts)
+        if entry is None:
+            self.db.execute("DELETE FROM walk_in_asks WHERE id = ?", (ask["id"],))
+            return None
+        if entry.ends_at > clock.now() or ends > clock.now():
+            return self._new_place_question(member, entry, place)
+        return self._past_place_question(entry)
+
+    def _asked_event(
+        self, member: Member, title: str, location: str, starts: datetime
+    ) -> Entry | None:
+        """F82d: the asked-about event as the calendar has it now (by title and start), else
+        another of theirs at the same place in the next `ASK_AHEAD`; None when neither."""
+        reader = self.services.maybe(keys.calendars)
+        if reader is None:
+            return None
+        now = clock.now()
+        around = reader.entries(member, starts - timedelta(hours=1), starts + timedelta(days=1))
+        same = [e for e in around if e.title == title and e.starts_at == starts]
+        if same:
+            return same[0]
+        address = self.address_for(member, location)
+        later = [
+            e for e in reader.entries(member, now, now + ASK_AHEAD)
+            if not (e.all_day or e.video) and e.location
+            and self.address_for(member, e.location) == address
+        ]  # fmt: skip
+        return min(later, key=lambda e: e.starts_at) if later and address else None
+
+    def _past_place_question(self, entry: Entry) -> str:
+        """F82d: the question about an event already over: for next time, with no "For now"."""
+        tz = self._tz()
+        day = entry.starts_at.astimezone(tz).date()
+        today = clock.now().astimezone(tz).date()
+        when = "today" if day == today else f"on {day:%A}"
+        title = "Your event" if untitled(entry.title) else opening(entry.title)
+        return (
+            f"{title} {when} was somewhere new to me ({entry.location}). If you know, for next "
+            "time: about how long from parking to the door? Fine to skip."
+        )
 
     def _new_place_question(self, member: Member, entry: Entry, place: Place) -> str:
         """ "Tuesday's Dentist is somewhere new to me (Smile Dental). If you know: about how
@@ -2071,6 +2219,35 @@ def maps_link(
 def _key(leave: str) -> str:
     """ "12:43 pm" → "12:43": the reply's own "Leave at 12:43." is the same time (F41c)."""
     return leave.rsplit(" ", 1)[0] if ":" in leave else leave
+
+
+ANSWER_WITHIN = timedelta(hours=12)  # F82e: a bare number this soon after the question
+_BARE_MINUTES = re.compile(
+    r"\s*(?:about|around|roughly|maybe|probably|~)?\s*(\d{1,2})(?:\s*(?:-|to|or)\s*(\d{1,2}))?"
+    r"\s*(?:m|min|mins|minutes?)?\s*(?:tops)?[.!]?\s*",
+    re.I,
+)
+_NO_MINUTES = re.compile(r"\s*(?:none|no time|zero|nothing|no time at all)[.!]?\s*", re.I)
+
+
+def bare_minutes(text: str) -> int | None:
+    """F82e: a message that's only a number of minutes ("1 minute", "about 10", "5-10
+    minutes": the larger; "none": 0), or None. "No idea" and anything more aren't."""
+    if _NO_MINUTES.fullmatch(text or ""):
+        return 0
+    m = _BARE_MINUTES.fullmatch(text or "")
+    if m is None:
+        return None
+    minutes = max(int(m.group(1)), int(m.group(2) or 0))
+    return minutes if minutes <= 60 else None
+
+
+def opening(title: str) -> str:
+    """F81e: an event title that opens a sentence, in quotes and with a capital ("pick up
+    Allie" → '"Pick up Allie"'). An errand's title is often an order, and the PDA shield
+    (and Erin) would read it as one. Mid-sentence a title stays as it is."""
+    title = title.strip()
+    return f'"{title[:1].upper()}{title[1:]}"' if title else title
 
 
 def _short(address: str) -> str:

@@ -31,6 +31,10 @@
     var top = doc.querySelector(".wall-top");
     if (!top) return;
     TIGHT.forEach(function (c) { top.classList.remove(c); });
+    // F82a: in landscape the bar's parts are cells of the screen's grid (the bar has no box
+    // of its own to measure), and Themi's note gives way first, by its own cell
+    var view = doc.defaultView;
+    if (view && view.getComputedStyle && view.getComputedStyle(top).display === "contents") return;
     for (var i = 0; i < TIGHT.length && overfull(top); i++) top.classList.add(TIGHT[i]);
   }
   function overfull(top) {

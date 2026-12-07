@@ -938,17 +938,23 @@ body.alerts-tucked .wall-alert.alert-go .alert-label { display: none; }  /* its 
 
 /* WL11 (Michael, 2026-12-03): the landscape frame, drawn for 1920 x 1080 (data-shape, from
    wall-shape.js). The same parts as portrait, placed on a grid: the top bar across; on the
-   left today's timeline (Themi's note on its heading line) with the three columns under it;
+   left today's timeline with the three columns under it (Themi's note is in the top bar, F82a);
    on the right a rail with the week ahead as seven rows and the household lists stacked.
    The week spans the rows the timeline and the top of the columns take, so the lists get
    what's left under it. */
 html[data-shape="landscape"] .wall-screen {
   display: grid; gap: 1.25rem 1.5rem; padding: 2rem 2.5rem 2.25rem;
-  grid-template-columns: minmax(0, 1fr) 27rem;
+  grid-template-columns: auto auto minmax(0, 1fr) 27rem;
   grid-template-rows: auto auto auto minmax(0, 1fr);
-  grid-template-areas: "top top" "today week" "cols week" "cols lists";
+  grid-template-areas: "when asks note weather" "today today today week" "cols cols cols week"
+    "cols cols cols lists";
 }
-html[data-shape="landscape"] .wall-top { grid-area: top; }
+/* F82a (Michael's bug #329, he chose the top bar): the top bar's parts are cells of the
+   screen's grid, so Themi's note has its own, between the talk buttons and the weather */
+html[data-shape="landscape"] .wall-top { display: contents; }
+html[data-shape="landscape"] .wall-top > .wall-when { grid-area: when; align-self: end; padding-left: 0.5rem; }
+html[data-shape="landscape"] .wall-top > .wall-asks { grid-area: asks; align-self: center; }
+html[data-shape="landscape"] .wall-top > .wall-weather { grid-area: weather; justify-self: end; align-self: end; }
 html[data-shape="landscape"] #wall-today { grid-area: today; min-width: 0; }
 html[data-shape="landscape"] .wall-screen > .wall-columns { grid-area: cols; min-height: 0; }
 /* F77c: landscape keeps the people in one row (it's too short for two); from six people the
@@ -962,23 +968,14 @@ html[data-shape="landscape"] .compact-heads .wall-col-name { white-space: nowrap
 html[data-shape="landscape"] #wall-week { grid-area: week; min-width: 0; }
 html[data-shape="landscape"] .wall-smalls { grid-area: lists; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 html[data-shape="landscape"] .wall-smalls::-webkit-scrollbar { display: none; }
-/* Themi's note on the timeline's heading line, one line, cut short; the chips make room */
-html[data-shape="landscape"] #wall-note {
-  grid-area: today; z-index: 1; justify-self: end; align-self: start; max-width: 45%; min-width: 0;
-  margin: 0.9rem 1.25rem 0 0;
-}
-html[data-shape="landscape"] #wall-note .wall-note { background: transparent; padding: 0; gap: 0.6rem; }
-html[data-shape="landscape"] #wall-note .wall-note-open { gap: 0.75rem; }
+/* F82a: Themi's note in the top bar, one line, cut short, giving way before the clock and the
+   weather (its cell takes what's left) */
+html[data-shape="landscape"] #wall-note { grid-area: note; align-self: center; min-width: 0; }
+html[data-shape="landscape"] #wall-note .wall-note { background: transparent; padding: 0; gap: 0.6rem; min-width: 0; }
+html[data-shape="landscape"] #wall-note .wall-note-open { gap: 0.75rem; min-width: 0; }
 html[data-shape="landscape"] #wall-note .wall-t { width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; }
 html[data-shape="landscape"] #wall-note .wall-note-text { font-size: 1.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-html[data-shape="landscape"] #wall-note .wall-note-x { width: 3rem; height: 3rem; }
-/* F80a (bug #322): the note is taller than the heading (0.9rem down, a 3rem ✕), so the heading
-   is at least as tall as the note reaches (3.9rem less the card's 1.4rem padding), and the
-   track starts under it */
-html[data-shape="landscape"] .wall-screen:has(#wall-note .wall-note) .wall-today .wall-card-head { padding-right: 46%; min-height: 2.75rem; }
-/* no timeline (no calendar): the note is its own card in the timeline's place */
-html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wall-note { margin: 0; justify-self: stretch; max-width: none; }
-html[data-shape="landscape"] .wall-screen:not(:has(#wall-today .wall-today)) #wall-note .wall-note { background: var(--card); padding: 1rem 1.5rem; }
+html[data-shape="landscape"] #wall-note .wall-note-x { width: 3rem; height: 3rem; flex: none; }
 /* the week ahead: a day a row, its events in a line */
 html[data-shape="landscape"] .wall-week .wall-card-head { flex-wrap: wrap; }
 /* F78d: the calendar chips are one line under the heading, scrolling sideways when they don't fit */

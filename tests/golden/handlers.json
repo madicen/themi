@@ -19,6 +19,7 @@
     "day_end",
     "email_audit",
     "email_quiet",
+    "email_quiet_all",
     "email_read",
     "email_task",
     "email_undo",
@@ -171,7 +172,8 @@
     "CookingNotes.on_text",
     "Cooking.on_text",
     "CookingTimers.on_text",
-    "GuidedSteps.on_text"
+    "GuidedSteps.on_text",
+    "TravelHeadsUps.on_parking_answer"
   ],
   "usage_meters": [
     "anthropic.requests",

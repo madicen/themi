@@ -61,10 +61,10 @@ async def test_bug_301_the_address_follows_the_heads_up_with_a_maps_button(
     scenario: Scenario, marina: FakeGcal
 ) -> None:
     assert await at(scenario, 14, 10) == [
-        "Recital at 3 pm, about 35 min with traffic: leave around 2:25 pm."
+        '"Recital" at 3 pm, about 35 min with traffic: leave around 2:25 pm.'
     ]
     inbox = scenario.inbox("Erin")
-    assert inbox[-2].startswith("Recital at 3 pm") and inbox[-1] == MARINA
+    assert inbox[-2].startswith('"Recital" at 3 pm') and inbox[-1] == MARINA
     (button,) = link_buttons(scenario)
     assert button["text"] == "Open in Maps"
     assert query(button["url"])["destination"] == [MARINA]
