@@ -747,7 +747,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FX2 | Fridge device: asking about the fridge | Fridge device | [x] 2026-12-07 |
 | FX3 | Fridge device: the door left open | Fridge device | [x] 2026-12-07 |
 | FX4 | Fridge device: filters into Maintenance | Fridge device | [x] 2026-12-07 |
-| FX5 | Fridge device: controlling the fridge, staged | Fridge device | [ ] |
+| FX5 | Fridge device: controlling the fridge, staged | Fridge device | [x] 2026-12-07 |
 | FX6 | Fridge device: too warm, and not heard from | Fridge device | [ ] |
 
 ## Fixed technical choices
@@ -35866,7 +35866,7 @@ Notes:
   a filter).
 
 ### FX5 · Fridge device: controlling the fridge, staged
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: FX2
 Read first: the plan's "Asking, and controlling the fridge"; `themi/autonomy/stage.py`;
 another staged device action (e.g. `feed_pet`, `litter_box_clean`); FX1's Notes (which
@@ -35896,6 +35896,28 @@ we just did a big shop"; "set the fridge to 36".
 Energy: none new. The approval uses the tiers' existing kind.
 
 Notes:
+- `ThinqClient.control` / `ThinqAccount.control`: `POST /devices/{id}/control` with
+  `x-conditional-control: true` (as LG's SDK sends it). Only `fridge.allowed_payload`'s
+  shapes go (one switch of express freeze, rapid freeze, express fridge as a bool; one
+  part's set temperature; the fresh-air mode); anything else raises before any call.
+- `fridge.writable(profile)` reads what the profile marks `w`: switches, each part's °F and
+  °C range with its `except` values, the fresh-air words. The real fridge: express freeze
+  and the three set temperatures only (FRIDGE 33–43°F, FREEZER −7–5°F, the convertible
+  drawer 30, 33, 37 or 41°F); nothing read-only turned out writable.
+- `themi_home/fridge_controls.py`: tool `fridge_control` (devices group), category
+  `fridge_control` (migration `0004`, family, tier 1, max 2: Ask first, a rule can make it
+  automatic). Not `requested`, so even asked in so many words it waits for Go ahead.
+  Refused in words before staging: a switch or part this fridge lacks, a unit it lacks, a
+  temperature outside its range ("The freezer goes from −7 to 5°F."; with skipped values,
+  "The flex drawer takes 30, 33, 37 or 41°F."), a fresh-air word not in the profile.
+- Unit: the weather module's units when it's on, else the unit the fridge shows for that
+  part, else °F. "flex drawer" and the Leftovers place's name are the convertible drawer
+  (`part_name` moved into `fridge_device.py`, shared with `appliance_status`).
+- After the change the fridge is read again: "Set the fridge to 36°F. The fridge reads 36°F
+  now." Offline or refused by LG: the action fails (can be retried).
+- The devices group lost two laundry examples ("When will the dryer be done?", "How far
+  along is the dishwasher?") for the two FX5 ones (the limit is 20). Golden: tools.json,
+  more_tools, handlers.json (also FX4's `fridge_filter` button, missed in FX4's commit).
 
 ### FX6 · Fridge device: too warm, and not heard from
 Status: [ ]
