@@ -124,6 +124,7 @@ async def test_f82f_not_important_is_this_email_only(scenario: Scenario, inbox: 
     assert audit.sender_levels(account.id, "no-reply@amazonaws.com") == (0, 0)
     assert not audit.no_rush(account.id, "no-reply@amazonaws.com")
     row = scenario.app.db.one("SELECT * FROM triage_corrections")
+    assert row is not None
     assert (row["email_id"], row["subject"], row["was"]) == (
         email_id,
         "AWS account reinstated",

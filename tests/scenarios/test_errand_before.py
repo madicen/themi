@@ -15,6 +15,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_calendar_events import on_primary
 from tests.scenarios.test_travel import HOME, IN_LAWS, local, ready, remember, tool_result
 from tests.scenarios.test_triage import ERIN
+from themi.ai.types import ToolResult
 from themi_google.events import said_stay, tied_event
 from themi_google.route_stops import KINDS, StopPrefs, kind_of_named
 
@@ -325,7 +326,7 @@ async def test_f81f_an_errand_asked_for_on_the_calendar_isnt_a_note(
         block.content
         for message in scenario.primary.last_request.messages
         for block in message.content
-        if type(block).__name__ == "ToolResult"
+        if isinstance(block, ToolResult)
     ]
     assert any(
         "that's its own event. Use add_calendar_event" in r and 'before = "Pick up Allie"' in r
@@ -368,7 +369,7 @@ def results(scenario: Scenario) -> list[str]:
         block.content
         for message in scenario.primary.last_request.messages
         for block in message.content
-        if type(block).__name__ == "ToolResult"
+        if isinstance(block, ToolResult)
     ]
 
 

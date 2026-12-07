@@ -3,6 +3,7 @@
 import logging
 
 from tests.scenarios.harness import Scenario
+from themi.ai.types import ToolResult
 from themi.logs import recent_logs
 from themi.standard.feedback import HOW_TO, THANKS, FeedbackBook
 
@@ -200,7 +201,7 @@ async def test_f82e_an_old_reports_text_isnt_saved_again(scenario: Scenario) -> 
         block.content
         for message in scenario.primary.last_request.messages
         for block in message.content
-        if type(block).__name__ == "ToolResult"
+        if isinstance(block, ToolResult)
     ]
     assert any("Not saved: that's report #" in r for r in results)
 

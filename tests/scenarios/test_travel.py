@@ -789,6 +789,7 @@ async def test_f81h_a_start_said_as_the_stops_address_is_that_stop(
         "Ave) with traffic: leave there around 12:51 pm."
     )
     row = scenario.app.db.one("SELECT away FROM travel_headsups WHERE title = 'ND psych in person'")
+    assert row is not None
     assert row["away"] == 1
 
 

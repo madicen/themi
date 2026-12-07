@@ -653,6 +653,7 @@ async def test_f82e_one_minute_after_the_question_is_its_answer(
     ]
     assert chats(scenario) == before  # no model call
     row = scenario.app.db.one("SELECT minutes, source FROM place_walkins")
+    assert row is not None
     assert (row["minutes"], row["source"]) == (1, "said")
 
 
