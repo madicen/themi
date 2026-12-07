@@ -664,7 +664,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PT3 | Package tracking: the carriers' alert emails | Package tracking | [x] 2026-11-21 |
 | PT4 | Package tracking: the UPS and USPS lookup | Package tracking | [x] 2026-11-21 |
 | PT5 | Package tracking: asking on a schedule | Package tracking | [x] 2026-11-21 |
-| PT6a | Package tracking: what the family reads (wall, morning line, chat) | Package tracking | [~] |
+| PT6a | Package tracking: what the family reads (wall, morning line, chat) | Package tracking | [x] 2026-12-06 |
 | PT6b | Package tracking: what Telegram tells them (problems, delivered) | Package tracking | [ ] |
 | PT7 | Package tracking: the FedEx lookup | Package tracking | deferred |
 | CF1 | Cooking feedback: step links for ingredient groups and collective words | Cooking feedback | [x] 2026-11-27 |
@@ -680,7 +680,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | WA2 | Wall alerts: the card on the wall | Wall alerts | [x] 2026-11-27 |
 | WA3 | Wall alerts: kitchen timers | Wall alerts | [x] 2026-11-27 |
 | WA4 | Wall alerts: Themi's trills | Wall alerts | [x] 2026-11-27 |
-| WA5 | Wall alerts: on the frame | Wall alerts | [~] |
+| WA5 | Wall alerts: on the frame | Wall alerts | [x] 2026-12-06 |
 | WA6 | Wall alerts: a timer from chat | Wall alerts | [x] 2026-11-27 |
 | WA7 | Wall alerts: tucked into a strip while the wall is used | Wall alerts | [x] 2026-11-27 |
 | PD1 | Parcels: any carrier's number, the stored link, reading last month again | Parcel lookup | [x] 2026-11-28 |
@@ -688,19 +688,19 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | PD3 | Parcels: when Themi looks, and the monthly budget | Parcel lookup | [x] 2026-11-28 |
 | PD4 | Parcels: the doorstep alert on the wall | Parcel lookup | [x] 2026-11-28 |
 | PD5 | Parcels: Not there, Themi's follow-up | Parcel lookup | [x] 2026-11-28 |
-| PD6 | Parcels: on the frame | Parcel lookup | [ ] |
+| PD6 | Parcels: on the frame | Parcel lookup | [x] 2026-12-06 |
 | RS1 | Route stops: getting ready once, before the first leg | Route stops | [x] 2026-11-28 |
 | RS2 | Route stops: TomTom along the route | Route stops | [x] 2026-11-28 |
 | RS3 | Route stops: stop kinds, choosing a station, keeping it | Route stops | [x] 2026-11-28 |
 | RS4 | Route stops: timing through the stop | Route stops | [x] 2026-11-28 |
 | RS5 | Route stops: asking in chat | Route stops | [x] 2026-11-28 |
 | RS6 | Route stops: the wall card | Route stops | [x] 2026-11-28 |
-| RS7 | Route stops: on a real trip | Route stops | [~] |
+| RS7 | Route stops: on a real trip | Route stops | [x] 2026-12-06 |
 | PW1 | Parking and walk-in: one walk-in for every leave time | Parking and walk-in | [x] 2026-12-01 |
 | PW2 | Parking and walk-in: parking minutes per place | Parking and walk-in | [x] 2026-12-01 |
 | PW3 | Parking and walk-in: the map's guess | Parking and walk-in | [x] 2026-12-01 |
 | PW4 | Parking and walk-in: asking about new places | Parking and walk-in | [x] 2026-12-01 |
-| PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [ ] |
+| PW5 | Parking and walk-in: on a real trip | Parking and walk-in | [x] 2026-12-06 |
 | EM1 | Energy model: energy remarks in conversation mode | Energy model | [x] 2026-12-01 |
 | EM2a | Energy model: states (burnout, a break, sick) | Energy model | [x] 2026-12-01 |
 | EM2b | Energy model: the kinds table, and re-learning the baselines | Energy model | [x] 2026-12-02 |
@@ -723,7 +723,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | WL10 | Wall: the screen's shape, sizes and the frame's setting | Wall | [x] 2026-12-03 |
 | WL11 | Wall: the landscape layout | Wall | [x] 2026-12-03 |
 | WL12 | Wall: the phone's tabs, upright and sideways | Wall | [x] 2026-12-03 |
-| MU1 | Spotify: stop after this song | Spotify playback | [~] |
+| MU1 | Spotify: stop after this song | Spotify playback | [x] 2026-12-06 |
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 | FD1 | Food deliveries: a drop-off email makes a delivered food order | Food deliveries | [x] 2026-12-06 |
@@ -32569,7 +32569,7 @@ parcel with its window; a UPS lookup's "delivery attempted" sends Michael one nu
 shows on the wall, and the next day's "delivered" replaces it.
 
 ### PT6a · Package tracking: what the family reads (wall, morning line, chat)
-Status: [~]
+Status: [x] 2026-12-06
 Depends on: PT2, PT5
 Read first: PT6 above; the plan's "What the family sees" (The wall's note, The morning
 message, Asking in chat).
@@ -32584,8 +32584,8 @@ Tests: each wall wording; the order; the morning line (own parcels only, alone s
 chat answers; no line shows contents or a tracking number.
 
 Notes:
-- Built and green (2026-11-21). **Blocked:** the wording waits for Michael (PT6's last
-  bullet). The sentences are all in `parcel_words.py`; the ones to look at:
+- Approved 2026-12-06: Michael approved the wording, and the morning line and chat using only the person's own parcels. PT6b can start.
+- Built and green (2026-11-21). The wording waited for Michael (PT6's last bullet). The sentences are all in `parcel_words.py`; the ones to look at:
   - "A delivery from Chewy is due between 2:15 and 4:15 pm." / "... is due today and needs
     someone to sign for it."
   - "A delivery from Chewy came at 1:40 pm. It was left at the front door." (a time and
@@ -33129,7 +33129,7 @@ Notes:
   `test_package_data.py` caught it in the full run).
 
 ### WA5 · Wall alerts: on the frame
-Status: [~]
+Status: [x] 2026-12-06
 Depends on: WA3, WA4
 Read first: the plan's "Open questions for Michael"; WA1 to WA4's notes.
 With Michael at the Cozyla: does sound unlock after one tap, and after the page reloads?
@@ -33138,6 +33138,7 @@ Anything this turns up gets a prompt of its own or a fix here, each fix starting
 failing test. Record the answers to the plan's open questions in Notes.
 
 Notes:
+- Done 2026-12-06: Michael checked the fixes on the frame (sound after a touch and after a reload, the numerals and trills from across the room). Nothing new turned up.
 - First try on the frame, 2026-11-27 (reports #284 to #289, a 15-minute Lasagna timer):
   - #285, the card looked see-through: the layer came before `<main>` with no z-index, so
     the wall's positioned and dimmed parts painted over it. Now `z-index: 10`, with
@@ -33473,13 +33474,16 @@ Notes:
 - Wording to confirm with Michael: the message (mockup frame 5), the news line, the note.
 
 ### PD6 · Parcels: on the frame
-Status: [ ]
+Status: [x] 2026-12-06
 Depends on: PD4, PD5
 Read first: the plan's open questions; the mockup.
 - With Michael on the Cozyla: the scene's size from across the room, the chirp's loudness,
   both taps; then one real parcel from a carrier other than UPS, USPS or Amazon followed end
   to end. Fix what it finds.
 Tests: notes from the frame; any fix starts with a failing test.
+
+Notes:
+- Done 2026-12-06: Michael checked the doorstep scene, chirp and taps on the frame, and followed a real parcel end to end.
 
 ## Route stops
 
@@ -33693,7 +33697,7 @@ Notes:
   How a three-button card and the longer line look on the frame is for RS7.
 
 ### RS7 · Route stops: on a real trip
-Status: [~]
+Status: [x] 2026-12-06
 Depends on: RS5, RS6
 Read first: the plan; RS1 to RS6's notes.
 - With Michael and the real TomTom key: one real "gas on the way" ask, the heads-up, the
@@ -33701,6 +33705,7 @@ Read first: the plan; RS1 to RS6's notes.
 Tests: notes from the trip; any fix starts with a failing test.
 
 Notes:
+- Done 2026-12-06: Michael's real trip covered the gas ask, the heads-up, the frame card, Skip gas and the usage card's TomTom count.
 - 2026-11-28: the TomTom half is done (RS2's Notes: the live run). RS1 to RS6 were built in
   one go; `make lint` and `make test-all` (5643 passed, 57 extension) once at the end.
 - **Waiting:** Michael, with this deployed on the Pi: one real "we need to get gas on the
@@ -33894,7 +33899,7 @@ Notes:
   the end (Python suite and the 57 extension tests).
 
 ### PW5 · Parking and walk-in: on a real trip
-Status: [ ]
+Status: [x] 2026-12-06
 Depends on: PW4
 Read first: the plan; PW1 to PW4's notes.
 - With Michael, deployed on the Pi: set the time to settle, a real event at a new place;
@@ -33903,6 +33908,7 @@ Read first: the plan; PW1 to PW4's notes.
 Tests: notes from the trip; any fix starts with a failing test.
 
 Notes:
+- Done 2026-12-06: Michael's real trips (5 Dec: Pick up ativan, Pick up Allie at the in-laws) turned up F81h and F82c to F82e: a far-off lot guessed for a house, the question held a day, the "1 minute" answer lost.
 
 ## Energy model
 
@@ -34840,7 +34846,7 @@ Rules every MU prompt keeps:
   prompt is marked done.
 
 ### MU1 · Spotify: stop after this song
-Status: [~]
+Status: [x] 2026-12-06
 Depends on: BD5b, F47a
 Read first: the plan's "What the family sees", "What Spotify allows" and "The track-end
 watcher"; `themi_home/music.py`; `themi_home/connectors/spotify.py`; `themi/scheduler.py`
@@ -34868,6 +34874,7 @@ Energy: none. Playback controls asked for in the moment, not a data stream: no i
 `services.energy`, no new outbox kind (the reply threads under the ask).
 
 Notes:
+- Approved 2026-12-06: Michael approved the wording.
 - Built and green (2026-12-03). **Waiting:** Michael's check of the wording (the MU rule):
   "OK, I'll stop after Cardigan, about 2 minutes." (or "in under a minute", or "at about
   10:09" past 10 minutes); "OK, I'll stop after 2 more songs, Cardigan first."; "Nothing's
