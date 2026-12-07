@@ -7,6 +7,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from tests.fixtures.web import sign_in, web_client
+from tests.scenarios.test_meals_calls import MEALS
 from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.core import keys
@@ -40,7 +41,7 @@ async def noted(scenario: Scenario, said: str, *items: dict[str, Any], who: str 
     return result(scenario)
 
 
-async def updated(scenario: Scenario, said: str, **args: Any) -> str:
+async def updated(scenario: Scenario, said: str, who: str = "Erin", **args: Any) -> str:
     call = {
         "item": "",
         "action": "eaten",
@@ -50,10 +51,11 @@ async def updated(scenario: Scenario, said: str, **args: Any) -> str:
         "ready_on": "",
         "best_by": "",
         "new_name": "",
+        "just_now": False,
     }
     scenario.primary.queue_tool_call("fridge_update", call | args)
     scenario.primary.queue_text("Done.")
-    await scenario.say("Erin", said)
+    await scenario.say(who, said)
     return result(scenario)
 
 
@@ -257,3 +259,86 @@ async def test_a_cheese_in_the_cheese_fridge_gets_its_ready_day_only(scenario: S
         None,
     )
     assert "best by" not in said and "a guess" not in said
+
+
+# ----- FR3: meal ideas and meal reminders use it ------------------------------------------
+
+
+def meal_prompt(scenario: Scenario, name: str) -> str:
+    found = scenario.app.services.maybe(keys.meals)
+    assert found is not None
+    return found.prompt("", scenario.member(name))
+
+
+async def test_meal_ideas_list_the_fridge_first_and_ripening_from_its_day(
+    scenario: Scenario,
+) -> None:
+    await noted(scenario, "Ramen, by tomorrow", entry("ramen", servings=1, best_by="tomorrow"))
+    await noted(scenario, "Chili, by Friday", entry("chili", place="garage fridge", best_by="Friday"))
+    await noted(scenario, "Avocados ready tomorrow", entry("avocados", kind="ripening", ready_on="tomorrow"))
+    await noted(scenario, "Peas in the freezer", entry("peas", place="freezer"))
+    await noted(scenario, "My lasagna", entry("lasagna", for_me=True), who="Husband")
+    prompt = meal_prompt(scenario, "Erin")
+    fridge = prompt.split("In the fridge, eat first:\n")[1].split("\n\n")[0].splitlines()
+    assert fridge == [
+        "- ramen (1 serving), best by tomorrow (the fridge)",
+        "- chili, best by Friday (the garage fridge)",
+    ]
+    assert prompt.index("eat first") < prompt.index("The pantry:")
+    assert "lasagna" in meal_prompt(scenario, "Husband")  # his own, only his
+    clock.advance(timedelta(days=1))
+    assert "- avocados, best by Saturday, a guess (the fridge)" in meal_prompt(scenario, "Erin")
+
+
+async def reminded(scenario: Scenario) -> list[str]:
+    await scenario.run_periodic("meals.nudges")
+    await scenario.advance()
+    return [t for t in scenario.inbox("Erin") if t.startswith("It's been a while")]
+
+
+async def ate(scenario: Scenario) -> None:
+    scenario.primary.queue_tool_call("log_meal", {"what": "", "minutes_ago": 0})
+    scenario.primary.queue_text("Okay.")
+    await scenario.say("Erin", "just had breakfast")
+
+
+async def test_a_reminder_going_anyway_mentions_one_fridge_item(scenario: Scenario) -> None:
+    await noted(scenario, "My lasagna", entry("lasagna", for_me=True), who="Husband")
+    await ate(scenario)
+    clock.advance(timedelta(hours=5))
+    scenario.primary.queue_structured(MEALS)
+    (first,) = await reminded(scenario)
+    assert "lasagna" not in first and "in the fridge" not in first  # his, not hers
+
+    await noted(scenario, "Ramen, by tomorrow", entry("ramen", best_by="tomorrow"))
+    await noted(scenario, "Stew, by Friday", entry("stew", best_by="Friday"))
+    sent = len(scenario.inbox("Erin"))
+    assert await reminded(scenario) == [first]  # no reminder due: nothing, fridge or not
+    assert len(scenario.inbox("Erin")) == sent
+    clock.advance(timedelta(minutes=30))
+    await ate(scenario)
+    clock.advance(timedelta(hours=5))
+    scenario.primary.queue_structured(MEALS)
+    second = (await reminded(scenario))[-1]
+    assert second.splitlines()[1] == "There's ramen in the fridge if you want something quick."
+    assert "stew" not in second and second.splitlines()[2].startswith("Two easy options")
+
+
+async def test_eaten_just_now_is_a_meal_and_eaten_yesterday_isnt(scenario: Scenario) -> None:
+    await noted(scenario, "Ramen", entry("ramen", best_by="tomorrow"))
+    await noted(scenario, "Curry", entry("curry", best_by="tomorrow"))
+    await updated(scenario, "Had the curry yesterday", item="curry", action="eaten")
+    assert scenario.app.db.query("SELECT what FROM meals_eaten") == []
+    await updated(scenario, "Eating the ramen now", item="ramen", action="eaten", just_now=True)
+    assert [r["what"] for r in scenario.app.db.query("SELECT what FROM meals_eaten")] == ["ramen"]
+
+
+async def test_ramen_in_the_fridge_then_whats_for_lunch(scenario: Scenario) -> None:
+    await noted(scenario, "Ramen in the fridge, next 2 days", entry("ramen", best_by="next 2 days"))
+    scenario.primary.queue_tool_call("suggest_meals", {"request": "lunch"})
+    scenario.primary.queue_structured(MEALS)
+    scenario.primary.queue_text("A couple of ideas, above.")
+    await scenario.say("Erin", "what should we have for lunch?")
+    (request,) = [r for r in scenario.primary.requests if r.op == "structured"]
+    assert "In the fridge, eat first:\n- ramen, best by Friday (the fridge)" in request.prompt
+    assert "fridge list" in request.system
