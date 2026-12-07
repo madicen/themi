@@ -49,7 +49,7 @@
   },
   "appliance_status": {
     "group": "devices",
-    "spec": "db18cda0f894"
+    "spec": "d113d9fe5ed5"
   },
   "archive_noise_emails": {
     "group": "email",
@@ -289,7 +289,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "0a97bc7ab350"
+    "spec": "6274757a38c4"
   },
   "move_expense": {
     "group": "spending",

@@ -1480,6 +1480,46 @@
    "tools": [
     "set_task_importance"
    ]
+  },
+  {
+   "id": "fridge-device-door",
+   "kind": "plain",
+   "message": "Did someone leave the fridge door open?",
+   "tools": [
+    "appliance_status"
+   ]
+  },
+  {
+   "id": "fridge-device-set",
+   "kind": "plain",
+   "message": "What temperature is the fridge set to?",
+   "tools": [
+    "appliance_status"
+   ]
+  },
+  {
+   "id": "fridge-device-drawer",
+   "kind": "paraphrase",
+   "message": "Is the flex drawer set to 37?",
+   "tools": [
+    "appliance_status"
+   ]
+  },
+  {
+   "id": "fridge-device-filter",
+   "kind": "plain",
+   "message": "Does the water filter need changing?",
+   "tools": [
+    "appliance_status"
+   ]
+  },
+  {
+   "id": "fridge-device-food",
+   "kind": "plain",
+   "message": "Is there anything in the freezer we should use?",
+   "tools": [
+    "show_fridge"
+   ]
   }
  ]
 }
