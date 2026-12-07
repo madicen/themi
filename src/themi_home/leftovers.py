@@ -1,0 +1,683 @@
+"""FR1: leftovers and use-soon food in the household's fridges and freezers.
+
+"We put a serving of ramen in the fridge that we should eat in the next 2 days", "there's a
+half block of tofu we should use soon", "the avocados will be perfect tomorrow": each is one
+row in `fridge_items`, with its place, the day it's ready (when it isn't yet) and the day
+it's best by. The pantry keeps stock levels (plenty, low, out) and use-by dates for things
+outside the fridge and freezer; this keeps one particular thing until it's eaten.
+
+Places are the household's own (Michael, 2026-12-07: "we have 3 total fridges"): a
+household setting, one line each, `Name (kind): words, words`, the first the default. A
+kind is `fridge`, `freezer` (never mentioned unprompted) or `aging` (food meant to wait,
+like vegan cheese: its ready day only). The longest of a place's words found in what they
+said picks it; "in the fridge" with no place named is the default; a word in two places'
+names and nothing longer ("the garage") asks which one.
+
+Days are household days (`themi.localtime.household_day`), as the wall counts them, and
+come from the words they used ("in 2 days", "Thursday", "tomorrow"), worked out here so a
+late-night "next 2 days" still counts from the day it is for them.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any, ClassVar, Literal
+from zoneinfo import ZoneInfo
+
+from pydantic import Field, field_validator
+
+from themi import clock
+from themi.accounts import Member
+from themi.accounts.household import HouseholdSettings
+from themi.core import keys
+from themi.core.services import Services
+from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
+from themi.localtime import household_day, to_utc_iso
+from themi.modules import Module, ModuleContext
+from themi_home import home_groups
+from themi_home.groups import FRIDGE
+
+Kind = Literal["leftover", "use_soon", "ripening"]
+KINDS: tuple[Kind, ...] = ("leftover", "use_soon", "ripening")
+PlaceKind = Literal["fridge", "freezer", "aging"]
+PLACE_KINDS: tuple[PlaceKind, ...] = ("fridge", "freezer", "aging")
+Status = Literal["in", "eaten", "tossed", "gone"]
+SOURCES = ("said", "cooking", "takeout")
+
+DEFAULT_PLACES = (
+    "Kitchen fridge (fridge): fridge, refrigerator, icebox, kitchen fridge",
+    "Kitchen freezer (freezer): freezer, deep freeze, kitchen freezer",
+    "Flex drawer (fridge): flex drawer, convertible drawer, drawer",
+    "Garage fridge (fridge): garage fridge, the fridge in the garage",
+    "Garage freezer (freezer): garage freezer, the freezer in the garage",
+    "Cheese fridge (aging): cheese fridge, aging fridge, cheese cave",
+)
+PLACE_LINE = re.compile(
+    r"^(?P<name>[^():]+?)\s*\(\s*(?P<kind>[a-z]+)\s*\)\s*(?::\s*(?P<words>.*))?$", re.I
+)
+# "What's in the fridge?" asks about every fridge, not the default one.
+EVERY_FRIDGE = frozenset({"fridge", "fridges", "refrigerator", "icebox", "the fridge"})
+# Words that name no particular place: "the garage" is a place's own word, "fridge" isn't.
+COMMON = frozenset({"the", "a", "fridge", "freezer", "drawer", "refrigerator", "in", "kitchen"})
+MAX_WHAT = 60
+MAX_AMOUNT = 40
+NUMBERS = {
+    "a": 1,
+    "an": 1,
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "couple of": 2,
+    "a couple of": 2,
+    "few": 3,
+    "a few": 3,
+}
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+# ----- places --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Place:
+    id: str
+    name: str
+    kind: PlaceKind
+    words: tuple[str, ...]
+
+    @property
+    def phrases(self) -> tuple[str, ...]:
+        return (self.name.lower(), *self.words)
+
+    @property
+    def own_words(self) -> set[str]:
+        """The words of its name that say which place it is ("garage", "cheese")."""
+        return {w for w in re.findall(r"[a-z]+", self.name.lower()) if w not in COMMON}
+
+
+def place_id(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def parse_place(line: str) -> Place:
+    found = PLACE_LINE.match(" ".join(line.split()))
+    if found is None:
+        raise ValueError(
+            f"'{line}' isn't a place like 'Garage fridge (fridge): garage fridge, the garage'"
+        )
+    name, kind = found.group("name").strip(), found.group("kind").lower()
+    if kind not in PLACE_KINDS:
+        raise ValueError(f"'{name}' is a {kind}; a place is a fridge, freezer or aging")
+    words = (" ".join(w.split()).lower() for w in (found.group("words") or "").split(","))
+    return Place(place_id(name), name, kind, tuple(dict.fromkeys(w for w in words if w)))  # type: ignore[arg-type]
+
+
+def parse_places(lines: Sequence[str]) -> list[Place]:
+    places = [parse_place(line) for line in lines if line.strip()]
+    if not places:
+        raise ValueError("at least one place (the first is where 'the fridge' goes)")
+    seen: set[str] = set()
+    for place in places:
+        if place.id in seen:
+            raise ValueError(f"two places called '{place.name}'")
+        seen.add(place.id)
+        if not any(re.search(home_groups.FRIDGE.words, p) for p in place.phrases):
+            raise ValueError(
+                f"Themi may not notice '{place.name}' in a message: give it a word with "
+                "fridge, freezer, drawer or cheese in it"
+            )
+    return places
+
+
+class LeftoversSettings(HouseholdSettings):
+    """FR1: the places the household keeps food, the first the default."""
+
+    module: ClassVar[str] = "leftovers"
+    places: tuple[str, ...] = Field(
+        default=DEFAULT_PLACES,
+        title="Places",
+        description=(
+            "One per line: its name, its kind (fridge, freezer or aging) and the words that "
+            "mean it, like 'Garage fridge (fridge): garage fridge, the fridge in the garage'. "
+            "The first is where 'the fridge' goes. Freezers are only mentioned when asked; "
+            "an aging place only on the day something in it is ready."
+        ),
+    )
+
+    @field_validator("places")
+    @classmethod
+    def _places(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        lines = tuple(" ".join(line.split()) for line in value if line.strip())
+        parse_places(lines)
+        return lines
+
+
+class WhichPlace(Exception):
+    """Their words fit more than one place equally."""
+
+    def __init__(self, places: list[Place]) -> None:
+        super().__init__(", ".join(p.name for p in places))
+        self.places = places
+
+
+def match_place(places: Sequence[Place], said: str) -> Place:
+    """The place their words name: the longest of a place's words found in them; none
+    found, a place's own name word ("cheese", "garage"); nothing, the default (the first).
+    Raises WhichPlace when two places fit equally."""
+    text = f" {' '.join(re.findall(r'[a-z0-9]+', said.lower()))} "
+    if not text.strip():
+        return places[0]
+    best, found = 0, []
+    for place in places:
+        size = max(
+            (len(p) for p in place.phrases if f" {' '.join(p.split())} " in text), default=0
+        )
+        if size > best:
+            best, found = size, [place]
+        elif size and size == best:
+            found.append(place)
+    if not found:
+        words = set(text.split())
+        found = [p for p in places if p.own_words & words]
+    if len(found) > 1:
+        raise WhichPlace(found)
+    return found[0] if found else places[0]
+
+
+# ----- days ----------------------------------------------------------------------------
+
+
+def day_from(said: str, today: date) -> date | None:
+    """The day their words name, counted from the household's day: '' is none; 'today',
+    'tonight', 'tomorrow', 'in 2 days', 'the next two days', 'Thursday', 'next Monday',
+    'a week', '3 weeks', or a date as 2026-12-10. Raises ValueError for anything else."""
+    text = " ".join(said.lower().replace("-", " ").split()) if not _iso(said) else said.strip()
+    if not text:
+        return None
+    if iso := _iso(text):
+        return iso
+    if text in ("today", "tonight", "this evening", "now"):
+        return today
+    if text in ("tomorrow", "tomorrow night"):
+        return today + timedelta(days=1)
+    if re.fullmatch(r"(?:the )?day after tomorrow", text):
+        return today + timedelta(days=2)
+    for n, name in enumerate(WEEKDAYS):
+        found = re.fullmatch(rf"(?:by |on |this |(next) )?{name}", text)
+        if found:
+            ahead = (n - today.weekday()) % 7
+            return today + timedelta(days=ahead + (7 if found.group(1) and ahead == 0 else 0))
+    number = r"(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|couple of|a few|few)"
+    found = re.fullmatch(
+        rf"(?:in |within |by |for )?(?:the )?(?:next )?{number} (day|week|month)s?", text
+    )
+    if found:
+        count = int(found.group(1)) if found.group(1).isdigit() else NUMBERS[found.group(1)]
+        days = {"day": 1, "week": 7, "month": 30}[found.group(2)] * count
+        return today + timedelta(days=days)
+    raise ValueError(f"'{said}' isn't a day Themi can work out")
+
+
+def _iso(text: str) -> date | None:
+    try:
+        return date.fromisoformat(text.strip())
+    except ValueError:
+        return None
+
+
+def day_words(day: date, today: date) -> str:
+    if day == today:
+        return "today"
+    if day == today + timedelta(days=1):
+        return "tomorrow"
+    if day == today - timedelta(days=1):
+        return "yesterday"
+    if today < day < today + timedelta(days=7):
+        return f"{day:%A}"
+    return f"{day:%a %-d %b}"
+
+
+# ----- items ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Item:
+    id: int
+    what: str
+    kind: Kind
+    amount: str
+    servings: int | None
+    place: str
+    ready_on: date | None
+    best_by: date | None
+    guessed: bool
+    for_member: int | None
+    status: Status
+    added_by: int | None
+    added_at: datetime
+    source: str
+
+    def ready(self, today: date) -> bool:
+        return self.ready_on is None or self.ready_on <= today
+
+
+def _day(value: str | None) -> date | None:
+    return date.fromisoformat(value) if value else None
+
+
+def _item(row: dict[str, Any]) -> Item:
+    return Item(
+        id=row["id"],
+        what=row["what"],
+        kind=row["kind"],
+        amount=row["amount"],
+        servings=row["servings"],
+        place=row["place"],
+        ready_on=_day(row["ready_on"]),
+        best_by=_day(row["best_by"]),
+        guessed=bool(row["guessed"]),
+        for_member=row["for_member"],
+        status=row["status"],
+        added_by=row["added_by"],
+        added_at=datetime.fromisoformat(row["added_at"]),
+        source=row["source"],
+    )
+
+
+def clean_what(what: str) -> str:
+    text = " ".join(what.split()).strip(" .")
+    text = re.sub(r"^(?:the|a|an|some|our|my)\s+", "", text, flags=re.I)
+    if not text:
+        raise ToolFailed("Not saved: what is it?")
+    return text[:MAX_WHAT]
+
+
+def soonest(item: Item) -> tuple[date, str]:
+    return (item.best_by or date.max, item.what.lower())
+
+
+class Leftovers:
+    def __init__(self, services: Services) -> None:
+        self.services = services
+        self.store = services.store
+        self.db = services.store.db
+
+    def install(self) -> None:
+        s = self.services
+        s.provide(keys.leftovers, self)
+        s.tools.register(add_to_fridge)
+        s.tools.register(fridge_update)
+        s.tools.register(show_fridge)
+
+    # ----- the household's day and places ------------------------------------------------
+
+    def tz(self) -> ZoneInfo:
+        family = self.store.get_family()
+        return ZoneInfo(family.timezone if family else "UTC")
+
+    def today(self, now: datetime | None = None) -> date:
+        return household_day(self.store.list_members(), now or clock.now(), self.tz())
+
+    def places(self) -> list[Place]:
+        return parse_places(self.store.household(LeftoversSettings).places)
+
+    def place(self, place_id: str) -> Place:
+        """The place an item is in; one no longer there is the default."""
+        places = self.places()
+        return next((p for p in places if p.id == place_id), places[0])
+
+    def find_place(self, said: str) -> Place:
+        return match_place(self.places(), said)
+
+    # ----- items -----------------------------------------------------------------------------
+
+    def add(
+        self,
+        by: Member | None,
+        what: str,
+        *,
+        kind: Kind = "leftover",
+        place: Place | None = None,
+        amount: str = "",
+        servings: int | None = None,
+        ready_on: date | None = None,
+        best_by: date | None = None,
+        guessed: bool = False,
+        for_member: Member | None = None,
+        source: str = "said",
+    ) -> Item:
+        if kind not in KINDS:
+            raise ValueError(f"an item is a leftover, use_soon or ripening, not {kind!r}")
+        if source not in SOURCES:
+            raise ValueError(f"an item comes from one of {', '.join(SOURCES)}")
+        place = place or self.places()[0]
+        item_id = self.db.execute(
+            "INSERT INTO fridge_items (what, kind, amount, servings, place, ready_on, best_by, "
+            "guessed, for_member, added_by, added_at, source) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                clean_what(what),
+                kind,
+                " ".join(amount.split())[:MAX_AMOUNT],
+                servings if servings and servings > 0 else None,
+                place.id,
+                ready_on.isoformat() if ready_on else None,
+                best_by.isoformat() if best_by else None,
+                int(guessed),
+                for_member.id if for_member else None,
+                by.id if by else None,
+                to_utc_iso(clock.now()),
+                source,
+            ),
+        )
+        item = self.get(item_id)
+        assert item is not None
+        return item
+
+    def get(self, item_id: int) -> Item | None:
+        row = self.db.one("SELECT * FROM fridge_items WHERE id = ?", (item_id,))
+        return _item(row) if row else None
+
+    def items(self) -> list[Item]:
+        """What's in, soonest best-by first."""
+        rows = self.db.query("SELECT * FROM fridge_items WHERE status = 'in'")
+        return sorted(map(_item, rows), key=soonest)
+
+    def in_place(self, place: Place) -> list[Item]:
+        return [i for i in self.items() if self.place(i.place).id == place.id]
+
+    def find(self, said: str) -> list[Item]:
+        """The items in that their words name: every word of the item's name in them, or
+        theirs in its name ("the ramen" for "leftover ramen")."""
+        words = set(re.findall(r"[a-z0-9]+", said.lower())) - {"the", "a", "an", "some", "of"}
+        if not words:
+            return []
+        found = []
+        for item in self.items():
+            name = set(re.findall(r"[a-z0-9]+", item.what.lower())) - {"the", "a", "an", "of"}
+            if name and (name <= words or words <= name):
+                found.append(item)
+        return found
+
+    def done(self, item: Item, status: Status, by: Member | None) -> Item:
+        self.db.execute(
+            "UPDATE fridge_items SET status = ?, done_by = ?, done_at = ? WHERE id = ?",
+            (status, by.id if by else None, to_utc_iso(clock.now()), item.id),
+        )
+        changed = self.get(item.id)
+        assert changed is not None
+        return changed
+
+    def use_some(self, item: Item, servings: int, by: Member | None) -> Item:
+        """Some of it eaten: fewer servings left, and at none it's eaten."""
+        left = (item.servings or 0) - max(1, servings)
+        if item.servings is None or left <= 0:
+            return self.done(item, "eaten", by)
+        self.db.execute("UPDATE fridge_items SET servings = ? WHERE id = ?", (left, item.id))
+        changed = self.get(item.id)
+        assert changed is not None
+        return changed
+
+    def change(self, item: Item, **values: Any) -> Item:
+        """Its place, days, name or amount, as given."""
+        allowed = {"place", "ready_on", "best_by", "what", "amount", "guessed", "servings"}
+        sets = {k: v for k, v in values.items() if k in allowed}
+        if not sets:
+            return item
+        stored = {
+            k: (v.isoformat() if isinstance(v, date) else int(v) if isinstance(v, bool) else v)
+            for k, v in sets.items()
+        }
+        assignments = ", ".join(f"{k} = ?" for k in stored)
+        self.db.execute(
+            f"UPDATE fridge_items SET {assignments} WHERE id = ?", (*stored.values(), item.id)
+        )
+        changed = self.get(item.id)
+        assert changed is not None
+        return changed
+
+    # ----- words -----------------------------------------------------------------------------
+
+    def describe(self, item: Item, today: date) -> str:
+        amount = item.amount or (
+            f"{item.servings} serving{'s' if item.servings != 1 else ''}" if item.servings else ""
+        )
+        parts = [f"{item.what}" + (f" ({amount})" if amount else "")]
+        if item.ready_on is not None and item.ready_on > today:
+            parts.append(f"ready {day_words(item.ready_on, today)}")
+        if item.best_by is not None:
+            guess = ", a guess" if item.guessed else ""
+            parts.append(f"best by {day_words(item.best_by, today)}{guess}")
+        if item.for_member is not None:
+            owner = next((m for m in self.store.list_members() if m.id == item.for_member), None)
+            if owner is not None:
+                parts.append(f"{owner.name}'s")
+        return ", ".join(parts)
+
+    def listing(self, place: Place | None, *, quiet_too: bool) -> str:
+        """`show_fridge`: by place, soonest first; freezers only when asked or named."""
+        today = self.today()
+        places = [place] if place else self.places()
+        lines = []
+        for p in places:
+            if place is None and p.kind == "freezer" and not quiet_too:
+                continue
+            items = self.in_place(p)
+            if not items:
+                if place is not None:
+                    lines.append(f"{p.name}: nothing noted.")
+                continue
+            lines.append(f"{p.name}:")
+            lines += [f"- {self.describe(i, today)}" for i in items]
+        if not lines:
+            return "Nothing noted in the fridge to get to."
+        return "\n".join(lines)
+
+
+# ----- tools ---------------------------------------------------------------------------
+
+ADD_DESCRIPTION = (
+    "Note one particular thing in a fridge or freezer to eat by a day: leftovers ('a serving "
+    "of soup, eat in the next 2 days'), something opened to use soon ('half a block of tofu'), "
+    "or fruit ripening ('the pears will be ripe Saturday'). Not stock levels (that's "
+    "update_pantry, which also keeps use-by dates for things outside the fridge and freezer, "
+    "like bread or a jar on the shelf)."
+)
+ITEM_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "what": {"type": "string", "description": "The food, plainly: 'ramen', 'tofu'."},
+        "kind": {
+            "type": "string",
+            "enum": list(KINDS),
+            "description": "leftover (cooked or takeout), use_soon (opened or perishable), "
+            "ripening (not ready yet).",
+        },
+        "amount": {"type": "string", "description": "Their words ('half a block'), or ''."},
+        "servings": {"type": "integer", "description": "How many servings, 0 if not said."},
+        "place": {
+            "type": "string",
+            "description": "Their words for where ('garage fridge', 'freezer'), or '' for the "
+            "fridge.",
+        },
+        "ready_on": {
+            "type": "string",
+            "description": "When it's ready, in their words ('tomorrow', 'Saturday'), or ''.",
+        },
+        "best_by": {
+            "type": "string",
+            "description": "When to eat it by, in their words ('in the next 2 days', "
+            "'Thursday', 'tonight'), or ''.",
+        },
+        "for_me": {
+            "type": "boolean",
+            "description": "True only when they said it's theirs ('that's mine for lunch').",
+        },
+    },
+    "required": [
+        "what",
+        "kind",
+        "amount",
+        "servings",
+        "place",
+        "ready_on",
+        "best_by",
+        "for_me",
+    ],
+    "additionalProperties": False,
+}
+
+
+def _leftovers(ctx: ToolContext) -> Leftovers:
+    found = ctx.services.maybe(keys.leftovers)
+    assert found is not None
+    return found
+
+
+def _place(leftovers: Leftovers, said: str) -> Place:
+    try:
+        return leftovers.find_place(said)
+    except WhichPlace as exc:
+        names = " or ".join(p.name for p in exc.places)
+        raise ToolAsks(
+            f"Not saved: '{said}' could be {names}. Ask which, then call again with its name.",
+            f"Which one: {names}?",
+        ) from exc
+
+
+@tool("add_to_fridge", ADD_DESCRIPTION, {"items": {"type": "array", "items": ITEM_SCHEMA}})
+async def add_to_fridge(ctx: ToolContext, args: dict[str, Any]) -> str:
+    leftovers = _leftovers(ctx)
+    today = leftovers.today()
+    lines = []
+    places = [_place(leftovers, str(e.get("place") or "")) for e in args["items"]]  # all or none
+    for entry, place in zip(args["items"], places, strict=True):
+        try:
+            ready_on = day_from(str(entry.get("ready_on") or ""), today)
+            best_by = day_from(str(entry.get("best_by") or ""), today)
+        except ValueError as exc:
+            lines.append(f"{entry.get('what')}: not saved ({exc})")
+            continue
+        item = leftovers.add(
+            ctx.member,
+            str(entry.get("what") or ""),
+            kind=entry.get("kind") if entry.get("kind") in KINDS else "leftover",
+            place=place,
+            amount=str(entry.get("amount") or ""),
+            servings=int(entry.get("servings") or 0) or None,
+            ready_on=ready_on,
+            best_by=best_by,
+            for_member=ctx.member if entry.get("for_me") else None,
+        )
+        lines.append(f"Noted in the {place.name.lower()}: {leftovers.describe(item, today)}.")
+    return "\n".join(lines)
+
+
+@tool(
+    "fridge_update",
+    "Change one thing on the fridge list (add_to_fridge noted it): eaten, tossed, some of it "
+    "eaten ('we had one of the two servings'), moved to another place or day ('put the soup "
+    "in the freezer', 'the avocados need another day'), or renamed.",
+    {
+        "item": {"type": "string", "description": "Their words for it: 'the ramen'."},
+        "action": {
+            "type": "string",
+            "enum": ["eaten", "tossed", "some_eaten", "moved", "renamed"],
+        },
+        "servings_eaten": {"type": "integer", "description": "For some_eaten; 0 otherwise."},
+        "place": {"type": "string", "description": "For moved: the new place, or ''."},
+        "ready_on": {"type": "string", "description": "For moved: the new ready day, or ''."},
+        "best_by": {"type": "string", "description": "For moved: the new best-by day, or ''."},
+        "new_name": {"type": "string", "description": "For renamed; '' otherwise."},
+    },
+)
+async def fridge_update(ctx: ToolContext, args: dict[str, Any]) -> str:
+    leftovers = _leftovers(ctx)
+    said = str(args.get("item") or "")
+    found = leftovers.find(said)
+    if not found:
+        raise ToolFailed(f"Nothing on the fridge list matches '{said}'.")
+    if len(found) > 1:
+        names = " or ".join(i.what for i in found)
+        raise ToolAsks(f"'{said}' could be {names}: ask which.", f"Which one: {names}?")
+    item, action, today = found[0], str(args.get("action") or ""), leftovers.today()
+    if action in ("eaten", "tossed"):
+        leftovers.done(item, action, ctx.member)  # type: ignore[arg-type]
+        return f"{item.what}: {action}, off the list."
+    if action == "some_eaten":
+        item = leftovers.use_some(item, int(args.get("servings_eaten") or 1), ctx.member)
+        if item.status == "eaten":
+            return f"{item.what}: all eaten, off the list."
+        return f"{leftovers.describe(item, today)}: left."
+    if action == "renamed":
+        item = leftovers.change(item, what=clean_what(str(args.get("new_name") or "")))
+        return f"Now called {item.what}."
+    if action == "moved":
+        changes: dict[str, Any] = {}
+        if str(args.get("place") or "").strip():
+            changes["place"] = _place(leftovers, str(args["place"])).id
+        try:
+            if ready := day_from(str(args.get("ready_on") or ""), today):
+                changes["ready_on"] = ready
+            if best := day_from(str(args.get("best_by") or ""), today):
+                changes["best_by"], changes["guessed"] = best, False
+        except ValueError as exc:
+            raise ToolFailed(f"Not changed: {exc}.") from exc
+        if not changes:
+            raise ToolFailed("Not changed: moved needs a place or a day.")
+        item = leftovers.change(item, **changes)
+        where = leftovers.place(item.place).name
+        return f"{where}: {leftovers.describe(item, today)}."
+    raise ToolFailed(f"Not changed: '{action}' isn't something fridge_update does.")
+
+
+@tool(
+    "show_fridge",
+    "What's on the fridge list to get to, by place, soonest first. place: their words for one "
+    "place ('garage fridge', 'freezer'), or '' for every place (freezers left out unless "
+    "asked about).",
+    {"place": {"type": "string"}},
+)
+async def show_fridge(ctx: ToolContext, args: dict[str, Any]) -> str:
+    leftovers = _leftovers(ctx)
+    said = " ".join(str(args.get("place") or "").lower().split())
+    place = _place(leftovers, said) if said and said not in EVERY_FRIDGE else None
+    return leftovers.listing(place, quiet_too=False)
+
+
+class LeftoversModule(Module):
+    """FR1: food in the fridges and freezers to get to, each with the day it's best by."""
+
+    name = "leftovers"
+    title = "Leftovers"
+    group = FRIDGE
+    summary = "Keeps a list of food in the fridge to get to, and the day each is best by."
+    aliases = (
+        "fridge",
+        "refrigerator",
+        "freezer",
+        "deep freeze",
+        "chest freezer",
+        "icebox",
+        "cooler",
+        "leftovers",
+    )
+    tool_groups = (home_groups.FRIDGE,)
+    household = LeftoversSettings
+    migrations = Path(__file__).parent / "leftovers_schema"
+
+    def install(self, ctx: ModuleContext) -> None:
+        leftovers = ctx.provide(Leftovers(ctx.services))
+        leftovers.install()
+

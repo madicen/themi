@@ -145,6 +145,7 @@ from themi_home.home_modules import (
 )
 from themi_home.liaison import LiaisonModule
 from themi_home.maintenance import MaintenanceModule
+from themi_home.leftovers import LeftoversModule
 from themi_home.meals import MealsModule
 from themi_home.pantry import PantryModule
 from themi_home.recipe_groceries import RecipeGroceriesModule
@@ -259,6 +260,7 @@ def family_modules(
         TalksModule(),  # CV5: think it through
         CheckinReviewsModule(),
         MealsModule(),
+        LeftoversModule(),  # FR1: after meals, which it adds to
         TakeoutModule(),  # 35a: after spending and meals
         CallsModule(),
         CookingTimersModule(),  # RC3c: timers are scheduler jobs

@@ -74,8 +74,6 @@ PANTRY = ToolGroup(
         "We ran out of flour",
         "Running low on olive oil",
         "Picked up apples and bread today",
-        "The chicken needs using by Wednesday",
-        "What do we have in the fridge?",
         "Is there any pasta left?",
         "What should we cook tonight?",
         "Give me a dinner idea with what we have",
@@ -94,6 +92,36 @@ PANTRY = ToolGroup(
         "fill_safeway_cart",
     ),
     order=80,
+)
+
+
+FRIDGE = ToolGroup(  # FR1: one particular thing in a fridge or freezer to eat by a day
+    name="fridge",
+    description="leftovers and food in the fridges and freezers to get to, and when it's best",
+    words=(
+        "fridge|refrig\\w*|refridg\\w*|\\bfrig\\b|freezer|deep.?freeze|ice.?box|\\bcooler\\b"
+        "|\\bdrawer\\b|\\bcheese (?:fridge|cave)|left.?overs?|use (?:it |them |this |that )?"
+        "(?:soon|up)|using (?:it |them )?up|\\bripe(?:n|ns|ning)?\\b|best (?:by|before)|eat "
+        "(?:it |them |this |that )?(?:by|soon|in the next)|needs? (?:using|eating)|use[ds]? by"
+        "|servings? (?:left|of)|portions? (?:left|of)"
+    ),
+    examples=(
+        "There's half a pot of chili in the fridge, good till Thursday",
+        "Put the leftover curry in the freezer",
+        "The pears should be ripe on Saturday",
+        "What leftovers do we have?",
+        "What do we have in the fridge?",
+        "What's in the garage fridge?",
+        "We finished the leftover noodles",
+        "Tossed the old salsa",
+        "Had one of the two portions of stew",
+        "The chicken needs using by Wednesday",
+        "Anything in the freezer we should get to?",
+        "The mangoes need another day",
+        "That lasagna in the fridge is mine",
+    ),
+    tools=("add_to_fridge", "fridge_update", "show_fridge"),
+    order=85,
 )
 
 

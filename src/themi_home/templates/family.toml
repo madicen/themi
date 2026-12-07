@@ -57,6 +57,7 @@ modules = [
     "talks",  # CV5: think it through, on for everyone (decided 2026-12-02)
     "checkin_reviews",
     "meals",
+    "leftovers",  # FR1: food in the fridges to get to
     "takeout",  # 35a
     "calls",
     "cooking_timers",

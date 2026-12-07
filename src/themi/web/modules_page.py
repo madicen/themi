@@ -345,7 +345,9 @@ def routes(kit: Kit) -> APIRouter:
             shown = {
                 n
                 for n, c in cards.items()
-                if words in f"{c.name} {c.title} {c.summary}".lower().replace("_", " ")
+                if words
+                in f"{c.name} {c.title} {c.summary} {' '.join(view.known[n].aliases)}".lower()
+                .replace("_", " ")
                 or group_of(view.known[n]).id in matched
             }
         if show == "on":  # running, or about to be, or trying to

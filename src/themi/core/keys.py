@@ -77,6 +77,7 @@ if TYPE_CHECKING:
     from themi_home.feeders import Feeders
     from themi_home.groceries import GroceryList
     from themi_home.laundry import Laundry
+    from themi_home.leftovers import Leftovers
     from themi_home.liaison import Liaison
     from themi_home.litter_box import LitterBox
     from themi_home.maintenance import Maintenance
@@ -119,6 +120,7 @@ feedback: Key[FeedbackChat] = Key("FeedbackChat")
 groceries: Key[GroceryList] = Key("GroceryList")
 pantry: Key[Pantry] = Key("Pantry")
 meals: Key[Meals] = Key("Meals")
+leftovers: Key[Leftovers] = Key("Leftovers")  # FR1: food in the fridges to get to
 calls: Key[VendorCalls] = Key("VendorCalls")
 wall: Key[CozylaTodos] = Key("CozylaTodos")
 chart_queue: Key[ChartQueue] = Key("ChartQueue")

@@ -309,12 +309,21 @@ class Twins:
 TWINS: tuple[Twins, ...] = (
     Twins(
         "food and buying",
-        ("update_pantry", "add_to_grocery_list", "add_to_things_to_buy", "add_to_list"),
+        (
+            "update_pantry",
+            "add_to_fridge",  # FR1
+            "add_to_grocery_list",
+            "add_to_things_to_buy",
+            "add_to_list",
+        ),
         """\
-Food and buying are four different places:
+Food and buying are five different places:
 - update_pantry records what the house has: "used the last of the olive oil" is out,
   "running low on rice" is low, "just picked up eggs" is plenty. It offers low or out
   staples for the grocery list itself, so don't add them to the list as well.
+- add_to_fridge is one particular thing in a fridge or freezer to eat by a day ("half a
+  pot of chili, good till Thursday", "the chicken needs using by Wednesday"). The
+  pantry's use-by dates are only for things kept outside the fridge and freezer.
 - add_to_grocery_list is food someone asks to have on the grocery list ("put cumin on the
   grocery list", "bananas for this week's shop").
 - add_to_things_to_buy is anything to buy that isn't food ("we need light bulbs", "add AA
