@@ -745,7 +745,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FR6 | Fridge: leftovers from cooking and takeout | Fridge | [x] 2026-12-07 |
 | FX1 | Fridge device: the real profile, the module, and reading the fridge | Fridge device | [x] 2026-12-07 |
 | FX2 | Fridge device: asking about the fridge | Fridge device | [x] 2026-12-07 |
-| FX3 | Fridge device: the door left open | Fridge device | [ ] |
+| FX3 | Fridge device: the door left open | Fridge device | [x] 2026-12-07 |
 | FX4 | Fridge device: filters into Maintenance | Fridge device | [ ] |
 | FX5 | Fridge device: controlling the fridge, staged | Fridge device | [ ] |
 | FX6 | Fridge device: too warm, and not heard from | Fridge device | [ ] |
@@ -35779,7 +35779,7 @@ Notes:
   system prompt's appliance rule.
 
 ### FX3 · Fridge device: the door left open
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: FX1, and the wall alerts (WA prompts)
 Read first: the plan's "Door left open"; `themi_home/wall_alerts.py` (`WallAlert`,
 `kitchen_alerts`, `AlertAnswers`, `ranked`); `themi_home/trills.py`.
@@ -35800,6 +35800,30 @@ kinds-table row: time-critical, sent at once, never held for a good window, once
 opening. No switch.
 
 Notes:
+- `fridge_door.py` (`FridgeDoor`, on `FridgeDevice.door`), with migration 0002
+  `fridge_door_openings`: opened, closed, how first seen (push or poll), told_at, again_at,
+  got_it_at, and who was told. Closed openings older than 30 days are dropped by the job.
+- A `door` field going OPEN opens an opening; anything else closes it. The fridge's
+  `DOOR_IS_OPEN` push is the door open at once (FX1's fields).
+- The wall: `wall_alerts.fridge_alert`, kind `fridge`, key `fridge-door-<id>`, from 3
+  minutes open and until Got it. It counts up from first seen, "Open since 9:00" or "Open
+  since at least 9:00" (polled), with a fridge icon and Got it. Its rank is the same as a
+  timer that's up, above everything else.
+- The wall has no sleep state for alerts (they render over the night layer), so it isn't
+  gated on the night, unlike parcels. The chirp is the existing `got-it` trill (one tiny
+  chirp), so no new sound file. The wall's Sounds setting applies; "Kitchen only" mutes it.
+- Got it (`answer_alert`) also sets `got_it_at`.
+- Job `fridge.door`, every minute:
+  - 10 minutes open and no Got it: "The fridge door has been open (at least) 10 minutes." to
+    each member with `FridgePreferences.fridge_alerts` (default on);
+  - 30 minutes after Got it, once: "The fridge door is still open: (at least) 34 minutes
+    now.";
+  - shut: "The fridge door is shut now.", only to those told.
+- All of these are `Priority.URGENT` (sent at once, through quiet hours), kind
+  `fridge_door`, row `neither`, with dedupe per opening and step.
+- `FridgePreferences` lives in `fridge_device.py` (the module's `preferences`), so FX6 can
+  use it too.
+- Golden `jobs.json`: `fridge.door`. `test_module_lists` knows the job.
 
 ### FX4 · Fridge device: filters into Maintenance
 Status: [ ]
