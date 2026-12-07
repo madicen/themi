@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from datetime import timedelta
+from typing import Any
 
 import pytest
 
@@ -24,7 +25,9 @@ from themi.energy.model import EnergyModel
 from themi.modules.groups import guests, members
 from themi_home.connectors.thinq.fridge import OPEN, SHUT
 from themi_home.fridge_device import FridgeDevice, FridgePreferences, LgFridgeModule
+from themi_home.fridge_filters import FridgeFilters
 from themi_home.groups import FRIDGE, HOME
+from themi_home.maintenance import Item, Maintenance
 from themi_home.wall_alerts import WallAlert, answer_alert
 from themi_home.wall_view import WallView
 
@@ -352,3 +355,177 @@ async def test_the_door_kind_is_declared(scenario: Scenario, kitchen: FakeThinq)
     energy = scenario.app.services.energy
     assert isinstance(energy, EnergyModel)
     assert energy.kinds.row("fridge_door") == "neither"
+
+
+# ----- FX4 ---------------------------------------------------------------------------------
+
+
+def maintenance(scenario: Scenario) -> Maintenance:
+    found = scenario.app.services.maybe(keys.maintenance)
+    assert found is not None
+    return found
+
+
+def filters(scenario: Scenario) -> FridgeFilters:
+    found = fridge(scenario).filters
+    assert found is not None
+    return found
+
+
+def named(scenario: Scenario, name: str) -> list[Item]:
+    return [i for i in maintenance(scenario).items() if i.name == name]
+
+
+def fridge_runs(scenario: Scenario) -> list[tuple[str, str, int | None, str | None]]:
+    return [
+        (r["name"], r["done_on"], r["done_by"], r["notes"])
+        for r in scenario.app.db.query(
+            "SELECT i.name, r.done_on, r.done_by, r.notes FROM maintenance_runs r "
+            "JOIN maintenance_items i ON i.id = r.item_id ORDER BY r.id"
+        )
+    ]
+
+
+async def polled(scenario: Scenario, fake: FakeThinq, **report: Any) -> None:
+    fake.fridge(FRIDGE_ID, **report)
+    scenario.app.services.get(keys.thinq)._last_poll = None
+    await scenario.run_periodic("devices.thinq")
+
+
+async def test_the_filter_items_are_made_once(scenario: Scenario, kitchen: FakeThinq) -> None:
+    assert len(named(scenario, "Fridge water filter")) == 1
+    assert len(named(scenario, "Fridge fresh-air filter")) == 1  # the real fridge has one
+    water = named(scenario, "Fridge water filter")[0]
+    assert water.created_by is None and water.interval_days == 180
+    assert water.first_due == maintenance(scenario).today() + timedelta(days=180)
+    filters(scenario).ensure()
+    await polled(scenario, kitchen, water=30)
+    assert len(named(scenario, "Fridge water filter")) == 1
+
+
+async def test_an_item_the_family_has_is_matched(scenario: Scenario, kitchen: FakeThinq) -> None:
+    m = maintenance(scenario)
+    scenario.app.db.execute("DELETE FROM fridge_filter_items")
+    scenario.app.db.execute("DELETE FROM maintenance_items")
+    theirs, _ = await m.set(scenario.member("Erin"), "Fridge water filter", interval_days=365)
+    filters(scenario).ensure()
+    assert [i.id for i in m.items() if "water" in i.name] == [theirs.id]
+    assert filters(scenario).filter_of(theirs) is not None
+
+
+async def test_one_a_person_removed_isnt_made_again(scenario: Scenario, kitchen: FakeThinq) -> None:
+    m = maintenance(scenario)
+    await m.remove(named(scenario, "Fridge water filter")[0], scenario.member("Erin"))
+    filters(scenario).ensure()
+    assert named(scenario, "Fridge water filter") == []
+
+
+async def test_no_fresh_air_item_without_one(scenario: Scenario, fake_thinq: FakeThinq) -> None:
+    fake_thinq.add_device(FRIDGE_ID, "DEVICE_REFRIGERATOR", "Refrigerator", "2REF11EIDA__4")
+    del fake_thinq.states[FRIDGE_ID]["refrigeration"]["freshAirFilterRemainPercent"]
+    watcher = scenario.app.services.get(keys.thinq)
+    await watcher.link(scenario.member("Erin"), TOKEN, "US")
+    await scenario.run_periodic("devices.thinq")
+    assert fridge(scenario).reading().water_filter_percent == 31
+    assert named(scenario, "Fridge water filter") != []
+    assert named(scenario, "Fridge fresh-air filter") == []
+
+
+async def test_due_by_the_fridge_at_10_percent(scenario: Scenario, kitchen: FakeThinq) -> None:
+    m = maintenance(scenario)
+    water = named(scenario, "Fridge water filter")[0]
+    await polled(scenario, kitchen, water=31, fresh_air=80)
+    assert m.due() == []  # 31% left, and its 180 days are far off
+    await polled(scenario, kitchen, water=10)
+    assert [i.id for i in m.due()] == [water.id]
+
+
+async def test_due_when_the_fridge_asks_for_a_change(
+    scenario: Scenario, kitchen: FakeThinq
+) -> None:
+    await polled(scenario, kitchen, water=40, fresh_air=80)
+    await pushed(scenario, kitchen, code="TIME_TO_CHANGE_WATER_FILTER")
+    assert [i.name for i in maintenance(scenario).due()] == ["Fridge water filter"]
+
+
+async def test_not_heard_from_for_a_day_goes_back_to_the_interval(
+    scenario: Scenario, kitchen: FakeThinq
+) -> None:
+    await polled(scenario, kitchen, water=5, fresh_air=80)
+    assert [i.name for i in maintenance(scenario).due()] == ["Fridge water filter"]
+    kitchen.offline(FRIDGE_ID)
+    clock.advance(timedelta(days=1, minutes=1))
+    assert maintenance(scenario).due() == []
+
+
+async def test_a_new_filter_is_logged_once_by_nobody(
+    scenario: Scenario, kitchen: FakeThinq
+) -> None:
+    await polled(scenario, kitchen, water=20)
+    await polled(scenario, kitchen, water=100)
+    await polled(scenario, kitchen, water=99)
+    today = maintenance(scenario).today().isoformat()
+    assert fridge_runs(scenario) == [
+        (
+            "Fridge water filter",
+            today,
+            None,
+            "Logged by the fridge: the filter reads 100% (a new one).",
+        )
+    ]
+
+
+async def test_a_persons_log_the_same_day_isnt_doubled(
+    scenario: Scenario, kitchen: FakeThinq
+) -> None:
+    m = maintenance(scenario)
+    await polled(scenario, kitchen, water=20)
+    water = named(scenario, "Fridge water filter")[0]
+    await m.log(water, scenario.member("Erin"), m.today(), "LT1000P")
+    await polled(scenario, kitchen, water=100)
+    erin = scenario.member("Erin").id
+    assert fridge_runs(scenario) == [
+        ("Fridge water filter", m.today().isoformat(), erin, "LT1000P")
+    ]
+
+
+async def offered_water(scenario: Scenario, fake: FakeThinq) -> str:
+    """The water filter at 5% and offered; whose it is."""
+    await polled(scenario, fake, water=5, fresh_air=80)
+    await scenario.run_periodic("maintenance.offer")
+    await scenario.app.outbox.flush()
+    task = maintenance(scenario).open_task(named(scenario, "Fridge water filter")[0])
+    assert task is not None and task.assignee is not None
+    return scenario.app.store.get_member(task.assignee).name
+
+
+def to_buy(scenario: Scenario, name: str) -> list[str]:
+    buying = scenario.app.services.get(keys.buying)
+    return [i.name for i in buying.lists.things_to_buy(scenario.member(name)).open_items]
+
+
+async def test_the_offer_adds_one_to_buy(scenario: Scenario, kitchen: FakeThinq) -> None:
+    who = await offered_water(scenario, kitchen)
+    said = await scenario.tap(who, "Add one to buy")
+    assert "Fridge water filter" in to_buy(scenario, who)
+    assert said
+
+
+async def test_the_one_to_buy_is_named_from_their_notes(
+    scenario: Scenario, kitchen: FakeThinq
+) -> None:
+    m = maintenance(scenario)
+    water = named(scenario, "Fridge water filter")[0]
+    await m.log(water, scenario.member("Erin"), m.today() - timedelta(days=200), "LT1000P")
+    who = await offered_water(scenario, kitchen)
+    await scenario.tap(who, "Add one to buy")
+    assert "Fridge water filter (LT1000P)" in to_buy(scenario, who)
+
+
+async def test_a_new_filter_finishes_the_offer(scenario: Scenario, kitchen: FakeThinq) -> None:
+    who = await offered_water(scenario, kitchen)
+    water = named(scenario, "Fridge water filter")[0]
+    await polled(scenario, kitchen, water=100)
+    assert maintenance(scenario).open_task(water) is None
+    assert [r[2] for r in fridge_runs(scenario)] == [None]
+    assert who
