@@ -740,7 +740,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FR1 | Fridge: the group, the Leftovers module and its tools | Fridge | [x] 2026-12-07 |
 | FR2 | Fridge: best-by days, ripening and the freezer | Fridge | [x] 2026-12-07 |
 | FR3 | Fridge: meal ideas and meal reminders use it | Fridge | [x] 2026-12-07 |
-| FR4 | Fridge: the morning line and the wall's note | Fridge | [ ] |
+| FR4 | Fridge: the morning line and the wall's note | Fridge | [x] 2026-12-07 |
 | FR5 | Fridge: one check after the best-by day | Fridge | [ ] |
 | FR6 | Fridge: leftovers from cooking and takeout | Fridge | [ ] |
 | FX1 | Fridge device: the real profile, the module, and reading the fridge | Fridge device | [ ] |
@@ -35541,7 +35541,7 @@ Notes:
   (`Meals.log_eaten`, source chat). Golden `tools.json`: `fridge_update`'s spec.
 
 ### FR4 · Fridge: the morning line and the wall's note
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: FR2
 Read first: the plan's "Where the list shows up"; `themi/standard/morning.py` (`text`,
 `parcels_line`, `_worth_sending`); `themi_home/wall_view.py` (`note`, `_deliveries`).
@@ -35561,6 +35561,22 @@ Energy: none new. The line rides the morning message and the wall's note, which 
 new outbox kind.
 
 Notes:
+- `Leftovers.morning_line(member, day)`: what that person added (`added_by`) that's best
+  or ready that day, a sentence per place in the Places order ("In the garage fridge: the
+  lasagna is best today."); a freezer's never, an aging place's on its ready day only.
+  `MorningMessage.fridge_line` puts it after the parcels line and counts it in
+  `_worth_sending`. `LeftoversPreferences.fridge_in_morning` (default on) is on the module's
+  page. "is"/"are" is a plain guess from the last word (`plural_verb`).
+- The wall's note (`WallView._fridge_note`): the household's items (`for_member` null) best
+  or ready on the household day, keyed `fridge-{id}-{day}`, after parcels and before chores.
+  Words: "The tofu is best used today." / "The avocados (garage fridge) are ready today."
+  The plan's "best used by Thursday" example is for an item due that day, so it says
+  "today".
+- Other non-chore notes had only Got it; a fridge note (`WallNote.later`) also has Later
+  tonight, back at 9 pm. Its Got it and ✕ last until the next morning, not 12 hours, so
+  it doesn't come back at 9 pm the same day.
+- Also fixed FR1–FR3 lint left in `leftovers.py` and the scenario file (a long line,
+  `datetime(...).date()`).
 
 ### FR5 · Fridge: one check after the best-by day
 Status: [ ]
