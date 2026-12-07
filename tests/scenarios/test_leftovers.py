@@ -42,6 +42,7 @@ def entry(what: str, **values: Any) -> dict[str, Any]:
         "best_by": values.get("best_by", ""),
         "guessed": values.get("guessed", False),
         "for_me": values.get("for_me", False),
+        "source": values.get("source", "said"),
     }
 
 
@@ -558,3 +559,30 @@ async def test_the_check_is_declared_low_stakes(scenario: Scenario) -> None:
     energy = scenario.app.services.energy
     assert isinstance(energy, EnergyModel)
     assert energy.kinds.row("fridge_check") == "receptivity"
+
+
+# ----- FR6: leftovers from cooking and takeout ---------------------------------------------
+
+
+async def test_takeout_talk_adds_it(scenario: Scenario) -> None:
+    said = await noted(
+        scenario,
+        "Half the pad thai is left",
+        entry("pad thai", amount="half", source="takeout", guessed=True),
+    )
+    assert "pad thai (half)" in said
+    assert scenario.app.db.query("SELECT what, source FROM fridge_items") == [
+        {"what": "pad thai", "source": "takeout"}
+    ]
+
+
+async def test_cooked_the_lasagna_then_two_servings_going_in_the_fridge(
+    scenario: Scenario,
+) -> None:
+    await noted(
+        scenario,
+        "Two servings of the lasagna going in the fridge",
+        entry("lasagna", servings=2, source="cooking", guessed=True),
+    )
+    lasagna = only(scenario, "lasagna")
+    assert (lasagna.servings, lasagna.source, lasagna.best_by) == (2, "cooking", date(2026, 10, 24))
