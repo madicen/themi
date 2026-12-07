@@ -738,7 +738,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FD3 | Food deliveries: on its way, from the order confirmation | Food deliveries | [x] 2026-12-06 |
 | FD4 | Food deliveries: on the frame | Food deliveries | [ ] |
 | FR1 | Fridge: the group, the Leftovers module and its tools | Fridge | [x] 2026-12-07 |
-| FR2 | Fridge: best-by days, ripening and the freezer | Fridge | [ ] |
+| FR2 | Fridge: best-by days, ripening and the freezer | Fridge | [x] 2026-12-07 |
 | FR3 | Fridge: meal ideas and meal reminders use it | Fridge | [ ] |
 | FR4 | Fridge: the morning line and the wall's note | Fridge | [ ] |
 | FR5 | Fridge: one check after the best-by day | Fridge | [ ] |
@@ -35482,7 +35482,7 @@ Notes:
   three new tools, and new specs for `update_pantry`, `suggest_meals` and `more_tools`.
 
 ### FR2 · Fridge: best-by days, ripening and the freezer
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: FR1
 Read first: the plan's "The best-by day"; FR1's Notes.
 - A day they gave is kept (`guessed` false). "Soon" or no day: the tool's guidance gives the
@@ -35501,6 +35501,16 @@ its ready day and no best-by guess.
 Energy: none new (as FR1).
 
 Notes:
+- `Leftovers.best_by_for` is the one rule, for adding and moving: a day they gave is kept
+  (`guessed` as the model says: true when it picked from the tool's guidance); none, an
+  aging place has no best-by, a freezer is 90 days on, a ripening item 2 days after it's
+  ready, and anything else the kind's household guess (`GUESS_DAYS`, 3 days). A guessed day
+  in a fridge comes back with "say it back... never as food-safety advice"; a freezer's
+  isn't said back.
+- `add_to_fridge` has `guessed`; `fridge_update` has `not_ready` with `days` ("another day"
+  moves the ready day, from today if it had none, and the best-by day by as much). Moving
+  to a freezer sets best-by 90 days on.
+- Golden `tools.json`: `add_to_fridge` and `fridge_update` specs changed (the new fields).
 
 ### FR3 · Fridge: meal ideas and meal reminders use it
 Status: [ ]
