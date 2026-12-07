@@ -739,7 +739,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FD4 | Food deliveries: on the frame | Food deliveries | [ ] |
 | FR1 | Fridge: the group, the Leftovers module and its tools | Fridge | [x] 2026-12-07 |
 | FR2 | Fridge: best-by days, ripening and the freezer | Fridge | [x] 2026-12-07 |
-| FR3 | Fridge: meal ideas and meal reminders use it | Fridge | [ ] |
+| FR3 | Fridge: meal ideas and meal reminders use it | Fridge | [x] 2026-12-07 |
 | FR4 | Fridge: the morning line and the wall's note | Fridge | [ ] |
 | FR5 | Fridge: one check after the best-by day | Fridge | [ ] |
 | FR6 | Fridge: leftovers from cooking and takeout | Fridge | [ ] |
@@ -35513,7 +35513,7 @@ Notes:
 - Golden `tools.json`: `add_to_fridge` and `fridge_update` specs changed (the new fields).
 
 ### FR3 · Fridge: meal ideas and meal reminders use it
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: FR2
 Read first: the plan's "Where the list shows up"; `themi_home/meals.py` (`pantry_lines`,
 `Meals.prompt`, `Meals.nudge`, `log_meal`).
@@ -35530,6 +35530,15 @@ Energy: none new. Eaten-now goes through the existing `meal` kind (EM2b); no new
 switch or row.
 
 Notes:
+- `Leftovers.for_meals(member, today)`: ready (a ripening item from its ready day), not in
+  a freezer, the household's or this person's own; an aging place's item counts once it's
+  ready. `Meals.prompt` puts "In the fridge, eat first:" above "The pantry:", each line
+  naming its place ("(the garage fridge)"). The meal system prompt gains one sentence; its
+  "Strongly prefer items marked "use soon"" stays as it was (a test reads it).
+- A reminder that's going anyway gets one line after its first, for the soonest item; the
+  no-ideas reminder gets it too. Nothing new is ever sent for the fridge alone.
+- `fridge_update` has `just_now`: eaten or some eaten with it logs a meal
+  (`Meals.log_eaten`, source chat). Golden `tools.json`: `fridge_update`'s spec.
 
 ### FR4 · Fridge: the morning line and the wall's note
 Status: [ ]
