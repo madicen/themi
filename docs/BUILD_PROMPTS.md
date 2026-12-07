@@ -49,6 +49,10 @@ Ordered prompts for building Themi. Work through them one at a time: say
 - Spotify playback controls (MU prompts, at the end) have their own design doc, the
   [Themi Spotify Playback Controls Plan](https://claude.ai/artifact/NFsesrCEXzDXS18S3dXUPg):
   stop after this song, and moving the music to another speaker now or after the song.
+- The fridge and leftovers (FR prompts, at the end) have their own design doc, the
+  [Themi Fridge and Leftovers Plan](https://claude.ai/artifact/KMYz55TPg2JP3sPYeLcY4s): a
+  Fridge group on the Modules page, and a list of food in the fridge to get to, each with
+  the day it's best by.
 
 ## Progress
 
@@ -730,6 +734,12 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FD2 | Food deliveries: the food card on the wall, and Not there | Food deliveries | [x] 2026-12-06 |
 | FD3 | Food deliveries: on its way, from the order confirmation | Food deliveries | [x] 2026-12-06 |
 | FD4 | Food deliveries: on the frame | Food deliveries | [ ] |
+| FR1 | Fridge: the group, the Leftovers module and its tools | Fridge | [ ] |
+| FR2 | Fridge: best-by days, ripening and the freezer | Fridge | [ ] |
+| FR3 | Fridge: meal ideas and meal reminders use it | Fridge | [ ] |
+| FR4 | Fridge: the morning line and the wall's note | Fridge | [ ] |
+| FR5 | Fridge: one check after the best-by day | Fridge | [ ] |
+| FR6 | Fridge: leftovers from cooking and takeout | Fridge | [ ] |
 
 ## Fixed technical choices
 
@@ -35355,5 +35365,157 @@ Read first: FD1 to FD3's Notes.
   to `food_orders.py` with a fixture.
 Tests: notes from the frame; any fix starts with a failing test.
 Energy: none.
+
+Notes:
+
+## Fridge
+
+Design source: the [Themi Fridge and Leftovers Plan](https://claude.ai/artifact/KMYz55TPg2JP3sPYeLcY4s).
+On 2026-12-07 Michael asked for a fridge module group and a way to note leftovers to get
+to: "a serving of ramen we should eat in the next 2 days", "a half block of tofu we should
+use soon", "the avocados will be perfect tomorrow". The pantry knows only stock (plenty,
+low, out) and an optional use-by date, so this is a module of its own. The prefix is FR.
+The plan's open questions (name, guessed days, who gets the morning line, the pantry's
+use-by, a wall list, the LG fridge) are Michael's: check the plan for his answers before
+FR1, and where he hasn't answered, build what the plan says.
+
+Rules every FR prompt keeps:
+
+- Days are household days in the household's timezone (as the wall counts them), from
+  `themi.clock`.
+- An item is the household's unless someone said it's theirs; a person's own item is
+  mentioned only to them.
+- Words offer, never demand: "best by", "ready", "if anyone wants it"; never "you need to",
+  "don't forget", "going bad", "wasted". A guessed day is said back and never framed as
+  food-safety advice.
+- Freezer items are never mentioned unprompted.
+- Messages go through the outbox; the default run makes no network calls.
+
+### FR1 · Fridge: the group, the Leftovers module and its tools
+Status: [ ]
+Depends on: none
+Read first: the plan's "The Fridge group" and "The Leftovers module"; `themi_home/groups.py`;
+`themi/modules/groups.py`; `themi_home/pantry.py` (tools, `PantryModule`);
+`themi_home/meals.py` (`MealsModule`); `themi_home/home_groups.py` (`PANTRY`); P6's Notes
+(near-twin tools).
+- `FRIDGE = ModuleGroup("fridge", "Fridge", "What's in the fridge and freezer to get to, and
+  when it's best.", 85, starter=("leftovers",))` in `themi_home/groups.py`. It shows only
+  because Leftovers points at it. `MealsModule.also_in` becomes `(COOKING, FRIDGE)`.
+- `themi_home/leftovers.py`, module `leftovers` (title "Leftovers"), migration in
+  `leftovers_schema/`: `fridge_items` with the plan's fields (`what`, `kind`, `amount`,
+  `servings`, `place`, `ready_on`, `best_by`, `guessed`, `for_member`, `status`, `added_by`,
+  `added_at`, `done_by`, `done_at`, `source`). A `Leftovers` service under `keys.leftovers`.
+- Tools, in a new `fridge` tool group (`home_groups.FRIDGE`): `add_to_fridge`,
+  `fridge_update` (eaten, tossed, some used, moved, renamed) and `show_fridge` (soonest
+  first; freezer only when asked). FR1 takes `best_by` as the model gives it; FR2 adds the
+  guessing and saying back.
+- The `fridge` group's words and examples: leftovers, "in the fridge", use soon, ripe, best
+  by, eat by. "The chicken needs using by Wednesday" moves from `PANTRY` to `FRIDGE`.
+  `update_pantry`'s and `add_to_fridge`'s descriptions tell them apart (stock level vs one
+  thing to eat by a day).
+Tests: the Modules page lists Fridge with Leftovers in it and Meal ideas as a guest; the
+three sentences make the plan's three rows (scripted model); some used lowers servings, and
+at zero it's eaten; eaten and tossed leave `show_fridge`; routing evals for the fridge
+examples, and the pantry near-twins sent both ways. Scenario: "we put a serving of ramen in
+the fridge, eat in the next 2 days", then "what's in the fridge to use up?".
+Energy: none new. What it says: food in the house and when it's best, nothing about anyone's
+energy. Whose: the household's, or a member's. No `services.energy` push, no switch, no
+kinds-table row, no outbox kind.
+
+Notes:
+
+### FR2 · Fridge: best-by days, ripening and the freezer
+Status: [ ]
+Depends on: FR1
+Read first: the plan's "The best-by day"; FR1's Notes.
+- A day they gave is kept (`guessed` false). "Soon" or no day: the tool's guidance gives the
+  model plain household guesses (cooked leftovers 3 days, opened tofu 3, cut fruit 2, ripe
+  avocados 2), kept with `guessed` true; the tool's result tells the model to say the day
+  back ("I'll call it Thursday").
+- Ripening: `ready_on` as said, `best_by` 2 days later unless given. "Another day" moves
+  both by one.
+- Freezer: moving an item keeps its row, `place` freezer, `best_by` 3 months on.
+Tests: "next 2 days" on Monday is Wednesday, also at 11:30 pm and across a DST change; tofu
+"soon" is guessed and said back; avocados ready tomorrow, then "another day"; a frozen item
+keeps its row and leaves the default `show_fridge`.
+Energy: none new (as FR1).
+
+Notes:
+
+### FR3 · Fridge: meal ideas and meal reminders use it
+Status: [ ]
+Depends on: FR2
+Read first: the plan's "Where the list shows up"; `themi_home/meals.py` (`pantry_lines`,
+`Meals.prompt`, `Meals.nudge`, `log_meal`).
+- With Leftovers on, `Meals.prompt` lists fridge items above the pantry, soonest first, as
+  "eat first". A ripening item counts only from its ready day; freezer items not at all.
+- A meal reminder that's going anyway may add one line for the soonest item: "There's ramen
+  in the fridge if you want something quick." A reminder is never sent for the fridge alone.
+- Marking an item eaten "just now" also logs a meal (`Meals.log_eaten`) when Meal ideas is
+  on.
+Tests: prompt order and the ripening rule; at most one item in a reminder, and none
+without a reminder due; someone's own item only in their reminder; eaten-now logs a meal,
+eaten-yesterday doesn't. Scenario: ramen in the fridge, "what should we have for lunch?".
+Energy: none new. Eaten-now goes through the existing `meal` kind (EM2b); no new kind,
+switch or row.
+
+Notes:
+
+### FR4 · Fridge: the morning line and the wall's note
+Status: [ ]
+Depends on: FR2
+Read first: the plan's "Where the list shows up"; `themi/standard/morning.py` (`text`,
+`parcels_line`, `_worth_sending`); `themi_home/wall_view.py` (`note`, `_deliveries`).
+- `Leftovers.morning_line(member, day)`: "In the fridge: the ramen is best today, and the
+  avocados are ready." Items best by that day or ready that day, the household's and the
+  member's own. After the parcels line; counts in `_worth_sending`. A member preference
+  (default on) turns it off.
+- The wall's note: one line after parcels and before chores ("The tofu is best used by
+  Thursday."), keyed per item and day so Got it and Later work as for other notes. Only the
+  household's items (the wall is shared).
+Tests: the line appears for best-today and ready-today and not otherwise; someone's own
+item only in their message; the preference; the wall note's order, Got it, Later, and never
+someone's own item. Scenario: the morning message the day the ramen is best.
+Energy: none new. The line rides the morning message and the wall's note, which exist; no
+new outbox kind.
+
+Notes:
+
+### FR5 · Fridge: one check after the best-by day
+Status: [ ]
+Depends on: FR2
+Read first: the plan's "Where the list shows up" (the check) and "Energy"; the Energy Model
+Plan's kinds table; how another module sends buttons through the outbox (e.g. meals'
+`on_button`).
+- The morning after `best_by`, to the person who added it, once: "The ramen's past the day
+  you gave it. Still there?" with Eaten, Tossed, Still good. Still good asks for a new day.
+  No answer leaves it; 7 days after `best_by` it's marked `gone` quietly. Freezer items are
+  never checked.
+- New outbox kind `fridge_check`, with its kinds-table row: low stakes, waits for a good
+  window that day, dropped rather than stacked if none comes.
+Tests: sent once, the morning after; each button; Still good then a day; never a second
+check for the same item; gone after 7 days; freezer items never; the row is declared in
+`install(ctx)`.
+Energy: one new outbox kind, `fridge_check`. What it says: nothing about energy (a yes/no
+about food). Whose: the person who added the item. How it enters: not as an input; its
+kinds-table row sets its timing only. No switch.
+
+Notes:
+
+### FR6 · Fridge: leftovers from cooking and takeout
+Status: [ ]
+Depends on: FR1 (FR2 for the guessed day)
+Read first: the plan's "Where items come from besides chat"; `themi_home/cooking_wrap.py`;
+`themi_home/takeout.py`.
+- When a cook-screen session ends with servings left (the recipe's yield more than were
+  eaten, or they say so), the wrap-up asks once: "Any going in the fridge?" with Yes, N
+  servings and No. Yes adds a `leftover` named for the recipe, best by 3 days, source
+  `cooking`.
+- "Half the pad thai is left" after a takeout entry or a food delivery adds it through
+  `add_to_fridge`, source `takeout`. Themi doesn't ask after every order.
+Tests: a session with servings left asks once and only once; Yes adds the row; No adds
+nothing; a session with nothing left doesn't ask; takeout talk adds an item. Scenario:
+cooking the lasagna, then "two servings going in the fridge".
+Energy: none new (as FR1).
 
 Notes:
