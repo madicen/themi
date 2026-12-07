@@ -19,7 +19,8 @@
   <button type="button" class="sheet-button" hx-post="/wall/view/note" hx-vals='{"answer": "morning"}' hx-target="#wall-view" hx-swap="innerHTML">In the morning</button>
 </div>
 {% else %}
-<div class="sheet-actions"><button type="button" class="sheet-button primary" hx-post="/wall/view/note" hx-vals='{"answer": "ok"}' hx-target="#wall-view" hx-swap="innerHTML">Got it</button></div>
+<div class="sheet-actions"><button type="button" class="sheet-button primary" hx-post="/wall/view/note" hx-vals='{"answer": "ok"}' hx-target="#wall-view" hx-swap="innerHTML">Got it</button>{% if view.later %}
+  <button type="button" class="sheet-button" hx-post="/wall/view/note" hx-vals='{"answer": "later"}' hx-target="#wall-view" hx-swap="innerHTML">Later tonight</button>{% endif %}</div>
 {% endif %}
 <p class="sheet-note">Why this note: {{ view.why }}</p>
 {% endcall %}

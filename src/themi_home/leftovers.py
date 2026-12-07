@@ -33,6 +33,7 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.preferences import Preferences
 from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
@@ -171,6 +172,17 @@ class LeftoversSettings(HouseholdSettings):
         return lines
 
 
+class LeftoversPreferences(Preferences):
+    """FR4: each person's own say in what the fridge list adds to their messages."""
+
+    module: ClassVar[str] = "leftovers"
+    fridge_in_morning: bool = Field(
+        default=True,
+        title="Fridge in my morning message",
+        description="A line when something I put in the fridge is best today or ready today.",
+    )
+
+
 class WhichPlace(Exception):
     """Their words fit more than one place equally."""
 
@@ -188,9 +200,7 @@ def match_place(places: Sequence[Place], said: str) -> Place:
         return places[0]
     best, found = 0, []
     for place in places:
-        size = max(
-            (len(p) for p in place.phrases if f" {' '.join(p.split())} " in text), default=0
-        )
+        size = max((len(p) for p in place.phrases if f" {' '.join(p.split())} " in text), default=0)
         if size > best:
             best, found = size, [place]
         elif size and size == best:
@@ -226,7 +236,10 @@ def day_from(said: str, today: date) -> date | None:
         if found:
             ahead = (n - today.weekday()) % 7
             return today + timedelta(days=ahead + (7 if found.group(1) and ahead == 0 else 0))
-    number = r"(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|couple of|a few|few)"
+    number = (
+        r"(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten"
+        r"|a couple of|couple of|a few|few)"
+    )
     found = re.fullmatch(
         rf"(?:in |within |by |for )?(?:the )?(?:next )?{number} (day|week|month)s?", text
     )
@@ -309,6 +322,18 @@ def clean_what(what: str) -> str:
     if not text:
         raise ToolFailed("Not saved: what is it?")
     return text[:MAX_WHAT]
+
+
+def plural_verb(what: str) -> str:
+    """'are' for the avocados, 'is' for the ramen and the hummus (a plain guess)."""
+    last = what.split()[-1].lower() if what.split() else ""
+    return "are" if last.endswith("s") and not last.endswith(("ss", "us")) else "is"
+
+
+def _and(parts: Sequence[str]) -> str:
+    if len(parts) < 3:
+        return ", and ".join(parts)
+    return ", ".join(parts[:-1]) + f", and {parts[-1]}"
 
 
 def soonest(item: Item) -> tuple[date, str]:
@@ -491,7 +516,9 @@ class Leftovers:
 
     def where(self, item: Item) -> str:
         """'the fridge' for the default place, else 'the garage fridge'."""
-        place = self.place(item.place)
+        return self.where_place(self.place(item.place))
+
+    def where_place(self, place: Place) -> str:
         return "the fridge" if place.id == self.places()[0].id else f"the {place.name.lower()}"
 
     def meal_lines(self, member: Member | None, today: date) -> list[str]:
@@ -505,6 +532,53 @@ class Leftovers:
         if not items:
             return None
         return f"There's {items[0].what} in {self.where(items[0])} if you want something quick."
+
+    def due_today(self, item: Item, day: date) -> str | None:
+        """FR4: "best" or "ready" when the item is best by or ready that day, else None.
+        Never a freezer's; an aging place's only on its ready day."""
+        kind = self.place(item.place).kind
+        if kind == "freezer":
+            return None
+        if kind != "aging" and item.best_by == day:
+            return "best"
+        if item.ready_on == day:
+            return "ready"
+        return None
+
+    def morning_line(self, member: Member, day: date) -> str | None:
+        """FR4: "In the fridge: the ramen is best today, and the avocados are ready." What
+        this person added that's best or ready that day, a sentence for each place (Michael:
+        only the person who added it). None with nothing to say or the preference off."""
+        if not self.store.preferences(member.id, LeftoversPreferences).fridge_in_morning:
+            return None
+        by_place: dict[str, list[str]] = {p.id: [] for p in self.places()}
+        for item in self.items():
+            if item.added_by != member.id:
+                continue
+            due = self.due_today(item, day)
+            if due is None:
+                continue
+            verb = plural_verb(item.what)
+            words = "is best today" if due == "best" else "is ready"
+            if verb == "are":
+                words = words.replace("is ", "are ", 1)
+            by_place[self.place(item.place).id].append(f"the {item.what} {words}")
+        sentences = [
+            f"In {self.where_place(self.place(place))}: {_and(parts)}."
+            for place, parts in by_place.items()
+            if parts
+        ]
+        return " ".join(sentences) if sentences else None
+
+    def wall_items(self, day: date) -> list[tuple[Item, str]]:
+        """FR4: the household's own items best or ready that day, soonest first: the wall is
+        shared, so never someone's own."""
+        out = []
+        for item in self.items():
+            due = self.due_today(item, day) if item.for_member is None else None
+            if due is not None:
+                out.append((item, due))
+        return out
 
     # ----- words -----------------------------------------------------------------------------
 
@@ -775,9 +849,9 @@ class LeftoversModule(Module):
     )
     tool_groups = (home_groups.FRIDGE,)
     household = LeftoversSettings
+    preferences = LeftoversPreferences
     migrations = Path(__file__).parent / "leftovers_schema"
 
     def install(self, ctx: ModuleContext) -> None:
         leftovers = ctx.provide(Leftovers(ctx.services))
         leftovers.install()
-

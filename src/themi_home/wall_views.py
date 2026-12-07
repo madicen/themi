@@ -638,6 +638,7 @@ class NoteView:
     people: tuple[tuple[int, str], ...]
     asking: bool = False
     said: str = ""
+    later: bool = False  # FR4: Got it and Later tonight
 
 
 def list_view(views: WallViews, which: str, opened: int = 0, said: str = "") -> ListView | None:
@@ -839,6 +840,7 @@ def note_view(views: WallViews, asking: bool = False, said: str = "") -> NoteVie
         people=tuple((m.id, m.name) for m in views.view.people()),
         asking=asking,
         said=said,
+        later=note.later,
     )
 
 
