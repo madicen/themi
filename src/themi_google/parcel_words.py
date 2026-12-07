@@ -204,6 +204,17 @@ def morning(parcels: list[Parcel], today: date) -> str | None:
     return " ".join(parts) or None
 
 
+def food_on_the_way(p: Parcel) -> str:
+    """FD3: "Chipotle Mexican Grill is on its way, 6:03 to 6:17." (the minutes always
+    shown, as on the food card)."""
+
+    def hm(hhmm: str) -> str:
+        hour, minute = (int(x) for x in hhmm.split(":"))
+        return f"{hour % 12 or 12}:{minute:02d}"
+
+    return f"{p.shop} is on its way, {hm(p.window_start)} to {hm(p.window_end)}."
+
+
 # ----- chat (PT6a) ----------------------------------------------------------------------------
 
 

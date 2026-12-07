@@ -14,6 +14,10 @@ one found it. Themi:
 4. on Found it (here or on the wall), marks it collected, and the follow-up ends.
 
 Nothing is sent to the shop or the carrier: drafting that is a later decision.
+
+FD2: a food order (DoorDash and the like) gets one message saying where to ask (the
+Dasher, in the app, for 30 minutes after the drop-off) and only Found it: there's no
+tracking page to look at again, and a lost dinner isn't tomorrow's job.
 """
 
 from __future__ import annotations
@@ -29,6 +33,7 @@ from themi.core import keys
 from themi.localtime import to_utc_iso
 from themi_google import parcel_words
 from themi_google.deliveries import Deliveries, Parcel
+from themi_google.food_orders import FOOD
 
 if TYPE_CHECKING:
     from themi.autonomy.engine import ExecutionContext
@@ -46,6 +51,7 @@ BUTTONS = "parcel_missing"
 EXECUTOR = "parcels.remind"
 CATEGORY = "parcel_remind"
 EVERY = timedelta(minutes=15)
+DASHER = timedelta(minutes=30)  # FD2: DoorDash's Dasher can be messaged this long after
 
 
 def missing_message(p: Parcel, tz: Any) -> str:
@@ -71,6 +77,27 @@ def missing_message(p: Parcel, tz: Any) -> str:
     )
     lines.append(f"{looks}Want a reminder to ask {p.shop} tomorrow morning if it hasn't turned up?")
     return "\n\n".join(lines)
+
+
+def _hm(moment: datetime, tz: Any) -> str:
+    local = moment.astimezone(tz)
+    return f"{local.hour % 12 or 12}:{local.minute:02d}"
+
+
+def food_missing_message(p: Parcel, tz: Any) -> str:
+    """FD2: the message after Not there on a food order."""
+    said = f"The {p.shop} order isn't at the door."
+    if p.service == "DoorDash" and p.delivered_at is not None:
+        until = p.delivered_at + DASHER
+        if clock.now() < until:
+            return (
+                f"{said} You can message the Dasher in the DoorDash app until "
+                f"{_hm(until, tz)}; after that, DoorDash support can help."
+            )
+        return f"{said} DoorDash support can help, in the DoorDash app."
+    if p.service:
+        return f"{said} You can reach them in the {p.service} app."
+    return said
 
 
 class ParcelFollowUp:
@@ -106,6 +133,16 @@ class ParcelFollowUp:
         if parcel is None or parcel.missing_at is None:
             return
         member = self.services.store.get_member(parcel.member_id)
+        if parcel.kind == FOOD:  # FD2: where to ask, and Found it; no look, no reminder
+            await self.services.outbox.send(
+                member,
+                food_missing_message(parcel, self.deliveries.tz()),
+                priority=Priority.NORMAL,
+                kind="parcels",
+                dedupe_key=f"parcel-missing:{parcel.id}:{to_utc_iso(parcel.missing_at)}",
+                buttons=[Button("Found it", BUTTONS, {"parcel": parcel.id, "do": "found"})],
+            )
+            return
         look = self._next_look(clock.now()) if parcel.tracking_url and self.pages else None
         self.db.execute(
             "UPDATE parcels SET follow_up_at = ? WHERE id = ?",
@@ -180,7 +217,11 @@ class ParcelFollowUp:
         elif payload.get("do") == "found":
             self.deliveries.collected([parcel.id])
             self.db.execute("UPDATE parcels SET follow_up_at = NULL WHERE id = ?", (parcel.id,))
-            text = f"Glad the parcel from {parcel.shop} turned up."
+            text = (
+                f"Glad the {parcel.shop} order turned up."
+                if parcel.kind == FOOD
+                else f"Glad the parcel from {parcel.shop} turned up."
+            )
         else:
             outcome = await self.services.autonomy.stage(
                 CATEGORY,

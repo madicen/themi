@@ -37,12 +37,14 @@ from themi.localtime import (
 )
 from themi_google import parcel_words
 from themi_google.deliveries import Parcel
+from themi_google.food_orders import FOOD as FOOD_KIND
 from themi_home import wall_focus
 from themi_home.cooking_screen import FIRED_SHOWN
 from themi_home.wall_alerts import (
     LOOKING,
     AlertAnswers,
     WallAlert,
+    food_alerts,
     heard,
     kitchen_alerts,
     leave_alert,
@@ -630,9 +632,18 @@ class WallView:
             if p.missing_at is not None and now - p.missing_at < LOOKING
         ]
         told = {m.id: m.name for m in self.people()}
-        return parcel_alerts(
-            deliveries.at_the_door(since, now), looking, now, tz, wake=wake, told=told
-        )
+        woke = wake if wake <= now else wake - timedelta(days=1)  # FD2: the last wake
+        food_looking = [
+            p
+            for p in deliveries.parcels(kind=FOOD_KIND)
+            if p.missing_at is not None and now - p.missing_at < LOOKING
+        ]
+        return [
+            *food_alerts(deliveries.food_at_the_door(woke, now), food_looking, now, tz, told=told),
+            *parcel_alerts(
+                deliveries.at_the_door(since, now), looking, now, tz, wake=wake, told=told
+            ),
+        ]
 
     def alert_volume(self) -> float:
         """WA4: the trills at half volume at night."""
@@ -1193,21 +1204,21 @@ class WallView:
                         key,
                     )
         today = now.date()
-        trouble, came, moved, due = self._deliveries(today, quiet)
-        for parcel_note in (trouble, came, moved):  # PT6a: a problem first, after weather
+        trouble, food, came, moved, due = self._deliveries(today, quiet)
+        for parcel_note in (trouble, food, came, moved):  # PT6a: a problem first, after weather
             if parcel_note is not None:
                 return parcel_note
         chore = self._chore_note(self.household_day(), quiet)  # F59c
         return chore if chore is not None else due
 
     def _deliveries(self, today: date, quiet: set[str]) -> tuple[WallNote | None, ...]:
-        """WL8, PT6a: notes for parcels: one with a problem, those that came today, one
-        moved to a later day, and those still due today. Only the shop's name: the wall is
-        shared, and a parcel can be a present. One parcel gets its own words (a window, a
-        signature, when and where it came); several get one line."""
+        """WL8, PT6a: notes for parcels: one with a problem, a food order on its way (FD3),
+        those that came today, one moved to a later day, and those still due today. Only the
+        shop's name: the wall is shared, and a parcel can be a present. One parcel gets its
+        own words (a window, a signature, when and where it came); several get one line."""
         deliveries = self.services.maybe(keys.deliveries)
         if deliveries is None or not self.services.store.household(WallSettings).deliveries:
-            return None, None, None, None
+            return None, None, None, None, None
         tz = deliveries.tz()
         news = deliveries.news(today)  # PT2: a line per parcel
 
@@ -1230,7 +1241,7 @@ class WallView:
                 "Someone tapped Not there on the wall.",
                 f"parcel-{p.id}-missing",
             ):
-                return n, None, None, None
+                return n, None, None, None, None
         troubles = [p for p in news if p.status == "problem"]
         trouble = next(
             (
@@ -1282,7 +1293,21 @@ class WallView:
                 "Shipping emails or the carriers say they're expected today.",
                 f"delivery-due-{today.isoformat()}-{','.join(p.shop for p in due_list)}",
             )
-        return trouble, came, moved, due
+        food = next(  # FD3: a food order on its way, the soonest
+            (
+                n
+                for p in deliveries.food_on_the_way(clock.now())
+                if (
+                    n := note(
+                        parcel_words.food_on_the_way(p),
+                        f"{p.service or 'The order'}'s confirmation says so.",
+                        f"food-{p.id}-{p.window_start}",
+                    )
+                )
+            ),
+            None,
+        )
+        return trouble, food, came, moved, due
 
     def _chore_note(self, today: date, quiet: set[str]) -> WallNote | None:
         people = {m.id: m for m in self.people()}

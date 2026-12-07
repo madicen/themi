@@ -15,6 +15,7 @@ import pytest
 from themi_google.travel import Leaving
 from themi_home.trills import TRILLS, length
 from themi_home.wall_alerts import (
+    RANK_RUNNING,
     WallAlert,
     countdown,
     drive_words,
@@ -159,7 +160,8 @@ def test_the_soonest_running_timer_and_the_next() -> None:
     assert (card.bar, card.bar_from, card.bar_to) == (62, "of 10:00", "done at 5:47")
     assert card.bar_since == at(17, 37)
     assert (card.next_line, card.next_at) == ("Then: Pad Thai · Noodles, step 5", at(17, 56))
-    assert (card.icon, card.sound, card.buttons, card.rank) == ("pot", "", (), 2)
+    # FD2 renumbered the ranks: food at the door (2) comes before a running timer
+    assert (card.icon, card.sound, card.buttons, card.rank) == ("pot", "", (), RANK_RUNNING)
 
 
 def test_a_timer_thats_up_counts_up_and_comes_first() -> None:

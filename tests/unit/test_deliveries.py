@@ -17,6 +17,7 @@ def test_a_parcel_needs_a_shop_and_a_known_status() -> None:
         "problem": "",
         "window_start": "",
         "window_end": "",
+        "food": "",  # FD1: not a food order
     }
     assert parse({"shop": "", "date": "2026-10-21", "status": "delivered"}) is None
     assert parse({"shop": "Chewy", "date": "", "status": ""}) is None
@@ -67,9 +68,11 @@ def test_triage_asks_for_the_shop_never_whats_inside() -> None:
         "status",
         "problem",
         "window",
+        "food",  # FD1
     }
     words = " ".join(SYSTEM.split())
     assert "never what's in it" in words and "tracking numbers block" in words
+    assert "dropped off or delivered is a parcel too" in words  # FD1: food orders
 
 
 def test_a_delivery_window_is_two_times_or_none() -> None:
