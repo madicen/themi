@@ -106,3 +106,30 @@ async def test_bug_327_send_empties_the_box_and_keeps_its_place(wall: Scenario) 
         assert await tab.value("document.activeElement.id") == "wall-talk"
         assert await tab.value("document.getElementById('wall-talk').value") == ""
         assert await tab.value(AT_FOOT)
+
+
+async def test_bug_333_a_spoken_lines_answer_opens_at_the_newest_line(wall: Scenario) -> None:
+    """F82b: the mic's answer comes through wall.js's own fetch, not htmx: the new sheet
+    opened at the top, and every poll after took that for "scrolled up to read"."""
+    from tests.integration.test_wall_mic_browser import STAND_INS
+
+    husband = wall.member("Husband")
+    async with page_in_chrome(
+        wall, wall.member("Erin"), "body", width=1080, height=900, before=STAND_INS
+    ) as tab:
+        await sheet(wall, tab)
+        answer = (await get(wall, f"/wall/talk?member={husband.id}")).text
+        mic = "document.querySelector('[data-talk-mic]')"
+        assert await until(lambda: tab.value(f"!!{mic} && !{mic}.hidden"))
+        await tab.value(f"{LOG}.scrollTop = 0; {mic}.click(); true")  # listening
+        assert await until(lambda: tab.value(f"{mic}.classList.contains('on')"))
+        await tab.value(f"{mic}.click(); true")  # Send
+        assert await until(lambda: tab.value("window.__said.length === 1"))
+        await tab.value(
+            "window.__answer({ ok: true, text: function () {"
+            f" return Promise.resolve({json.dumps(answer)}); }} }}); true"
+        )
+        assert await until(lambda: tab.value(f"!!{LOG} && {LOG}.scrollHeight > 0"))
+        assert await until(lambda: tab.value(AT_FOOT)), "the spoken answer opened at the top"
+        await poll(tab, "Themi's next line " + "and more " * 10)
+        assert await tab.value(AT_FOOT), "the next poll didn't follow"

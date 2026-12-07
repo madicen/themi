@@ -469,7 +469,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F81g | Bug: a correction moves the event it corrects, and a card is never said as done | Feedback | [x] 2026-12-07 |
 | F81h | Bug: no wall card for a drive that starts at an earlier stop, however the start was said | Feedback | [x] 2026-12-07 |
 | F82a | Bug: in landscape, Themi's note sits in the top bar, not in the Today card | Feedback | [ ] |
-| F82b | Bug: a spoken line's exchange opens at its newest line and follows the answers | Feedback | [ ] |
+| F82b | Bug: a spoken line's exchange opens at its newest line and follows the answers | Feedback | [x] 2026-12-07 |
 | F82c | Bug: a house on a residential street isn't guessed as parking at a far-off lot | Feedback | [x] 2026-12-07 |
 | F82d | Bug: a parking question held overnight says the right day when it goes | Feedback | [x] 2026-12-07 |
 | F82e | Bug: "1 minute" after a parking question is its answer, never a copy of an old bug report | Feedback | [x] 2026-12-07 |
@@ -24589,7 +24589,7 @@ no timeline, the same. At the tight widths the clock and weather stay whole. Sce
 Data/Setup: update the Pi. Mark #322, #329 and #330 reviewed once live.
 
 ### F82b · Bug (2026-12-06): a spoken line's exchange opens at its newest line and follows the answers
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: F80c, F60d
 Read first: F80c and its Notes; `wall.js` (the mic's `fetch("/wall/say")` and its
 `view.innerHTML = html`, F80c's `talkLog`/`atFoot`/`toFoot` and the `htmx:afterSwap`
@@ -24622,6 +24622,16 @@ first assertion fails today with the log at the top. Scenario: none.
 **Energy:** none: scrolling only.
 
 Data/Setup: update the Pi. Mark #326 and #333 reviewed once live.
+
+Notes:
+- `wall.js`: `talkSheetIn()` is what a Talk sheet put in does (newest line, follow the next
+  poll, the box's focus after a Send). The `htmx:afterSwap` branch for the sheet and the
+  mic's `.then` (after `view.innerHTML = html`) both call it. `missed()` doesn't redraw the
+  exchange, so it's unchanged.
+- Test: `test_bug_333_a_spoken_lines_answer_opens_at_the_newest_line` in
+  `test_wall_talk_browser.py` (the mic's stand-ins from `test_wall_mic_browser.py`; the
+  answer is the real sheet). Without the call it fails with "the spoken answer opened at the
+  top".
 
 ### F82c · Bug (2026-12-06): a house on a residential street isn't guessed as parking at a far-off lot
 Status: [x] 2026-12-07

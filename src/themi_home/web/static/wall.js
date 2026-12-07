@@ -177,6 +177,7 @@
         view.innerHTML = html;
         if (window.htmx) window.htmx.process(view);
         showMics(view);
+        talkSheetIn();  // F82b (bug #333): no htmx swap here, so do what one does
       })
       .catch(function () {
         busy = false;
@@ -256,13 +257,19 @@
     if (event.target === log) {
       if (talkAtFoot) toFoot();
     } else if (event.target.contains(log)) {  // the sheet, opened or after a Send
-      toFoot();
-      talkAtFoot = true;
-      var box = document.getElementById("wall-talk");
-      if (box && talkTyping) box.focus();
-      talkTyping = false;
+      talkSheetIn();
     }
   });
+  // The Talk sheet was put in, by htmx or by the mic's own fetch (F82b): its newest line
+  // shows, and the next poll follows it.
+  function talkSheetIn() {
+    if (!talkLog()) return;
+    toFoot();
+    talkAtFoot = true;
+    var box = document.getElementById("wall-talk");
+    if (box && talkTyping) box.focus();
+    talkTyping = false;
+  }
 
   // F60e (idea #263): the body double's timer counts between the server's redraws (from
   // its end or start and the server's now), and a finished session closes after 10 s.
