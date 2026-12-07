@@ -34,6 +34,7 @@ from themi_home.groups import FRIDGE, HOME
 
 if TYPE_CHECKING:
     from themi_home.fridge_door import FridgeDoor
+    from themi_home.fridge_filters import FridgeFilters
 
 log = logging.getLogger(__name__)
 
@@ -73,6 +74,7 @@ class FridgeDevice:
         self.watcher = watcher
         self.listeners: list[FridgeListener] = []
         self.door: FridgeDoor | None = None  # FX3
+        self.filters: FridgeFilters | None = None  # FX4, with maintenance on
 
     def install(self) -> None:
         self.services.provide(keys.fridge_device, self)
@@ -196,6 +198,7 @@ class LgFridgeModule(Module):
     kind = "connector"
     website = "Uses the LG ThinQ token added for the washer and dryer (/accounts)."
     requires = ("thinq",)
+    optional = ("maintenance", "buying")  # FX4: installed after them, so the filters join
     migrations = Path(__file__).parent / "fridge_device_schema"
     # FX3: the door left open; nothing about anyone's energy, sent at once (urgent)
     energy_kinds = (("fridge_door", "neither"),)
@@ -209,3 +212,9 @@ class LgFridgeModule(Module):
         fridge.door = FridgeDoor(ctx.services, fridge)  # FX3
         fridge.door.install()
         ctx.periodic("fridge.door", CHECK_EVERY, fridge.door.check)
+        maintenance = ctx.services.maybe(keys.maintenance)
+        if maintenance is not None:  # FX4
+            from themi_home.fridge_filters import FridgeFilters
+
+            fridge.filters = FridgeFilters(ctx.services, fridge, maintenance)
+            fridge.filters.install()
