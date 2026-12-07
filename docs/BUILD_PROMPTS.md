@@ -465,7 +465,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F81c | Bug: the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees | Feedback | [x] 2026-12-05 |
 | F81d | Bug: every ask that was done is told of, not only the events and tasks | Feedback | [x] 2026-12-05 |
 | F81e | Bug: a drive line never opens with an event title that reads as an order | Feedback | [x] 2026-12-06 |
-| F81f | Bug: an errand asked for on the calendar is its own event, not a note on the event it comes before | Feedback | [ ] |
+| F81f | Bug: an errand asked for on the calendar is its own event, not a note on the event it comes before | Feedback | [x] 2026-12-07 |
 | F81g | Bug: a correction moves the event it corrects, and a card is never said as done | Feedback | [ ] |
 | F81h | Bug: no wall card for a drive that starts at an earlier stop, however the start was said | Feedback | [ ] |
 | F82a | Bug: in landscape, Themi's note sits in the top bar, not in the Today card | Feedback | [ ] |
@@ -24336,7 +24336,7 @@ Notes:
   title gets its capital).
 
 ### F81f · Bug (2026-12-05): an errand asked for on the calendar is its own event, not a note on the event it comes before
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: F80e, F81a
 Read first: `themi_google/events.py` (`change_calendar_event`, its `notes`, `INTENT`,
 `BEFORE_CUE`, `tied_event`, `asked_for`), `themi/core/tools.py` (how a call with an
@@ -24380,6 +24380,19 @@ snacks" still stages the note. Then the `multi` slice once.
 **Energy:** none: calendar events only. No new data stream or outbox kind.
 
 Data/Setup: update the Pi.
+
+Notes:
+- `events.errand_as_note(request_text, notes)`: the message names the calendar (`INTENT`),
+  has a `BEFORE_CUE`, doesn't ask for a note ("note", "description", "details", "remind me
+  to bring"), and the note has an errand's verb (pick up, get, grab, drop off, buy, fill up,
+  gas, groceries, errand) or a street address. Then `change_calendar_event` refuses with the
+  prompt's hint, before anything is staged.
+- The description's clause is in; golden `tools.json` changes as it should (the spec hash).
+- Not run: the `multi` eval slice (live model). Run `make evals EVAL_ARGS='-k multi'` when
+  next running evals.
+- Tests: 2 new in `test_errand_before.py` (`test_f81f_*`: the snacks note refused with the
+  hint, nothing pending, then the errand's own event before Pick up Allie; "Add a note to
+  pick up Allie on my calendar: bring snacks" still goes through).
 
 ### F81g · Bug (2026-12-05): a correction moves the event it corrects, and a card is never said as done
 Status: [ ]

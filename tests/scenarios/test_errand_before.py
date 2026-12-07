@@ -295,3 +295,54 @@ async def test_times_with_before_that_dont_leave_the_drive_are_refused(
     assert "doesn't end before Pick up Allie (2:00 pm, 10 min drive)" in result
     assert "(1:35 pm-1:50 pm)" in result and "end by 1:50 pm" in result
     assert on_primary(allie)["Pick up ativan"]["start"]["dateTime"] == local(13, 35)
+
+
+SNACKS = (
+    "Add picking up snacks at the pharmacy at 555 Showers Dr on the way to pick up Allie to "
+    "my calendar"
+)
+
+
+def allie_notes(notes: str) -> dict[str, str]:
+    return {"event": "Pick up Allie", "on": "", "calendar": "", "date": "", "start": "",
+            "end": "", "location": "", "title": "", "notes": notes, "notes_mode": "add",
+            "location_from": "", "location_from_on": "", "before": ""}  # fmt: skip
+
+
+async def test_f81f_an_errand_asked_for_on_the_calendar_isnt_a_note(
+    scenario: Scenario, allie: FakeGcal
+) -> None:
+    """F80h's second run: the snacks went into soccer practice's notes as a card."""
+    scenario.primary.queue_tool_call(
+        "change_calendar_event", allie_notes("picking up snacks at 555 Showers Dr")
+    )
+    scenario.primary.queue_tool_call(
+        "add_calendar_event", ativan(title="Pick up snacks", before=ALLIE)
+    )
+    scenario.primary.queue_text("Done.")
+    await scenario.say("Erin", SNACKS)
+    results = [
+        block.content
+        for message in scenario.primary.last_request.messages
+        for block in message.content
+        if type(block).__name__ == "ToolResult"
+    ]
+    assert any(
+        "that's its own event. Use add_calendar_event" in r and 'before = "Pick up Allie"' in r
+        for r in results
+    )
+    assert scenario.app.db.one("SELECT 1 FROM pending_actions WHERE status = 'pending'") is None
+    events = on_primary(allie)
+    assert "description" not in events[ALLIE] or "snacks" not in events[ALLIE]["description"]
+    snacks = events["Pick up snacks"]
+    assert snacks["end"]["dateTime"] <= events[ALLIE]["start"]["dateTime"]
+
+
+async def test_f81f_a_note_they_asked_for_still_goes_on(
+    scenario: Scenario, allie: FakeGcal
+) -> None:
+    scenario.primary.queue_tool_call("change_calendar_event", allie_notes("bring snacks"))
+    scenario.primary.queue_text("Go ahead?")
+    await scenario.say("Erin", "Add a note to pick up Allie on my calendar: bring snacks")
+    assert "notes" in tool_result(scenario)
+    assert "its own event" not in tool_result(scenario)

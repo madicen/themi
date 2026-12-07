@@ -226,6 +226,30 @@ def start_is_said(text: str, start: str, end: str) -> None:
         )
 
 
+# F81f: a note that's really an errand: an errand's verb, or a street address.
+ERRAND = re.compile(
+    r"\b(?:pick(?:s|ing|ed)? up|get(?:ting)?|grab(?:bing)?|drop(?:s|ping)? off|buy(?:ing)?|"
+    r"fill(?:ing)? up|gas|groceries|errand)\b|\b\d{1,6}\s+\w+(?:\s+\w+)?\s+(?:st|street|ave|"
+    r"avenue|rd|road|blvd|dr|drive|way|ln|lane|ct|pl)\b",
+    re.I,
+)
+NOTE_ASKED = re.compile(r"\b(?:notes?|description|details?|remind(?:er)? (?:me|us) to bring)\b", re.I)
+
+
+def errand_as_note(request_text: str, notes: str) -> bool:
+    """F81f: they asked for an errand on their calendar, on the way to an event, and the
+    note would stand in for that errand's own event. A note they asked for in those words
+    ("add a note to soccer practice: bring snacks") isn't one."""
+    said = request_text or ""
+    return (
+        bool(notes)
+        and bool(INTENT.search(name_key(said)))
+        and bool(BEFORE_CUE.search(said))
+        and not NOTE_ASKED.search(said)
+        and bool(ERRAND.search(notes))
+    )
+
+
 def said_stay(*texts: str) -> timedelta | None:
     """How long they said the errand takes ("should take about 15 minutes"), or None."""
     for text in texts:
@@ -1688,8 +1712,9 @@ CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
     "''; notes_mode 'add' (after what's there) or 'replace'. Wanting to arrive early isn't a "
     "new time: that's drive_time arrive_by, and the event stays. An errand moved to just "
     "before another event ('right before we pick up Allie'): before has that event's words "
-    "and date, start and end stay '', so Themi times it from the drives. Events Themi made "
-    "change at once; others need their yes.",
+    "and date, start and end stay '', so Themi times it from the drives. An errand on the "
+    "way to an event, asked for on the calendar, is add_calendar_event with before, never a "
+    "note or a stop. Events Themi made change at once; others need their yes.",
     {
         "event": {"type": "string"},
         "on": {"type": "string"},
@@ -1752,6 +1777,13 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
             )
         when = given[0] if given is not None else _new_when(found.when, args, events._today(), tz)
     notes = str(args.get("notes") or "").strip()[:MAX_NOTES]
+    if errand_as_note(ctx.request_text, notes):  # F81f
+        raise ToolFailed(
+            f'They asked for "{notes}" on their calendar, before {found.title}: that\'s its own '
+            "event. Use add_calendar_event with the errand as its title, its place as "
+            f'location, and before = "{found.title}", so Themi times it from the drives. '
+            "Nothing was changed."
+        )
     changes: list[str] = []
     if when != found.when:
         changes.append(f"to {when_words(when, tz)}")
