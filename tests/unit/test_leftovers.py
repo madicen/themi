@@ -110,5 +110,5 @@ def test_a_day_it_cant_work_out_is_refused() -> None:
 
 def test_the_fridge_group_has_leftovers_and_meal_ideas_as_a_guest() -> None:
     known = available_modules()
-    assert members(FRIDGE, known) == ["leftovers"]
+    assert members(FRIDGE, known) == ["leftovers", "lg_fridge"]  # FX1: the fridge itself
     assert guests(FRIDGE, known) == ["meals"]
