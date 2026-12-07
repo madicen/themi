@@ -34,6 +34,8 @@ from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.preferences import Preferences
+from themi.channels.events import Button, InboundEvent
+from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
@@ -72,6 +74,10 @@ SAY_IT_BACK = (
     " That day is a guess: say it back so they can correct it ('I'll call it {day}'), as a "
     "household guess, never as food-safety advice."
 )
+CHECK_KIND = "fridge_check"  # FR5: the one question after an item's best-by day
+CHECK_EVERY = timedelta(hours=1)
+GONE_AFTER = timedelta(days=7)  # unanswered past its day this long: marked gone, quietly
+CHECK_DAYS = ((1, "Tomorrow"), (2, "2 more days"), (3, "3 more days"))
 MAX_WHAT = 60
 MAX_AMOUNT = 40
 NUMBERS = {
@@ -330,6 +336,16 @@ def plural_verb(what: str) -> str:
     return "are" if last.endswith("s") and not last.endswith(("ss", "us")) else "is"
 
 
+def check_text(item: Item) -> str:
+    """FR5: "The ramen's past the day you gave it. Still there?" A guessed day was Themi's,
+    so it's "its best-by day" then."""
+    day = "its best-by day" if item.guessed else "the day you gave it"
+    if plural_verb(item.what) == "are":
+        day = "their best-by day" if item.guessed else "the day you gave them"
+        return f"The {item.what} are past {day}. Still there?"
+    return f"The {item.what}'s past {day}. Still there?"
+
+
 def _and(parts: Sequence[str]) -> str:
     if len(parts) < 3:
         return ", and ".join(parts)
@@ -352,6 +368,81 @@ class Leftovers:
         s.tools.register(add_to_fridge)
         s.tools.register(fridge_update)
         s.tools.register(show_fridge)
+        s.button_handlers[CHECK_KIND] = self.on_button
+
+    # ----- FR5: one check after the best-by day ------------------------------------------
+
+    async def check(self) -> None:
+        """FR5, hourly: an item past its best-by day is asked about once, to whoever added
+        it, the morning after; 7 days past it, it's marked gone without a word. Never a
+        freezer's or an aging place's."""
+        today = self.today()
+        members = {m.id: m for m in self.store.list_members()}
+        rows = self.db.query(
+            "SELECT * FROM fridge_items WHERE status = 'in' AND best_by IS NOT NULL "
+            "AND best_by < ? ORDER BY best_by, id",
+            (today.isoformat(),),
+        )
+        for row in rows:
+            item = _item(row)
+            assert item.best_by is not None
+            if self.place(item.place).kind != "fridge":
+                continue
+            if today >= item.best_by + GONE_AFTER:
+                self.done(item, "gone", None)
+                continue
+            member = members.get(item.added_by or 0)
+            if row["checked_at"] is not None or member is None:
+                continue
+            self.db.execute(
+                "UPDATE fridge_items SET checked_at = ? WHERE id = ?",
+                (to_utc_iso(clock.now()), item.id),
+            )
+            tap = {"item": item.id}
+            end = datetime.combine(today + timedelta(days=1), datetime.min.time(), self.tz())
+            await self.services.outbox.send(
+                member,
+                check_text(item),
+                priority=Priority.LOW,  # waits for a good moment that day
+                kind=CHECK_KIND,
+                buttons=[
+                    Button("Eaten", CHECK_KIND, {**tap, "choice": "eaten"}),
+                    Button("Tossed", CHECK_KIND, {**tap, "choice": "tossed"}),
+                    Button("Still good", CHECK_KIND, {**tap, "choice": "good"}),
+                ],
+                dedupe_key=f"fridge-check-{item.id}",
+                expires=end,  # none came that day: dropped, not stacked
+            )
+
+    async def on_button(self, event: InboundEvent) -> None:
+        assert event.button is not None
+        payload = event.button.payload
+        item = self.get(int(payload["item"]))
+        choice = payload.get("choice")
+        buttons: list[Button] = []
+        if item is None or item.status != "in":
+            text = "That one's already off the list."
+        elif choice == "eaten":
+            self.done(item, "eaten", event.member)
+            text = f"Marked the {item.what} eaten."
+        elif choice == "tossed":
+            self.done(item, "tossed", event.member)
+            text = f"Took the {item.what} off the list."
+        elif choice == "good":
+            text = f"Good to know. Best by when, for the {item.what}? Or tell me a day."
+            buttons = [
+                Button(label, CHECK_KIND, {"item": item.id, "choice": "days", "days": n})
+                for n, label in CHECK_DAYS
+            ]
+        elif choice == "days":
+            day = self.today() + timedelta(days=max(1, int(payload.get("days") or 1)))
+            self.change(item, best_by=day, guessed=False)
+            text = f"Okay, the {item.what} is best by {day_words(day, self.today())}."
+        else:
+            return
+        message_id = event.button.message_id
+        if message_id is not None:
+            await self.services.outbox.edit(event.member, message_id, text, buttons)
 
     # ----- the household's day and places ------------------------------------------------
 
@@ -850,8 +941,10 @@ class LeftoversModule(Module):
     tool_groups = (home_groups.FRIDGE,)
     household = LeftoversSettings
     preferences = LeftoversPreferences
+    energy_kinds = ((CHECK_KIND, "receptivity"),)  # FR5: low stakes, timing only
     migrations = Path(__file__).parent / "leftovers_schema"
 
     def install(self, ctx: ModuleContext) -> None:
         leftovers = ctx.provide(Leftovers(ctx.services))
         leftovers.install()
+        ctx.periodic("leftovers.checks", CHECK_EVERY, leftovers.check)  # FR5
