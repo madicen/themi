@@ -187,3 +187,70 @@ async def test_the_dishwasher_line(scenario: Scenario) -> None:
         (device.id, to_utc_iso(now - timedelta(minutes=10))),
     )
     assert dishwasher.status_line() == "The dishwasher is running now."
+
+
+# ----- FR6: leftovers into the fridge ------------------------------------------------------
+
+
+def makes(scenario: Scenario, name: str, count: int) -> None:
+    scenario.app.db.execute("UPDATE recipes SET yield_count = ? WHERE name = ?", (count, name))
+
+
+def fridge_rows(scenario: Scenario) -> list[dict[str, Any]]:
+    return scenario.app.db.query(
+        "SELECT what, servings, best_by, guessed, source FROM fridge_items"
+    )
+
+
+async def test_servings_left_asks_once_and_yes_adds_a_leftover(
+    scenario: Scenario, cooking: Cooking
+) -> None:
+    erin = scenario.member("Erin")
+    makes(scenario, "Alfredo Sauce", 6)  # two of us eat: four left
+    session_id = await start(scenario, cooking, "Alfredo Sauce", ALFREDO)
+    await finish(scenario, cooking, session_id)
+    await tap(cooking, scenario, session_id, "wrap_used_done")
+    assert cooking.state(erin)["wrap"] == {
+        "kind": "fridge",
+        "text": "Any going in the fridge?",
+        "servings": 4,
+    }
+    tapped = await tap(cooking, scenario, session_id, "wrap_fridge")
+    assert tapped.said == "In the fridge: Alfredo Sauce (4 servings), best by Saturday, a guess."
+    assert fridge_rows(scenario) == [
+        {
+            "what": "Alfredo Sauce",
+            "servings": 4,
+            "best_by": "2026-10-24",
+            "guessed": 1,
+            "source": "cooking",
+        }
+    ]
+    assert cooking.state(erin)["wrap"]["kind"] == "cleanup"  # next, once
+    assert not await tap(cooking, scenario, session_id, "wrap_fridge")
+    assert len(fridge_rows(scenario)) == 1
+
+
+async def test_no_adds_nothing(scenario: Scenario, cooking: Cooking) -> None:
+    erin = scenario.member("Erin")
+    makes(scenario, "Alfredo Sauce", 6)
+    session_id = await start(scenario, cooking, "Alfredo Sauce", ALFREDO)
+    await finish(scenario, cooking, session_id)
+    await tap(cooking, scenario, session_id, "wrap_used_done")
+    assert await tap(cooking, scenario, session_id, "wrap_fridge_no")
+    assert fridge_rows(scenario) == []
+    assert cooking.state(erin)["wrap"]["kind"] == "cleanup"
+
+
+@pytest.mark.parametrize("count", [None, 2])
+async def test_nothing_left_doesnt_ask(
+    scenario: Scenario, cooking: Cooking, count: int | None
+) -> None:
+    erin = scenario.member("Erin")
+    scenario.app.db.execute(
+        "UPDATE recipes SET yield_count = ? WHERE name = 'Alfredo Sauce'", (count,)
+    )  # no yield to go on, or just enough for two
+    session_id = await start(scenario, cooking, "Alfredo Sauce", ALFREDO)
+    await finish(scenario, cooking, session_id)
+    await tap(cooking, scenario, session_id, "wrap_used_done")
+    assert cooking.state(erin)["wrap"]["kind"] == "cleanup"

@@ -458,7 +458,9 @@ class Pantry:
     "update_pantry",
     "Record what the household has, when someone mentions it: 'used the last olive oil' is "
     "olive oil out; 'running low on rice' is rice low; 'bought eggs' is eggs plenty. Low or "
-    "out staples are offered for the grocery list automatically.",
+    "out staples are offered for the grocery list automatically. Its expiry is for things kept "
+    "outside the fridge and freezer (bread, a jar on the shelf); one particular thing in a "
+    "fridge or freezer to eat by a day is add_to_fridge.",
     {
         "items": {
             "type": "array",

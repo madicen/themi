@@ -342,11 +342,15 @@ def routes(kit: Kit) -> APIRouter:
         shown = set(cards)
         if words:  # MP6: a group's name matches all of it
             matched = {g.id for g in known_groups(view.known.values()) if words in g.title.lower()}
+
+            def said(n: str, c: Any) -> str:  # FR1: and the module's other words for it
+                aliases = " ".join(view.known[n].aliases)
+                return f"{c.name} {c.title} {c.summary} {aliases}".lower().replace("_", " ")
+
             shown = {
                 n
                 for n, c in cards.items()
-                if words in f"{c.name} {c.title} {c.summary}".lower().replace("_", " ")
-                or group_of(view.known[n]).id in matched
+                if words in said(n, c) or group_of(view.known[n]).id in matched
             }
         if show == "on":  # running, or about to be, or trying to
             shown = {n for n in shown if cards[n].badge != "off"}

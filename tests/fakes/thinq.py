@@ -7,6 +7,9 @@
     fake_thinq.limit(times=1)              # the next call answers 1306
     fake_thinq.revoke()                    # the token stops working
     fake_thinq.push(message)               # the broker delivers a message (once connected)
+    fake_thinq.add_device("lg-fridge-1", "DEVICE_REFRIGERATOR", "Fridge")  # FX1: the real one's
+    fake_thinq.fridge("lg-fridge-1", door="OPEN", water=8)  # change its report
+    fake_thinq.push_fridge("lg-fridge-1", {"doorStatus": [...]})  # or push part of one
 
 The token, country and LG's headers are checked on every call, like the real one.
 """
@@ -30,6 +33,12 @@ BASE_URL = "https://thinq.test"
 TOKEN = "thinqpat_family_token"
 MQTT_HOST = "a3abcd1234-ats.iot.us-west-2.amazonaws.com"
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "thinq"
+FRIDGE = Path(__file__).parent.parent / "fixtures" / "thinq_fridge"  # FX1: the family's
+
+
+def fridge_payload(name: str) -> Any:
+    """The family's fridge as read on 2026-12-07: "profile" or "state"."""
+    return json.loads((FRIDGE / f"{name}.json").read_text())
 
 
 def payload(name: str) -> Any:
@@ -54,6 +63,7 @@ class FakeThinq(Snapshots):
     SNAPSHOT = (
         "devices",
         "states",
+        "profiles",
         "tokens",
         "clients",
         "subscribed",
@@ -65,6 +75,8 @@ class FakeThinq(Snapshots):
     def __init__(self) -> None:
         self.devices: dict[str, dict[str, Any]] = {}
         self.states: dict[str, Any] = {}
+        self.profiles: dict[str, Any] = {}  # FX1
+        self.controls: list[tuple[str, Any]] = []  # FX5: what was sent, by device
         self.tokens = {TOKEN}
         self.calls: list[str] = []
         self.clients: set[str] = set()
@@ -74,6 +86,7 @@ class FakeThinq(Snapshots):
         self.broker_up = True  # new connections come up straight away
         self._offline: set[str] = set()
         self._limited = 0
+        self.down = False  # FX6: LG unreachable for every device
         self.transport = httpx.MockTransport(self._handle)
 
     def config(self, *, pushes: bool = True) -> ThinqConfig:
@@ -86,8 +99,61 @@ class FakeThinq(Snapshots):
             "deviceId": device_id,
             "deviceInfo": {"deviceType": kind, "modelName": model, "alias": alias},
         }
+        if kind == "DEVICE_REFRIGERATOR":  # FX1: the family's fridge, as read
+            self.states[device_id] = fridge_payload("state")
+            self.profiles[device_id] = fridge_payload("profile")
+            return
         initial = {"DEVICE_WASHER": "washer_power_off", "DEVICE_DRYER": "dryer_initial"}
         self.states[device_id] = payload(initial.get(kind, "dryer_initial"))
+
+    def fridge(
+        self,
+        device_id: str,
+        *,
+        door: str | None = None,
+        water: int | None = None,
+        fresh_air: int | None = None,
+        express: bool | None = None,
+        set_f: dict[str, int] | None = None,
+    ) -> None:
+        """FX1: change the fridge's report (the door OPEN or CLOSE, filters' percent left,
+        express freeze, a part's set temperature in °F)."""
+        state = self.states[device_id]
+        if door is not None:
+            state["doorStatus"] = [{"doorState": door, "locationName": "MAIN"}]
+        if water is not None:
+            state["waterFilterInfo"]["waterFilter1RemainPercent"] = water
+        if fresh_air is not None:
+            state["refrigeration"]["freshAirFilterRemainPercent"] = fresh_air
+        if express is not None:
+            state["refrigeration"]["expressMode"] = express
+        for where, f in (set_f or {}).items():
+            for place in state["temperatureInUnits"]:
+                if place["locationName"] == where:
+                    place["targetTemperatureF"] = f
+                    place.pop("targetTemperatureC", None)
+        self._offline.discard(device_id)
+
+    def push_fridge(self, device_id: str, report: Any = None, *, code: str = "") -> None:
+        """FX1: a status push naming part of the fridge's report, or one of its push codes."""
+        if code:
+            self.push(
+                {
+                    "pushType": "DEVICE_PUSH",
+                    "deviceId": device_id,
+                    "deviceType": "DEVICE_REFRIGERATOR",
+                    "pushCode": code,
+                }
+            )
+            return
+        self.push(
+            {
+                "pushType": "DEVICE_STATUS",
+                "deviceId": device_id,
+                "deviceType": "DEVICE_REFRIGERATOR",
+                "report": report,
+            }
+        )
 
     def set_state(self, device_id: str, name: str) -> None:
         self.states[device_id] = payload(name)
@@ -142,6 +208,36 @@ class FakeThinq(Snapshots):
         self.connections.append(connection)
         return connection
 
+    def _control(self, device_id: str, body: Any, headers: Any) -> httpx.Response:
+        """FX5: the fridge takes a control, as its state; recorded in `controls`."""
+        if device_id not in self.devices:
+            return _error(404, "1205", "Not exist device")
+        if device_id in self._offline:
+            return _error(400, "1222", "Not connected device")
+        assert headers.get("x-conditional-control") == "true"
+        self.controls.append((device_id, body))
+        state = self.states[device_id]
+        if "refrigeration" in body:
+            state["refrigeration"].update(body["refrigeration"])
+        elif "temperatureInUnits" in body:
+            change = body["temperatureInUnits"]
+            where = change["locationName"]
+            if "targetTemperatureF" in change:  # the fridge keeps both, as LG's does
+                f = change["targetTemperatureF"]
+                c = round((f - 32) * 5 / 9)
+            else:
+                c = change["targetTemperatureC"]
+                f = round(c * 9 / 5 + 32)
+            for place in state["temperatureInUnits"]:
+                if place["locationName"] == where:
+                    place.update(targetTemperatureF=f, targetTemperatureC=c)
+            for place in state.get("temperature", []):
+                if place["locationName"] == where:
+                    place["targetTemperature"] = f if place["unit"] == "F" else c
+        else:
+            return _error(400, "2201", "Invalid command")
+        return _ok({})
+
     # ----- the wire ---------------------------------------------------------------------
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
@@ -152,6 +248,8 @@ class FakeThinq(Snapshots):
             return _error(400, "1216", "Incorrect header")
         if headers.get("x-country") != "US":
             return _error(400, "1307", "Not supported country")
+        if self.down:
+            return _error(503, "", "Service unavailable")
         if self._limited:
             self._limited -= 1
             return _error(429, "1306", "Exceeded API calls")
@@ -169,6 +267,12 @@ class FakeThinq(Snapshots):
             if device_id in self._offline:
                 return _error(400, "1222", "Not connected device")
             return _ok(self.states[device_id])
+        if method == "GET" and len(parts) == 3 and parts[0] == "devices" and parts[2] == "profile":
+            if parts[1] not in self.profiles:
+                return _error(404, "1205", "Not exist device")
+            return _ok(self.profiles[parts[1]])
+        if method == "POST" and len(parts) == 3 and parts[0] == "devices" and parts[2] == "control":
+            return self._control(parts[1], body, headers)
         if (method, path) == ("POST", "/client"):
             assert body and body["type"] == "MQTT"
             self.clients.add(client_id)

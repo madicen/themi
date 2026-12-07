@@ -34,6 +34,13 @@ GROCERIES = ModuleGroup(
     80,
     starter=("groceries", "pantry", "which_list", "buying", "meals"),
 )
+FRIDGE = ModuleGroup(  # FR1: shown because Leftovers is in it
+    "fridge",
+    "Fridge",
+    "What's in the fridge and freezer to get to, and when it's best.",
+    85,
+    starter=("leftovers",),
+)
 MONEY = ModuleGroup(
     "money",
     "Money",

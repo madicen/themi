@@ -1,0 +1,375 @@
+{
+ "property": {
+  "temperature": [
+   {
+    "locationName": "FRIDGE",
+    "unit": "C",
+    "targetTemperature": {
+     "type": "range",
+     "mode": [
+      "r",
+      "w"
+     ],
+     "value": {
+      "r": {
+       "max": 7,
+       "min": 1,
+       "step": 1
+      },
+      "w": {
+       "max": 7,
+       "min": 1,
+       "step": 1
+      }
+     }
+    }
+   },
+   {
+    "locationName": "FREEZER",
+    "unit": "C",
+    "targetTemperature": {
+     "type": "range",
+     "mode": [
+      "r",
+      "w"
+     ],
+     "value": {
+      "r": {
+       "max": -15,
+       "min": -23,
+       "step": 1
+      },
+      "w": {
+       "max": -15,
+       "min": -23,
+       "step": 1
+      }
+     }
+    }
+   },
+   {
+    "locationName": "CONVERTIBLE",
+    "unit": "C",
+    "targetTemperature": {
+     "type": "range",
+     "mode": [
+      "r",
+      "w"
+     ],
+     "value": {
+      "r": {
+       "max": 5,
+       "min": -1,
+       "step": 1,
+       "except": [
+        0,
+        2,
+        4
+       ]
+      },
+      "w": {
+       "max": 5,
+       "min": -1,
+       "step": 1,
+       "except": [
+        0,
+        2,
+        4
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "temperatureInUnits": [
+   {
+    "targetTemperatureC": {
+     "type": "range",
+     "mode": [
+      "r",
+      "w"
+     ],
+     "value": {
+      "r": {
+       "max": 7,
+       "min": 1,
+       "step": 1
+      },
+      "w": {
+       "max": 7,
+       "min": 1,
+       "step": 1
+      }
+     }
+    },
+    "targetTemperatureF": {
+     "type": "range",
+     "mode": [
+      "r",
+      "w"
+     ],
+     "value": {
+      "r": {
+       "max": 43,
+       "min": 33,
+       "step": 1
+      },
+      "w": {
+       "max": 43,
+       "min": 33,
+       "step": 1
+      }
+     }
+    },
+    "locationName": "FRIDGE",
+    "unit": {
+     "type": "enum",
+     "mode": [
+      "r"
+     ],
+     "value": {
+      "r": [
+       "C",
+       "F"
+      ]
+     }
+    }
+   },
+   {
+    "targetTemperatureC": {
+     "type": "range",
+     "mode": [
+      "r",
+      "w"
+     ],
+     "value": {
+      "r": {
+       "max": -15,
+       "min": -23,
+       "step": 1
+      },
+      "w": {
+       "max": -15,
+       "min": -23,
+       "step": 1
+      }
+     }
+    },
+    "targetTemperatureF": {
+     "type": "range",
+     "mode": [
+      "r",
+      "w"
+     ],
+     "value": {
+      "r": {
+       "max": 5,
+       "min": -7,
+       "step": 1
+      },
+      "w": {
+       "max": 5,
+       "min": -7,
+       "step": 1
+      }
+     }
+    },
+    "locationName": "FREEZER",
+    "unit": {
+     "type": "enum",
+     "mode": [
+      "r"
+     ],
+     "value": {
+      "r": [
+       "C",
+       "F"
+      ]
+     }
+    }
+   },
+   {
+    "targetTemperatureC": {
+     "type": "range",
+     "mode": [
+      "r",
+      "w"
+     ],
+     "value": {
+      "r": {
+       "max": 5,
+       "min": -1,
+       "step": 1,
+       "except": [
+        0,
+        2,
+        4
+       ]
+      },
+      "w": {
+       "max": 5,
+       "min": -1,
+       "step": 1,
+       "except": [
+        0,
+        2,
+        4
+       ]
+      }
+     }
+    },
+    "targetTemperatureF": {
+     "type": "range",
+     "mode": [
+      "r",
+      "w"
+     ],
+     "value": {
+      "r": {
+       "max": 41,
+       "min": 30,
+       "step": 1,
+       "except": [
+        31,
+        32,
+        34,
+        35,
+        36,
+        38,
+        39,
+        40
+       ]
+      },
+      "w": {
+       "max": 41,
+       "min": 30,
+       "step": 1,
+       "except": [
+        31,
+        32,
+        34,
+        35,
+        36,
+        38,
+        39,
+        40
+       ]
+      }
+     }
+    },
+    "locationName": "CONVERTIBLE",
+    "unit": {
+     "type": "enum",
+     "mode": [
+      "r"
+     ],
+     "value": {
+      "r": [
+       "C",
+       "F"
+      ]
+     }
+    }
+   }
+  ],
+  "refrigeration": {
+   "expressMode": {
+    "type": "boolean",
+    "mode": [
+     "r",
+     "w"
+    ],
+    "value": {
+     "r": [
+      true,
+      false
+     ],
+     "w": [
+      true,
+      false
+     ]
+    }
+   },
+   "expressModeName": {
+    "type": "enum",
+    "mode": [
+     "r"
+    ],
+    "value": {
+     "r": [
+      "FREEZER"
+     ]
+    }
+   },
+   "freshAirFilterRemainPercent": {
+    "type": "number",
+    "mode": [
+     "r"
+    ]
+   }
+  },
+  "powerSave": {
+   "powerSaveEnabled": {
+    "type": "enum",
+    "mode": [
+     "r"
+    ],
+    "value": {
+     "r": [
+      false,
+      true
+     ]
+    }
+   }
+  },
+  "sabbath": {
+   "sabbathMode": {
+    "type": "boolean",
+    "mode": [
+     "r"
+    ],
+    "value": {
+     "r": [
+      false,
+      true
+     ]
+    }
+   }
+  },
+  "doorStatus": [
+   {
+    "doorState": {
+     "type": "enum",
+     "mode": [
+      "r"
+     ],
+     "value": {
+      "r": [
+       "OPEN",
+       "CLOSE"
+      ]
+     }
+    },
+    "locationName": "MAIN"
+   }
+  ],
+  "waterFilterInfo": {
+   "waterFilter1RemainPercent": {
+    "type": "number",
+    "mode": [
+     "r"
+    ]
+   }
+  }
+ },
+ "notification": {
+  "push": [
+   "DOOR_IS_OPEN",
+   "FROZEN_IS_COMPLETE",
+   "WATER_FILTER_RESET_COMPLETE",
+   "TIME_TO_CHANGE_FILTER",
+   "FILTER_RESET_COMPLETE",
+   "TIME_TO_CHANGE_WATER_FILTER"
+  ]
+ }
+}

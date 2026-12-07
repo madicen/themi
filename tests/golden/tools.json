@@ -23,6 +23,10 @@
     "group": "wall",
     "spec": "9fc1e69a50e2"
   },
+  "add_to_fridge": {
+    "group": "fridge",
+    "spec": "25cddc090b71"
+  },
   "add_to_grocery_list": {
     "group": "core",
     "spec": "c4b7664f178d"
@@ -45,7 +49,7 @@
   },
   "appliance_status": {
     "group": "devices",
-    "spec": "db18cda0f894"
+    "spec": "d113d9fe5ed5"
   },
   "archive_noise_emails": {
     "group": "email",
@@ -195,6 +199,14 @@
     "group": "email",
     "spec": "3adeccc06083"
   },
+  "fridge_control": {
+    "group": "devices",
+    "spec": "5e73083f49db"
+  },
+  "fridge_update": {
+    "group": "fridge",
+    "spec": "2d184d5cd852"
+  },
   "get_maintenance_guide": {
     "group": "maintenance",
     "spec": "998dce8da9fe"
@@ -281,7 +293,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "9c8dfcb4fa85"
+    "spec": "addb04d799fb"
   },
   "move_expense": {
     "group": "spending",
@@ -543,6 +555,10 @@
     "group": "calendar",
     "spec": "e3716ee2f104"
   },
+  "show_fridge": {
+    "group": "fridge",
+    "spec": "55b433867f50"
+  },
   "show_grocery_list": {
     "group": "core",
     "spec": "d1da5f123c21"
@@ -645,7 +661,7 @@
   },
   "suggest_meals": {
     "group": "pantry",
-    "spec": "d26fbec380f2"
+    "spec": "745e33428ca2"
   },
   "switch_body_double_mode": {
     "group": "body_double",
@@ -709,7 +725,7 @@
   },
   "update_pantry": {
     "group": "pantry",
-    "spec": "edfa33ccb622"
+    "spec": "ab24e6ed07b3"
   },
   "update_task": {
     "group": "core",

@@ -420,7 +420,7 @@
    "kind": "paraphrase",
    "message": "The yogurt goes off Friday",
    "tools": [
-    "update_pantry"
+    "add_to_fridge"
    ]
   },
   {
@@ -456,6 +456,127 @@
    "before": "We're out of eggs",
    "tools": [
     "update_pantry"
+   ]
+  },
+  {
+   "id": "pantry-expiry-shelf",
+   "kind": "plain",
+   "message": "The bread is good till Friday",
+   "tools": [
+    "update_pantry"
+   ]
+  },
+  {
+   "id": "fridge-add",
+   "kind": "plain",
+   "message": "There's leftover pad thai in the fridge, eat it by Friday",
+   "tools": [
+    "add_to_fridge"
+   ]
+  },
+  {
+   "id": "fridge-ripe",
+   "kind": "paraphrase",
+   "message": "The peaches will be ripe tomorrow",
+   "tools": [
+    "add_to_fridge"
+   ]
+  },
+  {
+   "id": "fridge-show",
+   "kind": "plain",
+   "message": "Do we have any leftovers?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-place",
+   "kind": "plain",
+   "message": "Anything in the garage fridge to eat?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-eaten",
+   "kind": "plain",
+   "message": "We finished the leftover lasagna",
+   "tools": [
+    "fridge_update"
+   ]
+  },
+  {
+   "id": "fridge-moved",
+   "kind": "paraphrase",
+   "message": "Put the rest of the soup in the freezer",
+   "tools": [
+    "fridge_update"
+   ]
+  },
+  {
+   "id": "fridge-word-refrigerator",
+   "kind": "paraphrase",
+   "message": "Anything in the refrigerator we should eat soon?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-icebox",
+   "kind": "paraphrase",
+   "message": "What's sitting in the icebox?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-deep-freeze",
+   "kind": "paraphrase",
+   "message": "What's in the deep freeze?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-chest-freezer",
+   "kind": "paraphrase",
+   "message": "Check the chest freezer for anything to use up",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-cooler",
+   "kind": "paraphrase",
+   "message": "What's left in the cooler?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-frig",
+   "kind": "paraphrase",
+   "message": "whats in the frig",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-misspelled",
+   "kind": "paraphrase",
+   "message": "what's in the refridgerator",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-follow",
+   "kind": "follow-up",
+   "message": "and the avocados are ready Saturday",
+   "before": "Half a block of tofu in the fridge to use soon",
+   "tools": [
+    "add_to_fridge"
    ]
   },
   {
@@ -1358,6 +1479,62 @@
    "message": "Renewing the passports matters more than the rest",
    "tools": [
     "set_task_importance"
+   ]
+  },
+  {
+   "id": "fridge-device-door",
+   "kind": "plain",
+   "message": "Did someone leave the fridge door open?",
+   "tools": [
+    "appliance_status"
+   ]
+  },
+  {
+   "id": "fridge-device-set",
+   "kind": "plain",
+   "message": "What temperature is the fridge set to?",
+   "tools": [
+    "appliance_status"
+   ]
+  },
+  {
+   "id": "fridge-device-drawer",
+   "kind": "paraphrase",
+   "message": "Is the flex drawer set to 37?",
+   "tools": [
+    "appliance_status"
+   ]
+  },
+  {
+   "id": "fridge-device-filter",
+   "kind": "plain",
+   "message": "Does the water filter need changing?",
+   "tools": [
+    "appliance_status"
+   ]
+  },
+  {
+   "id": "fridge-device-food",
+   "kind": "plain",
+   "message": "Is there anything in the freezer we should use?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-device-express-freeze",
+   "kind": "plain",
+   "message": "Can you put the freezer on express freeze? Just unpacked a huge Costco run",
+   "tools": [
+    "fridge_control"
+   ]
+  },
+  {
+   "id": "fridge-device-set-temperature",
+   "kind": "plain",
+   "message": "Turn the fridge down to 35",
+   "tools": [
+    "fridge_control"
    ]
   }
  ]

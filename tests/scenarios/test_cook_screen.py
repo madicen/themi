@@ -413,3 +413,41 @@ async def test_the_wrap_up_offers_the_notes_first(
     assert done["said"] == "Added the note to Chana Masala in Themi's copy."
     assert done["wrap"]["kind"] != "note"
     assert not [t for t in scenario.inbox("Erin") if "Your note" in t]  # the screen had it
+
+
+async def test_pancakes_with_some_left_go_in_the_fridge(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    """FR6: a batch that makes more than the two of them eat: "Any going in the fridge?"
+    with Yes, 2 servings, then the fridge list has them, best by a guessed 3 days."""
+    load(scenario.app.services)
+    scenario.app.db.execute("UPDATE recipes SET yield_count = 4 WHERE name = 'Pancakes'")
+    csrf = await sign_in(scenario, site, "Erin")
+    scenario.primary.queue_tool_call("start_cooking", {"recipe": "pancakes", "scale": ""})
+    scenario.primary.queue_structured(lines(PANCAKES))
+    await scenario.say("Erin", "Let's make pancakes")
+    scenario.primary.queue_structured({"jobs": []})
+    for said in ("skip", "all here", "go to step 5"):
+        await scenario.say("Erin", said)
+    state = (await site.get("/session/state")).json()
+
+    async def act(action: str, **form: str) -> dict:
+        seq = scenario.app.db.scalar("SELECT seq FROM cooking_sessions WHERE id = ?",
+                                     (state["id"],))  # fmt: skip
+        response = await site.post(
+            f"/session/cook/{state['id']}/act",
+            headers={"X-Requested-With": "fetch"},
+            data={"csrf": csrf, "action": action, "seq": str(seq), **form},
+        )
+        return response.json()
+
+    await act("finish")
+    offer = await act("wrap_used_done")
+    assert offer["wrap"]["text"] == "Any going in the fridge?"
+    page = (await site.get("/session/cook/view")).text
+    assert "Yes, 2 servings" in page and ">No<" in page.replace("\n", "").replace(" ", "")
+    put = await act("wrap_fridge")
+    assert put["said"] == "In the fridge: Pancakes (2 servings), best by Saturday, a guess."
+    found = scenario.app.services.maybe(keys.leftovers)
+    assert found is not None
+    assert "Pancakes (2 servings), best by Saturday" in found.listing(None, quiet_too=False)

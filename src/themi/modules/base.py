@@ -141,6 +141,8 @@ class Module:
     # ("Free plan is enough"). Its guide is `setup/<name>.md` in its package (`guide`).
     title: ClassVar[str] = ""
     summary: ClassVar[str] = ""
+    # FR1: other words for it, which the Modules page search finds it by ("refrigerator")
+    aliases: ClassVar[tuple[str, ...]] = ()
     needs_accounts: ClassVar[AccountNeed | None] = None
     cost: ClassVar[str] = ""
     requires: ClassVar[tuple[str, ...]] = ()

@@ -29,7 +29,7 @@ from __future__ import annotations
 import json
 import logging
 import secrets
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -204,6 +204,10 @@ class Maintenance:
         self.jobs = jobs
         self.store = services.store
         self.db = services.store.db
+        # FX4: a device that knows an item's state says whether it's due (None: no say)
+        self.reporters: list[Callable[[Item, date], bool | None]] = []
+        # FX4: more buttons for an item's nudge (the fridge's "Add one to buy")
+        self.nudge_buttons: list[Callable[[Item], list[Button]]] = []
 
     def install(self) -> None:
         self.services.provide(keys.maintenance, self)
@@ -351,6 +355,50 @@ class Maintenance:
         await self.on_calendar(item, by, interactive=interactive)
         return item, found is None
 
+    def add_item(self, name: str, interval_days: int, guide: Sequence[str] = ()) -> Item:
+        """FX4: an item a device adds (nobody's): not put on the calendar, which waits for a
+        person to ask. When it was last done isn't known, so it's first due an interval from
+        now (until the device says otherwise)."""
+        item_id = self.db.execute(
+            "INSERT INTO maintenance_items (name, interval_days, active_months, guide, owner, "
+            "first_due, created_by, created_at) VALUES (?, ?, '[]', ?, NULL, ?, NULL, ?)",
+            (
+                name,
+                interval_days,
+                json.dumps(clean_steps(guide)),
+                (self.today() + timedelta(days=interval_days)).isoformat(),
+                to_utc_iso(clock.now()),
+            ),
+        )
+        item = self.get(item_id)
+        assert item is not None
+        return item
+
+    async def done_by_device(self, item: Item, on: date, notes: str) -> bool:
+        """FX4: the device says it was done (a new filter): a run with no member, so it's
+        nobody's effort. A run the same day (a person's) isn't doubled. An open offer of it
+        is done, by whoever it was offered to. True when a run was written."""
+        if self.db.one(
+            "SELECT 1 FROM maintenance_runs WHERE item_id = ? AND done_on = ?",
+            (item.id, on.isoformat()),
+        ):
+            return False
+        task = self.open_task(item)
+        self._record(item, None, on, notes, task.id if task else None)
+        if task is not None and task.assignee is not None:
+            await self.board.complete(task.id, self.store.get_member(task.assignee))
+        self._settled(item)
+        self._queue(item.id)  # its calendar event, if it has one, moves along
+        return True
+
+    def is_due(self, item: Item, today: date) -> bool:
+        """Due by what a device reports (FX4), else by its interval."""
+        for reporter in self.reporters:
+            said = reporter(item, today)
+            if said is not None:
+                return said
+        return self.next_due(item, today) <= today
+
     async def remove(self, item: Item, by: Member) -> None:
         task = self.open_task(item)
         if task is not None:
@@ -420,7 +468,7 @@ class Maintenance:
                 continue
             if item.skip_until is not None and item.skip_until > today:
                 continue
-            if self.next_due(item, today) <= today:
+            if self.is_due(item, today):
                 found.append(item)
         return sorted(found, key=lambda i: (self.next_due(i, today), i.id))
 
@@ -537,6 +585,7 @@ class Maintenance:
             buttons=[
                 Button("Done", "task", {"task": task.id, "action": "done"}),
                 Button("Later", "task", {"task": task.id, "action": "later", "minutes": LATER_FOR}),
+                *(b for more in self.nudge_buttons for b in more(item)),  # FX4
             ],
             not_before=not_before,
             deadline=deadline,

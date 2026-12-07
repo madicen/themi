@@ -40,11 +40,13 @@ from themi_google.deliveries import Parcel
 from themi_google.food_orders import FOOD as FOOD_KIND
 from themi_home import wall_focus
 from themi_home.cooking_screen import FIRED_SHOWN
+from themi_home.leftovers import plural_verb
 from themi_home.wall_alerts import (
     LOOKING,
     AlertAnswers,
     WallAlert,
     food_alerts,
+    fridge_alert,
     heard,
     kitchen_alerts,
     leave_alert,
@@ -216,6 +218,7 @@ class WallNote:
     task_id: int | None = None
     both: bool = False  # a chore either of you can do
     assignee: int | None = None
+    later: bool = False  # FR4: Later tonight beside Got it
 
 
 @dataclass(frozen=True)
@@ -596,6 +599,10 @@ class WallView:
         if settings.kitchen_alerts:
             found += self.kitchen(now, tz)
         found += self.parcel_alerts(now, tz, settings)
+        fridge = self.services.maybe(keys.fridge_device)  # FX3: awake or asleep
+        opening = fridge.door.card(now) if fridge is not None and fridge.door else None
+        if opening is not None:
+            found.append(fridge_alert(opening, now, tz))
         kept = AlertAnswers(self.services.store.db).apply(found)
         return tuple(heard(a, settings.alert_sounds) for a in ranked(kept))
 
@@ -1208,8 +1215,34 @@ class WallView:
         for parcel_note in (trouble, food, came, moved):  # PT6a: a problem first, after weather
             if parcel_note is not None:
                 return parcel_note
+        fridge = self._fridge_note(self.household_day(), quiet)  # FR4
+        if fridge is not None:
+            return fridge
         chore = self._chore_note(self.household_day(), quiet)  # F59c
         return chore if chore is not None else due
+
+    def _fridge_note(self, today: date, quiet: set[str]) -> WallNote | None:
+        """FR4: the household's own fridge item best or ready today, after parcels and
+        before chores. Keyed by item and day, so Got it and Later quiet just that."""
+        leftovers = self.services.maybe(keys.leftovers)
+        if leftovers is None:
+            return None
+        for item, due in leftovers.wall_items(today):
+            key = f"fridge-{item.id}-{today.isoformat()}"
+            if key in quiet:
+                continue
+            where = leftovers.where(item)
+            place = "" if where == "the fridge" else f" ({where.removeprefix('the ')})"
+            if due == "best":
+                text = f"The {item.what}{place} is best used today."
+                why = "It was noted in the fridge list as best by today."
+            else:
+                text = f"The {item.what}{place} is ready today."
+                why = "It was noted in the fridge list as ready today."
+            if plural_verb(item.what) == "are":
+                text = text.replace(" is ", " are ", 1)
+            return WallNote(text, why, key, later=True)
+        return None
 
     def _deliveries(self, today: date, quiet: set[str]) -> tuple[WallNote | None, ...]:
         """WL8, PT6a: notes for parcels: one with a problem, a food order on its way (FD3),

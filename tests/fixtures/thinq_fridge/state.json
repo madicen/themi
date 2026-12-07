@@ -1,0 +1,58 @@
+{
+ "temperature": [
+  {
+   "targetTemperature": 37,
+   "unit": "F",
+   "locationName": "FRIDGE"
+  },
+  {
+   "targetTemperature": -2,
+   "unit": "F",
+   "locationName": "FREEZER"
+  },
+  {
+   "targetTemperature": 37,
+   "unit": "F",
+   "locationName": "CONVERTIBLE"
+  }
+ ],
+ "temperatureInUnits": [
+  {
+   "targetTemperatureC": 3,
+   "targetTemperatureF": 37,
+   "locationName": "FRIDGE",
+   "unit": "F"
+  },
+  {
+   "targetTemperatureF": -2,
+   "locationName": "FREEZER",
+   "unit": "F"
+  },
+  {
+   "targetTemperatureC": 3,
+   "targetTemperatureF": 37,
+   "locationName": "CONVERTIBLE",
+   "unit": "F"
+  }
+ ],
+ "refrigeration": {
+  "expressMode": false,
+  "expressModeName": "FREEZER",
+  "freshAirFilterRemainPercent": 0
+ },
+ "powerSave": {
+  "powerSaveEnabled": true
+ },
+ "sabbath": {
+  "sabbathMode": false
+ },
+ "doorStatus": [
+  {
+   "doorState": "CLOSE",
+   "locationName": "MAIN"
+  }
+ ],
+ "waterFilterInfo": {
+  "waterFilter1RemainPercent": 31
+ }
+}

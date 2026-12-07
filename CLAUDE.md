@@ -74,6 +74,13 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
   after the song): Themi Spotify Playback Controls Plan,
   https://claude.ai/artifact/NFsesrCEXzDXS18S3dXUPg. Read it the same way. It is the design
   source for the MU prompts.
+- Fridge (the Fridge group, and leftovers and use-soon food with the day each is best by):
+  Themi Fridge and Leftovers Plan, https://claude.ai/artifact/KMYz55TPg2JP3sPYeLcY4s. Read it
+  the same way. It is the design source for the FR prompts.
+- Fridge device (the LG fridge through ThinQ: door left open, too warm, offline, filters,
+  asking, controls): Themi Fridge Device Plan,
+  https://claude.ai/artifact/2RDRuC5ufKwjQH49cJCcGB. Read it the same way. It is the design
+  source for the FX prompts.
 
 ## "Implement the next prompt"
 

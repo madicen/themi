@@ -74,8 +74,6 @@ PANTRY = ToolGroup(
         "We ran out of flour",
         "Running low on olive oil",
         "Picked up apples and bread today",
-        "The chicken needs using by Wednesday",
-        "What do we have in the fridge?",
         "Is there any pasta left?",
         "What should we cook tonight?",
         "Give me a dinner idea with what we have",
@@ -94,6 +92,36 @@ PANTRY = ToolGroup(
         "fill_safeway_cart",
     ),
     order=80,
+)
+
+
+FRIDGE = ToolGroup(  # FR1: one particular thing in a fridge or freezer to eat by a day
+    name="fridge",
+    description="leftovers and food in the fridges and freezers to get to, and when it's best",
+    words=(
+        "fridge|refrig\\w*|refridg\\w*|\\bfrig\\b|freezer|deep.?freeze|ice.?box|\\bcooler\\b"
+        "|\\bdrawer\\b|\\bcheese (?:fridge|cave)|left.?overs?|use (?:it |them |this |that )?"
+        "(?:soon|up)|using (?:it |them )?up|\\bripe(?:n|ns|ning)?\\b|best (?:by|before)|eat "
+        "(?:it |them |this |that )?(?:by|soon|in the next)|needs? (?:using|eating)|use[ds]? by"
+        "|servings? (?:left|of)|portions? (?:left|of)"
+    ),
+    examples=(
+        "There's half a pot of chili in the fridge, good till Thursday",
+        "Put the leftover curry in the freezer",
+        "The pears should be ripe on Saturday",
+        "What leftovers do we have?",
+        "What do we have in the fridge?",
+        "What's in the garage fridge?",
+        "We finished the leftover noodles",
+        "Tossed the old salsa",
+        "Had one of the two portions of stew",
+        "The chicken needs using by Wednesday",
+        "Anything in the freezer we should get to?",
+        "The mangoes need another day",
+        "That lasagna in the fridge is mine",
+    ),
+    tools=("add_to_fridge", "fridge_update", "show_fridge"),
+    order=85,
 )
 
 
@@ -126,10 +154,11 @@ CALLS = ToolGroup(
 DEVICES = ToolGroup(
     name="devices",
     description=(
-        "the washer, dryer, dishwasher, robot vacuum, pet feeders, litter box and oven"
-        "s: running, done, time left, stuck, food left, last fed, sani-solution, errors"
-        ", on, preheated; feeding a pet from its feeder now; starting or stopping the litter "
-        "box's clean and its settings"
+        "the washer, dryer, dishwasher, robot vacuum, pet feeders, litter box, ovens and "
+        "the fridge: running, done, time left, stuck, food left, last fed, sani-solution, "
+        "errors, on, preheated, the fridge door, what the fridge and freezer are set to, its "
+        "filters; feeding a pet from its feeder now; starting or stopping the litter "
+        "box's clean and its settings; setting the fridge's temperatures and express freeze"
     ),
     words=(
         "wash(?:er|ing)?\\b|dryer|drying|dishwasher|laundry|cycle|load\\b|appliance|how"
@@ -138,19 +167,20 @@ DEVICES = ToolGroup(
         "cat|dog)s?|pet food|c"
         "at food|dog food|litter|cat ?genie|whoosh|sani.?solution|cartridge|granules?\\b|\\bo"
         "vens?\\b|preheat"
+        # FX2: the fridge as an appliance (what's in it is the fridge group's)
+        "|(?:fridge|freezer|refrigerator) door|door (?:is |was |been |left )*(?:open|shut|closed)"
+        "|(?:fridge|freezer|refrigerator|drawer)(?:'s| is)? (?:set|temp)|set to\\b"
+        "|express freeze|water filter|fresh.?air filter|how cold"
+        # FX5: setting the fridge
+        "|(?:set|turn|put) (?:the )?(?:fridge|freezer|refrigerator|flex drawer|drawer)"
+        "|rapid freeze|express fridge"
     ),
     examples=(
         "How much longer on the wash?",
         "Is the dryer done yet?",
         "Is the dishwasher still running?",
-        "How long is left on the laundry?",
         "Has the washer finished?",
         "Is anything running right now?",
-        "When will the dryer be done?",
-        "Is the dishwasher finished?",
-        "What's the dryer at?",
-        "Is the load of towels still going?",
-        "How far along is the dishwasher?",
         "Is the robot vacuum still cleaning?",
         "Where's the vacuum stuck?",
         "Has the cat been fed this morning?",
@@ -160,6 +190,12 @@ DEVICES = ToolGroup(
         "Is the litter box working?",
         "How much sani-solution is left?",
         "Run the Whoosh",  # F63b
+        "Is the fridge door shut?",  # FX2
+        "What's the freezer set to?",
+        "What's the flex drawer set to?",
+        "How much life is left on the fridge water filter?",
+        "Turn on express freeze, we just did a big shop",  # FX5
+        "Set the fridge to 36",
     ),
     tools=(
         "appliance_status",
@@ -167,6 +203,7 @@ DEVICES = ToolGroup(
         "name_litter_code",  # F60b
         "litter_box_clean",
         "litter_box_settings",  # F63b
+        "fridge_control",  # FX5
     ),
     order=100,
 )

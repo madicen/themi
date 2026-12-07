@@ -1664,10 +1664,13 @@ def routes(kit: Kit) -> APIRouter:
             view.quiet(note.key, morning)
             said = "Morning it is. It'll be in the morning message, not on the wall tonight."
         elif answer == "ok":
-            view.quiet(note.key, now + timedelta(hours=QUIET_ALERT_HOURS))
+            if note.later:  # FR4: a fridge note's Got it is for the rest of its day
+                view.quiet(note.key, now.replace(hour=0, minute=0) + timedelta(days=1, hours=6))
+            else:
+                view.quiet(note.key, now + timedelta(hours=QUIET_ALERT_HOURS))
             said = "Got it."
         elif answer == "dismiss":  # F59d (idea #256): the note's ✕, with no sheet
-            if note.task_id is not None:  # as "In the morning": the morning message has it
+            if note.task_id is not None or note.later:  # as "In the morning" (FR4: or Got it)
                 until = (now + timedelta(days=1)).replace(hour=6, minute=0, second=0, microsecond=0)
             else:  # as "Got it"
                 until = now + timedelta(hours=QUIET_ALERT_HOURS)

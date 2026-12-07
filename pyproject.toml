@@ -112,6 +112,7 @@ image_generation = "themi.standard.capabilities:ImageGenerationModule"
 journal = "themi.standard.journal:JournalModule"
 talks = "themi.standard.talks:TalksModule"  # CV5
 keep = "themi_home.home_modules:KeepModule"
+leftovers = "themi_home.leftovers:LeftoversModule"  # FR1
 liaison = "themi_home.liaison:LiaisonModule"
 lists = "themi.standard.lists:ListsModule"
 maintenance = "themi_home.maintenance:MaintenanceModule"
@@ -145,6 +146,7 @@ task_parts = "themi.standard.task_parts:TaskPartsModule"
 tasks = "themi.standard.tasks:TasksModule"
 telegram = "themi.standard.telegram:TelegramModule"
 thinq = "themi_home.home_modules:ThinqModule"
+lg_fridge = "themi_home.fridge_device:LgFridgeModule"  # FX1
 travel = "themi_google.connector_modules:TravelModule"
 tuya = "themi_home.home_modules:TuyaModule"
 urgent_senders = "themi_google.google_modules:UrgentSendersModule"
@@ -176,6 +178,8 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "setup/*.md",  # SP3b: the modules' setup guides
     "chore_chart_schema/*.sql",  # CR21a: the chore chart's own track
     "meals_schema/*.sql",  # 35a: the meal log
+    "leftovers_schema/*.sql",  # FR1: the fridge list
+    "fridge_device_schema/*.sql",  # FX1: the LG fridge
     "cooking_schema/*.sql",  # CK1: the cooking companion
     "gram_weights_schema/*.sql",  # GW1: where each gram weight came from
     "smarthq_schema/*.sql",  # OV2: the range and its ovens

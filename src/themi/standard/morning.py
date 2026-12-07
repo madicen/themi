@@ -217,7 +217,8 @@ class MorningMessage:
         events = self.summary.items(member, day, partner=True, tasks=False, scope="mine")
         weather = self.weather_line(member, day)
         parcels = self.parcels_line(member, day)  # PT6a
-        tail = "".join(f"\n{line}" for line in (weather, parcels) if line)
+        fridge = self.fridge_line(member, day)  # FR4
+        tail = "".join(f"\n{line}" for line in (weather, parcels, fridge) if line)
         if not events:
             nothing = NOTHING_YOURS_TEXT if self._theirs(member, day) else NOTHING_ON_TEXT
             return f"{greeting} {nothing}{tail}"
@@ -239,12 +240,19 @@ class MorningMessage:
         deliveries = self.services.maybe(keys.deliveries)
         return deliveries.morning_line(member.id, day) if deliveries is not None else None
 
+    def fridge_line(self, member: Member, day: date) -> str | None:
+        """FR4: what they put in the fridge that's best or ready that day; None without the
+        Leftovers module, with nothing, or with their preference off."""
+        leftovers = self.services.maybe(keys.leftovers)
+        return leftovers.morning_line(member, day) if leftovers is not None else None
+
     def _worth_sending(self, member: Member, day: date, offers: list[str]) -> bool:
         return bool(
             offers
             or self.has_events(member, day)
             or self.weather_line(member, day)
             or self.parcels_line(member, day)
+            or self.fridge_line(member, day)
             or self._empty_ok(member)
         )
 
