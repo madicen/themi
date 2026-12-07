@@ -743,7 +743,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FR4 | Fridge: the morning line and the wall's note | Fridge | [x] 2026-12-07 |
 | FR5 | Fridge: one check after the best-by day | Fridge | [x] 2026-12-07 |
 | FR6 | Fridge: leftovers from cooking and takeout | Fridge | [x] 2026-12-07 |
-| FX1 | Fridge device: the real profile, the module, and reading the fridge | Fridge device | [ ] |
+| FX1 | Fridge device: the real profile, the module, and reading the fridge | Fridge device | [x] 2026-12-07 |
 | FX2 | Fridge device: asking about the fridge | Fridge device | [ ] |
 | FX3 | Fridge device: the door left open | Fridge device | [ ] |
 | FX4 | Fridge device: filters into Maintenance | Fridge device | [ ] |
@@ -35673,7 +35673,7 @@ Rules every FX prompt keeps:
   network calls (the fake ThinQ in `tests/fakes/thinq.py` grows a fridge).
 
 ### FX1 · Fridge device: the real profile, the module, and reading the fridge
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: FR1
 Read first: the plan's "What LG tells Themi" and "The module";
 `themi_home/connectors/thinq/` (`client.py`, `events.py`, `watch.py`, `push.py`);
@@ -35702,6 +35702,41 @@ energy. Whose: the household's. No `services.energy` push, no switch, no kinds-t
 outbox kind.
 
 Notes:
+- **What the real fridge showed** (read on the Pi with Michael's approval on 2026-12-07; the
+  fixtures are in `tests/fixtures/thinq_fridge/`, and the plan has a "What FX1 read"
+  section):
+  - The device is `DEVICE_REFRIGERATOR`, model `2REF11EIDA__4`, alias "Refrigerator".
+  - Door: `MAIN` only, `OPEN` or `CLOSE`.
+  - Temperatures: set temperatures only, for FRIDGE, FREEZER and CONVERTIBLE, shown in °F.
+    The state report gave the freezer in °F only. There is **no current temperature**, so
+    FX6's too-warm part is skipped.
+  - Writable ranges: fridge 33–43°F (1–7°C); freezer −7–5°F (−23 to −15°C); flex drawer
+    30–41°F with all but 30, 33, 37 and 41 excepted (−1, 1, 3 or 5°C).
+  - Filters: `waterFilter1RemainPercent` (31%) and `freshAirFilterRemainPercent` (0%), read
+    only. There's no `waterFilterState`, `usedTime` or fresh-air mode word.
+  - Modes: only `expressMode` (express freeze) is writable. There's no rapid freeze, express
+    fridge or eco; power save and sabbath are read-only.
+  - Push codes: `DOOR_IS_OPEN`, `FROZEN_IS_COMPLETE`, `TIME_TO_CHANGE_WATER_FILTER`,
+    `TIME_TO_CHANGE_FILTER`, `WATER_FILTER_RESET_COMPLETE`, `FILTER_RESET_COMPLETE`.
+- `connectors/thinq/fridge.py`: `fields(report)` flattens a report (`door`,
+  `set.FREEZER.F`, `unit.FRIDGE`, `water_filter_percent`, modes); `push_fields` also turns
+  the push codes into fields (`DOOR_IS_OPEN` → door OPEN, `TIME_TO_CHANGE_*` → filter state
+  REPLACE, `*_RESET_COMPLETE` → OK, `FROZEN_IS_COMPLETE` → express off); `FridgeReading`
+  reads them back. `ThinqClient.profile` and `ThinqAccount.profile`.
+- The watcher learned `watch_kind(lg_kind, appliance, reader)`. A reader's devices skip the
+  run states; poll hands it `report(device, report, "poll")` and listen hands it
+  `push(device, message)`. Linking maps `DEVICE_REFRIGERATOR` to `fridge` only when
+  `lg_fridge` registered it. A fridge linked earlier ("Not used") is mapped on the first
+  poll: one `GET /devices` per process (`map_kinds`).
+- `fridge_device.py`: `FridgeDevice` (`keys.fridge_device`): `values`, `reading`,
+  `changed_at`, `heard`, `read_now`, `profile()` (read once, kept in `fridge_profiles`),
+  and `listeners` getting a `Change` (fields named, changed fields with their old values,
+  push or poll). Tables: `fridge_readings`, `fridge_profiles`, `fridge_heard`.
+- `LgFridgeModule` is in `family_modules` whenever ThinQ is, and in the family template.
+  ThinQ is now "LG ThinQ", "The LG washer, dryer and fridge." The Accounts page's ThinQ
+  appliance select offers Fridge when the module is on.
+- Tests changed: `test_modules`' key count is 81; `test_module_lists` knows `lg_fridge`
+  (no jobs, needs thinq).
 
 ### FX2 · Fridge device: asking about the fridge
 Status: [ ]
@@ -35801,7 +35836,8 @@ Status: [ ]
 Depends on: FX3
 Read first: the plan's "Too warm" and "Fridge offline"; FX1's Notes (is there a current
 temperature?); FX3's Notes.
-- Too warm, only if FX1 found a current temperature: the fridge above 40°F (4°C) or the
+- Too warm: **skipped** (FX1: the fridge reports no current temperature). As planned, if a
+  model ever does: the fridge above 40°F (4°C) or the
   freezer above 0°F (−18°C) for 30 minutes, one message to each member with fridge alerts
   on; still above at 2 hours, one stronger message (perishables that long above 40°F should
   be thrown out, per the USDA and FDA pages the plan cites). Once each per warm spell; one
