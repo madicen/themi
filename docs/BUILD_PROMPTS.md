@@ -35429,9 +35429,20 @@ Read first: the plan's "The Fridge group" and "The Leftovers module"; `themi_hom
 - `update_pantry`'s and `add_to_fridge`'s descriptions tell them apart: the pantry is stock
   levels, and use-by dates for things kept outside the fridge and freezer (bread, a jar on
   the shelf); the fridge is one thing in the fridge or freezer to eat by a day.
+- Places (the plan's "Places"; Michael, 2026-12-07: "we have 3 total fridges"): a household
+  setting `places` on `LeftoversSettings`, each with a name, a kind (`fridge`, `freezer`,
+  `aging`), its words, and one default. It starts with Kitchen fridge (default), Kitchen
+  freezer, Flex drawer, Garage fridge and Cheese fridge, with the plan's words.
+  `fridge_items.place` is the place's id. "In the fridge" with no place goes to the default;
+  the tools take the place by its words and ask "which one?" only on an equal match.
+  `show_fridge` lists by place and takes one place. Removing a place moves its items to the
+  default; the default can't be removed. The `fridge` group's words include fridge, freezer,
+  drawer and cheese; the settings page flags a place whose words contain none of them.
 Tests: the Modules page lists Fridge with Leftovers in it and Meal ideas as a guest; the
 three sentences make the plan's three rows (scripted model); some used lowers servings, and
-at zero it's eaten; eaten and tossed leave `show_fridge`; routing evals for the fridge
+at zero it's eaten; eaten and tossed leave `show_fridge`; the five starting places and
+their words, the default, "what's in the garage fridge?" showing only that place, a new
+place, and removing one; routing evals for the fridge
 examples and for each word for it, and the pantry near-twins sent both ways ("the bread is
 good till Friday" stays pantry). Scenario: "we put a serving of ramen in
 the fridge, eat in the next 2 days", then "what's in the fridge to use up?".
@@ -35451,10 +35462,13 @@ Read first: the plan's "The best-by day"; FR1's Notes.
   back ("I'll call it Thursday").
 - Ripening: `ready_on` as said, `best_by` 2 days later unless given. "Another day" moves
   both by one.
-- Freezer: moving an item keeps its row, `place` freezer, `best_by` 3 months on.
+- Freezer: moving an item to a `freezer` place keeps its row, `best_by` 3 months on.
+- Aging (the Cheese fridge): the ready day as said ("ready in 3 weeks"), no guessed
+  best-by day, and never checked after its day (FR5).
 Tests: "next 2 days" on Monday is Wednesday, also at 11:30 pm and across a DST change; tofu
 "soon" is guessed and said back; avocados ready tomorrow, then "another day"; a frozen item
-keeps its row and leaves the default `show_fridge`.
+keeps its row and leaves the default `show_fridge`; a cheese in the Cheese fridge gets
+its ready day and no best-by guess.
 Energy: none new (as FR1).
 
 Notes:
@@ -35485,7 +35499,9 @@ Read first: the plan's "Where the list shows up"; `themi/standard/morning.py` (`
 `parcels_line`, `_worth_sending`); `themi_home/wall_view.py` (`note`, `_deliveries`).
 - `Leftovers.morning_line(member, day)`: "In the fridge: the ramen is best today, and the
   avocados are ready." Items best by that day or ready that day that this member added
-  (Michael's answer: only the person who added it). After the parcels line; counts in `_worth_sending`. A member preference
+  (Michael's answer: only the person who added it). For an `aging` place, only the ready
+  day. The line names the place unless it's the default ("In the garage fridge: the
+  lasagna is best today."). After the parcels line; counts in `_worth_sending`. A member preference
   (default on) turns it off.
 - The wall's note: one line after parcels and before chores ("The tofu is best used by
   Thursday."), keyed per item and day so Got it and Later work as for other notes. Only the
@@ -35504,6 +35520,7 @@ Depends on: FR2
 Read first: the plan's "Where the list shows up" (the check) and "Energy"; the Energy Model
 Plan's kinds table; how another module sends buttons through the outbox (e.g. meals'
 `on_button`).
+- Never for an item in a `freezer` or `aging` place.
 - The morning after `best_by`, to the person who added it, once: "The ramen's past the day
   you gave it. Still there?" with Eaten, Tossed, Still good. Still good asks for a new day.
   No answer leaves it; 7 days after `best_by` it's marked `gone` quietly. Freezer items are
@@ -35603,7 +35620,9 @@ Read first: the plan's "Asking, and express freeze"; `themi_home/appliances.py`;
 `home_groups.DEVICES`; FR1's `fridge` tool group.
 - `appliance_status` takes `fridge`: door (with how long ago), set temperatures ("set to",
   and said as set, not actual, unless FX1 found a current temperature), filter life. Live
-  read, kept as a poll would; last seen with its time when LG can't be reached.
+  read, kept as a poll would; last seen with its time when LG can't be reached. The
+  `CONVERTIBLE` location is called by the Leftovers place whose words include "flex
+  drawer" when there is one (FR1's places), so "what's the flex drawer set to?" works.
 - `DEVICES` gains fridge, freezer and filter words and examples ("Is the fridge door
   shut?", "What's the freezer set to?"). "What's in the freezer?" stays Leftovers' (food).
 Tests: each answer live and as last seen; never seen; routing evals both ways against the
@@ -35671,7 +35690,8 @@ words).
     (`{"refrigeration": {"expressMode" | "rapidFreeze" | "expressFridge": bool}}`);
   - the set temperature of the fridge, freezer or convertible drawer
     (`{"temperatureInUnits": {"locationName": ..., "targetTemperatureF" | "C": n}}`) in the
-    household's unit, within the profile's range; outside it, refused with the range ("The
+    household's unit, within the profile's range ("the flex drawer" is `CONVERTIBLE`, as in
+    FX2); outside it, refused with the range ("The
     freezer goes from −8 to 5°F.");
   - the fresh-air filter mode (`{"refrigeration": {"freshAirFilter": word}}`), one of the
     profile's words.
