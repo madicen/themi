@@ -478,6 +478,34 @@ class Leftovers:
         assert changed is not None
         return changed
 
+    def for_meals(self, member: Member | None, today: date) -> list[Item]:
+        """FR3: what a meal could use, soonest first: ready (a ripening item from its ready
+        day), not in a freezer, and the household's or this person's own."""
+        return [
+            i
+            for i in self.items()
+            if i.ready(today)
+            and self.place(i.place).kind != "freezer"
+            and (i.for_member is None or (member is not None and i.for_member == member.id))
+        ]
+
+    def where(self, item: Item) -> str:
+        """'the fridge' for the default place, else 'the garage fridge'."""
+        place = self.place(item.place)
+        return "the fridge" if place.id == self.places()[0].id else f"the {place.name.lower()}"
+
+    def meal_lines(self, member: Member | None, today: date) -> list[str]:
+        return [
+            f"- {self.describe(i, today)} ({self.where(i)})" for i in self.for_meals(member, today)
+        ]
+
+    def reminder_line(self, member: Member, today: date) -> str | None:
+        """FR3: one line for a meal reminder that's going anyway: the soonest item."""
+        items = self.for_meals(member, today)
+        if not items:
+            return None
+        return f"There's {items[0].what} in {self.where(items[0])} if you want something quick."
+
     # ----- words -----------------------------------------------------------------------------
 
     def describe(self, item: Item, today: date) -> str:
@@ -653,6 +681,11 @@ async def add_to_fridge(ctx: ToolContext, args: dict[str, Any]) -> str:
         "ready_on": {"type": "string", "description": "For moved: the new ready day, or ''."},
         "best_by": {"type": "string", "description": "For moved: the new best-by day, or ''."},
         "new_name": {"type": "string", "description": "For renamed; '' otherwise."},
+        "just_now": {
+            "type": "boolean",
+            "description": "For eaten or some_eaten: true when they're eating it now or just "
+            "did (it counts as a meal).",
+        },
     },
 )
 async def fridge_update(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -665,6 +698,9 @@ async def fridge_update(ctx: ToolContext, args: dict[str, Any]) -> str:
         names = " or ".join(i.what for i in found)
         raise ToolAsks(f"'{said}' could be {names}: ask which.", f"Which one: {names}?")
     item, action, today = found[0], str(args.get("action") or ""), leftovers.today()
+    meals = ctx.services.maybe(keys.meals)
+    if action in ("eaten", "some_eaten") and args.get("just_now") and meals is not None:
+        meals.log_eaten(ctx.member, item.what)  # FR3: eating it now is a meal
     if action in ("eaten", "tossed"):
         leftovers.done(item, action, ctx.member)  # type: ignore[arg-type]
         return f"{item.what}: {action}, off the list."

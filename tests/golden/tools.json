@@ -201,7 +201,7 @@
   },
   "fridge_update": {
     "group": "fridge",
-    "spec": "d0b719352545"
+    "spec": "2d184d5cd852"
   },
   "get_maintenance_guide": {
     "group": "maintenance",
