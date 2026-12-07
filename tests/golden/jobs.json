@@ -32,6 +32,7 @@
   "expenses.ask": 900,
   "expenses.fill": 600,
   "feedback.forget_pictures": 86400,
+  "fridge.door": 60,
   "gmail.poll": 60,
   "google.forget_states": 86400,
   "google_tasks.inbox": 60,

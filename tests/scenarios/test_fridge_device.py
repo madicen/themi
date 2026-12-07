@@ -12,16 +12,21 @@ from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.thinq import TOKEN, FakeThinq
 from tests.fakes.wiring import connector_options
 from tests.fixtures.family import SeededFamily
+from tests.fixtures.web import web_client
+from tests.integration.test_wall_screen import frame, with_wall
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_appliance_status import tool_result
 from themi import clock
 from themi.app import family_modules
 from themi.config import available_modules
 from themi.core import keys
+from themi.energy.model import EnergyModel
 from themi.modules.groups import guests, members
 from themi_home.connectors.thinq.fridge import OPEN, SHUT
-from themi_home.fridge_device import FridgeDevice, LgFridgeModule
+from themi_home.fridge_device import FridgeDevice, FridgePreferences, LgFridgeModule
 from themi_home.groups import FRIDGE, HOME
+from themi_home.wall_alerts import WallAlert, answer_alert
+from themi_home.wall_view import WallView
 
 FRIDGE_ID, WASHER = "lg-fridge-1", "lg-washer-1"
 
@@ -186,3 +191,164 @@ async def test_never_seen(scenario: Scenario, kitchen: FakeThinq) -> None:
     kitchen.offline(FRIDGE_ID)
     said = await ask(scenario, "Is the fridge door shut?")
     assert said.startswith("Refrigerator (fridge): couldn't be read just now, and Themi hasn't")
+
+
+# ----- FX3: the door left open -------------------------------------------------------------
+
+OPEN_REPORT = {"doorStatus": [{"doorState": "OPEN", "locationName": "MAIN"}]}
+SHUT_REPORT = {"doorStatus": [{"doorState": "CLOSE", "locationName": "MAIN"}]}
+
+
+@pytest.fixture
+async def wall_kitchen(
+    family: SeededFamily, fake_telegram: FakeTelegram, fake_thinq: FakeThinq
+) -> AsyncIterator[Scenario]:
+    scenario = with_wall(family, fake_telegram, thinq=fake_thinq)
+    await scenario.start()
+    try:
+        await link_kitchen(scenario, fake_thinq)
+        yield scenario
+    finally:
+        await scenario.stop()
+
+
+def card(scenario: Scenario) -> WallAlert | None:
+    found = [a for a in WallView(scenario.app.services).alerts() if a.kind == "fridge"]
+    return found[0] if found else None
+
+
+async def minutes_on(scenario: Scenario, minutes: float) -> list[str]:
+    """Let the minutes pass, a minute at a time, as the door job does; what was sent."""
+    before = len(scenario.telegram.calls_in_order("sendMessage"))
+    for _ in range(int(minutes)):
+        clock.advance(timedelta(minutes=1))
+        await scenario.run_periodic("fridge.door")
+        await scenario.advance()
+    return [p["text"] for _, p in scenario.telegram.calls_in_order("sendMessage")[before:]]
+
+
+async def door(scenario: Scenario, fake: FakeThinq, report: object) -> list[str]:
+    """A door push; what was sent because of it (urgent: at once)."""
+    before = len(scenario.telegram.calls_in_order("sendMessage"))
+    await pushed(scenario, fake, report)
+    await scenario.advance()
+    return [p["text"] for _, p in scenario.telegram.calls_in_order("sendMessage")[before:]]
+
+
+async def test_the_card_at_3_minutes_and_the_message_at_10(
+    wall_kitchen: Scenario, fake_thinq: FakeThinq
+) -> None:
+    s = wall_kitchen
+    await pushed(s, fake_thinq, OPEN_REPORT)
+    assert await minutes_on(s, 2) == [] and card(s) is None
+    await minutes_on(s, 1)
+    shown = card(s)
+    assert shown is not None
+    assert (shown.label, shown.sub, shown.counts) == (
+        "The fridge door is open",
+        "Open since 9:00",
+        "up",
+    )
+    assert shown.numerals == "3:00" and shown.sound == "got-it"
+    assert [b.label for b in shown.buttons] == ["Got it"]
+    async with web_client(s) as client:
+        await frame(s, client)
+        part = (await client.get("/wall/part/alerts", headers={"HX-Request": "true"})).text
+    assert "The fridge door is open" in part and 'data-alert="fridge-door-1"' in part
+    sent = await minutes_on(s, 7)
+    assert sent == ["The fridge door has been open 10 minutes."] * 2  # Erin and Husband
+    assert await minutes_on(s, 20) == []  # once per opening
+    assert await door(s, fake_thinq, SHUT_REPORT) == ["The fridge door is shut now."] * 2
+    assert card(s) is None
+
+
+async def test_got_it_holds_the_message_until_30_minutes_on(
+    wall_kitchen: Scenario, fake_thinq: FakeThinq
+) -> None:
+    s = wall_kitchen
+    await pushed(s, fake_thinq, OPEN_REPORT)
+    await minutes_on(s, 4)
+    shown = card(s)
+    assert shown is not None
+    answer_alert(s.app.services, shown.key, "got_it")
+    assert card(s) is None
+    assert await minutes_on(s, 29) == []  # no 10-minute message after Got it
+    sent = await minutes_on(s, 1)
+    assert sent == ["The fridge door is still open: 34 minutes now."] * 2
+    assert await minutes_on(s, 30) == []  # once more, only once
+    assert await door(s, fake_thinq, SHUT_REPORT) == ["The fridge door is shut now."] * 2
+
+
+async def test_shut_before_3_minutes_says_nothing(
+    wall_kitchen: Scenario, fake_thinq: FakeThinq
+) -> None:
+    s = wall_kitchen
+    await pushed(s, fake_thinq, OPEN_REPORT)
+    await minutes_on(s, 2)
+    await pushed(s, fake_thinq, SHUT_REPORT)
+    assert await minutes_on(s, 15) == [] and card(s) is None
+    rows = s.app.db.query("SELECT opened_at, closed_at, how FROM fridge_door_openings")
+    assert len(rows) == 1 and rows[0]["closed_at"] and rows[0]["how"] == "push"
+
+
+async def test_seen_by_polling_says_at_least(wall_kitchen: Scenario, fake_thinq: FakeThinq) -> None:
+    s = wall_kitchen
+    watcher = s.app.services.get(keys.thinq)
+    watcher.push.reset()  # no pushes: polled every 5 minutes
+    fake_thinq.fridge(FRIDGE_ID, door="OPEN")
+    watcher._last_poll = None
+    await s.run_periodic("devices.thinq")
+    await minutes_on(s, 3)
+    shown = card(s)
+    assert shown is not None and shown.sub == "Open since at least 9:00"
+    sent = await minutes_on(s, 7)
+    assert sent == ["The fridge door has been open at least 10 minutes."] * 2
+
+
+async def test_the_fridges_own_door_code_counts_at_once(
+    wall_kitchen: Scenario, fake_thinq: FakeThinq
+) -> None:
+    s = wall_kitchen
+    await pushed(s, fake_thinq, code="DOOR_IS_OPEN")
+    await minutes_on(s, 3)
+    assert card(s) is not None
+
+
+async def test_only_those_with_fridge_alerts_on(
+    wall_kitchen: Scenario, fake_thinq: FakeThinq
+) -> None:
+    s = wall_kitchen
+    husband = s.member("Husband")
+    s.app.store.save_preferences(husband, husband.id, FridgePreferences, fridge_alerts=False)
+    await pushed(s, fake_thinq, OPEN_REPORT)
+    await minutes_on(s, 10)
+    assert [t for t in s.inbox("Erin") if "fridge door" in t] == [
+        "The fridge door has been open 10 minutes."
+    ]
+    assert not [t for t in s.inbox("Husband") if "fridge door" in t]
+    await pushed(s, fake_thinq, SHUT_REPORT)
+    await s.advance()
+    assert s.inbox("Erin")[-1] == "The fridge door is shut now."
+    assert not [t for t in s.inbox("Husband") if "fridge door" in t]
+
+
+async def test_left_open_12_minutes_then_shut(
+    wall_kitchen: Scenario, fake_thinq: FakeThinq
+) -> None:
+    """The scenario: nobody's in the kitchen; the wall, then a message, then shut."""
+    s = wall_kitchen
+    await pushed(s, fake_thinq, OPEN_REPORT)
+    sent = await minutes_on(s, 12)
+    assert sent == ["The fridge door has been open 10 minutes."] * 2
+    shown = card(s)
+    assert shown is not None and shown.numerals == "12:00"
+    assert await door(s, fake_thinq, SHUT_REPORT) == ["The fridge door is shut now."] * 2
+    assert card(s) is None
+    row = s.app.db.one("SELECT opened_at, closed_at FROM fridge_door_openings")
+    assert row is not None and row["closed_at"] > row["opened_at"]
+
+
+async def test_the_door_kind_is_declared(scenario: Scenario, kitchen: FakeThinq) -> None:
+    energy = scenario.app.services.energy
+    assert isinstance(energy, EnergyModel)
+    assert energy.kinds.row("fridge_door") == "neither"
