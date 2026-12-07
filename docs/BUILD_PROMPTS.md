@@ -746,7 +746,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FX1 | Fridge device: the real profile, the module, and reading the fridge | Fridge device | [x] 2026-12-07 |
 | FX2 | Fridge device: asking about the fridge | Fridge device | [x] 2026-12-07 |
 | FX3 | Fridge device: the door left open | Fridge device | [x] 2026-12-07 |
-| FX4 | Fridge device: filters into Maintenance | Fridge device | [ ] |
+| FX4 | Fridge device: filters into Maintenance | Fridge device | [x] 2026-12-07 |
 | FX5 | Fridge device: controlling the fridge, staged | Fridge device | [ ] |
 | FX6 | Fridge device: too warm, and not heard from | Fridge device | [ ] |
 
@@ -35826,7 +35826,7 @@ Notes:
 - Golden `jobs.json`: `fridge.door`. `test_module_lists` knows the job.
 
 ### FX4 · Fridge device: filters into Maintenance
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: FX1
 Read first: the plan's "Filters"; `themi_home/maintenance.py` (`Maintenance.set`, `find`,
 `log`, `due`, `offer`).
@@ -35844,6 +35844,26 @@ Energy: none new. The logged change has no member, so it's nobody's effort; the 
 Maintenance's existing kind.
 
 Notes:
+- `themi_home/fridge_filters.py` (`FridgeFilters`, on `fridge.filters`), installed by
+  `lg_fridge` when `maintenance` is on (`optional = ("maintenance", "buying")` orders it
+  after them). Migration `0003_fridge_filters.sql`: `fridge_filter_items` (filter → item).
+- Items are made on the fridge's first reading, not at install (install runs before the
+  clock is set in tests, and a fridge never read has nothing to say). Water filter always,
+  fresh-air only when `fresh_air_filter_percent` is reported (the real fridge: 0%, so it
+  comes due at once on the Pi). Every 180 days, first due 180 days on, no owner, no
+  member, not put on the calendar (`Maintenance.add_item`). An item the family has is
+  matched by `find`; one a person removed isn't made again.
+- Due: `Maintenance.reporters` (new hook, `is_due`): at 10% or less or the state REPLACE
+  (from the push codes), while the fridge was heard from in the last day; else its
+  interval.
+- New filter (under 50% → over 90%): `Maintenance.done_by_device` writes a run with no
+  member and finishes an open offer. **Deviation:** `maintenance_runs` has no source
+  column, so the source is in the run's notes ("Logged by the fridge: the filter reads
+  100% (a new one)."); no migration to core for one word.
+- "Add one to buy" on the due nudge (`Maintenance.nudge_buttons`, kind `fridge_filter`,
+  only with `buying` on) stages `buying.add` under the list-add category, named "Fridge
+  water filter (notes)" from the latest notes a *person* left (the fridge's own don't name
+  a filter).
 
 ### FX5 · Fridge device: controlling the fridge, staged
 Status: [ ]
