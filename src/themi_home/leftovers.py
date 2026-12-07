@@ -718,7 +718,9 @@ ADD_DESCRIPTION = (
     "update_pantry, which also keeps use-by dates for things outside the fridge and freezer, "
     "like bread or a jar on the shelf). When they give no day ('use it soon', or nothing), "
     "pick a plain household guess and set guessed: cooked leftovers 3 days, opened tofu 3 "
-    "days, cut fruit 2 days, ripe avocados 2 days; never ask them by when."
+    "days, cut fruit 2 days, ripe avocados 2 days; never ask them by when. Leftovers from "
+    "takeout or a delivery ('half the pad thai is left') go here too, source takeout; "
+    "don't ask about leftovers after an order."
 )
 ITEM_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -754,6 +756,12 @@ ITEM_SCHEMA: dict[str, Any] = {
             "type": "boolean",
             "description": "True only when they said it's theirs ('that's mine for lunch').",
         },
+        "source": {
+            "type": "string",
+            "enum": list(SOURCES),
+            "description": "said, or cooking (left from something they just cooked), or "
+            "takeout (left from a takeout or delivery order).",
+        },
     },
     "required": [
         "what",
@@ -765,6 +773,7 @@ ITEM_SCHEMA: dict[str, Any] = {
         "best_by",
         "guessed",
         "for_me",
+        "source",
     ],
     "additionalProperties": False,
 }
@@ -820,6 +829,7 @@ async def add_to_fridge(ctx: ToolContext, args: dict[str, Any]) -> str:
             best_by=best_by,
             guessed=guessed,
             for_member=ctx.member if entry.get("for_me") else None,
+            source=entry.get("source") if entry.get("source") in SOURCES else "said",
         )
         line = f"Noted in the {place.name.lower()}: {leftovers.describe(item, today)}."
         if item.guessed and item.best_by is not None and place.kind != "freezer":

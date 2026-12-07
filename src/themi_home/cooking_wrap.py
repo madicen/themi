@@ -18,6 +18,7 @@ they leave the screen.
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from themi.accounts import Member
@@ -37,9 +38,12 @@ USED_TEXT = "Anything used up?"
 SAVE_TEXT = "Keep this one in the cookbook?"
 KEEP_TEXT = "A keeper? It can go into the cookbook."
 CLEANUP_TEXT = "Want company for cleanup?"
+FRIDGE_TEXT = "Any going in the fridge?"  # FR6
+FRIDGE_DAYS = 3  # a cooked leftover's plain guess (FR2)
 SKIP_ITEMS = {"water"}
 WRAP_TAPS = ("wrap_save", "wrap_save_no", "wrap_keep", "wrap_keep_no", "wrap_used",
-             "wrap_used_done", "wrap_cleanup", "wrap_cleanup_no", *NOTE_TAPS)  # fmt: skip
+             "wrap_used_done", "wrap_fridge", "wrap_fridge_no", "wrap_cleanup",
+             "wrap_cleanup_no", *NOTE_TAPS)  # fmt: skip
 
 
 def might_be_out(cooking: Cooking, recipe: Recipe) -> set[int]:
@@ -92,9 +96,20 @@ def offer(cooking: Cooking, session: Session, recipe: Recipe) -> dict[str, Any] 
         chips = [{"name": name, "on": name in tapped} for name in used_items(cooking, recipe)]
         if chips:
             return {"kind": "used", "text": USED_TEXT, "chips": chips}
+    if "fridge" not in wrap and (left := servings_left(cooking, session, recipe)):  # FR6
+        return {"kind": "fridge", "text": FRIDGE_TEXT, "servings": left}
     if "cleanup" not in wrap and cooking.services.maybe(keys.body_double) is not None:
         return {"kind": "cleanup", "text": CLEANUP_TEXT}
     return None
+
+
+def servings_left(cooking: Cooking, session: Session, recipe: Recipe) -> int:
+    """FR6: what the recipe makes at the session's scale, less a serving each for the
+    household; 0 without the Leftovers module or a yield to go on."""
+    if cooking.services.maybe(keys.leftovers) is None or not recipe.makes:
+        return 0
+    eaten = len(cooking.services.store.list_members())
+    return max(0, round(recipe.makes * session.scale) - eaten)
 
 
 async def tap(
@@ -131,6 +146,20 @@ async def tap(
         said = await used_up(cooking, member, name)
     elif action == "wrap_used_done" and kind == "used":
         session.wrap["used_done"] = True
+    elif action in ("wrap_fridge", "wrap_fridge_no") and kind == "fridge":  # FR6
+        session.wrap["fridge"] = "yes" if action == "wrap_fridge" else "no"
+        leftovers = cooking.services.maybe(keys.leftovers)
+        if action == "wrap_fridge" and leftovers is not None and shown is not None:
+            today = leftovers.today()
+            item = leftovers.add(
+                member,
+                recipe.name,
+                servings=int(shown["servings"]),
+                best_by=today + timedelta(days=FRIDGE_DAYS),
+                guessed=True,
+                source="cooking",
+            )
+            said = f"In the fridge: {leftovers.describe(item, today)}."
     elif action in ("wrap_cleanup", "wrap_cleanup_no") and kind == "cleanup":
         session.wrap["cleanup"] = "yes" if action == "wrap_cleanup" else "no"
         if action == "wrap_cleanup":

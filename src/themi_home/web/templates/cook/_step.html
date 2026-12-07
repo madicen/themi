@@ -80,6 +80,8 @@
   {% elif state.wrap.kind == "used" %}
   <div class="cook-offers">{% for c in state.wrap.chips %}{{ act(state, csrf, "wrap_used", ("✓ " if c.on else "") ~ c.name, {"name": c.name}, cls="cook-chip", pressed=c.on) }}{% endfor %}</div>
   <div class="cook-moves">{{ act(state, csrf, "wrap_used_done", "That's all", cls="primary big") }}</div>
+  {% elif state.wrap.kind == "fridge" %}
+  <div class="cook-moves">{{ act(state, csrf, "wrap_fridge", "Yes, " ~ state.wrap.servings ~ (" serving" if state.wrap.servings == 1 else " servings"), cls="primary big") }}{{ act(state, csrf, "wrap_fridge_no", "No", cls="big") }}</div>
   {% elif state.wrap.kind == "cleanup" %}
   <div class="cook-moves">{{ act(state, csrf, "wrap_cleanup", "Yes", cls="primary big") }}{{ act(state, csrf, "wrap_cleanup_no", "Not now", cls="big") }}</div>
   {% endif %}
