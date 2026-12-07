@@ -25,7 +25,7 @@
   },
   "add_to_fridge": {
     "group": "fridge",
-    "spec": "71e715a1a3cd"
+    "spec": "2b4b91878fbb"
   },
   "add_to_grocery_list": {
     "group": "core",
@@ -201,7 +201,7 @@
   },
   "fridge_update": {
     "group": "fridge",
-    "spec": "51aaa870ba69"
+    "spec": "d0b719352545"
   },
   "get_maintenance_guide": {
     "group": "maintenance",

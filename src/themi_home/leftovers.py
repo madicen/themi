@@ -63,6 +63,14 @@ PLACE_LINE = re.compile(
 EVERY_FRIDGE = frozenset({"fridge", "fridges", "refrigerator", "icebox", "the fridge"})
 # Words that name no particular place: "the garage" is a place's own word, "fridge" isn't.
 COMMON = frozenset({"the", "a", "fridge", "freezer", "drawer", "refrigerator", "in", "kitchen"})
+# FR2: plain household guesses when they give no day, said back so they can correct them
+GUESS_DAYS = {"leftover": 3, "use_soon": 3, "ripening": 2}
+RIPE_FOR = timedelta(days=2)  # a ripening item, once ready, is best this long
+FREEZER_KEEPS = timedelta(days=90)  # moved to a freezer: about 3 months
+SAY_IT_BACK = (
+    " That day is a guess: say it back so they can correct it ('I'll call it {day}'), as a "
+    "household guess, never as food-safety advice."
+)
 MAX_WHAT = 60
 MAX_AMOUNT = 40
 NUMBERS = {
@@ -340,6 +348,29 @@ class Leftovers:
     def find_place(self, said: str) -> Place:
         return match_place(self.places(), said)
 
+    def best_by_for(
+        self,
+        place: Place,
+        kind: Kind,
+        today: date,
+        *,
+        ready_on: date | None,
+        best_by: date | None,
+        guessed: bool,
+    ) -> tuple[date | None, bool]:
+        """FR2: the day it's best by, and whether Themi chose it. A day they gave is kept; an
+        aging place keeps only its ready day; a freezer is about 3 months on; a ripening item
+        is best 2 days after it's ready; anything else gets the kind's household guess."""
+        if best_by is not None:
+            return best_by, guessed
+        if place.kind == "aging":
+            return None, False
+        if place.kind == "freezer":
+            return today + FREEZER_KEEPS, True
+        if kind == "ripening" and ready_on is not None:
+            return ready_on + RIPE_FOR, True
+        return today + timedelta(days=GUESS_DAYS[kind]), True
+
     # ----- items -----------------------------------------------------------------------------
 
     def add(
@@ -492,7 +523,9 @@ ADD_DESCRIPTION = (
     "of soup, eat in the next 2 days'), something opened to use soon ('half a block of tofu'), "
     "or fruit ripening ('the pears will be ripe Saturday'). Not stock levels (that's "
     "update_pantry, which also keeps use-by dates for things outside the fridge and freezer, "
-    "like bread or a jar on the shelf)."
+    "like bread or a jar on the shelf). When they give no day ('use it soon', or nothing), "
+    "pick a plain household guess and set guessed: cooked leftovers 3 days, opened tofu 3 "
+    "days, cut fruit 2 days, ripe avocados 2 days; never ask them by when."
 )
 ITEM_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -520,6 +553,10 @@ ITEM_SCHEMA: dict[str, Any] = {
             "description": "When to eat it by, in their words ('in the next 2 days', "
             "'Thursday', 'tonight'), or ''.",
         },
+        "guessed": {
+            "type": "boolean",
+            "description": "True when they gave no day and best_by is your guess.",
+        },
         "for_me": {
             "type": "boolean",
             "description": "True only when they said it's theirs ('that's mine for lunch').",
@@ -533,6 +570,7 @@ ITEM_SCHEMA: dict[str, Any] = {
         "place",
         "ready_on",
         "best_by",
+        "guessed",
         "for_me",
     ],
     "additionalProperties": False,
@@ -569,18 +607,31 @@ async def add_to_fridge(ctx: ToolContext, args: dict[str, Any]) -> str:
         except ValueError as exc:
             lines.append(f"{entry.get('what')}: not saved ({exc})")
             continue
+        kind: Kind = entry.get("kind") if entry.get("kind") in KINDS else "leftover"
+        best_by, guessed = leftovers.best_by_for(
+            place,
+            kind,
+            today,
+            ready_on=ready_on,
+            best_by=best_by,
+            guessed=bool(entry.get("guessed")),
+        )
         item = leftovers.add(
             ctx.member,
             str(entry.get("what") or ""),
-            kind=entry.get("kind") if entry.get("kind") in KINDS else "leftover",
+            kind=kind,
             place=place,
             amount=str(entry.get("amount") or ""),
             servings=int(entry.get("servings") or 0) or None,
             ready_on=ready_on,
             best_by=best_by,
+            guessed=guessed,
             for_member=ctx.member if entry.get("for_me") else None,
         )
-        lines.append(f"Noted in the {place.name.lower()}: {leftovers.describe(item, today)}.")
+        line = f"Noted in the {place.name.lower()}: {leftovers.describe(item, today)}."
+        if item.guessed and item.best_by is not None and place.kind != "freezer":
+            line += SAY_IT_BACK.format(day=day_words(item.best_by, today))
+        lines.append(line)
     return "\n".join(lines)
 
 
@@ -588,13 +639,15 @@ async def add_to_fridge(ctx: ToolContext, args: dict[str, Any]) -> str:
     "fridge_update",
     "Change one thing on the fridge list (add_to_fridge noted it): eaten, tossed, some of it "
     "eaten ('we had one of the two servings'), moved to another place or day ('put the soup "
-    "in the freezer', 'the avocados need another day'), or renamed.",
+    "in the freezer', 'good till Sunday'), not_ready ('the avocados need another day': days "
+    "is how many more), or renamed.",
     {
         "item": {"type": "string", "description": "Their words for it: 'the ramen'."},
         "action": {
             "type": "string",
-            "enum": ["eaten", "tossed", "some_eaten", "moved", "renamed"],
+            "enum": ["eaten", "tossed", "some_eaten", "moved", "not_ready", "renamed"],
         },
+        "days": {"type": "integer", "description": "For not_ready: how many more days; else 0."},
         "servings_eaten": {"type": "integer", "description": "For some_eaten; 0 otherwise."},
         "place": {"type": "string", "description": "For moved: the new place, or ''."},
         "ready_on": {"type": "string", "description": "For moved: the new ready day, or ''."},
@@ -620,13 +673,24 @@ async def fridge_update(ctx: ToolContext, args: dict[str, Any]) -> str:
         if item.status == "eaten":
             return f"{item.what}: all eaten, off the list."
         return f"{leftovers.describe(item, today)}: left."
+    if action == "not_ready":
+        more = timedelta(days=max(1, int(args.get("days") or 1)))
+        item = leftovers.change(
+            item,
+            ready_on=max(item.ready_on or today, today) + more,
+            **({"best_by": item.best_by + more} if item.best_by else {}),
+        )
+        return f"{leftovers.describe(item, today)}."
     if action == "renamed":
         item = leftovers.change(item, what=clean_what(str(args.get("new_name") or "")))
         return f"Now called {item.what}."
     if action == "moved":
         changes: dict[str, Any] = {}
         if str(args.get("place") or "").strip():
-            changes["place"] = _place(leftovers, str(args["place"])).id
+            place = _place(leftovers, str(args["place"]))
+            changes["place"] = place.id
+            if place.kind == "freezer":  # FR2: kept, about 3 months on
+                changes["best_by"], changes["guessed"] = today + FREEZER_KEEPS, True
         try:
             if ready := day_from(str(args.get("ready_on") or ""), today):
                 changes["ready_on"] = ready
