@@ -485,7 +485,7 @@
   {
    "id": "fridge-show",
    "kind": "plain",
-   "message": "What leftovers do we have?",
+   "message": "Do we have any leftovers?",
    "tools": [
     "show_fridge"
    ]
@@ -493,7 +493,7 @@
   {
    "id": "fridge-place",
    "kind": "plain",
-   "message": "What's in the garage fridge?",
+   "message": "Anything in the garage fridge to eat?",
    "tools": [
     "show_fridge"
    ]

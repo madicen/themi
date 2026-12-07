@@ -143,9 +143,9 @@ from themi_home.home_modules import (
     ThinqModule,
     TuyaModule,
 )
+from themi_home.leftovers import LeftoversModule
 from themi_home.liaison import LiaisonModule
 from themi_home.maintenance import MaintenanceModule
-from themi_home.leftovers import LeftoversModule
 from themi_home.meals import MealsModule
 from themi_home.pantry import PantryModule
 from themi_home.recipe_groceries import RecipeGroceriesModule
