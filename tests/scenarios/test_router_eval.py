@@ -106,7 +106,7 @@ async def test_the_routing_cases_load_and_name_built_tools(
     fake_spotify: FakeSpotify,
 ) -> None:
     cases = load_routing_cases()
-    assert 80 <= len(cases) <= 170  # F80h: 24 multi messages and turns
+    assert 80 <= len(cases) <= 190  # F80h: 24 multi messages and turns; FR1: 15 fridge cases
     assert len({c.id for c in cases}) == len(cases)
     assert {c.category for c in cases} == set(KINDS)
     built = {s.name for s in scenario.app.services.tools.specs()}

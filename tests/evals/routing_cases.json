@@ -420,7 +420,7 @@
    "kind": "paraphrase",
    "message": "The yogurt goes off Friday",
    "tools": [
-    "update_pantry"
+    "add_to_fridge"
    ]
   },
   {
@@ -456,6 +456,127 @@
    "before": "We're out of eggs",
    "tools": [
     "update_pantry"
+   ]
+  },
+  {
+   "id": "pantry-expiry-shelf",
+   "kind": "plain",
+   "message": "The bread is good till Friday",
+   "tools": [
+    "update_pantry"
+   ]
+  },
+  {
+   "id": "fridge-add",
+   "kind": "plain",
+   "message": "There's leftover pad thai in the fridge, eat it by Friday",
+   "tools": [
+    "add_to_fridge"
+   ]
+  },
+  {
+   "id": "fridge-ripe",
+   "kind": "paraphrase",
+   "message": "The peaches will be ripe tomorrow",
+   "tools": [
+    "add_to_fridge"
+   ]
+  },
+  {
+   "id": "fridge-show",
+   "kind": "plain",
+   "message": "What leftovers do we have?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-place",
+   "kind": "plain",
+   "message": "What's in the garage fridge?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-eaten",
+   "kind": "plain",
+   "message": "We finished the leftover lasagna",
+   "tools": [
+    "fridge_update"
+   ]
+  },
+  {
+   "id": "fridge-moved",
+   "kind": "paraphrase",
+   "message": "Put the rest of the soup in the freezer",
+   "tools": [
+    "fridge_update"
+   ]
+  },
+  {
+   "id": "fridge-word-refrigerator",
+   "kind": "paraphrase",
+   "message": "Anything in the refrigerator we should eat soon?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-icebox",
+   "kind": "paraphrase",
+   "message": "What's sitting in the icebox?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-deep-freeze",
+   "kind": "paraphrase",
+   "message": "What's in the deep freeze?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-chest-freezer",
+   "kind": "paraphrase",
+   "message": "Check the chest freezer for anything to use up",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-cooler",
+   "kind": "paraphrase",
+   "message": "What's left in the cooler?",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-frig",
+   "kind": "paraphrase",
+   "message": "whats in the frig",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-word-misspelled",
+   "kind": "paraphrase",
+   "message": "what's in the refridgerator",
+   "tools": [
+    "show_fridge"
+   ]
+  },
+  {
+   "id": "fridge-follow",
+   "kind": "follow-up",
+   "message": "and the avocados are ready Saturday",
+   "before": "Half a block of tofu in the fridge to use soon",
+   "tools": [
+    "add_to_fridge"
    ]
   },
   {
