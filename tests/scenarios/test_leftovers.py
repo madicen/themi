@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from tests.fixtures.web import sign_in, web_client
 from tests.scenarios.harness import Scenario
+from themi import clock
 from themi.core import keys
 from themi_home.leftovers import DEFAULT_PLACES, Item, Leftovers, LeftoversSettings
 
@@ -26,6 +28,7 @@ def entry(what: str, **values: Any) -> dict[str, Any]:
         "place": values.get("place", ""),
         "ready_on": values.get("ready_on", ""),
         "best_by": values.get("best_by", ""),
+        "guessed": values.get("guessed", False),
         "for_me": values.get("for_me", False),
     }
 
@@ -42,6 +45,7 @@ async def updated(scenario: Scenario, said: str, **args: Any) -> str:
         "item": "",
         "action": "eaten",
         "servings_eaten": 0,
+        "days": 0,
         "place": "",
         "ready_on": "",
         "best_by": "",
@@ -104,7 +108,7 @@ async def test_some_eaten_then_the_rest_and_tossed_leave_the_list(scenario: Scen
     said = await updated(
         scenario, "We had one of the stews", item="stew", action="some_eaten", servings_eaten=1
     )
-    assert "stew (1 serving): left." in said
+    assert "stew (1 serving), best by Saturday, a guess: left." in said
     assert "all eaten" in await updated(
         scenario, "Finished the stew", item="the stew", action="some_eaten", servings_eaten=1
     )
@@ -171,3 +175,85 @@ async def test_ramen_noted_then_asked_about(scenario: Scenario) -> None:
     )
     listing = await shown(scenario, "what's in the fridge to use up?")
     assert "Kitchen fridge:\n- ramen (1 serving), best by Friday" in listing
+
+
+# ----- FR2: best-by days, ripening, the freezer and the cheese fridge --------------------
+
+LA = ZoneInfo("America/Los_Angeles")
+
+
+async def test_next_two_days_late_on_a_monday_is_wednesday(scenario: Scenario) -> None:
+    clock.freeze(datetime(2026, 10, 26, 23, 30, tzinfo=LA))  # Monday, 11:30 pm
+    await noted(scenario, "Ramen, eat in the next 2 days", entry("ramen", best_by="next 2 days"))
+    assert only(scenario, "ramen").best_by == datetime(2026, 10, 28).date()  # Wednesday
+
+
+async def test_next_two_days_across_the_clocks_going_back(scenario: Scenario) -> None:
+    clock.freeze(datetime(2026, 10, 31, 23, 30, tzinfo=LA))  # Saturday; Sunday is 25 hours
+    await noted(scenario, "Soup, next 2 days", entry("soup", best_by="in the next 2 days"))
+    assert only(scenario, "soup").best_by == datetime(2026, 11, 2).date()  # Monday
+
+
+async def test_soon_is_guessed_and_said_back(scenario: Scenario) -> None:
+    said = await noted(
+        scenario,
+        "There's a half block of tofu we should use soon",
+        entry("tofu", kind="use_soon", amount="half a block"),
+    )
+    tofu = only(scenario, "tofu")
+    assert (tofu.best_by, tofu.guessed) == (scenario.today() + timedelta(3), True)
+    assert "best by Saturday, a guess" in said and "'I'll call it Saturday'" in said
+    assert "never as food-safety advice" in said
+    picked = await noted(
+        scenario,
+        "Cut some melon",
+        entry("melon", kind="use_soon", best_by="in 2 days", guessed=True),
+    )
+    assert only(scenario, "melon").guessed and "'I'll call it Friday'" in picked
+    given = await noted(scenario, "Pasta, eat by Friday", entry("pasta", best_by="Friday"))
+    assert not only(scenario, "pasta").guessed and "a guess" not in given
+
+
+async def test_avocados_ready_tomorrow_then_another_day(scenario: Scenario) -> None:
+    today = scenario.today()
+    await noted(
+        scenario,
+        "The avocados in the fridge will be perfect tomorrow",
+        entry("avocados", kind="ripening", ready_on="tomorrow"),
+    )
+    avocados = only(scenario, "avocados")
+    assert (avocados.ready_on, avocados.best_by) == (today + timedelta(1), today + timedelta(3))
+    said = await updated(
+        scenario, "The avocados need another day", item="avocados", action="not_ready", days=1
+    )
+    avocados = only(scenario, "avocados")
+    assert (avocados.ready_on, avocados.best_by) == (today + timedelta(2), today + timedelta(4))
+    assert "ready Friday" in said
+
+
+async def test_frozen_keeps_its_row_and_goes_quiet(scenario: Scenario) -> None:
+    await noted(scenario, "Chili in the fridge", entry("chili", best_by="tomorrow"))
+    await updated(
+        scenario, "Put the chili in the freezer", item="chili", action="moved", place="freezer"
+    )
+    chili = only(scenario, "chili")
+    assert (chili.place, chili.best_by) == ("kitchen-freezer", scenario.today() + timedelta(90))
+    assert "chili" not in await shown(scenario, "What's in the fridge?")
+    added = await noted(scenario, "Peas in the freezer", entry("peas", place="freezer"))
+    assert "a guess" in added and "I'll call it" not in added  # nothing to say back
+    assert only(scenario, "peas").best_by == scenario.today() + timedelta(90)
+
+
+async def test_a_cheese_in_the_cheese_fridge_gets_its_ready_day_only(scenario: Scenario) -> None:
+    said = await noted(
+        scenario,
+        "The cashew brie in the cheese fridge will be ready in 3 weeks",
+        entry("cashew brie", kind="ripening", place="cheese fridge", ready_on="3 weeks"),
+    )
+    brie = only(scenario, "cashew brie")
+    assert (brie.place, brie.ready_on, brie.best_by) == (
+        "cheese-fridge",
+        scenario.today() + timedelta(21),
+        None,
+    )
+    assert "best by" not in said and "a guess" not in said
