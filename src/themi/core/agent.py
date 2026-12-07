@@ -109,6 +109,55 @@ def _honest(reply: str, waiting: list[str], outcomes: list[str]) -> str:
     return reply
 
 
+# F81g (F80h's third run): a card staged this turn, and a reply that says its subject is set
+# ('"Pick up ativan" is set for right before "Pick up Allie" on your calendar.'): that
+# sentence goes, and the card's own line takes its place.
+SAID_SET = re.compile(
+    r"\b(?:is|are|'s|has been|have been|was|were)\s+(?:now\s+|all\s+)?(?:set|added|scheduled|"
+    r"booked|done|moved|in|on (?:your|the|our|her|his) (?:family )?calendar)\b|\bset for\b|"
+    r"\bon (?:your|the) (?:family )?calendar\b|\b(?:added|scheduled|booked|moved)\b",
+    re.IGNORECASE,
+)
+_CARD_SUBJECT = re.compile(r"^(?:From your picture: |Moving |Deleting )?(.+?)(?:,| to | \(|$)")
+
+
+def _card_subject(summary: str) -> str:
+    """A staged card's subject: its event's title ("Pick up ativan, Wed 21 Oct, … for your
+    calendar" → "Pick up ativan")."""
+    m = _CARD_SUBJECT.match(summary)
+    return m.group(1).strip() if m else ""
+
+
+def _cards_not_done(reply: str, staged: list[str]) -> str:
+    """F81g: a sentence saying a card's subject is set (added, on the calendar, done) goes;
+    the card's line ("… that's waiting for a yes on the card above.") is said instead,
+    unless the reply says so already."""
+    if not staged or not reply:
+        return reply
+    subjects = [(summary, _card_subject(summary)) for summary in staged]
+    lines, owed = [], []
+    for line in reply.split("\n"):
+        kept = []
+        for sentence in _SENTENCE.split(line):
+            plain = sentence.replace('"', "").replace("\u201c", "").replace("\u201d", "").lower()
+            hit = next(
+                (summary for summary, subject in subjects
+                 if subject and subject.lower() in plain and SAID_SET.search(sentence)),
+                None,
+            )  # fmt: skip
+            if hit is None:
+                kept.append(sentence)
+            elif hit not in owed:
+                owed.append(hit)
+        if kept or not line.strip():
+            lines.append(" ".join(kept))
+    out = "\n".join(lines).strip()
+    for summary in owed:
+        if summary not in out and "waiting for a yes" not in out:
+            out = f"{out}\n{WAITING_TEXT.format(summary=summary)}".strip()
+    return out
+
+
 # F45e (reply 487): "1 tbsp of miso is about 18g" ran look_up_guide, then said "Got it.":
 # nothing was kept. A bare acknowledgement over look-ups alone gets one more step.
 BARE_ACK = re.compile(
@@ -1049,6 +1098,7 @@ class Agent:
                     ):  # F29d (#157): every call made a card, and the cards say it
                         return _done_first(ctx.done, "")
                     reply = _honest(reply, waiting, ctx.outcomes)
+                    reply = _cards_not_done(reply, ctx.staged)  # F81g
                     reply = self._not_updated(reply, ctx)
                     reply = _not_again(reply, ctx) or (
                         ""

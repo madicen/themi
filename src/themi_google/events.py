@@ -233,7 +233,9 @@ ERRAND = re.compile(
     r"avenue|rd|road|blvd|dr|drive|way|ln|lane|ct|pl)\b",
     re.I,
 )
-NOTE_ASKED = re.compile(r"\b(?:notes?|description|details?|remind(?:er)? (?:me|us) to bring)\b", re.I)
+NOTE_ASKED = re.compile(
+    r"\b(?:notes?|description|details?|remind(?:er)? (?:me|us) to bring)\b", re.I
+)
 
 
 def errand_as_note(request_text: str, notes: str) -> bool:
@@ -1547,7 +1549,11 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
         ADD,
         payload,
     )
-    asked = asked_for(title, ctx.request_text) or answers_event_question(ctx, title, when, tz)
+    asked = (
+        asked_for(title, ctx.request_text)
+        or answers_event_question(ctx, title, when, tz)
+        or _correcting(ctx, title)  # F81g
+    )
     if stop is not None:
         proposal = replace(proposal, then=stop.lines, then_keys=stop.keys)
     elif given is not None:
@@ -1908,6 +1914,11 @@ async def delete_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
     events = _events(ctx)
     copies = events.find(ctx.member, args["event"], args["on"], str(args.get("calendar") or ""))
     found = copies[0]
+    if _just_made(ctx, copies) and _corrects(ctx.request_text):  # F81g: move, don't re-make
+        raise ToolFailed(
+            f'To change "{found.title}", use change_calendar_event (start, end, location). It '
+            "stays one event. Nothing was changed."
+        )
     for each in copies:
         await events.withdraw_changes(each.event_id)
     both = "both calendars" if len(copies) > 1 else "the calendar"
@@ -1952,3 +1963,60 @@ def _capital(title: str) -> str:
     """F81e: a title Themi makes starts with a capital ("pick up ativan from pharmacy" →
     "Pick up ativan from pharmacy"); the rest is as sent."""
     return title[:1].upper() + title[1:]
+
+
+# F81g: how recent "made a moment ago" is, and the words that say they're correcting an
+# event's time or place, not taking it away.
+JUST_MADE = timedelta(hours=1)
+CORRECTS = re.compile(
+    r"\b(?:\d|before|after|earlier|later|instead|not all day|all day|minutes?|mins?|hours?|"
+    r"move|moved|right before|just before|o'?clock|noon|morning|afternoon|evening|at the|"
+    r"should take|takes?|actually|wrong)\b",
+    re.I,
+)
+TAKES_AWAY = re.compile(
+    r"\b(?:cancel(?:led)?|remove|delete|don'?t need|do not need|no longer|not going|scrap|"
+    r"take (?:it|that|this) off|get rid)\b",
+    re.I,
+)
+
+
+def _corrects(text: str) -> bool:
+    """F81g: the message changes an event's time or place ("Not all day, it's right before
+    Allie"), and doesn't take it away ("cancel it", "remove pick up ativan")."""
+    return bool(CORRECTS.search(text or "")) and not TAKES_AWAY.search(text or "")
+
+
+def _just_made(ctx: ToolContext, copies: list[Found]) -> bool:
+    """F81g: Themi made every copy of this event for them in the last hour."""
+    since = to_utc_iso(clock.now() - JUST_MADE)
+    for each in copies:
+        if each.themi_id is None:
+            return False
+        made = ctx.services.store.db.scalar(
+            "SELECT created_at FROM themi_events WHERE id = ?", (each.themi_id,)
+        )
+        if made is None or str(made) < since:
+            return False
+    return True
+
+
+def _correcting(ctx: ToolContext, title: str) -> bool:
+    """F81g: an event with the same title words Themi made for them in the last hour, still
+    there or taken off this turn: this add is the same ask, put right, and goes through as
+    the first one did."""
+    rows = ctx.services.store.db.query(
+        "SELECT title, deleted_at FROM themi_events WHERE member_id = ? AND created_at >= ?",
+        (ctx.member.id, to_utc_iso(clock.now() - JUST_MADE)),
+    )
+    deleted_now = [
+        str(args.get("event") or "")
+        for (name, outcome, _), args in zip(ctx.calls, ctx.arguments, strict=False)
+        if name == "delete_calendar_event" and outcome == "ok"
+    ]
+    for row in rows:
+        if not (title_matches(row["title"], title) and title_matches(title, row["title"])):
+            continue
+        if row["deleted_at"] is None or any(title_matches(w, row["title"]) for w in deleted_now):
+            return True
+    return False
