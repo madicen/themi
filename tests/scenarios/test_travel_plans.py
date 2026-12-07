@@ -70,7 +70,7 @@ async def test_a_remembered_address_for_a_named_place_is_used(
     result = await ask(scenario, "Erin", "visit", "")
     assert "leave around 5:55 pm" in result
     assert await at(scenario, 17, 40) == [
-        "Visit at Stanford at 6:30 pm, about 35 min with traffic: leave around 5:55 pm."
+        '"Visit at Stanford" at 6:30 pm, about 35 min with traffic: leave around 5:55 pm.'
     ]
     looked_up = "SELECT COUNT(*) FROM geocodes WHERE query_key LIKE '%parking%'"
     assert scenario.app.db.scalar(looked_up) == 0  # never sent to the map
@@ -105,7 +105,7 @@ async def test_the_heads_up_leaves_from_there_too(scenario: Scenario, in_laws: F
     await drive(scenario, "ND psych", "in-laws")
     assert await at(scenario, 12, 20) == []  # from home it would have gone by now
     assert await at(scenario, 12, 36) == [
-        f"ND psych in person at 1 pm, {FROM_IN_LAWS}: leave there around 12:51 pm."
+        f'"ND psych in person" at 1 pm, {FROM_IN_LAWS}: leave there around 12:51 pm.'
     ]
 
 
@@ -141,7 +141,7 @@ async def test_a_kept_place_no_longer_found_is_from_home_and_says_so(
     await drive(scenario, "ND psych", "in-laws")
     scenario.app.db.execute("DELETE FROM facts")  # the in-laws' address is forgotten
     assert (await at(scenario, 12, 10))[-1] == (
-        "ND psych in person at 1 pm, about 35 min from home (the in-laws wasn't found) with "
+        '"ND psych in person" at 1 pm, about 35 min from home (the in-laws wasn\'t found) with '
         "traffic: leave around 12:25 pm."
     )
 
@@ -149,7 +149,7 @@ async def test_a_kept_place_no_longer_found_is_from_home_and_says_so(
 # ----- F46d (bug #219): there by a time before it starts; no second leave reminder --------
 
 EARLY_LINE = (
-    "ND psych in person at 1 pm, there by 12:45 pm: about 35 min with traffic. Leave around "
+    '"ND psych in person" at 1 pm, there by 12:45 pm: about 35 min with traffic. Leave around '
     "12:10 pm; start getting ready around 11:55 am."
 )
 
@@ -159,7 +159,7 @@ async def test_arrive_by_times_the_leave_for_then(scenario: Scenario, in_laws: F
     result = await drive(scenario, "ND psych", arrive_by="12:45")
     assert f'word for word: "{EARLY_LINE}"' in result
     assert await at(scenario, 11, 55) == [
-        "ND psych in person at 1 pm, there by 12:45 pm, about 35 min with traffic: leave "
+        '"ND psych in person" at 1 pm, there by 12:45 pm, about 35 min with traffic: leave '
         "around 12:10 pm."
     ]
 
@@ -248,7 +248,7 @@ async def test_a_heads_up_held_up_by_an_outage_goes_when_telegram_is_back(
     scenario.telegram.state.failures.clear()  # back at 6:05
     await at(scenario, 18, 6)
     assert went() == [
-        "Visit at Stanford at 6:30 pm, about 35 min with traffic: time to head out.",
+        '"Visit at Stanford" at 6:30 pm, about 35 min with traffic: time to head out.',
         STANFORD,  # F67c: the address after it, with its Maps button, through the outage too
     ]
 
@@ -317,9 +317,9 @@ async def test_a_changed_plan_gets_its_own_heads_up(scenario: Scenario, in_laws:
     result = await drive(scenario, "ND psych", "in-laws")
     assert "The heads-up to get ready comes then, at about 12:21 pm." in result
     assert await at(scenario, 12, 21) == [
-        "ND psych in person at 1 pm, there by 12:45 pm, about 35 min with traffic: leave "
+        '"ND psych in person" at 1 pm, there by 12:45 pm, about 35 min with traffic: leave '
         "around 12:10 pm.",
-        f"ND psych in person at 1 pm, there by 12:45 pm, {FROM_IN_LAWS}: leave there around "
+        f'"ND psych in person" at 1 pm, there by 12:45 pm, {FROM_IN_LAWS}: leave there around '
         "12:36 pm.",
     ]
 
@@ -372,19 +372,19 @@ async def test_michaels_visit_on_20_november(scenario: Scenario, in_laws: FakeGc
     )  # fmt: skip
     scenario.primary.queue_text("Added.")
     await scenario.say("Erin", "Make an appointment to visit Erin, 6:30 to 8:30 at Smile Dental. "
-                       "I want to arrive at 6:20")  # fmt: skip
+                       "\"I want to arrive\" at 6:20")  # fmt: skip
     await scenario.tap("Erin", "Go ahead")
     await scenario.run_periodic("calendar.busy")
     result = await drive(scenario, "Visit Erin", "in-laws")
     assert (
-        'word for word: "Visit Erin at 6:30 pm, there by 6:20 pm: about 9 min from the in-laws '
+        'word for word: ""Visit Erin" at 6:30 pm, there by 6:20 pm: about 9 min from the in-laws '
         "(790 La Para Ave) with traffic. Leave there around 6:11 pm; start getting ready around "
         '5:56 pm."' in result
     )
     assert "The heads-up to get ready comes then, at about 5:56 pm." in result
     assert await at(scenario, 17, 45) == []
     assert await at(scenario, 17, 56) == [
-        "Visit Erin at 6:30 pm, there by 6:20 pm, about 9 min from the in-laws (790 La Para "
+        '"Visit Erin" at 6:30 pm, there by 6:20 pm, about 9 min from the in-laws (790 La Para '
         "Ave) with traffic: leave there around 6:11 pm."
     ]
     assert not any(" am" in text for text in travel_texts(scenario))
@@ -404,7 +404,7 @@ def piano(texts: list[str]) -> list[str]:
 
 
 LATE_LINE = (
-    "A Piano Fantasie at 11 am, there around 1:30 pm: about 35 min with traffic. Leave around "
+    '"A Piano Fantasie" at 11 am, there around 1:30 pm: about 35 min with traffic. Leave around '
     "12:55 pm; start getting ready around 12:40 pm."
 )
 
@@ -422,7 +422,7 @@ async def test_bug_300_arriving_at_1_30_for_a_long_event_is_kept(
     assert piano(await at(scenario, 10, 15)) == []  # not the 11 am start's (reply 654)
     assert piano(await at(scenario, 12, 30)) == []
     assert piano(await at(scenario, 12, 40)) == [
-        "A Piano Fantasie at 11 am, there around 1:30 pm, about 35 min with traffic: leave "
+        '"A Piano Fantasie" at 11 am, there around 1:30 pm, about 35 min with traffic: leave '
         "around 12:55 pm."
     ]
     hub = scenario.app.services.get(keys.travel)  # WA1: the wall's leave countdown has it
@@ -458,7 +458,7 @@ async def test_bug_300_the_leave_now_line_is_said_once(
         "drive_time", {"event": "A Piano Fantasie", "address": "", "from": ""}
     )
     scenario.primary.queue_text(
-        "A Piano Fantasie at 11 am: about 35 min with traffic. Time to leave now."
+        '"A Piano Fantasie" at 11 am: about 35 min with traffic. Time to leave now.'
     )
     replies = await scenario.say("Erin", "How long is the drive?")
-    assert replies == ["A Piano Fantasie at 11 am: about 35 min with traffic. Time to leave now."]
+    assert replies == ['"A Piano Fantasie" at 11 am: about 35 min with traffic. Time to leave now.']

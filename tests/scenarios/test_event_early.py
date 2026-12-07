@@ -37,7 +37,7 @@ async def test_the_heads_up_comes_thirty_minutes_sooner_for_tutoring(
     tutoring_at_4(ready)
     assert await at(scenario, 14, 25) == []  # leave 2:55, get ready from 2:40
     assert await at(scenario, 14, 40) == [
-        "Tutoring with G at 4 pm, there by 3:30 pm (30 min early for tutoring), about 35 min "
+        '"Tutoring with G" at 4 pm, there by 3:30 pm (30 min early for tutoring), about 35 min '
         "with traffic: leave around 2:55 pm."
     ]
 
@@ -46,7 +46,7 @@ async def test_other_events_keep_their_time(scenario: Scenario, ready: FakeGcal)
     await thirty_early_for_tutoring(scenario)
     ready.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
     assert await at(scenario, 14, 10) == [
-        "Dentist at 3 pm, about 35 min with traffic: leave around 2:25 pm."
+        '"Dentist" at 3 pm, about 35 min with traffic: leave around 2:25 pm.'
     ]
 
 

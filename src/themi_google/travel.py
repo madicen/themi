@@ -610,7 +610,7 @@ class TravelHeadsUps:
             else ""
         )  # F46d, F67b
         text = (
-            f"{entry.title} at {_clock(entry.starts_at.astimezone(tz))}{there_by}, about "
+            f"{opening(entry.title)} at {_clock(entry.starts_at.astimezone(tz))}{there_by}, about "
             f"{drive}: {when}."
         )
         self.db.execute(
@@ -913,7 +913,8 @@ class TravelHeadsUps:
             f"It started at {start} and runs to {end}, so there's no start to time the drive "
             "to. Ask when they want to be there, then drive_time with arrive_by. Nothing was "
             "changed.",
-            f"{entry.title} started at {start} and runs to {end}. When do you want to be there?",
+            f"{opening(entry.title)} started at {start} and runs to {end}. When do you want to "
+            "be there?",
         )
 
     def event_at(self, viewer: Member, address: str) -> tuple[Member, Entry] | str | None:
@@ -1105,7 +1106,8 @@ class TravelHeadsUps:
         says when to start getting ready (Michael, 2026-11-11)."""
         tz = self._tz()
         leave = _clock(leave_by.astimezone(tz))
-        head = f"{whose}{entry.title} at {_clock(entry.starts_at.astimezone(tz))}"
+        title = entry.title if whose else opening(entry.title)  # F81e
+        head = f"{whose}{title} at {_clock(entry.starts_at.astimezone(tz))}"
         if arrive is not None:  # F46d; F67b: "there around 1:30 pm" for a late arrival
             head += self._arrival(entry, arrive)
         drive = f"about {_duration(route.minutes)} {how}"
@@ -1115,7 +1117,7 @@ class TravelHeadsUps:
         key = _key(leave)
         if arrive is not None and arrive <= now:  # F55a
             by = _clock(arrive.astimezone(tz))
-            head = f"{whose}{entry.title} at {_clock(entry.starts_at.astimezone(tz))}"
+            head = f"{whose}{title} at {_clock(entry.starts_at.astimezone(tz))}"
             reach = _clock((now + (arrive - leave_by)).astimezone(tz))  # RS4: with any stop
             return (
                 f"{head}: {drive}. To be there by {by} you'd have needed to leave{there} at "
@@ -2071,6 +2073,14 @@ def maps_link(
 def _key(leave: str) -> str:
     """ "12:43 pm" → "12:43": the reply's own "Leave at 12:43." is the same time (F41c)."""
     return leave.rsplit(" ", 1)[0] if ":" in leave else leave
+
+
+def opening(title: str) -> str:
+    """F81e: an event title that opens a sentence, in quotes and with a capital ("pick up
+    Allie" → '"Pick up Allie"'). An errand's title is often an order, and the PDA shield
+    (and Erin) would read it as one. Mid-sentence a title stays as it is."""
+    title = title.strip()
+    return f'"{title[:1].upper()}{title[1:]}"' if title else title
 
 
 def _short(address: str) -> str:

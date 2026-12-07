@@ -133,7 +133,7 @@ async def test_the_heads_up_comes_earlier_and_names_the_stop(
     await keep_shell(scenario)
     assert await at(scenario, 13, 50) == []  # getting ready from 1:58 (up to 5 min early)
     assert await at(scenario, 13, 55) == [
-        "Dentist at 3 pm, about 37 min with traffic plus gas at the Shell on Oak St: leave "
+        '"Dentist" at 3 pm, about 37 min with traffic plus gas at the Shell on Oak St: leave '
         "around 2:13 pm."
     ]
     row = scenario.app.db.one("SELECT * FROM travel_headsups")
@@ -154,7 +154,7 @@ async def test_a_stop_added_after_the_heads_up_sends_a_new_one(
     texts = await at(scenario, 14, 7)
     assert len(texts) == 2
     assert texts[-1] == (
-        "Dentist at 3 pm, about 37 min with traffic plus gas at the Shell on Oak St: leave "
+        '"Dentist" at 3 pm, about 37 min with traffic plus gas at the Shell on Oak St: leave '
         "around 2:13 pm, so start getting ready now."
     )
 
@@ -175,7 +175,7 @@ async def test_drive_time_says_the_stop(scenario: Scenario, gas: FakeGcal) -> No
     scenario.primary.queue_text("OK.")
     replies = await scenario.say("Erin", "When do we leave for the dentist?")
     assert replies[0].startswith(
-        "Dentist at 3 pm: about 37 min with traffic plus gas at the Shell on Oak St. Leave "
+        '"Dentist" at 3 pm: about 37 min with traffic plus gas at the Shell on Oak St. Leave '
         "around 2:13 pm; start getting ready around 1:58 pm."
     )
 
@@ -225,7 +225,7 @@ async def test_we_need_to_get_gas_on_the_way(scenario: Scenario, along: FakeGcal
     replies = await ask(scenario, "We need to get gas on the way to the dentist", stop="gas")
     assert replies[0].startswith(
         "Gas at the Shell, 400 Oak St on the way: adds about 12 min (2 min out of the way, 10 "
-        "at the pump). Dentist at 3 pm: about 37 min with traffic plus gas at the Shell on Oak "
+        'at the pump). "Dentist" at 3 pm: about 37 min with traffic plus gas at the Shell on Oak '
         "St. Leave around 2:13 pm; start getting ready around 1:58 pm."
     )
     assert "<data" not in replies[0]
@@ -236,7 +236,7 @@ async def test_use_the_costco_instead(scenario: Scenario, along: FakeGcal) -> No
     replies = await ask(scenario, "Use the Costco instead", stop="Costco")
     assert replies[0].startswith(
         "Gas at the Costco Gas, 9 Elm St on the way: adds about 15 min (5 min out of the way, "
-        "10 at the pump). Dentist at 3 pm: about 40 min with traffic plus gas at the Costco Gas "
+        '10 at the pump). "Dentist" at 3 pm: about 40 min with traffic plus gas at the Costco Gas '
         "on Elm St. Leave around 2:10 pm"
     )
 
@@ -245,7 +245,7 @@ async def test_skip_the_gas(scenario: Scenario, along: FakeGcal) -> None:
     await ask(scenario, "We need gas on the way to the dentist", stop="gas")
     replies = await ask(scenario, "Skip the gas", stop="none")
     assert replies[0].startswith(
-        "No gas stop on the way now. Dentist at 3 pm: about 35 min with traffic. Leave around "
+        'No gas stop on the way now. "Dentist" at 3 pm: about 35 min with traffic. Leave around '
         "2:25 pm"
     )
 
@@ -312,6 +312,6 @@ async def test_heading_to_grandmas_needs_gas(
     await scenario.tap("Erin", "Go ahead")
     texts = await at(scenario, 17, 55)  # 3 hours after the dentist: from home
     assert texts[-1] == (
-        "Going to Grandma's at 7 pm, about 37 min with traffic plus gas at the Shell on Oak "
+        '"Going to Grandma\'s" at 7 pm, about 37 min with traffic plus gas at the Shell on Oak '
         "St: leave around 6:13 pm."
     )

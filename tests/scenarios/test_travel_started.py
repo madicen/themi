@@ -55,13 +55,13 @@ async def test_a_late_arrival_asked_after_the_start_is_kept(
     result = await drive(scenario, event="A Piano Fantasie", arrive_by="13:30")
     assert "No upcoming event" not in result
     assert (
-        "A Piano Fantasie at 11 am, there around 1:30 pm: about 35 min with traffic. Leave "
+        '"A Piano Fantasie" at 11 am, there around 1:30 pm: about 35 min with traffic. Leave '
         "around 12:55 pm; start getting ready around 12:40 pm." in result
     )
     assert scenario.app.db.scalar(PLAN) == -150
     assert len(piano(await at(scenario, 12, 30))) == 1
     assert piano(await at(scenario, 12, 40))[-1] == (
-        "A Piano Fantasie at 11 am, there around 1:30 pm, about 35 min with traffic: leave "
+        '"A Piano Fantasie" at 11 am, there around 1:30 pm, about 35 min with traffic: leave '
         "around 12:55 pm."
     )
 
@@ -76,7 +76,7 @@ async def test_gas_on_the_way_after_the_start_is_kept_and_in_maps(
     assert scenario.app.db.scalar(PLAN) == -150
     sent = piano(await at(scenario, 12, 30))
     assert sent == [
-        "A Piano Fantasie at 11 am, there around 1:30 pm, about 37 min with traffic plus gas "
+        '"A Piano Fantasie" at 11 am, there around 1:30 pm, about 37 min with traffic plus gas '
         "at the Shell on Oak St: leave around 12:43 pm, so start getting ready now."
     ]
     assert scenario.inbox("Erin")[-1] == "Smile Dental"

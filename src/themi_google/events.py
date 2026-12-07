@@ -1435,7 +1435,7 @@ def _not_for_tasks(ctx: ToolContext) -> None:
 )
 async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
     events = _events(ctx)
-    title = " ".join(str(args["title"]).split())[:MAX_TITLE]
+    title = _capital(" ".join(str(args["title"]).split())[:MAX_TITLE])  # F81e
     if not title:
         raise ToolFailed("An event needs a title.")
     unread = " ".join(str(args.get("unread") or "").split())
@@ -1731,7 +1731,7 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
             "otherwise ask which one."
         )
     tz = events._tz()
-    title = " ".join(str(args.get("title") or "").split())[:MAX_TITLE]
+    title = _capital(" ".join(str(args.get("title") or "").split())[:MAX_TITLE])  # F81e
     said = " ".join(str(args.get("location") or "").split())[:200]
     if str(args.get("location_from") or "").strip():  # F71b: as written on that event
         location = await _location_from(ctx, args, said)
@@ -1914,3 +1914,9 @@ async def unskip_email_sender(ctx: ToolContext, args: dict[str, Any]) -> Done:
         events.unskip(ctx.member, row["address"], row["category"])
     named = " and ".join(row["name"] or row["address"] for row in found)
     return Done(f"Calendar offers from {named} will come again.")
+
+
+def _capital(title: str) -> str:
+    """F81e: a title Themi makes starts with a capital ("pick up ativan from pharmacy" →
+    "Pick up ativan from pharmacy"); the rest is as sent."""
+    return title[:1].upper() + title[1:]

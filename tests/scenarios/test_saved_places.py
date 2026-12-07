@@ -70,7 +70,8 @@ async def test_the_drive_to_stanford_goes_to_the_lot_ten_minutes_early_with_the_
     looked_up = "SELECT COUNT(*) FROM geocodes WHERE query_key = 'stanford'"
     assert scenario.app.db.scalar(looked_up) == 0  # the name never went to the map
     assert await at(scenario, 17, 30) == [
-        "Visit Erin at 6:30 pm, there by 6:20 pm, about 35 min with traffic: leave around 5:45 pm."
+        '"Visit Erin" at 6:30 pm, there by 6:20 pm, about 35 min with traffic: leave around '
+        "5:45 pm."
     ]
 
 

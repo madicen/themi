@@ -464,7 +464,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F81b | Bug: an ask that didn't happen is tried again or said, never dropped without a word | Feedback | [x] 2026-12-05 |
 | F81c | Bug: the word router's misses: breaks and pausing in everyday words, "$35", and an offline eval that sees what the agent sees | Feedback | [x] 2026-12-05 |
 | F81d | Bug: every ask that was done is told of, not only the events and tasks | Feedback | [x] 2026-12-05 |
-| F81e | Bug: a drive line never opens with an event title that reads as an order | Feedback | [ ] |
+| F81e | Bug: a drive line never opens with an event title that reads as an order | Feedback | [x] 2026-12-06 |
 | F81f | Bug: an errand asked for on the calendar is its own event, not a note on the event it comes before | Feedback | [ ] |
 | F81g | Bug: a correction moves the event it corrects, and a card is never said as done | Feedback | [ ] |
 | F81h | Bug: no wall card for a drive that starts at an earlier stop, however the start was said | Feedback | [ ] |
@@ -24274,7 +24274,7 @@ Notes:
   (checked).
 
 ### F81e · Bug (2026-12-05): a drive line never opens with an event title that reads as an order
-Status: [ ]
+Status: [x] 2026-12-06
 Depends on: F80h
 Read first: `themi_google/travel.py` (`_leave_line` and its `head`, `stop_before`'s line, the
 other lines that start with `entry.title`), `themi/core/agent.py` (`_titles_quoted`, which
@@ -24316,6 +24316,24 @@ of the line.
 **Energy:** none: wording only. No new data stream or outbox kind.
 
 Data/Setup: update the Pi.
+
+Notes:
+- `travel.opening(title)` quotes a title that opens a line and gives it a capital: the
+  drive line's head (`_leave_line`, both branches), the heads-up's text, and `when_there`'s
+  "started at … When do you want to be there?". Only for their own event: "Erin: Dentist at
+  3 pm" (another's, after the name) stays as it is. The calendar data block for the model
+  isn't a sentence and keeps the bare title.
+- `add_calendar_event` and `change_calendar_event`'s `title` start with a capital
+  (`events._capital`); the rest is as sent.
+- Tests changed on purpose (the wording is the prompt): every expected heads-up and drive
+  line that opens with a title now has it in quotes, in `test_travel.py`,
+  `test_travel_plans.py`, `test_walk_in.py`, `test_route_stops.py`, `test_event_early.py`,
+  `test_travel_started.py`, `test_saved_places.py`, `test_travel_maps_link.py`,
+  `test_wall_leaving.py` and `test_wall_alerts.py`. Only the quotes changed. The wall's cards
+  don't change.
+- Tests: 2 new in `test_travel.py` (`test_f81e_*`: the drive line for "pick up ativan from
+  pharmacy" opens quoted with a capital, and `find_demands` at 3 finds nothing; an added
+  title gets its capital).
 
 ### F81f · Bug (2026-12-05): an errand asked for on the calendar is its own event, not a note on the event it comes before
 Status: [ ]
