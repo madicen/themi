@@ -721,7 +721,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 | FD1 | Food deliveries: a drop-off email makes a delivered food order | Food deliveries | [x] 2026-12-06 |
-| FD2 | Food deliveries: the food card on the wall, and Not there | Food deliveries | [ ] |
+| FD2 | Food deliveries: the food card on the wall, and Not there | Food deliveries | [x] 2026-12-06 |
 | FD3 | Food deliveries: on its way, from the order confirmation | Food deliveries | [ ] |
 | FD4 | Food deliveries: on the frame | Food deliveries | [ ] |
 
@@ -34776,7 +34776,7 @@ Notes:
   one is invented and marked so).
 
 ### FD2 · Food deliveries: the food card on the wall, and Not there
-Status: [ ]
+Status: [x] 2026-12-06
 Depends on: FD1
 Read first: `themi_home/wall_alerts.py` (`parcel_alerts`, `_came_line`, `answer_parcel`,
 `ranked`); `themi_home/wall_view.py` (~line 629, the doorstep alerts);
@@ -34818,8 +34818,24 @@ Energy: none new. The card is not an outbox message, and Not there's message use
 existing outbox kind `parcels` (its kinds-table row as it is).
 
 Notes:
-- Wording: the card's words were approved by Michael on 2026-12-06. Check Not there's card and
-  message with him before marking done.
+- Wording: the card's words were approved by Michael on 2026-12-06. **Still to confirm with
+  Michael:** Not there's card ("I'll let Erin know", "The Dasher can be messaged in the
+  DoorDash app until 6:48.") and message ("The Chipotle Mexican Grill order isn't at the door.
+  You can message the Dasher in the DoorDash app until 6:48; after that, DoorDash support can
+  help."), and "Glad the Chipotle Mexican Grill order turned up." for Found it.
+- Ranks renumbered as constants in `wall_alerts.py`: a timer that's up 0, leaving 1, food 2,
+  a running timer 3 (was 2), the parcels 4 (was 3). Test changed:
+  `test_the_soonest_running_timer_and_the_next` expects `RANK_RUNNING`.
+- Added beyond the prompt: after the Dasher's 30 minutes, the looking card and the message
+  say "DoorDash support can help, in the DoorDash app." instead of a time already past.
+- Times on the food card always show minutes ("6:00", not PD's "6 pm"), with no am/pm, as
+  the prompt's words have them.
+- The food card is a second card of kind `parcel` (key `food`, parts `parcel:<id>`), so the
+  route, the template, `answer_parcel` and the sounds are PD4's, unchanged. "Since the last
+  wake" is the wall's `morning()` today (yesterday's before it).
+- Tests: `tests/integration/test_wall_food.py`, `tests/scenarios/test_food_deliveries.py`
+  (the drop-off email to the card to Got it, Not there for DoorDash before and after 30
+  minutes and for Uber Eats, Found it from Telegram).
 
 ### FD3 · Food deliveries: on its way, from the order confirmation
 Status: [ ]

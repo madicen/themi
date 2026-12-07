@@ -48,6 +48,7 @@ STATUSES = ("on_the_way", "out_for_delivery", "problem", "delivered")
 DATED = ("out_for_delivery", "delivered")  # undated, these happened the day the email came
 KEEP_DELIVERED = timedelta(days=14)
 KEEP_FOOD = timedelta(days=1)  # FD1: a food order goes the day after
+FOOD_SHOWN = timedelta(hours=2)  # FD2: the wall's food card, at most this long after drop-off
 KEEP_QUIET = timedelta(days=30)  # a parcel with no news for this long is dropped
 NEAR_DAYS = 3
 OTHER = "other"  # PD1: a carrier no email has named yet
@@ -509,6 +510,21 @@ class Deliveries:
             and p.missing_at is None
             and p.delivered_at is not None
             and since <= p.delivered_at <= now
+        ]
+        return sorted(found, key=lambda p: (p.delivered_at, p.id))
+
+    def food_at_the_door(self, since: datetime, now: datetime) -> list[Parcel]:
+        """FD2: food orders dropped off between `since` (the wall's last wake) and `now`,
+        in the last FOOD_SHOWN, that no one has answered yet, oldest first."""
+        start = max(since, now - FOOD_SHOWN)
+        found = [
+            p
+            for p in self.parcels(kind=FOOD)
+            if p.status == "delivered"
+            and p.collected_at is None
+            and p.missing_at is None
+            and p.delivered_at is not None
+            and start <= p.delivered_at <= now
         ]
         return sorted(found, key=lambda p: (p.delivered_at, p.id))
 

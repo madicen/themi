@@ -16,10 +16,14 @@ sound a state names.
   of the front door with the box, when a parcel reads as delivered, with Got it and Not
   there. One card for every parcel at the door; it chirps again only for a new one. Not
   there shows "I'll look into it" for 20 seconds, with Found it after all.
+- Food at the door (FD2, the Food deliveries prompts): a DoorDash order (and the like)
+  dropped off, on its own card ("Dinner's here!"), for up to two hours. Not there says
+  where the Dasher can be reached, for 20 seconds.
 
 At most two show: a kitchen timer that's up, then leaving (the sooner leave-by; the next
-waits), then a running timer, then the parcels. Taps (`answer`) are kept per alert in
-`wall_alert_answers`, so every frame and a reload agree; a parcel's are kept on the parcel.
+waits), then food at the door, then a running timer, then the parcels. Taps (`answer`) are
+kept per alert in `wall_alert_answers`, so every frame and a reload agree; a parcel's (and a
+food order's) are kept on the parcel.
 """
 
 from __future__ import annotations
@@ -54,6 +58,10 @@ NOT_THERE, FOUND = "not_there", "found"  # PD4: a parcel's answers
 SKIP_STOP = "skip_stop"  # RS6: take the stop on the way off, and time the drive again
 ANSWERS = (*ENDS, QUIET, NOT_THERE, FOUND, SKIP_STOP)
 PARCELS = "parcels"  # PD4: the doorstep card's key, the same while parcels come and go
+FOOD = "food"  # FD2: the food card's key, apart from the parcels'
+DASHER = timedelta(minutes=30)  # FD2: DoorDash's Dasher can be messaged this long after
+# The cards' order (`rank`, then `ends_at`): FD2 put food above a running timer.
+RANK_UP, RANK_LEAVE, RANK_FOOD, RANK_RUNNING, RANK_PARCEL = 0, 1, 2, 3, 4
 LOOKING = timedelta(seconds=20)  # PD4: "I'll look into it" stays this long after Not there
 
 Kind = Literal["leave", "kitchen", "parcel"]
@@ -198,7 +206,7 @@ def leave_alert(
     card = WallAlert(
         key=f"leave:{leaving.key}", kind="leave", state=state, label="", title=title,
         numerals="", sub="", detail=f"{' and '.join(leaving.names)} · {stop}{drive}",
-        ends_at=leaving.leave_by, rank=1, tone=tone, calendar=calendar,
+        ends_at=leaving.leave_by, rank=RANK_LEAVE, tone=tone, calendar=calendar,
         buttons=buttons,
     )  # fmt: skip
     if state == "ready":
@@ -305,7 +313,7 @@ def kitchen_alerts(
                 sub=up_words(minutes),
                 detail="",
                 ends_at=fired,
-                rank=0,
+                rank=RANK_UP,
                 tone=tone(row),
                 sound="kitchen",
                 next_line=line,
@@ -336,7 +344,7 @@ def kitchen_alerts(
                 sub="",
                 detail="",
                 ends_at=ends,
-                rank=2,
+                rank=RANK_RUNNING,
                 tone=tone(row),
                 bar=left_of(left, timedelta(seconds=total)),
                 bar_since=ends - timedelta(seconds=total),
@@ -382,7 +390,7 @@ def parcel_alerts(
         card = WallAlert(
             key=PARCELS, kind="parcel", state="here", label="At the front door", title="",
             numerals="A parcel's here!", sub="", detail="", ends_at=newest.delivered_at or now,
-            rank=3, sound="parcel" if (newest.delivered_at or now) >= wake else "",
+            rank=RANK_PARCEL, sound="parcel" if (newest.delivered_at or now) >= wake else "",
             sound_key=f"here-{newest.id}", parts=parts, scene="doorstep",
         )  # fmt: skip
         if len(here) == 1:
@@ -435,7 +443,97 @@ def parcel_alerts(
                 sub=(f"I've told {who}," if who else "I'm on it,") + page + ".",
                 detail="",
                 ends_at=p.missing_at + LOOKING,
-                rank=3,
+                rank=RANK_PARCEL,
+                parts=(f"parcel:{p.id}",),
+                scene="looking",
+                buttons=(Button(FOUND, "Found it after all", main=True, key=f"parcel:{p.id}"),),
+            )
+        )
+    return out
+
+
+def hm(moment: datetime, tz: ZoneInfo) -> str:
+    """ "6:18", the minutes always shown (FD2's words)."""
+    local = moment.astimezone(tz)
+    return f"{local.hour % 12 or 12}:{local.minute:02d}"
+
+
+def meal(moment: datetime, tz: ZoneInfo) -> str:
+    """FD2: the food card's big line, by when it was dropped off."""
+    hour = moment.astimezone(tz).hour
+    return "Breakfast's here!" if hour < 11 else "Lunch is here!" if hour < 16 else "Dinner's here!"
+
+
+def reach(p: Parcel, now: datetime, tz: ZoneInfo) -> str:
+    """FD2: where someone can ask after a food order not at the door: DoorDash's Dasher for
+    30 minutes after the drop-off (its email says so), then its support; another service,
+    its app."""
+    if p.service == "DoorDash" and p.delivered_at is not None:
+        until = p.delivered_at + DASHER
+        if now < until:
+            return f"The Dasher can be messaged in the DoorDash app until {hm(until, tz)}."
+        return "DoorDash support can help, in the DoorDash app."
+    if p.service:
+        return f"You can reach them in the {p.service} app."
+    return ""
+
+
+def food_alerts(
+    here: list[Parcel], looking: list[Parcel], now: datetime, tz: ZoneInfo, *,
+    told: dict[int, str],
+) -> list[WallAlert]:  # fmt: skip
+    """FD2: the food card for the orders at the door (oldest first), and an "I'll let them
+    know" card for each just marked Not there. Every one chirps: food only shows while the
+    wall is awake."""
+    out: list[WallAlert] = []
+    if here:
+        newest = max(here, key=lambda p: (p.delivered_at or now, p.id))
+        card = WallAlert(
+            key=FOOD, kind="parcel", state="here", label="At the front door", title="",
+            numerals=meal(newest.delivered_at or now, tz), sub="", detail="",
+            ends_at=newest.delivered_at or now, rank=RANK_FOOD, sound="parcel",
+            sound_key=f"food-{newest.id}", parts=tuple(f"parcel:{p.id}" for p in here),
+            scene="doorstep",
+        )  # fmt: skip
+        if len(here) == 1:
+            (p,) = here
+            out.append(
+                replace(
+                    card,
+                    title=f"From {p.shop}",
+                    sub=f"Dropped off at {hm(p.delivered_at or now, tz)}.",
+                    buttons=(
+                        Button("got_it", "Got it", main=True),
+                        Button(NOT_THERE, "Not there", key=f"parcel:{p.id}"),
+                    ),
+                )
+            )
+        else:
+            rows = tuple(
+                AlertRow(
+                    f"From {p.shop}",
+                    f"Dropped off at {hm(p.delivered_at or now, tz)}.",
+                    Button(NOT_THERE, "Not there", key=f"parcel:{p.id}"),
+                )
+                for p in here
+            )
+            got = "Got them both" if len(here) == 2 else "Got them all"
+            out.append(replace(card, rows=rows, buttons=(Button("got_it", got, main=True),)))
+    for p in looking:
+        assert p.missing_at is not None
+        who = told.get(p.member_id, "")
+        out.append(
+            WallAlert(
+                key=f"looking:{p.id}",
+                kind="parcel",
+                state="looking",
+                label=f"{p.shop} order · not at the door",
+                title="",
+                numerals=f"I'll let {who} know" if who else "I'm on it",
+                sub=reach(p, now, tz),
+                detail="",
+                ends_at=p.missing_at + LOOKING,
+                rank=RANK_FOOD,
                 parts=(f"parcel:{p.id}",),
                 scene="looking",
                 buttons=(Button(FOUND, "Found it after all", main=True, key=f"parcel:{p.id}"),),
@@ -476,8 +574,8 @@ def heard(alert: WallAlert, sounds: str) -> WallAlert:
 
 
 def ranked(alerts: list[WallAlert]) -> list[WallAlert]:
-    """At most two: a timer that's up, then leaving (only the soonest), then a running timer,
-    then the parcels (PD4)."""
+    """At most two: a timer that's up, then leaving (only the soonest), then food at the door
+    (FD2), then a running timer, then the parcels (PD4)."""
     leave = sorted((a for a in alerts if a.kind == "leave"), key=lambda a: a.ends_at)[:1]
     rest = [a for a in alerts if a.kind != "leave"]
     return sorted([*leave, *rest], key=lambda a: (a.rank, a.ends_at))[:SHOWN]

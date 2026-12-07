@@ -37,12 +37,14 @@ from themi.localtime import (
 )
 from themi_google import parcel_words
 from themi_google.deliveries import Parcel
+from themi_google.food_orders import FOOD as FOOD_KIND
 from themi_home import wall_focus
 from themi_home.cooking_screen import FIRED_SHOWN
 from themi_home.wall_alerts import (
     LOOKING,
     AlertAnswers,
     WallAlert,
+    food_alerts,
     heard,
     kitchen_alerts,
     leave_alert,
@@ -630,9 +632,18 @@ class WallView:
             if p.missing_at is not None and now - p.missing_at < LOOKING
         ]
         told = {m.id: m.name for m in self.people()}
-        return parcel_alerts(
-            deliveries.at_the_door(since, now), looking, now, tz, wake=wake, told=told
-        )
+        woke = wake if wake <= now else wake - timedelta(days=1)  # FD2: the last wake
+        food_looking = [
+            p
+            for p in deliveries.parcels(kind=FOOD_KIND)
+            if p.missing_at is not None and now - p.missing_at < LOOKING
+        ]
+        return [
+            *food_alerts(deliveries.food_at_the_door(woke, now), food_looking, now, tz, told=told),
+            *parcel_alerts(
+                deliveries.at_the_door(since, now), looking, now, tz, wake=wake, told=told
+            ),
+        ]
 
     def alert_volume(self) -> float:
         """WA4: the trills at half volume at night."""
