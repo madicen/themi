@@ -722,7 +722,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 | FD1 | Food deliveries: a drop-off email makes a delivered food order | Food deliveries | [x] 2026-12-06 |
 | FD2 | Food deliveries: the food card on the wall, and Not there | Food deliveries | [x] 2026-12-06 |
-| FD3 | Food deliveries: on its way, from the order confirmation | Food deliveries | [ ] |
+| FD3 | Food deliveries: on its way, from the order confirmation | Food deliveries | [x] 2026-12-06 |
 | FD4 | Food deliveries: on the frame | Food deliveries | [ ] |
 
 ## Fixed technical choices
@@ -34705,7 +34705,8 @@ Rules every FD prompt keeps:
 - Only the restaurant's name reaches the wall: never the items, the total, the Dasher's
   name, the address or the photo link.
 - An email's text reaches the model only inside its delimited data block, as triage does
-  today. The DoorDash rule reads only the sender and the subject.
+  today. The DoorDash rule reads only the sender and the subject (and, from FD3, the
+  confirmation's one sentence with the delivery time, by a fixed pattern in code).
 - The order's spending is untouched: the emails stay `receipt`, and expenses keep reading them.
 - Messages go through the outbox; time comes from `themi.clock`; the default run makes no
   network calls. Fixtures are the real emails anonymised (name, address, Dasher, links), in
@@ -34838,7 +34839,7 @@ Notes:
   minutes and for Uber Eats, Found it from Telegram).
 
 ### FD3 · Food deliveries: on its way, from the order confirmation
-Status: [ ]
+Status: [x] 2026-12-06
 Depends on: FD2
 Read first: `wall_view.py`'s note (~line 1212, `news`); `parcel_words.py`'s note sentences;
 the confirmation fixture.
@@ -34858,7 +34859,19 @@ at window end + 1 hour; a confirmation with no window makes nothing; part HTML f
 Energy: none new (as FD1).
 
 Notes:
-- Wording to confirm with Michael: the note's line.
+- **Wording to confirm with Michael:** the note's line, "Chipotle Mexican Grill is on its
+  way, 6:03 to 6:17." (why: "DoorDash's confirmation says so.").
+- The note comes after a parcel problem and before "came today" (food is short-lived).
+  Only the soonest order on its way gets the line. Its key is `food-<id>-<window start>`.
+- Fixed beyond the prompt (found writing its tests): a food order joins only an open order
+  from the same place that day, or the row for the very same drop-off. Before, a second
+  Chipotle order the same day joined the first, already collected, and never showed; and a
+  drop-off read twice is still one order.
+- A window across midnight ("11:50 PM - 12:05 AM") is no window, so that confirmation makes
+  nothing (the drop-off still raises the card). The rule reads `body_text` for the one
+  sentence; the model still never sees the email outside its data block.
+- The triage prompt's food sentence now also takes an order on its way with a delivery time;
+  `on_verdict` keeps one only from a known service and only with a window.
 
 ### FD4 · Food deliveries: on the frame
 Status: [ ]

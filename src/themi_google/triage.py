@@ -147,7 +147,9 @@ lists several: list each package it names, with shop the shop or sender it names
 package ("Chewy"), or the carrier ("USPS") when it names none. A food or grocery order from
 a delivery service (DoorDash, Uber Eats, Grubhub, Instacart and the like) that says it was
 dropped off or delivered is a parcel too: shop is the restaurant or store, status delivered,
-and food is true; food is false for every other parcel. Otherwise leave parcels empty.
+and food is true; so is one that says it's on its way with a delivery time (status
+on_the_way, with its window). food is false for every other parcel. Otherwise leave parcels
+empty.
 
 For a confirmation or receipt, give amount_paid: what the reader paid, was charged,
 pledged or owes, exactly as the email writes it ("$179.00"). Leave it empty when the

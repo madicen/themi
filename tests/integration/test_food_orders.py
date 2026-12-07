@@ -4,6 +4,7 @@ email, and nothing shows it yet (FD2 gives the wall its card)."""
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -16,6 +17,7 @@ from themi_google.triage import Verdict
 NOW = datetime(2026, 12, 6, 2, 18, tzinfo=UTC)  # 6:18 pm in Los Angeles, Saturday 5 December
 TODAY = date(2026, 12, 5)
 DROP_OFF = "Details of your no-contact delivery from Chipotle Mexican Grill"
+FIXTURES = Path(__file__).parents[1] / "fixtures" / "food_emails"
 
 
 @pytest.fixture
@@ -132,3 +134,80 @@ async def test_a_food_order_goes_the_day_after(parcels: Deliveries, family: Seed
         family.erin.id, Fact(shop="Chewy", status="on_the_way", at=clock.now(), day=friday)
     )
     assert [p.shop for p in parcels.parcels(kind=None)] == ["Chewy"]
+
+
+# ----- FD3: on its way, from the order confirmation ----------------------------------------------
+
+CONFIRMED = "Order Confirmation for Alex from Chipotle Mexican Grill"
+
+
+def confirmation(hours: float = -0.5) -> dict:
+    return {
+        **email("no-reply@doordash.com", CONFIRMED, hours),
+        "body_text": (FIXTURES / "doordash_confirmation.txt").read_text(),
+    }
+
+
+async def test_the_confirmation_then_the_drop_off_are_one_order(
+    parcels: Deliveries, family: SeededFamily
+) -> None:
+    await parcels.on_verdict(family.erin, None, confirmation(), verdict())  # type: ignore[arg-type]
+    [order] = parcels.parcels(kind="food")
+    assert (order.status, order.expected_day, order.window_start, order.window_end) == (
+        "on_the_way",
+        TODAY,
+        "18:03",
+        "18:17",
+    )
+    await parcels.on_verdict(family.erin, None, email("no-reply@doordash.com", DROP_OFF), verdict())  # type: ignore[arg-type]
+    [same] = parcels.parcels(kind="food")
+    assert same.id == order.id and same.status == "delivered" and same.delivered_at == NOW
+
+
+async def test_a_second_order_from_the_same_place_is_its_own(
+    parcels: Deliveries, family: SeededFamily
+) -> None:
+    lunch = email("no-reply@doordash.com", DROP_OFF, hours=-6)
+    await parcels.on_verdict(family.erin, None, lunch, verdict())  # type: ignore[arg-type]
+    [first] = parcels.parcels(kind="food")
+    parcels.collected([first.id])
+    await parcels.on_verdict(family.erin, None, email("no-reply@doordash.com", DROP_OFF), verdict())  # type: ignore[arg-type]
+    orders = parcels.parcels(kind="food")
+    assert len(orders) == 2 and orders[1].collected_at is None  # dinner shows on the wall
+
+
+async def test_the_same_drop_off_read_twice_is_one_order(
+    parcels: Deliveries, family: SeededFamily
+) -> None:
+    for _ in range(2):
+        await parcels.on_verdict(
+            family.erin, None, email("no-reply@doordash.com", DROP_OFF), verdict()
+        )  # type: ignore[arg-type]
+    assert len(parcels.parcels(kind="food")) == 1
+
+
+async def test_another_service_on_its_way_needs_a_window(
+    parcels: Deliveries, family: SeededFamily
+) -> None:
+    uber = email("noreply@uber.com", "Your order is on its way")
+    windowed = {
+        **parcel("Thai Place", "on_the_way"),
+        "window_start": "18:30",
+        "window_end": "18:45",
+    }
+    await parcels.on_verdict(family.erin, None, uber, verdict(parcel("Thai Place", "on_the_way")))  # type: ignore[arg-type]
+    assert parcels.parcels(kind="food") == []
+    await parcels.on_verdict(family.erin, None, uber, verdict(windowed))  # type: ignore[arg-type]
+    [order] = parcels.parcels(kind="food")
+    assert (order.status, order.window_start, order.expected_day) == ("on_the_way", "18:30", TODAY)
+
+
+async def test_on_its_way_until_an_hour_past_its_window(
+    parcels: Deliveries, family: SeededFamily
+) -> None:
+    await parcels.on_verdict(family.erin, None, confirmation(), verdict())  # type: ignore[arg-type]
+    assert [p.shop for p in parcels.food_on_the_way(NOW)] == ["Chipotle Mexican Grill"]
+    later = datetime(2026, 12, 6, 3, 16, tzinfo=UTC)  # 7:16 pm: 59 minutes past 6:17
+    assert len(parcels.food_on_the_way(later)) == 1
+    assert parcels.food_on_the_way(later + timedelta(minutes=2)) == []
+    assert parcels.news(TODAY) == []  # and still not the parcels' note or morning line

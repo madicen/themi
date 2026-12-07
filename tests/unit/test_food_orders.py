@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from themi_google.deliveries import parse
-from themi_google.food_orders import FoodOrder, from_email, service
+from themi_google.food_orders import FoodOrder, from_email, service, window
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "food_emails"
 
@@ -59,3 +59,34 @@ def test_the_models_food_flag_is_kept_only_when_true() -> None:
     assert parse({**raw, "food": True})["food"] == "1"  # type: ignore[index]
     assert parse({**raw, "food": "yes"})["food"] == ""  # type: ignore[index]
     assert parse(raw)["food"] == ""  # type: ignore[index]
+
+
+# ----- FD3: the order confirmation --------------------------------------------------------------
+
+
+def test_the_confirmation_is_the_order_on_its_way_with_its_window() -> None:
+    subject = "Order Confirmation for Alex from Chipotle Mexican Grill"
+    confirmed = {
+        **row("no-reply@doordash.com", subject),
+        "body_text": (FIXTURES / "doordash_confirmation.txt").read_text(),
+    }
+    assert from_email(confirmed) == FoodOrder(
+        "Chipotle Mexican Grill", "on_the_way", "DoorDash", "18:03", "18:17"
+    )
+
+
+def test_a_confirmation_without_a_window_is_nothing() -> None:
+    subject = "Order Confirmation for Alex from Chipotle Mexican Grill"
+    pickup = {**row("no-reply@doordash.com", subject), "body_text": "Your order is ready at 6 PM."}
+    assert from_email(pickup) is None
+    assert from_email(row("no-reply@doordash.com", subject)) is None
+
+
+def test_a_window_is_two_times_on_one_day() -> None:
+    said = "The estimated delivery time for your order is {}. Track your order"
+    assert window(said.format("6:03 PM - 6:17 PM")) == ("18:03", "18:17")
+    assert window(said.format("11:50 AM - 12:05 PM")) == ("11:50", "12:05")
+    assert window(said.format("12:10 AM - 12:25 AM")) == ("00:10", "00:25")
+    assert window(said.format("11:50 PM - 12:05 AM")) == ("", "")  # across midnight
+    assert window(said.format("13:00 PM - 14:00 PM")) == ("", "")
+    assert window("Thanks for your order") == ("", "")

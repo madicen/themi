@@ -187,3 +187,45 @@ async def test_no_dasher_total_or_address_on_the_card(wall: Scenario) -> None:  
     assert "Chipotle Mexican Grill" in html
     for private in ("Sam", "53.36", "photo", "Example Street", "Dasher, "):
         assert private not in html
+
+
+# ----- FD3: on its way, the wall's note ----------------------------------------------------------
+
+
+def on_its_way(s: Scenario, shop: str = "Chipotle Mexican Grill") -> Parcel:
+    found = parcels(s).record(
+        s.member("Erin").id,
+        Fact(
+            shop=shop, status="on_the_way", at=clock.now(), day=local(0).date(),
+            window_start="18:03", window_end="18:17", kind="food", service="DoorDash",
+        ),
+    )  # fmt: skip
+    assert found is not None
+    return found
+
+
+async def the_note(s: Scenario) -> str:
+    async with web_client(s) as client:
+        await frame(s, client)
+        got = await client.get("/wall/part/note", headers={"HX-Request": "true"})
+        return unescape(words(got.text))
+
+
+async def test_on_its_way_is_the_note_until_its_dropped_off(wall: Scenario) -> None:  # noqa: F811
+    clock.freeze(local(17, 50))
+    on_its_way(wall)
+    assert "Chipotle Mexican Grill is on its way, 6:03 to 6:17." in await the_note(wall)
+    assert doorstep(wall) == []
+    clock.freeze(local(18, 19))
+    food(wall, at=local(18, 18))  # the drop-off email: the same order
+    assert "on its way" not in await the_note(wall)
+    assert [a.numerals for a in doorstep(wall)] == ["Dinner's here!"]
+
+
+async def test_on_its_way_goes_an_hour_after_its_window(wall: Scenario) -> None:  # noqa: F811
+    clock.freeze(local(17, 50))
+    on_its_way(wall)
+    clock.freeze(local(19, 16))
+    assert "on its way" in await the_note(wall)
+    clock.freeze(local(19, 18))
+    assert "on its way" not in await the_note(wall)
