@@ -741,7 +741,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FR2 | Fridge: best-by days, ripening and the freezer | Fridge | [x] 2026-12-07 |
 | FR3 | Fridge: meal ideas and meal reminders use it | Fridge | [x] 2026-12-07 |
 | FR4 | Fridge: the morning line and the wall's note | Fridge | [x] 2026-12-07 |
-| FR5 | Fridge: one check after the best-by day | Fridge | [ ] |
+| FR5 | Fridge: one check after the best-by day | Fridge | [x] 2026-12-07 |
 | FR6 | Fridge: leftovers from cooking and takeout | Fridge | [ ] |
 | FX1 | Fridge device: the real profile, the module, and reading the fridge | Fridge device | [ ] |
 | FX2 | Fridge device: asking about the fridge | Fridge device | [ ] |
@@ -35579,7 +35579,7 @@ Notes:
   `datetime(...).date()`).
 
 ### FR5 · Fridge: one check after the best-by day
-Status: [ ]
+Status: [x] 2026-12-07
 Depends on: FR2
 Read first: the plan's "Where the list shows up" (the check) and "Energy"; the Energy Model
 Plan's kinds table; how another module sends buttons through the outbox (e.g. meals'
@@ -35599,6 +35599,20 @@ about food). Whose: the person who added the item. How it enters: not as an inpu
 kinds-table row sets its timing only. No switch.
 
 Notes:
+- `Leftovers.check`, periodic `leftovers.checks` hourly: an item in a `fridge`-kind place
+  past `best_by` (household day) is asked about once, to `added_by`, kind `fridge_check`,
+  `Priority.LOW`, expiring at that day's end (dropped, not stacked), dedupe per item.
+  `checked_at` (migration 0002) is set when it's queued, so a dropped check isn't sent again
+  either. 7 days past `best_by` it's `gone`, with `done_by` null and no message. Freezer and
+  aging places are neither checked nor marked gone.
+- Words: "The ramen's past the day you gave it. Still there?"; "The avocados are past the
+  day you gave them."; a guessed day is Themi's, so "past its best-by day".
+- Buttons (handler key `fridge_check`): Eaten, Tossed, Still good. Still good edits the
+  message to "Best by when, for the tofu? Or tell me a day." with Tomorrow / 2 more days /
+  3 more days, which set `best_by` from today (`guessed` false). Saying a day in chat goes
+  through `fridge_update` as before. There's no second check after a new day, as the prompt
+  says.
+- `energy_kinds = (("fridge_check", "receptivity"),)` on `LeftoversModule`.
 
 ### FR6 · Fridge: leftovers from cooking and takeout
 Status: [ ]
