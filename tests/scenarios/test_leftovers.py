@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -13,6 +13,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_meals_calls import MEALS
 from themi import clock
 from themi.core import keys
+from themi.energy.model import EnergyModel
 from themi.standard.day_summary import DaySummaryPreferences
 from themi_home.leftovers import (
     DEFAULT_PLACES,
@@ -473,3 +474,87 @@ async def test_got_it_and_later_quiet_one_fridge_note(wall: Scenario) -> None:  
     assert await note_text(wall) is None
     clock.advance(timedelta(hours=12, minutes=30))  # 9:30 pm: Later is over, Got it isn't
     assert await note_text(wall) == "The avocados (garage fridge) are ready today."
+
+
+# ----- FR5: one check after the best-by day ------------------------------------------------
+
+
+async def checked(scenario: Scenario, day: date, who: str = "Erin") -> list[str]:
+    """The checks run at 9:30 that morning; what came to them in the next two hours."""
+    clock.advance(datetime.combine(day, time(9, 30), LA) - clock.now())
+    await scenario.run_periodic("leftovers.checks")
+    sent = await scenario.advance(hours=2)
+    return [t for t in sent if "Still there?" in t and t in scenario.inbox(who)]
+
+
+async def test_one_check_the_morning_after_and_never_again(scenario: Scenario) -> None:
+    await noted(scenario, "Ramen, eat today", entry("ramen", best_by="today"))
+    await noted(scenario, "Avocados, today", entry("avocados", kind="ripening", best_by="today"))
+    assert await checked(scenario, date(2026, 10, 21)) == []  # still its day
+    sent = await checked(scenario, date(2026, 10, 22))
+    assert sent == [
+        "The ramen's past the day you gave it. Still there?",
+        "The avocados are past the day you gave them. Still there?",
+    ]
+    assert scenario.last_buttons("Erin") == ["Eaten", "Tossed", "Still good"]
+    assert not any("Still there" in t for t in scenario.inbox("Husband"))  # who added it only
+    assert await checked(scenario, date(2026, 10, 23)) == []  # never a second
+    assert only(scenario, "ramen").status == "in"  # no answer leaves it
+
+
+async def test_eaten_and_tossed(scenario: Scenario) -> None:
+    await noted(scenario, "Ramen, eat today", entry("ramen", best_by="today"))
+    await checked(scenario, date(2026, 10, 22))
+    await scenario.tap("Erin", "Eaten")
+    assert leftovers(scenario).items() == []
+    assert scenario.edits("Erin")[-1]["text"] == "Marked the ramen eaten."
+    await noted(scenario, "Tofu, eat today", entry("tofu", best_by="today"))
+    await checked(scenario, date(2026, 10, 23))
+    await scenario.tap("Erin", "Tossed")
+    statuses = scenario.app.db.query("SELECT what, status FROM fridge_items ORDER BY id")
+    assert [(r["what"], r["status"]) for r in statuses] == [("ramen", "eaten"), ("tofu", "tossed")]
+
+
+async def test_still_good_then_a_day(scenario: Scenario) -> None:
+    await noted(
+        scenario, "Tofu, soon", entry("tofu", kind="use_soon", best_by="today", guessed=True)
+    )
+    [sent] = await checked(scenario, date(2026, 10, 22))
+    assert sent == "The tofu's past its best-by day. Still there?"  # Themi's guess, not theirs
+    await scenario.tap("Erin", "Still good")
+    asked = scenario.edits("Erin")[-1]
+    assert asked["text"] == "Good to know. Best by when, for the tofu? Or tell me a day."
+    assert "3 more days" in str(asked.get("reply_markup"))
+    await scenario.tap("Erin", "2 more days")
+    tofu = only(scenario, "tofu")
+    assert (tofu.best_by, tofu.guessed) == (date(2026, 10, 24), False)
+    assert scenario.edits("Erin")[-1]["text"] == "Okay, the tofu is best by Saturday."
+    assert await checked(scenario, date(2026, 10, 25)) == []  # never a second check
+
+
+async def test_unanswered_is_gone_quietly_after_seven_days(scenario: Scenario) -> None:
+    await noted(scenario, "Ramen, eat today", entry("ramen", best_by="today"))
+    await checked(scenario, date(2026, 10, 22))
+    await checked(scenario, date(2026, 10, 27))
+    assert only(scenario, "ramen").status == "in"
+    before = len(scenario.inbox("Erin"))
+    await checked(scenario, date(2026, 10, 28))  # 7 days past Wednesday
+    assert scenario.app.db.scalar("SELECT status FROM fridge_items") == "gone"
+    assert len(scenario.inbox("Erin")) == before
+
+
+async def test_freezer_and_cheese_fridge_items_are_never_checked(scenario: Scenario) -> None:
+    await noted(scenario, "Peas in the freezer", entry("peas", place="freezer"))
+    await noted(scenario, "Brie", entry("cashew brie", place="cheese fridge", ready_on="today"))
+    found = leftovers(scenario)
+    for item in found.items():
+        found.change(item, best_by=date(2026, 10, 20))
+    assert await checked(scenario, date(2026, 10, 22)) == []
+    await checked(scenario, date(2026, 11, 5))
+    assert {i.what for i in found.items()} == {"peas", "cashew brie"}  # not gone either
+
+
+async def test_the_check_is_declared_low_stakes(scenario: Scenario) -> None:
+    energy = scenario.app.services.energy
+    assert isinstance(energy, EnergyModel)
+    assert energy.kinds.row("fridge_check") == "receptivity"
