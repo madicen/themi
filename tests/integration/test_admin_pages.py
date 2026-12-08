@@ -500,7 +500,7 @@ async def test_reply_times_show_how_the_tool_groups_did(
 ) -> None:
     # P3: a reply where the words chose enough, and one where the model asked for more.
     scenario.primary.take(2).queue_text("Okay.")
-    await scenario.say("Erin", "Make a packing list for the trip")
+    await scenario.say("Erin", "Make a packing list for the beach")
     scenario.primary.take(3).queue_tool_call("more_tools", {"groups": ["pantry"]})
     scenario.primary.take(4).queue_text("Done.")
     await scenario.say("Erin", "Hmm, what should we do about that")

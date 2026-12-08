@@ -132,7 +132,7 @@ TRIPS = ToolGroup(  # VA1: a trip away, and getting ready for it
     words=(
         "\\btrips?\\b|vacation|holiday|getaway|getting away|glamping|camping trip|out of town"
         "|(?:we're|we are|i'm|i am) (?:away|going away|back home|home|back)\\b|away (?:the|from|"
-        "on|until|till|next|this)|pack(?:ing)? (?:list|for)|we're back|back early|extra night"
+        "on|until|till|next|this)|packing for|we're back|back early|extra night"
         "|another night|pet.?sitter|house.?sitter|readiness|get(?:ting)? (?:the house )?ready"
     ),
     examples=(

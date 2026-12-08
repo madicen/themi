@@ -1536,6 +1536,55 @@
    "tools": [
     "fridge_control"
    ]
+  },
+  {
+   "id": "trip-plan",
+   "kind": "plain",
+   "message": "My wife and I are out of town December 10th through the 13th",
+   "tools": [
+    "plan_trip"
+   ]
+  },
+  {
+   "id": "trip-plan-para",
+   "kind": "paraphrase",
+   "message": "We'll be glamping in La Honda Thursday to Sunday, both of us",
+   "tools": [
+    "plan_trip"
+   ]
+  },
+  {
+   "id": "trip-sitter",
+   "kind": "plain",
+   "message": "Jo is coming to feed the animals while we're on vacation",
+   "tools": [
+    "trip_update"
+   ]
+  },
+  {
+   "id": "trip-dog-away",
+   "kind": "follow-up",
+   "message": "and the dog is staying with my sister",
+   "before": "A pet sitter is coming for the trip",
+   "tools": [
+    "trip_update"
+   ]
+  },
+  {
+   "id": "trip-show",
+   "kind": "plain",
+   "message": "What's left to do before our vacation?",
+   "tools": [
+    "show_trip"
+   ]
+  },
+  {
+   "id": "trip-back",
+   "kind": "paraphrase",
+   "message": "Home again, the trip's over",
+   "tools": [
+    "trip_update"
+   ]
   }
  ]
 }

@@ -219,6 +219,18 @@ class LitterBox:
         )
         return written
 
+    def cleaned_today(self) -> bool:
+        """VA9: a box ran a clean since the day's first count (the pet-sitter's list)."""
+        day = to_local(clock.now(), self._timezone()).date().isoformat()
+        return (
+            self.db.scalar(
+                "SELECT 1 FROM litter_states s JOIN litter_counts c ON c.device_id = s.device_id "
+                "AND c.day = ? WHERE s.cycles > c.cycles LIMIT 1",
+                (day,),
+            )
+            is not None
+        )
+
     def supplies(self) -> list[supplies.Supply]:
         """Each box's sani-solution and granules, in cleans, against its cleans a day (or 3
         a day, said as a guess, before there's history)."""

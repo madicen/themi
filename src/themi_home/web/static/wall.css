@@ -1198,3 +1198,17 @@ html[data-shape="phone-wide"][data-tab="people"] .wall-people { position: fixed;
 html[data-shape="phone-wide"][data-tab="people"] .wall-sheet.wall-page { top: 3.6rem; bottom: 0; left: 4.75rem; }
 html[data-shape="phone-wide"] .wall-sheet.wall-page :is(.page-cols, .page-pair, .sheet-sections) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html[data-shape="phone-wide"] .wall-sheet:not(.wall-page) { left: 4.75rem; }
+
+/* VA9: everyone's away: the away screen covers the wall; the pet-sitter's checklist by day */
+.wall-away { position: fixed; inset: 0; z-index: 40; background: var(--bg); color: var(--fg); box-sizing: border-box; padding: 5rem 5rem 4rem; display: flex; flex-direction: column; gap: 1.75rem; overflow: auto; }
+.away-time { font-size: 7rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin: 0; }
+.away-time span { font-size: 2.25rem; margin-left: 0.6rem; color: var(--muted); }
+.away-date { font-size: 1.9rem; color: var(--muted); margin: 0; }
+.away-back { font-size: 3.5rem; font-weight: 700; margin: 1rem 0 0; }
+.away-home { list-style: none; padding: 0; margin: 0; font-size: 1.7rem; line-height: 1.5; color: var(--muted); }
+.away-sitter { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 2rem; margin-top: 1rem; }
+.away-animal h3 { font-size: 2.2rem; margin: 0 0 1rem; }
+.away-animal form { margin: 0 0 1rem; }
+.away-item { width: 100%; min-height: 6rem; display: flex; align-items: center; gap: 1.2rem; font: inherit; font-size: 1.8rem; text-align: left; padding: 1rem 1.4rem; border-radius: 1.5rem; border: 0.2rem solid var(--line); background: var(--card); color: var(--fg); }
+.away-item.done { opacity: 0.6; }
+.away-box { flex: none; width: 3rem; height: 3rem; border-radius: 0.8rem; border: 0.2rem solid currentColor; display: grid; place-items: center; font-size: 2rem; }

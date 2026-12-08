@@ -169,7 +169,7 @@ class TripReady:
                         "AND member_id IS ?",
                         (need.words, trip.id, item.key, owner_id),
                     )
-                    task = board.get(row["task_id"])
+                    task = board.get(int(str(row["task_id"])))
                     if task.status in ("open", "snoozed") and task.due_on != due:
                         await board.reschedule(task.id, due)
                     continue
@@ -197,15 +197,17 @@ class TripReady:
 
     async def started(self, trip: Trip, now: datetime) -> None:
         """They've left: what's still open on the readiness list no longer matters."""
-        await self.take_away(trip)
+        await self.take_away(trip, landing_too=False)
 
-    async def take_away(self, trip: Trip) -> None:
+    async def take_away(self, trip: Trip, *, landing_too: bool = True) -> None:
+        """Close the trip's open tasks; once they've left, not those for coming home."""
         board = self.board
         by = self._by(trip)
         if board is None:
             return
         for row in self.db.query("SELECT * FROM trip_items WHERE trip_id = ?", (trip.id,)):
-            await self._close(board, row, by)
+            if landing_too or not str(row["key"]).startswith("landing-"):
+                await self._close(board, row, by)
 
     async def _close(
         self, board: TaskBoard, row: dict[str, object], by: Member, *, done: bool = False

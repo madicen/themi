@@ -11,6 +11,7 @@ from tests.scenarios.test_litter_box import litter_box  # noqa: F401
 from tests.scenarios.test_litter_box import seen as box_seen
 from tests.scenarios.test_vacuum import robot  # noqa: F401
 from themi import clock
+from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.standard.day_summary import DaySummaryPreferences
 from themi_home.trip_food import TripFood
@@ -55,6 +56,8 @@ def change(**args: Any) -> dict[str, Any]:
         "getting_there": args.get("getting_there", ""),
         "minder": args.get("minder", ""),
         "sitter": args.get("sitter", ""),
+        "animals_away": args.get("animals_away", []),
+        "animals_home": args.get("animals_home", []),
     }
 
 
@@ -95,7 +98,9 @@ async def test_away_the_24th_to_the_27th_both_going_the_house_empty(scenario: Sc
 # ----- VA2: away mode ----------------------------------------------------------------------
 
 
-async def away_now(scenario: Scenario, back: str = "the 24th", going: list[str] | None = None) -> Trip:
+async def away_now(
+    scenario: Scenario, back: str = "the 24th", going: list[str] | None = None
+) -> Trip:
     """A trip leaving at 10 today (Wednesday), back on `back` at 5 pm; at 10:00 it's begun."""
     await planned(scenario, "We leave at 10 today", leaves="today", back=back, leave_at="10 am",
                   going=going or [])  # fmt: skip
@@ -153,9 +158,11 @@ async def test_held_nudges_still_open_become_lines_and_check_ins_are_dropped(
     trip = await away_now(scenario)
     erin = scenario.member("Erin")
     outbox = scenario.app.outbox
-    await outbox.send(erin, "The washer's done. Into the dryer?", priority="normal", kind="laundry")
-    await outbox.send(erin, "Did you stretch today?", priority="normal", kind="habit")
-    await outbox.send(erin, "A note from work.", priority="normal", kind="email")
+    await outbox.send(
+        erin, "The washer's done. Into the dryer?", priority=Priority.NORMAL, kind="laundry"
+    )
+    await outbox.send(erin, "Did you stretch today?", priority=Priority.NORMAL, kind="habit")
+    await outbox.send(erin, "A note from work.", priority=Priority.NORMAL, kind="email")
     await scenario.advance(minutes=30)
     assert scenario.inbox("Erin")[-1] == "A note from work."  # not a home kind: it went
     assert "Into the dryer" not in " ".join(scenario.inbox("Erin"))
@@ -296,7 +303,8 @@ async def test_the_morning_line_counts_and_says_todays_jobs(scenario: Scenario) 
 
 
 async def test_sani_solution_that_wont_last_makes_the_cartridge_job_with_its_day(
-    scenario: Scenario, litter_box: FakeCatGenie  # noqa: F811
+    scenario: Scenario,
+    litter_box: FakeCatGenie,  # noqa: F811
 ) -> None:
     await box_seen(scenario, litter_box, sani=9)
     await planned(scenario, "We're away Saturday to Tuesday", leaves="saturday", back="tuesday")
@@ -315,14 +323,17 @@ async def test_sani_solution_that_wont_last_makes_the_cartridge_job_with_its_day
 
 
 async def test_plenty_of_sani_solution_no_cartridge_job(
-    scenario: Scenario, litter_box: FakeCatGenie  # noqa: F811
+    scenario: Scenario,
+    litter_box: FakeCatGenie,  # noqa: F811
 ) -> None:
     await box_seen(scenario, litter_box, sani=60)
     await planned(scenario, "We're away Saturday to Tuesday", leaves="saturday", back="tuesday")
     assert "Change the sani-solution cartridge" not in [t for t, _, _ in jobs(scenario)]
 
 
-async def test_a_week_of_feeder_levels_gives_a_sure_rate(scenario: Scenario, fake_tuya: Any) -> None:
+async def test_a_week_of_feeder_levels_gives_a_sure_rate(
+    scenario: Scenario, fake_tuya: Any
+) -> None:
     from tests.fakes.tuya import ACCESS_ID, SECRET, payload
     from tests.scenarios.test_feeders import FEEDER
 
@@ -389,7 +400,9 @@ async def test_the_oven_left_on_is_said_with_a_button_that_turns_it_off(
     assert kitchen.state(LOWER) == ov.STATE_OFF
 
 
-async def test_full_feeders_tick_their_own_job_uncredited(scenario: Scenario, fake_tuya: Any) -> None:
+async def test_full_feeders_tick_their_own_job_uncredited(
+    scenario: Scenario, fake_tuya: Any
+) -> None:
     from tests.fakes.tuya import ACCESS_ID, SECRET, payload
     from tests.scenarios.test_feeders import FEEDER
 
@@ -423,7 +436,8 @@ async def test_fridge_food_best_by_while_away_makes_the_job_naming_it(scenario: 
     await planned(scenario, "We're away Saturday to Tuesday", leaves="saturday", back="tuesday")
     task = next(t for t in ready(scenario).tasks(the_trip(scenario)) if "fridge" in t.title)
     assert (task.title, f"{task.due_on:%a}") == (
-        "Eat, freeze or toss fridge food best by during the trip", "Thu"
+        "Eat, freeze or toss fridge food best by during the trip",
+        "Thu",
     )
     assert ready(scenario)._detail(task) == "Best by while you're away: lasagna (Sunday)."
 
@@ -490,7 +504,8 @@ async def approve(scenario: Scenario, action: dict[str, Any]) -> None:
 
 
 async def test_the_vacuum_runs_each_day_while_empty_and_before_home(
-    scenario: Scenario, robot: Any  # noqa: F811
+    scenario: Scenario,
+    robot: Any,  # noqa: F811
 ) -> None:
     await planned(scenario, "We're away Saturday to Tuesday", leaves="saturday", back="tuesday")
     [ask] = staged(scenario, "trip_vacuum")
@@ -515,7 +530,8 @@ async def test_no_vacuum_with_someone_home(scenario: Scenario, robot: Any) -> No
 
 
 async def test_a_vacuum_that_cant_start_is_a_line_in_the_welcome_home(
-    scenario: Scenario, robot: Any  # noqa: F811
+    scenario: Scenario,
+    robot: Any,  # noqa: F811
 ) -> None:
     await planned(scenario, "We're away Saturday to Tuesday", leaves="saturday", back="tuesday")
     await approve(scenario, staged(scenario, "trip_vacuum")[0])
@@ -551,8 +567,10 @@ async def test_welcome_home_with_held_lines_and_the_landing_day(scenario: Scenar
                                 nudge=False, assignee=erin, importance="high")  # fmt: skip
     trip = await away_now(scenario)  # back Saturday 24th at 5
     outbox = scenario.app.outbox
-    await outbox.send(erin, "The washer's done. Into the dryer?", priority="normal", kind="laundry")
-    await outbox.send(erin, "Did you stretch today?", priority="normal", kind="habit")
+    await outbox.send(
+        erin, "The washer's done. Into the dryer?", priority=Priority.NORMAL, kind="laundry"
+    )
+    await outbox.send(erin, "Did you stretch today?", priority=Priority.NORMAL, kind="habit")
     await at(scenario, 24, 17)
     [welcome] = [t for t in scenario.inbox("Erin") if t.startswith("Welcome home.")]
     assert welcome == (
@@ -569,7 +587,8 @@ async def test_welcome_home_with_held_lines_and_the_landing_day(scenario: Scenar
         (trip.id,),
     )
     assert [(r["title"], r["due_on"]) for r in landing] == [
-        ("Unpack", "2026-10-25"), ("Trip laundry", "2026-10-25")
+        ("Unpack", "2026-10-25"),
+        ("Trip laundry", "2026-10-25"),
     ]
 
 
@@ -580,7 +599,8 @@ async def test_leaving_and_coming_home_days_are_travel_loads(scenario: Scenario)
     tz = clock.now().tzinfo
     loads = home.loads(erin, datetime(2026, 10, 21, tzinfo=tz), datetime(2026, 10, 31, tzinfo=tz))
     assert [(f"{x.start:%a}", x.why) for x in loads] == [
-        ("Sat", "leaving on a trip"), ("Tue", "coming home")
+        ("Sat", "leaving on a trip"),
+        ("Tue", "coming home"),
     ]
 
 
@@ -631,7 +651,10 @@ async def test_an_all_day_event_somewhere_is_offered_once_as_a_trip(
     await scenario.tap("Erin", "Make it a trip")
     trip = the_trip(scenario)
     assert (trip.name, trip.destination, trip.leaves_on, trip.back_on) == (
-        "Glamping", "La Honda, CA", first, last
+        "Glamping",
+        "La Honda, CA",
+        first,
+        last,
     )
     assert len(trip.going) == 2
     assert await scenario.run_periodic("trips.calendar") == 0
@@ -663,7 +686,9 @@ async def test_away_the_morning_weather_is_the_destinations_and_home_is_one_line
     text = morning.text(erin, date(2026, 10, 22))
     assert "\nIn La Honda: rain likely from about 2 pm" in text
     assert text.endswith("\nAll quiet at home.")
-    await scenario.app.outbox.send(erin, "The washer's done.", priority="normal", kind="laundry")
+    await scenario.app.outbox.send(
+        erin, "The washer's done.", priority=Priority.NORMAL, kind="laundry"
+    )
     assert morning.text(erin, date(2026, 10, 22)).endswith(
         "\nAt home: 1 thing waiting for when you're back."
     )

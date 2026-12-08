@@ -82,6 +82,19 @@ EVERYONE = frozenset({"", "we", "us", "both", "both of us", "everyone", "all", "
 ME = frozenset({"me", "i", "myself"})
 
 
+SITTER_DEFAULT = (
+    "Bird | Fresh water",
+    "Bird | Top up seed",
+    "Bird | Cover the cage at dusk",
+    "Dog | Walk, morning and evening",
+    "Dog | Food and fresh water",
+    "Dog | Let out midday",
+    "Cat | Feeders show food",
+    "Cat | Fresh water",
+    "Cat | Litter box clean",
+)
+
+
 class TripsSettings(HouseholdSettings):
     """VA1: how far ahead getting ready starts; VA3: what getting ready means."""
 
@@ -104,6 +117,39 @@ class TripsSettings(HouseholdSettings):
             "{days} is the trip's days."
         ),
     )
+
+    sitter_list: tuple[str, ...] = Field(
+        default=SITTER_DEFAULT,
+        title="Pet-sitter checklist",
+        description=(
+            "One per line: animal | what to do. Each animal is a column on the wall's away "
+            "screen when a sitter is coming. Items about the feeders or the litter box tick "
+            "themselves from the devices."
+        ),
+    )
+    sitter_from: int = Field(
+        default=8, ge=0, le=23, title="Sitter's day starts",
+        description="The hour the wall shows the pet-sitter checklist from.",
+    )  # fmt: skip
+    sitter_until: int = Field(
+        default=20, ge=1, le=24, title="Sitter's day ends",
+        description="The hour the checklist goes away; anything still open then is said.",
+    )  # fmt: skip
+
+    @field_validator("sitter_list")
+    @classmethod
+    def _sitter_list(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        lines = []
+        for line in value:
+            if not line.strip():
+                continue
+            animal, _, what = (p.strip() for p in line.partition("|"))
+            if not animal or not what:
+                raise ValueError(f"'{line.strip()}' needs an animal and what to do: dog | walk")
+            lines.append(f"{animal.capitalize()} | {' '.join(what.split())}")
+        if len(set(lines)) < len(lines):
+            raise ValueError("an item is on the list twice")
+        return tuple(lines)
 
     @field_validator("template")
     @classmethod
@@ -291,6 +337,9 @@ class Trips:
         # VA8: the weather where they are while away: a line, "" for nothing worth saying,
         # or None when they aren't away (the home forecast is theirs)
         self.weather_lines: list[Callable[[Member, datetime], str | None]] = []
+        # VA9: the wall's away screen (None: the usual wall), and a sitter's tap on it
+        self.wall_screen: Callable[[datetime], Any] = lambda now: None
+        self.sitter_tap: Callable[[str], bool] = lambda key: False
 
     def install(self) -> None:
         s = self.services
@@ -383,6 +432,36 @@ class Trips:
             if (line := source(member, start)) is not None:
                 return line
         return None
+
+    # ----- VA9: the animals ---------------------------------------------------------------
+
+    def animals(self) -> list[str]:
+        """The household's animals, in the pet-sitter checklist's order."""
+        lines = self.store.household(TripsSettings).sitter_list
+        return list(dict.fromkeys(line.split("|")[0].strip() for line in lines))
+
+    def set_animal(self, trip: Trip, said: str, *, home: bool) -> str | None:
+        """Switch an animal's list on (home) or off (away) for this trip; its name, or None
+        when the household has no such animal."""
+        word = said.lower().strip().removeprefix("the ").rstrip("s")
+        animal = next((a for a in self.animals() if a.lower() == word), None)
+        if animal is None:
+            return None
+        self.db.execute(
+            "INSERT INTO trip_animals (trip_id, animal, home) VALUES (?, ?, ?) "
+            "ON CONFLICT (trip_id, animal) DO UPDATE SET home = excluded.home",
+            (trip.id, animal, int(home)),
+        )
+        return animal
+
+    def animals_home(self, trip: Trip) -> list[str]:
+        off = {
+            r["animal"]
+            for r in self.db.query(
+                "SELECT animal FROM trip_animals WHERE trip_id = ? AND home = 0", (trip.id,)
+            )
+        }
+        return [a for a in self.animals() if a not in off]
 
     def names(self, ids: Sequence[int]) -> list[str]:
         members = {m.id: m.name for m in self.store.list_members()}
@@ -805,6 +884,17 @@ async def plan_trip(ctx: ToolContext, args: dict[str, Any]) -> str:
             "enum": ["", "yes", "no"],
             "description": "For change: a pet sitter is coming (yes), or not (no), or ''.",
         },
+        "animals_away": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "For change: animals staying elsewhere this trip ('the dog's at "
+            "Jo's', 'the bird's boarding'), or [].",
+        },
+        "animals_home": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "For change: animals staying home after all, or [].",
+        },
     },
 )
 async def trip_update(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -843,7 +933,15 @@ async def trip_update(ctx: ToolContext, args: dict[str, Any]) -> str:
     if args.get("sitter") in ("yes", "no"):
         changes["sitter"] = args["sitter"] == "yes"
     going = list(args.get("going") or [])
-    if not changes and not going:
+    animals = [(str(a), False) for a in args.get("animals_away") or []]
+    animals += [(str(a), True) for a in args.get("animals_home") or []]
+    for animal, home in animals:  # VA9
+        if trips.set_animal(trip, animal, home=home) is None:
+            raise ToolFailed(
+                f"Not changed: {animal!r} isn't on the pet-sitter checklist "
+                f"({', '.join(trips.animals()) or 'no animals'})."
+            )
+    if not changes and not going and not animals:
         raise ToolFailed("Nothing to change: say what's different.")
     try:
         if changes:
@@ -882,7 +980,8 @@ class TripsModule(Module):
     tool_groups = (home_groups.TRIPS,)
     household = TripsSettings
     migrations = Path(__file__).parent / "trips_schema"
-    energy_kinds = (("trip_ready", "receptivity"), ("trip_home", "neither"))  # VA5, VA7
+    # VA1: `trip`, /trip and its buttons' replies; VA5: the leaving check; VA7: welcome home
+    energy_kinds = (("trip", "neither"), ("trip_ready", "receptivity"), ("trip_home", "neither"))
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.trip_away import TripAway
@@ -892,6 +991,7 @@ class TripsModule(Module):
         from themi_home.trip_outside import TripOutside
         from themi_home.trip_ready import TripReady
         from themi_home.trip_supplies import TripSupplies
+        from themi_home.trip_wall import TripWall
 
         trips = ctx.provide(Trips(ctx.services))
         trips.install()
@@ -908,5 +1008,6 @@ class TripsModule(Module):
         outside = ctx.provide(TripOutside(ctx.services, trips, ready))
         outside.install()  # VA8
         ctx.periodic("trips.calendar", timedelta(hours=1), outside.offer)
+        TripWall(ctx.services, trips, ready, supplies).install()  # VA9
         ctx.command("/trip", trips.command, "The trip you're planning")
         ctx.periodic("trips.tick", timedelta(minutes=10), trips.tick)

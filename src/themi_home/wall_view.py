@@ -502,6 +502,7 @@ class WallScreen:
     alerts: tuple[WallAlert, ...] = ()  # WA1: the big countdowns, at most two
     alert_volume: float = 1.0  # WA4: half at night
     short_day: str = ""  # F73a (bug #317): "Thu 19 Nov", the phone's slim top
+    away: Any = None  # VA9: the trips module's away screen while everyone's away
 
     @property
     def people_count(self) -> int:
@@ -554,6 +555,8 @@ class WallView:
     def screen(self, ask: str = "") -> WallScreen:
         """The whole screen; `ask`: the Together item whose "Who did it?" is showing."""
         now = self.now()
+        trips = self.services.maybe(keys.trips)
+        away = trips.wall_screen(clock.now()) if trips is not None else None  # VA9
         return WallScreen(
             now=now,
             weekday=f"{now:%A}, {now:%B} {now.day}",
@@ -571,8 +574,9 @@ class WallView:
             night=self.night(),
             look=self.look(),
             focus=wall_focus.body_double(self.services) is not None,
-            alerts=self.alerts(),
+            alerts=self.alerts() if away is None or away.coming_home else (),
             alert_volume=self.alert_volume(),
+            away=away,
         )
 
     # ----- WA1: the alerts -------------------------------------------------------------

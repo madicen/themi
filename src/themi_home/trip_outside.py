@@ -129,7 +129,10 @@ class TripOutside:
         if answer != "yes":
             await self._reply(event.member, "Okay, I'll leave it as a calendar event.")
             return
-        leaves_on, back_on = date.fromisoformat(row["leaves_on"]), date.fromisoformat(row["back_on"])
+        leaves_on, back_on = (
+            date.fromisoformat(row["leaves_on"]),
+            date.fromisoformat(row["back_on"]),
+        )
         if clash := self.trips.overlapping(leaves_on, back_on):
             await self._reply(event.member, f"That overlaps {clash[0].name}, so I left it.")
             return
@@ -172,9 +175,13 @@ class TripOutside:
             "WHERE trip_id = ?",
             (today.isoformat(), json.dumps(forecast.to_json()) if forecast else None, trip.id),
         )
-        if forecast is not None and forecast.day(trip.leaves_on) is not None:
-            if self.weather_items(trip) and self.trips.done_once(trip, "packing-weather"):
-                await self._offer_weather(trip)
+        if (
+            forecast is not None
+            and forecast.day(trip.leaves_on) is not None
+            and self.weather_items(trip)
+            and self.trips.done_once(trip, "packing-weather")
+        ):
+            await self._offer_weather(trip)
 
     async def _geocode(self, address: str) -> tuple[float, float] | None:
         travel = self.services.maybe(keys.travel)

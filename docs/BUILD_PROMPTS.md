@@ -752,15 +752,15 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FX4 | Fridge device: filters into Maintenance | Fridge device | [x] 2026-12-07 |
 | FX5 | Fridge device: controlling the fridge, staged | Fridge device | [x] 2026-12-07 |
 | FX6 | Fridge device: too warm, and not heard from | Fridge device | [x] 2026-12-07 |
-| VA1 | Trips: the module, the group and the trip | Trips | [ ] |
-| VA2 | Trips: away mode | Trips | [ ] |
-| VA3 | Trips: getting ready | Trips | [ ] |
-| VA4 | Trips: will it last | Trips | [ ] |
-| VA5 | Trips: the leaving check | Trips | [ ] |
-| VA6 | Trips: food | Trips | [ ] |
-| VA7 | Trips: coming home | Trips | [ ] |
-| VA8 | Trips: from the calendar, the weather and Slack | Trips | [ ] |
-| VA9 | Trips: the wall and the pet-sitter checklist | Trips | [ ] |
+| VA1 | Trips: the module, the group and the trip | Trips | [x] |
+| VA2 | Trips: away mode | Trips | [x] |
+| VA3 | Trips: getting ready | Trips | [x] |
+| VA4 | Trips: will it last | Trips | [x] |
+| VA5 | Trips: the leaving check | Trips | [x] |
+| VA6 | Trips: food | Trips | [x] |
+| VA7 | Trips: coming home | Trips | [x] |
+| VA8 | Trips: from the calendar, the weather and Slack | Trips | [x] |
+| VA9 | Trips: the wall and the pet-sitter checklist | Trips | [x] |
 | VA10 | Trips: on a real trip | Trips | [ ] |
 
 ## Fixed technical choices
@@ -36019,7 +36019,7 @@ Rules every VA prompt keeps:
 - No energy scores in words people see. The default run makes no network calls.
 
 ### VA1 · Trips: the module, the group and the trip
-Status: [ ]
+Status: [x] 2026-12-08
 Depends on: none
 Read first: the plan's "A trip"; `themi_home/groups.py`; `themi/modules/groups.py`;
 `themi_home/leftovers.py` (a recent module with tools, schema and settings, FR1's Notes);
@@ -36048,9 +36048,20 @@ early; another night; overlap asks; routing evals for trip words and the near-tw
 (a calendar event "we're going to La Honda on Thursday" with no stay stays `travel`'s).
 Scenario: plan this trip, then "what's the plan for the trip?".
 Energy: none here (VA2 pushes the state). No outbox kind.
+Notes: `themi_home/trips.py` (module `trips`, group `TRIPS` order 125, tool group `trips`
+with `plan_trip`, `trip_update`, `show_trip`), schema `trips_schema/0001_trips.sql` (plus
+`trip_done` once-per-trip markers, `trip_held`, `trip_items`). Days in their words come from
+`trip_day` (the 10th, Dec 10, 10 December...), then `leftovers.day_from`. `Trips` has
+`current`, `live`, `away_trip`, `away(member)`, `house_empty`, `phase`, hooks (`on_change`,
+`on_start`, `on_tick`, `on_end`, `morning_lines`, `show_lines`, `weather_lines`) and a 10-minute
+`trips.tick` that starts and ends trips. `/trip` shows it with [Call it off]. A trip with no
+name is "the <first part of the destination> trip". Deviations: no `upcoming(now)` (`current`
+gives the next one too); the module page doesn't list past trips yet (follow-up). Routing
+evals: six trip cases in `routing_cases.json` (190, the test's bound); the near-twin case
+(a day out stays `travel`'s) isn't there. `make install` is needed for the new entry point.
 
 ### VA2 · Trips: away mode
-Status: [ ]
+Status: [x] 2026-12-08
 Depends on: VA1
 Read first: the plan's "Away" and "Energy"; `themi/channels/pauses.py`;
 `themi/standard/repeat.py` and `tasks.py` (repeating tasks); `themi/standard/habits.py`
@@ -36085,9 +36096,19 @@ done: only the feeder is heard.
 Energy: What it says: the people going are away (capacity as usual, no learning). Whose:
 each person going. How it enters: `services.energy.state(..., "away", ...)` from Trips.
 Switch: none (states are always on). Kinds-table row: none (a state, not an outbox kind).
+Notes: `trip_away.py`. Holding is the `trip` pause topic (`pauses.py`: task, habit,
+routine, laundry, vacuum, feeder, litter box, fridge, meal and food kinds), per person going,
+until the home time; urgent and reply messages still go. The `away` energy state is set from
+the trip. With nobody home, a device problem that would have been a low-priority nudge (a
+feeder out, the CatGenie's urgent states) goes out urgent with "Nobody's home right now: is
+there anyone nearby who could look?". At the end `outbox.take_back` withdraws what waited:
+check-ins (habit, routine, review, meal...) are dropped, a task nudge whose task is done is
+dropped, the rest become one line each in `trip_held` for the welcome home. Anchored physical
+and errand chores due during an empty-house trip skip to the second day back; floating chores
+and calls aren't moved. The minder isn't messaged (they have no account): follow-up.
 
 ### VA3 · Trips: getting ready
-Status: [ ]
+Status: [x] 2026-12-08
 Depends on: VA1
 Read first: the plan's "Getting ready"; `themi/standard/lists.py` (personal lists,
 staging inferred items); `themi/standard/tasks.py` (owners, due dates);
@@ -36114,9 +36135,18 @@ wait for a yes; the morning line counts. Scenario: plan this trip on 8 Dec and r
 morning message on 9 Dec.
 Energy: none new. Readiness tasks are tasks: done-credit through EM3 as now. No new
 outbox kind (the line rides the morning message).
+Notes: `trip_ready.py` and `trip_template.py`. The template is the household setting
+`template` (what | who | when | only if | checked by), validated on save. House jobs are tasks
+(kind physical, effort 1; `either` goes to `matcher.roomiest`), rebuilt on each change and each
+tick while getting ready; a job no longer needed is cancelled (or ticked uncredited when a
+device condition says it's sorted). Once they've left, open readiness tasks are cancelled so
+nothing nags while away. Packing: one personal list "Packing for <trip>" per person going,
+made once; extras (laptop, battery pack, glamping things, laundry bag, drive snacks) are a
+staged `list_add`, never added silently. Morning line: "The trip on Saturday: 0 of 5 ready."
+and the day's jobs. Chat can't add to the template yet (the Modules page can): follow-up.
 
 ### VA4 · Trips: will it last
-Status: [ ]
+Status: [x] 2026-12-08
 Depends on: VA3
 Read first: the plan's "Will it last"; `themi_home/feeders.py`,
 `themi_home/connectors/tuya/events.py` (`surplus_grain`, word levels, `LOW_PERCENT`);
@@ -36140,9 +36170,15 @@ it's a guess; a refill day isn't counted as use; a new cartridge closes the job.
 plan this trip with 9 cleans of sani-solution left.
 Energy: none. Supplies are the household's devices and say nothing about anyone's energy.
 No outbox kind.
+Notes: `supplies.py` (`Supply`, `daily_use` from daily snapshots: median day's use over
+14 days, sure after 7, refills skipped), `trip_supplies.py` (conditions `sani won't last` and
+`granules due`), migration `0212_supply_snapshots.sql` (`feeder_levels`, `litter_counts`,
+written hourly, once a day, kept 60 days). Deviation: the sources are `services.supply_sources`
+(a list each module appends to) rather than a `keys.supplies` service. With no history the
+CatGenie is guessed at 3 cleans a day and says "(a guess)"; a lasting check needs 20% spare.
 
 ### VA5 · Trips: the leaving check
-Status: [ ]
+Status: [x] 2026-12-08
 Depends on: VA3, VA4
 Read first: the plan's "The leaving check"; `themi_home/oven.py`, `fridge_door.py`,
 `dishwasher.py`, `feeders.py`; `themi_home/wall_alerts.py`.
@@ -36156,9 +36192,16 @@ Tests: all done; an open job; offline oven; a feeder still at 40%; the oven on, 
 Energy: `trip_ready` is declared `receptivity` in `Module.energy_kinds`. What it says: how
 asks land, not capacity (the day's load is set by the trip). Whose: the person going.
 How it enters: outbox outcomes. Switch: none new.
+Notes: `trip_leaving.py`. One `trip_ready` message to each person going, an hour before
+`leave_at` (9 am without one), once: each supply's line, the ovens (on: [Turn the lower oven
+off], the oven's own `oven_off`), the fridge door, what's done and what's still open with whose.
+Every feeder at 80% or more ticks "Fill all the feeders" (uncredited); enough sani-solution
+ticks the cartridge job; the dishwasher module already ticks its job when a cycle starts. A
+device that can't be read is said plainly and never counted done. `trip_ready` is declared
+`receptivity`.
 
 ### VA6 · Trips: food
-Status: [ ]
+Status: [x] 2026-12-08
 Depends on: VA3
 Read first: the plan's "Getting ready" (Food); `themi_home/leftovers.py`,
 `recipe_ideas.py`, `groceries.py`, `safeway.py`.
@@ -36170,9 +36213,16 @@ Read first: the plan's "Getting ready" (Food); `themi_home/leftovers.py`,
 Tests: items best by Friday make the task, Monday's don't; an order Friday is held and the
 ask sent once; perishables asked about, not removed silently.
 Energy: none. No new outbox kind.
+Notes: `trip_food.py`. Condition `fridge food`: leftovers best by from leaving day to the
+day back, not in a freezer, named in the job's detail. The day before leaving, perishables on
+the grocery list (a word list: milk, berries, greens, bread, meat...) are one staged
+`trip_groceries_off` ask (new category, supervised; migration `trips_schema/0002`); what came
+off is kept for VA7's order home. Deviation: there are no scheduled grocery orders in Themi (a
+Safeway cart is filled on request), so there's no order to hold. Meal ideas already lean on
+food best by soon (FR3): nothing new.
 
 ### VA7 · Trips: coming home
-Status: [ ]
+Status: [x] 2026-12-08
 Depends on: VA2
 Read first: the plan's "Coming home"; `themi_home/vacuum.py` and
 `connectors/roborock/`; `themi_home/safeway.py`; VA2's Notes (held messages).
@@ -36195,9 +36245,20 @@ a low feeder that recovered.
 Energy: What it says: leaving day and coming-home day are travel days. Whose: each person
 going. How it enters: a `services.energy` load like EM5's driving loads, "a travel day".
 Switch: the existing calendar and road load switch. `trip_home` is declared `neither`.
+Notes: `trip_home.py`. The vacuum: one `trip_vacuum` ask when an empty-house trip is
+made (new category, supervised); with a yes it runs (`start_clean`, new: `app_start` in the
+Roborock session, library, watcher and fake) once a day from 11 am while they're away and 3
+hours before home. A start that fails is a held line. The order home: the day before back, one
+staged `safeway_cart` with the grocery list and what came off for the trip. Back home (home
+time or "we're back"): one `trip_home` message each (declared `neither`): the held lines, and
+tomorrow's "Unpack" and "Trip laundry" (roomiest; due the day after they're back); one-off,
+untimed tasks not marked high due that day move a day. Leaving day and the day back are
+8-point "travel day" loads (`services.energy.add_load_source("trips", ..., "calendar")`).
+Deviations: the order isn't offered when the trip is made, only the day before; the
+vacuum's time isn't a setting yet (11 am).
 
 ### VA8 · Trips: from the calendar, the weather and Slack
-Status: [ ]
+Status: [x] 2026-12-08
 Depends on: VA1, VA3
 Read first: the plan's "A trip" (Making one) and Away (Weather, Slack rows);
 `themi_google/travel.py`; `themi/standard/weather.py`, `morning.py`;
@@ -36214,9 +36275,20 @@ Read first: the plan's "A trip" (Making one) and Away (Weather, Slack rows);
 Tests: the offer once; the destination weather; the home line; the status set, expired
 and cleared; no Slack link, nothing tried.
 Energy: none new.
+Notes: `trip_outside.py`, migration `trips_schema/0003`. `trips.calendar` (hourly):
+an all-day event at a place spanning a night or more, in the next 60 days, is offered once
+(per title and first day, whoever's calendars have it) with [Make it a trip] [No thanks]; a tap
+makes it with those people. The destination is geocoded once (the travel client) and its
+forecast fetched daily from getting ready; while away the morning's weather line is "In La
+Honda: ..." (never home's), and the trip line says "All quiet at home." or how many things wait.
+Packing: warm layers, rain jacket, sunscreen offered once when the forecast reaches the trip.
+Slack: `slack_status` has an `away` state first: "Out of office, back Sat 24 Oct" with
+:palm_tree:, expiring at the end of the day back, cleared if they're back sooner; through the
+existing `slack_status` side effect. Setup: the Slack app's user token needs
+`users.profile:write` (already needed by SL6).
 
 ### VA9 · Trips: the wall and the pet-sitter checklist
-Status: [ ]
+Status: [x] 2026-12-08
 Depends on: VA1, VA3
 Read first: the plan's "Away" (Wall row, Pet-sitter checklist); `themi_home/wall.py`,
 `wall_view.py`, `wall_views.py`, `wall_alerts.py`; `themi_home/web/`.
@@ -36235,6 +36307,20 @@ Tests: the away screen with and without a sitter; day and night; ticks reset; ed
 the website and wall changes the template; a sitter can't edit; an animal off hides its
 column and adds the two tasks; device ticks.
 Energy: none. The sitter's ticks are not a member's and say nothing about anyone's energy.
+Notes: `trip_wall.py`, migration `trips_schema/0004`, the wall's `_away.html` layer
+(polled, over everything, like the night screen) and `POST /wall/sitter`. While the house is
+empty the wall shows "Back Saturday" and each supply's level; the wall's alerts are off except
+on the day back. With a sitter (trip_update `sitter`) from 8:00 to 20:00 (settings
+`sitter_from`, `sitter_until`) it shows one column per animal at home with big buttons; the
+sitter can tick and untick, nothing else (unknown items are refused). Ticks are per day.
+Items about the feeders (≥10%) or the litter box (a clean today, `LitterBox.cleaned_today`) tick
+themselves and can't be unticked. At the end of the sitter's day, what's open is one held line;
+the morning says "The sitter ticked 8 of 9 yesterday." `trip_update` takes `animals_away` /
+`animals_home`: an animal off has no column, and gets "Drop off the <animal>" (leaving day) and
+"Pick up the <animal>" (the day back) errands. The list is the household setting
+`sitter_list` ("Animal | item", the plan's defaults), edited on the Trips module page.
+Deviation: editing the list on the wall itself isn't built (the away screen is tick-only;
+follow-up).
 
 ### VA10 · Trips: on a real trip
 Status: [ ]

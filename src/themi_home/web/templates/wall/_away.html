@@ -1,0 +1,29 @@
+{#- VA9: everyone's away: a layer over the whole wall; the pet-sitter's checklist by day -#}
+{% set a = screen.away %}
+{% if a %}
+<section class="wall-away" aria-label="Away">
+  <p class="away-time">{{ screen.time }}<span>{{ screen.meridiem }}</span></p>
+  <p class="away-date">{{ screen.weekday }}</p>
+  <h2 class="away-back">{{ a.back }}</h2>
+  {% if a.home %}
+  <ul class="away-home">{% for line in a.home %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if a.sitter %}
+  <div class="away-sitter">
+    {% for col in a.sitter %}
+    <section class="away-animal">
+      <h3>{{ col.animal }}</h3>
+      {% for item in col.items %}
+      <form hx-post="/wall/sitter" hx-target="#wall-away" hx-swap="innerHTML">
+        <input type="hidden" name="item" value="{{ item.key }}">
+        <button type="submit" class="away-item{% if item.done %} done{% endif %}"{% if item.by_device %} disabled{% endif %} aria-pressed="{{ 'true' if item.done else 'false' }}">
+          <span class="away-box" aria-hidden="true">{% if item.done %}✓{% endif %}</span>{{ item.what }}
+        </button>
+      </form>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}

@@ -18,12 +18,12 @@ import re
 from datetime import datetime, timedelta
 from typing import Any
 
+from themi import clock
 from themi.autonomy import ExecutionContext
 from themi.core import keys
 from themi.core.services import Services
 from themi.core.wording import and_list
 from themi.localtime import to_utc_iso
-from themi import clock
 from themi_home.trip_ready import Need, TripReady
 from themi_home.trips import Trip, Trips
 

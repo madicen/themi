@@ -127,7 +127,7 @@ class SlackStatus:
 
         trips = self.services.maybe(keys.trips)
         trip = trips.away(member, now) if trips is not None else None
-        if trip is None:
+        if trips is None or trip is None:
             return None
         family = self.services.store.get_family()
         timezone = family.timezone if family else "UTC"

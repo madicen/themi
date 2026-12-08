@@ -47,9 +47,7 @@ EFFORT = 2
 
 
 class TripHome:
-    def __init__(
-        self, services: Services, trips: Trips, away: TripAway, food: TripFood
-    ) -> None:
+    def __init__(self, services: Services, trips: Trips, away: TripAway, food: TripFood) -> None:
         self.services = services
         self.trips = trips
         self.away = away

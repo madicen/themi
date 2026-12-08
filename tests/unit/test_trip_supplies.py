@@ -40,9 +40,7 @@ def test_lasting_wants_the_days_with_a_fifth_to_spare() -> None:
     sani = Supply("the CatGenie", "sani-solution", 30, "cleans", 3, True)
     assert sani.lasts(WED, WED + timedelta(days=7)) is True  # 8 days: 24, 28.8 with spare
     assert sani.lasts(WED, WED + timedelta(days=8)) is False  # 9 days: 32.4
-    assert Supply("a feeder", "food", None, "%", None, False, "running low").lasts(
-        WED, WED
-    ) is None
+    assert Supply("a feeder", "food", None, "%", None, False, "running low").lasts(WED, WED) is None
 
 
 def test_the_words_say_the_day_it_runs_out_and_a_guess_as_a_guess() -> None:
@@ -94,7 +92,10 @@ def test_times_in_their_words() -> None:
 
 def test_the_starting_template_reads_and_a_bad_line_says_why() -> None:
     items = parse_template(DEFAULT_TEMPLATE)
-    assert [i.key for i in items][:2] == ["fill-all-the-feeders", "change-the-sani-solution-cartridge"]
+    assert [i.key for i in items][:2] == [
+        "fill-all-the-feeders",
+        "change-the-sani-solution-cartridge",
+    ]
     oven = next(i for i in items if i.who == "themi")
     assert oven.checked_by == ("oven", "fridge door") and oven.days_before == 0
     assert parse_item("Water the plants | Erin | 3 days before").days_before == 3

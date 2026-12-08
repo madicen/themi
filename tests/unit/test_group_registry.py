@@ -49,7 +49,7 @@ def test_two_modules_may_add_one_group_but_not_two_groups_with_one_name() -> Non
 def test_the_catalog_has_every_group_once_in_order() -> None:
     names = [g.name for g in all_groups()]
     # F43a: task_pictures; UC4: usage; F66g: contacts; CV5: talks
-    assert len(names) == len(set(names)) == 20  # FR1: fridge
+    assert len(names) == len(set(names)) == 21  # FR1: fridge; VA1: trips
     assert [g.order for g in all_groups()] == sorted(g.order for g in all_groups())
     tools = [t for g in all_groups() for t in g.tools]
     assert len(tools) == len(set(tools))  # a tool is in one group
