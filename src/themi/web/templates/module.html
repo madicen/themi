@@ -44,7 +44,11 @@
 {% macro model_input(i) %}
   {% set id = "input-" ~ i.name %}
   <div class="field">
-    {% if i.kind == "bool" %}
+    {% if i.kind == "elsewhere" %}
+      <strong>{{ i.label }}</strong>
+      <a class="button edit-elsewhere" href="{{ i.edited_on }}">Edit the {{ i.label | lower }}</a>
+      <span class="muted">{{ i.value }} {{ "item" if i.value == 1 else "items" }}.</span>
+    {% elif i.kind == "bool" %}
       <label class="check"><input id="{{ id }}" type="checkbox" name="{{ i.name }}"{% if i.value %} checked{% endif %}> {{ i.label }}</label>
     {% else %}
       <label for="{{ id }}">{{ i.label }}</label>
