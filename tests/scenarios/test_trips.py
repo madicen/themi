@@ -12,6 +12,7 @@ from tests.scenarios.test_litter_box import seen as box_seen
 from tests.scenarios.test_vacuum import robot  # noqa: F401
 from themi import clock
 from themi.core import keys
+from themi.standard.day_summary import DaySummaryPreferences
 from themi_home.trip_food import TripFood
 from themi_home.trip_home import TripHome
 from themi_home.trips import Trip, Trips
@@ -581,3 +582,109 @@ async def test_leaving_and_coming_home_days_are_travel_loads(scenario: Scenario)
     assert [(f"{x.start:%a}", x.why) for x in loads] == [
         ("Sat", "leaving on a trip"), ("Tue", "coming home")
     ]
+
+
+# ----- VA8: the calendar, the weather ------------------------------------------------------
+
+
+def all_day_event(scenario: Scenario, name: str, title: str, location: str,
+                  first: date, last: date, event_id: str = "ev-trip") -> None:  # fmt: skip
+    """An all-day event on their calendar, as the calendar sync keeps it."""
+    from themi.accounts import SYSTEM
+    from themi.localtime import to_utc_iso
+    from themi.storage.secrets import Secret
+
+    member = scenario.member(name)
+    db = scenario.app.db
+    account = db.scalar("SELECT id FROM linked_accounts WHERE member_id = ?", (member.id,))
+    if account is None:
+        account = scenario.app.store.add_linked_account(
+            SYSTEM, member.id, "gmail", f"{name.lower()}@home.test", Secret("refresh")
+        ).id
+    tz = clock.now().tzinfo
+    start = datetime(first.year, first.month, first.day, tzinfo=tz)
+    end = datetime(last.year, last.month, last.day, tzinfo=tz) + timedelta(days=1)
+    db.execute(
+        "INSERT INTO calendar_entries (member_id, account_id, calendar_id, event_id, title, "
+        "location, starts_at, ends_at, all_day, fetched_at) VALUES (?, ?, 'primary', ?, ?, ?, "
+        "?, ?, 1, ?)",
+        (member.id, account, event_id, title, location, to_utc_iso(start), to_utc_iso(end),
+         to_utc_iso(clock.now())),
+    )  # fmt: skip
+
+
+async def test_an_all_day_event_somewhere_is_offered_once_as_a_trip(
+    scenario: Scenario, fake_gcal: Any
+) -> None:
+    first, last = date(2026, 11, 5), date(2026, 11, 8)
+    all_day_event(scenario, "Erin", "Glamping", "La Honda, CA", first, last)
+    all_day_event(scenario, "Husband", "Glamping", "La Honda, CA", first, last, "ev-2")
+    all_day_event(scenario, "Erin", "Wedding", "Napa, CA", date(2026, 11, 14), date(2026, 11, 14))
+    assert await scenario.run_periodic("trips.calendar") == 1
+    await scenario.app.outbox.flush()
+    offers = [t for n in ("Erin", "Husband") for t in scenario.inbox(n) if "Make it a trip" in t]
+    assert offers == [
+        '"Glamping" at La Honda, CA is on your calendar, Thursday 5 Nov to Sunday 8 Nov. '
+        "Make it a trip, so I can help get the house ready?"
+    ]
+    assert await scenario.run_periodic("trips.calendar") == 0  # once per event
+    await scenario.tap("Erin", "Make it a trip")
+    trip = the_trip(scenario)
+    assert (trip.name, trip.destination, trip.leaves_on, trip.back_on) == (
+        "Glamping", "La Honda, CA", first, last
+    )
+    assert len(trip.going) == 2
+    assert await scenario.run_periodic("trips.calendar") == 0
+
+
+async def test_away_the_morning_weather_is_the_destinations_and_home_is_one_line(
+    scenario: Scenario, fake_weather: Any, fake_travel: Any
+) -> None:
+    from themi.standard.morning import MorningMessage
+
+    scenario.app.db.execute(
+        "INSERT INTO family_home (id, address, lat, lon, set_at) VALUES (1, ?, ?, ?, ?)",
+        ("12 Main St", 37.70, -122.40, "2026-10-01T00:00:00+00:00"),
+    )
+    fake_travel.place("La Honda, CA", 37.32, -122.27)
+    fake_weather.day(0, high=58, low=47)
+    fake_weather.day(1, high=60, low=45)
+    fake_weather.span(1, 14, 18, chance=80, rain=0.1, code=61)  # Thursday afternoon
+    await planned(scenario, "We're in La Honda till Saturday", leaves="today", back="the 24th",
+                  leave_at="10 am", destination="La Honda, CA")  # fmt: skip
+    clock.advance(timedelta(hours=1))
+    await scenario.run_periodic("trips.tick")
+    morning = scenario.app.services.get(MorningMessage)
+    erin = scenario.member("Erin")
+    scenario.app.store.save_preferences(
+        erin, erin.id, DaySummaryPreferences, morning_summary="07:15"
+    )
+    clock.advance(timedelta(hours=21))  # Thursday, 8 am
+    text = morning.text(erin, date(2026, 10, 22))
+    assert "\nIn La Honda: rain likely from about 2 pm" in text
+    assert text.endswith("\nAll quiet at home.")
+    await scenario.app.outbox.send(erin, "The washer's done.", priority="normal", kind="laundry")
+    assert morning.text(erin, date(2026, 10, 22)).endswith(
+        "\nAt home: 1 thing waiting for when you're back."
+    )
+
+
+async def test_packing_for_the_weather_once_the_forecast_reaches_the_trip(
+    scenario: Scenario, fake_weather: Any, fake_travel: Any
+) -> None:
+    fake_travel.place("Tahoe, CA", 39.09, -120.03)
+    for day in range(7):
+        fake_weather.day(day, high=48, low=28)
+    await planned(scenario, "Tahoe Saturday to Tuesday", leaves="saturday", back="tuesday",
+                  destination="Tahoe, CA")  # fmt: skip
+    await scenario.run_periodic("trips.tick")
+    asks = scenario.app.db.query(
+        "SELECT summary FROM pending_actions WHERE category = 'list_add' ORDER BY id"
+    )
+    assert [a["summary"] for a in asks][-2:] == [
+        "Warm layers for cold nights for Packing for the Tahoe trip"
+    ] * 2
+    await scenario.run_periodic("trips.tick")
+    assert len(scenario.app.db.query(
+        "SELECT 1 FROM pending_actions WHERE category = 'list_add'"
+    )) == len(asks)  # fmt: skip

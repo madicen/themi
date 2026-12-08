@@ -288,6 +288,9 @@ class Trips:
         # Lines show_trip adds after the trip itself (how getting ready is going), each
         # (trip, who asked) -> words or None.
         self.show_lines: list[Callable[[Trip, Member], str | None]] = []
+        # VA8: the weather where they are while away: a line, "" for nothing worth saying,
+        # or None when they aren't away (the home forecast is theirs)
+        self.weather_lines: list[Callable[[Member, datetime], str | None]] = []
 
     def install(self) -> None:
         s = self.services
@@ -374,6 +377,13 @@ class Trips:
         lines = [line for source in self.morning_lines if (line := source(member, day))]
         return " ".join(lines) or None
 
+    def weather_line(self, member: Member, start: datetime) -> str | None:
+        """VA8: the morning's weather line while away ("" for none); None when at home."""
+        for source in self.weather_lines:
+            if (line := source(member, start)) is not None:
+                return line
+        return None
+
     def names(self, ids: Sequence[int]) -> list[str]:
         members = {m.id: m.name for m in self.store.list_members()}
         return [members[i] for i in ids if i in members]
@@ -397,7 +407,7 @@ class Trips:
         self._check_days(leaves_on, back_on)
         going_ids = {m.id for m in going}
         name = " ".join(name.split())[:60] or (
-            f"the {destination.strip()} trip" if destination.strip() else "the trip"
+            f"the {place} trip" if (place := destination.split(",")[0].strip()) else "the trip"
         )
         trip_id = self.db.execute(
             "INSERT INTO trips (name, leaves_on, back_on, leave_at, home_at, destination, "
@@ -879,6 +889,7 @@ class TripsModule(Module):
         from themi_home.trip_food import TripFood
         from themi_home.trip_home import TripHome
         from themi_home.trip_leaving import TripLeaving
+        from themi_home.trip_outside import TripOutside
         from themi_home.trip_ready import TripReady
         from themi_home.trip_supplies import TripSupplies
 
@@ -894,5 +905,8 @@ class TripsModule(Module):
         food = ctx.provide(TripFood(ctx.services, trips, ready))
         food.install()  # VA6
         ctx.provide(TripHome(ctx.services, trips, away, food)).install()  # VA7
+        outside = ctx.provide(TripOutside(ctx.services, trips, ready))
+        outside.install()  # VA8
+        ctx.periodic("trips.calendar", timedelta(hours=1), outside.offer)
         ctx.command("/trip", trips.command, "The trip you're planning")
         ctx.periodic("trips.tick", timedelta(minutes=10), trips.tick)

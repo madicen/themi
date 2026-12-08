@@ -231,9 +231,14 @@ class MorningMessage:
         without the weather module, on a fair day, or with no forecast to go on."""
         weather = self.services.maybe(keys.weather)
         at = self._at(member)
-        if weather is None or at is None:
+        if at is None:
             return None
-        return weather.line(self._on(day, at))
+        start = self._on(day, at)
+        trips = self.services.maybe(keys.trips)  # VA8: away, the weather where they are
+        away = trips.weather_line(member, start) if trips is not None else None
+        if away is not None:
+            return away or None
+        return weather.line(start) if weather is not None else None
 
     def parcels_line(self, member: Member, day: date) -> str | None:
         """PT6a: their own parcels due that day, or with a problem; None without email
