@@ -96,3 +96,48 @@ def parse_template(lines: Sequence[str]) -> list[Item]:
             raise ValueError(f"'{item.what}' is in the list twice")
         keys_seen.add(item.key)
     return items
+
+
+# ----- VA11: the editor on the Trips page writes the same lines -------------------------
+
+CONDITION_WORDS = {
+    "": "Every trip",
+    "empty house": "Nobody's home",
+    "sitter": "A pet sitter's coming",
+    "drive": "We're driving",
+    "fly": "We're flying",
+    "sani won't last": "The sani-solution won't last",
+    "granules due": "The litter granules are due",
+    "fridge food": "Fridge food is best by during the trip",
+}
+NIGHTS = (2, 3, 5, 7)
+CHECK_WORDS = {
+    "feeders": "Feeders full",
+    "sani": "Sani-solution will last",
+    "dishwasher": "Dishwasher ran",
+    "oven": "Oven off",
+    "fridge door": "Fridge door shut",
+}
+
+
+def condition_words(rule: str) -> str:
+    """How the page says an "only if": "Nobody's home", "3 nights or more"."""
+    if rule in CONDITION_WORDS:
+        return CONDITION_WORDS[rule]
+    if found := re.fullmatch(r"(\d+)\+? nights?", rule):
+        return f"{found.group(1)} nights or more"
+    return rule[:1].upper() + rule[1:]
+
+
+def when_words(days: int | None) -> str:
+    """The `when` part of a line for a number of days before leaving (None: packing)."""
+    if days is None:
+        return "packing"
+    return {0: "leaving day", 1: "day before"}.get(days, f"{days} days before")
+
+
+def line_of(item: Item) -> str:
+    """The template line for an item, as `parse_item` reads it back."""
+    who = "Themi" if item.who == "themi" else item.who
+    parts = (item.what, who, when_words(item.days_before), item.only_if, ", ".join(item.checked_by))
+    return " ".join(" | ".join(parts).split()).rstrip(" |")

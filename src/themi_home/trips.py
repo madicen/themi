@@ -109,23 +109,15 @@ class TripsSettings(HouseholdSettings):
     template: tuple[str, ...] = Field(
         default=DEFAULT_TEMPLATE,
         title="Readiness list",
-        description=(
-            "One per line: what | who | when | only if | checked by. Who: each, either, "
-            "Themi or a name. When: leaving day, day before, N days before, or packing. Only "
-            "if: empty house, sitter, drive, fly, N+ nights, or sani won't last, granules due, "
-            "fridge food. Checked by: feeders, sani, dishwasher, oven, fridge door. "
-            "{days} is the trip's days."
-        ),
+        description="The house jobs by day before leaving, and what each person packs.",
+        json_schema_extra={"edited_on": "/trips/setup#jobs"},  # VA11: one line an item
     )
 
     sitter_list: tuple[str, ...] = Field(
         default=SITTER_DEFAULT,
         title="Pet-sitter checklist",
-        description=(
-            "One per line: animal | what to do. Each animal is a column on the wall's away "
-            "screen when a sitter is coming. Items about the feeders or the litter box tick "
-            "themselves from the devices."
-        ),
+        description="What the sitter ticks on the wall each day, a list per animal.",
+        json_schema_extra={"edited_on": "/trips/setup#sitter"},  # VA11: "Animal | item"
     )
     sitter_from: int = Field(
         default=8, ge=0, le=23, title="Sitter's day starts",
@@ -1011,6 +1003,8 @@ class TripsModule(Module):
     energy_kinds = (("trip", "neither"), ("trip_ready", "receptivity"), ("trip_home", "neither"))
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules.web import MenuEntry
+        from themi.web import icons
         from themi_home.trip_away import TripAway
         from themi_home.trip_food import TripFood
         from themi_home.trip_home import TripHome
@@ -1019,7 +1013,19 @@ class TripsModule(Module):
         from themi_home.trip_ready import TripReady
         from themi_home.trip_supplies import TripSupplies
         from themi_home.trip_wall import TripWall
+        from themi_home.web import trip_pages
 
+        ctx.web(
+            trip_pages.routes,
+            MenuEntry(
+                trip_pages.PAGE,
+                "Trips",
+                "Getting ready, packing and the pet sitter's list",
+                "Household",
+                70,
+                icon=icons.TRIPS,
+            ),
+        )  # VA11
         trips = ctx.provide(Trips(ctx.services))
         trips.install()
         away = TripAway(ctx.services, trips)

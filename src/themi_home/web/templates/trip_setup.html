@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% from "_row.html" import row %}
+{% block title %}Getting ready for trips · Themi{% endblock %}
+
+{% macro job_fields(item=None, day=1) %}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>The job <input type="text" name="what" maxlength="120" required value="{{ item.what if item else '' }}"></label>
+  <fieldset class="pills">
+    <legend>Who does it</legend>
+    {% set who = item.who if item else "either" %}
+    {% for value, words in who_choices + [("themi", "Themi checks")] %}
+    <label><input type="radio" name="who" value="{{ value }}"{% if value == who %} checked{% endif %}><span>{{ words }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <div class="two-up">
+    <label>When
+      <select name="when">
+        {% set when = item.days_before if item else day %}
+        {% for d, words in when_choices %}<option value="{{ d }}"{% if d == when %} selected{% endif %}>{{ words }}</option>{% endfor %}
+        {% if when not in when_choices | map(attribute=0) %}<option value="{{ when }}" selected>{{ when }} days before</option>{% endif %}
+      </select>
+    </label>
+    <label>Only if
+      <select name="only_if">
+        {% set rule = item.only_if if item else "" %}
+        {% for value, words in conditions %}<option value="{{ value }}"{% if value == rule %} selected{% endif %}>{{ words }}</option>{% endfor %}
+        {% if rule not in conditions | map(attribute=0) %}<option value="{{ rule }}" selected>{{ condition_words(rule) }}</option>{% endif %}
+      </select>
+    </label>
+  </div>
+  <fieldset>
+    <legend>Tick it off by itself when the house shows</legend>
+    <div class="check-row">
+    {% for value, words in checks %}
+    <label class="check"><input type="checkbox" name="check_{{ value }}"{% if item and value in item.checked_by %} checked{% endif %}> {{ words }}</label>
+    {% endfor %}
+    </div>
+  </fieldset>
+{% endmacro %}
+
+{% macro move_buttons(base) %}
+  <button type="submit" formaction="{{ base }}/move" name="to" value="up" aria-label="Move up">↑</button>
+  <button type="submit" formaction="{{ base }}/move" name="to" value="down" aria-label="Move down">↓</button>
+{% endmacro %}
+
+{% block content %}
+<h1>Getting ready for trips</h1>
+<p class="muted">What Themi sets up before every trip. House jobs become tasks on their day,
+packing goes on each person's own list, and the pet sitter's list goes on the wall while
+you're away.</p>
+<nav class="buttons" aria-label="On this page">
+  <a class="button" href="#jobs">House jobs</a>
+  <a class="button" href="#packing">Packing</a>
+  <a class="button" href="#sitter">Pet sitter</a>
+</nav>
+{% if not can_edit %}<p class="muted">Only an admin can change these lists.</p>{% endif %}
+
+<section id="jobs">
+  <h2>House jobs</h2>
+  {% if can_edit %}
+  <form method="post" action="/trips/setup/ready-days" class="add-item">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="ready-days">Getting ready starts</label>
+    <input id="ready-days" type="number" name="ready_days" min="0" max="14" value="{{ ready_days }}" class="short">
+    <span>days before leaving</span>
+    <button>Save</button>
+  </form>
+  {% else %}
+  <p>Getting ready starts {{ ready_days }} days before leaving.</p>
+  {% endif %}
+
+  {% for d, words, jobs in by_day %}
+  <h3>{{ words }}</h3>
+  <div class="rows">
+    {% for at, item in jobs %}
+    {% set chips = [(who_words(item.who), "")] %}
+    {% if item.only_if %}{% set chips = chips + [("Only if: " ~ condition_words(item.only_if) | lower, "warn")] %}{% endif %}
+    {% if item.checked_by %}{% set chips = chips + [("Ticks itself", "info")] %}{% endif %}
+    {% call(part) row(item.what, chips=chips, id="item-" ~ at) %}
+    {% if part == "body" %}
+      {% if can_edit %}
+      <form method="post" action="/trips/setup/item/{{ at }}" class="job-form">
+        {{ job_fields(item) }}
+        <div class="buttons">
+          <button class="primary">Save</button>
+          {{ move_buttons("/trips/setup/item/" ~ at) }}
+          <button type="submit" formaction="/trips/setup/item/{{ at }}/delete" class="danger">Take it off</button>
+        </div>
+      </form>
+      {% else %}
+      <p class="muted">{{ who_words(item.who) }}{% if item.only_if %}, only if {{ condition_words(item.only_if) | lower }}{% endif %}.</p>
+      {% endif %}
+    {% endif %}
+    {% endcall %}
+    {% endfor %}
+  </div>
+  {% if can_edit %}
+  <details class="more">
+    <summary>Add a job for {{ words | lower }}</summary>
+    <form method="post" action="/trips/setup/job" class="job-form">{{ job_fields(None, d) }}<button class="primary">Add</button></form>
+  </details>
+  {% endif %}
+  {% endfor %}
+  {% if can_edit and not jobs_count %}
+  <p class="muted">No house jobs yet.</p>
+  <form method="post" action="/trips/setup/job" class="job-form">{{ job_fields(None, 1) }}<button class="primary">Add</button></form>
+  {% endif %}
+</section>
+
+<section id="packing">
+  <h2>Packing</h2>
+  <p class="muted">Each person going gets their own copy. Write <code>{days}</code> for the
+  trip's days: "Clothes for {days} days". Extras for the weather are offered, never added on
+  their own.</p>
+  <div class="rows">
+    {% for at, item in packing %}
+    <div class="row-item plain" id="item-{{ at }}">
+      <form method="post" action="/trips/setup/item/{{ at }}/delete" class="row-line">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <span class="row-title">{{ item.what | replace("{days}", "[the trip's days]") }}</span>
+        {% if item.who != "each" %}<span class="chip">{{ who_words(item.who) }}</span>{% endif %}
+        {% if can_edit %}
+        {{ move_buttons("/trips/setup/item/" ~ at) }}
+        <button aria-label="Take off {{ item.what }}">Take off</button>
+        {% endif %}
+      </form>
+    </div>
+    {% else %}
+    <p class="muted empty">Nothing to pack yet.</p>
+    {% endfor %}
+  </div>
+  {% if can_edit %}
+  <form method="post" action="/trips/setup/packing" class="add-item">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="text" name="what" maxlength="120" placeholder="Something to pack, e.g. Sunglasses" aria-label="Something to pack" required>
+    <select name="who" aria-label="Who packs it">
+      <option value="each">Each person</option>
+      {% for value, words in who_choices[2:] %}<option value="{{ value }}">{{ words }} only</option>{% endfor %}
+    </select>
+    <button class="primary">Add</button>
+  </form>
+  {% endif %}
+</section>
+
+<section id="sitter">
+  <h2>Pet sitter</h2>
+  <p class="muted">What the sitter ticks on the wall each day, a list per animal. An animal
+  that goes with you or to someone else's for a trip is left off that trip's wall.</p>
+  {% for animal, items in sitter %}
+  <div class="card animal" id="animal-{{ animal | lower }}">
+    <h3>{{ animal }}</h3>
+    <div class="rows">
+      {% for at, what in items %}
+      <div class="row-item plain">
+        <form method="post" action="/trips/setup/sitter/{{ at }}/delete" class="row-line">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <span class="row-title">{{ what }}</span>
+          {% if ticks_itself(what) %}<span class="chip info">Ticks itself from {{ ticks_itself(what) }}</span>{% endif %}
+          {% if can_edit %}
+          {{ move_buttons("/trips/setup/sitter/" ~ at) }}
+          <button aria-label="Take off {{ what }}">Take off</button>
+          {% endif %}
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% if can_edit %}
+    <form method="post" action="/trips/setup/sitter" class="add-item">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="animal" value="{{ animal }}">
+      <input type="text" name="what" maxlength="120" placeholder="Something the sitter does" aria-label="Something the sitter does for the {{ animal | lower }}" required>
+      <button class="primary">Add</button>
+    </form>
+    <details class="more">
+      <summary>Rename or take off the {{ animal | lower }}</summary>
+      <form method="post" action="/trips/setup/animal" class="add-item">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="animal" value="{{ animal }}">
+        <input type="text" name="name" value="{{ animal }}" maxlength="40" aria-label="The {{ animal | lower }}'s name on the wall">
+        <button>Rename</button>
+        <button type="submit" name="remove" value="1" class="danger">Take off the {{ animal | lower }} and its list</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="muted">No animals on the sitter's list.</p>
+  {% endfor %}
+  {% if can_edit %}
+  <h3>Add an animal</h3>
+  <form method="post" action="/trips/setup/sitter" class="add-item">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="text" name="animal" maxlength="40" placeholder="The animal, e.g. Fish" aria-label="The animal" required>
+    <input type="text" name="what" maxlength="120" placeholder="Its first item, e.g. Feed a pinch" aria-label="Its first item" required>
+    <button class="primary">Add</button>
+  </form>
+
+  <h3 id="sitter-hours">The sitter's day</h3>
+  <p class="muted">The wall shows the list in these hours. Anything not ticked by the end is
+  in your evening message.</p>
+  <form method="post" action="/trips/setup/sitter-hours" class="add-item">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>From <select name="sitter_from">{% for h, words in hours[:24] %}<option value="{{ h }}"{% if h == sitter_from %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+    <label>Until <select name="sitter_until">{% for h, words in hours[1:] %}<option value="{{ h }}"{% if h == sitter_until %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+    <button>Save</button>
+  </form>
+  {% else %}
+  <p>The sitter's day is {{ hours[sitter_from][1] }} to {{ hours[sitter_until][1] }}.</p>
+  {% endif %}
+</section>
+{% endblock %}

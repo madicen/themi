@@ -44,6 +44,7 @@ ADMIN_GROUPS = [
             ("/maintenance", "Maintenance", "Filters, gutters and other upkeep"),
             ("/spending", "Spending", "Takeout and business expenses"),
             ("/safeway", "Safeway", "The cart helper and remembered products"),
+            ("/trips/setup", "Trips", "Getting ready, packing and the pet sitter's list"),  # VA11
         ],
     ),
     (
@@ -77,6 +78,7 @@ MEMBER_GROUPS = [
             ("/maintenance", "Maintenance", "Filters, gutters and other upkeep"),
             ("/spending", "Spending", "Takeout and business expenses"),
             ("/safeway", "Safeway", "The cart helper and remembered products"),
+            ("/trips/setup", "Trips", "Getting ready, packing and the pet sitter's list"),  # VA11
         ],
     ),
 ]
