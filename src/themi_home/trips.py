@@ -675,6 +675,12 @@ class Trips:
         ]
         if trip.minder:
             lines.append(f"Checking on the house: {trip.minder}.")
+        if trip.sitter:  # report #3: said as saved, so a reply can't claim one that isn't
+            home = [a.lower() for a in self.animals_home(trip)]
+            lines.append(f"A pet sitter's coming for the {_and(home)}." if home
+                         else "A pet sitter's coming.")  # fmt: skip
+        elif trip.empty_house and self.animals():
+            lines.append("No pet sitter.")
         if trip.status == "cancelled":
             lines.append("It's called off.")
         return "\n".join(lines)
@@ -812,8 +818,19 @@ PLAN_DESCRIPTION = (
         "home_at": {"type": "string", "description": "A time they're home ('6 pm'), or ''."},
         "minder": {
             "type": "string",
-            "description": "Someone checking on the house or pets while they're away, as "
-            "they said it ('Sam next door'), or ''.",
+            "description": "A named person checking on the house while they're away, as "
+            "they said it ('Sam next door'), or ''. A pet sitter is `sitter`, not this.",
+        },
+        "sitter": {
+            "type": "string",
+            "enum": ["", "yes", "no"],
+            "description": "A pet sitter is coming (yes), or not (no), or '' if unsaid.",
+        },
+        "animals_away": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Animals the sitter won't look after this trip: staying elsewhere, "
+            "or 'only the cats need caring for' leaves out the others. [] for none.",
         },
     },
 )
@@ -849,10 +866,20 @@ async def plan_trip(ctx: ToolContext, args: dict[str, Any]) -> str:
         )
     except ValueError as exc:
         raise ToolFailed(f"Not saved: {exc}.") from exc
+    if args.get("sitter") == "yes":  # report #3: a sitter, and which animals they see to
+        trip = trips.change(trip, sitter=True)
+    unknown = [a for a in args.get("animals_away") or []
+               if trips.set_animal(trip, str(a), home=False) is None]  # fmt: skip
     await trips.changed(trip)
+    note = (
+        f"\n{', '.join(map(str, unknown))} isn't on the pet-sitter checklist "
+        f"({', '.join(trips.animals())}); say so."
+        if unknown
+        else ""
+    )
     return (
-        f"Trip planned. {trips.describe(trip)}\nSay the days back, who's going and whether "
-        "the house will be empty, so they can correct it."
+        f"Trip planned. {trips.describe(trip)}{note}\nSay the days back, who's going, whether "
+        "the house will be empty and whether a pet sitter is coming, so they can correct it."
     )
 
 
