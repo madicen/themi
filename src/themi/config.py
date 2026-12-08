@@ -368,8 +368,13 @@ def _resolve(
             stored=stored,
         )
         try:
-            # CR16: `given` is modules built already (the simulator's, on its fakes)
-            module = given.get(name) if given is not None else known[name].build(setup)
+            # CR16: `given` is modules built already (the simulator's, on its fakes); one
+            # themi.toml adds that isn't among them (the wall, turned on on the Modules page
+            # in `make dev`) is built as usual
+            if given is not None and (name in given or name not in config.added):
+                module = given.get(name)
+            else:
+                module = known[name].build(setup)
         except SettingsProblem as exc:  # CR5b: its settings, in the person's words
             report.problems.extend(exc.problems)
             report.note(name, "failed", kind(name), "; ".join(exc.problems))

@@ -7,7 +7,8 @@ its own through the account store, as those pages save them.
 How a field shows: a bool is a checkbox; an int a whole number (`*_cents` as dollars); a
 float a number; a time a time picker; a tuple of words one per line; a `Literal` a choice;
 the rest text. The label is the field's `title`, else its name in words; its `description`
-is the hint under it.
+is the hint under it. VA11: a field with `json_schema_extra={"edited_on": "/page"}` has an
+editor of its own on that page, so the form shows a link to it, and saving leaves it alone.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from pydantic import BaseModel
 from themi.accounts import InvalidValue
 from themi.accounts.setup import parse_money_to_cents
 
-Kind = Literal["bool", "number", "decimal", "money", "time", "lines", "choice", "text"]
+Kind = Literal["bool", "number", "decimal", "money", "time", "lines", "choice", "text", "elsewhere"]
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,12 @@ class Input:
     hint: str = ""
     choices: tuple[str, ...] = ()
     optional: bool = False  # blank means off (an optional time)
+    edited_on: str = ""  # VA11: "elsewhere": the page that edits it
+
+
+def edited_on(info: Any) -> str:
+    extra = info.json_schema_extra
+    return str(extra.get("edited_on", "")) if isinstance(extra, dict) else ""
 
 
 def _bare(annotation: Any) -> tuple[Any, bool]:
@@ -74,6 +81,12 @@ def inputs(model: type[BaseModel], current: BaseModel, shown: set[str] | None) -
         annotation, optional = _bare(info.annotation)
         kind, choices = _kind(name, annotation)
         value = getattr(current, name)
+        if page := edited_on(info):
+            count = len(value) if isinstance(value, tuple) else 0
+            label = info.title or label_of(name)
+            out.append(Input(name, label, "elsewhere", count, info.description or "",
+                             edited_on=page))  # fmt: skip
+            continue
         if kind == "money":
             shown_value: Any = f"{value / 100:.2f}"
         elif kind == "time":
@@ -103,7 +116,7 @@ def parse(model: type[BaseModel], form: dict[str, Any], shown: set[str] | None) 
     unticked is False; an empty number is left as it was; an empty optional time is off."""
     values: dict[str, Any] = {}
     for name, info in model.model_fields.items():
-        if shown is not None and name not in shown:
+        if (shown is not None and name not in shown) or edited_on(info):
             continue
         annotation, optional = _bare(info.annotation)
         kind, _ = _kind(name, annotation)

@@ -41,6 +41,8 @@ def plan(**args: Any) -> dict[str, Any]:
         "leave_at": args.get("leave_at", ""),
         "home_at": args.get("home_at", ""),
         "minder": args.get("minder", ""),
+        "sitter": args.get("sitter", ""),
+        "animals_away": args.get("animals_away", []),
     }
 
 
@@ -93,6 +95,26 @@ async def test_away_the_24th_to_the_27th_both_going_the_house_empty(scenario: Sc
     assert trip.empty_house and len(trip.going) == 2
     assert "Saturday 24 Oct to Tuesday 27 Oct, 3 nights" in said
     assert "Nobody's home while you're away" in said
+
+
+async def test_bug_3_a_pet_sitter_and_only_the_cats_when_the_trip_is_planned(
+    scenario: Scenario,
+) -> None:
+    """Dev report #3: "with a pet sitter. Only the cats need caring for" was saved as someone
+    checking on the house, with no sitter, so the wall had no checklist."""
+    said = await planned(
+        scenario, "Away till Sunday with a pet sitter. Only the cats need caring for",
+        leaves="today", back="sunday", sitter="yes", animals_away=["bird", "dog"],
+    )  # fmt: skip
+    trip = the_trip(scenario)
+    assert trip.sitter and trip.minder == ""
+    assert trips(scenario).animals_home(trip) == ["Cat"]
+    assert "A pet sitter's coming for the cat." in said
+
+
+async def test_no_sitter_said_plainly_with_the_house_empty(scenario: Scenario) -> None:
+    said = await planned(scenario, "Away till Sunday", leaves="today", back="sunday")
+    assert "No pet sitter." in said
 
 
 # ----- VA2: away mode ----------------------------------------------------------------------

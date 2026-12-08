@@ -762,6 +762,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | VA8 | Trips: from the calendar, the weather and Slack | Trips | [x] |
 | VA9 | Trips: the wall and the pet-sitter checklist | Trips | [x] |
 | VA10 | Trips: on a real trip | Trips | [ ] |
+| VA11 | Trips: the readiness and sitter lists edited as rows | Trips | [x] |
 
 ## Fixed technical choices
 
@@ -36329,3 +36330,37 @@ Read first: every VA prompt's Notes.
 - Michael's checklist after a real trip: what was said, what was held, what was wrong.
   Fixes become F-prompts.
 Energy: none.
+
+### VA11 · Trips: the readiness and sitter lists edited as rows
+Status: [x] 2026-12-08
+Depends on: VA3, VA9
+Read first: VA3 and VA9 Notes; `themi_home/trip_template.py`, `themi/web/model_forms.py`,
+`themi_home/web/maintenance_pages.py` (the row-and-form pattern). Mockup (Michael's go-ahead,
+8 Dec): https://claude.ai/artifact/Y86WJNhxSCa6xaNQCGXgeK.
+- The Modules page showed the readiness list and the sitter's list as `|`-delimited
+  textareas. Replace them with a Trips page (`/trips/setup`, on the More menu under
+  Household) that shows them as rows with a form under each, and writes the same lines.
+- House jobs grouped by day (N days before, the day before, leaving day). Each row says who
+  (Either of you, Each of you, a name, Themi checks), "Only if: ..." in words and "Ticks
+  itself". Its form: the job, who as pills, when, only if (every condition the house can work
+  out now, plus 2/3/5/7+ nights), and the device checks as checkboxes; Save, up, down, take
+  off. "Add a job for <day>" under each day. Getting-ready days on the page too.
+- Packing: a plain list with an add box (each person, or one person's own), up, down, take
+  off. `{days}` shows as "[the trip's days]".
+- Pet sitter: a card per animal with its items, "Ticks itself from the feeders / the litter
+  box", up, down, take off, add, rename the animal or take it off with its list; add an
+  animal with its first item; the sitter's day as two hour choices.
+- The Modules page links to the page in place of the two textareas, and its save leaves them
+  as they are: a household field with `json_schema_extra={"edited_on": "/page"}` shows as a
+  link with its count (`model_forms`, kind "elsewhere").
+- Everyone sees the page; only admins change it (as for any household setting).
+Tests: rows and words on the page with no `|` shown; a job edited, added, moved and taken off
+writes the expected line; a line that can't be read back isn't saved; packing; the sitter's
+list by animal and the hours; a member who isn't an admin can't change them; the Modules page
+links and its save leaves the lists alone; every default line reads back the same.
+Energy: none. A settings page; no new data stream or outbox kind.
+Notes: `themi_home/web/trip_pages.py`, `trip_setup.html`, `trip_template.line_of`,
+`condition_words`, `CHECK_WORDS`; `icons.TRIPS`; list-editor styles at the end of
+`themi.css`. Deviation from the mockup: reordering is up and down buttons, not dragging
+(works without script; dragging can come later). There's no live wall preview beside the
+sitter's list.

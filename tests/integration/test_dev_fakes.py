@@ -99,7 +99,8 @@ def test_the_banner_lists_the_fakes(tmp_path: Path) -> None:
     assert "Fakes:" not in runner._banner("u", "link", result, tmp_path)
 
 
-def test_no_fakes_runs_without_them(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_no_fakes_runs_without_them(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)  # not this checkout's data/dev, which a Modules page may change
     runs: list[tuple[bool, str]] = []
     monkeypatch.setattr(  # CR16: run takes the setup too
         runner, "run", lambda *, fakes=True, setup: runs.append((fakes, setup.name))

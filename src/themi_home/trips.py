@@ -109,23 +109,15 @@ class TripsSettings(HouseholdSettings):
     template: tuple[str, ...] = Field(
         default=DEFAULT_TEMPLATE,
         title="Readiness list",
-        description=(
-            "One per line: what | who | when | only if | checked by. Who: each, either, "
-            "Themi or a name. When: leaving day, day before, N days before, or packing. Only "
-            "if: empty house, sitter, drive, fly, N+ nights, or sani won't last, granules due, "
-            "fridge food. Checked by: feeders, sani, dishwasher, oven, fridge door. "
-            "{days} is the trip's days."
-        ),
+        description="The house jobs by day before leaving, and what each person packs.",
+        json_schema_extra={"edited_on": "/trips/setup#jobs"},  # VA11: one line an item
     )
 
     sitter_list: tuple[str, ...] = Field(
         default=SITTER_DEFAULT,
         title="Pet-sitter checklist",
-        description=(
-            "One per line: animal | what to do. Each animal is a column on the wall's away "
-            "screen when a sitter is coming. Items about the feeders or the litter box tick "
-            "themselves from the devices."
-        ),
+        description="What the sitter ticks on the wall each day, a list per animal.",
+        json_schema_extra={"edited_on": "/trips/setup#sitter"},  # VA11: "Animal | item"
     )
     sitter_from: int = Field(
         default=8, ge=0, le=23, title="Sitter's day starts",
@@ -675,6 +667,12 @@ class Trips:
         ]
         if trip.minder:
             lines.append(f"Checking on the house: {trip.minder}.")
+        if trip.sitter:  # report #3: said as saved, so a reply can't claim one that isn't
+            home = [a.lower() for a in self.animals_home(trip)]
+            lines.append(f"A pet sitter's coming for the {_and(home)}." if home
+                         else "A pet sitter's coming.")  # fmt: skip
+        elif trip.empty_house and self.animals():
+            lines.append("No pet sitter.")
         if trip.status == "cancelled":
             lines.append("It's called off.")
         return "\n".join(lines)
@@ -812,8 +810,19 @@ PLAN_DESCRIPTION = (
         "home_at": {"type": "string", "description": "A time they're home ('6 pm'), or ''."},
         "minder": {
             "type": "string",
-            "description": "Someone checking on the house or pets while they're away, as "
-            "they said it ('Sam next door'), or ''.",
+            "description": "A named person checking on the house while they're away, as "
+            "they said it ('Sam next door'), or ''. A pet sitter is `sitter`, not this.",
+        },
+        "sitter": {
+            "type": "string",
+            "enum": ["", "yes", "no"],
+            "description": "A pet sitter is coming (yes), or not (no), or '' if unsaid.",
+        },
+        "animals_away": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Animals the sitter won't look after this trip: staying elsewhere, "
+            "or 'only the cats need caring for' leaves out the others. [] for none.",
         },
     },
 )
@@ -849,10 +858,20 @@ async def plan_trip(ctx: ToolContext, args: dict[str, Any]) -> str:
         )
     except ValueError as exc:
         raise ToolFailed(f"Not saved: {exc}.") from exc
+    if args.get("sitter") == "yes":  # report #3: a sitter, and which animals they see to
+        trip = trips.change(trip, sitter=True)
+    unknown = [a for a in args.get("animals_away") or []
+               if trips.set_animal(trip, str(a), home=False) is None]  # fmt: skip
     await trips.changed(trip)
+    note = (
+        f"\n{', '.join(map(str, unknown))} isn't on the pet-sitter checklist "
+        f"({', '.join(trips.animals())}); say so."
+        if unknown
+        else ""
+    )
     return (
-        f"Trip planned. {trips.describe(trip)}\nSay the days back, who's going and whether "
-        "the house will be empty, so they can correct it."
+        f"Trip planned. {trips.describe(trip)}{note}\nSay the days back, who's going, whether "
+        "the house will be empty and whether a pet sitter is coming, so they can correct it."
     )
 
 
@@ -984,6 +1003,8 @@ class TripsModule(Module):
     energy_kinds = (("trip", "neither"), ("trip_ready", "receptivity"), ("trip_home", "neither"))
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules.web import MenuEntry
+        from themi.web import icons
         from themi_home.trip_away import TripAway
         from themi_home.trip_food import TripFood
         from themi_home.trip_home import TripHome
@@ -992,7 +1013,19 @@ class TripsModule(Module):
         from themi_home.trip_ready import TripReady
         from themi_home.trip_supplies import TripSupplies
         from themi_home.trip_wall import TripWall
+        from themi_home.web import trip_pages
 
+        ctx.web(
+            trip_pages.routes,
+            MenuEntry(
+                trip_pages.PAGE,
+                "Trips",
+                "Getting ready, packing and the pet sitter's list",
+                "Household",
+                70,
+                icon=icons.TRIPS,
+            ),
+        )  # VA11
         trips = ctx.provide(Trips(ctx.services))
         trips.install()
         away = TripAway(ctx.services, trips)
