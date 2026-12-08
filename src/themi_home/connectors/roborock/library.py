@@ -144,6 +144,13 @@ class LibrarySession:
         with _translated():
             await props.command.send(RoborockCommand.APP_CHARGE)
 
+    async def start_clean(self, duid: str) -> None:
+        from roborock.roborock_typing import RoborockCommand  # type: ignore[import-not-found]
+
+        props = await self._props(duid)
+        with _translated():
+            await props.command.send(RoborockCommand.APP_START)
+
     async def close(self) -> None:
         with _translated():
             await self.manager.close()

@@ -80,6 +80,10 @@ class RoborockSession(Protocol):
         """Send it back to its dock (`app_charge`)."""
         ...
 
+    async def start_clean(self, duid: str) -> None:
+        """Start a whole-home clean (`app_start`), VA7."""
+        ...
+
     async def close(self) -> None: ...
 
 

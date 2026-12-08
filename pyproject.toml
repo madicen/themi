@@ -146,6 +146,7 @@ task_parts = "themi.standard.task_parts:TaskPartsModule"
 tasks = "themi.standard.tasks:TasksModule"
 telegram = "themi.standard.telegram:TelegramModule"
 thinq = "themi_home.home_modules:ThinqModule"
+trips = "themi_home.trips:TripsModule"  # VA1
 lg_fridge = "themi_home.fridge_device:LgFridgeModule"  # FX1
 travel = "themi_google.connector_modules:TravelModule"
 tuya = "themi_home.home_modules:TuyaModule"
@@ -179,6 +180,7 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "chore_chart_schema/*.sql",  # CR21a: the chore chart's own track
     "meals_schema/*.sql",  # 35a: the meal log
     "leftovers_schema/*.sql",  # FR1: the fridge list
+    "trips_schema/*.sql",  # VA1: trips and vacation mode
     "fridge_device_schema/*.sql",  # FX1: the LG fridge
     "cooking_schema/*.sql",  # CK1: the cooking companion
     "gram_weights_schema/*.sql",  # GW1: where each gram weight came from

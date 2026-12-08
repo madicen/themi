@@ -156,6 +156,7 @@ from themi_home.safeway import SafewayModule
 from themi_home.spending import SpendingModule
 from themi_home.step_images import StepPicturesModule
 from themi_home.takeout import TakeoutModule
+from themi_home.trips import TripsModule
 from themi_home.web_recipes import WebRecipesModule
 from themi_home.which_list import WhichListModule
 
@@ -306,6 +307,7 @@ def family_modules(
         *([CatGenieModule(catgenie)] if catgenie else []),
         *([SmartHQModule(smarthq)] if smarthq else []),  # OV2: the oven
         AppliancesModule(),  # F20b: asked how they're doing, it reads them
+        TripsModule(),  # VA1: last, so the devices and chores it works with are there
     ]
 
 

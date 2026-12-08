@@ -204,6 +204,9 @@ class Services(Registry):
     energy: EnergyLabeler = field(default_factory=NoEnergyReadYet)
     awaiting_sources: list[AwaitingSource] = field(default_factory=list)
     open_item_sources: list[OpenItemSource] = field(default_factory=list)
+    # VA4: what devices have left and how fast it goes (the feeders' food, the litter box's
+    # sani-solution), each a callable returning `themi_home.supplies.Supply`s.
+    supply_sources: list[Callable[[], list[Any]]] = field(default_factory=list)
     button_handlers: dict[str, EventHandler] = field(default_factory=dict)
     reaction_handlers: list[EventHandler] = field(default_factory=list)
     commands: dict[str, CommandHandler] = field(default_factory=dict)

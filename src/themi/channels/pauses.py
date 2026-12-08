@@ -74,6 +74,32 @@ TOPICS: dict[str, frozenset[str]] = {
             "someday",  # F36b
         }
     ),
+    # VA2: while someone's away on a trip, what only someone at home could see to, and
+    # check-ins about days they're not having. Urgent alerts (the feeder out of food with
+    # nobody home, the fridge door) are never held. At the trip's end what's left is said in
+    # one welcome-home message, not sent one by one.
+    "trip": frozenset(
+        {
+            "task",
+            "task_summary",
+            "habit",
+            "routine",
+            "review",
+            "laundry",
+            "vacuum",
+            "feeder",
+            "litter_box",
+            "maintenance",
+            "fridge_filter",
+            "fridge_check",
+            "meal",
+            "food",
+            "takeout",
+            "safeway",
+            "recipes",
+            "someday",
+        }
+    ),
     EVERYTHING: frozenset(),  # every proactive message
 }
 TOPIC_WORDS = {
@@ -90,6 +116,7 @@ TOPIC_WORDS = {
     "break": "task nudges and check-ins, for a break",
     "body_double": "task nudges and check-ins, while I keep you company",
     "burnout": "everything that asks something of you, for burnout mode",
+    "trip": "home chores and check-ins, while you're away",
     EVERYTHING: "everything that can wait",
 }
 ALIASES = {
@@ -114,6 +141,8 @@ ALIASES = {
     "messages": EVERYTHING,
     "reminders": EVERYTHING,
     "relays": "notes",
+    "vacation": "trip",
+    "away": "trip",
 }
 MAX_PAUSE = timedelta(days=30)
 

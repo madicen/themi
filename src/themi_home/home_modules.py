@@ -365,7 +365,9 @@ class TuyaModule(Module):
         ctx.provide(watcher)
         ctx.on_shutdown("tuya", account.close)
         ctx.periodic("devices.feeders", timedelta(minutes=10), watcher.poll)
-        ctx.provide(Feeders(s, ctx.get(TaskBoard), watcher)).install()
+        feeders = ctx.provide(Feeders(s, ctx.get(TaskBoard), watcher))
+        feeders.install()
+        ctx.periodic("feeders.snapshot", timedelta(hours=1), feeders.snapshot)  # VA4
         _row(ctx, "tuya", "accounts/tuya.html", 40)  # CR17a
 
 
@@ -402,7 +404,9 @@ class CatGenieModule(Module):
         ctx.provide(watcher)
         ctx.on_shutdown("catgenie", account.close)
         ctx.periodic("devices.litter_box", timedelta(minutes=10), watcher.poll)
-        ctx.provide(LitterBox(s, ctx.get(TaskBoard), watcher)).install()
+        litter = ctx.provide(LitterBox(s, ctx.get(TaskBoard), watcher))
+        litter.install()
+        ctx.periodic("litter_box.snapshot", timedelta(hours=1), litter.snapshot)  # VA4
         _row(ctx, "catgenie", "accounts/catgenie.html", 50)  # CR17a
 
 

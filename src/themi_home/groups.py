@@ -48,6 +48,13 @@ MONEY = ModuleGroup(
     90,
     starter=("spending", "takeout"),
 )
+TRIPS = ModuleGroup(  # VA1: vacation mode
+    "trips",
+    "Trips",
+    "Getting the house ready for a trip, a quiet house while you're away, and coming home.",
+    125,
+    starter=("trips",),
+)
 HOME = ModuleGroup(
     "home",
     "Home and devices",

@@ -144,6 +144,12 @@ class RoborockWatcher:
         await session.send_home(device.external_id)
         self._read_at.pop(device.id, None)
 
+    async def start_clean(self, device: Device) -> None:
+        """VA7: a whole-home clean, for a house left empty."""
+        session = await self.account.session()
+        await session.start_clean(device.external_id)
+        self._read_at.pop(device.id, None)
+
     def problems(self, device: Device) -> dict[str, str]:
         """The problems it had when last read."""
         row = self._row(device)

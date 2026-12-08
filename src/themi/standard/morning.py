@@ -218,7 +218,8 @@ class MorningMessage:
         weather = self.weather_line(member, day)
         parcels = self.parcels_line(member, day)  # PT6a
         fridge = self.fridge_line(member, day)  # FR4
-        tail = "".join(f"\n{line}" for line in (weather, parcels, fridge) if line)
+        trip = self.trip_line(member, day)  # VA3
+        tail = "".join(f"\n{line}" for line in (weather, parcels, fridge, trip) if line)
         if not events:
             nothing = NOTHING_YOURS_TEXT if self._theirs(member, day) else NOTHING_ON_TEXT
             return f"{greeting} {nothing}{tail}"
@@ -246,6 +247,12 @@ class MorningMessage:
         leftovers = self.services.maybe(keys.leftovers)
         return leftovers.morning_line(member, day) if leftovers is not None else None
 
+    def trip_line(self, member: Member, day: date) -> str | None:
+        """VA3: getting ready for a trip they're going on; VA8: while away, a line about
+        home. None without the Trips module or a trip."""
+        trips = self.services.maybe(keys.trips)
+        return trips.morning_line(member, day) if trips is not None else None
+
     def _worth_sending(self, member: Member, day: date, offers: list[str]) -> bool:
         return bool(
             offers
@@ -253,6 +260,7 @@ class MorningMessage:
             or self.weather_line(member, day)
             or self.parcels_line(member, day)
             or self.fridge_line(member, day)
+            or self.trip_line(member, day)
             or self._empty_ok(member)
         )
 

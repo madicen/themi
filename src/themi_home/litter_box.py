@@ -37,7 +37,7 @@ import json
 import logging
 import re
 import secrets
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from themi import clock
@@ -50,6 +50,7 @@ from themi.core.services import Services
 from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool, tool
 from themi.localtime import in_quiet_hours, to_local, to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
+from themi_home import supplies
 from themi_home.connectors.catgenie import (
     ALERT,
     ERROR,
@@ -68,6 +69,7 @@ from themi_home.connectors.catgenie.events import (
     settings_words,
 )
 from themi_home.connectors.catgenie.events import clock_words as hours_words
+from themi_home.trips import NOBODY_HOME, nobody_home
 
 log = logging.getLogger(__name__)
 
@@ -82,6 +84,7 @@ TEXTS = {
     ERROR: "{The} needs a look: {detail}. Check it when you can?",
     ALERT: "{The} sent an alert: {detail}. Check it when you can?",
 }
+GUESS_CLEANS_A_DAY = 3.0  # VA4: before a week of counts, a box is taken to clean 3 times a day
 LOW_TEXT = "{The} is running low on sani-solution{left}. Swap in a new cartridge when you can?"
 OUT_TEXT = "{The} is out of sani-solution, so it can't wash. Swap in a new cartridge?"
 GRANULES_TEXT = (
@@ -145,6 +148,7 @@ class LitterBox:
         self.watcher.reading_listeners.append(self._retry_check)
         self.services.tools.register(litter_box_clean)
         self.services.tools.register(litter_box_settings)
+        self.services.supply_sources.append(self.supplies)  # VA4
 
     # ----- the box --------------------------------------------------------------------
 
@@ -196,6 +200,57 @@ class LitterBox:
             if self._retrying(row):  # F63b: told once the clean's done (`_retry_check`)
                 continue
             await self._close_cleared(row)
+
+    # ----- VA4: what's left, and how fast it goes --------------------------------------
+
+    async def snapshot(self) -> int:
+        """Hourly: each box's sani-solution and clean count, once a day."""
+        day = to_local(clock.now(), self._timezone()).date()
+        written = 0
+        for row in self.db.query("SELECT * FROM litter_states"):
+            written += self.db.update(
+                "INSERT OR IGNORE INTO litter_counts (device_id, day, sani_left, cycles) "
+                "VALUES (?, ?, ?, ?)",
+                (row["device_id"], day.isoformat(), row["sani_left"], row["cycles"]),
+            )
+        self.db.execute(
+            "DELETE FROM litter_counts WHERE day < ?",
+            ((day - timedelta(days=supplies.KEEP)).isoformat(),),
+        )
+        return written
+
+    def supplies(self) -> list[supplies.Supply]:
+        """Each box's sani-solution and granules, in cleans, against its cleans a day (or 3
+        a day, said as a guess, before there's history)."""
+        found = []
+        for row in self.db.query("SELECT * FROM litter_states ORDER BY device_id"):
+            device = self._device(int(row["device_id"]))
+            if device is None:
+                continue
+            history = [
+                (date.fromisoformat(r["day"]), float(r["cycles"]))
+                for r in self.db.query(
+                    "SELECT day, cycles FROM litter_counts WHERE device_id = ? "
+                    "AND cycles IS NOT NULL ORDER BY day",
+                    (device.id,),
+                )
+            ]
+            per_day, days = supplies.daily_use(history, counts_up=True)
+            sure = days >= supplies.SURE_AFTER
+            if per_day is None or not days:
+                per_day, sure = GUESS_CLEANS_A_DAY, False
+            the = _the(device.name)
+            if row["sani_left"] is not None:
+                found.append(supplies.Supply(
+                    the, "sani-solution", float(row["sani_left"]), "cleans", per_day, sure
+                ))  # fmt: skip
+            every, used = self.granules(device.id)
+            if every is not None and used is not None:
+                found.append(supplies.Supply(
+                    f"{the}'s granules", "granules", float(max(every - used, 0)), "cleans",
+                    per_day, sure,
+                ))  # fmt: skip
+        return found
 
     # ----- the granules -----------------------------------------------------------------
 
@@ -267,13 +322,16 @@ class LitterBox:
             text = TEXTS[kind].format(The=_cap(the), detail=detail)
             if self.unnamed_codes(int(row["device_id"] or 0)):
                 text += UNKNOWN_ASK
+        priority = Priority.NORMAL
         if kind in URGENT or detail == OUT:
             deadline = not_before  # due when it may go: the daily limit doesn't hold it
+            if nobody_home(self.services):  # VA2: everyone's away, so it can't wait
+                priority, text = Priority.URGENT, text + NOBODY_HOME
         self._withdraw(task, member)  # one nudge per problem waiting for them
         result = await self.services.outbox.send(
             member,
             text,
-            priority=Priority.NORMAL,
+            priority=priority,
             kind=KIND,
             buttons=chore_buttons(task.id, retry=kind in URGENT),
             not_before=not_before,
