@@ -88,7 +88,7 @@ WALL_COOKIE = "themi_wall"
 COOKIE_AGE = timedelta(days=400)  # the longest a browser keeps a cookie
 DEFAULT_NAME = "Wall"
 # refreshed on their own (WA2: and the alerts)
-PARTS = ("top", "note", "today", "columns", "week", "smalls", "night", "alerts")
+PARTS = ("top", "note", "today", "columns", "week", "smalls", "night", "alerts", "away")
 TAP = "wall_tap"  # WL4: the category and executor of a tick on the wall
 WHERE = "on the wall"  # as praise says it ("Ticked off on the wall: ...")
 CLOSE_AFTER = 120  # WL5a: seconds without a touch before a view closes itself
@@ -503,6 +503,19 @@ def routes(kit: Kit) -> APIRouter:
         if not submitted or not hmac.compare_digest(csrf, submitted):
             raise PermissionError("missing or wrong CSRF token")
         return form
+
+    @router.post("/wall/sitter", response_class=HTMLResponse)
+    async def sitter_tap(request: Request) -> Response:
+        """VA9: the pet-sitter ticks (or unticks) an item on the away screen; nothing else
+        can be changed from it. Answers with the away screen."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        trips = kit.app.services.maybe(keys.trips)
+        if trips is not None:
+            trips.sitter_tap(form.get("item", ""))
+        screen = WallView(kit.app.services).screen()
+        return kit.page(request, "wall/_away.html", screen=screen)
 
     @router.post("/wall/tap", response_class=HTMLResponse)
     async def tap(request: Request) -> Response:

@@ -92,6 +92,8 @@ if TYPE_CHECKING:
     from themi_home.safeway import SafewayCart
     from themi_home.spending import Spending
     from themi_home.takeout import Takeout
+    from themi_home.trip_ready import TripReady
+    from themi_home.trips import Trips
     from themi_home.vacuum import Vacuum
     from themi_home.web_recipes import WebRecipes
     from themi_home.which_list import WhichList
@@ -122,6 +124,8 @@ groceries: Key[GroceryList] = Key("GroceryList")
 pantry: Key[Pantry] = Key("Pantry")
 meals: Key[Meals] = Key("Meals")
 leftovers: Key[Leftovers] = Key("Leftovers")  # FR1: food in the fridges to get to
+trips: Key[Trips] = Key("Trips")  # VA1: trips away, and vacation mode
+trip_ready: Key[TripReady] = Key("TripReady")  # VA3: a trip's readiness list
 calls: Key[VendorCalls] = Key("VendorCalls")
 wall: Key[CozylaTodos] = Key("CozylaTodos")
 chart_queue: Key[ChartQueue] = Key("ChartQueue")

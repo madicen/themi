@@ -23,6 +23,7 @@ from tests.fakes.snapshot import Snapshots
 from themi_home.connectors.roborock import (
     BadCode,
     LoginExpired,
+    RoborockError,
     RobotOffline,
     VacuumDevice,
 )
@@ -84,6 +85,13 @@ class FakeSession:
         self.fake.sent_home.append(duid)
         status["state"] = 6
 
+    async def start_clean(self, duid: str) -> None:
+        status = self._robot(duid)
+        if self.fake.start_fails:
+            raise RoborockError(self.fake.start_fails)
+        self.fake.cleans.append(duid)
+        status["state"] = 5  # cleaning
+
     async def close(self) -> None:
         self.closed = True
 
@@ -110,6 +118,8 @@ class FakeRoborock(Snapshots):
         self.codes_sent: list[str] = []
         self.resolved: list[tuple[str, int]] = []
         self.sent_home: list[str] = []
+        self.cleans: list[str] = []  # VA7: whole-home cleans started
+        self.start_fails = ""  # VA7: a start that fails, with this error
         self.sessions: list[FakeSession] = []
         self.token = SECRET_TOKEN
         self.expired = False

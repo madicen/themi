@@ -293,7 +293,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "addb04d799fb"
+    "spec": "2fb4a3bcbebf"
   },
   "move_expense": {
     "group": "spending",
@@ -317,11 +317,15 @@
   },
   "pause_messages": {
     "group": "settings",
-    "spec": "1f64f388d033"
+    "spec": "7d2f587188b6"
   },
   "pause_music": {
     "group": "music",
     "spec": "a3bfa9d737a7"
+  },
+  "plan_trip": {
+    "group": "trips",
+    "spec": "1128afe6ad28"
   },
   "play_music": {
     "group": "music",
@@ -413,7 +417,7 @@
   },
   "resume_messages": {
     "group": "settings",
-    "spec": "755a6c1965a4"
+    "spec": "c382a63bddf1"
   },
   "same_ingredient": {
     "group": "recipes",
@@ -595,6 +599,10 @@
     "group": "wall",
     "spec": "3f51ed033751"
   },
+  "show_trip": {
+    "group": "trips",
+    "spec": "8993018fa52f"
+  },
   "show_usage": {
     "group": "usage",
     "spec": "58bc3e876366"
@@ -710,6 +718,10 @@
   "time_in": {
     "group": "core",
     "spec": "31533e88d073"
+  },
+  "trip_update": {
+    "group": "trips",
+    "spec": "69dedb91eeaa"
   },
   "undo_gram_weight": {
     "group": "recipes",

@@ -31,6 +31,10 @@
 <div id="wall-alerts" class="wall-alerts" hx-get="/wall/part/alerts" hx-trigger="every 15s, wall-refresh from:body, wall-due" hx-swap="innerHTML">
   {% include "wall/_alerts.html" %}
 </div>
+{#- VA9: everyone's away: the away screen, over everything -#}
+<div id="wall-away" hx-get="/wall/part/away" hx-trigger="every 60s" hx-swap="innerHTML">
+  {% include "wall/_away.html" %}
+</div>
 <main class="wall-screen">
   <header class="wall-top" id="wall-top" hx-get="/wall/part/top" hx-trigger="every 30s" hx-swap="innerHTML">
     {% include "wall/_top.html" %}

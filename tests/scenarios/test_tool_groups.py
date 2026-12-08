@@ -83,7 +83,7 @@ async def test_the_evals_messages_bring_the_tools_they_need(scenario: Scenario) 
 
 async def test_each_reply_records_the_groups_it_sent(scenario: Scenario) -> None:
     scenario.primary.queue_text("Okay.")
-    await scenario.say("Erin", "Make a packing list for the trip")
+    await scenario.say("Erin", "Make a packing list for the beach")
     scenario.primary.queue_tool_call("more_tools", {"groups": ["pantry"]})
     scenario.primary.queue_text("Done.")
     await scenario.say("Erin", "Hmm, what should we do about that")

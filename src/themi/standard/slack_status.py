@@ -3,6 +3,8 @@
 Themi is the source of truth and never reads Slack's status back. Each minute it works out
 where the person is, in this order:
 
+- away: they're away on a trip (VA8). Status "Out of office, back <their day back>", which
+  Slack clears at the end of that day; cleared by Themi when they're back sooner.
 - focus: a block of time Themi put on their calendar for a task (K5) is on now. Status
   "Focusing", and Do Not Disturb until it ends.
 - meeting: a timed, busy event with other people or a video link is on now. Status "In a
@@ -48,15 +50,19 @@ MEETING_POINTS = 4.0  # ...this many points per hour...
 MEETING_CAP = 12.0  # ...at most
 EVENING_FROM = 17  # from 5 pm, or the last meeting's end if later
 MEETING = ("In a meeting", ":calendar:")
+AWAY_EMOJI = ":palm_tree:"  # VA8
 
 
 @dataclass(frozen=True)
 class State:
-    kind: str  # focus, meeting, quiet, none
+    kind: str  # away, focus, meeting, quiet, none
     until: datetime | None = None
 
     @property
     def status(self) -> tuple[str, str] | None:
+        if self.kind == "away" and self.until is not None:
+            back = self.until - timedelta(seconds=1)  # the end of their day back
+            return f"Out of office, back {back:%a} {back.day} {back:%b}", AWAY_EMOJI
         return {"focus": FOCUS, "meeting": MEETING}.get(self.kind)
 
     @property
@@ -90,6 +96,8 @@ class SlackStatus:
     # ----- Themi's state -----------------------------------------------------------------
 
     def state(self, member: Member, now: datetime) -> State:
+        if (away := self._away(member, now)) is not None:
+            return away
         stamp = to_utc_iso(now)
         block = self.db.scalar(
             "SELECT MAX(ends_at) FROM task_blocks WHERE member_id = ? AND removed_at IS NULL "
@@ -112,6 +120,19 @@ class SlackStatus:
         if in_quiet_hours(member, now, timezone):
             return State("quiet", quiet_hours_end(member, now, timezone))
         return NONE
+
+    def _away(self, member: Member, now: datetime) -> State | None:
+        """VA8: away on a trip, until the end of the day they're back."""
+        from themi.core import keys
+
+        trips = self.services.maybe(keys.trips)
+        trip = trips.away(member, now) if trips is not None else None
+        if trips is None or trip is None:
+            return None
+        family = self.services.store.get_family()
+        timezone = family.timezone if family else "UTC"
+        back = start_of_local_day(trips.home(trip), timezone)
+        return State("away", start_of_local_day(back + timedelta(hours=36), timezone))
 
     # ----- the energy model's load (EM5) -------------------------------------------------
 
@@ -222,6 +243,7 @@ class SlackStatus:
 
 def _summary(state: State) -> str:
     words = {
+        "away": "Show Out of office in Slack while you're away",
         "focus": "Show Focusing in Slack and turn on Do Not Disturb until the block ends",
         "meeting": "Show In a meeting in Slack until it ends",
         "quiet": "Turn on Do Not Disturb in Slack for your quiet hours",

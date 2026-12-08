@@ -30,10 +30,11 @@ is the only command Themi sends a feeder.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import secrets
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from themi import clock
@@ -45,6 +46,7 @@ from themi.core.services import Services
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool
 from themi.localtime import in_quiet_hours, to_local, to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
+from themi_home import supplies
 from themi_home.connectors.tuya import (
     FAULT,
     FOOD,
@@ -55,6 +57,7 @@ from themi_home.connectors.tuya import (
     TuyaError,
     TuyaWatcher,
 )
+from themi_home.trips import NOBODY_HOME, nobody_home
 
 log = logging.getLogger(__name__)
 
@@ -104,6 +107,7 @@ class Feeders:
         self.board.own_nudges.append(self._nudge)
         self.board.change_listeners.append(self._task_changed)
         self.board.done_hooks.append(self._done)
+        self.services.supply_sources.append(self.supplies)  # VA4
 
     # ----- the feeder -------------------------------------------------------------------
 
@@ -190,13 +194,16 @@ class Feeders:
             text = LOW_TEXT.format(The=_cap(the), left=self._left(row))
         else:
             text = TEXTS[kind].format(The=_cap(the), detail=detail)
+        priority = Priority.NORMAL
         if kind in URGENT or detail == OUT:
             deadline = not_before  # due when it may go: the daily limit doesn't hold it
+            if nobody_home(self.services):  # VA2: everyone's away, so it can't wait
+                priority, text = Priority.URGENT, text + NOBODY_HOME
         self._withdraw(task, member)  # one nudge per problem waiting for them
         result = await self.services.outbox.send(
             member,
             text,
-            priority=Priority.NORMAL,
+            priority=priority,
             kind=KIND,
             buttons=[
                 Button(DONE, "task", {"task": task.id, "action": "done"}),
@@ -243,6 +250,55 @@ class Feeders:
                     kind=KIND,
                     dedupe_key=f"tuya-broken-{clock.now().date().isoformat()}",
                 )
+
+    # ----- VA4: what's left, and how fast it goes --------------------------------------
+
+    async def snapshot(self) -> int:
+        """Hourly: each feeder's level, once a day (the first reading of the day stays)."""
+        day = to_local(clock.now(), self._timezone()).date()
+        written = 0
+        for row in self.db.query("SELECT * FROM feeder_states"):
+            food = json.loads(row["problems"]).get(FOOD, "")
+            written += self.db.update(
+                "INSERT OR IGNORE INTO feeder_levels (device_id, day, level, food) "
+                "VALUES (?, ?, ?, ?)",
+                (row["device_id"], day.isoformat(), row["level"], food),
+            )
+        self.db.execute(
+            "DELETE FROM feeder_levels WHERE day < ?",
+            ((day - timedelta(days=supplies.KEEP)).isoformat(),),
+        )
+        return written
+
+    def supplies(self) -> list[supplies.Supply]:
+        """Each feeder's food: its level now, and the median day's drop."""
+        found = []
+        for row in self.db.query("SELECT * FROM feeder_states ORDER BY device_id"):
+            device = self._device(int(row["device_id"]))
+            if device is None:
+                continue
+            history = [
+                (date.fromisoformat(r["day"]), float(r["level"]))
+                for r in self.db.query(
+                    "SELECT day, level FROM feeder_levels WHERE device_id = ? "
+                    "AND level IS NOT NULL ORDER BY day",
+                    (device.id,),
+                )
+            ]
+            per_day, days = supplies.daily_use(history, counts_up=False)
+            food = json.loads(row["problems"]).get(FOOD, "")
+            found.append(
+                supplies.Supply(
+                    _the(device.name),
+                    "food",
+                    float(row["level"]) if row["level"] is not None else None,
+                    "%",
+                    per_day,
+                    days >= supplies.SURE_AFTER,
+                    food or ("food in it" if row["level"] is None else ""),
+                )
+            )
+        return found
 
     # ----- asked about ------------------------------------------------------------------
 

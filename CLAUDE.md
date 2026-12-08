@@ -81,6 +81,10 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
   asking, controls): Themi Fridge Device Plan,
   https://claude.ai/artifact/2RDRuC5ufKwjQH49cJCcGB. Read it the same way. It is the design
   source for the FX prompts.
+- Trips (vacation mode, getting ready for a trip, will the feeders and sani-solution last,
+  the pet-sitter checklist, coming home): Themi Vacation Plan,
+  https://claude.ai/artifact/Uob81ETGwiK3nRXheevSwC. Read it the same way. It is the design
+  source for the VA prompts.
 
 ## "Implement the next prompt"
 

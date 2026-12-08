@@ -96,6 +96,7 @@ modules = [
     "catgenie",
     "smarthq",
     "appliances",
+    "trips",  # VA1: vacation mode, last so the devices and chores it works with are there
 ]
 
 # Who Themi is, for whom: the system prompt's opening (CR8a). The rules after it come from

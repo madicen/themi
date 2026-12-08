@@ -125,6 +125,33 @@ FRIDGE = ToolGroup(  # FR1: one particular thing in a fridge or freezer to eat b
 )
 
 
+TRIPS = ToolGroup(  # VA1: a trip away, and getting ready for it
+    name="trips",
+    description="a trip away from home (vacation mode): the days, who's going, getting "
+    "ready, and coming back",
+    words=(
+        "\\btrips?\\b|vacation|holiday|getaway|getting away|glamping|camping trip|out of town"
+        "|(?:we're|we are|i'm|i am) (?:away|going away|back home|home|back)\\b|away (?:the|from|"
+        "on|until|till|next|this)|packing for|we're back|back early|extra night"
+        "|another night|pet.?sitter|house.?sitter|readiness|get(?:ting)? (?:the house )?ready"
+    ),
+    examples=(
+        "We're away the 10th to the 13th",
+        "Erin and I are going to La Honda Thursday to Sunday",
+        "We're out of town next weekend",
+        "Actually we're back Monday instead",
+        "We're staying an extra night",
+        "We're back!",
+        "We're not going on the trip after all",
+        "How's getting ready for the trip going?",
+        "A pet sitter is coming while we're away",
+        "We're driving, leaving at 9",
+    ),
+    tools=("plan_trip", "trip_update", "show_trip"),
+    order=125,
+)
+
+
 CALLS = ToolGroup(
     name="calls",
     description="phone calls to make for them",

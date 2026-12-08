@@ -999,6 +999,19 @@ class Outbox:
         assert row is not None
         return row
 
+    def take_back(self, member: Member, kinds: set[str]) -> list[dict[str, Any]]:
+        """VA2: withdraw a person's waiting messages of these kinds (a trip's held ones, at
+        its end), each first brought up to date by its kind's refresher; those with nothing
+        left to say are dropped there. Returns the rest, as they stood, oldest first."""
+        taken = []
+        for row in self.queued(member.id):
+            if row["kind"] not in kinds or row["chat_id"] is not None:
+                continue
+            fresh = self._refreshed(member, row)
+            if fresh is not None and self.cancel(row["id"]):
+                taken.append(fresh)
+        return sorted(taken, key=lambda r: r["id"])
+
     def queued(self, member_id: int) -> list[dict[str, Any]]:
         return self.store.db.query(
             "SELECT * FROM outbox WHERE member_id = ? AND status = 'queued' ORDER BY send_after",

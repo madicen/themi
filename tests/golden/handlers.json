@@ -53,6 +53,9 @@
     "talk",
     "task",
     "tracking",
+    "trip",
+    "trip_leaving",
+    "trip_offer",
     "urgent_sender",
     "which_list"
   ],
@@ -74,7 +77,8 @@
     "link",
     "help",
     "bug",
-    "idea"
+    "idea",
+    "trip"
   ],
   "commands": [
     "/bodydouble",
@@ -91,6 +95,7 @@
     "/site",
     "/think",
     "/tracking",
+    "/trip",
     "/usage",
     "/weather",
     "/week"
@@ -149,7 +154,9 @@
     "safeway.fill",
     "server.request",
     "takeout.order",
-    "tasks.step_up"
+    "tasks.step_up",
+    "trips.groceries_off",
+    "trips.vacuum_ok"
   ],
   "open_item_sources": [
     "NoiseDigest.open_items",

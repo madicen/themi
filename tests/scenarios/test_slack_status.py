@@ -198,3 +198,57 @@ async def test_the_test_button_tries_the_user_token_too(fake_slack: FakeSlack) -
                          base_url=fake_slack.base_url)  # fmt: skip
     said = await module.check()
     assert said is not None and "user token" in said and "bot token" not in said
+
+
+class AwayOn:
+    """A stand-in for the trips module (VA8): Erin's away until `home`, or not."""
+
+    def __init__(self, home: datetime | None) -> None:
+        self.home_at = home
+
+    def away(self, member: Member, now: datetime) -> object | None:
+        return self if self.home_at is not None and now < self.home_at else None
+
+    def home(self, trip: object) -> datetime:
+        assert self.home_at is not None
+        return self.home_at
+
+
+async def test_away_on_a_trip_shows_out_of_office_until_the_day_back_ends(
+    family: SeededFamily, fake_slack: FakeSlack
+) -> None:
+    from themi.core import keys
+
+    scenario = await started(family, fake_slack)
+    try:
+        home = clock.now().replace(hour=17) + timedelta(days=3)  # Saturday 24th at 5
+        trips = AwayOn(home)
+        scenario.app.services.provide(keys.trips, trips)  # type: ignore[arg-type]
+        assert await tick(scenario) == 1
+        [status] = status_calls(fake_slack)
+        midnight = home.replace(hour=0) + timedelta(days=1)
+        assert status["profile"] == {"status_text": "Out of office, back Sat 24 Oct",
+                                     "status_emoji": ":palm_tree:",
+                                     "status_expiration": int(midnight.timestamp())}  # fmt: skip
+        assert await tick(scenario) == 0
+        clock.advance(timedelta(days=2))
+        trips.home_at = None  # "we're back", a day early
+        assert await tick(scenario) == 1
+        assert status_calls(fake_slack)[-1]["profile"]["status_text"] == ""
+    finally:
+        await scenario.stop()
+
+
+async def test_no_slack_link_nothing_tried_while_away(
+    family: SeededFamily, fake_slack: FakeSlack
+) -> None:
+    from themi.core import keys
+
+    scenario = await started(family, fake_slack)
+    try:
+        family.store.set_identity(family.erin.id, "slack", "U-SOMEONE-ELSE")
+        scenario.app.services.provide(keys.trips, AwayOn(clock.now() + timedelta(days=2)))  # type: ignore[arg-type]
+        assert await tick(scenario) == 0
+        assert status_calls(fake_slack) == []
+    finally:
+        await scenario.stop()
