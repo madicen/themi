@@ -14,7 +14,10 @@ from themi.storage.secrets import generate_key
 from tools.dev.runner import DEV_DIR, dev_setup
 
 
-def test_the_family_with_no_changes_is_as_before() -> None:
+def test_the_family_with_no_changes_is_as_before(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)  # not this checkout's data/dev, which a Modules page may change
     setup = dev_setup()
     assert setup.config is None and setup.dev_dir == DEV_DIR and setup.name == "family"
 
@@ -74,6 +77,28 @@ def test_modules_given_already_are_used_and_one_not_given_is_left_out() -> None:
     settings = Settings.from_mapping({"THEMI_SECRET_KEY": generate_key()})
     names = [m.name for m in resolve_modules(config, settings, given=given)]
     assert names == [n for n in load_template("work").modules if n in given]
+
+
+def test_a_module_the_modules_page_added_is_built_though_not_given() -> None:
+    """In `make dev`, turning on a module the fakes don't build (the wall) on the Modules
+    page: after the restart it's built from its own settings, not left out."""
+
+    class Plain(Module):
+        def install(self, ctx: ModuleContext) -> None:
+            pass
+
+    given: dict[str, Module] = {}
+    for name in ("gemini", "tasks", "reminders", "memory"):
+        module = Plain()
+        module.name = name  # type: ignore[misc]
+        given[name] = module
+    config = parse_config({"template": "work", "modules": ["+wall"]})
+    settings = Settings.from_mapping({"THEMI_SECRET_KEY": generate_key()})
+    names = [m.name for m in resolve_modules(config, settings, given=given)]
+    assert "wall" in names
+    assert [n for n in names if n != "wall"] == [
+        n for n in load_template("work").modules if n in given
+    ]
 
 
 async def test_a_work_setup_runs_on_the_fakes(boot: Boot) -> None:
