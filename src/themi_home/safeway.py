@@ -24,6 +24,7 @@ import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import quote
 
@@ -39,6 +40,7 @@ from themi.standard.lists import name_key
 from themi_home import home_groups
 from themi_home.groceries import and_list
 from themi_home.groups import GROCERIES
+from themi_home.safeway_orders import SafewayOrders, item_key
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -268,10 +270,12 @@ class SafewayCart:
     def list_items(self) -> list[dict[str, Any]]:
         """The grocery list as cart items: a name and a quantity, merged by name."""
         items: dict[str, dict[str, Any]] = {}
+        orders = self.services.maybe(keys.safeway_orders)
+        on_order = orders.on_order_items() if orders is not None else set()  # SG3
         for grocery in self.groceries.needed():
             name, qty = list_entry(grocery.name)
             key = name_key(name)
-            if not key:
+            if not key or item_key(name) in on_order:
                 continue
             if key in items:
                 items[key]["qty"] = min(items[key]["qty"] + qty, MAX_QTY)
@@ -289,11 +293,15 @@ class SafewayCart:
         if found is None:
             return "", []
         nl, names = found
+        orders = self.services.maybe(keys.safeway_orders)
+        on_order = orders.on_order_items() if orders is not None else set()  # SG3
         taken_keys = {name_key(i["name"]) for i in taken}
         items = []
         for raw in names:
             name, qty = list_entry(raw)
             key = name_key(name)
+            if item_key(name) in on_order:
+                continue
             if key and key not in taken_keys and len(taken) + len(items) < MAX_ITEMS:
                 taken_keys.add(key)
                 items.append({"name": name, "qty": qty})
@@ -583,6 +591,7 @@ class SafewayModule(Module):
     summary = "Fills the Safeway cart from the grocery list, with the helper extension."
     tool_groups = (home_groups.PANTRY,)
     requires = ("groceries",)
+    migrations = Path(__file__).parent / "safeway_schema"  # SG1
 
     def install(self, ctx: ModuleContext) -> None:
         from themi.modules.web import MenuEntry
@@ -608,3 +617,6 @@ class SafewayModule(Module):
         cart = ctx.provide(SafewayCart(ctx.services, ctx.get(GroceryList)))
         cart.install()
         ctx.periodic("safeway.expire", timedelta(minutes=5), cart.expire_stale)
+        orders = ctx.provide(SafewayOrders(ctx.services))  # SG1: orders from Safeway's emails
+        orders.install()
+        ctx.periodic("safeway.orders", timedelta(minutes=10), orders.catch_up)

@@ -36,6 +36,7 @@ from themi.core.tools import ToolContext, tool
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.standard.currency import in_dollars
+from themi_google import food_orders
 from themi_google.triage import ReceiptFound
 from themi_home import home_groups
 from themi_home.groceries import (
@@ -368,11 +369,15 @@ class Pantry:
         purchased_at = datetime.fromisoformat(row["received_at"])
         vendor = " ".join(str(data.get("vendor") or row["from_name"]).split())[:80]
         lines = data.get("items", []) or []
-        if data.get("kind") == "grocery":
+        # SG3: a Safeway order email's lines are read by rule (`safeway_orders`), once per
+        # order; here it only fills the expense in.
+        by_rule = (
+            food_orders.service(row["from_address"] or "") == food_orders.SAFEWAY
+            and self.services.maybe(keys.safeway_orders) is not None
+        )
+        if data.get("kind") == "grocery" and not by_rule:
             for line in lines:
                 self._purchase(line, email_id, vendor, purchased_at)
-            if self.services.maybe(keys.safeway) is not None:  # 35c: Safeway's words for the item
-                self._teach_safeway(lines, vendor)
         fill = self.services.maybe(keys.expense_fill)
         if data.get("kind") in ("takeout", "shopping", "grocery") and fill is not None:
             # X1: the month's takeout; EX2a: any receipt may fill an expense sheet in. What
@@ -401,7 +406,7 @@ class Pantry:
                 items=tuple(str(line.get("name", "")) for line in lines),
                 prices=prices,
             )
-        if data.get("kind") in ("grocery", "shopping") and buying is not None:
+        if data.get("kind") in ("grocery", "shopping") and buying is not None and not by_rule:
             # L2a: things to buy that it bought are ticked off, and their store learned.
             buying.bought([str(line.get("name", "")) for line in lines], vendor, member)
         self.db.execute(
@@ -411,17 +416,40 @@ class Pantry:
         )
         return True
 
-    def _teach_safeway(self, lines: list[dict[str, Any]], vendor: str) -> None:
-        """A Safeway receipt line matched to a grocery item: its words are what to search
-        for next time the cart is filled."""
-        safeway = self.services.maybe(keys.safeway)
-        assert safeway is not None
-        for line in lines:
+    def order_purchases(
+        self,
+        lines: list[tuple[str, str, int | None]],
+        when: datetime,
+        *,
+        vendor: str,
+        email_ids: list[int],
+        current: bool,
+    ) -> list[str]:
+        """SG3: one order's purchases, (item, quantity, price) each, replacing any purchases
+        made from its emails before (the model read each email as its own receipt). Dated
+        `when`; a `current` order (not the backfill's) sets each item to plenty, which ticks
+        it off the grocery list. Returns the items' stored names."""
+        if email_ids:
+            marks = ", ".join("?" for _ in email_ids)
+            self.db.execute(f"DELETE FROM purchases WHERE email_id IN ({marks})", tuple(email_ids))
+        latest = max(email_ids) if email_ids else None
+        names = []
+        for raw, quantity, price in lines:
             try:
-                name = item_name(str(line.get("name", "")))
+                name = item_name(raw)
             except InvalidValue:
                 continue
-            safeway.learn_from_receipt(name, str(line.get("as_written") or ""), vendor)
+            item = self._upsert(name)
+            self.db.execute(
+                "INSERT INTO purchases (item_id, email_id, vendor, quantity, price_cents, "
+                "purchased_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (item.id, latest, vendor, quantity[:40], price if price and price > 0 else None,
+                 to_utc_iso(when), to_utc_iso(clock.now())),
+            )  # fmt: skip
+            if current and when >= item.updated_at:
+                self.set_status(name, "plenty", source="receipt", when=when)
+            names.append(name)
+        return names
 
     def _purchase(
         self, line: dict[str, Any], email_id: int, vendor: str, purchased_at: datetime

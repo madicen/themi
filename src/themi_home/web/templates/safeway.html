@@ -70,4 +70,21 @@ browser. Change the search words to have the helper pick again.</p>
   <p class="empty muted">Nothing yet. The helper remembers what it picks.</p>
   {% endfor %}
 </div>
+
+{% if order_items %}
+<h2>From your Safeway orders</h2>
+<p class="muted">The products your orders brought, by the name you use for each. Two names
+for one thing can be merged.</p>
+<div class="rows">
+  {% for item, names in order_items %}
+  {% call(part) row(item, meta=names | join("; ")) %}{% endcall %}
+  {% endfor %}
+</div>
+<form method="post" action="/safeway/items/merge" class="add-item">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="text" name="from" placeholder="Merge this item…" aria-label="The item to merge" maxlength="60" required>
+  <input type="text" name="into" placeholder="into this one" aria-label="The item to keep" maxlength="60" required>
+  <button>Merge</button>
+</form>
+{% endif %}
 {% endblock %}

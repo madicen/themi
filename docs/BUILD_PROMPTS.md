@@ -766,9 +766,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | VA9 | Trips: the wall and the pet-sitter checklist | Trips | [x] |
 | VA10 | Trips: on a real trip | Trips | [ ] |
 | VA11 | Trips: the readiness and sitter lists edited as rows | Trips | [x] |
-| SG1 | Safeway learning: order emails read by rule | Safeway learning | [ ] |
-| SG2 | Safeway learning: item names, and a product to one family item | Safeway learning | [ ] |
-| SG3 | Safeway learning: the order and the list | Safeway learning | [ ] |
+| SG1 | Safeway learning: order emails read by rule | Safeway learning | [x] 2026-12-09 |
+| SG2 | Safeway learning: item names, and a product to one family item | Safeway learning | [x] 2026-12-09 |
+| SG3 | Safeway learning: the order and the list | Safeway learning | [x] 2026-12-09 |
 | SG4 | Safeway learning: item history and the order of trust | Safeway learning | [ ] |
 | SG5 | Safeway learning: stores on grocery items | Safeway learning | [ ] |
 | SG6 | Safeway learning: choosing before adding | Safeway learning | [ ] |
@@ -36621,7 +36621,7 @@ Rules every SG prompt keeps:
   outbox kind.
 
 ### SG1 · Safeway learning: order emails read by rule
-Status: [ ]
+Status: [x] 2026-12-09
 Depends on: FD5
 Read first: the plan's "Reading Safeway's order emails" and "What the tests found";
 `themi_google/food_orders.py` (`ORDER_NUMBER`, `SAFEWAY_SUBJECTS`); `themi_google/triage.py`
@@ -36653,9 +36653,22 @@ substitution and one out-of-stock; the existing four FD5 fixtures. Parse counts 
 subjects and other senders make nothing; the backfill reads stored emails once.
 
 Notes:
+- `themi_home/safeway_orders.py` (`parse`, `SafewayOrders`), installed by `SafewayModule`,
+  which now has its own migration track (`safeway_schema/0001_orders.sql`: `safeway_orders`,
+  `safeway_order_lines`, `safeway_order_emails`). `keys.safeway_orders`.
+- No CLI command for the backfill: the `safeway.orders` job (every 10 minutes) reads every
+  stored Safeway email never read, oldest first, as history only. On the Pi its first run is
+  the backfill; after that it only catches emails whose live reading failed. The first
+  sync's emails are history only too.
+- A missing line is kept for an out-of-stock's shortfall only. A substitution's ordered
+  product counts as missing only if the out-of-stock section says so (Dec 8's tofu: 4
+  ordered, 2 came plus 2 Azumaya, nothing missing).
+- `SafewayOrders.listeners` hear an order whose lines changed; SG3 acts on them.
+- Tests: `tests/unit/test_safeway_order_parse.py`, `tests/integration/test_safeway_order_lines.py`;
+  fixture `safeway_receipt_full.txt`.
 
 ### SG2 · Safeway learning: item names, and a product to one family item
-Status: [ ]
+Status: [x] 2026-12-09
 Depends on: SG1
 Read first: the plan's "Stores and item names"; `themi/core/wording.py` (`item_name`,
 `name_key`); `themi_home/pantry.py` (`RECEIPT_SYSTEM`, `read_receipt`).
@@ -36675,9 +36688,21 @@ tomatoes"/"can of tomatoes"); a known product maps without a model call; new nam
 call with the list's names; the model's unknown name is used as is; merge.
 
 Notes:
+- `item_key` and the mapping are in `safeway_orders.py` (`map_product`, `match`, `merge`,
+  `items`, `family_names`); migration `safeway_schema/0002_item_products.sql`
+  (`safeway_item_products`, `safeway_orders.matched_at`). The model call is injectable
+  (`SafewayOrders(services, namer)`) for tests; the default goes through the router.
+- An order is marked tried once the model answers, so a product it gave no usable name for
+  (over 60 characters) stays unmatched instead of being asked about every 10 minutes. When
+  the model is out, the catch-up tries again.
+- `item_key` drops a leading number with an optional unit, so "1 gallon storage bags" is
+  "gallon storage bag" (gallon and quart stay apart).
+- The website's Safeway page has "From your Safeway orders" (each item and its products) and
+  a Merge form (`POST /safeway/items/merge`); SG4 reworks the page.
+- Tests: `tests/integration/test_safeway_items.py`.
 
 ### SG3 · Safeway learning: the order and the list
-Status: [ ]
+Status: [x] 2026-12-09
 Depends on: SG2
 Read first: the plan's "Reading Safeway's order emails" (Build); `themi_home/pantry.py`
 (`read_receipt`, `_purchase`, `set_status`); `themi_home/groceries.py` (`finish`);
@@ -36703,6 +36728,23 @@ items of a placed order aren't in the next cart's items. Scenario: a placed and 
 email through Gmail and triage, the grocery list before and after.
 
 Notes:
+- `SafewayOrders.deliver` (a listener of its own orders, and the catch-up for a picked order
+  a day old) calls `Pantry.order_purchases`, which replaces any purchases made from the
+  order's emails (the model's old triple counting on the Pi goes when the backfill runs),
+  then ticks off grocery rows by `item_key` and Things to Buy through `buying.bought`.
+  Migration `0003_order_handled.sql` (`handled_at`): delivery is acted on once.
+- The pantry's receipt reader still reads Safeway emails, but only for the expense: its
+  grocery part (purchases, Things to Buy) is skipped when `keys.safeway_orders` is there.
+  `_teach_safeway` is gone (`SafewayCart.learn_from_receipt` goes in SG4).
+- A missing item that came partly (Dec 8's ravioli, 1 of 2) stays on the list. The message
+  names family items ("vegan spinach ravioli bowls"); one not on the list gets "Safeway was
+  also out of ...".
+- `SafewayCart.list_items` and `things_to_buy` leave out items of an order placed in the last
+  8 days and not yet delivered (`on_order_items`).
+- **Wording to confirm with Michael:** "Safeway was out of X, so it's still on the list."
+- Tests: `tests/scenarios/test_safeway_learning.py` (placed, delivered, the same order's
+  email again, the picked email standing a day later).
+- SG1 to SG3 are one commit: they share `safeway_orders.py`.
 
 ### SG4 · Safeway learning: item history and the order of trust
 Status: [ ]

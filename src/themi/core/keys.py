@@ -90,6 +90,7 @@ if TYPE_CHECKING:
     from themi_home.recipe_ideas import RecipeIdeas
     from themi_home.recipes import Recipes
     from themi_home.safeway import SafewayCart
+    from themi_home.safeway_orders import SafewayOrders
     from themi_home.spending import Spending
     from themi_home.takeout import Takeout
     from themi_home.trip_ready import TripReady
@@ -139,6 +140,7 @@ expense_asks: Key[ExpenseAsks] = Key("ExpenseAsks")  # EX2b
 expense_sync: Key[ExpenseSync] = Key("ExpenseSync")  # EX4a
 takeout: Key[Takeout] = Key("Takeout")  # 35a
 safeway: Key[SafewayCart] = Key("SafewayCart")
+safeway_orders: Key[SafewayOrders] = Key("SafewayOrders")  # SG1
 breaks: Key[Breaks] = Key("Breaks")
 body_double: Key[BodyDouble] = Key("BodyDouble")
 music: Key[Music] = Key("Music")

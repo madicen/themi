@@ -19,6 +19,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
+from themi.accounts import InvalidValue
 from themi.core import keys
 from themi.modules.guides import guide
 from themi.web.kit import Kit
@@ -54,6 +55,9 @@ def routes(kit: Kit) -> APIRouter:
             session,
             helpers=helpers,
             products=safeway().products(),
+            order_items=orders.items()
+            if (orders := app.services.maybe(keys.safeway_orders))
+            else [],
             base_url=kit.ctx.base_url,
             guide=install_guide(),
             **values,
@@ -97,6 +101,22 @@ def routes(kit: Kit) -> APIRouter:
         if safeway().forget(name):
             return kit.redirect("/safeway", "Forgotten. The helper will pick it again next time.")
         return kit.redirect("/safeway", "That item isn't remembered.")
+
+    @router.post("/safeway/items/merge")
+    async def merge(request: Request) -> Response:
+        """SG2: two names for one item become one; their products join under the kept one."""
+        _, form = await kit.checked(request)
+        orders = app.services.maybe(keys.safeway_orders)
+        source, into = str(form.get("from", "")).strip(), str(form.get("into", "")).strip()
+        if orders is None or not source or not into:
+            return kit.redirect("/safeway", "Say which item to merge into which.")
+        try:
+            moved = orders.merge(source, into)
+        except InvalidValue:
+            return kit.redirect("/safeway", "That isn't an item name.")
+        if not moved:
+            return kit.redirect("/safeway", f"No Safeway products are kept as “{source}”.")
+        return kit.redirect("/safeway", f"Merged “{source}” into “{into}”.")
 
     # ----- the helper's API -------------------------------------------------------------
 
