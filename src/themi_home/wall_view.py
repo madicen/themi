@@ -1337,8 +1337,9 @@ class WallView:
                 if (
                     n := note(
                         parcel_words.food_on_the_way(p),
-                        f"{p.service or 'The order'}'s confirmation says so.",
-                        f"food-{p.id}-{p.window_start}",
+                        parcel_words.food_why(p),
+                        f"food-{p.id}-{p.window_start}"
+                        + ("-out" if p.status == "out_for_delivery" else ""),
                     )
                 )
             ),

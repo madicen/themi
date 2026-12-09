@@ -104,6 +104,7 @@ class Parcel:
     missing_at: datetime | None = None  # PD4: Not there; PD5 follows it up
     kind: str = PARCEL  # FD1: "parcel" or "food" (a DoorDash order and the like)
     service: str = ""  # FD1: a food order's delivery service ("DoorDash")
+    order_number: str = ""  # FD5: Safeway's order number; never shown
 
     @property
     def carriers(self) -> list[str]:
@@ -130,6 +131,7 @@ class Fact:
     link: str = ""  # PD1: the tracking page's link, from the email
     kind: str = PARCEL  # FD1
     service: str = ""  # FD1
+    order_number: str = ""  # FD5
 
 
 def is_carrier_name(shop: str) -> bool:
@@ -227,6 +229,7 @@ def _parcel(r: dict[str, Any]) -> Parcel:
         _when(r["missing_at"]),
         r["kind"],
         r["service"],
+        r["order_number"],
     )
 
 
@@ -267,9 +270,11 @@ class Deliveries:
     ) -> None:
         """A verdict listener: keep the parcels an email is about. FD1: DoorDash's drop-off
         email is a food order by its own rule, whatever the model said; the model's `food`
-        counts only from a delivery service's address, and only when delivered."""
+        counts only from a delivery service's address, and only when delivered. FD5: from
+        Safeway only its rule counts; the model's parcels are always dropped."""
         received = datetime.fromisoformat(row["received_at"])
-        order = food_orders.from_email(row)
+        service = food_orders.service(row.get("from_address") or "")
+        order = food_orders.from_email(row, self.tz())
         if order is not None:
             self.record(
                 member.id,
@@ -277,17 +282,18 @@ class Deliveries:
                     shop=order.shop,
                     status=order.status,
                     at=received,
-                    day=received.astimezone(self.tz()).date(),
+                    day=order.day or received.astimezone(self.tz()).date(),
                     window_start=order.window_start,
                     window_end=order.window_end,
+                    delivered_at=order.delivered_at,
                     kind=FOOD,
                     service=order.service,
+                    order_number=order.order_number,
                 ),
             )
             return
-        if not verdict.parcels:
+        if not verdict.parcels or service in food_orders.RULE_ONLY:
             return
-        service = food_orders.service(row.get("from_address") or "")
         carriers: dict[str, list[str]] = {}
         links: dict[str, str] = {}
         for f in from_json(row.get("tracking")):
@@ -376,12 +382,19 @@ class Deliveries:
             (_key(fact.shop), fact.kind),
         )
         parcels = [_parcel(r) for r in rows]
+        if fact.kind == FOOD and fact.order_number:  # FD5: the same order, whatever its day
+            r = self.db.one(
+                "SELECT * FROM parcels WHERE kind = ? AND order_number = ? AND service = ?",
+                (FOOD, fact.order_number, fact.service),
+            )
+            return _parcel(r) if r else None
         if fact.kind == FOOD:  # FD3: an open order that day, or this very drop-off again
             at = _delivered_at(fact)
             food = [
                 p
                 for p in parcels
                 if p.expected_day == fact.day
+                and not p.order_number  # FD5: a numbered order is joined only by number
                 and (
                     p.status != "delivered"
                     or (at is not None and p.delivered_at is not None
@@ -408,8 +421,8 @@ class Deliveries:
         return self.db.execute(
             "INSERT INTO parcels (member_id, carrier, number, shop, shop_key, status, "
             "expected_day, window_start, window_end, problem, delivered_at, left_at, source, "
-            "updated_at, created_at, signature, tracking_url, kind, service) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "updated_at, created_at, signature, tracking_url, kind, service, order_number) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 member_id,
                 " ".join(fact.carriers),
@@ -430,6 +443,7 @@ class Deliveries:
                 fact.link,
                 fact.kind,
                 fact.service,
+                fact.order_number,
             ),
         )
 
@@ -514,12 +528,15 @@ class Deliveries:
         self.db.execute(
             "DELETE FROM parcels WHERE (status = 'delivered' AND "
             "COALESCE(delivered_at, updated_at) < ?) OR updated_at < ? "
-            "OR (kind = ? AND COALESCE(delivered_at, updated_at) < ?)",
+            "OR (kind = ? AND COALESCE(delivered_at, updated_at) < ? "
+            # FD5: an order not yet delivered stays until the day after its delivery day
+            "AND (status = 'delivered' OR expected_day = '' OR expected_day < ?))",
             (
                 to_utc_iso(now - KEEP_DELIVERED),
                 to_utc_iso(now - KEEP_QUIET),
                 FOOD,
                 to_utc_iso(now - KEEP_FOOD),
+                (now.astimezone(self.tz()).date() - KEEP_FOOD).isoformat(),
             ),
         )
 
@@ -555,12 +572,16 @@ class Deliveries:
         return sorted(found, key=lambda p: (p.delivered_at, p.id))
 
     def food_on_the_way(self, now: datetime) -> list[Parcel]:
-        """FD3: food orders on their way, until an hour after their window ends (cancelled,
-        or the drop-off email never came), soonest first."""
+        """FD3: food orders on their way today, until an hour after their window ends
+        (cancelled, or the drop-off email never came), soonest first. FD5: a Safeway order
+        out for delivery counts too, and an order for another day doesn't."""
         tz = self.tz()
+        today = now.astimezone(tz).date()
         found = []
         for p in self.parcels(kind=FOOD):
-            if p.status != "on_the_way" or p.expected_day is None or not p.window_end:
+            if p.status not in ("on_the_way", "out_for_delivery") or not p.window_end:
+                continue
+            if p.expected_day != today:
                 continue
             hour, minute = (int(x) for x in p.window_end.split(":"))
             ends = datetime.combine(p.expected_day, time(hour, minute), tz)

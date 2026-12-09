@@ -740,7 +740,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FD2 | Food deliveries: the food card on the wall, and Not there | Food deliveries | [x] 2026-12-06 |
 | FD3 | Food deliveries: on its way, from the order confirmation | Food deliveries | [x] 2026-12-06 |
 | FD4 | Food deliveries: on the frame | Food deliveries | [ ] |
-| FD5 | Food deliveries: a Safeway order from its emails | Food deliveries | [ ] |
+| FD5 | Food deliveries: a Safeway order from its emails | Food deliveries | [x] 2026-12-09 |
 | FD6 | Food deliveries: the groceries card, and Not there for Safeway | Food deliveries | [ ] |
 | FD7 | Food deliveries: a Safeway order on the frame | Food deliveries | [ ] |
 | FR1 | Fridge: the group, the Leftovers module and its tools | Fridge | [x] 2026-12-07 |
@@ -35427,7 +35427,7 @@ Energy: none.
 Notes:
 
 ### FD5 · Food deliveries: a Safeway order from its emails
-Status: [ ]
+Status: [x] 2026-12-09
 Depends on: FD3
 Read first: this section's Safeway paragraph; `themi_google/food_orders.py`;
 `themi_google/deliveries.py` (`on_verdict`, `record`, `_numberless_target`, `_clean_up`,
@@ -35501,6 +35501,28 @@ spending already reaches expenses. Whose: the account's member. No `services.ene
 switch, no kinds-table row, no new outbox kind.
 
 Notes:
+- The Pi, read-only, 2026-10-20 to 2026-12-09: three whole delivery orders (Nov 3, Nov 25,
+  Dec 8), all with the four subjects, the date line in its three spellings, and the order
+  number in its four forms. New: Dec 8's order had "Your receipt" (after picking) in place of
+  "Your delivery order is ready!". It makes nothing: the placed email already gave the
+  window. Also two ratings ("Your recent Safeway online order #..."), two Albertsons sign-in
+  codes. No pickup, cancellation or changed-time email yet (FD7). Triage sorts the four as
+  `confirmation`, `receipt` or `routine`, varying by order; the rule doesn't read categories.
+- Migration 0213: `parcels.order_number`. A food order with a number joins only the row with
+  the same number and service; FD3's same-day join skips numbered rows.
+- `from_email(row, tz)` takes the family's time zone for the delivered email's stated time.
+  A stated time later than the email itself falls back to the email's arrival.
+- `GROCERS` (FD6's) is in `food_orders.py` already: `parcel_words.food_on_the_way` words a
+  grocery order its own way, and `food_why` gives "Safeway's email says so."
+- The note's key gains `-out` once the order is out for delivery, so a "comes today" put off
+  on the wall doesn't hide "is on its way". DoorDash's key is unchanged.
+- `food_on_the_way` is today-only for every service now. A DoorDash order is always today's,
+  so FD3's behaviour is unchanged.
+- Emails read out of order: the delivered row keeps the day but not the window (an older
+  fact only fills a blank day, as for parcels). Nothing shows a delivered order's window.
+- Fixtures: `safeway_*.txt` and `safeway_subjects.json` (README says where each came from).
+  Tests: `tests/unit/test_food_orders.py` (the rule), `tests/integration/test_safeway_orders.py`
+  (one row, rule-only, keeping, today-only), `tests/integration/test_wall_groceries.py` (the note).
 
 ### FD6 · Food deliveries: the groceries card, and Not there for Safeway
 Status: [ ]
