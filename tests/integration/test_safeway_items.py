@@ -158,3 +158,57 @@ async def test_merge_moves_every_product_to_the_kept_name(
          ["Hunts Diced Tomatoes - 14.5 Oz", "Signature SELECT Diced Petite Tomatoes - 14.5 Oz"]),
     ]  # fmt: skip
     assert orders.merge("nothing like it", "x") == 0
+
+
+# ----- SG4: the item's history ----------------------------------------------------------
+
+SILK_ORGANIC = "Silk Dairy Free Vegan Organic Plain Unsweetened Soy Milk Half Gallon - 64 Fl. Oz."
+SILK_ORIGINAL = "Silk Original Dairy Free Protein Soy Milk Half Gallon - 64 Fl. Oz."
+
+
+async def test_soy_milk_is_what_the_order_brought_not_the_old_guess(
+    family: SeededFamily,
+) -> None:
+    clock.freeze(datetime(2026, 12, 9, 4, 0, tzinfo=UTC))
+    assert SafewayModule.migrations is not None
+    apply_track(family.db, "safeway", SafewayModule.migrations)
+    orders = SafewayOrders(bare_services(family.store), Namer({SILK_ORGANIC: "soy milk"}))
+    orders.learn_pick("soy milk", {"id": "136010786", "name": SILK_ORIGINAL, "size": ""},
+                      "guessed")  # fmt: skip
+    choice = orders.choice("soy milk")
+    assert choice is not None and choice.product_name == SILK_ORIGINAL
+    await hear(orders, family, email(1, "Your order has been delivered!", FULL))
+    choice = orders.choice("soy milk")
+    assert choice is not None and choice.product_name == SILK_ORGANIC
+    assert (choice.evidence, choice.times_bought, choice.product_id) == ("bought", 1, None)
+    # The helper finds it by name and adds it: now its id is known too.
+    orders.learn_pick("soy milk", {"id": "960000001", "name": SILK_ORGANIC, "size": ""},
+                      "guessed")  # fmt: skip
+    choice = orders.choice("soy milk")
+    assert choice is not None and (choice.product_id, choice.evidence) == ("960000001", "bought")
+
+
+async def test_a_substitute_counts_for_nothing(orders: SafewayOrders, family: SeededFamily) -> None:
+    orders.map_product("Azumaya Tofu Extra Firm - 14 Oz", "extra firm tofu")
+    orders.map_product("O Organics Tofu Extra Firm - 14 Oz", "extra firm tofu")
+    await hear(orders, family, email(1, "Your order has been delivered!", FULL))
+    choice = orders.choice("extra firm tofu")
+    assert choice is not None and choice.product_name == "O Organics Tofu Extra Firm - 14 Oz"
+    azumaya = [k for k in orders.known("extra firm tofu") if k.product_name.startswith("Azumaya")]
+    assert azumaya[0].times_bought == 0
+
+
+async def test_always_and_not_this(orders: SafewayOrders, family: SeededFamily) -> None:
+    orders.learn_pick("oat milk", {"id": "1", "name": "Oatly Oatmilk - 64 Oz"}, "guessed")
+    orders.learn_pick("oat milk", {"id": "2", "name": "Planet Oat Oatmilk - 52 Oz"}, "chosen")
+    choice = orders.choice("oat milk")
+    assert choice is not None and choice.product_name == "Planet Oat Oatmilk - 52 Oz"
+    assert orders.turn_down("Planet Oat Oatmilk - 52 Oz")
+    choice = orders.choice("oat milk")
+    assert choice is not None and choice.product_name == "Oatly Oatmilk - 64 Oz"
+    assert orders.say("oat milk", "Planet Oat Oatmilk - 52 Oz")
+    choice = orders.choice("oat milk")
+    assert choice is not None and (choice.product_name, choice.said) == (
+        "Planet Oat Oatmilk - 52 Oz", True,
+    )  # fmt: skip
+    assert not orders.say("oat milk", "Nothing Like It")

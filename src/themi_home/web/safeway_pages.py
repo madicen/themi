@@ -14,7 +14,9 @@ JSON API the helper (the Chrome extension) uses, under /api/safeway/.
 from __future__ import annotations
 
 import json
+from datetime import UTC
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -25,8 +27,26 @@ from themi.modules.guides import guide
 from themi.web.kit import Kit
 from themi.web.markdown import render
 from themi_home.safeway import Helper, InvalidResults, SafewayCart, check_product
+from themi_home.safeway_orders import Known
 
 MAX_BODY = 64_000
+
+
+def evidence_words(known: Known, zone: ZoneInfo | None = None) -> str:
+    """SG4: "Bought 3 times, last Dec 8" (in the family's time zone), "Guessed, not bought
+    yet"."""
+    if known.not_this:
+        return "Turned down"
+    if known.times_bought:
+        times = "once" if known.times_bought == 1 else f"{known.times_bought} times"
+        day = known.last_bought.astimezone(zone or UTC) if known.last_bought else None
+        last = f", last {day:%b} {day.day}" if day else ""
+        return ("Always. " if known.said else "") + f"Bought {times}{last}"
+    if known.said:
+        return "Always"
+    if known.chosen_at:
+        return "Picked, not bought yet"
+    return "Guessed, not bought yet" if known.guessed_at else "From an order"
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -36,6 +56,10 @@ def routes(kit: Kit) -> APIRouter:
     def safeway() -> SafewayCart:
         assert app.services.maybe(keys.safeway) is not None
         return app.services.maybe(keys.safeway)
+
+    def zone() -> ZoneInfo:
+        family = app.store.get_family()
+        return ZoneInfo(family.timezone if family else "UTC")
 
     def install_guide() -> Any:
         """SW1: the module's setup guide (installing the helper in Chrome), shown here too,
@@ -55,9 +79,8 @@ def routes(kit: Kit) -> APIRouter:
             session,
             helpers=helpers,
             products=safeway().products(),
-            order_items=orders.items()
-            if (orders := app.services.maybe(keys.safeway_orders))
-            else [],
+            history=orders.history() if (orders := app.services.maybe(keys.safeway_orders)) else [],
+            evidence_words=lambda k: evidence_words(k, zone()),
             base_url=kit.ctx.base_url,
             guide=install_guide(),
             **values,
@@ -101,6 +124,25 @@ def routes(kit: Kit) -> APIRouter:
         if safeway().forget(name):
             return kit.redirect("/safeway", "Forgotten. The helper will pick it again next time.")
         return kit.redirect("/safeway", "That item isn't remembered.")
+
+    @router.post("/safeway/items/always")
+    async def always(request: Request) -> Response:
+        """SG4: a person says this product is the one for the item."""
+        _, form = await kit.checked(request)
+        orders = app.services.maybe(keys.safeway_orders)
+        item, product = str(form.get("item", "")), str(form.get("product", ""))
+        if orders is None or not orders.say(item, product):
+            return kit.redirect("/safeway", "That product isn't kept for that item.")
+        return kit.redirect("/safeway", f"The helper will always add it for {item}.")
+
+    @router.post("/safeway/items/not-this")
+    async def not_this(request: Request) -> Response:
+        """SG4: not this product for its item, never again unless someone picks it."""
+        _, form = await kit.checked(request)
+        orders = app.services.maybe(keys.safeway_orders)
+        if orders is None or not orders.turn_down(str(form.get("product", ""))):
+            return kit.redirect("/safeway", "That product isn't kept.")
+        return kit.redirect("/safeway", "Turned down. The helper won't add it again.")
 
     @router.post("/safeway/items/merge")
     async def merge(request: Request) -> Response:
@@ -197,7 +239,10 @@ def routes(kit: Kit) -> APIRouter:
             data = await body(request)
             if not isinstance(data, dict) or not isinstance(data.get("name"), str):
                 raise InvalidResults("a product needs the item's name")
-            safeway().remember(data["name"], check_product(data.get("product")))
+            product = check_product(data.get("product"))
+            safeway().remember(data["name"], product)
+            if (orders := app.services.maybe(keys.safeway_orders)) is not None:
+                orders.learn_pick(data["name"], product, "chosen")  # SG4: a person's pick
         except InvalidResults as exc:
             return JSONResponse({"error": str(exc)}, status_code=422)
         return JSONResponse({"ok": True})

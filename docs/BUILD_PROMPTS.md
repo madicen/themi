@@ -769,7 +769,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | SG1 | Safeway learning: order emails read by rule | Safeway learning | [x] 2026-12-09 |
 | SG2 | Safeway learning: item names, and a product to one family item | Safeway learning | [x] 2026-12-09 |
 | SG3 | Safeway learning: the order and the list | Safeway learning | [x] 2026-12-09 |
-| SG4 | Safeway learning: item history and the order of trust | Safeway learning | [ ] |
+| SG4 | Safeway learning: item history and the order of trust | Safeway learning | [x] 2026-12-09 |
 | SG5 | Safeway learning: stores on grocery items | Safeway learning | [ ] |
 | SG6 | Safeway learning: choosing before adding | Safeway learning | [ ] |
 | SG7 | Safeway learning: vague items ask | Safeway learning | [ ] |
@@ -36747,7 +36747,7 @@ Notes:
 - SG1 to SG3 are one commit: they share `safeway_orders.py`.
 
 ### SG4 · Safeway learning: item history and the order of trust
-Status: [ ]
+Status: [x] 2026-12-09
 Depends on: SG3
 Read first: the plan's "Item history and the order of trust"; `themi_home/safeway.py`
 (`product`, `remember`, `learn_from_receipt`, `_helper_item`).
@@ -36770,6 +36770,30 @@ soy milk from the fixture; the jobs API's product is the current choice; the web
 the history.
 
 Notes:
+- Bought counts aren't stored: `SafewayOrders.known` counts the orders (picked or delivered,
+  not placed) whose bought lines name the product, so nothing is counted twice and the
+  backfill fills it in. Migration `0004_evidence.sql` adds said, chosen_at, guessed_at and
+  not_this to `safeway_item_products`. `best` is the order of trust (unit-tested).
+- `safeway_products` stays as it was (35c's remembered product and search words), now the
+  fallback: `SafewayCart._helper_item` uses `choice` first. A product known only from an
+  email goes to the helper with no id and its name without the size as the search; the
+  helper's result for it fills in the id (`learn_pick`). The helper's own picks are recorded
+  as guessed; the popup's (`PUT /api/safeway/products`) as chosen.
+- New search words or Forget on the website drop the item's picked and guessed products
+  (`repick`), so a person's words beat Themi's guess; bought and said ones stay.
+- The website's "What the cart buys" replaces SG2's "From your Safeway orders": each item's
+  product and why ("Bought once, last Dec 8", in the family's time zone), Always this one,
+  Not this one, and Merge.
+- `SafewayCart.learn_from_receipt` is gone. `tests/scenarios/test_safeway.py::
+  test_a_safeway_receipt_teaches_search_words` became `test_a_safeway_order_teaches_what_
+  they_buy`: receipts no longer teach search words (the plan), so the test now checks what
+  replaced it, the order's product as the item's choice.
+- Not changed yet: the extension still uses its own `chrome.storage` choice before searching
+  when a job item has no product. SG6 stops that.
+- **Wording to confirm with Michael:** "What the cart buys", the evidence lines, "Always
+  this one", "Not this one".
+- Tests: `tests/unit/test_safeway_trust.py`, `tests/integration/test_safeway_items.py` (SG4
+  part), `tests/scenarios/test_safeway.py` (the order teaches, the website).
 
 ### SG5 · Safeway learning: stores on grocery items
 Status: [ ]

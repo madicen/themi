@@ -71,13 +71,34 @@ browser. Change the search words to have the helper pick again.</p>
   {% endfor %}
 </div>
 
-{% if order_items %}
-<h2>From your Safeway orders</h2>
-<p class="muted">The products your orders brought, by the name you use for each. Two names
-for one thing can be merged.</p>
+{% if history %}
+<h2>What the cart buys</h2>
+<p class="muted">For each item, the product the helper adds: what someone said, else what
+your orders bring most, else what someone picked, else its own guess. Two names for one
+thing can be merged.</p>
 <div class="rows">
-  {% for item, names in order_items %}
-  {% call(part) row(item, meta=names | join("; ")) %}{% endcall %}
+  {% for item, current, known in history %}
+  {% set meta = (current.product_name ~ " · " ~ evidence_words(current)) if current else "Nothing to go on: the helper searches" %}
+  {% call(part) row(item, meta=meta, chips=[("Always", "info")] if current and current.said else []) %}
+  {% if part == "body" %}
+    {% for k in known %}
+    <p class="muted">{{ k.product_name }}: {{ evidence_words(k) }}</p>
+    {% endfor %}
+    {% if current %}
+    <form method="post" action="/safeway/items/always" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="item" value="{{ item }}">
+      <input type="hidden" name="product" value="{{ current.product_name }}">
+      <button>Always this one</button>
+    </form>
+    <form method="post" action="/safeway/items/not-this" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="product" value="{{ current.product_name }}">
+      <button>Not this one</button>
+    </form>
+    {% endif %}
+  {% endif %}
+  {% endcall %}
   {% endfor %}
 </div>
 <form method="post" action="/safeway/items/merge" class="add-item">

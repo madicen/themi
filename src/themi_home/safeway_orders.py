@@ -23,6 +23,12 @@ also list substitutions and out-of-stocks. `parse` reads all of that with no mod
   and says once what Safeway was out of. A placed order changes nothing on the list (an item
   may not come), but its items stay out of another Safeway cart until then. History only
   (the backfill) records purchases and ticks nothing off.
+- SG4: an item's products and the evidence for each, strongest first: said (a person said
+  it's the one), bought (orders that brought it, counted from the order lines), chosen (a
+  person picked it, not yet bought), guessed (Themi picked it). `choice` is what the cart
+  uses: said; else the most recently bought, unless another was bought at least twice as
+  often in 90 days; else the latest chosen; else the latest guessed. Never one turned down
+  (`not_this`). A substitution counts neither way.
 """
 
 from __future__ import annotations
@@ -61,6 +67,7 @@ STAGES: dict[str, Stage] = {
 RANK = {"placed": 1, "picked": 2, "delivered": 3}
 MAX_NAME = 200
 MAX_LINES = 400
+OFTEN_WINDOW = timedelta(days=90)  # SG4
 PICKED_WAIT = timedelta(days=1)  # SG3: no delivered email by then, the picked one stands
 ON_ORDER_FOR = timedelta(days=8)  # SG3: an order placed this long ago no longer holds items
 
@@ -734,6 +741,155 @@ class SafewayOrders:
             (since,),
         )
         return {item_key(r["item_name"]) for r in rows}
+
+    # ----- item history (SG4) -------------------------------------------------------------
+
+    def known(self, item: str | None = None) -> list[Known]:
+        """Every product of `item` (by `item_key`), or of every item, with its evidence."""
+        where, args = ("WHERE p.item_key = ?", (item_key(item),)) if item else ("", ())
+        rows = self.db.query(
+            "SELECT p.*, COUNT(DISTINCT CASE WHEN o.stage != 'placed' THEN o.id END) times, "
+            "MAX(CASE WHEN o.stage != 'placed' THEN COALESCE(o.delivered_at, o.updated_at) END) "
+            "last, COUNT(DISTINCT CASE WHEN o.stage != 'placed' AND "
+            "COALESCE(o.delivered_at, o.updated_at) >= ? THEN o.id END) lately "
+            "FROM safeway_item_products p LEFT JOIN safeway_order_lines l "
+            "ON l.product_name = p.product_name AND l.kind = 'bought' "
+            "LEFT JOIN safeway_orders o ON o.id = l.order_id "
+            f"{where} GROUP BY p.id ORDER BY p.item_name, p.product_name",
+            (to_utc_iso(clock.now() - OFTEN_WINDOW), *args),
+        )
+        return [
+            Known(
+                r["item_name"],
+                r["product_name"],
+                r["product_id"],
+                r["size"],
+                r["times"],
+                _when(r["last"]),
+                r["lately"],
+                bool(r["said"]),
+                _when(r["chosen_at"]),
+                _when(r["guessed_at"]),
+                bool(r["not_this"]),
+            )
+            for r in rows
+        ]
+
+    def choice(self, item: str) -> Known | None:
+        """The product the cart should use for `item`, or None when nothing's known."""
+        return best(self.known(item))
+
+    def history(self) -> list[tuple[str, Known | None, list[Known]]]:
+        """For the website: each item, its current choice and every product it has meant."""
+        by: dict[str, list[Known]] = {}
+        for k in self.known():
+            by.setdefault(k.item_name, []).append(k)
+        return [(name, best(ks), ks) for name, ks in by.items()]
+
+    def _set(self, product_name: str, sql: str, *args: Any) -> bool:
+        return bool(
+            self.db.update(
+                f"UPDATE safeway_item_products SET {sql}, updated_at = ? WHERE product_name = ?",
+                (*args, to_utc_iso(clock.now()), product_name),
+            )
+        )
+
+    def say(self, item: str, product_name: str) -> bool:
+        """A person said this is the one for `item` (the website's Always)."""
+        key = item_key(item)
+        self.db.execute(
+            "UPDATE safeway_item_products SET said = 0 WHERE item_key = ? AND product_name != ?",
+            (key, product_name),
+        )
+        return self._set(product_name, "said = 1, not_this = 0")
+
+    def turn_down(self, product_name: str) -> bool:
+        """Not this one, for its item: never picked again unless someone picks it."""
+        return self._set(product_name, "not_this = 1, said = 0")
+
+    def repick(self, item: str) -> int:
+        """A person asked for a fresh pick (new search words, or Forget on the website):
+        the item's products that were only picked or guessed are dropped. What they buy, or
+        said, stays. Returns how many went."""
+        dropped = 0
+        for k in self.known(item):
+            if not k.times_bought and not k.said:
+                dropped += self.db.update(
+                    "DELETE FROM safeway_item_products WHERE product_name = ?", (k.product_name,)
+                )
+        return dropped
+
+    def learn_pick(
+        self, item: str, product: dict[str, Any], how: Literal["chosen", "guessed"]
+    ) -> None:
+        """The helper added `product` ({id, name, size}) for `item`: a person's pick (chosen),
+        or its own from a search (guessed). A product already known keeps its item unless a
+        person chose it for this one; either way it learns its product id."""
+        name = str(product.get("name") or "")
+        if not name:
+            return
+        now = to_utc_iso(clock.now())
+        existing = self.db.one(
+            "SELECT item_name FROM safeway_item_products WHERE product_name = ?", (name,)
+        )
+        if existing is None or how == "chosen":
+            try:
+                self.map_product(name, item, size=str(product.get("size") or ""))
+            except InvalidValue:
+                return
+        column = "chosen_at" if how == "chosen" else "guessed_at"
+        extra = ", not_this = 0" if how == "chosen" else ""
+        self._set(name, f"product_id = COALESCE(?, product_id), {column} = ?{extra}",
+                  product.get("id"), now)  # fmt: skip
+
+
+Evidence = Literal["said", "bought", "chosen", "guessed"]
+
+
+@dataclass(frozen=True)
+class Known:
+    """A product an item has meant, and what's known for it (SG4)."""
+
+    item_name: str
+    product_name: str
+    product_id: str | None
+    size: str
+    times_bought: int = 0
+    last_bought: datetime | None = None
+    bought_lately: int = 0  # orders in the last 90 days
+    said: bool = False
+    chosen_at: datetime | None = None
+    guessed_at: datetime | None = None
+    not_this: bool = False
+
+    @property
+    def evidence(self) -> Evidence | None:
+        if self.said:
+            return "said"
+        if self.times_bought:
+            return "bought"
+        if self.chosen_at:
+            return "chosen"
+        return "guessed" if self.guessed_at else None
+
+
+def best(known: list[Known]) -> Known | None:
+    """The product the cart should use, by the order of trust."""
+    fair = [k for k in known if not k.not_this]
+    if said := [k for k in fair if k.said]:
+        return said[0]
+    bought = [k for k in fair if k.times_bought]
+    if bought:
+        recent = max(bought, key=lambda k: k.last_bought or datetime.min.replace(tzinfo=UTC))
+        often = max(bought, key=lambda k: (k.bought_lately, k.times_bought))
+        if often is not recent and often.bought_lately >= 2 * max(recent.bought_lately, 1):
+            return often
+        return recent
+    if chosen := [k for k in fair if k.chosen_at]:
+        return max(chosen, key=lambda k: k.chosen_at or datetime.min.replace(tzinfo=UTC))
+    if guessed := [k for k in fair if k.guessed_at]:
+        return max(guessed, key=lambda k: k.guessed_at or datetime.min.replace(tzinfo=UTC))
+    return None
 
 
 def short_name(product_name: str) -> str:

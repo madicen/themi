@@ -13,7 +13,8 @@
 - No helper, or a job nobody claims within 2 hours (or answers within 30 minutes of claiming
   it), sends the list once with a Safeway search link per item instead, and the job expires.
 - Remembered products (`safeway_products`) are shared, so both browsers pick the same eggs.
-  A Safeway receipt teaches an item's search words; the website can change or forget them.
+  SG4: an item's Safeway history (`safeway_orders.SafewayOrders.choice`: said, bought,
+  chosen, guessed) comes first; the remembered product is the fallback.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ from themi.standard.lists import name_key
 from themi_home import home_groups
 from themi_home.groceries import and_list
 from themi_home.groups import GROCERIES
-from themi_home.safeway_orders import SafewayOrders, item_key
+from themi_home.safeway_orders import SafewayOrders, item_key, short_name
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -233,6 +234,8 @@ class SafewayCart:
 
     def set_search_words(self, name: str, words: str) -> None:
         """Search for these words next time, and pick the product again."""
+        if (orders := self.services.maybe(keys.safeway_orders)) is not None:
+            orders.repick(name)  # SG4: the history's picks go too
         self._upsert(
             name,
             search_words=_clean(words, MAX_SEARCH) or None,
@@ -242,18 +245,11 @@ class SafewayCart:
         )
 
     def forget(self, name: str) -> bool:
+        if (orders := self.services.maybe(keys.safeway_orders)) is not None:
+            orders.repick(name)  # SG4
         return bool(
             self.db.update("DELETE FROM safeway_products WHERE name_key = ?", (name_key(name),))
         )
-
-    def learn_from_receipt(self, name: str, as_written: str, vendor: str) -> bool:
-        """A Safeway receipt line for a grocery item: its words become what to search for.
-        A product already picked stays; other stores teach nothing."""
-        words = _clean(as_written, MAX_SEARCH)
-        if "safeway" not in vendor.lower() or not words or name_key(words) == name_key(name):
-            return False
-        self._upsert(name, search_words=words)
-        return True
 
     # ----- jobs ---------------------------------------------------------------------------
 
@@ -337,7 +333,21 @@ class SafewayCart:
         """What the helper gets: each item with what to search for, and the remembered product."""
         return {"id": job.id, "items": [self._helper_item(i["name"], i["qty"]) for i in job.items]}
 
+    def for_helper_item(self, name: str, qty: int) -> dict[str, Any]:
+        """One item as the helper gets it: what to search for, and the product to add."""
+        return self._helper_item(name, qty)
+
     def _helper_item(self, name: str, qty: int) -> dict[str, Any]:
+        orders = self.services.maybe(keys.safeway_orders)
+        choice = orders.choice(name) if orders is not None else None
+        if choice is not None:  # SG4: what they buy, said or picked comes first
+            product = None
+            if choice.product_id:
+                product = {"id": choice.product_id, "name": choice.product_name,
+                           "size": choice.size}  # fmt: skip
+            # A product known only from an email is searched for by its exact name.
+            search = short_name(choice.product_name)
+            return {"name": name, "qty": qty, "search": search, "product": product}
         known = self.product(name)
         product = None
         if known and known.product_id:
@@ -374,9 +384,12 @@ class SafewayCart:
         )
         if not done:
             raise InvalidResults("the job was answered already")
+        orders = self.services.maybe(keys.safeway_orders)
         for line in results["items"]:
             if line["status"] == "added" and line["product"] is not None:
                 self.remember(line["name"], line["product"])
+                if orders is not None:  # SG4: a guess, or the id of a product they buy
+                    orders.learn_pick(line["name"], line["product"], "guessed")
         text = result_text(results)
         member = self.services.store.get_member(job.member_id)
         if member is not None:

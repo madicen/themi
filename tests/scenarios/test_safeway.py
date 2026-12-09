@@ -275,36 +275,65 @@ async def test_products_are_listed_changed_and_forgotten_on_the_website(
     assert safeway(scenario).product("eggs") is None
 
 
-async def test_a_safeway_receipt_teaches_search_words(scenario: Scenario, inbox: FakeGmail) -> None:
+async def test_a_safeway_order_teaches_what_they_buy(scenario: Scenario, inbox: FakeGmail) -> None:
+    """Was "a Safeway receipt teaches search words" (35c). SG3 and SG4: Safeway's emails are
+    read by rule, and the product an order brought is the item's choice; with no product id
+    yet, the helper searches for it by name."""
     (receipt,) = await arrive(
         scenario,
         inbox,
         {
-            "sender": "Safeway <orders@safeway.com>",
-            "subject": "Your Safeway order",
-            "text": "Lucerne Farms Eggs Cage Free Large - 18 Count 1 $5.99\nTotal $5.99",
+            "sender": "Safeway <safeway@p.safeway.com>",
+            "subject": "Your order has been delivered!",
+            "text": "Your order was delivered at 9:44 AM.\nOrder Number # 100000009\n"
+            "Order Details\nDairy, Eggs & Cheese\n1x\n"
+            "Lucerne Farms Eggs Cage Free Large - 18 Count\n$5.99\nItems (1)\n",
         },
     )
     scenario.primary.queue_structured({"results": [verdict(receipt, "receipt", "Safeway")]})
-    scenario.primary.queue_structured(
-        {
-            "kind": "grocery",
-            "vendor": "Safeway",
-            "total_cents": 599,
-            "items": [
-                {
-                    "name": "eggs",
-                    "quantity": "1",
-                    "price_cents": 599,
-                    "as_written": "Lucerne Farms Eggs Cage Free Large - 18 Count",
-                }
-            ],
-        }
+    scenario.primary.queue_structured({"items": [{"number": 1, "name": "eggs"}]})  # SG2
+    scenario.primary.queue_structured(  # the pantry's read, now only for the expense
+        {"kind": "grocery", "vendor": "Safeway", "total_cents": 599, "items": []}
     )
     await scenario.run_periodic("email.triage")
-    eggs = safeway(scenario).product("eggs")
-    assert eggs is not None
-    assert eggs.search_words == "Lucerne Farms Eggs Cage Free Large - 18 Count"
+    assert safeway(scenario).for_helper_item("eggs", 1) == {
+        "name": "eggs",
+        "qty": 1,
+        "search": "Lucerne Farms Eggs Cage Free Large",
+        "product": None,
+    }
+
+
+async def test_the_website_shows_what_the_cart_buys_and_takes_always_and_not_this(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    """SG4: each item's product and why, with Always this one and Not this one."""
+    orders = scenario.app.services.get(keys.safeway_orders)
+    orders.learn_pick("oat milk", {"id": "1", "name": "Oatly Oatmilk - 64 Oz"}, "guessed")
+    orders.learn_pick("oat milk", {"id": "2", "name": "Planet Oat Oatmilk - 52 Oz"}, "chosen")
+    csrf = await sign_in(scenario, site, "Erin")
+    page = await site.get("/safeway")
+    assert "What the cart buys" in page.text
+    assert "Planet Oat Oatmilk - 52 Oz · Picked, not bought yet" in page.text
+    assert "Oatly Oatmilk - 64 Oz: Guessed, not bought yet" in page.text
+    done = await site.post(
+        "/safeway/items/not-this", data={"csrf": csrf, "product": "Planet Oat Oatmilk - 52 Oz"}
+    )
+    assert done.status_code == 303
+    choice = orders.choice("oat milk")
+    assert choice is not None and choice.product_name == "Oatly Oatmilk - 64 Oz"
+    await site.post(
+        "/safeway/items/always",
+        data={"csrf": csrf, "item": "oat milk", "product": "Oatly Oatmilk - 64 Oz"},
+    )
+    choice = orders.choice("oat milk")
+    assert choice is not None and choice.said
+    merged = await site.post(
+        "/safeway/items/merge", data={"csrf": csrf, "from": "oat milk", "into": "oatmilk"}
+    )
+    assert merged.status_code == 303
+    assert "Merged “oat milk” into “oatmilk”." in await flash(site, "/safeway")
+    assert [item for item, _, _ in orders.history()] == ["oatmilk"]
 
 
 # ----- things to buy (L2b) ---------------------------------------------------------------
