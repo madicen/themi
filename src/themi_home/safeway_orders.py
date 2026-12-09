@@ -68,6 +68,7 @@ RANK = {"placed": 1, "picked": 2, "delivered": 3}
 MAX_NAME = 200
 MAX_LINES = 400
 OFTEN_WINDOW = timedelta(days=90)  # SG4
+MAX_OFFERED = 4  # SG7: products a vague item's question offers
 PICKED_WAIT = timedelta(days=1)  # SG3: no delivered email by then, the picked one stands
 ON_ORDER_FOR = timedelta(days=8)  # SG3: an order placed this long ago no longer holds items
 
@@ -781,6 +782,57 @@ class SafewayOrders:
     def choice(self, item: str) -> Known | None:
         """The product the cart should use for `item`, or None when nothing's known."""
         return best(self.known(item))
+
+    def vague(self, item: str) -> list[tuple[Known, int]] | None:
+        """SG7: None when the item means one product. Otherwise it's vague, and this is what
+        to offer: its common products (at most four, most bought first) with each one's
+        usual quantity, empty when there's no history (then it's never a guess). Vague: two
+        or more of its products bought in one order (Dec 8's three cereals), or its name is
+        an aisle or shelf word the history knows ("cereal") and it hasn't one product. A
+        product someone said ("Always this one") settles it."""
+        known = [k for k in self.known(item) if not k.not_this]
+        if any(k.said for k in known):
+            return None
+        bought = sorted(
+            (k for k in known if k.times_bought),
+            key=lambda k: (-k.times_bought, -(k.last_bought.timestamp() if k.last_bought else 0)),
+        )
+        together = self.db.scalar(
+            "SELECT COUNT(*) FROM (SELECT l.order_id FROM safeway_order_lines l "
+            "JOIN safeway_item_products p ON p.product_name = l.product_name "
+            "WHERE p.item_key = ? AND p.not_this = 0 AND l.kind = 'bought' "
+            "GROUP BY l.order_id HAVING COUNT(DISTINCT l.product_name) >= 2)",
+            (item_key(item),),
+        )
+        if not together and (item_key(item) not in self.aisle_words() or len(bought) == 1):
+            return None
+        return [(k, self.usual_qty(k.product_name)) for k in bought[:MAX_OFFERED]]
+
+    def aisle_words(self) -> set[str]:
+        """The aisle and shelf names the history knows, each part a word ("Breakfast &
+        Cereal" is "breakfast" and "cereal")."""
+        rows = self.db.query(
+            "SELECT aisle name FROM safeway_order_lines WHERE TRIM(aisle) != '' "
+            "UNION SELECT shelf FROM safeway_item_products WHERE shelf IS NOT NULL "
+            "UNION SELECT aisle FROM safeway_item_products WHERE aisle IS NOT NULL"
+        )
+        out = set()
+        for row in rows:
+            for part in re.split(r",|&|\band\b", str(row["name"])):
+                if key := item_key(part):
+                    out.add(key)
+        return out
+
+    def usual_qty(self, product_name: str) -> int:
+        """How many of a product an order usually has: the commonest, the latest on a tie."""
+        row = self.db.one(
+            "SELECT l.qty, COUNT(*) n, MAX(o.id) latest FROM safeway_order_lines l "
+            "JOIN safeway_orders o ON o.id = l.order_id WHERE l.product_name = ? "
+            "AND l.kind = 'bought' AND o.stage != 'placed' GROUP BY l.qty "
+            "ORDER BY n DESC, latest DESC LIMIT 1",
+            (product_name,),
+        )
+        return max(1, min(int(row["qty"]), 20)) if row else 1
 
     def aisles(self) -> list[str]:
         """SG6: the aisles the family buys from at Safeway, most bought first."""

@@ -772,7 +772,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | SG4 | Safeway learning: item history and the order of trust | Safeway learning | [x] 2026-12-09 |
 | SG5 | Safeway learning: stores on grocery items | Safeway learning | [x] 2026-12-09 |
 | SG6 | Safeway learning: choosing before adding | Safeway learning | [x] 2026-12-09 |
-| SG7 | Safeway learning: vague items ask | Safeway learning | [ ] |
+| SG7 | Safeway learning: vague items ask | Safeway learning | [x] 2026-12-09 |
 | SG8 | Safeway learning: the cart at checkout | Safeway learning | [ ] |
 | SG9 | Safeway learning: past purchases from "Buy it again" | Safeway learning | [ ] |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [ ] |
@@ -36882,7 +36882,7 @@ Notes:
   `extension/safeway/tests/fill.test.js` (5 more), `themi.test.js` (1 more).
 
 ### SG7 · Safeway learning: vague items ask
-Status: [ ]
+Status: [x] 2026-12-09
 Depends on: SG6
 Read first: the plan's "Choosing a product before adding it" (Vague items).
 - An item is vague when its history holds two or more bought products bought in the same
@@ -36896,6 +36896,26 @@ Tests: the Dec 8 cereals make "cereal" vague; the question's buttons; a tap queu
 job with the usual quantity; no history is not found.
 
 Notes:
+- `SafewayOrders.vague(item)`: None, or the products to offer (at most four, most bought
+  first, each with `usual_qty`: the commonest quantity, the latest on a tie). Vague: two of
+  its bought products in one order, or its `item_key` is an aisle or shelf word
+  (`aisle_words`: each part of "Breakfast & Cereal") **and it hasn't exactly one bought
+  product** (deviation: one product isn't worth a question). A said product settles it.
+- At the yes, a vague item is marked in the job (`"vague": "ask"` or `"unknown"`) and not
+  sent to the helper. "ask" sends "Which cereal should I add?" with a button per product
+  ("Reeses Puffs Cereal (2)", short names cut at 40) and Done. "unknown" is not found in the
+  result, with its search link (and not asked "Where's it from?"). A cart of only vague
+  items queues no job; the card says what it'll ask, and gives the links.
+- A tap queues a one-item job (`"chosen"`: the product's name, its id when known); a second
+  tap on the same product while it's waiting adds nothing. The helper gets the product by
+  id, or searches its name, and Themi picks the result with that name without a model call
+  (same size first). The same exact-name pick serves any product they buy that's known only
+  from an email. A tap job sends no message when it all went in; its picks are chosen
+  evidence.
+- For Michael: with no history, "eggs" counts as vague, since "Dairy, Eggs & Cheese" is an
+  aisle. SG9's purchase history should give staples a product. If it doesn't, the aisle-word
+  rule can be narrowed.
+- Tests: `tests/scenarios/test_safeway_vague.py` (4).
 
 ### SG8 · Safeway learning: the cart at checkout
 Status: [ ]

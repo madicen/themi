@@ -20,6 +20,10 @@
   (Trader Joe's)."). The first item not found that nobody has placed gets "Where's it
   from?" with buttons: the family's other grocery stores (at most three), Somewhere else,
   and It's at Safeway.
+- SG7: a vague item ("cereal": two of its products in one order, or an aisle word) isn't
+  guessed. With history its own message asks "Which cereal should I add?", a button per
+  common product; a tap queues a one-item job at that product's usual quantity. With no
+  history it's not found, with its search link.
 - Remembered products (`safeway_products`) are shared, so both browsers pick the same eggs.
   SG4: an item's Safeway history (`safeway_orders.SafewayOrders.choice`: said, bought,
   chosen, guessed) comes first; the remembered product is the fallback.
@@ -77,6 +81,8 @@ ELSEWHERE = "another store"
 ELSEWHERE_LABEL = "Somewhere else"
 AT_SAFEWAY_LABEL = "It's at Safeway"
 MAX_STORE_BUTTONS = 3
+WHICH_KIND = "safeway_which"  # SG7: "Which cereal should I add?"
+MAX_LABEL = 40
 
 
 class InvalidResults(ValueError):
@@ -175,6 +181,7 @@ class SafewayCart:
         s.autonomy.executors.register(EXECUTOR)(self._execute)
         s.tools.register(fill_safeway_cart)
         s.button_handlers[STORE_KIND] = self.on_store_button
+        s.button_handlers[WHICH_KIND] = self.on_which_button
 
     # ----- where things come from (SG5) ---------------------------------------------------
 
@@ -434,10 +441,17 @@ class SafewayCart:
     def for_helper(self, job: Job) -> dict[str, Any]:
         """What the helper gets: each item with what to search for, and the remembered product."""
         family = self._family()
-        return {
-            "id": job.id,
-            "items": [self._helper_item(i["name"], i["qty"], family) for i in job.items],
-        }
+        items = []
+        for i in job.items:
+            if i.get("vague"):  # SG7: asked about on its own, or not found
+                continue
+            if i.get("chosen"):  # SG7: a product a person tapped
+                product = {"id": i["id"], "name": i["chosen"], "size": i.get("size") or ""}
+                items.append({"name": i["name"], "qty": i["qty"], "search": short_name(i["chosen"]),
+                              "product": product if i.get("id") else None})  # fmt: skip
+                continue
+            items.append(self._helper_item(i["name"], i["qty"], family))
+        return {"id": job.id, "items": items}
 
     def for_helper_item(self, name: str, qty: int) -> dict[str, Any]:
         """One item as the helper gets it: what to search for, and the product to add."""
@@ -481,7 +495,8 @@ class SafewayCart:
             raise InvalidResults("no such job waiting on this helper")
         job = _job(row)
         found = check_candidates(raw, [i["name"] for i in job.items])
-        picks = await self._choose(job.member_id, found)
+        chosen = {i["name"]: i["chosen"] for i in job.items if i.get("chosen")}
+        picks = await self._choose(job.member_id, found, chosen)
         now = to_utc_iso(clock.now())
         for name, result in picks.items():
             self.db.execute(
@@ -515,11 +530,118 @@ class SafewayCart:
         return _answer(picks)
 
     async def _choose(
-        self, member_id: int, found: dict[str, list[Result]]
+        self,
+        member_id: int,
+        found: dict[str, list[Result]],
+        chosen: dict[str, str] | None = None,
     ) -> dict[str, Result | None]:
+        """Picks for the searched items. A product they buy, or one a person tapped, that's
+        known only by name is the result with that name, with no model call; a vague item
+        is never a guess (SG7)."""
         orders = self.services.maybe(keys.safeway_orders)
-        family = summary(orders.known(), orders.aisles()) if orders is not None else ""
-        return await choose(self.services, member_id, found, family or "Nothing bought yet.")
+        wanted = dict(chosen or {})
+        picks: dict[str, Result | None] = {}
+        rest: dict[str, list[Result]] = {}
+        for name, results in found.items():
+            if name not in wanted and orders is not None:
+                choice = orders.choice(name)
+                if choice is not None and not choice.product_id:
+                    wanted[name] = choice.product_name
+                elif choice is None and orders.vague(name) is not None:
+                    picks[name] = None
+                    continue
+            if name in wanted:
+                exact = _named_result(results, wanted[name])
+                if exact is not None or name in (chosen or {}):
+                    picks[name] = exact
+                    continue
+            rest[name] = results
+        if rest:
+            family = summary(orders.known(), orders.aisles()) if orders is not None else ""
+            picks |= await choose(self.services, member_id, rest, family or "Nothing bought yet.")
+        return {name: picks.get(name) for name in found}
+
+    # ----- vague items (SG7) --------------------------------------------------------------
+
+    def _mark_vague(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The cart's items, a vague one marked: "ask" (its own question) or "unknown" (no
+        history: not found, with its search link, never a guess)."""
+        orders = self.services.maybe(keys.safeway_orders)
+        if orders is None:
+            return items
+        out = []
+        for item in items:
+            offered = orders.vague(item["name"])
+            if offered is None:
+                out.append(item)
+            else:
+                out.append({**item, "vague": "ask" if offered else "unknown"})
+        return out
+
+    def _which(self, item: str) -> list[dict[str, Any]]:
+        orders = self.services.maybe(keys.safeway_orders)
+        offered = orders.vague(item) if orders is not None else None
+        out = []
+        for known, qty in offered or []:
+            label = short_name(known.product_name)[:MAX_LABEL]
+            out.append({"label": label + (f" ({qty})" if qty > 1 else ""),
+                        "product": known.product_name, "id": known.product_id,
+                        "size": known.size, "qty": qty})  # fmt: skip
+        return out
+
+    def _which_buttons(self, item: str, text: str, options: list[dict[str, Any]]) -> list[Button]:
+        tap = {"item": item, "text": text, "options": options}
+        buttons = [
+            Button(o["label"], WHICH_KIND, {**tap, "option": n}) for n, o in enumerate(options)
+        ]
+        return [*buttons, Button("Done", WHICH_KIND, {**tap, "done": True})]
+
+    async def _ask_which(self, member: Member, item: str, action_id: int | None) -> None:
+        options = self._which(item)
+        if not options:
+            return
+        text = f"Which {item} should I add?"
+        await self.services.outbox.send(
+            member,
+            text,
+            priority=Priority.NORMAL,
+            kind="safeway",
+            buttons=self._which_buttons(item, text, options),
+            dedupe_key=f"safeway-which-{action_id}-{name_key(item)}",
+        )
+
+    async def on_which_button(self, event: InboundEvent) -> None:
+        """A tap on "Which cereal should I add?": that product goes in the cart through a
+        one-item job, at its usual quantity; Done ends the question."""
+        assert event.button is not None
+        payload = event.button.payload
+        item, text, options = str(payload["item"]), str(payload["text"]), payload["options"]
+        if payload.get("done"):
+            if event.message_id is not None:
+                await self.services.outbox.edit(event.member, event.message_id, f"{text}\nDone.")
+            return
+        option = options[int(payload["option"])]
+        waiting = any(
+            i.get("chosen") == option["product"]
+            for row in self.db.query(
+                "SELECT items FROM safeway_jobs WHERE status IN ('queued', 'claimed')"
+            )
+            for i in json.loads(row["items"])
+        )
+        if not waiting:
+            self.queue(
+                event.member,
+                [{"name": item, "qty": int(option["qty"]), "chosen": option["product"],
+                  "id": option["id"], "size": option["size"]}],
+                None,
+            )  # fmt: skip
+        if event.message_id is not None:
+            await self.services.outbox.edit(
+                event.member,
+                event.message_id,
+                f"{text}\nAdding {option['label']}. Tap another, or Done.",
+                self._which_buttons(item, text, options),
+            )
 
     def _new_picks(self, job_id: int, results: dict[str, Any]) -> list[tuple[str, str]]:
         """The job's picks that went in the cart: (item, the product's name)."""
@@ -574,16 +696,28 @@ class SafewayCart:
         if not done:
             raise InvalidResults("the job was answered already")
         orders = self.services.maybe(keys.safeway_orders)
+        tapped = all(i.get("chosen") for i in job.items)  # SG7: a person's pick
         for line in results["items"]:
             if line["status"] == "added" and line["product"] is not None:
                 self.remember(line["name"], line["product"])
                 if orders is not None:  # SG4: a guess, or the id of a product they buy
-                    orders.learn_pick(line["name"], line["product"], "guessed")
+                    orders.learn_pick(
+                        line["name"], line["product"], "chosen" if tapped else "guessed"
+                    )
+        if tapped and all(line["status"] == "added" for line in results["items"]):
+            return ""  # the question's own message says it's being added
         member = self.services.store.get_member(job.member_id)
+        unknown = [i for i in job.items if i.get("vague") == "unknown"]  # SG7: never a guess
+        shown = {**results, "items": results["items"] + [
+            {"name": i["name"], "status": "not_found", "qty": i["qty"], "product": None}
+            for i in unknown
+        ]}  # fmt: skip
         asked = None if results["stopped"] else self._question(results, member)
         text = result_text(
-            results, left_off=self.left_off(), asked=asked, picked=self._new_picks(job.id, results)
+            shown, left_off=self.left_off(), asked=asked, picked=self._new_picks(job.id, results)
         )
+        if unknown:
+            text += "\n" + links_text(unknown)
         if member is not None:
             await self.services.outbox.send(
                 member,
@@ -644,12 +778,31 @@ class SafewayCart:
             return "The Safeway helper isn't connected, so here's the list with links.\n" + (
                 links_text(items)
             )
+        marked = self._mark_vague(items) if existing is None else json.loads(existing["items"])
+        plain = [i for i in marked if not i.get("vague")]
+        asks = [i["name"] for i in marked if i.get("vague") == "ask"]
+        unknown = [i for i in marked if i.get("vague") == "unknown"]
         if existing is None:
-            self.queue(ctx.member, items, ctx.action_id)
-        return (
-            f"I'll have the Safeway helper fill the cart with {_things(len(items))} next time "
-            "Safeway is open in Chrome. If it hasn't in 2 hours, I'll send the list instead."
-        )
+            if plain:
+                self.queue(ctx.member, marked, ctx.action_id)
+            for name in asks:  # SG7: its own question, and nothing added until an answer
+                await self._ask_which(ctx.member, name, ctx.action_id)
+        parts = []
+        if plain:
+            parts.append(
+                f"I'll have the Safeway helper fill the cart with {_things(len(plain))} next "
+                "time Safeway is open in Chrome. If it hasn't in 2 hours, I'll send the list "
+                "instead."
+            )
+        if asks:
+            parts.append(f"I'll ask which {and_list(asks)} to add.")
+        text = " ".join(parts)
+        if unknown and not plain:
+            text += (" " if text else "") + (
+                f"I don't know which {and_list([i['name'] for i in unknown])} you get, so "
+                "here's the search instead.\n" + links_text(unknown)
+            )
+        return text
 
 
 # ----- what the helper sends -------------------------------------------------------------
@@ -716,6 +869,14 @@ def check_results(raw: Any, job: Job) -> dict[str, Any]:
 
 
 # ----- messages ---------------------------------------------------------------------------
+
+
+def _named_result(results: list[Result], product_name: str) -> Result | None:
+    """The result with this product's name: the same size first, then any size."""
+    for same in (name_key, lambda n: name_key(short_name(n))):
+        if found := next((r for r in results if same(r.name) == same(product_name)), None):
+            return found
+    return None
 
 
 def _answer(picks: dict[str, Result | None]) -> dict[str, Any]:
