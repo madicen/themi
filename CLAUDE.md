@@ -85,6 +85,10 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
   the pet-sitter checklist, coming home): Themi Vacation Plan,
   https://claude.ai/artifact/Uob81ETGwiK3nRXheevSwC. Read it the same way. It is the design
   source for the VA prompts.
+- Safeway learning (the Safeway helper learning from orders, receipts, the cart at checkout
+  and past purchases; ticking the list off at delivery): Themi Safeway Learning Plan,
+  https://claude.ai/artifact/QjFpvSRNVwCvR8vFR3NbuS. Read it the same way. It is the design
+  source for the SG prompts.
 
 ## "Implement the next prompt"
 

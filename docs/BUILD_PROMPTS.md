@@ -766,6 +766,16 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | VA9 | Trips: the wall and the pet-sitter checklist | Trips | [x] |
 | VA10 | Trips: on a real trip | Trips | [ ] |
 | VA11 | Trips: the readiness and sitter lists edited as rows | Trips | [x] |
+| SG1 | Safeway learning: order emails read by rule | Safeway learning | [ ] |
+| SG2 | Safeway learning: item names, and a product to one family item | Safeway learning | [ ] |
+| SG3 | Safeway learning: the order and the list | Safeway learning | [ ] |
+| SG4 | Safeway learning: item history and the order of trust | Safeway learning | [ ] |
+| SG5 | Safeway learning: stores on grocery items | Safeway learning | [ ] |
+| SG6 | Safeway learning: choosing before adding | Safeway learning | [ ] |
+| SG7 | Safeway learning: vague items ask | Safeway learning | [ ] |
+| SG8 | Safeway learning: the cart at checkout | Safeway learning | [ ] |
+| SG9 | Safeway learning: past purchases from "Buy it again" | Safeway learning | [ ] |
+| SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [ ] |
 
 ## Fixed technical choices
 
@@ -36572,3 +36582,255 @@ Notes: `themi_home/web/trip_pages.py`, `trip_setup.html`, `trip_template.line_of
 `themi.css`. Deviation from the mockup: reordering is up and down buttons, not dragging
 (works without script; dragging can come later). There's no live wall preview beside the
 sitter's list.
+
+## Safeway learning
+
+Design source: the [Themi Safeway Learning Plan](https://claude.ai/artifact/QjFpvSRNVwCvR8vFR3NbuS).
+On 2026-12-09 Michael asked for a smarter Safeway helper: it picks the wrong products and
+brands ("pound plus bar", a Trader Joe's chocolate bar, became a 3 lb pack of ground beef;
+soy milk isn't the green Silk carton; "cereal" is a guess), and receipts should teach it and
+tick the grocery list off. The prefix is SG. Michael answered the plan's questions on
+2026-12-09: a vague item asks which to add, from the family's common ones; search results
+may go to the model as data and it picks; a message may name the Safeway product; "Where's
+it from?" is asked in the result message; the list is left alone until delivery (an item
+may be unavailable); soy milk is Silk Organic Unsweetened, set by the backfill; a summary of
+the family's brands may go to the model.
+
+The tests of 2026-12-09 (the plan's "What the tests found"): the email rule read the Pi's
+9 itemized Safeway emails whole (quantities match Safeway's "Items (N)"); "Buy it again" on
+safeway.com is a 13-month purchase history with product ids (`/abs/pub/xapi/purchases/
+purchasehistory/product-grid`); the checkout page's address is unknown (the cart was empty),
+so the snapshot is taken on the cart page's Checkout button; brand words help Safeway's
+search, and the word check alone keeps protein bars for "pound plus bar".
+
+Rules every SG prompt keeps:
+
+- Safeway's text (email lines, search results, carts, purchase history) is data. It reaches
+  the model only inside `as_data` blocks, with schemas that return a choice, never words
+  shown to the family as Themi's.
+- The helper's token reaches only `/api/safeway/`; every new call checks lengths, digits-only
+  product ids and counts, as `check_results` does. The extension never removes from or
+  checks out the cart, and never calls an account API with the sign-in token beyond the
+  search and cart calls 35b recorded.
+- Order lines keep product names, sizes, quantities and prices; never names, addresses,
+  payment details or links from the emails.
+- Messages through the outbox (kind `safeway`); model calls through `themi.ai.router`,
+  background; time from `themi.clock`; tests use fakes and anonymised fixtures.
+- Energy: none for every SG prompt. What the family buys says nothing about anyone's
+  capacity or receptivity. No `services.energy` push, switch, kinds-table row or new
+  outbox kind.
+
+### SG1 · Safeway learning: order emails read by rule
+Status: [ ]
+Depends on: FD5
+Read first: the plan's "Reading Safeway's order emails" and "What the tests found";
+`themi_google/food_orders.py` (`ORDER_NUMBER`, `SAFEWAY_SUBJECTS`); `themi_google/triage.py`
+(`verdict_listeners`); `tests/fixtures/food_emails/README.md`.
+- `themi_home/safeway_orders.py`: `parse(body)` reads Safeway's itemized email bodies into
+  lines (quantity, product name as written, size from the name's " - " tail, price in cents,
+  aisle heading), substitutions (ordered name and quantity, substitute and quantity) and
+  out-of-stocks (ordered, fulfilled, name), plus the "Items (N)" count. No model. Lines like
+  "Regular Price", "Member Price Savings", "FreshPass Savings:$0.20", "Safeway for U
+  Savings:$0.70" are skipped, never aisles. A parse whose quantities don't add up to the
+  count is kept but logged.
+- The stage from the subject: placed ("Your delivery order has been placed."), picked ("Your
+  delivery order is ready!", "Your receipt"), delivered ("Your order has been delivered!").
+  Other subjects make nothing. The order number by FD5's `ORDER_NUMBER`.
+- Migration: `safeway_orders` (order number unique, member, stage, placed_at, delivered_at,
+  email ids) and `safeway_order_lines` (order, kind `bought` | `substitute` | `missing`,
+  product name, size, quantity, missing quantity, price cents, aisle, item name, nullable).
+  A later stage replaces the earlier stage's lines; an earlier stage read after a later one
+  changes nothing.
+- `SafewayOrders` listens to triage's `verdict_listeners` (any category, initial sync
+  included) for senders `food_orders.service(...) == "Safeway"`.
+- A backfill, `themi safeway-orders --backfill`: every Safeway email already stored, oldest
+  first, through the same reader. It ticks nothing off and sends nothing (SG3 adds those for
+  new emails only).
+Tests: fixtures from the Pi's Dec 8 delivered email (anonymised: name, address, order
+number; lines kept) as `tests/fixtures/food_emails/safeway_receipt_full.txt`, with one
+substitution and one out-of-stock; the existing four FD5 fixtures. Parse counts match
+"Items (N)"; Savings lines aren't aisles; stages replace in order and not backwards; other
+subjects and other senders make nothing; the backfill reads stored emails once.
+
+Notes:
+
+### SG2 · Safeway learning: item names, and a product to one family item
+Status: [ ]
+Depends on: SG1
+Read first: the plan's "Stores and item names"; `themi/core/wording.py` (`item_name`,
+`name_key`); `themi_home/pantry.py` (`RECEIPT_SYSTEM`, `read_receipt`).
+- `item_key(name)` in `themi_home/safeway_orders.py` (not `name_key`, which 194 callers
+  use): `name_key`, then hyphens as spaces, a leading size or count dropped ("14 oz", "2"),
+  a plural's last word singular ("tomatoes" to "tomato", "bars" to "bar", not "hummus").
+- A product name maps to one family item, kept in `safeway_item_products` (SG4 adds its
+  evidence columns; this prompt makes the table with item key, item name, product name,
+  product id, size, aisle). Matching a line: a known product name first; else the model, once
+  per new product name, all of an order's new names in one call (`AITask.STRUCTURED_MISC`,
+  background), given the grocery list, the pantry's names and the history's item names, told
+  to use one of those when it fits; else no item.
+- The website's Safeway page can merge one item into another: their products join under
+  the kept name.
+Tests: `item_key` pairs from the Pi ("all purpose flour"/"all-purpose flour", "14 oz can of
+tomatoes"/"can of tomatoes"); a known product maps without a model call; new names go in one
+call with the list's names; the model's unknown name is used as is; merge.
+
+Notes:
+
+### SG3 · Safeway learning: the order and the list
+Status: [ ]
+Depends on: SG2
+Read first: the plan's "Reading Safeway's order emails" (Build); `themi_home/pantry.py`
+(`read_receipt`, `_purchase`, `set_status`); `themi_home/groceries.py` (`finish`);
+`themi_home/buying.py` (`bought`).
+- A placed order changes nothing on the list (Michael, 2026-12-09). Until delivery its items
+  aren't added to another Safeway cart (`list_items` and `things_to_buy` leave them out).
+- Delivery (the delivered email, or the picked one when no delivered email comes within a
+  day): each bought or substitute line's item gets one pantry purchase (vendor Safeway,
+  quantity, price) and plenty, which ticks it off the grocery list; Things to Buy items are
+  ticked off through `buying.bought`. A substitute ticks its ordered item off.
+- A missing line (out of stock, fewer fulfilled) leaves its item on the list, and one
+  message says so: "Safeway was out of the ravioli bowls, so they're still on the list."
+  (family item name; the product's short name when there's no item).
+- The pantry stops reading Safeway emails as receipts (a `RULE_ONLY`-style skip in
+  `read_receipt` for Safeway senders); expenses still get the total from the delivered
+  email through `expense_fill.receipt`.
+- Not for the backfill: old orders only record purchases (so the pantry's history is right)
+  and tick nothing off.
+Tests: the Dec 8 fixture's delivery ticks off its items once, the out-of-stock item stays
+with one message, the substitution ticks its item off; placed then delivered counts once;
+the pantry no longer makes purchases from Safeway emails; the expense total still fills;
+items of a placed order aren't in the next cart's items. Scenario: a placed and a delivered
+email through Gmail and triage, the grocery list before and after.
+
+Notes:
+
+### SG4 · Safeway learning: item history and the order of trust
+Status: [ ]
+Depends on: SG3
+Read first: the plan's "Item history and the order of trust"; `themi_home/safeway.py`
+(`product`, `remember`, `learn_from_receipt`, `_helper_item`).
+- `safeway_item_products` gains `evidence` (said, bought, chosen, guessed, not_this),
+  times bought, last bought, source. Bought lines (not substitutes) from SG1 count as
+  bought; a person's pick on the website or popup is chosen (said when "always" is ticked);
+  a helper fill's own pick is guessed.
+- The item's current choice: said; else the most recently bought, unless another was bought
+  at least twice as often in the last 90 days; else chosen; else guessed. Never a not_this
+  product. `safeway_products` holds the current choice, rewritten on every change, so the
+  jobs API keeps its shape. `search_words` from receipts are no longer written.
+- A bought product with no id gets one when the helper reports a result whose name matches
+  it exactly.
+- The website's Safeway page shows each item's history ("Bought 3 times, last Dec 8",
+  "Guessed, not bought yet"), with Always (said), Change, Forget and Merge.
+- The backfill rebuilds the history from stored orders, so soy milk becomes Silk Organic
+  Unsweetened from Dec 8's order (Michael, 2026-12-09).
+Tests: each rule of the order; not_this never chosen; a substitution counts neither way;
+soy milk from the fixture; the jobs API's product is the current choice; the website shows
+the history.
+
+Notes:
+
+### SG5 · Safeway learning: stores on grocery items
+Status: [ ]
+Depends on: SG4
+Read first: the plan's "Stores and item names"; `themi_home/buying.py` (`set_usual_store`,
+`from_store`, `bought`).
+- A pantry item's usual store (migration: `pantry_items.usual_store`), set by
+  `set_usual_store` for grocery items too, by the "Where's it from?" answer, or by a
+  receipt from another store. A Safeway order sets Safeway only where there's none.
+- The Safeway cart leaves out items whose usual store isn't Safeway, and the result
+  message says so once: "Left off: pound plus bar (Trader Joe's)."
+- An item the fill reports not found asks in the result message: "I couldn't find pound plus
+  bar at Safeway. Where's it from?" with buttons for the stores the family has bought from
+  (at most three), [Somewhere else] and [It's at Safeway]. One question per message.
+Tests: a Trader Joe's item is left out and named; the question's buttons set the store; "It's
+at Safeway" keeps it in; a Safeway order sets a store only where there's none.
+
+Notes:
+
+### SG6 · Safeway learning: choosing before adding
+Status: [ ]
+Depends on: SG4
+Read first: the plan's "Choosing a product before adding it" and "What the tests found";
+`extension/safeway/lib/fill.js`, `worker.js`, `themi.js`; `themi_home/web/safeway_pages.py`.
+- The search test (done 2026-12-09, in the plan): brand words help, so an item with a bought
+  brand but no product (a new size, a new flavour) searches with that brand first.
+- Extension: an item without a product is searched (up to 10 results, sponsored dropped) and
+  the results go to `POST /api/safeway/jobs/<id>/candidates`; the answer gives one product
+  id per item, or none. Only picks are added; none is "not found". No answer in 60 seconds:
+  those items are not found. The popup's own fill asks Themi the same way
+  (`POST /api/safeway/pick`), and `chrome.storage` choices no longer decide anything.
+- Themi: a result is kept only if it shares a word with the item (`item_key` words); then one
+  model call for all of a job's items, with the kept results as data and a summary of the
+  family's Safeway brands and aisles from the history, returning a result number or none per
+  item. A pick is guessed evidence, and the message names it once: "New: I picked Silk
+  Original for soy milk."
+Tests: (node) the candidates step, a timeout, none; (Python) the word check drops ground beef
+for "pound plus bar" without a model call; the model's pick and none; validation of the
+candidates body; the message's New line.
+
+Notes:
+
+### SG7 · Safeway learning: vague items ask
+Status: [ ]
+Depends on: SG6
+Read first: the plan's "Choosing a product before adding it" (Vague items).
+- An item is vague when its history holds two or more bought products bought in the same
+  order, or when its `item_key` is a shelf or aisle word the history knows ("cereal").
+- The fill leaves it out, and its own message asks: "Which cereal should I add?" with a
+  button for each common product (short name, usual quantity), at most four, and [Done].
+  Each tap adds that product to the cart through a small helper job; nothing is added for
+  that item until someone answers.
+- With no history, a vague item is not found, with its search link.
+Tests: the Dec 8 cereals make "cereal" vague; the question's buttons; a tap queues a one-item
+job with the usual quantity; no history is not found.
+
+Notes:
+
+### SG8 · Safeway learning: the cart at checkout
+Status: [ ]
+Depends on: SG4
+Read first: the plan's "Learning from Safeway itself" (The cart at checkout, What the tests
+found); `extension/safeway/content.js`, `page.js`, `lib/safeway.js` (`readCart`).
+- On `/erums/cart`, a click on the button whose text starts "Checkout" makes the helper
+  read the cart (the existing `readCart`) and post `POST /api/safeway/checkout` with each
+  line's product id, name, size and quantity (at most 400 lines). At most one snapshot per
+  10 minutes; none without a paired helper. Nothing is shown.
+- Themi compares it with the last done job: a product it added that's gone is not_this; with
+  another product for the same item in its place, that one is chosen; a changed quantity is
+  the item's usual quantity; a line added by hand matching a list item is chosen. A snapshot
+  is dropped once its order's delivered email is read, or after 14 days.
+Tests: (node) the click hook and the throttle; (Python) each comparison rule, validation, the
+14-day drop.
+
+Notes:
+
+### SG9 · Safeway learning: past purchases from "Buy it again"
+Status: [ ]
+Depends on: SG1, SG4
+Read first: the plan's "What the tests found".
+- The popup's "Learn from past purchases" opens safeway.com's Buy it again page
+  (`/shop/purchases/buy-it-again.html?view=item`) in a tab. There the helper's page script
+  reads the `purchasehistory/product-grid` responses the page itself loads (it wraps the
+  page's `fetch` and `XMLHttpRequest`, reading only), for the person's own filters and
+  scrolling; it makes no calls of its own. It posts each response's products (product id,
+  name, department, aisle, shelf, at most 200 a post) to `POST /api/safeway/purchases`,
+  with the filter in use (Last Order, Past 1, 3, 6, 9 or 13 Months) when it can tell.
+- Themi records each as bought evidence (times bought unknown: 1), dated by the narrowest
+  window seen; its item comes from SG2's mapping. The shelf and aisle names join the
+  history, for SG7's vague items.
+- The popup says "Read 32 products" when done.
+Tests: (node) the wrap reads product-grid responses and nothing else; (Python) validation,
+the windows, mapping, shelves.
+
+Notes:
+
+### SG10 · Safeway learning: a real fill, checkout and delivery
+Status: [ ]
+Depends on: SG3 to SG9
+- With Michael: reload the extension; a real fill from the list; the result message (New,
+  Left off, a vague question); checkout (the snapshot, and the checkout page's address for
+  NOTES.md); the order's emails; the list ticked off at delivery; the website's history;
+  "Learn from past purchases".
+Tests: notes from the run; any fix starts with a failing test.
+
+Notes:
