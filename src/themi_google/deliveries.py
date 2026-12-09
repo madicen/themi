@@ -584,7 +584,7 @@ class Deliveries:
             if p.expected_day != today:
                 continue
             hour, minute = (int(x) for x in p.window_end.split(":"))
-            ends = datetime.combine(p.expected_day, time(hour, minute), tz)
+            ends = datetime.combine(today, time(hour, minute), tz)
             if now < ends + FOOD_LATE:
                 found.append(p)
         return sorted(found, key=lambda p: (p.window_start, p.id))

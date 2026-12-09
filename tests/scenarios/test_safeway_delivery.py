@@ -100,8 +100,7 @@ async def test_not_there_says_safeway_can_help(home: Scenario) -> None:  # noqa:
     assert "Safeway's support can help: 1-877-505-4040." in html
     [sent] = [t for t in home.inbox("Erin") if "Safeway" in t]
     assert sent == (
-        "The Safeway order isn't at the door. Safeway's customer support can help: "
-        "1-877-505-4040."
+        "The Safeway order isn't at the door. Safeway's customer support can help: 1-877-505-4040."
     )
     row = home.app.db.one("SELECT follow_up_at FROM parcels WHERE id = ?", (order.id,))
     assert row is not None and row["follow_up_at"] is None  # no page to look at again
