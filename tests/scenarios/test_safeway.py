@@ -336,6 +336,24 @@ async def test_the_website_shows_what_the_cart_buys_and_takes_always_and_not_thi
     assert [item for item, _, _ in orders.history()] == ["oatmilk"]
 
 
+async def test_not_this_one_also_stops_the_remembered_product(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    """A product turned down on the website isn't added through the older remembered
+    product either (SG8 found the cart fell back to it)."""
+    product = {"id": "970000002", "name": "Bananas - 1 Each", "size": "1 Each"}
+    safeway(scenario).remember("bananas", product)
+    scenario.app.services.get(keys.safeway_orders).learn_pick("bananas", product, "guessed")
+    csrf = await sign_in(scenario, site, "Erin")
+    await site.post("/safeway/items/not-this", data={"csrf": csrf, "product": product["name"]})
+    assert safeway(scenario).for_helper_item("bananas", 1) == {
+        "name": "bananas",
+        "qty": 1,
+        "search": "bananas",
+        "product": None,
+    }
+
+
 # ----- things to buy (L2b) ---------------------------------------------------------------
 
 

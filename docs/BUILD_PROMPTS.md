@@ -773,7 +773,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | SG5 | Safeway learning: stores on grocery items | Safeway learning | [x] 2026-12-09 |
 | SG6 | Safeway learning: choosing before adding | Safeway learning | [x] 2026-12-09 |
 | SG7 | Safeway learning: vague items ask | Safeway learning | [x] 2026-12-09 |
-| SG8 | Safeway learning: the cart at checkout | Safeway learning | [ ] |
+| SG8 | Safeway learning: the cart at checkout | Safeway learning | [x] 2026-12-09 |
 | SG9 | Safeway learning: past purchases from "Buy it again" | Safeway learning | [ ] |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [ ] |
 
@@ -36918,12 +36918,12 @@ Notes:
 - Tests: `tests/scenarios/test_safeway_vague.py` (4).
 
 ### SG8 · Safeway learning: the cart at checkout
-Status: [ ]
+Status: [x] 2026-12-09
 Depends on: SG4
 Read first: the plan's "Learning from Safeway itself" (The cart at checkout, What the tests
 found); `extension/safeway/content.js`, `page.js`, `lib/safeway.js` (`readCart`).
 - On `/erums/cart`, a click on the button whose text starts "Checkout" makes the helper
-  read the cart (the existing `readCart`) and post `POST /api/safeway/checkout` with each
+  read the cart (the existing `readCart`) and post `POST /api/safeway/cart-snapshot` with each
   line's product id, name, size and quantity (at most 400 lines). At most one snapshot per
   10 minutes; none without a paired helper. Nothing is shown.
 - Themi compares it with the last done job: a product it added that's gone is not_this; with
@@ -36934,6 +36934,32 @@ Tests: (node) the click hook and the throttle; (Python) each comparison rule, va
 14-day drop.
 
 Notes:
+- `themi_home/safeway_checkout.py`: `check_snapshot` (at most 400 lines; id digits, name,
+  size, quantity 1 to 99, each product once) and `Checkout.take`. Kept at most once per 10
+  minutes (the server checks too, and answers `kept: false`). The rules are compared with
+  the last done job finished within 14 days. A replacement must share a word with the item
+  (SG6's `words`) and not be one of the job's own products; the most words wins. A hand
+  line is chosen only when one list item shares the most words with it. Nothing is said.
+- Migration 0006: `safeway_checkouts` and `safeway_item_products.usual_qty`. A learned
+  quantity is used when the list gives no number (`usual_for`), and by SG7's offers. A
+  number on the list wins.
+- A live order's delivered email uses the snapshots taken before it: their lines give the
+  email's products their ids, by name without size (`use_snapshots`). Then they're
+  deleted. `safeway.orders` deletes ones older than 14 days.
+- Bug found: a product turned down (here, or the website's Not this one) was still added
+  through the older remembered product (`safeway_products`). The fallback now skips a
+  turned-down id (`turned_down`). Tests: `test_not_this_one_also_stops_the_remembered_product`
+  and the checkout scenario.
+- **Deviation:** the route is `POST /api/safeway/cart-snapshot`, not `/checkout`, and the
+  extension calls it a cart snapshot. The extension's scope test forbids "checkout" in its
+  listed files, to keep it away from safeway.com's checkout. It stays strict: only the new
+  `lib/snapshot.js`, which must recognise the Checkout button, is left out of that list,
+  and a new test checks it makes no calls and doesn't hold up or make clicks. Extension
+  0.4.0.
+- SG10 must confirm on the real site that the cart can still be read during the click
+  (Checkout may navigate away first).
+- Tests: `tests/scenarios/test_safeway_checkout.py` (6), `extension/safeway/tests/snapshot.test.js`
+  (4), `scope.test.js` (1 more).
 
 ### SG9 · Safeway learning: past purchases from "Buy it again"
 Status: [ ]

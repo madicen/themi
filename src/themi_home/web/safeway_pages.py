@@ -6,7 +6,8 @@ JSON API the helper (the Chrome extension) uses, under /api/safeway/.
 - The API takes the token as a bearer token and nothing else: no session cookie, so no CSRF
   to check. A missing, wrong or revoked token is a 401. A token can only claim and answer
   cart jobs, read and set remembered products, read the list a cart would be filled from
-  (SW1: the popup shows it), and send search results for Themi to pick from (SG6).
+  (SW1: the popup shows it), send search results for Themi to pick from (SG6), and send the
+  cart as someone heads to checkout (SG8).
 - What the helper sends is checked (`themi_home.safeway.check_results`,
   `themi_home.safeway_picks.check_candidates`) and is data: product names are escaped here,
   and search results reach the model only inside a data block.
@@ -28,6 +29,7 @@ from themi.modules.guides import guide
 from themi.web.kit import Kit
 from themi.web.markdown import render
 from themi_home.safeway import Helper, InvalidResults, SafewayCart, check_product
+from themi_home.safeway_checkout import InvalidSnapshot
 from themi_home.safeway_orders import Known
 from themi_home.safeway_picks import InvalidCandidates
 
@@ -228,6 +230,18 @@ def routes(kit: Kit) -> APIRouter:
         except (InvalidResults, InvalidCandidates) as exc:
             return JSONResponse({"error": str(exc)}, status_code=422)
         return JSONResponse(picks)
+
+    @router.post("/api/safeway/cart-snapshot")
+    async def checkout(request: Request) -> Response:
+        """SG8: the cart as someone heads to checkout. Kept at most once per 10 minutes."""
+        found = helper(request)
+        if found is None:
+            return refused()
+        try:
+            kept = safeway().checkout(found, await body(request))
+        except InvalidSnapshot as exc:
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        return JSONResponse({"ok": True, "kept": kept})
 
     @router.get("/api/safeway/list")
     def shopping_list(request: Request) -> Response:

@@ -129,6 +129,7 @@
       list: () => ask(async (api) => api.shoppingList()),
       candidates: (jobId, items) => ask(async (api) => ({ picks: await api.candidates(jobId, items) })),
       pick: (items) => ask(async (api) => ({ picks: await api.pick(items) })),
+      snapshot: (lines) => ask(async (api) => ({ kept: Boolean(((await api.snapshot(lines)) || {}).kept) })),
       setProduct: (name, product) => ask(async (api) => (await api.setProduct(name, product), {})),
       test: () => ask(async (api) => (await api.products(), {})),
     };

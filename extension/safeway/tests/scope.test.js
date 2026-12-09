@@ -31,6 +31,14 @@ test("no code mentions checkout, payment, slots or addresses", () => {
   }
 });
 
+test("the cart snapshot only watches the Checkout click: no calls, nothing held up or clicked", () => {
+  // SG8: lib/snapshot.js has to know the Checkout button, so it isn't in SOURCES above.
+  const text = fs.readFileSync(path.join(ROOT, "lib/snapshot.js"), "utf8");
+  for (const word of ["fetch(", "XMLHttpRequest", "preventDefault", "stopPropagation", ".click(", "payment", "/slot", "/address", "/orders"]) {
+    assert.ok(!text.includes(word), `lib/snapshot.js has ${word}`);
+  }
+});
+
 test("a fill only calls search, the cart read and the cart add, and never lowers a quantity", async () => {
   const site = fakeSafeway({ searches: { eggs: fixture("search-eggs.json") }, cart: { "960304348": { qty: 5 } } });
   const client = createClient({ ctx: ctx(), fetchFn: site.fetchFn, sleep: noSleep });

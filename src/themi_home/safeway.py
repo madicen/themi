@@ -382,6 +382,8 @@ class SafewayCart:
             key = name_key(name)
             if not key or item_key(name) in on_order or self.elsewhere(name):  # SG3, SG5
                 continue
+            if orders is not None and name == _clean(grocery.name, MAX_NAME):
+                qty = orders.usual_for(name) or qty  # SG8: no number given: what they settled on
             if key in items:
                 items[key]["qty"] = min(items[key]["qty"] + qty, MAX_QTY)
             elif len(items) < MAX_ITEMS:
@@ -474,7 +476,7 @@ class SafewayCart:
             return {"name": name, "qty": qty, "search": search, "product": product}
         known = self.product(name)
         product = None
-        if known and known.product_id:
+        if known and known.product_id and not (orders and orders.turned_down(known.product_id)):
             product = {"id": known.product_id, "name": known.product_name, "size": known.size}
         if known and known.search_words:
             search = known.search_words
@@ -560,6 +562,14 @@ class SafewayCart:
             family = summary(orders.known(), orders.aisles()) if orders is not None else ""
             picks |= await choose(self.services, member_id, rest, family or "Nothing bought yet.")
         return {name: picks.get(name) for name in found}
+
+    # ----- the cart at checkout (SG8) ----------------------------------------------------
+
+    def checkout(self, helper: Helper, raw: Any) -> bool:
+        """A snapshot of the cart as someone heads to checkout; whether it was kept."""
+        from themi_home.safeway_checkout import Checkout
+
+        return Checkout(self).take(helper, raw)
 
     # ----- vague items (SG7) --------------------------------------------------------------
 

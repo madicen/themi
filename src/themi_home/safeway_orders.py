@@ -33,6 +33,7 @@ also list substitutions and out-of-stocks. `parse` reads all of that with no mod
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections.abc import Awaitable, Callable
@@ -69,6 +70,7 @@ MAX_NAME = 200
 MAX_LINES = 400
 OFTEN_WINDOW = timedelta(days=90)  # SG4
 MAX_OFFERED = 4  # SG7: products a vague item's question offers
+SNAPSHOT_KEPT_FOR = timedelta(days=14)  # SG8
 PICKED_WAIT = timedelta(days=1)  # SG3: no delivered email by then, the picked one stands
 ON_ORDER_FOR = timedelta(days=8)  # SG3: an order placed this long ago no longer holds items
 
@@ -371,6 +373,7 @@ class SafewayOrders:
             order = _order(waiting)
             member = self.services.store.get_member(order.member_id) if order.member_id else None
             await self.deliver(order, member)
+        self.drop_old_snapshots()  # SG8: after 14 days
         return changed
 
     async def read_email(
@@ -688,6 +691,7 @@ class SafewayOrders:
         )
         if not current:
             return
+        self.use_snapshots(when)  # SG8: the cart at checkout gives the products their ids
         bought = {line.item_name for line in came if line.item_name}
         for line in came:  # a substitute ticks off what was ordered too
             if line.kind == "substitute" and (ordered := self.item_for(line.ordered_name)):
@@ -824,7 +828,13 @@ class SafewayOrders:
         return out
 
     def usual_qty(self, product_name: str) -> int:
-        """How many of a product an order usually has: the commonest, the latest on a tie."""
+        """How many of a product an order usually has: what a person left in the cart at
+        checkout (SG8), else the commonest in their orders, the latest on a tie."""
+        learned = self.db.scalar(
+            "SELECT usual_qty FROM safeway_item_products WHERE product_name = ?", (product_name,)
+        )
+        if learned:
+            return int(learned)
         row = self.db.one(
             "SELECT l.qty, COUNT(*) n, MAX(o.id) latest FROM safeway_order_lines l "
             "JOIN safeway_orders o ON o.id = l.order_id WHERE l.product_name = ? "
@@ -833,6 +843,74 @@ class SafewayOrders:
             (product_name,),
         )
         return max(1, min(int(row["qty"]), 20)) if row else 1
+
+    # ----- the cart at checkout (SG8) ----------------------------------------------------
+
+    def names_for_id(self, product_id: str) -> list[str]:
+        rows = self.db.query(
+            "SELECT product_name FROM safeway_item_products WHERE product_id = ?", (product_id,)
+        )
+        return [str(r["product_name"]) for r in rows]
+
+    def turned_down(self, product_id: str) -> bool:
+        """Whether someone took this product out (the website's Not this one, or the cart at
+        checkout)."""
+        return bool(
+            self.db.scalar(
+                "SELECT COUNT(*) FROM safeway_item_products WHERE product_id = ? AND not_this = 1",
+                (product_id,),
+            )
+        )
+
+    def turn_down_id(self, product_id: str) -> int:
+        """Not this one: every name the product is known by."""
+        return sum(self.turn_down(name) for name in self.names_for_id(product_id))
+
+    def set_usual_qty(self, product_id: str, qty: int) -> int:
+        return sum(
+            self._set(name, "usual_qty = ?", max(1, min(qty, 20)))
+            for name in self.names_for_id(product_id)
+        )
+
+    def usual_for(self, item: str) -> int | None:
+        """The quantity a person settled on at checkout for the item's current product."""
+        choice = self.choice(item)
+        if choice is None:
+            return None
+        learned = self.db.scalar(
+            "SELECT usual_qty FROM safeway_item_products WHERE product_name = ?",
+            (choice.product_name,),
+        )
+        return int(learned) if learned else None
+
+    def use_snapshots(self, before: datetime) -> int:
+        """A live order's delivered email: the checkout snapshots taken before it give the
+        email's products their ids (by name), then go. Returns the ids learned."""
+        rows = self.db.query(
+            "SELECT id, lines FROM safeway_checkouts WHERE taken_at <= ?", (to_utc_iso(before),)
+        )
+        if not rows:
+            return 0
+        unknown = {
+            name_key(short_name(str(r["product_name"]))): str(r["product_name"])
+            for r in self.db.query(
+                "SELECT product_name FROM safeway_item_products WHERE product_id IS NULL"
+            )
+        }
+        learned = 0
+        for row in rows:
+            for line in json.loads(row["lines"]):
+                name = unknown.pop(name_key(short_name(str(line["name"]))), None)
+                if name is not None:
+                    learned += self._set(name, "product_id = ?", str(line["id"]))
+            self.db.execute("DELETE FROM safeway_checkouts WHERE id = ?", (row["id"],))
+        return learned
+
+    def drop_old_snapshots(self) -> int:
+        return self.db.update(
+            "DELETE FROM safeway_checkouts WHERE taken_at < ?",
+            (to_utc_iso(clock.now() - SNAPSHOT_KEPT_FOR),),
+        )
 
     def aisles(self) -> list[str]:
         """SG6: the aisles the family buys from at Safeway, most bought first."""

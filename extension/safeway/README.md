@@ -51,6 +51,12 @@ would buy, from what you've bought before, or picks none. Only Themi's picks go 
 and an item it doesn't answer for within a minute counts as not found. Themi's message names
 each new pick ("New: I picked Silk Original Soymilk for soy milk."), so you can swap it.
 
+When you click **Checkout** on the cart page, the helper reads the cart and tells Themi
+what's in it, at most once every 10 minutes, without holding up the click. Themi learns
+from what you changed: a product you took out, one you put in its place, a quantity you
+changed, or something you added yourself for an item on the list. It never touches
+checkout itself.
+
 1. On Themi's website, open **Safeway** and click **Connect the Safeway helper**. Copy the
    token it shows (it's shown only once).
 2. Right-click the extension's icon, choose **Options**, and enter Themi's address (the

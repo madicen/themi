@@ -47,6 +47,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case "themi-pick":
       worker.pick(msg.items || []).then(reply);
       return true;
+    case "themi-cart-snapshot": // SG8: the cart as someone leaves it
+      worker.snapshot(Array.isArray(msg.lines) ? msg.lines : []).then(reply);
+      return true;
     case "themi-set-product":
       worker.setProduct(String(msg.name), msg.product).then(reply);
       return true;

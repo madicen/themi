@@ -8,6 +8,7 @@
   const { itemKey } = globalThis.ThemiList;
   const { createRemoteMemory } = globalThis.ThemiLink;
   const { jobItems } = globalThis.ThemiWorker;
+  const { createSnapshotHook } = globalThis.ThemiSnapshot;
 
   const storage = chrome.storage.local;
   const ask = (msg) => chrome.runtime.sendMessage(msg);
@@ -136,6 +137,18 @@
     }
     return false;
   });
+
+  // SG8: Checkout on the cart page sends Themi the cart as it's left (paired only). The
+  // click goes on as it would; the snapshot is read alongside it (lib/snapshot.js).
+  const onCartClick = createSnapshotHook({
+    storage,
+    paired,
+    readCart: async () => (await client()).readCart(),
+    send: (lines) => ask({ type: "themi-cart-snapshot", lines }),
+  });
+  document.addEventListener("click", (event) => {
+    onCartClick(event.target, window.location.pathname).catch(() => {});
+  }, true);
 
   // A Safeway tab is open: the worker asks Themi for a job now, then every minute.
   ask({ type: "safeway-tab-ready" }).catch(() => {});

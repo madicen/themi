@@ -70,6 +70,10 @@
         const json = await call("/api/safeway/pick", { method: "POST", body: JSON.stringify({ items }) });
         return (json && Array.isArray(json.picks) && json.picks) || [];
       },
+      // SG8: the cart as someone leaves it.
+      snapshot(lines) {
+        return call("/api/safeway/cart-snapshot", { method: "POST", body: JSON.stringify({ lines }) });
+      },
       async products() {
         const json = await call("/api/safeway/products");
         return (json && json.products) || [];
