@@ -8,6 +8,9 @@
   from putting an item on the other list by itself; what someone asks for in their own
   words wins, and is remembered instead.
 - Receipts (`themi_home.pantry`) tick off what they bought and teach the store.
+- SG5: grocery items have a store here too, by name: set in chat, by the Safeway cart's
+  "Where's it from?" buttons, or settled by a receipt or Safeway order where there's none.
+  The Safeway cart leaves out groceries from another store.
 - A cart staged for a store (L2b: the Safeway cart) offers the open items that usually
   come from there, in the same approval.
 
@@ -97,6 +100,14 @@ def _store(raw: str) -> str | None:
     return store or None
 
 
+def same_store(store: str | None, wanted: str) -> bool:
+    """Whether `store` is `wanted`: "Safeway's", "safeway.com" and "Safeway" all match
+    "Safeway"."""
+    return bool(store) and bool(
+        re.search(rf"\b{re.escape(name_key(wanted))}\b", name_key(store or ""))
+    )
+
+
 def _said(names: list[str], request_text: str) -> bool:
     said = name_key(request_text)
     return bool(said) and all(re.search(rf"\b{re.escape(name_key(n))}\b", said) for n in names)
@@ -147,6 +158,19 @@ class ThingsToBuy:
             (name_key(name), kind, store, to_utc_iso(clock.now())),
         )
 
+    def settle_store(self, name: str, store: str) -> None:
+        """SG5: `store` for an item that has none yet; one already known stays (an order or
+        a receipt never moves an item someone placed, or one placed first)."""
+        known = _store(store)
+        if not name_key(name) or known is None:
+            return
+        self.db.execute(
+            "INSERT INTO item_homes (name_key, kind, store, updated_at) VALUES (?, NULL, ?, ?) "
+            "ON CONFLICT(name_key) DO UPDATE SET store = COALESCE(store, excluded.store), "
+            "updated_at = CASE WHEN store IS NULL THEN excluded.updated_at ELSE updated_at END",
+            (name_key(name), known, to_utc_iso(clock.now())),
+        )
+
     def forget_store(self, name: str) -> None:
         self.db.execute("UPDATE item_homes SET store = NULL WHERE name_key = ?", (name_key(name),))
 
@@ -158,13 +182,12 @@ class ThingsToBuy:
         nl = self.lists.get(row["id"], member) if row else None
         if nl is None:
             return None
-        wanted = re.escape(name_key(store))
         stores = self.lists.stores(nl)
         later = self.lists.someday(nl)
         names = [
             i.name
             for i in nl.open_items
-            if re.search(rf"\b{wanted}\b", name_key(stores.get(i.id, "")))
+            if same_store(stores.get(i.id), store)
             and (i.id not in later or later[i.id] == member.id)  # F36b: someday stays theirs
         ]
         return nl, names
@@ -381,8 +404,9 @@ async def add_to_things_to_buy(ctx: ToolContext, args: dict[str, Any]) -> Propos
 @tool(
     "set_usual_store",
     "Remember where something usually comes from ('body wash comes from Amazon', 'we get "
-    "light bulbs at Home Depot'), so the Things to Buy list is sorted by store. store empty "
-    "forgets it.",
+    "light bulbs at Home Depot', 'pound plus bars are from Trader Joe's'), so the Things to "
+    "Buy list is sorted by store and the Safeway cart leaves out groceries from other stores. "
+    "store empty forgets it.",
     {"item": {"type": "string"}, "store": {"type": "string"}},
 )
 async def set_usual_store(ctx: ToolContext, args: dict[str, Any]) -> str:

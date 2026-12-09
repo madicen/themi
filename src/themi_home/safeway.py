@@ -12,6 +12,11 @@
   reaches the model.
 - No helper, or a job nobody claims within 2 hours (or answers within 30 minutes of claiming
   it), sends the list once with a Safeway search link per item instead, and the job expires.
+- SG5: a grocery item that comes from another store (Things to Buy's `item_homes`, by name)
+  stays out of the cart, and the result message names it once ("Left off: pound plus bar
+  (Trader Joe's)."). The first item not found that nobody has placed gets "Where's it
+  from?" with buttons: the family's other grocery stores (at most three), Somewhere else,
+  and It's at Safeway.
 - Remembered products (`safeway_products`) are shared, so both browsers pick the same eggs.
   SG4: an item's Safeway history (`safeway_orders.SafewayOrders.choice`: said, bought,
   chosen, guessed) comes first; the remembered product is the fallback.
@@ -32,6 +37,7 @@ from urllib.parse import quote
 from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
+from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool
@@ -39,6 +45,7 @@ from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
 from themi_home import home_groups
+from themi_home.buying import same_store
 from themi_home.groceries import and_list
 from themi_home.groups import GROCERIES
 from themi_home.safeway_orders import SafewayOrders, item_key, short_name
@@ -60,6 +67,12 @@ MAX_SIZE = 40
 MAX_SEARCH = 80
 ResultStatus = Literal["added", "out_of_stock", "not_found", "failed"]
 RESULT_STATUSES = ("added", "out_of_stock", "not_found", "failed")
+SAFEWAY = "Safeway"
+STORE_KIND = "safeway_store"  # SG5: the "Where's it from?" buttons
+ELSEWHERE = "another store"
+ELSEWHERE_LABEL = "Somewhere else"
+AT_SAFEWAY_LABEL = "It's at Safeway"
+MAX_STORE_BUTTONS = 3
 
 
 class InvalidResults(ValueError):
@@ -157,6 +170,91 @@ class SafewayCart:
         s.provide(keys.safeway, self)
         s.autonomy.executors.register(EXECUTOR)(self._execute)
         s.tools.register(fill_safeway_cart)
+        s.button_handlers[STORE_KIND] = self.on_store_button
+
+    # ----- where things come from (SG5) ---------------------------------------------------
+
+    def store_of(self, name: str) -> str | None:
+        """Where an item usually comes from, as Things to Buy keeps it; None when nobody
+        knows (or Things to Buy is off), and then it goes in the cart, as before."""
+        buying = self.services.maybe(keys.buying)
+        return buying.store_of(name) if buying is not None else None
+
+    def elsewhere(self, name: str) -> str | None:
+        """The store an item comes from when that isn't Safeway."""
+        store = self.store_of(name)
+        return store if store and not same_store(store, SAFEWAY) else None
+
+    def left_off(self) -> list[tuple[str, str]]:
+        """The grocery items the cart leaves out, each with the store they're from."""
+        out: dict[str, tuple[str, str]] = {}
+        for grocery in self.groceries.needed():
+            name, _ = list_entry(grocery.name)
+            if (store := self.elsewhere(name)) is not None and name_key(name) not in out:
+                out[name_key(name)] = (name, store)
+        return list(out.values())
+
+    def stores(self) -> list[str]:
+        """The other stores the family buys groceries from, most first, for the buttons."""
+        pantry = self.services.maybe(keys.pantry)
+        vendors = pantry.vendors() if pantry is not None else []
+        seen: set[str] = set()
+        out = []
+        for vendor in vendors:
+            if same_store(vendor, SAFEWAY) or name_key(vendor) in seen:
+                continue
+            seen.add(name_key(vendor))
+            out.append(vendor)
+        return out[:MAX_STORE_BUTTONS]
+
+    def _question(self, results: dict[str, Any], member: Member | None) -> str | None:
+        """The one grocery item not found that nobody has placed: the message asks where
+        it's from. Things to Buy's items are in the cart because they're from Safeway."""
+        buying = self.services.maybe(keys.buying)
+        if buying is None:
+            return None
+        found = buying.from_store(member, SAFEWAY) if member is not None else None
+        from_safeway = {name_key(list_entry(n)[0]) for n in found[1]} if found else set()
+        return next(
+            (
+                line["name"]
+                for line in results["items"]
+                if line["status"] == "not_found"
+                and name_key(line["name"]) not in from_safeway
+                and self.store_of(line["name"]) is None
+            ),
+            None,
+        )
+
+    def _store_buttons(self, item: str, text: str) -> list[Button]:
+        tap = {"item": item, "text": text}
+        buttons = [Button(store, STORE_KIND, {**tap, "store": store}) for store in self.stores()]
+        buttons.append(Button(ELSEWHERE_LABEL, STORE_KIND, {**tap, "store": ELSEWHERE}))
+        buttons.append(Button(AT_SAFEWAY_LABEL, STORE_KIND, {**tap, "store": SAFEWAY}))
+        return buttons
+
+    async def on_store_button(self, event: InboundEvent) -> None:
+        """A "Where's it from?" answer: the store is kept, and the message says so."""
+        assert event.button is not None
+        payload = event.button.payload
+        item, store = str(payload["item"]), str(payload["store"])
+        buying = self.services.maybe(keys.buying)
+        if buying is None:
+            return
+        buying.remember(item, store=store)
+        if store == SAFEWAY:
+            noted = f"Noted: {item} is at Safeway, so it stays in the cart."
+        elif store == ELSEWHERE:
+            noted = (
+                f"Noted: {item} isn't from Safeway, so I'll leave it off the cart. Tell me "
+                "the store any time."
+            )
+        else:
+            noted = f"Noted: {item} comes from {store}, so I'll leave it off the Safeway cart."
+        if event.message_id is not None:
+            await self.services.outbox.edit(
+                event.member, event.message_id, f"{payload['text']}\n{noted}"
+            )
 
     # ----- pairing ----------------------------------------------------------------------
 
@@ -271,7 +369,7 @@ class SafewayCart:
         for grocery in self.groceries.needed():
             name, qty = list_entry(grocery.name)
             key = name_key(name)
-            if not key or item_key(name) in on_order:
+            if not key or item_key(name) in on_order or self.elsewhere(name):  # SG3, SG5
                 continue
             if key in items:
                 items[key]["qty"] = min(items[key]["qty"] + qty, MAX_QTY)
@@ -390,14 +488,16 @@ class SafewayCart:
                 self.remember(line["name"], line["product"])
                 if orders is not None:  # SG4: a guess, or the id of a product they buy
                     orders.learn_pick(line["name"], line["product"], "guessed")
-        text = result_text(results)
         member = self.services.store.get_member(job.member_id)
+        asked = None if results["stopped"] else self._question(results, member)
+        text = result_text(results, left_off=self.left_off(), asked=asked)
         if member is not None:
             await self.services.outbox.send(
                 member,
                 text,
                 priority=Priority.NORMAL,
                 kind="safeway",
+                buttons=self._store_buttons(asked, text) if asked else (),
                 dedupe_key=f"safeway-job-{job.id}",
                 link_preview=False,
             )
@@ -533,12 +633,20 @@ def links_text(items: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def result_text(results: dict[str, Any]) -> str:
-    """ "9 things in the Safeway cart; oat milk was out of stock. Ready when you are." The
-    family's own item names only."""
+def result_text(
+    results: dict[str, Any],
+    *,
+    left_off: list[tuple[str, str]] | None = None,
+    asked: str | None = None,
+) -> str:
+    """ "9 things in the Safeway cart; oat milk was out of stock. Left off: pound plus bar
+    (Trader Joe's). Ready when you are." The family's own item names only. SG5: `left_off`
+    are the grocery items from other stores; `asked` is the one item not found whose store
+    the message asks."""
     by: dict[str, list[str]] = {s: [] for s in RESULT_STATUSES}
     for line in results["items"]:
-        by[line["status"]].append(line["name"])
+        if line["name"] != asked:
+            by[line["status"]].append(line["name"])
     parts = []
     if by["out_of_stock"]:
         parts.append(f"{_was(by['out_of_stock'])} out of stock")
@@ -551,6 +659,10 @@ def result_text(results: dict[str, Any]) -> str:
     text = head + ("; " + "; ".join(parts) if parts else "") + "."
     if results["stopped"]:
         return text + " The helper stopped partway: Safeway wants a sign-in in Chrome first."
+    if left_off:
+        text += " Left off: " + and_list([f"{name} ({store})" for name, store in left_off]) + "."
+    if asked:
+        text += f" I couldn't find {asked} at Safeway. Where's it from?"
     return text + (" Ready when you are." if added else "")
 
 
@@ -573,6 +685,12 @@ async def fill_safeway_cart(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
         raise ToolDeclined("A Safeway cart is already waiting for the helper. Nothing was staged.")
     groceries = safeway.list_items()
     list_name, extras = safeway.things_to_buy(ctx.member, groceries)
+    if not groceries and not extras and (left := safeway.left_off()):
+        raise ToolDeclined(
+            "Everything on the grocery list comes from another store ("
+            + and_list([f"{name} from {store}" for name, store in left])
+            + "), so there's nothing for the Safeway cart. Nothing was staged."
+        )
     if not groceries and not extras:
         raise ToolDeclined(
             "The grocery list is empty and nothing to buy usually comes from Safeway, so "

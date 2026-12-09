@@ -678,6 +678,9 @@ class SafewayOrders:
                 email_ids=self.email_ids(order),
                 current=current,
             )
+        if (buying := s.maybe(keys.buying)) is not None:  # SG5: from Safeway, if nobody's said
+            for line in came:
+                buying.settle_store(line.item_name or "", "Safeway")
         self.db.execute(
             "UPDATE safeway_orders SET handled_at = COALESCE(handled_at, ?) WHERE id = ?",
             (to_utc_iso(clock.now()), order.id),
@@ -696,7 +699,7 @@ class SafewayOrders:
                 key = item_key(grocery.name)
                 if key in keys_bought and key not in missing_keys:
                     groceries.finish(grocery.name, since=to_utc_iso(when))
-        if member is not None and (buying := s.maybe(keys.buying)) is not None:
+        if member is not None and buying is not None:
             buying.bought(sorted(bought), "Safeway", member)
         if missing and member is not None:
             await self._say_missing(member, order, missing)

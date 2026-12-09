@@ -770,7 +770,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | SG2 | Safeway learning: item names, and a product to one family item | Safeway learning | [x] 2026-12-09 |
 | SG3 | Safeway learning: the order and the list | Safeway learning | [x] 2026-12-09 |
 | SG4 | Safeway learning: item history and the order of trust | Safeway learning | [x] 2026-12-09 |
-| SG5 | Safeway learning: stores on grocery items | Safeway learning | [ ] |
+| SG5 | Safeway learning: stores on grocery items | Safeway learning | [x] 2026-12-09 |
 | SG6 | Safeway learning: choosing before adding | Safeway learning | [ ] |
 | SG7 | Safeway learning: vague items ask | Safeway learning | [ ] |
 | SG8 | Safeway learning: the cart at checkout | Safeway learning | [ ] |
@@ -36796,11 +36796,11 @@ Notes:
   part), `tests/scenarios/test_safeway.py` (the order teaches, the website).
 
 ### SG5 · Safeway learning: stores on grocery items
-Status: [ ]
+Status: [x] 2026-12-09
 Depends on: SG4
 Read first: the plan's "Stores and item names"; `themi_home/buying.py` (`set_usual_store`,
 `from_store`, `bought`).
-- A pantry item's usual store (migration: `pantry_items.usual_store`), set by
+- A grocery item's usual store (kept as Things to Buy keeps one: see Notes), set by
   `set_usual_store` for grocery items too, by the "Where's it from?" answer, or by a
   receipt from another store. A Safeway order sets Safeway only where there's none.
 - The Safeway cart leaves out items whose usual store isn't Safeway, and the result
@@ -36812,6 +36812,24 @@ Tests: a Trader Joe's item is left out and named; the question's buttons set the
 at Safeway" keeps it in; a Safeway order sets a store only where there's none.
 
 Notes:
+- The store is kept where Things to Buy keeps one (`item_homes`, by item name), not in a new
+  `pantry_items.usual_store` column: the plan says "set the way L2a sets one", a grocery row
+  often has no pantry item ("pound plus bar"), and `set_usual_store` already writes there
+  for any item (its description now names the Safeway cart). No migration. With Things to
+  Buy off, nothing is left out and nothing is asked, as before.
+- `ThingsToBuy.settle_store` sets a store only where there's none: used by a Safeway order
+  (every delivered order, the backfill's too) and by another store's grocery receipt
+  (`Pantry.read_receipt`). A receipt never moves an item someone placed, or one an order
+  placed first; "milk's from Safeway" in chat or the buttons always do.
+- `buying.same_store` is the store match `from_store` used ("Safeway's", "safeway.com").
+- The question goes to the first grocery item not found with no store, never a Things to
+  Buy item (it's in the cart because it's from Safeway), and not when the helper stopped
+  partway. Buttons: `Pantry.vendors()` (purchases' vendors, most bought from first) without
+  Safeway, at most three, then Somewhere else (store "another store") and It's at Safeway.
+  A tap edits "Noted: …" under the message.
+- A list that's all from other stores declines: "Everything on the grocery list comes from
+  another store (pound plus bar from Trader Joe's), so there's nothing for the Safeway cart."
+- Tests: `tests/scenarios/test_safeway_stores.py` (6).
 
 ### SG6 · Safeway learning: choosing before adding
 Status: [ ]

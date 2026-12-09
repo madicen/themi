@@ -198,6 +198,15 @@ class Pantry:
         row = self.db.one("SELECT * FROM pantry_items WHERE name = ?", (item_name(name),))
         return _pantry_from_row(row) if row else None
 
+    def vendors(self) -> list[str]:
+        """SG5: the stores the family has bought groceries from, most bought from first."""
+        rows = self.db.query(
+            "SELECT vendor, COUNT(DISTINCT COALESCE(email_id, purchased_at)) AS n FROM purchases "
+            "WHERE vendor IS NOT NULL AND TRIM(vendor) != '' GROUP BY vendor "
+            "ORDER BY n DESC, MAX(purchased_at) DESC"
+        )
+        return [str(r["vendor"]) for r in rows]
+
     def ensure_staples(self) -> None:
         """Every staple is a pantry item, and flagged as one."""
         now = to_utc_iso(clock.now())
@@ -378,6 +387,8 @@ class Pantry:
         if data.get("kind") == "grocery" and not by_rule:
             for line in lines:
                 self._purchase(line, email_id, vendor, purchased_at)
+                if buying is not None and vendor:  # SG5: where it's from, if nobody's said
+                    buying.settle_store(str(line.get("name", "")), vendor)
         fill = self.services.maybe(keys.expense_fill)
         if data.get("kind") in ("takeout", "shopping", "grocery") and fill is not None:
             # X1: the month's takeout; EX2a: any receipt may fill an expense sheet in. What
