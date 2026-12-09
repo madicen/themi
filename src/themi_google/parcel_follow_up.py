@@ -33,7 +33,7 @@ from themi.core import keys
 from themi.localtime import to_utc_iso
 from themi_google import parcel_words
 from themi_google.deliveries import Deliveries, Parcel
-from themi_google.food_orders import FOOD
+from themi_google.food_orders import FOOD, SUPPORT
 
 if TYPE_CHECKING:
     from themi.autonomy.engine import ExecutionContext
@@ -95,6 +95,8 @@ def food_missing_message(p: Parcel, tz: Any) -> str:
                 f"{_hm(until, tz)}; after that, DoorDash support can help."
             )
         return f"{said} DoorDash support can help, in the DoorDash app."
+    if p.service in SUPPORT:  # FD6: Safeway
+        return f"{said} {p.service}'s customer support can help: {SUPPORT[p.service]}."
     if p.service:
         return f"{said} You can reach them in the {p.service} app."
     return said

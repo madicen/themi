@@ -19,6 +19,7 @@ from themi.core import keys
 from themi.core.tools import ToolContext, tool
 from themi.core.wording import and_list
 from themi_google.deliveries import Parcel
+from themi_google.food_orders import GROCERS
 
 CARRIERS = {
     "ups": "UPS",
@@ -234,13 +235,26 @@ def delivered_message(p: Parcel, tz: ZoneInfo) -> str:
 
 def food_on_the_way(p: Parcel) -> str:
     """FD3: "Chipotle Mexican Grill is on its way, 6:03 to 6:17." (the minutes always
-    shown, as on the food card)."""
+    shown, as on the food card). FD5: a Safeway order, "The Safeway order comes today, 9:00
+    to 10:00." until it's out for delivery, then "The Safeway order is on its way, ..."."""
 
     def hm(hhmm: str) -> str:
         hour, minute = (int(x) for x in hhmm.split(":"))
         return f"{hour % 12 or 12}:{minute:02d}"
 
-    return f"{p.shop} is on its way, {hm(p.window_start)} to {hm(p.window_end)}."
+    window = f"{hm(p.window_start)} to {hm(p.window_end)}"
+    if p.service in GROCERS:
+        if p.status == "out_for_delivery":
+            return f"The {p.shop} order is on its way, {window}."
+        return f"The {p.shop} order comes today, {window}."
+    return f"{p.shop} is on its way, {window}."
+
+
+def food_why(p: Parcel) -> str:
+    """FD3, FD5: why the note says a food order is coming."""
+    if p.service in GROCERS:
+        return f"{p.service}'s email says so."
+    return f"{p.service or 'The order'}'s confirmation says so."
 
 
 # ----- chat (PT6a) ----------------------------------------------------------------------------
