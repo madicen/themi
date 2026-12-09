@@ -249,3 +249,7 @@ h2 .count { color: var(--muted); font-weight: 400; }
   font-weight: 600;
 }
 .primary:hover:not(:disabled) { filter: brightness(1.08); }
+
+/* SG9: Learn from past purchases */
+.learn { padding: 0 16px 8px; }
+.learn .hint { margin: 2px 0 0; }

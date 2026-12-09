@@ -6,8 +6,8 @@ JSON API the helper (the Chrome extension) uses, under /api/safeway/.
 - The API takes the token as a bearer token and nothing else: no session cookie, so no CSRF
   to check. A missing, wrong or revoked token is a 401. A token can only claim and answer
   cart jobs, read and set remembered products, read the list a cart would be filled from
-  (SW1: the popup shows it), send search results for Themi to pick from (SG6), and send the
-  cart as someone heads to checkout (SG8).
+  (SW1: the popup shows it), send search results for Themi to pick from (SG6), send the
+  cart as someone heads to checkout (SG8), and send what Buy it again lists (SG9).
 - What the helper sends is checked (`themi_home.safeway.check_results`,
   `themi_home.safeway_picks.check_candidates`) and is data: product names are escaped here,
   and search results reach the model only inside a data block.
@@ -30,7 +30,7 @@ from themi.web.kit import Kit
 from themi.web.markdown import render
 from themi_home.safeway import Helper, InvalidResults, SafewayCart, check_product
 from themi_home.safeway_checkout import InvalidSnapshot
-from themi_home.safeway_orders import Known
+from themi_home.safeway_orders import InvalidPurchases, Known, check_purchases
 from themi_home.safeway_picks import InvalidCandidates
 
 MAX_BODY = 64_000
@@ -242,6 +242,24 @@ def routes(kit: Kit) -> APIRouter:
         except InvalidSnapshot as exc:
             return JSONResponse({"error": str(exc)}, status_code=422)
         return JSONResponse({"ok": True, "kept": kept})
+
+    @router.post("/api/safeway/purchases")
+    async def purchases(request: Request) -> Response:
+        """SG9: products from Safeway's Buy it again page, as the page loaded them."""
+        found = helper(request)
+        if found is None:
+            return refused()
+        member = app.store.get_member(found.member_id)
+        orders = app.services.maybe(keys.safeway_orders)
+        if member is None or orders is None:
+            return refused()
+        try:
+            products, window = check_purchases(await body(request, MAX_CANDIDATES_BODY))
+        except InvalidPurchases as exc:
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        return JSONResponse(
+            {"ok": True, "read": await orders.learn_purchases(member, products, window)}
+        )
 
     @router.get("/api/safeway/list")
     def shopping_list(request: Request) -> Response:

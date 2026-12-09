@@ -150,6 +150,25 @@
     onCartClick(event.target, window.location.pathname).catch(() => {});
   }, true);
 
+  // SG9: on Buy it again, history.js hands over the products the page loaded; they go to
+  // Themi (paired only) in posts of at most 200, and the popup shows how many were read.
+  window.addEventListener("message", (event) => {
+    const msg = event.data;
+    if (event.source !== window || !msg || msg.source !== "themi-safeway-history" || !Array.isArray(msg.products)) return;
+    sendPurchases(msg.products, typeof msg.window === "string" ? msg.window : null).catch(() => {});
+  });
+
+  async function sendPurchases(products, window_) {
+    if (!(await paired())) return;
+    for (let i = 0; i < products.length; i += 200) {
+      const res = await ask({ type: "themi-purchases", products: products.slice(i, i + 200), window: window_ });
+      if (!res || !res.ok) return;
+      const { purchasesRead } = await storage.get("purchasesRead");
+      const count = (purchasesRead && purchasesRead.count) || 0;
+      await storage.set({ purchasesRead: { count: count + (Number(res.read) || 0), at: Date.now() } });
+    }
+  }
+
   // A Safeway tab is open: the worker asks Themi for a job now, then every minute.
   ask({ type: "safeway-tab-ready" }).catch(() => {});
 })();

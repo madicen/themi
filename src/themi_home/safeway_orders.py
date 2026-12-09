@@ -71,6 +71,8 @@ MAX_LINES = 400
 OFTEN_WINDOW = timedelta(days=90)  # SG4
 MAX_OFFERED = 4  # SG7: products a vague item's question offers
 SNAPSHOT_KEPT_FOR = timedelta(days=14)  # SG8
+# SG9: Buy it again's date filters, in days ("Last Order" is about a fortnight at most).
+WINDOWS = {"last_order": 14, "1m": 31, "3m": 92, "6m": 183, "9m": 274, "13m": 396}
 PICKED_WAIT = timedelta(days=1)  # SG3: no delivered email by then, the picked one stands
 ON_ORDER_FOR = timedelta(days=8)  # SG3: an order placed this long ago no longer holds items
 
@@ -766,22 +768,32 @@ class SafewayOrders:
             f"{where} GROUP BY p.id ORDER BY p.item_name, p.product_name",
             (to_utc_iso(clock.now() - OFTEN_WINDOW), *args),
         )
-        return [
-            Known(
-                r["item_name"],
-                r["product_name"],
-                r["product_id"],
-                r["size"],
-                r["times"],
-                _when(r["last"]),
-                r["lately"],
-                bool(r["said"]),
-                _when(r["chosen_at"]),
-                _when(r["guessed_at"]),
-                bool(r["not_this"]),
+        out = []
+        for r in rows:
+            times, last, lately = r["times"], _when(r["last"]), r["lately"]
+            if (seen := _when(r["history_seen_at"])) and r["history_days"]:
+                # SG9: Buy it again: bought at least once, somewhere in its window.
+                when = seen - timedelta(days=r["history_days"] / 2)
+                times = max(times, 1)
+                last = max(last, when) if last else when
+                if when >= clock.now() - OFTEN_WINDOW:
+                    lately = max(lately, 1)
+            out.append(
+                Known(
+                    r["item_name"],
+                    r["product_name"],
+                    r["product_id"],
+                    r["size"],
+                    times,
+                    last,
+                    lately,
+                    bool(r["said"]),
+                    _when(r["chosen_at"]),
+                    _when(r["guessed_at"]),
+                    bool(r["not_this"]),
+                )
             )
-            for r in rows
-        ]
+        return out
 
     def choice(self, item: str) -> Known | None:
         """The product the cart should use for `item`, or None when nothing's known."""
@@ -843,6 +855,45 @@ class SafewayOrders:
             (product_name,),
         )
         return max(1, min(int(row["qty"]), 20)) if row else 1
+
+    # ----- past purchases from "Buy it again" (SG9) ----------------------------------------
+
+    async def learn_purchases(
+        self, member: Member, products: list[Purchase], window: str | None
+    ) -> int:
+        """Products from Safeway's Buy it again page: each is bought evidence (once), dated by
+        the narrowest window it's been seen in, with its product id, aisle and shelf. New
+        products get their item from the model, as an order's do. Returns how many were
+        kept; one the model couldn't name waits for the next reading."""
+        days = WINDOWS.get(window or "", WINDOWS["13m"])
+        new = [p.name for p in products if self.item_for(p.name) is None]
+        named: dict[str, str] = {}
+        if new:
+            try:
+                named = await self.namer(member.id, new, self.family_names(member))
+            except AIError as exc:
+                log.info("Safeway purchases wait: %s", type(exc).__name__)
+        now = to_utc_iso(clock.now())
+        kept = 0
+        for p in products:
+            item = self.item_for(p.name) or named.get(p.name)
+            if not item:
+                continue
+            try:
+                self.map_product(p.name, item, size=product_size(p.name), aisle=p.department)
+            except InvalidValue:
+                continue
+            self.db.execute(
+                "UPDATE safeway_item_products SET product_id = ?, "
+                "shelf = CASE WHEN ? != '' THEN ? ELSE shelf END, "
+                "history_seen_at = CASE WHEN history_days IS NULL OR ? <= history_days "
+                "THEN ? ELSE history_seen_at END, "
+                "history_days = CASE WHEN history_days IS NULL OR ? < history_days THEN ? "
+                "ELSE history_days END, updated_at = ? WHERE product_name = ?",
+                (p.id, p.shelf, p.shelf, days, now, days, days, now, p.name),
+            )
+            kept += 1
+        return kept
 
     # ----- the cart at checkout (SG8) ----------------------------------------------------
 
@@ -985,6 +1036,54 @@ class SafewayOrders:
 
 
 Evidence = Literal["said", "bought", "chosen", "guessed"]
+
+
+@dataclass(frozen=True)
+class Purchase:
+    """A product from Safeway's Buy it again page (SG9), as checked."""
+
+    id: str
+    name: str
+    department: str = ""
+    shelf: str = ""
+
+
+class InvalidPurchases(ValueError):
+    """What the helper sent from Buy it again isn't valid; nothing was kept."""
+
+
+MAX_PURCHASES = 200
+
+
+def check_purchases(raw: Any) -> tuple[list[Purchase], str | None]:
+    """A Buy it again post: at most 200 products (a Safeway id and a name, with optional
+    department, aisle and shelf names of at most 80 characters), and the date filter in use
+    when the helper could tell (`WINDOWS`' keys)."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("products"), list):
+        raise InvalidPurchases("purchases need a list of products")
+    window = raw.get("window")
+    if window is not None and window not in WINDOWS:
+        raise InvalidPurchases("an unknown date filter")
+    if len(raw["products"]) > MAX_PURCHASES:
+        raise InvalidPurchases("at most 200 products a post")
+    out: dict[str, Purchase] = {}
+    for p in raw["products"]:
+        if not isinstance(p, dict):
+            raise InvalidPurchases("each product must be an object")
+        pid, name = p.get("id"), p.get("name")
+        if not isinstance(pid, str) or not re.fullmatch(r"\d{1,20}", pid):
+            raise InvalidPurchases("a product id is Safeway's digits")
+        if not isinstance(name, str) or not name.strip() or len(name) > MAX_NAME:
+            raise InvalidPurchases("a product needs a name of at most 200 characters")
+        names = {}
+        for key in ("department", "aisle", "shelf"):
+            value = p.get(key) or ""
+            if not isinstance(value, str) or len(value) > 80:
+                raise InvalidPurchases(f"a {key} is at most 80 characters")
+            names[key] = " ".join(value.split("|")[0].split())
+        clean = " ".join(name.split())
+        out[clean] = Purchase(pid, clean, names["department"], names["shelf"] or names["aisle"])
+    return list(out.values()), window
 
 
 @dataclass(frozen=True)

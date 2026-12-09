@@ -774,7 +774,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | SG6 | Safeway learning: choosing before adding | Safeway learning | [x] 2026-12-09 |
 | SG7 | Safeway learning: vague items ask | Safeway learning | [x] 2026-12-09 |
 | SG8 | Safeway learning: the cart at checkout | Safeway learning | [x] 2026-12-09 |
-| SG9 | Safeway learning: past purchases from "Buy it again" | Safeway learning | [ ] |
+| SG9 | Safeway learning: past purchases from "Buy it again" | Safeway learning | [x] 2026-12-09 |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [ ] |
 
 ## Fixed technical choices
@@ -36962,7 +36962,7 @@ Notes:
   (4), `scope.test.js` (1 more).
 
 ### SG9 · Safeway learning: past purchases from "Buy it again"
-Status: [ ]
+Status: [x] 2026-12-09
 Depends on: SG1, SG4
 Read first: the plan's "What the tests found".
 - The popup's "Learn from past purchases" opens safeway.com's Buy it again page
@@ -36980,6 +36980,30 @@ Tests: (node) the wrap reads product-grid responses and nothing else; (Python) v
 the windows, mapping, shelves.
 
 Notes:
+- Python: `check_purchases` (at most 200 products; id digits, name of at most 200
+  characters, optional department, aisle and shelf of at most 80, cut at "|"; the window is
+  `last_order`, `1m`, `3m`, `6m`, `9m`, `13m` or null) and `SafewayOrders.learn_purchases`.
+  New products are named in one namer call (SG2's); one it can't name waits for the next
+  reading. Each product gets its product id (Buy it again's id wins), its department as
+  `aisle`, its shelf (else aisle) as `shelf`, and its narrowest window (migration 0007:
+  `history_days`, `history_seen_at`; the same window seen later moves the date on).
+- `known()` counts a Buy it again product as bought at least once, last bought halfway
+  through its window (a guess: 1m is 15.5 days ago), lately when that's within 90 days.
+  Emails' counts and dates win when larger or later.
+- `POST /api/safeway/purchases` answers `{"ok": true, "read": n}`.
+- Extension: `lib/history.js` (`isGrid`, `windowFrom`, `productsFrom`, `wrapFetch`, `wrapXhr`)
+  and `history.js`, run in the page's world at document_start on safeway.com, which does
+  nothing except on `/shop/purchases/buy-it-again.html`. There it wraps fetch and XHR:
+  only product-grid responses are read, from a copy, and every request goes on as before.
+  content.js passes them to Themi in posts of 200, paired only, and keeps a count for the
+  popup ("Read 32 products"). The popup's "Learn from past purchases" resets the count and
+  opens the page. Both new files are in the scope test's list.
+- **For SG10 (unverified):** the window comes from the request's text ("PAST_3_MONTHS",
+  "Past 13 Months", "LAST_ORDER" patterns). The real parameter wasn't captured, so a filter
+  it can't read counts as 13 months. Also check that `productsInfo` is where the code looks
+  (up to four levels deep).
+- Setup: reload the unpacked extension (0.4.0).
+- Tests: `tests/scenarios/test_safeway_purchases.py` (4), `extension/safeway/tests/history.test.js` (4).
 
 ### SG10 · Safeway learning: a real fill, checkout and delivery
 Status: [ ]

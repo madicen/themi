@@ -57,6 +57,12 @@ from what you changed: a product you took out, one you put in its place, a quant
 changed, or something you added yourself for an item on the list. It never touches
 checkout itself.
 
+**Learn from past purchases** in the popup opens Safeway's Buy it again page. As the page
+loads your past purchases (scroll it, or change its dates to Past 13 Months), the helper
+passes what it shows on to Themi. It reads only what the page loads and makes no calls of
+its own. The popup counts what was read ("Read 32 products"). Themi takes each product as
+one your family buys.
+
 1. On Themi's website, open **Safeway** and click **Connect the Safeway helper**. Copy the
    token it shows (it's shown only once).
 2. Right-click the extension's icon, choose **Options**, and enter Themi's address (the

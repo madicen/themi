@@ -74,6 +74,11 @@
       snapshot(lines) {
         return call("/api/safeway/cart-snapshot", { method: "POST", body: JSON.stringify({ lines }) });
       },
+      // SG9: products from Buy it again, as the page loaded them.
+      async purchases(products, window) {
+        const json = await call("/api/safeway/purchases", { method: "POST", body: JSON.stringify({ products, window }) });
+        return { read: (json && Number(json.read)) || 0 };
+      },
       async products() {
         const json = await call("/api/safeway/products");
         return (json && json.products) || [];
