@@ -64,6 +64,7 @@
   "routines.wall": 300,
   "rules.expire_drafts": 3600,
   "safeway.expire": 300,
+  "safeway.orders": 600,
   "server.results": 60,
   "takeout.rescue": 900,
   "talks.pause": 3600,

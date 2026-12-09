@@ -37015,3 +37015,12 @@ Depends on: SG3 to SG9
 Tests: notes from the run; any fix starts with a failing test.
 
 Notes:
+- Waiting for the run with Michael. What SG5 to SG9 left to check on the real site:
+  - Reload the unpacked extension (now 0.4.0) at chrome://extensions.
+  - SG6: a real job's candidates step answers within the minute; the "New:" line reads well
+    with Safeway's long product names.
+  - SG7: Michael confirms the aisle-word rule ("eggs" with no history counts as vague).
+  - SG8: does Checkout navigate away before the cart is read? Record the checkout page's
+    address in NOTES.md.
+  - SG9: the real product-grid request, so `windowFrom` reads its date filter, and where
+    `productsInfo` sits in the response.
