@@ -45,6 +45,12 @@ and fill again. Anything already added stays in the cart and is added on top.
 Then the popup shows Themi's grocery list, "fill the Safeway cart" in Themi's chat fills it
 here, and both of your browsers remember the same products.
 
+Connected, the helper doesn't take the top search result. For an item Themi has no product
+for yet, it searches and sends Themi the first ten results. Themi picks the one your family
+would buy, from what you've bought before, or picks none. Only Themi's picks go in the cart,
+and an item it doesn't answer for within a minute counts as not found. Themi's message names
+each new pick ("New: I picked Silk Original Soymilk for soy milk."), so you can swap it.
+
 1. On Themi's website, open **Safeway** and click **Connect the Safeway helper**. Copy the
    token it shows (it's shown only once).
 2. Right-click the extension's icon, choose **Options**, and enter Themi's address (the

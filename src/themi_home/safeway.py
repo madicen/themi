@@ -7,9 +7,12 @@
 - "Fill the Safeway cart" is a `safeway_cart` proposal (Tier 1, capped: always a yes). The
   yes queues a job with the grocery list's items, plus the things to buy that usually come
   from Safeway (L2b, named apart on the same card); a helper claims it once and posts what it
-  added. The message names the family's items ("oat milk was out of stock"), never
-  Safeway's product names, which only the website shows (escaped). Nothing the helper sends
-  reaches the model.
+  added. The message names the family's items ("oat milk was out of stock"); Safeway's
+  product names only for what Themi picked (SG6: "New: I picked Silk Original for soy
+  milk."), and the website shows them escaped.
+- SG6: an item with no product is searched by the helper, which posts the results
+  (`candidates`); Themi answers with a product id or none per item (`safeway_picks`). Search
+  results reach the model only as data, and only a result's number comes back.
 - No helper, or a job nobody claims within 2 hours (or answers within 30 minutes of claiming
   it), sends the list once with a Safeway search link per item instead, and the job expires.
 - SG5: a grocery item that comes from another store (Things to Buy's `item_homes`, by name)
@@ -48,7 +51,8 @@ from themi_home import home_groups
 from themi_home.buying import same_store
 from themi_home.groceries import and_list
 from themi_home.groups import GROCERIES
-from themi_home.safeway_orders import SafewayOrders, item_key, short_name
+from themi_home.safeway_orders import Known, SafewayOrders, item_key, short_name
+from themi_home.safeway_picks import Result, brand_search, check_candidates, choose, summary
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -429,13 +433,21 @@ class SafewayCart:
 
     def for_helper(self, job: Job) -> dict[str, Any]:
         """What the helper gets: each item with what to search for, and the remembered product."""
-        return {"id": job.id, "items": [self._helper_item(i["name"], i["qty"]) for i in job.items]}
+        family = self._family()
+        return {
+            "id": job.id,
+            "items": [self._helper_item(i["name"], i["qty"], family) for i in job.items],
+        }
 
     def for_helper_item(self, name: str, qty: int) -> dict[str, Any]:
         """One item as the helper gets it: what to search for, and the product to add."""
-        return self._helper_item(name, qty)
+        return self._helper_item(name, qty, self._family())
 
-    def _helper_item(self, name: str, qty: int) -> dict[str, Any]:
+    def _family(self) -> list[Known]:
+        orders = self.services.maybe(keys.safeway_orders)
+        return orders.known() if orders is not None else []
+
+    def _helper_item(self, name: str, qty: int, family: list[Known]) -> dict[str, Any]:
         orders = self.services.maybe(keys.safeway_orders)
         choice = orders.choice(name) if orders is not None else None
         if choice is not None:  # SG4: what they buy, said or picked comes first
@@ -450,8 +462,81 @@ class SafewayCart:
         product = None
         if known and known.product_id:
             product = {"id": known.product_id, "name": known.product_name, "size": known.size}
-        search = known.search_words if known and known.search_words else name
+        if known and known.search_words:
+            search = known.search_words
+        else:  # SG6: with the brand of a like item they buy ("O Organics silken tofu")
+            search = (brand_search(name, family) if product is None else None) or name
         return {"name": name, "qty": qty, "search": search, "product": product}
+
+    # ----- choosing before adding (SG6) ---------------------------------------------------
+
+    async def candidates(self, job_id: int, helper: Helper, raw: Any) -> dict[str, Any]:
+        """The helper's search results for a claimed job's items: one product id per item,
+        or none. What's picked is kept for the job's message."""
+        row = self.db.one(
+            "SELECT * FROM safeway_jobs WHERE id = ? AND helper_id = ? AND status = 'claimed'",
+            (job_id, helper.id),
+        )
+        if row is None:
+            raise InvalidResults("no such job waiting on this helper")
+        job = _job(row)
+        found = check_candidates(raw, [i["name"] for i in job.items])
+        picks = await self._choose(job.member_id, found)
+        now = to_utc_iso(clock.now())
+        for name, result in picks.items():
+            self.db.execute(
+                "INSERT INTO safeway_picks (job_id, item_name, product_id, product_name, "
+                "picked_at) VALUES (?, ?, ?, ?, ?)",
+                (job.id, name, result.id if result else None, result.name if result else None,
+                 now),
+            )  # fmt: skip
+        return _answer(picks)
+
+    async def pick(self, helper: Helper, raw: Any) -> dict[str, Any]:
+        """The popup's own fill asks the same way, with no job: a pick in stock is a guess
+        for the item at once (no results come back to Themi for it)."""
+        names = []
+        for entry in raw.get("items", []) if isinstance(raw, dict) else []:
+            name = entry.get("name") if isinstance(entry, dict) else None
+            if isinstance(name, str) and 0 < len(name) <= MAX_NAME:
+                names.append(" ".join(name.split()))
+        found = check_candidates(raw, names)
+        picks = await self._choose(helper.member_id, found)
+        orders = self.services.maybe(keys.safeway_orders)
+        now = to_utc_iso(clock.now())
+        for name, result in picks.items():
+            if result is not None and result.in_stock and orders is not None:
+                orders.learn_pick(name, result.product, "guessed")
+            self.db.execute(
+                "INSERT INTO safeway_picks (job_id, item_name, product_id, product_name, "
+                "picked_at) VALUES (NULL, ?, ?, ?, ?)",
+                (name, result.id if result else None, result.name if result else None, now),
+            )
+        return _answer(picks)
+
+    async def _choose(
+        self, member_id: int, found: dict[str, list[Result]]
+    ) -> dict[str, Result | None]:
+        orders = self.services.maybe(keys.safeway_orders)
+        family = summary(orders.known(), orders.aisles()) if orders is not None else ""
+        return await choose(self.services, member_id, found, family or "Nothing bought yet.")
+
+    def _new_picks(self, job_id: int, results: dict[str, Any]) -> list[tuple[str, str]]:
+        """The job's picks that went in the cart: (item, the product's name)."""
+        added = {
+            name_key(line["name"]): line["product"]["id"]
+            for line in results["items"]
+            if line["status"] == "added" and line["product"] is not None
+        }
+        out = []
+        for row in self.db.query(
+            "SELECT item_name, product_id, product_name FROM safeway_picks "
+            "WHERE job_id = ? AND product_id IS NOT NULL ORDER BY id",
+            (job_id,),
+        ):
+            if added.get(name_key(row["item_name"])) == row["product_id"]:
+                out.append((str(row["item_name"]), short_name(str(row["product_name"]))))
+        return out
 
     def shopping_list(self, member: Member) -> dict[str, Any]:
         """SW1: what the helper's popup shows, the items a cart would be filled from (as
@@ -460,8 +545,14 @@ class SafewayCart:
         Reading only: nothing is staged and no list is made."""
         groceries = self.list_items()
         list_name, extras = self.things_to_buy(member, groceries)
-        items = [{**self._helper_item(i["name"], i["qty"]), "from": "groceries"} for i in groceries]
-        items += [{**self._helper_item(i["name"], i["qty"]), "from": list_name} for i in extras]
+        family = self._family()
+        items = [
+            {**self._helper_item(i["name"], i["qty"], family), "from": "groceries"}
+            for i in groceries
+        ]
+        items += [
+            {**self._helper_item(i["name"], i["qty"], family), "from": list_name} for i in extras
+        ]
         return {"items": items, "waiting": self.open_job() is not None}
 
     async def finish(self, job_id: int, helper: Helper, raw: Any) -> str:
@@ -490,7 +581,9 @@ class SafewayCart:
                     orders.learn_pick(line["name"], line["product"], "guessed")
         member = self.services.store.get_member(job.member_id)
         asked = None if results["stopped"] else self._question(results, member)
-        text = result_text(results, left_off=self.left_off(), asked=asked)
+        text = result_text(
+            results, left_off=self.left_off(), asked=asked, picked=self._new_picks(job.id, results)
+        )
         if member is not None:
             await self.services.outbox.send(
                 member,
@@ -625,6 +718,10 @@ def check_results(raw: Any, job: Job) -> dict[str, Any]:
 # ----- messages ---------------------------------------------------------------------------
 
 
+def _answer(picks: dict[str, Result | None]) -> dict[str, Any]:
+    return {"picks": [{"name": n, "id": r.id if r else None} for n, r in picks.items()]}
+
+
 def links_text(items: list[dict[str, Any]]) -> str:
     lines = []
     for item in items:
@@ -638,11 +735,13 @@ def result_text(
     *,
     left_off: list[tuple[str, str]] | None = None,
     asked: str | None = None,
+    picked: list[tuple[str, str]] | None = None,
 ) -> str:
     """ "9 things in the Safeway cart; oat milk was out of stock. Left off: pound plus bar
     (Trader Joe's). Ready when you are." The family's own item names only. SG5: `left_off`
     are the grocery items from other stores; `asked` is the one item not found whose store
-    the message asks."""
+    the message asks. SG6: `picked` are (item, product) Themi chose from search results,
+    named once so a person can swap one: "New: I picked Silk Original for soy milk." """
     by: dict[str, list[str]] = {s: [] for s in RESULT_STATUSES}
     for line in results["items"]:
         if line["name"] != asked:
@@ -659,6 +758,8 @@ def result_text(
     text = head + ("; " + "; ".join(parts) if parts else "") + "."
     if results["stopped"]:
         return text + " The helper stopped partway: Safeway wants a sign-in in Chrome first."
+    if picked:
+        text += " New: I picked " + and_list([f"{p} for {i}" for i, p in picked]) + "."
     if left_off:
         text += " Left off: " + and_list([f"{name} ({store})" for name, store in left_off]) + "."
     if asked:

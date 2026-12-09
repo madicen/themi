@@ -60,6 +60,16 @@
         const json = await call("/api/safeway/list");
         return { items: (json && Array.isArray(json.items) && json.items) || [], waiting: Boolean(json && json.waiting) };
       },
+      // SG6: a job's search results; Themi answers with a product id or null per item.
+      async candidates(jobId, items) {
+        const json = await call(`/api/safeway/jobs/${encodeURIComponent(jobId)}/candidates`, { method: "POST", body: JSON.stringify({ items }) });
+        return (json && Array.isArray(json.picks) && json.picks) || [];
+      },
+      // SG6: the popup's own fill asks the same way, with no job.
+      async pick(items) {
+        const json = await call("/api/safeway/pick", { method: "POST", body: JSON.stringify({ items }) });
+        return (json && Array.isArray(json.picks) && json.picks) || [];
+      },
       async products() {
         const json = await call("/api/safeway/products");
         return (json && json.products) || [];

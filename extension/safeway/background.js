@@ -41,6 +41,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     case "themi-products":
       worker.products().then(reply);
       return true;
+    case "themi-candidates": // SG6: Themi picks from a job's search results
+      worker.candidates(msg.jobId, msg.items || []).then(reply);
+      return true;
+    case "themi-pick":
+      worker.pick(msg.items || []).then(reply);
+      return true;
     case "themi-set-product":
       worker.setProduct(String(msg.name), msg.product).then(reply);
       return true;

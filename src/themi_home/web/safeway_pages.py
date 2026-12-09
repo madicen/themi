@@ -5,10 +5,11 @@ JSON API the helper (the Chrome extension) uses, under /api/safeway/.
   page the POST returns (never in a URL or a cookie), and kept only as a hash.
 - The API takes the token as a bearer token and nothing else: no session cookie, so no CSRF
   to check. A missing, wrong or revoked token is a 401. A token can only claim and answer
-  cart jobs, read and set remembered products, and read the list a cart would be filled
-  from (SW1: the popup shows it).
-- What the helper sends is checked (`themi_home.safeway.check_results`) and is data:
-  product names are escaped here and never reach the model.
+  cart jobs, read and set remembered products, read the list a cart would be filled from
+  (SW1: the popup shows it), and send search results for Themi to pick from (SG6).
+- What the helper sends is checked (`themi_home.safeway.check_results`,
+  `themi_home.safeway_picks.check_candidates`) and is data: product names are escaped here,
+  and search results reach the model only inside a data block.
 """
 
 from __future__ import annotations
@@ -28,8 +29,10 @@ from themi.web.kit import Kit
 from themi.web.markdown import render
 from themi_home.safeway import Helper, InvalidResults, SafewayCart, check_product
 from themi_home.safeway_orders import Known
+from themi_home.safeway_picks import InvalidCandidates
 
 MAX_BODY = 64_000
+MAX_CANDIDATES_BODY = 400_000  # SG6: up to 60 items of 10 search results
 
 
 def evidence_words(known: Known, zone: ZoneInfo | None = None) -> str:
@@ -170,9 +173,9 @@ def routes(kit: Kit) -> APIRouter:
     def refused() -> JSONResponse:
         return JSONResponse({"error": "not connected"}, status_code=401)
 
-    async def body(request: Request) -> Any:
+    async def body(request: Request, limit: int = MAX_BODY) -> Any:
         raw = await request.body()
-        if len(raw) > MAX_BODY:
+        if len(raw) > limit:
             raise InvalidResults("too long")
         try:
             return json.loads(raw)
@@ -199,6 +202,32 @@ def routes(kit: Kit) -> APIRouter:
         except InvalidResults as exc:
             return JSONResponse({"error": str(exc)}, status_code=422)
         return JSONResponse({"ok": True})
+
+    @router.post("/api/safeway/jobs/{job_id:int}/candidates")
+    async def candidates(request: Request, job_id: int) -> Response:
+        """SG6: a job's search results; the answer is a product id or none per item."""
+        found = helper(request)
+        if found is None:
+            return refused()
+        try:
+            picks = await safeway().candidates(
+                job_id, found, await body(request, MAX_CANDIDATES_BODY)
+            )
+        except (InvalidResults, InvalidCandidates) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        return JSONResponse(picks)
+
+    @router.post("/api/safeway/pick")
+    async def pick(request: Request) -> Response:
+        """SG6: the popup's own fill asks the same way, with no job."""
+        found = helper(request)
+        if found is None:
+            return refused()
+        try:
+            picks = await safeway().pick(found, await body(request, MAX_CANDIDATES_BODY))
+        except (InvalidResults, InvalidCandidates) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        return JSONResponse(picks)
 
     @router.get("/api/safeway/list")
     def shopping_list(request: Request) -> Response:

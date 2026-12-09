@@ -263,7 +263,7 @@ LEADING_SIZE = re.compile(rf"^(?:\d+(?:\.\d+)?\s*{UNITS}?|{UNITS})\s+(?:of\s+)?"
 KEEP_S = ("ss", "us", "is", "ous")
 
 
-def _singular(word: str) -> str:
+def singular(word: str) -> str:
     if len(word) <= 3 or word.endswith(KEEP_S):
         return word
     if word.endswith("ies"):
@@ -281,7 +281,7 @@ def item_key(name: str) -> str:
     parts = words.split()
     if not parts:
         return ""
-    return " ".join([*parts[:-1], _singular(parts[-1])])
+    return " ".join([*parts[:-1], singular(parts[-1])])
 
 
 ITEM_SYSTEM = """\
@@ -781,6 +781,14 @@ class SafewayOrders:
     def choice(self, item: str) -> Known | None:
         """The product the cart should use for `item`, or None when nothing's known."""
         return best(self.known(item))
+
+    def aisles(self) -> list[str]:
+        """SG6: the aisles the family buys from at Safeway, most bought first."""
+        rows = self.db.query(
+            "SELECT aisle, COUNT(*) n FROM safeway_order_lines WHERE kind = 'bought' AND "
+            "aisle IS NOT NULL AND TRIM(aisle) != '' GROUP BY aisle ORDER BY n DESC, aisle"
+        )
+        return [str(r["aisle"]) for r in rows]
 
     def history(self) -> list[tuple[str, Known | None, list[Known]]]:
         """For the website: each item, its current choice and every product it has meant."""

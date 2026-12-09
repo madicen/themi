@@ -47,11 +47,25 @@
     return createClient({ ctx: { ...ctx, cartId: cartId() }, fetchFn: (url, init) => fetch(url, init), sleep });
   }
 
+  async function paired() {
+    const s = await storage.get(["themiUrl", "themiToken", "themiStatus"]);
+    return Boolean(s.themiUrl && s.themiToken && s.themiStatus !== "revoked");
+  }
+
   // Paired with Themi, remembered products are Themi's, so both browsers agree.
   async function memory() {
-    const s = await storage.get(["themiUrl", "themiToken", "themiStatus"]);
-    const paired = s.themiUrl && s.themiToken && s.themiStatus !== "revoked";
-    return paired ? createRemoteMemory(ask, itemKey) : createMemory(storage);
+    return (await paired()) ? createRemoteMemory(ask, itemKey) : createMemory(storage);
+  }
+
+  // SG6: paired, Themi picks from the search results (a job's, or the popup's own fill).
+  async function picker(jobId) {
+    if (!(await paired())) return null;
+    return async (items) => {
+      const msg = jobId !== undefined ? { type: "themi-candidates", jobId, items } : { type: "themi-pick", items };
+      const res = await ask(msg);
+      if (!res || !res.ok) throw new Error((res && res.detail) || "Themi didn't answer.");
+      return res.picks;
+    };
   }
 
   async function run(items, jobId) {
@@ -64,6 +78,7 @@
         items,
         client: await client(),
         memory: await memory(),
+        pick: await picker(jobId),
         onProgress: (p) => storage.set({ run: { state: "running", at: Date.now(), ...p } }),
       });
     } catch (e) {

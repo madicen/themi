@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { createClient, parseSearch, cartItems, requestId, readyToShop, SignedOut, SEARCH_PATH, CART_ITEMS_PATH, CART_PATH } = require("../lib/safeway.js");
 const { fixture, fakeSafeway, ctx, noSleep } = require("./fakes.js");
 
-test("search results: product ID, name, size, price and stock", () => {
+test("search results: product ID, name, size, price, stock and aisle", () => {
   const found = parseSearch(fixture("search-eggs.json"));
   assert.equal(found.status, "ok");
   assert.equal(found.products.length, 4);
@@ -13,6 +13,7 @@ test("search results: product ID, name, size, price and stock", () => {
     size: "18 Count",
     price: 5.99,
     inStock: true,
+    aisle: "Eggs", // SG6: "Eggs|1_11_3", for Themi's pick
   });
   assert.equal(found.products[3].inStock, false, "inventoryAvailable \"0\" is out of stock");
 });

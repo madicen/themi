@@ -771,7 +771,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | SG3 | Safeway learning: the order and the list | Safeway learning | [x] 2026-12-09 |
 | SG4 | Safeway learning: item history and the order of trust | Safeway learning | [x] 2026-12-09 |
 | SG5 | Safeway learning: stores on grocery items | Safeway learning | [x] 2026-12-09 |
-| SG6 | Safeway learning: choosing before adding | Safeway learning | [ ] |
+| SG6 | Safeway learning: choosing before adding | Safeway learning | [x] 2026-12-09 |
 | SG7 | Safeway learning: vague items ask | Safeway learning | [ ] |
 | SG8 | Safeway learning: the cart at checkout | Safeway learning | [ ] |
 | SG9 | Safeway learning: past purchases from "Buy it again" | Safeway learning | [ ] |
@@ -36832,7 +36832,7 @@ Notes:
 - Tests: `tests/scenarios/test_safeway_stores.py` (6).
 
 ### SG6 · Safeway learning: choosing before adding
-Status: [ ]
+Status: [x] 2026-12-09
 Depends on: SG4
 Read first: the plan's "Choosing a product before adding it" and "What the tests found";
 `extension/safeway/lib/fill.js`, `worker.js`, `themi.js`; `themi_home/web/safeway_pages.py`.
@@ -36853,6 +36853,33 @@ for "pound plus bar" without a model call; the model's pick and none; validation
 candidates body; the message's New line.
 
 Notes:
+- `themi_home/safeway_picks.py`: the word check (`words`, `kept`), the family's brands and
+  aisles (`brand_of`, `brands`, `summary`), `brand_search`, `check_candidates` and `choose`
+  (one `STRUCTURED_MISC` background call; the results and the summary each in an `as_data`
+  block; the answer is an item number and a result number, 0 for none: no nullable schema
+  in the repo). A model that can't answer picks nothing.
+- The word check splits Safeway's one-word plant milks ("Soymilk", "Oatmilk"): found by the
+  test, it dropped every Silk result for "soy milk". Spellings: chik'n, lite, yoghurt, bbq.
+- A brand is the leading words (up to three) a product shares with another bought one ("O
+  Organics", "Signature Select"), else its first word. A search adds the brand of a like
+  bought item (at least half its words) when the item has no product and nobody set search
+  words: "silken tofu" searches "O Organics silken tofu".
+- Routes: `POST /api/safeway/jobs/<id>/candidates` (a claimed job of this helper) and
+  `POST /api/safeway/pick` (the popup; a pick in stock is guessed evidence at once). Both
+  answer `{"picks": [{"name", "id" | null}]}`, cap the body at 400 KB, and refuse anything
+  else with 422. Picks are kept in `safeway_picks` (migration 0005) for the job's "New:"
+  line, which names only picks that were added: "New: I picked Silk Original Soymilk for
+  soy milk." A job's picks become guessed evidence through `finish`, as SG4 does.
+- Extension: `fillCart` takes `pick` and `pickTimeout`. Paired, items with Themi's product
+  are added first, then one ask for every searched item (at most ten results each, with
+  aisle); no answer, a failed ask or 60 seconds means not found. Paired, `chrome.storage`
+  choices are neither read nor written; unpaired, the old top result and memory stay.
+  `productOf` gains `aisle`, and the shape test now expects it.
+- `tests/unit/test_home_modules.py` now lists `safeway.orders` among the module's jobs (the
+  periodic job SG1 added; the row named only `safeway.expire`).
+- Setup: reload the unpacked extension in Chrome (chrome://extensions) after pulling.
+- Tests: `tests/scenarios/test_safeway_picks.py` (6), `tests/unit/test_safeway_picks.py` (9),
+  `extension/safeway/tests/fill.test.js` (5 more), `themi.test.js` (1 more).
 
 ### SG7 · Safeway learning: vague items ask
 Status: [ ]
