@@ -46,6 +46,7 @@ SERVICES = {
 }
 RULE_ONLY = frozenset({"Safeway"})  # FD5: only the exact rule counts, never the model
 GROCERS = frozenset({"Safeway"})  # FD5, FD6: services whose orders are groceries, not a meal
+SUPPORT = {"Safeway": "1-877-505-4040"}  # FD6: from Safeway's emails; never read from one
 
 # "no-contact" is what every order on the Pi said; a hand-it-to-me order's subject without
 # it is a guess (FD4 checks it with a real one).

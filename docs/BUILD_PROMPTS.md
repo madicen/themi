@@ -741,7 +741,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | FD3 | Food deliveries: on its way, from the order confirmation | Food deliveries | [x] 2026-12-06 |
 | FD4 | Food deliveries: on the frame | Food deliveries | [ ] |
 | FD5 | Food deliveries: a Safeway order from its emails | Food deliveries | [x] 2026-12-09 |
-| FD6 | Food deliveries: the groceries card, and Not there for Safeway | Food deliveries | [ ] |
+| FD6 | Food deliveries: the groceries card, and Not there for Safeway | Food deliveries | [x] 2026-12-09 |
 | FD7 | Food deliveries: a Safeway order on the frame | Food deliveries | [ ] |
 | FR1 | Fridge: the group, the Leftovers module and its tools | Fridge | [x] 2026-12-07 |
 | FR2 | Fridge: best-by days, ripening and the freezer | Fridge | [x] 2026-12-07 |
@@ -35525,7 +35525,7 @@ Notes:
   (one row, rule-only, keeping, today-only), `tests/integration/test_wall_groceries.py` (the note).
 
 ### FD6 · Food deliveries: the groceries card, and Not there for Safeway
-Status: [ ]
+Status: [x] 2026-12-09
 Depends on: FD5, FD2
 Read first: `themi_home/wall_alerts.py` (`meal`, `reach`, `food_alerts`, the `RANK_*`
 constants); `wall_view.py` (~line 633, the doorstep alerts);
@@ -35566,6 +35566,22 @@ Energy: none new. Not there's message uses PD5's existing outbox kind `parcels`.
 Notes:
 - **Wording to confirm with Michael:** "Groceries are here!", "Delivered at 9:44.", FD5's
   two note lines, Not there's card and message, and "Glad the Safeway order turned up."
+- Ranks renumbered in `wall_alerts.py`: a timer that's up 0, leaving 1, food 2, groceries 3
+  (new), a running timer 4 (was 3), the parcels 5 (was 4). No test changed: they use the
+  constants.
+- `food_alerts` builds both cards through one `_door_card`; the food card is unchanged (its
+  `sound_key` stays `food-<id>`, the groceries' is `groceries-<id>`). The "looking" card
+  after Not there ranks with its own card.
+- `SUPPORT` and `GROCERS` are in `food_orders.py`; `reach` and `food_missing_message` take
+  Safeway's number from `SUPPORT`. Found it's words ("Glad the Safeway order turned up.")
+  needed no change.
+- Tests: `tests/integration/test_wall_groceries.py` (the card, two orders, beside dinner, the
+  2 hours, the sleeping wall, the chirp, ranks, nothing private from the fixture) and
+  `tests/scenarios/test_safeway_delivery.py` (the four fixture emails through Gmail and triage
+  to the note, the card and Got it; Not there, its message and Found it). The scenario's
+  fixtures move to Saturday 28 November, the wall tests' day.
+- In the scenario the pantry reads the delivered email as a receipt, as before (its model
+  call isn't scripted there, so it logs and retries later; nothing depends on it).
 
 ### FD7 · Food deliveries: a Safeway order on the frame
 Status: [ ]

@@ -41,6 +41,7 @@ from themi import clock
 from themi.core import keys
 from themi.localtime import to_utc_iso
 from themi_google import parcel_words
+from themi_google.food_orders import GROCERS, SUPPORT
 from themi_home.cooking_timers import _short
 
 if TYPE_CHECKING:
@@ -62,9 +63,11 @@ SKIP_STOP = "skip_stop"  # RS6: take the stop on the way off, and time the drive
 ANSWERS = (*ENDS, QUIET, NOT_THERE, FOUND, SKIP_STOP)
 PARCELS = "parcels"  # PD4: the doorstep card's key, the same while parcels come and go
 FOOD = "food"  # FD2: the food card's key, apart from the parcels'
+GROCERIES = "groceries"  # FD6: a grocery order's card, apart from dinner's
 DASHER = timedelta(minutes=30)  # FD2: DoorDash's Dasher can be messaged this long after
-# The cards' order (`rank`, then `ends_at`): FD2 put food above a running timer.
-RANK_UP, RANK_LEAVE, RANK_FOOD, RANK_RUNNING, RANK_PARCEL = 0, 1, 2, 3, 4
+# The cards' order (`rank`, then `ends_at`): FD2 put food above a running timer, FD6 the
+# groceries straight after food.
+RANK_UP, RANK_LEAVE, RANK_FOOD, RANK_GROCERIES, RANK_RUNNING, RANK_PARCEL = 0, 1, 2, 3, 4, 5
 RANK_FRIDGE = 0  # FX3: the door left open, with a timer that's up
 LOOKING = timedelta(seconds=20)  # PD4: "I'll look into it" stays this long after Not there
 
@@ -477,9 +480,51 @@ def reach(p: Parcel, now: datetime, tz: ZoneInfo) -> str:
         if now < until:
             return f"The Dasher can be messaged in the DoorDash app until {hm(until, tz)}."
         return "DoorDash support can help, in the DoorDash app."
+    if p.service in SUPPORT:  # FD6: Safeway
+        return f"{p.service}'s support can help: {SUPPORT[p.service]}."
     if p.service:
         return f"You can reach them in the {p.service} app."
     return ""
+
+
+def _door_card(
+    here: list[Parcel], key: str, rank: int, verb: str, now: datetime, tz: ZoneInfo
+) -> list[WallAlert]:
+    """FD2, FD6: one card for the food (or the groceries) at the door: a row each when
+    there's more than one."""
+    if not here:
+        return []
+    newest = max(here, key=lambda p: (p.delivered_at or now, p.id))
+    numerals = "Groceries are here!" if key == GROCERIES else meal(newest.delivered_at or now, tz)
+    card = WallAlert(
+        key=key, kind="parcel", state="here", label="At the front door", title="",
+        numerals=numerals, sub="", detail="", ends_at=newest.delivered_at or now, rank=rank,
+        sound="parcel", sound_key=f"{key}-{newest.id}",
+        parts=tuple(f"parcel:{p.id}" for p in here), scene="doorstep",
+    )  # fmt: skip
+    if len(here) == 1:
+        (p,) = here
+        return [
+            replace(
+                card,
+                title=f"From {p.shop}",
+                sub=f"{verb} at {hm(p.delivered_at or now, tz)}.",
+                buttons=(
+                    Button("got_it", "Got it", main=True),
+                    Button(NOT_THERE, "Not there", key=f"parcel:{p.id}"),
+                ),
+            )
+        ]
+    rows = tuple(
+        AlertRow(
+            f"From {p.shop}",
+            f"{verb} at {hm(p.delivered_at or now, tz)}.",
+            Button(NOT_THERE, "Not there", key=f"parcel:{p.id}"),
+        )
+        for p in here
+    )
+    got = "Got them both" if len(here) == 2 else "Got them all"
+    return [replace(card, rows=rows, buttons=(Button("got_it", got, main=True),))]
 
 
 def food_alerts(
@@ -488,41 +533,14 @@ def food_alerts(
 ) -> list[WallAlert]:  # fmt: skip
     """FD2: the food card for the orders at the door (oldest first), and an "I'll let them
     know" card for each just marked Not there. Every one chirps: food only shows while the
-    wall is awake."""
-    out: list[WallAlert] = []
-    if here:
-        newest = max(here, key=lambda p: (p.delivered_at or now, p.id))
-        card = WallAlert(
-            key=FOOD, kind="parcel", state="here", label="At the front door", title="",
-            numerals=meal(newest.delivered_at or now, tz), sub="", detail="",
-            ends_at=newest.delivered_at or now, rank=RANK_FOOD, sound="parcel",
-            sound_key=f"food-{newest.id}", parts=tuple(f"parcel:{p.id}" for p in here),
-            scene="doorstep",
-        )  # fmt: skip
-        if len(here) == 1:
-            (p,) = here
-            out.append(
-                replace(
-                    card,
-                    title=f"From {p.shop}",
-                    sub=f"Dropped off at {hm(p.delivered_at or now, tz)}.",
-                    buttons=(
-                        Button("got_it", "Got it", main=True),
-                        Button(NOT_THERE, "Not there", key=f"parcel:{p.id}"),
-                    ),
-                )
-            )
-        else:
-            rows = tuple(
-                AlertRow(
-                    f"From {p.shop}",
-                    f"Dropped off at {hm(p.delivered_at or now, tz)}.",
-                    Button(NOT_THERE, "Not there", key=f"parcel:{p.id}"),
-                )
-                for p in here
-            )
-            got = "Got them both" if len(here) == 2 else "Got them all"
-            out.append(replace(card, rows=rows, buttons=(Button("got_it", got, main=True),)))
+    wall is awake. FD6: grocery orders (Safeway) get a card of their own, so Got it on the
+    groceries doesn't answer for dinner."""
+    groceries = [p for p in here if p.service in GROCERS]
+    meals = [p for p in here if p.service not in GROCERS]
+    out = [
+        *_door_card(meals, FOOD, RANK_FOOD, "Dropped off", now, tz),
+        *_door_card(groceries, GROCERIES, RANK_GROCERIES, "Delivered", now, tz),
+    ]
     for p in looking:
         assert p.missing_at is not None
         who = told.get(p.member_id, "")
@@ -537,7 +555,7 @@ def food_alerts(
                 sub=reach(p, now, tz),
                 detail="",
                 ends_at=p.missing_at + LOOKING,
-                rank=RANK_FOOD,
+                rank=RANK_GROCERIES if p.service in GROCERS else RANK_FOOD,
                 parts=(f"parcel:{p.id}",),
                 scene="looking",
                 buttons=(Button(FOUND, "Found it after all", main=True, key=f"parcel:{p.id}"),),
