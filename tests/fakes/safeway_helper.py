@@ -33,6 +33,16 @@ class FakeSafewayHelper:
             f"/api/safeway/jobs/{job_id}/results", headers=self.headers, json=body
         )
 
+    async def candidates(self, job_id: int, body: Any) -> httpx.Response:
+        """SG6: a job's search results, for Themi to pick from."""
+        return await self.client.post(
+            f"/api/safeway/jobs/{job_id}/candidates", headers=self.headers, json=body
+        )
+
+    async def pick(self, body: Any) -> httpx.Response:
+        """SG6: the popup's own fill asks the same way, with no job."""
+        return await self.client.post("/api/safeway/pick", headers=self.headers, json=body)
+
     async def fill(self, outcomes: dict[str, str] | None = None) -> httpx.Response:
         """Claim the next job and answer it: every item added (a made-up product unless
         one was remembered), except those `outcomes` says otherwise."""

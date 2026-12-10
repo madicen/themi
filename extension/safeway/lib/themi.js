@@ -60,6 +60,25 @@
         const json = await call("/api/safeway/list");
         return { items: (json && Array.isArray(json.items) && json.items) || [], waiting: Boolean(json && json.waiting) };
       },
+      // SG6: a job's search results; Themi answers with a product id or null per item.
+      async candidates(jobId, items) {
+        const json = await call(`/api/safeway/jobs/${encodeURIComponent(jobId)}/candidates`, { method: "POST", body: JSON.stringify({ items }) });
+        return (json && Array.isArray(json.picks) && json.picks) || [];
+      },
+      // SG6: the popup's own fill asks the same way, with no job.
+      async pick(items) {
+        const json = await call("/api/safeway/pick", { method: "POST", body: JSON.stringify({ items }) });
+        return (json && Array.isArray(json.picks) && json.picks) || [];
+      },
+      // SG8: the cart as someone leaves it.
+      snapshot(lines) {
+        return call("/api/safeway/cart-snapshot", { method: "POST", body: JSON.stringify({ lines }) });
+      },
+      // SG9: products from Buy it again, as the page loaded them.
+      async purchases(products, window) {
+        const json = await call("/api/safeway/purchases", { method: "POST", body: JSON.stringify({ products, window }) });
+        return { read: (json && Number(json.read)) || 0 };
+      },
       async products() {
         const json = await call("/api/safeway/products");
         return (json && json.products) || [];

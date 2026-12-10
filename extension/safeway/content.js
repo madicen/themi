@@ -8,6 +8,7 @@
   const { itemKey } = globalThis.ThemiList;
   const { createRemoteMemory } = globalThis.ThemiLink;
   const { jobItems } = globalThis.ThemiWorker;
+  const { createSnapshotHook } = globalThis.ThemiSnapshot;
 
   const storage = chrome.storage.local;
   const ask = (msg) => chrome.runtime.sendMessage(msg);
@@ -47,11 +48,25 @@
     return createClient({ ctx: { ...ctx, cartId: cartId() }, fetchFn: (url, init) => fetch(url, init), sleep });
   }
 
+  async function paired() {
+    const s = await storage.get(["themiUrl", "themiToken", "themiStatus"]);
+    return Boolean(s.themiUrl && s.themiToken && s.themiStatus !== "revoked");
+  }
+
   // Paired with Themi, remembered products are Themi's, so both browsers agree.
   async function memory() {
-    const s = await storage.get(["themiUrl", "themiToken", "themiStatus"]);
-    const paired = s.themiUrl && s.themiToken && s.themiStatus !== "revoked";
-    return paired ? createRemoteMemory(ask, itemKey) : createMemory(storage);
+    return (await paired()) ? createRemoteMemory(ask, itemKey) : createMemory(storage);
+  }
+
+  // SG6: paired, Themi picks from the search results (a job's, or the popup's own fill).
+  async function picker(jobId) {
+    if (!(await paired())) return null;
+    return async (items) => {
+      const msg = jobId !== undefined ? { type: "themi-candidates", jobId, items } : { type: "themi-pick", items };
+      const res = await ask(msg);
+      if (!res || !res.ok) throw new Error((res && res.detail) || "Themi didn't answer.");
+      return res.picks;
+    };
   }
 
   async function run(items, jobId) {
@@ -64,6 +79,7 @@
         items,
         client: await client(),
         memory: await memory(),
+        pick: await picker(jobId),
         onProgress: (p) => storage.set({ run: { state: "running", at: Date.now(), ...p } }),
       });
     } catch (e) {
@@ -121,6 +137,37 @@
     }
     return false;
   });
+
+  // SG8: Checkout on the cart page sends Themi the cart as it's left (paired only). The
+  // click goes on as it would; the snapshot is read alongside it (lib/snapshot.js).
+  const onCartClick = createSnapshotHook({
+    storage,
+    paired,
+    readCart: async () => (await client()).readCart(),
+    send: (lines) => ask({ type: "themi-cart-snapshot", lines }),
+  });
+  document.addEventListener("click", (event) => {
+    onCartClick(event.target, window.location.pathname).catch(() => {});
+  }, true);
+
+  // SG9: on Buy it again, history.js hands over the products the page loaded; they go to
+  // Themi (paired only) in posts of at most 200, and the popup shows how many were read.
+  window.addEventListener("message", (event) => {
+    const msg = event.data;
+    if (event.source !== window || !msg || msg.source !== "themi-safeway-history" || !Array.isArray(msg.products)) return;
+    sendPurchases(msg.products, typeof msg.window === "string" ? msg.window : null).catch(() => {});
+  });
+
+  async function sendPurchases(products, window_) {
+    if (!(await paired())) return;
+    for (let i = 0; i < products.length; i += 200) {
+      const res = await ask({ type: "themi-purchases", products: products.slice(i, i + 200), window: window_ });
+      if (!res || !res.ok) return;
+      const { purchasesRead } = await storage.get("purchasesRead");
+      const count = (purchasesRead && purchasesRead.count) || 0;
+      await storage.set({ purchasesRead: { count: count + (Number(res.read) || 0), at: Date.now() } });
+    }
+  }
 
   // A Safeway tab is open: the worker asks Themi for a job now, then every minute.
   ask({ type: "safeway-tab-ready" }).catch(() => {});

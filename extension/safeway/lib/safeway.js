@@ -45,6 +45,8 @@
       size: sizeOf(doc).slice(0, 40),
       price: typeof doc.price === "number" ? doc.price : null,
       inStock: doc.inventoryAvailable !== undefined ? String(doc.inventoryAvailable) === "1" : !doc.isOOS,
+      // SG6: where the search puts it ("Eggs|1_11_3" is the Eggs aisle), for Themi's pick.
+      aisle: String(doc.aisleName || doc.shelfName || doc.departmentName || "").split("|")[0].trim().slice(0, 80),
     };
   }
 

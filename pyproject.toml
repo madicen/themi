@@ -187,6 +187,7 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "smarthq_schema/*.sql",  # OV2: the range and its ovens
     "spotify_schema/*.sql",  # MU1: music watches
     "takeout_schema/*.sql",  # 35a: takeout favourites and rescues
+    "safeway_schema/*.sql",  # SG1: Safeway orders, products and what they teach
     "spending_schema/*.sql",  # EX1a: expense sheets (left out until 2026-11-13)
     "expense_sync_schema/*.sql",
     "wall_schema/*.sql",  # WL1: the wall's frames

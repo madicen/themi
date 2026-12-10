@@ -259,7 +259,7 @@ def test_every_key_names_a_class_the_full_app_provides() -> None:
     found = {name: k for name, k in vars(keys).items() if isinstance(k, Key)}
     # 35a: takeout; F26c: task_parts; EX1a-EX4a: expense sheets; WX1; DC1; OV2/OV3: the oven;
     # F50b: currency; WL8: deliveries; F66g: contacts; CV5: talks; FR1: leftovers
-    assert len(found) == 83  # FX1: fridge_device; VA1, VA3: trips, trip_ready
+    assert len(found) == 84  # FX1: fridge_device; VA1, VA3: trips, trip_ready; SG1: safeway_orders
     source = inspect.getsource(keys)
     for attr, key in found.items():
         assert f"import {key.name}\n" in source, f"keys.{attr} names {key.name}, never imported"

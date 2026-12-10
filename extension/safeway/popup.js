@@ -8,6 +8,7 @@
   const P = globalThis.ThemiPopup;
   const SAFEWAY = "https://www.safeway.com/";
   const SEARCH = "https://www.safeway.com/shop/search-results.html?q=";
+  const BUY_IT_AGAIN = "https://www.safeway.com/shop/purchases/buy-it-again.html?view=item";
   const $ = (id) => document.getElementById(id);
 
   const state = {
@@ -21,6 +22,7 @@
     unchecked: [],
     run: null,
     tab: { state: "checking" },
+    purchasesRead: null,
   };
   let currentRows = [];
 
@@ -319,7 +321,17 @@
     button.title = state.tab.state === "ready" ? "" : "Open a signed-in Safeway tab first";
   }
 
+  // SG9: "Learn from past purchases", while connected to Themi.
+  function renderLearn() {
+    $("learn").hidden = !state.paired;
+    const read = $("learn-read");
+    const n = state.purchasesRead ? state.purchasesRead.count : null;
+    read.hidden = n === null;
+    read.textContent = n === 1 ? "Read 1 product" : `Read ${n} products`;
+  }
+
   function render() {
+    renderLearn();
     renderHeader();
     renderNotice();
     renderProgress(state.run);
@@ -393,10 +405,15 @@
   });
 
   $("options").addEventListener("click", () => chrome.runtime.openOptionsPage());
+  $("learn-button").addEventListener("click", async () => {
+    await save({ purchasesRead: { count: 0, at: Date.now() } });
+    await chrome.tabs.create({ url: BUY_IT_AGAIN });
+  });
 
   // ----- start ------------------------------------------------------------------------------
 
-  storage.get(["extras", "unchecked", "run", "themiUrl", "themiToken", "themiStatus"]).then((s) => {
+  storage.get(["extras", "unchecked", "run", "themiUrl", "themiToken", "themiStatus", "purchasesRead"]).then((s) => {
+    state.purchasesRead = s.purchasesRead || null;
     state.extras = Array.isArray(s.extras) ? s.extras : [];
     state.unchecked = Array.isArray(s.unchecked) ? s.unchecked : [];
     state.run = s.run || null;
@@ -412,6 +429,10 @@
     if (area !== "local") return;
     if (changes.run) {
       state.run = changes.run.newValue || null;
+      render();
+    }
+    if (changes.purchasesRead) {
+      state.purchasesRead = changes.purchasesRead.newValue || null;
       render();
     }
     if (changes.themiStatus) {

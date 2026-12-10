@@ -10,7 +10,7 @@ const { parseList } = require("../lib/list.js");
 const { fixture, fakeSafeway, fakeStorage, ctx, noSleep } = require("./fakes.js");
 
 const ROOT = path.join(__dirname, "..");
-const SOURCES = ["manifest.json", "page.js", "content.js", "background.js", "popup.html", "popup.js", "options.html", "options.js", "lib/list.js", "lib/safeway.js", "lib/fill.js", "lib/themi.js", "lib/worker.js", "lib/popup.js"];
+const SOURCES = ["manifest.json", "page.js", "content.js", "background.js", "popup.html", "popup.js", "options.html", "options.js", "lib/list.js", "lib/safeway.js", "lib/fill.js", "lib/themi.js", "lib/worker.js", "lib/popup.js", "lib/history.js", "history.js"];
 
 test("the manifest asks for storage, alarms and safeway.com; Themi's address only when connecting", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
@@ -28,6 +28,14 @@ test("no code mentions checkout, payment, slots or addresses", () => {
       const mentions = text.split("\n").filter((line) => line.includes(word) && !/^\s*(\/\/|<!--)|you check out|nothing here for checkout/.test(line));
       assert.deepEqual(mentions, [], `${file} mentions ${word}`);
     }
+  }
+});
+
+test("the cart snapshot only watches the Checkout click: no calls, nothing held up or clicked", () => {
+  // SG8: lib/snapshot.js has to know the Checkout button, so it isn't in SOURCES above.
+  const text = fs.readFileSync(path.join(ROOT, "lib/snapshot.js"), "utf8");
+  for (const word of ["fetch(", "XMLHttpRequest", "preventDefault", "stopPropagation", ".click(", "payment", "/slot", "/address", "/orders"]) {
+    assert.ok(!text.includes(word), `lib/snapshot.js has ${word}`);
   }
 });
 

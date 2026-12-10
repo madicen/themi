@@ -84,3 +84,19 @@ test("a fill's result in Themi's shape", () => {
     stopped: true,
   });
 });
+
+test("SG6: a job's search results go to Themi, and the popup's own fill asks without a job", async () => {
+  const items = [{ name: "soy milk", results: [{ id: "960000003", name: "Silk Original Soymilk", size: "64 Fl. Oz.", price: 4.49, inStock: true, aisle: "Dairy" }] }];
+  const themi = fakeThemi({
+    "POST /api/safeway/jobs/7/candidates": [200, { picks: [{ name: "soy milk", id: "960000003" }] }],
+    "POST /api/safeway/pick": [200, { picks: [{ name: "soy milk", id: null }] }],
+  });
+  const api = createThemiApi({ base: "https://themi.test", token: "swh_abc", fetchFn: themi.fetchFn });
+  assert.deepEqual(await api.candidates(7, items), [{ name: "soy milk", id: "960000003" }]);
+  assert.deepEqual(await api.pick(items), [{ name: "soy milk", id: null }]);
+  assert.deepEqual(themi.calls[0].body, { items });
+  assert.equal(themi.calls[1].url, "https://themi.test/api/safeway/pick");
+  const refusing = fakeThemi({ "POST /api/safeway/pick": [422, { error: "at most ten results an item" }] });
+  const api2 = createThemiApi({ base: "https://themi.test", token: "swh_abc", fetchFn: refusing.fetchFn });
+  await assert.rejects(api2.pick(items), /at most ten results/);
+});

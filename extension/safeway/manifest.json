@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Themi Safeway helper",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Fills your Safeway cart from a list, or from Themi. You still check out yourself.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -33,13 +33,19 @@
   "content_scripts": [
     {
       "matches": ["https://www.safeway.com/*"],
+      "js": ["lib/history.js", "history.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.safeway.com/*"],
       "js": ["page.js"],
       "world": "MAIN",
       "run_at": "document_idle"
     },
     {
       "matches": ["https://www.safeway.com/*"],
-      "js": ["lib/list.js", "lib/safeway.js", "lib/fill.js", "lib/themi.js", "lib/worker.js", "content.js"],
+      "js": ["lib/list.js", "lib/safeway.js", "lib/fill.js", "lib/themi.js", "lib/worker.js", "lib/snapshot.js", "content.js"],
       "run_at": "document_idle"
     }
   ]

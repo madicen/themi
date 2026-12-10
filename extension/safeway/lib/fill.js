@@ -1,8 +1,34 @@
-// Filling the cart from a parsed list, one request at a time. Remembered choices
-// (item -> product) are used before searching. The cart is only ever added to.
+// Filling the cart from a parsed list, one request at a time. The cart is only ever added to.
+// SG6: paired with Themi, an item without a product is searched and the results go to Themi
+// (`pick`), which answers with one product id per item or none; only picks are added, and
+// no answer in 60 seconds means not found. Unpaired, remembered choices (item -> product)
+// are used before searching, and the top result after.
 (function (root) {
   const ThemiSafeway = typeof module !== "undefined" && module.exports ? require("./safeway.js") : root.ThemiSafeway;
   const CHOICES_KEY = "choices";
+  const MAX_CANDIDATES = 10;
+  const PICK_WAIT_MS = 60 * 1000;
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // A search result as Themi takes it.
+  function candidate(p) {
+    return { id: String(p.id), name: String(p.name || "").slice(0, 200), size: String(p.size || "").slice(0, 40), price: typeof p.price === "number" ? p.price : null, inStock: p.inStock !== false, aisle: String(p.aisle || "").slice(0, 80) };
+  }
+
+  // Themi's picks for the searched items, by item name; null when it didn't answer in time
+  // or couldn't (then nothing searched is added: not found).
+  async function askThemi(pick, searched, timeout) {
+    const asked = searched.map((s) => ({ name: s.item.name, results: s.products.map(candidate) }));
+    try {
+      const picks = await Promise.race([pick(asked), timeout().then(() => null)]);
+      if (!Array.isArray(picks)) return null;
+      const byName = new Map();
+      for (const p of picks) if (p && typeof p.name === "string") byName.set(p.name, typeof p.id === "string" ? p.id : null);
+      return byName;
+    } catch (e) {
+      return null;
+    }
+  }
 
   // A remembered product per item key, kept in chrome.storage.local (or a fake in tests).
   function createMemory(storage) {
@@ -43,13 +69,27 @@
   // items: [{ key, name, qty }] from parseList. A job from Themi adds `search` (what to search
   // for) and `product` (the remembered one) to each.
   // -> { added, notFound, outOfStock, failed, stopped } where stopped is a message or null.
-  async function fillCart({ items, client, memory, onProgress = () => {} }) {
+  // pick: (items: [{ name, results }]) -> [{ name, id | null }], or leave it out (unpaired).
+  async function fillCart({ items, client, memory, pick = null, pickTimeout = () => wait(PICK_WAIT_MS), onProgress = () => {} }) {
     const result = { added: [], notFound: [], outOfStock: [], failed: [], stopped: null };
+    const searched = [];
     try {
       const cart = await client.readCart();
+      const add = async (item, product, remembered) => {
+        const added = await addOnTop(client, cart, product, item.qty);
+        if (added.ok) {
+          if (!remembered && !pick) await memory.set(item.key, added.product, item.name);
+          result.added.push({ item: item.name, key: item.key, qty: item.qty, product: added.product, remembered });
+        } else if (added.outOfStock) {
+          result.outOfStock.push({ item: item.name, key: item.key, qty: item.qty, product: added.product || product });
+        } else {
+          result.failed.push({ item: item.name, qty: item.qty, detail: added.detail });
+        }
+      };
       for (const [i, item] of items.entries()) {
         onProgress({ done: i, total: items.length, item: item.name });
-        let product = item.product || (await memory.get(item.key));
+        // Paired, Themi's product (or its pick) decides; chrome.storage choices don't.
+        let product = item.product || (pick ? null : await memory.get(item.key));
         const remembered = Boolean(product);
         if (!product) {
           const found = await client.search(item.search || item.name);
@@ -61,20 +101,26 @@
             result.notFound.push({ item: item.name, qty: item.qty });
             continue;
           }
+          if (pick) {
+            searched.push({ item, products: found.products.slice(0, MAX_CANDIDATES) });
+            continue;
+          }
           product = found.products[0];
           if (!product.inStock) {
             result.outOfStock.push({ item: item.name, key: item.key, qty: item.qty, product });
             continue;
           }
         }
-        const added = await addOnTop(client, cart, product, item.qty);
-        if (added.ok) {
-          if (!remembered) await memory.set(item.key, added.product, item.name);
-          result.added.push({ item: item.name, key: item.key, qty: item.qty, product: added.product, remembered });
-        } else if (added.outOfStock) {
-          result.outOfStock.push({ item: item.name, key: item.key, qty: item.qty, product: added.product || product });
-        } else {
-          result.failed.push({ item: item.name, qty: item.qty, detail: added.detail });
+        await add(item, product, remembered);
+      }
+      if (searched.length) {
+        const picks = await askThemi(pick, searched, pickTimeout);
+        for (const { item, products } of searched) {
+          const id = picks ? picks.get(item.name) : null;
+          const product = id ? products.find((p) => p.id === id) : null;
+          if (!product) result.notFound.push({ item: item.name, qty: item.qty });
+          else if (!product.inStock) result.outOfStock.push({ item: item.name, key: item.key, qty: item.qty, product });
+          else await add(item, product, false);
         }
       }
       onProgress({ done: items.length, total: items.length, item: null });
@@ -105,7 +151,7 @@
     }
   }
 
-  const api = { fillCart, alternatives, choose, createMemory, CHOICES_KEY };
+  const api = { fillCart, alternatives, choose, createMemory, CHOICES_KEY, MAX_CANDIDATES, PICK_WAIT_MS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ThemiFill = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

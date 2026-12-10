@@ -16,3 +16,9 @@
 | `safeway_on_its_way.txt` | the same, "Your Safeway order is on its way" | The same order |
 | `safeway_delivered.txt` | the same, "Your order has been delivered!" | The same order ("delivered at 9:44 AM", as it said) |
 | `safeway_subjects.json` | Safeway, Albertsons | Every Safeway and Albertsons sender, subject and arrival on the Pi from 2026-10-20 to 2026-12-09 (three orders, ratings, sign-in codes); order numbers changed |
+
+## Safeway learning (SG1)
+
+| File | Sender | Where its shape came from |
+| --- | --- | --- |
+| `safeway_receipt_full.txt` | `safeway@p.safeway.com`, "Your order has been delivered!" | The Pi's real delivered email of 2026-12-09 (Dec 8's order), whole from "Thank you for your order!" to the order's totals: all 24 lines (46 items), one substitution, one out-of-stock. The first name, order number, links, payment card and everything after the totals removed |
