@@ -59,6 +59,11 @@ Ordered prompts for building Themi. Work through them one at a time: say
 - Trips (VA prompts, at the end) have their own design doc, the
   [Themi Vacation Plan](https://claude.ai/artifact/Uob81ETGwiK3nRXheevSwC): vacation mode
   while the household is away, getting ready for a trip, and coming home.
+- Children (KM, then KB, prompts at the end) have a master design doc, the
+  [Themi Children Master Plan](https://claude.ai/artifact/4tcW3QJnYCKcNXqn2yh2ow): a child in
+  the household from birth to 18, with a stage plan per age. KM is the foundation (child
+  members, guardians, the Children group, the child audience), KB is the Baby stage. The later
+  stages (KL, KS, KT, KN) get their prompts when their plans are reread, before each stage.
 
 ## Progress
 
@@ -776,6 +781,20 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | SG8 | Safeway learning: the cart at checkout | Safeway learning | [x] 2026-12-09 |
 | SG9 | Safeway learning: past purchases from "Buy it again" | Safeway learning | [x] 2026-12-09 |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [ ] |
+| KM1 | Children: child members (the migration) | Children | [ ] |
+| KM2 | Children: guardians | Children | [ ] |
+| KM3 | Children: the Children group, stage modules and grants | Children | [ ] |
+| KM4 | Children: the child audience in the outbox | Children | [ ] |
+| KB1 | Baby: child logs | Children: Baby | [ ] |
+| KB2 | Baby: log buttons | Children: Baby | [ ] |
+| KB3 | Baby: night shifts | Children: Baby | [ ] |
+| KB4 | Baby: the morning handoff | Children: Baby | [ ] |
+| KB5 | Baby: child doses | Children: Baby | [ ] |
+| KB6 | Baby: checkups, vaccines and growth | Children: Baby | [ ] |
+| KB7 | Baby: the baby card on the wall | Children: Baby | [ ] |
+| KB8 | Baby: supplies | Children: Baby | [ ] |
+| KB9 | Baby: the sitter card | Children: Baby | [ ] |
+| KB10 | Baby: firsts | Children: Baby | [ ] |
 
 ## Fixed technical choices
 
@@ -37024,3 +37043,246 @@ Notes:
     address in NOTES.md.
   - SG9: the real product-grid request, so `windowFrom` reads its date filter, and where
     `productsInfo` sits in the response.
+
+## Children
+
+Design source: the [Themi Children Master Plan](https://claude.ai/artifact/4tcW3QJnYCKcNXqn2yh2ow)
+for KM, and the [Themi Children: Baby Plan](https://claude.ai/artifact/VLvuirirrLRmtZwtw7Gr5v)
+for KB. On 2026-12-13 Michael asked for children's accounts planned through the years, for
+their daughter, born August 2026, following *Hunt, Gather, Parent*: children join the
+family's work rather than getting chore lists, with no rewards, little interference and
+autonomy that grows on purpose. The prefixes are KM (the foundation) and KB (Baby, 0 to 1).
+Little (KL), School age (KS), Tween (KT) and Teen (KN) have plans but no prompts yet: each
+plan is reread and its prompts written in the six months before its stage. Michael answered
+the master plan's questions on 2026-12-13:
+
+- Her name is Alex, and the family calls her Allie (a nickname, as F13's nicknames work).
+- Night wakings count toward the energy model by default; a parent can turn it off.
+- Grandparents and regular sitters get a sitter card only, the same shape as the Trips
+  plan's pet-sitter checklist, never a member or an account.
+- Stage modules run per child, and siblings can see each other's wall columns.
+
+Rules every K prompt keeps (the master plan's "Rules every children's plan keeps"):
+
+- A child is a household member, not a user. Nothing that works over "the members" today
+  (nudges, chores, the energy model, the morning message, the wall's people columns, the
+  router's per-member keys) picks up a child unless the prompt says so.
+- Together, not assigned: no chore list of the child's own, and no points, stickers,
+  streaks, allowance links or leaderboards. A tick means "done", never "earned".
+- No scores: no ratings, totals shown as judgments, percentiles unless asked, or comparisons
+  with other children. No milestone checklist.
+- Child data stays local. Health rows (doses, vaccines, growth, allergies) and the birth
+  date are encrypted at rest and redacted from logs. A model call gets a summary with her
+  name, never rows, the birth date, a school or a photo.
+- Anything about a child reaches both guardians. Messages go through the outbox; a message
+  to a child needs a child-safe kind (KM4).
+- Themi never gives medical guidance: a dose answer quotes what the parents saved from the
+  doctor, and development questions point to the pediatrician.
+- Time comes from `themi.clock` (age is worked out, never stored). Side effects go through
+  the trust tiers, model calls through the router. The default run makes no network calls.
+
+### KM1 · Children: child members (the migration)
+Status: [ ]
+Depends on: none
+Read first: the master plan's "The child in Themi's data"; `themi/accounts/models.py`
+(`Member`, `Role`); `themi/accounts/store.py` (`list_members` and who calls it);
+`themi/accounts/household.py`; `themi/storage/migrations.py` and the latest core migration in
+`themi/storage/schema/`.
+- A core migration adds `members.kind` (`adult`, `child`, `young_adult`; every existing row
+  becomes `adult`) and `members.birth_date` (encrypted, nullable; required for a child).
+  `Member` gains `kind`, `is_child`, and `age(now)` (whole months under 2, years after,
+  from the clock).
+- `list_members()` keeps returning adults only (and `young_adult` once KN grants it), so no
+  caller changes meaning. `list_children()` and `household(now)` (everyone, with kind) are
+  new. Audit each caller of `list_members` and anything that reads the `members` table
+  directly, and list in Notes any that should see children later (e.g. the wall's Together
+  card, KB7).
+- A child has no Telegram id, no email, no channels, no AI keys, no tracking inputs and no
+  energy read. Creating one sets those empty and refuses them later until a stage grants it.
+- Adding a child: on the website's household page (an admin, with name, nickname and birth
+  date) and in `themi setup`. Removing one asks for the second guardian's yes once KM2 is in.
+- The birth date shows only to guardians and is never in a model call or a log line.
+Energy: none (no data stream; a child has no energy read).
+Tests: the migration on a copy with today's members (all `adult`, nothing else changes);
+`list_members` never returns a child; `age` across a birthday with a frozen clock; the
+birth date encrypted at rest and absent from logs; a golden check that the morning message,
+the wall and the nudges are unchanged with a child in the household.
+Setup: Michael adds Alex (nickname Allie) with her birth date after deploy.
+
+### KM2 · Children: guardians
+Status: [ ]
+Depends on: KM1
+Read first: the master plan's "The child in Themi's data" and "Privacy, safety and consent".
+- `member_guardians` (child, adult, `since`, `given_by`), set when the child is added (both
+  adults by default) and editable by an admin. A child always has at least one guardian.
+- `services.children` (under a `keys.children` key) answers `guardians(child)`,
+  `children_of(adult)`, `can_act_for(adult, child)`; modules ask it rather than reading
+  the tables.
+- Anything sent about a child goes to every guardian unless the sender names one ("tell
+  Erin she's down"). Removing a child or a guardian needs every guardian's yes, as an
+  approval through the trust tiers.
+Energy: none.
+Tests: the default guardians; `can_act_for`; a message about a child reaching both; removal
+waits for the second yes.
+
+### KM3 · Children: the Children group, stage modules and grants
+Status: [ ]
+Depends on: KM2
+Read first: the master plan's "The five stages" and "Profile to account"; `themi_home/groups.py`
+(`TRIPS`, a recent group); `themi/modules/groups.py`; a recent module's `install(ctx)` (e.g.
+`themi_home/trips.py`).
+- A `CHILDREN` group (words: child, children, kids, baby, Allie) on the Modules page, shown
+  once a child exists.
+- A shared base for stage modules (`children.baby` first; `little`, `school`, `tween`, `teen`
+  later), one instance per child. A stage turns on when a guardian confirms it; the page
+  offers the next stage once the child is in its age band and never turns it on alone. Only
+  one stage is on per child; the next one's switch moves her settings across.
+- `child_grants` (child, grant, `given_by`, `given_on`, `taken_back_on`), with the grants the
+  master plan names (wall column, tick, own reminders, chat, calendar, own account). A grant
+  stays until the child asks for it back or a guardian ends it; each change is logged.
+  Nothing in KB uses a grant yet; the table is there so later stages add rows, not schema.
+- Siblings: a child's wall column, from School age on, is visible to her siblings (Michael,
+  2026-12-13). Record it as the grant default, `sibling_sees_column = true`.
+Energy: none (kinds are declared by the stage modules that push them: KB3).
+Tests: the group shows only with a child; a stage needs a guardian's confirm, never a
+birthday; one stage per child; grants given, listed and taken back, with who and when.
+
+### KM4 · Children: the child audience in the outbox
+Status: [ ]
+Depends on: KM2
+Read first: the master plan's "Privacy, safety and consent"; `themi/channels/outbox.py`
+(`send`, kinds); `themi/channels/pda.py`.
+- Each outbox kind gains `child_safe` (false unless declared). `outbox.send` to a child
+  member refuses a kind that isn't child-safe, logs the refusal (without the text) and
+  returns a typed result; nothing reaches a child by accident.
+- A child has no channel until a Tween grant (KM3), so today every send to a child is
+  refused; the check exists so KT only adds a channel.
+- A helper `send_about(child, ...)` sends to her guardians (KM2), the way every module
+  reports something about a child.
+Energy: none.
+Tests: a send to a child with a non-child-safe kind refused and logged without its text; a
+child-safe kind still refused while she has no channel; `send_about` reaching both
+guardians through quiet hours as usual.
+
+### KB1 · Baby: child logs
+Status: [ ]
+Depends on: KM1 to KM4
+Read first: the Baby plan's "What Themi does in the first year" and "Energy and privacy".
+- Module `children.baby` (KM3's base) with `child_logs` in its own schema package: child,
+  kind (feed, sleep start, wake, diaper, dose, growth, note), details (amount, side, wet or
+  dirty, medicine), at, `logged_by`. Health rows encrypted.
+- Agent tools `log_child` ("fed 4oz", "down for a nap", "wet diaper", "she's up"; the time
+  in their words worked out from the clock, default now) and `child_last` ("when did she
+  last eat?", "which side?", "how long has she been down?"). With one child the name is
+  optional; with two the tool asks.
+- Replies are one short line: "Logged: 4oz at 3:10." No totals or judgments unless asked.
+- "How did she sleep this week?" goes to the router as a summary, not the rows.
+Energy: none here (KB3 pushes the night summary).
+Tests: parsing each kind; times from words with a frozen clock; health rows encrypted; a
+scenario: "fed 4oz" then "when did she last eat?".
+
+### KB2 · Baby: log buttons
+Status: [ ]
+Depends on: KB1
+Read first: the Baby plan's "Mock: logging and the morning handoff"; `themi/channels/buttons.py`.
+- Under a log reply, buttons for the last four kinds used (from the log, so they follow the
+  family's habits); one tap logs it now. The same buttons on the wall card (KB7).
+Energy: none.
+Tests: the four most recent kinds; a tap logs with the tapper as `logged_by`; a scenario.
+
+### KB3 · Baby: night shifts
+Status: [ ]
+Depends on: KB1
+Read first: the Baby plan's "Night shifts" row and "Energy and privacy"; the Energy Model
+Plan's "Rule for every new data stream"; `themi/core/services.py` (`declare_kind`).
+- Who's on tonight, set in chat ("I'm on tonight") or on the wall; a standing pattern
+  ("alternate nights") as a routine. Night logs aren't sent to the parent off shift; they
+  go into their morning (KB4).
+- Energy kinds declared in `install(ctx)` and pushed through `services.energy`:
+  `child.night` (wakings, minutes awake) and `child.shift` (hours caring alone).
+Energy: `child.night`: broken sleep lowers next-day capacity for the parent on shift; their
+own; pushed nightly as a summary; switch "Count night wakings", on by default (Michael,
+2026-12-13); kinds-table row `capacity`. `child.shift`: caring alone raises the bar for
+nudges to that parent; switch "Count time on shift"; row `capacity_half`. No message says a
+parent is tired because of the baby; the effect shows only in timing.
+Tests: shift set and read; night logs held from the off-shift parent; both kinds pushed with
+the switches on and not with them off; no score in any text (golden).
+
+### KB4 · Baby: the morning handoff
+Status: [ ]
+Depends on: KB3
+Read first: the Baby plan's mock; the Morning message section's notes (MM prompts).
+- At each parent's wake-up, one short block: last feed and side, wakings, doses given and
+  next due, anything to watch. Inside the morning message when it's on, a message of its own
+  when it isn't. The parent who was on shift gets only what happened after they handed off.
+Energy: none (reads KB1's logs only).
+Tests: the off-shift parent's handoff; inside and outside the morning message; golden text.
+
+### KB5 · Baby: child doses
+Status: [ ]
+Depends on: KB1
+Read first: the Baby plan's "Medicines and doses"; `themi/standard/reminders.py`,
+`themi/standard/taking.py` (Rx1's safe medicine wording).
+- Child medicines through the existing medicine reminders, sent to both guardians, with the
+  dose and schedule the parents saved from the doctor. Themi never works out a dose.
+- A double-dose guard: a second "gave her Tylenol" inside the saved interval asks before
+  logging, and says when the last one was and who gave it.
+Energy: none.
+Tests: reminders reach both guardians; the guard asks inside the interval; no computed dose
+in any text.
+
+### KB6 · Baby: checkups, vaccines and growth
+Status: [ ]
+Depends on: KB1
+Read first: the Baby plan's "Checkups and vaccines" and "Growth"; the calendar and leave-time
+prompts (26, PW).
+- Well-baby visits and vaccine appointments recognised from calendar events, with leave
+  times as usual. A questions-to-ask list per visit, added to in chat ("ask about her
+  rash").
+- Weight and length typed in after a visit, kept as growth logs and shown as plain numbers;
+  percentiles only when asked.
+Energy: none (a sick day is the existing `child.sick_day` kind, added when it's needed).
+Tests: a visit found from an event; the questions list; growth read back plainly.
+
+### KB7 · Baby: the baby card on the wall
+Status: [ ]
+Depends on: KB2, KB3
+Read first: the Baby plan's "Mock: the wall's baby card"; `themi_home/wall_columns.py`,
+`themi_home/wall_view.py` (WL prompts).
+- A card in the wall's Together column: asleep or awake and for how long, last feed and
+  side, who's on. A dim night layout. The KB2 buttons under it. Only current state and the
+  last of each kind, never totals or a chart. Initials or an icon, no photo unless a parent
+  adds one.
+Energy: none.
+Tests: day and night layouts (goldens); a tap logs; nothing shown when the module is off.
+
+### KB8 · Baby: supplies
+Status: [ ]
+Depends on: KB1
+Read first: the Baby plan's "Supplies"; the Safeway learning section (SG notes);
+`themi_home/supplies.py`.
+- Diapers, wipes and formula learned from orders as staples, added to the Safeway list
+  before they run out, as other supplies are. No child data in it, only the items.
+Energy: none.
+Tests: a staple learned from an order; added before it runs out.
+
+### KB9 · Baby: the sitter card
+Status: [ ]
+Depends on: KB1
+Read first: the Baby plan's "Mock: the sitter card"; `themi_home/trips.py` and the VA9/VA11
+notes (the pet-sitter checklist).
+- A read-only card by link, with an end date: routine, allergies, emergency contacts and
+  today's log only. The same page and link type as the pet-sitter checklist (Michael,
+  2026-12-13: a card only, never a member). A sitter may log a feed or nap if a parent
+  allows it on the link.
+Energy: none.
+Tests: the link expires; no history before today; allergies shown; a sitter log marked as
+the sitter's.
+
+### KB10 · Baby: firsts
+Status: [ ]
+Depends on: KB1
+- "She rolled over!" kept as a dated note on the child, read back on request ("what were
+  her firsts?"). No milestone checklist and no "should by now".
+Energy: none.
+Tests: a first kept and read back; no checklist words in any text.

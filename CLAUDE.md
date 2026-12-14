@@ -89,6 +89,25 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
   and past purchases; ticking the list off at delivery): Themi Safeway Learning Plan,
   https://claude.ai/artifact/QjFpvSRNVwCvR8vFR3NbuS. Read it the same way. It is the design
   source for the SG prompts.
+- Children (a child in the household from birth to 18: child members, guardians, the
+  Children group, the child outbox audience, and the rules every stage keeps): Themi
+  Children Master Plan, https://claude.ai/artifact/4tcW3QJnYCKcNXqn2yh2ow. Read it the same
+  way. It is the design source for the KM prompts, and its "Rules every children's plan
+  keeps" apply to every K prompt. Each stage has its own plan, read the same way:
+  - Baby (0 to 1: logs, night shifts, the morning handoff, the baby card, the sitter card):
+    Themi Children: Baby Plan, https://claude.ai/artifact/VLvuirirrLRmtZwtw7Gr5v. The
+    design source for the KB prompts.
+  - Little (1 to 5: bring-her-in cues, picture routines): Themi Children: Little Plan,
+    https://claude.ai/artifact/4jgARrCGrS22CPpaecWJ6o. The design source for the KL prompts.
+  - School age (5 to 9: chosen jobs, her wall column, school email): Themi Children: School
+    Age Plan, https://claude.ai/artifact/6kEMaRjfBj83ChcNkYrudc. The design source for the
+    KS prompts.
+  - Tween (9 to 13: her own chat, privacy scopes, getting there on her own): Themi
+    Children: Tween Plan, https://claude.ai/artifact/TEZQE79EEsiQh87WRE3wvc. The design
+    source for the KT prompts.
+  - Teen (13 to 18: her own account, sharing, the shared car, turning 18): Themi Children:
+    Teen Plan, https://claude.ai/artifact/FqcGPFV72rMhtu4S6o9xdb. The design source for the
+    KN prompts.
 
 ## "Implement the next prompt"
 
