@@ -11,6 +11,7 @@ from themi.config import available_modules
 from themi.core.services import Services
 from themi.migration import ownership as own
 from themi.migration.bundle import DryRun, Exporter, seal
+from themi.migration.importer import Importer, Report, Staged
 from themi.migration.pairing import Pairing
 
 
@@ -52,3 +53,25 @@ class Moves:
         contents = self.exporter().export(member.id, choices)
         contents.manifest["to"] = to.name
         return seal(contents, self.pairing.identity(), to)
+
+    # ----- MG4: bringing an account in ----------------------------------------------------
+
+    def importer(self) -> Importer:
+        return Importer(self.store.db, self.store.cipher, self.pairing, registry())
+
+    def receive(self, admin: Member, data: bytes) -> Staged:
+        if not admin.is_admin:
+            raise MoveRefused("An admin brings an account in.")
+        return self.importer().receive(data)
+
+    def bring_in(self, admin: Member, import_id: int) -> tuple[int, Report]:
+        if not admin.is_admin:
+            raise MoveRefused("An admin brings an account in.")
+        return self.importer().apply(import_id)
+
+    def staged(self) -> list[Staged]:
+        importer = self.importer()
+        return [
+            importer.staged(r["id"])
+            for r in self.store.db.query("SELECT id FROM migration_imports ORDER BY id DESC")
+        ]

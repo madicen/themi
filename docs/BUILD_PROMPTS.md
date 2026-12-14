@@ -842,7 +842,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MG1 | Account migration: the ownership registry | Account migration | [x] 2026-12-14 |
 | MG2 | Account migration: pairing two Themis | Account migration | [x] 2026-12-14 |
 | MG3 | Account migration: export and the dry run | Account migration | [x] 2026-12-14 |
-| MG4 | Account migration: import | Account migration | [ ] |
+| MG4 | Account migration: import | Account migration | [x] 2026-12-14 |
 | MG5 | Account migration: cut-over and hand-over | Account migration | [ ] |
 | MG6 | Account migration: the family link | Account migration | [ ] |
 
@@ -38583,7 +38583,7 @@ Notes:
 - Golden routes.json gains /migration/move (GET, POST). The key count is 103.
 
 ### MG4 · Account migration: import
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: MG3
 - A staging area; signature and hash checks (a bad bundle is refused); a migrator chain per
   data class so an older bundle upgrades; new ids with the old ones kept as aliases.
@@ -38593,6 +38593,27 @@ Tests: a tampered bundle refused; an older bundle upgraded; links between her it
 resolve; a second import changes nothing.
 
 Notes:
+- `importer.py`: `Importer` (`receive`, `staged`, `apply`), `upgrade`, and `MIGRATORS`
+  (format n to n+1; empty while the format is 1). `Moves.receive` and `bring_in` are for
+  admins. Migration `0002_imports.sql` adds `migration_imports` (the staging area, one row
+  per bundle by sha256, with the sealed bundle kept) and `migration_aliases`.
+- Receiving: the sender must be paired (`NotPaired`), then the signature, the seal and every
+  hash are checked (`BundleError`). Nothing is written for a refused bundle.
+- Applying:
+  - Upgrade first. Her member row comes in as a member (not an admin), with no Telegram id
+    until MG5's re-pair.
+  - Tables go in parents-first order (by their foreign keys among the moved tables). Each
+    row gets a new id and its old id is kept as an alias.
+  - Links between her rows resolve, including ones to rows that come later
+    (tasks.due_before_task): those are set after.
+  - A link to anything that didn't come (the old outbox, another member's `$person`) is left
+    empty, or the column's default if NOT NULL. A row that still can't land is counted in
+    `report.skipped`, and a table this Themi doesn't keep in `report.not_here`.
+  - `$text` and `sealed_bytes` columns are encrypted with this Themi's key.
+- Idempotent: the same bundle again finds its row and returns the same member and report.
+- The /migration page gains "Bring an account in": upload, "Check it" (staged, with counts
+  per class), then "Bring it in".
+- No golden change.
 
 ### MG5 · Account migration: cut-over and hand-over
 Status: [ ]

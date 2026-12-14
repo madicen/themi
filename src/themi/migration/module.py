@@ -32,6 +32,8 @@ class AccountMigrationModule(Module):
             "migration_identity": own.HOUSEHOLD,
             "migration_codes": own.HOUSEHOLD,
             "migration_peers": own.HOUSEHOLD,
+            "migration_imports": own.HOUSEHOLD,  # MG4: bundles received here
+            "migration_aliases": own.HOUSEHOLD,
         }
     )
 

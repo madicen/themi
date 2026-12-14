@@ -30,6 +30,24 @@
   </form>
 </section>
 <section class="card">
+  <h2>Bring an account in</h2>
+  <p class="muted">A bundle someone made on a paired Themi. It's checked before anything comes
+  in, and bringing the same bundle in twice changes nothing.</p>
+  <form method="post" action="/migration" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="file" name="bundle" aria-label="The bundle file" required>
+    <button name="action" value="receive">Check it</button>
+  </form>
+  {% for s in staged %}
+  <form method="post" action="/migration" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="id" value="{{ s.id }}">
+    <span>{{ s.member_name }}: {% for name, n in s.counts.items() %}{{ name }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+    {% if s.status == "staged" %}<button name="action" value="bring_in">Bring it in</button>{% else %}<span class="muted">brought in</span>{% endif %}
+  </form>
+  {% endfor %}
+</section>
+<section class="card">
   <h2>Paired Themis</h2>
   {% for p in peers %}
   <form method="post" action="/migration" class="inline">

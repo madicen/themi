@@ -19,9 +19,10 @@ from themi.accounts import SYSTEM, Member, Role
 from themi.accounts.store import AccountStore
 from themi.core import keys
 from themi.migration import crypto
-from themi.migration.bundle import BundleError, open_bundle
+from themi.migration.bundle import BundleError, Contents, open_bundle, seal
+from themi.migration.importer import MIGRATORS, Importer
 from themi.migration.module import NAME, AccountMigrationModule
-from themi.migration.moves import Moves
+from themi.migration.moves import Moves, registry
 from themi.migration.pairing import PATH, NotPaired, Pairing, PairingError
 from themi.storage import migrations
 from themi.storage.db import Database
@@ -289,3 +290,133 @@ async def test_the_move_page_shows_the_dry_run_first(
     page = (await site.get("/migration/move")).text
     assert "What goes" in page and "What stays" in page
     assert "First an admin pairs this Themi" in page
+
+
+# ----- MG4: import --------------------------------------------------------------------------
+
+
+def importer_of(other: Other) -> Importer:
+    return Importer(other.pairing.db, other.pairing.cipher, other.pairing, registry())
+
+
+async def erins_routine(scenario: Scenario) -> None:
+    """A routine with a step and a tick, and a task waiting on another: links to keep."""
+    erin, db, now = scenario.member("Erin"), scenario.app.db, "2028-01-01T00:00:00+00:00"
+    routine = db.execute(
+        "INSERT INTO routines (member_id, name, starts, created_at) "
+        "VALUES (?, 'Morning', '07:00', ?)",
+        (erin.id, now),
+    )
+    item = db.execute(
+        "INSERT INTO routine_items (routine_id, title, position, created_at) "
+        "VALUES (?, 'Stretch', 0, ?)",
+        (routine, now),
+    )
+    db.execute("INSERT INTO routine_ticks (item_id, day, ticked_at) VALUES (?, ?, ?)",
+               (item, "2028-01-01", now))  # fmt: skip
+    board = scenario.app.services.get(keys.taskboard)
+    first = await board.create(erin, "Book the venue", "call", 1, assignee=erin)
+    then = await board.create(erin, "Send the invites", "text", 1, assignee=erin)
+    db.execute("UPDATE tasks SET due_before_task = ? WHERE id = ?", (then.id, first.id))
+
+
+async def moved(scenario: Scenario, choices: set[str] | None = None) -> tuple[Other, bytes]:
+    await erins_things(scenario)
+    await erins_routine(scenario)
+    other = other_themi()
+    peer_id = await paired_with(scenario, other)
+    data = moves(scenario).bundle(scenario.member("Erin"), peer_id, choices or set())
+    return other, data
+
+
+async def test_a_tampered_or_unpaired_bundle_is_refused(scenario: Scenario) -> None:
+    other, data = await moved(scenario)
+    outer = json.loads(data)
+    outer["sealed"] = outer["sealed"][:-8] + "AAAAAAA="
+    with pytest.raises(BundleError):
+        importer_of(other).receive(json.dumps(outer).encode())
+    stranger = other_themi("Stranger")
+    with pytest.raises(NotPaired):
+        importer_of(stranger).receive(data)
+    assert other.pairing.db.query("SELECT * FROM migration_imports") == []
+
+
+async def test_her_links_still_resolve(scenario: Scenario) -> None:
+    other, data = await moved(scenario)
+    importer = importer_of(other)
+    staged = importer.receive(data)
+    assert staged.member_name == "Erin" and staged.status == "staged"
+    assert staged.counts["account"] > 0
+    member_id, report = importer.apply(staged.id)
+    db = other.pairing.db
+    her = db.one("SELECT * FROM members WHERE id = ?", (member_id,))
+    assert her is not None and her["name"] == "Erin"
+    assert her["role"] == "member" and her["telegram_user_id"] is None
+    (books,) = db.query("SELECT * FROM lists WHERE owner_id = ?", (member_id,))
+    (piranesi,) = db.query("SELECT * FROM list_items WHERE list_id = ?", (books["id"],))
+    assert piranesi["name"] == "Piranesi" and piranesi["added_by"] == member_id
+    (routine,) = db.query("SELECT * FROM routines WHERE member_id = ?", (member_id,))
+    (stretch,) = db.query("SELECT * FROM routine_items WHERE routine_id = ?", (routine["id"],))
+    assert db.query("SELECT * FROM routine_ticks WHERE item_id = ?", (stretch["id"],))
+    venue = db.one("SELECT * FROM tasks WHERE title = 'Book the venue'")
+    invites = db.one("SELECT * FROM tasks WHERE title = 'Send the invites'")
+    assert venue is not None and invites is not None
+    assert venue["due_before_task"] == invites["id"] and venue["assignee"] == member_id
+    passport = db.one("SELECT * FROM tasks WHERE title LIKE 'Renew%'")
+    assert passport is not None and passport["created_by"] is None  # Husband isn't here
+    old_list = scenario.app.db.one("SELECT id FROM lists WHERE name = 'Erin''s books to read'")
+    assert old_list is not None
+    alias = db.one(
+        "SELECT new_id FROM migration_aliases WHERE table_name = 'lists' AND old_id = ?",
+        (old_list["id"],),
+    )
+    assert alias is not None and alias["new_id"] == books["id"]
+    assert report.brought["tasks"] == 3 and report.skipped == {}
+
+
+async def test_a_second_import_changes_nothing(scenario: Scenario) -> None:
+    other, data = await moved(scenario, {"history"})
+    importer = importer_of(other)
+    first = importer.receive(data)
+    member_id, _ = importer.apply(first.id)
+    db = other.pairing.db
+
+    def counts() -> dict[str, int]:
+        return {
+            t: db.one(f"SELECT COUNT(*) AS n FROM {t}")["n"]  # type: ignore[index]
+            for t in ("members", "tasks", "lists", "list_items", "routines", "message_log",
+                      "migration_imports", "migration_aliases")
+        }  # fmt: skip
+
+    before = counts()
+    again = importer.receive(data)
+    assert again.id == first.id and again.status == "applied"
+    assert importer.apply(again.id)[0] == member_id
+    assert counts() == before
+
+
+async def test_an_older_bundle_is_upgraded(
+    scenario: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await erins_things(scenario)
+    other = other_themi()
+    peer_id = await paired_with(scenario, other)
+    contents = moves(scenario).exporter().export(scenario.member("Erin").id, set())
+    contents.manifest["format"] = 0  # as a format-0 Themi wrote it: tasks had "name"
+    for task in contents.files["account"]["tasks"]:
+        task["name"] = task.pop("title")
+    to = ours(scenario).peer_by_id(peer_id)
+    data = seal(contents, ours(scenario).identity(), to)
+    importer = importer_of(other)
+    staged = importer.receive(data)
+    with pytest.raises(BundleError, match="format-0"):
+        importer.apply(staged.id)
+
+    def from_zero(old: Contents) -> Contents:
+        for task in old.files["account"]["tasks"]:
+            task["title"] = task.pop("name")
+        return old
+
+    monkeypatch.setitem(MIGRATORS, 0, from_zero)
+    importer.apply(staged.id)
+    assert other.pairing.db.one("SELECT * FROM tasks WHERE title LIKE 'Renew%'") is not None

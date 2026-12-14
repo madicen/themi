@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from themi.core import keys
+from themi.migration.bundle import BundleError
 from themi.migration.moves import MoveRefused
 from themi.migration.pairing import PATH, NotPaired, PairingError
 from themi.web.kit import Kit
@@ -31,9 +32,11 @@ def routes(kit: Kit) -> APIRouter:
         if found is None:
             return Response("Not found", status_code=404)
         session = kit.admin(request)
+        moves = kit.app.services.maybe(keys.moves)
         return kit.with_flash(
-            request, "migration.html", session, peers=found.peers(), url=found.url, code=code
-        )
+            request, "migration.html", session, peers=found.peers(), url=found.url, code=code,
+            staged=moves.staged() if moves is not None else [],
+        )  # fmt: skip
 
     @router.post(PAGE)
     async def change(request: Request) -> Response:
@@ -54,7 +57,21 @@ def routes(kit: Kit) -> APIRouter:
             if action == "remove":
                 found.remove(session.member, int(form.get("id", 0)))
                 return kit.redirect(PAGE, "Removed.")
-        except (PairingError, PermissionError, ValueError) as exc:
+            moves = kit.app.services.get(keys.moves)
+            if action == "receive":  # MG4: a bundle into the staging area
+                upload = form.get("bundle")
+                data = (
+                    await upload.read() if upload is not None and hasattr(upload, "read") else b""
+                )
+                if not data:
+                    return kit.redirect(PAGE, "Choose the bundle file first.")
+                staged = moves.receive(session.member, data)
+                return kit.redirect(PAGE, f"{staged.member_name}'s bundle checks out. Bring it in?")
+            if action == "bring_in":
+                _, report = moves.bring_in(session.member, int(form.get("id", 0)))
+                rows = sum(report.brought.values())
+                return kit.redirect(PAGE, f"Brought in: {rows} things.")
+        except (BundleError, MoveRefused, PairingError, PermissionError, ValueError) as exc:
             return kit.redirect(PAGE, str(exc))
         return kit.redirect(PAGE)
 
