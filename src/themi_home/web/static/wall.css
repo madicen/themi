@@ -1232,3 +1232,5 @@ html[data-shape="phone-wide"] .wall-sheet:not(.wall-page) { left: 4.75rem; }
 .wall-little-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 0.6rem; }
 .wall-little-drawing { width: 60%; fill: none; stroke: currentColor; stroke-width: 3; }
 .wall-little-tile.dim { opacity: 0.3; }
+/* KL4: "she helped", her initial on a done Together chore, today only */
+.wall-helped { margin-left: 0.4rem; flex: none; }

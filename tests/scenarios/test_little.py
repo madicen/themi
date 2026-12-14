@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import re
-from html import unescape
 from collections.abc import AsyncIterator
 from datetime import datetime, time
+from html import unescape
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -14,10 +14,10 @@ from tests.fakes.telegram_api import FakeTelegram
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import flash, sign_in, web_client
 from tests.integration.test_wall_screen import frame, with_wall, words
-from tests.scenarios.test_baby_wall import get_part
-from tests.unit.test_pdf import a_jpeg
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import BORN
+from tests.scenarios.test_baby_wall import get_part
+from tests.unit.test_pdf import a_jpeg
 from themi import clock
 from themi.accounts import Child, PermissionDenied, Role
 from themi.core import keys
@@ -310,7 +310,7 @@ async def test_a_routine_with_her_shows_as_tiles_while_it_is_on(wall: Scenario) 
 
 
 async def test_a_touch_dims_and_ticks_the_shared_routine(wall: Scenario) -> None:
-    _, (bath, teeth, story) = bedtime_with_her(wall)
+    _, (bath, teeth, _story) = bedtime_with_her(wall)
     routines = wall.app.services.get(keys.routines)
     day = wall.today()
     html = await touch(wall, bath.id)
@@ -366,3 +366,58 @@ async def test_only_the_routines_own_person_marks_it(wall: Scenario) -> None:
         wall.app.services.get(keys.little_routines).mark(
             wall.member("Husband"), erin_bedtime.id, allie.id
         )
+
+
+# ----- KL4 ---------------------------------------------------------------------------------
+
+
+async def a_done_together_chore(s: Scenario, title: str = "Fold the laundry") -> Task:
+    task = await chore(s, title)
+    s.app.db.execute("UPDATE tasks SET either = 1 WHERE id = ?", (task.id,))
+    board = s.app.services.get(keys.taskboard)
+    await board.complete(task.id, s.member("Erin"))
+    return task
+
+
+async def long_press(s: Scenario, key: str) -> str:
+    async with web_client(s) as client:
+        await frame(s, client)
+        page = await client.get("/wall")
+        csrf = page.text.split('"X-CSRF-Token": "')[1].split('"')[0]
+        response = await client.post("/wall/helped", data={"key": key, "csrf": csrf})
+        assert response.status_code == 200
+        return response.text
+
+
+def helped(html: str, key: str) -> list[str]:
+    entry = re.search(rf'<li[^>]*data-helped="{key}".*?</li>', html, re.DOTALL)
+    assert entry is not None, f"no done Together entry {key}"
+    return re.findall(r'class="wall-avatar wall-helped"[^>]*>([^<]*)<', entry.group(0))
+
+
+async def test_a_long_press_puts_her_picture_on_a_done_together_chore(wall: Scenario) -> None:
+    clock.freeze(datetime(2028, 9, 5, 15, 30, tzinfo=PACIFIC))
+    allie_little(wall)
+    task = await a_done_together_chore(wall)
+    key = f"task-{task.id}"
+    assert helped(await get_part(wall, "columns"), key) == []
+    assert helped(await long_press(wall, key), key) == ["A"]
+    assert helped(await long_press(wall, key), key) == []  # again: off
+    assert helped(await long_press(wall, key), key) == ["A"]
+
+
+async def test_it_is_gone_the_next_day_and_nothing_is_kept(wall: Scenario) -> None:
+    clock.freeze(datetime(2028, 9, 5, 15, 30, tzinfo=PACIFIC))
+    allie_little(wall)
+    task = await a_done_together_chore(wall)
+    await long_press(wall, f"task-{task.id}")
+    clock.freeze(datetime(2028, 9, 6, 9, 0, tzinfo=PACIFIC))
+    tiles = wall.app.services.get(keys.together_tiles)
+    assert tiles.helpers(task.id) == ()
+    assert wall.app.db.scalar("SELECT COUNT(*) FROM little_helped") == 0
+
+
+async def test_no_long_press_without_a_little_one(wall: Scenario) -> None:
+    clock.freeze(datetime(2028, 9, 5, 15, 30, tzinfo=PACIFIC))
+    await a_done_together_chore(wall)
+    assert "data-helped" not in await get_part(wall, "columns")

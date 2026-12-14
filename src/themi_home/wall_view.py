@@ -106,6 +106,10 @@ class WallItem:
     tappable: bool = True
     asking: bool = False  # "Who did it?" is showing under it
     emoji: str = ""  # F55d (idea #245): the item's emoji, as the tasks picture has it
+    # KL4: on a done Together chore, today's "she helped" initials, and whether a long
+    # press may add hers (a child in the Little stage)
+    helped: tuple[str, ...] = ()
+    helpable: bool = False
 
 
 @dataclass(frozen=True)
@@ -890,10 +894,29 @@ class WallView:
                 tasks, done, self.household_day(), {m.id: m.name for m in people}
             )
             together = self._with_last_chance(together, None, late)
+            together = self._with_helpers(together)  # KL4
             if ask:
                 together = _asking(together, ask)
             columns.append(replace(together, tone=place.tone))
         return tuple(columns)
+
+    def _with_helpers(self, together: WallColumn) -> WallColumn:
+        """KL4: her picture on a done Together chore a parent long-pressed today."""
+        tiles = self.services.maybe(keys.together_tiles)
+        if tiles is None or not tiles.little_ones():
+            return together
+
+        def helped(item: WallItem) -> WallItem:
+            if not item.done or not item.key.startswith("task-"):
+                return item
+            task_id = int(item.key.removeprefix("task-"))
+            initials = tuple(h.initial for h in tiles.helpers(task_id))
+            return replace(item, helped=initials, helpable=True)
+
+        sections = tuple(
+            replace(s, items=tuple(helped(i) for i in s.items)) for s in together.sections
+        )
+        return replace(together, sections=sections)
 
     # ----- F65m: the last chance ----------------------------------------------------------
 

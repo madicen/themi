@@ -808,7 +808,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KL1 | Little: the stage module and the help library | Children: Little | [x] 2026-12-14 |
 | KL2 | Little: bring-her-in cues | Children: Little | [x] 2026-12-14 |
 | KL3 | Little: picture routines | Children: Little | [x] 2026-12-14 |
-| KL4 | Little: Together tiles | Children: Little | [ ] |
+| KL4 | Little: Together tiles | Children: Little | [x] 2026-12-14 |
 | KL5 | Little: leave times with her | Children: Little | [x] 2026-12-14 |
 | KL6 | Little: daycare and sick days | Children: Little | [ ] |
 | KL7 | Little: her steps on the cook screen | Children: Little | [ ] |
@@ -37915,7 +37915,7 @@ Notes:
 - Tests: five more in `tests/scenarios/test_little.py`.
 
 ### KL4 · Little: Together tiles
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: KL3
 Read first: `themi_home/wall_columns.py` (the Together column); WL4's ticking.
 - A parent's long press on a done Together chore adds her picture to it for the day ("she
@@ -37926,6 +37926,22 @@ Tests: the picture shows on that chore only; it's gone the next day and nothing 
 nothing counts or totals it anywhere.
 
 Notes:
+- `themi_home/little_together.py`: `TogetherTiles` (`keys.together_tiles`), migration
+  `children_little_schema/0004_together.sql` (`little_helped`: child, chore, day). Rows from
+  before today are deleted whenever it's read or changed, so nothing about her lasts past the
+  day and nothing counts it.
+- "Her picture" is her initial in the wall's avatar circle, as the baby card draws her
+  (KB7), never a photo.
+- The wall: a done Together chore carries `WallItem.helped` (today's initials) and
+  `helpable` (a child is in the Little stage), shown as `data-helped` on its row. A long
+  press (600 ms, `wall.js`) posts `/wall/helped`, which turns her picture on or off and
+  answers with the columns. The click that ends the press is swallowed, so it doesn't untick
+  the chore.
+- With two little ones, the long press puts the first one's picture on. Choosing whose is a
+  follow-up for when there are two.
+- No browser test of the long press itself. The scenario tests post what it posts.
+- The key count is 98.
+- Tests: three more in `tests/scenarios/test_little.py`.
 
 ### KL5 · Little: leave times with her
 Status: [x] 2026-12-14

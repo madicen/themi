@@ -535,6 +535,19 @@ def routes(kit: Kit) -> APIRouter:
         part = "night" if form.get("part") == "night" else "columns"
         return kit.page(request, f"wall/_{part}.html", screen=screen)
 
+    @router.post("/wall/helped", response_class=HTMLResponse)
+    async def helped(request: Request) -> Response:
+        """KL4: a long press on a done Together chore: her picture on it for the day, or off
+        again. Answers with the columns."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        tiles = kit.app.services.maybe(keys.together_tiles)
+        key = form.get("key", "")
+        if tiles is not None and key.startswith("task-") and key[5:].isdigit():
+            tiles.press(int(key[5:]))
+        return kit.page(request, "wall/_columns.html", screen=WallView(kit.app.services).screen())
+
     @router.post("/wall/little", response_class=HTMLResponse)
     async def little_tap(request: Request) -> Response:
         """KL3: a touch on a picture tile dims it (ticks the step) or lights it again.

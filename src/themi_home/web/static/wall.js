@@ -882,6 +882,35 @@
   document.addEventListener("contextmenu", function (event) {
     if (event.target.closest && event.target.closest("[data-drag]")) event.preventDefault();
   });
+  // KL4: a long press on a done Together chore puts her picture on it for the day (or takes
+  // it off). Its click is swallowed, so the press doesn't untick the chore.
+  var helpPress = null;
+  document.addEventListener("pointerdown", function (event) {
+    var li = event.target.closest && event.target.closest("[data-helped]");
+    if (!li || event.button > 0 || !window.htmx) return;
+    var x = event.clientX, y = event.clientY;
+    helpPress = { x: x, y: y, timer: setTimeout(function () {
+      helpPress = null;
+      swallow = true;
+      setTimeout(function () { swallow = false; }, 400);
+      window.htmx.ajax("POST", "/wall/helped", { target: "#wall-columns", swap: "innerHTML",
+                                                values: { key: li.getAttribute("data-helped") } });
+    }, 600) };
+  });
+  document.addEventListener("pointermove", function (event) {
+    if (helpPress && Math.abs(event.clientX - helpPress.x) + Math.abs(event.clientY - helpPress.y) > 12) {
+      clearTimeout(helpPress.timer);
+      helpPress = null;
+    }
+  });
+  ["pointerup", "pointercancel"].forEach(function (name) {
+    document.addEventListener(name, function () {
+      if (helpPress) { clearTimeout(helpPress.timer); helpPress = null; }
+    });
+  });
+  document.addEventListener("contextmenu", function (event) {
+    if (event.target.closest && event.target.closest("[data-helped]")) event.preventDefault();
+  });
   document.addEventListener("click", function (event) {
     if (swallow) { event.preventDefault(); event.stopPropagation(); return; }
     // F65k (idea #276): a tap on a task's words on a person's or the Together page unfolds

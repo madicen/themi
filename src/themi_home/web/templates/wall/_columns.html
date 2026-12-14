@@ -2,7 +2,7 @@
     day, or the family's shared list. F77c: the columns in rows (one row up to three people;
     from four, the people alone in rows of up to four), then Together's strip. -#}
 {% macro entry(i, kind="", strip=False) %}
-<li class="wall-entry{% if i.asking %} asking{% endif %}"{% if kind and not strip and i.tappable and not i.done and i.key.startswith("task-") %} data-drag="{{ kind }}" data-task="{{ i.key[5:] }}"{% endif %}>
+<li class="wall-entry{% if i.asking %} asking{% endif %}"{% if kind and not strip and i.tappable and not i.done and i.key.startswith("task-") %} data-drag="{{ kind }}" data-task="{{ i.key[5:] }}"{% endif %}{% if i.helpable %} data-helped="{{ i.key }}"{% endif %}>
   {% if i.tappable %}
   <button type="button" class="wall-item{% if i.done %} done{% endif %}" data-key="{{ i.key }}" aria-pressed="{{ 'true' if i.done else 'false' }}"
     hx-post="/wall/tap" hx-vals='{"key": "{{ i.key }}"}' hx-target="#wall-columns" hx-swap="innerHTML">
@@ -12,6 +12,7 @@
     <span class="ring" aria-hidden="true"></span>{% if i.emoji %}
     <span class="wall-emoji" aria-hidden="true">{{ i.emoji }}</span>{% endif %}
     <span class="wall-words"><span class="wall-title">{{ i.title }}</span>{% if i.sub %}<span class="wall-sub">{{ i.sub }}</span>{% endif %}</span>
+    {% for initial in i.helped %}<span class="wall-avatar wall-helped" title="She helped">{{ initial }}</span>{% endfor %}
   {% if i.tappable %}</button>{% else %}</div>{% endif %}
   {% if i.asking %}
   <div class="wall-who" role="group" aria-label="Who did it?">

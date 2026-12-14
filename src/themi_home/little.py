@@ -314,6 +314,9 @@ class LittleModule(StageModule):
         from themi_home.little_routines import PictureRoutines
 
         ctx.provide(PictureRoutines(ctx.services))  # KL3
+        from themi_home.little_together import TogetherTiles
+
+        ctx.provide(TogetherTiles(ctx.services))  # KL4
         travel = ctx.services.maybe(keys.travel)
         if travel is not None:  # KL5: her time to get ready, in the leave times
             from themi_home.little_ready import LeaveWithHer
