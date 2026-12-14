@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -316,6 +317,9 @@ class TravelHeadsUps:
         self.db = services.store.db
         self.walk_ins = WalkIns(self.db)  # PW2
         self._guess_failed: dict[str, datetime] = {}  # PW3: spot -> when the search failed
+        # KL5: a child's time to get ready for an event she's going to (shoes, the car
+        # seat, the bag), from the Little module: (minutes, words such as "to start shoes")
+        self.child_ready: list[Callable[[Entry], tuple[int, str]]] = []
 
     def install(self) -> None:
         self.services.provide(keys.travel, self)
@@ -467,7 +471,7 @@ class TravelHeadsUps:
         walk = self.walk_in(member, entry, place)
         route = await self._route(start.place, place, arrive, stop.place if stop else None)
         leave_by = arrive - timedelta(minutes=route.minutes + walk.minutes) - at_stop
-        ready = self._ready_for(member, start, leave_by)
+        ready = self._ready_for(member, start, leave_by, entry)
         if now < leave_by - ready - SLACK:
             return False
         await self._send(
@@ -518,11 +522,21 @@ class TravelHeadsUps:
             ).getting_ready_minutes
         )
 
-    def _ready_for(self, member: Member, start: Origin | None, leave_by: datetime) -> timedelta:
+    def her_ready(self, entry: Entry | None) -> tuple[int, str]:
+        """KL5: the most any child going to it needs to get ready, and what for."""
+        if entry is None:
+            return 0, ""
+        found = [hook(entry) for hook in self.child_ready]
+        return max(found, default=(0, ""), key=lambda f: f[0])
+
+    def _ready_for(
+        self, member: Member, start: Origin | None, leave_by: datetime, entry: Entry | None = None
+    ) -> timedelta:
         """How long before leave-by the heads-up comes. RS1: for a drive from a stop on the way
         (the event before), never before that stop starts: they got ready before leaving home,
-        and a heads-up while they're still driving to the stop is of no use."""
-        ready = self._getting_ready(member)
+        and a heads-up while they're still driving to the stop is of no use. KL5: plus her
+        time to get ready, for an event she's going to."""
+        ready = self._getting_ready(member) + timedelta(minutes=self.her_ready(entry)[0])
         if start is None or start.stop_start is None:
             return ready
         return max(min(ready, leave_by - start.stop_start), timedelta(0))
@@ -586,13 +600,17 @@ class TravelHeadsUps:
             how += f" {stop.words}"  # RS4: "with traffic plus gas at the Shell on Oak St"
         how += walk.words  # PW1: ", plus 11 to park and get in"
         there = " there" if start is not None and start.label else ""
-        ready = self._ready_for(member, start, leave_by)
+        ready = self._ready_for(member, start, leave_by, entry)
         away = start is not None and start.stop_start is not None
         when = (
             f"leave{there} around {_clock(leave_by.astimezone(tz))}"
             if leave_by > now
             else "time to head out"
         )
+        her_minutes, her_words = self.her_ready(entry)
+        if her_minutes and leave_by > now:  # KL5: "(8:10 to start shoes)"
+            begin = leave_by - timedelta(minutes=her_minutes)
+            when += f" ({_clock(begin.astimezone(tz))} {her_words})"
         if leave_by > now and now > leave_by - ready and not away:
             # F38b: first seen after getting ready should have started (Themi restarted, the
             # event just added): it still goes at once, and says so.

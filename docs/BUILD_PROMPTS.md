@@ -809,7 +809,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KL2 | Little: bring-her-in cues | Children: Little | [x] 2026-12-14 |
 | KL3 | Little: picture routines | Children: Little | [x] 2026-12-14 |
 | KL4 | Little: Together tiles | Children: Little | [ ] |
-| KL5 | Little: leave times with her | Children: Little | [ ] |
+| KL5 | Little: leave times with her | Children: Little | [x] 2026-12-14 |
 | KL6 | Little: daycare and sick days | Children: Little | [ ] |
 | KL7 | Little: her steps on the cook screen | Children: Little | [ ] |
 | KL8 | Little: calm stories | Children: Little | [ ] |
@@ -37928,7 +37928,7 @@ nothing counts or totals it anywhere.
 Notes:
 
 ### KL5 · Little: leave times with her
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: KL1, PW1
 Read first: the plan's "Out the door, with her" row; PW1's Notes; `themi_google/walk_ins.py`,
 `themi_google/travel.py` (`heads_up_at`, `_leave_line`).
@@ -37942,6 +37942,23 @@ Tests: an event with her moves the heads-up and the wall's card; one without her
 age default and an override; 0 adds no words.
 
 Notes:
+- Read against the plan's mock ("Leave at 8:20 (8:10 to start shoes)"): the leave time stays
+  the same, and her time comes before it. The heads-up comes that much earlier, and the line
+  says when to start her: "leave around 2:25 pm (2:15 pm to start shoes)". The prompt's
+  "starts that much earlier" is read that way.
+- `themi_home/little_ready.py`: `LeaveWithHer`, appended at install to the travel module's new
+  `TravelHeadsUps.child_ready` hook (`optional = ("travel",)` puts Little after it). Travel
+  doesn't import the Little module.
+- She's going when the event's title, place or notes name her (her name or what she's
+  called), or its title has one of `LittleSettings.her_events` ("swim"). Her minutes are
+  `LittleSettings.ready_minutes`, or 0 for by her age (10 under three, 8 at three, 5 at
+  four). With two little ones going, the larger.
+- `_ready_for` takes the entry and adds her minutes, so the heads-up and the wall's leaving
+  card (its `ready_from`) start together. The day card draws the leave time, which doesn't
+  move, so it matches as it is.
+- `drive_time`'s answer and "when does the heads-up come" (`_heads_up_words`) still use the
+  parent's own getting-ready time. Follow-up if that reads wrong for an event with her.
+- Tests: `tests/scenarios/test_little_leaving.py` (4).
 
 ### KL6 · Little: daycare and sick days
 Status: [ ]

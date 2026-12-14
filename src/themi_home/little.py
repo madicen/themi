@@ -134,6 +134,20 @@ class LittleSettings(HouseholdSettings):
         description="A line each: 'Erin (555) 010-2231', 'Pediatrician after hours ...'.",
     )
     allergies: str = Field(default="", title="Allergies", description="As her doctor told you.")
+    ready_minutes: int = Field(
+        default=0,
+        ge=0,
+        le=45,
+        title="Time to get her ready",
+        description="Shoes, the car seat, the bag: minutes before leaving. 0: by her age "
+        "(about 10 under three, 8 at three, 5 at four).",
+    )
+    her_events: tuple[str, ...] = Field(
+        default=(),
+        title="Her events",
+        description="Words in an event's title that mean she's going ('daycare', 'swim'). An "
+        "event that names her counts anyway.",
+    )
     cues: bool = Field(
         default=True,
         title="Bring-her-in cues",
@@ -284,6 +298,7 @@ class LittleModule(StageModule):
     aliases = ("toddler", "little", "preschool", "help library", "bring her in")
     migrations = Path(__file__).parent / "children_little_schema"
     household = LittleSettings
+    optional = ("travel",)  # KL5: installed first, so her time joins the leave times
     energy_kinds = (("child.cue", "neither"),)  # KL2: whether she's brought in teaches nothing
 
     def install(self, ctx: ModuleContext) -> None:
@@ -299,6 +314,11 @@ class LittleModule(StageModule):
         from themi_home.little_routines import PictureRoutines
 
         ctx.provide(PictureRoutines(ctx.services))  # KL3
+        travel = ctx.services.maybe(keys.travel)
+        if travel is not None:  # KL5: her time to get ready, in the leave times
+            from themi_home.little_ready import LeaveWithHer
+
+            travel.child_ready.append(LeaveWithHer(ctx.services))
         children = ctx.services.maybe(keys.children)
         if children is not None:
             children.on_turn_on.append(move_settings_across(ctx.services))
