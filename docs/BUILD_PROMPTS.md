@@ -841,7 +841,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting |
 | MG1 | Account migration: the ownership registry | Account migration | [x] 2026-12-14 |
 | MG2 | Account migration: pairing two Themis | Account migration | [x] 2026-12-14 |
-| MG3 | Account migration: export and the dry run | Account migration | [ ] |
+| MG3 | Account migration: export and the dry run | Account migration | [x] 2026-12-14 |
 | MG4 | Account migration: import | Account migration | [ ] |
 | MG5 | Account migration: cut-over and hand-over | Account migration | [ ] |
 | MG6 | Account migration: the family link | Account migration | [ ] |
@@ -38541,7 +38541,7 @@ Notes:
 - Golden routes.json gains /migration (GET, POST) and /migration/pair. The key count is 102.
 
 ### MG3 · Account migration: export and the dry run
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: MG2
 - Per-class exporters. The dry run shows her the counts per data class and what stays behind,
   before anything leaves.
@@ -38554,6 +38554,33 @@ Tests: the dry run's counts; no secret in a bundle; the signature and the encryp
 household-owned row never in it.
 
 Notes:
+- `bundle.py`: `Exporter` (her rows by the MG1 registry, following `by`, or `via` chains to
+  her parent rows), `dry_run`, `export`, `pack`/`unpack`, `seal` and `open_bundle`. `moves.py`:
+  `Moves` (`keys.moves`), with `dry_run(member, choices)` and `bundle(member, peer_id,
+  choices)`.
+- Data classes: `account` (the core's own tables), each module's track by name, and
+  `history` and `energy` (each only if she ticks it). The dry run counts the rows per class
+  that go, what she left out (deleted at purge), and what stays behind, in words.
+- The bundle file is JSON: `{themi_bundle, from, to, sealed, signature}`.
+  - `sealed` is the inside, encrypted to the target's X25519 key (ephemeral X25519, HKDF,
+    AES-GCM). `signature` is the source's Ed25519 signature over `sealed`; it's checked
+    before opening.
+  - The inside is a manifest (format 1, each track's schema version, the member, classes
+    with row counts and sha256, attachment hashes) plus one file per class
+    (`classes/<name>.json`) and `attachments/<sha256>` for every blob. Each hash is checked on
+    opening.
+- Secrets never travel: local tables are never read. A member-owned column encrypted with
+  this Themi's key (`sealed`: members.birth_date; `sealed_bytes`: feedback_pictures.data,
+  guide_originals.data) is opened into the sealed bundle, for MG4 to encrypt again with its
+  own key.
+- People: a column with a foreign key to `members` becomes `{"$me": true}` (hers) or
+  `{"$person": "<name>"}` (anyone else). MG4 turns those back into her new id, or NULL.
+- Page /migration/move ("Move my account", You menu): the dry run with the two choices, then
+  "Make the bundle", which downloads `<name>.themi-bundle`. Only adults start their own move;
+  young adults and children wait for MG5.
+- MG1 gains two checks: a `via` parent must have an `id`, and a bundle from a newer format
+  is refused.
+- Golden routes.json gains /migration/move (GET, POST). The key count is 103.
 
 ### MG4 · Account migration: import
 Status: [ ]

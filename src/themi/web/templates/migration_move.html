@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{#- MG3: a member's own move: what goes, what stays, then the bundle. -#}
+{% block title %}Move my account · Themi{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Move my account</h1>
+  {% if refused %}<p>{{ refused }}</p>{% else %}
+  <p class="muted">Your account can move to another Themi. Here's what would go and what stays,
+  before anything leaves. Nothing moves until you make the bundle, and the bundle opens only on
+  the Themi you choose.</p>
+  {% endif %}
+</section>
+{% if report %}
+<section class="card">
+  <h2>What goes</h2>
+  <form method="get" action="/migration/move">
+    <label><input type="checkbox" name="history" value="1"{% if "history" in choices %} checked{% endif %}> Bring my chats, and what Themi learned about me</label>
+    <label><input type="checkbox" name="energy" value="1"{% if "energy" in choices %} checked{% endif %}> Bring my energy history (otherwise it starts fresh)</label>
+    <button>Count again</button>
+  </form>
+  <ul class="move-counts">
+    {% for c in report.goes %}<li><strong>{{ c.words }}</strong>: {{ c.rows }}</li>
+    {% else %}<li class="muted">Nothing of yours yet.</li>{% endfor %}
+  </ul>
+  {% if report.left_out %}
+  <p class="muted">Not coming, and deleted when the move is done:
+  {% for c in report.left_out %}{{ c.words | lower }} ({{ c.rows }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>
+  {% endif %}
+  <h2>What stays</h2>
+  <ul>{% for line in report.stays %}<li>{{ line }}</li>{% endfor %}</ul>
+</section>
+<section class="card">
+  <h2>Make the bundle</h2>
+  {% if not peers %}
+  <p>First an admin pairs this Themi with the new one, on <a href="/migration">Account migration</a>.</p>
+  {% else %}
+  <form method="post" action="/migration/move">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for c in choices %}<input type="hidden" name="{{ c }}" value="1">{% endfor %}
+    <label for="move-to">Move to</label>
+    <select id="move-to" name="to">{% for p in peers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+    <button>Make the bundle</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -47,14 +47,26 @@ class Owned:
     by: str = ""  # the column holding the member's id
     via: tuple[str, str] | None = None  # (parent table, the column pointing at its id)
     choice: str = ""  # "history" or "energy": moves only if she chooses
+    # MG3: columns encrypted with this Themi's key: opened for the (sealed) bundle, and
+    # encrypted again with the new Themi's key on import. Text tokens, and bytes.
+    sealed: tuple[str, ...] = ()
+    sealed_bytes: tuple[str, ...] = ()
 
 
-def member(by: str = "member_id", *, choice: str = "") -> Owned:
-    return Owned(Ownership.MEMBER, by=by, choice=choice)
+def member(
+    by: str = "member_id",
+    *,
+    choice: str = "",
+    sealed: tuple[str, ...] = (),
+    sealed_bytes: tuple[str, ...] = (),
+) -> Owned:
+    return Owned(Ownership.MEMBER, by=by, choice=choice, sealed=sealed, sealed_bytes=sealed_bytes)
 
 
-def member_via(parent: str, column: str, *, choice: str = "") -> Owned:
-    return Owned(Ownership.MEMBER, via=(parent, column), choice=choice)
+def member_via(
+    parent: str, column: str, *, choice: str = "", sealed_bytes: tuple[str, ...] = ()
+) -> Owned:
+    return Owned(Ownership.MEMBER, via=(parent, column), choice=choice, sealed_bytes=sealed_bytes)
 
 
 def local(by: str = "member_id") -> Owned:
@@ -79,7 +91,7 @@ ENERGY = "energy"
 
 CORE: dict[str, Owned] = {
     # members, and what she set
-    "members": member("id"),
+    "members": member("id", sealed=("birth_date",)),
     "member_preferences": member(),
     "member_tiers": member(),  # trust tiers: reset for the new household's shared things
     "task_mode_preferences": member(),
@@ -88,7 +100,7 @@ CORE: dict[str, Owned] = {
     "checkin_reviews": member(),
     "naming_refusals": member(),
     "feedback": member(),
-    "feedback_pictures": member(),
+    "feedback_pictures": member(sealed_bytes=("data",)),
     "member_guardians": HOUSEHOLD,  # guardian links: ended, unless a family link keeps them
     "member_identities": local(),
     "invites": local(),
@@ -133,7 +145,7 @@ CORE: dict[str, Owned] = {
     "list_items": member_via("lists", "list_id"),
     "list_wall_removals": HOUSEHOLD,
     "guides": member("owner_id"),
-    "guide_originals": member_via("guides", "guide_id"),
+    "guide_originals": member_via("guides", "guide_id", sealed_bytes=("data",)),
     "routines": member(),  # the household's routines have no member
     "routine_items": member_via("routines", "routine_id"),
     "routine_ticks": member_via("routine_items", "item_id"),
@@ -360,6 +372,8 @@ def problems(
             parent, column = owned.via
             if parent not in have or column not in columns(db, table):
                 out.append(Problem(track, table, f"no parent {parent} by {column}"))
+            elif "id" not in columns(db, parent):
+                out.append(Problem(track, table, f"its parent {parent} has no id"))
             elif parent not in declared or declared[parent][1].kind not in OWNED_BY_SOMEONE:
                 out.append(Problem(track, table, f"its parent {parent} isn't a member's"))
     return out

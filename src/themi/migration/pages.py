@@ -10,10 +10,13 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from themi.core import keys
-from themi.migration.pairing import PATH, PairingError
+from themi.migration.moves import MoveRefused
+from themi.migration.pairing import PATH, NotPaired, PairingError
 from themi.web.kit import Kit
 
 PAGE = "/migration"
+MOVE = "/migration/move"  # MG3: a member's own move
+CHOICES = ("history", "energy")
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -54,6 +57,45 @@ def routes(kit: Kit) -> APIRouter:
         except (PairingError, PermissionError, ValueError) as exc:
             return kit.redirect(PAGE, str(exc))
         return kit.redirect(PAGE)
+
+    # ----- MG3: her own move: the dry run, then the bundle ------------------------------
+
+    def chosen(form: Any) -> set[str]:
+        return {c for c in CHOICES if form.get(c) in ("1", "on")}
+
+    @router.get(MOVE, response_class=HTMLResponse)
+    def move_page(request: Request, history: str = "", energy: str = "", to: str = "") -> Response:
+        moves = kit.app.services.maybe(keys.moves)
+        if moves is None:
+            return Response("Not found", status_code=404)
+        session = kit.current(request)
+        choices = chosen({"history": history, "energy": energy})
+        try:
+            report = moves.dry_run(session.member, choices)
+            refused = ""
+        except MoveRefused as exc:
+            report, refused = None, str(exc)
+        return kit.with_flash(
+            request, "migration_move.html", session, report=report, refused=refused,
+            peers=moves.pairing.peers(), choices=choices, to=to,
+        )  # fmt: skip
+
+    @router.post(MOVE)
+    async def make_bundle(request: Request) -> Response:
+        moves = kit.app.services.maybe(keys.moves)
+        if moves is None:
+            return Response("Not found", status_code=404)
+        session, form = await kit.checked(request)
+        try:
+            data = moves.bundle(session.member, int(form.get("to", 0)), chosen(form))
+        except (MoveRefused, NotPaired, ValueError) as exc:
+            return kit.redirect(MOVE, str(exc))
+        name = session.member.name.replace(" ", "-").lower() or "account"
+        return Response(
+            data,
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{name}.themi-bundle"'},
+        )
 
     @router.post(PATH)
     async def accept(request: Request) -> Response:

@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from themi.modules.registry import Key
 
 if TYPE_CHECKING:
+    from themi.migration.moves import Moves
     from themi.migration.pairing import Pairing
     from themi.standard.breaks import Breaks
     from themi.standard.burnout import Burnout
@@ -219,3 +220,4 @@ contacts: Key[Contacts] = Key("Contacts")  # F66g
 routines: Key[Routines] = Key("Routines")
 liaison: Key[Liaison] = Key("Liaison")
 pairing: Key[Pairing] = Key("Pairing")  # MG2: paired Themis, for moving an account
+moves: Key[Moves] = Key("Moves")  # MG3: a member's move to another Themi

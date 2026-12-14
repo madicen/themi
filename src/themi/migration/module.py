@@ -42,7 +42,12 @@ class AccountMigrationModule(Module):
         services = ctx.services
         family = services.store.get_family()
         name = family.name if family is not None and family.name else "Themi"
-        ctx.provide(Pairing(services.store.db, services.store.cipher, name, services.site_url))
+        from themi.migration.moves import Moves
+
+        pairing = ctx.provide(
+            Pairing(services.store.db, services.store.cipher, name, services.site_url)
+        )
+        ctx.provide(Moves(services, pairing))  # MG3
         ctx.web(
             pages.routes,
             MenuEntry(
@@ -51,6 +56,13 @@ class AccountMigrationModule(Module):
                 "Pair with another Themi, and move an account to it.",
                 "Admin",
                 60,
+            ),
+            MenuEntry(
+                pages.MOVE,
+                "Move my account",
+                "Move your account to another Themi: see what goes and what stays first.",
+                "You",
+                90,
             ),
         )
 
