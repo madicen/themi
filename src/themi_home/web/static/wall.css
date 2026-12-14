@@ -1223,3 +1223,12 @@ html[data-shape="phone-wide"] .wall-sheet:not(.wall-page) { left: 4.75rem; }
 .wall-baby-night { font-size: 1.6rem; border-color: var(--night-fg); color: var(--night-fg); background: transparent; }
 .wall-baby-night .wall-baby-state { font-size: 2rem; }
 .wall-baby-night .wall-baby-buttons button { min-height: 4rem; font-size: 1.4rem; }
+
+/* KL3: picture routines, tiles a small child can touch. Dimmed when done; nothing else. */
+.wall-little { margin: 0 0 0.75rem; }
+.wall-little-name { font-weight: 600; margin: 0 0 0.4rem; }
+.wall-little-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.6rem; }
+.wall-little-tile { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.5rem; min-height: 8rem; border: 2px solid currentColor; border-radius: 0.9rem; background: transparent; color: inherit; font-size: 1.1rem; }
+.wall-little-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 0.6rem; }
+.wall-little-drawing { width: 60%; fill: none; stroke: currentColor; stroke-width: 3; }
+.wall-little-tile.dim { opacity: 0.3; }

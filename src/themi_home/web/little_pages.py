@@ -15,6 +15,7 @@ from themi_home.little import HelpLibrary, age_words, months_from_words
 from themi_home.little_cues import Stopped
 
 PAGE = "/children/help"
+ROUTINES = "/children/routines"  # KL3
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -84,5 +85,51 @@ def routes(kit: Kit) -> APIRouter:
         except (InvalidValue, PermissionDenied, PermissionError, ValueError) as exc:
             return kit.redirect(PAGE, str(exc))
         return kit.redirect(PAGE)
+
+    # ----- KL3: picture routines -------------------------------------------------------
+
+    @router.get(ROUTINES, response_class=HTMLResponse)
+    def routines_page(request: Request) -> Response:
+        pictures = kit.app.services.maybe(keys.little_routines)
+        if pictures is None:
+            return Response("Not found", status_code=404)
+        session = kit.current(request)
+        children = kit.app.services.get(keys.children)
+        mine = [c for c in pictures.little_ones() if children.can_act_for(session.member.id, c.id)]
+        return kit.with_flash(
+            request,
+            "little_routines.html",
+            session,
+            rows=pictures.rows(session.member) if mine else [],
+            children=mine,
+        )
+
+    @router.post(ROUTINES)
+    async def change_routines(request: Request) -> Response:
+        pictures = kit.app.services.maybe(keys.little_routines)
+        if pictures is None:
+            return Response("Not found", status_code=404)
+        session, form = await kit.checked(request)
+        member, action = session.member, str(form.get("action", ""))
+        try:
+            if action == "with":
+                child = str(form.get("child", ""))
+                pictures.mark(
+                    member, int(form.get("routine", 0)), int(child) if child.isdigit() else None
+                )
+                return kit.redirect(ROUTINES, "Saved.")
+            if action == "picture":
+                upload = form.get("photo")
+                data = await upload.read() if hasattr(upload, "read") else b""
+                if not data:
+                    return kit.redirect(ROUTINES, "Choose a photo first.")
+                pictures.add_picture(member, int(form.get("item", 0)), data)
+                return kit.redirect(ROUTINES, "Picture added.")
+            if action == "no_picture":
+                pictures.remove_picture(member, int(form.get("item", 0)))
+                return kit.redirect(ROUTINES, "Picture taken off; the drawing is back.")
+        except (ValueError, PermissionError, PermissionDenied) as exc:
+            return kit.redirect(ROUTINES, str(exc))
+        return kit.redirect(ROUTINES)
 
     return router

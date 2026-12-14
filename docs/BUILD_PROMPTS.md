@@ -807,7 +807,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KG5 | Milestones: past the checklists | Children: Milestones | [x] 2026-12-14 |
 | KL1 | Little: the stage module and the help library | Children: Little | [x] 2026-12-14 |
 | KL2 | Little: bring-her-in cues | Children: Little | [x] 2026-12-14 |
-| KL3 | Little: picture routines | Children: Little | [ ] |
+| KL3 | Little: picture routines | Children: Little | [x] 2026-12-14 |
 | KL4 | Little: Together tiles | Children: Little | [ ] |
 | KL5 | Little: leave times with her | Children: Little | [ ] |
 | KL6 | Little: daycare and sick days | Children: Little | [ ] |
@@ -37878,7 +37878,7 @@ Notes:
 - Tests: six more in `tests/scenarios/test_little.py`.
 
 ### KL3 · Little: picture routines
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: KL1
 Read first: the plan's "Mock: picture routines and Together tiles"; `themi/standard/routines.py`;
 `themi_cozyla/routines_wall.py`, `themi_cozyla/cozyla_routines.py`; the wall's views
@@ -37895,6 +37895,24 @@ Tests: a step's picture saves and shows; the drawing stands in without one; a to
 ticks the shared routine; no message, sound or animation at the end.
 
 Notes:
+- `themi_home/little_routines.py`: `PictureRoutines` (`keys.little_routines`), migration
+  `children_little_schema/0003_picture_routines.sql` (`little_routines`: a routine done with
+  her; `little_step_pictures`: a step's photo, encrypted as KG4's story photos are).
+- "With her" is a mark on one of a parent's own routines (core routines, R1a), made by that
+  routine's person for a child of theirs, on a new page `/children/routines` ("Picture
+  routines", a menu entry of the module's). The same page adds a photo to each step (JPEG or
+  PNG, 8 MB at most) or takes it off. Steps are still added in chat.
+- The wall: `WallScreen.little`, cards in the Together column under the baby card
+  (`wall/_little.html`), one per routine with her whose window is on now. Each step is a big
+  tile with its photo, or a plain drawing (an inline outline of a child) until there is one.
+  A touch (`POST /wall/little`) ticks the step in the parent's routine, which dims the tile;
+  another touch lights it again. A tick in chat dims it the same way.
+- When every tile is dim the card isn't shown: no message, sound or "all done".
+- The photo is served at `/wall/little/picture/{item}` to a signed-in frame or phone, and only
+  while its tile is showing.
+- `Routines.ends_at` (public, for the window's end) is the one core change.
+- Golden `routes.json` gains `/children/routines`; the key count is 97.
+- Tests: five more in `tests/scenarios/test_little.py`.
 
 ### KL4 · Little: Together tiles
 Status: [ ]

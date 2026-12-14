@@ -535,6 +535,30 @@ def routes(kit: Kit) -> APIRouter:
         part = "night" if form.get("part") == "night" else "columns"
         return kit.page(request, f"wall/_{part}.html", screen=screen)
 
+    @router.post("/wall/little", response_class=HTMLResponse)
+    async def little_tap(request: Request) -> Response:
+        """KL3: a touch on a picture tile dims it (ticks the step) or lights it again.
+        Answers with the columns; no sound, no message, nothing at the end."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        pictures = kit.app.services.maybe(keys.little_routines)
+        if pictures is not None and form.get("item", "").isdigit():
+            pictures.tap(int(form["item"]))
+        return kit.page(request, "wall/_columns.html", screen=WallView(kit.app.services).screen())
+
+    @router.get("/wall/little/picture/{item_id:int}")
+    def little_picture(request: Request, item_id: int) -> Response:
+        """KL3: a step's photo, for the wall, only while its tile is showing."""
+        if viewer(request) is None:
+            return gone()
+        pictures = kit.app.services.maybe(keys.little_routines)
+        found = pictures.picture(item_id) if pictures is not None else None
+        if pictures is None or found is None or not pictures.tile_showing(item_id):
+            return Response(status_code=404)
+        mime, data = found
+        return Response(data, media_type=mime, headers={"Cache-Control": "private, max-age=3600"})
+
     @router.post("/wall/tap", response_class=HTMLResponse)
     async def tap(request: Request) -> Response:
         """WL4: tick or untick something showing on the wall. A Together item asks who did

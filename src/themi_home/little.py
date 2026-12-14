@@ -296,6 +296,9 @@ class LittleModule(StageModule):
         cues = ctx.provide(Cues(ctx.services, library))  # KL2
         ctx.button(BUTTON, cues.on_button)
         ctx.periodic("little.cues", timedelta(minutes=15), cues.send_due)
+        from themi_home.little_routines import PictureRoutines
+
+        ctx.provide(PictureRoutines(ctx.services))  # KL3
         children = ctx.services.maybe(keys.children)
         if children is not None:
             children.on_turn_on.append(move_settings_across(ctx.services))
@@ -307,5 +310,12 @@ class LittleModule(StageModule):
                 "The help library: how a small child can join each chore, by age.",
                 "Household",
                 75,
+            ),
+            MenuEntry(
+                "/children/routines",
+                "Picture routines",
+                "Routines you do with her, as picture tiles on the wall.",
+                "Household",
+                76,
             ),
         )

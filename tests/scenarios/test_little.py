@@ -2,18 +2,27 @@
 
 from __future__ import annotations
 
+import re
+from html import unescape
+from collections.abc import AsyncIterator
 from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from tests.fakes.telegram_api import FakeTelegram
+from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import flash, sign_in, web_client
+from tests.integration.test_wall_screen import frame, with_wall, words
+from tests.scenarios.test_baby_wall import get_part
+from tests.unit.test_pdf import a_jpeg
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import BORN
 from themi import clock
 from themi.accounts import Child, PermissionDenied, Role
 from themi.core import keys
 from themi.energy.model import EnergyModel, band_for
+from themi.standard.routines import Item
 from themi.standard.tasks import Task
 from themi_home.baby import BabySettings
 from themi_home.little import SEED, HelpLibrary, LittleSettings, months_from_words
@@ -244,3 +253,116 @@ async def test_an_unanswered_cue_just_goes_away(scenario: Scenario, at_two: None
     clock.freeze(datetime(2028, 9, 5, 15, 15, tzinfo=PACIFIC))
     assert len(await cues_now(scenario)) == 1
     assert await scenario.advance(hours=6) == []  # no follow-up, no reminder
+
+
+# ----- KL3 ---------------------------------------------------------------------------------
+
+
+@pytest.fixture
+async def wall(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIterator[Scenario]:
+    scenario = with_wall(family, fake_telegram)
+    await scenario.start()
+    try:
+        yield scenario
+    finally:
+        await scenario.stop()
+
+
+def bedtime_with_her(s: Scenario) -> tuple[Child, list[Item]]:
+    """Allie at two; Erin's bedtime routine (7 to 8 pm) with three steps, done with her."""
+    clock.freeze(datetime(2028, 9, 5, 19, 10, tzinfo=PACIFIC))
+    allie = allie_little(s)
+    erin = s.member("Erin")
+    routines = s.app.services.get(keys.routines)
+    bedtime, _ = routines.set(erin, "Bedtime", time(19), time(20))
+    steps = [routines.add_item(bedtime, t) for t in ("Bath", "Teeth", "Story")]
+    s.app.services.get(keys.little_routines).mark(erin, bedtime.id, allie.id)
+    return allie, steps
+
+
+async def touch(s: Scenario, item_id: int) -> str:
+    async with web_client(s) as client:
+        await frame(s, client)
+        page = await client.get("/wall")
+        csrf = page.text.split('"X-CSRF-Token": "')[1].split('"')[0]
+        response = await client.post("/wall/little", data={"item": str(item_id), "csrf": csrf})
+        assert response.status_code == 200
+        return response.text
+
+
+def tiles(html: str) -> list[str]:
+    """The tiles' words, '(dim)' after a dimmed one."""
+    return [
+        words(m.group(2)) + (" (dim)" if "dim" in m.group(1) else "")
+        for m in re.finditer(r'<button[^>]*class="wall-little-tile([^"]*)"[^>]*>(.*?)</button>',
+                             html, re.DOTALL)
+    ]  # fmt: skip
+
+
+async def test_a_routine_with_her_shows_as_tiles_while_it_is_on(wall: Scenario) -> None:
+    bedtime_with_her(wall)
+    html = await get_part(wall, "columns")
+    assert "Allie's bedtime" in unescape(html)
+    assert tiles(html) == ["Bath", "Teeth", "Story"]
+    assert html.count('class="wall-little-drawing"') == 3  # no photos yet: the drawing
+    clock.freeze(datetime(2028, 9, 5, 18, 30, tzinfo=PACIFIC))
+    assert "wall-little" not in await get_part(wall, "columns")  # not before it starts
+
+
+async def test_a_touch_dims_and_ticks_the_shared_routine(wall: Scenario) -> None:
+    _, (bath, teeth, story) = bedtime_with_her(wall)
+    routines = wall.app.services.get(keys.routines)
+    day = wall.today()
+    html = await touch(wall, bath.id)
+    assert tiles(html) == ["Bath (dim)", "Teeth", "Story"]
+    assert routines.ticked(bath, day)  # Erin's own step is ticked too: one routine
+    html = await touch(wall, bath.id)
+    assert tiles(html) == ["Bath", "Teeth", "Story"] and not routines.ticked(bath, day)
+    routines.tick(teeth, day)  # ticked by Erin in chat: dim on the wall too
+    assert tiles(await get_part(wall, "columns")) == ["Bath", "Teeth (dim)", "Story"]
+
+
+async def test_no_celebration_when_the_last_tile_dims(wall: Scenario) -> None:
+    _, steps = bedtime_with_her(wall)
+    before = len(wall.telegram.calls_in_order("sendMessage"))
+    html = ""
+    for step in steps:
+        html = await touch(wall, step.id)
+    assert "wall-little" not in html  # the card just goes
+    for word in ("all done", "well done", "great job", "star", "🎉"):
+        assert word not in html.casefold()
+    assert len(wall.telegram.calls_in_order("sendMessage")) == before
+
+
+async def test_a_photo_for_a_step_shows_on_its_tile(wall: Scenario) -> None:
+    _, (bath, _, _) = bedtime_with_her(wall)
+    async with web_client(wall) as client:
+        csrf = await sign_in(wall, client, "Erin")
+        page = await client.get("/children/routines")
+        assert "Bedtime" in page.text and "Add a photo" in page.text
+        response = await client.post(
+            "/children/routines",
+            data={"csrf": csrf, "action": "picture", "item": str(bath.id)},
+            files={"photo": ("bath.jpg", a_jpeg(8, 8), "image/jpeg")},
+        )
+        assert response.status_code == 303
+        assert "Picture added." in await flash(client, "/children/routines")
+    raw = wall.app.store.db.one("SELECT data FROM little_step_pictures")
+    assert raw is not None and a_jpeg(8, 8)[:20] not in bytes(raw["data"])  # encrypted
+    html = await get_part(wall, "columns")
+    assert f'src="/wall/little/picture/{bath.id}"' in html
+    assert html.count('class="wall-little-drawing"') == 2
+    async with web_client(wall) as client:
+        await frame(wall, client)
+        picture = await client.get(f"/wall/little/picture/{bath.id}")
+        assert picture.status_code == 200 and picture.content == a_jpeg(8, 8)
+
+
+async def test_only_the_routines_own_person_marks_it(wall: Scenario) -> None:
+    allie, _ = bedtime_with_her(wall)
+    erin_bedtime = wall.app.services.get(keys.routines).find(wall.member("Erin"), "Bedtime")
+    assert erin_bedtime is not None
+    with pytest.raises(PermissionError):
+        wall.app.services.get(keys.little_routines).mark(
+            wall.member("Husband"), erin_bedtime.id, allie.id
+        )
