@@ -129,7 +129,71 @@ def routes(kit: Kit) -> APIRouter:
             )
         except AccountsError as exc:
             return kit.redirect("/family", str(exc))
-        return kit.redirect("/family", f"{child.called} is part of the household now.")
+        return kit.redirect("/children", f"{child.called} is part of the household now.")
+
+    @router.get("/children", response_class=HTMLResponse)
+    def children_page(request: Request) -> HTMLResponse:
+        """KM2: the children a member is a guardian of, with what waits for their yes."""
+        session = kit.current(request)
+        children = store.children_of(session.member.id)
+        return kit.with_flash(
+            request,
+            "children.html",
+            session,
+            children=children,
+            guardians={c.id: store.guardians(c.id) for c in children},
+            changes={c.id: store.child_changes(c.id) for c in children},
+            members=store.list_members(),
+            today=clock.now().date(),
+        )
+
+    @router.post("/family/children/{child_id:int}/remove")
+    async def ask_remove_child(request: Request, child_id: int) -> Response:
+        """KM2: a guardian asks; she's removed once every guardian has said yes."""
+        session, form = await kit.checked(request)
+        child = store.get_child(child_id)
+        if str(form.get("confirm_name", "")).strip().lower() not in (
+            child.name.lower(),
+            child.nickname.lower() or child.name.lower(),
+        ):
+            return kit.redirect("/children", f"To remove {child.called}, type her name to confirm.")
+        try:
+            waiting = store.ask_child_change(session.member, child_id, "remove_child")
+        except AccountsError as exc:
+            return kit.redirect("/children", str(exc))
+        if waiting is None:
+            return kit.redirect("/children", f"{child.called} has been removed, with her data.")
+        return kit.redirect("/children", "Asked. It happens once every guardian has said yes.")
+
+    @router.post("/family/children/{child_id:int}/guardians")
+    async def change_guardian(request: Request, child_id: int) -> Response:
+        """KM2: an admin adds a guardian; removing one waits for every guardian's yes."""
+        session, form = await kit.checked(request)
+        adult_id = int(str(form.get("adult_id", "0")) or 0)
+        try:
+            if form.get("action") == "add":
+                store.add_guardian(session.member, child_id, adult_id)
+                return kit.redirect("/children", "Added as a guardian.")
+            waiting = store.ask_child_change(
+                session.member, child_id, "remove_guardian", adult_id
+            )
+        except AccountsError as exc:
+            return kit.redirect("/children", str(exc))
+        if waiting is None:
+            return kit.redirect("/children", "No longer a guardian.")
+        return kit.redirect("/children", "Asked. It happens once every guardian has said yes.")
+
+    @router.post("/family/children/changes/{change_id:int}")
+    async def answer_child_change(request: Request, change_id: int) -> Response:
+        session, form = await kit.checked(request)
+        try:
+            if form.get("answer") == "no":
+                store.cancel_child_change(session.member, change_id)
+                return kit.redirect("/children", "Left as it is.")
+            waiting = store.say_yes(session.member, change_id)
+        except AccountsError as exc:
+            return kit.redirect("/children", str(exc))
+        return kit.redirect("/children", "Done." if waiting is None else "Your yes is in.")
 
     @router.post("/family/members/{member_id:int}/invite")
     async def new_invite(request: Request, member_id: int) -> Response:

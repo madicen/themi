@@ -84,13 +84,7 @@
 
 <h2>Children</h2>
 <div class="rows">
-  {% for child in children %}
-  {% call(part) row(child.called, meta=(child.name if child.nickname else "") ~ (" · " if child.nickname else "") ~ child.age_words(today), id="child-" ~ child.id) %}
-  {% if part == "body" %}
-    <p class="muted">Born {{ child.birth_date.strftime("%B %-d, %Y") }}. Only grown-ups in the household see this.</p>
-  {% endif %}
-  {% endcall %}
-  {% endfor %}
+  {% for child in children %}<p><a href="/children#child-{{ child.id }}">{{ child.called }}</a> · {{ child.age_words(today) }}</p>{% endfor %}
   <details class="add">
     <summary>Add a child</summary>
     <form method="post" action="/family/children">

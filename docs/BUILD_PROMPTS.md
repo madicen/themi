@@ -784,7 +784,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | SG9 | Safeway learning: past purchases from "Buy it again" | Safeway learning | [x] 2026-12-09 |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [ ] |
 | KM1 | Children: child members (the migration) | Children | [x] 2026-12-13 |
-| KM2 | Children: guardians | Children | [ ] |
+| KM2 | Children: guardians | Children | [x] 2026-12-13 |
 | KM3 | Children: the Children group, stage modules and grants | Children | [ ] |
 | KM4 | Children: the child audience in the outbox | Children | [ ] |
 | KB1 | Baby: child logs | Children: Baby | [ ] |
@@ -37137,7 +37137,7 @@ Notes:
 - Tests: `tests/unit/test_child_members.py` (7), `tests/integration/test_children_pages.py` (1).
 
 ### KM2 · Children: guardians
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KM1
 Read first: the master plan's "The child in Themi's data" and "Privacy, safety and consent".
 - `member_guardians` (child, adult, `since`, `given_by`), set when the child is added (both
@@ -37151,6 +37151,24 @@ Read first: the master plan's "The child in Themi's data" and "Privacy, safety a
 Energy: none.
 Tests: the default guardians; `can_act_for`; a message about a child reaching both; removal
 waits for the second yes.
+
+Notes:
+- Core migration 0215: `member_guardians` (child, adult, since, given_by) and, for changes
+  waiting on every guardian, `child_changes` and `child_change_yes`.
+- Guardians live on the account store (they are about members, like roles):
+  `guardians(child)`, `children_of(adult)`, `can_act_for(adult, child)`, `add_guardian`
+  (an admin). Every adult becomes a guardian when a child is added. KM3's Children module
+  puts them behind `keys.children` for modules; nothing outside accounts reads the tables.
+- Deviation: removing a child or a guardian is a two-step change on the website
+  (`ask_child_change`, `say_yes`, `cancel_child_change`), not a trust-tier approval: it
+  changes household data, not something Themi does outside. The asker's ask is their yes;
+  it happens when every current guardian has said yes; "Leave it as it is" ends it.
+  `delete_member` refuses a child, and an adult who is a child's only guardian.
+- "Anything about a child reaches every guardian" is KM4's `send_about`.
+- A new `/children` page (any signed-in guardian; the family page is admins-only) shows
+  each of their children, her guardians and what waits for their yes. The family page keeps
+  "Add a child" and links to it. Golden `routes.json` gains the four routes.
+- Tests: `tests/unit/test_guardians.py` (4), `tests/integration/test_children_pages.py` (+1).
 
 ### KM3 · Children: the Children group, stage modules and grants
 Status: [ ]

@@ -163,6 +163,19 @@ class Child:
 
 
 @dataclass(frozen=True)
+class ChildChange:
+    """KM2: removing a child, or one of her guardians, waiting for every guardian's yes."""
+
+    id: int
+    child_id: int
+    change: Literal["remove_child", "remove_guardian"]
+    adult_id: int | None  # the guardian to remove
+    asked_by: int
+    asked_at: datetime
+    said_yes: tuple[int, ...]  # the guardians who have agreed, the asker first
+
+
+@dataclass(frozen=True)
 class LinkedAccount:
     id: int
     member_id: int
