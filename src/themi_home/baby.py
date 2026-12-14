@@ -12,11 +12,14 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
+
+from pydantic import Field, field_validator
 
 from themi import clock
 from themi.accounts import Child, Member
+from themi.accounts.household import HouseholdSettings
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys
@@ -47,6 +50,39 @@ class ChildLog:
     at: datetime
     logged_by: int | None
     by_name: str  # who logged it, as they're called (a sitter has no member, KB9)
+
+
+def _lines(value: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(" ".join(v.split()) for v in value if v.strip())
+
+
+class BabySettings(HouseholdSettings):
+    """KB9: what the sitter card shows, as the parents wrote it."""
+
+    module: ClassVar[str] = "children_baby"
+    sitter_routine: tuple[str, ...] = Field(
+        default=(),
+        title="Her routine, for a sitter",
+        description="A line each, with its time: '7:00 Bottle, 4 to 5oz, warmed'.",
+    )
+    allergies: str = Field(
+        default="",
+        title="Allergies",
+        description="As her doctor told you. Empty: the card says to ask before any food.",
+    )
+    good_to_know: tuple[str, ...] = Field(
+        default=(), title="Good to know", description="'Spare pacifier in the blue bag'."
+    )
+    contacts: tuple[str, ...] = Field(
+        default=(),
+        title="Who to call",
+        description="A line each: 'Erin (555) 010-2231', 'Pediatrician after hours ...'.",
+    )
+
+    @field_validator("sitter_routine", "good_to_know", "contacts")
+    @classmethod
+    def _tidy(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return _lines(value)
 
 
 # ----- times in words ---------------------------------------------------------------------
@@ -495,7 +531,9 @@ BABY = ToolGroup(  # KB1
         "doctor said|amoxicillin|antibiotic|medicine|every \\d+ hours|as needed|gave her|"
         # KB6: checkups, vaccines and growth
         "check-?up|well[- ]?baby|pediatrician|vaccin|\\bshots\\b|ask (?:about|the doctor)|"
-        "growth|percentile|how (?:big|tall|heavy)"
+        "growth|percentile|how (?:big|tall|heavy)|"
+        # KB9: the sitter card
+        "sitter|babysitter|grandma|grandpa|watching her|looking after her"
     ),
     examples=(
         "Fed 4oz",
@@ -515,6 +553,7 @@ BABY = ToolGroup(  # KB1
         "Ask about her rash at the checkup",
         "When's her next checkup?",
         "She's 12 lb 4 oz and 23 inches",
+        "Make a sitter card for Mom until 11",
     ),
     tools=(
         "log_child",
@@ -523,6 +562,7 @@ BABY = ToolGroup(  # KB1
         "baby_shift",
         "child_medicine",
         "child_checkup",
+        "sitter_card",
     ),
     order=118,
 )
@@ -540,6 +580,7 @@ class BabyModule(StageModule):
     aliases = ("baby", "infant", "newborn", "feeds", "diapers")
     migrations = Path(__file__).parent / "children_baby_schema"
     tool_groups = (BABY,)
+    household = BabySettings  # KB9: what the sitter card shows
     # KB1-KB3: the replies and taps are answers; what's about her goes to both parents.
     energy_kinds = (("baby_log", "neither"), ("baby_handoff", "neither"), ("baby_dose", "neither"))
 
@@ -574,6 +615,12 @@ class BabyModule(StageModule):
         from themi_home.baby_wall import BabyWall
 
         ctx.provide(BabyWall(logs, shifts))  # KB7: the wall's baby card
+        from themi_home.baby_sitter import SitterLinks, sitter_card
+        from themi_home.web import sitter_pages
+
+        ctx.provide(SitterLinks(logs))  # KB9: the sitter card
+        ctx.tool(sitter_card)
+        ctx.web(sitter_pages.routes)
         pantry = ctx.services.maybe(keys.pantry)
         if pantry is not None:  # KB8: diapers, wipes and formula as staples
             from themi_home.baby_supplies import BabySupplies

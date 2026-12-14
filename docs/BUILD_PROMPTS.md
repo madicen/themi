@@ -795,7 +795,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KB6 | Baby: checkups, vaccines and growth | Children: Baby | [x] 2026-12-13 |
 | KB7 | Baby: the baby card on the wall | Children: Baby | [x] 2026-12-13 |
 | KB8 | Baby: supplies | Children: Baby | [x] 2026-12-13 |
-| KB9 | Baby: the sitter card | Children: Baby | [ ] |
+| KB9 | Baby: the sitter card | Children: Baby | [x] 2026-12-13 |
 | KB10 | Baby: firsts | Children: Baby | moved into KG1 |
 | KG1 | Milestones: the record | Children: Milestones | [ ] |
 | KG2 | Milestones: the checklists | Children: Milestones | [ ] |
@@ -37480,7 +37480,7 @@ Notes:
 - Tests: two scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB9 · Baby: the sitter card
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KB1
 Read first: the Baby plan's "Mock: the sitter card"; `themi_home/trips.py` and the VA9/VA11
 notes (the pet-sitter checklist).
@@ -37491,6 +37491,27 @@ notes (the pet-sitter checklist).
 Energy: none.
 Tests: the link expires; no history before today; allergies shown; a sitter log marked as
 the sitter's.
+Notes:
+- `themi_home/baby_sitter.py`: service `SitterLinks` (`keys.sitter_links`), track
+  `0006_sitter_links.sql` (`sitter_links`: only the token's sha256 is kept; `card` is
+  'baby' for now). Tool `sitter_card` (make, stop): the link
+  (`{site_url}/sitter/{token}`) ends at the time said ("11pm", "tomorrow 6pm", tonight by
+  default), two weeks at most. Page `GET /sitter/{token}` (no sign-in, `no-referrer`,
+  `noindex`), 410 "This card has ended" once it ends or is stopped.
+- The card: who it's for and until when, today's log only (last feed, naps, last diaper,
+  doses given today), her routine, allergies (empty: "ask us before giving her any food"),
+  good-to-know lines, contacts, and Emergency 911. No history, no photos, no growth.
+- New household settings `BabySettings` (module `children_baby`, on the Modules page):
+  `sitter_routine`, `allergies`, `good_to_know`, `contacts`. Household-wide, not per child
+  (one baby now); per child when a second baby needs a different card. The mock's evening
+  from "the family's bedtime routine" is these lines (routines are a person's own).
+- Logs from the card (`POST /sitter/{token}/log`, only with `allow_logs`): feed, diaper,
+  asleep, awake, logged with `by_name` "Mom (sitter)" and no member, so the handoff shows
+  who.
+- Deviation: the Trips pet-sitter checklist is on the wall, with no link page; this is the
+  first link type, built so that checklist can become a `card` of it.
+- Golden: `routes.json` (the two routes), `tools.json` (`sitter_card`).
+- Tests: three scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB10 · Baby: firsts
 Status: moved into KG1 (2026-12-13: the Milestones Plan keeps firsts and milestones as one record)

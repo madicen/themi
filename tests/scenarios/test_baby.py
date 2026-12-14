@@ -11,6 +11,8 @@ import pytest
 
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.telegram_api import markup
+from tests.fixtures.web import web_client
+from tests.integration.test_wall_screen import words
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_day_summary import linked
 from tests.scenarios.test_triage import ERIN
@@ -20,7 +22,7 @@ from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.standard.day_summary import DaySummaryPreferences
 from themi.standard.morning import MorningMessage
-from themi_home.baby import BabyLogs
+from themi_home.baby import BabyLogs, BabySettings
 from themi_home.baby_doses import ChildMedicines
 from themi_home.baby_handoff import Handoff
 from themi_home.baby_nights import BabyShifts
@@ -30,6 +32,10 @@ __all__ = ["linked"]
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 BORN = date(2026, 8, 14)
+
+
+def at_pacific(day: int, hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 12, day, hour, minute, tzinfo=PACIFIC)
 
 
 def baby_logs(scenario: Scenario) -> BabyLogs:
@@ -553,3 +559,79 @@ async def test_added_before_they_run_out(scenario: Scenario, afternoon: None) ->
     assert item is not None and item.status == "low"
     groceries = pantry.groceries
     assert "diapers" in groceries.awaiting_approval() or groceries.is_needed("diapers")
+
+
+# ----- KB9: the sitter card ---------------------------------------------------------------
+
+
+async def a_sitter_card(scenario: Scenario, *, allow_logs: bool = False) -> str:
+    scenario.primary.queue_tool_call(
+        "sitter_card",
+        {"child": "", "action": "make", "sitter": "Mom", "until": "11pm",
+         "allow_logs": allow_logs},
+    )  # fmt: skip
+    scenario.primary.queue_text("Here it is.")
+    await scenario.say("Erin", "make a sitter card for Mom until 11")
+    said = result(scenario)
+    found = re.search(r"/sitter/([A-Za-z0-9_-]+)", said)
+    assert found is not None, said
+    assert "until 11:00 pm" in said and said.endswith("It stops working then." + (
+        " They can log feeds, diapers and sleep on it." if allow_logs else ""
+    ))  # fmt: skip
+    return found.group(1)
+
+
+def baby_settings(scenario: Scenario) -> None:
+    scenario.app.store.save_household(
+        scenario.member("Erin"),
+        BabySettings,
+        sitter_routine=("7:00 Bottle, 4 to 5oz, warmed", "7:30 Bed, white noise on"),
+        allergies="No known allergies",
+        contacts=("Erin (555) 010-2231",),
+    )
+
+
+async def test_the_sitter_card_shows_today_only(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    baby_settings(scenario)
+    logs, erin = baby_logs(scenario), scenario.member("Erin")
+    logs.log(allie.id, "feed", {"amount": "3oz"}, at=at_pacific(12, 20, 0), by=erin)  # yesterday
+    logs.log(allie.id, "growth", {"weight": "12 lb"}, at=at_pacific(13, 9, 0), by=erin)
+    logs.log(allie.id, "sleep", at=at_pacific(13, 13, 0), by=erin)
+    logs.log(allie.id, "wake", at=at_pacific(13, 14, 10), by=erin)
+    logs.log(allie.id, "feed", {"amount": "4oz"}, at=at_pacific(13, 14, 30), by=erin)
+    token = await a_sitter_card(scenario)
+    async with web_client(scenario) as client:  # not signed in: the link is the key
+        page = await client.get(f"/sitter/{token}")
+    assert page.status_code == 200
+    text = words(page.text)
+    assert "Looking after Allie" in text and "For Mom, until 11:00 pm" in text
+    assert "Last fed 2:30 pm, 4oz" in text and "Napped 1:00 to 2:10 pm" in text
+    assert "Allergies: No known allergies" in text and "7:00 Bottle, 4 to 5oz, warmed" in text
+    assert "Erin (555) 010-2231" in text
+    assert "3oz" not in text and "12 lb" not in text  # no history before today, no growth
+    assert "<form" not in page.text  # read-only without logs allowed
+
+
+async def test_the_link_expires(scenario: Scenario, afternoon: None) -> None:
+    allie_as_a_baby(scenario)
+    token = await a_sitter_card(scenario)
+    clock.freeze(datetime(2026, 12, 13, 23, 1, tzinfo=PACIFIC))
+    async with web_client(scenario) as client:
+        page = await client.get(f"/sitter/{token}")
+        nothing = await client.get("/sitter/not-a-real-token-at-all-123")
+    assert page.status_code == 410 and "This card has ended" in page.text
+    assert nothing.status_code == 410
+
+
+async def test_a_sitter_log_is_marked_as_the_sitters(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    token = await a_sitter_card(scenario, allow_logs=True)
+    async with web_client(scenario) as client:
+        await client.post(f"/sitter/{token}/log", data={"kind": "feed"})
+        await client.post(f"/sitter/{token}/log", data={"kind": "dose"})  # not a sitter's
+        page = await client.get(f"/sitter/{token}")
+    fed = baby_logs(scenario).last(allie.id, "feed")
+    assert fed is not None and fed.by_name == "Mom (sitter)" and fed.logged_by is None
+    assert baby_logs(scenario).last(allie.id, "dose") is None
+    assert "Last fed 3:30 pm" in words(page.text)

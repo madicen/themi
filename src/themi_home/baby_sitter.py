@@ -1,0 +1,245 @@
+"""KB9: the sitter card. A read-only page by link with an end date, for grandparents or a
+sitter (a card only, never a member; Michael, 2026-12-13): her routine, allergies, who to
+call, and today's log only. No history before today, no photos, no growth. A sitter may log
+a feed, a diaper or sleep when a parent allows it on the link; those logs are marked as the
+sitter's, and land in the morning handoff like any other.
+
+The routine, allergies, good-to-know lines and contacts are the household's Baby settings,
+on the Modules page. The link is made in chat ("make a sitter card for Mom, until 11")."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import secrets
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from typing import Any
+
+from themi import clock
+from themi.accounts import Child, Member
+from themi.core import keys
+from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.localtime import to_utc_iso
+from themi_home.baby import BabyLogs, BabySettings, ChildLog, what_words, which_baby
+from themi_home.baby_wall import BabyWall, wall_time
+
+LOGGABLE = {"feed": "Fed", "diaper": "Diaper", "sleep": "Asleep", "wake": "Awake"}
+
+
+@dataclass(frozen=True)
+class SitterCard:
+    child: str
+    sitter: str
+    until: str  # "11 pm", or "Tue 11 pm" past today
+    today: tuple[str, ...]  # "Last fed 5:30 pm, 4oz", "Napped 3:00 to 4:10 pm"
+    routine: tuple[str, ...]
+    allergies: str
+    good_to_know: tuple[str, ...]
+    contacts: tuple[str, ...]
+    buttons: tuple[tuple[str, str], ...]  # (kind, label); empty unless logs are allowed
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class SitterLinks:
+    def __init__(self, logs: BabyLogs) -> None:
+        self.logs = logs
+        self.services = logs.services
+        self.store = logs.store
+        self.db = logs.db
+
+    def make(
+        self, actor: Member, child: Child, sitter: str, ends_at: datetime, *, allow_logs: bool
+    ) -> str:
+        """A new link's token (shown once; only its hash is kept)."""
+        if not self.logs.children.can_act_for(actor.id, child.id):
+            raise PermissionError("only her guardian makes a sitter card")
+        sitter = " ".join(sitter.split())[:60] or "the sitter"
+        if ends_at <= clock.now():
+            raise ValueError("The card's end has to be later than now.")
+        if ends_at > clock.now() + timedelta(days=14):
+            raise ValueError("A sitter card lasts two weeks at most.")
+        token = secrets.token_urlsafe(24)
+        self.db.execute(
+            "INSERT INTO sitter_links (token_hash, card, child_id, sitter, allow_logs, made_by, "
+            "made_at, ends_at) VALUES (?, 'baby', ?, ?, ?, ?, ?, ?)",
+            (_hash(token), child.id, sitter, int(allow_logs), actor.id,
+             to_utc_iso(clock.now()), to_utc_iso(ends_at)),
+        )  # fmt: skip
+        return token
+
+    def url(self, token: str) -> str:
+        return f"{self.services.site_url.rstrip('/')}/sitter/{token}"
+
+    def live(self, token: str) -> dict[str, Any] | None:
+        """The link, while it lasts; None once it has ended or been stopped."""
+        if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", token or ""):
+            return None
+        row = self.db.one(
+            "SELECT * FROM sitter_links WHERE token_hash = ? AND stopped_at IS NULL",
+            (_hash(token),),
+        )
+        if row is None or datetime.fromisoformat(row["ends_at"]) <= clock.now():
+            return None
+        return row
+
+    def stop_all(self, actor: Member, child: Child) -> int:
+        if not self.logs.children.can_act_for(actor.id, child.id):
+            raise PermissionError("only her guardian stops a sitter card")
+        rows = self.db.query(
+            "SELECT id FROM sitter_links WHERE child_id = ? AND stopped_at IS NULL AND ends_at > ?",
+            (child.id, to_utc_iso(clock.now())),
+        )
+        for row in rows:
+            self.db.execute(
+                "UPDATE sitter_links SET stopped_at = ? WHERE id = ?",
+                (to_utc_iso(clock.now()), row["id"]),
+            )
+        return len(rows)
+
+    # ----- the card -------------------------------------------------------------------
+
+    def card(self, link: dict[str, Any]) -> SitterCard:
+        child = self.store.get_child(int(link["child_id"]))
+        zone, now = self.logs.tz(), clock.now()
+        settings = self.store.household(BabySettings)
+        ends = datetime.fromisoformat(link["ends_at"])
+        until = wall_time(ends, zone)
+        if ends.astimezone(zone).date() != now.astimezone(zone).date():
+            until = f"{ends.astimezone(zone):%a} {until}"
+        allergies = settings.allergies or "None saved here: ask us before giving her any food."
+        buttons = tuple(LOGGABLE.items()) if link["allow_logs"] else ()
+        return SitterCard(
+            child.called,
+            link["sitter"],
+            until,
+            self.today(child, now),
+            settings.sitter_routine,
+            allergies,
+            settings.good_to_know,
+            settings.contacts,
+            buttons,
+        )
+
+    def today(self, child: Child, now: datetime) -> tuple[str, ...]:
+        """Today's log only (since midnight), as plain lines."""
+        zone = self.logs.tz()
+        start = datetime.combine(now.astimezone(zone).date(), time(), zone)
+        logs = self.logs.between(child.id, start, now + timedelta(seconds=1))
+        lines = []
+        fed = [e for e in logs if e.kind == "feed"]
+        if fed:
+            lines.append(BabyWall.fed_words(fed[-1], zone))
+        lines.extend(_naps(logs, zone))
+        diapers = [e for e in logs if e.kind == "diaper"]
+        if diapers:
+            lines.append(f"Last diaper {wall_time(diapers[-1].at, zone)}")
+        doses = [e for e in logs if e.kind == "dose"]
+        lines.extend(
+            f"Given {what_words('dose', d.details)} at {wall_time(d.at, zone)}" for d in doses
+        )
+        return tuple(lines)
+
+    def log(self, token: str, kind: str) -> bool:
+        """A sitter's tap, when the link allows it: logged as the sitter's."""
+        link = self.live(token)
+        if link is None or not link["allow_logs"] or kind not in LOGGABLE:
+            return False
+        self.logs.log(int(link["child_id"]), kind, {}, by_name=f"{link['sitter']} (sitter)")
+        return True
+
+
+def _naps(logs: list[ChildLog], zone: object) -> list[str]:
+    out, down = [], None
+    for entry in logs:
+        if entry.kind == "sleep":
+            down = entry.at
+        elif entry.kind == "wake" and down is not None:
+            out.append(f"Napped {wall_time(down, zone).removesuffix(' am').removesuffix(' pm')} "
+                       f"to {wall_time(entry.at, zone)}")  # fmt: skip
+            down = None
+    if down is not None:
+        out.append(f"Asleep since {wall_time(down, zone)}")
+    return out
+
+
+# ----- the tool -----------------------------------------------------------------------
+
+_UNTIL = re.compile(
+    r"^(?:(?P<day>today|tonight|tomorrow)\s*)?(?:(?:at|until|till)\s*)?"
+    r"(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ap>[ap])?\.?m?\.?$"
+)
+
+
+def until_from_words(words: str, now: datetime, zone: Any) -> datetime:
+    """'11pm', 'tonight at 11', 'tomorrow 6pm', '' (the end of today). A time without am or
+    pm is the next one to come."""
+    said = " ".join(words.lower().split())
+    local = now.astimezone(zone)
+    if said in ("", "today", "tonight"):
+        return datetime.combine(local.date(), time(23, 59), zone)
+    match = _UNTIL.match(said)
+    if match is None:
+        raise ValueError(words)
+    hour, minute = int(match["h"]), int(match["m"] or 0)
+    if hour > 23 or minute > 59:
+        raise ValueError(words)
+    day: date = local.date() + timedelta(days=1 if match["day"] == "tomorrow" else 0)
+    if match["ap"]:
+        hours = [hour % 12 + (12 if match["ap"] == "p" else 0)]
+    elif hour <= 12:
+        hours = [hour % 12, hour % 12 + 12]
+    else:
+        hours = [hour]
+    moments = [
+        datetime.combine(day + timedelta(days=extra), time(h, minute), zone)
+        for extra in (0, 1)
+        for h in hours
+    ]
+    future = [m for m in moments if m > local]
+    return min(future)
+
+
+@tool(
+    "sitter_card",
+    "A read-only card for grandparents or a sitter looking after the baby, as a link that "
+    "stops working at the end ('make a sitter card for Mom, until 11'). It shows her "
+    "routine, allergies and who to call from the Baby settings, and today's log, nothing "
+    "older. action make: sitter (their name), until (their words: '11pm', 'tomorrow 6pm', "
+    "'' for tonight), allow_logs (true only when they say the sitter may log feeds and "
+    "naps). action stop: end her sitter cards now. Send the link they're given as it is.",
+    {
+        "child": {"type": "string"},
+        "action": {"type": "string", "enum": ["make", "stop"]},
+        "sitter": {"type": "string"},
+        "until": {"type": "string"},
+        "allow_logs": {"type": "boolean"},
+    },
+)
+async def sitter_card(ctx: ToolContext, args: dict[str, Any]) -> str:
+    links = ctx.services.maybe(keys.sitter_links)
+    if links is None:
+        raise ToolFailed("The Baby module isn't on.")
+    baby = which_baby(ctx, links.logs, str(args.get("child") or ""))
+    try:
+        if args["action"] == "stop":
+            stopped = links.stop_all(ctx.member, baby)
+            return f"Stopped {stopped} sitter card(s) for {baby.called}; the links don't open now."
+        zone, now = links.logs.tz(), clock.now()
+        try:
+            ends = until_from_words(str(args.get("until") or ""), now, zone)
+        except ValueError as exc:
+            raise ToolFailed(f"Couldn't tell when '{args.get('until')}' is; ask them.") from exc
+        sitter = str(args.get("sitter") or "")
+        token = links.make(ctx.member, baby, sitter, ends, allow_logs=bool(args.get("allow_logs")))
+    except (PermissionError, ValueError) as exc:
+        raise ToolFailed(str(exc)) from exc
+    logs = " They can log feeds, diapers and sleep on it." if args.get("allow_logs") else ""
+    until = wall_time(ends, zone)
+    return (
+        f"Sitter card for {baby.called}, for {sitter or 'the sitter'}, until {until}: "
+        f"{links.url(token)} It stops working then.{logs}"
+    )

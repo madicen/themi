@@ -639,6 +639,10 @@
     "group": "calendar",
     "spec": "587b1600a30e"
   },
+  "sitter_card": {
+    "group": "baby",
+    "spec": "c9c08c495205"
+  },
   "skip_round": {
     "group": "core",
     "spec": "e4389017e9db"

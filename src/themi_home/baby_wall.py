@@ -74,7 +74,7 @@ class BabyWall:
         lines = []
         fed = self.logs.last(baby.id, "feed")
         if fed is not None:
-            lines.append(self._fed(fed, zone))
+            lines.append(self.fed_words(fed, zone))
         if not night:  # the night layout keeps to what matters at 3 am
             diaper = self.logs.last(baby.id, "diaper")
             if diaper is not None:
@@ -102,7 +102,7 @@ class BabyWall:
         )
 
     @staticmethod
-    def _fed(fed: ChildLog, zone: object) -> str:
+    def fed_words(fed: ChildLog, zone: object) -> str:
         what = what_words("feed", fed.details)
         return f"Last fed {wall_time(fed.at, zone)}" + ("" if what == "a feed" else f", {what}")
 
