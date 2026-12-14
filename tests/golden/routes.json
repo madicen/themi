@@ -188,6 +188,7 @@
   "POST /recipes/{recipe_id:int}/changes/{edit_id:int}/undo",
   "POST /recipes/{recipe_id:int}/cook",
   "POST /recipes/{recipe_id:int}/groceries",
+  "POST /recipes/{recipe_id:int}/kid",
   "POST /recipes/{recipe_id:int}/note",
   "POST /recipes/{recipe_id:int}/notes/{note_id:int}",
   "POST /recovery",

@@ -48,6 +48,8 @@
   </ol>
   {% elif state.step.folded %}
   <details class="cook-fold"><summary>(Optional) 1 more</summary><blockquote class="cook-text">{{ state.step.text }}</blockquote></details>
+  {% elif state.step.kid %}{# KL7: a step tagged as hers, big, with her name #}
+  <blockquote class="cook-text cook-kid"><p class="cook-headline">{{ state.step.kid }}: {{ state.step.headline }}</p>{% if state.step.rest %}<p class="cook-rest">{{ state.step.rest }}</p>{% endif %}</blockquote>
   {% else %}
   <blockquote class="cook-text"><p class="cook-headline">{{ state.step.headline }}</p>{% if state.step.rest %}<p class="cook-rest">{{ state.step.rest }}</p>{% endif %}</blockquote>
   {% endif %}

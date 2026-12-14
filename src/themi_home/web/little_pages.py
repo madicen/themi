@@ -136,6 +136,24 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect(ROUTINES, str(exc))
         return kit.redirect(ROUTINES)
 
+    # ----- KL7: a recipe step tagged as hers -------------------------------------------------
+
+    @router.post("/recipes/{recipe_id:int}/kid")
+    async def tag_step(request: Request, recipe_id: int) -> Response:
+        kid_steps = kit.app.services.maybe(keys.kid_steps)
+        recipes = kit.app.services.maybe(keys.recipes)
+        recipe = recipes.get(recipe_id) if recipes is not None else None
+        if kid_steps is None or recipe is None:
+            return Response("Not found", status_code=404)
+        session, form = await kit.checked(request)
+        page = f"/recipes/{recipe_id}"
+        try:
+            hers = kid_steps.toggle(session.member, recipe, int(form.get("step", -1)))
+        except (ValueError, PermissionError) as exc:
+            return kit.redirect(page, str(exc))
+        who = kid_steps.names()
+        return kit.redirect(page, f"Marked as {who}'s step." if hers else "Tag taken off.")
+
     # ----- KL6: her daycare week ---------------------------------------------------------
 
     @router.get(DAYCARE, response_class=HTMLResponse)

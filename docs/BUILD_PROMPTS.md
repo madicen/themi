@@ -811,7 +811,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KL4 | Little: Together tiles | Children: Little | [x] 2026-12-14 |
 | KL5 | Little: leave times with her | Children: Little | [x] 2026-12-14 |
 | KL6 | Little: daycare and sick days | Children: Little | [x] 2026-12-14 |
-| KL7 | Little: her steps on the cook screen | Children: Little | [ ] |
+| KL7 | Little: her steps on the cook screen | Children: Little | [x] 2026-12-14 |
 | KL8 | Little: calm stories | Children: Little | [ ] |
 | KS1 | School age: the stage module and chosen jobs | Children: School age | [ ] waiting |
 | KS2 | School age: her column | Children: School age | [ ] waiting |
@@ -38031,7 +38031,7 @@ Notes:
   more_tools' spec for the new group). The key count is 99.
 
 ### KL7 · Little: her steps on the cook screen
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: KL1
 Read first: the plan's "Kids' recipes on the cook screen" row; `themi_home/cooking_screen.py`;
 `themi_home/recipes.py` (where steps are kept).
@@ -38043,6 +38043,22 @@ Tests: a tag saves; the cook screen shows the step big with her name; an untagge
 unchanged (golden).
 
 Notes:
+- `little_kid_steps.py`: `KidSteps` (`keys.kid_steps`). Migration `0006_kid_steps.sql` adds
+  `little_kid_steps` (recipe_id, step_text, tagged_by). A tag is kept by the step's own words,
+  since the cookbook's sync rewrites the steps: a step that reads the same keeps its tag, and
+  a reworded one loses it.
+- The recipe page: for a parent of a child in the Little stage, each step gets a "For Allie"
+  button, which shows "✓ Allie's step" once tagged. `POST /recipes/{id}/kid` toggles it and
+  belongs to the Little module (little_pages.py). The recipe page asks `keys.kid_steps` with
+  `maybe`, so it's unchanged without the Little module.
+- /session: a tagged step's state gains `"kid": "Allie"` (both names, "Allie and Ben", with
+  two little ones). `cook/_step.html` shows the headline as "Allie: Pour the rice in." at
+  1.6em (`.cook-kid`). The all-steps view is unchanged.
+- Nothing counts her steps, and nothing records whether she did one.
+- **Deviation:** there's no cook-screen golden file to compare. "An untagged recipe is
+  unchanged" is tested instead: its step state has no `kid` key and the view has no
+  `cook-kid` and no name.
+- Golden routes.json gains the route. The key count is 100.
 
 ### KL8 · Little: calm stories
 Status: [ ]

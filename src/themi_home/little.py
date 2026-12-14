@@ -361,7 +361,9 @@ class LittleModule(StageModule):
 
         ctx.provide(TogetherTiles(ctx.services))  # KL4
         from themi_home.little_daycare import SICK_INPUT, Daycare, child_sick_day, daycare_swap
+        from themi_home.little_kid_steps import KidSteps
 
+        ctx.provide(KidSteps(ctx.services))  # KL7
         daycare = ctx.provide(Daycare(ctx.services))  # KL6
         ctx.periodic("little.daycare", timedelta(minutes=30), daycare.evening)
         ctx.tool(daycare_swap)

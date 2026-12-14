@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
+from themi.core import keys
 from themi.localtime import to_utc_iso
 from themi_home.body_double_scene import CHEER_FOR, pick_cooking_state
 from themi_home.cooking_links import MORE, shown
@@ -184,6 +185,10 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
             "last": n >= len(parts) - 1,
             "folded": lighter and bool(OPTIONAL.search(part.text)),
         }
+        kid_steps = cooking.services.maybe(keys.kid_steps)  # KL7: a step tagged as hers
+        hers = kid_steps.for_step(recipe, here) if kid_steps is not None else ""
+        if hers:  # only then: an untagged step's state is as it was
+            out["step"]["kid"] = hers
         out["strip_steps"] = [
             {"n": i + 1, "title": title, "done": i < here, "current": i == here}
             for i, title in enumerate(titles)

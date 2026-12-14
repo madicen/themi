@@ -10,17 +10,20 @@ from html import unescape
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import httpx
 import pytest
 
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.telegram_api import FakeTelegram
+from tests.fixtures.cookbook import load, recipe
 from tests.fixtures.family import SeededFamily
-from tests.fixtures.web import flash, sign_in, web_client
+from tests.fixtures.web import flash, sign_in, site, web_client
 from tests.integration.test_wall_screen import frame, with_wall, words
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import BORN, linked, log_args, result
 from tests.scenarios.test_baby_wall import get_part
 from tests.scenarios.test_triage import ERIN
+from tests.unit.test_cook_screen import lines
 from tests.unit.test_pdf import a_jpeg
 from themi import clock
 from themi.accounts import SYSTEM, Child, PermissionDenied, Role
@@ -33,7 +36,7 @@ from themi_home.little import SEED, HelpLibrary, LittleSettings, months_from_wor
 from themi_home.little_daycare import Daycare
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
-__all__ = ["linked"]
+__all__ = ["linked", "site"]
 
 
 @pytest.fixture
@@ -597,3 +600,86 @@ async def test_the_daycare_page_sets_her_week(scenario: Scenario, at_two: None) 
         erin.id,
         None,
     )
+
+
+# ----- KL7: her steps on the cook screen ---------------------------------------------------
+
+
+RICE = [
+    ("T", "Madicen Family Cookbook"),
+    ("H1", "Sides"),
+    *recipe(
+        "Rice",
+        ["1 Cup rice", "2 Cups water"],
+        ["Rinse the rice until the water runs clear.", "Pour the rice in.",
+         "Cover and simmer 18 minutes."],
+    ),
+]  # fmt: skip
+
+
+async def cook_rice_to(scenario: Scenario, site: httpx.AsyncClient, step: int) -> dict[str, Any]:
+    scenario.primary.queue_tool_call("start_cooking", {"recipe": "rice", "scale": ""})
+    scenario.primary.queue_structured(lines(["rice", "water"]))
+    await scenario.say("Erin", "Let's make rice")
+    scenario.primary.queue_structured({"jobs": []})
+    for said in ("all here", "skip prep", f"go to step {step}"):
+        await scenario.say("Erin", said)
+    return (await site.get("/session/state")).json()
+
+
+async def test_a_parent_tags_a_step_as_hers(
+    scenario: Scenario, site: httpx.AsyncClient, at_two: None
+) -> None:
+    allie_little(scenario)
+    load(scenario.app.services, RICE)
+    csrf = await sign_in(scenario, site, "Erin")
+    (rice,) = scenario.app.services.get(keys.recipes).all()
+    page = (await site.get(f"/recipes/{rice.id}")).text
+    assert page.count("For Allie") == len(rice.steps)
+    sent = await site.post(f"/recipes/{rice.id}/kid", data={"csrf": csrf, "step": "1"})
+    assert sent.status_code == 303
+    page = await flash(site, f"/recipes/{rice.id}")
+    assert "Marked as Allie&#39;s step." in page or "Marked as Allie's step." in unescape(page)
+    assert "✓ Allie&#39;s step" in page or "✓ Allie's step" in unescape(page)
+    kid_steps = scenario.app.services.get(keys.kid_steps)
+    assert kid_steps.tagged(rice) == {1}
+    await site.post(f"/recipes/{rice.id}/kid", data={"csrf": csrf, "step": "1"})
+    assert kid_steps.tagged(rice) == set()  # a second tap takes it off
+
+
+async def test_only_her_parents_tag_steps(scenario: Scenario, at_two: None) -> None:
+    allie_little(scenario)
+    load(scenario.app.services, RICE)
+    (rice,) = scenario.app.services.get(keys.recipes).all()
+    gran = scenario.app.store.create_member(SYSTEM, "Gran", Role.MEMBER)
+    with pytest.raises(PermissionError):
+        scenario.app.services.get(keys.kid_steps).toggle(gran, rice, 1)
+
+
+async def test_her_step_shows_big_with_her_name(
+    scenario: Scenario, site: httpx.AsyncClient, at_two: None
+) -> None:
+    allie_little(scenario)
+    load(scenario.app.services, RICE)
+    await sign_in(scenario, site, "Erin")
+    (rice,) = scenario.app.services.get(keys.recipes).all()
+    scenario.app.services.get(keys.kid_steps).toggle(scenario.member("Erin"), rice, 1)
+    state = await cook_rice_to(scenario, site, 2)
+    assert state["step"]["kid"] == "Allie"
+    view = unescape((await site.get("/session/cook/view")).text)
+    assert 'class="cook-text cook-kid"' in view
+    assert "Allie: Pour the rice in." in view
+    nothing_counted = scenario.app.db.query("SELECT * FROM little_kid_steps")
+    assert len(nothing_counted) == 1  # the tag alone: no record of her doing it
+
+
+async def test_an_untagged_step_is_unchanged(
+    scenario: Scenario, site: httpx.AsyncClient, at_two: None
+) -> None:
+    allie_little(scenario)
+    load(scenario.app.services, RICE)
+    await sign_in(scenario, site, "Erin")
+    state = await cook_rice_to(scenario, site, 2)
+    assert "kid" not in state["step"]
+    view = (await site.get("/session/cook/view")).text
+    assert "cook-kid" not in view and "Allie:" not in view
