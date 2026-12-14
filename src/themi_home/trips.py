@@ -42,6 +42,7 @@ from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.localtime import household_day, to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi_home import home_groups
 from themi_home.groups import TRIPS
@@ -999,6 +1000,19 @@ class TripsModule(Module):
     tool_groups = (home_groups.TRIPS,)
     household = TripsSettings
     migrations = Path(__file__).parent / "trips_schema"
+    ownership = own.tables(  # MG1
+        {
+            "sitter_ticks": own.HOUSEHOLD,
+            "trip_animals": own.HOUSEHOLD,
+            "trip_done": own.HOUSEHOLD,
+            "trip_held": own.HOUSEHOLD,
+            "trip_items": own.HOUSEHOLD,
+            "trip_offers": own.local(),
+            "trip_people": own.HOUSEHOLD,
+            "trip_places": own.HOUSEHOLD,
+            "trips": own.HOUSEHOLD,
+        }
+    )
     # VA1: `trip`, /trip and its buttons' replies; VA5: the leaving check; VA7: welcome home
     energy_kinds = (("trip", "neither"), ("trip_ready", "receptivity"), ("trip_home", "neither"))
 

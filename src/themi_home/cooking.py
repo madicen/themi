@@ -50,6 +50,7 @@ from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE, hour_of_week
 from themi.localtime import to_local, to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
 from themi_home import home_groups
@@ -1546,6 +1547,17 @@ class CookingModule(Module):
     requires = ("recipes", "recipe_groceries")
     preferences = CookingPreferences
     migrations = Path(__file__).parent / "cooking_schema"  # CK1: the cooking companion
+    ownership = own.tables(  # MG1
+        {
+            "cookbook_edits": own.HOUSEHOLD,
+            "cooking_links": own.HOUSEHOLD,
+            "cooking_notes": own.HOUSEHOLD,
+            "cooking_title_tries": own.HOUSEHOLD,
+            "cooking_titles": own.HOUSEHOLD,
+            "music_mixes": own.HOUSEHOLD,
+            "recipe_fixes": own.HOUSEHOLD,
+        }
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.recipe_groceries import (

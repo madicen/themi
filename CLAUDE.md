@@ -206,6 +206,9 @@ The repo uses jj (colocated with git). Use `jj` commands, not `git`, for history
   kinds and switches declared in `install(ctx)`); the energy model never reads a module's
   tables or imports a module.
 - Secrets are encrypted at rest and redacted from logs.
+- Every new table declares who owns its rows (`themi.migration.ownership`: the core's `CORE`,
+  a module's `ownership`): member, household, shared or local. `tests/unit/test_ownership.py`
+  fails a table that declares nothing.
 - The default test run makes no real network calls. Fakes live in `tests/fakes`.
 - New behaviour ships with unit tests, plus a scenario when a person would notice it.
 - Bug fixes start with a failing test.

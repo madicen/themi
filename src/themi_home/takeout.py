@@ -38,6 +38,7 @@ from themi.core import keys
 from themi.core.approvals import ApprovalsUI
 from themi.energy.model import THINGS_DONE
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi_home.groups import MONEY
 from themi_home.spending import SpendingSettings, money
@@ -331,6 +332,12 @@ class TakeoutModule(Module):
     requires = ("spending", "meals")
     household = TakeoutSettings
     migrations = Path(__file__).parent / "takeout_schema"
+    ownership = own.tables(  # MG1
+        {
+            "takeout_favourites": own.SHARED,
+            "takeout_rescues": own.local(),
+        }
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: takeout instead

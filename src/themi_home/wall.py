@@ -43,6 +43,7 @@ from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
 from themi.modules.web import MenuEntry
@@ -1957,6 +1958,20 @@ class WallModule(Module):
     )
     cost = "Free"
     migrations = Path(__file__).parent / "wall_schema"
+    ownership = own.tables(  # MG1
+        {
+            "wall_alert_answers": own.HOUSEHOLD,
+            "wall_columns": own.HOUSEHOLD,
+            "wall_devices": own.HOUSEHOLD,
+            "wall_family_order": own.HOUSEHOLD,
+            "wall_hidden_calendars": own.HOUSEHOLD,
+            "wall_note_quiet": own.HOUSEHOLD,
+            "wall_pairing_codes": own.HOUSEHOLD,
+            "wall_pairing_misses": own.HOUSEHOLD,
+            "wall_strip_lists": own.HOUSEHOLD,
+            "wall_task_order": own.HOUSEHOLD,
+        }
+    )
     household = WallSettings  # WL6: when the wall goes quiet for the night
     website = "Pair the frame on Wall frames (/wall/frames), then open /wall/pair on it."
 

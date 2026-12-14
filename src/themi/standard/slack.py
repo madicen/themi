@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import timedelta
 from pathlib import Path
 
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, ModuleSetup
 from themi.modules.base import ModuleError
 from themi.modules.groups import TALKING
@@ -77,6 +78,14 @@ class SlackModule(Module):
     kind = "channel"
     settings = SlackSettings
     migrations = Path(__file__).parent / "slack_schema"
+    ownership = own.tables(  # MG1
+        {
+            "slack_dm_channels": own.local(),
+            "slack_messages": own.member(choice=own.HISTORY),
+            "slack_seen_events": own.HOUSEHOLD,
+            "slack_status": own.local(),
+        }
+    )
     website = "Each person opens Themi under Apps in Slack and says hello."
 
     def __init__(

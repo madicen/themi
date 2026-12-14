@@ -839,7 +839,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting |
-| MG1 | Account migration: the ownership registry | Account migration | [ ] |
+| MG1 | Account migration: the ownership registry | Account migration | [x] 2026-12-14 |
 | MG2 | Account migration: pairing two Themis | Account migration | [ ] |
 | MG3 | Account migration: export and the dry run | Account migration | [ ] |
 | MG4 | Account migration: import | Account migration | [ ] |
@@ -38466,7 +38466,7 @@ neither Themi shows the other household's calendar, contacts or messages through
 and a move never ends the other parent's guardian link.
 
 ### MG1 · Account migration: the ownership registry
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: none
 Read first: the plan's "What moves and what stays"; `themi/modules/` (how a module declares
 its schema track); every module's tables.
@@ -38478,6 +38478,34 @@ Energy: none.
 Tests: every table has a class; a module without one fails the test.
 
 Notes:
+- `themi/migration/ownership.py`: `Ownership` and `Owned`. The core's 200 tables are in
+  `CORE`; each module has `Module.ownership` (`own.tables({...})`), on all 24 modules that
+  keep tables. `problems(db, made_by, registry)` catches:
+  - a table its track made with no class;
+  - a table declared by the wrong track, or declared but missing;
+  - a member-owned table with no owner column or parent;
+  - a missing column or parent.
+
+  `build(db, modules)` applies every track to an empty database and returns each track's
+  tables. FTS shadow tables follow their index.
+- How a member's rows are found, for MG3's exporters: `by` (the column holding her id:
+  `member_id`, `owner_id`, `assignee` for tasks, `id` for members) or `via` (parent table
+  and the column pointing at it, which may chain: routine_ticks → routine_items → routines).
+  `choice`: "history" (chat, replies, talks, facts, prompt outcomes: moves if she chooses) or
+  "energy" (the energy model: moves or resets).
+- **Addition to the plan:** a fourth class, `local`. It covers this instance's own workings
+  about her: sign-ins, passkeys, linked accounts and their tokens, her AI keys, caches of
+  Google (calendar, email), the outbox and pending cards. Those never travel ("secrets never
+  travel") and are purged with her old copy. Without it, they would have to be member-owned
+  and then excluded by hand.
+- Classification calls worth checking:
+  - Rows the household shares stay (household): Together and shared chores (tasks with no
+    assignee), lists with no owner, the household's routines and facts.
+  - Everything in the Children modules is household: the health records and stories her
+    parents keep.
+  - The wall's chore chart, recipes and cooking notes are household.
+  - Places, liaison items and takeout favourites are shared.
+- CLAUDE.md gains the rule. Test: `tests/unit/test_ownership.py`.
 
 ### MG2 · Account migration: pairing two Themis
 Status: [ ]

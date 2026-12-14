@@ -26,6 +26,7 @@ from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import ModuleContext
 from themi_home.children import Children, StageModule
 
@@ -588,6 +589,19 @@ class BabyModule(StageModule):
     )
     aliases = ("baby", "infant", "newborn", "feeds", "diapers")
     migrations = Path(__file__).parent / "children_baby_schema"
+    ownership = own.tables(  # MG1
+        {
+            "baby_handoffs": own.HOUSEHOLD,
+            "baby_nights_pushed": own.HOUSEHOLD,
+            "baby_shift_patterns": own.HOUSEHOLD,
+            "baby_shifts": own.HOUSEHOLD,
+            "child_dose_reminders": own.HOUSEHOLD,
+            "child_logs": own.HOUSEHOLD,
+            "child_medicines": own.HOUSEHOLD,
+            "child_visit_questions": own.HOUSEHOLD,
+            "sitter_links": own.HOUSEHOLD,
+        }
+    )
     tool_groups = (BABY,)
     household = BabySettings  # KB9: what the sitter card shows
     # KB1-KB3: the replies and taps are answers; what's about her goes to both parents.

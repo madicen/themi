@@ -42,6 +42,7 @@ from themi.connectors.weather import (
     WeatherSource,
 )
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module
 from themi.modules.base import AccountNeed, ModuleSetup
 from themi.modules.groups import SERVICES
@@ -531,6 +532,12 @@ class WeatherModule(Module):
     )
     settings = WeatherSettings
     migrations = Path(__file__).parent / "weather_schema"
+    ownership = own.tables(  # MG1
+        {
+            "weather_forecasts": own.HOUSEHOLD,
+            "weather_home": own.HOUSEHOLD,
+        }
+    )
 
     def __init__(self, source: WeatherSource, settings: WeatherSettings | None = None) -> None:
         self.source = source

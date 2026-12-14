@@ -15,6 +15,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 
+from themi.migration import ownership as own
 from themi.modules import (
     AccountNeed,
     LibraryMissing,
@@ -71,6 +72,11 @@ class SpotifyModule(Module):
     tool_groups = (home_groups.MUSIC,)
     settings = SpotifySettings
     migrations = Path(__file__).parent / "spotify_schema"  # MU1: music_watches
+    ownership = own.tables(  # MG1
+        {
+            "music_watches": own.local(),
+        }
+    )
 
     def __init__(self, client: SpotifyClient) -> None:
         self.client = client
@@ -426,6 +432,17 @@ class SmartHQModule(Module):
         "the SmartHQ account", "/accounts", "an admin", "SELECT 1 FROM smarthq_account"
     )
     migrations = Path(__file__).parent / "smarthq_schema"
+    ownership = own.tables(  # MG1
+        {
+            "oven_actions": own.HOUSEHOLD,
+            "oven_heatups": own.HOUSEHOLD,
+            "oven_kitchen_timers": own.HOUSEHOLD,
+            "oven_readings": own.HOUSEHOLD,
+            "oven_timers": own.HOUSEHOLD,
+            "ovens": own.HOUSEHOLD,
+            "smarthq_account": own.HOUSEHOLD,
+        }
+    )
 
     def __init__(self, login: SmartHQLogin) -> None:
         self.login = login

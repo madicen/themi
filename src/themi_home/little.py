@@ -27,6 +27,7 @@ from themi.accounts.household import HouseholdSettings
 from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
+from themi.migration import ownership as own
 from themi.modules import ModuleContext
 from themi.modules.web import MenuEntry
 from themi_home.baby import BabySettings
@@ -344,6 +345,21 @@ class LittleModule(StageModule):
     )
     aliases = ("toddler", "little", "preschool", "help library", "bring her in")
     migrations = Path(__file__).parent / "children_little_schema"
+    ownership = own.tables(  # MG1
+        {
+            "children_help": own.HOUSEHOLD,
+            "children_help_seeded": own.HOUSEHOLD,
+            "little_calm_stories": own.HOUSEHOLD,
+            "little_cue_restarts": own.HOUSEHOLD,
+            "little_cues": own.HOUSEHOLD,
+            "little_daycare_days": own.HOUSEHOLD,
+            "little_daycare_week": own.HOUSEHOLD,
+            "little_helped": own.HOUSEHOLD,
+            "little_kid_steps": own.HOUSEHOLD,
+            "little_routines": own.HOUSEHOLD,
+            "little_step_pictures": own.HOUSEHOLD,
+        }
+    )
     household = LittleSettings
     optional = ("travel",)  # KL5: installed first, so her time joins the leave times
     energy_kinds = (  # KL2, KL6: whether she's brought in, her bag, a sick day's offer

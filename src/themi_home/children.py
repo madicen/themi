@@ -31,6 +31,7 @@ from themi import clock
 from themi.accounts import Child, InvalidValue, Member, PermissionDenied
 from themi.accounts.household import HouseholdSettings
 from themi.core.services import Services
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi_home.groups import CHILDREN
 
@@ -296,6 +297,12 @@ class ChildrenModule(Module):
     aliases = ("child", "children", "kids", "baby", "daughter", "son")
     household = ChildrenSettings
     migrations = Path(__file__).parent / "children_schema"
+    ownership = own.tables(  # MG1
+        {
+            "child_grants": own.HOUSEHOLD,
+            "child_stages": own.HOUSEHOLD,
+        }
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.web import children_pages

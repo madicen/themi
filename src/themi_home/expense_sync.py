@@ -42,6 +42,7 @@ from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup
 from themi_google.connectors.google import DRIVE_FILE_SCOPE, GoogleConfig, ScopeNeed
 from themi_google.connectors.gsheets import (
@@ -621,6 +622,12 @@ class ExpenseSyncModule(Module):
     )
     tool_groups = (home_groups.SPENDING,)
     migrations = Path(__file__).parent / "expense_sync_schema"
+    ownership = own.tables(  # MG1
+        {
+            "expense_book_links": own.local(),
+            "expense_sync": own.local_via("expense_entries", "entry_id"),
+        }
+    )
 
     def __init__(self, config: GoogleConfig | None = None) -> None:
         self.config = config

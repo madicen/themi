@@ -33,6 +33,7 @@ from themi.accounts.household import HouseholdSettings
 from themi.accounts.setup import parse_money_to_cents
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.modules.prompt import PromptFragment
 from themi_google.connectors.gmail.parse import web_link
@@ -430,6 +431,17 @@ class SpendingModule(Module):
     household = SpendingSettings
     preferences = SpendingPreferences  # EX2b: when Themi asks about expense sheets
     migrations = Path(__file__).parent / "spending_schema"  # EX1a: expense sheets
+    ownership = own.tables(  # MG1
+        {
+            "expense_asks": own.local(),
+            "expense_books": own.member(),
+            "expense_entries": own.member(),
+            "expense_fields": own.member_via("expense_sheets", "sheet_id"),
+            "expense_proposals": own.local(),
+            "expense_sheets": own.member(),
+            "expense_values": own.member_via("expense_entries", "entry_id"),
+        }
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi.modules.web import MenuEntry

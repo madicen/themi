@@ -27,6 +27,7 @@ from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi_home.children import Children
 from themi_home.groups import CHILDREN
@@ -468,6 +469,14 @@ class MilestonesModule(Module):
     aliases = ("milestones", "firsts", "baby book")
     requires = ("children",)
     migrations = Path(__file__).parent / "children_milestones_schema"
+    ownership = own.tables(  # MG1
+        {
+            "milestone_asks": own.HOUSEHOLD,
+            "milestone_photos": own.HOUSEHOLD,
+            "milestones": own.HOUSEHOLD,
+            "story_links": own.HOUSEHOLD,
+        }
+    )
     tool_groups = (MILESTONES,)
     household = MilestonesSettings  # KG3: the gentle asks' switch
     energy_kinds = (("child.milestone_ask", "neither"),)  # KG3: its answers teach nothing
