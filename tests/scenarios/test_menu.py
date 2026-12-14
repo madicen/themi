@@ -29,11 +29,6 @@ ADMIN_GROUPS = [
                 "Move my account",
                 "Move your account to another Themi: see what goes and what stays first.",
             ),
-            (  # MG6
-                "/migration/family",
-                "Old household",
-                "The family link you kept after moving: their calendar and contacts.",
-            ),
         ],
     ),
     (
@@ -85,11 +80,6 @@ MEMBER_GROUPS = [
                 "Move my account",
                 "Move your account to another Themi: see what goes and what stays first.",
             ),
-            (  # MG6
-                "/migration/family",
-                "Old household",
-                "The family link you kept after moving: their calendar and contacts.",
-            ),
         ],
     ),
     ("Accounts", [("/accounts", "Google accounts", "Gmail, calendars and Google Tasks")]),
@@ -128,6 +118,7 @@ BAR_LABELS = {
 
 class Someone:
     def __init__(self, admin: bool) -> None:
+        self.id = 0  # MG9: an entry may check who it shows to
         self.is_admin = admin
         self.menu_bar = None
 

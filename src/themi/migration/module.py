@@ -89,6 +89,7 @@ class AccountMigrationModule(Module):
                 "The family link you kept after moving: their calendar and contacts.",
                 "You",
                 91,
+                shown=lambda member: moves.links.hers(member) is not None,  # MG9
             ),
             MenuEntry(
                 pages.MOVE,

@@ -847,7 +847,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MG6 | Account migration: the family link | Account migration | [x] 2026-12-14 |
 | MG7 | Account migration: a cancel reaches the new Themi | Account migration | [x] 2026-12-14 |
 | MG8 | Account migration: the household sees nothing new during the window | Account migration | [x] 2026-12-14 |
-| MG9 | Account migration: Old household only with a family link | Account migration | [ ] |
+| MG9 | Account migration: Old household only with a family link | Account migration | [x] 2026-12-14 |
 
 ## Fixed technical choices
 
@@ -38815,7 +38815,7 @@ Notes:
   `members` and uses `get_member`, so a test can still talk as her.
 
 ### MG9 · Account migration: Old household only with a family link
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: MG6
 - "Old household" (/migration/family) shows on the More page only for a member with a family
   link open on this Themi. A menu entry may say who it shows to (`MenuEntry.shown`, a check on
@@ -38823,4 +38823,12 @@ Depends on: MG6
 Energy: none.
 Tests: no link, no entry; a link brought in shows it; ended, gone again. The family menu
 (test_menu) is as it was before MG6 for a household without links.
+Notes:
+- `MenuEntry.shown` (`modules/web.py`): an optional check on the member, applied by
+  `Menu.more_groups` after `admin_only`. The bar's pinnable pages come from `more_groups`, so
+  they follow it.
+- "Old household" shows only while `FamilyLinks.hers(member)` finds an open link on this
+  Themi. Ended, it's gone again. The page itself still answers (it says there's no link).
+- test_menu: the expected You groups no longer list "Old household" (a household without
+  links). Its stand-in member gained an `id`, since an entry's check may read it.
 

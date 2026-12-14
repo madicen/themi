@@ -14,6 +14,7 @@ import pytest
 
 from tests.fixtures.web import flash, sign_in, site
 from tests.scenarios.harness import Scenario
+from tests.scenarios.test_menu import menu_of
 from themi import clock
 from themi.accounts import SYSTEM, Member, Role
 from themi.accounts.store import AccountStore
@@ -904,3 +905,31 @@ async def test_a_cancel_brings_a_child_back(scenario: Scenario) -> None:
     assert [c.id for c in store.children_of(husband.id)] == [allie_id]
     children = scenario.app.services.get(keys.children)
     assert [c.id for c in children.in_stage_now("baby")] == [allie_id]
+
+
+# ----- MG9: Old household only with a family link ---------------------------------------------
+
+
+def old_household_shown(scenario: Scenario, member: Member) -> bool:
+    menu = menu_of(scenario.app)
+    hrefs = {href for _, links in menu.more_groups(member) for href, _, _ in links}
+    return "/migration/family" in hrefs and "/migration/family" in menu.pinnable(member)
+
+
+async def test_old_household_shows_only_with_a_family_link(scenario: Scenario) -> None:
+    erin = scenario.member("Erin")
+    assert not old_household_shown(scenario, erin)  # no link: no entry
+    other = other_themi()
+    peer_id = await paired_with(scenario, other)
+    links = scenario.app.services.get(keys.family_links)
+    links.open_in("a-kept-key", peer_id, erin.id, erin.name)  # as if she'd moved in with one
+    assert old_household_shown(scenario, erin)
+    assert not old_household_shown(scenario, scenario.member("Husband"))
+    link = links.hers(erin)
+    assert link is not None
+
+    async def gone(url: str, body: dict[str, Any]) -> dict[str, Any]:
+        raise LinkEnded("ended")
+
+    await links.end(erin, link.id, gone)
+    assert not old_household_shown(scenario, erin)

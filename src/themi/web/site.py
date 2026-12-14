@@ -775,7 +775,9 @@ class Menu:
             links = [
                 (e.href, e.label, e.hint)
                 for e in self.entries
-                if e.group == group and (member.is_admin or not e.admin_only)
+                if e.group == group
+                and (member.is_admin or not e.admin_only)
+                and (e.shown is None or e.shown(member))
             ]
             if links:
                 groups.append((self.group_names.get(group, group), links))
