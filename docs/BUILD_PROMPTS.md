@@ -790,7 +790,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KB1 | Baby: child logs | Children: Baby | [x] 2026-12-13 |
 | KB2 | Baby: log buttons | Children: Baby | [x] 2026-12-13 |
 | KB3 | Baby: night shifts | Children: Baby | [x] 2026-12-13 |
-| KB4 | Baby: the morning handoff | Children: Baby | [ ] |
+| KB4 | Baby: the morning handoff | Children: Baby | [x] 2026-12-13 |
 | KB5 | Baby: child doses | Children: Baby | [ ] |
 | KB6 | Baby: checkups, vaccines and growth | Children: Baby | [ ] |
 | KB7 | Baby: the baby card on the wall | Children: Baby | [ ] |
@@ -37335,7 +37335,7 @@ Notes:
 - Tests: five scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB4 · Baby: the morning handoff
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KB3
 Read first: the Baby plan's mock; the Morning message section's notes (MM prompts).
 - At each parent's wake-up, one short block: last feed and side, wakings, doses given and
@@ -37343,6 +37343,22 @@ Read first: the Baby plan's mock; the Morning message section's notes (MM prompt
   when it isn't. The parent who was on shift gets only what happened after they handed off.
 Energy: none (reads KB1's logs only).
 Tests: the off-shift parent's handoff; inside and outside the morning message; golden text.
+Notes:
+- `themi_home/baby_handoff.py`: service `Handoff` (provided by class). The block: a heading
+  ("Allie overnight:", or "Allie since 7:00:" for the parent who was on), then the last
+  feed and side, the night's wakings and time up (whole night only), doses given, KB5's
+  next-due lines (`Handoff.next_due`, a hook), and notes as "To watch". Each with who
+  logged it. Nothing new for them: no block.
+- The morning message gains a generic hook, `MorningMessage.blocks` (callables
+  `(member, day) -> str | None`), shown after the lines with a blank line before, and
+  reason enough to send the message. The handoff registers there for those who get a
+  morning message.
+- Without the morning message: job `baby.handoff` (15 minutes) sends it once a day at
+  their wake-up (the end of their quiet hours), outbox kind `baby_handoff` (declared
+  `neither`), deadline now. Table `baby_handoffs` (track `0003_handoffs.sql`).
+- "Handed off" is the night's end (7am, KB3). Golden: `jobs.json` (`baby.handoff`); the
+  handoff texts are pinned in the scenario (`OFF_SHIFT_HANDOFF`, `ON_SHIFT_HANDOFF`).
+- Tests: two scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB5 · Baby: child doses
 Status: [ ]

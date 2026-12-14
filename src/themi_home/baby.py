@@ -508,7 +508,7 @@ class BabyModule(StageModule):
     migrations = Path(__file__).parent / "children_baby_schema"
     tool_groups = (BABY,)
     # KB1-KB3: the replies and taps are answers; what's about her goes to both parents.
-    energy_kinds = (("baby_log", "neither"),)
+    energy_kinds = (("baby_log", "neither"), ("baby_handoff", "neither"))
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.baby_nights import NIGHT_INPUT, SHIFT_INPUT, BabyShifts, baby_shift
@@ -521,3 +521,11 @@ class BabyModule(StageModule):
         ctx.services.energy.declare_input(*NIGHT_INPUT)
         ctx.services.energy.declare_input(*SHIFT_INPUT)
         ctx.periodic("baby.nights", timedelta(minutes=15), shifts.push_ended_night)
+        from themi.standard.morning import MorningMessage
+        from themi_home.baby_handoff import Handoff
+
+        morning = ctx.services.maybe(MorningMessage)
+        handoff = ctx.provide(Handoff(logs, shifts, morning))  # KB4
+        if morning is not None:
+            morning.blocks.append(handoff.for_morning)
+        ctx.periodic("baby.handoff", timedelta(minutes=15), handoff.send_due)

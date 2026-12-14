@@ -13,9 +13,12 @@ from tests.fakes.telegram_api import markup
 from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.accounts import Child
-from themi.core import keys
 from themi.channels.outbox import Priority
+from themi.core import keys
+from themi.standard.day_summary import DaySummaryPreferences
+from themi.standard.morning import MorningMessage
 from themi_home.baby import BabyLogs
+from themi_home.baby_handoff import Handoff
 from themi_home.baby_nights import BabyShifts
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -183,7 +186,9 @@ async def test_at_night_whats_about_her_waits_for_the_parent_off_shift(
     results = await shifts(scenario).tell_guardians(
         allie.id, "Allie's medicine is due.", priority=Priority.NORMAL, kind="baby_dose"
     )
-    by_name = dict(zip([g.name for g in scenario.app.store.guardians(allie.id)], results))
+    by_name = dict(
+        zip([g.name for g in scenario.app.store.guardians(allie.id)], results, strict=True)
+    )
     morning = datetime(2026, 12, 14, 7, 0, tzinfo=PACIFIC)
     held = by_name["Husband"].send_after
     assert held is not None and held >= morning  # then his quiet hours, as usual
@@ -244,3 +249,72 @@ async def test_no_shift_text_says_anything_about_tiredness(
     ]
     for text in said:
         assert not re.search(r"tired|energy|capacity|score|\d", text), text
+
+
+# ----- KB4: the morning handoff -----------------------------------------------------------
+
+
+async def a_night_with_erin_on(scenario: Scenario) -> None:
+    """Erin is on; Husband (up at 7) takes over at 7 while Erin (up at 8) sleeps in."""
+    allie = allie_as_a_baby(scenario)
+    erin, husband = scenario.member("Erin"), scenario.member("Husband")
+    shifts(scenario).set(erin, erin, date(2026, 12, 13))
+    logs = baby_logs(scenario)
+    evening = datetime(2026, 12, 13, tzinfo=PACIFIC)
+    for hour, minute, kind, details, by in [
+        (20, 30, "sleep", {}, erin),
+        (23, 50, "wake", {}, erin),
+        (23, 55, "feed", {"amount": "4oz", "side": "left"}, erin),
+        (24, 20, "sleep", {}, erin),
+        (26, 10, "dose", {"medicine": "Tylenol", "dose": "2.5ml"}, erin),
+        (27, 0, "wake", {}, erin),
+        (27, 30, "sleep", {}, erin),
+        (29, 40, "wake", {}, erin),
+        (29, 45, "feed", {"amount": "3oz", "side": "right"}, erin),
+        (30, 10, "sleep", {}, erin),
+        (31, 20, "wake", {}, husband),
+        (31, 25, "note", {"text": "a bit congested"}, husband),
+        (31, 40, "feed", {"amount": "4oz"}, husband),
+    ]:
+        at = evening + timedelta(hours=hour, minutes=minute)
+        logs.log(allie.id, kind, details, at=at, by=by)
+
+
+OFF_SHIFT_HANDOFF = """Allie overnight:
+- Last feed: 4oz at 7:40 (Husband).
+- 3 wakings, up 1 hour 30 minutes in all.
+- Given: Tylenol 2.5ml at 2:10 (Erin).
+- To watch: a bit congested (7:25, Husband)."""
+
+ON_SHIFT_HANDOFF = """Allie since 7:00:
+- Last feed: 4oz at 7:40 (Husband).
+- To watch: a bit congested (7:25, Husband)."""
+
+
+async def test_the_handoff_for_each_parent(scenario: Scenario, afternoon: None) -> None:
+    await a_night_with_erin_on(scenario)
+    clock.freeze(datetime(2026, 12, 14, 8, 0, tzinfo=PACIFIC))
+    handoff = scenario.app.services.get(Handoff)
+    day = date(2026, 12, 14)
+    assert handoff.block(scenario.member("Husband"), day) == OFF_SHIFT_HANDOFF
+    assert handoff.block(scenario.member("Erin"), day) == ON_SHIFT_HANDOFF
+
+
+async def test_the_handoff_inside_the_morning_message_and_on_its_own(
+    scenario: Scenario, afternoon: None
+) -> None:
+    await a_night_with_erin_on(scenario)
+    erin = scenario.member("Erin")
+    scenario.app.store.save_preferences(
+        erin, erin.id, DaySummaryPreferences, morning_summary="08:00"
+    )
+    clock.freeze(datetime(2026, 12, 14, 8, 5, tzinfo=PACIFIC))
+    handoff = scenario.app.services.get(Handoff)
+    await handoff.send_due()
+    await handoff.send_due()  # once a day
+    assert scenario.inbox("Husband")[-1:] == [OFF_SHIFT_HANDOFF]  # no morning message: its own
+    assert not any("Allie" in text for text in scenario.inbox("Erin"))
+    morning = scenario.app.services.get(MorningMessage)
+    assert morning.text(scenario.member("Erin"), date(2026, 12, 14)).endswith(
+        "\n\n" + ON_SHIFT_HANDOFF
+    )
