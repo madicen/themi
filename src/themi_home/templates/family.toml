@@ -96,6 +96,7 @@ modules = [
     "catgenie",
     "smarthq",
     "appliances",
+    "children",  # KM3: a child in the household, her stage and grants
     "trips",  # VA1: vacation mode, last so the devices and chores it works with are there
 ]
 

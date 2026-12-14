@@ -86,6 +86,8 @@
   "POST /api/safeway/jobs/{job_id:int}/results",
   "POST /api/safeway/pick",
   "POST /api/safeway/purchases",
+  "POST /children/{child_id:int}/grants",
+  "POST /children/{child_id:int}/stage",
   "POST /claim",
   "POST /claim/key",
   "POST /dev/server/{action}",

@@ -50,7 +50,9 @@ def test_the_birth_date_is_encrypted_and_kept_out_of_repr(
     allie = add_allie(family)
     raw = family.db.scalar("SELECT birth_date FROM members WHERE id = ?", (allie.id,))
     assert b"2026-08-14" not in raw
-    assert "birth_date" not in repr(allie) and "8, 14" not in repr(allie) and allie.birth_date == BORN
+    assert (
+        "birth_date" not in repr(allie) and "8, 14" not in repr(allie) and allie.birth_date == BORN
+    )
 
 
 def test_only_an_admin_adds_a_child_and_the_values_are_checked(
@@ -64,11 +66,13 @@ def test_only_an_admin_adds_a_child_and_the_values_are_checked(
     with pytest.raises(InvalidValue, match="already someone called Erin"):
         store.create_child(family.erin, "Erin", BORN)
     add_allie(family)
-    with pytest.raises(InvalidValue, match="(?i)allie"):
+    with pytest.raises(InvalidValue, match=r"(?i)allie"):
         store.create_child(SYSTEM, "Sam", BORN, nickname="allie")
 
 
-def test_a_child_gets_no_login_chat_or_accounts(frozen_clock: datetime, family: SeededFamily) -> None:
+def test_a_child_gets_no_login_chat_or_accounts(
+    frozen_clock: datetime, family: SeededFamily
+) -> None:
     store = family.store
     allie = add_allie(family)
     with pytest.raises(InvalidValue, match="invite"):

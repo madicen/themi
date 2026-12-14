@@ -450,9 +450,7 @@ class AccountStore:
             None,
         )
 
-    def create_child(
-        self, actor: Actor, name: str, birth_date: date, nickname: str = ""
-    ) -> Child:
+    def create_child(self, actor: Actor, name: str, birth_date: date, nickname: str = "") -> Child:
         """An admin adds a child: a member with no login, channels, email, AI keys or tracking
         inputs, whose birth date is kept encrypted."""
         if self.get_family() is None:
@@ -598,7 +596,8 @@ class AccountStore:
         else:
             change_id = same.id
         self.db.execute(
-            "INSERT OR IGNORE INTO child_change_yes (change_id, adult_id, said_at) VALUES (?, ?, ?)",
+            "INSERT OR IGNORE INTO child_change_yes (change_id, adult_id, said_at) "
+            "VALUES (?, ?, ?)",
             (change_id, actor.id, now),
         )
         return self._settle_change(change_id)

@@ -40,6 +40,28 @@
     </form>
     {% endfor %}
     {% endif %}
+    {% if stages %}
+    {% set on = stages.stage(child.id) %}
+    <p>Stage: {{ on.stage.title if on else "none turned on yet" }}</p>
+    {% set offer = stages.offered(child, today) %}
+    {% if offer %}
+    <form method="post" action="/children/{{ child.id }}/stage" class="buttons">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="stage" value="{{ offer.id }}">
+      <button>Turn on {{ offer.title }} for {{ child.called }}</button>
+    </form>
+    <p class="muted">Nothing turns on by itself on a birthday: the ages are a rough guide.</p>
+    {% endif %}
+    {% set given = stages.grants(child.id) %}
+    <p>On her own: {{ (given | map(attribute="words") | join(", ")) if given else "nothing yet" }}</p>
+    {% for grant in given %}
+    <form method="post" action="/children/{{ child.id }}/grants" class="buttons">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="grant" value="{{ grant.name }}">
+      <button name="action" value="take_back">Take back: {{ grant.words | lower }}</button>
+    </form>
+    {% endfor %}
+    {% endif %}
     <details class="danger-zone">
       <summary>Remove {{ child.called }}</summary>
       <form method="post" action="/family/children/{{ child.id }}/remove">

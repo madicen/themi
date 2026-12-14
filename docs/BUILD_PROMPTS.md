@@ -785,7 +785,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [ ] |
 | KM1 | Children: child members (the migration) | Children | [x] 2026-12-13 |
 | KM2 | Children: guardians | Children | [x] 2026-12-13 |
-| KM3 | Children: the Children group, stage modules and grants | Children | [ ] |
+| KM3 | Children: the Children group, stage modules and grants | Children | [x] 2026-12-13 |
 | KM4 | Children: the child audience in the outbox | Children | [ ] |
 | KB1 | Baby: child logs | Children: Baby | [ ] |
 | KB2 | Baby: log buttons | Children: Baby | [ ] |
@@ -37171,7 +37171,7 @@ Notes:
 - Tests: `tests/unit/test_guardians.py` (4), `tests/integration/test_children_pages.py` (+1).
 
 ### KM3 · Children: the Children group, stage modules and grants
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KM2
 Read first: the master plan's "The five stages" and "Profile to account"; `themi_home/groups.py`
 (`TRIPS`, a recent group); `themi/modules/groups.py`; a recent module's `install(ctx)` (e.g.
@@ -37191,6 +37191,29 @@ Read first: the master plan's "The five stages" and "Profile to account"; `themi
 Energy: none (kinds are declared by the stage modules that push them: KB3).
 Tests: the group shows only with a child; a stage needs a guardian's confirm, never a
 birthday; one stage per child; grants given, listed and taken back, with who and when.
+
+Notes:
+- `themi_home/children.py`: group `CHILDREN` (`themi_home/groups.py`, starter `children`),
+  module `children` (title "Children"; entry point, `family.toml` before `trips`,
+  `family_modules`), track `children_schema/0001_children.sql` (packaged): `child_stages`
+  (one on per child, a unique partial index; history kept) and `child_grants` (one live
+  per grant, history kept). Service `Children` under `keys.children`: the KM2 guardian
+  reads, `stage`, `in_stage`, `in_stage_now`, `stage_history`, `offered`, `turn_on`,
+  `grants`, `has_grant`, `grant_history`, `give`, `take_back`.
+- Deviations: module names use underscores (`children`, `children_baby`, later
+  `children_milestones`), since a module's name is also its migration track and entry
+  point. A Themi module exists once, so "one instance per child" is per-child stage state.
+  The group shows on the Modules page like every other group (the page has no "only when"
+  rule); without a child it does nothing.
+- `StageModule` (group Children, `requires = ("children",)`, a `stage` id): KB1's
+  `children_baby` is the first. A stage is offered only when its module is loaded, she's in
+  its age band and it isn't on; only a guardian turns it on. Moving her settings across is
+  left for KL, the first stage with settings to move.
+- `ChildrenSettings.sibling_sees_column = True` (Michael, 2026-12-13); nothing reads it
+  until KS's columns.
+- `/children` (KM2) shows the stage, the offer to turn the next one on, and the grants, with
+  "Take back". Routes `POST /children/{id}/stage` and `/children/{id}/grants` (golden).
+- Tests: `tests/scenarios/test_children.py` (5).
 
 ### KM4 · Children: the child audience in the outbox
 Status: [ ]

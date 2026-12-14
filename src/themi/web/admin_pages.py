@@ -145,6 +145,7 @@ def routes(kit: Kit) -> APIRouter:
             changes={c.id: store.child_changes(c.id) for c in children},
             members=store.list_members(),
             today=clock.now().date(),
+            stages=app.services.maybe(keys.children),  # KM3: the Children module's, if on
         )
 
     @router.post("/family/children/{child_id:int}/remove")
@@ -174,9 +175,7 @@ def routes(kit: Kit) -> APIRouter:
             if form.get("action") == "add":
                 store.add_guardian(session.member, child_id, adult_id)
                 return kit.redirect("/children", "Added as a guardian.")
-            waiting = store.ask_child_change(
-                session.member, child_id, "remove_guardian", adult_id
-            )
+            waiting = store.ask_child_change(session.member, child_id, "remove_guardian", adult_id)
         except AccountsError as exc:
             return kit.redirect("/children", str(exc))
         if waiting is None:

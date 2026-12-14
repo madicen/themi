@@ -74,6 +74,7 @@ calendar = "themi_google.google_modules:CalendarModule"
 calendar_busy = "themi_google.google_modules:CalendarBusyModule"
 calendar_copies = "themi_google.google_modules:CalendarCopiesModule"
 calendar_twins = "themi_google.google_modules:CalendarTwinsModule"
+children = "themi_home.children:ChildrenModule"  # KM3
 calls = "themi_home.calls:CallsModule"
 catgenie = "themi_home.home_modules:CatGenieModule"
 checkin_reviews = "themi.standard.checkin_reviews:CheckinReviewsModule"
@@ -181,6 +182,7 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "meals_schema/*.sql",  # 35a: the meal log
     "leftovers_schema/*.sql",  # FR1: the fridge list
     "trips_schema/*.sql",  # VA1: trips and vacation mode
+    "children_schema/*.sql",  # KM3: stages and grants
     "fridge_device_schema/*.sql",  # FX1: the LG fridge
     "cooking_schema/*.sql",  # CK1: the cooking companion
     "gram_weights_schema/*.sql",  # GW1: where each gram weight came from

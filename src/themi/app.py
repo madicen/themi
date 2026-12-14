@@ -115,6 +115,7 @@ from themi_home.body_double_modes import ModeChooserModule
 from themi_home.body_double_music import MusicOffersModule
 from themi_home.buying import BuyingModule
 from themi_home.calls import CallsModule
+from themi_home.children import ChildrenModule
 from themi_home.chore_chart import ChoreChartModule
 from themi_home.connectors.catgenie import CatGenieConfig
 from themi_home.connectors.gkeep import KeepFactory
@@ -307,6 +308,7 @@ def family_modules(
         *([CatGenieModule(catgenie)] if catgenie else []),
         *([SmartHQModule(smarthq)] if smarthq else []),  # OV2: the oven
         AppliancesModule(),  # F20b: asked how they're doing, it reads them
+        ChildrenModule(),  # KM3
         TripsModule(),  # VA1: last, so the devices and chores it works with are there
     ]
 
