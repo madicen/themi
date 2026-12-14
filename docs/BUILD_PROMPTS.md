@@ -62,7 +62,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 - Children (KM, then KB, prompts at the end) have a master design doc, the
   [Themi Children Master Plan](https://claude.ai/artifact/4tcW3QJnYCKcNXqn2yh2ow): a child in
   the household from birth to 18, with a stage plan per age. KM is the foundation (child
-  members, guardians, the Children group, the child audience), KB is the Baby stage. The later
+  members, guardians, the Children group, the child audience), KB is the Baby stage, and KG is
+  milestones and firsts ([Milestones Plan](https://claude.ai/artifact/YNyTU8UbSCjbfThvAhxWmD)),
+  across Baby and Little. The later
   stages (KL, KS, KT, KN) get their prompts when their plans are reread, before each stage.
 
 ## Progress
@@ -794,7 +796,12 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KB7 | Baby: the baby card on the wall | Children: Baby | [ ] |
 | KB8 | Baby: supplies | Children: Baby | [ ] |
 | KB9 | Baby: the sitter card | Children: Baby | [ ] |
-| KB10 | Baby: firsts | Children: Baby | [ ] |
+| KB10 | Baby: firsts | Children: Baby | moved into KG1 |
+| KG1 | Milestones: the record | Children: Milestones | [ ] |
+| KG2 | Milestones: the checklists | Children: Milestones | [ ] |
+| KG3 | Milestones: before the visit | Children: Milestones | [ ] |
+| KG4 | Milestones: Allie's story | Children: Milestones | [ ] |
+| KG5 | Milestones: past the checklists | Children: Milestones | [ ] |
 
 ## Fixed technical choices
 
@@ -37280,9 +37287,113 @@ Tests: the link expires; no history before today; allergies shown; a sitter log 
 the sitter's.
 
 ### KB10 · Baby: firsts
-Status: [ ]
+Status: moved into KG1 (2026-12-13: the Milestones Plan keeps firsts and milestones as one record)
 Depends on: KB1
 - "She rolled over!" kept as a dated note on the child, read back on request ("what were
   her firsts?"). No milestone checklist and no "should by now".
 Energy: none.
 Tests: a first kept and read back; no checklist words in any text.
+
+### Milestones (KG)
+
+Design source: the [Themi Children: Milestones Plan](https://claude.ai/artifact/YNyTU8UbSCjbfThvAhxWmD).
+On 2026-12-13 Michael asked for a module that tracks Allie's milestones. It replaces the Baby
+plan's "no milestone tracker" line: milestones and firsts are one private record for the
+parents and the pediatrician, never a score. The prefix is KG. Michael answered the plan's
+questions on 2026-12-13:
+
+- Gentle asks are on by default; a parent can turn them off.
+- No wall tile for now: Allie's story stays on the website.
+- Parents may send a grandparent a read-only link to Allie's story (the sitter card's link
+  type), and revoke it. It shows the story and nothing else.
+- The CDC's checklist text is public domain and is kept word for word, with "Source: CDC",
+  a line saying it implies no CDC endorsement, a pointer to the free checklists at
+  cdc.gov/ActEarly, no change to their substance, and no CDC logo
+  ([CDC: Use of Agency Materials](https://www.cdc.gov/other/agencymaterials.html)).
+
+Rules every KG prompt keeps (on top of the K rules above, from the plan's "Wording rules"):
+
+- Seen, not yet and not sure are the only marks. No colour for "not yet", no count of how
+  many are seen, no due date on a milestone, no percentiles.
+- Never "behind", "on track", "should by now", or a comparison with a sibling, other
+  children or "most babies". A worry gets what Themi kept and an offer to add it to the
+  visit's questions, never a verdict.
+- A lost skill is the one exception: one line saying it's worth calling the pediatrician
+  soon, with the number, once.
+- The parents' words are kept as written beside any matched item.
+
+### KG1 · Milestones: the record
+Status: [ ]
+Depends on: KM1 to KM4, KB1
+Read first: the plan's "What the module does" and "Energy and privacy"; KM3's stage module base.
+- Module `children.milestones` (Children group, one instance per child, not a stage: it runs
+  beside Baby and Little) with `milestones` in its own schema package: child, kind
+  (`milestone` or `first`), checklist item (nullable), the parents' words, `seen_on`,
+  `seen_by`, an optional photo (stored locally), mark (`seen`, `not_yet`, `not_sure`). Health
+  rows encrypted, redacted from logs, guardians only.
+- This takes over KB10: "she rolled over!" or "first time she grabbed Dad's glasses" is kept
+  as a first until KG2 can match it.
+- Reading back: "what were her firsts?", "when did she first laugh?".
+Energy: none (no energy evidence; no kinds declared).
+Tests: a first kept with the parents' words and who said it; encryption at rest; read back by
+month; a non-guardian can't read it.
+
+### KG2 · Milestones: the checklists
+Status: [ ]
+Depends on: KG1
+Read first: the plan's "Wording rules" and "How it fits the stages".
+- The CDC's checklist items (2, 4, 6, 9, 12, 15, 18 months; 2 years, 30 months, 3, 4, 5
+  years), word for word, as data in `milestones_data/` with the source, its date and the
+  credit conditions above. Every page that shows them carries "Source: CDC", the
+  no-endorsement line and the cdc.gov/ActEarly pointer.
+- Agent tool `note_milestone`: the parents' sentence matched to an item in code from the
+  item's words first; when that fails, one router call with the sentence and her age in
+  months only. A match is marked seen; no match is kept as a first. "Just a first" undoes a
+  match.
+- "She stopped doing X" (a mark moving from seen to not yet) gets the lost-skill line once.
+Energy: none.
+Tests: the data loads with its credit; matching from words without a model; the router call
+gets only the sentence and the age (fake router); the lost-skill line once; no forbidden
+words in any reply (golden).
+
+### KG3 · Milestones: before the visit
+Status: [ ]
+Depends on: KG2, KB6
+Read first: the plan's "Mock: noticing a milestone in chat" and "Mock: before a checkup";
+KB6's questions list; `themi/channels/outbox.py`.
+- Two weeks before a well-child visit (KB6), the checklist page for her age is ready on the
+  website: items by the CDC's sections, each with its mark or "not marked", and the visit's
+  questions beside it.
+- Gentle asks, outbox kind `child.milestone_ask` (priority low; energy kinds-table row
+  `neither`), on by default with a switch on the module page: at most one a week, only in
+  that two-week window, about an unmarked item; Yes, Not yet, Skip. One Skip ends them until
+  the next visit. "Not yet" or "not sure" offers "Add to the visit's questions".
+- "Export for the visit": a one-page PDF of the page.
+Energy: `child.milestone_ask` is an outbox kind; row `neither` (its answers teach nothing
+about energy).
+Tests: the window opens two weeks before; one ask a week at most; Skip ends them; the switch;
+a question added to KB6's list; the export; golden wording.
+
+### KG4 · Milestones: Allie's story
+Status: [ ]
+Depends on: KG1
+Read first: the plan's "Mock: Allie's story"; KB9's sitter link.
+- The keepsake page on the website: firsts and milestones by month, newest first, in the
+  parents' words, with the photos they chose; a month with nothing kept isn't shown.
+- No wall tile (Michael, 2026-12-13).
+- A grandparent link: read-only, the story and nothing else (no chat, checklist or
+  questions), made by a parent, listed with who has it, revocable. The same link type as
+  KB9's sitter card.
+- Export as a PDF.
+Energy: none.
+Tests: months without entries left out; the link shows only the story and stops working
+when revoked; the export.
+
+### KG5 · Milestones: past the checklists
+Status: [ ]
+Depends on: KG2
+- After the 5-year checklist there are no more checklists; the module keeps firsts only
+  (first day of school, first ride without help), and the School age plan picks it up.
+  Written when the School age plan is reread.
+Energy: none.
+Tests: no checklist pages or asks after 5 years.

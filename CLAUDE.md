@@ -108,6 +108,9 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
   - Teen (13 to 18: her own account, sharing, the shared car, turning 18): Themi Children:
     Teen Plan, https://claude.ai/artifact/FqcGPFV72rMhtu4S6o9xdb. The design source for the
     KN prompts.
+  - Milestones (across Baby and Little: milestones from the CDC's checklists and firsts, kept
+    for the parents and the pediatrician, Allie's story): Themi Children: Milestones Plan,
+    https://claude.ai/artifact/YNyTU8UbSCjbfThvAhxWmD. The design source for the KG prompts.
 
 ## "Implement the next prompt"
 
