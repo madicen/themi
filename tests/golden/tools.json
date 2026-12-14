@@ -71,6 +71,10 @@
     "group": "core",
     "spec": "deaeccbb1fc3"
   },
+  "calm_story": {
+    "group": "little",
+    "spec": "959daa12c0ef"
+  },
   "cancel_music_watch": {
     "group": "music",
     "spec": "49581015db1b"
@@ -329,7 +333,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "16987eb6b8e3"
+    "spec": "6f4deb7b08d4"
   },
   "move_expense": {
     "group": "spending",

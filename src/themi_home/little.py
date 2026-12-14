@@ -128,10 +128,14 @@ def months_from_words(words: str) -> int:
 
 LITTLE = ToolGroup(  # KL6
     name="little",
-    description="a small child's daycare: swapping drop-off or pick-up, a sick day at home",
+    description=(
+        "a small child's daycare (swapping drop-off or pick-up, a sick day at home) and calm "
+        "stories that rehearse a hard moment for her"
+    ),
     words=(
         "daycare|day care|preschool|nursery|drop-?off|pick-?up|pick (?:her|him) up|"
-        "drop (?:her|him) off|home sick|sick today|stay(?:ing)? home|can'?t go in"
+        "drop (?:her|him) off|home sick|sick today|stay(?:ing)? home|can'?t go in|"
+        "\\bstor(?:y|ies)\\b|keep it"
     ),
     examples=(
         "Can you do pick-up tomorrow?",
@@ -146,8 +150,12 @@ LITTLE = ToolGroup(  # KL6
         "Husband's doing drop-off tomorrow instead of me",
         "Can you pick her up today? I'm stuck at work",
         "Allie has a cold, keeping her home from preschool",
+        "Write Allie a story about leaving the park",
+        "Can you make a calm story about a new babysitter?",
+        "A little story about sharing her toys, please",
+        "That story's lovely, keep it",
     ),
-    tools=("daycare_swap", "child_sick_day"),
+    tools=("daycare_swap", "child_sick_day", "calm_story"),
     order=117,
 )
 
@@ -364,6 +372,10 @@ class LittleModule(StageModule):
         from themi_home.little_kid_steps import KidSteps
 
         ctx.provide(KidSteps(ctx.services))  # KL7
+        from themi_home.little_stories import CalmStories, calm_story
+
+        ctx.provide(CalmStories(ctx.services))  # KL8
+        ctx.tool(calm_story)
         daycare = ctx.provide(Daycare(ctx.services))  # KL6
         ctx.periodic("little.daycare", timedelta(minutes=30), daycare.evening)
         ctx.tool(daycare_swap)
@@ -392,6 +404,13 @@ class LittleModule(StageModule):
                 "Her daycare week: who drops her off and picks her up, and when.",
                 "Household",
                 77,
+            ),
+            MenuEntry(
+                "/children/stories",
+                "Calm stories",
+                "The calm stories you kept for her.",
+                "Household",
+                78,
             ),
             MenuEntry(
                 "/children/routines",

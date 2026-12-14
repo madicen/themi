@@ -812,7 +812,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KL5 | Little: leave times with her | Children: Little | [x] 2026-12-14 |
 | KL6 | Little: daycare and sick days | Children: Little | [x] 2026-12-14 |
 | KL7 | Little: her steps on the cook screen | Children: Little | [x] 2026-12-14 |
-| KL8 | Little: calm stories | Children: Little | [ ] |
+| KL8 | Little: calm stories | Children: Little | [x] 2026-12-14 |
 | KS1 | School age: the stage module and chosen jobs | Children: School age | [ ] waiting |
 | KS2 | School age: her column | Children: School age | [ ] waiting |
 | KS3 | School age: what needs doing | Children: School age | [ ] waiting |
@@ -38061,7 +38061,7 @@ Notes:
 - Golden routes.json gains the route. The key count is 100.
 
 ### KL8 · Little: calm stories
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: KL1
 Read first: the plan's "Calm stories" row and "Energy and privacy"; `themi/ai/router.py`.
 - Agent tool `calm_story`: a parent names a hard moment (leaving the park, sharing, a new
@@ -38074,6 +38074,22 @@ Tests: the router call holds only the nickname and the moment (fake router); not
 default; a kept story lists and deletes.
 
 Notes:
+- `little_stories.py`: `CalmStories` (`keys.calm_stories`) and the tool `calm_story`
+  (action write/keep), in the `little` tool group. The group gained "story" and "keep it" in
+  its words, and four examples. Routing case calm-story.
+- One structured router call (STRUCTURED_MISC, INTERACTIVE). The prompt holds "Her name:
+  <nickname>" and the moment in an `as_data` block, and nothing else: no age, birth date,
+  logs or photos. The system prompt asks for about 150 words, plain words, the hard part
+  walked through, feelings named gently, and no rewards or scolding.
+- Not saved unless kept. The last story written stays in memory for that parent only, so
+  "keep it" has something to keep; a restart forgets it. Kept stories go in
+  `little_calm_stories` (migration 0007).
+- **Deviation:** kept stories are listed and deleted on their own page, /children/stories
+  (Household menu), not on the Modules page, which has no per-module lists. The module's
+  guide links it.
+- The setup guide now mentions daycare (KL6), her cook steps (KL7) and calm stories.
+- Goldens: routes.json (the page) and tools.json (the tool, and more_tools' spec). The key
+  count is 101.
 
 ### KS1 · School age: the stage module and chosen jobs
 Status: [ ] waiting (build in early 2031; reread the School age plan first)

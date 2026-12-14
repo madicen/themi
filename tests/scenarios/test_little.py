@@ -683,3 +683,71 @@ async def test_an_untagged_step_is_unchanged(
     assert "kid" not in state["step"]
     view = (await site.get("/session/cook/view")).text
     assert "cook-kid" not in view and "Allie:" not in view
+
+
+# ----- KL8: calm stories -------------------------------------------------------------------
+
+STORY = (
+    "Allie is at the park. She goes down the slide. Whee! Then Mama says, five more minutes. "
+    "Allie takes a big breath. She says bye-bye, swings. She holds Mama's hand, and they walk "
+    "home together."
+)
+
+
+async def write_story(scenario: Scenario, moment: str = "leaving the park") -> str:
+    scenario.primary.queue_tool_call(
+        "calm_story", {"action": "write", "child": "", "moment": moment}
+    )
+    scenario.primary.queue_structured({"story": STORY})
+    scenario.primary.queue_text(STORY)
+    await scenario.say("Erin", f"Can you write Allie a story about {moment}?")
+    return result(scenario)
+
+
+async def test_the_router_gets_her_nickname_and_the_moment_only(
+    scenario: Scenario, at_two: None
+) -> None:
+    allie_little(scenario)
+    said = await write_story(scenario)
+    assert STORY in said and "isn't saved unless" in said
+    (call,) = [r for r in scenario.primary.requests if r.op == "structured"]
+    assert "Her name: Allie" in call.prompt and "leaving the park" in call.prompt
+    sent = (call.system + call.prompt).casefold()
+    for private in ("alex", "2026", "aug", "months", "years old", "born", "tylenol"):
+        assert private not in sent, private
+    assert not call.images
+
+
+async def test_a_story_is_not_kept_by_default(scenario: Scenario, at_two: None) -> None:
+    allie_little(scenario)
+    await write_story(scenario)
+    assert scenario.app.db.query("SELECT * FROM little_calm_stories") == []
+    assert scenario.app.services.get(keys.calm_stories).kept(scenario.member("Erin")) == []
+
+
+async def test_a_kept_story_lists_and_deletes(scenario: Scenario, at_two: None) -> None:
+    allie_little(scenario)
+    await write_story(scenario)
+    scenario.primary.queue_tool_call("calm_story", {"action": "keep", "child": "", "moment": ""})
+    scenario.primary.queue_text("Kept.")
+    await scenario.say("Erin", "Keep it")
+    assert result(scenario) == (
+        "Kept Allie's story about leaving the park. It's on the Calm stories page."
+    )
+    async with web_client(scenario) as client:
+        csrf = await sign_in(scenario, client, "Erin")
+        page = unescape((await client.get("/children/stories")).text)
+        assert "Allie: leaving the park" in page and "Whee!" in page
+        (kept,) = scenario.app.services.get(keys.calm_stories).kept(scenario.member("Erin"))
+        sent = await client.post("/children/stories", data={"csrf": csrf, "id": str(kept.id)})
+        assert sent.status_code == 303
+        assert "No stories kept yet." in await flash(client, "/children/stories")
+    assert scenario.app.db.query("SELECT * FROM little_calm_stories") == []
+
+
+async def test_keep_with_nothing_written(scenario: Scenario, at_two: None) -> None:
+    allie_little(scenario)
+    scenario.primary.queue_tool_call("calm_story", {"action": "keep", "child": "", "moment": ""})
+    scenario.primary.queue_text("")
+    await scenario.say("Erin", "keep it")
+    assert result(scenario) == "There's no story waiting to keep: write one first."

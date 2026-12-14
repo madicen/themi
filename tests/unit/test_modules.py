@@ -262,8 +262,8 @@ def test_every_key_names_a_class_the_full_app_provides() -> None:
     # FX1: fridge_device; VA1, VA3: trips, trip_ready; SG1: safeway_orders; KM3: children;
     # KB1-KB9: baby_logs, baby_shifts, child_medicines, baby_visits, baby_wall, sitter_links;
     # KG1, KG3, KG4: milestones, before_visit, story; KL1-KL4: help_library, little_cues,
-    # little_routines, together_tiles; KL6, KL7: daycare, kid_steps
-    assert len(found) == 100
+    # little_routines, together_tiles; KL6-KL8: daycare, kid_steps, calm_stories
+    assert len(found) == 101
     source = inspect.getsource(keys)
     for attr, key in found.items():
         assert f"import {key.name}\n" in source, f"keys.{attr} names {key.name}, never imported"

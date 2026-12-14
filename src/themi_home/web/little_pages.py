@@ -19,6 +19,7 @@ from themi_home.little_daycare import DAY_NAMES
 PAGE = "/children/help"
 ROUTINES = "/children/routines"  # KL3
 DAYCARE = "/children/daycare"  # KL6
+STORIES = "/children/stories"  # KL8
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -153,6 +154,30 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect(page, str(exc))
         who = kid_steps.names()
         return kit.redirect(page, f"Marked as {who}'s step." if hers else "Tag taken off.")
+
+    # ----- KL8: calm stories a parent kept ----------------------------------------------
+
+    @router.get(STORIES, response_class=HTMLResponse)
+    def stories_page(request: Request) -> Response:
+        stories = kit.app.services.maybe(keys.calm_stories)
+        if stories is None:
+            return Response("Not found", status_code=404)
+        session = kit.current(request)
+        return kit.with_flash(
+            request, "little_stories.html", session, stories=stories.kept(session.member)
+        )
+
+    @router.post(STORIES)
+    async def change_stories(request: Request) -> Response:
+        stories = kit.app.services.maybe(keys.calm_stories)
+        if stories is None:
+            return Response("Not found", status_code=404)
+        session, form = await kit.checked(request)
+        try:
+            stories.delete(session.member, int(form.get("id", 0)))
+        except (ValueError, PermissionError) as exc:
+            return kit.redirect(STORIES, str(exc))
+        return kit.redirect(STORIES, "Deleted.")
 
     # ----- KL6: her daycare week ---------------------------------------------------------
 
