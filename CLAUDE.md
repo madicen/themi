@@ -111,6 +111,10 @@ PDA-sensitive phrasing, trust-tiered automation, Gmail triage, pantry and device
   - Milestones (across Baby and Little: milestones from the CDC's checklists and firsts, kept
     for the parents and the pediatrician, Allie's story): Themi Children: Milestones Plan,
     https://claude.ai/artifact/YNyTU8UbSCjbfThvAhxWmD. The design source for the KG prompts.
+- Account migration (a member's account moved to another Themi as a signed, encrypted bundle;
+  a child moving out, KN8): Themi Account Migration Plan,
+  https://claude.ai/artifact/QqXdVuedryweKLqQy7DCLP. Read it the same way. It is the design
+  source for the MG prompts.
 
 ## "Implement the next prompt"
 

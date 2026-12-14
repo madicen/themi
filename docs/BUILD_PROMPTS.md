@@ -64,8 +64,11 @@ Ordered prompts for building Themi. Work through them one at a time: say
   the household from birth to 18, with a stage plan per age. KM is the foundation (child
   members, guardians, the Children group, the child audience), KB is the Baby stage, and KG is
   milestones and firsts ([Milestones Plan](https://claude.ai/artifact/YNyTU8UbSCjbfThvAhxWmD)),
-  across Baby and Little. The later
-  stages (KL, KS, KT, KN) get their prompts when their plans are reread, before each stage.
+  across Baby and Little. The later stages (KL, KS, KT, KN) were written on 2026-12-14; each
+  waits for its build date and its plan is reread first (see "Later stages" in Children).
+- Account migration (MG, prompts at the end) has its own design doc, the
+  [Themi Account Migration Plan](https://claude.ai/artifact/QqXdVuedryweKLqQy7DCLP): a member's
+  account moved to another Themi as a signed, encrypted bundle. The Teen plan's KN8 uses it.
 
 ## Progress
 
@@ -802,6 +805,46 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KG3 | Milestones: before the visit | Children: Milestones | [x] 2026-12-13 |
 | KG4 | Milestones: Allie's story | Children: Milestones | [x] 2026-12-13 |
 | KG5 | Milestones: past the checklists | Children: Milestones | [x] 2026-12-14 |
+| KL1 | Little: the stage module and the help library | Children: Little | [ ] |
+| KL2 | Little: bring-her-in cues | Children: Little | [ ] |
+| KL3 | Little: picture routines | Children: Little | [ ] |
+| KL4 | Little: Together tiles | Children: Little | [ ] |
+| KL5 | Little: leave times with her | Children: Little | [ ] |
+| KL6 | Little: daycare and sick days | Children: Little | [ ] |
+| KL7 | Little: her steps on the cook screen | Children: Little | [ ] |
+| KL8 | Little: calm stories | Children: Little | [ ] |
+| KS1 | School age: the stage module and chosen jobs | Children: School age | [ ] waiting |
+| KS2 | School age: her column | Children: School age | [ ] waiting |
+| KS3 | School age: what needs doing | Children: School age | [ ] waiting |
+| KS4 | School age: the quiet slip note | Children: School age | [ ] waiting |
+| KS5 | School age: her reminders on request | Children: School age | [ ] waiting |
+| KS6 | School age: school email | Children: School age | [ ] waiting |
+| KS7 | School age: activities | Children: School age | [ ] waiting |
+| KS8 | School age: her recipe night | Children: School age | [ ] waiting |
+| KS9 | School age: what Themi knows about me | Children: School age | [ ] waiting |
+| KS10 | School age: her firsts | Children: School age | [x] 2026-12-14 (KG5) |
+| KT1 | Tween: the stage module, privacy scopes and her privacy page | Children: Tween | [ ] waiting |
+| KT2 | Tween: her reminders and lists | Children: Tween | [ ] waiting |
+| KT3 | Tween: the family group | Children: Tween | [ ] waiting |
+| KT4 | Tween: her web chat and safety signals | Children: Tween | [ ] waiting |
+| KT5 | Tween: on her own | Children: Tween | [ ] waiting |
+| KT6 | Tween: projects and focus | Children: Tween | [ ] waiting |
+| KT7 | Tween: her dinner night | Children: Tween | [ ] waiting |
+| KT8 | Tween: savings goals | Children: Tween | [ ] waiting |
+| KN1 | Teen: the young-adult member | Children: Teen | [ ] waiting |
+| KN2 | Teen: sharing and the family view | Children: Teen | [ ] waiting |
+| KN3 | Teen: the shared car | Children: Teen | [ ] waiting |
+| KN4 | Teen: the drive log | Children: Teen | [ ] waiting |
+| KN5 | Teen: work shifts and her own email | Children: Teen | [ ] waiting |
+| KN6 | Teen: her energy read | Children: Teen | [ ] waiting |
+| KN7 | Teen: turning 18 | Children: Teen | [ ] waiting |
+| KN8 | Teen: moving out | Children: Teen | [ ] waiting |
+| MG1 | Account migration: the ownership registry | Account migration | [ ] |
+| MG2 | Account migration: pairing two Themis | Account migration | [ ] |
+| MG3 | Account migration: export and the dry run | Account migration | [ ] |
+| MG4 | Account migration: import | Account migration | [ ] |
+| MG5 | Account migration: cut-over and hand-over | Account migration | [ ] |
+| MG6 | Account migration: the family link | Account migration | [ ] |
 
 ## Fixed technical choices
 
@@ -37059,8 +37102,9 @@ for KB. On 2026-12-13 Michael asked for children's accounts planned through the 
 their daughter, born August 2026, following *Hunt, Gather, Parent*: children join the
 family's work rather than getting chore lists, with no rewards, little interference and
 autonomy that grows on purpose. The prefixes are KM (the foundation) and KB (Baby, 0 to 1).
-Little (KL), School age (KS), Tween (KT) and Teen (KN) have plans but no prompts yet: each
-plan is reread and its prompts written in the six months before its stage. Michael answered
+Little (KL), School age (KS), Tween (KT) and Teen (KN) were written from their plans on
+2026-12-14 (see "Later stages" below): each waits for its build date, and its plan is reread
+before its first prompt. Michael answered
 the master plan's questions on 2026-12-13:
 
 - Her name is Alex, and the family calls her Allie (a nickname, as F13's nicknames work).
@@ -37730,3 +37774,617 @@ Notes (2026-12-14):
 - Tween and Teen: the module stops keeping her record (not in `STAGES`); those plans decide
   what happens to it, with the master plan's rule that from 13 she sees her own record.
 
+### Later stages: how these prompts are used
+
+Written 2026-12-14 from the Little, School age, Tween and Teen plans (Michael asked for them
+all at once). Each stage's prompts wait for its build date, and the plan is reread before
+the first of them. If the plan changed in the meantime, the plan wins, and the prompt is
+rewritten before it's built. A `[ ] waiting` prompt is skipped by "implement the next
+prompt" until its line no longer says waiting.
+
+- Little (KL): build before her first birthday, August 2027. Ready now.
+- School age (KS): early 2031. Tween (KT): early 2035. Teen (KN): early 2039.
+- Each stage is its own `StageModule` (KM3), as the Baby stage is: `children_little`,
+  `children_school`, `children_tween`, `children_teen`. Its first prompt makes the module and
+  moves her settings across from the stage before (KM3 left that for KL).
+
+### KL1 · Little: the stage module and the help library
+Status: [ ]
+Depends on: KM3, KB1 to KB9
+Read first: the Little plan's "What Themi does from 1 to 5", "What Themi won't do at this age"
+and "Mock: the Little module's settings"; `themi_home/children.py` (`StageModule`,
+`turn_on`); `themi_home/baby.py` (`BabyModule`, `BabySettings`); the chores Themi knows
+(`themi_cozyla/cozyla_chores.py`, `themi_home/chore_chart.py`).
+- Module `children_little` (stage `little`, group Children, `requires = ("children",)`; entry
+  point, `family.toml` after `children_baby`, `family_modules`), with its own schema package.
+- Turning Little on moves her settings across: what the Baby settings hold that still applies
+  (contacts, the pediatrician, "Count time on shift") is copied, and the Baby module stops
+  acting for her. Her logs and doses stay readable (KL6 keeps fever and doses going).
+- `children_help`: chore pattern (the words that match a chore's title), age from and to (in
+  months), one line of how she could help ("She could match the socks"). Seeded with about 40
+  entries in the spirit of *Hunt, Gather, Parent*: real tasks, done beside an adult, no reward.
+  Editable on the module page (add, change, remove, and "put back the starting list").
+- The module page's "Not offered" box from the mock: no rewards, stars, points, streaks or
+  chore list of her own. It's a statement, not a setting, and one tap explains it in a line.
+Energy: none (no data stream; the help library holds no personal data).
+Tests: Little turned on by a guardian moves her settings and stops the Baby module acting;
+the seed loads; the library matches a chore title by pattern and age; edits save; the page
+has no rewards switch.
+
+Notes:
+
+### KL2 · Little: bring-her-in cues
+Status: [ ]
+Depends on: KL1
+Read first: the plan's "Mock: a bring-her-in cue" and the "No nagging" rule; the energy
+timing the chores already use (`themi/standard/timing.py`); `themi/channels/outbox.py`.
+- A daily job picks at most two chores due today that match the help library at her age. Each
+  cue goes to the parent whose chore it is, near the chore's time, and only when their energy
+  timing says a slower chore is fine now (held when capacity is low).
+- Wording from the mock: "Folding laundry at 4. She could match the socks." Buttons: "Thanks"
+  and "Not this one". A cue nobody answers just goes away; there's no follow-up.
+- Three "Not this one" in a row for one chore stop cues for that chore until a parent turns it
+  back on (listed on the module page).
+- Outbox kind `child.cue` (priority low), sent to the parent, never to her. A switch on the
+  module page, on by default.
+Energy: `child.cue` is an outbox kind; kinds-table row `neither` (whether a parent brings her
+in says nothing about their energy). It reads the parent's existing energy timing and pushes
+nothing.
+Tests: two at most a day; the right parent; held at low capacity; three wave-offs stop that
+chore and turning it back on restarts it; nothing unanswered is repeated; golden wording.
+
+Notes:
+
+### KL3 · Little: picture routines
+Status: [ ]
+Depends on: KL1
+Read first: the plan's "Mock: picture routines and Together tiles"; `themi/standard/routines.py`;
+`themi_cozyla/routines_wall.py`, `themi_cozyla/cozyla_routines.py`; the wall's views
+(`themi_home/wall_view.py`).
+- Routine steps get an optional picture: a photo the parents take of her doing the step, added
+  on the module page (kept locally, never sent to a model), or a plain drawing until then.
+- On the wall, a routine marked "with her" (morning, bedtime, out the door) shows as big
+  picture tiles she can touch. A touch dims a tile. A parent's routine and hers are the same
+  routine: ticking it either way is one tick.
+- No end-of-routine celebration: when the last tile dims, the wall moves to the next part of
+  the day. The wall never speaks to her or calls out a step.
+Energy: none (routine ticks are already the parent's routine evidence; nothing new).
+Tests: a step's picture saves and shows; the drawing stands in without one; a touch dims and
+ticks the shared routine; no message, sound or animation at the end.
+
+Notes:
+
+### KL4 · Little: Together tiles
+Status: [ ]
+Depends on: KL3
+Read first: `themi_home/wall_columns.py` (the Together column); WL4's ticking.
+- A parent's long press on a done Together chore adds her picture to it for the day ("she
+  helped"). Another long press takes it off. At the day's end it's dropped: no history, no
+  count, nothing about her kept.
+Energy: none.
+Tests: the picture shows on that chore only; it's gone the next day and nothing is stored;
+nothing counts or totals it anywhere.
+
+Notes:
+
+### KL5 · Little: leave times with her
+Status: [ ]
+Depends on: KL1, PW1
+Read first: the plan's "Out the door, with her" row; PW1's Notes; `themi_google/walk_ins.py`,
+`themi_google/travel.py` (`heads_up_at`, `_leave_line`).
+- A per-child "time to get her ready" (shoes, the car seat, the bag), set on the module page,
+  with a default by age (for example 10 minutes at 1, 5 at 4) that a parent can change.
+- A leave time for an event she's going to (the event names her, or it's on a list of her
+  events) starts that much earlier, and says so: "Leave at 8:20 (8:10 to start shoes)." The
+  wall's leaving card and the day card match.
+Energy: none (it changes leave times only).
+Tests: an event with her moves the heads-up and the wall's card; one without her doesn't; the
+age default and an override; 0 adds no words.
+
+Notes:
+
+### KL6 · Little: daycare and sick days
+Status: [ ]
+Depends on: KL1, KB5
+Read first: the plan's "Daycare and preschool" and "Sick days" rows and "Energy: sick days";
+`themi_home/baby.py` (logs), `themi_home/baby_doses.py`; the lists module
+(`themi/standard/lists.py`); `themi_google/route_stops.py`.
+- Drop-off and pick-up as calendar events with a person each ("who's doing which"); a parent
+  can swap them in chat. A bag list for daycare, offered the night before.
+- Fever and doses keep working in the Little stage as in the Baby plan (KB1, KB5): the logs
+  and dose answers don't need the Baby module on.
+- A sick day (logged in chat, or a day her drop-off is cancelled for illness) offers the
+  parents to move their plans: the drop-off and pick-up dropped, and the day's other events
+  offered for moving through the trust tiers.
+Energy: kind `child.sick_day`, pushed through `services.energy` from a sick-day log or the
+cancelled drop-off, as evidence for both guardians; switch "Count sick days" on the module
+page; kinds-table row under Care. Declared in `install(ctx)`.
+Tests: drop-off and pick-up with a person each; the bag list the night before; a fever and a
+dose logged with Little on; a sick day offers the moves and pushes `child.sick_day` only with
+the switch on.
+
+Notes:
+
+### KL7 · Little: her steps on the cook screen
+Status: [ ]
+Depends on: KL1
+Read first: the plan's "Kids' recipes on the cook screen" row; `themi_home/cooking_screen.py`;
+`themi_home/recipes.py` (where steps are kept).
+- A parent can tag a recipe step `kid` (stir, pour, wash the vegetables) on the recipe page.
+- On /session, a `kid` step shows big, with her name ("Allie: pour the rice in"). Nothing
+  counts her steps.
+Energy: none.
+Tests: a tag saves; the cook screen shows the step big with her name; an untagged recipe is
+unchanged (golden).
+
+Notes:
+
+### KL8 · Little: calm stories
+Status: [ ]
+Depends on: KL1
+Read first: the plan's "Calm stories" row and "Energy and privacy"; `themi/ai/router.py`.
+- Agent tool `calm_story`: a parent names a hard moment (leaving the park, sharing, a new
+  sitter), and Themi writes a story of about 150 words in the family's words, through the
+  router. The call gets her nickname and the moment only: no age, birth date, logs or photos.
+- Not saved unless a parent says "keep it"; kept stories are listed on the module page and can
+  be deleted.
+Energy: none.
+Tests: the router call holds only the nickname and the moment (fake router); not kept by
+default; a kept story lists and deletes.
+
+Notes:
+
+### KS1 · School age: the stage module and chosen jobs
+Status: [ ] waiting (build in early 2031; reread the School age plan first)
+Depends on: KL1 to KL8
+Read first: the School age plan's "What Themi does from 5 to 9" and "Mock: choosing her jobs";
+KL1's settings move; the chores modules.
+- Module `children_school` (stage `school`), as KL1 made Little, moving her settings across.
+- `child_jobs` (chore, child, from, until, agreed by): once a season, at the wall with a
+  parent, she picks one to three family chores to own until a set date. The age note on each
+  comes from the help library and a parent can override it. Picking none is a fine answer.
+- A swap at any time. At a season's end, the next choosing is offered to a parent; nothing
+  carries on unasked.
+- An allowance, if any, stays outside Themi at this stage.
+Energy: none (choosing jobs says nothing about energy).
+Tests: choosing one to three; none is accepted; a swap; the season ends and the choosing is
+offered again; no points, totals or streaks anywhere.
+
+Notes:
+
+### KS2 · School age: her column
+Status: [ ] waiting (build in early 2031)
+Depends on: KS1
+Read first: the plan's "Mock: her column and 'what needs doing?'"; `themi_home/wall_columns.py`;
+KM3's grants (`wall_column`, `tick`) and `sibling_sees_column`.
+- With the `wall_column` grant, a wall column for her beside the parents': her chosen jobs,
+  her routine (KL3's pictures or words) and today's school things.
+- With the `tick` grant, a tick from her closes the round as her. Her siblings see her column
+  (`sibling_sees_column`).
+Energy: none.
+Tests: the column only with the grant; her tick closes the round as her; a sibling sees it;
+with the grant taken back it's gone.
+
+Notes:
+
+### KS3 · School age: what needs doing
+Status: [ ] waiting (build in early 2031)
+Depends on: KS2
+Read first: `themi_home/wall_talk.py` (the wall mic); KL1's help library.
+- "What needs doing?" asked at the wall: two or three family chores due now that match the
+  help library at her age. She picks one or none.
+- One she picks is hers for the day only; it doesn't become a chosen job.
+- It never asks about her mood or uses it, and nothing she says is evidence about anyone.
+Energy: none (her energy isn't read).
+Tests: two or three, matched to her age; a pick lasts the day; no mood question; nothing
+kept from what she said except the pick.
+
+Notes:
+
+### KS4 · School age: the quiet slip note
+Status: [ ] waiting (build in early 2031)
+Depends on: KS1
+Read first: the plan's "Mock: the parents' side".
+- A chosen job a day late: one parent hears once, in the evening, with "I'll talk to her" and
+  "Leave it", which close the note the same way. Never repeated, never sent to her, no
+  follow-up.
+- Outbox kind `child.job_slip` (priority low), to the parent whose evening is freer by the
+  energy timing.
+Energy: `child.job_slip` is an outbox kind; kinds-table row `neither`.
+Tests: one note per slip, in the evening; never to her; both buttons close it; golden wording.
+
+Notes:
+
+### KS5 · School age: her reminders on request
+Status: [ ] waiting (build in early 2031)
+Depends on: KS2
+Read first: `themi/standard/reminders.py`; KM4's child-safe kinds; the wall alerts
+(`themi_home/wall_alerts.py`).
+- She asks at the wall for a reminder for a job ("remind me to feed the cat after school"),
+  with the `own_reminders` grant. It's in her words, and her jobs never remind her otherwise.
+- She has no channel at this stage (KM4), so it fires on the wall: in her column and as a
+  wall alert. A child-safe kind is declared for it, ready for KT's chat.
+Energy: none.
+Tests: only with the grant; it fires on the wall in her words; nothing reminds her that she
+didn't ask for.
+
+Notes:
+
+### KS6 · School age: school email
+Status: [ ] waiting (build in early 2031)
+Depends on: KS1
+Read first: `themi_google/triage.py`, `themi_google/senders.py`; the calendar's event
+creation; the plan's "School email".
+- A triage kind for school senders (listed on the module page): newsletters and teacher emails
+  become events ("pajama day Friday", through the trust tiers) and items on tomorrow's bag list.
+- The emails are external text, read as data in delimited blocks. Grades and reports are never
+  summarised onto the wall.
+Energy: none (calendar events it makes are read as they are today).
+Tests: a newsletter fixture makes an event and a bag item; a report-card fixture shows nothing
+on the wall; an injected instruction in an email is ignored.
+
+Notes:
+
+### KS7 · School age: activities
+Status: [ ] waiting (build in early 2031)
+Depends on: KS1, KL5
+Read first: `themi_google/route_stops.py`; `themi_google/travel.py`; KL5's Notes.
+- A child event (practice, lesson) with a driver; a carpool as route stops; a gear list for
+  each activity, offered before it.
+Energy: no new kind. Her events enter as calendar evidence for the parent driving (the
+driving and waiting time), tagged with her, through the calendar reads the model already has.
+Tests: the driver's leave time; a carpool's stops; the gear list; a non-driving parent's day
+unchanged.
+
+Notes:
+
+### KS8 · School age: her recipe night
+Status: [ ] waiting (build in early 2031)
+Depends on: KL7
+Read first: KL7's Notes; `themi_home/cookbook.py`.
+- A weekly cook-screen session marked with her name: her steps (KL7), and her recipe kept in
+  the family cookbook as hers.
+Energy: none.
+Tests: the session carries her name; her recipe is saved to the cookbook marked as hers.
+
+Notes:
+
+### KS9 · School age: what Themi knows about me
+Status: [ ] waiting (build in early 2031)
+Depends on: KS3
+Read first: the plan's "Privacy view".
+- A small registry where each children's module names the kinds of thing it keeps about a
+  child, in plain words ("your jobs", "your routines", "when you have soccer").
+- Asked at the wall ("what does Themi know about me?"), a short spoken answer by kind, never the
+  records. KT1's privacy page reads the same registry.
+Energy: none.
+Tests: the answer lists kinds from the registry only; no record's text in it.
+
+Notes:
+
+### KS10 · School age: her firsts
+Status: [x] 2026-12-14 (built as KG5)
+Depends on: KG5
+- The School age plan's KS10 is the Milestones plan's KG5; see KG5's Notes.
+
+### KT1 · Tween: the stage module, privacy scopes and her privacy page
+Status: [ ] waiting (build in early 2035; reread the Tween plan first)
+Depends on: KS1 to KS9
+Read first: the Tween plan's "Mock: her privacy page" and "Energy and privacy"; every read
+path of child-made rows (wall, chat tools, day card, exports).
+- Module `children_tween` (stage `tween`), moving her settings across.
+- `privacy_scope` (`just_me`, `me_and_parents`, `family`) on every row a child makes, with the
+  defaults from the mock, enforced in every read path. "Just me" means parents don't see the
+  items, a count of them, or that any exist.
+- The only exceptions are the safety ones (KT5's late "I'm here", KT4's safety signals). They
+  are shown to her, in the same words, on her privacy page.
+- Her privacy page: everything kept about her, by kind (KS9's registry), and the log of every
+  safety note sent.
+Energy: none.
+Tests: a parent sees nothing of "just me" on the wall, in chat, on the day card or in an
+export (no item, no count); "me and my parents" and "family" show where they should; her page
+lists every kind.
+
+Notes:
+
+### KT2 · Tween: her reminders and lists
+Status: [ ] waiting (build in early 2035)
+Depends on: KT1
+Read first: `themi/standard/reminders.py`, `themi/standard/lists.py`; KS5's Notes.
+- Child-audience reminders and lists she makes herself, by voice at the wall or in her chat
+  (KT4), in her words, each with a privacy scope.
+- The help library gains house jobs up to 13 (laundry, a weekly clean), so her choosing
+  (KS1) offers them.
+Energy: none.
+Tests: made by her with a scope; a secret birthday reminder stays out of the parents' view;
+the new jobs are offered at her age.
+
+Notes:
+
+### KT3 · Tween: the family group
+Status: [ ] waiting (build in early 2035; check Telegram's minimum age where the family lives)
+Depends on: KT1
+Read first: `themi/channels/telegram.py`; the Tween plan's "Her own chat" row and its answered
+question on Telegram's minimum age.
+- Themi in a Telegram group with her and both parents. Replies there are family-scoped:
+  nothing "just me" or "me and my parents" is shown in the group.
+- If Telegram's terms don't allow her age where the family lives, this prompt is dropped and
+  the family thread lives in KT4's web chat instead (ask Michael).
+Energy: none.
+Tests: a family-scoped reply in the group; a private item never shown there.
+
+Notes:
+
+### KT4 · Tween: her web chat and safety signals
+Status: [ ] waiting (build in early 2035; and the plan's two open questions: who hears when a
+safety signal is about a parent, and which crisis line to show)
+Depends on: KT1, KT2
+Read first: the plan's "Mock: her own chat", "Her chat", and "Safety signals: default set";
+`themi/standard/web_chat.py`; KM4.
+- A `/me` chat page for a child login on a family tablet (the `chat` grant), with the
+  child-safe agent tool set, the child audience and the router's child-safe model settings.
+  No web browsing and no email for her. It's her chat until 18 (Telegram waits until then).
+- Themi writes to her as it does to the adults: plain, short, offering, never telling. If she
+  says she's tired, it may offer to move her own reminders later that evening, in her scope.
+- Safety signals from the plan's default set, matched on meaning; when unsure, it asks her
+  gently first. A note to a parent says which signal and when, never her words, and goes in her
+  privacy page's log. She's told how this works when her chat is turned on.
+- The list is reviewed by a parent and a counsellor before this ships.
+Energy: none (her chat isn't evidence about anyone; her energy isn't read).
+Tests: the tool set has no browsing or email; a signal notes a parent without her words and
+logs it; a joke ("I'll die if I fail this test") isn't a signal; she sees the log.
+
+Notes:
+
+### KT5 · Tween: on her own
+Status: [ ] waiting (build in early 2035)
+Depends on: KT1, KL5
+Read first: the plan's "Mock: getting there on her own".
+- `child_trips`: the place, leave and arrive-by times, and an "I'm here" tap (wall, her chat).
+  No location tracking.
+- A tap late past a grace period (a parent's setting, 15 minutes by default) sends one note to
+  whichever parent is home or on shift. Outbox kind `child.trip_late` (priority high).
+Energy: `child.trip_late` is an outbox kind; kinds-table row `neither`. Her taps aren't energy
+evidence.
+Tests: an on-time tap sends nothing; a late one sends one note to the right parent; the grace
+setting; no location read anywhere.
+
+Notes:
+
+### KT6 · Tween: projects and focus
+Status: [ ] waiting (build in early 2035)
+Depends on: KT2
+Read first: `themi/standard/task_parts.py`; `themi_home/body_double.py`.
+- A school project split into steps with dates she picks; reminders only if she asks.
+- She can start a body double session at the wall, the same feature the adults use.
+Energy: none (her sessions aren't read).
+Tests: steps with her dates; no reminder unasked; a focus session at the wall as her.
+
+Notes:
+
+### KT7 · Tween: her dinner night
+Status: [ ] waiting (build in early 2035)
+Depends on: KS8
+Read first: `themi_home/safeway.py`; KS8's Notes.
+- She plans one family dinner a week: picks the recipe, adds what's missing to the Safeway list
+  (a new `safeway_list` grant), and cooks with the cook screen.
+Energy: none.
+Tests: a recipe pick adds the missing items only with the grant; the cook screen with her name.
+
+Notes:
+
+### KT8 · Tween: savings goals
+Status: [ ] waiting (build in early 2035)
+Depends on: KT1
+- `child_money`, off by default: if the family gives an allowance, a jar with a goal she sets.
+  Never linked to jobs, and no reward for them.
+Energy: none.
+Tests: off by default; no path from a job to money.
+
+Notes:
+
+### KN1 · Teen: the young-adult member
+Status: [ ] waiting (build in early 2039; reread the Teen plan first)
+Depends on: KT1 to KT8
+Read first: the Teen plan's "What Themi does from 13 to 18" and "Energy, trust tiers and
+privacy"; KM1's Notes (`list_members` and `young_adult`).
+- Module `children_teen` (stage `teen`). `members.kind = young_adult`: her own login, her own
+  chat and per-member keys, with every read path scoped to her. `list_members()` now includes
+  her.
+- Her own account, private by default: her morning message, calendar, tasks, reminders and
+  lists.
+- Her chat stays the website chat (KT4). The Teen plan's table says "her own Telegram chat",
+  but the Tween plan's later answer (December 2026) moved Telegram to 18. Ask Michael which
+  holds before building.
+- Trust tiers: the lowest for anything touching family things (the car, the Safeway order, the
+  shared calendar). Inside her scope she can raise her own tiers, never above a parent's.
+- The Tween safety exceptions carry on, and her chat always offers crisis lines when those
+  words come up.
+Energy: none (her own model is KN6).
+Tests: her rows unreadable by a parent; `list_members` includes her; her tiers can't go above
+a parent's; a family thing at the lowest tier.
+
+Notes:
+
+### KN2 · Teen: sharing and the family view
+Status: [ ] waiting (build in early 2039)
+Depends on: KN1
+Read first: the plan's "Mock: what she shares".
+- Her sharing settings (her schedule, where she's driving, her jobs), changeable any time; the
+  defaults carry over from her Tween privacy page, so nothing private becomes visible.
+- The parents' family view on the wall and the day card: plain times of what she shares,
+  nothing more.
+- She can see everything kept about her, and ask for anything from before 13 to be deleted,
+  apart from the health records her parents keep.
+Energy: what she shares can be calendar evidence for a parent only when it involves that parent
+(a pickup). No new kind.
+Tests: the defaults carried over; the family view shows only what she shares; a deletion
+request leaves the health records.
+
+Notes:
+
+### KN3 · Teen: the shared car
+Status: [ ] waiting (build in early 2039)
+Depends on: KN1
+Read first: the plan's "Mock: her morning and the car".
+- The car as a family resource with bookings: "Can I have the car Saturday 6 to 10?" checks the
+  family calendar and books it.
+- A clash asks the parent who has it ("Ask him"), with Yes and No; she hears the answer.
+Energy: none.
+Tests: a free slot is booked; a clash sends one ask; Yes and No reach her.
+
+Notes:
+
+### KN4 · Teen: the drive log
+Status: [ ] waiting (build in early 2039; recheck the state's hours)
+Depends on: KN1
+- `drive_log`: a parent taps to log supervised practice (time, day or night). The total is
+  shown against the state's requirement, set by hand (California in December 2026: 50 hours,
+  10 at night).
+Energy: none.
+Tests: day and night logged; the total against the requirement; the requirement edited by
+hand.
+
+Notes:
+
+### KN5 · Teen: work shifts and her own email
+Status: [ ] waiting (build in early 2039)
+Depends on: KN1
+Read first: `themi_google/triage.py`; the expense sheets.
+- If she connects her email, triage works for her as for the adults, in her scope.
+- Schedule emails from her job become shifts on her calendar; pay goes into a simple budget
+  sheet if she wants one.
+Energy: none (her shifts are hers; KN6 decides whether her model reads them).
+Tests: a schedule email fixture makes shifts; nothing reaches a parent; the budget is optional.
+
+Notes:
+
+### KN6 · Teen: her energy read
+Status: [ ] waiting (build in early 2039)
+Depends on: KN1
+Read first: the Energy Model Plan's per-member model.
+- The per-member energy model for her, opt-in, off by default, behind her own switch. Only
+  she sees it; no parent setting turns it on, and her parents' models never read it.
+Energy: a new per-member model owned by her. Every stream in it is hers, entering through
+`services.energy` as an adult's does, behind her switch; the kinds-table rows are the adults'.
+Tests: off by default; a parent can't turn it on or read it; her parents' models unchanged.
+
+Notes:
+
+### KN7 · Teen: turning 18
+Status: [ ] waiting (build in early 2039)
+Depends on: KN1 to KN6
+Read first: the plan's "Mock: turning 18".
+- The handover, which she confirms: her history choices, an export, guardian access ended, and
+  her move to an `adult` member. Telegram can be added now.
+- The parents get one message when she confirms ("Her account is now hers"), and nothing about
+  which history choice she made.
+Energy: none.
+Tests: nothing changes on the birthday until she confirms; guardian access ends; the one
+message; the export.
+
+Notes:
+
+### KN8 · Teen: moving out
+Status: [ ] waiting (build in early 2039)
+Depends on: KN7, MG1 to MG6
+Read first: the Account Migration Plan.
+- When she moves out, she takes her account to a Themi of her own with the account migration
+  module (MG), with a family link if she wants one. Until then she stays in the household.
+Energy: none.
+Tests: a scenario of her move with a family link, through MG's fakes.
+
+Notes:
+
+## Account migration
+
+Design source: the [Themi Account Migration Plan](https://claude.ai/artifact/QqXdVuedryweKLqQy7DCLP).
+Any member's account can move from one Themi to another as a signed, encrypted bundle: a dry
+run, a cut-over, then a 30-day hand-over window before the old copy is purged. Nothing the
+household owns leaves. The Teen plan's KN8 uses it; it works the same for any adult, and a
+whole household can move to a new server with the same bundle format. Decided in the plan:
+the window is 30 days; for separated parents who each run a Themi, one guardian can't move a
+child alone (the other confirms, or the move waits), no data is copied across without both,
+neither Themi shows the other household's calendar, contacts or messages through the child,
+and a move never ends the other parent's guardian link.
+
+### MG1 · Account migration: the ownership registry
+Status: [ ]
+Depends on: none
+Read first: the plan's "What moves and what stays"; `themi/modules/` (how a module declares
+its schema track); every module's tables.
+- Each module declares an ownership class per table it keeps: member-owned (moves),
+  household-owned (stays) or shared (stays; she may take a copy). Core tables too.
+- A test fails a module with a table that declares nothing, so every new feature is
+  migratable from day one.
+Energy: none.
+Tests: every table has a class; a module without one fails the test.
+
+Notes:
+
+### MG2 · Account migration: pairing two Themis
+Status: [ ]
+Depends on: MG1
+- A one-time code shown on the target; each instance learns the other's public key. A
+  paired-instances list in settings, each one removable.
+Energy: none.
+Tests: a code pairs once and expires; the keys are kept (private key encrypted at rest); an
+unpaired instance is refused.
+
+Notes:
+
+### MG3 · Account migration: export and the dry run
+Status: [ ]
+Depends on: MG2
+- Per-class exporters. The dry run shows her the counts per data class and what stays behind,
+  before anything leaves.
+- The bundle: a manifest (schema version, member, data classes, row counts, hashes) and one
+  file per class plus attachments, encrypted to the target's key and signed by the source.
+  Secrets never travel (OAuth tokens, bot tokens, passwords).
+- References to other members of the old household become plain names.
+Energy: none (the energy model is member-owned data; it moves or resets, her choice).
+Tests: the dry run's counts; no secret in a bundle; the signature and the encryption; a
+household-owned row never in it.
+
+Notes:
+
+### MG4 · Account migration: import
+Status: [ ]
+Depends on: MG3
+- A staging area; signature and hash checks (a bad bundle is refused); a migrator chain per
+  data class so an older bundle upgrades; new ids with the old ones kept as aliases.
+- Import is idempotent: the same bundle twice changes nothing the second time.
+Energy: none.
+Tests: a tampered bundle refused; an older bundle upgraded; links between her items still
+resolve; a second import changes nothing.
+
+Notes:
+
+### MG5 · Account migration: cut-over and hand-over
+Status: [ ]
+Depends on: MG4
+- The old copy frozen read-only and visible to her alone; the new one active. Telegram re-pairs
+  with the new bot and the old chat gets one closing message. Per-member keys re-wrapped.
+- Until 30 days pass she can cancel, and the old copy becomes her live account again. Then the
+  old copy and its keys are purged, with receipts. Trust tiers reset to the lowest for anything
+  touching the new household's shared things.
+- The old household gets one message that she has moved, nothing about her choices. Both
+  instances keep an audit record (when, which classes, counts; never contents).
+- A child moves only alongside a guardian, into a Themi where that guardian is a member, and
+  with the other guardian's confirm (the plan's decisions above).
+Energy: none.
+Tests: rollback within the window; purge after it; the one message; the audit record without
+contents; a child's move waits for the second guardian.
+
+Notes:
+
+### MG6 · Account migration: the family link
+Status: [ ]
+Depends on: MG5
+- After a move she can keep a link to her old household: a read-only view of the family
+  calendar, the ask for the shared car (KN3), and the old household as contacts. Either side
+  ends it at any time.
+Energy: none.
+Tests: the view is read-only; either side ends it; nothing else of the old household shows.
+
+Notes:
