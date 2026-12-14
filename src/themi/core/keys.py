@@ -90,6 +90,7 @@ if TYPE_CHECKING:
     from themi_home.litter_box import LitterBox
     from themi_home.maintenance import Maintenance
     from themi_home.meals import Meals
+    from themi_home.milestones import Milestones
     from themi_home.music import Music
     from themi_home.oven import OvenControl
     from themi_home.pantry import Pantry
@@ -140,6 +141,7 @@ child_medicines: Key[ChildMedicines] = Key("ChildMedicines")  # KB5: her medicin
 baby_visits: Key[BabyVisits] = Key("BabyVisits")  # KB6: checkups and their questions
 baby_wall: Key[BabyWall] = Key("BabyWall")  # KB7: the baby card on the wall
 sitter_links: Key[SitterLinks] = Key("SitterLinks")  # KB9: the sitter card's links
+milestones: Key[Milestones] = Key("Milestones")  # KG1: her milestones and firsts
 trip_ready: Key[TripReady] = Key("TripReady")  # VA3: a trip's readiness list
 calls: Key[VendorCalls] = Key("VendorCalls")
 wall: Key[CozylaTodos] = Key("CozylaTodos")

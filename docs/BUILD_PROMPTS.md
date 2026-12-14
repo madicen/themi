@@ -797,7 +797,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KB8 | Baby: supplies | Children: Baby | [x] 2026-12-13 |
 | KB9 | Baby: the sitter card | Children: Baby | [x] 2026-12-13 |
 | KB10 | Baby: firsts | Children: Baby | moved into KG1 |
-| KG1 | Milestones: the record | Children: Milestones | [ ] |
+| KG1 | Milestones: the record | Children: Milestones | [x] 2026-12-13 |
 | KG2 | Milestones: the checklists | Children: Milestones | [ ] |
 | KG3 | Milestones: before the visit | Children: Milestones | [ ] |
 | KG4 | Milestones: Allie's story | Children: Milestones | [ ] |
@@ -37550,7 +37550,7 @@ Rules every KG prompt keeps (on top of the K rules above, from the plan's "Wordi
 - The parents' words are kept as written beside any matched item.
 
 ### KG1 · Milestones: the record
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KM1 to KM4, KB1
 Read first: the plan's "What the module does" and "Energy and privacy"; KM3's stage module base.
 - Module `children.milestones` (Children group, one instance per child, not a stage: it runs
@@ -37564,6 +37564,24 @@ Read first: the plan's "What the module does" and "Energy and privacy"; KM3's st
 Energy: none (no energy evidence; no kinds declared).
 Tests: a first kept with the parents' words and who said it; encryption at rest; read back by
 month; a non-guardian can't read it.
+Notes:
+- `themi_home/milestones.py`: module `children_milestones` (title "Milestones", group
+  Children, `requires = ("children",)`; entry point, `family.toml` after `children_baby`,
+  `family_modules`), track `children_milestones_schema/0001_milestones.sql`. Service
+  `Milestones` (`keys.milestones`): `keep`, `change`, `forget`, `entries`, `by_month`,
+  `find`, `kept_for`.
+- Not a stage: it keeps the record for each child in the Baby or Little stage. "One
+  instance per child" is the per-child record (as KM3).
+- `milestones`: the parents' words and the matched item are encrypted together; kind,
+  mark, day, who and an optional photo path stay plain (the story's months and KG3's marks
+  read them). Only guardians read it (`PermissionError` otherwise); a viewer of None is
+  for KG4's link.
+- Tools (group `milestones`): `note_milestone` (kept as a first, in their words, with the
+  day from their words: today, yesterday, "3 days ago", "Dec 3"; KG2 adds matching) and
+  `child_milestones` (story by month, newest first, months with nothing left out; find:
+  "when did she first laugh?" by shared words). KB10 is this.
+- Golden `tools.json`: the two tools and `more_tools`.
+- Tests: `tests/scenarios/test_milestones.py` (3).
 
 ### KG2 · Milestones: the checklists
 Status: [ ]

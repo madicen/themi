@@ -150,6 +150,7 @@ from themi_home.leftovers import LeftoversModule
 from themi_home.liaison import LiaisonModule
 from themi_home.maintenance import MaintenanceModule
 from themi_home.meals import MealsModule
+from themi_home.milestones import MilestonesModule
 from themi_home.pantry import PantryModule
 from themi_home.recipe_groceries import RecipeGroceriesModule
 from themi_home.recipe_ideas import RecipeIdeasModule
@@ -311,6 +312,7 @@ def family_modules(
         AppliancesModule(),  # F20b: asked how they're doing, it reads them
         ChildrenModule(),  # KM3
         BabyModule(),  # KB1
+        MilestonesModule(),  # KG1
         TripsModule(),  # VA1: last, so the devices and chores it works with are there
     ]
 

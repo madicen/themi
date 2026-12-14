@@ -111,6 +111,10 @@
     "group": "baby",
     "spec": "4ca8c56cdb3c"
   },
+  "child_milestones": {
+    "group": "milestones",
+    "spec": "d8cc907edfd1"
+  },
   "choose_session_sound": {
     "group": "body_double",
     "spec": "a263c17250fb"
@@ -317,7 +321,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "29e7a08755c7"
+    "spec": "fff362bd9fc2"
   },
   "move_expense": {
     "group": "spending",
@@ -330,6 +334,10 @@
   "name_litter_code": {
     "group": "devices",
     "spec": "ef5ee391acd6"
+  },
+  "note_milestone": {
+    "group": "milestones",
+    "spec": "8d1e9ee868b2"
   },
   "offer_talk": {
     "group": "talks",
