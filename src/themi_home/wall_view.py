@@ -503,6 +503,7 @@ class WallScreen:
     alert_volume: float = 1.0  # WA4: half at night
     short_day: str = ""  # F73a (bug #317): "Thu 19 Nov", the phone's slim top
     away: Any = None  # VA9: the trips module's away screen while everyone's away
+    baby: tuple[Any, ...] = ()  # KB7: the Baby module's cards, at the top of Together
 
     @property
     def people_count(self) -> int:
@@ -557,6 +558,7 @@ class WallView:
         now = self.now()
         trips = self.services.maybe(keys.trips)
         away = trips.wall_screen(clock.now()) if trips is not None else None  # VA9
+        baby_wall = self.services.maybe(keys.baby_wall)  # KB7
         return WallScreen(
             now=now,
             weekday=f"{now:%A}, {now:%B} {now.day}",
@@ -577,6 +579,7 @@ class WallView:
             alerts=self.alerts() if away is None or away.coming_home else (),
             alert_volume=self.alert_volume(),
             away=away,
+            baby=baby_wall.cards() if baby_wall is not None else (),
         )
 
     # ----- WA1: the alerts -------------------------------------------------------------

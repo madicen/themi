@@ -572,6 +572,9 @@ class BabyModule(StageModule):
         ctx.periodic("baby.doses", timedelta(minutes=5), medicines.remind_due)
         from themi_home.baby_visits import BabyVisits, child_checkup
 
+        from themi_home.baby_wall import BabyWall
+
+        ctx.provide(BabyWall(logs, shifts))  # KB7: the wall's baby card
         visits = ctx.provide(BabyVisits(logs))  # KB6
         ctx.tool(child_checkup)
         if morning is not None:

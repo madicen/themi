@@ -793,7 +793,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KB4 | Baby: the morning handoff | Children: Baby | [x] 2026-12-13 |
 | KB5 | Baby: child doses | Children: Baby | [x] 2026-12-13 |
 | KB6 | Baby: checkups, vaccines and growth | Children: Baby | [x] 2026-12-13 |
-| KB7 | Baby: the baby card on the wall | Children: Baby | [ ] |
+| KB7 | Baby: the baby card on the wall | Children: Baby | [x] 2026-12-13 |
 | KB8 | Baby: supplies | Children: Baby | [ ] |
 | KB9 | Baby: the sitter card | Children: Baby | [ ] |
 | KB10 | Baby: firsts | Children: Baby | moved into KG1 |
@@ -37430,7 +37430,7 @@ Notes:
 - Tests: three scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB7 · Baby: the baby card on the wall
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KB2, KB3
 Read first: the Baby plan's "Mock: the wall's baby card"; `themi_home/wall_columns.py`,
 `themi_home/wall_view.py` (WL prompts).
@@ -37440,6 +37440,21 @@ Read first: the Baby plan's "Mock: the wall's baby card"; `themi_home/wall_colum
   adds one.
 Energy: none.
 Tests: day and night layouts (goldens); a tap logs; nothing shown when the module is off.
+Notes:
+- `themi_home/baby_wall.py`: service `BabyWall` (`keys.baby_wall`); `WallScreen.baby` (the
+  cards) from `WallView.screen`, the trips module's pattern. Template `wall/_baby.html`, at
+  the top of the Together column and on the night screen (what stays lit, bigger). An
+  initial in the avatar, never a photo; only the current state and the last feed, the last
+  diaper (by day), and who's on tonight.
+- The buttons are KB2's (the last four kinds used). `POST /wall/baby` (CSRF as the other
+  wall taps) logs it now: as the signed-in member on a phone; on a frame at night, as the
+  parent on shift; otherwise by nobody in particular. Only feed, sleep, wake and diaper.
+  `wall.js`: at night a tap on the card's buttons logs without waking the screen first.
+- Shown only with the Baby module loaded and a child in the Baby stage. The card isn't in
+  the many-people Together strip (F77c) yet.
+- Goldens: `tests/golden/baby_card_day.txt`, `baby_card_night.txt` (the card's words; the
+  test writes them with `THEMI_WRITE_GOLDEN=1`, but `make golden` doesn't list it).
+- Tests: `tests/scenarios/test_baby_wall.py` (5).
 
 ### KB8 · Baby: supplies
 Status: [ ]

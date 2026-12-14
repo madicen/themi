@@ -517,6 +517,24 @@ def routes(kit: Kit) -> APIRouter:
         screen = WallView(kit.app.services).screen()
         return kit.page(request, "wall/_away.html", screen=screen)
 
+    @router.post("/wall/baby", response_class=HTMLResponse)
+    async def baby_tap(request: Request) -> Response:
+        """KB7: a button on the baby card logs it now (as whoever's signed in on a phone; on
+        a frame at night, as the parent on shift). Answers with the columns, or at night with
+        the night screen (`part=night`)."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        baby_wall = kit.app.services.maybe(keys.baby_wall)
+        if baby_wall is not None:
+            by = None
+            with contextlib.suppress(NotSignedIn):
+                by = kit.current(request).member
+            baby_wall.tap(form, by)
+        screen = WallView(kit.app.services).screen()
+        part = "night" if form.get("part") == "night" else "columns"
+        return kit.page(request, f"wall/_{part}.html", screen=screen)
+
     @router.post("/wall/tap", response_class=HTMLResponse)
     async def tap(request: Request) -> Response:
         """WL4: tick or untick something showing on the wall. A Together item asks who did

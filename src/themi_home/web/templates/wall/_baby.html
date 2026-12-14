@@ -1,0 +1,17 @@
+{#- KB7: the baby card. Only the current state and the last of each kind, never totals or a
+    chart; an initial, never a photo. `part`: "night" for the night screen's card. -#}
+{% for b in screen.baby %}
+<div class="wall-baby{% if part == 'night' %} wall-baby-night{% endif %}" data-child="{{ b.child_id }}">
+  <p class="wall-baby-state"><span class="wall-avatar" aria-hidden="true">{{ b.initial }}</span> {{ b.state }}</p>
+  {% if b.since %}<p class="wall-baby-since">{{ b.since }}</p>{% endif %}
+  {% for line in b.lines %}<p class="wall-baby-line">{{ line }}</p>{% endfor %}
+  {% if b.on %}<p class="wall-baby-on">{{ b.on }}</p>{% endif %}
+  {% if b.buttons %}
+  <div class="wall-baby-buttons" role="group" aria-label="Log for {{ b.name }}">
+    {% for btn in b.buttons %}
+    <button type="button" hx-post="/wall/baby" hx-vals='{"child": "{{ btn.child_id }}", "kind": "{{ btn.kind }}", "amount": "{{ btn.amount }}", "diaper": "{{ btn.diaper }}", "part": "{{ part or 'columns' }}"}' hx-target="{{ '#wall-night' if part == 'night' else '#wall-columns' }}" hx-swap="innerHTML">{{ btn.label }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
