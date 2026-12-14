@@ -846,7 +846,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MG5 | Account migration: cut-over and hand-over | Account migration | [x] 2026-12-14 |
 | MG6 | Account migration: the family link | Account migration | [x] 2026-12-14 |
 | MG7 | Account migration: a cancel reaches the new Themi | Account migration | [x] 2026-12-14 |
-| MG8 | Account migration: the household sees nothing new during the window | Account migration | [ ] |
+| MG8 | Account migration: the household sees nothing new during the window | Account migration | [x] 2026-12-14 |
 | MG9 | Account migration: Old household only with a family link | Account migration | [ ] |
 
 ## Fixed technical choices
@@ -38772,7 +38772,7 @@ Notes:
   service key.
 
 ### MG8 · Account migration: the household sees nothing new during the window
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: MG5
 Read first: the plan's "Safety and privacy" ("During the hand-over window the old copy is
 read-only and visible to her alone; guardians see nothing new"). MG5's Notes ("Not done").
@@ -38792,6 +38792,27 @@ Energy: none (no new data stream or outbox kind; a held member's streams stop).
 Tests: during the window she's in no household list, her guardians' /children page doesn't
 show her, her stage's cues don't go out, her Gmail isn't synced; a cancel brings her back; a
 child kept by a staying guardian is back after the purge.
+Notes:
+- Core migration `0216_member_holds.sql`: `members.held_until`. `AccountStore.hold_member(id,
+  until | None)`. The cut-over sets it to the window's end. A cancel clears it, and so does a
+  purge that keeps a child's profile for the guardian who stays.
+- The household's lists leave a held member out (`NOT_HELD` in the store): `list_members`,
+  `everyone`, `member_by_name`, `list_children` and `children_of`. So everything that works
+  over the household stops showing her or acting for her:
+  - jobs, the wall, morning lines and shared-task picks;
+  - the children service's `in_stage_now`: the stage modules' cues, cards and asks;
+  - the guardians' /children page.
+- `get_member` and `guardians` are unchanged, so she still signs in and reads her own copy by
+  her id (MG5's hold keeps it read-only), and the move's confirms and purge still see her
+  guardians.
+- Gmail's `due_accounts` skips a held member's accounts. The calendar sync goes through
+  `list_members`, so it skips them too.
+- A child moving with her guardian is held from her own cut-over, so the guardian who stays
+  doesn't see her during the window. After the purge, the profile he keeps (MG5) is back on
+  his /children page.
+- Test wiring changed: `Scenario.member(name)` in tests/scenarios/harness.py looked people up
+  with `member_by_name`, which now leaves out a held member. It finds the id by name in
+  `members` and uses `get_member`, so a test can still talk as her.
 
 ### MG9 · Account migration: Old household only with a family link
 Status: [ ]

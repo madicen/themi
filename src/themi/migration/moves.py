@@ -233,6 +233,7 @@ class Moves:
             "handover_at = ?, ends_at = ? WHERE id = ?",
             (json.dumps(counts), data, to_utc_iso(now), to_utc_iso(now + WINDOW), move.id),
         )
+        self.store.hold_member(member.id, now + WINDOW)  # MG8: the household's lists drop her
         audit(self.db, "out", "moved", member.name, move.peer_name, counts)
         moved = self.get(move.id)
         await self._tell(member, moved)
@@ -310,6 +311,8 @@ class Moves:
             "WHERE id = ?",
             (now, move.id),
         )
+        if move.member_id is not None:  # MG8: back in the household's lists
+            self.store.hold_member(move.member_id, None)
         audit(self.db, "out", "cancelled", move.member_name, move.peer_name, {})
 
     async def tell_cancelled(self, undone: Undone) -> None:
@@ -386,7 +389,9 @@ class Moves:
         stays = member.is_child and any(  # a guardian of hers stays here: her profile stays
             self.open_move(g.id) is None for g in self.store.guardians(member_id)
         )
-        if not stays:
+        if stays:  # MG8: her profile is kept by the guardian who stays, so she's back
+            self.store.hold_member(member_id, None)
+        else:
             remove_member(self.db, member_id, move.member_name)
             deleted["members"] = 1
         now = to_utc_iso(clock.now())

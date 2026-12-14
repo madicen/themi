@@ -30,6 +30,7 @@ from themi.migration.pairing import PATH, NotPaired, Pairing, PairingError
 from themi.storage import migrations
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, Secret, generate_key
+from themi_google.connectors.gmail import GmailSync
 
 __all__ = ["site"]
 
@@ -836,3 +837,70 @@ async def test_the_new_themis_admins_hear_of_it_once(
         "Allie's move was cancelled on Allie's Themi: the copy brought in here is removed."
     ]
     assert (await site.post("/migration/notice", json={"from": "x"})).status_code == 403
+
+
+# ----- MG8: the household sees nothing new during the window ---------------------------------
+
+
+async def test_during_the_window_she_is_in_no_household_list(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    erin_id = scenario.member("Erin").id
+    _, move = await erin_moves(scenario)
+    store = scenario.app.store
+    assert erin_id not in {m.id for m in store.list_members()}
+    assert erin_id not in {m.id for m in store.everyone()}
+    assert store.member_by_name("Erin") is None  # nobody here can name her for a task
+    account = store.linked_accounts(erin_id)[0]
+    scenario.app.db.execute("UPDATE linked_accounts SET watched = 1 WHERE id = ?", (account.id,))
+    gmail = GmailSync(store, None, scenario.app.services.outbox)  # type: ignore[arg-type]
+    assert account.id not in {a.id for a in gmail.due_accounts()}  # nothing new of hers lands
+    await sign_in(scenario, site, "Erin")  # she still reads her own copy
+    assert (await site.get("/migration/move")).status_code == 200
+    moves(scenario).cancel(store.get_member(erin_id), move.id)
+    assert store.member_by_name("Erin") is not None  # back
+    assert account.id in {a.id for a in gmail.due_accounts()}
+
+
+def allie_moving(scenario: Scenario) -> tuple[Member, Member, int]:
+    """Erin's baby, with Husband her other guardian, in the Baby stage."""
+    store = scenario.app.store
+    erin, husband = scenario.member("Erin"), scenario.member("Husband")
+    allie = store.create_child(erin, "Alex", date(2026, 8, 14), nickname="Allie")
+    store.add_guardian(erin, allie.id, husband.id)
+    scenario.app.services.get(keys.children).turn_on(erin, allie.id, "baby")
+    return erin, husband, allie.id
+
+
+async def test_her_guardians_see_nothing_new_of_a_child_moving(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    erin, husband, allie_id = allie_moving(scenario)
+    store, children = scenario.app.store, scenario.app.services.get(keys.children)
+    other = other_themi()
+    peer_id = await paired_with(scenario, other)
+    await moves(scenario).start(erin, erin, peer_id, set())
+    hers = await moves(scenario).start(erin, store.get_member(allie_id), peer_id, set())
+    await moves(scenario).confirm(husband, hers.id)
+    assert [c.id for c in children.in_stage_now("baby")] == []  # no cues, cards or asks
+    assert store.children_of(husband.id) == []
+    await sign_in(scenario, site, "Husband")
+    assert "Allie" not in (await site.get("/children")).text
+    clock.advance(timedelta(days=31))
+    await scenario.run_periodic("migration.purge")
+    # Husband stays her guardian: her profile is kept here, and she's back for him
+    assert [c.id for c in store.children_of(husband.id)] == [allie_id]
+
+
+async def test_a_cancel_brings_a_child_back(scenario: Scenario) -> None:
+    erin, husband, allie_id = allie_moving(scenario)
+    store = scenario.app.store
+    other = other_themi()
+    peer_id = await paired_with(scenario, other)
+    mine = await moves(scenario).start(erin, erin, peer_id, set())
+    hers = await moves(scenario).start(erin, store.get_member(allie_id), peer_id, set())
+    await moves(scenario).confirm(husband, hers.id)
+    moves(scenario).cancel(store.get_member(erin.id), mine.id)
+    assert [c.id for c in store.children_of(husband.id)] == [allie_id]
+    children = scenario.app.services.get(keys.children)
+    assert [c.id for c in children.in_stage_now("baby")] == [allie_id]

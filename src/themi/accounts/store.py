@@ -144,6 +144,9 @@ TELEGRAM = "telegram"
 # KM1: the everyday member list is the people who use Themi. A child is a member the
 # guardians run; she joins a list only where a caller asks for children.
 NOT_CHILD = "m.kind != 'child'"
+# MG8: a member whose account has moved away is held during the hand-over: the household's
+# lists leave her out (she still signs in and reads her own copy, by her id).
+NOT_HELD = "m.held_until IS NULL"
 
 
 def _member_from_row(row: dict[str, Any]) -> Member:
@@ -403,12 +406,22 @@ class AccountStore:
         """The people who use Themi: adults (and, from the Teen stage, young adults). Never a
         child (KM1): everything that works over "the members" keeps its meaning."""
         return [
-            _member_from_row(r) for r in self.db.query(f"{MEMBERS} WHERE {NOT_CHILD} ORDER BY m.id")
+            _member_from_row(r)
+            for r in self.db.query(f"{MEMBERS} WHERE {NOT_CHILD} AND {NOT_HELD} ORDER BY m.id")
         ]
 
     def everyone(self) -> list[Member]:
         """KM1: every household member, children too, each with their `kind`."""
-        return [_member_from_row(r) for r in self.db.query(f"{MEMBERS} ORDER BY m.id")]
+        return [
+            _member_from_row(r) for r in self.db.query(f"{MEMBERS} WHERE {NOT_HELD} ORDER BY m.id")
+        ]
+
+    def hold_member(self, member_id: int, until: datetime | None) -> None:
+        """MG8: hold her old copy until `until` (a move's hand-over), or lift the hold."""
+        self.db.execute(
+            "UPDATE members SET held_until = ? WHERE id = ?",
+            (_iso(until) if until is not None else None, member_id),
+        )
 
     def get_member(self, member_id: int) -> Member:
         row = self.db.one(f"{MEMBERS} WHERE m.id = ?", (member_id,))
@@ -418,7 +431,9 @@ class AccountStore:
 
     def member_by_name(self, name: str) -> Member | None:
         """A person by name; never a child (KM1: `child_by_name` finds her)."""
-        row = self.db.one(f"{MEMBERS} WHERE m.name = ? AND {NOT_CHILD}", (name.strip(),))
+        row = self.db.one(
+            f"{MEMBERS} WHERE m.name = ? AND {NOT_CHILD} AND {NOT_HELD}", (name.strip(),)
+        )
         return _member_from_row(row) if row else None
 
     # ----- children (KM1) ------------------------------------------------------------
@@ -433,7 +448,9 @@ class AccountStore:
         )
 
     def list_children(self) -> list[Child]:
-        rows = self.db.query("SELECT * FROM members WHERE kind = 'child' ORDER BY id")
+        rows = self.db.query(
+            "SELECT * FROM members WHERE kind = 'child' AND held_until IS NULL ORDER BY id"
+        )
         return [self._child_from_row(r) for r in rows]
 
     def get_child(self, child_id: int) -> Child:
@@ -506,7 +523,7 @@ class AccountStore:
     def children_of(self, adult_id: int) -> list[Child]:
         rows = self.db.query(
             "SELECT m.* FROM members m JOIN member_guardians g ON g.child_id = m.id "
-            "WHERE g.adult_id = ? AND m.kind = 'child' ORDER BY m.id",
+            "WHERE g.adult_id = ? AND m.kind = 'child' AND m.held_until IS NULL ORDER BY m.id",
             (adult_id,),
         )
         return [self._child_from_row(r) for r in rows]
