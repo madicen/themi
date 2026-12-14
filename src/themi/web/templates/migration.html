@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{#- MG2: pairing with another Themi, for admins. -#}
+{% block title %}Account migration · Themi{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Account migration</h1>
+  <p class="muted">Someone's account can move to another Themi: what's theirs goes, what the
+  household owns stays. The two Themis pair first, once.</p>
+</section>
+<section class="card">
+  <h2>Pair with another Themi</h2>
+  {% if code %}
+  <p>On the other Themi, enter this Themi's address and this code. It works once, for 15
+  minutes.</p>
+  <p class="big-code"><strong>{{ code }}</strong></p>
+  <p>This Themi's address: <code>{{ url or "(not set: THEMI_PUBLIC_URL)" }}</code></p>
+  {% else %}
+  <form method="post" action="/migration" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button name="action" value="code">Show a pairing code</button>
+  </form>
+  {% endif %}
+  <form method="post" action="/migration">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="pair-url">The other Themi's address</label>
+    <input id="pair-url" name="url" type="url" placeholder="https://" required>
+    <label for="pair-code">Its pairing code</label>
+    <input id="pair-code" name="code" autocomplete="off" required>
+    <button name="action" value="pair">Pair</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Paired Themis</h2>
+  {% for p in peers %}
+  <form method="post" action="/migration" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="id" value="{{ p.id }}">
+    <span>{{ p.name }} <span class="muted">({{ p.url }}, paired {{ p.paired_at | local_time }})</span></span>
+    <button name="action" value="remove">Remove</button>
+  </form>
+  {% else %}
+  <p class="muted">None yet.</p>
+  {% endfor %}
+</section>
+{% endblock %}

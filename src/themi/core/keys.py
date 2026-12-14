@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from themi.modules.registry import Key
 
 if TYPE_CHECKING:
+    from themi.migration.pairing import Pairing
     from themi.standard.breaks import Breaks
     from themi.standard.burnout import Burnout
     from themi.standard.business_hours import BusinessHours
@@ -88,15 +89,15 @@ if TYPE_CHECKING:
     from themi_home.leftovers import Leftovers
     from themi_home.liaison import Liaison
     from themi_home.litter_box import LitterBox
-    from themi_home.maintenance import Maintenance
-    from themi_home.meals import Meals
     from themi_home.little import HelpLibrary
     from themi_home.little_cues import Cues
-    from themi_home.little_routines import PictureRoutines
     from themi_home.little_daycare import Daycare
     from themi_home.little_kid_steps import KidSteps
+    from themi_home.little_routines import PictureRoutines
     from themi_home.little_stories import CalmStories
     from themi_home.little_together import TogetherTiles
+    from themi_home.maintenance import Maintenance
+    from themi_home.meals import Meals
     from themi_home.milestones import Milestones
     from themi_home.milestones_story import Story
     from themi_home.milestones_visit import BeforeVisit
@@ -217,3 +218,4 @@ google_tasks: Key[GoogleTasksInbox] = Key("GoogleTasksInbox")
 contacts: Key[Contacts] = Key("Contacts")  # F66g
 routines: Key[Routines] = Key("Routines")
 liaison: Key[Liaison] = Key("Liaison")
+pairing: Key[Pairing] = Key("Pairing")  # MG2: paired Themis, for moving an account

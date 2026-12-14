@@ -53,6 +53,7 @@ from themi.energy.conditions import REST_HINTS, late_night
 from themi.energy.outcomes import OutcomeTracker
 from themi.energy.relearn import relearn_once
 from themi.energy.windows import EnergyReceptivity
+from themi.migration.module import AccountMigrationModule
 from themi.modules import Module, ModuleContext, PeriodicTask, StartReport, as_job
 from themi.modules.portal import Portal
 from themi.scheduler import Scheduler
@@ -148,9 +149,9 @@ from themi_home.home_modules import (
 )
 from themi_home.leftovers import LeftoversModule
 from themi_home.liaison import LiaisonModule
+from themi_home.little import LittleModule
 from themi_home.maintenance import MaintenanceModule
 from themi_home.meals import MealsModule
-from themi_home.little import LittleModule
 from themi_home.milestones import MilestonesModule
 from themi_home.pantry import PantryModule
 from themi_home.recipe_groceries import RecipeGroceriesModule
@@ -315,6 +316,7 @@ def family_modules(
         BabyModule(),  # KB1
         MilestonesModule(),  # KG1
         LittleModule(),  # KL1
+        AccountMigrationModule(),  # MG2
         TripsModule(),  # VA1: last, so the devices and chores it works with are there
     ]
 

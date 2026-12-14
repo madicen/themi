@@ -840,7 +840,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting |
 | MG1 | Account migration: the ownership registry | Account migration | [x] 2026-12-14 |
-| MG2 | Account migration: pairing two Themis | Account migration | [ ] |
+| MG2 | Account migration: pairing two Themis | Account migration | [x] 2026-12-14 |
 | MG3 | Account migration: export and the dry run | Account migration | [ ] |
 | MG4 | Account migration: import | Account migration | [ ] |
 | MG5 | Account migration: cut-over and hand-over | Account migration | [ ] |
@@ -38508,7 +38508,7 @@ Notes:
 - CLAUDE.md gains the rule. Test: `tests/unit/test_ownership.py`.
 
 ### MG2 · Account migration: pairing two Themis
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: MG1
 - A one-time code shown on the target; each instance learns the other's public key. A
   paired-instances list in settings, each one removable.
@@ -38517,6 +38517,28 @@ Tests: a code pairs once and expires; the keys are kept (private key encrypted a
 unpaired instance is refused.
 
 Notes:
+- New module `account_migration` (`themi/migration/`: module.py, pairing.py, crypto.py,
+  pages.py, schema/, setup/). It's in the family template, `default_modules`, the entry
+  points and package data, and its group is Behind the scenes.
+- Keys: each Themi makes Ed25519 (signing) and X25519 (receiving) pairs once, in
+  `migration_identity`. The private halves are encrypted with the instance's cipher
+  (`encrypt_bytes`).
+- Pairing (`keys.pairing`):
+  - On the target, an admin taps "Show a pairing code" on /migration (Admin menu). The code
+    is 12 characters (ABCD-EFGH-JKMN, no look-alikes), kept hashed, good for 15 minutes and
+    once.
+  - On the source, an admin enters the target's address and the code. The source POSTs a
+    signed offer (code, name, address and both public keys) to `POST /migration/pair` on the
+    target. The target checks the code and the signature, keeps the source, and answers
+    with its own signed offer, which the source checks and keeps.
+  - Five wrong codes in a row void every code still showing.
+  - Either side removes the other from its paired list. `peer(sign_public)` raises
+    `NotPaired` for any other Themi; MG3 and MG4 use it to refuse bundles.
+- The real send is httpx to the other Themi. Tests use the ASGI client and a second
+  in-memory Themi (`other_themi` in tests/scenarios/test_migration.py), so no network.
+- **Setup:** each Themi needs `THEMI_PUBLIC_URL`; the pairing address is
+  `<that>/migration/pair`.
+- Golden routes.json gains /migration (GET, POST) and /migration/pair. The key count is 102.
 
 ### MG3 · Account migration: export and the dry run
 Status: [ ]

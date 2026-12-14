@@ -159,6 +159,7 @@ voice_notes = "themi.standard.capabilities:VoiceNotesModule"
 wall = "themi_home.wall:WallModule"
 weather = "themi.standard.weather:WeatherModule"
 web_chat = "themi.standard.web_chat:WebChatModule"
+account_migration = "themi.migration.module:AccountMigrationModule"  # MG2
 web_recipes = "themi_home.web_recipes:WebRecipesModule"
 web_search = "themi.standard.web_search:WebSearchModule"
 which_list = "themi_home.which_list:WhichListModule"
@@ -223,6 +224,8 @@ themi = [
     "storage/schema/*.sql",
     "standard/setup/*.md",  # SP3a: the modules' setup guides
     "standard/web_chat_schema/*.sql",  # CR20b: the web chat's own track
+    "migration/schema/*.sql",  # MG2: account migration's own track
+    "migration/setup/*.md",  # MG2: its setup guide
     "standard/task_parts_schema/*.sql",  # F26c: task parts' own track
     "standard/slack_schema/*.sql",  # SL1: Slack's message ids
     "standard/weather_schema/*.sql",  # WX1: the stored forecast
