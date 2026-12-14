@@ -787,7 +787,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KM2 | Children: guardians | Children | [x] 2026-12-13 |
 | KM3 | Children: the Children group, stage modules and grants | Children | [x] 2026-12-13 |
 | KM4 | Children: the child audience in the outbox | Children | [x] 2026-12-13 |
-| KB1 | Baby: child logs | Children: Baby | [ ] |
+| KB1 | Baby: child logs | Children: Baby | [x] 2026-12-13 |
 | KB2 | Baby: log buttons | Children: Baby | [ ] |
 | KB3 | Baby: night shifts | Children: Baby | [ ] |
 | KB4 | Baby: the morning handoff | Children: Baby | [ ] |
@@ -37240,7 +37240,7 @@ so KT's work is a grant that adds one. `send_about(child_id, text, priority=, ki
 the outbox and returns one result per guardian.
 
 ### KB1 · Baby: child logs
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KM1 to KM4
 Read first: the Baby plan's "What Themi does in the first year" and "Energy and privacy".
 - Module `children.baby` (KM3's base) with `child_logs` in its own schema package: child,
@@ -37255,6 +37255,24 @@ Read first: the Baby plan's "What Themi does in the first year" and "Energy and 
 Energy: none here (KB3 pushes the night summary).
 Tests: parsing each kind; times from words with a frozen clock; health rows encrypted; a
 scenario: "fed 4oz" then "when did she last eat?".
+Notes:
+- `themi_home/baby.py`: module `children_baby` (KM3's `StageModule`, stage `baby`, title
+  "Baby"; entry point, `family.toml` after `children`, `family_modules`), track
+  `children_baby_schema/0001_child_logs.sql`. Service `BabyLogs` under `keys.baby_logs`:
+  `log`, `last`, `between`, `asleep`, `summary`, `babies_of`. Sleep is two kinds, `sleep`
+  (down) and `wake` (up); growth's weight and length are typed as said.
+- Every row's details are encrypted, not only health rows (the plan keeps logs, growth and
+  doses all encrypted); the kind and time stay plain for last-of-each-kind reads and KB2.
+- Tools (group `baby`): `log_child` answers with `Done(..., asked=True)`, the one line as
+  the whole reply ("Logged: 4oz at 3:10."); `child_last`; and `child_days` for "how did she
+  sleep this week?", a day-by-day summary worked out in Themi (sleep length, stretches,
+  night wakings, feed and diaper counts), so the model never sees the rows. A tool acts
+  only for babies the speaker is a guardian of; two babies and no name asks "Which one:
+  Allie or Bea?" (`ToolAsks`).
+- Times in words: `when_from_words` (now, "20 minutes ago", "an hour ago", "3:10", "3pm",
+  "14:05"); a clock time is the latest one not after now. Anything else asks the time.
+- Golden `tools.json`: the three new tools and `more_tools` (it lists the groups).
+- Tests: `tests/unit/test_baby_logs.py` (30), `tests/scenarios/test_baby.py` (4).
 
 ### KB2 · Baby: log buttons
 Status: [ ]

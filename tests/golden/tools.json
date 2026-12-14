@@ -91,6 +91,14 @@
     "group": "lists",
     "spec": "ca9c5efbbc88"
   },
+  "child_days": {
+    "group": "baby",
+    "spec": "18970fa8abbc"
+  },
+  "child_last": {
+    "group": "baby",
+    "spec": "e785d95a4488"
+  },
   "choose_session_sound": {
     "group": "body_double",
     "spec": "a263c17250fb"
@@ -243,6 +251,10 @@
     "group": "calls",
     "spec": "1f43204b26b1"
   },
+  "log_child": {
+    "group": "baby",
+    "spec": "d258e4bec31f"
+  },
   "log_energy_level": {
     "group": "core",
     "spec": "4663211dde8d"
@@ -293,7 +305,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "2fb4a3bcbebf"
+    "spec": "29e7a08755c7"
   },
   "move_expense": {
     "group": "spending",

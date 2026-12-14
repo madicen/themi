@@ -56,10 +56,11 @@ if TYPE_CHECKING:
     from themi_google.travel import TravelHeadsUps
     from themi_google.triage import EmailTriage
     from themi_home.appliances import Appliances
+    from themi_home.baby import BabyLogs
     from themi_home.body_double import BodyDouble
     from themi_home.buying import ThingsToBuy
-    from themi_home.children import Children
     from themi_home.calls import VendorCalls
+    from themi_home.children import Children
     from themi_home.chore_chart import ChartQueue
     from themi_home.connectors.catgenie import CatGenieWatcher
     from themi_home.connectors.homeconnect import HomeConnectAccount
@@ -128,6 +129,7 @@ meals: Key[Meals] = Key("Meals")
 leftovers: Key[Leftovers] = Key("Leftovers")  # FR1: food in the fridges to get to
 trips: Key[Trips] = Key("Trips")  # VA1: trips away, and vacation mode
 children: Key[Children] = Key("Children")  # KM3: guardians, stages and grants
+baby_logs: Key[BabyLogs] = Key("BabyLogs")  # KB1: the baby's logs
 trip_ready: Key[TripReady] = Key("TripReady")  # VA3: a trip's readiness list
 calls: Key[VendorCalls] = Key("VendorCalls")
 wall: Key[CozylaTodos] = Key("CozylaTodos")

@@ -1,0 +1,450 @@
+"""KB1: the Baby stage's logs. Feeds, sleep, diapers, doses, growth and notes, said in a few
+words ("fed 4oz", "down for a nap", "wet diaper") and read back ("when did she last eat?").
+
+The baby is a profile the parents log for, not a user. Replies are one short line, with no
+totals or judgments unless asked. The details are encrypted; a question about a stretch of
+days ("how did she sleep this week?") gives the model a summary, never the rows."""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from themi import clock
+from themi.accounts import Child, Member
+from themi.core import keys
+from themi.core.services import Services
+from themi.core.tools import Done, ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
+from themi.localtime import to_utc_iso
+from themi.modules import ModuleContext
+from themi_home.children import Children, StageModule
+
+KINDS = ("feed", "sleep", "wake", "diaper", "dose", "growth", "note")
+SIDES = ("left", "right", "both")
+DIAPERS = ("wet", "dirty", "both")
+# What each kind's details may hold (anything else is dropped).
+FIELDS = ("amount", "side", "diaper", "medicine", "dose", "weight", "length", "text")
+
+
+@dataclass(frozen=True)
+class ChildLog:
+    id: int
+    child_id: int
+    kind: str
+    details: dict[str, str]
+    at: datetime
+    logged_by: int | None
+    by_name: str  # who logged it, as they're called (a sitter has no member, KB9)
+
+
+# ----- times in words ---------------------------------------------------------------------
+
+_AGO = re.compile(
+    r"^(?:about |around )?(?P<n>\d+(?:\.\d+)?|an?|half an?|a half)\s*"
+    r"(?P<unit>m|mins?|minutes?|h|hrs?|hours?)\s+ago$"
+)
+_CLOCK = re.compile(
+    r"^(?:at\s+|around\s+|about\s+)?(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ap>[ap])?\.?m?\.?$"
+)
+
+
+def when_from_words(words: str, now: datetime, zone: ZoneInfo) -> datetime:
+    """The moment they meant: '' or 'now', '20 minutes ago', 'an hour ago', '3:10', '3pm'.
+    A clock time is the latest one not after now (a 3:10 said at 1am is yesterday's
+    afternoon). Raises ValueError for words it can't place, or a time still to come."""
+    said = " ".join(words.lower().replace("just now", "now").split())
+    if said in ("", "now", "right now"):
+        return now
+    if match := _AGO.match(said):
+        n = match["n"]
+        amount = 1.0 if n in ("a", "an") else 0.5 if n.startswith(("half", "a half")) else float(n)
+        unit = timedelta(hours=1) if match["unit"].startswith("h") else timedelta(minutes=1)
+        return now - amount * unit
+    if match := _CLOCK.match(said):
+        hour, minute = int(match["h"]), int(match["m"] or 0)
+        if hour > 23 or minute > 59 or (match["ap"] and not 1 <= hour <= 12):
+            raise ValueError(words)
+        if match["ap"]:
+            hours = [hour % 12 + (12 if match["ap"] == "p" else 0)]
+        elif hour <= 12:
+            hours = [hour % 12, hour % 12 + 12]
+        else:
+            hours = [hour]
+        local = now.astimezone(zone)
+        moments = [
+            datetime.combine(local.date() - timedelta(days=back), time(h, minute), zone)
+            for back in (0, 1)
+            for h in hours
+        ]
+        past = [m for m in moments if m <= local + timedelta(minutes=1)]
+        return max(past).astimezone(now.tzinfo)
+    raise ValueError(words)
+
+
+def clock_words(moment: datetime, now: datetime, zone: ZoneInfo) -> str:
+    """'3:10', or 'yesterday at 11:40' when it wasn't today."""
+    local, today = moment.astimezone(zone), now.astimezone(zone).date()
+    words = f"{local.hour % 12 or 12}:{local.minute:02d}"
+    if local.date() == today:
+        return words
+    if local.date() == today - timedelta(days=1):
+        return f"yesterday at {words}"
+    return f"{local:%a} at {words}"
+
+
+def length_words(span: timedelta) -> str:
+    """'45 minutes', '1 hour 20 minutes', '3 hours'."""
+    minutes = max(0, round(span.total_seconds() / 60))
+    hours, minutes = divmod(minutes, 60)
+    parts = []
+    if hours:
+        parts.append(f"{hours} hour{'s' if hours != 1 else ''}")
+    if minutes or not hours:
+        parts.append(f"{minutes} minute{'s' if minutes != 1 else ''}")
+    return " ".join(parts)
+
+
+def what_words(kind: str, details: dict[str, str]) -> str:
+    """What a log says, short: '4oz, left side', 'down', 'wet diaper', 'Tylenol 2.5ml'."""
+    if kind == "feed":
+        side = details.get("side", "")
+        parts = [details.get("amount", ""), f"{side} side" if side in ("left", "right") else side]
+        return ", ".join(p for p in parts if p) or "a feed"
+    if kind == "sleep":
+        return "down"
+    if kind == "wake":
+        return "up"
+    if kind == "diaper":
+        which = details.get("diaper", "")
+        return {"both": "wet and dirty diaper"}.get(which, f"{which} diaper".strip())
+    if kind == "dose":
+        return " ".join(p for p in (details.get("medicine", ""), details.get("dose", "")) if p) or (
+            "a dose"
+        )
+    if kind == "growth":
+        parts = [details.get("weight", ""), details.get("length", "")]
+        return ", ".join(p for p in parts if p) or "growth"
+    return details.get("text", "") or "a note"
+
+
+# ----- the logs ---------------------------------------------------------------------------
+
+
+class BabyLogs:
+    """KB1: the logs of the children in the Baby stage."""
+
+    def __init__(self, services: Services) -> None:
+        self.services = services
+        self.store = services.store
+        self.db = services.store.db
+
+    @property
+    def children(self) -> Children:
+        return self.services.get(keys.children)
+
+    def tz(self) -> ZoneInfo:
+        family = self.store.get_family()
+        return ZoneInfo(family.timezone if family else "UTC")
+
+    def babies(self) -> list[Child]:
+        return self.children.in_stage_now("baby")
+
+    def babies_of(self, member: Member) -> list[Child]:
+        return [c for c in self.babies() if self.children.can_act_for(member.id, c.id)]
+
+    def log(
+        self,
+        child_id: int,
+        kind: str,
+        details: dict[str, str] | None = None,
+        *,
+        at: datetime | None = None,
+        by: Member | None = None,
+        by_name: str = "",
+    ) -> ChildLog:
+        if kind not in KINDS:
+            raise ValueError(f"not a log kind: {kind}")
+        kept = {k: str(v).strip() for k, v in (details or {}).items() if k in FIELDS and v}
+        now = clock.now()
+        at = at or now
+        name = by.called if by is not None else by_name
+        log_id = self.db.execute(
+            "INSERT INTO child_logs (child_id, kind, details, at, logged_by, by_name, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                child_id,
+                kind,
+                self.store.cipher.encrypt(json.dumps(kept)),
+                to_utc_iso(at),
+                by.id if by is not None else None,
+                name,
+                to_utc_iso(now),
+            ),
+        )
+        return ChildLog(log_id, child_id, kind, kept, at, by and by.id, name)
+
+    def _from_row(self, row: dict[str, Any]) -> ChildLog:
+        details = json.loads(self.store.cipher.decrypt(row["details"]).reveal())
+        return ChildLog(
+            row["id"],
+            row["child_id"],
+            row["kind"],
+            details,
+            datetime.fromisoformat(row["at"]),
+            row["logged_by"],
+            row["by_name"],
+        )
+
+    def last(self, child_id: int, *kinds: str, before: datetime | None = None) -> ChildLog | None:
+        """The latest log of these kinds (any kind when none are named)."""
+        wanted = kinds or KINDS
+        row = self.db.one(
+            f"SELECT * FROM child_logs WHERE child_id = ? AND kind IN "
+            f"({', '.join('?' * len(wanted))}) AND at <= ? ORDER BY at DESC, id DESC LIMIT 1",
+            (child_id, *wanted, to_utc_iso(before or clock.now())),
+        )
+        return self._from_row(row) if row else None
+
+    def between(self, child_id: int, start: datetime, end: datetime) -> list[ChildLog]:
+        rows = self.db.query(
+            "SELECT * FROM child_logs WHERE child_id = ? AND at >= ? AND at < ? ORDER BY at, id",
+            (child_id, to_utc_iso(start), to_utc_iso(end)),
+        )
+        return [self._from_row(r) for r in rows]
+
+    def asleep(self, child_id: int) -> tuple[bool, datetime] | None:
+        """Whether she's down, and since when (None before any sleep or wake log)."""
+        last = self.last(child_id, "sleep", "wake")
+        return (last.kind == "sleep", last.at) if last else None
+
+    def summary(self, child_id: int, days: int) -> str:
+        """A few lines about the last `days` days, worked out here: the model words it from
+        this, never from the rows. Plain counts and lengths; no judgment."""
+        zone, now = self.tz(), clock.now()
+        today = now.astimezone(zone).date()
+        start = datetime.combine(today - timedelta(days=days - 1), time(), zone)
+        logs = self.between(child_id, start - timedelta(hours=18), now)
+        lines = []
+        for offset in range(days):
+            day = today - timedelta(days=days - 1 - offset)
+            lines.append(self._day_line(day, logs, zone, now))
+        return "\n".join(lines)
+
+    def _day_line(self, day: date, logs: list[ChildLog], zone: ZoneInfo, now: datetime) -> str:
+        start = datetime.combine(day, time(), zone)
+        end = min(start + timedelta(days=1), now)
+        mine = [log for log in logs if start <= log.at < end]
+        slept, sleeps, wakings = _sleep_within(logs, start, end, zone)
+        feeds = sum(1 for log in mine if log.kind == "feed")
+        diapers = sum(1 for log in mine if log.kind == "diaper")
+        doses = [what_words(log.kind, log.details) for log in mine if log.kind == "dose"]
+        line = (
+            f"{day:%a %b} {day.day}: slept {length_words(slept)} in {sleeps} stretch(es)"
+            f" ({wakings} waking(s) between 10pm and 6am); {feeds} feed(s); {diapers} diaper(s)"
+        )
+        return line + (f"; doses: {', '.join(doses)}" if doses else "")
+
+
+def _sleep_within(
+    logs: list[ChildLog], start: datetime, end: datetime, zone: ZoneInfo
+) -> tuple[timedelta, int, int]:
+    """Time asleep inside [start, end), the stretches that began in it, and the night
+    wakings (a wake between 10pm and 6am local)."""
+    slept, stretches, wakings = timedelta(), 0, 0
+    down: datetime | None = None
+    for log in logs:
+        if log.kind == "sleep" and down is None:
+            down = log.at
+            stretches += start <= log.at < end
+        elif log.kind == "wake" and down is not None:
+            slept += max(timedelta(), min(log.at, end) - max(down, start))
+            down = None
+            local = log.at.astimezone(zone)
+            if start <= log.at < end and (local.hour >= 22 or local.hour < 6):
+                wakings += 1
+    if down is not None and down < end:
+        slept += end - max(down, start)
+    return slept, stretches, wakings
+
+
+# ----- the tools --------------------------------------------------------------------------
+
+
+def _logs(ctx: ToolContext) -> BabyLogs:
+    logs = ctx.services.maybe(keys.baby_logs)
+    if logs is None:
+        raise ToolFailed("The Baby module isn't on.")
+    return logs
+
+
+def which_baby(ctx: ToolContext, logs: BabyLogs, name: str) -> Child:
+    """The baby they mean: named, or the only one. With two and no name, it asks."""
+    babies = logs.babies_of(ctx.member)
+    if not babies:
+        raise ToolFailed(
+            "No child of theirs is in the Baby stage. A guardian turns it on on the Children "
+            "page (/children)."
+        )
+    name = " ".join(name.split()).casefold()
+    if name and name not in ("she", "he", "her", "him", "the baby", "baby"):
+        for baby in babies:
+            if name in (baby.name.casefold(), baby.called.casefold()):
+                return baby
+        raise ToolFailed(f"None of their babies is called {name}.")
+    if len(babies) == 1:
+        return babies[0]
+    names = " or ".join(b.called for b in babies)
+    raise ToolAsks(f"Two babies: ask which one ({names}).", f"Which one: {names}?")
+
+
+@tool(
+    "log_child",
+    "Log something about the baby, from a parent's few words: a feed ('fed 4oz', 'fed on the "
+    "left'), sleep ('down for a nap', kind sleep), waking ('she's up', kind wake), a diaper "
+    "('wet diaper'), a dose they gave ('gave her Tylenol 2.5ml': medicine and dose as they "
+    "said them, never worked out), growth from a checkup (weight, length), or a note. "
+    "child: her name, or '' when they have one baby. when: the time in their words ('3:10', "
+    "'20 minutes ago'), or '' for now. Leave a field '' when they didn't say it. The reply is "
+    "one short line; no totals or advice.",
+    {
+        "child": {"type": "string"},
+        "kind": {"type": "string", "enum": list(KINDS)},
+        "when": {"type": "string"},
+        "amount": {"type": "string"},
+        "side": {"type": "string", "enum": ["", *SIDES]},
+        "diaper": {"type": "string", "enum": ["", *DIAPERS]},
+        "medicine": {"type": "string"},
+        "dose": {"type": "string"},
+        "weight": {"type": "string"},
+        "length": {"type": "string"},
+        "note": {"type": "string"},
+    },
+)
+async def log_child(ctx: ToolContext, args: dict[str, Any]) -> Done | str:
+    logs = _logs(ctx)
+    baby = which_baby(ctx, logs, str(args.get("child") or ""))
+    zone, now = logs.tz(), clock.now()
+    try:
+        at = when_from_words(str(args.get("when") or ""), now, zone)
+    except ValueError as exc:
+        raise ToolAsks(
+            f"Couldn't tell when '{args.get('when')}' was: ask them the time.", "What time was it?"
+        ) from exc
+    details = {k: str(args.get(k) or "") for k in FIELDS if k != "text"}
+    details["text"] = str(args.get("note") or "")
+    kind = args["kind"]
+    done = await logs_and_say(ctx, logs, baby, kind, details, at)
+    return done
+
+
+async def logs_and_say(
+    ctx: ToolContext, logs: BabyLogs, baby: Child, kind: str, details: dict[str, str], at: datetime
+) -> Done | str:
+    """Log it and answer in one short line ('Logged: 4oz at 3:10.')."""
+    entry = logs.log(baby.id, kind, details, at=at, by=ctx.member)
+    line = (
+        f"Logged: {what_words(kind, entry.details)} at {clock_words(at, clock.now(), logs.tz())}."
+    )
+    return Done(line, asked=True)
+
+
+ASKS = ("feed", "sleep", "diaper", "dose", "growth", "note")
+
+
+@tool(
+    "child_last",
+    "Answer 'when did she last eat?', 'which side?', 'how long has she been down?', 'when "
+    "was her last dose?' from the baby's log. what: feed (also which side), sleep (asleep "
+    "or awake, and for how long), diaper, dose, growth or note. child: her name, or '' with "
+    "one baby. Answer in a line from the result; no advice.",
+    {
+        "child": {"type": "string"},
+        "what": {"type": "string", "enum": list(ASKS)},
+    },
+)
+async def child_last(ctx: ToolContext, args: dict[str, Any]) -> str:
+    logs = _logs(ctx)
+    baby = which_baby(ctx, logs, str(args.get("child") or ""))
+    zone, now, what = logs.tz(), clock.now(), args["what"]
+    if what == "sleep":
+        state = logs.asleep(baby.id)
+        if state is None:
+            return f"Nothing about {baby.called}'s sleep is logged yet."
+        down, since = state
+        return (
+            f"{baby.called} has been {'asleep' if down else 'awake'} since "
+            f"{clock_words(since, now, zone)} ({length_words(now - since)})."
+        )
+    last = logs.last(baby.id, what)
+    if last is None:
+        return f"No {what} is logged for {baby.called} yet."
+    ago = length_words(now - last.at)
+    by = f", logged by {last.by_name}" if last.by_name else ""
+    return (
+        f"Last {what} for {baby.called}: {what_words(last.kind, last.details)} at "
+        f"{clock_words(last.at, now, zone)} ({ago} ago{by})."
+    )
+
+
+@tool(
+    "child_days",
+    "A question about the baby over several days ('how did she sleep this week?', 'how many "
+    "feeds yesterday?'): a day-by-day summary worked out from her log, to answer from. days: "
+    "how many days back, today included (1 to 14). Say it plainly, without judging it; "
+    "questions about her health or development go to her pediatrician.",
+    {"child": {"type": "string"}, "days": {"type": "integer"}},
+)
+async def child_days(ctx: ToolContext, args: dict[str, Any]) -> str:
+    logs = _logs(ctx)
+    baby = which_baby(ctx, logs, str(args.get("child") or ""))
+    days = max(1, min(14, int(args.get("days") or 7)))
+    return f"{baby.called}'s last {days} day(s), from her log:\n{logs.summary(baby.id, days)}"
+
+
+BABY = ToolGroup(  # KB1
+    name="baby",
+    description="the baby's log: feeds, sleep, diapers, doses, growth; when she last ate",
+    words=(
+        "\\bbaby\\b|\\bfed\\b|\\bfeed(?:s|ing)?\\b|bottle|nursed|nursing|breast|\\boz\\b|"
+        "diaper|nappy|\\bpoop|\\bwet\\b|\\bnap\\b|down for|she'?s up|he'?s up|woke|asleep|"
+        "last (?:ate|eat|fed|feed|dose|diaper)|which side|left side|right side|tylenol|"
+        "motrin|\\bdose\\b|weigh|\\blength\\b|how did (?:she|he) sleep"
+    ),
+    examples=(
+        "Fed 4oz",
+        "Down for a nap",
+        "Wet diaper",
+        "She's up",
+        "When did she last eat?",
+        "Which side was last?",
+        "How long has she been down?",
+        "Gave her Tylenol at 3",
+        "How did she sleep this week?",
+    ),
+    tools=("log_child", "child_last", "child_days"),
+    order=118,
+)
+
+
+class BabyModule(StageModule):
+    """KB1: the first year, for the parents: quick logs and "when did she last…"."""
+
+    name = "children_baby"
+    stage = "baby"
+    title = "Baby"
+    summary = (
+        "Quick logs for the first year: feeds, sleep, diapers and doses, and when she last ate."
+    )
+    aliases = ("baby", "infant", "newborn", "feeds", "diapers")
+    migrations = Path(__file__).parent / "children_baby_schema"
+    tool_groups = (BABY,)
+
+    def install(self, ctx: ModuleContext) -> None:
+        ctx.provide(BabyLogs(ctx.services))
+        for t in (log_child, child_last, child_days):
+            ctx.tool(t)

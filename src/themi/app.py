@@ -109,6 +109,7 @@ from themi_google.google_modules import (
 )
 from themi_google.parcels import ParcelsModule
 from themi_home.appliances import AppliancesModule
+from themi_home.baby import BabyModule
 from themi_home.body_double import BodyDoubleModule
 from themi_home.body_double_guided import GuidedStepsModule
 from themi_home.body_double_modes import ModeChooserModule
@@ -309,6 +310,7 @@ def family_modules(
         *([SmartHQModule(smarthq)] if smarthq else []),  # OV2: the oven
         AppliancesModule(),  # F20b: asked how they're doing, it reads them
         ChildrenModule(),  # KM3
+        BabyModule(),  # KB1
         TripsModule(),  # VA1: last, so the devices and chores it works with are there
     ]
 
