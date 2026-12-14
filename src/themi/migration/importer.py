@@ -85,6 +85,8 @@ class Importer:
         """A bundle into the staging area: from a paired Themi (NotPaired otherwise), with its
         signature and hashes checked (BundleError otherwise)."""
         sha = hashlib.sha256(data).hexdigest()
+        if self.db.one("SELECT 1 FROM migration_cancelled WHERE bundle_sha = ?", (sha,)):
+            raise BundleError("That move was cancelled: its bundle can't be brought in.")
         found = self.db.one("SELECT id FROM migration_imports WHERE bundle_sha = ?", (sha,))
         if found is not None:
             return self.staged(found["id"])
@@ -121,6 +123,8 @@ class Importer:
         row = self.db.one("SELECT * FROM migration_imports WHERE id = ?", (import_id,))
         if row is None:
             raise BundleError("There's no such bundle here.")
+        if row["cancelled_at"] is not None:  # MG7
+            raise BundleError("That move was cancelled: its bundle can't be brought in.")
         if row["status"] == "applied":
             report = Report(**json.loads(row["report"]))
             return int(row["member_id"]), report

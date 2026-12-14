@@ -56,7 +56,7 @@
   <form method="post" action="/migration/move" class="inline">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="move" value="{{ m.id }}">
-    <span>{{ m.member_name }} to {{ m.peer_name }}: {{ {"waiting": "waiting for a guardian", "handover": "moved, read-only here until " ~ (m.ends_at | local_time), "cancelled": "cancelled", "purged": "done"}[m.status] }}</span>
+    <span>{{ m.member_name }} to {{ m.peer_name }}: {{ {"waiting": "waiting for a guardian", "handover": "moved, read-only here until " ~ (m.ends_at | local_time), "cancelled": "cancelled", "purged": "done"}[m.status] }}{% if m.id in telling %} (still telling {{ m.peer_name }}: Themi keeps trying){% endif %}</span>
     {% if m.status == "handover" and m.has_bundle %}<button name="action" value="bundle">Download the bundle</button>{% endif %}
     {% if m.status == "waiting" and m.member_id != me.id and m.started_by != me.id %}<button name="action" value="confirm">Confirm</button>{% endif %}
     {% if m.status in ("waiting", "handover") %}<button name="action" value="cancel">Cancel the move</button>{% endif %}

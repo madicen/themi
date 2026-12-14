@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from themi.core import keys
 from themi.migration.bundle import BundleError
+from themi.migration.cancel import PATH as NOTICE_PATH
 from themi.migration.family_link import PATH as LINK_PATH
 from themi.migration.family_link import LinkEnded
 from themi.migration.moves import MoveRefused
@@ -105,6 +106,7 @@ def routes(kit: Kit) -> APIRouter:
             request, "migration_move.html", session, report=report, refused=refused,
             peers=moves.pairing.peers(), choices=choices, to=to,
             moves=moves.moves_for(session.member), me=session.member,
+            telling=moves.notices.unsent_moves(),
             children=kit.app.store.children_of(session.member.id),
         )  # fmt: skip
 
@@ -128,6 +130,8 @@ def routes(kit: Kit) -> APIRouter:
                 return kit.redirect(MOVE, "Confirmed.")
             if action == "cancel":
                 moves.cancel(me, int(form.get("move", 0)))
+                if moves.notices.unsent_moves():  # MG7: tell the new Themi now, or later
+                    await moves.notices.send_due()
                 return kit.redirect(MOVE, "Cancelled: this is your live account again.")
             if action == "bundle":
                 data = moves.bundle_of(me, int(form.get("move", 0)))
@@ -193,6 +197,26 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect(FAMILY, str(exc))
         back = PAGE if form.get("from") == "admin" else FAMILY
         return kit.redirect(back, "The family link has ended.")
+
+    # ----- MG7: a cancel reaches the new Themi ---------------------------------------------
+
+    @router.post(NOTICE_PATH)
+    async def notice(request: Request) -> Response:
+        moves = kit.app.services.maybe(keys.moves)
+        if moves is None:
+            return JSONResponse({"error": "Account migration isn't on here."}, status_code=404)
+        try:
+            body = await request.json()
+            if not isinstance(body, dict):
+                raise ValueError
+            undone = moves.notices.answer(body)
+        except PairingError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=403)
+        except (KeyError, ValueError):
+            return JSONResponse({"error": "That isn't a notice."}, status_code=400)
+        if undone.found:
+            await moves.tell_cancelled(undone)
+        return JSONResponse({"done": True})
 
     @router.post(PATH)
     async def accept(request: Request) -> Response:

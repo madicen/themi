@@ -170,6 +170,7 @@
   "POST /migration/family",
   "POST /migration/link",
   "POST /migration/move",
+  "POST /migration/notice",
   "POST /migration/pair",
   "POST /modules/group/{group_id}/switch",
   "POST /modules/last-good",

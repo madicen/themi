@@ -845,7 +845,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MG4 | Account migration: import | Account migration | [x] 2026-12-14 |
 | MG5 | Account migration: cut-over and hand-over | Account migration | [x] 2026-12-14 |
 | MG6 | Account migration: the family link | Account migration | [x] 2026-12-14 |
-| MG7 | Account migration: a cancel reaches the new Themi | Account migration | [ ] |
+| MG7 | Account migration: a cancel reaches the new Themi | Account migration | [x] 2026-12-14 |
 | MG8 | Account migration: the household sees nothing new during the window | Account migration | [ ] |
 | MG9 | Account migration: Old household only with a family link | Account migration | [ ] |
 
@@ -38719,7 +38719,7 @@ Notes:
   is 104.
 
 ### MG7 · Account migration: a cancel reaches the new Themi
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: MG5, MG6
 Read first: the plan's "How a move runs" ("Until the window ends she can cancel, and the old
 copy becomes her live account again") and "Safety and privacy". MG5's Notes ("Not done").
@@ -38741,6 +38741,35 @@ Tests: the cancel undoes a brought-in copy (rows, member, receipts, audit); a st
 is dropped; the same bundle is refused afterwards; an unreachable Themi gets the notice later;
 a request not signed by the paired Themi, or too old, changes nothing; the guardian's cancel
 takes her child's with it; a waiting move's cancel sends nothing.
+Notes:
+- `cancel.py`: `CancelNotices` (on `Moves.notices`). Migration `0005_cancel_notices.sql` adds:
+  - `migration_notices` (old side: what's still to be told, tries, last error);
+  - `migration_cancelled` (new side: bundles refused from now on);
+  - `migration_imports.cancelled_at`;
+  - `migration_undo_receipts` (new side: a receipt per table).
+- `Moves.cancel` (still sync) queues a notice for a move in its hand-over. It's named by the
+  sha-256 of the kept bundle, the bytes she downloads, so no new column on the move. The page
+  sends it at once; job `migration.notices` (every 15 minutes) sends what's left, with no
+  limit on tries. /migration/move says "still telling <Themi>" until it's answered.
+- The notice is `POST /migration/notice`: `{sha, what: "cancel", from, at, signature}`,
+  signed by the paired key, 5 minutes fresh. A wrong signature, a stale notice or a stranger
+  gets 403 and changes nothing.
+- On the new Themi:
+  - a staged bundle is marked cancelled (its bytes dropped, out of the staged list, apply
+    refused);
+  - an applied one is undone with the purge's own code, now shared as `removal.py`
+    (`remove_rows`, `remove_member`; MG5's `purge` uses it too, unchanged in behaviour), with
+    receipts and an `in` / `cancelled` audit;
+  - either way the sha goes in `migration_cancelled`, so the bundle is refused if brought
+    again;
+  - its admins get one LOW line (kind `migration.cancelled`, energy "neither").
+- A notice for a bundle never received still records the sha, so a later upload is refused.
+- The guardian's cancel cancels each open move of a child of theirs to the same Themi first,
+  so her notice is sent before theirs. A waiting move's cancel queues nothing.
+- A family link she kept ends on both sides: the old side's at the cancel; the new side's
+  goes with her member row.
+- Golden jobs.json gains migration.notices; routes.json gains /migration/notice. No new
+  service key.
 
 ### MG8 · Account migration: the household sees nothing new during the window
 Status: [ ]

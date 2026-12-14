@@ -1,4 +1,4 @@
-"""MG1-MG6: the Account migration module: pairing with another Themi, and (MG3 on) moving a
+"""MG1-MG7: the Account migration module: pairing with another Themi, and (MG3 on) moving a
 member's account to it."""
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ class AccountMigrationModule(Module):
         ("migration.closing", "neither"),
         ("migration.moved", "neither"),
         ("migration.read_only", "neither"),
+        ("migration.cancelled", "neither"),  # MG7: the new Themi's admins hear of a cancel
     )
     migrations = Path(__file__).parent / "schema"
     ownership = own.tables(
@@ -47,6 +48,9 @@ class AccountMigrationModule(Module):
             "migration_receipts": own.HOUSEHOLD,
             "migration_audit": own.HOUSEHOLD,
             "migration_family_links": own.HOUSEHOLD,  # MG6
+            "migration_notices": own.HOUSEHOLD,  # MG7
+            "migration_cancelled": own.HOUSEHOLD,
+            "migration_undo_receipts": own.HOUSEHOLD,
         }
     )
 
@@ -68,6 +72,7 @@ class AccountMigrationModule(Module):
         services.held_replies.append(moves.held_reply)
         services.outbox.holds.append(moves.hold)
         ctx.periodic("migration.purge", timedelta(hours=6), moves.purge_due)
+        ctx.periodic("migration.notices", timedelta(minutes=15), moves.notices.send_due)  # MG7
         ctx.web(
             pages.routes,
             MenuEntry(

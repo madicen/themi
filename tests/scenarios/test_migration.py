@@ -20,7 +20,8 @@ from themi.accounts.store import AccountStore
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.migration import crypto
-from themi.migration.bundle import BundleError, Contents, open_bundle, seal
+from themi.migration.bundle import BundleError, Contents, Exporter, open_bundle, seal
+from themi.migration.cancel import CancelNotices, bundle_sha
 from themi.migration.family_link import FamilyLinks, LinkEnded
 from themi.migration.importer import MIGRATORS, Importer
 from themi.migration.module import NAME, AccountMigrationModule
@@ -649,3 +650,189 @@ async def test_the_family_page_without_a_link(scenario: Scenario, site: httpx.As
     await sign_in(scenario, site, "Husband")
     page = (await site.get("/migration/family")).text
     assert "There's no family link." in page
+
+
+# ----- MG7: a cancel reaches the new Themi -----------------------------------------------------
+
+
+def notices_of(other: Other) -> CancelNotices:
+    db, cipher = other.pairing.db, other.pairing.cipher
+    return CancelNotices(db, other.pairing, lambda: Exporter(db, cipher, registry()))
+
+
+def to_new(other: Other, heard: list[dict[str, Any]] | None = None):
+    """The old Themi's send, straight to the other (new) Themi's answer."""
+
+    async def send(url: str, body: dict[str, Any]) -> dict[str, Any]:
+        if heard is not None:
+            heard.append(dict(body))
+        notices_of(other).answer(body)
+        return {"done": True}
+
+    return send
+
+
+async def brought_in(scenario: Scenario) -> tuple[Other, Move, int, int]:
+    """Erin moved, and the new Themi brought her in; returns the import and her id there."""
+    other, move = await erin_moves(scenario)
+    data = moves(scenario).bundle_of(scenario.member("Erin"), move.id)
+    importer = importer_of(other)
+    staged = importer.receive(data)
+    member_id, _ = importer.apply(staged.id)
+    return other, move, staged.id, member_id
+
+
+async def test_a_cancel_undoes_the_copy_brought_in(scenario: Scenario) -> None:
+    other, move, import_id, her_id = await brought_in(scenario)
+    there = other.pairing.db
+    assert there.one("SELECT * FROM tasks WHERE title LIKE 'Renew%'") is not None
+    data = moves(scenario).bundle_of(scenario.member("Erin"), move.id)
+    moves(scenario).cancel(scenario.member("Erin"), move.id)
+    assert await moves(scenario).notices.send_due(to_new(other)) == 1
+    assert there.one("SELECT * FROM members WHERE id = ?", (her_id,)) is None
+    assert there.one("SELECT * FROM tasks WHERE title LIKE 'Renew%'") is None
+    receipts = notices_of(other).undo_receipts(import_id)
+    assert receipts["members"] == 1 and receipts["tasks"] == 1
+    events = [r["event"] for r in there.query("SELECT * FROM migration_audit ORDER BY id")]
+    assert events == ["received", "cancelled"]
+    with pytest.raises(BundleError, match="cancelled"):  # the same bundle, brought again
+        importer_of(other).receive(data)
+    assert await moves(scenario).notices.send_due(to_new(other)) == 0  # told once
+
+
+async def test_a_staged_bundle_is_dropped(scenario: Scenario) -> None:
+    other, move = await erin_moves(scenario)
+    importer = importer_of(other)
+    staged = importer.receive(moves(scenario).bundle_of(scenario.member("Erin"), move.id))
+    moves(scenario).cancel(scenario.member("Erin"), move.id)
+    await moves(scenario).notices.send_due(to_new(other))
+    with pytest.raises(BundleError, match="cancelled"):
+        importer.apply(staged.id)
+    assert other.store.member_by_name("Erin") is None
+
+
+async def test_an_unreachable_themi_hears_later(
+    scenario: Scenario, site: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other, move, _, her_id = await brought_in(scenario)
+
+    async def away(url: str, body: dict[str, Any]) -> dict[str, Any]:
+        raise PairingError("The other Themi didn't answer.")
+
+    monkeypatch.setattr("themi.migration.cancel.post_notice", away)
+    csrf = await sign_in(scenario, site, "Erin")
+    await site.post("/migration/move", data={"csrf": csrf, "action": "cancel", "move": move.id})
+    assert moves(scenario).get(move.id).status == "cancelled"  # cancelled here all the same
+    page = (await site.get("/migration/move")).text
+    assert "still telling Allie&#39;s Themi" in page
+    assert other.pairing.db.one("SELECT * FROM members WHERE id = ?", (her_id,)) is not None
+    monkeypatch.setattr("themi.migration.cancel.post_notice", to_new(other))
+    clock.advance(timedelta(minutes=15))
+    await scenario.run_periodic("migration.notices")
+    assert other.pairing.db.one("SELECT * FROM members WHERE id = ?", (her_id,)) is None
+    assert "still telling" not in (await site.get("/migration/move")).text
+
+
+async def test_a_notice_not_signed_or_too_old_changes_nothing(scenario: Scenario) -> None:
+    other, move, _, her_id = await brought_in(scenario)
+    heard: list[dict[str, Any]] = []
+
+    async def keep(url: str, body: dict[str, Any]) -> dict[str, Any]:
+        heard.append(dict(body))
+        raise PairingError("not yet")
+
+    moves(scenario).cancel(scenario.member("Erin"), move.id)
+    await moves(scenario).notices.send_due(keep)
+    (body,) = heard
+    with pytest.raises(PairingError, match="signed"):
+        notices_of(other).answer({**body, "sha": "0" * 64})
+    stranger = other_themi("Stranger")
+    with pytest.raises(NotPaired):
+        notices_of(other).answer({**body, "from": stranger.pairing.identity().sign_public})
+    clock.advance(timedelta(minutes=6))
+    with pytest.raises(PairingError, match="too old"):
+        notices_of(other).answer(body)
+    assert other.pairing.db.one("SELECT * FROM members WHERE id = ?", (her_id,)) is not None
+
+
+async def test_the_guardians_cancel_takes_her_childs_with_it(scenario: Scenario) -> None:
+    store = scenario.app.store
+    erin, husband = scenario.member("Erin"), scenario.member("Husband")
+    allie = store.create_child(erin, "Alex", date(2026, 8, 14), nickname="Allie")
+    store.add_guardian(erin, allie.id, husband.id)
+    other = other_themi()
+    peer_id = await paired_with(scenario, other)
+    mine = await moves(scenario).start(erin, erin, peer_id, set())
+    hers = await moves(scenario).start(erin, store.get_member(allie.id), peer_id, set())
+    hers = await moves(scenario).confirm(husband, hers.id)
+    importer = importer_of(other)
+    ids = []
+    for move in (mine, hers):
+        data = moves(scenario).bundle_of(erin, move.id)
+        ids.append(importer.apply(importer.receive(data).id)[0])
+    heard: list[dict[str, Any]] = []
+    moves(scenario).cancel(erin, mine.id)
+    assert moves(scenario).get(hers.id).status == "cancelled"
+    assert await moves(scenario).notices.send_due(to_new(other, heard)) == 2
+    first = scenario.app.db.scalar(
+        "SELECT bundle_sha FROM migration_notices WHERE move_id = ?", (hers.id,)
+    )
+    assert heard[0]["sha"] == first  # hers first
+    for member_id in ids:
+        assert other.pairing.db.one("SELECT * FROM members WHERE id = ?", (member_id,)) is None
+
+
+async def test_a_waiting_moves_cancel_tells_nobody(scenario: Scenario) -> None:
+    store = scenario.app.store
+    erin, husband = scenario.member("Erin"), scenario.member("Husband")
+    allie = store.create_child(erin, "Alex", date(2026, 8, 14), nickname="Allie")
+    store.add_guardian(erin, allie.id, husband.id)
+    other = other_themi()
+    peer_id = await paired_with(scenario, other)
+    await moves(scenario).start(erin, erin, peer_id, set())
+    waiting = await moves(scenario).start(erin, store.get_member(allie.id), peer_id, set())
+    moves(scenario).cancel(erin, waiting.id)
+    assert scenario.app.db.query("SELECT * FROM migration_notices") == []
+
+
+async def test_a_kept_family_link_ends_with_the_cancel(scenario: Scenario) -> None:
+    other, links, her = await moved_with_a_link(scenario)
+    erin = scenario.member("Erin")
+    move = moves(scenario).open_move(erin.id)
+    assert move is not None
+    moves(scenario).cancel(erin, move.id)
+    assert all(link.ended for link in moves(scenario).links.links("out"))
+    await moves(scenario).notices.send_due(to_new(other))
+    assert links.hers(her) is None
+
+
+async def test_the_new_themis_admins_hear_of_it_once(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    """Here, this Themi is the new one: Allie moves in from the other, then calls it off."""
+    other = other_themi()
+    await paired_with(scenario, other)
+    here = other.pairing.peer(ours(scenario).identity().sign_public)
+    db, cipher = other.pairing.db, other.pairing.cipher
+    contents = Exporter(db, cipher, registry()).export(other.admin.id, set())
+    data = seal(contents, other.pairing.identity(), here)
+    erin = scenario.member("Erin")
+    staged = moves(scenario).receive(erin, data)
+    member_id, _, _ = moves(scenario).bring_in(erin, staged.id)
+
+    async def over(url: str, body: dict[str, Any]) -> dict[str, Any]:
+        response = await site.post("/migration/notice", json=body)
+        if response.status_code != 200:
+            raise PairingError(response.json()["error"])
+        return response.json()
+
+    old = notices_of(other)
+    old.queue(None, here.id, bundle_sha(data))
+    assert await old.send_due(over) == 1
+    assert scenario.app.db.one("SELECT * FROM members WHERE id = ?", (member_id,)) is None
+    await scenario.advance(hours=26)  # a low line: at a good moment
+    told = [m for m in scenario.inbox("Erin") if "cancelled" in m]
+    assert told == [
+        "Allie's move was cancelled on Allie's Themi: the copy brought in here is removed."
+    ]
+    assert (await site.post("/migration/notice", json={"from": "x"})).status_code == 403

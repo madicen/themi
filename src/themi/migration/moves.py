@@ -20,7 +20,6 @@ MG3: the dry run and the bundle. MG4: bringing a bundle in. MG5: the cut-over an
 from __future__ import annotations
 
 import json
-import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -34,9 +33,11 @@ from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.migration.bundle import DryRun, Exporter, seal
+from themi.migration.cancel import CANCELLED_KIND, CancelNotices, Undone, bundle_sha
 from themi.migration.family_link import FamilyLinks
 from themi.migration.importer import Importer, Report, Staged
 from themi.migration.pairing import Pairing
+from themi.migration.removal import remove_member, remove_rows
 
 WINDOW = timedelta(days=30)  # the hand-over window (decided in the plan)
 CLOSING_KIND = "migration.closing"  # the old chat's one closing message
@@ -97,6 +98,7 @@ class Moves:
         self.db = services.store.db
         self.pairing = pairing
         self.links = FamilyLinks(pairing)  # MG6
+        self.notices = CancelNotices(self.db, pairing, self.exporter)  # MG7
 
     def exporter(self) -> Exporter:
         return Exporter(self.store.db, self.store.cipher, registry(), titles())
@@ -272,7 +274,9 @@ class Moves:
         return f"{local:%A} {local.day} {local:%B}"
 
     def cancel(self, actor: Member, move_id: int) -> Move:
-        """Within the window: the old copy is her live account again."""
+        """Within the window: the old copy is her live account again. MG7: the new Themi is
+        told (`notices.send_due` sends it), and a child moving alongside her guardian has her
+        move cancelled with theirs, her notice first."""
         move = self.get(move_id)
         if move.status not in OPEN or move.member_id is None:
             raise MoveRefused("That move can't be cancelled now.")
@@ -281,13 +285,51 @@ class Moves:
         )
         if not allowed:
             raise MoveRefused("Only they, or their guardian, can cancel it.")
+        for row in self.db.query(
+            "SELECT m.id FROM migration_moves m JOIN members c ON c.id = m.member_id WHERE "
+            "c.kind = 'child' AND m.started_by = ? AND m.peer_id IS ? AND m.status IN "
+            "('waiting', 'handover') AND m.id != ? ORDER BY m.id",
+            (move.member_id, move.peer_id, move.id),
+        ):
+            self._cancel(self.get(row["id"]))
+        self._cancel(move)
+        return self.get(move_id)
+
+    def _cancel(self, move: Move) -> None:
+        kept = self.db.scalar("SELECT bundle FROM migration_moves WHERE id = ?", (move.id,))
+        if move.status == "handover" and move.peer_id is not None and kept is not None:
+            self.notices.queue(move.id, move.peer_id, bundle_sha(bytes(kept)))
+        now = to_utc_iso(clock.now())
+        self.db.execute(
+            "UPDATE migration_family_links SET ended_at = ?, ended_by = 'me' WHERE side = "
+            "'out' AND move_id = ? AND ended_at IS NULL",
+            (now, move.id),
+        )
         self.db.execute(
             "UPDATE migration_moves SET status = 'cancelled', bundle = NULL, cancelled_at = ? "
             "WHERE id = ?",
-            (to_utc_iso(clock.now()), move_id),
+            (now, move.id),
         )
         audit(self.db, "out", "cancelled", move.member_name, move.peer_name, {})
-        return self.get(move_id)
+
+    async def tell_cancelled(self, undone: Undone) -> None:
+        """MG7, on the new Themi: its admins hear once that a move here was called off."""
+        what = (
+            "the copy brought in here is removed."
+            if undone.found == "applied"
+            else "its bundle waiting here is dropped."
+        )
+        for admin in self.store.list_members():
+            if not admin.is_admin:
+                continue
+            await self.services.outbox.send(
+                admin,
+                f"{undone.member_name}'s move was cancelled on {undone.peer_name}: {what}",
+                priority=Priority.LOW,
+                kind=CANCELLED_KIND,
+                dedupe_key=f"migration-cancelled:{undone.member_name}:{undone.peer_name}:"
+                f"{admin.id}",
+            )
 
     def bundle_of(self, actor: Member, move_id: int) -> bytes:
         row = self.db.one("SELECT * FROM migration_moves WHERE id = ?", (move_id,))
@@ -334,40 +376,18 @@ class Moves:
         ):
             self.purge(row["id"])
 
-    def _depth(self, exporter: Exporter, table: str) -> int:
-        owned = exporter.registry[table][1]
-        return 0 if owned.via is None else 1 + self._depth(exporter, owned.via[0])
-
     def purge(self, move_id: int) -> dict[str, int]:
         move = self.get(move_id)
         if move.status != "handover" or move.member_id is None:
             raise MoveRefused("That move isn't in its hand-over.")
-        exporter = self.exporter()
         member_id = move.member_id
         member = self.store.get_member(member_id)
-        tables = exporter.mine([own.Ownership.MEMBER, own.Ownership.LOCAL])
-        deleted: dict[str, int] = {}
-        for table in sorted(tables, key=lambda t: -self._depth(exporter, t)):
-            if table == "members":
-                continue
-            where, _ = exporter._where(table)
-            params = (member_id,) * where.count("?")
-            n = self.db.one(f"SELECT COUNT(*) AS n FROM {table} WHERE {where}", params)
-            if n and n["n"]:
-                self.db.execute(f"DELETE FROM {table} WHERE {where}", params)
-                deleted[table] = n["n"]
+        deleted = remove_rows(self.db, self.exporter(), member_id)
         stays = member.is_child and any(  # a guardian of hers stays here: her profile stays
             self.open_move(g.id) is None for g in self.store.guardians(member_id)
         )
         if not stays:
-            try:
-                self.db.execute("DELETE FROM members WHERE id = ?", (member_id,))
-            except sqlite3.IntegrityError:  # something of the household's still names her
-                self.db.execute(
-                    "UPDATE members SET name = ?, email = NULL, telegram_user_id = NULL, "
-                    "birth_date = NULL, nickname = '' WHERE id = ?",
-                    (f"Moved away ({move.member_name})", member_id),
-                )
+            remove_member(self.db, member_id, move.member_name)
             deleted["members"] = 1
         now = to_utc_iso(clock.now())
         for table, rows in deleted.items():
@@ -416,5 +436,7 @@ class Moves:
         importer = self.importer()
         return [
             importer.staged(r["id"])
-            for r in self.store.db.query("SELECT id FROM migration_imports ORDER BY id DESC")
+            for r in self.store.db.query(
+                "SELECT id FROM migration_imports WHERE cancelled_at IS NULL ORDER BY id DESC"
+            )
         ]
