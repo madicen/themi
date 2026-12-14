@@ -429,8 +429,10 @@ ASKS = ("feed", "sleep", "diaper", "dose", "growth", "note")
     "child_last",
     "Answer 'when did she last eat?', 'which side?', 'how long has she been down?', 'when "
     "was her last dose?' from the baby's log. what: feed (also which side), sleep (asleep "
-    "or awake, and for how long), diaper, dose, growth or note. child: her name, or '' with "
-    "one baby. Answer in a line from the result; no advice.",
+    "or awake, and for how long), diaper, dose, growth (every visit's weight and length, as "
+    "plain numbers) or note. child: her name, or '' with one baby. Answer in a line from the "
+    "result; no advice. Themi doesn't work out percentiles: if asked, her pediatrician's "
+    "growth chart has them.",
     {
         "child": {"type": "string"},
         "what": {"type": "string", "enum": list(ASKS)},
@@ -440,6 +442,10 @@ async def child_last(ctx: ToolContext, args: dict[str, Any]) -> str:
     logs = _logs(ctx)
     baby = which_baby(ctx, logs, str(args.get("child") or ""))
     zone, now, what = logs.tz(), clock.now(), args["what"]
+    if what == "growth":  # KB6: plain numbers, every visit's
+        from themi_home.baby_visits import growth_words
+
+        return growth_words(logs, baby)
     if what == "sleep":
         state = logs.asleep(baby.id)
         if state is None:
@@ -486,7 +492,10 @@ BABY = ToolGroup(  # KB1
         # KB3: night shifts
         "on tonight|on tomorrow|who'?s on|alternate nights|alternating|night shift|"
         # KB5: her medicines
-        "doctor said|amoxicillin|antibiotic|medicine|every \\d+ hours|as needed|gave her"
+        "doctor said|amoxicillin|antibiotic|medicine|every \\d+ hours|as needed|gave her|"
+        # KB6: checkups, vaccines and growth
+        "check-?up|well[- ]?baby|pediatrician|vaccin|\\bshots\\b|ask (?:about|the doctor)|"
+        "growth|percentile|how (?:big|tall|heavy)"
     ),
     examples=(
         "Fed 4oz",
@@ -503,8 +512,18 @@ BABY = ToolGroup(  # KB1
         "Let's alternate nights",
         "The doctor said amoxicillin 5ml twice a day for 10 days",
         "Gave her Tylenol",
+        "Ask about her rash at the checkup",
+        "When's her next checkup?",
+        "She's 12 lb 4 oz and 23 inches",
     ),
-    tools=("log_child", "child_last", "child_days", "baby_shift", "child_medicine"),
+    tools=(
+        "log_child",
+        "child_last",
+        "child_days",
+        "baby_shift",
+        "child_medicine",
+        "child_checkup",
+    ),
     order=118,
 )
 
@@ -551,3 +570,9 @@ class BabyModule(StageModule):
         ctx.button(DOSE, medicines.on_button)
         handoff.next_due.append(medicines.next_due_line)
         ctx.periodic("baby.doses", timedelta(minutes=5), medicines.remind_due)
+        from themi_home.baby_visits import BabyVisits, child_checkup
+
+        visits = ctx.provide(BabyVisits(logs))  # KB6
+        ctx.tool(child_checkup)
+        if morning is not None:
+            morning.blocks.append(visits.morning_block)

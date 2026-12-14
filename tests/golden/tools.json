@@ -95,13 +95,17 @@
     "group": "lists",
     "spec": "ca9c5efbbc88"
   },
+  "child_checkup": {
+    "group": "baby",
+    "spec": "7f6b461d7bbc"
+  },
   "child_days": {
     "group": "baby",
     "spec": "18970fa8abbc"
   },
   "child_last": {
     "group": "baby",
-    "spec": "e785d95a4488"
+    "spec": "b65cbba0162c"
   },
   "child_medicine": {
     "group": "baby",

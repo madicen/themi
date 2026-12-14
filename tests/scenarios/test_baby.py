@@ -9,8 +9,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.telegram_api import markup
 from tests.scenarios.harness import Scenario
+from tests.scenarios.test_day_summary import linked
+from tests.scenarios.test_triage import ERIN
 from themi import clock
 from themi.accounts import Child
 from themi.channels.outbox import Priority
@@ -21,6 +24,9 @@ from themi_home.baby import BabyLogs
 from themi_home.baby_doses import ChildMedicines
 from themi_home.baby_handoff import Handoff
 from themi_home.baby_nights import BabyShifts
+from themi_home.baby_visits import BabyVisits
+
+__all__ = ["linked"]
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 BORN = date(2026, 8, 14)
@@ -426,3 +432,85 @@ async def test_a_second_dose_inside_the_interval_asks_first(
     handoff = scenario.app.services.get(Handoff)
     assert handoff.next_due[0](allie, clock.now()) == "Next: Tylenol not before 9:30."
     no_dose_of_its_own(scenario.inbox("Erin") + scenario.inbox("Husband"), {"2.5ml"})
+
+
+# ----- KB6: checkups, vaccines and growth -------------------------------------------------
+
+
+def local(day: int, hour: int, minute: int = 0) -> str:
+    return datetime(2026, 12, day, hour, minute, tzinfo=PACIFIC).isoformat()
+
+
+async def checkup_on_the_calendar(scenario: Scenario, gcal: FakeGcal) -> None:
+    gcal.add_event(ERIN, local(15, 10), local(15, 11), summary="Allie 4-month well-baby visit",
+                   location="Bayside Pediatrics")  # fmt: skip
+    gcal.add_event(ERIN, local(15, 14), local(15, 15), summary="Erin doctor appointment")
+    gcal.add_event(ERIN, local(16, 9), local(16, 10), summary="Dentist")
+    gcal.add_event(ERIN, local(22, 9), local(22, 9, 30), summary="Flu shot - Allie")
+    await scenario.run_periodic("calendar.busy")
+
+
+async def checkup(scenario: Scenario, who: str, said: str, action: str, question: str = "") -> str:
+    scenario.primary.queue_tool_call(
+        "child_checkup", {"child": "", "action": action, "question": question}
+    )
+    scenario.primary.queue_text("Noted.")
+    await scenario.say(who, said)
+    return result(scenario)
+
+
+async def test_a_visit_is_found_from_an_event(
+    scenario: Scenario, linked: FakeGcal, afternoon: None
+) -> None:
+    allie = allie_as_a_baby(scenario)
+    await checkup_on_the_calendar(scenario, linked)
+    visits = scenario.app.services.get(BabyVisits)
+    assert [v.title for v in visits.visits(allie)] == [
+        "Allie 4-month well-baby visit",
+        "Flu shot - Allie",
+    ]
+
+
+async def test_the_questions_list(scenario: Scenario, linked: FakeGcal, afternoon: None) -> None:
+    allie_as_a_baby(scenario)
+    await checkup_on_the_calendar(scenario, linked)
+    assert await checkup(scenario, "Erin", "ask about her rash", "ask", "her rash") == (
+        "Added to Allie's questions for Allie 4-month well-baby visit at 10am (Tue Dec 15)."
+    )
+    await checkup(scenario, "Husband", "and whether she can have water", "ask", "water yet?")
+    assert await checkup(scenario, "Erin", "what did we want to ask?", "next") == (
+        "Allie's next visit: Allie 4-month well-baby visit at 10am (Tue Dec 15). Questions to "
+        "ask: her rash; water yet?."
+    )
+    clock.freeze(datetime(2026, 12, 15, 8, 0, tzinfo=PACIFIC))
+    block = scenario.app.services.get(BabyVisits).morning_block(
+        scenario.member("Erin"), date(2026, 12, 15)
+    )
+    assert block == (
+        "Allie today: Allie 4-month well-baby visit at 10am.\n"
+        "Questions to ask:\n- her rash\n- water yet?"
+    )
+    clock.freeze(datetime(2026, 12, 15, 12, 0, tzinfo=PACIFIC))
+    assert await checkup(scenario, "Erin", "done with the checkup", "clear") == (
+        "Cleared 2 question(s) for Allie."
+    )
+
+
+async def test_growth_is_read_back_plainly(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    logs, erin = baby_logs(scenario), scenario.member("Erin")
+    logs.log(allie.id, "growth", {"weight": "10 lb 2 oz", "length": "21.5 in"},
+             at=datetime(2026, 10, 14, 10, tzinfo=PACIFIC), by=erin)  # fmt: skip
+    scenario.primary.queue_tool_call(
+        "log_child", log_args(kind="growth", weight="12 lb 4 oz", length="23 in")
+    )
+    assert (await scenario.say("Erin", "she's 12 lb 4 oz and 23 inches"))[-1] == (
+        "Logged: 12 lb 4 oz, 23 in at 3:30."
+    )
+    scenario.primary.queue_tool_call("child_last", {"child": "", "what": "growth"})
+    scenario.primary.queue_text("12 lb 4 oz and 23 in.")
+    await scenario.say("Husband", "how big is she now?")
+    assert result(scenario).endswith(
+        "Allie's growth: Dec 13: 12 lb 4 oz, 23 in; Oct 14: 10 lb 2 oz, 21.5 in."
+    )
+    assert "percentile" not in result(scenario)

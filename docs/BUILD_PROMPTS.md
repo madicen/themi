@@ -792,7 +792,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KB3 | Baby: night shifts | Children: Baby | [x] 2026-12-13 |
 | KB4 | Baby: the morning handoff | Children: Baby | [x] 2026-12-13 |
 | KB5 | Baby: child doses | Children: Baby | [x] 2026-12-13 |
-| KB6 | Baby: checkups, vaccines and growth | Children: Baby | [ ] |
+| KB6 | Baby: checkups, vaccines and growth | Children: Baby | [x] 2026-12-13 |
 | KB7 | Baby: the baby card on the wall | Children: Baby | [ ] |
 | KB8 | Baby: supplies | Children: Baby | [ ] |
 | KB9 | Baby: the sitter card | Children: Baby | [ ] |
@@ -37397,7 +37397,7 @@ Notes:
 - Tests: three scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB6 · Baby: checkups, vaccines and growth
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KB1
 Read first: the Baby plan's "Checkups and vaccines" and "Growth"; the calendar and leave-time
 prompts (26, PW).
@@ -37408,6 +37408,26 @@ prompts (26, PW).
   percentiles only when asked.
 Energy: none (a sick day is the existing `child.sick_day` kind, added when it's needed).
 Tests: a visit found from an event; the questions list; growth read back plainly.
+Notes:
+- `themi_home/baby_visits.py`: service `BabyVisits` (`keys.baby_visits`), track
+  `0005_visit_questions.sql` (`child_visit_questions`, the question encrypted).
+- A visit is a timed event on a guardian's calendar (`keys.calendars`, over 60 days) whose
+  title has well-baby, well-child, pediatric, peds, vaccine, immunization or shots (hers
+  with one baby, or when it names her), or checkup, doctor, Dr, clinic, appointment or
+  visit together with her name. Leave times come as for any event (nothing new here).
+- Tool `child_checkup`: ask (adds to the next visit's list, or to "her next visit" with
+  none on the calendar yet), next (the visit and its questions), clear (the visit she had
+  in the last day, else the next). On the morning of a visit, a `MorningMessage.blocks`
+  block: the visit and the questions. Without the morning message there's no separate
+  message (the leave time and the event remind them); a follow-up if the family wants it.
+- Growth: KB1's `growth` log; `child_last` growth now lists every visit's weight and
+  length, newest first, as typed. Percentiles aren't worked out: the tool says her
+  pediatrician's growth chart has them (deviation from "only when asked": no growth data
+  tables in Themi, and a health number from Themi is what the plan keeps out).
+- Questions on a visit that passed without "clear" stay on that visit (not shown again);
+  a follow-up could carry them to the next one.
+- Golden `tools.json`: `child_checkup`, `child_last`.
+- Tests: three scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB7 · Baby: the baby card on the wall
 Status: [ ]
