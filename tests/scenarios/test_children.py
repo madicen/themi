@@ -44,8 +44,12 @@ async def test_a_stage_is_offered_and_a_guardian_turns_it_on(scenario: Scenario)
     allie = add_allie(scenario)
     erin = scenario.member("Erin")
     assert children.stage(allie.id) is None
-    assert children.offered(allie, date(2026, 12, 13)).id == "baby"
-    assert children.offered(allie, date(2027, 8, 14)).id == "little"
+    baby, little = (
+        children.offered(allie, date(2026, 12, 13)),
+        children.offered(allie, date(2027, 8, 14)),
+    )
+    assert baby is not None and baby.id == "baby"
+    assert little is not None and little.id == "little"
     grandma = scenario.app.store.create_member(erin, "Grandma", Role.MEMBER)
     with pytest.raises(PermissionDenied):
         children.turn_on(grandma, allie.id, "baby")
