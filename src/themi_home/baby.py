@@ -207,6 +207,14 @@ class BabyLogs:
     def babies_of(self, member: Member) -> list[Child]:
         return [c for c in self.babies() if self.children.can_act_for(member.id, c.id)]
 
+    def logged_for(self, member: Member) -> list[Child]:
+        """KL6: the children whose fever and doses they log: the Baby stage's, and the Little
+        stage's (sick days)."""
+        little = self.children.in_stage_now("little")
+        return self.babies_of(member) + [
+            c for c in little if self.children.can_act_for(member.id, c.id)
+        ]
+
     def log(
         self,
         child_id: int,
@@ -377,9 +385,10 @@ def _logs(ctx: ToolContext) -> BabyLogs:
     return logs
 
 
-def which_baby(ctx: ToolContext, logs: BabyLogs, name: str) -> Child:
-    """The baby they mean: named, or the only one. With two and no name, it asks."""
-    babies = logs.babies_of(ctx.member)
+def which_baby(ctx: ToolContext, logs: BabyLogs, name: str, *, little: bool = False) -> Child:
+    """The baby they mean: named, or the only one. With two and no name, it asks. KL6:
+    `little` takes a child in the Little stage too (a fever, a dose)."""
+    babies = logs.logged_for(ctx.member) if little else logs.babies_of(ctx.member)
     if not babies:
         raise ToolFailed(
             "No child of theirs is in the Baby stage. A guardian turns it on on the Children "
@@ -424,7 +433,7 @@ def which_baby(ctx: ToolContext, logs: BabyLogs, name: str) -> Child:
 )
 async def log_child(ctx: ToolContext, args: dict[str, Any]) -> str:
     logs = _logs(ctx)
-    baby = which_baby(ctx, logs, str(args.get("child") or ""))
+    baby = which_baby(ctx, logs, str(args.get("child") or ""), little=True)  # KL6
     zone, now = logs.tz(), clock.now()
     try:
         at = when_from_words(str(args.get("when") or ""), now, zone)
@@ -476,7 +485,7 @@ ASKS = ("feed", "sleep", "diaper", "dose", "growth", "note")
 )
 async def child_last(ctx: ToolContext, args: dict[str, Any]) -> str:
     logs = _logs(ctx)
-    baby = which_baby(ctx, logs, str(args.get("child") or ""))
+    baby = which_baby(ctx, logs, str(args.get("child") or ""), little=True)  # KL6
     zone, now, what = logs.tz(), clock.now(), args["what"]
     if what == "growth":  # KB6: plain numbers, every visit's
         from themi_home.baby_visits import growth_words

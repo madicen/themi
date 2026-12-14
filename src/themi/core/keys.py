@@ -93,6 +93,7 @@ if TYPE_CHECKING:
     from themi_home.little import HelpLibrary
     from themi_home.little_cues import Cues
     from themi_home.little_routines import PictureRoutines
+    from themi_home.little_daycare import Daycare
     from themi_home.little_together import TogetherTiles
     from themi_home.milestones import Milestones
     from themi_home.milestones_story import Story
@@ -154,6 +155,7 @@ help_library: Key[HelpLibrary] = Key("HelpLibrary")  # KL1: ways a small child c
 little_cues: Key[Cues] = Key("Cues")  # KL2: bring-her-in cues
 little_routines: Key[PictureRoutines] = Key("PictureRoutines")  # KL3: picture routines
 together_tiles: Key[TogetherTiles] = Key("TogetherTiles")  # KL4: "she helped", for the day
+daycare: Key[Daycare] = Key("Daycare")  # KL6: daycare and sick days
 trip_ready: Key[TripReady] = Key("TripReady")  # VA3: a trip's readiness list
 calls: Key[VendorCalls] = Key("VendorCalls")
 wall: Key[CozylaTodos] = Key("CozylaTodos")

@@ -115,6 +115,10 @@
     "group": "milestones",
     "spec": "d8cc907edfd1"
   },
+  "child_sick_day": {
+    "group": "little",
+    "spec": "782a3f84e499"
+  },
   "choose_session_sound": {
     "group": "body_double",
     "spec": "a263c17250fb"
@@ -146,6 +150,10 @@
   "day_summary": {
     "group": "calendar",
     "spec": "4c56ae266c20"
+  },
+  "daycare_swap": {
+    "group": "little",
+    "spec": "6b2f78108837"
   },
   "delete_calendar_event": {
     "group": "calendar",
@@ -321,7 +329,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "fff362bd9fc2"
+    "spec": "16987eb6b8e3"
   },
   "move_expense": {
     "group": "spending",

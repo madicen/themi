@@ -51,6 +51,7 @@
   "leftovers.checks": 3600,
   "litter_box.snapshot": 3600,
   "little.cues": 900,
+  "little.daycare": 1800,
   "maintenance.offer": 900,
   "meals.nudges": 900,
   "memory.journal": 3600,

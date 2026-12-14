@@ -1617,6 +1617,22 @@
    "tools": [
     "child_milestones"
    ]
+  },
+  {
+   "id": "daycare-swap",
+   "kind": "plain",
+   "message": "Would you mind getting Allie from daycare tomorrow?",
+   "tools": [
+    "daycare_swap"
+   ]
+  },
+  {
+   "id": "daycare-sick",
+   "kind": "paraphrase",
+   "message": "She's got a fever so she isn't going to daycare today",
+   "tools": [
+    "child_sick_day"
+   ]
   }
  ]
 }

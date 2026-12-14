@@ -810,7 +810,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KL3 | Little: picture routines | Children: Little | [x] 2026-12-14 |
 | KL4 | Little: Together tiles | Children: Little | [x] 2026-12-14 |
 | KL5 | Little: leave times with her | Children: Little | [x] 2026-12-14 |
-| KL6 | Little: daycare and sick days | Children: Little | [ ] |
+| KL6 | Little: daycare and sick days | Children: Little | [x] 2026-12-14 |
 | KL7 | Little: her steps on the cook screen | Children: Little | [ ] |
 | KL8 | Little: calm stories | Children: Little | [ ] |
 | KS1 | School age: the stage module and chosen jobs | Children: School age | [ ] waiting |
@@ -37977,7 +37977,7 @@ Notes:
 - Tests: `tests/scenarios/test_little_leaving.py` (4).
 
 ### KL6 · Little: daycare and sick days
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: KL1, KB5
 Read first: the plan's "Daycare and preschool" and "Sick days" rows and "Energy: sick days";
 `themi_home/baby.py` (logs), `themi_home/baby_doses.py`; the lists module
@@ -37997,6 +37997,38 @@ dose logged with Little on; a sick day offers the moves and pushes `child.sick_d
 the switch on.
 
 Notes:
+- `little_daycare.py`: `Daycare` (`keys.daycare`). Her week is set on a new page,
+  /children/daycare (Household menu): for each weekday, drop-off and pick-up times, and who
+  does each. The address and the bag list are two new Little settings, set on the module's
+  page. Migration `0005_daycare.sql` adds `little_daycare_week`, `little_daycare_days` and the
+  action category `daycare` (member, tier 1, max 2).
+- The evening before (job `little.daycare`, every 30 minutes, from 6 pm): drop-off and
+  pick-up are staged as `calendar.add_event` on the doer's own calendar ("mine", 15 minutes,
+  at the daycare address, so KL5's leave times follow). It's a card until they make it
+  automatic. The bag list goes to whoever drops her off (kind `child.daycare_bag`, neither).
+  It's NORMAL priority, because LOW waited until the next morning. With no calendar linked,
+  only the bag list goes.
+- Swaps go through the tool `daycare_swap`. After the evening's events are staged, it says
+  to change the event itself.
+- Sick days go through the tool `child_sick_day`:
+  - cards still waiting are withdrawn, and events already made are offered for deletion under
+    `calendar_event`;
+  - each parent gets one message (kind `child.sick_day`, neither) listing that day's events
+    "Say which to move", and moving them goes through the calendar's own tools.
+- Both tools are in a new tool group `little` (order 117). Routing cases were added:
+  daycare-swap and daycare-sick.
+- Fever and doses: `log_child`, `child_last` and `child_medicine` now act for a child in the
+  Little stage (`which_baby(..., little=True)`, `BabyLogs.logged_for`), even if she was never
+  in the Baby stage. They're still the Baby module's tools and tables, so that module must be
+  installed; the Baby *stage* needn't be on. Follow-up if a family ever runs Little without
+  the Baby module.
+- Energy: `child.sick_day`, -1.0 for each guardian, recorded from the sick-day tool.
+  **Deviation:** "Count sick days" is a per-person tracking switch (on each person's
+  settings, as KB3's night and shift switches are), not a module-page switch. Each parent
+  decides for themselves. A drop-off cancelled for illness is the same tool; no separate
+  path.
+- Goldens: routes.json (the page), jobs.json (the job), tools.json (two tools, and
+  more_tools' spec for the new group). The key count is 99.
 
 ### KL7 · Little: her steps on the cook screen
 Status: [ ]

@@ -3,6 +3,7 @@ Added, changed and removed a row at a time, and "Put back the starting list"."""
 
 from __future__ import annotations
 
+from datetime import time
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -13,9 +14,11 @@ from themi.core import keys
 from themi.web.kit import Kit
 from themi_home.little import HelpLibrary, age_words, months_from_words
 from themi_home.little_cues import Stopped
+from themi_home.little_daycare import DAY_NAMES
 
 PAGE = "/children/help"
 ROUTINES = "/children/routines"  # KL3
+DAYCARE = "/children/daycare"  # KL6
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -120,7 +123,8 @@ def routes(kit: Kit) -> APIRouter:
                 return kit.redirect(ROUTINES, "Saved.")
             if action == "picture":
                 upload = form.get("photo")
-                data = await upload.read() if hasattr(upload, "read") else b""
+                readable = upload is not None and hasattr(upload, "read")
+                data = await upload.read() if readable and upload is not None else b""
                 if not data:
                     return kit.redirect(ROUTINES, "Choose a photo first.")
                 pictures.add_picture(member, int(form.get("item", 0)), data)
@@ -131,5 +135,51 @@ def routes(kit: Kit) -> APIRouter:
         except (ValueError, PermissionError, PermissionDenied) as exc:
             return kit.redirect(ROUTINES, str(exc))
         return kit.redirect(ROUTINES)
+
+    # ----- KL6: her daycare week ---------------------------------------------------------
+
+    @router.get(DAYCARE, response_class=HTMLResponse)
+    def daycare_page(request: Request) -> Response:
+        daycare = kit.app.services.maybe(keys.daycare)
+        if daycare is None:
+            return Response("Not found", status_code=404)
+        session = kit.current(request)
+        children = kit.app.services.get(keys.children)
+        mine = [c for c in daycare.little_ones() if children.can_act_for(session.member.id, c.id)]
+        return kit.with_flash(
+            request,
+            "little_daycare.html",
+            session,
+            rows=[(c, daycare.week(c.id), children.guardians(c.id)) for c in mine],
+            days=DAY_NAMES,
+            settings=daycare.settings(),
+        )
+
+    @router.post(DAYCARE)
+    async def change_daycare(request: Request) -> Response:
+        daycare = kit.app.services.maybe(keys.daycare)
+        if daycare is None:
+            return Response("Not found", status_code=404)
+        session, form = await kit.checked(request)
+        child_id = int(form.get("child", 0))
+
+        def at(name: str) -> time | None:
+            said = str(form.get(name, "")).strip()
+            return time.fromisoformat(said) if said else None
+
+        def by(name: str) -> int | None:
+            said = str(form.get(name, ""))
+            return int(said) if said.isdigit() else None
+
+        try:
+            for weekday in range(7):
+                daycare.set_day(
+                    session.member, child_id, weekday,
+                    at(f"drop_at_{weekday}"), by(f"drop_by_{weekday}"),
+                    at(f"pick_at_{weekday}"), by(f"pick_by_{weekday}"),
+                )  # fmt: skip
+        except (ValueError, PermissionError) as exc:
+            return kit.redirect(DAYCARE, str(exc))
+        return kit.redirect(DAYCARE, "Saved.")
 
     return router

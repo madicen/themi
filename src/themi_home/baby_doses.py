@@ -350,7 +350,7 @@ def _times(words: list[str]) -> tuple[time, ...]:
 )
 async def child_medicine(ctx: ToolContext, args: dict[str, Any]) -> str:
     medicines = _medicines(ctx)
-    baby = which_baby(ctx, medicines.logs, str(args.get("child") or ""))
+    baby = which_baby(ctx, medicines.logs, str(args.get("child") or ""), little=True)  # KL6
     action, name = args["action"], str(args.get("medicine") or "")
     try:
         if action == "list":

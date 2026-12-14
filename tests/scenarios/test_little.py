@@ -2,32 +2,38 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import AsyncIterator
 from datetime import datetime, time
 from html import unescape
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import flash, sign_in, web_client
 from tests.integration.test_wall_screen import frame, with_wall, words
 from tests.scenarios.harness import Scenario
-from tests.scenarios.test_baby import BORN
+from tests.scenarios.test_baby import BORN, linked, log_args, result
 from tests.scenarios.test_baby_wall import get_part
+from tests.scenarios.test_triage import ERIN
 from tests.unit.test_pdf import a_jpeg
 from themi import clock
-from themi.accounts import Child, PermissionDenied, Role
+from themi.accounts import SYSTEM, Child, PermissionDenied, Role
 from themi.core import keys
 from themi.energy.model import EnergyModel, band_for
 from themi.standard.routines import Item
 from themi.standard.tasks import Task
 from themi_home.baby import BabySettings
 from themi_home.little import SEED, HelpLibrary, LittleSettings, months_from_words
+from themi_home.little_daycare import Daycare
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
+__all__ = ["linked"]
 
 
 @pytest.fixture
@@ -421,3 +427,173 @@ async def test_no_long_press_without_a_little_one(wall: Scenario) -> None:
     clock.freeze(datetime(2028, 9, 5, 15, 30, tzinfo=PACIFIC))
     await a_done_together_chore(wall)
     assert "data-helped" not in await get_part(wall, "columns")
+
+
+# ----- KL6: daycare and sick days ----------------------------------------------------------
+
+
+def daycare(scenario: Scenario) -> Daycare:
+    found = scenario.app.services.maybe(keys.daycare)
+    assert found is not None
+    return found
+
+
+def her_week(scenario: Scenario) -> Child:
+    """Allie goes to daycare on Wednesdays: Erin drops her off at 8:30, Husband picks her up
+    at 5."""
+    allie = allie_little(scenario)
+    erin, husband = scenario.member("Erin"), scenario.member("Husband")
+    daycare(scenario).set_day(erin, allie.id, 2, time(8, 30), erin.id, time(17), husband.id)
+    scenario.app.store.save_household(
+        erin, LittleSettings, daycare_place="Little Acorns, 12 Oak St",
+        daycare_bag=("spare clothes", "diapers", "water bottle"),
+    )  # fmt: skip
+    return allie
+
+
+def cards(scenario: Scenario, status: str = "pending") -> list[tuple[str, str, dict[str, Any]]]:
+    store = scenario.app.store
+    return [
+        (store.get_member(r["member_id"]).name, r["summary"], json.loads(r["payload"]))
+        for r in scenario.app.db.query(
+            "SELECT * FROM pending_actions WHERE category = 'daycare' AND status = ? ORDER BY id",
+            (status,),
+        )
+    ]
+
+
+def tuesday_evening() -> None:
+    clock.freeze(datetime(2028, 9, 5, 18, 5, tzinfo=PACIFIC))
+
+
+async def test_a_fever_dose_is_logged_for_her_in_little(scenario: Scenario, at_two: None) -> None:
+    allie_little(scenario, from_baby=False)  # never in the Baby stage here
+    args = log_args(kind="dose", medicine="Tylenol", dose="5ml", when="3:00", note="fever 101.2")
+    scenario.primary.queue_tool_call("log_child", args)
+    replies = await scenario.say("Erin", "gave her tylenol 5ml at 3, fever 101.2")
+    assert replies[-1].startswith("Logged: Tylenol 5ml at 3:00")
+
+
+async def test_the_evening_before_her_events_and_the_bag_list(
+    scenario: Scenario, linked: FakeGcal, at_two: None
+) -> None:
+    her_week(scenario)
+    await scenario.run_periodic("little.daycare")
+    assert cards(scenario) == []  # not before 6 pm
+    tuesday_evening()
+    await scenario.run_periodic("little.daycare")
+    found = cards(scenario)
+    assert [(who, summary) for who, summary, _ in found] == [
+        ("Erin", "Drop off Allie, Wednesday at 8:30 am, on your calendar"),
+        ("Husband", "Pick up Allie, Wednesday at 5 pm, on your calendar"),
+    ]
+    payload = found[0][2]
+    assert payload["calendar"] == "mine" and payload["location"] == "Little Acorns, 12 Oak St"
+    assert payload["starts"] == "2028-09-06T08:30:00-07:00"
+    assert any(
+        m == "Allie's daycare bag for tomorrow: spare clothes, diapers, water bottle."
+        for m in scenario.inbox("Erin")
+    )
+    assert not any("daycare bag" in m for m in scenario.inbox("Husband"))
+    await scenario.run_periodic("little.daycare")
+    assert len(cards(scenario)) == 2  # once a day
+
+
+async def test_a_parent_swaps_pick_up_before_the_evening(
+    scenario: Scenario, linked: FakeGcal, at_two: None
+) -> None:
+    her_week(scenario)
+    scenario.primary.queue_tool_call(
+        "daycare_swap", {"child": "", "day": "tomorrow", "which": "pick_up", "to": "Erin"}
+    )
+    scenario.primary.queue_text("Done.")
+    await scenario.say("Husband", "Can you do pick-up tomorrow?")
+    assert result(scenario) == ("Allie, Wednesday: drop-off 8:30 am Erin, pick-up 5 pm Erin.")
+    tuesday_evening()
+    await scenario.run_periodic("little.daycare")
+    assert [who for who, _, _ in cards(scenario)] == ["Erin", "Erin"]
+    scenario.primary.queue_tool_call(
+        "daycare_swap", {"child": "", "day": "tomorrow", "which": "pick_up", "to": "Husband"}
+    )
+    scenario.primary.queue_text("")
+    await scenario.say("Erin", "Actually can you do pick-up tomorrow?")
+    assert "on the calendar already" in result(scenario)
+
+
+async def test_only_her_parents_swap(scenario: Scenario, at_two: None) -> None:
+    allie = her_week(scenario)
+    gran = scenario.app.store.create_member(SYSTEM, "Gran", Role.MEMBER)
+    with pytest.raises(PermissionError):
+        daycare(scenario).set_day(gran, allie.id, 3, time(9), None, time(15), None)
+
+
+async def test_a_sick_day_takes_her_day_off_and_offers_moves(
+    scenario: Scenario, linked: FakeGcal, at_two: None
+) -> None:
+    her_week(scenario)
+    wednesday = lambda h: datetime(2028, 9, 6, h, tzinfo=PACIFIC).isoformat()  # noqa: E731
+    linked.add_event(ERIN, wednesday(10), wednesday(11), summary="Dentist")
+    linked.add_event(ERIN, wednesday(14), wednesday(15), summary="Planning")
+    await scenario.run_periodic("calendar.busy")
+    tuesday_evening()
+    await scenario.run_periodic("little.daycare")
+    assert len(cards(scenario)) == 2
+    scenario.primary.queue_tool_call("child_sick_day", {"child": "Allie", "day": "tomorrow"})
+    scenario.primary.queue_text("Got it.")
+    await scenario.say("Erin", "Allie's home sick tomorrow")
+    assert result(scenario) == (
+        "Allie is down as home sick tomorrow. Her drop-off and pick-up are coming off the calendar."
+    )
+    assert cards(scenario) == []
+    assert (
+        "Allie's home sick tomorrow. Your day: 10 am Dentist, 2 pm Planning. Say which to "
+        "move." in scenario.inbox("Erin")
+    )
+    assert "Allie's home sick tomorrow. Nothing on your calendar to move." in scenario.inbox(
+        "Husband"
+    )
+    signals = scenario.app.db.query(
+        "SELECT member_id FROM energy_signals WHERE source = 'child.sick_day' ORDER BY member_id"
+    )
+    assert {r["member_id"] for r in signals} == {
+        scenario.member("Erin").id,
+        scenario.member("Husband").id,
+    }
+    await scenario.run_periodic("little.daycare")
+    assert cards(scenario) == []  # nothing goes back on for a sick day
+
+
+async def test_a_sick_day_counts_only_with_the_switch_on(scenario: Scenario, at_two: None) -> None:
+    allie = her_week(scenario)
+    husband = scenario.member("Husband")
+    scenario.app.store.update_settings(husband, husband.id, tracking={"child_sick_day": False})
+    await daycare(scenario).sick(scenario.member("Erin"), allie, clock.now().date())
+    signals = scenario.app.db.query(
+        "SELECT member_id FROM energy_signals WHERE source = 'child.sick_day'"
+    )
+    assert [r["member_id"] for r in signals] == [scenario.member("Erin").id]
+    again = await daycare(scenario).sick(scenario.member("Erin"), allie, clock.now().date())
+    assert again == "Allie is already down as home sick today."
+
+
+async def test_the_daycare_page_sets_her_week(scenario: Scenario, at_two: None) -> None:
+    allie = allie_little(scenario)
+    erin = scenario.member("Erin")
+    async with web_client(scenario) as client:
+        token = await sign_in(scenario, client, "Erin")
+        page = await client.get("/children/daycare")
+        assert "Save her week" in page.text
+        sent = await client.post(
+            "/children/daycare",
+            data={"csrf": token, "child": str(allie.id), "drop_at_0": "08:15",
+                  "drop_by_0": str(erin.id), "pick_at_0": "16:30", "pick_by_0": ""},
+        )  # fmt: skip
+        assert sent.status_code == 303
+        assert "Saved." in await flash(client, "/children/daycare")
+    (monday,) = daycare(scenario).week(allie.id).values()
+    assert (monday.weekday, monday.drop_at, monday.drop_by, monday.pick_by) == (
+        0,
+        time(8, 15),
+        erin.id,
+        None,
+    )

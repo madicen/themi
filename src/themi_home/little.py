@@ -15,6 +15,7 @@ than a setting.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -25,6 +26,7 @@ from themi.accounts import InvalidValue, Member, PermissionDenied
 from themi.accounts.household import HouseholdSettings
 from themi.core import keys
 from themi.core.services import Services
+from themi.core.tools import ToolGroup
 from themi.modules import ModuleContext
 from themi.modules.web import MenuEntry
 from themi_home.baby import BabySettings
@@ -124,6 +126,32 @@ def months_from_words(words: str) -> int:
         raise InvalidValue(f"{words!r} isn't an age (say 2, 2½ or 30 months)") from exc
 
 
+LITTLE = ToolGroup(  # KL6
+    name="little",
+    description="a small child's daycare: swapping drop-off or pick-up, a sick day at home",
+    words=(
+        "daycare|day care|preschool|nursery|drop-?off|pick-?up|pick (?:her|him) up|"
+        "drop (?:her|him) off|home sick|sick today|stay(?:ing)? home|can'?t go in"
+    ),
+    examples=(
+        "Can you do pick-up tomorrow?",
+        "I'll take her to daycare tomorrow",
+        "Allie's home sick today",
+        "She can't go to daycare tomorrow, she has a fever",
+        "Could you drop her off on Thursday?",
+        "I'll do both drop-off and pick-up Friday",
+        "Swap pick-up with me tomorrow",
+        "She's staying home today, she threw up",
+        "No daycare for Allie tomorrow, she's sick",
+        "Husband's doing drop-off tomorrow instead of me",
+        "Can you pick her up today? I'm stuck at work",
+        "Allie has a cold, keeping her home from preschool",
+    ),
+    tools=("daycare_swap", "child_sick_day"),
+    order=117,
+)
+
+
 class LittleSettings(HouseholdSettings):
     """KL1: what carries over from the Baby stage (KL5, KL6 and KL2 add their own)."""
 
@@ -147,6 +175,17 @@ class LittleSettings(HouseholdSettings):
         title="Her events",
         description="Words in an event's title that mean she's going ('daycare', 'swim'). An "
         "event that names her counts anyway.",
+    )
+    daycare_place: str = Field(
+        default="",
+        title="Daycare's address",
+        description="Where drop-off and pick-up are, for their leave times.",
+    )
+    daycare_bag: tuple[str, ...] = Field(
+        default=(),
+        title="Daycare bag",
+        description="What goes in her bag, one a line; sent the evening before to whoever "
+        "drops her off.",
     )
     cues: bool = Field(
         default=True,
@@ -299,10 +338,14 @@ class LittleModule(StageModule):
     migrations = Path(__file__).parent / "children_little_schema"
     household = LittleSettings
     optional = ("travel",)  # KL5: installed first, so her time joins the leave times
-    energy_kinds = (("child.cue", "neither"),)  # KL2: whether she's brought in teaches nothing
+    energy_kinds = (  # KL2, KL6: whether she's brought in, her bag, a sick day's offer
+        ("child.cue", "neither"),
+        ("child.daycare_bag", "neither"),
+        ("child.sick_day", "neither"),
+    )
+    tool_groups = (LITTLE,)
 
     def install(self, ctx: ModuleContext) -> None:
-        from datetime import timedelta
 
         from themi_home.little_cues import BUTTON, Cues
         from themi_home.web import little_pages
@@ -317,6 +360,13 @@ class LittleModule(StageModule):
         from themi_home.little_together import TogetherTiles
 
         ctx.provide(TogetherTiles(ctx.services))  # KL4
+        from themi_home.little_daycare import SICK_INPUT, Daycare, child_sick_day, daycare_swap
+
+        daycare = ctx.provide(Daycare(ctx.services))  # KL6
+        ctx.periodic("little.daycare", timedelta(minutes=30), daycare.evening)
+        ctx.tool(daycare_swap)
+        ctx.tool(child_sick_day)
+        ctx.services.energy.declare_input(*SICK_INPUT)
         travel = ctx.services.maybe(keys.travel)
         if travel is not None:  # KL5: her time to get ready, in the leave times
             from themi_home.little_ready import LeaveWithHer
@@ -333,6 +383,13 @@ class LittleModule(StageModule):
                 "The help library: how a small child can join each chore, by age.",
                 "Household",
                 75,
+            ),
+            MenuEntry(
+                "/children/daycare",
+                "Daycare",
+                "Her daycare week: who drops her off and picks her up, and when.",
+                "Household",
+                77,
             ),
             MenuEntry(
                 "/children/routines",
