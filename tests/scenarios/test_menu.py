@@ -24,6 +24,16 @@ ADMIN_GROUPS = [
             ("/week", "My week", "How Themi sees your week"),
             ("/ai", "My AI", "Which AI does each job"),
             ("/talks", "Talks", "What you've thought through"),  # CV7
+            (  # MG3
+                "/migration/move",
+                "Move my account",
+                "Move your account to another Themi: see what goes and what stays first.",
+            ),
+            (  # MG6
+                "/migration/family",
+                "Old household",
+                "The family link you kept after moving: their calendar and contacts.",
+            ),
         ],
     ),
     (
@@ -54,6 +64,11 @@ ADMIN_GROUPS = [
             ("/modules", "Modules", "What Themi can do, and setting it up"),
             ("/admin/usage", "Usage", "What Themi used, against the free tiers"),  # UC5
             ("/dev", "Development", "Update or restart the server"),
+            (  # MG2
+                "/migration",
+                "Account migration",
+                "Pair with another Themi, and move an account to it.",
+            ),
         ],
     ),
 ]
@@ -65,6 +80,16 @@ MEMBER_GROUPS = [
             ("/week", "My week", "How Themi sees your week"),
             ("/ai", "My AI", "Which AI does each job"),
             ("/talks", "Talks", "What you've thought through"),  # CV7
+            (  # MG3
+                "/migration/move",
+                "Move my account",
+                "Move your account to another Themi: see what goes and what stays first.",
+            ),
+            (  # MG6
+                "/migration/family",
+                "Old household",
+                "The family link you kept after moving: their calendar and contacts.",
+            ),
         ],
     ),
     ("Accounts", [("/accounts", "Google accounts", "Gmail, calendars and Google Tasks")]),

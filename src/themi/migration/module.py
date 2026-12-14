@@ -76,6 +76,7 @@ class AccountMigrationModule(Module):
                 "Pair with another Themi, and move an account to it.",
                 "Admin",
                 60,
+                admin_only=True,
             ),
             MenuEntry(
                 pages.FAMILY,
