@@ -786,7 +786,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KM1 | Children: child members (the migration) | Children | [x] 2026-12-13 |
 | KM2 | Children: guardians | Children | [x] 2026-12-13 |
 | KM3 | Children: the Children group, stage modules and grants | Children | [x] 2026-12-13 |
-| KM4 | Children: the child audience in the outbox | Children | [ ] |
+| KM4 | Children: the child audience in the outbox | Children | [x] 2026-12-13 |
 | KB1 | Baby: child logs | Children: Baby | [ ] |
 | KB2 | Baby: log buttons | Children: Baby | [ ] |
 | KB3 | Baby: night shifts | Children: Baby | [ ] |
@@ -37216,7 +37216,7 @@ Notes:
 - Tests: `tests/scenarios/test_children.py` (5).
 
 ### KM4 · Children: the child audience in the outbox
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KM2
 Read first: the master plan's "Privacy, safety and consent"; `themi/channels/outbox.py`
 (`send`, kinds); `themi/channels/pda.py`.
@@ -37231,6 +37231,13 @@ Energy: none.
 Tests: a send to a child with a non-child-safe kind refused and logged without its text; a
 child-safe kind still refused while she has no channel; `send_about` reaching both
 guardians through quiet hours as usual.
+Notes: a module declares its child-safe kinds in `Module.child_safe_kinds`, gathered into
+`Outbox.child_safe` at install (nothing declares one yet). A refused send returns
+`OutboxResult("refused", None)` and logs the kind and the reason, never the text;
+`send_photo` and `send_document` refuse the same way (None). "A channel" means a Telegram
+id or a `member_identities` channel, which `_refuse_child` (KM1) keeps a child from having,
+so KT's work is a grant that adds one. `send_about(child_id, text, priority=, kind=)` is on
+the outbox and returns one result per guardian.
 
 ### KB1 · Baby: child logs
 Status: [ ]

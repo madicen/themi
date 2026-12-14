@@ -157,6 +157,8 @@ class Module:
     # EM2b: the outbox kinds it sends, and what their outcomes teach the energy model:
     # "capacity", "capacity_half", "receptivity" or "neither" (`themi.energy.kinds`).
     energy_kinds: ClassVar[tuple[tuple[str, str], ...]] = ()
+    # KM4: its outbox kinds that may reach a child member once she has a channel
+    child_safe_kinds: ClassVar[tuple[str, ...]] = ()
 
     @classmethod
     def build(cls, setup: ModuleSetup) -> Module | None:

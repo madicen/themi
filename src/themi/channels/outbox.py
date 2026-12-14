@@ -209,7 +209,8 @@ class AlwaysReceptive:
 
 @dataclass(frozen=True)
 class OutboxResult:
-    status: Literal["sent", "queued", "duplicate", "failed"]
+    # KM4: "refused": to a child, a kind that isn't child-safe or while she has no channel
+    status: Literal["sent", "queued", "duplicate", "failed", "refused"]
     outbox_id: int | None
     message_id: int | None = None
     send_after: datetime | None = None
@@ -229,6 +230,8 @@ class Outbox:
         self.shield = shield
         self.receptivity = receptivity or AlwaysReceptive()
         self.pauses = pauses or PauseBook(store.db)
+        # KM4: the kinds that may reach a child member (a module's `child_safe_kinds`)
+        self.child_safe: set[str] = set()
         # Called after each successful delivery with (outbox row, telegram message id).
         self.sent_listeners: list[Callable[[dict[str, Any], int | None], None]] = []
         # The same, for listeners that send or edit messages themselves (F29c).
@@ -266,6 +269,25 @@ class Outbox:
 
     # ----- sending ------------------------------------------------------------
 
+    def _refuse_child(self, member: Member, kind: str) -> str:
+        """KM4: why a message can't go to this child ("" when it can). Nothing reaches a
+        child by accident: only a child-safe kind, and only once she has a channel (KT)."""
+        if kind not in self.child_safe:
+            return "not a child-safe kind"
+        if member.telegram_user_id is None and not member.channels:
+            return "she has no channel"
+        return ""
+
+    async def send_about(
+        self, child_id: int, text: str, *, priority: Priority, kind: str, **options: Any
+    ) -> list[OutboxResult]:
+        """KM4: something about a child, to each of her guardians, as any message to them
+        (quiet hours, their limits and timing as usual). The way modules report on a child."""
+        return [
+            await self.send(adult, text, priority=priority, kind=kind, **options)
+            for adult in self.store.guardians(child_id)
+        ]
+
     async def send(
         self,
         member: Member,
@@ -289,6 +311,9 @@ class Outbox:
         `to_group`: a question for the family, sent to the family group (for `member`, who
         owns it) when everyone is free, with buttons anyone may tap. Without a group linked
         it fails."""
+        if member.is_child and (refused := self._refuse_child(member, kind)):
+            log.info("Refused a %s message to child member %s: %s", kind, member.id, refused)
+            return OutboxResult("refused", None)
         now = clock.now()
         priority = Priority(priority)
         chat_id = None
@@ -574,7 +599,7 @@ class Outbox:
         """A picture they asked for (BD4b), sent now as a reply. The caption is shielded
         like any message. None when the channel can't send pictures or it failed."""
         send = getattr(self.sender, "send_photo", None)
-        if send is None:
+        if send is None or (member.is_child and self._refuse_child(member, kind)):
             return None
         try:
             shielded = await self.shield.apply(caption, member, kind=CallKind.INTERACTIVE)
@@ -594,7 +619,7 @@ class Outbox:
         caption is shielded like any message. None when the channel can't send files or it
         failed."""
         send = getattr(self.sender, "send_document", None)
-        if send is None:
+        if send is None or (member.is_child and self._refuse_child(member, kind)):
             return None
         try:
             shielded = await self.shield.apply(caption, member, kind=CallKind.INTERACTIVE)
