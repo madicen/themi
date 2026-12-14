@@ -7,11 +7,13 @@ undone like any other rule. Capped categories have no switch at all.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
+from themi import clock
 from themi.accounts import AccountsError, InvalidValue, Role
 from themi.accounts.setup import pairing_instructions, parse_money_to_cents
 from themi.autonomy import AutonomyError
@@ -38,6 +40,8 @@ def routes(kit: Kit) -> APIRouter:
             "household": household,
             "budget": f"{spending.takeout_budget_cents / 100:.2f}" if spending else "0.00",
             "members": store.list_members(),
+            "children": store.list_children(),  # KM1
+            "today": clock.now().date(),
             "home": app.services.maybe(keys.travel).home()
             if app.services.maybe(keys.travel)
             else None,
@@ -106,6 +110,26 @@ def routes(kit: Kit) -> APIRouter:
         except AccountsError as exc:
             return kit.redirect("/family", str(exc))
         return kit.redirect("/family", pairing_instructions(member, code))
+
+    @router.post("/family/children")
+    async def add_child(request: Request) -> Response:
+        """KM1: an admin adds a child with her name, what the family calls her and her birth
+        date. She gets no invite: a child has no login."""
+        session, form = await kit.checked(request, admin=True)
+        try:
+            born = date.fromisoformat(str(form.get("birth_date", "")).strip())
+        except ValueError:
+            return kit.redirect("/family", "The birth date needs to be a date.")
+        try:
+            child = store.create_child(
+                session.member,
+                str(form.get("name", "")),
+                born,
+                nickname=str(form.get("nickname", "")),
+            )
+        except AccountsError as exc:
+            return kit.redirect("/family", str(exc))
+        return kit.redirect("/family", f"{child.called} is part of the household now.")
 
     @router.post("/family/members/{member_id:int}/invite")
     async def new_invite(request: Request, member_id: int) -> Response:

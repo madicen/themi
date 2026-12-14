@@ -405,7 +405,7 @@ class Places:
         saved place whose name or other name says the same kin of the same person
         ("Erin's Parent's House" is Michael's in-laws)."""
         family = [
-            (int(r["id"]), str(r["name"])) for r in self.db.query("SELECT id, name FROM members")
+            (int(r["id"]), str(r["name"])) for r in self.db.query("SELECT id, name FROM members WHERE kind != 'child'")
         ]
         wanted = _kin_of(phrase, member.id, family)
         if wanted is None:

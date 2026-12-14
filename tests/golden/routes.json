@@ -96,6 +96,7 @@
   "POST /family/catgenie/granules/{device_id:int}",
   "POST /family/catgenie/link",
   "POST /family/catgenie/unlink",
+  "POST /family/children",
   "POST /family/home",
   "POST /family/home-connect/link",
   "POST /family/home-connect/unlink",

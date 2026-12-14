@@ -783,7 +783,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | SG8 | Safeway learning: the cart at checkout | Safeway learning | [x] 2026-12-09 |
 | SG9 | Safeway learning: past purchases from "Buy it again" | Safeway learning | [x] 2026-12-09 |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [ ] |
-| KM1 | Children: child members (the migration) | Children | [ ] |
+| KM1 | Children: child members (the migration) | Children | [x] 2026-12-13 |
 | KM2 | Children: guardians | Children | [ ] |
 | KM3 | Children: the Children group, stage modules and grants | Children | [ ] |
 | KM4 | Children: the child audience in the outbox | Children | [ ] |
@@ -37089,7 +37089,7 @@ Rules every K prompt keeps (the master plan's "Rules every children's plan keeps
   the trust tiers, model calls through the router. The default run makes no network calls.
 
 ### KM1 · Children: child members (the migration)
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: none
 Read first: the master plan's "The child in Themi's data"; `themi/accounts/models.py`
 (`Member`, `Role`); `themi/accounts/store.py` (`list_members` and who calls it);
@@ -37115,6 +37115,26 @@ Tests: the migration on a copy with today's members (all `adult`, nothing else c
 birth date encrypted at rest and absent from logs; a golden check that the morning message,
 the wall and the nudges are unchanged with a child in the household.
 Setup: Michael adds Alex (nickname Allie) with her birth date after deploy.
+
+Notes:
+- Core migration 0214: `members.kind` (CHECK adult/child/young_adult, default adult),
+  `members.nickname`, `members.birth_date` (Fernet-encrypted ISO date).
+- `Member` gains `kind`, `nickname`, `is_child`, `called`. The birth date is not on `Member`
+  (it travels everywhere): it's on a separate `Child` record (`id`, `name`, `nickname`,
+  `birth_date` kept out of `repr`, `created_at`, `age_months(on)`, `age_words(on)`), from
+  `store.list_children()`, `get_child(id)`, `child_by_name(name or nickname)`.
+- `list_members()` and `member_by_name()` never return a child, so their 139 callers keep
+  their meaning. `everyone()` (not `household(now)`, which is already the CR7c settings
+  reader) returns every member with kind. `get_member(id)` still returns a child by id.
+- The audit: the only other code listing members from the table was `places._by_kin`, now
+  adults only. Later prompts that should see children ask for them: KB4 (the handoff), KB7
+  (the wall's Together card).
+- A child is created with tracking inputs off and no picture allowance; `create_invite`,
+  `set_email`, `set_identity` and `add_linked_account` refuse a child.
+- Adding a child: the family page's new Children section (`POST /family/children`; golden
+  `routes.json` gains it) and `themi child Alex --born YYYY-MM-DD --called Allie`.
+- A migration makes `make test-changed` run everything (12 minutes with the run alone).
+- Tests: `tests/unit/test_child_members.py` (7), `tests/integration/test_children_pages.py` (1).
 
 ### KM2 · Children: guardians
 Status: [ ]

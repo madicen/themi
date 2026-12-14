@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, time
+from datetime import date, datetime, time
 from enum import StrEnum
 from typing import Literal
 
@@ -13,6 +13,16 @@ Direction = Literal["in", "out"]
 class Role(StrEnum):
     ADMIN = "admin"
     MEMBER = "member"
+
+
+class MemberKind(StrEnum):
+    """KM1: who a household member is to Themi. Every member before the Children plan is an
+    adult. A child is a profile the guardians run (no login, no channels, no energy read); a
+    young adult is the child's own account from the Teen stage."""
+
+    ADULT = "adult"
+    CHILD = "child"
+    YOUNG_ADULT = "young_adult"
 
 
 # Inputs the energy engine may watch about a person. Each can be switched off.
@@ -94,6 +104,16 @@ class Member:
     # CM1a: talk with a plain chat model; a background pass picks out tasks (CM1b).
     # CR20b: the channels they're on ("telegram", "web_chat"), from member_identities.
     channels: tuple[str, ...] = ()
+    kind: MemberKind = MemberKind.ADULT  # KM1
+    nickname: str = ""  # KM1: what the family calls them ("Allie"); empty: their name
+
+    @property
+    def is_child(self) -> bool:
+        return self.kind is MemberKind.CHILD
+
+    @property
+    def called(self) -> str:
+        return self.nickname or self.name
 
     @property
     def reachable(self) -> bool:
@@ -109,6 +129,37 @@ class Member:
 
     def tracks(self, input_name: str) -> bool:
         return self.tracking.get(input_name, True)
+
+
+@dataclass(frozen=True)
+class Child:
+    """KM1: a child in the household. The birth date is health data: encrypted at rest, kept
+    out of `repr` (and so out of logs), shown only to guardians. Age is worked out from it,
+    never stored."""
+
+    id: int
+    name: str
+    nickname: str
+    birth_date: date = field(repr=False)
+    created_at: datetime
+
+    @property
+    def called(self) -> str:
+        return self.nickname or self.name
+
+    def age_months(self, on: date) -> int:
+        """Whole months old on `on` (0 before the first month-day)."""
+        months = (on.year - self.birth_date.year) * 12 + on.month - self.birth_date.month
+        if on.day < self.birth_date.day:
+            months -= 1
+        return max(months, 0)
+
+    def age_words(self, on: date) -> str:
+        """Whole months under 2 ("4 months"), years from 2 ("3 years")."""
+        months = self.age_months(on)
+        if months < 24:
+            return "1 month" if months == 1 else f"{months} months"
+        return f"{months // 12} years"
 
 
 @dataclass(frozen=True)

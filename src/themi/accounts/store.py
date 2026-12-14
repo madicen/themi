@@ -16,7 +16,7 @@ import json
 import re
 import secrets
 from collections.abc import Sequence
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -27,12 +27,14 @@ from themi.accounts.household import HouseholdSettings
 from themi.accounts.models import (
     TRACKING_INPUTS,
     BusyTime,
+    Child,
     Device,
     Direction,
     Family,
     LinkedAccount,
     LoggedMessage,
     Member,
+    MemberKind,
     Role,
     TrackingInput,
     Workspace,
@@ -138,6 +140,9 @@ MEMBERS = (
     "member_identities i WHERE i.member_id = m.id) AS channel_names FROM members m"
 )
 TELEGRAM = "telegram"
+# KM1: the everyday member list is the people who use Themi. A child is a member the
+# guardians run; she joins a list only where a caller asks for children.
+NOT_CHILD = "m.kind != 'child'"
 
 
 def _member_from_row(row: dict[str, Any]) -> Member:
@@ -169,6 +174,8 @@ def _member_from_row(row: dict[str, Any]) -> Member:
         listen_first=bool(row["listen_first"]),
         menu_bar=tuple(json.loads(row["menu_bar"])) if row["menu_bar"] else None,
         day_ends=row["day_ends"],
+        kind=MemberKind(row["kind"]),
+        nickname=row["nickname"],
     )
 
 
@@ -392,6 +399,14 @@ class AccountStore:
     # ----- members ------------------------------------------------------------
 
     def list_members(self) -> list[Member]:
+        """The people who use Themi: adults (and, from the Teen stage, young adults). Never a
+        child (KM1): everything that works over "the members" keeps its meaning."""
+        return [
+            _member_from_row(r) for r in self.db.query(f"{MEMBERS} WHERE {NOT_CHILD} ORDER BY m.id")
+        ]
+
+    def everyone(self) -> list[Member]:
+        """KM1: every household member, children too, each with their `kind`."""
         return [_member_from_row(r) for r in self.db.query(f"{MEMBERS} ORDER BY m.id")]
 
     def get_member(self, member_id: int) -> Member:
@@ -401,8 +416,80 @@ class AccountStore:
         return _member_from_row(row)
 
     def member_by_name(self, name: str) -> Member | None:
-        row = self.db.one(f"{MEMBERS} WHERE m.name = ?", (name.strip(),))
+        """A person by name; never a child (KM1: `child_by_name` finds her)."""
+        row = self.db.one(f"{MEMBERS} WHERE m.name = ? AND {NOT_CHILD}", (name.strip(),))
         return _member_from_row(row) if row else None
+
+    # ----- children (KM1) ------------------------------------------------------------
+
+    def _child_from_row(self, row: dict[str, Any]) -> Child:
+        return Child(
+            id=row["id"],
+            name=row["name"],
+            nickname=row["nickname"],
+            birth_date=date.fromisoformat(self._cipher.decrypt(row["birth_date"]).reveal()),
+            created_at=_parse_dt(row["created_at"]),
+        )
+
+    def list_children(self) -> list[Child]:
+        rows = self.db.query("SELECT * FROM members WHERE kind = 'child' ORDER BY id")
+        return [self._child_from_row(r) for r in rows]
+
+    def get_child(self, child_id: int) -> Child:
+        row = self.db.one("SELECT * FROM members WHERE id = ? AND kind = 'child'", (child_id,))
+        if row is None:
+            raise NotFound(f"no child with id {child_id}")
+        return self._child_from_row(row)
+
+    def child_by_name(self, name: str) -> Child | None:
+        """By her name or what the family calls her, either case ("allie" finds Alex)."""
+        wanted = name.strip().lower()
+        return next(
+            (c for c in self.list_children() if wanted in (c.name.lower(), c.nickname.lower())),
+            None,
+        )
+
+    def create_child(
+        self, actor: Actor, name: str, birth_date: date, nickname: str = ""
+    ) -> Child:
+        """An admin adds a child: a member with no login, channels, email, AI keys or tracking
+        inputs, whose birth date is kept encrypted."""
+        if self.get_family() is None:
+            raise AccountsError("set up the family before adding a child")
+        if not self.list_members():
+            raise AccountsError("add a parent before adding a child")
+        self._require_admin(actor)
+        name, nickname = name.strip(), nickname.strip()
+        if not name:
+            raise InvalidValue("a child needs a name")
+        if birth_date > clock.now().date():
+            raise InvalidValue("the birth date can't be in the future")
+        taken = {m.name.lower() for m in self.everyone()} | {
+            c.nickname.lower() for c in self.list_children() if c.nickname
+        }
+        if name.lower() in taken or (nickname and nickname.lower() in taken):
+            raise InvalidValue(f"there's already someone called {nickname or name}")
+        now = _iso(clock.now())
+        child_id = self.db.execute(
+            "INSERT INTO members (name, role, kind, nickname, birth_date, tracking, "
+            "picture_daily_cap, created_at, updated_at) "
+            "VALUES (?, 'member', 'child', ?, ?, ?, 0, ?, ?)",
+            (
+                name,
+                nickname,
+                self._cipher.encrypt(birth_date.isoformat()),
+                json.dumps(dict.fromkeys(TRACKING_INPUTS, False)),
+                now,
+                now,
+            ),
+        )
+        return self.get_child(child_id)
+
+    def _refuse_child(self, member_id: int, what: str) -> None:
+        """A child has none of these until a stage grants it (KM1; KT, KN)."""
+        kind = self.db.scalar("SELECT kind FROM members WHERE id = ?", (member_id,))
+        if kind == MemberKind.CHILD:
+            raise InvalidValue(f"a child doesn't have {what} yet")
 
     def member_by_telegram(self, telegram_user_id: int) -> Member | None:
         return self.member_by_identity(TELEGRAM, str(telegram_user_id))
@@ -433,6 +520,7 @@ class AccountStore:
 
     def set_identity(self, member_id: int, channel: str, external_id: str) -> None:
         """Pairs the member with an account on a channel (their old one there goes)."""
+        self._refuse_child(member_id, "a chat account")
         self.db.execute(
             "INSERT INTO member_identities (member_id, channel, external_id, created_at) "
             "VALUES (?, ?, ?, ?) ON CONFLICT (member_id, channel) DO UPDATE SET "
@@ -449,6 +537,8 @@ class AccountStore:
         self._require_admin(actor)
         self.get_member(member_id)
         address = (email or "").strip().lower() or None
+        if address is not None:
+            self._refuse_child(member_id, "a sign-in address")
         if address is not None:
             if not EMAIL_PATTERN.fullmatch(address):
                 raise InvalidValue(f"{address!r} doesn't look like an email address")
@@ -616,6 +706,7 @@ class AccountStore:
         """Returns a fresh code like `K7QM-3XRP`; any earlier unused code stops working."""
         self._require_admin(actor)
         self.get_member(member_id)
+        self._refuse_child(member_id, "an invite code")
         raw = "".join(secrets.choice(INVITE_ALPHABET) for _ in range(8))
         code = f"{raw[:4]}-{raw[4:]}"
         now = clock.now()
@@ -662,6 +753,7 @@ class AccountStore:
     ) -> LinkedAccount:
         self._require_self(actor, member_id)
         self.get_member(member_id)
+        self._refuse_child(member_id, "a linked account")
         if provider not in PROVIDERS:
             raise InvalidValue(f"unknown account provider {provider!r}")
         address = address.strip().lower()
