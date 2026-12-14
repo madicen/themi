@@ -369,7 +369,8 @@ def which_baby(ctx: ToolContext, logs: BabyLogs, name: str) -> Child:
     "said them, never worked out), growth from a checkup (weight, length), or a note. "
     "child: her name, or '' when they have one baby. when: the time in their words ('3:10', "
     "'20 minutes ago'), or '' for now. Leave a field '' when they didn't say it. The reply is "
-    "one short line; no totals or advice.",
+    "one short line; no totals or advice. again: false, unless they confirmed a second dose "
+    "Themi asked about.",
     {
         "child": {"type": "string"},
         "kind": {"type": "string", "enum": list(KINDS)},
@@ -382,6 +383,7 @@ def which_baby(ctx: ToolContext, logs: BabyLogs, name: str) -> Child:
         "weight": {"type": "string"},
         "length": {"type": "string"},
         "note": {"type": "string"},
+        "again": {"type": "boolean"},
     },
 )
 async def log_child(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -397,8 +399,16 @@ async def log_child(ctx: ToolContext, args: dict[str, Any]) -> str:
     details = {k: str(args.get(k) or "") for k in FIELDS if k != "text"}
     details["text"] = str(args.get("note") or "")
     kind = args["kind"]
-    done = await logs_and_say(ctx, logs, baby, kind, details, at)
-    return done
+    medicines = ctx.services.maybe(keys.child_medicines)
+    if kind == "dose" and medicines is not None and not args.get("again"):
+        asks = medicines.too_soon(baby, details["medicine"], at)  # KB5: the double-dose guard
+        if asks is not None:
+            raise ToolAsks(
+                f"Not logged. Ask them, in these words: {asks} Only if they say yes, call "
+                "log_child again with again true.",
+                asks,
+            )
+    return await logs_and_say(ctx, logs, baby, kind, details, at)
 
 
 async def logs_and_say(
@@ -474,7 +484,9 @@ BABY = ToolGroup(  # KB1
         "last (?:ate|eat|fed|feed|dose|diaper)|which side|left side|right side|tylenol|"
         "motrin|\\bdose\\b|weigh|\\blength\\b|how did (?:she|he) sleep|"
         # KB3: night shifts
-        "on tonight|on tomorrow|who'?s on|alternate nights|alternating|night shift"
+        "on tonight|on tomorrow|who'?s on|alternate nights|alternating|night shift|"
+        # KB5: her medicines
+        "doctor said|amoxicillin|antibiotic|medicine|every \\d+ hours|as needed|gave her"
     ),
     examples=(
         "Fed 4oz",
@@ -489,8 +501,10 @@ BABY = ToolGroup(  # KB1
         "I'm on tonight",
         "Who's on tonight?",
         "Let's alternate nights",
+        "The doctor said amoxicillin 5ml twice a day for 10 days",
+        "Gave her Tylenol",
     ),
-    tools=("log_child", "child_last", "child_days", "baby_shift"),
+    tools=("log_child", "child_last", "child_days", "baby_shift", "child_medicine"),
     order=118,
 )
 
@@ -508,7 +522,7 @@ class BabyModule(StageModule):
     migrations = Path(__file__).parent / "children_baby_schema"
     tool_groups = (BABY,)
     # KB1-KB3: the replies and taps are answers; what's about her goes to both parents.
-    energy_kinds = (("baby_log", "neither"), ("baby_handoff", "neither"))
+    energy_kinds = (("baby_log", "neither"), ("baby_handoff", "neither"), ("baby_dose", "neither"))
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.baby_nights import NIGHT_INPUT, SHIFT_INPUT, BabyShifts, baby_shift
@@ -529,3 +543,11 @@ class BabyModule(StageModule):
         if morning is not None:
             morning.blocks.append(handoff.for_morning)
         ctx.periodic("baby.handoff", timedelta(minutes=15), handoff.send_due)
+        from themi_home.baby_doses import KIND as DOSE
+        from themi_home.baby_doses import ChildMedicines, child_medicine
+
+        medicines = ctx.provide(ChildMedicines(logs, shifts))  # KB5
+        ctx.tool(child_medicine)
+        ctx.button(DOSE, medicines.on_button)
+        handoff.next_due.append(medicines.next_due_line)
+        ctx.periodic("baby.doses", timedelta(minutes=5), medicines.remind_due)

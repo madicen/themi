@@ -18,6 +18,7 @@ from themi.core import keys
 from themi.standard.day_summary import DaySummaryPreferences
 from themi.standard.morning import MorningMessage
 from themi_home.baby import BabyLogs
+from themi_home.baby_doses import ChildMedicines
 from themi_home.baby_handoff import Handoff
 from themi_home.baby_nights import BabyShifts
 
@@ -46,7 +47,7 @@ def result(scenario: Scenario) -> str:
 def log_args(**args: Any) -> dict[str, Any]:
     fields = ("child", "when", "amount", "side", "diaper", "medicine", "dose", "weight",
               "length", "note")  # fmt: skip
-    return {"kind": args.pop("kind"), **{f: "" for f in fields}, **args}
+    return {"kind": args.pop("kind"), **{f: "" for f in fields}, "again": False, **args}
 
 
 @pytest.fixture
@@ -318,3 +319,110 @@ async def test_the_handoff_inside_the_morning_message_and_on_its_own(
     assert morning.text(scenario.member("Erin"), date(2026, 12, 14)).endswith(
         "\n\n" + ON_SHIFT_HANDOFF
     )
+
+
+# ----- KB5: her medicines -----------------------------------------------------------------
+
+
+async def save_amoxicillin(scenario: Scenario) -> str:
+    scenario.primary.queue_tool_call(
+        "child_medicine",
+        {"child": "", "action": "save", "medicine": "Amoxicillin", "dose": "5ml",
+         "every_hours": 0, "times": ["08:00", "20:00"], "days": 10},
+    )  # fmt: skip
+    scenario.primary.queue_text("Saved.")
+    await scenario.say("Erin", "the doctor said amoxicillin 5ml at 8 and 8 for 10 days")
+    return result(scenario)
+
+
+DOSE_AMOUNT = re.compile(r"\d+(?:\.\d+)?\s*(?:ml|mg|oz|drops?)\b", re.IGNORECASE)
+
+
+def no_dose_of_its_own(texts: list[str], saved: set[str]) -> None:
+    """Every amount Themi said is one the parents saved or logged."""
+    for text in texts:
+        for amount in DOSE_AMOUNT.findall(text):
+            assert amount.replace(" ", "") in saved, text
+
+
+async def test_reminders_reach_both_guardians(scenario: Scenario, afternoon: None) -> None:
+    allie_as_a_baby(scenario)
+    said = await save_amoxicillin(scenario)
+    assert said == (
+        "Saved for Allie: Amoxicillin, 5ml, at 8am and 8pm, until Tue Dec 22, as the doctor "
+        "said. Reminders go to both of you."
+    )
+    medicines = scenario.app.services.get(ChildMedicines)
+    clock.freeze(datetime(2026, 12, 14, 8, 2, tzinfo=PACIFIC))
+    await medicines.remind_due()
+    await medicines.remind_due()  # once
+    reminder = "Allie: Amoxicillin, 5ml, as saved from the doctor. Given already, or later?"
+    assert scenario.inbox("Erin")[-1] == reminder
+    assert scenario.inbox("Husband")[-1] == reminder
+    assert scenario.inbox("Husband").count(reminder) == 1
+    assert scenario.last_buttons("Husband") == ["Given", "Not sure", "Later"]
+    assert (await scenario.tap("Husband", "Given"))[-1] == "Logged: Amoxicillin 5ml at 8:02."
+    # Erin taps hers a minute later: given already, so it isn't logged twice
+    clock.freeze(datetime(2026, 12, 14, 8, 3, tzinfo=PACIFIC))
+    (answer,) = await scenario.tap("Erin", "Given")
+    assert answer.startswith("Allie had Amoxicillin at 8:02, given by Husband")
+    assert answer.endswith("Not logged again.")
+    assert len([d for d in baby_logs(scenario).between(
+        scenario.app.store.list_children()[0].id, clock.now() - timedelta(hours=1), clock.now()
+    ) if d.kind == "dose"]) == 1  # fmt: skip
+    no_dose_of_its_own(scenario.inbox("Erin") + scenario.inbox("Husband"), {"5ml"})
+
+
+async def test_at_night_the_reminder_goes_to_the_parent_on_shift(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie_as_a_baby(scenario)
+    erin = scenario.member("Erin")
+    await save_amoxicillin(scenario)
+    shifts(scenario).set(erin, erin, date(2026, 12, 13))
+    clock.freeze(datetime(2026, 12, 13, 20, 1, tzinfo=PACIFIC))  # in Erin's quiet hours too
+    await scenario.app.services.get(ChildMedicines).remind_due()
+    assert scenario.inbox("Erin")[-1].startswith("Allie: Amoxicillin")
+    assert not any("Amoxicillin, 5ml" in t for t in scenario.inbox("Husband"))
+    (answer,) = await scenario.tap("Erin", "Not sure")
+    assert answer.startswith("Not sure is okay.") and "Nothing is logged." in answer
+    assert baby_logs(scenario).last(scenario.app.store.list_children()[0].id, "dose") is None
+
+
+async def test_a_second_dose_inside_the_interval_asks_first(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie = allie_as_a_baby(scenario)
+    scenario.primary.queue_tool_call(
+        "child_medicine",
+        {"child": "", "action": "save", "medicine": "Tylenol", "dose": "2.5ml",
+         "every_hours": 6, "times": [], "days": 0},
+    )  # fmt: skip
+    scenario.primary.queue_text("Saved.")
+    await scenario.say("Erin", "Tylenol 2.5ml every 6 hours as needed, the doctor said")
+    scenario.primary.queue_tool_call(
+        "log_child", log_args(kind="dose", medicine="Tylenol", dose="2.5ml", when="2:10")
+    )
+    assert (await scenario.say("Erin", "gave her tylenol at 2:10"))[-1] == (
+        "Logged: Tylenol 2.5ml at 2:10."
+    )
+    scenario.primary.queue_tool_call(
+        "log_child", log_args(kind="dose", medicine="infant Tylenol", dose="2.5ml")
+    )
+    scenario.primary.queue_text("")
+    (asked,) = await scenario.say("Husband", "gave her infant tylenol")
+    assert asked == (
+        "Allie had Tylenol at 2:10, given by Erin (1 hour 20 minutes before this one). Her "
+        "saved instructions say every 6 hours. Log another dose anyway?"
+    )
+    assert len([d for d in baby_logs(scenario).between(
+        allie.id, clock.now() - timedelta(hours=3), clock.now() + timedelta(seconds=1)
+    ) if d.kind == "dose"]) == 1  # fmt: skip
+    scenario.primary.queue_tool_call(
+        "log_child",
+        log_args(kind="dose", medicine="infant Tylenol", dose="2.5ml", again=True),
+    )
+    assert (await scenario.say("Husband", "yes, log it"))[-1].startswith("Logged: infant Tylenol")
+    handoff = scenario.app.services.get(Handoff)
+    assert handoff.next_due[0](allie, clock.now()) == "Next: Tylenol not before 9:30."
+    no_dose_of_its_own(scenario.inbox("Erin") + scenario.inbox("Husband"), {"2.5ml"})

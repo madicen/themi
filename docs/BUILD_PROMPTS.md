@@ -791,7 +791,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KB2 | Baby: log buttons | Children: Baby | [x] 2026-12-13 |
 | KB3 | Baby: night shifts | Children: Baby | [x] 2026-12-13 |
 | KB4 | Baby: the morning handoff | Children: Baby | [x] 2026-12-13 |
-| KB5 | Baby: child doses | Children: Baby | [ ] |
+| KB5 | Baby: child doses | Children: Baby | [x] 2026-12-13 |
 | KB6 | Baby: checkups, vaccines and growth | Children: Baby | [ ] |
 | KB7 | Baby: the baby card on the wall | Children: Baby | [ ] |
 | KB8 | Baby: supplies | Children: Baby | [ ] |
@@ -37361,7 +37361,7 @@ Notes:
 - Tests: two scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB5 · Baby: child doses
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KB1
 Read first: the Baby plan's "Medicines and doses"; `themi/standard/reminders.py`,
 `themi/standard/taking.py` (Rx1's safe medicine wording).
@@ -37372,6 +37372,29 @@ Read first: the Baby plan's "Medicines and doses"; `themi/standard/reminders.py`
 Energy: none.
 Tests: reminders reach both guardians; the guard asks inside the interval; no computed dose
 in any text.
+Notes:
+- `themi_home/baby_doses.py`: service `ChildMedicines` (`keys.child_medicines`), track
+  `0004_child_medicines.sql` (`child_medicines` with the name, dose and instructions
+  encrypted; `child_dose_reminders`, each reminder once). Tool `child_medicine` (save,
+  stop, list): the dose is stored in the doctor's words as the parents said it; every
+  amount Themi says is one they saved or logged (the scenarios check every text).
+- Deviation: not the medicine tasks (Rx1). A task nudges its one doer, and a child's dose
+  has to reach both guardians, follow the night shifts and carry the guard, so the Baby
+  module keeps the schedules itself and reuses Rx1's rules: [Given] [Not sure] [Later],
+  "not sure" never logs a dose, and the safe-way wording ("no second dose until it's
+  checked, or until her doctor or pharmacist says").
+- Reminders (job `baby.doses`, 5 minutes): at each saved time, to both guardians (normal,
+  deadline the time). At night (KB3), urgent to the parent on shift only (both with nobody
+  on); the parent off shift reads it in the handoff. Outbox kind `baby_dose` (`neither`).
+- The guard: a dose of the same medicine ("Tylenol" matches "infant Tylenol") inside the
+  saved `every_hours` asks first, with when and who; with no interval saved, inside four
+  hours (`DEFAULT_GUARD`). `log_child` gains `again` (true only after they confirm). A
+  [Given] tap inside the interval says who gave it and doesn't log it again.
+- The handoff's next-due line (KB4's hook): "Next: Amoxicillin, 5ml next at 8pm" or, for
+  one taken as needed, "Tylenol not before 9:30".
+- Golden: `tools.json` (`child_medicine`, `log_child`), `handlers.json` (`baby_dose`),
+  `jobs.json` (`baby.doses`).
+- Tests: three scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB6 · Baby: checkups, vaccines and growth
 Status: [ ]

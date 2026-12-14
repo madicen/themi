@@ -103,6 +103,10 @@
     "group": "baby",
     "spec": "e785d95a4488"
   },
+  "child_medicine": {
+    "group": "baby",
+    "spec": "4ca8c56cdb3c"
+  },
   "choose_session_sound": {
     "group": "body_double",
     "spec": "a263c17250fb"
@@ -257,7 +261,7 @@
   },
   "log_child": {
     "group": "baby",
-    "spec": "d258e4bec31f"
+    "spec": "199f8038c0ee"
   },
   "log_energy_level": {
     "group": "core",
