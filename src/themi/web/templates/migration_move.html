@@ -16,6 +16,7 @@
   <form method="get" action="/migration/move">
     <label><input type="checkbox" name="history" value="1"{% if "history" in choices %} checked{% endif %}> Bring my chats, and what Themi learned about me</label>
     <label><input type="checkbox" name="energy" value="1"{% if "energy" in choices %} checked{% endif %}> Bring my energy history (otherwise it starts fresh)</label>
+    <label><input type="checkbox" name="link" value="1"{% if "link" in choices %} checked{% endif %}> Keep a family link: a read-only view of this household's family calendar and who's here</label>
     <button>Count again</button>
   </form>
   <ul class="move-counts">

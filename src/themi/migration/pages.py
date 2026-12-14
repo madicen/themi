@@ -11,13 +11,16 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from themi.core import keys
 from themi.migration.bundle import BundleError
+from themi.migration.family_link import PATH as LINK_PATH
+from themi.migration.family_link import LinkEnded
 from themi.migration.moves import MoveRefused
 from themi.migration.pairing import PATH, NotPaired, PairingError
 from themi.web.kit import Kit
 
 PAGE = "/migration"
 MOVE = "/migration/move"  # MG3: a member's own move
-CHOICES = ("history", "energy")
+CHOICES = ("history", "energy", "link")
+FAMILY = "/migration/family"  # MG6: her family link, on the new Themi
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -36,6 +39,7 @@ def routes(kit: Kit) -> APIRouter:
         return kit.with_flash(
             request, "migration.html", session, peers=found.peers(), url=found.url, code=code,
             staged=moves.staged() if moves is not None else [],
+            links=moves.links.links("out") if moves is not None else [],
         )  # fmt: skip
 
     @router.post(PAGE)
@@ -84,12 +88,14 @@ def routes(kit: Kit) -> APIRouter:
         return {c for c in CHOICES if form.get(c) in ("1", "on")}
 
     @router.get(MOVE, response_class=HTMLResponse)
-    def move_page(request: Request, history: str = "", energy: str = "", to: str = "") -> Response:
+    def move_page(
+        request: Request, history: str = "", energy: str = "", link: str = "", to: str = ""
+    ) -> Response:
         moves = kit.app.services.maybe(keys.moves)
         if moves is None:
             return Response("Not found", status_code=404)
         session = kit.current(request)
-        choices = chosen({"history": history, "energy": energy})
+        choices = chosen({"history": history, "energy": energy, "link": link})
         try:
             report = moves.dry_run(session.member, choices)
             refused = ""
@@ -134,6 +140,59 @@ def routes(kit: Kit) -> APIRouter:
         except (MoveRefused, NotPaired, ValueError) as exc:
             return kit.redirect(MOVE, str(exc))
         return kit.redirect(MOVE)
+
+    # ----- MG6: the family link -------------------------------------------------------------
+
+    @router.post(LINK_PATH)
+    async def link_answer(request: Request) -> Response:
+        links = kit.app.services.maybe(keys.family_links)
+        if links is None:
+            return JSONResponse({"error": "Family links aren't on here."}, status_code=404)
+        try:
+            body = await request.json()
+            if not isinstance(body, dict):
+                raise ValueError
+            return JSONResponse(links.answer(body))
+        except LinkEnded as exc:
+            return JSONResponse({"error": str(exc)}, status_code=410)
+        except PairingError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=403)
+        except (KeyError, ValueError):
+            return JSONResponse({"error": "That isn't a family-link request."}, status_code=400)
+
+    @router.get(FAMILY, response_class=HTMLResponse)
+    async def family_page(request: Request) -> Response:
+        links = kit.app.services.maybe(keys.family_links)
+        if links is None:
+            return Response("Not found", status_code=404)
+        session = kit.current(request)
+        link = links.hers(session.member)
+        calendar: list[Any] = []
+        contacts: list[Any] = []
+        problem = ""
+        if link is not None:
+            try:
+                calendar = (await links.ask(session.member, "calendar"))["calendar"]
+                contacts = (await links.ask(session.member, "contacts"))["contacts"]
+            except PairingError as exc:
+                problem = str(exc)
+        return kit.with_flash(
+            request, "migration_family.html", session, link=links.hers(session.member),
+            calendar=calendar, contacts=contacts, problem=problem,
+        )  # fmt: skip
+
+    @router.post(FAMILY)
+    async def family_end(request: Request) -> Response:
+        links = kit.app.services.maybe(keys.family_links)
+        if links is None:
+            return Response("Not found", status_code=404)
+        session, form = await kit.checked(request)
+        try:
+            await links.end(session.member, int(form.get("id", 0)))
+        except (PermissionError, ValueError) as exc:
+            return kit.redirect(FAMILY, str(exc))
+        back = PAGE if form.get("from") == "admin" else FAMILY
+        return kit.redirect(back, "The family link has ended.")
 
     @router.post(PATH)
     async def accept(request: Request) -> Response:

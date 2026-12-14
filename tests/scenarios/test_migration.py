@@ -21,6 +21,7 @@ from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.migration import crypto
 from themi.migration.bundle import BundleError, Contents, open_bundle, seal
+from themi.migration.family_link import FamilyLinks, LinkEnded
 from themi.migration.importer import MIGRATORS, Importer
 from themi.migration.module import NAME, AccountMigrationModule
 from themi.migration.moves import Move, MoveRefused, Moves, registry
@@ -531,3 +532,120 @@ async def test_a_childs_move_waits_for_the_second_guardian(scenario: Scenario) -
 
 def other_adult(scenario: Scenario) -> Member:
     return scenario.app.store.create_member(SYSTEM, "Gran", Role.MEMBER)
+
+
+# ----- MG6: the family link ------------------------------------------------------------------
+
+
+def family_calendar(scenario: Scenario) -> None:
+    """The family calendar has the school concert; Husband's own calendar has his dentist."""
+    husband = scenario.member("Husband")
+    account = scenario.app.store.add_linked_account(
+        SYSTEM, husband.id, "gmail", "husband@example.com", Secret("1//his-token")
+    )
+    db, now = scenario.app.db, clock.now()
+    db.execute(
+        "INSERT INTO calendars (account_id, name, calendar_id, created_by_themi) "
+        "VALUES (?, 'Family', 'family@group', 1)",
+        (account.id,),
+    )
+    for calendar, event, title in (("family@group", "e1", "School concert"),
+                                   ("primary", "e2", "Husband's dentist")):  # fmt: skip
+        starts = now + timedelta(days=2)
+        db.execute(
+            "INSERT INTO calendar_entries (member_id, account_id, calendar_id, event_id, title, "
+            "location, starts_at, ends_at, source, fetched_at) VALUES (?, ?, ?, ?, ?, '', ?, "
+            "?, 'google', ?)",
+            (husband.id, account.id, calendar, event, title, starts.isoformat(),
+             (starts + timedelta(hours=1)).isoformat(), now.isoformat()),
+        )  # fmt: skip
+
+
+def to_old(client: httpx.AsyncClient):
+    """The new Themi's send, to the scenario's (old) Themi over its website."""
+
+    async def send(url: str, body: dict[str, Any]) -> dict[str, Any]:
+        response = await client.post("/migration/link", json=body)
+        if response.status_code == 410:
+            raise LinkEnded(response.json()["error"])
+        if response.status_code != 200:
+            raise PairingError(response.json()["error"])
+        return response.json()
+
+    return send
+
+
+async def moved_with_a_link(
+    scenario: Scenario,
+) -> tuple[Other, FamilyLinks, Member]:
+    family_calendar(scenario)
+    await erins_things(scenario)
+    other = other_themi()
+    peer_id = await paired_with(scenario, other)
+    erin = scenario.member("Erin")
+    move = await moves(scenario).start(erin, erin, peer_id, {"link"})
+    data = moves(scenario).bundle_of(erin, move.id)
+    importer = importer_of(other)
+    member_id, _ = importer.apply(importer.receive(data).id)
+    return other, FamilyLinks(other.pairing), other.store.get_member(member_id)
+
+
+async def test_she_sees_the_family_calendar_and_contacts_read_only(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    _, links, her = await moved_with_a_link(scenario)
+    assert links.hers(her) is not None
+    seen = (await links.ask(her, "calendar", to_old(site)))["calendar"]
+    assert [e["title"] for e in seen] == ["School concert"]  # not anyone's own calendar
+    contacts = (await links.ask(her, "contacts", to_old(site)))["contacts"]
+    assert contacts == [{"name": "Husband"}]
+
+
+async def test_nothing_else_of_the_old_household_shows(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    _, links, her = await moved_with_a_link(scenario)
+    for what in ("tasks", "messages", "lists"):
+        with pytest.raises(PairingError, match="no more"):
+            await links.ask(her, what, to_old(site))
+    old = scenario.app.services.get(keys.family_links)
+    (link,) = old.links("out")
+    stale = {"key": link.key, "what": "calendar", "at": "2020-01-01T00:00:00+00:00"}
+    stale["from"] = links.pairing.identity().sign_public
+    stale["signature"] = crypto.sign(
+        links.pairing.identity().sign_private,
+        json.dumps({k: stale[k] for k in ("key", "what", "from", "at")}, sort_keys=True).encode(),
+    )
+    with pytest.raises(PairingError, match="too old"):
+        old.answer(stale)
+    forged = dict(stale, at=clock.now().isoformat(), signature=stale["signature"])
+    with pytest.raises(PairingError, match="isn't signed"):
+        old.answer(forged)
+
+
+async def test_the_old_household_ends_it(scenario: Scenario, site: httpx.AsyncClient) -> None:
+    _, links, her = await moved_with_a_link(scenario)
+    old = scenario.app.services.get(keys.family_links)
+    (link,) = old.links("out")
+    with pytest.raises(PermissionError):
+        await old.end(scenario.member("Husband"), link.id)  # an admin ends it
+    await old.end(scenario.member("Erin"), link.id)
+    with pytest.raises(LinkEnded):
+        await links.ask(her, "calendar", to_old(site))
+    assert links.hers(her) is None  # her side knows now
+
+
+async def test_she_ends_it(scenario: Scenario, site: httpx.AsyncClient) -> None:
+    _, links, her = await moved_with_a_link(scenario)
+    mine = links.hers(her)
+    assert mine is not None
+    await links.end(her, mine.id, to_old(site))
+    assert links.hers(her) is None
+    (link,) = scenario.app.services.get(keys.family_links).links("out")
+    assert link.ended
+
+
+async def test_the_family_page_without_a_link(scenario: Scenario, site: httpx.AsyncClient) -> None:
+    await sign_in(scenario, site, "Husband")
+    page = (await site.get("/migration/family")).text
+    assert "There's no family link." in page

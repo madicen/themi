@@ -844,7 +844,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MG3 | Account migration: export and the dry run | Account migration | [x] 2026-12-14 |
 | MG4 | Account migration: import | Account migration | [x] 2026-12-14 |
 | MG5 | Account migration: cut-over and hand-over | Account migration | [x] 2026-12-14 |
-| MG6 | Account migration: the family link | Account migration | [ ] |
+| MG6 | Account migration: the family link | Account migration | [x] 2026-12-14 |
 
 ## Fixed technical choices
 
@@ -38681,7 +38681,7 @@ Notes:
 - Golden jobs.json gains migration.purge.
 
 ### MG6 · Account migration: the family link
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: MG5
 - After a move she can keep a link to her old household: a read-only view of the family
   calendar, the ask for the shared car (KN3), and the old household as contacts. Either side
@@ -38690,3 +38690,28 @@ Energy: none.
 Tests: the view is read-only; either side ends it; nothing else of the old household shows.
 
 Notes:
+- `family_link.py`: `FamilyLinks` (`keys.family_links`). Migration
+  `0004_family_links.sql` adds `migration_family_links` (side 'out' on the old Themi, 'in' on
+  the new).
+- Making a link: a third choice on /migration/move, "Keep a family link". At the cut-over the
+  old Themi opens the 'out' side with a random key, which goes in the bundle's manifest
+  (`family_link`). The new Themi opens her 'in' side on import.
+- The new Themi asks the old one over `POST /migration/link`. Each request is signed by the
+  new Themi's paired key, carries the link's key, and is no more than 5 minutes old. The old
+  Themi answers only:
+  - `calendar`: the family calendar's events for two weeks, from `calendar_entries` on the
+    calendars Themi keeps for the family. Nobody's own calendar is included.
+  - `contacts`: the old household's adults by name, without anyone mid-move.
+  - `end`.
+
+  Anything else is refused ("no more"), and there's no write path.
+- Either side ends it:
+  - her, on /migration/family ("Old household", You menu), which tells the old Themi;
+  - an admin of the old household, on /migration's "Family links".
+
+  A request on an ended link gets 410, and her side marks it ended too.
+- **Not done:** "the ask for the shared car" waits for KN3 (the shared car isn't built); it
+  joins the link's `WHAT` then. A child's move opens no family link.
+- Golden routes.json gains /migration/family (GET, POST) and /migration/link. The key count
+  is 104.
+

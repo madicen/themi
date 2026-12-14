@@ -46,6 +46,7 @@ class AccountMigrationModule(Module):
             "migration_confirms": own.HOUSEHOLD,
             "migration_receipts": own.HOUSEHOLD,
             "migration_audit": own.HOUSEHOLD,
+            "migration_family_links": own.HOUSEHOLD,  # MG6
         }
     )
 
@@ -62,6 +63,7 @@ class AccountMigrationModule(Module):
             Pairing(services.store.db, services.store.cipher, name, services.site_url)
         )
         moves = ctx.provide(Moves(services, pairing))  # MG3
+        ctx.provide(moves.links)  # MG6
         services.account_holds.append(moves.hold)  # MG5: her old copy, read-only
         services.held_replies.append(moves.held_reply)
         services.outbox.holds.append(moves.hold)
@@ -74,6 +76,13 @@ class AccountMigrationModule(Module):
                 "Pair with another Themi, and move an account to it.",
                 "Admin",
                 60,
+            ),
+            MenuEntry(
+                pages.FAMILY,
+                "Old household",
+                "The family link you kept after moving: their calendar and contacts.",
+                "You",
+                91,
             ),
             MenuEntry(
                 pages.MOVE,

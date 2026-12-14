@@ -133,6 +133,10 @@ class Importer:
             for name, about in contents.manifest["classes"].items()
         }
         peer = self.pairing.peer_by_id(row["peer_id"])
+        if key := str(contents.manifest.get("family_link") or ""):  # MG6: her side
+            from themi.migration.family_link import FamilyLinks
+
+            FamilyLinks(self.pairing).open_in(key, peer.id, member_id, row["member_name"])
         self.db.execute(
             "INSERT INTO migration_audit (direction, event, member_name, peer_name, counts, at) "
             "VALUES ('in', 'received', ?, ?, ?, ?)",

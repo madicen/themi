@@ -34,6 +34,7 @@ from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.migration.bundle import DryRun, Exporter, seal
+from themi.migration.family_link import FamilyLinks
 from themi.migration.importer import Importer, Report, Staged
 from themi.migration.pairing import Pairing
 
@@ -42,6 +43,7 @@ CLOSING_KIND = "migration.closing"  # the old chat's one closing message
 MOVED_KIND = "migration.moved"  # the old household's one message
 HELD_KIND = "migration.read_only"  # what a held account hears when it says something
 OPEN = ("waiting", "handover")
+LINK = "link"  # MG6: the choice to keep a family link
 
 
 class MoveRefused(Exception):
@@ -94,6 +96,7 @@ class Moves:
         self.store = services.store
         self.db = services.store.db
         self.pairing = pairing
+        self.links = FamilyLinks(pairing)  # MG6
 
     def exporter(self) -> Exporter:
         return Exporter(self.store.db, self.store.cipher, registry(), titles())
@@ -109,11 +112,13 @@ class Moves:
         self.may_start(member)
         return self.exporter().dry_run(member.id, choices)
 
-    def bundle(self, member: Member, peer_id: int, choices: set[str]) -> bytes:
+    def bundle(self, member: Member, peer_id: int, choices: set[str], link_key: str = "") -> bytes:
         """Her bundle, sealed to the paired Themi `peer_id`."""
         to = self.pairing.peer_by_id(peer_id)
         contents = self.exporter().export(member.id, choices)
         contents.manifest["to"] = to.name
+        if link_key:  # MG6: the family link she keeps
+            contents.manifest["family_link"] = link_key
         if member.kind is MemberKind.CHILD:  # MG5: she comes in beside this guardian
             guardian = self.db.one(
                 "SELECT started_by FROM migration_moves WHERE member_id = ? AND status IN "
@@ -216,7 +221,10 @@ class Moves:
         assert move.peer_id is not None
         report = self.exporter().dry_run(member.id, set(move.choices))
         counts = {c.name: c.rows for c in report.goes}
-        data = self.bundle(member, move.peer_id, set(move.choices))
+        key = ""
+        if LINK in move.choices and not member.is_child:  # MG6: she keeps a family link
+            key = self.links.open_out(move.id, move.peer_id, member.id, member.name)
+        data = self.bundle(member, move.peer_id, set(move.choices), key)
         now = clock.now()
         self.db.execute(
             "UPDATE migration_moves SET status = 'handover', counts = ?, bundle = ?, "
