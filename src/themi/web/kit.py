@@ -140,6 +140,9 @@ class Kit:
     async def checked(self, request: Request, *, admin: bool = False) -> tuple[Session, dict]:
         """The session and form for a POST, after checking its CSRF token (and role)."""
         session = self.admin(request) if admin else self.current(request)
+        for hold in self.app.services.account_holds:  # MG5: an account that has moved away
+            if (reason := hold(session.member, f"web:{request.url.path}")) is not None:
+                raise PermissionError(reason)
         form = dict(await request.form())
         submitted = form.get("csrf") or request.headers.get("X-CSRF-Token")
         if not WebAuth.csrf_ok(session, str(submitted) if submitted else None):

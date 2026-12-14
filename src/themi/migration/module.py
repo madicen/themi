@@ -3,6 +3,7 @@ member's account to it."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 from themi.core import keys
@@ -26,6 +27,13 @@ class AccountMigrationModule(Module):
         "owns stays."
     )
     aliases = ("move out", "moving", "pairing", "migrate", "transfer account")
+    # MG5: the old chat's closing line, the old household's one message, a held account's
+    # answer: none says anything about energy
+    energy_kinds = (
+        ("migration.closing", "neither"),
+        ("migration.moved", "neither"),
+        ("migration.read_only", "neither"),
+    )
     migrations = Path(__file__).parent / "schema"
     ownership = own.tables(
         {
@@ -34,6 +42,10 @@ class AccountMigrationModule(Module):
             "migration_peers": own.HOUSEHOLD,
             "migration_imports": own.HOUSEHOLD,  # MG4: bundles received here
             "migration_aliases": own.HOUSEHOLD,
+            "migration_moves": own.HOUSEHOLD,  # MG5: the record of who moved, kept here
+            "migration_confirms": own.HOUSEHOLD,
+            "migration_receipts": own.HOUSEHOLD,
+            "migration_audit": own.HOUSEHOLD,
         }
     )
 
@@ -49,7 +61,11 @@ class AccountMigrationModule(Module):
         pairing = ctx.provide(
             Pairing(services.store.db, services.store.cipher, name, services.site_url)
         )
-        ctx.provide(Moves(services, pairing))  # MG3
+        moves = ctx.provide(Moves(services, pairing))  # MG3
+        services.account_holds.append(moves.hold)  # MG5: her old copy, read-only
+        services.held_replies.append(moves.held_reply)
+        services.outbox.holds.append(moves.hold)
+        ctx.periodic("migration.purge", timedelta(hours=6), moves.purge_due)
         ctx.web(
             pages.routes,
             MenuEntry(

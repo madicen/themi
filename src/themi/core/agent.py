@@ -601,6 +601,11 @@ class Agent:
 
     async def _handle(self, event: InboundEvent, channel: Channel) -> None:
         member = self.services.store.get_member(event.member.id)  # settings may have changed
+        for hold in self.services.account_holds:  # MG5: an account that has moved away
+            if (reason := hold(member, "chat")) is not None:
+                for reply in self.services.held_replies:
+                    await reply(member, reason)
+                return
         taken_back = event.reaction is not None and not event.reaction.added  # F38c
         if self.services.outcomes is not None and not taken_back:
             self.services.outcomes.observe(member, event)  # a reaction taken off answers nothing

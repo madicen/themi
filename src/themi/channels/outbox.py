@@ -230,6 +230,8 @@ class Outbox:
         self.shield = shield
         self.receptivity = receptivity or AlwaysReceptive()
         self.pauses = pauses or PauseBook(store.db)
+        # MG5: holds on an account (`Services.account_holds`): a reason refuses the message
+        self.holds: list[Callable[[Member, str], str | None]] = []
         # KM4: the kinds that may reach a child member (a module's `child_safe_kinds`)
         self.child_safe: set[str] = set()
         # Called after each successful delivery with (outbox row, telegram message id).
@@ -314,6 +316,10 @@ class Outbox:
         if member.is_child and (refused := self._refuse_child(member, kind)):
             log.info("Refused a %s message to child member %s: %s", kind, member.id, refused)
             return OutboxResult("refused", None)
+        for hold in self.holds:  # MG5
+            if (held := hold(member, kind)) is not None:
+                log.info("Held a %s message to member %s: %s", kind, member.id, held)
+                return OutboxResult("refused", None)
         now = clock.now()
         priority = Priority(priority)
         chat_id = None

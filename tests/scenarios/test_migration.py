@@ -6,7 +6,7 @@ from __future__ import annotations
 import base64
 import json
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import httpx
@@ -17,12 +17,13 @@ from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.accounts import SYSTEM, Member, Role
 from themi.accounts.store import AccountStore
+from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.migration import crypto
 from themi.migration.bundle import BundleError, Contents, open_bundle, seal
 from themi.migration.importer import MIGRATORS, Importer
 from themi.migration.module import NAME, AccountMigrationModule
-from themi.migration.moves import Moves, registry
+from themi.migration.moves import Move, MoveRefused, Moves, registry
 from themi.migration.pairing import PATH, NotPaired, Pairing, PairingError
 from themi.storage import migrations
 from themi.storage.db import Database
@@ -420,3 +421,113 @@ async def test_an_older_bundle_is_upgraded(
     monkeypatch.setitem(MIGRATORS, 0, from_zero)
     importer.apply(staged.id)
     assert other.pairing.db.one("SELECT * FROM tasks WHERE title LIKE 'Renew%'") is not None
+
+
+# ----- MG5: cut-over and hand-over -----------------------------------------------------------
+
+
+async def erin_moves(scenario: Scenario) -> tuple[Other, Move]:
+    await erins_things(scenario)
+    other = other_themi()
+    peer_id = await paired_with(scenario, other)
+    erin = scenario.member("Erin")
+    move = await moves(scenario).start(erin, erin, peer_id, set())
+    return other, move
+
+
+async def test_the_cut_over_holds_the_old_copy_and_says_so_once(scenario: Scenario) -> None:
+    _, move = await erin_moves(scenario)
+    assert move.status == "handover" and move.has_bundle
+    erin_heard = scenario.inbox("Erin")
+    assert any(m.startswith("Your account has moved to Allie's Themi.") for m in erin_heard)
+    await scenario.advance(hours=26)  # a low line: at a good moment, the next morning
+    told = [m for m in scenario.inbox("Husband") if "moved" in m]
+    assert told == ["Erin has moved to another Themi."]  # once, and nothing of her choices
+    result = await scenario.app.services.outbox.send(
+        scenario.member("Erin"), "Laundry's done", priority=Priority.NORMAL, kind="chat"
+    )
+    assert result.status == "refused"  # nothing new reaches her old copy
+    replies = await scenario.say("Erin", "what's on today?")
+    assert replies and "read-only" in replies[-1] and "Allie's Themi" in replies[-1]
+
+
+async def test_she_cancels_within_the_window(scenario: Scenario) -> None:
+    _, move = await erin_moves(scenario)
+    clock.advance(timedelta(days=29))
+    back = moves(scenario).cancel(scenario.member("Erin"), move.id)
+    assert back.status == "cancelled" and not back.has_bundle
+    result = await scenario.app.services.outbox.send(
+        scenario.member("Erin"), "Laundry's done", priority=Priority.NORMAL, kind="chat"
+    )
+    assert result.status != "refused"  # her live account again
+    assert scenario.app.db.one("SELECT * FROM tasks WHERE title LIKE 'Renew%'") is not None
+    await scenario.run_periodic("migration.purge")
+    assert scenario.app.db.one("SELECT * FROM members WHERE name = 'Erin'") is not None
+
+
+async def test_after_thirty_days_the_old_copy_is_purged_with_receipts(
+    scenario: Scenario,
+) -> None:
+    _, move = await erin_moves(scenario)
+    erin_id = scenario.member("Erin").id
+    clock.advance(timedelta(days=29))
+    await scenario.run_periodic("migration.purge")
+    assert moves(scenario).get(move.id).status == "handover"
+    clock.advance(timedelta(days=1, hours=1))
+    await scenario.run_periodic("migration.purge")
+    assert moves(scenario).get(move.id).status == "purged"
+    db = scenario.app.db
+    assert db.one("SELECT * FROM members WHERE id = ?", (erin_id,)) is None
+    assert db.one("SELECT * FROM tasks WHERE title LIKE 'Renew%'") is None
+    assert db.query("SELECT * FROM linked_accounts") == []  # her tokens: destroyed
+    assert db.query("SELECT * FROM ai_backends WHERE api_key IS NOT NULL") == []
+    assert db.one("SELECT * FROM tasks WHERE title = 'Clean the gutters'") is not None
+    assert db.one("SELECT * FROM lists WHERE name = 'Costco run'") is not None
+    receipts = moves(scenario).receipts(move.id)
+    assert receipts["tasks"] == 1 and receipts["linked_accounts"] == 1
+    assert receipts["members"] == 1
+
+
+async def test_both_audit_records_hold_no_contents(scenario: Scenario) -> None:
+    other, move = await erin_moves(scenario)
+    data = moves(scenario).bundle_of(scenario.member("Erin"), move.id)
+    importer = importer_of(other)
+    importer.apply(importer.receive(data).id)
+    here = scenario.app.db.query("SELECT * FROM migration_audit")
+    there = other.pairing.db.query("SELECT * FROM migration_audit")
+    assert [(r["direction"], r["event"]) for r in here] == [("out", "moved")]
+    assert [(r["direction"], r["event"]) for r in there] == [("in", "received")]
+    for row in here + there:
+        assert row["member_name"] == "Erin"
+        assert json.loads(row["counts"])["account"] > 0
+        text = json.dumps(row)
+        for content in ("passport", "Piranesi", "books", "dentist"):
+            assert content not in text
+
+
+async def test_a_childs_move_waits_for_the_second_guardian(scenario: Scenario) -> None:
+    store = scenario.app.store
+    erin, husband = scenario.member("Erin"), scenario.member("Husband")
+    allie = store.create_child(erin, "Alex", date(2026, 8, 14), nickname="Allie")
+    store.add_guardian(erin, allie.id, husband.id)
+    other = other_themi()
+    peer_id = await paired_with(scenario, other)
+    child = store.get_member(allie.id)
+    with pytest.raises(MoveRefused, match="alongside a guardian"):
+        await moves(scenario).start(erin, child, peer_id, set())
+    await moves(scenario).start(erin, erin, peer_id, set())
+    waiting = await moves(scenario).start(erin, child, peer_id, set())
+    assert waiting.status == "waiting" and not waiting.has_bundle
+    assert scenario.app.services.get(keys.moves).hold(child, "chat") is None  # not yet
+    with pytest.raises(MoveRefused):
+        await moves(scenario).confirm(other_adult(scenario), waiting.id)
+    confirmed = await moves(scenario).confirm(husband, waiting.id)
+    assert confirmed.status == "handover" and confirmed.has_bundle
+    clock.advance(timedelta(days=31))
+    await scenario.run_periodic("migration.purge")
+    # Husband stays her guardian here: her profile and his link stay (the plan's decision)
+    assert store.can_act_for(husband.id, allie.id)
+
+
+def other_adult(scenario: Scenario) -> Member:
+    return scenario.app.store.create_member(SYSTEM, "Gran", Role.MEMBER)

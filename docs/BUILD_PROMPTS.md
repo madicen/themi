@@ -843,7 +843,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MG2 | Account migration: pairing two Themis | Account migration | [x] 2026-12-14 |
 | MG3 | Account migration: export and the dry run | Account migration | [x] 2026-12-14 |
 | MG4 | Account migration: import | Account migration | [x] 2026-12-14 |
-| MG5 | Account migration: cut-over and hand-over | Account migration | [ ] |
+| MG5 | Account migration: cut-over and hand-over | Account migration | [x] 2026-12-14 |
 | MG6 | Account migration: the family link | Account migration | [ ] |
 
 ## Fixed technical choices
@@ -38616,7 +38616,7 @@ Notes:
 - No golden change.
 
 ### MG5 · Account migration: cut-over and hand-over
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: MG4
 - The old copy frozen read-only and visible to her alone; the new one active. Telegram re-pairs
   with the new bot and the old chat gets one closing message. Per-member keys re-wrapped.
@@ -38632,6 +38632,53 @@ Tests: rollback within the window; purge after it; the one message; the audit re
 contents; a child's move waits for the second guardian.
 
 Notes:
+- `Moves` gains `start`, `confirm`, `cancel`, `bundle_of`, `hold`, `held_reply`, `purge_due`
+  (job `migration.purge`, every 6 hours), `purge` and `receipts`. Migration
+  `0003_moves.sql` adds `migration_moves` (waiting, handover, cancelled, purged; the sealed
+  bundle is kept for her to download during the window), `migration_confirms`,
+  `migration_receipts` and `migration_audit`.
+- Cut-over: when no guardian's confirm is still needed, the bundle is made and kept, the move
+  is in its hand-over for 30 days, and messages go out:
+  - one closing message to her (kind `migration.closing`);
+  - one line to each other adult of the old household, "Erin has moved to another Themi."
+    (kind `migration.moved`, LOW), with nothing about her choices;
+  - an `out` audit record (event and class counts, never contents).
+- Her old copy is held read-only through a new core hook, `Services.account_holds`, which
+  three places check:
+  - the agent: anything she says gets the module's `held_replies` answer, "This account has
+    moved to …: read-only until …";
+  - the outbox (`Outbox.holds`): nothing new reaches her except the closing and read-only
+    kinds;
+  - `Kit.checked`: no change on the website except /migration/move (cancel, download) and
+    /logout.
+- Cancelling within the window lifts the hold, drops the kept bundle, and is audited.
+- Purge after 30 days: her member-owned rows (left-out choices too) and local rows (sign-ins,
+  linked accounts and tokens, her AI keys) are deleted, deepest via-chains first, then her
+  member row. If something of the household's still names her, the row is anonymised
+  instead. There's a receipt per table and a `purged` audit.
+- On the receiving Themi (MG4's apply):
+  - an `in` audit record;
+  - trust tiers reset: member_tiers rows for family-scope categories are dropped, so they
+    start at the lowest;
+  - `bring_in` returns her invite code for this Themi's bot (/start CODE): the Telegram
+    re-pair.
+- Who may move:
+  - adults start their own;
+  - a young adult's move needs one guardian's confirm;
+  - a child's move starts with a guardian who has their own open move to the same Themi, and
+    every other guardian confirms, or it waits;
+  - the child comes in only after that guardian's import, and is linked to them there;
+  - after the purge, a child keeps her profile and links here while a guardian of hers stays
+    (no deletion of the other parent's link).
+- Per-member keys "re-wrapped": the `sealed` and `sealed_bytes` columns are encrypted again
+  with the new Themi's key on import (MG4). Her own AI keys and tokens are local and never
+  travel.
+- **Not done (follow-ups):**
+  - Cancelling doesn't reach the new Themi. Its admin removes the copy brought in, if any
+    (there's no cross-instance notice yet).
+  - "Guardians see nothing new" during the window isn't enforced on guardian views beyond
+    the hold.
+- Golden jobs.json gains migration.purge.
 
 ### MG6 · Account migration: the family link
 Status: [ ]

@@ -68,9 +68,12 @@ def routes(kit: Kit) -> APIRouter:
                 staged = moves.receive(session.member, data)
                 return kit.redirect(PAGE, f"{staged.member_name}'s bundle checks out. Bring it in?")
             if action == "bring_in":
-                _, report = moves.bring_in(session.member, int(form.get("id", 0)))
+                _, report, invite = moves.bring_in(session.member, int(form.get("id", 0)))
                 rows = sum(report.brought.values())
-                return kit.redirect(PAGE, f"Brought in: {rows} things.")
+                said = f"Brought in: {rows} things."
+                if invite:  # MG5: her Telegram re-pairs with this Themi's bot
+                    said += f" Their code for this Themi's bot: /start {invite}"
+                return kit.redirect(PAGE, said)
         except (BundleError, MoveRefused, PairingError, PermissionError, ValueError) as exc:
             return kit.redirect(PAGE, str(exc))
         return kit.redirect(PAGE)
@@ -95,6 +98,8 @@ def routes(kit: Kit) -> APIRouter:
         return kit.with_flash(
             request, "migration_move.html", session, report=report, refused=refused,
             peers=moves.pairing.peers(), choices=choices, to=to,
+            moves=moves.moves_for(session.member), me=session.member,
+            children=kit.app.store.children_of(session.member.id),
         )  # fmt: skip
 
     @router.post(MOVE)
@@ -103,16 +108,32 @@ def routes(kit: Kit) -> APIRouter:
         if moves is None:
             return Response("Not found", status_code=404)
         session, form = await kit.checked(request)
+        me, action = session.member, str(form.get("action", "start"))
         try:
-            data = moves.bundle(session.member, int(form.get("to", 0)), chosen(form))
+            if action == "start":  # MG5: her own move, or a guardian's for her child
+                who = str(form.get("member", ""))
+                member = kit.app.store.get_member(int(who)) if who.isdigit() else me
+                move = await moves.start(me, member, int(form.get("to", 0)), chosen(form))
+                if move.status == "waiting":
+                    return kit.redirect(MOVE, "Started: it waits for a guardian's confirm.")
+                return kit.redirect(MOVE, f"Moved. Take the bundle to {move.peer_name}.")
+            if action == "confirm":
+                move = await moves.confirm(me, int(form.get("move", 0)))
+                return kit.redirect(MOVE, "Confirmed.")
+            if action == "cancel":
+                moves.cancel(me, int(form.get("move", 0)))
+                return kit.redirect(MOVE, "Cancelled: this is your live account again.")
+            if action == "bundle":
+                data = moves.bundle_of(me, int(form.get("move", 0)))
+                name = me.name.replace(" ", "-").lower() or "account"
+                return Response(
+                    data,
+                    media_type="application/octet-stream",
+                    headers={"Content-Disposition": f'attachment; filename="{name}.themi-bundle"'},
+                )
         except (MoveRefused, NotPaired, ValueError) as exc:
             return kit.redirect(MOVE, str(exc))
-        name = session.member.name.replace(" ", "-").lower() or "account"
-        return Response(
-            data,
-            media_type="application/octet-stream",
-            headers={"Content-Disposition": f'attachment; filename="{name}.themi-bundle"'},
-        )
+        return kit.redirect(MOVE)
 
     @router.post(PATH)
     async def accept(request: Request) -> Response:

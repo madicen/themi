@@ -30,18 +30,37 @@
   <ul>{% for line in report.stays %}<li>{{ line }}</li>{% endfor %}</ul>
 </section>
 <section class="card">
-  <h2>Make the bundle</h2>
+  <h2>Move</h2>
   {% if not peers %}
   <p>First an admin pairs this Themi with the new one, on <a href="/migration">Account migration</a>.</p>
   {% else %}
+  <p class="muted">Moving makes the bundle and holds this copy read-only for 30 days, in case you
+  change your mind; then it's deleted. The household gets one message that you've moved.</p>
   <form method="post" action="/migration/move">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% for c in choices %}<input type="hidden" name="{{ c }}" value="1">{% endfor %}
     <label for="move-to">Move to</label>
     <select id="move-to" name="to">{% for p in peers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
-    <button>Make the bundle</button>
+    {% if children %}<label for="move-who">Who</label>
+    <select id="move-who" name="member"><option value="">Me</option>{% for c in children %}<option value="{{ c.id }}">{{ c.called }} (with me)</option>{% endfor %}</select>{% endif %}
+    <button name="action" value="start">Move</button>
   </form>
   {% endif %}
+</section>
+{% endif %}
+{% if moves %}
+<section class="card">
+  <h2>Moves</h2>
+  {% for m in moves %}
+  <form method="post" action="/migration/move" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="move" value="{{ m.id }}">
+    <span>{{ m.member_name }} to {{ m.peer_name }}: {{ {"waiting": "waiting for a guardian", "handover": "moved, read-only here until " ~ (m.ends_at | local_time), "cancelled": "cancelled", "purged": "done"}[m.status] }}</span>
+    {% if m.status == "handover" and m.has_bundle %}<button name="action" value="bundle">Download the bundle</button>{% endif %}
+    {% if m.status == "waiting" and m.member_id != me.id and m.started_by != me.id %}<button name="action" value="confirm">Confirm</button>{% endif %}
+    {% if m.status in ("waiting", "handover") %}<button name="action" value="cancel">Cancel the move</button>{% endif %}
+  </form>
+  {% endfor %}
 </section>
 {% endif %}
 {% endblock %}

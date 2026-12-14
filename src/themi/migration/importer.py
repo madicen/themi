@@ -125,13 +125,58 @@ class Importer:
             report = Report(**json.loads(row["report"]))
             return int(row["member_id"]), report
         contents = upgrade(self._open(row))
+        guardian = self._guardian_here(row["peer_id"], contents)
         member_id, report = self._apply(import_id, contents)
+        self._settle(member_id, guardian)
+        counts = {
+            name: sum(about["rows"].values())
+            for name, about in contents.manifest["classes"].items()
+        }
+        peer = self.pairing.peer_by_id(row["peer_id"])
+        self.db.execute(
+            "INSERT INTO migration_audit (direction, event, member_name, peer_name, counts, at) "
+            "VALUES ('in', 'received', ?, ?, ?, ?)",
+            (row["member_name"], peer.name, json.dumps(counts), to_utc_iso(clock.now())),
+        )
         self.db.execute(
             "UPDATE migration_imports SET status = 'applied', member_id = ?, report = ?, "
             "applied_at = ? WHERE id = ?",
             (member_id, json.dumps(report.__dict__), to_utc_iso(clock.now()), import_id),
         )
         return member_id, report
+
+    def _guardian_here(self, peer_id: int, contents: Contents) -> int | None:
+        """MG5: a child comes in only beside a guardian already brought in from that Themi."""
+        old = contents.manifest.get("guardian")
+        member = contents.files.get("account", {}).get("members", [{}])[0]
+        if member.get("kind") != "child":
+            return None
+        found = None
+        if isinstance(old, int):
+            found = self.db.one(
+                "SELECT a.new_id FROM migration_aliases a JOIN migration_imports i "
+                "ON i.id = a.import_id WHERE i.peer_id = ? AND i.status = 'applied' AND "
+                "a.table_name = 'members' AND a.old_id = ?",
+                (peer_id, old),
+            )
+        if found is None:
+            raise BundleError("Bring her guardian's account in first: she moves beside them.")
+        return int(found["new_id"])
+
+    def _settle(self, member_id: int, guardian: int | None) -> None:
+        """MG5: trust tiers back to the lowest for anything touching this household's shared
+        things (her own stay); a child linked to the guardian she came with."""
+        self.db.execute(
+            "DELETE FROM member_tiers WHERE member_id = ? AND category NOT IN "
+            "(SELECT name FROM action_categories WHERE scope = 'member')",
+            (member_id,),
+        )
+        if guardian is not None:
+            self.db.execute(
+                "INSERT OR IGNORE INTO member_guardians (child_id, adult_id, since, given_by) "
+                "VALUES (?, ?, ?, ?)",
+                (member_id, guardian, to_utc_iso(clock.now()), guardian),
+            )
 
     def _columns(self, table: str) -> dict[str, dict[str, Any]]:
         return {r["name"]: r for r in self.db.query(f"PRAGMA table_info({table})")}
