@@ -59,6 +59,10 @@
     "group": "core",
     "spec": "a52eb77aa893"
   },
+  "baby_shift": {
+    "group": "baby",
+    "spec": "83ba59351455"
+  },
   "block_time_for_task": {
     "group": "calendar",
     "spec": "1c4fff0daf62"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -13,7 +14,9 @@ from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.accounts import Child
 from themi.core import keys
+from themi.channels.outbox import Priority
 from themi_home.baby import BabyLogs
+from themi_home.baby_nights import BabyShifts
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 BORN = date(2026, 8, 14)
@@ -134,3 +137,110 @@ async def test_a_tap_logs_now_as_the_tapper(scenario: Scenario, afternoon: None)
     last = baby_logs(scenario).last(allie.id, "feed")
     assert last is not None and last.details == {"amount": "4oz"}
     assert last.logged_by == scenario.member("Erin").id and last.at == clock.now()
+
+
+# ----- KB3: night shifts ------------------------------------------------------------------
+
+
+def shifts(scenario: Scenario) -> BabyShifts:
+    found = scenario.app.services.maybe(keys.baby_shifts)
+    assert found is not None
+    return found
+
+
+async def shift(scenario: Scenario, who_says: str, said: str, **args: str) -> str:
+    call = {"action": args.get("action", "on"), "who": args.get("who", ""),
+            "night": args.get("night", "tonight")}  # fmt: skip
+    scenario.primary.queue_tool_call("baby_shift", call)
+    scenario.primary.queue_text("Noted.")
+    await scenario.say(who_says, said)
+    return result(scenario)
+
+
+async def test_a_shift_is_set_and_read(scenario: Scenario, afternoon: None) -> None:
+    allie_as_a_baby(scenario)
+    assert await shift(scenario, "Erin", "I'm on tonight") == "You're on tonight."
+    assert await shift(scenario, "Husband", "who's on tonight?", action="ask") == (
+        "Erin is on tonight."
+    )
+    said = await shift(scenario, "Husband", "let's alternate nights, me first", action="alternate")
+    assert said == "Alternating nights: you tonight, Erin tomorrow, and so on."
+    today = date(2026, 12, 13)
+    on = [shifts(scenario).on_shift(today + timedelta(days=n)) for n in range(3)]
+    assert [m.name if m else None for m in on] == ["Husband", "Erin", "Husband"]
+    assert await shift(scenario, "Erin", "I'll take tomorrow", night="tomorrow") == (
+        "You're on tomorrow night."
+    )
+
+
+async def test_at_night_whats_about_her_waits_for_the_parent_off_shift(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie = allie_as_a_baby(scenario)
+    erin, husband = scenario.member("Erin"), scenario.member("Husband")
+    shifts(scenario).set(erin, erin, date(2026, 12, 13))
+    clock.freeze(datetime(2026, 12, 14, 2, 0, tzinfo=PACIFIC))
+    results = await shifts(scenario).tell_guardians(
+        allie.id, "Allie's medicine is due.", priority=Priority.NORMAL, kind="baby_dose"
+    )
+    by_name = dict(zip([g.name for g in scenario.app.store.guardians(allie.id)], results))
+    morning = datetime(2026, 12, 14, 7, 0, tzinfo=PACIFIC)
+    held = by_name["Husband"].send_after
+    assert held is not None and held >= morning  # then his quiet hours, as usual
+    assert shifts(scenario).held_until(erin) is None
+    assert shifts(scenario).held_until(husband) == morning
+    clock.freeze(datetime(2026, 12, 14, 10, 0, tzinfo=PACIFIC))  # daytime: nobody waits
+    assert shifts(scenario).held_until(husband) is None
+
+
+def signals(scenario: Scenario, name: str) -> list[tuple[str, float]]:
+    rows = scenario.app.store.db.query(
+        "SELECT source, value FROM energy_signals WHERE member_id = ? AND source LIKE 'child.%' "
+        "ORDER BY id",
+        (scenario.member(name).id,),
+    )
+    return [(r["source"], round(r["value"], 2)) for r in rows]
+
+
+async def a_broken_night(scenario: Scenario) -> None:
+    allie = allie_as_a_baby(scenario)
+    erin = scenario.member("Erin")
+    logs = baby_logs(scenario)
+    shifts(scenario).set(erin, erin, date(2026, 12, 13))
+    for hour, minute, kind in [(20, 30, "sleep"), (26, 0, "wake"), (26, 40, "sleep")]:
+        at = datetime(2026, 12, 13, tzinfo=PACIFIC) + timedelta(hours=hour, minutes=minute)
+        logs.log(allie.id, kind, at=at, by=erin)
+    clock.freeze(datetime(2026, 12, 14, 7, 30, tzinfo=PACIFIC))
+    await shifts(scenario).push_ended_night()
+    await shifts(scenario).push_ended_night()  # once a night
+
+
+async def test_the_night_is_pushed_for_the_parent_on_shift(
+    scenario: Scenario, afternoon: None
+) -> None:
+    await a_broken_night(scenario)
+    assert shifts(scenario).broken(date(2026, 12, 13)) == (1, 40)
+    assert signals(scenario, "Erin") == [("child.shift", -1.0), ("child.night", -1.17)]
+    assert signals(scenario, "Husband") == []
+
+
+async def test_nothing_is_pushed_with_the_switches_off(scenario: Scenario, afternoon: None) -> None:
+    erin = scenario.member("Erin")
+    scenario.app.store.update_settings(
+        erin, erin.id, tracking={"child_night": False, "child_shift": False}
+    )
+    await a_broken_night(scenario)
+    assert signals(scenario, "Erin") == []
+
+
+async def test_no_shift_text_says_anything_about_tiredness(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie_as_a_baby(scenario)
+    said = [
+        await shift(scenario, "Erin", "I'm on tonight"),
+        await shift(scenario, "Husband", "who's on?", action="ask"),
+        await shift(scenario, "Husband", "alternate nights", action="alternate"),
+    ]
+    for text in said:
+        assert not re.search(r"tired|energy|capacity|score|\d", text), text

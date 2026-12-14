@@ -472,7 +472,9 @@ BABY = ToolGroup(  # KB1
         "\\bbaby\\b|\\bfed\\b|\\bfeed(?:s|ing)?\\b|bottle|nursed|nursing|breast|\\boz\\b|"
         "diaper|nappy|\\bpoop|\\bwet\\b|\\bnap\\b|down for|she'?s up|he'?s up|woke|asleep|"
         "last (?:ate|eat|fed|feed|dose|diaper)|which side|left side|right side|tylenol|"
-        "motrin|\\bdose\\b|weigh|\\blength\\b|how did (?:she|he) sleep"
+        "motrin|\\bdose\\b|weigh|\\blength\\b|how did (?:she|he) sleep|"
+        # KB3: night shifts
+        "on tonight|on tomorrow|who'?s on|alternate nights|alternating|night shift"
     ),
     examples=(
         "Fed 4oz",
@@ -484,8 +486,11 @@ BABY = ToolGroup(  # KB1
         "How long has she been down?",
         "Gave her Tylenol at 3",
         "How did she sleep this week?",
+        "I'm on tonight",
+        "Who's on tonight?",
+        "Let's alternate nights",
     ),
-    tools=("log_child", "child_last", "child_days"),
+    tools=("log_child", "child_last", "child_days", "baby_shift"),
     order=118,
 )
 
@@ -502,9 +507,17 @@ class BabyModule(StageModule):
     aliases = ("baby", "infant", "newborn", "feeds", "diapers")
     migrations = Path(__file__).parent / "children_baby_schema"
     tool_groups = (BABY,)
+    # KB1-KB3: the replies and taps are answers; what's about her goes to both parents.
+    energy_kinds = (("baby_log", "neither"),)
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi_home.baby_nights import NIGHT_INPUT, SHIFT_INPUT, BabyShifts, baby_shift
+
         logs = ctx.provide(BabyLogs(ctx.services))
         ctx.button(BUTTON, logs.on_button)  # KB2
-        for t in (log_child, child_last, child_days):
+        for t in (log_child, child_last, child_days, baby_shift):
             ctx.tool(t)
+        shifts = ctx.provide(BabyShifts(ctx.services, logs))  # KB3
+        ctx.services.energy.declare_input(*NIGHT_INPUT)
+        ctx.services.energy.declare_input(*SHIFT_INPUT)
+        ctx.periodic("baby.nights", timedelta(minutes=15), shifts.push_ended_night)

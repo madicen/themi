@@ -57,6 +57,7 @@ if TYPE_CHECKING:
     from themi_google.triage import EmailTriage
     from themi_home.appliances import Appliances
     from themi_home.baby import BabyLogs
+    from themi_home.baby_nights import BabyShifts
     from themi_home.body_double import BodyDouble
     from themi_home.buying import ThingsToBuy
     from themi_home.calls import VendorCalls
@@ -130,6 +131,7 @@ leftovers: Key[Leftovers] = Key("Leftovers")  # FR1: food in the fridges to get 
 trips: Key[Trips] = Key("Trips")  # VA1: trips away, and vacation mode
 children: Key[Children] = Key("Children")  # KM3: guardians, stages and grants
 baby_logs: Key[BabyLogs] = Key("BabyLogs")  # KB1: the baby's logs
+baby_shifts: Key[BabyShifts] = Key("BabyShifts")  # KB3: night shifts
 trip_ready: Key[TripReady] = Key("TripReady")  # VA3: a trip's readiness list
 calls: Key[VendorCalls] = Key("VendorCalls")
 wall: Key[CozylaTodos] = Key("CozylaTodos")

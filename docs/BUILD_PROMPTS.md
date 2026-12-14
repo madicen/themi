@@ -789,7 +789,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KM4 | Children: the child audience in the outbox | Children | [x] 2026-12-13 |
 | KB1 | Baby: child logs | Children: Baby | [x] 2026-12-13 |
 | KB2 | Baby: log buttons | Children: Baby | [x] 2026-12-13 |
-| KB3 | Baby: night shifts | Children: Baby | [ ] |
+| KB3 | Baby: night shifts | Children: Baby | [x] 2026-12-13 |
 | KB4 | Baby: the morning handoff | Children: Baby | [ ] |
 | KB5 | Baby: child doses | Children: Baby | [ ] |
 | KB6 | Baby: checkups, vaccines and growth | Children: Baby | [ ] |
@@ -37294,7 +37294,7 @@ Notes:
 - Tests: two scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB3 · Baby: night shifts
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KB1
 Read first: the Baby plan's "Night shifts" row and "Energy and privacy"; the Energy Model
 Plan's "Rule for every new data stream"; `themi/core/services.py` (`declare_kind`).
@@ -37310,6 +37310,29 @@ nudges to that parent; switch "Count time on shift"; row `capacity_half`. No mes
 parent is tired because of the baby; the effect shows only in timing.
 Tests: shift set and read; night logs held from the off-shift parent; both kinds pushed with
 the switches on and not with them off; no score in any text (golden).
+Notes:
+- `themi_home/baby_nights.py`: service `BabyShifts` (`keys.baby_shifts`), track
+  `children_baby_schema/0002_night_shifts.sql` (`baby_shifts` by night, named by its
+  evening; `baby_shift_patterns`; `baby_nights_pushed`). A night runs 8pm to 7am.
+- Tool `baby_shift` (group `baby`): on (tonight or tomorrow, the speaker or a named
+  parent), alternate (from tonight, who first), stop, ask. "Alternate nights" is a standing
+  pattern kept by the module, not a routine in the routines module (deviation: routines
+  are a person's own steps, and a shift pattern is the household's). Wall setting: KB7.
+- Holding: nothing sends a parent every log, so the hold is for what's sent about her:
+  `BabyShifts.tell_guardians(child_id, ...)` (KM4's `send_about` with shifts) gives the
+  parent off shift `not_before` the night's end (7am, then their quiet hours as usual);
+  urgent and replies go at once. KB4 hands the night over; KB5 sends through it.
+- Energy: switches `child_night` ("Count night wakings") and `child_shift` ("Count time on
+  shift"), declared in `install`, on by default (as every tracking switch is). Job
+  `baby.nights` (15 minutes) pushes each ended night once: `child.shift` -1.0 for the
+  parent on (its source at weight 0.5, the plan's capacity_half), and `child.night`
+  -(0.5 per waking + 1.0 per hour awake) for the parent on, or with nobody on, for each
+  parent who logged that night. A waking is a wake she went back down from before 7am.
+  The module's outbox kind `baby_log` is declared `neither`.
+- Changed test: `tests/scenarios/test_commands.py::test_tracking_lists_your_inputs_with_toggles`
+  lists every switch; it now includes the two new ones.
+- Golden: `tools.json` (`baby_shift`), `jobs.json` (`baby.nights`).
+- Tests: five scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB4 · Baby: the morning handoff
 Status: [ ]
