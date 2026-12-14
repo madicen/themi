@@ -80,8 +80,7 @@ class BeforeVisit:
         self.db = milestones.db
 
     def zone(self) -> ZoneInfo:
-        family = self.store.get_family()
-        return ZoneInfo(family.timezone if family else "UTC")
+        return self.milestones.zone()
 
     # ----- the visit and its checklist ----------------------------------------------
 

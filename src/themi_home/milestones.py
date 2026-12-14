@@ -72,9 +72,12 @@ class Milestones:
     def children(self) -> Children:
         return self.services.get(keys.children)
 
-    def today(self) -> date:
+    def zone(self) -> ZoneInfo:
         family = self.store.get_family()
-        return clock.now().astimezone(ZoneInfo(family.timezone if family else "UTC")).date()
+        return ZoneInfo(family.timezone if family else "UTC")
+
+    def today(self) -> date:
+        return clock.now().astimezone(self.zone()).date()
 
     def kept_for(self, member: Member) -> list[Child]:
         """Her children whose record this module keeps: in Baby or Little, theirs to see."""
@@ -455,17 +458,22 @@ class MilestonesModule(Module):
     energy_kinds = (("child.milestone_ask", "neither"),)  # KG3: its answers teach nothing
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi_home.milestones_story import Story
         from themi_home.milestones_visit import BUTTON, BeforeVisit
         from themi_home.web import milestone_pages
 
         milestones = ctx.provide(Milestones(ctx.services))
         before = ctx.provide(BeforeVisit(milestones))
+        ctx.provide(Story(milestones))  # KG4
         ctx.button(BUTTON, before.on_button)  # KG3
         ctx.periodic("milestones.asks", timedelta(hours=1), before.asks_due)
         ctx.web(milestone_pages.routes)
         milestones.children.links.append(
             lambda child: (
-                [("Milestones checklist", f"/children/{child.id}/milestones")]
+                [
+                    (f"{child.called}'s story", f"/children/{child.id}/story"),  # KG4
+                    ("Milestones checklist", f"/children/{child.id}/milestones"),
+                ]
                 if milestones.children_kept(child)
                 else []
             )

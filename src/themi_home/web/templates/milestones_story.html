@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{#- KG4: her story, by month, newest first, in the parents' words. Never a tally. By a
+    grandparent's link (token), the story and nothing else: no forms, no other pages. -#}
+{% block title %}{% if child %}{{ child.called }}'s story{% else %}A story{% endif %} · Themi{% endblock %}
+{% block content %}
+{% if not child %}
+<section class="card">
+  <h1>This link doesn't open any more</h1>
+  <p>Ask the parents for a new one if you'd like to see it again.</p>
+</section>
+{% else %}
+{% set photos = ("/story/" ~ token) if token else ("/children/" ~ child.id ~ "/story") %}
+<section class="card story">
+  <h1>{{ child.called }}'s story</h1>
+  <p class="muted">Firsts and milestones, newest first{% if not token %} · <a href="/children/{{ child.id }}/story.pdf">Export as PDF</a>{% endif %}</p>
+  {% if not months %}<p>Nothing is kept yet. Tell Themi when she does something you want to keep.</p>{% endif %}
+  {% for month in months %}
+  <h2>{{ month.heading }}</h2>
+  <ul class="story-month">
+    {% for entry in month.entries %}
+    <li>
+      <p>{{ entry.said }}</p>
+      <p class="muted">{{ entry.detail }}</p>
+      {% if entry.has_photo %}<img src="{{ photos }}/photo/{{ entry.id }}" alt="" loading="lazy" class="story-photo">{% endif %}
+      {% if not token %}
+      <form method="post" action="/children/{{ child.id }}/story/photo" enctype="multipart/form-data" class="buttons">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="entry" value="{{ entry.id }}">
+        <label>{% if entry.has_photo %}Change the photo{% else %}Add a photo{% endif %} <input type="file" name="photo" accept="image/jpeg,image/png"></label>
+        <button>Save</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+</section>
+{% if not token %}
+<section class="card">
+  <h2>Who can see it</h2>
+  <p class="muted">A link opens this story and nothing else, until you revoke it.</p>
+  {% if links %}
+  <ul>
+    {% for link in links %}
+    <li>{{ link.for_whom }} <span class="muted">· made by {{ link.made_by }}, {{ link.made_on }}</span>
+      <form method="post" action="/children/{{ child.id }}/story/links" class="buttons">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="link" value="{{ link.id }}">
+        <button name="action" value="revoke">Revoke</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p>Only you and her other guardians.</p>{% endif %}
+  <form method="post" action="/children/{{ child.id }}/story/links" class="buttons">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Who is it for? <input name="for_whom" placeholder="Grandma" autocomplete="off"></label>
+    <button>Make a link</button>
+  </form>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

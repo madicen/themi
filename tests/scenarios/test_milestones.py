@@ -13,18 +13,20 @@ import pypdf
 import pytest
 
 from tests.fakes.gcal_api import FakeGcal
-from tests.fixtures.web import sign_in, web_client
+from tests.fixtures.web import flash, sign_in, web_client
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import allie_as_a_baby, result
 from tests.scenarios.test_baby_wall import golden
 from tests.scenarios.test_day_summary import linked
 from tests.scenarios.test_triage import ERIN
+from tests.unit.test_pdf import a_jpeg
 from themi import clock
-from themi.accounts import Role
+from themi.accounts import Child, Role
 from themi.core import keys
 from themi_home.baby import BabySettings
-from themi_home.milestones import Milestones, MilestonesSettings
+from themi_home.milestones import Entry, Milestones, MilestonesSettings
 from themi_home.milestones_checklists import checklists
+from themi_home.milestones_story import Story
 from themi_home.milestones_visit import BeforeVisit, ChecklistPage, Row
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -337,3 +339,129 @@ async def test_no_count_and_no_colour_on_the_page(
     page = html[html.index("milestones-checklist") : html.index("</footer>")]
     assert not re.search(r"\d+ (?:of|/) \d+|behind|on track|should|percent|%|score", page, re.I)
     assert "color" not in page and "red" not in re.findall(r"\w+", page)
+
+
+# ----- KG4: Allie's story ------------------------------------------------------------------
+
+
+def story(scenario: Scenario) -> Story:
+    found = scenario.app.services.maybe(keys.story)
+    assert found is not None
+    return found
+
+
+def a_story(scenario: Scenario) -> Child:
+    """Kept in October and December, nothing in November; one not yet, never on it."""
+    allie = allie_as_a_baby(scenario)
+    erin, husband = scenario.member("Erin"), scenario.member("Husband")
+    kept = milestones(scenario)
+    kept.keep(erin, allie, "She laughed at the dog for the first time", seen_on=date(2026, 10, 20))
+    kept.keep(husband, allie, "Grabbed Dad's glasses", seen_on=date(2026, 12, 9))
+    kept.keep(erin, allie, "she rolled over!! tummy to back", kind="milestone",
+              item="6m.movement.1", seen_on=date(2026, 12, 13))  # fmt: skip
+    kept.keep(erin, allie, "", kind="milestone", item="4m.social.1", mark="not_yet")
+    return allie
+
+
+def rolled_over(scenario: Scenario, allie: Child) -> Entry:
+    kept = milestones(scenario).entries(None, allie.id)
+    return next(e for e in kept if e.words.startswith("she rolled"))
+
+
+def page_words(html: str) -> str:
+    body = html[html.index('<section class="card story">') :]
+    return " ".join(re.sub(r"<[^>]+>", " ", body).split())
+
+
+async def test_the_story_by_month_leaves_empty_months_out(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie = a_story(scenario)
+    months = story(scenario).months(scenario.member("Erin"), allie)
+    assert [m.heading for m in months] == ["December 2026 · 3 months", "October 2026 · 2 months"]
+    assert [(e.said, e.detail) for e in months[0].entries] == [
+        ("she rolled over!! tummy to back", "on the 6-month checklist · Erin, Dec 13, 2026"),
+        ("Grabbed Dad's glasses", "a first · Husband, Dec 9, 2026"),
+    ]
+    async with web_client(scenario) as client:
+        await sign_in(scenario, client, "Erin")
+        assert f"/children/{allie.id}/story" in (await client.get("/children")).text
+        html = (await client.get(f"/children/{allie.id}/story")).text
+    said = page_words(html)
+    assert "November" not in said and "Smiles on his own" not in said
+    assert said.index("December 2026") < said.index("October 2026")
+    assert not re.search(r"\d+ (?:of|/) \d+|behind|on track|should|percent|score", said, re.I)
+
+
+async def test_a_grandparent_link_shows_the_story_until_it_is_revoked(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie = a_story(scenario)
+    entry = next(
+        e for e in milestones(scenario).entries(None, allie.id) if e.words.startswith("she")
+    )
+    async with web_client(scenario) as client:
+        csrf = await sign_in(scenario, client, "Erin")
+        page = f"/children/{allie.id}/story"
+        added = await client.post(
+            f"{page}/photo",
+            data={"csrf": csrf, "entry": str(entry.id)},
+            files={"photo": ("rug.jpg", a_jpeg(640, 480), "image/jpeg")},
+        )
+        assert added.status_code == 303
+        refused = await client.post(
+            f"{page}/photo",
+            data={"csrf": csrf, "entry": str(entry.id)},
+            files={"photo": ("notes.txt", b"not a picture", "text/plain")},
+        )
+        assert refused.status_code == 303
+        assert "JPEG or a PNG" in await flash(client, page)
+        await client.post(f"{page}/links", data={"csrf": csrf, "for_whom": "Grandma"})
+        said = await flash(client, page)
+        token = re.search(r"/story/([A-Za-z0-9_-]+)", said)
+        assert token is not None and "Send this link to Grandma" in said
+        assert "Grandma" in page_words(said) and "made by Erin" in said
+    raw = scenario.app.store.db.one("SELECT * FROM story_links")
+    assert raw is not None and token[1] not in str(dict(raw))  # only its hash is kept
+    photo_raw = scenario.app.store.db.one("SELECT data FROM milestone_photos")
+    assert photo_raw is not None and b"JFIF" not in bytes(photo_raw["data"])
+
+    async with web_client(scenario) as grandma:  # no sign-in
+        shared = await grandma.get(f"/story/{token[1]}")
+        assert shared.status_code == 200
+        assert "she rolled over!! tummy to back" in shared.text
+        assert "<form" not in shared.text and "/children/" not in shared.text
+        assert "csrf" not in shared.text and "Export" not in shared.text
+        picture = await grandma.get(f"/story/{token[1]}/photo/{entry.id}")
+        assert picture.status_code == 200 and picture.content == a_jpeg(640, 480)
+        assert (await grandma.get(f"/children/{allie.id}/story")).status_code in (302, 303)
+
+    async with web_client(scenario) as client:
+        csrf = await sign_in(scenario, client, "Husband")
+        (link,) = story(scenario).links(scenario.member("Husband"), allie)
+        await client.post(
+            f"/children/{allie.id}/story/links",
+            data={"csrf": csrf, "action": "revoke", "link": str(link.id)},
+        )
+    async with web_client(scenario) as grandma:
+        assert (await grandma.get(f"/story/{token[1]}")).status_code == 410
+        assert (await grandma.get(f"/story/{token[1]}/photo/{entry.id}")).status_code == 404
+
+
+async def test_the_story_exports_as_a_pdf(scenario: Scenario, afternoon: None) -> None:
+    allie = a_story(scenario)
+    entry = next(
+        e for e in milestones(scenario).entries(None, allie.id) if e.words.startswith("she")
+    )
+    story(scenario).add_photo(scenario.member("Erin"), entry.id, a_jpeg(640, 480))
+    async with web_client(scenario) as client:
+        await sign_in(scenario, client, "Erin")
+        pdf = await client.get(f"/children/{allie.id}/story.pdf")
+    assert pdf.headers["content-type"] == "application/pdf"
+    reader = pypdf.PdfReader(io.BytesIO(pdf.content))
+    text = "\n".join(p.extract_text() for p in reader.pages)
+    for said in ("Allie's story", "December 2026 · 3 months", "she rolled over!! tummy to back",
+                 "a first · Husband, Dec 9, 2026", "October 2026"):  # fmt: skip
+        assert said in text
+    assert "November" not in text and "Smiles on his own" not in text
+    assert b"/DCTDecode" in pdf.content  # her photo

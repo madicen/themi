@@ -9,9 +9,7 @@ on the Modules page. The link is made in chat ("make a sitter card for Mom, unti
 
 from __future__ import annotations
 
-import hashlib
 import re
-import secrets
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -23,6 +21,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi_home.baby import BabyLogs, BabySettings, ChildLog, what_words, which_baby
 from themi_home.baby_wall import BabyWall, wall_time
+from themi_home.card_links import looks_like_token, new_token, token_hash
 
 LOGGABLE = {"feed": "Fed", "diaper": "Diaper", "sleep": "Asleep", "wake": "Awake"}
 
@@ -38,10 +37,6 @@ class SitterCard:
     good_to_know: tuple[str, ...]
     contacts: tuple[str, ...]
     buttons: tuple[tuple[str, str], ...]  # (kind, label); empty unless logs are allowed
-
-
-def _hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
 
 
 class SitterLinks:
@@ -62,11 +57,11 @@ class SitterLinks:
             raise ValueError("The card's end has to be later than now.")
         if ends_at > clock.now() + timedelta(days=14):
             raise ValueError("A sitter card lasts two weeks at most.")
-        token = secrets.token_urlsafe(24)
+        token = new_token()
         self.db.execute(
             "INSERT INTO sitter_links (token_hash, card, child_id, sitter, allow_logs, made_by, "
             "made_at, ends_at) VALUES (?, 'baby', ?, ?, ?, ?, ?, ?)",
-            (_hash(token), child.id, sitter, int(allow_logs), actor.id,
+            (token_hash(token), child.id, sitter, int(allow_logs), actor.id,
              to_utc_iso(clock.now()), to_utc_iso(ends_at)),
         )  # fmt: skip
         return token
@@ -76,11 +71,11 @@ class SitterLinks:
 
     def live(self, token: str) -> dict[str, Any] | None:
         """The link, while it lasts; None once it has ended or been stopped."""
-        if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", token or ""):
+        if not looks_like_token(token):
             return None
         row = self.db.one(
             "SELECT * FROM sitter_links WHERE token_hash = ? AND stopped_at IS NULL",
-            (_hash(token),),
+            (token_hash(token),),
         )
         if row is None or datetime.fromisoformat(row["ends_at"]) <= clock.now():
             return None

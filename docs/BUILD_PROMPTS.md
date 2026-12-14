@@ -800,7 +800,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KG1 | Milestones: the record | Children: Milestones | [x] 2026-12-13 |
 | KG2 | Milestones: the checklists | Children: Milestones | [x] 2026-12-13 |
 | KG3 | Milestones: before the visit | Children: Milestones | [x] 2026-12-13 |
-| KG4 | Milestones: Allie's story | Children: Milestones | [ ] |
+| KG4 | Milestones: Allie's story | Children: Milestones | [x] 2026-12-13 |
 | KG5 | Milestones: past the checklists | Children: Milestones | [ ] |
 
 ## Fixed technical choices
@@ -37664,7 +37664,7 @@ Notes (2026-12-13):
   routes, job and button.
 
 ### KG4 · Milestones: Allie's story
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KG1
 Read first: the plan's "Mock: Allie's story"; KB9's sitter link.
 - The keepsake page on the website: firsts and milestones by month, newest first, in the
@@ -37677,6 +37677,31 @@ Read first: the plan's "Mock: Allie's story"; KB9's sitter link.
 Energy: none.
 Tests: months without entries left out; the link shows only the story and stops working
 when revoked; the export.
+Notes:
+Notes (2026-12-13):
+- `Story` (`themi_home/milestones_story.py`, `keys.story`). The page is
+  `/children/{id}/story` (guardians only), linked from her card on /children.
+  - Months newest first, headed "December 2026 · 3 months". What was seen only; a month with
+    nothing in it isn't shown.
+  - Each entry is the parents' words as written (the CDC item's words for a mark with no
+    words), with "on the 6-month checklist" or "a first", who, and the day.
+- Photos: there was no upload anywhere, so the page has "Add a photo" on each entry (a JPEG
+  or a PNG, 8 MB at most).
+  - The photo is kept encrypted in the local database (`milestone_photos`, migration 0003).
+    The entry's `photo` column points at it.
+  - It's served only by the story's routes and goes to no model.
+- Grandparent links: KB9's kind of link (the token helpers moved to `themi_home/card_links.py`
+  and the sitter card uses them too).
+  - They're kept in their own `story_links` table, not `sitter_links`: that table is the Baby
+    module's, and Milestones doesn't need the Baby module (Little-stage children).
+  - A link has no end date: it lasts until revoked. A parent makes one on the story page
+    ("Who is it for?"); the URL shows once, in the page's message.
+  - The page lists each link with who made it, with a Revoke button.
+  - `/story/{token}` has no sign-in and shows the story and nothing else: no forms, no other
+    links, no export. After a revoke it answers 410 and its photos 404.
+- PDF: `/children/{id}/story.pdf`, by KG3's writer, on as many pages as it needs. JPEG
+  photos are in it; PNG ones are on the page but left out of the PDF (the writer places
+  JPEGs only).
 
 ### KG5 · Milestones: past the checklists
 Status: [ ]
