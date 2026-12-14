@@ -44,6 +44,7 @@ class Entry:
     seen_by: int | None
     by_name: str
     photo: str | None
+    lost: bool = False  # KG2: "she stopped doing it", a skill she had before
 
 
 class Milestones:
@@ -84,6 +85,7 @@ class Milestones:
         item: str | None = None,
         mark: str = "seen",
         seen_on: date | None = None,
+        lost: bool = False,
     ) -> Entry:
         self._require(actor, child.id)
         words = " ".join(words.split())
@@ -98,13 +100,16 @@ class Milestones:
         entry_id = self.db.execute(
             "INSERT INTO milestones (child_id, kind, details, mark, seen_on, seen_by, by_name, "
             "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (child.id, kind, self._seal(words, item), mark, seen_on.isoformat(), actor.id,
+            (child.id, kind, self._seal(words, item, lost), mark, seen_on.isoformat(), actor.id,
              actor.called, now, now),
         )  # fmt: skip
         return self.get(entry_id)
 
-    def _seal(self, words: str, item: str | None) -> bytes:
-        return self.store.cipher.encrypt(json.dumps({"words": words, "item": item}))
+    def _seal(self, words: str, item: str | None, lost: bool = False) -> bytes:
+        sealed: dict[str, Any] = {"words": words, "item": item}
+        if lost:
+            sealed["lost"] = True
+        return self.store.cipher.encrypt(json.dumps(sealed))
 
     def change(
         self,
@@ -124,7 +129,7 @@ class Milestones:
             "WHERE id = ?",
             (
                 kind or entry.kind,
-                self._seal(entry.words, new_item),
+                self._seal(entry.words, new_item, entry.lost),
                 mark or entry.mark,
                 photo if photo is not None else entry.photo,
                 to_utc_iso(clock.now()),
@@ -153,6 +158,7 @@ class Milestones:
             row["seen_by"],
             row["by_name"],
             row["photo"],
+            bool(sealed.get("lost")),
         )
 
     def get(self, entry_id: int) -> Entry:
@@ -263,32 +269,96 @@ def which_child(ctx: ToolContext, milestones: Milestones, name: str) -> Child:
     raise ToolAsks(f"Ask which child ({names}).", f"Which one: {names}?")
 
 
+LOST_LINE = (
+    "When a child stops doing something she did before, it's worth a call to her "
+    "pediatrician soon, without waiting for the next visit."
+)
+
+
 @tool(
     "note_milestone",
     "Keep something she did, in the parents' own words, word for word ('she rolled over!', "
-    "'first time she grabbed Dad's glasses'): a first, or a milestone when it fits one. "
-    "words: their sentence as written. when: their words for the day ('', 'yesterday', "
-    "'Dec 3'). Never judge it, never compare her with anyone, never say what she should do "
-    "next.",
+    "'first time she grabbed Dad's glasses'): matched to the CDC's checklist when it fits, "
+    "else kept as a first. words: their sentence as written. when: their words for the day "
+    "('', 'yesterday', 'Dec 3'). action keep: something she did. action just_first: 'just a "
+    "first', undoing the match of what was kept last. action stopped: she stopped doing "
+    "something she did before. Say the result as it is; never judge it, compare her with "
+    "anyone, or say what she should do next.",
     {
         "child": {"type": "string"},
+        "action": {"type": "string", "enum": ["keep", "just_first", "stopped"]},
         "words": {"type": "string"},
         "when": {"type": "string"},
     },
 )
 async def note_milestone(ctx: ToolContext, args: dict[str, Any]) -> str:
+    from themi_home.milestones_checklists import checklists, match
+
     milestones = _milestones(ctx)
     child = which_child(ctx, milestones, str(args.get("child") or ""))
+    today = milestones.today()
+    action = args.get("action") or "keep"
+    words = str(args.get("words") or "")
     try:
-        seen_on = day_from_words(str(args.get("when") or ""), milestones.today())
-        entry = milestones.keep(ctx.member, child, str(args.get("words") or ""), seen_on=seen_on)
+        if action == "just_first":
+            return _just_first(ctx, milestones, child)
+        seen_on = day_from_words(str(args.get("when") or ""), today)
+        item = await match(ctx.services, ctx.member, words, child.age_months(today))
+        if action == "stopped":
+            return _stopped(ctx, milestones, child, words, item, seen_on)
+        entry = milestones.keep(
+            ctx.member, child, words, kind="milestone" if item else "first",
+            item=item.id if item else None, seen_on=seen_on,
+        )  # fmt: skip
     except ValueError as exc:
         raise ToolFailed(f"{exc} Ask them.") from exc
     except PermissionError as exc:
         raise ToolFailed(str(exc)) from exc
+    kept = f'Kept for {child.called}, {day_words(entry.seen_on, today)}: "{entry.words}".'
+    found = checklists().item(entry.item)
+    if found is None:
+        return f"{kept} It's kept as a first."
     return (
-        f'Kept for {child.called}, {day_words(entry.seen_on, milestones.today())}: "{entry.words}".'
+        f'{kept} That\'s "{found.text}" on the CDC\'s {found.age} checklist. Say "just a '
+        'first" to keep it as a first only.'
     )
+
+
+def _just_first(ctx: ToolContext, milestones: Milestones, child: Child) -> str:
+    mine = [
+        e for e in milestones.entries(ctx.member, child.id)
+        if e.kind == "milestone" and e.mark == "seen"
+    ]  # fmt: skip
+    if not mine:
+        return "Nothing kept for her was matched to the checklist."
+    last = max(mine, key=lambda e: e.id)
+    milestones.change(ctx.member, last.id, kind="first", item=None)
+    return f'"{last.words}" is kept as a first only.'
+
+
+def _stopped(
+    ctx: ToolContext, milestones: Milestones, child: Child, words: str, item: Any,
+    seen_on: date,
+) -> str:  # fmt: skip
+    """A skill she had before: kept as not yet, and the one line about calling her
+    pediatrician soon, with the number, once for that skill."""
+    from themi_home.baby import BabySettings
+
+    item_id = item.id if item is not None else None
+    before = [
+        e for e in milestones.entries(ctx.member, child.id)
+        if e.lost and (e.item == item_id if item_id else e.words.casefold() == words.casefold())
+    ]  # fmt: skip
+    milestones.keep(
+        ctx.member, child, words, kind="milestone" if item_id else "first", item=item_id,
+        mark="not_yet", seen_on=seen_on, lost=True,
+    )  # fmt: skip
+    kept = f'Kept for {child.called}: "{" ".join(words.split())}".'
+    if before:
+        return kept
+    contacts = ctx.services.store.household(BabySettings).contacts
+    number = next((c for c in contacts if re.search(r"pediatric|doctor|\bdr\b", c, re.I)), "")
+    return f"{kept} {LOST_LINE}" + (f" {number}." if number else "")
 
 
 def day_words(day: date, today: date) -> str:

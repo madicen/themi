@@ -798,7 +798,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KB9 | Baby: the sitter card | Children: Baby | [x] 2026-12-13 |
 | KB10 | Baby: firsts | Children: Baby | moved into KG1 |
 | KG1 | Milestones: the record | Children: Milestones | [x] 2026-12-13 |
-| KG2 | Milestones: the checklists | Children: Milestones | [ ] |
+| KG2 | Milestones: the checklists | Children: Milestones | [x] 2026-12-13 |
 | KG3 | Milestones: before the visit | Children: Milestones | [ ] |
 | KG4 | Milestones: Allie's story | Children: Milestones | [ ] |
 | KG5 | Milestones: past the checklists | Children: Milestones | [ ] |
@@ -37584,7 +37584,7 @@ Notes:
 - Tests: `tests/scenarios/test_milestones.py` (3).
 
 ### KG2 · Milestones: the checklists
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KG1
 Read first: the plan's "Wording rules" and "How it fits the stages".
 - The CDC's checklist items (2, 4, 6, 9, 12, 15, 18 months; 2 years, 30 months, 3, 4, 5
@@ -37600,6 +37600,29 @@ Energy: none.
 Tests: the data loads with its credit; matching from words without a model; the router call
 gets only the sentence and the age (fake router); the lost-skill line once; no forbidden
 words in any reply (golden).
+Notes:
+- `themi_home/milestones_data/cdc_2022.json` (packaged): the twelve checklists (2 months to
+  5 years, 159 items) word for word from cdc.gov/act-early/milestones (pages reviewed
+  2026-05-16, fetched 2026-12-13), by the CDC's four sections, with each page's URL, the
+  credit ("Source: CDC"), the no-endorsement line and the cdc.gov/ActEarly pointer. Ids are
+  Themi's own (`6m.movement.1`). Where the 2-month page's bullet and its picture caption
+  differ ("her"/"him"), the bullet's text is kept. Worth a look against the pages by eye
+  once.
+- `themi_home/milestones_checklists.py`: `checklists()` (cached), `match_in_code` (the
+  item's first word, its verb, must be in the sentence; among items sharing it, the most
+  other words wins; items up to 6 months past her age), else `match_with_router`: one
+  `STRUCTURED_MISC` call; the system text holds only the CDC's items (public), the prompt
+  only the sentence (as data) and "Her age: N months."
+- `note_milestone` gains `action`: keep (matched: kept as a milestone, with the item named
+  and "just a first" offered; else a first), just_first (the last match becomes a first),
+  stopped (kept as not yet with a lost flag, and the one line about calling her
+  pediatrician soon, with a pediatrician or doctor line from the Baby settings' contacts
+  if there is one, once per skill).
+- "No forbidden words (golden)": a scenario checks every reply against a list (behind, on
+  track, should, most babies, percentile...), rather than a golden file.
+- Golden `tools.json`: `note_milestone`.
+- Tests: `tests/unit/test_milestone_checklists.py` (9), four scenarios in
+  `tests/scenarios/test_milestones.py`.
 
 ### KG3 · Milestones: before the visit
 Status: [ ]
