@@ -99,6 +99,7 @@ modules = [
     "children",  # KM3: a child in the household, her stage and grants
     "children_baby",  # KB1: the first year's logs
     "children_milestones",  # KG1: her milestones and firsts
+    "children_little",  # KL1: one to five, bringing her in
     "trips",  # VA1: vacation mode, last so the devices and chores it works with are there
 ]
 

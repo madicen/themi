@@ -805,7 +805,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KG3 | Milestones: before the visit | Children: Milestones | [x] 2026-12-13 |
 | KG4 | Milestones: Allie's story | Children: Milestones | [x] 2026-12-13 |
 | KG5 | Milestones: past the checklists | Children: Milestones | [x] 2026-12-14 |
-| KL1 | Little: the stage module and the help library | Children: Little | [ ] |
+| KL1 | Little: the stage module and the help library | Children: Little | [x] 2026-12-14 |
 | KL2 | Little: bring-her-in cues | Children: Little | [ ] |
 | KL3 | Little: picture routines | Children: Little | [ ] |
 | KL4 | Little: Together tiles | Children: Little | [ ] |
@@ -37789,7 +37789,7 @@ prompt" until its line no longer says waiting.
   moves her settings across from the stage before (KM3 left that for KL).
 
 ### KL1 · Little: the stage module and the help library
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: KM3, KB1 to KB9
 Read first: the Little plan's "What Themi does from 1 to 5", "What Themi won't do at this age"
 and "Mock: the Little module's settings"; `themi_home/children.py` (`StageModule`,
@@ -37812,6 +37812,27 @@ the seed loads; the library matches a chore title by pattern and age; edits save
 has no rewards switch.
 
 Notes:
+- `themi_home/little.py`: module `children_little` (stage `little`, group Children; entry
+  point, `family.toml` after `children_milestones`, `family_modules`), track
+  `children_little_schema/0001_help.sql` (`children_help`, and `children_help_seeded` so the
+  starting list goes in once, the first time it's read). Service `HelpLibrary`
+  (`keys.help_library`): `entries`, `for_chore(title, months)` (best fit first), `add`,
+  `change`, `remove`, `put_back`; a guardian of any child or an admin edits it.
+- The seed is 40 entries (`SEED`). A pattern is comma-separated words or phrases matched
+  whole against the chore's title ("plants, water the", so "Pay the water bill" isn't one).
+- Settings moving across: `Children.on_turn_on` (new hook, called after a guardian turns a
+  stage on). Little copies who to call and allergies from the Baby settings where Little's
+  are empty (`LittleSettings`). "Count time on shift" is a member preference already and
+  needs no move. The Baby stage's features stop for her because they act for children in the
+  `baby` stage only.
+- The library is edited on its own page, `/children/help` ("Ways she can help", a Household
+  menu entry, so the module page lists it under its pages); one row a form, "Put back the
+  starting list".
+- Deviation: the "Not offered" box is a paragraph in the module's guide
+  (`setup/children_little.md`), shown on its Modules page, not a box of its own: the page
+  has no place for a module's own note, and the guide says it in the same words.
+- Golden `routes.json` gains `/children/help`; the key count is 95.
+- Tests: `tests/scenarios/test_little.py` (6).
 
 ### KL2 · Little: bring-her-in cues
 Status: [ ]

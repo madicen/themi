@@ -1,0 +1,299 @@
+"""KL1 (Children: Little Plan): the Little stage, from one to five. She joins the family's
+work: Themi shows the parents the moments to bring her in, and gives her pictures, not lists.
+
+This file is the stage module and the help library (`children_help`): for each family chore,
+ways a child could help at her age ("She could match the socks"), seeded in the spirit of
+*Hunt, Gather, Parent* (real tasks, beside an adult, slowly and messily, with no reward) and
+editable by the parents. It holds no personal data.
+
+Left out on purpose (the plan's "What Themi won't do at this age"): no chore list of her
+own, no stars, stickers, points or streaks, no talking to her unasked, no behaviour logs, no
+nagging and no screen time. The module page says so in its guide, as a statement rather
+than a setting.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, ClassVar
+
+from pydantic import Field, field_validator
+
+from themi import clock
+from themi.accounts import InvalidValue, Member, PermissionDenied
+from themi.accounts.household import HouseholdSettings
+from themi.core import keys
+from themi.core.services import Services
+from themi.modules import ModuleContext
+from themi.modules.web import MenuEntry
+from themi_home.baby import BabySettings
+from themi_home.children import Children, Stage, StageModule
+
+STAGE = "little"
+
+# (pattern, from months, to months, how she could help). A pattern is the words a chore's
+# title is matched by, any of them; the ages are a guide (12 to 60 is the whole stage).
+SEED: tuple[tuple[str, int, int, str], ...] = (
+    ("laundry, socks", 18, 48, "She could match the socks."),
+    ("laundry", 12, 30, "She could put things in the washer, one at a time."),
+    ("laundry", 30, 60, "She could fold the washcloths and small towels."),
+    ("laundry, put away", 24, 60, "She could carry her own clothes to her room."),
+    ("towels", 24, 60, "She could fold the hand towels."),
+    ("dishwasher, dishes", 12, 30, "She could hand you the spoons."),
+    ("dishwasher, dishes", 30, 60, "She could put away the plastic cups and spoons."),
+    ("dishes, wash up", 36, 60, "She could wash the plastic things at the sink beside you."),
+    ("table, dinner", 24, 48, "She could put the napkins on the table."),
+    ("table, dinner", 48, 60, "She could set the forks and spoons out."),
+    ("cook, dinner, lunch, breakfast", 18, 36, "She could wash the vegetables in a bowl."),
+    ("cook, dinner, lunch, breakfast", 30, 60, "She could stir, or pour what's measured."),
+    ("bake, baking", 24, 60, "She could pour in what you've measured and stir."),
+    ("groceries, unpack, shopping", 18, 48, "She could carry the light bags in."),
+    ("groceries, unpack, shopping", 30, 60, "She could put the fruit in the bowl."),
+    ("feed the cats, cat food, feeder", 18, 60, "She could pour the scoop of food in."),
+    ("bird seed, birds, feeder", 18, 60, "She could pour the bird seed."),
+    ("plants, water the", 18, 60, "She could water them with a small cup."),
+    ("trash, bins", 18, 48, "She could carry the bin lid."),
+    ("trash, bins, recycling", 36, 60, "She could take the small bin to the big one with you."),
+    ("recycling", 24, 60, "She could sort the paper from the cans."),
+    ("sweep, broom", 24, 60, "She could hold the dustpan."),
+    ("vacuum", 30, 60, "She could pick up the toys first so it can go."),
+    ("vacuum, robot", 24, 60, "She could press the start button."),
+    ("tidy, toys, pick up", 12, 36, "She could put the blocks back in their box."),
+    ("tidy, toys, pick up", 36, 60, "She could tidy one corner while you do the rest."),
+    ("bed, sheets", 30, 60, "She could put the pillows back on."),
+    ("bed, sheets", 18, 30, "She could pull the blanket up with you."),
+    ("mail, post", 24, 60, "She could carry the mail in."),
+    ("wipe, counters, clean", 24, 60, "She could wipe the low table with a damp cloth."),
+    ("windows, glass", 36, 60, "She could spray and wipe the low glass."),
+    ("car, wash the car", 30, 60, "She could rinse the wheels with the hose."),
+    ("garden, yard, weeds", 30, 60, "She could put the weeds in the bucket."),
+    ("leaves, rake", 24, 60, "She could jump them into the bag."),
+    ("shoes, door", 18, 48, "She could put the shoes in pairs."),
+    ("pack, bag, lunch", 36, 60, "She could put her snack in the bag."),
+    ("bath, tub", 24, 60, "She could put the bath toys in their basket."),
+    ("litter", 36, 60, "She could hold the bag open."),
+    ("pets, dog, walk", 30, 60, "She could hold the leash with you."),
+    ("fridge, leftovers", 36, 60, "She could hand you what's going in."),
+)
+
+
+@dataclass(frozen=True)
+class HelpEntry:
+    id: int
+    pattern: str
+    from_months: int
+    to_months: int
+    line: str
+
+    @property
+    def words(self) -> tuple[str, ...]:
+        return tuple(w for w in (p.strip().casefold() for p in self.pattern.split(",")) if w)
+
+    def fits(self, months: int) -> bool:
+        return self.from_months <= months < self.to_months
+
+    def matches(self, title: str) -> bool:
+        """Whether a chore's title holds any of the pattern's words or phrases, whole."""
+        said = f" {' '.join(_plain(title).split())} "
+        return any(f" {w} " in said for w in self.words)
+
+    @property
+    def ages(self) -> str:
+        return f"{age_words(self.from_months)} to {age_words(self.to_months)}"
+
+
+def _plain(text: str) -> str:
+    return "".join(c if c.isalnum() else " " for c in text.casefold())
+
+
+def age_words(months: int) -> str:
+    if months % 12 == 0:
+        return f"{months // 12}"
+    return f"{months // 12}½" if months % 12 == 6 else f"{months} months"
+
+
+def months_from_words(words: str) -> int:
+    """'2', '2½', '2.5', '30 months' as months."""
+    said = " ".join(words.casefold().replace("½", ".5").split())
+    try:
+        if said.endswith(("months", "month", "m")):
+            return int(said.rstrip("months").strip())
+        return round(float(said.removesuffix("years").removesuffix("year").strip()) * 12)
+    except ValueError as exc:
+        raise InvalidValue(f"{words!r} isn't an age (say 2, 2½ or 30 months)") from exc
+
+
+class LittleSettings(HouseholdSettings):
+    """KL1: what carries over from the Baby stage (KL5, KL6 and KL2 add their own)."""
+
+    module: ClassVar[str] = "children_little"
+    contacts: tuple[str, ...] = Field(
+        default=(),
+        title="Who to call",
+        description="A line each: 'Erin (555) 010-2231', 'Pediatrician after hours ...'.",
+    )
+    allergies: str = Field(default="", title="Allergies", description="As her doctor told you.")
+
+    @field_validator("contacts")
+    @classmethod
+    def _tidy(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(" ".join(v.split()) for v in value if v.strip())
+
+
+class HelpLibrary:
+    """KL1: the help library (`keys.help_library`)."""
+
+    def __init__(self, services: Services) -> None:
+        self.services = services
+        self.store = services.store
+        self.db = services.store.db
+
+    @property
+    def children(self) -> Children:
+        return self.services.get(keys.children)
+
+    # ----- reading -----------------------------------------------------------------------
+
+    def _seed(self) -> None:
+        if self.db.one("SELECT 1 FROM children_help_seeded"):
+            return
+        now = clock.now().isoformat()
+        with self.db.transaction():
+            for pattern, start, end, line in SEED:
+                self._insert(pattern, start, end, line, now)
+            self.db.execute(
+                "INSERT INTO children_help_seeded (id, seeded_at) VALUES (1, ?)", (now,)
+            )
+
+    def _insert(self, pattern: str, start: int, end: int, line: str, now: str) -> None:
+        self.db.execute(
+            "INSERT INTO children_help (pattern, from_months, to_months, line, created_at, "
+            "updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (pattern, start, end, line, now, now),
+        )
+
+    def entries(self) -> list[HelpEntry]:
+        self._seed()
+        rows = self.db.query("SELECT * FROM children_help ORDER BY pattern, from_months, id")
+        return [_entry(r) for r in rows]
+
+    def for_chore(self, title: str, months: int) -> list[HelpEntry]:
+        """The ways she could help with this chore at her age, best fit first (the entry
+        whose ages sit closest around hers)."""
+        found = [e for e in self.entries() if e.fits(months) and e.matches(title)]
+        return sorted(found, key=lambda e: (e.to_months - e.from_months, e.id))
+
+    # ----- the parents edit it ---------------------------------------------------------
+
+    def may_edit(self, member: Member) -> bool:
+        return member.is_admin or bool(self.children.children_of(member.id))
+
+    def _require(self, member: Member) -> None:
+        if not self.may_edit(member):
+            raise PermissionDenied("only a parent can change the help library")
+
+    @staticmethod
+    def _checked(pattern: str, start: int, end: int, line: str) -> tuple[str, int, int, str]:
+        pattern = ", ".join(w for w in (p.strip() for p in pattern.split(",")) if w)
+        line = " ".join(line.split())
+        if not pattern:
+            raise InvalidValue("Say which chores it's for (a word from their names).")
+        if not line:
+            raise InvalidValue("Say how she could help.")
+        if not 0 <= start < end <= 216:
+            raise InvalidValue("The ages run from the younger to the older.")
+        return pattern, start, end, line
+
+    def add(self, member: Member, pattern: str, start: int, end: int, line: str) -> HelpEntry:
+        self._require(member)
+        self._seed()
+        checked = self._checked(pattern, start, end, line)
+        self._insert(*checked, clock.now().isoformat())
+        row = self.db.one("SELECT * FROM children_help ORDER BY id DESC LIMIT 1")
+        assert row is not None
+        return _entry(row)
+
+    def change(
+        self, member: Member, entry_id: int, pattern: str, start: int, end: int, line: str
+    ) -> None:
+        self._require(member)
+        pattern, start, end, line = self._checked(pattern, start, end, line)
+        self.db.execute(
+            "UPDATE children_help SET pattern = ?, from_months = ?, to_months = ?, line = ?, "
+            "updated_at = ? WHERE id = ?",
+            (pattern, start, end, line, clock.now().isoformat(), entry_id),
+        )
+
+    def remove(self, member: Member, entry_id: int) -> None:
+        self._require(member)
+        self.db.execute("DELETE FROM children_help WHERE id = ?", (entry_id,))
+
+    def put_back(self, member: Member) -> None:
+        """The starting list again, in place of what's there."""
+        self._require(member)
+        with self.db.transaction():
+            self.db.execute("DELETE FROM children_help")
+            self.db.execute("DELETE FROM children_help_seeded")
+        self._seed()
+
+
+def _entry(row: dict[str, Any]) -> HelpEntry:
+    return HelpEntry(
+        id=row["id"],
+        pattern=row["pattern"],
+        from_months=row["from_months"],
+        to_months=row["to_months"],
+        line=row["line"],
+    )
+
+
+def move_settings_across(services: Services) -> Any:
+    """KL1: turning Little on carries over what the Baby settings hold that still applies
+    (who to call, allergies), where Little's are still empty."""
+
+    def moved(actor: Member, child_id: int, stage: Stage, before: Stage | None) -> None:
+        if stage.id != STAGE or before is None or before.id != "baby":
+            return
+        store = services.store
+        baby = store.household(BabySettings)
+        little = store.household(LittleSettings)
+        if baby.contacts and not little.contacts:
+            store.set_household_value(LittleSettings.module, "contacts", list(baby.contacts))
+        if baby.allergies and not little.allergies:
+            store.set_household_value(LittleSettings.module, "allergies", baby.allergies)
+
+    return moved
+
+
+class LittleModule(StageModule):
+    """KL1: one to five, for the parents: the moments to bring her in."""
+
+    name = "children_little"
+    stage = STAGE
+    title = "Little"
+    summary = (
+        "From one to five: the moments to bring her into the family's work, and picture "
+        "routines on the wall."
+    )
+    aliases = ("toddler", "little", "preschool", "help library", "bring her in")
+    migrations = Path(__file__).parent / "children_little_schema"
+    household = LittleSettings
+
+    def install(self, ctx: ModuleContext) -> None:
+        from themi_home.web import little_pages
+
+        ctx.provide(HelpLibrary(ctx.services))
+        children = ctx.services.maybe(keys.children)
+        if children is not None:
+            children.on_turn_on.append(move_settings_across(ctx.services))
+        ctx.web(
+            little_pages.routes,
+            MenuEntry(
+                "/children/help",
+                "Ways she can help",
+                "The help library: how a small child can join each chore, by age.",
+                "Household",
+                75,
+            ),
+        )

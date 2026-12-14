@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{#- KL1: the help library. Real tasks beside an adult; nothing here counts or rewards. -#}
+{% block title %}Ways she can help · Themi{% endblock %}
+{% block content %}
+<section class="card help-library">
+  <h1>Ways she can help</h1>
+  <p class="muted">For each chore, how a small child could join in at her age. Themi suggests
+  one of these when that chore comes up. Real jobs, done beside you, slowly and messily, with
+  no reward.</p>
+  <ul class="help-rows">
+    {% for e in entries %}
+    <li>
+      {% if may_edit %}
+      <form method="post" action="/children/help" class="help-row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ e.id }}">
+        <input name="pattern" value="{{ e.pattern }}" aria-label="Chores">
+        <input name="from" value="{{ age_words(e.from_months) }}" size="4" aria-label="From age">
+        <input name="to" value="{{ age_words(e.to_months) }}" size="4" aria-label="To age">
+        <input name="line" value="{{ e.line }}" aria-label="How she could help">
+        <button name="action" value="change">Save</button>
+        <button name="action" value="remove">Remove</button>
+      </form>
+      {% else %}
+      <strong>{{ e.pattern }}</strong> <span class="muted">{{ e.ages }}</span> {{ e.line }}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% if may_edit %}
+<section class="card">
+  <h2>Add one</h2>
+  <form method="post" action="/children/help">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field"><label for="help-pattern">Chores (words from their names)</label>
+      <input id="help-pattern" name="pattern" placeholder="laundry, socks"></div>
+    <div class="field"><label for="help-from">From age</label>
+      <input id="help-from" name="from" placeholder="2"></div>
+    <div class="field"><label for="help-to">To age</label>
+      <input id="help-to" name="to" placeholder="4"></div>
+    <div class="field"><label for="help-line">How she could help</label>
+      <input id="help-line" name="line" placeholder="She could match the socks."></div>
+    <button name="action" value="add">Add</button>
+  </form>
+  <form method="post" action="/children/help">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button name="action" value="put_back">Put back the starting list</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

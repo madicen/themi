@@ -121,6 +121,9 @@ class Children:
         self._loaded = loaded
         # KG3: pages about a child other modules add to her card on /children
         self.links: list[Callable[[Child], list[tuple[str, str]]]] = []
+        # KL1: called after a guardian turns a stage on (actor, child id, the stage now, the
+        # one before), so the new stage's module can move her settings across
+        self.on_turn_on: list[Callable[[Member, int, Stage, Stage | None], None]] = []
 
     # ----- who ---------------------------------------------------------------------
 
@@ -202,6 +205,7 @@ class Children:
             on = self.stage(child_id)
             assert on is not None
             return on
+        before = self.stage(child_id)
         now = clock.now().isoformat()
         with self.db.transaction():
             self.db.execute(
@@ -216,6 +220,8 @@ class Children:
             )
         on = self.stage(child_id)
         assert on is not None
+        for moved in self.on_turn_on:
+            moved(actor, child_id, stage, before.stage if before else None)
         return on
 
     # ----- grants ----------------------------------------------------------------------

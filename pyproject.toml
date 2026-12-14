@@ -77,6 +77,7 @@ calendar_twins = "themi_google.google_modules:CalendarTwinsModule"
 children = "themi_home.children:ChildrenModule"  # KM3
 children_baby = "themi_home.baby:BabyModule"  # KB1
 children_milestones = "themi_home.milestones:MilestonesModule"  # KG1
+children_little = "themi_home.little:LittleModule"  # KL1
 calls = "themi_home.calls:CallsModule"
 catgenie = "themi_home.home_modules:CatGenieModule"
 checkin_reviews = "themi.standard.checkin_reviews:CheckinReviewsModule"
@@ -187,6 +188,7 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "children_schema/*.sql",  # KM3: stages and grants
     "children_baby_schema/*.sql",  # KB1: the baby's logs
     "children_milestones_schema/*.sql",  # KG1: her milestones and firsts
+    "children_little_schema/*.sql",  # KL1: the help library
     "milestones_data/*.json",  # KG2: the CDC's checklists, word for word
     "fridge_device_schema/*.sql",  # FX1: the LG fridge
     "cooking_schema/*.sql",  # CK1: the cooking companion
