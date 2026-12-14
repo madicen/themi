@@ -845,6 +845,9 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MG4 | Account migration: import | Account migration | [x] 2026-12-14 |
 | MG5 | Account migration: cut-over and hand-over | Account migration | [x] 2026-12-14 |
 | MG6 | Account migration: the family link | Account migration | [x] 2026-12-14 |
+| MG7 | Account migration: a cancel reaches the new Themi | Account migration | [ ] |
+| MG8 | Account migration: the household sees nothing new during the window | Account migration | [ ] |
+| MG9 | Account migration: Old household only with a family link | Account migration | [ ] |
 
 ## Fixed technical choices
 
@@ -38675,9 +38678,9 @@ Notes:
   travel.
 - **Not done (follow-ups):**
   - Cancelling doesn't reach the new Themi. Its admin removes the copy brought in, if any
-    (there's no cross-instance notice yet).
+    (there's no cross-instance notice yet). Done in MG7.
   - "Guardians see nothing new" during the window isn't enforced on guardian views beyond
-    the hold.
+    the hold. Done in MG8.
 - Golden jobs.json gains migration.purge.
 
 ### MG6 · Account migration: the family link
@@ -38714,4 +38717,60 @@ Notes:
   joins the link's `WHAT` then. A child's move opens no family link.
 - Golden routes.json gains /migration/family (GET, POST) and /migration/link. The key count
   is 104.
+
+### MG7 · Account migration: a cancel reaches the new Themi
+Status: [ ]
+Depends on: MG5, MG6
+Read first: the plan's "How a move runs" ("Until the window ends she can cancel, and the old
+copy becomes her live account again") and "Safety and privacy". MG5's Notes ("Not done").
+- Cancelling a move in its hand-over tells the new Themi: a request signed by the old Themi's
+  paired key, no more than 5 minutes old, naming the bundle by its hash and nothing else. A
+  move still waiting for a guardian never left, so its cancel tells nobody.
+- If the new Themi can't be reached, the notice waits and is sent again until it's answered
+  (a job), and the move's line on /migration/move says it's waiting.
+- The new Themi: a bundle only staged is dropped; a bundle brought in is undone: her copy
+  there (her own rows and that Themi's workings about her) is removed the way MG5's purge
+  removes one, with receipts and an `in` audit record. The bundle is refused if it's brought
+  again. Its admins get one line, "Erin's move was cancelled on <old Themi>: the copy brought
+  in here is removed." A family link she kept ends on both sides.
+- A child moves only alongside her guardian: cancelling the guardian's move cancels the open
+  move of each child of theirs to the same Themi, and her notice goes before theirs.
+Energy: a new outbox kind, `migration.cancelled` (to the new Themi's admins, LOW): "neither";
+it says nothing about anyone's energy.
+Tests: the cancel undoes a brought-in copy (rows, member, receipts, audit); a staged bundle
+is dropped; the same bundle is refused afterwards; an unreachable Themi gets the notice later;
+a request not signed by the paired Themi, or too old, changes nothing; the guardian's cancel
+takes her child's with it; a waiting move's cancel sends nothing.
+
+### MG8 · Account migration: the household sees nothing new during the window
+Status: [ ]
+Depends on: MG5
+Read first: the plan's "Safety and privacy" ("During the hand-over window the old copy is
+read-only and visible to her alone; guardians see nothing new"). MG5's Notes ("Not done").
+- At the cut-over her old copy is held on her member row (`members.held_until`, the window's
+  end), and the hold is lifted by a cancel. The household's lists leave a held member out:
+  `list_members`, `everyone`, `member_by_name`, `list_children` and `children_of`. So every
+  job, page, card and message that works over the household stops showing her or acting for
+  her: no wall column, morning lines, shared-task picks, child-stage cues or cards, and her
+  guardians' /children page doesn't show her. She can still sign in and see her own things
+  (read-only, MG5), by her own id.
+- Her linked accounts stop syncing during the window (Gmail picks only accounts of members
+  not held; the calendar sync already goes through `list_members`), so nothing new of hers
+  lands in the old copy.
+- After the purge, a child whose other guardian stays keeps her profile here (MG5): her hold
+  is lifted then.
+Energy: none (no new data stream or outbox kind; a held member's streams stop).
+Tests: during the window she's in no household list, her guardians' /children page doesn't
+show her, her stage's cues don't go out, her Gmail isn't synced; a cancel brings her back; a
+child kept by a staying guardian is back after the purge.
+
+### MG9 · Account migration: Old household only with a family link
+Status: [ ]
+Depends on: MG6
+- "Old household" (/migration/family) shows on the More page only for a member with a family
+  link open on this Themi. A menu entry may say who it shows to (`MenuEntry.shown`, a check on
+  the member); the bar's pinnable pages follow the More page.
+Energy: none.
+Tests: no link, no entry; a link brought in shows it; ended, gone again. The family menu
+(test_menu) is as it was before MG6 for a household without links.
 
