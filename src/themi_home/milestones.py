@@ -14,11 +14,14 @@ import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
+
+from pydantic import Field
 
 from themi import clock
 from themi.accounts import Child, Member
+from themi.accounts.household import HouseholdSettings
 from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
@@ -47,6 +50,18 @@ class Entry:
     lost: bool = False  # KG2: "she stopped doing it", a skill she had before
 
 
+class MilestonesSettings(HouseholdSettings):
+    """KG3: the gentle asks before a visit, on unless a parent turns them off."""
+
+    module: ClassVar[str] = "children_milestones"
+    gentle_asks: bool = Field(
+        default=True,
+        title="Gentle asks before a checkup",
+        description="In the two weeks before a well-child visit, at most one question a week "
+        "about her checklist, with Yes, Not yet and Skip.",
+    )
+
+
 class Milestones:
     def __init__(self, services: Services) -> None:
         self.services = services
@@ -68,6 +83,9 @@ class Milestones:
             for c in self.children.children_of(member.id)
             if any(self.children.in_stage(c.id, s) for s in STAGES)
         ]
+
+    def children_kept(self, child: Child) -> bool:
+        return any(self.children.in_stage(child.id, s) for s in STAGES)
 
     def _require(self, member: Member, child_id: int) -> None:
         if not self.children.can_act_for(member.id, child_id):
@@ -433,8 +451,24 @@ class MilestonesModule(Module):
     requires = ("children",)
     migrations = Path(__file__).parent / "children_milestones_schema"
     tool_groups = (MILESTONES,)
+    household = MilestonesSettings  # KG3: the gentle asks' switch
+    energy_kinds = (("child.milestone_ask", "neither"),)  # KG3: its answers teach nothing
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.provide(Milestones(ctx.services))
+        from themi_home.milestones_visit import BUTTON, BeforeVisit
+        from themi_home.web import milestone_pages
+
+        milestones = ctx.provide(Milestones(ctx.services))
+        before = ctx.provide(BeforeVisit(milestones))
+        ctx.button(BUTTON, before.on_button)  # KG3
+        ctx.periodic("milestones.asks", timedelta(hours=1), before.asks_due)
+        ctx.web(milestone_pages.routes)
+        milestones.children.links.append(
+            lambda child: (
+                [("Milestones checklist", f"/children/{child.id}/milestones")]
+                if milestones.children_kept(child)
+                else []
+            )
+        )
         ctx.tool(note_milestone)
         ctx.tool(child_milestones)

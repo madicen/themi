@@ -52,6 +52,9 @@
     </form>
     <p class="muted">Nothing turns on by itself on a birthday: the ages are a rough guide.</p>
     {% endif %}
+    {% for label, url in stages.links_for(child) %}
+    <p><a href="{{ url }}">{{ label }}</a></p>
+    {% endfor %}
     {% set given = stages.grants(child.id) %}
     <p>On her own: {{ (given | map(attribute="words") | join(", ")) if given else "nothing yet" }}</p>
     {% for grant in given %}

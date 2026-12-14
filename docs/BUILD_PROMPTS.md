@@ -799,7 +799,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KB10 | Baby: firsts | Children: Baby | moved into KG1 |
 | KG1 | Milestones: the record | Children: Milestones | [x] 2026-12-13 |
 | KG2 | Milestones: the checklists | Children: Milestones | [x] 2026-12-13 |
-| KG3 | Milestones: before the visit | Children: Milestones | [ ] |
+| KG3 | Milestones: before the visit | Children: Milestones | [x] 2026-12-13 |
 | KG4 | Milestones: Allie's story | Children: Milestones | [ ] |
 | KG5 | Milestones: past the checklists | Children: Milestones | [ ] |
 
@@ -37625,7 +37625,7 @@ Notes:
   `tests/scenarios/test_milestones.py`.
 
 ### KG3 · Milestones: before the visit
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KG2, KB6
 Read first: the plan's "Mock: noticing a milestone in chat" and "Mock: before a checkup";
 KB6's questions list; `themi/channels/outbox.py`.
@@ -37641,6 +37641,27 @@ Energy: `child.milestone_ask` is an outbox kind; row `neither` (its answers teac
 about energy).
 Tests: the window opens two weeks before; one ask a week at most; Skip ends them; the switch;
 a question added to KB6's list; the export; golden wording.
+Notes:
+Notes (2026-12-13):
+- `BeforeVisit` (`themi_home/milestones_visit.py`, `keys.before_visit`): the checklist for her
+  age on the visit's day (today's with no visit), marks by item, KB6's questions beside it.
+  Page `/children/{id}/milestones` (guardians only; 404 otherwise), linked from her card on
+  /children through a new `Children.links` hook; marks Seen / Not yet / Not sure on the page,
+  and "Add to the visit's questions" for not yet or not sure.
+- Gentle asks: job `milestones.asks` (hourly), table `milestone_asks` (migration 0002). Her
+  guardians in turn, one ask a week per child, only when the visit is within 14 days; one
+  Skip ends them for that visit. Switch `MilestonesSettings.gentle_asks` (household, on).
+  The ask quotes the CDC item word for word, so its pronoun is the CDC's ("Smiles on his
+  own"), not hers; the plan's mock rewords it. Left word for word, as KG2 keeps the text.
+- Export: `/children/{id}/milestones.pdf`, by a new dependency-free writer
+  `themi/drawing/pdf.py` (Helvetica text, JPEGs; KG4 uses it too). Every checklist fits one
+  page (tested).
+- The questions list shows the questions only, not the mock's "from the checklist, Feb 3"
+  line under each (KB6 keeps no such detail).
+- Visits come from KB6, so asks only reach a child in the Baby stage for now (KB6 finds
+  visits for babies); a Little-stage child gets the page without a visit.
+- Golden: `tests/golden/milestone_ask.txt`; routes, jobs and handlers goldens gain the new
+  routes, job and button.
 
 ### KG4 · Milestones: Allie's story
 Status: [ ]

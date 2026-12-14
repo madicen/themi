@@ -54,6 +54,7 @@
   "meals.nudges": 900,
   "memory.journal": 3600,
   "memory.unpin_idle": 86400,
+  "milestones.asks": 3600,
   "modules.announce": 60,
   "music.rearm": 60,
   "outbox.flush": 30,

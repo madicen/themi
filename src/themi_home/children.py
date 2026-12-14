@@ -119,8 +119,13 @@ class Children:
         self.store = services.store
         self.db = services.store.db
         self._loaded = loaded
+        # KG3: pages about a child other modules add to her card on /children
+        self.links: list[Callable[[Child], list[tuple[str, str]]]] = []
 
     # ----- who ---------------------------------------------------------------------
+
+    def links_for(self, child: Child) -> list[tuple[str, str]]:
+        return [link for found in self.links for link in found(child)]
 
     def children(self) -> list[Child]:
         return self.store.list_children()
