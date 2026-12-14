@@ -37,6 +37,7 @@ ADDED = {
     "read_contacts": "F66g", "arrive_settle_minutes": "PW1", "unknown_walk_minutes": "PW2",
     "track_talks": "CV7",
     "track_child_night": "KB3", "track_child_shift": "KB3",
+    "track_child_sick_day": "KL6",
 }  # fmt: skip
 
 

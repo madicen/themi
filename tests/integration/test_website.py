@@ -408,8 +408,8 @@ async def test_each_settings_section_says_what_its_set_to(
     assert '<span class="row-meta">On, strict</span>' in page
     assert '<span class="row-title">Good-morning message</span>' in page and ">Off</span>" in page
     # EM3 "things done", EM6 "rest hints", "journal read"; CV7 "talks"; KB3 "night wakings",
-    # "time on shift"
-    assert "2 of 11 on" in page
+    # "time on shift"; KL6 "sick days"
+    assert "2 of 12 on" in page
 
     await site.post("/settings", data={**form, "morning_summary": "07:15", "phrasing": "plain"})
     page = (await site.get("/settings")).text

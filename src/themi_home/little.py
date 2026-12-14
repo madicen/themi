@@ -29,11 +29,17 @@ from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
 from themi.modules import ModuleContext
-from themi.modules.web import MenuEntry
 from themi_home.baby import BabySettings
 from themi_home.children import Children, Stage, StageModule
 
 STAGE = "little"
+# The Little stage's pages, linked from her card on /children (KL1, KL3, KL6, KL8)
+PAGES = (
+    ("Ways she can help", "/children/help"),
+    ("Picture routines", "/children/routines"),
+    ("Daycare", "/children/daycare"),
+    ("Calm stories", "/children/stories"),
+)
 
 # (pattern, from months, to months, how she could help). A pattern is the words a chore's
 # title is matched by, any of them; the ages are a guide (12 to 60 is the whole stage).
@@ -405,34 +411,9 @@ class LittleModule(StageModule):
         children = ctx.services.maybe(keys.children)
         if children is not None:
             children.on_turn_on.append(move_settings_across(ctx.services))
-        ctx.web(
-            little_pages.routes,
-            MenuEntry(
-                "/children/help",
-                "Ways she can help",
-                "The help library: how a small child can join each chore, by age.",
-                "Household",
-                75,
-            ),
-            MenuEntry(
-                "/children/daycare",
-                "Daycare",
-                "Her daycare week: who drops her off and picks her up, and when.",
-                "Household",
-                77,
-            ),
-            MenuEntry(
-                "/children/stories",
-                "Calm stories",
-                "The calm stories you kept for her.",
-                "Household",
-                78,
-            ),
-            MenuEntry(
-                "/children/routines",
-                "Picture routines",
-                "Routines you do with her, as picture tiles on the wall.",
-                "Household",
-                76,
-            ),
-        )
+            # On her card on /children while she's in the stage, not on every household's
+            # More page: a family without a little one sees nothing new.
+            children.links.append(
+                lambda child: list(PAGES) if children.in_stage(child.id, STAGE) else []
+            )
+        ctx.web(little_pages.routes)

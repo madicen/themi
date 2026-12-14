@@ -78,6 +78,7 @@ async def test_tracking_lists_your_inputs_with_toggles(scenario: Scenario) -> No
         "Stop talks",  # CV7: declared by the talks module
         "Stop night wakings",  # KB3: declared by the Baby module
         "Stop time on shift",  # KB3
+        "Stop sick days",  # KL6: declared by the Little module
     ]
     assert await scenario.tap("Erin", "Stop reply timing") == []  # the list is edited instead
     assert not scenario.app.store.get_member(scenario.member("Erin").id).tracks("message_timing")
@@ -98,6 +99,7 @@ async def test_tracking_lists_your_inputs_with_toggles(scenario: Scenario) -> No
         "Stop talks",
         "Stop night wakings",
         "Stop time on shift",
+        "Stop sick days",
     ]
 
 

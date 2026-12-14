@@ -32,7 +32,7 @@ from themi.energy.model import EnergyModel, band_for
 from themi.standard.routines import Item
 from themi.standard.tasks import Task
 from themi_home.baby import BabySettings
-from themi_home.little import SEED, HelpLibrary, LittleSettings, months_from_words
+from themi_home.little import PAGES, SEED, HelpLibrary, LittleSettings, months_from_words
 from themi_home.little_daycare import Daycare
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -751,3 +751,18 @@ async def test_keep_with_nothing_written(scenario: Scenario, at_two: None) -> No
     scenario.primary.queue_text("")
     await scenario.say("Erin", "keep it")
     assert result(scenario) == "There's no story waiting to keep: write one first."
+
+
+async def test_her_pages_are_on_her_card_while_shes_little(
+    scenario: Scenario, site: httpx.AsyncClient, at_two: None
+) -> None:
+    erin = scenario.member("Erin")
+    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie")
+    children = scenario.app.services.get(keys.children)
+    children.turn_on(erin, allie.id, "baby")
+    await sign_in(scenario, site, "Erin")
+    assert "/children/daycare" not in (await site.get("/children")).text  # not little yet
+    children.turn_on(erin, allie.id, "little")
+    page = (await site.get("/children")).text
+    for label, url in PAGES:
+        assert f'<a href="{url}">{label}</a>' in page

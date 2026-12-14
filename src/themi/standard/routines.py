@@ -520,7 +520,7 @@ class Routines:
         return f"{member.name}'s routines in Themi for {which}: " + " ".join(lines)
 
     def ends_at(self, routine: Routine, member: Member, now: datetime) -> datetime:
-        """When the routine's window ends on `now`'s day (KL3: the wall's picture tiles)."""
+        """When the routine's window ends on `now`'s day (KL3: a display's picture tiles)."""
         return self._end(routine, member, now)
 
     def _end(self, routine: Routine, member: Member, now: datetime) -> datetime:
