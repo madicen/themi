@@ -124,4 +124,3 @@ class BabyWall:
         details = {k: form.get(k, "") for k in ("amount", "diaper")}
         self.logs.log(child_id, kind, details, by=by)
         return True
-

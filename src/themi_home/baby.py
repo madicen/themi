@@ -571,10 +571,14 @@ class BabyModule(StageModule):
         handoff.next_due.append(medicines.next_due_line)
         ctx.periodic("baby.doses", timedelta(minutes=5), medicines.remind_due)
         from themi_home.baby_visits import BabyVisits, child_checkup
-
         from themi_home.baby_wall import BabyWall
 
         ctx.provide(BabyWall(logs, shifts))  # KB7: the wall's baby card
+        pantry = ctx.services.maybe(keys.pantry)
+        if pantry is not None:  # KB8: diapers, wipes and formula as staples
+            from themi_home.baby_supplies import BabySupplies
+
+            ctx.provide(BabySupplies(logs, pantry)).install()
         visits = ctx.provide(BabyVisits(logs))  # KB6
         ctx.tool(child_checkup)
         if morning is not None:

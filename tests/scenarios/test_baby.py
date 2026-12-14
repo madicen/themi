@@ -514,3 +514,42 @@ async def test_growth_is_read_back_plainly(scenario: Scenario, afternoon: None) 
         "Allie's growth: Dec 13: 12 lb 4 oz, 23 in; Oct 14: 10 lb 2 oz, 21.5 in."
     )
     assert "percentile" not in result(scenario)
+
+
+# ----- KB8: supplies ----------------------------------------------------------------------
+
+
+def an_order(scenario: Scenario, when: datetime, *names: str, current: bool = False) -> None:
+    pantry = scenario.app.services.get(keys.pantry)
+    pantry.order_purchases(
+        [(n, "1", 999) for n in names], when, vendor="Safeway", email_ids=[], current=current
+    )
+
+
+async def test_supplies_are_learned_from_orders(scenario: Scenario, afternoon: None) -> None:
+    an_order(scenario, clock.now() - timedelta(days=30), "diapers")  # before she's a baby
+    pantry = scenario.app.services.get(keys.pantry)
+    assert "diapers" not in pantry.staple_names()
+    allie_as_a_baby(scenario)
+    an_order(scenario, clock.now(), "diapers", "baby wipes", "disinfecting wipes", "bananas",
+             "Formula 409", "Similac infant formula", current=True)  # fmt: skip
+    staples = pantry.staple_names()
+    assert {"diapers", "baby wipes"} <= staples
+    assert any("similac" in s for s in staples)
+    assert not {"disinfecting wipes", "bananas"} & staples
+    assert not any("409" in s for s in staples)
+    assert not any("allie" in s.lower() for s in staples)  # only the items
+
+
+async def test_added_before_they_run_out(scenario: Scenario, afternoon: None) -> None:
+    allie_as_a_baby(scenario)
+    for weeks_ago in (3, 2, 1):
+        an_order(scenario, clock.now() - timedelta(weeks=weeks_ago), "diapers", current=True)
+    pantry = scenario.app.services.get(keys.pantry)
+    assert "diapers" in pantry.staple_names()
+    clock.advance(timedelta(days=1))  # a week since the last: the usual gap
+    assert await pantry.predict() >= 1
+    item = pantry.item("diapers")
+    assert item is not None and item.status == "low"
+    groceries = pantry.groceries
+    assert "diapers" in groceries.awaiting_approval() or groceries.is_needed("diapers")

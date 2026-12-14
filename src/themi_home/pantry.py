@@ -16,6 +16,7 @@ from __future__ import annotations
 import itertools
 import logging
 import statistics
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, ClassVar, Literal
@@ -23,7 +24,7 @@ from typing import Any, ClassVar, Literal
 from pydantic import field_validator
 
 from themi import clock
-from themi.accounts import AccountsError, InvalidValue, Member, Role
+from themi.accounts import SYSTEM, AccountsError, InvalidValue, Member, Role
 from themi.accounts.household import HouseholdSettings
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
@@ -168,6 +169,9 @@ class Pantry:
         self.groceries = groceries
         self.store = services.store
         self.db = services.store.db
+        # KB8: told the item names each order or receipt bought (the Baby module learns
+        # diapers, wipes and formula as staples from them).
+        self.purchase_listeners: list[Callable[[list[str]], object]] = []
 
     def install(self) -> None:
         s = self.services
@@ -389,6 +393,7 @@ class Pantry:
                 self._purchase(line, email_id, vendor, purchased_at)
                 if buying is not None and vendor:  # SG5: where it's from, if nobody's said
                     buying.settle_store(str(line.get("name", "")), vendor)
+            self._bought([str(line.get("name", "")) for line in lines])
         fill = self.services.maybe(keys.expense_fill)
         if data.get("kind") in ("takeout", "shopping", "grocery") and fill is not None:
             # X1: the month's takeout; EX2a: any receipt may fill an expense sheet in. What
@@ -460,7 +465,22 @@ class Pantry:
             if current and when >= item.updated_at:
                 self.set_status(name, "plenty", source="receipt", when=when)
             names.append(name)
+        self._bought(names)
         return names
+
+    def _bought(self, names: list[str]) -> None:
+        for listener in self.purchase_listeners:
+            listener(names)
+
+    def add_staple(self, name: str) -> bool:
+        """KB8: make an item one of the household's staples (False when it was already)."""
+        name = item_name(name)
+        if name in self.staple_names():
+            return False
+        staples = self.store.household(PantrySettings).staples
+        self.store.save_household(SYSTEM, PantrySettings, staples=(*staples, name))
+        self.ensure_staples()
+        return True
 
     def _purchase(
         self, line: dict[str, Any], email_id: int, vendor: str, purchased_at: datetime

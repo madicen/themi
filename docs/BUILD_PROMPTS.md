@@ -794,7 +794,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KB5 | Baby: child doses | Children: Baby | [x] 2026-12-13 |
 | KB6 | Baby: checkups, vaccines and growth | Children: Baby | [x] 2026-12-13 |
 | KB7 | Baby: the baby card on the wall | Children: Baby | [x] 2026-12-13 |
-| KB8 | Baby: supplies | Children: Baby | [ ] |
+| KB8 | Baby: supplies | Children: Baby | [x] 2026-12-13 |
 | KB9 | Baby: the sitter card | Children: Baby | [ ] |
 | KB10 | Baby: firsts | Children: Baby | moved into KG1 |
 | KG1 | Milestones: the record | Children: Milestones | [ ] |
@@ -37457,7 +37457,7 @@ Notes:
 - Tests: `tests/scenarios/test_baby_wall.py` (5).
 
 ### KB8 · Baby: supplies
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KB1
 Read first: the Baby plan's "Supplies"; the Safeway learning section (SG notes);
 `themi_home/supplies.py`.
@@ -37465,6 +37465,19 @@ Read first: the Baby plan's "Supplies"; the Safeway learning section (SG notes);
   before they run out, as other supplies are. No child data in it, only the items.
 Energy: none.
 Tests: a staple learned from an order; added before it runs out.
+Notes:
+- `themi_home/baby_supplies.py`: `BabySupplies` (provided when the pantry is loaded). The
+  pantry gains `purchase_listeners` (told the item names each order's purchases and each
+  grocery receipt bought) and `add_staple` (into `PantrySettings.staples`, as SYSTEM).
+- While a child is in the Baby stage, a bought diaper, nappy, pull-up or swaddler line, and
+  wipes or formula with a baby word or brand (baby, infant, Pampers, Huggies, WaterWipes,
+  Similac, Enfamil, Gerber...), becomes a staple. "Disinfecting wipes" and "Formula 409"
+  don't. Then the pantry's own `predict` marks it low after the usual gap and stages it for
+  the list, as for every staple ("the Safeway list" is the grocery list the Safeway helper
+  fills). Only the item names go in.
+- Staples aren't taken away when she leaves the Baby stage; a parent takes them off on the
+  pantry's settings, as any staple.
+- Tests: two scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB9 · Baby: the sitter card
 Status: [ ]
