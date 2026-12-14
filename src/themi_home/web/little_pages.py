@@ -12,6 +12,7 @@ from themi.accounts import InvalidValue, PermissionDenied
 from themi.core import keys
 from themi.web.kit import Kit
 from themi_home.little import HelpLibrary, age_words, months_from_words
+from themi_home.little_cues import Stopped
 
 PAGE = "/children/help"
 
@@ -30,6 +31,14 @@ def routes(kit: Kit) -> APIRouter:
             str(form.get("line", "")),
         )
 
+    def stopped_for(member_id: int) -> list[Stopped]:
+        """KL2: the chores whose cues a parent stopped, for her parents."""
+        cues = kit.app.services.maybe(keys.little_cues)
+        if cues is None:
+            return []
+        children = kit.app.services.get(keys.children)
+        return [s for s in cues.stopped_list() if children.can_act_for(member_id, s.child.id)]
+
     @router.get(PAGE, response_class=HTMLResponse)
     def page(request: Request) -> Response:
         help_library = library()
@@ -42,6 +51,7 @@ def routes(kit: Kit) -> APIRouter:
             session,
             entries=help_library.entries(),
             may_edit=help_library.may_edit(session.member),
+            stopped=stopped_for(session.member.id),
             age_words=age_words,
         )
 
@@ -63,10 +73,15 @@ def routes(kit: Kit) -> APIRouter:
             if action == "remove":
                 help_library.remove(member, int(form.get("id", 0)))
                 return kit.redirect(PAGE, "Removed.")
+            if action == "cue_on":  # KL2: a chore's cues back on
+                cues = kit.app.services.maybe(keys.little_cues)
+                if cues is not None:
+                    cues.turn_back_on(member, int(form.get("child", 0)), int(form.get("task", 0)))
+                return kit.redirect(PAGE, "Cues for that chore are back on.")
             if action == "put_back":
                 help_library.put_back(member)
                 return kit.redirect(PAGE, "The starting list is back.")
-        except (InvalidValue, PermissionDenied, ValueError) as exc:
+        except (InvalidValue, PermissionDenied, PermissionError, ValueError) as exc:
             return kit.redirect(PAGE, str(exc))
         return kit.redirect(PAGE)
 

@@ -806,7 +806,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KG4 | Milestones: Allie's story | Children: Milestones | [x] 2026-12-13 |
 | KG5 | Milestones: past the checklists | Children: Milestones | [x] 2026-12-14 |
 | KL1 | Little: the stage module and the help library | Children: Little | [x] 2026-12-14 |
-| KL2 | Little: bring-her-in cues | Children: Little | [ ] |
+| KL2 | Little: bring-her-in cues | Children: Little | [x] 2026-12-14 |
 | KL3 | Little: picture routines | Children: Little | [ ] |
 | KL4 | Little: Together tiles | Children: Little | [ ] |
 | KL5 | Little: leave times with her | Children: Little | [ ] |
@@ -37835,7 +37835,7 @@ Notes:
 - Tests: `tests/scenarios/test_little.py` (6).
 
 ### KL2 · Little: bring-her-in cues
-Status: [ ]
+Status: [x] 2026-12-14
 Depends on: KL1
 Read first: the plan's "Mock: a bring-her-in cue" and the "No nagging" rule; the energy
 timing the chores already use (`themi/standard/timing.py`); `themi/channels/outbox.py`.
@@ -37855,6 +37855,27 @@ Tests: two at most a day; the right parent; held at low capacity; three wave-off
 chore and turning it back on restarts it; nothing unanswered is repeated; golden wording.
 
 Notes:
+- `themi_home/little_cues.py`: `Cues` (`keys.little_cues`), job `little.cues` (every 15
+  minutes), button `little_cue`, migration `children_little_schema/0002_cues.sql`
+  (`little_cues`: which chore and the answer, nothing about her; `little_cue_restarts`).
+- A chore is cued when it's due today on one of her guardians' lists (not a medicine) and the
+  help library has a way for her age: a timed chore in the hour before its time, an untimed
+  one from 9 (low priority, so the outbox picks a good moment); nothing from 7 pm. Two a
+  child a day, one a chore a day.
+- Whose: the assignee; a chore for either of them goes to the guardian with more capacity.
+  Held while that parent's capacity reads `low` (`band_for(energy.capacity)`), tried again
+  on the next run.
+- "Thanks" says nothing back. "Not this one" three times in a row (answers since the last
+  restart; unanswered cues don't count) stops that chore, and says so once. The message
+  expires 30 minutes after the chore's time (7 pm when untimed): nobody answering just lets
+  it go.
+- Deviation: the stopped chores are listed with "Turn back on" on the help page
+  (`/children/help`, the module's page), not the Modules page's settings form, which holds
+  only fields. The switch `LittleSettings.cues` (on) is on the Modules page.
+- The seed's "put things in the washer" now runs 12 to 24 months, so at two the socks win, as
+  in the plan's mock.
+- Goldens `jobs.json`, `handlers.json`; the key count is 96.
+- Tests: six more in `tests/scenarios/test_little.py`.
 
 ### KL3 · Little: picture routines
 Status: [ ]

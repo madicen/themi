@@ -28,6 +28,25 @@
     {% endfor %}
   </ul>
 </section>
+{% if stopped %}
+<section class="card">
+  <h2>Cues stopped</h2>
+  <p class="muted">You said "Not this one" three times in a row for these, so Themi stopped
+  suggesting them.</p>
+  <ul>
+    {% for s in stopped %}
+    <li>{{ s.title }}{% if stopped | map(attribute="child.id") | unique | list | length > 1 %} ({{ s.child.called }}){% endif %}
+      <form method="post" action="/children/help" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="child" value="{{ s.child.id }}">
+        <input type="hidden" name="task" value="{{ s.task_id }}">
+        <button name="action" value="cue_on">Turn back on</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if may_edit %}
 <section class="card">
   <h2>Add one</h2>

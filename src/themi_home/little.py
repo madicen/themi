@@ -36,7 +36,7 @@ STAGE = "little"
 # title is matched by, any of them; the ages are a guide (12 to 60 is the whole stage).
 SEED: tuple[tuple[str, int, int, str], ...] = (
     ("laundry, socks", 18, 48, "She could match the socks."),
-    ("laundry", 12, 30, "She could put things in the washer, one at a time."),
+    ("laundry", 12, 24, "She could put things in the washer, one at a time."),
     ("laundry", 30, 60, "She could fold the washcloths and small towels."),
     ("laundry, put away", 24, 60, "She could carry her own clothes to her room."),
     ("towels", 24, 60, "She could fold the hand towels."),
@@ -134,6 +134,11 @@ class LittleSettings(HouseholdSettings):
         description="A line each: 'Erin (555) 010-2231', 'Pediatrician after hours ...'.",
     )
     allergies: str = Field(default="", title="Allergies", description="As her doctor told you.")
+    cues: bool = Field(
+        default=True,
+        title="Bring-her-in cues",
+        description="At most two a day: a chore of yours she could join, with how, at her age.",
+    )
 
     @field_validator("contacts")
     @classmethod
@@ -279,11 +284,18 @@ class LittleModule(StageModule):
     aliases = ("toddler", "little", "preschool", "help library", "bring her in")
     migrations = Path(__file__).parent / "children_little_schema"
     household = LittleSettings
+    energy_kinds = (("child.cue", "neither"),)  # KL2: whether she's brought in teaches nothing
 
     def install(self, ctx: ModuleContext) -> None:
+        from datetime import timedelta
+
+        from themi_home.little_cues import BUTTON, Cues
         from themi_home.web import little_pages
 
-        ctx.provide(HelpLibrary(ctx.services))
+        library = ctx.provide(HelpLibrary(ctx.services))
+        cues = ctx.provide(Cues(ctx.services, library))  # KL2
+        ctx.button(BUTTON, cues.on_button)
+        ctx.periodic("little.cues", timedelta(minutes=15), cues.send_due)
         children = ctx.services.maybe(keys.children)
         if children is not None:
             children.on_turn_on.append(move_settings_across(ctx.services))

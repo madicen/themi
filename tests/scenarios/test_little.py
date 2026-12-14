@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -13,6 +13,8 @@ from tests.scenarios.test_baby import BORN
 from themi import clock
 from themi.accounts import Child, PermissionDenied, Role
 from themi.core import keys
+from themi.energy.model import EnergyModel, band_for
+from themi.standard.tasks import Task
 from themi_home.baby import BabySettings
 from themi_home.little import SEED, HelpLibrary, LittleSettings, months_from_words
 
@@ -138,3 +140,107 @@ async def test_the_library_page_and_the_not_offered_note(scenario: Scenario, at_
         assert "not offered" in text and "stickers" in text
         for word in ("reward points", "streak counter", "earn stars"):
             assert word not in text
+
+
+# ----- KL2 ---------------------------------------------------------------------------------
+
+
+async def chore(scenario: Scenario, title: str, who: str = "Erin", at: time | None = None) -> Task:
+    board = scenario.app.services.get(keys.taskboard)
+    member = scenario.member(who)
+    return await board.create(
+        member, title, "physical", 2, scenario.today(), nudge=False, assignee=member, due_time=at
+    )
+
+
+async def cues_now(scenario: Scenario) -> list[str]:
+    before = {n: len(scenario.inbox(n)) for n in ("Erin", "Husband")}
+    await scenario.run_periodic("little.cues")
+    await scenario.advance(hours=1)  # low priority: it goes at a good moment
+    return [t for n in ("Erin", "Husband") for t in scenario.inbox(n)[before[n] :]]
+
+
+async def test_a_cue_comes_before_the_chore_to_its_parent(scenario: Scenario, at_two: None) -> None:
+    allie_little(scenario)
+    await chore(scenario, "Fold the laundry", at=time(16))
+    clock.freeze(datetime(2028, 9, 5, 14, 30, tzinfo=PACIFIC))
+    assert await cues_now(scenario) == []  # too early: it comes in the hour before
+    clock.freeze(datetime(2028, 9, 5, 15, 15, tzinfo=PACIFIC))
+    sent = await cues_now(scenario)
+    assert sent == ["Fold the laundry at 4. She could match the socks."]
+    assert scenario.inbox("Husband") == []
+    assert scenario.last_buttons("Erin") == ["Thanks", "Not this one"]
+    assert await cues_now(scenario) == []  # one a chore a day
+
+
+async def test_two_a_day_at_most(scenario: Scenario, at_two: None) -> None:
+    allie_little(scenario)
+    for title in ("Fold the laundry", "Water the plants", "Feed the cats"):
+        await chore(scenario, title)
+    sent = await cues_now(scenario)
+    assert len(sent) == 2
+    assert await cues_now(scenario) == []
+
+
+async def test_held_while_their_capacity_reads_low(scenario: Scenario, at_two: None) -> None:
+    allie_little(scenario)
+    await chore(scenario, "Fold the laundry")
+    erin = scenario.member("Erin")
+    energy = scenario.app.services.energy
+    assert isinstance(energy, EnergyModel)
+    energy.state(erin, "sick", True)
+    assert band_for(energy.capacity(erin)) == "low"
+    assert await cues_now(scenario) == []
+    scenario.app.services.energy.state(erin, "sick", False)
+    assert await cues_now(scenario) == ["Fold the laundry today. She could match the socks."]
+
+
+async def test_no_cue_without_a_way_to_help_or_with_the_switch_off(
+    scenario: Scenario, at_two: None
+) -> None:
+    allie_little(scenario)
+    await chore(scenario, "Renew the car registration")
+    assert await cues_now(scenario) == []
+    await chore(scenario, "Fold the laundry")
+    scenario.app.store.save_household(scenario.member("Erin"), LittleSettings, cues=False)
+    assert await cues_now(scenario) == []
+
+
+async def test_three_wave_offs_stop_that_chore_until_turned_back_on(
+    scenario: Scenario, at_two: None
+) -> None:
+    allie = allie_little(scenario)
+    cues = scenario.app.services.get(keys.little_cues)
+    task = await chore(scenario, "Fold the laundry")
+    board = scenario.app.services.get(keys.taskboard)
+    replies: list[str] = []
+    for day in range(3):
+        clock.freeze(datetime(2028, 9, 5 + day, 10, tzinfo=PACIFIC))
+        board._move_round(task, scenario.today())  # due again today
+        assert await cues_now(scenario) == ["Fold the laundry today. She could match the socks."]
+        replies = await scenario.tap("Erin", "Not this one")
+    assert replies == [
+        "Okay. No more of these for Fold the laundry. They can come back from Ways she can "
+        "help on the website."
+    ]
+    clock.freeze(datetime(2028, 9, 8, 10, tzinfo=PACIFIC))
+    board._move_round(task, scenario.today())
+    assert await cues_now(scenario) == []
+    assert [s.title for s in cues.stopped_list()] == ["Fold the laundry"]
+    async with web_client(scenario) as client:
+        csrf = await sign_in(scenario, client, "Erin")
+        assert "Cues stopped" in (await client.get("/children/help")).text
+        await client.post(
+            "/children/help",
+            data={"csrf": csrf, "action": "cue_on", "child": str(allie.id), "task": str(task.id)},
+        )
+    assert cues.stopped_list() == []
+    assert await cues_now(scenario) == ["Fold the laundry today. She could match the socks."]
+
+
+async def test_an_unanswered_cue_just_goes_away(scenario: Scenario, at_two: None) -> None:
+    allie_little(scenario)
+    await chore(scenario, "Fold the laundry", at=time(16))
+    clock.freeze(datetime(2028, 9, 5, 15, 15, tzinfo=PACIFIC))
+    assert len(await cues_now(scenario)) == 1
+    assert await scenario.advance(hours=6) == []  # no follow-up, no reminder

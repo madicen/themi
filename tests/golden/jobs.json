@@ -50,6 +50,7 @@
   "laundry.fresh": 900,
   "leftovers.checks": 3600,
   "litter_box.snapshot": 3600,
+  "little.cues": 900,
   "maintenance.offer": 900,
   "meals.nudges": 900,
   "memory.journal": 3600,
