@@ -465,3 +465,60 @@ async def test_the_story_exports_as_a_pdf(scenario: Scenario, afternoon: None) -
         assert said in text
     assert "November" not in text and "Smiles on his own" not in text
     assert b"/DCTDecode" in pdf.content  # her photo
+
+
+# ----- KG5: past the checklists ------------------------------------------------------------
+
+
+def allie_at_school(scenario: Scenario) -> Child:
+    erin = scenario.member("Erin")
+    allie = scenario.app.store.create_child(erin, "Alex", date(2020, 8, 14), nickname="Allie")
+    # The School age module (KS) isn't built yet, so it can't be turned on: her stage row is
+    # written as turning it on would write it.
+    scenario.app.store.db.execute(
+        "INSERT INTO child_stages (child_id, stage, turned_on_by, turned_on_at) "
+        "VALUES (?, 'school', ?, ?)",
+        (allie.id, erin.id, clock.now().isoformat()),
+    )
+    assert scenario.app.services.get(keys.children).in_stage(allie.id, "school")
+    return allie
+
+
+async def test_past_the_checklists_a_first_is_kept_with_no_match(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie = allie_at_school(scenario)
+    said = await noted(scenario, "Erin", "She rode her bike without help for the first time")
+    assert said == (
+        'Kept for Allie, today: "She rode her bike without help for the first time". '
+        "It's kept as a first."
+    )
+    assert not [r for r in scenario.primary.requests if r.op == "structured"]  # no model call
+    (entry,) = milestones(scenario).entries(scenario.member("Erin"), allie.id)
+    assert entry.kind == "first" and entry.item is None
+
+
+async def test_past_the_checklists_no_page_or_asks_but_her_story_goes_on(
+    scenario: Scenario, linked: FakeGcal, afternoon: None
+) -> None:
+    allie = allie_at_school(scenario)
+    milestones(scenario).keep(scenario.member("Erin"), allie, "First day of school")
+    await a_visit(scenario, linked, visit_at(12, 27))
+    assert await asks(scenario) == []
+    async with web_client(scenario) as client:
+        csrf = await sign_in(scenario, client, "Erin")
+        cards = (await client.get("/children")).text
+        assert f"/children/{allie.id}/story" in cards
+        assert f"/children/{allie.id}/milestones" not in cards
+        assert (await client.get(f"/children/{allie.id}/milestones")).status_code == 404
+        assert (await client.get(f"/children/{allie.id}/milestones.pdf")).status_code == 404
+        assert "First day of school" in (await client.get(f"/children/{allie.id}/story")).text
+        await client.post(
+            f"/children/{allie.id}/story/links", data={"csrf": csrf, "for_whom": "Grandpa"}
+        )
+        token = re.search(
+            r"/story/([A-Za-z0-9_-]+)", await flash(client, f"/children/{allie.id}/story")
+        )
+    assert token is not None
+    async with web_client(scenario) as grandpa:
+        assert "First day of school" in (await grandpa.get(f"/story/{token[1]}")).text

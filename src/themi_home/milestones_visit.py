@@ -23,7 +23,7 @@ from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.drawing.pdf import Document
 from themi.localtime import to_utc_iso
-from themi_home.milestones import STAGES, Entry, Milestones, MilestonesSettings
+from themi_home.milestones import Entry, Milestones, MilestonesSettings
 from themi_home.milestones_checklists import Item, checklists
 
 KIND = "child.milestone_ask"
@@ -212,8 +212,7 @@ class BeforeVisit:
             return
         now = clock.now()
         children = self.milestones.children
-        for child in [c for c in children.children() if any(children.in_stage(c.id, s)
-                                                              for s in STAGES)]:  # fmt: skip
+        for child in [c for c in children.children() if self.milestones.has_checklists(c)]:
             visit = self.visit(child, now)
             if not self.in_window(visit, now):
                 continue

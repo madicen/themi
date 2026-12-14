@@ -2,8 +2,9 @@
 pediatrician (the Themi Children: Milestones Plan). Never a score: seen, not yet and not
 sure are the only marks; no counts, no due dates, no comparisons.
 
-The module runs beside the Baby and Little stages (not a stage itself), for each child whose
-stage is one of them. "She rolled over!" is kept as a first in the parents' words (KG2
+The module runs beside the Baby, Little and School age stages (not a stage itself), for each
+child whose stage is one of them; past the Little stage the record is firsts only (KG5).
+"She rolled over!" is kept as a first in the parents' words (KG2
 matches it to the CDC's checklist when one fits). The words and the matched item are
 encrypted, shown only to her guardians, and never logged."""
 
@@ -30,7 +31,8 @@ from themi.modules import Module, ModuleContext
 from themi_home.children import Children
 from themi_home.groups import CHILDREN
 
-STAGES = ("baby", "little")  # the CDC's checklists run 2 months to 5 years
+STAGES = ("baby", "little", "school")  # KG5: past 5, firsts only (the School age plan's KS10)
+CHECKLIST_STAGES = ("baby", "little")  # the CDC's checklists run 2 months to 5 years
 MARKS = ("seen", "not_yet", "not_sure")
 UNCHANGED: Any = object()  # `Milestones.change`: leave the item as it is
 
@@ -80,7 +82,7 @@ class Milestones:
         return clock.now().astimezone(self.zone()).date()
 
     def kept_for(self, member: Member) -> list[Child]:
-        """Her children whose record this module keeps: in Baby or Little, theirs to see."""
+        """Her children whose record this module keeps (Baby, Little, School age), theirs to see."""
         return [
             c
             for c in self.children.children_of(member.id)
@@ -89,6 +91,10 @@ class Milestones:
 
     def children_kept(self, child: Child) -> bool:
         return any(self.children.in_stage(child.id, s) for s in STAGES)
+
+    def has_checklists(self, child: Child) -> bool:
+        """KG5: the CDC's checklists end at 5: a School age child's record is firsts only."""
+        return any(self.children.in_stage(child.id, s) for s in CHECKLIST_STAGES)
 
     def _require(self, member: Member, child_id: int) -> None:
         if not self.children.can_act_for(member.id, child_id):
@@ -275,8 +281,8 @@ def which_child(ctx: ToolContext, milestones: Milestones, name: str) -> Child:
     kids = milestones.kept_for(ctx.member)
     if not kids:
         raise ToolFailed(
-            "No child of theirs is in the Baby or Little stage. A guardian turns a stage on on "
-            "the Children page (/children)."
+            "No child of theirs is in the Baby, Little or School age stage. A guardian turns a "
+            "stage on on the Children page (/children)."
         )
     name = " ".join(name.split()).casefold()
     if name and name not in ("she", "he", "her", "him", "the baby", "baby"):
@@ -324,7 +330,11 @@ async def note_milestone(ctx: ToolContext, args: dict[str, Any]) -> str:
         if action == "just_first":
             return _just_first(ctx, milestones, child)
         seen_on = day_from_words(str(args.get("when") or ""), today)
-        item = await match(ctx.services, ctx.member, words, child.age_months(today))
+        item = (
+            await match(ctx.services, ctx.member, words, child.age_months(today))
+            if milestones.has_checklists(child)
+            else None  # KG5: past the checklists, a first; no match, no model call
+        )
         if action == "stopped":
             return _stopped(ctx, milestones, child, words, item, seen_on)
         entry = milestones.keep(
@@ -449,7 +459,7 @@ MILESTONES = ToolGroup(  # KG1
 
 
 class MilestonesModule(Module):
-    """KG1: her milestones and firsts, beside the Baby and Little stages."""
+    """KG1: her milestones and firsts, beside the Baby, Little and School age stages."""
 
     name = "children_milestones"
     title = "Milestones"
@@ -477,7 +487,11 @@ class MilestonesModule(Module):
             lambda child: (
                 [
                     (f"{child.called}'s story", f"/children/{child.id}/story"),  # KG4
-                    ("Milestones checklist", f"/children/{child.id}/milestones"),
+                    *(
+                        [("Milestones checklist", f"/children/{child.id}/milestones")]
+                        if milestones.has_checklists(child)
+                        else []
+                    ),
                 ]
                 if milestones.children_kept(child)
                 else []

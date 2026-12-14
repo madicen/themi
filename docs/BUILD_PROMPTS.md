@@ -801,7 +801,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KG2 | Milestones: the checklists | Children: Milestones | [x] 2026-12-13 |
 | KG3 | Milestones: before the visit | Children: Milestones | [x] 2026-12-13 |
 | KG4 | Milestones: Allie's story | Children: Milestones | [x] 2026-12-13 |
-| KG5 | Milestones: past the checklists | Children: Milestones | [ ] |
+| KG5 | Milestones: past the checklists | Children: Milestones | [x] 2026-12-14 |
 
 ## Fixed technical choices
 
@@ -37704,10 +37704,29 @@ Notes (2026-12-13):
   JPEGs only).
 
 ### KG5 · Milestones: past the checklists
-Status: [ ]
-Depends on: KG2
-- After the 5-year checklist there are no more checklists; the module keeps firsts only
-  (first day of school, first ride without help), and the School age plan picks it up.
-  Written when the School age plan is reread.
+Status: [x] 2026-12-14
+Depends on: KG2, KG3, KG4
+Read first: the Milestones plan's KG5; the School age plan's "Her firsts" row and KS10
+(reread 2026-12-14).
+- The CDC's checklists end at 5 years. A child in the School age stage keeps her record with
+  firsts only (first day of school, first ride without help), kept by her parents as before.
+- `note_milestone` for her keeps the words as a first, with no checklist match and no router
+  call. "She stopped doing it" still gets the one line about calling her pediatrician.
+- No checklist page (`/children/{id}/milestones` is not found, and her card has no link to
+  it) and no gentle asks. Her story and its grandparent links carry on unchanged.
+- From Tween on, the record isn't kept by this module (the Tween and Teen plans decide).
 Energy: none.
-Tests: no checklist pages or asks after 5 years.
+Tests: a School age child's first is kept with no match and no model call; no checklist page
+or asks for her; her story and a grandparent link still open.
+Notes:
+Notes (2026-12-14):
+- The prompt was written from the Milestones plan's KG5 and the School age plan, which now
+  has a "Her firsts" row and KS10 (added 2026-12-14, Michael's go-ahead).
+- `STAGES` now includes `school`; `CHECKLIST_STAGES` (baby, little) gates the checklist page,
+  its PDF, the card's checklist link, the gentle asks and the checklist match.
+  `Milestones.has_checklists(child)`.
+- No School age module exists yet (KS1-KS9, early 2031), so the stage can't be turned on and
+  this takes effect when it is. The tests write her stage row directly.
+- Tween and Teen: the module stops keeping her record (not in `STAGES`); those plans decide
+  what happens to it, with the master plan's rule that from 13 she sees her own record.
+

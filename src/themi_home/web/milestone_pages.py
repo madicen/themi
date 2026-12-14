@@ -29,12 +29,17 @@ def routes(kit: Kit) -> APIRouter:
         child = before.store.get_child(child_id)
         return (before, child) if before.milestones.children_kept(child) else None
 
+    def checklist_for(request: Request, child_id: int) -> tuple[BeforeVisit, Child] | None:
+        """KG5: no checklist past the Little stage."""
+        hit = found(request, child_id)
+        return hit if hit is not None and hit[0].milestones.has_checklists(hit[1]) else None
+
     def missing() -> Response:
         return Response("Not found", status_code=404)
 
     @router.get("/children/{child_id:int}/milestones", response_class=HTMLResponse)
     def checklist(request: Request, child_id: int) -> Response:
-        hit = found(request, child_id)
+        hit = checklist_for(request, child_id)
         if hit is None:
             return missing()
         before, child = hit
@@ -49,7 +54,7 @@ def routes(kit: Kit) -> APIRouter:
 
     @router.post("/children/{child_id:int}/milestones")
     async def mark(request: Request, child_id: int) -> Response:
-        hit = found(request, child_id)
+        hit = checklist_for(request, child_id)
         if hit is None:
             return missing()
         before, child = hit
@@ -67,7 +72,7 @@ def routes(kit: Kit) -> APIRouter:
 
     @router.get("/children/{child_id:int}/milestones.pdf")
     def export(request: Request, child_id: int) -> Response:
-        hit = found(request, child_id)
+        hit = checklist_for(request, child_id)
         if hit is None:
             return missing()
         before, child = hit
