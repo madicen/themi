@@ -788,7 +788,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KM3 | Children: the Children group, stage modules and grants | Children | [x] 2026-12-13 |
 | KM4 | Children: the child audience in the outbox | Children | [x] 2026-12-13 |
 | KB1 | Baby: child logs | Children: Baby | [x] 2026-12-13 |
-| KB2 | Baby: log buttons | Children: Baby | [ ] |
+| KB2 | Baby: log buttons | Children: Baby | [x] 2026-12-13 |
 | KB3 | Baby: night shifts | Children: Baby | [ ] |
 | KB4 | Baby: the morning handoff | Children: Baby | [ ] |
 | KB5 | Baby: child doses | Children: Baby | [ ] |
@@ -37275,13 +37275,23 @@ Notes:
 - Tests: `tests/unit/test_baby_logs.py` (30), `tests/scenarios/test_baby.py` (4).
 
 ### KB2 · Baby: log buttons
-Status: [ ]
+Status: [x] 2026-12-13
 Depends on: KB1
 Read first: the Baby plan's "Mock: logging and the morning handoff"; `themi/channels/buttons.py`.
 - Under a log reply, buttons for the last four kinds used (from the log, so they follow the
   family's habits); one tap logs it now. The same buttons on the wall card (KB7).
 Energy: none.
 Tests: the four most recent kinds; a tap logs with the tapper as `logged_by`; a scenario.
+Notes:
+- `BabyLogs.buttons(child_id)`: the latest log of each of the last four kinds used, newest
+  first, labelled "Fed 4oz", "Down", "Up", "Wet diaper". A feed keeps its amount, a diaper
+  which it was; a side isn't kept (it alternates). Only feed, sleep, wake and diaper are
+  tappable: a dose never is (KB5's guard asks first), nor growth or a note.
+- `log_child`'s reply is now sent by the tool with the buttons under it (`ctx.cards`, so
+  the turn ends there, as before). A tap (button kind `baby_log`, golden `handlers.json`)
+  logs it now as the tapper's, for a guardian only, and answers with the same line and
+  buttons. The wall's buttons come with KB7's card.
+- Tests: two scenarios in `tests/scenarios/test_baby.py`.
 
 ### KB3 · Baby: night shifts
 Status: [ ]

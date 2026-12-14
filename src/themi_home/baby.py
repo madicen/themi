@@ -17,9 +17,11 @@ from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.accounts import Child, Member
+from themi.channels.events import Button, InboundEvent
+from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.services import Services
-from themi.core.tools import Done, ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
+from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
 from themi.modules import ModuleContext
 from themi_home.children import Children, StageModule
@@ -27,6 +29,11 @@ from themi_home.children import Children, StageModule
 KINDS = ("feed", "sleep", "wake", "diaper", "dose", "growth", "note")
 SIDES = ("left", "right", "both")
 DIAPERS = ("wet", "dirty", "both")
+BUTTON = "baby_log"  # KB2: the one-tap log buttons' kind
+BUTTONS = 4  # the last four kinds used
+# Kinds a button may log in one tap: a dose never (KB5 asks before a second one), nor growth
+# or a note, which need their words.
+TAPPABLE = ("feed", "sleep", "wake", "diaper")
 # What each kind's details may hold (anything else is dropped).
 FIELDS = ("amount", "side", "diaper", "medicine", "dose", "weight", "length", "text")
 
@@ -107,6 +114,13 @@ def length_words(span: timedelta) -> str:
     if minutes or not hours:
         parts.append(f"{minutes} minute{'s' if minutes != 1 else ''}")
     return " ".join(parts)
+
+
+def button_label(kind: str, details: dict[str, str]) -> str:
+    """'Fed 4oz', 'Down', 'Up', 'Wet diaper'."""
+    if kind == "feed":
+        return f"Fed {details['amount']}" if details.get("amount") else "Fed"
+    return what_words(kind, details).capitalize()
 
 
 def what_words(kind: str, details: dict[str, str]) -> str:
@@ -222,6 +236,51 @@ class BabyLogs:
         last = self.last(child_id, "sleep", "wake")
         return (last.kind == "sleep", last.at) if last else None
 
+    def buttons(self, child_id: int) -> list[Button]:
+        """KB2: one-tap buttons for the last four kinds used, from her log, so they follow
+        the family's habits. A feed keeps its usual amount, a diaper which it was; a side
+        isn't kept (it changes each time)."""
+        rows = self.db.query(
+            f"SELECT * FROM child_logs WHERE child_id = ? AND kind IN "
+            f"({', '.join('?' * len(TAPPABLE))}) ORDER BY at DESC, id DESC LIMIT 200",
+            (child_id, *TAPPABLE),
+        )
+        found: dict[str, Button] = {}
+        for row in rows:
+            entry = self._from_row(row)
+            keep = {k: v for k, v in entry.details.items() if k in ("amount", "diaper")}
+            if entry.kind not in found:  # the latest of each kind
+                payload = {"child": child_id, "kind": entry.kind, "details": keep}
+                found[entry.kind] = Button(button_label(entry.kind, keep), BUTTON, payload)
+            if len(found) == BUTTONS:
+                break
+        return list(found.values())
+
+    async def say_logged(self, member: Member, entry: ChildLog) -> str:
+        """The one-line reply, with the buttons under it (KB2)."""
+        now, zone = clock.now(), self.tz()
+        what, when = what_words(entry.kind, entry.details), clock_words(entry.at, now, zone)
+        line = f"Logged: {what} at {when}."
+        await self.services.outbox.send(
+            member, line, priority=Priority.REPLY, kind="baby_log",
+            buttons=self.buttons(entry.child_id),
+        )  # fmt: skip
+        return line
+
+    async def on_button(self, event: InboundEvent) -> None:
+        """KB2: a tap logs it now, as the tapper's."""
+        assert event.button is not None
+        payload: dict[str, Any] = event.button.payload
+        child_id, kind = int(payload["child"]), str(payload["kind"])
+        member = event.member
+        if kind not in TAPPABLE or not self.children.can_act_for(member.id, child_id):
+            await self.services.outbox.send(
+                member, "That button isn't yours to use.", priority=Priority.REPLY
+            )
+            return
+        entry = self.log(child_id, kind, dict(payload.get("details") or {}), by=member)
+        await self.say_logged(member, entry)
+
     def summary(self, child_id: int, days: int) -> str:
         """A few lines about the last `days` days, worked out here: the model words it from
         this, never from the rows. Plain counts and lengths; no judgment."""
@@ -325,7 +384,7 @@ def which_baby(ctx: ToolContext, logs: BabyLogs, name: str) -> Child:
         "note": {"type": "string"},
     },
 )
-async def log_child(ctx: ToolContext, args: dict[str, Any]) -> Done | str:
+async def log_child(ctx: ToolContext, args: dict[str, Any]) -> str:
     logs = _logs(ctx)
     baby = which_baby(ctx, logs, str(args.get("child") or ""))
     zone, now = logs.tz(), clock.now()
@@ -344,13 +403,13 @@ async def log_child(ctx: ToolContext, args: dict[str, Any]) -> Done | str:
 
 async def logs_and_say(
     ctx: ToolContext, logs: BabyLogs, baby: Child, kind: str, details: dict[str, str], at: datetime
-) -> Done | str:
-    """Log it and answer in one short line ('Logged: 4oz at 3:10.')."""
+) -> str:
+    """Log it and answer in one short line ('Logged: 4oz at 3:10.'), sent with the log
+    buttons under it (KB2), so no model words follow."""
     entry = logs.log(baby.id, kind, details, at=at, by=ctx.member)
-    line = (
-        f"Logged: {what_words(kind, entry.details)} at {clock_words(at, clock.now(), logs.tz())}."
-    )
-    return Done(line, asked=True)
+    line = await logs.say_logged(ctx.member, entry)
+    ctx.cards.append(line)
+    return f"Sent them: {line}"
 
 
 ASKS = ("feed", "sleep", "diaper", "dose", "growth", "note")
@@ -445,6 +504,7 @@ class BabyModule(StageModule):
     tool_groups = (BABY,)
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.provide(BabyLogs(ctx.services))
+        logs = ctx.provide(BabyLogs(ctx.services))
+        ctx.button(BUTTON, logs.on_button)  # KB2
         for t in (log_child, child_last, child_days):
             ctx.tool(t)
