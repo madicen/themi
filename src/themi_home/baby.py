@@ -537,7 +537,7 @@ BABY = ToolGroup(  # KB1
     ),
     examples=(
         "Fed 4oz",
-        "Down for a nap",
+        "She went down at 2",
         "Wet diaper",
         "She's up",
         "When did she last eat?",

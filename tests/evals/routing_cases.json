@@ -1585,6 +1585,38 @@
    "tools": [
     "trip_update"
    ]
+  },
+  {
+   "id": "baby-log-feed",
+   "kind": "plain",
+   "message": "Just gave her a bottle, 5oz",
+   "tools": [
+    "log_child"
+   ]
+  },
+  {
+   "id": "baby-last-diaper",
+   "kind": "plain",
+   "message": "When was the baby's last diaper change?",
+   "tools": [
+    "child_last"
+   ]
+  },
+  {
+   "id": "milestone-keep",
+   "kind": "plain",
+   "message": "Allie rolled over for the first time!",
+   "tools": [
+    "note_milestone"
+   ]
+  },
+  {
+   "id": "milestone-read",
+   "kind": "paraphrase",
+   "message": "When did she first smile at us?",
+   "tools": [
+    "child_milestones"
+   ]
   }
  ]
 }

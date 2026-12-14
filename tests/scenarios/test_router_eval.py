@@ -108,7 +108,8 @@ async def test_the_routing_cases_load_and_name_built_tools(
     fake_thinq: FakeThinq,  # FX5: fridge_control is built with the LG fridge
 ) -> None:
     cases = load_routing_cases()
-    assert 80 <= len(cases) <= 190  # F80h: 24 multi messages and turns; FR1: 15 fridge cases
+    # F80h: 24 multi messages and turns; FR1: 15 fridge cases; KB1, KG1: 4
+    assert 80 <= len(cases) <= 200
     assert len({c.id for c in cases}) == len(cases)
     assert {c.category for c in cases} == set(KINDS)
     built = {s.name for s in scenario.app.services.tools.specs()}
