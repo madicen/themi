@@ -48,6 +48,13 @@ MONEY = ModuleGroup(
     90,
     starter=("spending", "takeout"),
 )
+CHILDREN = ModuleGroup(  # KM3: a child in the household, by stage
+    "children",
+    "Children",
+    "Help for the grown-ups with a child, from the baby logs on, one stage at a time.",
+    115,
+    starter=("children",),
+)
 TRIPS = ModuleGroup(  # VA1: vacation mode
     "trips",
     "Trips",

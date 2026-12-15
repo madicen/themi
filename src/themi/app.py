@@ -53,6 +53,7 @@ from themi.energy.conditions import REST_HINTS, late_night
 from themi.energy.outcomes import OutcomeTracker
 from themi.energy.relearn import relearn_once
 from themi.energy.windows import EnergyReceptivity
+from themi.migration.module import AccountMigrationModule
 from themi.modules import Module, ModuleContext, PeriodicTask, StartReport, as_job
 from themi.modules.portal import Portal
 from themi.scheduler import Scheduler
@@ -109,12 +110,14 @@ from themi_google.google_modules import (
 )
 from themi_google.parcels import ParcelsModule
 from themi_home.appliances import AppliancesModule
+from themi_home.baby import BabyModule
 from themi_home.body_double import BodyDoubleModule
 from themi_home.body_double_guided import GuidedStepsModule
 from themi_home.body_double_modes import ModeChooserModule
 from themi_home.body_double_music import MusicOffersModule
 from themi_home.buying import BuyingModule
 from themi_home.calls import CallsModule
+from themi_home.children import ChildrenModule
 from themi_home.chore_chart import ChoreChartModule
 from themi_home.connectors.catgenie import CatGenieConfig
 from themi_home.connectors.gkeep import KeepFactory
@@ -146,17 +149,21 @@ from themi_home.home_modules import (
 )
 from themi_home.leftovers import LeftoversModule
 from themi_home.liaison import LiaisonModule
+from themi_home.little import LittleModule
 from themi_home.maintenance import MaintenanceModule
 from themi_home.meals import MealsModule
+from themi_home.milestones import MilestonesModule
 from themi_home.pantry import PantryModule
 from themi_home.recipe_groceries import RecipeGroceriesModule
 from themi_home.recipe_ideas import RecipeIdeasModule
 from themi_home.recipes import RecipesModule
 from themi_home.safeway import SafewayModule
+from themi_home.school import SchoolModule
 from themi_home.spending import SpendingModule
 from themi_home.step_images import StepPicturesModule
 from themi_home.takeout import TakeoutModule
 from themi_home.trips import TripsModule
+from themi_home.tween import TweenModule
 from themi_home.web_recipes import WebRecipesModule
 from themi_home.which_list import WhichListModule
 
@@ -307,6 +314,13 @@ def family_modules(
         *([CatGenieModule(catgenie)] if catgenie else []),
         *([SmartHQModule(smarthq)] if smarthq else []),  # OV2: the oven
         AppliancesModule(),  # F20b: asked how they're doing, it reads them
+        ChildrenModule(),  # KM3
+        BabyModule(),  # KB1
+        MilestonesModule(),  # KG1
+        LittleModule(),  # KL1
+        SchoolModule(),  # KS1
+        TweenModule(),  # KT1
+        AccountMigrationModule(),  # MG2
         TripsModule(),  # VA1: last, so the devices and chores it works with are there
     ]
 

@@ -1585,6 +1585,78 @@
    "tools": [
     "trip_update"
    ]
+  },
+  {
+   "id": "baby-log-feed",
+   "kind": "plain",
+   "message": "Just gave her a bottle, 5oz",
+   "tools": [
+    "log_child"
+   ]
+  },
+  {
+   "id": "baby-last-diaper",
+   "kind": "plain",
+   "message": "When was the baby's last diaper change?",
+   "tools": [
+    "child_last"
+   ]
+  },
+  {
+   "id": "milestone-keep",
+   "kind": "plain",
+   "message": "Allie rolled over for the first time!",
+   "tools": [
+    "note_milestone"
+   ]
+  },
+  {
+   "id": "milestone-read",
+   "kind": "paraphrase",
+   "message": "When did she first smile at us?",
+   "tools": [
+    "child_milestones"
+   ]
+  },
+  {
+   "id": "daycare-swap",
+   "kind": "plain",
+   "message": "Would you mind getting Allie from daycare tomorrow?",
+   "tools": [
+    "daycare_swap"
+   ]
+  },
+  {
+   "id": "daycare-sick",
+   "kind": "paraphrase",
+   "message": "She's got a fever so she isn't going to daycare today",
+   "tools": [
+    "child_sick_day"
+   ]
+  },
+  {
+   "id": "calm-story",
+   "kind": "paraphrase",
+   "message": "Allie gets upset when we leave the playground, could you make her a little story about it?",
+   "tools": [
+    "calm_story"
+   ]
+  },
+  {
+   "id": "child-today",
+   "kind": "paraphrase",
+   "message": "Is anything on Allie's day before dinner?",
+   "tools": [
+    "child_today"
+   ]
+  },
+  {
+   "id": "child-trip",
+   "kind": "plain",
+   "message": "Allie's walking home from the library, home by 5:30",
+   "tools": [
+    "child_trip"
+   ]
   }
  ]
 }

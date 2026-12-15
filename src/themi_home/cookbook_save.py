@@ -100,6 +100,11 @@ class CookbookSave:
         self.services = services
         self.recipes = recipes
         self.db = services.store.db
+        # KS8: a line each hook gives goes with the entry's notes ("Allie's recipe.")
+        self.marks: list[Callable[[Recipe], str]] = []
+
+    def _notes(self, recipe: Recipe) -> list[str]:
+        return [*recipe.notes, *(m for hook in self.marks if (m := hook(recipe)))]
 
     def install(self) -> None:
         s = self.services
@@ -126,13 +131,13 @@ class CookbookSave:
     def entry(self, recipe: Recipe) -> list[tuple[str, str]]:
         if recipe.source == "doc":  # F49i: a keeper from Recipes to try, as Themi reads it
             return book.entry_text(recipe.name, list(recipe.ingredients), list(recipe.steps),
-                                   list(recipe.notes), recipe.source_text)  # fmt: skip
+                                   self._notes(recipe), recipe.source_text)  # fmt: skip
         site = recipe.source_text or ""
         source = f"{site} ({recipe.url})" if site and recipe.url else (recipe.url or site)
         if not recipe.url and site == PICTURE_SOURCE:
             source = "a photo"  # F34m: "your picture" is only theirs to read
         return book.entry_text(
-            recipe.name, self._with_grams(recipe), list(recipe.steps), list(recipe.notes), source
+            recipe.name, self._with_grams(recipe), list(recipe.steps), self._notes(recipe), source
         )
 
     def _with_grams(self, recipe: Recipe) -> list[Line]:

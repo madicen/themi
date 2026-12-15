@@ -14,6 +14,9 @@ from typing import TYPE_CHECKING
 from themi.modules.registry import Key
 
 if TYPE_CHECKING:
+    from themi.migration.family_link import FamilyLinks
+    from themi.migration.moves import Moves
+    from themi.migration.pairing import Pairing
     from themi.standard.breaks import Breaks
     from themi.standard.burnout import Burnout
     from themi.standard.business_hours import BusinessHours
@@ -56,9 +59,16 @@ if TYPE_CHECKING:
     from themi_google.travel import TravelHeadsUps
     from themi_google.triage import EmailTriage
     from themi_home.appliances import Appliances
+    from themi_home.baby import BabyLogs
+    from themi_home.baby_doses import ChildMedicines
+    from themi_home.baby_nights import BabyShifts
+    from themi_home.baby_sitter import SitterLinks
+    from themi_home.baby_visits import BabyVisits
+    from themi_home.baby_wall import BabyWall
     from themi_home.body_double import BodyDouble
     from themi_home.buying import ThingsToBuy
     from themi_home.calls import VendorCalls
+    from themi_home.children import Children
     from themi_home.chore_chart import ChartQueue
     from themi_home.connectors.catgenie import CatGenieWatcher
     from themi_home.connectors.homeconnect import HomeConnectAccount
@@ -81,8 +91,18 @@ if TYPE_CHECKING:
     from themi_home.leftovers import Leftovers
     from themi_home.liaison import Liaison
     from themi_home.litter_box import LitterBox
+    from themi_home.little import HelpLibrary
+    from themi_home.little_cues import Cues
+    from themi_home.little_daycare import Daycare
+    from themi_home.little_kid_steps import KidSteps
+    from themi_home.little_routines import PictureRoutines
+    from themi_home.little_stories import CalmStories
+    from themi_home.little_together import TogetherTiles
     from themi_home.maintenance import Maintenance
     from themi_home.meals import Meals
+    from themi_home.milestones import Milestones
+    from themi_home.milestones_story import Story
+    from themi_home.milestones_visit import BeforeVisit
     from themi_home.music import Music
     from themi_home.oven import OvenControl
     from themi_home.pantry import Pantry
@@ -91,10 +111,12 @@ if TYPE_CHECKING:
     from themi_home.recipes import Recipes
     from themi_home.safeway import SafewayCart
     from themi_home.safeway_orders import SafewayOrders
+    from themi_home.school import SchoolJobs
     from themi_home.spending import Spending
     from themi_home.takeout import Takeout
     from themi_home.trip_ready import TripReady
     from themi_home.trips import Trips
+    from themi_home.tween import TweenPrivacy
     from themi_home.vacuum import Vacuum
     from themi_home.web_recipes import WebRecipes
     from themi_home.which_list import WhichList
@@ -126,6 +148,25 @@ pantry: Key[Pantry] = Key("Pantry")
 meals: Key[Meals] = Key("Meals")
 leftovers: Key[Leftovers] = Key("Leftovers")  # FR1: food in the fridges to get to
 trips: Key[Trips] = Key("Trips")  # VA1: trips away, and vacation mode
+children: Key[Children] = Key("Children")  # KM3: guardians, stages and grants
+baby_logs: Key[BabyLogs] = Key("BabyLogs")  # KB1: the baby's logs
+baby_shifts: Key[BabyShifts] = Key("BabyShifts")  # KB3: night shifts
+child_medicines: Key[ChildMedicines] = Key("ChildMedicines")  # KB5: her medicines
+baby_visits: Key[BabyVisits] = Key("BabyVisits")  # KB6: checkups and their questions
+baby_wall: Key[BabyWall] = Key("BabyWall")  # KB7: the baby card on the wall
+sitter_links: Key[SitterLinks] = Key("SitterLinks")  # KB9: the sitter card's links
+milestones: Key[Milestones] = Key("Milestones")  # KG1: her milestones and firsts
+before_visit: Key[BeforeVisit] = Key("BeforeVisit")  # KG3: her checklist before a visit
+story: Key[Story] = Key("Story")  # KG4: her story, and its grandparent links
+help_library: Key[HelpLibrary] = Key("HelpLibrary")  # KL1: ways a small child can help
+little_cues: Key[Cues] = Key("Cues")  # KL2: bring-her-in cues
+little_routines: Key[PictureRoutines] = Key("PictureRoutines")  # KL3: picture routines
+school_jobs: Key[SchoolJobs] = Key("SchoolJobs")  # KS1: her chosen jobs
+tween_privacy: Key[TweenPrivacy] = Key("TweenPrivacy")  # KT1: her privacy scopes
+together_tiles: Key[TogetherTiles] = Key("TogetherTiles")  # KL4: "she helped", for the day
+daycare: Key[Daycare] = Key("Daycare")  # KL6: daycare and sick days
+kid_steps: Key[KidSteps] = Key("KidSteps")  # KL7: recipe steps tagged as hers
+calm_stories: Key[CalmStories] = Key("CalmStories")  # KL8: calm stories, kept when asked
 trip_ready: Key[TripReady] = Key("TripReady")  # VA3: a trip's readiness list
 calls: Key[VendorCalls] = Key("VendorCalls")
 wall: Key[CozylaTodos] = Key("CozylaTodos")
@@ -183,3 +224,6 @@ google_tasks: Key[GoogleTasksInbox] = Key("GoogleTasksInbox")
 contacts: Key[Contacts] = Key("Contacts")  # F66g
 routines: Key[Routines] = Key("Routines")
 liaison: Key[Liaison] = Key("Liaison")
+pairing: Key[Pairing] = Key("Pairing")  # MG2: paired Themis, for moving an account
+moves: Key[Moves] = Key("Moves")  # MG3: a member's move to another Themi
+family_links: Key[FamilyLinks] = Key("FamilyLinks")  # MG6: a family link after a move

@@ -1212,3 +1212,25 @@ html[data-shape="phone-wide"] .wall-sheet:not(.wall-page) { left: 4.75rem; }
 .away-item { width: 100%; min-height: 6rem; display: flex; align-items: center; gap: 1.2rem; font: inherit; font-size: 1.8rem; text-align: left; padding: 1rem 1.4rem; border-radius: 1.5rem; border: 0.2rem solid var(--line); background: var(--card); color: var(--fg); }
 .away-item.done { opacity: 0.6; }
 .away-box { flex: none; width: 3rem; height: 3rem; border-radius: 0.8rem; border: 0.2rem solid currentColor; display: grid; place-items: center; font-size: 2rem; }
+
+/* KB7: the baby card, at the top of Together; at night, what stays lit. */
+.wall-baby { border: 2px solid var(--tone, currentColor); border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 0 0 0.75rem; background: color-mix(in srgb, var(--tone, currentColor) 10%, transparent); }
+.wall-baby p { margin: 0.15rem 0; }
+.wall-baby-state { font-weight: 600; font-size: 1.15rem; display: flex; align-items: center; gap: 0.5rem; }
+.wall-baby-since { opacity: 0.75; }
+.wall-baby-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+.wall-baby-buttons button { min-height: 2.75rem; padding: 0 1rem; border-radius: 1.4rem; border: 1.5px solid currentColor; background: transparent; color: inherit; font: inherit; }
+.wall-baby-night { font-size: 1.6rem; border-color: var(--night-fg); color: var(--night-fg); background: transparent; }
+.wall-baby-night .wall-baby-state { font-size: 2rem; }
+.wall-baby-night .wall-baby-buttons button { min-height: 4rem; font-size: 1.4rem; }
+
+/* KL3: picture routines, tiles a small child can touch. Dimmed when done; nothing else. */
+.wall-little { margin: 0 0 0.75rem; }
+.wall-little-name { font-weight: 600; margin: 0 0 0.4rem; }
+.wall-little-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.6rem; }
+.wall-little-tile { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.5rem; min-height: 8rem; border: 2px solid currentColor; border-radius: 0.9rem; background: transparent; color: inherit; font-size: 1.1rem; }
+.wall-little-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 0.6rem; }
+.wall-little-drawing { width: 60%; fill: none; stroke: currentColor; stroke-width: 3; }
+.wall-little-tile.dim { opacity: 0.3; }
+/* KL4: "she helped", her initial on a done Together chore, today only */
+.wall-helped { margin-left: 0.4rem; flex: none; }

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{#- KG3: her checklist before a visit. Every mark looks the same: no colour for "not yet",
+    no count of how many are seen. -#}
+{% block title %}{{ child.called }}'s checklist · Themi{% endblock %}
+{% block content %}
+{% if not page %}
+<section class="card">
+  <h1>{{ child.called }}'s checklist</h1>
+  <p>The CDC's first checklist is for 2 months. It shows here from then.</p>
+</section>
+{% else %}
+<section class="card milestones-checklist">
+  <h1>{{ page.title }}</h1>
+  <p class="muted">{{ page.subtitle }}</p>
+  {% for section, rows in page.sections %}
+  <h2>{{ section }}</h2>
+  <ul class="checklist">
+    {% for row in rows %}
+    <li>
+      <span>{{ row.item.text }}</span>
+      <span class="muted">{{ row.words }}</span>
+      <form method="post" action="/children/{{ child.id }}/milestones" class="buttons">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="item" value="{{ row.item.id }}">
+        {% for value, label in [("seen", "Seen"), ("not_yet", "Not yet"), ("not_sure", "Not sure")] %}
+        {% if row.mark != value %}<button name="mark" value="{{ value }}">{{ label }}</button>{% endif %}
+        {% endfor %}
+        {% if row.mark in ("not_yet", "not_sure") %}
+        <button name="action" value="ask">Add to the visit's questions</button>
+        {% endif %}
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+</section>
+<section class="card">
+  <h2>{% if page.visit_day %}Questions for {{ page.visit_day }}{% else %}Questions for her next visit{% endif %}</h2>
+  {% if page.questions %}
+  <ul>{% for question in page.questions %}<li>{{ question }}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">None yet.</p>{% endif %}
+  <p><a class="button" href="/children/{{ child.id }}/milestones.pdf">Export for the visit</a></p>
+</section>
+<footer class="muted">
+  {% for line in page.credit %}<p>{{ line }}</p>{% endfor %}
+</footer>
+{% endif %}
+{% endblock %}

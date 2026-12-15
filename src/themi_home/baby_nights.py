@@ -1,0 +1,301 @@
+"""KB3: night shifts with the baby. Who's on tonight, set in chat ("I'm on tonight") or as a
+standing pattern ("alternate nights"). What's about her at night waits for the parent off
+shift until their morning (KB4 hands it over).
+
+Energy (the Energy Model Plan's rule for every new data stream): two inputs, pushed through
+`services.energy` once a night has ended, for the parent who was on:
+- `child.night`: wakings and minutes awake. Broken sleep lowers their next day's capacity.
+  Switch "Count night wakings" (on by default). Kinds-table row: capacity.
+- `child.shift`: a night caring alone. It raises the bar for nudges to them. Switch "Count
+  time on shift". Kinds-table row: capacity_half (the source counts at half weight).
+No message says a parent is tired because of the baby, and none shows a number; the effect
+shows only in timing."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, time, timedelta
+from typing import Any
+
+from themi import clock
+from themi.accounts import Member
+from themi.channels.outbox import IMMEDIATE, OutboxResult, Priority
+from themi.core import keys
+from themi.core.services import Services
+from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.localtime import to_utc_iso
+from themi_home.baby import BabyLogs, ChildLog
+
+NIGHT_STARTS = time(20, 0)  # a night runs from 8pm...
+NIGHT_ENDS = time(7, 0)  # ...to 7am
+
+NIGHT_INPUT = (
+    "child_night",
+    "Count night wakings: a broken night with the baby makes the next day lighter",
+    "night wakings",
+    ("child.night",),
+)
+SHIFT_INPUT = (
+    "child_shift",
+    "Count time on shift: a night caring for the baby alone holds off nudges",
+    "time on shift",
+    ("child.shift",),
+    0.5,  # capacity_half: it counts at half the step
+)
+NIGHT_AWAKE_PER_HOUR = 1.0  # child.night: this much lower per hour she kept them up...
+NIGHT_PER_WAKING = 0.5  # ...and this per waking
+SHIFT_SIGNAL = -1.0  # child.shift: a night on
+
+
+class BabyShifts:
+    """KB3: who's on at night, and holding what's about her from the parent who isn't."""
+
+    def __init__(self, services: Services, logs: BabyLogs) -> None:
+        self.services = services
+        self.logs = logs
+        self.db = services.store.db
+
+    # ----- nights -------------------------------------------------------------------
+
+    def night_of(self, moment: datetime) -> date | None:
+        """The night a moment is in (named by its evening), or None in the daytime."""
+        local = moment.astimezone(self.logs.tz())
+        if local.time() >= NIGHT_STARTS:
+            return local.date()
+        if local.time() < NIGHT_ENDS:
+            return local.date() - timedelta(days=1)
+        return None
+
+    def tonight(self, now: datetime | None = None) -> date:
+        """The night coming (or going on): before 7am it's last evening's."""
+        local = (now or clock.now()).astimezone(self.logs.tz())
+        return local.date() - timedelta(days=1) if local.time() < NIGHT_ENDS else local.date()
+
+    def window(self, night: date) -> tuple[datetime, datetime]:
+        zone = self.logs.tz()
+        start = datetime.combine(night, NIGHT_STARTS, zone)
+        return start, datetime.combine(night + timedelta(days=1), NIGHT_ENDS, zone)
+
+    # ----- who's on -----------------------------------------------------------------
+
+    def parents(self) -> list[Member]:
+        """The guardians of the babies, who take the shifts."""
+        found: dict[int, Member] = {}
+        for baby in self.logs.babies():
+            for adult in self.logs.children.guardians(baby.id):
+                found.setdefault(adult.id, adult)
+        return list(found.values())
+
+    def _require(self, actor: Member, *members: Member) -> None:
+        ids = {m.id for m in self.parents()}
+        if actor.id not in ids:
+            raise PermissionError("only a baby's guardian sets the night shifts")
+        for member in members:
+            if member.id not in ids:
+                raise ValueError(f"{member.called} isn't one of the baby's guardians")
+
+    def set(self, actor: Member, who: Member, night: date) -> None:
+        self._require(actor, who)
+        self.db.execute(
+            "INSERT INTO baby_shifts (night, member_id, set_by, set_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (night) DO UPDATE SET member_id = excluded.member_id, "
+            "set_by = excluded.set_by, set_at = excluded.set_at",
+            (night.isoformat(), who.id, actor.id, to_utc_iso(clock.now())),
+        )
+
+    def alternate(self, actor: Member, first: Member, second: Member, starts: date) -> None:
+        """'Alternate nights', from `starts` with `first` on."""
+        self._require(actor, first, second)
+        self.stop_pattern()
+        self.db.execute(
+            "DELETE FROM baby_shifts WHERE night >= ?", (starts.isoformat(),)
+        )  # the pattern decides from here
+        self.db.execute(
+            "INSERT INTO baby_shift_patterns (pattern, starts, first_id, second_id, set_by, "
+            "set_at) VALUES ('alternate', ?, ?, ?, ?, ?)",
+            (starts.isoformat(), first.id, second.id, actor.id, to_utc_iso(clock.now())),
+        )
+
+    def stop_pattern(self) -> None:
+        self.db.execute(
+            "UPDATE baby_shift_patterns SET ended_at = ? WHERE ended_at IS NULL",
+            (to_utc_iso(clock.now()),),
+        )
+
+    def pattern(self) -> dict[str, Any] | None:
+        return self.db.one(
+            "SELECT * FROM baby_shift_patterns WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1"
+        )
+
+    def on_shift(self, night: date) -> Member | None:
+        """Who's on that night: said for it, else the standing pattern's turn."""
+        store = self.services.store
+        row = self.db.one("SELECT member_id FROM baby_shifts WHERE night = ?", (night.isoformat(),))
+        if row:
+            return store.get_member(row["member_id"])
+        pattern = self.pattern()
+        if pattern is None or night < date.fromisoformat(pattern["starts"]):
+            return None
+        turn = (night - date.fromisoformat(pattern["starts"])).days % 2
+        return store.get_member(pattern["second_id"] if turn else pattern["first_id"])
+
+    def off_shift(self, member: Member, now: datetime | None = None) -> bool:
+        """It's night, someone is on, and it isn't them."""
+        night = self.night_of(now or clock.now())
+        if night is None:
+            return False
+        on = self.on_shift(night)
+        return on is not None and on.id != member.id
+
+    def held_until(self, member: Member, now: datetime | None = None) -> datetime | None:
+        """The morning, when it's night and they're off shift; None otherwise."""
+        now = now or clock.now()
+        night = self.night_of(now)
+        if night is None or not self.off_shift(member, now):
+            return None
+        return self.window(night)[1]
+
+    async def tell_guardians(
+        self, child_id: int, text: str, *, priority: Priority, kind: str, **options: Any
+    ) -> list[OutboxResult]:
+        """KM4's `send_about` for the Baby stage: at night, the parent off shift gets it in
+        the morning (an urgent message still goes at once)."""
+        results = []
+        for adult in self.logs.children.guardians(child_id):
+            held = None if Priority(priority) in IMMEDIATE else self.held_until(adult)
+            mine = {**options, "not_before": held} if held is not None else options
+            results.append(
+                await self.services.outbox.send(adult, text, priority=priority, kind=kind, **mine)
+            )
+        return results
+
+    # ----- the night's energy (child.night, child.shift) ----------------------------
+
+    def night_logs(self, night: date) -> list[ChildLog]:
+        start, end = self.window(night)
+        return [log for b in self.logs.babies() for log in self.logs.between(b.id, start, end)]
+
+    def broken(self, night: date) -> tuple[int, int]:
+        """(wakings, minutes awake) that night, over all the babies: a waking is a wake she
+        went back down from before the morning."""
+        wakings, awake = 0, timedelta()
+        for baby in self.logs.babies():
+            start, end = self.window(night)
+            up: datetime | None = None
+            for log in self.logs.between(baby.id, start, end):
+                if log.kind == "wake":
+                    up = log.at
+                elif log.kind == "sleep" and up is not None:
+                    wakings += 1
+                    awake += log.at - up
+                    up = None
+        return wakings, round(awake.total_seconds() / 60)
+
+    def push_night(self, night: date) -> bool:
+        """Once a night has ended: what it says about the energy of the parent who was on
+        (or, with nobody on, of each parent who logged in it). False when already pushed."""
+        if self.db.one("SELECT 1 FROM baby_nights_pushed WHERE night = ?", (night.isoformat(),)):
+            return False
+        self.db.execute(
+            "INSERT INTO baby_nights_pushed (night, pushed_at) VALUES (?, ?)",
+            (night.isoformat(), to_utc_iso(clock.now())),
+        )
+        if not self.logs.babies():
+            return True
+        energy, store = self.services.energy, self.services.store
+        on = self.on_shift(night)
+        wakings, awake = self.broken(night)
+        if on is not None:
+            energy.record(on, "child.shift", SHIFT_SIGNAL, f"on shift {night}")
+            up_with = [on]
+        else:
+            ids = {log.logged_by for log in self.night_logs(night) if log.logged_by}
+            up_with = [store.get_member(i) for i in sorted(ids)]
+        if wakings:
+            value = -(NIGHT_PER_WAKING * wakings + NIGHT_AWAKE_PER_HOUR * awake / 60)
+            for parent in up_with:
+                energy.record(parent, "child.night", value, f"night {night}")
+        return True
+
+    async def push_ended_night(self) -> None:
+        """The periodic job: last night, once it's over."""
+        now = clock.now()
+        if self.night_of(now) is None:  # daytime: last night has ended
+            local = now.astimezone(self.logs.tz())
+            self.push_night(local.date() - timedelta(days=1))
+
+
+# ----- the tool -----------------------------------------------------------------------
+
+
+def _shifts(ctx: ToolContext) -> BabyShifts:
+    found = ctx.services.maybe(keys.baby_shifts)
+    if found is None:
+        raise ToolFailed("The Baby module isn't on.")
+    return found
+
+
+def _you(ctx: ToolContext, member: Member) -> str:
+    return "you" if member.id == ctx.member.id else member.called
+
+
+@tool(
+    "baby_shift",
+    "Night shifts with the baby. action on: who is on a night ('I'm on tonight', 'he's on "
+    "tomorrow'; who: '' for the speaker, or the parent's name; night: tonight or "
+    "tomorrow). action alternate: 'alternate nights' from tonight, who first ('' for the "
+    "speaker). action stop: stop alternating. action ask: 'who's on tonight?'. Never say "
+    "anything about how tired anyone is.",
+    {
+        "action": {"type": "string", "enum": ["on", "alternate", "stop", "ask"]},
+        "who": {"type": "string"},
+        "night": {"type": "string", "enum": ["tonight", "tomorrow"]},
+    },
+)
+async def baby_shift(ctx: ToolContext, args: dict[str, Any]) -> str:
+    shifts = _shifts(ctx)
+    parents = shifts.parents()
+    if not parents:
+        raise ToolFailed("No child is in the Baby stage.")
+    night = shifts.tonight() + timedelta(days=1 if args.get("night") == "tomorrow" else 0)
+    word = "tomorrow night" if args.get("night") == "tomorrow" else "tonight"
+    who = _parent(ctx, parents, str(args.get("who") or ""))
+    try:
+        if args["action"] == "ask":
+            on = shifts.on_shift(night)
+            if on is None:
+                return f"Nobody is set to be on {word}."
+            return _is_on(ctx, on, word)
+        if args["action"] == "stop":
+            shifts.stop_pattern()
+            return "Stopped alternating nights. Say who's on each night."
+        if args["action"] == "alternate":
+            others = [p for p in parents if p.id != who.id]
+            if len(others) != 1:
+                raise ToolFailed("Alternating takes two parents; say who's on each night.")
+            shifts.alternate(ctx.member, who, others[0], shifts.tonight())
+            first, second = _you(ctx, who), _you(ctx, others[0])
+            return f"Alternating nights: {first} tonight, {second} tomorrow, and so on."
+        shifts.set(ctx.member, who, night)
+    except (PermissionError, ValueError) as exc:
+        raise ToolFailed(str(exc)) from exc
+    return _is_on(ctx, who, word)
+
+
+def _is_on(ctx: ToolContext, member: Member, word: str) -> str:
+    """'You're on tonight.', 'Erin is on tomorrow night.'"""
+    if member.id == ctx.member.id:
+        return f"You're on {word}."
+    return f"{member.called} is on {word}."
+
+
+def _parent(ctx: ToolContext, parents: list[Member], name: str) -> Member:
+    name = " ".join(name.split()).casefold()
+    if name in ("", "me", "i", "myself"):
+        return ctx.member
+    for parent in parents:
+        if name in (parent.name.casefold(), parent.called.casefold()):
+            return parent
+    others = [p for p in parents if p.id != ctx.member.id]
+    if name in ("he", "him", "she", "her", "my partner", "partner") and len(others) == 1:
+        return others[0]
+    raise ToolFailed(f"{name} isn't one of the baby's guardians.")

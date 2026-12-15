@@ -519,6 +519,10 @@ class Routines:
             lines.append(f"{and_list(empty)} {verb} nothing on {them} {that}.")
         return f"{member.name}'s routines in Themi for {which}: " + " ".join(lines)
 
+    def ends_at(self, routine: Routine, member: Member, now: datetime) -> datetime:
+        """When the routine's window ends on `now`'s day (KL3: a display's picture tiles)."""
+        return self._end(routine, member, now)
+
     def _end(self, routine: Routine, member: Member, now: datetime) -> datetime:
         if routine.ends is not None:
             return now.replace(

@@ -24,6 +24,11 @@ ADMIN_GROUPS = [
             ("/week", "My week", "How Themi sees your week"),
             ("/ai", "My AI", "Which AI does each job"),
             ("/talks", "Talks", "What you've thought through"),  # CV7
+            (  # MG3
+                "/migration/move",
+                "Move my account",
+                "Move your account to another Themi: see what goes and what stays first.",
+            ),
         ],
     ),
     (
@@ -54,6 +59,11 @@ ADMIN_GROUPS = [
             ("/modules", "Modules", "What Themi can do, and setting it up"),
             ("/admin/usage", "Usage", "What Themi used, against the free tiers"),  # UC5
             ("/dev", "Development", "Update or restart the server"),
+            (  # MG2
+                "/migration",
+                "Account migration",
+                "Pair with another Themi, and move an account to it.",
+            ),
         ],
     ),
 ]
@@ -65,6 +75,11 @@ MEMBER_GROUPS = [
             ("/week", "My week", "How Themi sees your week"),
             ("/ai", "My AI", "Which AI does each job"),
             ("/talks", "Talks", "What you've thought through"),  # CV7
+            (  # MG3
+                "/migration/move",
+                "Move my account",
+                "Move your account to another Themi: see what goes and what stays first.",
+            ),
         ],
     ),
     ("Accounts", [("/accounts", "Google accounts", "Gmail, calendars and Google Tasks")]),
@@ -103,6 +118,7 @@ BAR_LABELS = {
 
 class Someone:
     def __init__(self, admin: bool) -> None:
+        self.id = 0  # MG9: an entry may check who it shows to
         self.is_admin = admin
         self.menu_bar = None
 

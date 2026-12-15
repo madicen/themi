@@ -16,7 +16,7 @@ import json
 import re
 import secrets
 from collections.abc import Sequence
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -27,12 +27,15 @@ from themi.accounts.household import HouseholdSettings
 from themi.accounts.models import (
     TRACKING_INPUTS,
     BusyTime,
+    Child,
+    ChildChange,
     Device,
     Direction,
     Family,
     LinkedAccount,
     LoggedMessage,
     Member,
+    MemberKind,
     Role,
     TrackingInput,
     Workspace,
@@ -138,6 +141,12 @@ MEMBERS = (
     "member_identities i WHERE i.member_id = m.id) AS channel_names FROM members m"
 )
 TELEGRAM = "telegram"
+# KM1: the everyday member list is the people who use Themi. A child is a member the
+# guardians run; she joins a list only where a caller asks for children.
+NOT_CHILD = "m.kind != 'child'"
+# MG8: a member whose account has moved away is held during the hand-over: the household's
+# lists leave her out (she still signs in and reads her own copy, by her id).
+NOT_HELD = "m.held_until IS NULL"
 
 
 def _member_from_row(row: dict[str, Any]) -> Member:
@@ -169,6 +178,8 @@ def _member_from_row(row: dict[str, Any]) -> Member:
         listen_first=bool(row["listen_first"]),
         menu_bar=tuple(json.loads(row["menu_bar"])) if row["menu_bar"] else None,
         day_ends=row["day_ends"],
+        kind=MemberKind(row["kind"]),
+        nickname=row["nickname"],
     )
 
 
@@ -392,7 +403,25 @@ class AccountStore:
     # ----- members ------------------------------------------------------------
 
     def list_members(self) -> list[Member]:
-        return [_member_from_row(r) for r in self.db.query(f"{MEMBERS} ORDER BY m.id")]
+        """The people who use Themi: adults (and, from the Teen stage, young adults). Never a
+        child (KM1): everything that works over "the members" keeps its meaning."""
+        return [
+            _member_from_row(r)
+            for r in self.db.query(f"{MEMBERS} WHERE {NOT_CHILD} AND {NOT_HELD} ORDER BY m.id")
+        ]
+
+    def everyone(self) -> list[Member]:
+        """KM1: every household member, children too, each with their `kind`."""
+        return [
+            _member_from_row(r) for r in self.db.query(f"{MEMBERS} WHERE {NOT_HELD} ORDER BY m.id")
+        ]
+
+    def hold_member(self, member_id: int, until: datetime | None) -> None:
+        """MG8: hold her old copy until `until` (a move's hand-over), or lift the hold."""
+        self.db.execute(
+            "UPDATE members SET held_until = ? WHERE id = ?",
+            (_iso(until) if until is not None else None, member_id),
+        )
 
     def get_member(self, member_id: int) -> Member:
         row = self.db.one(f"{MEMBERS} WHERE m.id = ?", (member_id,))
@@ -401,8 +430,233 @@ class AccountStore:
         return _member_from_row(row)
 
     def member_by_name(self, name: str) -> Member | None:
-        row = self.db.one(f"{MEMBERS} WHERE m.name = ?", (name.strip(),))
+        """A person by name; never a child (KM1: `child_by_name` finds her)."""
+        row = self.db.one(
+            f"{MEMBERS} WHERE m.name = ? AND {NOT_CHILD} AND {NOT_HELD}", (name.strip(),)
+        )
         return _member_from_row(row) if row else None
+
+    # ----- children (KM1) ------------------------------------------------------------
+
+    def _child_from_row(self, row: dict[str, Any]) -> Child:
+        return Child(
+            id=row["id"],
+            name=row["name"],
+            nickname=row["nickname"],
+            birth_date=date.fromisoformat(self._cipher.decrypt(row["birth_date"]).reveal()),
+            created_at=_parse_dt(row["created_at"]),
+        )
+
+    def list_children(self) -> list[Child]:
+        rows = self.db.query(
+            "SELECT * FROM members WHERE kind = 'child' AND held_until IS NULL ORDER BY id"
+        )
+        return [self._child_from_row(r) for r in rows]
+
+    def get_child(self, child_id: int) -> Child:
+        row = self.db.one("SELECT * FROM members WHERE id = ? AND kind = 'child'", (child_id,))
+        if row is None:
+            raise NotFound(f"no child with id {child_id}")
+        return self._child_from_row(row)
+
+    def child_by_name(self, name: str) -> Child | None:
+        """By her name or what the family calls her, either case ("allie" finds Alex)."""
+        wanted = name.strip().lower()
+        return next(
+            (c for c in self.list_children() if wanted in (c.name.lower(), c.nickname.lower())),
+            None,
+        )
+
+    def create_child(self, actor: Actor, name: str, birth_date: date, nickname: str = "") -> Child:
+        """An admin adds a child: a member with no login, channels, email, AI keys or tracking
+        inputs, whose birth date is kept encrypted."""
+        if self.get_family() is None:
+            raise AccountsError("set up the family before adding a child")
+        if not self.list_members():
+            raise AccountsError("add a parent before adding a child")
+        self._require_admin(actor)
+        name, nickname = name.strip(), nickname.strip()
+        if not name:
+            raise InvalidValue("a child needs a name")
+        if birth_date > clock.now().date():
+            raise InvalidValue("the birth date can't be in the future")
+        taken = {m.name.lower() for m in self.everyone()} | {
+            c.nickname.lower() for c in self.list_children() if c.nickname
+        }
+        if name.lower() in taken or (nickname and nickname.lower() in taken):
+            raise InvalidValue(f"there's already someone called {nickname or name}")
+        now = _iso(clock.now())
+        given_by = None if isinstance(actor, SystemActor) else actor.id
+        with self.db.transaction():
+            child_id = self.db.execute(
+                "INSERT INTO members (name, role, kind, nickname, birth_date, tracking, "
+                "picture_daily_cap, created_at, updated_at) "
+                "VALUES (?, 'member', 'child', ?, ?, ?, 0, ?, ?)",
+                (
+                    name,
+                    nickname,
+                    self._cipher.encrypt(birth_date.isoformat()),
+                    json.dumps(dict.fromkeys(TRACKING_INPUTS, False)),
+                    now,
+                    now,
+                ),
+            )
+            for adult in self.list_members():  # KM2: both adults by default
+                if adult.kind is MemberKind.ADULT:
+                    self.db.execute(
+                        "INSERT INTO member_guardians (child_id, adult_id, since, given_by) "
+                        "VALUES (?, ?, ?, ?)",
+                        (child_id, adult.id, now, given_by),
+                    )
+        return self.get_child(child_id)
+
+    # ----- guardians (KM2) -----------------------------------------------------------
+
+    def guardians(self, child_id: int) -> list[Member]:
+        rows = self.db.query(
+            f"{MEMBERS} JOIN member_guardians g ON g.adult_id = m.id WHERE g.child_id = ? "
+            "ORDER BY m.id",
+            (child_id,),
+        )
+        return [_member_from_row(r) for r in rows]
+
+    def children_of(self, adult_id: int) -> list[Child]:
+        rows = self.db.query(
+            "SELECT m.* FROM members m JOIN member_guardians g ON g.child_id = m.id "
+            "WHERE g.adult_id = ? AND m.kind = 'child' AND m.held_until IS NULL ORDER BY m.id",
+            (adult_id,),
+        )
+        return [self._child_from_row(r) for r in rows]
+
+    def can_act_for(self, adult_id: int, child_id: int) -> bool:
+        return bool(
+            self.db.one(
+                "SELECT 1 FROM member_guardians WHERE child_id = ? AND adult_id = ?",
+                (child_id, adult_id),
+            )
+        )
+
+    def add_guardian(self, actor: Actor, child_id: int, adult_id: int) -> None:
+        """An admin makes another adult a guardian (a grandparent who lives with them)."""
+        self._require_admin(actor)
+        self.get_child(child_id)
+        adult = self.get_member(adult_id)
+        if adult.is_child:
+            raise InvalidValue("a guardian is a grown-up")
+        self.db.execute(
+            "INSERT OR IGNORE INTO member_guardians (child_id, adult_id, since, given_by) "
+            "VALUES (?, ?, ?, ?)",
+            (
+                child_id,
+                adult_id,
+                _iso(clock.now()),
+                None if isinstance(actor, SystemActor) else actor.id,
+            ),
+        )
+
+    def child_changes(self, child_id: int | None = None) -> list[ChildChange]:
+        rows = self.db.query(
+            "SELECT * FROM child_changes"
+            + (" WHERE child_id = ?" if child_id is not None else "")
+            + " ORDER BY id",
+            (child_id,) if child_id is not None else (),
+        )
+        return [self._change_from_row(r) for r in rows]
+
+    def _change_from_row(self, row: dict[str, Any]) -> ChildChange:
+        yes = self.db.query(
+            "SELECT adult_id FROM child_change_yes WHERE change_id = ? ORDER BY said_at, adult_id",
+            (row["id"],),
+        )
+        return ChildChange(
+            id=row["id"],
+            child_id=row["child_id"],
+            change=row["change"],
+            adult_id=row["adult_id"],
+            asked_by=row["asked_by"],
+            asked_at=_parse_dt(row["asked_at"]),
+            said_yes=tuple(r["adult_id"] for r in yes),
+        )
+
+    def ask_child_change(
+        self, actor: Member, child_id: int, change: str, adult_id: int | None = None
+    ) -> ChildChange | None:
+        """A guardian asks to remove the child, or a guardian (KM2). It happens once every
+        guardian has said yes; the asker's ask is their yes. Returns the change still waiting,
+        or None when it's done."""
+        if not self.can_act_for(actor.id, child_id):
+            raise PermissionDenied("only her guardians can change that")
+        if change not in ("remove_child", "remove_guardian"):
+            raise InvalidValue(f"unknown change {change!r}")
+        if change == "remove_guardian":
+            if adult_id is None or not self.can_act_for(adult_id, child_id):
+                raise InvalidValue("that person isn't her guardian")
+            if len(self.guardians(child_id)) == 1:
+                raise InvalidValue("a child always has at least one guardian")
+        else:
+            adult_id = None
+        same = next(
+            (
+                c
+                for c in self.child_changes(child_id)
+                if c.change == change and c.adult_id == adult_id
+            ),
+            None,
+        )
+        now = _iso(clock.now())
+        if same is None:
+            change_id = self.db.execute(
+                "INSERT INTO child_changes (child_id, change, adult_id, asked_by, asked_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (child_id, change, adult_id, actor.id, now),
+            )
+        else:
+            change_id = same.id
+        self.db.execute(
+            "INSERT OR IGNORE INTO child_change_yes (change_id, adult_id, said_at) "
+            "VALUES (?, ?, ?)",
+            (change_id, actor.id, now),
+        )
+        return self._settle_change(change_id)
+
+    def say_yes(self, actor: Member, change_id: int) -> ChildChange | None:
+        """Another guardian agrees. None once the change has happened."""
+        row = self.db.one("SELECT * FROM child_changes WHERE id = ?", (change_id,))
+        if row is None:
+            raise NotFound("that change isn't waiting any more")
+        return self.ask_child_change(actor, row["child_id"], row["change"], row["adult_id"])
+
+    def cancel_child_change(self, actor: Member, change_id: int) -> None:
+        row = self.db.one("SELECT child_id FROM child_changes WHERE id = ?", (change_id,))
+        if row is None:
+            return
+        if not self.can_act_for(actor.id, row["child_id"]):
+            raise PermissionDenied("only her guardians can change that")
+        self.db.execute("DELETE FROM child_changes WHERE id = ?", (change_id,))
+
+    def _settle_change(self, change_id: int) -> ChildChange | None:
+        row = self.db.one("SELECT * FROM child_changes WHERE id = ?", (change_id,))
+        assert row is not None
+        change = self._change_from_row(row)
+        needed = {g.id for g in self.guardians(change.child_id)}
+        if not needed <= set(change.said_yes):
+            return change
+        with self.db.transaction():
+            if change.change == "remove_child":
+                self.db.execute("DELETE FROM members WHERE id = ?", (change.child_id,))
+            else:
+                self.db.execute(
+                    "DELETE FROM member_guardians WHERE child_id = ? AND adult_id = ?",
+                    (change.child_id, change.adult_id),
+                )
+                self.db.execute("DELETE FROM child_changes WHERE id = ?", (change_id,))
+        return None
+
+    def _refuse_child(self, member_id: int, what: str) -> None:
+        """A child has none of these until a stage grants it (KM1; KT, KN)."""
+        kind = self.db.scalar("SELECT kind FROM members WHERE id = ?", (member_id,))
+        if kind == MemberKind.CHILD:
+            raise InvalidValue(f"a child doesn't have {what} yet")
 
     def member_by_telegram(self, telegram_user_id: int) -> Member | None:
         return self.member_by_identity(TELEGRAM, str(telegram_user_id))
@@ -433,6 +687,7 @@ class AccountStore:
 
     def set_identity(self, member_id: int, channel: str, external_id: str) -> None:
         """Pairs the member with an account on a channel (their old one there goes)."""
+        self._refuse_child(member_id, "a chat account")
         self.db.execute(
             "INSERT INTO member_identities (member_id, channel, external_id, created_at) "
             "VALUES (?, ?, ?, ?) ON CONFLICT (member_id, channel) DO UPDATE SET "
@@ -449,6 +704,8 @@ class AccountStore:
         self._require_admin(actor)
         self.get_member(member_id)
         address = (email or "").strip().lower() or None
+        if address is not None:
+            self._refuse_child(member_id, "a sign-in address")
         if address is not None:
             if not EMAIL_PATTERN.fullmatch(address):
                 raise InvalidValue(f"{address!r} doesn't look like an email address")
@@ -606,6 +863,11 @@ class AccountStore:
         """Removes the member and, by cascade, their linked accounts, messages and invites."""
         self._require_admin(actor)
         member = self.get_member(member_id)
+        if member.is_child:  # KM2: every guardian says yes first
+            raise InvalidValue("removing a child needs every guardian's yes")
+        for child in self.children_of(member_id):
+            if len(self.guardians(child.id)) == 1:
+                raise InvalidValue(f"{member.name} is {child.called}'s only guardian")
         if member.is_admin and self._admin_count() == 1:
             raise InvalidValue("the family needs at least one admin")
         self.db.execute("DELETE FROM members WHERE id = ?", (member_id,))
@@ -616,6 +878,7 @@ class AccountStore:
         """Returns a fresh code like `K7QM-3XRP`; any earlier unused code stops working."""
         self._require_admin(actor)
         self.get_member(member_id)
+        self._refuse_child(member_id, "an invite code")
         raw = "".join(secrets.choice(INVITE_ALPHABET) for _ in range(8))
         code = f"{raw[:4]}-{raw[4:]}"
         now = clock.now()
@@ -662,6 +925,7 @@ class AccountStore:
     ) -> LinkedAccount:
         self._require_self(actor, member_id)
         self.get_member(member_id)
+        self._refuse_child(member_id, "a linked account")
         if provider not in PROVIDERS:
             raise InvalidValue(f"unknown account provider {provider!r}")
         address = address.strip().lower()

@@ -1,0 +1,142 @@
+"""KB7: the baby card on the wall, day and night."""
+
+from __future__ import annotations
+
+import os
+import re
+from collections.abc import AsyncIterator
+from datetime import date, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from tests.fakes.telegram_api import FakeTelegram
+from tests.fakes.wiring import connector_options
+from tests.fixtures.family import SeededFamily
+from tests.fixtures.web import web_client
+from tests.integration.test_wall_screen import frame, with_wall, words
+from tests.scenarios.harness import Scenario
+from tests.scenarios.test_baby import allie_as_a_baby, baby_logs, shifts
+from themi import clock
+from themi.accounts import Child
+from themi.app import family_modules
+from themi.core import keys
+from themi_home.wall import WallModule
+
+PACIFIC = ZoneInfo("America/Los_Angeles")
+GOLDEN = Path(__file__).parent.parent / "golden"
+
+
+@pytest.fixture
+async def wall(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIterator[Scenario]:
+    scenario = with_wall(family, fake_telegram)
+    await scenario.start()
+    try:
+        yield scenario
+    finally:
+        await scenario.stop()
+
+
+def at(day: int, hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 12, day, hour, minute, tzinfo=PACIFIC)
+
+
+async def get_part(s: Scenario, part: str) -> str:
+    async with web_client(s) as client:
+        await frame(s, client)
+        return (await client.get(f"/wall/part/{part}", headers={"HX-Request": "true"})).text
+
+
+async def post_tap(s: Scenario, **form: str) -> str:
+    async with web_client(s) as client:
+        await frame(s, client)
+        page = await client.get("/wall")
+        csrf = page.text.split('"X-CSRF-Token": "')[1].split('"')[0]
+        response = await client.post("/wall/baby", data={**form, "csrf": csrf})
+        assert response.status_code == 200
+        return response.text
+
+
+def card(html: str) -> str:
+    """The card's words, as the family reads them."""
+    found = re.search(r'<div class="wall-baby.*?</div>\s*</div>', html, re.DOTALL)
+    assert found is not None, "no baby card"
+    return words(found.group(0))
+
+
+def golden(name: str, text: str) -> None:
+    path = GOLDEN / name
+    if os.environ.get("THEMI_WRITE_GOLDEN"):
+        path.write_text(text + "\n")
+    assert text + "\n" == path.read_text()
+
+
+def an_afternoon(s: Scenario) -> Child:
+    clock.freeze(at(13, 14, 0))
+    allie = allie_as_a_baby(s)
+    erin = s.member("Erin")
+    logs = baby_logs(s)
+    logs.log(allie.id, "diaper", {"diaper": "wet"}, at=at(13, 13, 50), by=erin)
+    logs.log(allie.id, "feed", {"amount": "4oz", "side": "left"}, at=at(13, 14, 10), by=erin)
+    logs.log(allie.id, "sleep", at=at(13, 14, 25), by=erin)
+    shifts(s).set(erin, erin, date(2026, 12, 13))
+    clock.freeze(at(13, 15, 0))
+    return allie
+
+
+async def test_the_day_layout(wall: Scenario) -> None:
+    an_afternoon(wall)
+    text = card(await get_part(wall, "columns"))
+    golden("baby_card_day.txt", text)
+    assert "total" not in text.lower()
+
+
+async def test_the_night_layout(wall: Scenario) -> None:
+    allie = an_afternoon(wall)
+    husband = wall.member("Husband")
+    shifts(wall).set(husband, husband, date(2026, 12, 13))
+    logs = baby_logs(wall)
+    logs.log(allie.id, "wake", at=at(14, 0, 30), by=husband)
+    logs.log(allie.id, "feed", {"amount": "4oz"}, at=at(14, 0, 40), by=husband)
+    logs.log(allie.id, "sleep", at=at(14, 1, 5), by=husband)
+    clock.freeze(at(14, 3, 10))
+    golden("baby_card_night.txt", card(await get_part(wall, "night")))
+
+
+async def test_a_tap_logs_it(wall: Scenario) -> None:
+    allie = an_afternoon(wall)
+    html = await post_tap(wall, child=str(allie.id), kind="wake", amount="", diaper="")
+    assert "Allie · awake 0 min" in card(html)
+    last = baby_logs(wall).last(allie.id, "wake")
+    assert last is not None and last.at == clock.now() and last.logged_by is None
+    # at night on a frame, it's the parent on shift's
+    clock.freeze(at(14, 2, 0))
+    await post_tap(wall, child=str(allie.id), kind="feed", amount="4oz", diaper="", part="night")
+    fed = baby_logs(wall).last(allie.id, "feed")
+    assert fed is not None and fed.by_name == "Erin" and fed.details == {"amount": "4oz"}
+    # nothing that isn't a button
+    await post_tap(wall, child=str(allie.id), kind="dose", amount="", diaper="")
+    assert baby_logs(wall).last(allie.id, "dose") is None
+
+
+async def test_no_card_without_a_baby(wall: Scenario) -> None:
+    clock.freeze(at(13, 15, 0))
+    erin = wall.member("Erin")
+    wall.app.store.create_child(erin, "Beatrice", date(2026, 9, 1), nickname="Bea")  # stage off
+    assert "wall-baby" not in await get_part(wall, "columns")
+
+
+async def test_no_card_without_the_module(
+    family: SeededFamily, fake_telegram: FakeTelegram
+) -> None:
+    clock.freeze(at(13, 15, 0))
+    options = connector_options(timezone=family.family.timezone)
+    modules = [m for m in family_modules(**options) if m.name != "children_baby"]
+    off = Scenario(family, fake_telegram, modules=[*modules, WallModule()])
+    await off.start()
+    try:
+        assert off.app.services.maybe(keys.baby_wall) is None
+        assert "wall-baby" not in await get_part(off, "columns")
+    finally:
+        await off.stop()

@@ -39,6 +39,7 @@ from themi.core.prompts import as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import in_quiet_hours, to_local, to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi_home import home_groups
 from themi_home.groups import COOKING, FRIDGE, GROCERIES
@@ -431,6 +432,12 @@ class MealsModule(Module):
     tool_groups = (home_groups.PANTRY,)
     requires = ("pantry",)
     migrations = Path(__file__).parent / "meals_schema"  # 35a: the meal log
+    ownership = own.tables(  # MG1
+        {
+            "meal_nudges": own.local(),
+            "meals_eaten": own.member(),
+        }
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         meals = ctx.provide(Meals(ctx.services, ctx.get(Pantry)))

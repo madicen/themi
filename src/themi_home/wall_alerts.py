@@ -71,7 +71,7 @@ RANK_UP, RANK_LEAVE, RANK_FOOD, RANK_GROCERIES, RANK_RUNNING, RANK_PARCEL = 0, 1
 RANK_FRIDGE = 0  # FX3: the door left open, with a timer that's up
 LOOKING = timedelta(seconds=20)  # PD4: "I'll look into it" stays this long after Not there
 
-Kind = Literal["leave", "kitchen", "parcel", "fridge"]
+Kind = Literal["leave", "kitchen", "parcel", "fridge", "reminder"]
 
 
 @dataclass(frozen=True)
@@ -605,6 +605,29 @@ def fridge_alert(opening: Any, now: datetime, tz: ZoneInfo) -> WallAlert:
         sound="got-it",  # one chirp
         sound_key=opening.key,
         icon="fridge",
+        buttons=(Button("got_it", "Got it", main=True),),
+    )
+
+
+def her_reminder_alert(
+    reminder_id: int, name: str, words: str, due: datetime, tone: str, tz: ZoneInfo
+) -> WallAlert:
+    """KS5: a reminder a School age child asked for herself, in her words, until Got it."""
+    said = words[:1].upper() + words[1:]
+    return WallAlert(
+        key=f"her-reminder-{reminder_id}",
+        kind="reminder",
+        state="now",
+        label=f"For {name}",
+        title="",
+        numerals=said,
+        sub=f"{name} asked for this, for {short_time(due.astimezone(tz))}",
+        detail="",
+        ends_at=due,
+        rank=RANK_LEAVE,
+        tone=tone,
+        sound="got-it",
+        sound_key=f"her-reminder-{reminder_id}",
         buttons=(Button("got_it", "Got it", main=True),),
     )
 

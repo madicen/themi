@@ -1,0 +1,388 @@
+"""KB5: a child's medicines and doses. The parents save what the doctor said (the medicine,
+the dose in the doctor's words, how often, the times); reminders reach both of them; a
+second dose inside the saved interval asks first, saying when the last one was and who gave
+it. Themi never works out a dose: every dose it says is one the parents saved or logged.
+
+Rx1's safe wording: "not sure" never becomes given, and the safe way is no second dose
+until it's checked, or until her doctor or pharmacist says.
+
+At night (KB3) a reminder goes to the parent on shift (to both with nobody on), at once; the
+parent off shift reads the night's doses in their handoff (KB4)."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from typing import Any
+
+from themi import clock
+from themi.accounts import Child, Member
+from themi.channels.events import Button, InboundEvent
+from themi.channels.outbox import Priority
+from themi.core import keys
+from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.core.wording import and_list, name_key
+from themi.localtime import to_utc_iso
+from themi_home.baby import BabyLogs, ChildLog, clock_words, length_words, which_baby
+from themi_home.baby_nights import BabyShifts
+
+KIND = "baby_dose"  # the outbox kind and the buttons' kind
+DEFAULT_GUARD = timedelta(hours=4)  # a medicine with no saved interval: ask inside this
+REMIND_WITHIN = timedelta(hours=2)  # a reminder later than this after its time isn't sent
+GIVEN_ASK = "Given already, or later?"
+NOT_SURE_TEXT = (
+    "Not sure is okay. The safe way is no second dose until it's checked, or until her doctor "
+    "or pharmacist says. Nothing is logged."
+)
+
+
+@dataclass(frozen=True)
+class Medicine:
+    id: int
+    child_id: int
+    name: str
+    dose: str  # in the doctor's words, as the parents saved it
+    instructions: str
+    every_hours: float | None
+    times: tuple[time, ...]
+    starts: date
+    ends: date | None
+
+    @property
+    def interval(self) -> timedelta | None:
+        return timedelta(hours=self.every_hours) if self.every_hours else None
+
+    def says(self) -> str:
+        """'Amoxicillin, 5ml'."""
+        return ", ".join(p for p in (self.name, self.dose) if p)
+
+
+def time_words(at: time) -> str:
+    """'8am', '8:30pm'."""
+    hour = at.hour % 12 or 12
+    minutes = f":{at.minute:02d}" if at.minute else ""
+    return f"{hour}{minutes}{'am' if at.hour < 12 else 'pm'}"
+
+
+def same_medicine(a: str, b: str) -> bool:
+    """'Tylenol' and 'infant Tylenol' are the same; '' matches nothing."""
+    ka, kb = name_key(a), name_key(b)
+    return bool(ka and kb) and (ka in kb or kb in ka)
+
+
+class ChildMedicines:
+    def __init__(self, logs: BabyLogs, shifts: BabyShifts) -> None:
+        self.logs = logs
+        self.shifts = shifts
+        self.services = logs.services
+        self.store = logs.store
+        self.db = logs.db
+
+    # ----- what the doctor said -----------------------------------------------------
+
+    def save(
+        self,
+        actor: Member,
+        child_id: int,
+        name: str,
+        dose: str,
+        *,
+        every_hours: float | None = None,
+        times: tuple[time, ...] = (),
+        days: int = 0,
+        instructions: str = "",
+    ) -> Medicine:
+        if not self.logs.children.can_act_for(actor.id, child_id):
+            raise PermissionError("only her guardian saves her medicines")
+        name = " ".join(name.split())
+        if not name:
+            raise ValueError("Which medicine?")
+        today = clock.now().astimezone(self.logs.tz()).date()
+        ends = today + timedelta(days=days - 1) if days > 0 else None
+        details = {"name": name, "dose": dose.strip(), "instructions": instructions.strip()}
+        self.stop(actor, child_id, name)  # saving it again replaces it
+        medicine_id = self.db.execute(
+            "INSERT INTO child_medicines (child_id, details, every_hours, times, starts, ends, "
+            "saved_by, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                child_id,
+                self.store.cipher.encrypt(json.dumps(details)),
+                every_hours or None,
+                json.dumps([t.strftime("%H:%M") for t in sorted(times)]),
+                today.isoformat(),
+                ends.isoformat() if ends else None,
+                actor.id,
+                to_utc_iso(clock.now()),
+            ),
+        )
+        found = self.get(medicine_id)
+        assert found is not None
+        return found
+
+    def stop(self, actor: Member, child_id: int, name: str) -> bool:
+        if not self.logs.children.can_act_for(actor.id, child_id):
+            raise PermissionError("only her guardian changes her medicines")
+        stopped = False
+        for medicine in self.active(child_id):
+            if same_medicine(medicine.name, name):
+                self.db.execute(
+                    "UPDATE child_medicines SET stopped_at = ? WHERE id = ?",
+                    (to_utc_iso(clock.now()), medicine.id),
+                )
+                stopped = True
+        return stopped
+
+    def _from_row(self, row: dict[str, Any]) -> Medicine:
+        details = json.loads(self.store.cipher.decrypt(row["details"]).reveal())
+        return Medicine(
+            row["id"],
+            row["child_id"],
+            details["name"],
+            details.get("dose", ""),
+            details.get("instructions", ""),
+            row["every_hours"],
+            tuple(time.fromisoformat(t) for t in json.loads(row["times"])),
+            date.fromisoformat(row["starts"]),
+            date.fromisoformat(row["ends"]) if row["ends"] else None,
+        )
+
+    def get(self, medicine_id: int) -> Medicine | None:
+        row = self.db.one("SELECT * FROM child_medicines WHERE id = ?", (medicine_id,))
+        return self._from_row(row) if row else None
+
+    def active(self, child_id: int, day: date | None = None) -> list[Medicine]:
+        day = day or clock.now().astimezone(self.logs.tz()).date()
+        rows = self.db.query(
+            "SELECT * FROM child_medicines WHERE child_id = ? AND stopped_at IS NULL "
+            "AND starts <= ? AND (ends IS NULL OR ends >= ?) ORDER BY id",
+            (child_id, day.isoformat(), day.isoformat()),
+        )
+        return [self._from_row(r) for r in rows]
+
+    def saved_for(self, child_id: int, name: str) -> Medicine | None:
+        return next((m for m in self.active(child_id) if same_medicine(m.name, name)), None)
+
+    # ----- the guard ----------------------------------------------------------------
+
+    def last_dose(self, child_id: int, name: str, now: datetime) -> ChildLog | None:
+        doses = self.logs.between(child_id, now - timedelta(days=2), now + timedelta(seconds=1))
+        given = [d for d in doses if d.kind == "dose"]
+        return next(
+            (d for d in reversed(given) if same_medicine(d.details.get("medicine", ""), name)),
+            None,
+        )
+
+    def too_soon(self, child: Child, name: str, at: datetime) -> str | None:
+        """KB5's guard: what to ask before logging a dose inside the saved interval (or,
+        with none saved, within four hours of the last one); None when it's fine."""
+        last = self.last_dose(child.id, name, at)
+        if last is None:
+            return None
+        saved = self.saved_for(child.id, name)
+        interval = (saved.interval if saved else None) or DEFAULT_GUARD
+        if at - last.at >= interval:
+            return None
+        now, zone = clock.now(), self.logs.tz()
+        given = (
+            f"{child.called} had {last.details.get('medicine', name)} at "
+            f"{clock_words(last.at, now, zone)}"
+            + (f", given by {last.by_name}" if last.by_name else "")
+            + f" ({length_words(at - last.at)} before this one)."
+        )
+        rule = (
+            f" Her saved instructions say every {saved.every_hours:g} hours."
+            if saved and saved.every_hours
+            else ""
+        )
+        return f"{given}{rule} Log another dose anyway?"
+
+    # ----- reminders ----------------------------------------------------------------
+
+    def reminder_text(self, child: Child, medicine: Medicine, now: datetime) -> str:
+        zone = self.logs.tz()
+        line = f"{child.called}: {medicine.says()}, as saved from the doctor."
+        if medicine.instructions:
+            line += f" ({medicine.instructions})"
+        last = self.last_dose(child.id, medicine.name, now)
+        if last is not None:
+            by = f", {last.by_name}" if last.by_name else ""
+            line += f" Last given {clock_words(last.at, now, zone)}{by}."
+        return f"{line} {GIVEN_ASK}"
+
+    async def remind_due(self) -> None:
+        """The periodic job: each saved time that has come, once, to both parents (at
+        night, to the one on shift)."""
+        now, zone = clock.now(), self.logs.tz()
+        today = now.astimezone(zone).date()
+        for child in self.logs.babies():
+            for medicine in self.active(child.id, today):
+                for at in medicine.times:
+                    due = datetime.combine(today, at, zone)
+                    if not due <= now < due + REMIND_WITHIN:
+                        continue
+                    if self.db.one(
+                        "SELECT 1 FROM child_dose_reminders WHERE medicine_id = ? AND due_at = ?",
+                        (medicine.id, to_utc_iso(due)),
+                    ):
+                        continue
+                    self.db.execute(
+                        "INSERT INTO child_dose_reminders (medicine_id, due_at, sent_at) "
+                        "VALUES (?, ?, ?)",
+                        (medicine.id, to_utc_iso(due), to_utc_iso(now)),
+                    )
+                    await self._remind(child, medicine, due)
+
+    async def _remind(self, child: Child, medicine: Medicine, due: datetime) -> None:
+        now = clock.now()
+        text = self.reminder_text(child, medicine, now)
+        payload = {"child": child.id, "medicine": medicine.id}
+        buttons = [
+            Button("Given", KIND, {**payload, "answer": "given"}),
+            Button("Not sure", KIND, {**payload, "answer": "not_sure"}),
+            Button("Later", KIND, {**payload, "answer": "later"}),
+        ]
+        night = self.shifts.night_of(now)
+        on = self.shifts.on_shift(night) if night is not None else None
+        for adult in self.logs.children.guardians(child.id):
+            if night is not None and on is not None and on.id != adult.id:
+                continue  # off shift: the handoff has it in the morning
+            await self.services.outbox.send(
+                adult,
+                text,
+                # at night the one up with her needs it now; by day, at its time
+                priority=Priority.URGENT if night is not None else Priority.NORMAL,
+                kind=KIND,
+                buttons=buttons,
+                deadline=due,
+                dedupe_key=f"child-dose:{medicine.id}:{to_utc_iso(due)}",
+            )
+
+    async def on_button(self, event: InboundEvent) -> None:
+        assert event.button is not None
+        payload: dict[str, Any] = event.button.payload
+        member, child_id = event.member, int(payload["child"])
+        outbox = self.services.outbox
+        if not self.logs.children.can_act_for(member.id, child_id):
+            await outbox.send(member, "That button isn't yours to use.", priority=Priority.REPLY)
+            return
+        medicine = self.get(int(payload["medicine"]))
+        if medicine is None:
+            return
+        answer = payload["answer"]
+        if answer == "not_sure":
+            await outbox.send(member, NOT_SURE_TEXT, priority=Priority.REPLY, kind=KIND)
+            return
+        if answer == "later":
+            await outbox.send(member, "Okay, later.", priority=Priority.REPLY, kind=KIND)
+            return
+        child = self.store.get_child(child_id)
+        asks = self.too_soon(child, medicine.name, clock.now())
+        if asks is not None:  # the other parent gave it already: don't log it twice
+            first = asks.split(" Log another")[0]
+            await outbox.send(
+                member, f"{first} Not logged again.", priority=Priority.REPLY, kind=KIND
+            )
+            return
+        entry = self.logs.log(
+            child_id, "dose", {"medicine": medicine.name, "dose": medicine.dose}, by=member
+        )
+        await self.logs.say_logged(member, entry)
+
+    # ----- the handoff (KB4) --------------------------------------------------------
+
+    def next_due_line(self, child: Child, now: datetime) -> str | None:
+        """For the morning handoff: each medicine's next time today, or for one taken as
+        needed, the soonest the next may be (from her saved interval)."""
+        zone = self.logs.tz()
+        lines = []
+        for medicine in self.active(child.id):
+            local = now.astimezone(zone)
+            upcoming = [t for t in medicine.times if t > local.time()]
+            if upcoming:
+                lines.append(f"{medicine.says()} next at {time_words(upcoming[0])}")
+                continue
+            last = self.last_dose(child.id, medicine.name, now)
+            if medicine.interval and last is not None and last.at + medicine.interval > now:
+                soonest = clock_words(last.at + medicine.interval, now, zone)
+                lines.append(f"{medicine.name} not before {soonest}")
+        return f"Next: {'; '.join(lines)}." if lines else None
+
+
+# ----- the tool -----------------------------------------------------------------------
+
+
+def _medicines(ctx: ToolContext) -> ChildMedicines:
+    found = ctx.services.maybe(keys.child_medicines)
+    if found is None:
+        raise ToolFailed("The Baby module isn't on.")
+    return found
+
+
+def _times(words: list[str]) -> tuple[time, ...]:
+    found = []
+    for word in words:
+        try:
+            found.append(time.fromisoformat(word.strip()))
+        except ValueError as exc:
+            raise ToolFailed(f"'{word}' isn't a time as HH:MM.") from exc
+    return tuple(found)
+
+
+@tool(
+    "child_medicine",
+    "A baby's medicine as the parents saved it from her doctor ('the doctor said amoxicillin "
+    "5ml twice a day, 8am and 8pm, for 10 days'; 'Tylenol 2.5ml every 6 hours as needed'). "
+    "action save: medicine; dose exactly as the doctor said it, never worked out; "
+    "every_hours: the least time between doses if said, else 0; times: reminder times as "
+    "HH:MM (24-hour), [] for as needed; days: how many days, 0 until stopped. action stop: "
+    "'she's done with the amoxicillin'. action list: her saved medicines. Never suggest or "
+    "work out a dose; dosing questions go to her doctor or pharmacist.",
+    {
+        "child": {"type": "string"},
+        "action": {"type": "string", "enum": ["save", "stop", "list"]},
+        "medicine": {"type": "string"},
+        "dose": {"type": "string"},
+        "every_hours": {"type": "number"},
+        "times": {"type": "array", "items": {"type": "string"}},
+        "days": {"type": "integer"},
+    },
+)
+async def child_medicine(ctx: ToolContext, args: dict[str, Any]) -> str:
+    medicines = _medicines(ctx)
+    baby = which_baby(ctx, medicines.logs, str(args.get("child") or ""), little=True)  # KL6
+    action, name = args["action"], str(args.get("medicine") or "")
+    try:
+        if action == "list":
+            saved = medicines.active(baby.id)
+            if not saved:
+                return f"No medicines are saved for {baby.called}."
+            return "; ".join(_saved_words(m) for m in saved) + "."
+        if action == "stop":
+            if medicines.stop(ctx.member, baby.id, name):
+                return f"Stopped {name} for {baby.called}: no more reminders."
+            return f"No saved medicine called {name} for {baby.called}."
+        saved = medicines.save(
+            ctx.member,
+            baby.id,
+            name,
+            str(args.get("dose") or ""),
+            every_hours=float(args.get("every_hours") or 0) or None,
+            times=_times(list(args.get("times") or [])),
+            days=int(args.get("days") or 0),
+        )
+    except (PermissionError, ValueError) as exc:
+        raise ToolFailed(str(exc)) from exc
+    reach = " Reminders go to both of you." if saved.times else ""
+    return f"Saved for {baby.called}: {_saved_words(saved)}, as the doctor said.{reach}"
+
+
+def _saved_words(medicine: Medicine) -> str:
+    parts = [medicine.says()]
+    if medicine.times:
+        parts.append("at " + and_list([time_words(t) for t in medicine.times]))
+    if medicine.every_hours:
+        parts.append(f"at least {medicine.every_hours:g} hours apart")
+    if medicine.ends:
+        parts.append(f"until {medicine.ends:%a %b} {medicine.ends.day}")
+    return ", ".join(parts)

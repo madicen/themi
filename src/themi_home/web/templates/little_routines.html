@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{#- KL3: a parent's routines done with her, and a picture for each step. -#}
+{% block title %}Picture routines · Themi{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Picture routines</h1>
+  {% if not children %}
+  <p>Picture routines are for a child in the Little stage. Turn it on for her on the
+  <a href="/children">Children</a> page.</p>
+  {% else %}
+  <p class="muted">A routine you do with her shows on the wall as big picture tiles while
+  it's on. She touches a tile to dim it, and that ticks your step too. Add a photo of her doing
+  each step; until then a plain drawing stands in. Photos stay here and go to no AI.</p>
+  {% endif %}
+</section>
+{% for row in rows %}
+<section class="card little-routine">
+  <h2>{{ row.routine.name }}</h2>
+  <form method="post" action="/children/routines" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="routine" value="{{ row.routine.id }}">
+    <label for="with-{{ row.routine.id }}">Done with</label>
+    <select id="with-{{ row.routine.id }}" name="child">
+      <option value=""{% if not row.child_id %} selected{% endif %}>Nobody</option>
+      {% for c in children %}<option value="{{ c.id }}"{% if row.child_id == c.id %} selected{% endif %}>{{ c.called }}</option>{% endfor %}
+    </select>
+    <button name="action" value="with">Save</button>
+  </form>
+  {% if row.child_id %}
+  <ul class="little-steps">
+    {% for item, has_picture in row.steps %}
+    <li>
+      <span>{{ item.title }}</span>
+      <form method="post" action="/children/routines" enctype="multipart/form-data" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="item" value="{{ item.id }}">
+        <input type="file" name="photo" accept="image/jpeg,image/png" aria-label="Photo for {{ item.title }}">
+        <button name="action" value="picture">{{ "Change the photo" if has_picture else "Add a photo" }}</button>
+        {% if has_picture %}<button name="action" value="no_picture">Take it off</button>{% endif %}
+      </form>
+    </li>
+    {% else %}
+    <li class="muted">No steps yet. Add them in chat ("add brush teeth to my bedtime routine").</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

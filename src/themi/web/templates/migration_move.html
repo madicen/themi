@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{#- MG3: a member's own move: what goes, what stays, then the bundle. -#}
+{% block title %}Move my account · Themi{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Move my account</h1>
+  {% if refused %}<p>{{ refused }}</p>{% else %}
+  <p class="muted">Your account can move to another Themi. Here's what would go and what stays,
+  before anything leaves. Nothing moves until you make the bundle, and the bundle opens only on
+  the Themi you choose.</p>
+  {% endif %}
+</section>
+{% if report %}
+<section class="card">
+  <h2>What goes</h2>
+  <form method="get" action="/migration/move">
+    <label><input type="checkbox" name="history" value="1"{% if "history" in choices %} checked{% endif %}> Bring my chats, and what Themi learned about me</label>
+    <label><input type="checkbox" name="energy" value="1"{% if "energy" in choices %} checked{% endif %}> Bring my energy history (otherwise it starts fresh)</label>
+    <label><input type="checkbox" name="link" value="1"{% if "link" in choices %} checked{% endif %}> Keep a family link: a read-only view of this household's family calendar and who's here</label>
+    <button>Count again</button>
+  </form>
+  <ul class="move-counts">
+    {% for c in report.goes %}<li><strong>{{ c.words }}</strong>: {{ c.rows }}</li>
+    {% else %}<li class="muted">Nothing of yours yet.</li>{% endfor %}
+  </ul>
+  {% if report.left_out %}
+  <p class="muted">Not coming, and deleted when the move is done:
+  {% for c in report.left_out %}{{ c.words | lower }} ({{ c.rows }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>
+  {% endif %}
+  <h2>What stays</h2>
+  <ul>{% for line in report.stays %}<li>{{ line }}</li>{% endfor %}</ul>
+</section>
+<section class="card">
+  <h2>Move</h2>
+  {% if not peers %}
+  <p>First an admin pairs this Themi with the new one, on <a href="/migration">Account migration</a>.</p>
+  {% else %}
+  <p class="muted">Moving makes the bundle and holds this copy read-only for 30 days, in case you
+  change your mind; then it's deleted. The household gets one message that you've moved.</p>
+  <form method="post" action="/migration/move">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for c in choices %}<input type="hidden" name="{{ c }}" value="1">{% endfor %}
+    <label for="move-to">Move to</label>
+    <select id="move-to" name="to">{% for p in peers %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+    {% if children %}<label for="move-who">Who</label>
+    <select id="move-who" name="member"><option value="">Me</option>{% for c in children %}<option value="{{ c.id }}">{{ c.called }} (with me)</option>{% endfor %}</select>{% endif %}
+    <button name="action" value="start">Move</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% if moves %}
+<section class="card">
+  <h2>Moves</h2>
+  {% for m in moves %}
+  <form method="post" action="/migration/move" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="move" value="{{ m.id }}">
+    <span>{{ m.member_name }} to {{ m.peer_name }}: {{ {"waiting": "waiting for a guardian", "handover": "moved, read-only here until " ~ (m.ends_at | local_time), "cancelled": "cancelled", "purged": "done"}[m.status] }}{% if m.id in telling %} (still telling {{ m.peer_name }}: Themi keeps trying){% endif %}</span>
+    {% if m.status == "handover" and m.has_bundle %}<button name="action" value="bundle">Download the bundle</button>{% endif %}
+    {% if m.status == "waiting" and m.member_id != me.id and m.started_by != me.id %}<button name="action" value="confirm">Confirm</button>{% endif %}
+    {% if m.status in ("waiting", "handover") %}<button name="action" value="cancel">Cancel the move</button>{% endif %}
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

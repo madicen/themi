@@ -1,0 +1,16 @@
+{#- KL3: a routine done with her, as big picture tiles she can touch. A touch dims a tile;
+    when the last one dims the card just goes. No stars, no "all done", no sound. -#}
+{% for card in screen.little %}
+<div class="wall-little" data-child="{{ card.child_id }}" role="group" aria-label="{{ card.name }}">
+  <p class="wall-little-name">{{ card.name }}</p>
+  <div class="wall-little-tiles">
+    {% for t in card.tiles %}
+    <button type="button" class="wall-little-tile{% if t.done %} dim{% endif %}" aria-pressed="{{ 'true' if t.done else 'false' }}"
+      hx-post="/wall/little" hx-vals='{"item": "{{ t.item_id }}"}' hx-target="#wall-columns" hx-swap="innerHTML">
+      {% if t.picture %}<img src="{{ t.picture }}" alt="">{% else %}<svg class="wall-little-drawing" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="22" r="10"/><path d="M14 58c2-14 10-22 18-22s16 8 18 22"/></svg>{% endif %}
+      <span>{{ t.title }}</span>
+    </button>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}

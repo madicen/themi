@@ -40,6 +40,7 @@ from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.localtime import household_day, to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi_home import home_groups
 from themi_home.groups import FRIDGE
@@ -953,6 +954,11 @@ class LeftoversModule(Module):
     preferences = LeftoversPreferences
     energy_kinds = ((CHECK_KIND, "receptivity"),)  # FR5: low stakes, timing only
     migrations = Path(__file__).parent / "leftovers_schema"
+    ownership = own.tables(  # MG1
+        {
+            "fridge_items": own.HOUSEHOLD,
+        }
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         leftovers = ctx.provide(Leftovers(ctx.services))

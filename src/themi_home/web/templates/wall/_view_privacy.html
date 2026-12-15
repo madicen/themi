@@ -1,0 +1,31 @@
+{#- KT1: her privacy page (Tween Plan, "Mock: her privacy page"): who sees each kind of thing
+    she keeps, the two fixed rows in the same words, what's kept about her by kind (KS9's
+    registry), and every safety note sent. Never a count of anything. -#}
+{% from "wall/_sheet.html" import sheet, head with context %}
+{% call sheet("Who can see what") %}
+{{ head("Who can see what", child.called, "You choose for each kind of thing. You can change it any time.") }}
+{% if said %}<p class="talk-status" aria-live="polite">{{ said }}</p>{% endif %}
+<ul class="privacy-rows">
+  {% for kind, label, scope in choices %}
+  <li class="privacy-row">
+    <span class="privacy-kind">{{ label }}</span>
+    <span class="privacy-scopes" role="group" aria-label="{{ label }}">
+      {% for value, words in scopes.items() %}
+      <button type="button" class="sheet-button{% if value == scope %} primary{% endif %}" aria-pressed="{{ 'true' if value == scope else 'false' }}" hx-post="/wall/privacy" hx-vals='{"member": "{{ child.id }}", "kind": "{{ kind }}", "scope": "{{ value }}"}' hx-target="#wall-view" hx-swap="innerHTML">{{ words }}</button>
+      {% endfor %}
+    </span>
+  </li>
+  {% endfor %}
+</ul>
+<ul class="privacy-fixed">
+  {% for what, how in fixed %}<li><span>{{ what }}</span> <span class="muted">{{ how }}</span></li>{% endfor %}
+</ul>
+<p class="muted">{{ safety_words }}</p>
+<h3>Everything Themi keeps about me</h3>
+<ul class="privacy-kept">{% for words in kept %}<li>{{ words[:1] | upper }}{{ words[1:] }}</li>{% endfor %}</ul>
+<h3>Safety notes sent</h3>
+{% if log %}
+<ul class="privacy-log">{% for note in log %}<li>{{ note.what }}, to {{ note.sent_to }}, {{ note.at.astimezone(tz).strftime("%b %-d, %-I:%M %p") }}</li>{% endfor %}</ul>
+{% else %}<p class="muted">None.</p>{% endif %}
+<p class="muted">Parents never see a count or a hint of “just me” things.</p>
+{% endcall %}

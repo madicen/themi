@@ -235,6 +235,12 @@ class Services(Registry):
     # RC1b onwards: what each action on a "recipe" button does (show, cook, grocery card...).
     recipe_buttons: dict[str, EventHandler] = field(default_factory=dict)
     text_handlers: list[TextHandler] = field(default_factory=list)  # RC3a
+    # MG5: holds on an account (moved away, its old copy read-only): (member, what) to a
+    # reason, or None. `what` is an outbox kind, "chat" for something they said, or
+    # "web:<path>" for a change on the website.
+    account_holds: list[Callable[[Member, str], str | None]] = field(default_factory=list)
+    # MG5: answers something a held member said, in place of everything else
+    held_replies: list[Callable[[Member, str], Awaitable[None]]] = field(default_factory=list)
     web_pages: list[WebPages] = field(default_factory=list)  # CR4: modules' pages
     # CR7a: each loaded module's per-member preferences, for the settings page.
     preference_models: list[type[Preferences]] = field(default_factory=list)

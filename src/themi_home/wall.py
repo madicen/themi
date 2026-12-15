@@ -43,6 +43,7 @@ from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
 from themi.modules.web import MenuEntry
@@ -517,6 +518,61 @@ def routes(kit: Kit) -> APIRouter:
         screen = WallView(kit.app.services).screen()
         return kit.page(request, "wall/_away.html", screen=screen)
 
+    @router.post("/wall/baby", response_class=HTMLResponse)
+    async def baby_tap(request: Request) -> Response:
+        """KB7: a button on the baby card logs it now (as whoever's signed in on a phone; on
+        a frame at night, as the parent on shift). Answers with the columns, or at night with
+        the night screen (`part=night`)."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        baby_wall = kit.app.services.maybe(keys.baby_wall)
+        if baby_wall is not None:
+            by = None
+            with contextlib.suppress(NotSignedIn):
+                by = kit.current(request).member
+            baby_wall.tap(form, by)
+        screen = WallView(kit.app.services).screen()
+        part = "night" if form.get("part") == "night" else "columns"
+        return kit.page(request, f"wall/_{part}.html", screen=screen)
+
+    @router.post("/wall/helped", response_class=HTMLResponse)
+    async def helped(request: Request) -> Response:
+        """KL4: a long press on a done Together chore: her picture on it for the day, or off
+        again. Answers with the columns."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        tiles = kit.app.services.maybe(keys.together_tiles)
+        key = form.get("key", "")
+        if tiles is not None and key.startswith("task-") and key[5:].isdigit():
+            tiles.press(int(key[5:]))
+        return kit.page(request, "wall/_columns.html", screen=WallView(kit.app.services).screen())
+
+    @router.post("/wall/little", response_class=HTMLResponse)
+    async def little_tap(request: Request) -> Response:
+        """KL3: a touch on a picture tile dims it (ticks the step) or lights it again.
+        Answers with the columns; no sound, no message, nothing at the end."""
+        form = await posted(request)
+        if form is None:
+            return gone()
+        pictures = kit.app.services.maybe(keys.little_routines)
+        if pictures is not None and form.get("item", "").isdigit():
+            pictures.tap(int(form["item"]))
+        return kit.page(request, "wall/_columns.html", screen=WallView(kit.app.services).screen())
+
+    @router.get("/wall/little/picture/{item_id:int}")
+    def little_picture(request: Request, item_id: int) -> Response:
+        """KL3: a step's photo, for the wall, only while its tile is showing."""
+        if viewer(request) is None:
+            return gone()
+        pictures = kit.app.services.maybe(keys.little_routines)
+        found = pictures.picture(item_id) if pictures is not None else None
+        if pictures is None or found is None or not pictures.tile_showing(item_id):
+            return Response(status_code=404)
+        mime, data = found
+        return Response(data, media_type=mime, headers={"Cache-Control": "private, max-age=3600"})
+
     @router.post("/wall/tap", response_class=HTMLResponse)
     async def tap(request: Request) -> Response:
         """WL4: tick or untick something showing on the wall. A Together item asks who did
@@ -547,6 +603,20 @@ def routes(kit: Kit) -> APIRouter:
             return columns(request, view)
         column, item = found
         people = {m.id: m for m in view.people()}
+        if column.child:  # KS2: her tick closes the round as her, with the `tick` grant
+            school = kit.app.services.maybe(keys.school_jobs)
+            if key.startswith("trip-") and school is not None and school.trips is not None:
+                trip = school.trips.get(int(key.removeprefix("trip-") or 0))
+                if trip is not None and trip.child_id == column.member_id:
+                    school.trips.here(trip.id)  # KT5: her "I'm here", nothing more
+                return columns(request, view)
+            if (
+                column.member_id is not None
+                and school is not None
+                and school.may_tick(column.member_id)
+            ):
+                await stage(kit.app.store.get_member(column.member_id), key, item)
+            return columns(request, view)
         if column.member_id is not None:
             by = people.get(column.member_id)
         elif item.done:  # unticking a shared one: whoever ticked it doesn't matter
@@ -1011,15 +1081,44 @@ def routes(kit: Kit) -> APIRouter:
         people = view.people()
         chosen = member_id if member_id is not None else talking.who(token)
         member = next((m for m in people if m.id == chosen), None)
+        kids = her_talk()
+        child = next((c for c in kids if c.id == chosen), None) if member is None else None
+        if child is not None:  # KS3: her exchange today, held in memory only
+            member = kit.app.store.get_member(child.id)
         if member is not None:
             talking.keep(token, member.id)
-        found = wall_talk.lines(kit.app.services, member, view.tz()) if member else ()
+        if child is not None:
+            found: tuple[wall_talk.TalkLine, ...] = tuple(
+                wall_talk.TalkLine(line.mine, line.text) for line in school_talk().lines(child.id)
+            )
+        else:
+            found = wall_talk.lines(kit.app.services, member, view.tz()) if member else ()
         working = member is not None and answering.busy(member.id)
+        tones = {c.member_id: c.tone for c in view.columns() if c.child}
+        privacy = kit.app.services.maybe(keys.tween_privacy)
         return sheet(
             request, "_view_talk.html", member=member, lines=found, missed=missed,
             working=working,
-            people=[(m.id, m.name, view.tone_of(m)) for m in people],
+            her_privacy=child is not None and privacy is not None and privacy.is_tween(child.id),
+            people=[(m.id, m.name, view.tone_of(m)) for m in people]
+            + [(c.id, c.called, tones.get(c.id, "p0")) for c in kids],
         )  # fmt: skip
+
+    def school_talk() -> Any:
+        school = kit.app.services.maybe(keys.school_jobs)
+        return school.talk if school is not None else None
+
+    def her_talk() -> list[Any]:
+        """KS3: the School age children who may talk at the wall."""
+        talk = school_talk()
+        return talk.talkers() if talk is not None else []
+
+    def in_tween(child_id: int) -> bool:
+        children = kit.app.services.maybe(keys.children)
+        return children is not None and children.in_stage(child_id, "tween")
+
+    def child_of(member: Member) -> Any:
+        return next((c for c in her_talk() if c.id == member.id), None)
 
     async def hand_over(event: Any) -> None:
         handler = getattr(kit.app.channel, "handler", None)
@@ -1028,7 +1127,70 @@ def routes(kit: Kit) -> APIRouter:
 
     def speaker(member_id: str) -> Member | None:
         people = {m.id: m for m in WallView(kit.app.services).people()}
-        return people.get(int(member_id)) if member_id.isdigit() else None
+        if not member_id.isdigit():
+            return None
+        if int(member_id) in people:
+            return people[int(member_id)]
+        child = next((c for c in her_talk() if c.id == int(member_id)), None)
+        return kit.app.store.get_member(child.id) if child is not None else None
+
+    async def hear(child: Any, audio: bytes, mime: str) -> str:
+        """KS3: a child's clip, transcribed through a guardian's AI (she has none); the words
+        go no further than her answer."""
+        from themi.ai.settings import AITask
+
+        if not audio or len(audio) > wall_talk.MAX_AUDIO:
+            return ""
+        guardians = kit.app.services.get(keys.children).guardians(child.id)
+        if not guardians:
+            return ""
+        client = kit.app.services.router.client_for(guardians[0].id, AITask.TRANSCRIPTION)
+        try:
+            return (await client.transcribe(audio, mime)).text.strip()
+        except Exception:  # nothing heard: the sheet says so
+            return ""
+
+    def privacy_sheet(request: Request, child: Any, said: str = "") -> Response:
+        """KT1: her privacy page: who sees each kind she keeps, the two fixed rows, what's
+        kept about her by kind, and every safety note sent."""
+        from themi_home import tween
+
+        privacy = kit.app.services.get(keys.tween_privacy)
+        children = kit.app.services.get(keys.children)
+        return sheet(
+            request, "_view_privacy.html", child=child, choices=privacy.choices(child.id),
+            scopes=tween.SCOPE_WORDS, fixed=tween.FIXED, safety_words=tween.SAFETY_WORDS,
+            kept=[w for _, w in children.kept_about(child)],
+            log=privacy.safety_log(child.id), tz=WallView(kit.app.services).tz(), said=said,
+        )  # fmt: skip
+
+    def tween_of(member_id: str) -> Any:
+        privacy = kit.app.services.maybe(keys.tween_privacy)
+        child = next((c for c in her_talk() if str(c.id) == member_id), None)
+        if privacy is None or child is None or not privacy.is_tween(child.id):
+            return None
+        return child
+
+    @router.get("/wall/privacy", response_class=HTMLResponse)
+    def privacy_page(request: Request, member: str = "") -> Response:
+        if viewer(request) is None:
+            return gone()
+        child = tween_of(member)
+        if child is None:
+            return HTMLResponse("", status_code=404)
+        return privacy_sheet(request, child)
+
+    @router.post("/wall/privacy", response_class=HTMLResponse)
+    async def privacy_choose(request: Request) -> Response:
+        form = await posted(request)
+        if form is None:
+            return gone()
+        child = tween_of(form.get("member", ""))
+        if child is None:
+            return HTMLResponse("", status_code=404)
+        privacy = kit.app.services.get(keys.tween_privacy)
+        privacy.choose(child, form.get("kind", ""), form.get("scope", ""))
+        return privacy_sheet(request, child, said="Changed.")
 
     @router.get("/wall/talk", response_class=HTMLResponse)
     def talk_page(request: Request, member: str = "") -> Response:
@@ -1070,6 +1232,11 @@ def routes(kit: Kit) -> APIRouter:
         member = speaker(form["member"])
         if member is None:
             return HTMLResponse("", status_code=404)
+        child = child_of(member)
+        if child is not None:  # KS3: answered here, within her grants; never the agent
+            school_talk().answer(child, str(form.get("text", ""))[: wall_talk.MAX_TEXT])
+            await school_talk().settle()  # KT7: what the answer staged
+            return talk_sheet(request, token, member.id)
         event = wall_talk.typed(kit.app.services, member, form.get("text", ""))
         if event is not None:  # F80c: answered in the background; the poll brings it
             answering.start(member.id, lambda: hand_over(event))
@@ -1092,6 +1259,13 @@ def routes(kit: Kit) -> APIRouter:
         if clip is None or isinstance(clip, str):
             return HTMLResponse("No sound came through.", status_code=400)
         audio = await clip.read()
+        child = child_of(member)
+        if child is not None:  # KS3: only transcribed, then answered within her grants
+            heard_text = await hear(child, audio, clip.content_type or "audio/webm")
+            if heard_text:
+                school_talk().answer(child, heard_text)
+                await school_talk().settle()
+            return talk_sheet(request, token, member.id, missed=not heard_text)
         db = kit.app.services.store.db
         mark = db.scalar("SELECT COALESCE(MAX(id), 0) FROM message_log")
         await hand_over(wall_talk.said(member, audio, clip.content_type or "audio/webm"))
@@ -1116,6 +1290,10 @@ def routes(kit: Kit) -> APIRouter:
         people = view.people()
         chosen = member_id if member_id is not None else talking.who(token)
         member = next((m for m in people if m.id == chosen), None)
+        focusers = [c for c in her_talk() if in_tween(c.id)]  # KT6: a Tween's own sessions
+        if member is None and chosen is not None:
+            child = next((c for c in focusers if c.id == chosen), None)
+            member = kit.app.store.get_member(child.id) if child is not None else None
         if member is not None:
             talking.keep(token, member.id)
         bd = wall_focus.body_double(kit.app.services)
@@ -1127,7 +1305,8 @@ def routes(kit: Kit) -> APIRouter:
             request, "wall/_view_focus.html", member=member, state=state, finished=finished,
             refused=refused, modes=wall_focus.MODES, lengths=wall_focus.LENGTHS,
             choices=wall_focus.choices(kit.app.services, member, view.tz()) if member else (),
-            people=[(m.id, m.name, view.tone_of(m)) for m in people],
+            people=[(m.id, m.name, view.tone_of(m)) for m in people]
+            + [(c.id, c.called, "p0") for c in focusers],
             close_after=0 if running else (10 if finished else CLOSE_AFTER),
         )  # fmt: skip
 
@@ -1222,12 +1401,18 @@ def routes(kit: Kit) -> APIRouter:
             return HTMLResponse("", status_code=404)
         what = form.get("what", "")
         kind, _, number = what.partition(":")
+        typed = form.get("typed", "") if kind == "typed" else ""
+        if kind == "step" and number.isdigit():  # KT6: one of her project steps
+            school = kit.app.services.maybe(keys.school_jobs)
+            projects = school.projects if school is not None else None
+            step = projects.step(int(number), member.id) if projects is not None else None
+            typed = step.text if step is not None else ""
         try:
             await bd.begin_from_page(
                 member,
                 task_id=int(number) if kind == "task" and number.isdigit() else 0,
                 routine_id=int(number) if kind == "routine" and number.isdigit() else 0,
-                what=form.get("typed", "") if kind == "typed" else "",
+                what=typed,
                 mode=form.get("mode", "") if form.get("mode", "") in ("silent", "sprint",
                                                                        "guided") else "",
                 minutes=int(form["minutes"]) if form.get("minutes", "").isdigit() else 0,
@@ -1902,6 +2087,20 @@ class WallModule(Module):
     )
     cost = "Free"
     migrations = Path(__file__).parent / "wall_schema"
+    ownership = own.tables(  # MG1
+        {
+            "wall_alert_answers": own.HOUSEHOLD,
+            "wall_columns": own.HOUSEHOLD,
+            "wall_devices": own.HOUSEHOLD,
+            "wall_family_order": own.HOUSEHOLD,
+            "wall_hidden_calendars": own.HOUSEHOLD,
+            "wall_note_quiet": own.HOUSEHOLD,
+            "wall_pairing_codes": own.HOUSEHOLD,
+            "wall_pairing_misses": own.HOUSEHOLD,
+            "wall_strip_lists": own.HOUSEHOLD,
+            "wall_task_order": own.HOUSEHOLD,
+        }
+    )
     household = WallSettings  # WL6: when the wall goes quiet for the night
     website = "Pair the frame on Wall frames (/wall/frames), then open /wall/pair on it."
 

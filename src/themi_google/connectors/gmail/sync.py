@@ -102,7 +102,10 @@ class GmailSync:
         now = to_utc_iso(clock.now())
         rows = self.db.query(
             "SELECT id FROM linked_accounts WHERE provider = 'gmail' AND watched = 1 "
-            "AND enabled = 1 AND (poll_after IS NULL OR poll_after <= ?) ORDER BY id",
+            "AND enabled = 1 AND (poll_after IS NULL OR poll_after <= ?) "
+            # MG8: not a held member's (her account has moved away): nothing new lands here
+            "AND member_id NOT IN (SELECT id FROM members WHERE held_until IS NOT NULL) "
+            "ORDER BY id",
             (now,),
         )
         return [self.store.get_linked_account(r["id"]) for r in rows]

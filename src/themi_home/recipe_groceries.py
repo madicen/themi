@@ -311,6 +311,27 @@ class RecipeGroceries:
 
     # ----- the card ----------------------------------------------------------------------
 
+    def needs(self, recipe: Recipe) -> list[str]:
+        """KT7: what the recipe needs that isn't in the house, on the list or waiting on a
+        yes, read without a model call: what a card would start ticked, minus those."""
+        plenty = self._pantry_plenty()
+        groceries = self.services.maybe(keys.groceries)
+        waiting = groceries.awaiting_approval() if groceries is not None else set()
+        names: list[str] = []
+        for ingredient in self.known(recipe):
+            if ingredient.staple or ingredient.optional:
+                continue
+            try:
+                name = item_name(ingredient.item[:60])
+            except InvalidValue:
+                continue
+            if name in names or name_key(name) in plenty or name in waiting:
+                continue
+            if groceries is not None and groceries.is_needed(name):
+                continue
+            names.append(name)
+        return names[:MAX_ITEMS]
+
     def _pantry_plenty(self) -> set[str]:
         pantry = self.services.maybe(keys.pantry)
         if pantry is None:

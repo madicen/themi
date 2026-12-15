@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, ClassVar, Literal, TypeVar
 
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.preferences import Preferences
+from themi.migration.ownership import Owned
 from themi.modules.settings import ModuleSettings, read_settings
 
 if TYPE_CHECKING:
@@ -157,6 +158,11 @@ class Module:
     # EM2b: the outbox kinds it sends, and what their outcomes teach the energy model:
     # "capacity", "capacity_half", "receptivity" or "neither" (`themi.energy.kinds`).
     energy_kinds: ClassVar[tuple[tuple[str, str], ...]] = ()
+    # KM4: its outbox kinds that may reach a child member once she has a channel
+    child_safe_kinds: ClassVar[tuple[str, ...]] = ()
+    # MG1: who owns each table its migrations make (`themi.migration.ownership`): member,
+    # household, shared or local. A table it makes and doesn't declare fails the tests.
+    ownership: ClassVar[Mapping[str, Owned]] = {}
 
     @classmethod
     def build(cls, setup: ModuleSetup) -> Module | None:

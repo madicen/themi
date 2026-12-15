@@ -449,3 +449,6 @@ body.cook-page[data-theme="dark"] .cook-new > summary { color: var(--accent); }
 .cook-change-what { margin: 0; font-size: 0.85rem; color: var(--muted); }
 .cook-after mark { background: var(--soft); color: var(--fg); border-radius: 4px; padding: 0 2px; }
 .cook-last-time { margin: var(--space-2) 0 0; color: var(--muted); font-size: 1rem; }
+
+/* KL7: a step tagged as hers, shown big with her name */
+.cook-kid .cook-headline { font-size: 1.6em; line-height: 1.25; }

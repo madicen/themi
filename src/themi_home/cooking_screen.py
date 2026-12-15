@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
+from themi.core import keys
 from themi.localtime import to_utc_iso
 from themi_home.body_double_scene import CHEER_FOR, pick_cooking_state
 from themi_home.cooking_links import MORE, shown
@@ -64,6 +65,20 @@ def session_for(cooking: Cooking, member: Member) -> Session | None:
     return cooking.current(member) or cooking.current(member, in_group=True)
 
 
+def recipe_night(cooking: Cooking, session: Session) -> str:
+    """KS8: who it's cooked with on her recipe night ("Allie"), or ""."""
+    school = cooking.services.maybe(keys.school_jobs)
+    night = school.recipe_night if school is not None else None
+    return night.names(session) if night is not None else ""
+
+
+def her_dinner(cooking: Cooking, session: Session) -> bool:
+    """KT7: on her night, the dish she picked herself ("Allie's dinner night")."""
+    school = cooking.services.maybe(keys.school_jobs)
+    night = school.recipe_night if school is not None else None
+    return night is not None and night.dinner_night(session)
+
+
 def may_tap(session: Session, member: Member) -> bool:
     return session.member_id == member.id or session.in_group
 
@@ -106,6 +121,7 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
     # CK7: a low level at the start leans the screen lighter. Only the effects are in the
     # state, never why.
     lighter = session.energy_at_start == "low"
+    with_her = recipe_night(cooking, session)  # KS8: "Allie", on her recipe night
     out: dict[str, Any] = {
         "active": True,
         "kind": "cooking",
@@ -117,6 +133,8 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
         "section": recipe.subsection or recipe.section,  # CK12: the header's quiet line
         "step_total": len(recipe.steps),
         "heading": cooking.heading(session, recipe),
+        **({"with_her": with_her} if with_her else {}),  # only then: else as it was
+        **({"her_dinner": True} if with_her and her_dinner(cooking, session) else {}),  # KT7
         "scale_words": scale_words(session.scale_said, session.scale),
         "scales": scales(session, recipe),
         "group": session.in_group,
@@ -184,6 +202,10 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
             "last": n >= len(parts) - 1,
             "folded": lighter and bool(OPTIONAL.search(part.text)),
         }
+        kid_steps = cooking.services.maybe(keys.kid_steps)  # KL7: a step tagged as hers
+        hers = kid_steps.for_step(recipe, here, with_her) if kid_steps is not None else ""
+        if hers:  # only then: an untagged step's state is as it was
+            out["step"]["kid"] = hers
         out["strip_steps"] = [
             {"n": i + 1, "title": title, "done": i < here, "current": i == here}
             for i, title in enumerate(titles)

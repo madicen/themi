@@ -9,6 +9,7 @@ from pathlib import Path
 
 from themi.core import groups
 from themi.energy.model import THINGS_DONE
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, ModuleSetup
 from themi.modules.prompt import PromptFragment
 from themi.standard.routines import Routines
@@ -49,6 +50,12 @@ class CozylaTodosModule(Module):
     settings = CozylaSettings
     requires = ("tasks",)
     migrations = Path(__file__).parent / "cozyla_todos_schema"  # CR21b: the wall's lists
+    ownership = own.tables(  # MG1
+        {
+            "wall_list_items": own.HOUSEHOLD,
+            "wall_lists": own.HOUSEHOLD,
+        }
+    )
 
     def __init__(self, client: CozylaClient) -> None:
         self.client = client
@@ -112,6 +119,11 @@ class CozylaChoresModule(Module):
     migrations = (
         Path(__file__).parent / "cozyla_chores_schema"
     )  # CR21b: what the wall saw  # CR21a: it shows the chart on the wall
+    ownership = own.tables(  # MG1
+        {
+            "wall_seen_ticks": own.HOUSEHOLD,
+        }
+    )
 
     def __init__(self, client: CozylaClient) -> None:
         self.client = client

@@ -41,6 +41,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
 from themi.standard.repeat import fixed_days
@@ -567,6 +568,11 @@ class ChoreChartModule(Module):
     preferences = ChartPreferences  # stored under "cozyla_chores", where they always were
     requires = ("tasks",)
     migrations = Path(__file__).parent / "chore_chart_schema"
+    ownership = own.tables(  # MG1
+        {
+            "chart_tasks": own.HOUSEHOLD,
+        }
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.settings_section("settings/chart.html", 50)

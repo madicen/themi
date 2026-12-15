@@ -74,6 +74,12 @@ calendar = "themi_google.google_modules:CalendarModule"
 calendar_busy = "themi_google.google_modules:CalendarBusyModule"
 calendar_copies = "themi_google.google_modules:CalendarCopiesModule"
 calendar_twins = "themi_google.google_modules:CalendarTwinsModule"
+children = "themi_home.children:ChildrenModule"  # KM3
+children_baby = "themi_home.baby:BabyModule"  # KB1
+children_milestones = "themi_home.milestones:MilestonesModule"  # KG1
+children_little = "themi_home.little:LittleModule"  # KL1
+children_school = "themi_home.school:SchoolModule"  # KS1
+children_tween = "themi_home.tween:TweenModule"  # KT1
 calls = "themi_home.calls:CallsModule"
 catgenie = "themi_home.home_modules:CatGenieModule"
 checkin_reviews = "themi.standard.checkin_reviews:CheckinReviewsModule"
@@ -155,6 +161,7 @@ voice_notes = "themi.standard.capabilities:VoiceNotesModule"
 wall = "themi_home.wall:WallModule"
 weather = "themi.standard.weather:WeatherModule"
 web_chat = "themi.standard.web_chat:WebChatModule"
+account_migration = "themi.migration.module:AccountMigrationModule"  # MG2
 web_recipes = "themi_home.web_recipes:WebRecipesModule"
 web_search = "themi.standard.web_search:WebSearchModule"
 which_list = "themi_home.which_list:WhichListModule"
@@ -181,6 +188,13 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "meals_schema/*.sql",  # 35a: the meal log
     "leftovers_schema/*.sql",  # FR1: the fridge list
     "trips_schema/*.sql",  # VA1: trips and vacation mode
+    "children_schema/*.sql",  # KM3: stages and grants
+    "children_baby_schema/*.sql",  # KB1: the baby's logs
+    "children_milestones_schema/*.sql",  # KG1: her milestones and firsts
+    "children_little_schema/*.sql",  # KL1: the help library
+    "children_school_schema/*.sql",  # KS1: her chosen jobs
+    "children_tween_schema/*.sql",  # KT1: her privacy scopes
+    "milestones_data/*.json",  # KG2: the CDC's checklists, word for word
     "fridge_device_schema/*.sql",  # FX1: the LG fridge
     "cooking_schema/*.sql",  # CK1: the cooking companion
     "gram_weights_schema/*.sql",  # GW1: where each gram weight came from
@@ -214,6 +228,8 @@ themi = [
     "storage/schema/*.sql",
     "standard/setup/*.md",  # SP3a: the modules' setup guides
     "standard/web_chat_schema/*.sql",  # CR20b: the web chat's own track
+    "migration/schema/*.sql",  # MG2: account migration's own track
+    "migration/setup/*.md",  # MG2: its setup guide
     "standard/task_parts_schema/*.sql",  # F26c: task parts' own track
     "standard/slack_schema/*.sql",  # SL1: Slack's message ids
     "standard/weather_schema/*.sql",  # WX1: the stored forecast

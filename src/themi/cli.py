@@ -37,6 +37,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     invite.add_argument("name")
     invite.add_argument("--admin", action="store_true", help="make the new member an admin")
+    child = commands.add_parser(
+        "child", help="add a child to the household (KM1: no login, kept for the grown-ups)"
+    )
+    child.add_argument("name")
+    child.add_argument("--born", required=True, help="birth date, YYYY-MM-DD")
+    child.add_argument("--called", default="", help="what the family calls them")
     commands.add_parser("run", help="run Themi: Telegram bot, scheduler and website")
     config = commands.add_parser("config", help="what this Themi is made of (themi.toml)")
     config_commands = config.add_subparsers(dest="config_command", required=True)
@@ -156,6 +162,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--out", default="catgenie-captures", help="the folder to write to"
     )
     return parser
+
+
+def _add_child(name: str, born: str, called: str) -> str:
+    """KM1: `themi child Alex --born 2026-08-14 --called Allie`."""
+    from datetime import date
+
+    from themi.accounts import SYSTEM, InvalidValue
+
+    try:
+        birth_date = date.fromisoformat(born)
+    except ValueError as exc:
+        raise InvalidValue(f"--born needs a date like 2026-08-14, not {born!r}") from exc
+    child = _store().create_child(SYSTEM, name, birth_date, nickname=called)
+    return f"{child.called} is part of the household now."
 
 
 def _store() -> AccountStore:
@@ -775,6 +795,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             role = Role.ADMIN if args.admin else Role.MEMBER
             member, code = run_invite(_store(), args.name, role)
             print(pairing_instructions(member, code, _bot_username()))
+        elif args.command == "child":
+            print(_add_child(args.name, args.born, args.called))
         elif args.command == "run":
             _run()
         elif args.command == "config":

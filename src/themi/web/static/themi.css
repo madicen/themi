@@ -420,3 +420,8 @@ a.button.small { min-height: 36px; padding: .3rem .8rem; font-size: .9rem; }
 .job-form { display: flex; flex-direction: column; gap: var(--space-3); }
 .job-form > label, .two-up > label { display: flex; flex-direction: column; gap: var(--space-1); }
 .settings-form .field a.edit-elsewhere { align-self: flex-start; }
+
+/* KG4: her story; KG3: her checklist. Every mark looks the same. */
+.story-month, .checklist { list-style: none; padding-left: 0; }
+.story-month > li, .checklist > li { margin: 0 0 1rem; }
+.story-photo { display: block; max-width: min(100%, 22rem); height: auto; border-radius: 8px; margin: 0.25rem 0; }

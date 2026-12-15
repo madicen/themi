@@ -33,6 +33,7 @@ from themi.accounts import Member, NotFound
 from themi.core import groups, keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
 from themi.standard.tasks import Task, TaskBoard, TaskChange, top_steps
@@ -383,6 +384,11 @@ class TaskPartsModule(Module):
     summary = "Splits a task's steps into tasks of their own, to share or spread out."
     requires = ("tasks",)
     migrations = Path(__file__).parent / "task_parts_schema"
+    ownership = own.tables(  # MG1
+        {
+            "task_parts": own.member_via("tasks", "task_id"),
+        }
+    )
     tool_groups = (groups.SCHEDULES,)
 
     def install(self, ctx: ModuleContext) -> None:

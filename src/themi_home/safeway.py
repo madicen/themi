@@ -49,6 +49,7 @@ from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
 from themi_home import home_groups
@@ -995,6 +996,16 @@ class SafewayModule(Module):
     tool_groups = (home_groups.PANTRY,)
     requires = ("groceries",)
     migrations = Path(__file__).parent / "safeway_schema"  # SG1
+    ownership = own.tables(  # MG1
+        {
+            "safeway_checkouts": own.HOUSEHOLD,
+            "safeway_item_products": own.HOUSEHOLD,
+            "safeway_order_emails": own.HOUSEHOLD,
+            "safeway_order_lines": own.HOUSEHOLD,
+            "safeway_orders": own.HOUSEHOLD,
+            "safeway_picks": own.HOUSEHOLD,
+        }
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi.modules.web import MenuEntry

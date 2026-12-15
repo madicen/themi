@@ -287,7 +287,18 @@ def routes(kit: Kit) -> APIRouter:
             link=book().link(recipe),
             chart=recipe.chart,
             **cooking_notes(session.member, recipe),  # CF6
+            **kid_steps(session.member, recipe),  # KL7
         )
+
+    def kid_steps(member: Member, recipe: Recipe) -> dict[str, Any]:
+        """KL7: for her parents, each step's "For Allie" tag."""
+        school = app.services.maybe(keys.school_jobs)  # KS8: "Allie's recipe"
+        night = school.recipe_night if school is not None else None
+        whose = night.whose(recipe.id) if night is not None else ""
+        found = app.services.maybe(keys.kid_steps)
+        if found is None or recipe.is_chart or not found.may_tag(member):
+            return {"kid_names": "", "kid_tagged": set(), "kid_recipe": whose}
+        return {"kid_names": found.names(), "kid_tagged": found.tagged(recipe), "kid_recipe": whose}
 
     def cooking_notes(member: Member, recipe: Recipe) -> dict[str, Any]:
         from themi_home import cooking_notes_wrap as wrap

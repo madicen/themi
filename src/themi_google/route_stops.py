@@ -28,6 +28,7 @@ from pydantic import Field, field_validator
 from themi.accounts.household import HouseholdSettings
 from themi.connectors.travel import Place, Station
 
+CARPOOL = "carpool"  # KS7: a child picked up on the way to her activity (not a search kind)
 MAX_DETOUR = timedelta(minutes=8)
 PREFER_WITHIN = timedelta(minutes=3)
 OPTIONS = 3
@@ -106,12 +107,16 @@ class KeptStop:
     @property
     def spoken(self) -> str:
         """ "the Shell on Oak St", for a sentence."""
+        if self.kind == CARPOOL:  # KS7: "Maya", picked up on the way
+            return self.name
         name, _, street = self.short.partition(", ")
         return f"the {name} on {street}" if street else f"the {name}"
 
     @property
     def words(self) -> str:
         """ "plus gas at the Shell on Oak St": after a drive's minutes."""
+        if self.kind == CARPOOL:  # KS7: "plus picking up Maya"
+            return f"plus picking up {self.name}"
         return f"plus {self.noun} at {self.spoken}"
 
     @property
@@ -255,6 +260,7 @@ def as_kept(kind: StopKind, station: Station, minutes: int) -> KeptStop:
 
 
 __all__ = [
+    "CARPOOL",
     "FUEL_BRANDS",
     "KINDS",
     "KeptStop",

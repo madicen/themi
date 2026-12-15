@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{#- KL8: the calm stories a parent kept. -#}
+{% block title %}Calm stories · Themi{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Calm stories</h1>
+  <p class="muted">Ask Themi in chat for a short story about a hard moment ("a story about
+  leaving the park"). It's made from her name and the moment only. A story is kept here only
+  when you say "keep it".</p>
+  {% if not stories %}<p>No stories kept yet.</p>{% endif %}
+</section>
+{% for s in stories %}
+<section class="card little-story">
+  <h2>{{ s.called }}: {{ s.moment }}</h2>
+  {% for para in s.story.split("\n") if para.strip() %}<p>{{ para }}</p>{% endfor %}
+  <form method="post" action="/children/stories" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="id" value="{{ s.id }}">
+    <button aria-label="Delete the story about {{ s.moment }}">Delete</button>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}

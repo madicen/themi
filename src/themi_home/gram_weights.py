@@ -44,6 +44,7 @@ from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.matching import Assignment
 from themi.localtime import start_of_local_day, to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.standard.guides import Guide, GuideNotes, Guides
 from themi_home import home_groups
@@ -2354,6 +2355,15 @@ class GramWeightsModule(Module):
     optional = ("web_search", "tasks")
     tool_groups = (home_groups.RECIPES,)
     migrations = Path(__file__).parent / "gram_weights_schema"
+    ownership = own.tables(  # MG1
+        {
+            "gram_aliases": own.member(),
+            "gram_weights_checked": own.HOUSEHOLD,
+            "gram_weights_meta": own.HOUSEHOLD,
+            "gram_weights_queue": own.HOUSEHOLD,
+            "gram_weights_seen": own.HOUSEHOLD,
+        }
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.web import gram_pages

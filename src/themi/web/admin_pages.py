@@ -7,11 +7,13 @@ undone like any other rule. Capped categories have no switch at all.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
+from themi import clock
 from themi.accounts import AccountsError, InvalidValue, Role
 from themi.accounts.setup import pairing_instructions, parse_money_to_cents
 from themi.autonomy import AutonomyError
@@ -38,6 +40,8 @@ def routes(kit: Kit) -> APIRouter:
             "household": household,
             "budget": f"{spending.takeout_budget_cents / 100:.2f}" if spending else "0.00",
             "members": store.list_members(),
+            "children": store.list_children(),  # KM1
+            "today": clock.now().date(),
             "home": app.services.maybe(keys.travel).home()
             if app.services.maybe(keys.travel)
             else None,
@@ -106,6 +110,89 @@ def routes(kit: Kit) -> APIRouter:
         except AccountsError as exc:
             return kit.redirect("/family", str(exc))
         return kit.redirect("/family", pairing_instructions(member, code))
+
+    @router.post("/family/children")
+    async def add_child(request: Request) -> Response:
+        """KM1: an admin adds a child with her name, what the family calls her and her birth
+        date. She gets no invite: a child has no login."""
+        session, form = await kit.checked(request, admin=True)
+        try:
+            born = date.fromisoformat(str(form.get("birth_date", "")).strip())
+        except ValueError:
+            return kit.redirect("/family", "The birth date needs to be a date.")
+        try:
+            child = store.create_child(
+                session.member,
+                str(form.get("name", "")),
+                born,
+                nickname=str(form.get("nickname", "")),
+            )
+        except AccountsError as exc:
+            return kit.redirect("/family", str(exc))
+        return kit.redirect("/children", f"{child.called} is part of the household now.")
+
+    @router.get("/children", response_class=HTMLResponse)
+    def children_page(request: Request) -> HTMLResponse:
+        """KM2: the children a member is a guardian of, with what waits for their yes."""
+        session = kit.current(request)
+        children = store.children_of(session.member.id)
+        return kit.with_flash(
+            request,
+            "children.html",
+            session,
+            children=children,
+            guardians={c.id: store.guardians(c.id) for c in children},
+            changes={c.id: store.child_changes(c.id) for c in children},
+            members=store.list_members(),
+            today=clock.now().date(),
+            stages=app.services.maybe(keys.children),  # KM3: the Children module's, if on
+        )
+
+    @router.post("/family/children/{child_id:int}/remove")
+    async def ask_remove_child(request: Request, child_id: int) -> Response:
+        """KM2: a guardian asks; she's removed once every guardian has said yes."""
+        session, form = await kit.checked(request)
+        child = store.get_child(child_id)
+        if str(form.get("confirm_name", "")).strip().lower() not in (
+            child.name.lower(),
+            child.nickname.lower() or child.name.lower(),
+        ):
+            return kit.redirect("/children", f"To remove {child.called}, type her name to confirm.")
+        try:
+            waiting = store.ask_child_change(session.member, child_id, "remove_child")
+        except AccountsError as exc:
+            return kit.redirect("/children", str(exc))
+        if waiting is None:
+            return kit.redirect("/children", f"{child.called} has been removed, with her data.")
+        return kit.redirect("/children", "Asked. It happens once every guardian has said yes.")
+
+    @router.post("/family/children/{child_id:int}/guardians")
+    async def change_guardian(request: Request, child_id: int) -> Response:
+        """KM2: an admin adds a guardian; removing one waits for every guardian's yes."""
+        session, form = await kit.checked(request)
+        adult_id = int(str(form.get("adult_id", "0")) or 0)
+        try:
+            if form.get("action") == "add":
+                store.add_guardian(session.member, child_id, adult_id)
+                return kit.redirect("/children", "Added as a guardian.")
+            waiting = store.ask_child_change(session.member, child_id, "remove_guardian", adult_id)
+        except AccountsError as exc:
+            return kit.redirect("/children", str(exc))
+        if waiting is None:
+            return kit.redirect("/children", "No longer a guardian.")
+        return kit.redirect("/children", "Asked. It happens once every guardian has said yes.")
+
+    @router.post("/family/children/changes/{change_id:int}")
+    async def answer_child_change(request: Request, change_id: int) -> Response:
+        session, form = await kit.checked(request)
+        try:
+            if form.get("answer") == "no":
+                store.cancel_child_change(session.member, change_id)
+                return kit.redirect("/children", "Left as it is.")
+            waiting = store.say_yes(session.member, change_id)
+        except AccountsError as exc:
+            return kit.redirect("/children", str(exc))
+        return kit.redirect("/children", "Done." if waiting is None else "Your yes is in.")
 
     @router.post("/family/members/{member_id:int}/invite")
     async def new_invite(request: Request, member_id: int) -> Response:

@@ -59,6 +59,10 @@
     "group": "core",
     "spec": "a52eb77aa893"
   },
+  "baby_shift": {
+    "group": "baby",
+    "spec": "83ba59351455"
+  },
   "block_time_for_task": {
     "group": "calendar",
     "spec": "1c4fff0daf62"
@@ -66,6 +70,10 @@
   "burnout_task": {
     "group": "core",
     "spec": "deaeccbb1fc3"
+  },
+  "calm_story": {
+    "group": "little",
+    "spec": "959daa12c0ef"
   },
   "cancel_music_watch": {
     "group": "music",
@@ -90,6 +98,38 @@
   "change_list_item": {
     "group": "lists",
     "spec": "ca9c5efbbc88"
+  },
+  "child_checkup": {
+    "group": "baby",
+    "spec": "7f6b461d7bbc"
+  },
+  "child_days": {
+    "group": "baby",
+    "spec": "18970fa8abbc"
+  },
+  "child_last": {
+    "group": "baby",
+    "spec": "b65cbba0162c"
+  },
+  "child_medicine": {
+    "group": "baby",
+    "spec": "4ca8c56cdb3c"
+  },
+  "child_milestones": {
+    "group": "milestones",
+    "spec": "d8cc907edfd1"
+  },
+  "child_sick_day": {
+    "group": "little",
+    "spec": "782a3f84e499"
+  },
+  "child_today": {
+    "group": "school_age",
+    "spec": "7e5f85b96137"
+  },
+  "child_trip": {
+    "group": "tween",
+    "spec": "58cca3adaae6"
   },
   "choose_session_sound": {
     "group": "body_double",
@@ -122,6 +162,10 @@
   "day_summary": {
     "group": "calendar",
     "spec": "4c56ae266c20"
+  },
+  "daycare_swap": {
+    "group": "little",
+    "spec": "6b2f78108837"
   },
   "delete_calendar_event": {
     "group": "calendar",
@@ -243,6 +287,10 @@
     "group": "calls",
     "spec": "1f43204b26b1"
   },
+  "log_child": {
+    "group": "baby",
+    "spec": "199f8038c0ee"
+  },
   "log_energy_level": {
     "group": "core",
     "spec": "4663211dde8d"
@@ -293,7 +341,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "2fb4a3bcbebf"
+    "spec": "5cf13632e54c"
   },
   "move_expense": {
     "group": "spending",
@@ -306,6 +354,10 @@
   "name_litter_code": {
     "group": "devices",
     "spec": "ef5ee391acd6"
+  },
+  "note_milestone": {
+    "group": "milestones",
+    "spec": "c6b5d4b566ba"
   },
   "offer_talk": {
     "group": "talks",
@@ -614,6 +666,10 @@
   "show_week": {
     "group": "calendar",
     "spec": "587b1600a30e"
+  },
+  "sitter_card": {
+    "group": "baby",
+    "spec": "c9c08c495205"
   },
   "skip_round": {
     "group": "core",

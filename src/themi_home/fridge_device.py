@@ -27,6 +27,7 @@ from themi.accounts.preferences import Preferences
 from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi_home.connectors.thinq import ThinqError, ThinqWatcher
 from themi_home.connectors.thinq.fridge import KIND, FridgeReading, fields, push_fields
@@ -215,6 +216,16 @@ class LgFridgeModule(Module):
     requires = ("thinq",)
     optional = ("maintenance", "buying")  # FX4: installed after them, so the filters join
     migrations = Path(__file__).parent / "fridge_device_schema"
+    ownership = own.tables(  # MG1
+        {
+            "fridge_door_openings": own.HOUSEHOLD,
+            "fridge_filter_items": own.HOUSEHOLD,
+            "fridge_heard": own.HOUSEHOLD,
+            "fridge_outages": own.HOUSEHOLD,
+            "fridge_profiles": own.HOUSEHOLD,
+            "fridge_readings": own.HOUSEHOLD,
+        }
+    )
     # FX3: the door left open; nothing about anyone's energy, sent at once (urgent)
     energy_kinds = (("fridge_door", "neither"),)
     preferences = FridgePreferences

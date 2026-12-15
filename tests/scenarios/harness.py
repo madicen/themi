@@ -235,8 +235,14 @@ class Scenario:
         return self.models["fallback"]
 
     def member(self, name: str) -> Member:
-        member = self.app.store.member_by_name(name)
-        assert member is not None and member.telegram_user_id is not None
+        # by id, not `member_by_name`: that leaves out a member held after a move (MG8), and
+        # a test still talks as her
+        found = self.app.db.scalar(
+            "SELECT id FROM members WHERE name = ? AND kind != 'child'", (name,)
+        )
+        assert found is not None, name
+        member = self.app.store.get_member(found)
+        assert member.telegram_user_id is not None
         return member
 
     # ----- acting like a person -----------------------------------------------

@@ -43,6 +43,7 @@ and today's calendar events, a weather line only when the day's weather is worth
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -115,6 +116,9 @@ class MorningMessage:
         self.board = board
         self.db = services.store.db
         self.outbox = services.outbox
+        # KB4: a module's block of its own after the lines (the baby's morning handoff), or
+        # None. Reason enough to send the message, like a noteworthy line.
+        self.blocks: list[Callable[[Member, date], str | None]] = []
 
     def install(self) -> None:
         self.outbox.tray = self
@@ -220,11 +224,16 @@ class MorningMessage:
         fridge = self.fridge_line(member, day)  # FR4
         trip = self.trip_line(member, day)  # VA3
         tail = "".join(f"\n{line}" for line in (weather, parcels, fridge, trip) if line)
+        tail += "".join(f"\n\n{block}" for block in self.blocks_for(member, day))  # KB4
         if not events:
             nothing = NOTHING_YOURS_TEXT if self._theirs(member, day) else NOTHING_ON_TEXT
             return f"{greeting} {nothing}{tail}"
         lines = "\n".join(f"- {e}" for e in events)
         return f"{greeting}\n{day:%a %d %b}:\n{lines}{tail}"
+
+    def blocks_for(self, member: Member, day: date) -> list[str]:
+        """KB4: the modules' blocks for them that day."""
+        return [block for source in self.blocks if (block := source(member, day))]
 
     def weather_line(self, member: Member, day: date) -> str | None:
         """MM5: the day's weather from their morning time, when it's noteworthy; None
@@ -266,6 +275,7 @@ class MorningMessage:
             or self.parcels_line(member, day)
             or self.fridge_line(member, day)
             or self.trip_line(member, day)
+            or self.blocks_for(member, day)
             or self._empty_ok(member)
         )
 
