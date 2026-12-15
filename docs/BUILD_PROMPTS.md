@@ -38805,6 +38805,8 @@ Notes:
 - `get_member` and `guardians` are unchanged, so she still signs in and reads her own copy by
   her id (MG5's hold keeps it read-only), and the move's confirms and purge still see her
   guardians.
+- Decided (Michael, 2026-12-14): hiding a member who moved from the whole household for the
+  30 days is right for someone old enough to run their own Themi.
 - Gmail's `due_accounts` skips a held member's accounts. The calendar sync goes through
   `list_members`, so it skips them too.
 - A child moving with her guardian is held from her own cut-over, so the guardian who stays
