@@ -2,8 +2,10 @@
 `milestones_data/`, and matching a parent's sentence to an item.
 
 Every page that shows the items carries the credit: "Source: CDC", that it doesn't imply
-CDC endorsement, and that the checklists are free at cdc.gov/ActEarly. The text isn't
-changed; no CDC logo.
+CDC endorsement, and that the checklists are free at cdc.gov/ActEarly. No CDC logo. The
+CDC's items alternate "he" and "she"; the data keeps them as written, and `checklists()`
+gives every item with "she" and "her", as Themi speaks of her everywhere (F86). Nothing else
+in the text is changed.
 
 Matching happens in code from the item's words first: the item's leading verb ("Rolls",
 "Laughs", "Sits") found in the sentence, and among items sharing it, the one with the most
@@ -67,11 +69,24 @@ class Checklists:
         return max(reached) if reached else None
 
 
+HERS = {"he": "she", "him": "her", "his": "her", "himself": "herself"}
+
+
+def for_her(text: str) -> str:
+    """F86: a CDC item with her pronouns: "Smiles on his own" is "Smiles on her own"."""
+
+    def hers(match: re.Match[str]) -> str:
+        word = HERS[match[0].lower()]
+        return word.capitalize() if match[0][0].isupper() else word
+
+    return re.sub(r"\b(?:he|him|his|himself)\b", hers, text, flags=re.I)
+
+
 @cache
 def checklists() -> Checklists:
     raw: dict[str, Any] = json.loads(DATA.read_text())
     items = tuple(
-        Item(i["id"], a["months"], a["label"], i["section"], i["text"])
+        Item(i["id"], a["months"], a["label"], i["section"], for_her(i["text"]))
         for a in raw["ages"]
         for i in a["items"]
     )

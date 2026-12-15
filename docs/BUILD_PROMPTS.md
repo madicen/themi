@@ -503,6 +503,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F83g | Bug: Google Keep's sync says it can't run, and a long failure never breaks the wait | Feedback | [x] 2026-12-15 |
 | F84 | Bug: a timer turned off on the oven goes from the wall, and the wall counts in step with it | Feedback | [x] 2026-12-15 |
 | F85 | Idea: Today on the wall ends with the day's last event, and its start and stop times are settings | Feedback | [x] 2026-12-15 |
+| F86 | Bug: the milestones checklist speaks of her as "she", never "he" | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25444,6 +25445,38 @@ Notes:
   how long there is until it.
 - Only Today's card changes: the Day view and the calendar's planner keep 8 am to 9 pm, and
   the phone's Today is a list.
+
+### F86 · Bug (2026-12-15): the milestones checklist speaks of her as "she", never "he"
+Status: [x] 2026-12-15
+Depends on: KG2, KG3, KG4
+Read first: `checklists` (`themi_home/milestones_checklists.py`); the Milestones plan's
+decision on the CDC's text ("don't change their substance").
+
+What Michael asked (2026-12-15): "The children feature refers to my daughter with male
+pronouns. Let's address that."
+
+What the code shows: the CDC's items alternate "he" and "she" ("Smiles on his own to get your
+attention"), and KG2 and KG3 showed them word for word.
+
+Build:
+- `for_her` turns he, him, his and himself into she, her and herself as the items are loaded,
+  so the gentle asks, the checklist page and its PDF, her story, the chat replies and the
+  visit's questions all say "she". Nothing else in the items changes.
+- `cdc_2022.json` keeps the CDC's own words.
+
+Tests: `tests/unit/test_milestone_checklists.py` (`test_f86_*`).
+
+**Energy:** none: wording only. No new data stream or outbox kind.
+
+Data/Setup: update the Pi.
+
+Notes:
+- This replaces KG3's "its pronoun is the CDC's". The credit lines are unchanged.
+- Golden: `milestone_ask.txt` says "on her own". `test_milestones.py` expected the CDC's "him"
+  and "his" in three places; it expects "her" now.
+- A question already added to a visit's list keeps the words it was saved with.
+- The children modules say "she" throughout, as the plans do: there is no pronoun setting per
+  child.
 
 ## Conversation mode
 

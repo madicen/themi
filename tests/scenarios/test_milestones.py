@@ -300,7 +300,7 @@ async def test_the_checklist_page_and_its_export(
         assert f"/children/{allie.id}/milestones" in (await client.get("/children")).text
         html = (await client.get(f"/children/{allie.id}/milestones")).text
         assert "Allie · 4-month checklist" in html and "Visit Dec 27, 2026" in html
-        assert "Holds head steady without support when you are holding him" in html
+        assert "Holds head steady without support when you are holding her" in html
         assert "Questions for Dec 27, 2026" in html and "the new soap?" in html
         assert "Source: CDC" in html and "cdc.gov/ActEarly" in html
         assert "endorsement" in html
@@ -388,7 +388,7 @@ async def test_the_story_by_month_leaves_empty_months_out(
         assert f"/children/{allie.id}/story" in (await client.get("/children")).text
         html = (await client.get(f"/children/{allie.id}/story")).text
     said = page_words(html)
-    assert "November" not in said and "Smiles on his own" not in said
+    assert "November" not in said and "Smiles on her own" not in said
     assert said.index("December 2026") < said.index("October 2026")
     assert not re.search(r"\d+ (?:of|/) \d+|behind|on track|should|percent|score", said, re.I)
 
@@ -463,7 +463,7 @@ async def test_the_story_exports_as_a_pdf(scenario: Scenario, afternoon: None) -
     for said in ("Allie's story", "December 2026 · 3 months", "she rolled over!! tummy to back",
                  "a first · Husband, Dec 9, 2026", "October 2026"):  # fmt: skip
         assert said in text
-    assert "November" not in text and "Smiles on his own" not in text
+    assert "November" not in text and "Smiles on her own" not in text
     assert b"/DCTDecode" in pdf.content  # her photo
 
 
