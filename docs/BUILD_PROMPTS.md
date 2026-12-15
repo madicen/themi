@@ -502,6 +502,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F83f | Bug: an errand at a place and a time is one message: on the calendar, at the saved address | Feedback | [x] 2026-12-15 |
 | F83g | Bug: Google Keep's sync says it can't run, and a long failure never breaks the wait | Feedback | [x] 2026-12-15 |
 | F84 | Bug: a timer turned off on the oven goes from the wall, and the wall counts in step with it | Feedback | [x] 2026-12-15 |
+| F85 | Idea: Today on the wall ends with the day's last event, and its start and stop times are settings | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25411,6 +25412,38 @@ Notes:
   it, then read the log (`docker compose logs --since 10m themi | grep "The range sent"`). If
   silencing sends something, clear the wall's card on it. If not, let the card go by itself
   after a minute or two. Also try whether writing 0 stops the beep, so Got it can silence it.
+
+### F85 · Idea (2026-12-15): Today on the wall ends with the day's last event, and its start and stop times are settings
+Status: [x] 2026-12-15
+Depends on: F77a
+Read first: `lay_out_today`, `_track` and `WallSettings` (`wall_view.py`); `window`
+(`themi/drawing/layout.py`).
+
+What Michael asked (2026-12-15), with a picture of Today at 10 am, its last event over at 5
+and blank to 9 pm: "There should be settings that let us decide the start and stop times for
+the sliding window", and "Let's try a version where we scale to only show the portion of the
+day with activites until the day's activities are over."
+
+Build:
+- Wall settings **Today starts** (5 am to noon, 8 am), **Today stops** (3 pm to midnight,
+  9 pm) and **Today fits** (on).
+- Fitted, the track ends with the last event left, on the hour. With nothing left, or with
+  the setting off, it runs to the stop time.
+- An event before the start or after the stop still stretches the hours to show it.
+
+Tests: `tests/integration/test_wall_today_track.py` (`test_f85_*`).
+
+**Energy:** none: a different drawing of calendar events the wall already shows. No new data
+stream or outbox kind.
+
+Data/Setup: update the Pi, reload the wall. To go back, turn **Today fits** off on the Wall
+module's page.
+
+Notes:
+- The left edge is still the current hour, not the next event's start, so the now line shows
+  how long there is until it.
+- Only Today's card changes: the Day view and the calendar's planner keep 8 am to 9 pm, and
+  the phone's Today is a list.
 
 ## Conversation mode
 
