@@ -18,6 +18,9 @@ F58e (bug #251): its hours by weekday, as data ("weekdays 6:30-8:30 pm, weekends
 pm"), so the day an event's on gets that day's hours: the note's free text let a Monday
 visit take the weekend's 12-8:30. The turn's place line gives the day named in the message,
 and `add_calendar_event` refuses a time outside that day's hours.
+
+F83f (bug #339): "the Bird Hotel" is the saved "San Francisco Bird Hotel" (the end of its
+name, when only one address fits), and an address saved twice is one place with two names.
 """
 
 from __future__ import annotations
@@ -67,6 +70,7 @@ KIN = {
 IN_LAWS = re.compile(r"\bin[\s-]?laws?\b")
 HOME = re.compile(r"^(?:(?:my|our|the)\s+)?(?:home|house|place)$")
 WORD = re.compile(r"[a-z]+")
+LEAD = re.compile(r"^(?:the|a|an|our|my)\s+")
 # The address in a remembered fact: from a street number to the end of the sentence.
 ADDRESS = re.compile(r"\b\d+[A-Za-z]?\s+[A-Za-z][^;\n]*?(?=\.\s|\.$|;|\n|$)")
 NOT_SURE_TEXT = (
@@ -113,6 +117,16 @@ class SavedPlace:
         """Its name and other names, in `_words` form."""
         found = [_words(self.name), *(_words(a) for a in self.aliases.split(","))]
         return [n for n in dict.fromkeys(found) if n]
+
+    def endings(self) -> list[str]:
+        """F83f: the ends of its names of two words or more ("bird hotel" of "san francisco
+        bird hotel"). Not one that says whose ("parents' house" of "Erin's parents' house"
+        is the speaker's own)."""
+        found = []
+        for name in self.names():
+            words = name.split()
+            found += [" ".join(words[i:]) for i in range(1, len(words) - 1)]
+        return [e for e in dict.fromkeys(found) if _kin(e) is None]
 
     def line(self, day: date | None = None) -> str:
         """How it's put in front of the model; with `day` (the day the message names,
@@ -274,6 +288,17 @@ class Places:
                 arrive_early=arrive_early,
                 hours=(existing.hours if existing.hours_set else {}) if hours is None else hours,
             )
+        same = self._at_address(member, address, scope) if _words(name) else None
+        if same is not None:  # F83f: another name for it, not a second place
+            return self.update(
+                same.id,
+                same.name,
+                same.address,
+                aliases=f"{name.replace(',', ' ')}, {same.aliases}, {aliases}",
+                note=note or same.note,
+                arrive_early=arrive_early or same.arrive_early,
+                hours=hours,
+            )
         name, values = _place_values(name, address, aliases, note, arrive_early)
         now = to_utc_iso(clock.now())
         member_id = member.id if scope == "member" else None
@@ -311,6 +336,13 @@ class Places:
         said = _words(name)
         for place in self.visible(member):
             if place.scope == scope and _words(place.name) == said:
+                return place
+        return None
+
+    def _at_address(self, member: Member, address: str, scope: Scope) -> SavedPlace | None:
+        """F83f: the place already saved at this address in that scope, the oldest first."""
+        for place in sorted(self.visible(member), key=lambda p: p.id):
+            if place.scope == scope and same_address(place.address, address):
                 return place
         return None
 
@@ -398,7 +430,17 @@ class Places:
                     best is None or len(name) > best[0]
                 ):
                     best = (len(name), place)
-        return best[1] if best else self._by_kin(member, phrase)
+        if best is not None:
+            return best[1]
+        return self._by_kin(member, phrase) or self._by_ending(member, said)
+
+    def _by_ending(self, member: Member, said: str) -> SavedPlace | None:
+        """F83f (bug #339): "the Bird Hotel" is "San Francisco Bird Hotel": two words or more
+        that end a saved name, when every place they fit is at one address. "Hotel" isn't."""
+        fits = [p for p in self.visible(member) if LEAD.sub("", said) in p.endings()]
+        if not fits or any(not same_address(p.address, fits[0].address) for p in fits):
+            return None
+        return fits[0]
 
     def _by_kin(self, member: Member, phrase: str) -> SavedPlace | None:
         """F59a (reply 547): a kin phrase ("in-laws", "Erin's parents", "my mom's") is the
@@ -419,13 +461,20 @@ class Places:
         return None
 
     def mentioned(self, member: Member, text: str) -> list[SavedPlace]:
-        """The places `text` names, as whole words."""
+        """The places `text` names, as whole words; with none, the one it names by the end of
+        its name (F83f)."""
         said = _words(text)
-        return [
-            place
-            for place in self.visible(member)
-            if any(re.search(rf"\b{re.escape(n)}\b", said) for n in place.names())
-        ]
+
+        def named(names: list[str]) -> bool:
+            return any(re.search(rf"\b{re.escape(n)}\b", said) for n in names)
+
+        places = self.visible(member)
+        found = [p for p in places if named(p.names())]
+        if found:
+            return found
+        fits = [p for p in places if named(p.endings())]
+        one = all(same_address(p.address, fits[0].address) for p in fits)
+        return fits[:1] if one else []
 
     def search(self, member: Member, query: str) -> list[SavedPlace]:
         """Places whose name, other names, address or note share a word with `query`."""
@@ -531,6 +580,16 @@ def _address_words(text: str) -> str:
     """An address's number and street ("200 s pasteur dr"), lower-case, for comparing."""
     first = text.split(",")[0].lower()
     return " ".join(re.findall(r"[a-z0-9]+", first))
+
+
+def same_address(one: str, other: str) -> bool:
+    """F83f: the same number and street, with no other city, unit or ZIP said: "183 Utah Ave"
+    is "183 Utah Ave, South San Francisco, CA 94080"."""
+    if _address_words(one) != _address_words(other):
+        return False
+    rests = [set(re.findall(r"[a-z0-9]+", text.partition(",")[2].lower())) for text in (one, other)]
+    units = [{w for w in rest if w[0].isdigit() and len(w) != 5} for rest in rests]
+    return units[0] == units[1] and (rests[0] <= rests[1] or rests[1] <= rests[0])
 
 
 def _remembered(db: Database, member: Member, phrase: str) -> Named | None:

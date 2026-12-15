@@ -19,6 +19,7 @@ import secrets
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
+from difflib import SequenceMatcher
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
@@ -2152,7 +2153,8 @@ CALLED_A_RULE = re.compile(r"\b(?:new|house(?:hold)?) rule\b|\bmake (?:it|that|t
     "when it just needs doing ('can someone...'); then Themi works out who has room for it. "
     "A small thing at a set time where a nudge is all they want ('remind me to drink green "
     "tea at 2') is add_reminder, not a task. For a picture of several to-dos, use "
-    "tasks_from_picture.",
+    "tasks_from_picture. An errand at a place at a clock time ('pick up Lysa from the Bird "
+    "Hotel at 4') is add_calendar_event, not a task; with no time it's a task.",
     {
         "title": {"type": "string", "description": "What needs doing, e.g. 'Call the vet'."},
         "kind": {"type": "string", "enum": TASK_KINDS},
@@ -2227,6 +2229,7 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
         due = _board(ctx)._today()  # a time with no date means today
     if due is None and URGENT_WORDS.search(ctx.request_text.lower()):
         due = _board(ctx)._today()  # T1: urgent is a due date that's soon
+    _not_an_errand_at_a_time(ctx, due_time)
     try:
         chosen, both = _assignee(ctx, args["assign_to"])
     except ValueError as exc:
@@ -2339,6 +2342,31 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
     )
 
 
+A_TASK = re.compile(r"\b(?:tasks?|to-?dos?|remind(?:er)?|chores?|list|not an event)\b", re.I)
+AT_CLOCK = re.compile(r"\bat\s+(?:\d{1,2}(?::\d{2})?\b|noon\b)", re.I)
+
+
+def _not_an_errand_at_a_time(ctx: ToolContext, due_time: time | None) -> None:
+    """F83f (bug #339): "pick up Lysa from the Bird Hotel at 4" became a task, so it had no
+    drive time. Somewhere they saved, at a clock time, is an event, unless they said it's a
+    task or a reminder ("by 4" is a deadline, and stays one)."""
+    said = ctx.request_text
+    if due_time is None or not AT_CLOCK.search(said) or A_TASK.search(said):
+        return
+    memory = ctx.services.maybe(keys.memory)
+    if memory is None or ctx.services.maybe(keys.events) is None:
+        return
+    places = memory.places.mentioned(ctx.member, said)
+    if not places or ctx.services.tools.get("add_calendar_event") is None:
+        return
+    ctx.groups.add("calendar")
+    raise ToolFailed(
+        f"Not created: being at {places[0].name} at a set time is an event, so Themi can say "
+        "when to leave. Use add_calendar_event now, with the time they said as its start and "
+        f"location '{places[0].name}'."
+    )
+
+
 def _twin_words(ctx: ToolContext, task: Task) -> str:
     """ "task 23 (Refill auto feeders, Michael's, every Thursday, due Thu 05 Nov)"."""
     if task.either or task.assignee is None:
@@ -2396,9 +2424,12 @@ async def update_task(ctx: ToolContext, args: dict[str, Any]) -> str:
         if title:
             for check in board.rename_checks:
                 check(task, title)
+        if title and steps is None:  # F83f: "Lysa, not Lysol" is the steps' word too
+            steps = corrected_steps(task.title, title, task.steps, ctx.request_text)
         _numbers_where_found(
             ctx, [title, *(steps or [])], " ".join([task.title, *task.steps]), "Not changed"
         )
+        old_title, old_steps = task.title, task.steps
         chosen, both = None, False
         if args["assign_to"].strip():
             if task.repeats:
@@ -2418,12 +2449,39 @@ async def update_task(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolFailed("That task isn't theirs to change.") from exc
     except ValueError as exc:
         raise ToolFailed(str(exc)) from exc
+    if task.title != old_title:  # F83f: the reply says the new title, not "Done."
+        ctx.made[:] = [m for m in ctx.made if m[0] != old_title]
+        too = ", in its steps too" if task.steps != old_steps and not args["steps"] else ""
+        ctx.made.append((task.title, f"It's now: {task.title}{too}."))
     steps_now = "; ".join(task.steps) if task.steps else "none"
     if task.shared:
         who = "both of them (on both lists; whoever does it closes it)"
     else:
         who = ctx.services.store.get_member(task.assignee).name if task.assignee else "nobody yet"
     return f"Task {task.id} is now: {task.title}. Steps: {steps_now}. Who: {who}."
+
+
+def corrected_steps(old: str, new: str, steps: Sequence[str], said: str) -> list[str] | None:
+    """F83f (bug #339): the steps with a corrected word put right as in the title ("Lysa,
+    not Lysol"), or None when there's nothing to put right. A word is corrected when they
+    say "not <it>" or the new one is a near spelling of it; "Call" renamed "Email" isn't."""
+    before, after = old.split(), new.split()
+    swaps: list[tuple[str, str]] = []
+    match = SequenceMatcher(None, [w.lower() for w in before], [w.lower() for w in after])
+    for op, a, b, c, d in match.get_opcodes():
+        if op != "replace":
+            continue
+        was = " ".join(before[a:b]).strip(".,;:!?")
+        now = " ".join(after[c:d]).strip(".,;:!?")
+        told = re.search(rf"\bnot\s+(?:the\s+|a\s+)?{re.escape(was)}(?!\w)", said, re.I)
+        near = SequenceMatcher(None, was.lower(), now.lower()).ratio() >= 0.6
+        if was and now and len(was) > 2 and (told or near):
+            swaps.append((was, now))
+    fixed = list(steps)
+    for was, now in swaps:
+        word = re.compile(rf"(?<!\w){re.escape(was)}(?!\w)", re.I)
+        fixed = [word.sub(lambda _, now=now: now, step) for step in fixed]
+    return fixed if fixed != list(steps) else None
 
 
 RECENT = timedelta(minutes=30)  # "the task you just made" (F30a)

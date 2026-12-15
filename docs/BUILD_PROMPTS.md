@@ -499,7 +499,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F83c | Bug: on the phone, the leave card's buttons can be reached | Feedback | [x] 2026-12-15 |
 | F83d | Bug: on the phone's People tab, an alert is over the page, not through it | Feedback | [x] 2026-12-15 |
 | F83e | Bug: a cooking step shows its ingredients when they're called by a common word | Feedback | [x] 2026-12-15 |
-| F83f | Bug: an errand at a place and a time is one message: on the calendar, at the saved address | Feedback | [ ] |
+| F83f | Bug: an errand at a place and a time is one message: on the calendar, at the saved address | Feedback | [x] 2026-12-15 |
 | F83g | Bug: Google Keep's sync says it can't run, and a long failure never breaks the wait | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
@@ -25256,7 +25256,7 @@ whole several-step recipe on one step (the Pi's fix 2). Each recipe on the Pi as
 more the first time it's opened.
 
 ### F83f · Bug (2026-12-15): an errand at a place and a time is one message: on the calendar, at the saved address
-Status: [ ]
+Status: [x] 2026-12-15
 Depends on: F57b, F80e, F80g
 Read first: F80e's and F80g's Notes; `themi/standard/places.py` (`find`, `save`);
 `themi_google/events.py` (`add_calendar_event`); `themi/standard/tasks.py` (`create_task`,
@@ -25295,6 +25295,17 @@ for the first message (`add_calendar_event`, not `create_task`).
 **Energy:** none: events and tasks as today, no new data stream or outbox kind.
 
 Data/Setup: update the Pi. Mark #339 reviewed once live.
+
+Notes:
+The Pi's first message had no calendar tools at all ("at 4:00" matched none of that group's
+words): an errand's verb with "at <time>" reaches them now, and the routing eval has the case.
+`create_task` also refuses an errand at a saved place at a clock time and names
+`add_calendar_event`, unless they said task, reminder or list, or a deadline ("by 4"); at a
+place that isn't saved only the tool's description says so. The end of a name that says whose
+("parents' house") never matches. The same address is the same number and street with no other
+city, unit or ZIP; the older place keeps its name, the new one becomes another name. A rename
+is said ("It's now: ..., in its steps too."); a step's word follows when they said "not <it>"
+or the new word is a near spelling. Migration 0217 joins the Pi's places 5 and 6.
 
 ### F83g · Bug (2026-12-15): Google Keep's sync says it can't run, and a long failure never breaks the wait
 Status: [ ]
