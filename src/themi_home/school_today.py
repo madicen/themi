@@ -50,6 +50,8 @@ def her_today(jobs: SchoolJobs, child: Child, audience: str = PARENTS) -> str:
         for found in jobs.lists.lists(child.id, audience):
             items = ", ".join(found.items) or "nothing on it yet"
             lines.append(f"Her {found.name} list: {items}")
+    if jobs.dinner is not None and (dinner := jobs.dinner.for_parents(child)):
+        lines.append(dinner)  # KT7
     if not lines:
         return f"Nothing on {child.called}'s day that I can see."
     return f"{child.called} today:\n" + "\n".join(f"- {line}" for line in lines)

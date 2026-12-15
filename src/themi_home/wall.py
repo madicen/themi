@@ -1235,6 +1235,7 @@ def routes(kit: Kit) -> APIRouter:
         child = child_of(member)
         if child is not None:  # KS3: answered here, within her grants; never the agent
             school_talk().answer(child, str(form.get("text", ""))[: wall_talk.MAX_TEXT])
+            await school_talk().settle()  # KT7: what the answer staged
             return talk_sheet(request, token, member.id)
         event = wall_talk.typed(kit.app.services, member, form.get("text", ""))
         if event is not None:  # F80c: answered in the background; the poll brings it
@@ -1263,6 +1264,7 @@ def routes(kit: Kit) -> APIRouter:
             heard_text = await hear(child, audio, clip.content_type or "audio/webm")
             if heard_text:
                 school_talk().answer(child, heard_text)
+                await school_talk().settle()
             return talk_sheet(request, token, member.id, missed=not heard_text)
         db = kit.app.services.store.db
         mark = db.scalar("SELECT COALESCE(MAX(id), 0) FROM message_log")

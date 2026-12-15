@@ -67,6 +67,7 @@ GRANTS = {
     "chat": "Her own chat with Themi",
     "calendar": "Her own calendar",
     "own_account": "Her own account",
+    "safeway_list": "Add what her dinner night needs to the grocery list",  # KT7
 }
 
 

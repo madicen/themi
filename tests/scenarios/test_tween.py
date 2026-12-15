@@ -343,3 +343,80 @@ async def test_a_focus_session_at_the_wall_as_her(wall: Scenario) -> None:
     assert session is not None and session.label == "build the cone"
     (row,) = wall.app.db.query("SELECT energy_level FROM body_double_sessions")
     assert row["energy_level"] is None  # her sessions aren't read
+
+
+# ----- KT7: her dinner night ---------------------------------------------------------------------
+
+
+def dinner_night(s: Scenario, *grants: str) -> Child:
+    from tests.fixtures.cookbook import load
+    from themi_home.school import SchoolSettings
+
+    load(s.app.services)
+    allie = allie_tween(s, *grants)
+    s.app.store.save_household(s.member("Erin"), SchoolSettings, recipe_night="Thursday")
+    return allie
+
+
+def on_the_list(s: Scenario) -> list[str]:
+    return sorted(i.name for i in s.app.services.get(keys.groceries).needed())
+
+
+ALFREDO_NEEDS = [
+    "cashews", "garlic cloves", "ground nutmeg", "lemon juice", "mild/yellow miso",
+    "onion powder",
+]  # fmt: skip
+
+
+async def test_without_the_grant_nothing_is_added(wall: Scenario) -> None:
+    allie = dinner_night(wall)
+    said = jobs(wall).talk.answer(allie, "For my dinner night I'll make the alfredo sauce")
+    assert said.startswith("Alfredo Sauce for your dinner night, Thursday. It needs cashews,")
+    assert said.endswith("ask a grown-up to add them to the list.")
+    await jobs(wall).talk.settle()
+    assert on_the_list(wall) == []
+    assert wall.app.db.query("SELECT * FROM pending_actions") == []
+    told = her_today(jobs(wall), allie)  # what her parents see
+    assert "Her dinner night (Thursday): Alfredo Sauce; it needs cashews," in told
+    assert "not on the list" in told
+
+
+async def test_with_the_grant_what_it_needs_goes_on_the_list(wall: Scenario) -> None:
+    allie = dinner_night(wall, "safeway_list")
+    await say_at_the_wall(wall, allie, "I'll make alfredo sauce for dinner night")
+    assert on_the_list(wall) == ALFREDO_NEEDS  # not the salt, water or pepper
+    (action,) = wall.app.db.query("SELECT * FROM pending_actions")
+    assert action["category"] == "grocery_list_add" and action["status"] == "done"
+    assert action["member_id"] == allie.id  # through the trust tiers, as her
+    assert "not on the list" not in her_today(jobs(wall), allie)
+    again = jobs(wall).talk.answer(allie, "my dinner night is alfredo sauce")
+    assert again == "Alfredo Sauce for your dinner night, Thursday. We have what it needs."
+
+
+def read_as(recipe: object) -> dict:
+    from themi_home.recipe_groceries import read_line
+
+    lines = [read_line(i.text) for i in recipe.ingredients]  # type: ignore[attr-defined]
+    return {"lines": [{"n": n, "item": i.item, "quantity": "", "unit": "", "note": "",
+                       "optional": i.optional, "staple": i.staple}
+                      for n, i in enumerate(lines, start=1)]}  # fmt: skip
+
+
+async def test_the_cook_screen_carries_her_name(wall: Scenario) -> None:
+    from themi_home.cooking_screen import draw
+
+    allie = dinner_night(wall)
+    jobs(wall).talk.answer(allie, "for my dinner night I'll make alfredo sauce")
+    clock.freeze(datetime(2028, 3, 23, 14, 0, tzinfo=PACIFIC))  # Thursday, before 3 pm
+    recipes = wall.app.services.get(keys.recipes)
+    alfredo = next(r for r in recipes.all() if r.name == "Alfredo Sauce")
+    ranch = next(r for r in recipes.all() if r.name == "Silken Tofu Ranch Dressing")
+    cooking = wall.app.services.get(keys.cooking)
+    for recipe in (alfredo, ranch):  # starting reads its lines once (RC2a)
+        wall.primary.queue_structured(read_as(recipe))
+    session = await cooking.start(wall.member("Erin"), alfredo)
+    state = draw(cooking, session, alfredo, wall.member("Erin"))
+    assert state["with_her"] == "Allie" and state["her_dinner"] is True
+    await cooking.finish(session)
+    other = await cooking.start(wall.member("Erin"), ranch)  # not hers, before 3 pm
+    assert "with_her" not in draw(cooking, other, ranch, wall.member("Erin"))

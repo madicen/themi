@@ -72,6 +72,13 @@ def recipe_night(cooking: Cooking, session: Session) -> str:
     return night.names(session) if night is not None else ""
 
 
+def her_dinner(cooking: Cooking, session: Session) -> bool:
+    """KT7: on her night, the dish she picked herself ("Allie's dinner night")."""
+    school = cooking.services.maybe(keys.school_jobs)
+    night = school.recipe_night if school is not None else None
+    return night is not None and night.dinner_night(session)
+
+
 def may_tap(session: Session, member: Member) -> bool:
     return session.member_id == member.id or session.in_group
 
@@ -127,6 +134,7 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
         "step_total": len(recipe.steps),
         "heading": cooking.heading(session, recipe),
         **({"with_her": with_her} if with_her else {}),  # only then: else as it was
+        **({"her_dinner": True} if with_her and her_dinner(cooking, session) else {}),  # KT7
         "scale_words": scale_words(session.scale_said, session.scale),
         "scales": scales(session, recipe),
         "group": session.in_group,

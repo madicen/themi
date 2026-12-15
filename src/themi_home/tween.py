@@ -194,6 +194,7 @@ class TweenModule(StageModule):
             "child_trips": own.member("child_id"),  # KT5
             "child_projects": own.member("child_id"),  # KT6
             "child_project_steps": own.member_via("child_projects", "project_id"),
+            "child_dinner_picks": own.member("child_id"),  # KT7
         }
     )
     household = TweenSettings
@@ -212,12 +213,16 @@ class TweenModule(StageModule):
             from themi_home.tween_trips import BUTTON, Trips, child_trip
 
             school.projects = HerProjects(school)  # KT6: her projects in steps
+            from themi_home.tween_dinner import DinnerNight
+
+            school.dinner = DinnerNight(school)  # KT7: her dinner night
 
             school.trips = Trips(school)  # KT5: on her own, with an "I'm here" tap
             if school.talk is not None:
                 school.talk.intents.insert(1, school.lists.intent)
                 school.talk.intents.insert(1, school.trips.intent)
                 school.talk.intents.insert(1, school.projects.intent)
+                school.talk.intents.insert(1, school.dinner.intent)
             ctx.button(BUTTON, school.trips.on_button)
             ctx.periodic("tween.trips", timedelta(minutes=5), school.trips.check_late)
             ctx.tool(child_trip)
@@ -230,6 +235,10 @@ class TweenModule(StageModule):
             children.keeps_if(
                 self.name, "your projects",
                 "SELECT 1 FROM child_projects WHERE child_id = ? LIMIT 1",
+            )  # fmt: skip
+            children.keeps_if(
+                self.name, "your dinner night picks",
+                "SELECT 1 FROM child_dinner_picks WHERE child_id = ? LIMIT 1",
             )  # fmt: skip
             children.keeps_if(
                 self.name, "your lists",

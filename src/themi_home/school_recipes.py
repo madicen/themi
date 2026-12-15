@@ -43,13 +43,26 @@ class RecipeNight:
         if day is None or session.started_at is None:
             return []
         started = session.started_at.astimezone(self.jobs.zone())
-        if started.weekday() != day or started.time() < EVENING:
+        if started.weekday() != day:
             return []
         return [
             c
             for c in self.jobs.school_age()
             if any(g.id == session.member_id for g in self.jobs.children.guardians(c.id))
+            and (started.time() >= EVENING or self.her_dinner(c, session))
         ]
+
+    def her_dinner(self, child: Child, session: Session) -> bool:
+        """KT7: the dish she picked for tonight (her dinner night), at any hour."""
+        dinner = self.jobs.dinner
+        if dinner is None or session.started_at is None:
+            return False
+        on = session.started_at.astimezone(self.jobs.zone()).date()
+        return dinner.picked(child.id, session.recipe_id, on)
+
+    def dinner_night(self, session: Session) -> bool:
+        """KT7: the cook screen says "dinner night": it's the dish one of them picked."""
+        return any(self.her_dinner(c, session) for c in self.with_her(session))
 
     def names(self, session: Session) -> str:
         return " and ".join(c.called for c in self.with_her(session))

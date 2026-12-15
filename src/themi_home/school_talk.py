@@ -17,7 +17,7 @@ KS5 and KS9 add what else she may ask (`HerTalk.intents`).
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -64,6 +64,13 @@ class HerTalk:
         self._offers: dict[int, tuple[date, list[int]]] = {}
         self._lines: dict[int, tuple[date, list[Line]]] = {}
         self.said_as = ""
+        # KT7: what an answer starts that has to be awaited (through the trust tiers), run
+        # by `settle` straight after it
+        self.after: list[Callable[[], Awaitable[None]]] = []
+
+    async def settle(self) -> None:
+        while self.after:
+            await self.after.pop(0)()
 
     def talkers(self) -> list[Child]:
         """The children who may talk at the wall: School age, with her column there."""

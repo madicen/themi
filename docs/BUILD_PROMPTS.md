@@ -829,7 +829,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KT4 | Tween: her web chat and safety signals | Children: Tween | [~] blocked (open questions) |
 | KT5 | Tween: on her own | Children: Tween | [x] 2026-12-14 |
 | KT6 | Tween: projects and focus | Children: Tween | [x] 2026-12-14 |
-| KT7 | Tween: her dinner night | Children: Tween | [ ] |
+| KT7 | Tween: her dinner night | Children: Tween | [x] 2026-12-14 |
 | KT8 | Tween: savings goals | Children: Tween | [ ] |
 | KN1 | Teen: the young-adult member | Children: Teen | [ ] |
 | KN2 | Teen: sharing and the family view | Children: Teen | [ ] |
@@ -38596,7 +38596,7 @@ Notes:
 Notes: `tween_projects.py` (`HerProjects`, on `school.projects`): "new project: X, due D", "add a step to X: words by D", "what's next for X", "X is done"; dates from her words (`day_from`). Tables child_projects (privacy_scope, the "projects" kind, family by default) and child_project_steps (0004). Her column shows each project's next step ("Title · by Fri"). No reminders, no messages, no taskboard rows: nothing nudges her unless she asks. The wall's focus sheet lists tweens too, and her steps are its choices (`step:ID`); a child's body-double session keeps no energy level and sends no energy signal (`body_double.py`). The outbox refuses the start message to her (KM4), so the session is on the wall only. Goldens unchanged.
 
 ### KT7 · Tween: her dinner night
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KS8
 Read first: `themi_home/safeway.py`; KS8's Notes.
 - She plans one family dinner a week: picks the recipe, adds what's missing to the Safeway list
@@ -38605,6 +38605,11 @@ Energy: none.
 Tests: a recipe pick adds the missing items only with the grant; the cook screen with her name.
 
 Notes:
+Notes: `tween_dinner.py` (`DinnerNight`, on `school.dinner`). Her night is KS8's `SchoolSettings.recipe_night` (one setting, not a second weekday). Her pick at the wall ("for my dinner night I'll make the alfredo sauce", "my dinner night is X") is matched in the cookbook like `add_recipe_to_grocery_list` does, and kept in `child_dinner_picks` (0005, one per night, member-owned).
+- What it needs: `RecipeGroceries.needs(recipe)`, new: a card's ticked rows (no staples, optional lines or plenty in the pantry), minus what's on the list or waiting, read by rule and the cache, so never a model call as her.
+- With the new `safeway_list` grant (GRANTS), they're staged as her through `grocery_list_add`, with `requested=True`. `HerTalk.answer` is synchronous, so it gains `after` and `settle()`: the wall's talk and say routes await what an answer started. Without the grant, nothing is added or staged; she hears "ask a grown-up", and `child_today` shows "Her dinner night (Thursday): X; it needs ..., not on the list".
+- The cook screen: `RecipeNight.with_her` also counts her picked dish on her night before 3 pm; the state gains `her_dinner` and the header says "Allie's dinner night". KS8's recipe night is as before otherwise.
+- Goldens unchanged. Setup doc sections for KT6 and KT7.
 
 ### KT8 · Tween: savings goals
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
