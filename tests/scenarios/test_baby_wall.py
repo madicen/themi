@@ -173,7 +173,7 @@ async def test_f89_a_second_down_on_the_wall_keeps_the_naps_start(wall: Scenario
 async def test_f91_the_wall_asks_how_much(wall: Scenario) -> None:
     allie = an_afternoon(wall)
     logs = baby_logs(wall)
-    html = await post_tap(wall, child=str(allie.id), ask="1")
+    html = await post_tap(wall, child=str(allie.id), ask="feed")
     text = card(html)
     assert "How much? 3oz 4oz 5oz No amount Back" in text and "She's up" not in text
     assert "data-hold-for" in html  # the columns' refresh waits for the answer
@@ -186,7 +186,7 @@ async def test_f91_the_wall_asks_how_much(wall: Scenario) -> None:
     assert "Last fed 2:10 pm, 4oz" in text and "Undo" not in text  # a second tap finds nothing
     # at night it's the night card that asks
     clock.freeze(at(14, 2, 0))
-    html = await post_tap(wall, child=str(allie.id), ask="1", part="night")
+    html = await post_tap(wall, child=str(allie.id), ask="feed", part="night")
     assert "wall-baby-night" in html and "How much?" in card(html)
 
 
@@ -209,3 +209,15 @@ async def test_f91_nursing_stays_one_tap(wall: Scenario) -> None:
     baby_logs(wall).log(allie.id, "feed", {"side": "left"}, at=at(13, 12, 0))
     html = await get_part(wall, "columns")
     assert '"ask"' not in html and "Log a feed" in card(html)
+
+
+async def test_f92_the_wall_asks_which_diaper(wall: Scenario) -> None:
+    allie = an_afternoon(wall)
+    assert "Log a diaper" in card(await get_part(wall, "columns"))
+    text = card(await post_tap(wall, child=str(allie.id), ask="diaper"))
+    assert "Wet, dirty or both? Wet Dirty Both Back" in text
+    text = card(await post_tap(wall, child=str(allie.id), kind="diaper", diaper="dirty"))
+    assert "Last diaper 3:00 pm" in text and "Undo dirty diaper" in text
+    clock.freeze(at(14, 2, 0))
+    text = card(await post_tap(wall, child=str(allie.id), ask="diaper", part="night"))
+    assert "Wet, dirty or both?" in text

@@ -509,6 +509,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F89 | Bug: a button to put her down for a nap while she's already down | Feedback | [x] 2026-12-15 |
 | F90 | Bug: the sitter card's sleep buttons log the same nap again | Feedback | [x] 2026-12-15 |
 | F91 | Idea: pick how much she had, and Undo the last log | Feedback | [x] 2026-12-15 |
+| F92 | Idea: the diaper button asks which, and her initial can be read at night | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25644,6 +25645,33 @@ Notes:
 - After an Undo the card offers none for what came before it, so a double tap takes one.
 - A button on a message from before this still does what it says ("Log 4oz feed" logs 4oz).
 - Undo and Back are outlined: as bare text they didn't read as buttons.
+
+### F92 · Idea (2026-12-15): the diaper button asks which, and her initial can be read at night
+Status: [x] 2026-12-15
+Depends on: F91
+Read first: `BabyLogs.choices` (`themi_home/baby.py`); `.wall-baby-night` (`wall.css`).
+
+What Michael asked (2026-12-15), shown renders of the card: yes to both. The diaper button
+only repeated the last kind, so after a wet one a dirty one couldn't be logged from the wall.
+At night the initial in her circle was near black on black.
+
+Build:
+- "Log a diaper" asks "Wet, dirty or both?", with "Back", on the wall, in chat and on the
+  sitter card, the way a feed asks how much.
+- At night her initial is in the card's light colour, in a thin circle.
+
+Tests: `test_f92_*` in `tests/scenarios/test_baby.py`, `test_baby_wall.py` and
+`tests/integration/test_wall_baby_card_browser.py`; the `baby_card_*` goldens change
+("Log wet diaper" is "Log a diaper").
+
+**Energy:** none: how a log is made, and a colour. No new data stream or kind.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+- `BabyLogs.choices(child, kind)` is the one place that says what a button asks; the wall,
+  chat and the sitter card all read it.
+- The circle took its colour from a column's, and the night screen has no columns.
 
 ## Conversation mode
 

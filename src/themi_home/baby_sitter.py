@@ -10,7 +10,7 @@ on the Modules page. The link is made in chat ("make a sitter card for Mom, unti
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -37,7 +37,8 @@ class SitterCard:
     good_to_know: tuple[str, ...]
     contacts: tuple[str, ...]
     buttons: tuple[tuple[str, str], ...]  # (kind, label); empty unless logs are allowed
-    amounts: tuple[str, ...] = ()  # F91: what a feed's "How much?" offers
+    # F91, F92: what a button asks first: kind -> its answers (the words, what they log)
+    asks: dict[str, list[tuple[str, dict[str, str]]]] = field(default_factory=dict)
     undo: tuple[str, str] | None = None  # F91: (key, "Undo 4oz feed"), their own last log
 
 
@@ -124,7 +125,7 @@ class SitterLinks:
             settings.good_to_know,
             settings.contacts,
             buttons,
-            tuple(self.logs.amounts(child.id)) if buttons else (),
+            {kind: found for kind in kinds if (found := self.logs.choices(child.id, kind))},
             (last.key, undo_label(last)) if last is not None else None,
         )
 
@@ -162,17 +163,17 @@ class SitterLinks:
             return False
         return self.logs.undo(last.child_id, key) is not None
 
-    def log(self, token: str, kind: str, amount: str = "") -> bool:
-        """A sitter's tap, when the link allows it: logged as the sitter's. The amount only
-        as the card offers it (F91)."""
+    def log(self, token: str, kind: str, details: dict[str, str] | None = None) -> bool:
+        """A sitter's tap, when the link allows it: logged as the sitter's. The details
+        only as the card offers them (F91)."""
         link = self.live(token)
         if link is None or not link["allow_logs"] or kind not in LOGGABLE:
             return False
         child_id = int(link["child_id"])
         if self.logs.already(child_id, kind) is None:  # F90: a second tap changes nothing
-            offered = kind == "feed" and amount in self.logs.amounts(child_id)
-            details = {"amount": amount} if offered else {}
-            self.logs.log(child_id, kind, details, by_name=_signed(link))
+            offered = [found for _, found in self.logs.choices(child_id, kind)]
+            kept = details if details in offered else {}
+            self.logs.log(child_id, kind, kept, by_name=_signed(link))
         return True
 
 

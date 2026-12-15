@@ -28,19 +28,19 @@
     {% for line in card.contacts %}<li>{{ line }}</li>{% endfor %}
     <li><strong>Emergency: 911</strong></li>
   </ul>
-  {% if card.buttons and card.amounts and feed %}{#- F91 -#}
-  <h2 id="log">How much?</h2>
+  {% if card.asks.get(ask) %}{#- F91, F92 -#}
+  <h2 id="log">{{ question }}</h2>
   <div class="sitter-buttons buttons">
-    {% for amount in card.amounts + ("",) %}
-    <form method="post" action="/sitter/{{ token }}/log"><input type="hidden" name="kind" value="feed"><input type="hidden" name="amount" value="{{ amount }}"><button>{{ amount or "No amount" }}</button></form>
+    {% for words, details in card.asks[ask] %}
+    <form method="post" action="/sitter/{{ token }}/log"><input type="hidden" name="kind" value="{{ ask }}">{% for k, v in details.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button>{{ words }}</button></form>
     {% endfor %}
     <a class="button" href="/sitter/{{ token }}">Back</a>
   </div>
   {% elif card.buttons %}
   <div class="sitter-buttons buttons" id="log">
     {% for kind, label in card.buttons %}
-    {% if kind == "feed" and card.amounts %}
-    <a class="button" href="/sitter/{{ token }}?feed=1#log">{{ label }}</a>
+    {% if card.asks.get(kind) %}
+    <a class="button" href="/sitter/{{ token }}?ask={{ kind }}#log">{{ label }}</a>
     {% else %}
     <form method="post" action="/sitter/{{ token }}/log"><input type="hidden" name="kind" value="{{ kind }}"><button>{{ label }}</button></form>
     {% endif %}

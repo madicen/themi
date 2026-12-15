@@ -10,6 +10,7 @@ import pytest
 
 from tests.integration.test_session_page_browser import CHROME, Tab, page_in_chrome, until
 from tests.integration.test_wall_columns_drag_browser import home
+from tests.integration.test_wall_night import at
 from tests.integration.test_wall_screen import screen, task, wall
 from tests.integration.test_wall_top_browser import the_wall
 from tests.scenarios.harness import Scenario
@@ -55,6 +56,24 @@ async def test_f88_the_day_card_looks_like_a_row_and_the_night_card_stands_out(
         night, big = await look(tab, ".wall-baby"), await look(tab, ".wall-baby-state")
         assert night["border"] == "2px" and big["weight"] == "600"
         assert float(big["size"][:-2]) > 1.4 * float(state["size"][:-2])
+
+
+async def test_f92_her_initial_can_be_read_at_night(wall: Scenario) -> None:
+    allie = allie_as_a_baby(wall)
+    at(wall, 23, 33)
+    baby_logs(wall).log(allie.id, "feed", {"amount": "4oz"}, by=wall.member("Erin"))
+    page = await screen(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await the_wall(tab, page, "Wednesday, October 21")
+        await tab.value("document.body.classList.add('night'); true")
+        ink = (
+            "(function (s) { return getComputedStyle(document.querySelector('#wall-night ' + s))"
+            ".color; })"
+        )
+        assert await tab.value(f"{ink}('.wall-avatar')") == await tab.value(
+            f"{ink}('.wall-baby-state')"
+        )
 
 
 async def test_f91_how_much_outlasts_the_refresh_but_not_for_ever(wall: Scenario) -> None:

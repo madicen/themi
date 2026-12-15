@@ -43,6 +43,7 @@ TAPPABLE = ("feed", "sleep", "wake", "diaper")
 UNDOABLE = tuple(k for k in KINDS if k != "dose")
 UNDO_FOR = timedelta(minutes=10)  # how long the wall and the sitter card offer it
 RECENT_AMOUNTS = 3  # the picker: the last few amounts used, and a step either side
+QUESTIONS = {"feed": "How much?", "diaper": "Wet, dirty or both?"}  # F91, F92
 # What each kind's details may hold (anything else is dropped).
 FIELDS = ("amount", "side", "diaper", "medicine", "dose", "weight", "length", "text")
 
@@ -165,16 +166,14 @@ def length_words(span: timedelta) -> str:
     return " ".join(parts)
 
 
-def button_label(kind: str, details: dict[str, str], *, night: bool = False) -> str:
-    """F89: what a tap does, never read as how she is now: 'Log a feed', 'Log wet diaper',
+def button_label(kind: str, *, night: bool = False) -> str:
+    """F89: what a tap does, never read as how she is now: 'Log a feed', 'Log a diaper',
     'Down for a nap' ('Down to sleep' at night), 'She's up'."""
     if kind == "sleep":
         return "Down to sleep" if night else "Down for a nap"
     if kind == "wake":
         return "She's up"
-    if kind == "feed":  # F91: how much is asked next
-        return "Log a feed"
-    return f"Log {what_words(kind, details)}" if details.get("diaper") else "Log a diaper"
+    return f"Log a {kind}"  # F91, F92: how much, or which, is asked next
 
 
 _AMOUNT = re.compile(r"^(\d+(?:\.\d+)?)\s*(oz|ounces?|mls?)\.?$", re.IGNORECASE)
@@ -347,9 +346,9 @@ class BabyLogs:
 
     def buttons(self, child_id: int) -> list[Button]:
         """KB2: one-tap buttons for the kinds used, latest first, from her log, so they follow
-        the family's habits. A diaper keeps which it was; a side isn't kept (it changes each
-        time), and how much is asked once an amount is known (F91). F89: one button for
-        sleep, the one that changes how she is now: up while she's down, down while she's up."""
+        the family's habits. How much, or which diaper, is asked after the tap (F91, F92). F89:
+        one button for sleep, the one that changes how she is now: up while she's down, down
+        while she's up."""
         child = self.store.get_child(child_id)
         sleep = self.sleep_kind(child_id)
         rows = self.db.query(
@@ -360,16 +359,25 @@ class BabyLogs:
         found: dict[str, Button] = {}
         for row in rows:
             entry = self._from_row(row)
-            keep = {k: v for k, v in entry.details.items() if k == "diaper"}
             kind = entry.kind
             if kind in ("sleep", "wake"):
                 kind = sleep
             if kind not in found:  # the latest of each kind
-                payload = {"child": child_id, "kind": kind, "details": keep}
-                if kind == "feed" and self.amounts(child_id):
+                payload = {"child": child_id, "kind": kind, "details": {}}
+                if self.choices(child_id, kind):
                     payload["ask"] = True
-                found[kind] = Button(self.label(child, kind, keep), BUTTON, payload)
+                found[kind] = Button(self.label(child, kind), BUTTON, payload)
         return list(found.values())
+
+    def choices(self, child_id: int, kind: str) -> list[tuple[str, dict[str, str]]]:
+        """What a button asks before it logs: each answer's words and the details it logs.
+        Empty: it logs at once. The question is QUESTIONS[kind]."""
+        if kind == "diaper":  # F92
+            return [(which.capitalize(), {"diaper": which}) for which in DIAPERS]
+        amounts = self.amounts(child_id) if kind == "feed" else []
+        if not amounts:
+            return []
+        return [*((a, {"amount": a}) for a in amounts), ("No amount", {})]
 
     def amounts(self, child_id: int) -> list[str]:
         """F91: the amounts a feed's button offers; none while no feed had one (nursing)."""
@@ -410,11 +418,11 @@ class BabyLogs:
         asleep = self.asleep(child_id)
         return "wake" if asleep is not None and asleep[0] else "sleep"
 
-    def label(self, child: Child, kind: str, details: dict[str, str] | None = None) -> str:
+    def label(self, child: Child, kind: str) -> str:
         """A log button's words, for now and in the child's pronouns."""
         local = clock.now().astimezone(self.tz()).time()
         night = local >= NIGHT_STARTS or local < NIGHT_ENDS
-        return child.spoken(button_label(kind, details or {}, night=night))
+        return child.spoken(button_label(kind, night=night))
 
     def already(self, child_id: int, kind: str) -> datetime | None:
         """F89: since when she's been down (or up), when a button says so again: a second tap,
@@ -441,15 +449,16 @@ class BabyLogs:
             member, text, priority=Priority.REPLY, kind="baby_log", buttons=buttons
         )
 
-    async def _ask_amount(self, member: Member, child: Child) -> None:
-        """F91: how much, before a feed is logged."""
-        feed = {"child": child.id, "kind": "feed"}
+    async def _ask(self, member: Member, child: Child, kind: str) -> None:
+        """F91, F92: how much, or which, before it's logged."""
+        log = {"child": child.id, "kind": kind}
         picks = [
-            Button(a, BUTTON, {**feed, "details": {"amount": a}}) for a in self.amounts(child.id)
+            Button(words, BUTTON, {**log, "details": details})
+            for words, details in self.choices(child.id, kind)
         ]
-        picks.append(Button("No amount", BUTTON, {**feed, "details": {}}))
-        picks.append(Button("Back", BUTTON, {**feed, "back": True}))
-        await self._reply(member, child.spoken("How much did she have?"), picks)
+        picks.append(Button("Back", BUTTON, {**log, "back": True}))
+        asks = "How much did she have?" if kind == "feed" else QUESTIONS[kind]
+        await self._reply(member, child.spoken(asks), picks)
 
     async def _undo_tap(self, member: Member, child_id: int, key: str) -> None:
         gone = self.undo(child_id, key)
@@ -477,7 +486,7 @@ class BabyLogs:
             await self._undo_tap(member, child_id, str(payload["undo"]))
             return
         if payload.get("ask"):
-            await self._ask_amount(member, self.store.get_child(child_id))
+            await self._ask(member, self.store.get_child(child_id), kind)
             return
         if payload.get("back"):
             await self._reply(member, "Nothing logged.", self.buttons(child_id))

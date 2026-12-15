@@ -9,18 +9,18 @@
   {% if b.since %}<p class="wall-baby-since">{{ b.since }}</p>{% endif %}
   {% for line in b.lines %}<p class="wall-baby-line">{{ line }}</p>{% endfor %}
   {% if b.on %}<p class="wall-baby-on">{{ b.on }}</p>{% endif %}
-  {% if b.amounts %}{#- F91 -#}
-  <div class="wall-baby-buttons" role="group" aria-label="How much?" data-hold-for="60">
-    <span class="wall-baby-ask">How much?</span>
-    {% for btn in b.amounts %}{{ baby_button(btn.label, {"child": btn.child_id, "kind": "feed", "amount": btn.amount}, part) }}
+  {% if b.answers %}{#- F91, F92 -#}
+  <div class="wall-baby-buttons" role="group" aria-label="{{ b.question }}" data-hold-for="60">
+    <span class="wall-baby-ask">{{ b.question }}</span>
+    {% for btn in b.answers %}{{ baby_button(btn.label, {"child": btn.child_id, "kind": btn.kind, "amount": btn.amount, "diaper": btn.diaper}, part) }}
     {% endfor %}{{ baby_button("Back", {"child": b.child_id, "back": "1"}, part, quiet=True) }}
   </div>
   {% elif b.buttons %}
   <div class="wall-baby-buttons" role="group" aria-label="Log for {{ b.name }}">
     {% for btn in b.buttons %}
     {% if btn.undo %}{{ baby_button(btn.label, {"child": btn.child_id, "undo": btn.undo}, part, quiet=True) }}
-    {% elif btn.ask %}{{ baby_button(btn.label, {"child": btn.child_id, "ask": "1"}, part) }}
-    {% else %}{{ baby_button(btn.label, {"child": btn.child_id, "kind": btn.kind, "diaper": btn.diaper}, part) }}
+    {% elif btn.ask %}{{ baby_button(btn.label, {"child": btn.child_id, "ask": btn.kind}, part) }}
+    {% else %}{{ baby_button(btn.label, {"child": btn.child_id, "kind": btn.kind}, part) }}
     {% endif %}
     {% endfor %}
   </div>

@@ -140,7 +140,7 @@ async def test_log_buttons_follow_the_kinds_used(scenario: Scenario, afternoon: 
     assert (await scenario.say("Erin", "dirty diaper"))[-1] == "Logged: dirty diaper at 3:30."
     # the latest of each kind, newest first; a dose is never one tap
     assert buttons_to(scenario, "Erin") == [
-        "Log dirty diaper", "Down for a nap", "Log a feed", "Undo"
+        "Log a diaper", "Down for a nap", "Log a feed", "Undo"
     ]  # fmt: skip
 
 
@@ -181,7 +181,7 @@ async def test_f89_the_buttons_say_what_a_tap_does(scenario: Scenario, afternoon
     logs = baby_logs(scenario)
     logs.log(allie.id, "feed", {"side": "left"}, at=clock.now() - timedelta(minutes=5))
     logs.log(allie.id, "diaper", {"diaper": "both"})
-    assert [b.label for b in logs.buttons(allie.id)] == ["Log wet and dirty diaper", "Log a feed"]
+    assert [b.label for b in logs.buttons(allie.id)] == ["Log a diaper", "Log a feed"]
 
 
 async def test_f89_a_second_down_keeps_the_naps_start(scenario: Scenario, afternoon: None) -> None:
@@ -241,6 +241,19 @@ async def test_f91_another_amount_in_chat_and_back(scenario: Scenario, afternoon
     assert len(logs.between(allie.id, at_pacific(13, 0), at_pacific(14, 0))) == 3
     await scenario.tap("Erin", "Log a feed")
     assert (await scenario.tap("Erin", "No amount"))[-1] == "Logged: a feed at 3:30."
+
+
+async def test_f92_a_diaper_asks_which(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    scenario.primary.queue_tool_call("log_child", log_args(kind="diaper", diaper="wet"))
+    await scenario.say("Erin", "wet diaper")
+    assert (await scenario.tap("Erin", "Log a diaper"))[-1] == "Wet, dirty or both?"
+    assert buttons_to(scenario, "Erin") == ["Wet", "Dirty", "Both", "Back"]
+    assert (await scenario.tap("Erin", "Dirty"))[-1] == "Logged: dirty diaper at 3:30."
+    await scenario.tap("Erin", "Log a diaper")
+    assert (await scenario.tap("Erin", "Both"))[-1] == "Logged: wet and dirty diaper at 3:30."
+    last = baby_logs(scenario).last(allie.id, "diaper")
+    assert last is not None and last.details == {"diaper": "both"}
 
 
 async def test_f91_undo_removes_that_log_and_only_once(scenario: Scenario, afternoon: None) -> None:
@@ -775,7 +788,9 @@ async def test_f90_the_sitters_sleep_button_follows_her_state(
 
         async def buttons() -> list[str]:
             page = (await client.get(f"/sitter/{token}")).text
-            return [unescape(b) for b in re.findall(r'name="kind".*?<button>(.*?)</button>', page)]
+            shown = page.split('class="sitter-buttons', 1)[1].split("</section>")[0]
+            found = re.findall(r"<(?:button|a) ?[^>]*>(.*?)</(?:button|a)>", shown)
+            return [unescape(b) for b in found if not b.startswith("Undo")]
 
         async def tap(kind: str) -> None:
             await client.post(f"/sitter/{token}/log", data={"kind": kind})
@@ -807,9 +822,9 @@ async def test_f91_the_sitter_picks_an_amount_and_undoes_only_their_own(
     async with web_client(scenario) as client:
         page = (await client.get(f"/sitter/{token}")).text
         assert "Undo" not in page  # Erin's feed isn't theirs to remove
-        asking = (await client.get(f"/sitter/{token}?feed=1")).text
-        assert re.findall(r'name="amount" value="(.*?)"', asking) == ["3oz", "4oz", "5oz", ""]
-        assert "Down for a nap" not in asking and "Back" in asking
+        asking = (await client.get(f"/sitter/{token}?ask=feed")).text
+        assert re.findall(r'name="amount" value="(.*?)"', asking) == ["3oz", "4oz", "5oz"]
+        assert "No amount" in asking and "Down for a nap" not in asking and "Back" in asking
         clock.advance(timedelta(minutes=1))
         await client.post(f"/sitter/{token}/log", data={"kind": "feed", "amount": "5oz"})
         fed = logs.last(allie.id, "feed")
@@ -824,3 +839,18 @@ async def test_f91_the_sitter_picks_an_amount_and_undoes_only_their_own(
         await client.post(f"/sitter/{token}/log", data={"kind": "feed", "amount": "<b>lots</b>"})
         fed = logs.last(allie.id, "feed")
         assert fed is not None and fed.details == {}  # only an amount that was offered
+
+
+async def test_f92_the_sitter_says_which_diaper(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    token = await a_sitter_card(scenario, allow_logs=True)
+    async with web_client(scenario) as client:
+        asking = (await client.get(f"/sitter/{token}?ask=diaper")).text
+        assert "Wet, dirty or both?" in asking
+        assert re.findall(r'name="diaper" value="(.*?)"', asking) == ["wet", "dirty", "both"]
+        await client.post(f"/sitter/{token}/log", data={"kind": "diaper", "diaper": "dirty"})
+        last = baby_logs(scenario).last(allie.id, "diaper")
+        assert last is not None and last.details == {"diaper": "dirty"}
+        assert "Undo dirty diaper" in (await client.get(f"/sitter/{token}")).text
+        nothing = (await client.get(f"/sitter/{token}?ask=sleep")).text
+        assert "Down for a nap" in nothing  # nothing to ask: the card as usual
