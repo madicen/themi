@@ -127,6 +127,10 @@
     "group": "school_age",
     "spec": "7e5f85b96137"
   },
+  "child_trip": {
+    "group": "tween",
+    "spec": "58cca3adaae6"
+  },
   "choose_session_sound": {
     "group": "body_double",
     "spec": "a263c17250fb"
@@ -337,7 +341,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "de2d4bf801e9"
+    "spec": "5cf13632e54c"
   },
   "move_expense": {
     "group": "spending",

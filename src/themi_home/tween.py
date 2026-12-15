@@ -23,14 +23,18 @@ note sent. A School age child's things are all "family", as before.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import ClassVar
 
+from pydantic import Field
+
 from themi import clock
 from themi.accounts import Child, InvalidValue
+from themi.accounts.household import HouseholdSettings
 from themi.core import keys
 from themi.core.services import Services
+from themi.core.tools import ToolGroup
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import ModuleContext
@@ -140,6 +144,35 @@ TABLES: dict[str, tuple[str, ...]] = {
 }
 
 
+class TweenSettings(HouseholdSettings):
+    """KT5: how long after she planned to be there a parent hears."""
+
+    module: ClassVar[str] = "children_tween"
+    trip_grace_minutes: int = Field(
+        default=15,
+        ge=0,
+        le=120,
+        title="Grace before a late “I'm here”",
+        description="Minutes after she planned to be there before one of you hears that her "
+        "“I'm here” hasn't come.",
+    )
+
+
+TWEEN = ToolGroup(
+    name="tween",
+    description="a tween child's walk or ride on her own, with an \"I'm here\" tap",
+    words="walk(?:ing)? (?:to|home)|on her own|by herself|i'?m here|there by|home by",
+    examples=(
+        "Allie's walking to Priya's after school, there by 4",
+        "She's walking home from school today, home by 3:30",
+        "Allie is biking to the library, there by 2:15",
+        "She's going to Maya's on her own, there by 5",
+    ),
+    tools=("child_trip",),
+    order=119,
+)
+
+
 class TweenModule(StageModule):
     """KT1: nine to thirteen: her own things, and who sees them."""
 
@@ -156,9 +189,12 @@ class TweenModule(StageModule):
             "child_safety_notes": own.member("child_id"),
             "child_lists": own.member("child_id"),  # KT2
             "child_list_items": own.member_via("child_lists", "list_id"),
+            "child_trips": own.member("child_id"),  # KT5
         }
     )
-    child_safe_kinds: ClassVar[tuple[str, ...]] = ()
+    household = TweenSettings
+    tool_groups = (TWEEN,)
+    energy_kinds = (("child.trip_late", "neither"),)  # KT5: a late "I'm here", to a parent
 
     def install(self, ctx: ModuleContext) -> None:
         privacy = ctx.provide(TweenPrivacy(ctx.services))
@@ -168,10 +204,21 @@ class TweenModule(StageModule):
             from themi_home.tween_lists import HerLists
 
             school.lists = HerLists(school)  # KT2: her own lists, by voice
+            from themi_home.tween_trips import BUTTON, Trips, child_trip
+
+            school.trips = Trips(school)  # KT5: on her own, with an "I'm here" tap
             if school.talk is not None:
                 school.talk.intents.insert(1, school.lists.intent)
+                school.talk.intents.insert(1, school.trips.intent)
+            ctx.button(BUTTON, school.trips.on_button)
+            ctx.periodic("tween.trips", timedelta(minutes=5), school.trips.check_late)
+            ctx.tool(child_trip)
         children = ctx.services.maybe(keys.children)
         if children is not None:  # KS9's registry, read by her privacy page
+            children.keeps_if(
+                self.name, "your walks on your own",
+                "SELECT 1 FROM child_trips WHERE child_id = ? LIMIT 1",
+            )  # fmt: skip
             children.keeps_if(
                 self.name, "your lists",
                 "SELECT 1 FROM child_lists WHERE child_id = ? LIMIT 1",

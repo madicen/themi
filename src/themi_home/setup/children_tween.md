@@ -18,3 +18,12 @@ jobs are the family's, and her calendar is shared with you.
 The only exceptions are for safety, and she's told about them on the same page: a walk on
 her own that's late, and (once her chat is built) words that suggest she's in danger. Every
 safety note sent is listed on her page.
+
+## On her own
+
+When she walks to school or a friend's, she says so at the wall ("I'm walking to Priya's,
+there by 4"), or you say it in chat ("Allie's walking home, home by 3:30"). Her column shows
+an **I'm here** button for it, with the time and never the place. If her tap hasn't come
+by then plus **Grace before a late “I'm here”** (15 minutes to start), one of you hears once:
+whoever has nowhere else on their calendar right now. There's no location tracking: Themi
+only knows what she taps or says.

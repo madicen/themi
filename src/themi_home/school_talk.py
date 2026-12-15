@@ -63,6 +63,7 @@ class HerTalk:
         self.intents: list[Intent] = [self._need, self._pick]
         self._offers: dict[int, tuple[date, list[int]]] = {}
         self._lines: dict[int, tuple[date, list[Line]]] = {}
+        self.said_as = ""
 
     def talkers(self) -> list[Child]:
         """The children who may talk at the wall: School age, with her column there."""
@@ -85,6 +86,7 @@ class HerTalk:
         if not text:
             return ""
         plain = text.casefold().rstrip("?.! ")
+        self.said_as = text  # her own casing, for an intent that keeps a name ("Priya's")
         reply = next(
             (r for intent in self.intents if (r := intent(child, plain)) is not None),
             "You can ask me what needs doing.",

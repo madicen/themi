@@ -89,6 +89,7 @@
   "travel.heads_up": 300,
   "trips.calendar": 3600,
   "trips.tick": 600,
+  "tween.trips": 300,
   "usage.prune": 21600,
   "vacuum.wall": 60,
   "weather.refresh": 3600

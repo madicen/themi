@@ -16,7 +16,7 @@ from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import web_client
 from tests.integration.test_wall_screen import frame, with_wall
 from tests.scenarios.harness import Scenario
-from tests.scenarios.test_school import her_column, say_at_the_wall
+from tests.scenarios.test_school import her_column, say_at_the_wall, tap
 from themi import clock
 from themi.accounts import Child
 from themi.core import keys
@@ -30,8 +30,8 @@ PACIFIC = ZoneInfo("America/Los_Angeles")
 @pytest.fixture
 async def wall(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIterator[Scenario]:
     scenario = with_wall(family, fake_telegram)
-    clock.freeze(datetime(2028, 3, 21, 14, 0, tzinfo=PACIFIC))
     await scenario.start()
+    clock.freeze(datetime(2028, 3, 21, 14, 0, tzinfo=PACIFIC))
     try:
         yield scenario
     finally:
@@ -203,3 +203,74 @@ async def test_house_jobs_are_offered_at_her_age(wall: Scenario) -> None:
     wall.app.services.get(keys.children).turn_on(erin, ben.id, "school")
     younger = next(c for c in jobs(wall).choices(ben) if c.task.id == clean.id)
     assert not younger.allowed and "from age 9" in younger.note
+
+
+# ----- KT5: on her own ---------------------------------------------------------------------------
+
+
+def late_notes(s: Scenario) -> list[tuple[str, str]]:
+    rows = s.app.db.query(
+        "SELECT m.name, o.text FROM outbox o JOIN members m ON m.id = o.member_id "
+        "WHERE o.kind = 'child.trip_late' ORDER BY o.id"
+    )
+    return [(r["name"], r["text"]) for r in rows]
+
+
+async def walk_to_priyas(s: Scenario) -> Child:
+    allie = allie_tween(s)
+    said = jobs(s).talk.answer(allie, "I'm walking to Priya's, there by 4")
+    assert said == "Okay. Tap “I'm here” when you're at Priya's, by 4:00."
+    return allie
+
+
+async def test_an_on_time_tap_sends_nothing(wall: Scenario) -> None:
+    allie = await walk_to_priyas(wall)
+    column = her_column(wall)
+    assert column is not None
+    (section,) = [s for s in column.sections if s.title == "On my own"]
+    (item,) = section.items
+    assert (item.title, item.sub) == ("I'm here", "by 4 pm")
+    assert "Priya" not in item.title + item.sub  # where she's going isn't on the family's wall
+    clock.freeze(datetime(2028, 3, 21, 15, 58, tzinfo=PACIFIC))
+    await tap(wall, item.key)
+    clock.freeze(datetime(2028, 3, 21, 16, 30, tzinfo=PACIFIC))
+    await wall.run_periodic("tween.trips")
+    assert late_notes(wall) == []
+    assert wall.app.services.get(keys.tween_privacy).safety_log(allie.id) == []
+
+
+async def test_a_late_one_sends_one_note_to_the_parent_at_home(wall: Scenario) -> None:
+    allie = await walk_to_priyas(wall)
+    clock.freeze(datetime(2028, 3, 21, 16, 14, tzinfo=PACIFIC))
+    await wall.run_periodic("tween.trips")
+    assert late_notes(wall) == []  # inside the 15 minutes' grace
+    clock.freeze(datetime(2028, 3, 21, 16, 16, tzinfo=PACIFIC))
+    for _ in range(2):
+        await wall.run_periodic("tween.trips")
+    note = "No “I'm here” yet from Allie's walk to Priya's. She planned to be there by 4:00."
+    assert late_notes(wall) == [("Erin", note)]
+    (logged,) = wall.app.services.get(keys.tween_privacy).safety_log(allie.id)
+    assert (logged.what, logged.sent_to) == ("A walk to Priya's was late", "Erin")
+    await wall.app.outbox.flush()
+    await wall.tap("Erin", "She's fine")
+    assert jobs(wall).trips.open_for(allie.id) == []
+
+
+async def test_the_grace_is_a_parents_setting(wall: Scenario) -> None:
+    from themi_home.tween import TweenSettings
+
+    wall.app.store.save_household(wall.member("Erin"), TweenSettings, trip_grace_minutes=5)
+    await walk_to_priyas(wall)
+    clock.freeze(datetime(2028, 3, 21, 16, 6, tzinfo=PACIFIC))
+    await wall.run_periodic("tween.trips")
+    assert len(late_notes(wall)) == 1
+
+
+def test_no_location_is_read_anywhere() -> None:
+    from pathlib import Path
+
+    import themi_home.tween_trips as trips
+
+    source = Path(trips.__file__).read_text().casefold()
+    for word in ("latitude", "longitude", "geolocation", "gps", "lat=", "lon="):
+        assert word not in source.replace("no location", "")

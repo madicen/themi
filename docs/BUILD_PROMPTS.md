@@ -827,7 +827,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KT2 | Tween: her reminders and lists | Children: Tween | [x] 2026-12-14 |
 | KT3 | Tween: the family group | Children: Tween | [~] blocked (Michael: Telegram or not) |
 | KT4 | Tween: her web chat and safety signals | Children: Tween | [~] blocked (open questions) |
-| KT5 | Tween: on her own | Children: Tween | [ ] |
+| KT5 | Tween: on her own | Children: Tween | [x] 2026-12-14 |
 | KT6 | Tween: projects and focus | Children: Tween | [ ] |
 | KT7 | Tween: her dinner night | Children: Tween | [ ] |
 | KT8 | Tween: savings goals | Children: Tween | [ ] |
@@ -38538,7 +38538,7 @@ Notes:
   built. KT1's privacy page and safety log (`child_safety_notes`) are ready for it.
 
 ### KT5 · Tween: on her own
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KT1, KL5
 Read first: the plan's "Mock: getting there on her own".
 - `child_trips`: the place, leave and arrive-by times, and an "I'm here" tap (wall, her chat).
@@ -38551,6 +38551,37 @@ Tests: an on-time tap sends nothing; a late one sends one note to the right pare
 setting; no location read anywhere.
 
 Notes:
+- `themi_home/tween_trips.py`: `Trips` (on `SchoolJobs.trips`) and table `child_trips`
+  (where, leave and arrive-by, who made it, her "I'm here", the late note). There's no
+  location anywhere, and a test reads the module's source to make sure.
+- Making one:
+  - her wall-talk intent, "I'm walking to Priya's, there by 4" (also biking, going,
+    "home by 3:30", "leaving at 3:40");
+  - a parent's chat tool `child_trip` (group `tween`).
+  - The place keeps her casing (`HerTalk.said_as`, since intents get her words casefolded).
+- Her tap: "I'm here" in her column on the wall ("On my own", first). It shows only the
+  time, never the place, because trips are "me and my parents" and the wall is the family's.
+  She can also say "I'm here" at the wall. In her chat once KT4 is built.
+- Late: job `tween.trips` every 5 minutes. Past arrive-by plus `TweenSettings.trip_grace_minutes`
+  (15), one note goes to one parent, marked so it never repeats:
+  - who: the trip's maker if they're home, else a parent with no event somewhere else on
+    their calendar now, else the first;
+  - the text: "No “I'm here” yet from Allie's walk to Priya's. She planned to be there by
+    4:00.";
+  - kind `child.trip_late`, URGENT ("high"), energy "neither";
+  - [She's fine] closes the trip.
+  - The note goes in her privacy page's safety log ("A walk to Priya's was late, to Erin").
+- **Deviations:**
+  - "Home or on shift": Themi has no presence signal, and shifts (KB3) are a baby's nights,
+    so "home" is read from the calendar.
+  - The mock's [Call her] isn't there: she has no number Themi knows.
+  - "Tell me when she arrives" isn't built (follow-up, if wanted).
+  - "It uses the usual leave times" isn't built: the trip's leave time is what she says, or
+    now.
+- KS9's registry gains "your walks on your own". Goldens: `handlers.json` (`child_trip`),
+  `jobs.json` (`tween.trips`), `tools.json` (`child_trip`).
+- Tests: four more in `tests/scenarios/test_tween.py`. The tween wall fixture now freezes
+  the clock after `start()`, as intended.
 
 ### KT6 · Tween: projects and focus
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)

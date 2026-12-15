@@ -992,6 +992,20 @@ class WallView:
                             ),
                         )
                     )  # fmt: skip
+            if school.trips is not None:  # KT5: her "I'm here", never where she's going
+                trips = school.trips.open_for(child.id)
+                if trips:
+                    sections.insert(
+                        0,
+                        WallSection(
+                            "On my own",
+                            tuple(
+                                WallItem(f"trip-{t.id}", "I'm here",
+                                         sub=f"by {_clock(t.arrive_by.astimezone(self.tz()))}")
+                                for t in trips
+                            ),
+                        ),
+                    )  # fmt: skip
             if school.lists is not None:  # KT2: her lists, the family's only on the wall
                 for found_list in school.lists.lists(child.id):
                     sections.append(
