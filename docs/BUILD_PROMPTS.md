@@ -496,8 +496,8 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F82f | Bug: Not important is about this email, not everything from its sender | Feedback | [x] 2026-12-07 |
 | F83a | Bug: one delivery order is one spend, and its price is never asked for twice | Feedback | [x] 2026-12-15 |
 | F83b | Bug: "used up" after cooking puts it on the grocery list, staple or not | Feedback | [x] 2026-12-15 |
-| F83c | Bug: on the phone, the leave card's buttons can be reached | Feedback | [ ] |
-| F83d | Bug: on the phone's People tab, an alert is over the page, not through it | Feedback | [ ] |
+| F83c | Bug: on the phone, the leave card's buttons can be reached | Feedback | [x] 2026-12-15 |
+| F83d | Bug: on the phone's People tab, an alert is over the page, not through it | Feedback | [x] 2026-12-15 |
 | F83e | Bug: a cooking step shows its ingredients when they're called by a common word | Feedback | [ ] |
 | F83f | Bug: an errand at a place and a time is one message: on the calendar, at the saved address | Feedback | [ ] |
 | F83g | Bug: Google Keep's sync says it can't run, and a long failure never breaks the wait | Feedback | [ ] |
@@ -25129,7 +25129,7 @@ Notes:
   pancakes scenario's almond milk goes onto the list after the yes.
 
 ### F83c · Bug (2026-12-15): on the phone, the leave card's buttons can be reached
-Status: [ ]
+Status: [x] 2026-12-15
 Depends on: WA2, WL12
 Read first: `wall.css` (the alerts block and the phone block's "the alerts and the night"),
 `wall/_alerts.html`, `tests/integration/test_wall_phone_browser.py`.
@@ -25158,8 +25158,20 @@ clear of the tabs, and is what a tap at its centre hits. Starts failing on the P
 
 Data/Setup: update the Pi. Mark #341 reviewed once live, with F83d.
 
+Notes:
+- `wall.css`'s phone block: the whole card is sized for the phone, and the layer ends above the tab
+  bar (upright) or beside the rail (sideways). `.wall-alert` scrolls when it's taller than the
+  room, with `.alert-buttons` stuck to its foot. With two cards, the first is the one that scrolls.
+  Sideways, the parcel card leaves out its picture.
+- A parcel's own Not there is in the part that scrolls: it can be a scroll away, its card's Got it
+  never is.
+- The tucked strip (WA7) was frame-sized on the phone and covered the page's top; it's phone-sized
+  now and the page starts under it.
+- Tests: `test_wall_phone_alerts_browser.py` (new file, not `test_wall_phone_browser.py`): nine
+  kinds of card and two pairs, at 393 x 660, 375 x 550 and 740 x 340.
+
 ### F83d · Bug (2026-12-15): on the phone's People tab, an alert is over the page, not through it
-Status: [ ]
+Status: [x] 2026-12-15
 Depends on: F83c
 Read first: F73a's Notes; WA5's Notes (bug #285); `wall.css` (`.wall-alerts` z-index 10,
 `#wall-view` z-index 11, the People rules in the phone block).
@@ -25185,6 +25197,14 @@ Starts failing on People.
 **Energy:** none: layout only.
 
 Data/Setup: update the Pi. Mark #328 reviewed once live.
+
+Notes:
+- On the phone's People tab `#wall-view` is z-index 1 and dims, unless it holds a sheet that isn't
+  the page (`:has`), which stays above the alerts (#285). Sideways, the people pills go under too.
+- Checked, as Michael asked: Today, Lists and People, upright (393 x 760) and sideways (844 x 390),
+  with the card up and tucked, and a sheet opened over a card. Only People was wrong, apart from
+  the tucked strip (F83c). The frame's two shapes keep their rules and their own tests pass.
+- Tests: `test_bug_328_*` in `test_wall_phone_alerts_browser.py`; it failed on People without the fix.
 
 ### F83e · Bug (2026-12-15): a cooking step shows its ingredients when they're called by a common word
 Status: [ ]
