@@ -1641,6 +1641,22 @@
    "tools": [
     "calm_story"
    ]
+  },
+  {
+   "id": "child-today",
+   "kind": "paraphrase",
+   "message": "Is anything on Allie's day before dinner?",
+   "tools": [
+    "child_today"
+   ]
+  },
+  {
+   "id": "child-trip",
+   "kind": "plain",
+   "message": "Allie's walking home from the library, home by 5:30",
+   "tools": [
+    "child_trip"
+   ]
   }
  ]
 }

@@ -50,8 +50,9 @@ def test_the_catalog_has_every_group_once_in_order() -> None:
     names = [g.name for g in all_groups()]
     # F43a: task_pictures; UC4: usage; F66g: contacts; CV5: talks
     assert (
-        len(names) == len(set(names)) == 24
-    )  # FR1: fridge; VA1: trips; KB1: baby; KG1: milestones; KL6: little
+        len(names) == len(set(names)) == 26
+    )  # FR1: fridge; VA1: trips; KB1: baby; KG1: milestones; KL6: little; KT1: school_age;
+    # KT5: tween
     assert [g.order for g in all_groups()] == sorted(g.order for g in all_groups())
     tools = [t for g in all_groups() for t in g.tools]
     assert len(tools) == len(set(tools))  # a tool is in one group
