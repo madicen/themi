@@ -293,9 +293,7 @@ class BabyLogs:
         isn't kept (it changes each time). F89: one button for sleep, the one that changes
         how she is now: up while she's down, down while she's up."""
         child = self.store.get_child(child_id)
-        asleep = self.asleep(child_id)
-        local = clock.now().astimezone(self.tz()).time()
-        night = local >= NIGHT_STARTS or local < NIGHT_ENDS
+        sleep = self.sleep_kind(child_id)
         rows = self.db.query(
             f"SELECT * FROM child_logs WHERE child_id = ? AND kind IN "
             f"({', '.join('?' * len(TAPPABLE))}) ORDER BY at DESC, id DESC LIMIT 200",
@@ -307,12 +305,22 @@ class BabyLogs:
             keep = {k: v for k, v in entry.details.items() if k in ("amount", "diaper")}
             kind = entry.kind
             if kind in ("sleep", "wake"):
-                kind = "wake" if asleep is not None and asleep[0] else "sleep"
+                kind = sleep
             if kind not in found:  # the latest of each kind
                 payload = {"child": child_id, "kind": kind, "details": keep}
-                label = child.spoken(button_label(kind, keep, night=night))
-                found[kind] = Button(label, BUTTON, payload)
+                found[kind] = Button(self.label(child, kind, keep), BUTTON, payload)
         return list(found.values())
+
+    def sleep_kind(self, child_id: int) -> str:
+        """F89: what the one sleep button logs: a waking while she's down, else a sleep."""
+        asleep = self.asleep(child_id)
+        return "wake" if asleep is not None and asleep[0] else "sleep"
+
+    def label(self, child: Child, kind: str, details: dict[str, str] | None = None) -> str:
+        """A log button's words, for now and in the child's pronouns."""
+        local = clock.now().astimezone(self.tz()).time()
+        night = local >= NIGHT_STARTS or local < NIGHT_ENDS
+        return child.spoken(button_label(kind, details or {}, night=night))
 
     def already(self, child_id: int, kind: str) -> datetime | None:
         """F89: since when she's been down (or up), when a button says so again: a second tap,

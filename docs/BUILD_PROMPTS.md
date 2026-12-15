@@ -507,6 +507,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F87 | Idea: each person's pronouns, adult and child, are a setting | Feedback | [x] 2026-12-15 |
 | F88 | Idea: by day the baby card is as quiet as Together's other rows, and waits for a log | Feedback | [x] 2026-12-15 |
 | F89 | Bug: a button to put her down for a nap while she's already down | Feedback | [x] 2026-12-15 |
+| F90 | Bug: the sitter card's sleep buttons log the same nap again | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25580,8 +25581,31 @@ Data/Setup: update the Pi, reload the wall.
 Notes:
 - "Down to sleep" at night wasn't in what Michael was asked: "a nap" read wrong at 3 am.
 - Saying it in chat ("she went down at 2") still logs every time, so a start can be corrected.
-- The sitter card's own buttons ("Asleep", "Awake") are unchanged: a second tap there still
-  logs again.
+- The sitter card has its own buttons: F90.
+
+### F90 · Bug (2026-12-15): the sitter card's sleep buttons log the same nap again
+Status: [x] 2026-12-15
+Depends on: KB9, F89
+Read first: `SitterLinks.card` and `log` (`themi_home/baby_sitter.py`).
+
+What Michael asked (2026-12-15), after F89: "Yes, fix the sitter card buttons too".
+
+What was wrong: "Asleep" and "Awake" were both always there, read like a status, and a second
+tap on "Asleep" moved the nap's start.
+
+Build:
+- "Log a feed", "Log a diaper", and one sleep button as in F89 ("Down for a nap", "Down to
+  sleep" at night, "She's up" in her pronouns).
+- A repeat (a double tap, a page left open) logs nothing; the card just shows again.
+
+Tests: `test_f90_*` in `tests/scenarios/test_baby.py`.
+
+**Energy:** none: what buttons say, and a log not written twice. No new data stream or kind.
+
+Data/Setup: update the Pi. Links already sent keep working.
+
+Notes:
+- The words and the state come from `BabyLogs.label` and `sleep_kind`, shared with F89's.
 
 ## Conversation mode
 

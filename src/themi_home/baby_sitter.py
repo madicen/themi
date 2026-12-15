@@ -23,7 +23,7 @@ from themi_home.baby import BabyLogs, BabySettings, ChildLog, what_words, which_
 from themi_home.baby_wall import BabyWall, wall_time
 from themi_home.card_links import looks_like_token, new_token, token_hash
 
-LOGGABLE = {"feed": "Fed", "diaper": "Diaper", "sleep": "Asleep", "wake": "Awake"}
+LOGGABLE = ("feed", "diaper", "sleep", "wake")
 
 
 @dataclass(frozen=True)
@@ -108,7 +108,9 @@ class SitterLinks:
         allergies = settings.allergies or child.spoken(
             "None saved here: ask us before giving her any food."
         )
-        buttons = tuple(LOGGABLE.items()) if link["allow_logs"] else ()
+        # F90: one button for sleep, the one that changes how she is now
+        kinds = ("feed", "diaper", self.logs.sleep_kind(child.id)) if link["allow_logs"] else ()
+        buttons = tuple((kind, self.logs.label(child, kind)) for kind in kinds)
         return SitterCard(
             child.called,
             link["sitter"],
@@ -145,7 +147,9 @@ class SitterLinks:
         link = self.live(token)
         if link is None or not link["allow_logs"] or kind not in LOGGABLE:
             return False
-        self.logs.log(int(link["child_id"]), kind, {}, by_name=f"{link['sitter']} (sitter)")
+        child_id = int(link["child_id"])
+        if self.logs.already(child_id, kind) is None:  # F90: a second tap changes nothing
+            self.logs.log(child_id, kind, {}, by_name=f"{link['sitter']} (sitter)")
         return True
 
 

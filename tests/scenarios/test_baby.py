@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timedelta
+from html import unescape
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -681,3 +682,35 @@ async def test_a_sitter_log_is_marked_as_the_sitters(scenario: Scenario, afterno
     assert fed is not None and fed.by_name == "Mom (sitter)" and fed.logged_by is None
     assert baby_logs(scenario).last(allie.id, "dose") is None
     assert "Last fed 3:30 pm" in words(page.text)
+
+
+async def test_f90_the_sitters_sleep_button_follows_her_state(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie = allie_as_a_baby(scenario)
+    logs, erin = baby_logs(scenario), scenario.member("Erin")
+    token = await a_sitter_card(scenario, allow_logs=True)
+    async with web_client(scenario) as client:
+
+        async def buttons() -> list[str]:
+            page = (await client.get(f"/sitter/{token}")).text
+            return [unescape(b) for b in re.findall(r'name="kind".*?<button>(.*?)</button>', page)]
+
+        async def tap(kind: str) -> None:
+            await client.post(f"/sitter/{token}/log", data={"kind": kind})
+
+        assert await buttons() == ["Log a feed", "Log a diaper", "Down for a nap"]
+        await tap("sleep")
+        assert await buttons() == ["Log a feed", "Log a diaper", "She's up"]
+        clock.freeze(at_pacific(13, 16, 5))
+        await tap("sleep")  # from a page opened before
+        assert logs.asleep(allie.id) == (True, at_pacific(13, 15, 30))
+        await tap("wake")
+        clock.freeze(at_pacific(13, 16, 20))
+        await tap("wake")
+        assert logs.asleep(allie.id) == (False, at_pacific(13, 16, 5))
+        clock.freeze(at_pacific(13, 20, 30))
+        assert (await buttons())[-1] == "Down to sleep"
+        await tap("sleep")
+        scenario.app.store.set_child_pronouns(erin, allie.id, "he")
+        assert (await buttons())[-1] == "He's up"
