@@ -347,6 +347,24 @@
   }
   setInterval(alertsTick, 1000);
 
+  // F84: a timer set, moved or stopped on the oven or the cook screen shows here within a few
+  // seconds: a short mark of the kitchen's timers is asked for, and the alerts when it changes.
+  var kitchenMark = null, marking = false;
+  function askMark() {
+    if (marking || document.hidden || !document.getElementById("wall-alerts")) return;
+    marking = true;
+    fetch("/wall/alerts/mark").then(function (reply) {
+      return reply.ok ? reply.text() : null;
+    }).then(function (mark) {
+      marking = false;
+      if (mark === null) return;
+      var changed = kitchenMark !== null && mark !== kitchenMark;
+      kitchenMark = mark;
+      if (changed && window.htmx) window.htmx.trigger("#wall-alerts", "wall-due");
+    }, function () { marking = false; });
+  }
+  setInterval(askMark, 3000);
+
   // WA7: a tap on the wall while the alerts show tucks them into a strip at the top, so the
   // wall can be used with a timer going; that tap does nothing else (it lands on the alerts'
   // layer, never on a chore). A tap on the strip, a new alert or state (a timer going off),

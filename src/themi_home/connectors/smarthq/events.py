@@ -105,6 +105,7 @@ class OvenReading:
     read_at: datetime | None = None
     probe_target_f: int | None = None  # COOK_MODE's probe field, when a target is set
     raw: dict[str, str] = field(default_factory=dict, compare=False)
+    pushed: bool = field(default=False, compare=False)  # F84: read as the range said it
 
     @property
     def on(self) -> bool:

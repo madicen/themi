@@ -7,6 +7,7 @@
     fake_smarthq.expire()                 # the sign-in stops working
     fake_smarthq.mfa = False              # sign-in doesn't ask for an emailed code
     fake_smarthq.refuse_writes = True     # cook modes echo but never take
+    await fake_smarthq.push()             # the range says now what changed (F84)
 
 It holds the raw ERDs OV1 read from the real range (`tests/fixtures/smarthq`) and behaves
 as OV1 found the range does, on `themi.clock`:
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -55,6 +57,10 @@ class FakeSession:
     def __init__(self, fake: FakeSmartHQ, token: str) -> None:
         self.fake, self.token = fake, token
         self.closed = False
+        self.told: Callable[[], Awaitable[None]] | None = None
+
+    def listen(self, told: Callable[[], Awaitable[None]]) -> None:
+        self.told = told
 
     def _check(self) -> None:
         if self.fake.expired or self.token not in self.fake.tokens:
@@ -276,6 +282,12 @@ class FakeSmartHQ(Snapshots):
 
     def state(self, cavity: str) -> int:
         return self._settle_oven(cavity, clock.now())["state"]
+
+    async def push(self) -> None:
+        """F84: the range tells the open session something changed, as GE's cloud does."""
+        for session in self.sessions:
+            if session.told is not None and not session.closed:
+                await session.told()
 
     def expire(self) -> None:
         self.expired = True

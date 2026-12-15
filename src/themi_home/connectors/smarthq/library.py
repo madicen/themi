@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from themi import clock
@@ -109,11 +110,16 @@ class LibrarySession:
         self._task: asyncio.Task[None] | None = None
         self._appliances: dict[str, Any] = {}
         self._ready = asyncio.Event()
+        self._told: Callable[[], Awaitable[None]] | None = None
+
+    def listen(self, told: Callable[[], Awaitable[None]]) -> None:
+        self._told = told
 
     async def start(self) -> None:
         import aiohttp  # type: ignore[import-not-found]  # comes with gehomesdk
         from gehomesdk import (  # type: ignore[import-not-found]
             EVENT_APPLIANCE_INITIAL_UPDATE,
+            EVENT_APPLIANCE_STATE_CHANGE,
             GeWebsocketClient,
         )
 
@@ -121,6 +127,7 @@ class LibrarySession:
         # refused token fail rather than start an emailed-code sign-in nobody can answer.
         self._client = GeWebsocketClient(self.email, "", self.region, refresh_token=self._token)
         self._client.add_event_handler(EVENT_APPLIANCE_INITIAL_UPDATE, self._found)
+        self._client.add_event_handler(EVENT_APPLIANCE_STATE_CHANGE, self._changed)
         self._http = aiohttp.ClientSession()
         self._task = asyncio.create_task(self._run())
         try:
@@ -139,6 +146,12 @@ class LibrarySession:
     async def _found(self, appliance: Any) -> None:
         self._appliances[appliance.mac_addr] = appliance
         self._ready.set()
+
+    async def _changed(self, _: Any) -> None:
+        """F84: GE's cloud pushed a change. The library runs each call as its own task, so
+        what this sets off may itself write to the range and wait."""
+        if self._told is not None:
+            await self._told()
 
     async def ranges(self) -> list[Range]:
         found = []
@@ -172,6 +185,7 @@ class LibrarySession:
         return str(token) if token else self._token
 
     async def close(self) -> None:
+        self._told = None
         if self._client is not None:
             try:
                 await self._client.disconnect()

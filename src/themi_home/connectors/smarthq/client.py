@@ -19,6 +19,7 @@ token, so it doesn't ask for a new emailed code.
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -76,6 +77,10 @@ class SmartHQSession(Protocol):
         """Send one ERD's raw hex. The range answers by pushing its new state (or not)."""
         ...
 
+    def listen(self, told: Callable[[], Awaitable[None]]) -> None:
+        """Call this whenever the range says something changed (F84), until closed."""
+        ...
+
     def refresh_token(self) -> str | None:
         """The newest refresh token (the library rotates it)."""
         ...
@@ -108,6 +113,7 @@ class SmartHQAccount:
         self.cipher = cipher
         self.login = login
         self._session: SmartHQSession | None = None
+        self.told: Callable[[], Awaitable[None]] | None = None  # F84: the watcher's `pushed`
         self._pending: dict[str, tuple[str, Secret]] = {}  # email -> region, password
 
     def linked(self) -> bool:
@@ -168,7 +174,7 @@ class SmartHQAccount:
             ),
         )
         await self.close()
-        self._session = session
+        self._opened(session)
 
     async def unlink(self) -> None:
         self.db.execute("DELETE FROM smarthq_account")
@@ -184,8 +190,14 @@ class SmartHQAccount:
             if row["problem"]:
                 raise SignInLost(str(row["problem"]))
             token = self.cipher.decrypt(row["refresh_token"]).reveal()
-            self._session = await self.login.open(str(row["email"]), str(row["region"]), token)
+            return self._opened(await self.login.open(str(row["email"]), str(row["region"]), token))
         return self._session
+
+    def _opened(self, session: SmartHQSession) -> SmartHQSession:
+        self._session = session
+        if self.told is not None:
+            session.listen(self.told)
+        return session
 
     def keep_token(self) -> None:
         """The library handed out a new refresh token: keep it, so a restart can reconnect."""

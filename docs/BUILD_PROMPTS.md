@@ -501,6 +501,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F83e | Bug: a cooking step shows its ingredients when they're called by a common word | Feedback | [x] 2026-12-15 |
 | F83f | Bug: an errand at a place and a time is one message: on the calendar, at the saved address | Feedback | [x] 2026-12-15 |
 | F83g | Bug: Google Keep's sync says it can't run, and a long failure never breaks the wait | Feedback | [x] 2026-12-15 |
+| F84 | Bug: a timer turned off on the oven goes from the wall, and the wall counts in step with it | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25342,6 +25343,74 @@ and the vacuum use), so no job runs. Every missing library is now one warning in
 start. The Modules page adds "A Google Keep list is linked, and isn't being read." when one is;
 `themi keep link` says it's missing before asking for the one-time cookie. Both `backoff`s give
 the hour for any number of failures (the Cozyla one is also used by its chores and routines).
+
+### F84 · Bug (2026-12-15): a timer turned off on the oven goes from the wall, and the wall counts in step with it
+Status: [x] 2026-12-15
+Depends on: F73b, F73d, OV5, F45f, F59h, WA3
+Read first: `OvenControl.on_reading`, `_kitchen_timer`, `_timer_done`, `_follow_cook_timers`
+and `wall_timers` (`themi_home/oven.py`); `OvenWatcher.poll` and `_write`
+(`connectors/smarthq/watch.py`); `LibrarySession` (`library.py`); `kitchen_alerts` and
+`answer_alert` (`wall_alerts.py`); `alertsTick` (`wall.js`).
+
+What Michael asked (2026-12-15): "Why does Themi not cancel a timer on the wall when it is
+turned off on the oven? Turning it off on one interactable surface should turn it off on all
+of them. Also the timer when it is set on the oven is often not really in sync on the wall."
+
+What the code and the Pi show:
+- The range pushes every change, but Themi looked at what it had pushed only every 30 s, and
+  the wall asked for its alerts every 15 s: up to 45 s for a timer to appear or go.
+- The end was worked out once, from the reading that first saw the timer, so the wall ran up
+  to 30 s behind, and was never corrected. A change of one minute was taken as drift.
+- Back to 0 within a minute of the end counted as run out, so a timer turned off then showed
+  "Time's up", and a linked cook timer rang.
+- A linked timer given a new time at the range didn't move its cook timer, and could show twice.
+- The oven's timer reads 0 as soon as it ends, beeping or silenced (on the Pi, 0 at the
+  first reading after the end, every time). So silencing the beep says nothing Themi reads,
+  and "Time's up" stays until Got it: 6 min 23 s for `oven-timer:5`, 8 Dec.
+
+Build:
+- Each push from the range is read as it comes; the 30 s read stays as the backup.
+- The oven's minutes are rounded up, so as they change exactly that many are left: the end
+  comes into step at each change. A time that goes up, or drops by more than the end can be
+  out, is a new one.
+- Turned off at the range is told from run out to within seconds, when pushed. A linked cook
+  timer is cancelled or moved with it.
+- A running timer's card has Cancel: a cook timer goes as from the cook screen, with the
+  oven's; one set at the range is cleared there. Not on a bake's cook time, which would turn
+  the oven off.
+- The page asks for a short mark of the kitchen's timers every 3 s, and for the alerts when it
+  changes.
+- What the range sends while its timer runs, and for 10 minutes after, is logged.
+
+Tests: `tests/scenarios/test_oven_timers.py` (`test_f84_*`), with `FakeSmartHQ.push`.
+
+**Energy:** none: the same readings, sooner. No new data stream or outbox kind.
+
+Data/Setup: migration `smarthq_schema/0005_timer_late.sql` runs on update. Update the Pi, then
+do the beep test below.
+
+Notes:
+- `SmartHQSession.listen` is the new seam; `LibrarySession` hears the library's
+  `EVENT_APPLIANCE_STATE_CHANGE`, each call in a task of its own, so a read may wait on a write.
+- `oven_kitchen_timers.late_s`: how late the row's end may be (10 s once a push has put it in
+  step, else 60). A timer turned off in its last 10 s still counts as run out.
+- A timer still being dialled in (changed within a minute of starting) stays one row.
+- The oven has one timer: sending it a second cook timer lets the first go, which counts on by
+  itself. Before, cancelling the first cleared the second's.
+- "The oven timer's done." is no longer sent for a timer turned off early.
+- A cook timer sent to the oven part way (14:46 left) is still rounded up there (15:00): the
+  range takes whole minutes, so it beeps up to a minute after Themi.
+- The wall's Cancel on the range's own timer is staged as the household's first member: the
+  frame has nobody signed in.
+- When the timer is the second card (under a leave card), it has no Cancel: the second card
+  shows only its main button (`wall.css`).
+- A cook time (F73d) keeps its first end: how the range rounds it hasn't been seen.
+- Changed on purpose: `test_the_soonest_running_timer_and_the_next` asserted a running
+  card has no buttons; it has Cancel now.
+- **Open, needs Michael at the range:** set a 1-minute timer, let it beep 20 seconds, silence
+  it, then read the log (`docker compose logs --since 10m themi | grep "The range sent"`). If
+  silencing sends something, clear the wall's card on it. If not, let the card go by itself
+  after a minute or two. Also try whether writing 0 stops the beep, so Got it can silence it.
 
 ## Conversation mode
 

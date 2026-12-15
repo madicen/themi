@@ -280,6 +280,25 @@ class CookingTimers:
         )
         return ends
 
+    def move(self, timer_id: int, ends: datetime) -> None:
+        """F84: a running timer's new end, from the oven's timer it goes with (changed at the
+        range). Sooner needs a job of its own; later, the one queued queues itself again."""
+        row = self.db.one(
+            "SELECT * FROM cooking_timers WHERE id = ? AND fired_at IS NULL "
+            "AND cancelled_at IS NULL",
+            (timer_id,),
+        )
+        if row is None:
+            return
+        was = datetime.fromisoformat(row["ends_at"])
+        more = round((ends - was).total_seconds() / 60)
+        self.db.execute(
+            "UPDATE cooking_timers SET ends_at = ?, minutes = ? WHERE id = ?",
+            (to_utc_iso(ends), max(1, row["minutes"] + more), timer_id),
+        )
+        if ends < was:
+            self.jobs.enqueue(JOB, {"timer": timer_id}, run_after=ends)
+
     def cancel(self, member_id: int, timer_id: int) -> bool:
         """One running timer off, as a typed "cancel the timer" (whose job finds it gone)."""
         return bool(

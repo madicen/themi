@@ -4,6 +4,7 @@ the end is said once, by Themi's own timer. Pancakes, step 5 ("2 to 3 minutes", 
 
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator
 from datetime import timedelta
 
@@ -14,7 +15,8 @@ from tests.fakes.smarthq import CODE, EMAIL, PASSWORD, FakeSmartHQ
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fixtures.cookbook import load
 from tests.fixtures.family import SeededFamily
-from tests.fixtures.web import sign_in
+from tests.fixtures.web import sign_in, web_client
+from tests.integration.test_wall_alerts import frame
 from tests.integration.test_wall_screen import with_wall
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_cook_screen import PANCAKE_LINKS, PANCAKES
@@ -193,8 +195,6 @@ async def test_someone_elses_or_a_finished_timer_isnt_sent(
 async def test_the_time_and_its_buttons_share_a_row(
     scenario: Scenario, site: httpx.AsyncClient, kitchen: FakeSmartHQ
 ) -> None:
-    import re
-
     screen = await at_step_5(scenario, site)
     await screen.act("timer", minutes=15)
     page = (await site.get("/session/cook/view")).text
@@ -369,3 +369,240 @@ async def test_f73d_a_kitchen_timer_and_a_cook_time_at_once(
     await poll(scenario)
     (card,) = oven_cards(scenario)  # one running card: the soonest, the other its next line
     assert card.title == "Oven timer" and card.next_line == "Then: Lower oven · Bake 350°F"
+
+
+# ----- F84 (Michael, 2026-12-15): off on one is off on all, and the wall in step -----------
+
+
+async def set_by_hand(kitchen: FakeSmartHQ, minutes: int) -> None:
+    by_hand(kitchen, minutes)
+    await kitchen.push()
+
+
+async def linked(scenario: Scenario, site: httpx.AsyncClient, minutes: int) -> Screen:
+    """A cook timer of `minutes`, the oven's too."""
+    screen = await at_step_5(scenario, site)
+    await screen.act("timer", minutes=minutes, oven="1")
+    return screen
+
+
+async def ticked(scenario: Scenario, kitchen: FakeSmartHQ, minutes: int = 1) -> None:
+    """Time passes with the range saying each minute as it turns."""
+    for _ in range(minutes):
+        await scenario.advance(minutes=1)
+        await kitchen.push()
+
+
+async def test_f84_a_push_is_read_at_once(walled: Scenario, fake_smarthq: FakeSmartHQ) -> None:
+    await set_by_hand(fake_smarthq, 25)  # no poll
+    (card,) = oven_cards(walled)
+    assert card.numerals == "25:00"
+    await set_by_hand(fake_smarthq, 0)
+    assert oven_cards(walled) == []
+
+
+async def test_f84_a_timer_seen_late_comes_into_step(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    by_hand(fake_smarthq, 10)
+    clock.advance(timedelta(seconds=28))
+    await poll(walled)  # seen 28 s late: ten minutes from now, as far as Themi can tell
+    (late,) = oven_cards(walled)
+    assert late.numerals == "10:00"
+    clock.advance(timedelta(seconds=32))
+    await fake_smarthq.push()  # it turns to 9, so exactly nine are left
+    (card,) = oven_cards(walled)
+    assert card.key == late.key and card.numerals == "9:00"
+    assert card.bar_from == "of 10:00"  # the same timer, not a new one of nine
+
+
+async def test_f84_a_minute_said_late_isnt_a_new_time(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    await set_by_hand(fake_smarthq, 10)
+    (before,) = oven_cards(walled)
+    clock.advance(timedelta(seconds=80))  # 8:40 left; GE's cloud says 9 twenty seconds late
+    await fake_smarthq.push()
+    (card,) = oven_cards(walled)
+    assert (card.key, card.ends_at) == (before.key, before.ends_at)
+
+
+async def test_f84_a_minute_more_or_less_on_the_range_is_followed(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    await set_by_hand(fake_smarthq, 10)
+    await ticked(walled, fake_smarthq, 2)
+    await set_by_hand(fake_smarthq, 9)  # 8 left, one more
+    assert oven_cards(walled)[0].numerals == "9:00"
+    clock.advance(timedelta(seconds=20))
+    await set_by_hand(fake_smarthq, 8)
+    assert oven_cards(walled)[0].numerals == "8:00"
+
+
+async def test_f84_dialling_up_a_time_is_one_timer(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    for minutes in (1, 2, 3, 4, 5):
+        await set_by_hand(fake_smarthq, minutes)
+        clock.advance(timedelta(seconds=1))
+    (row,) = kitchen_rows(walled)
+    assert row["minutes"] == 5
+    assert oven_cards(walled)[0].bar_from == "of 5:00"
+
+
+async def test_f84_off_in_the_last_minute_isnt_times_up(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    await set_by_hand(fake_smarthq, 5)
+    await ticked(walled, fake_smarthq, 4)
+    clock.advance(timedelta(seconds=20))  # 40 seconds left
+    await set_by_hand(fake_smarthq, 0)
+    assert oven_cards(walled) == []
+    await set_by_hand(fake_smarthq, 2)  # and one left to run out is up
+    await ticked(walled, fake_smarthq, 2)
+    assert [c.state for c in oven_cards(walled)] == ["up"]
+
+
+async def test_f84_off_at_the_range_in_the_last_minute_stops_the_cook_timer(
+    scenario: Scenario, site: httpx.AsyncClient, kitchen: FakeSmartHQ
+) -> None:
+    screen = await linked(scenario, site, 5)
+    await kitchen.push()
+    await ticked(scenario, kitchen, 4)
+    clock.advance(timedelta(seconds=20))
+    await set_by_hand(kitchen, 0)
+    assert (await screen.state())["timers"] == []
+    clock.advance(timedelta(minutes=2))
+    await scenario.run_jobs()
+    await scenario.app.outbox.flush()
+    assert not [t for t in scenario.inbox("Erin") if "Time's up" in t]
+
+
+@pytest.mark.parametrize("to", [20, 3])
+async def test_f84_a_new_time_at_the_range_moves_the_cook_timer(
+    scenario: Scenario, site: httpx.AsyncClient, kitchen: FakeSmartHQ, to: int
+) -> None:
+    screen = await linked(scenario, site, 10)
+    await kitchen.push()
+    await ticked(scenario, kitchen, 2)
+    await set_by_hand(kitchen, to)
+    (timer,) = (await screen.state())["timers"]
+    assert timer["ends_at"] == to_utc_iso(clock.now() + timedelta(minutes=to))
+    assert timer["oven"] is True
+    assert on_the_wall(scenario) == []  # one timer, not two
+    assert kitchen.writes == []  # the range had it right: nothing goes back to it
+    await scenario.advance(minutes=to - 1)
+    await scenario.run_jobs()
+    await scenario.app.outbox.flush()
+    assert not [t for t in scenario.inbox("Erin") if "Time's up" in t]
+    await scenario.advance(minutes=1)
+    await scenario.run_jobs()
+    await scenario.app.outbox.flush()
+    assert len([t for t in scenario.inbox("Erin") if "Time's up" in t]) == 1
+
+
+async def test_f84_a_second_timer_sent_to_the_oven_lets_the_first_go(
+    scenario: Scenario, site: httpx.AsyncClient, kitchen: FakeSmartHQ
+) -> None:
+    screen = await linked(scenario, site, 20)
+    await screen.act("timer", minutes=5, oven="1")  # the oven has one timer
+    timers = {t["seconds"] // 60: t for t in (await screen.state())["timers"]}
+    assert (timers[5]["oven"], timers[20]["oven"]) == (True, False)
+    assert timers[20]["ends_at"] > timers[5]["ends_at"]  # not pulled in to 5
+    await screen.act("timer_cancel", timer=timers[20]["id"])
+    assert oven_timer(kitchen) == 5  # nor does its cancel stop the other
+
+
+async def test_f84_a_timer_set_by_hand_after_a_cancel_shows(
+    scenario: Scenario, site: httpx.AsyncClient, kitchen: FakeSmartHQ
+) -> None:
+    screen = await linked(scenario, site, 10)
+    (timer,) = (await screen.state())["timers"]
+    await screen.act("timer_cancel", timer=timer["id"])
+    clock.advance(timedelta(seconds=20))
+    await set_by_hand(kitchen, 15)
+    assert [r["minutes"] for r in on_the_wall(scenario)] == [15]
+
+
+async def wall_tap(scenario: Scenario, key: str, answer: str) -> str:
+    async with web_client(scenario) as client:
+        await frame(scenario, client)
+        csrf = re.search(r'"X-CSRF-Token": "([^"]+)"', (await client.get("/wall")).text)
+        assert csrf is not None
+        reply = await client.post(
+            "/wall/alert", data={"key": key, "answer": answer},
+            headers={"X-CSRF-Token": csrf.group(1)},
+        )  # fmt: skip
+        assert reply.status_code == 200
+        return reply.text
+
+
+async def test_f84_cancel_on_the_wall_clears_the_oven(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    await set_by_hand(fake_smarthq, 25)
+    (card,) = oven_cards(walled)
+    assert [b.label for b in card.buttons] == ["Cancel"]
+    page = await wall_tap(walled, card.key, "cancel")
+    assert "wall-alert" not in page
+    assert oven_timer(fake_smarthq) == 0
+
+
+async def test_f84_a_bake_has_no_cancel_on_the_wall(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    fake_smarthq.start_by_hand(LOWER, ov.BAKE, 350)
+    fake_smarthq.cook_time(LOWER, 45)
+    await fake_smarthq.push()
+    (card,) = oven_cards(walled)
+    assert card.buttons == ()  # it'd turn the oven off
+    await wall_tap(walled, card.key, "cancel")
+    assert oven_cards(walled) and fake_smarthq.state(LOWER) != ov.STATE_OFF
+
+
+async def test_f84_cancel_on_the_wall_stops_the_cook_timer_and_the_ovens(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    timers = walled.app.services.get(keys.cooking).timers
+    assert timers is not None
+    timer_id, _ = timers.start_alone(walled.member("Erin"), 10, "the tea")
+    await walled.app.services.get(keys.oven).set_timer(walled.member("Erin"), 10, link=timer_id)
+    (card,) = WallView(walled.app.services).alerts()
+    assert card.key == f"timer:{timer_id}"
+    await wall_tap(walled, card.key, "cancel")
+    assert timers.running(walled.member("Erin")) == []
+    assert oven_timer(fake_smarthq) == 0
+    assert WallView(walled.app.services).alerts() == ()
+
+
+async def test_f84_the_walls_mark_changes_only_with_the_timers(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    async with web_client(walled) as client:
+        await frame(walled, client)
+        marks = [(await client.get("/wall/alerts/mark")).text]
+        await set_by_hand(fake_smarthq, 25)
+        marks.append((await client.get("/wall/alerts/mark")).text)
+        await ticked(walled, fake_smarthq, 3)
+        marks.append((await client.get("/wall/alerts/mark")).text)
+        await set_by_hand(fake_smarthq, 0)
+        marks.append((await client.get("/wall/alerts/mark")).text)
+    assert marks[0] != marks[1] == marks[2] != marks[3] == marks[0]
+
+
+async def test_f84_what_the_range_sends_around_a_timer_is_logged(
+    scenario: Scenario, kitchen: FakeSmartHQ, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger="themi_home.connectors.smarthq.watch")
+    kitchen.raw["0x5001"] = "00"
+    await poll(scenario)
+    kitchen.raw["0x5001"] = "01"
+    await poll(scenario)
+    assert "0x5001" not in caplog.text  # no timer about
+    await set_by_hand(kitchen, 1)
+    await ticked(scenario, kitchen)
+    clock.advance(timedelta(seconds=15))
+    kitchen.raw["0x5001"] = "02"  # the beep silenced, say
+    await kitchen.push()
+    assert "0x5105: 0001 -> 0000" in caplog.text
+    assert "0x5001: 01 -> 02" in caplog.text

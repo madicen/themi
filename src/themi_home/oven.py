@@ -66,7 +66,9 @@ STALE = timedelta(minutes=10)  # a heat card older than this is refused, and ref
 LEFT_ON_AFTER = timedelta(minutes=30)  # after a cook session ended
 PROBE_NEAR_F = 5
 TIMER_KIND, COOK = "timer", "cook"  # F73b, F73d: oven_kitchen_timers.kind
-KITCHEN_TIMER_SLACK = timedelta(minutes=1)  # F73b: back to 0 this near its end: it ran out
+LATE_S, EXACT_S = 60, 10  # F84: how late a timer's end may be: from a 30 s read, or a push
+IN_STEP = timedelta(seconds=90)  # F84: the read before a push this recent: the push is the change
+DIALLED = timedelta(minutes=1)  # F84: changed this soon after it began: still being set
 THEMIS_WITHIN = timedelta(minutes=2)  # F73b: an oven timer Themi set started this near it
 STARTED_WITHIN = timedelta(minutes=5)  # a heat-up begun this soon after Themi's write is its
 
@@ -203,10 +205,16 @@ class OvenControl:
         if oven is None:
             raise SmartHQError("no oven")
         minutes = int(payload["minutes"])
+        # F84: the oven has one timer, so a new one takes the place of the last: that one's
+        # cook timer goes on by itself, and isn't moved by what the oven shows now.
+        last = self._open_timer(oven) if minutes else None
+        self._let_go(last, to_utc_iso(clock.now()))
         try:
             await self.watcher.set_timer(oven, minutes, ctx.member)
-        except OvenRefused as exc:
-            self._why[ctx.action_id] = str(exc)
+        except BaseException as exc:
+            self._let_go(last, None)
+            if isinstance(exc, OvenRefused):
+                self._why[ctx.action_id] = str(exc)
             raise
         if not minutes:  # F45f: a clear isn't a timer, so no 0-minute row left open
             return "The oven timer's cleared."
@@ -216,6 +224,10 @@ class OvenControl:
             (oven.id, ctx.member.id, minutes, payload.get("link"), to_utc_iso(clock.now())),
         )
         return f"The oven's timer is set for {_minutes(minutes)}."
+
+    def _let_go(self, row: dict[str, Any] | None, at: str | None) -> None:
+        if row is not None:
+            self.db.execute("UPDATE oven_timers SET done_at = ? WHERE id = ?", (at, row["id"]))
 
     async def _off(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
         oven = self._oven(payload)
@@ -284,17 +296,28 @@ class OvenControl:
                 "UPDATE oven_heatups SET ended_at = ? WHERE oven_id = ? AND ended_at IS NULL",
                 (to_utc_iso(clock.now()), oven.id),
             )
+        timer = None
         if oven.cavity == ov.TIMER_OVEN and now.timer_minutes is not None:
-            self._kitchen_timer(oven, now.timer_minutes)  # F73b: before anything's told
+            recent = before is not None and before.read_at is not None
+            recent = recent and clock.now() - before.read_at < IN_STEP  # type: ignore[union-attr,operator]
+            timer = self._kitchen_timer(  # F73b: before anything's told
+                oven, now.timer_minutes, before.timer_minutes if before else None,
+                fresh=now.pushed and recent,
+            )  # fmt: skip
         what = f"{ov.mode_words(now.mode)} {now.set_f}°F" if now.on else ""
-        self._kitchen_timer(oven, now.cook_minutes_left or 0, COOK, what)  # F73d: a timed bake
+        self._kitchen_timer(  # F73d: a timed bake
+            oven, now.cook_minutes_left or 0, before.cook_minutes_left if before else None,
+            kind=COOK, what=what,
+        )  # fmt: skip
         if before is None:
             return  # the starting point: nothing to tell
         heatup = self.open_heatup(oven)
         if heatup is not None and before.preheating and now.heated and now.state in ov.COOKING:
             await self._preheated(oven, now, heatup)
-        if before.timer_minutes and not now.timer_minutes:
-            await self._timer_done(oven)
+        if timer == "moved":
+            self._timer_moved(oven, now.timer_minutes or 0)
+        elif timer is not None:
+            await self._timer_done(oven, cleared=timer == "cleared")
         if oven.cavity == ov.TIMER_OVEN:
             await self._follow_cook_timers(oven)
         if heatup is not None and now.probe_f is not None and now.probe_target_f:
@@ -316,26 +339,31 @@ class OvenControl:
             dedupe_key=f"oven-preheated-{heatup['id']}",
         )
 
-    async def _timer_done(self, oven: Oven) -> None:
-        row = self.db.one(
+    def _open_timer(self, oven: Oven) -> dict[str, Any] | None:
+        """The timer Themi set that the oven's running now."""
+        return self.db.one(
             "SELECT * FROM oven_timers WHERE oven_id = ? AND minutes > 0 AND done_at IS NULL "
             "ORDER BY id DESC LIMIT 1",
             (oven.id,),
         )
+
+    async def _timer_done(self, oven: Oven, *, cleared: bool) -> None:
+        row = self._open_timer(oven)
         if row is None:
             return  # set at the range: it beeps there
         self.db.execute(
             "UPDATE oven_timers SET done_at = ? WHERE id = ?", (to_utc_iso(clock.now()), row["id"])
         )
         if row["cooking_timer_id"] is not None:  # OV5: the cook screen's own timer says it
-            early = datetime.fromisoformat(row["set_at"]) + timedelta(minutes=row["minutes"])
-            if early - clock.now() > timedelta(minutes=1):  # cleared at the range: both go
+            if cleared:  # at the range: both go
                 self.db.execute(
                     "UPDATE cooking_timers SET cancelled_at = ? WHERE id = ? "
                     "AND fired_at IS NULL AND cancelled_at IS NULL",
                     (to_utc_iso(clock.now()), row["cooking_timer_id"]),
                 )
             return
+        if cleared:
+            return  # whoever turned it off knows
         member = self.services.store.get_member(int(row["member_id"]))
         await self.services.outbox.send(
             member,
@@ -345,50 +373,121 @@ class OvenControl:
             dedupe_key=f"oven-timer-{row['id']}",
         )
 
+    def _timer_moved(self, oven: Oven, minutes: int) -> None:
+        """F84: given a new time at the range: the cook timer it goes with ends with it."""
+        row = self._open_timer(oven)
+        if row is None:
+            return
+        at = clock.now()
+        self.db.execute(
+            "UPDATE oven_timers SET minutes = ?, set_at = ? WHERE id = ?",
+            (minutes, to_utc_iso(at), row["id"]),
+        )
+        cooking = self.services.maybe(keys.cooking)
+        if row["cooking_timer_id"] is None or cooking is None or cooking.timers is None:
+            return
+        cooking.timers.move(int(row["cooking_timer_id"]), at + timedelta(minutes=minutes))
+
     # ----- F73b (idea #316): the oven's own timer, for the wall -------------------------
 
     def _kitchen_timer(
-        self, oven: Oven, minutes: int, kind: str = TIMER_KIND, what: str = ""
-    ) -> None:
+        self,
+        oven: Oven,
+        minutes: int,
+        before: int | None,
+        *,
+        fresh: bool = False,
+        kind: str = TIMER_KIND,
+        what: str = "",
+    ) -> str | None:
         """Follow the kitchen timer (F73d: or, `kind` COOK, an oven's cook time, `what` it's
-        cooking) as the oven shows it. A new one (or one given a new time
-        on the range, more than a minute off what's left) opens a row ending `minutes` from
-        now; the readings are whole minutes rounded up, so the end is never early, and the
-        minute-by-minute pushes don't move it. Back to 0 within a minute of its end, it ran
-        out (fired); earlier, it was cleared."""
+        cooking) as the oven shows it, `before` being the reading before this. Returns what
+        happened to one already running: "moved" (a new time), "cleared" or "fired".
+
+        The oven says whole minutes, rounded up, so what it says is the most there can be
+        left, and exactly what's left as it changes. F84: `fresh` is a reading the range
+        pushed, so a change in it has just happened, and the end comes into step with it. A
+        time that went up, or is less than the end can be out by (`late_s`), is a new one:
+        it closes the row and opens another, except while it's still being dialled in. Back
+        to 0 within `late_s` of its end it ran out (fired); earlier, it was cleared. A cook
+        time keeps its first end."""
         at = clock.now()
         row = self.db.one(
             "SELECT * FROM oven_kitchen_timers WHERE oven_id = ? AND kind = ? "
             "AND ended_at IS NULL ORDER BY id DESC LIMIT 1",
             (oven.id, kind),
         )
+        exact = fresh and minutes != before and kind == TIMER_KIND
+        late_s = EXACT_S if exact else LATE_S
+        said = at + timedelta(minutes=minutes)  # the latest it can end
+        happened = None
         if row is not None:
             ends = datetime.fromisoformat(row["ends_at"])
-            left = math.ceil(max(0.0, (ends - at).total_seconds()) / 60)
-            if minutes and abs(minutes - left) <= 1:
-                return  # the same timer running down
-            fired = not minutes and at >= ends - KITCHEN_TIMER_SLACK
-            self.db.execute(
-                "UPDATE oven_kitchen_timers SET ended_at = ?, fired_at = ? WHERE id = ?",
-                (to_utc_iso(at), to_utc_iso(min(at, ends)) if fired else None, row["id"]),
-            )
+            if not minutes:
+                fired = at >= ends - timedelta(seconds=row["late_s"])
+                self._end_row(row, at, min(at, ends) if fired else None)
+                return "fired" if fired else "cleared"
+            off = (said - ends).total_seconds()  # above 0: more left than Themi has it
+            rose = before is not None and minutes > before
+            if kind == COOK:
+                moved = rose or not -120 < off < 120
+            else:
+                moved = minutes != before and (rose or off < -row["late_s"] or off > 120)
+            if not moved:
+                if kind == TIMER_KIND and (off <= -2 or (exact and off <= EXACT_S)):
+                    self.db.execute(  # in step; a second or two off isn't worth a redraw
+                        "UPDATE oven_kitchen_timers SET ends_at = ?, late_s = ? WHERE id = ?",
+                        (to_utc_iso(min(ends, said)), min(late_s, row["late_s"]), row["id"]),
+                    )
+                return None
+            happened = "moved"
+            if at - datetime.fromisoformat(row["started_at"]) < DIALLED:
+                self.db.execute(
+                    "UPDATE oven_kitchen_timers SET minutes = ?, started_at = ?, ends_at = ?, "
+                    "late_s = ? WHERE id = ?",
+                    (minutes, to_utc_iso(at), to_utc_iso(said), late_s, row["id"]),
+                )
+                return happened
+            self._end_row(row, at, None)
         if minutes > 0:
             self.db.execute(
                 "INSERT INTO oven_kitchen_timers (oven_id, kind, what, minutes, started_at, "
-                "ends_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (oven.id, kind, what, minutes, to_utc_iso(at),
-                 to_utc_iso(at + timedelta(minutes=minutes))),
-            )  # fmt: skip
+                "ends_at, late_s) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (oven.id, kind, what, minutes, to_utc_iso(at), to_utc_iso(said), late_s),
+            )
+        return happened
+
+    def _end_row(self, row: dict[str, Any], at: datetime, fired: datetime | None) -> None:
+        self.db.execute(
+            "UPDATE oven_kitchen_timers SET ended_at = ?, fired_at = ? WHERE id = ?",
+            (to_utc_iso(at), to_utc_iso(fired) if fired else None, row["id"]),
+        )
+
+    async def cancel_from_wall(self, row_id: int) -> bool:
+        """F84: Cancel on the wall's card for a timer set at the range. The wall has no one
+        person at it, so it's staged as the household's first member, as its tap is the
+        request."""
+        row = self.db.one(
+            "SELECT * FROM oven_kitchen_timers WHERE id = ? AND ended_at IS NULL", (row_id,)
+        )
+        if row is None or row["kind"] != TIMER_KIND:
+            return False  # a cook time's end is the oven's: that's turning it off
+        said = await self.set_timer(self.services.store.list_members()[0], 0)
+        if not said.ok:
+            log.warning("The wall's Cancel didn't clear the oven's timer: %s", said.words)
+        return said.ok
 
     def wall_timers(self, now: datetime, fired_shown: timedelta) -> list[dict[str, Any]]:
         """F73b: the oven's own timers the wall shows, in the shape `kitchen_alerts` reads:
-        running, or run out within `fired_shown`. One Themi set (an `oven_timers` row from
-        within `THEMIS_WITHIN` of its start) isn't here: its cook timer's card stands."""
+        running, or run out within `fired_shown`. One Themi set (an `oven_timers` row still
+        running, or one from within `THEMIS_WITHIN` of its start and not done by then) isn't
+        here: its cook timer's card stands."""
         rows = self.db.query(
             "SELECT k.* FROM oven_kitchen_timers k WHERE (k.ended_at IS NULL OR "
             "(k.fired_at IS NOT NULL AND k.fired_at > ?)) AND NOT EXISTS (SELECT 1 FROM "
             "oven_timers t WHERE k.kind = 'timer' AND t.oven_id = k.oven_id AND t.minutes > 0 AND "
-            "ABS(julianday(t.set_at) - julianday(k.started_at)) * 86400 <= ?) "
+            "((t.done_at IS NULL AND k.ended_at IS NULL) OR (t.done_at >= k.started_at AND "
+            "ABS(julianday(t.set_at) - julianday(k.started_at)) * 86400 <= ?))) "
             "ORDER BY k.ends_at, k.id",
             (to_utc_iso(now - fired_shown), THEMIS_WITHIN.total_seconds()),
         )
@@ -407,6 +506,7 @@ class OvenControl:
                 row.update(
                     label=f"{name[:1].upper()}{name[1:]} · {what}",
                     running_label="Cook time",
+                    can_cancel=False,  # F84: that's turning the oven off
                     up_numerals=f"{mode}'s done",
                 )
             out.append(row)

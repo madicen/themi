@@ -51,7 +51,14 @@ from themi.standard.lists import THINGS_TO_BUY
 from themi.storage.db import Database
 from themi.web import icons
 from themi_home import wall_focus, wall_talk
-from themi_home.wall_alerts import ANSWERS, SKIP_STOP, answer_alert, answer_parcel
+from themi_home.wall_alerts import (
+    ANSWERS,
+    CANCEL,
+    SKIP_STOP,
+    answer_alert,
+    answer_parcel,
+    cancel_timer,
+)
 from themi_home.wall_calendars import WallCalendars
 from themi_home.wall_columns import TONES, BadLayout, WallColumns, moved
 from themi_home.wall_lists import GROCERIES, OfferedList, WallLists
@@ -492,6 +499,15 @@ def routes(kit: Kit) -> APIRouter:
             return gone()
         screen = WallView(kit.app.services).screen()
         return kit.page(request, f"wall/_{part}.html", screen=screen)
+
+    @router.get("/wall/alerts/mark")
+    def alerts_mark(request: Request) -> Response:
+        """F84: the kitchen's timers in a few letters, asked for every 3 seconds: the page
+        asks for the alerts when it changes. The whole screen is too much to draw so often."""
+        if viewer(request) is None:
+            return Response(status_code=401)
+        mark = WallView(kit.app.services).kitchen_mark()
+        return Response(mark, media_type="text/plain", headers={"Cache-Control": "no-store"})
 
     async def posted(request: Request) -> dict[str, str] | None:
         """A POST's form after its CSRF check (the frame's token or a member's session's);
@@ -1885,7 +1901,8 @@ def routes(kit: Kit) -> APIRouter:
     @router.post("/wall/alert", response_class=HTMLResponse)
     async def alert_answer(request: Request) -> Response:
         """WA2: a tap on an alert card (We're off, Quiet, Not going, Got it). Kept for every
-        frame; nothing is sent or changed elsewhere. The alerts come back redrawn."""
+        frame; nothing is sent or changed elsewhere, but for Cancel on a running timer (F84).
+        The alerts come back redrawn."""
         form = await posted(request)
         if form is None:
             return gone()
@@ -1899,6 +1916,9 @@ def routes(kit: Kit) -> APIRouter:
                 travel = kit.app.services.maybe(keys.travel)
                 if travel is not None:
                     await travel.skip_stop(card.key.removeprefix("leave:"))
+            elif answer == CANCEL:  # F84: the timer itself, so every screen agrees
+                if card.kind == "kitchen" and any(b.answer == CANCEL for b in card.buttons):
+                    await cancel_timer(kit.app.services, card.key)
             else:
                 answer_alert(kit.app.services, key, answer)
         return kit.page(request, "wall/_alerts.html", screen=WallView(kit.app.services).screen())

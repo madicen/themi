@@ -3,6 +3,8 @@
 The range is one SmartHQ appliance with two ovens, kept in `ovens` (one row each, by its
 cavity). `devices.oven`, every 30 seconds, reads both from what the range last pushed and
 keeps the newest in `oven_readings`; what changed goes to the listeners (OV3's notices).
+F84: each change the range pushes is read as it comes (`pushed`), so the 30 seconds are the
+backup.
 
 Writes (`heat`, `set_timer`, `off`) send the raw ERD, then wait up to `CONFIRM_WITHIN` for
 the oven's own state to show it took. A refused write still echoes its cook mode for a
@@ -18,8 +20,8 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from typing import Any
 
 from themi import clock
@@ -41,6 +43,7 @@ from themi_home.connectors.smarthq.events import (
     OFFERS,
     PROOF,
     PROOF_F,
+    RAW_TEMPERATURE,
     TIMER_OVEN,
     OvenReading,
 )
@@ -50,6 +53,7 @@ log = logging.getLogger(__name__)
 CONFIRM_WITHIN = 30.0  # seconds for the oven's state to show a write took
 CONFIRM_EVERY = 2.0
 MAX_TIMER_MINUTES = 9 * 60 + 59
+NOTE_AFTER = timedelta(minutes=10)  # F84: log what the range sends this long after a timer
 
 ReadingListener = Callable[["Oven", OvenReading | None, OvenReading], Awaitable[None]]
 
@@ -82,6 +86,10 @@ class OvenWatcher:
         self.listeners: list[ReadingListener] = []
         # Told once when the sign-in stops working (the oven's notices tell the admins).
         self.lost_listeners: list[Callable[[str], Awaitable[None]]] = []
+        account.told = self.pushed  # F84
+        self._pushing = self._again = False
+        self._raw: dict[str, str] = {}  # what the range last said, for the log
+        self._timer_seen: datetime | None = None  # its kitchen timer last running
 
     # ----- linking (the Accounts page) -------------------------------------------------
 
@@ -145,14 +153,30 @@ class OvenWatcher:
             read_at=datetime.fromisoformat(row["read_at"]),
         )
 
-    async def poll(self) -> int:
+    async def pushed(self) -> None:
+        """F84: the range says something changed: read it now. Changes that come while one
+        is being read (it may be waiting on a write) are read once after it."""
+        self._again = True
+        if self._pushing:
+            return
+        self._pushing = True
+        try:
+            while self._again:
+                self._again = False
+                await self.poll(pushed=True)
+        except Exception:
+            log.exception("Reading what the range pushed failed")
+        finally:
+            self._pushing = False
+
+    async def poll(self, pushed: bool = False) -> int:
         """Scheduler job: read both ovens. Returns how many were read."""
         if not self.account.linked() or self.account.problem():
             return 0
         count = 0
         for oven in self.ovens():
             try:
-                reading = await self._read(oven)
+                reading = replace(await self._read(oven), pushed=pushed)
             except SignInLost:
                 return count
             except SmartHQError as exc:
@@ -173,7 +197,21 @@ class OvenWatcher:
             self.account.keep_token()
         if events.code(oven.cavity, COOK_MODE) not in raw:
             raise RangeOffline("The range hasn't reported yet.")
+        self._note(raw)
         return events.read(oven.cavity, raw, clock.now())
+
+    def _note(self, raw: dict[str, str]) -> None:
+        """F84: log what the range sends while its kitchen timer runs and a while after, to
+        find out whether silencing its beep says anything (the timer's 0 either way)."""
+        at, before, self._raw = clock.now(), self._raw, raw
+        if int(raw.get(events.code(TIMER_OVEN, KITCHEN_TIMER)) or "0", 16):
+            self._timer_seen = at
+        if not before or self._timer_seen is None or at - self._timer_seen > NOTE_AFTER:
+            return
+        noisy = {events.code(c, RAW_TEMPERATURE) for c in CAVITIES}
+        for erd in sorted(raw.keys() - noisy):
+            if before.get(erd) != raw[erd]:
+                log.info("The range sent %s: %s -> %s", erd, before.get(erd), raw[erd])
 
     async def _saw(self, oven: Oven, reading: OvenReading) -> None:
         before = self.last(oven)
