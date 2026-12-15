@@ -91,6 +91,83 @@ def test_a_place_mentioned_or_searched_for(places: Places, family: SeededFamily)
     assert places.search(family.erin, "dentist") == []
 
 
+BIRDS = "183 Utah Ave, South San Francisco, CA 94080"
+
+
+def test_bug_339_a_place_is_found_by_the_end_of_its_name(
+    places: Places, family: SeededFamily
+) -> None:
+    """F83f: "the Bird Hotel" wasn't "San Francisco Bird Hotel", so the card had no address."""
+    saved = places.save(family.husband, "San Francisco Bird Hotel", BIRDS, aliases="SF Bird Hotel")
+    for phrase in ("Bird Hotel", "the Bird Hotel", "bird hotel"):
+        assert places.find(family.erin, phrase) == saved, phrase
+    for phrase in ("hotel", "the hotel", "San Francisco", "Dog Hotel"):
+        assert places.find(family.erin, phrase) is None, phrase
+    assert places.mentioned(family.erin, "Pick up Lysa from the Bird Hotel at 4:00") == [saved]
+    assert places.mentioned(family.erin, "Which hotel is near the airport?") == []
+    places.save(family.husband, "Oakland Bird Hotel", "9 Grand Ave, Oakland")
+    assert places.find(family.erin, "Bird Hotel") is None  # which one? not guessed
+    assert places.mentioned(family.erin, "Pick up Lysa from the Bird Hotel") == []
+
+
+def test_the_end_of_someones_parents_house_isnt_everyones(
+    places: Places, family: SeededFamily
+) -> None:
+    places.save(family.erin, "Erin's Parents' House", "790 La Para Ave, Palo Alto")
+    assert places.find(family.husband, "my parents' house") is None
+    assert places.mentioned(family.husband, "dinner at my parents' house") == []
+
+
+def test_bug_339_the_same_address_again_is_another_name(
+    places: Places, family: SeededFamily
+) -> None:
+    first = places.save(family.husband, "San Francisco Bird Hotel", BIRDS,
+                        aliases="SF Bird Hotel", note="Where we board Lysa")  # fmt: skip
+    again = places.save(family.erin, "Bird Hotel", "183 Utah Ave", aliases="SF Bird Hotel")
+    assert again.id == first.id
+    assert (again.name, again.address) == (first.name, BIRDS)
+    assert again.aliases == "Bird Hotel, SF Bird Hotel"
+    assert again.note == "Where we board Lysa"
+    own = places.save(family.erin, "Lysa's room", BIRDS, scope="member")
+    assert own.id != first.id  # a personal one isn't the household's
+    assert places.save(family.erin, "Vet", "183 Utah Ave, San Jose").id != first.id
+    assert places.save(family.erin, "Groomer", "183 Utah Ave, Suite 4").id != first.id
+
+
+def test_f83f_places_saved_twice_are_joined(places: Places, family: SeededFamily) -> None:
+    from pathlib import Path
+
+    from themi import storage
+
+    add = (
+        "INSERT INTO places (scope, member_id, name, aliases, address, note, hours, "
+        "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '', '2026-12-10', '2026-12-10')"
+    )
+    db = family.db
+    kept = db.execute(add, ("family", None, "San Francisco Bird Hotel", "SF Bird Hotel", BIRDS, ""))
+    twice = db.execute(
+        add, ("family", None, "Bird Hotel", "SF Bird Hotel", f"{BIRDS} ", "Where we board Lysa")
+    )
+    own = db.execute(add, ("member", family.erin.id, "Birds", "", BIRDS, ""))
+    other = db.execute(add, ("family", None, "AMAE", "", "167 S San Antonio Rd", "Upstairs"))
+    db.execute(
+        "INSERT INTO walk_in_asks (member_id, kind, place_id, asked_at) "
+        "VALUES (?, 'early', ?, '2026-12-11')",
+        (family.erin.id, twice),
+    )
+    schema = Path(storage.__file__).parent / "schema" / "0217_one_place_per_address.sql"
+    with db.transaction() as conn:
+        for statement in schema.read_text().split(";\n"):
+            if statement.strip():
+                conn.execute(statement)
+    assert [r["id"] for r in db.query("SELECT id FROM places ORDER BY id")] == [kept, own, other]
+    joined = places.get(kept)
+    assert joined.aliases == "SF Bird Hotel, Bird Hotel"
+    assert joined.note == "Where we board Lysa"
+    assert places.get(other).note == "Upstairs" and places.get(own).aliases == ""
+    assert db.scalar("SELECT place_id FROM walk_in_asks") == kept
+
+
 # ----- pinned facts that haven't come up -------------------------------------------------
 
 

@@ -1657,6 +1657,14 @@
    "tools": [
     "child_trip"
    ]
+  },
+  {
+   "id": "cal-errand-at-place",
+   "kind": "paraphrase",
+   "message": "We need to pick up Lysa from the Bird Hotel at 4:00",
+   "tools": [
+    "add_calendar_event"
+   ]
   }
  ]
 }

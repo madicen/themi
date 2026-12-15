@@ -82,3 +82,12 @@ def test_regular_purchases_predict_exactly_one_gap_later(gap: int, times: int, w
 def test_mirror_backoff_doubles_up_to_an_hour() -> None:
     assert [backoff(n) for n in (1, 2, 3, 4)] == [timedelta(minutes=m) for m in (1, 2, 4, 8)]
     assert backoff(30) == timedelta(hours=1)
+
+
+def test_f83g_weeks_of_failures_still_wait_an_hour() -> None:
+    """Google Keep failed 682 times a day: `2 ** n` minutes was an OverflowError."""
+    from themi_cozyla import cozyla_todos
+
+    for wait in (backoff, cozyla_todos.backoff):
+        assert wait(5000) == timedelta(hours=1)
+        assert [wait(n) for n in (6, 7, 8)] == [timedelta(minutes=32), *[timedelta(hours=1)] * 2]

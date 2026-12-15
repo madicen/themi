@@ -12,7 +12,7 @@
       <input type="hidden" name="seq" value="{{ state.seq }}">
       <input type="hidden" name="action" value="note">
       <input type="hidden" name="label" value="{{ state.step.label }}">
-      <input name="said" maxlength="500" autocomplete="off" aria-label="Your note" placeholder="A few words, if you like">
+      <input name="said" maxlength="500" autocomplete="off" aria-label="Your note" placeholder="Something else? A few words">
       <button class="primary">Save note</button>
     </form>
     {% if state.view.voice %}<p class="cook-card-sub">Or say "note:" and the words.</p>{% endif %}

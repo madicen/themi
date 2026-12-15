@@ -626,6 +626,22 @@ class WallView:
     def kitchen(self, now: datetime, tz: ZoneInfo) -> list[WallAlert]:
         """WA3: the cook timers; F73b (idea #316): and the oven's own, set on the range, in
         the together colour (nobody set it through Themi)."""
+        rows = self.kitchen_rows(now)
+        if not rows:
+            return []
+        tones = {m.id: self.tone_of(m) for m in self.people()}
+        return kitchen_alerts(rows, now, tz, tones)
+
+    def kitchen_mark(self) -> str:
+        """F84: changes when a kitchen timer comes, goes, moves or goes off."""
+        if not self.services.store.household(WallSettings).kitchen_alerts:
+            return ""
+        return " ".join(
+            f"{r.get('source', 'cook')}-{r['id']}-{r['ends_at']}-{bool(r['fired_at'])}"
+            for r in self.kitchen_rows(clock.now())
+        )
+
+    def kitchen_rows(self, now: datetime) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
         cooking = self.services.maybe(keys.cooking)
         if cooking is not None and cooking.timers is not None:
@@ -634,11 +650,7 @@ class WallView:
         if oven is not None:
             together = self.together_tone()
             rows += [{**r, "tone": together} for r in oven.wall_timers(now, FIRED_SHOWN)]
-        if not rows:
-            return []
-        rows.sort(key=lambda r: (r["ends_at"], r["id"]))
-        tones = {m.id: self.tone_of(m) for m in self.people()}
-        return kitchen_alerts(rows, now, tz, tones)
+        return sorted(rows, key=lambda r: (r["ends_at"], r["id"]))
 
     def parcel_alerts(self, now: datetime, tz: ZoneInfo, settings: WallSettings) -> list[WallAlert]:
         """PD4: the doorstep alert. A parcel shows from its delivery until a tap or bedtime;

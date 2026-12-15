@@ -3,7 +3,11 @@
 - A receipt (the pantry already reads it) is matched to open entries: the same date within
   two days, and each of amount and vendor the entry has the same too ("DoorDash - Merit" is
   Merit; `expense_matching`). A match fills the missing values quietly: unverified, 0.95,
-  the Gmail message as the reference and the receipt's line quoted. No message.
+  the Gmail message as the reference and the receipt's line quoted. No message. A spend said
+  in looser words ("Ethiopian food") is matched by the same amount on the same day and a word
+  of the place, and takes the receipt's name for it (F83a).
+- A second email about one order ("Details of your no-contact delivery from ...") joins the
+  entry the first one made (F83a): one order is one spend.
 - A receipt with no entry yet becomes one on the sheet its routing picks: a takeout receipt
   on the household's takeout sheet, as X1's do; any other only when a sheet's keywords are in
   it (a kitchen-project sheet and a receipt for paint). Grocery runs rarely belong anywhere.
@@ -127,6 +131,9 @@ class ExpenseFill:
         place = vendor if vendor_quote else None
         found = m.Known(amount, on, place)
         entry = self._match(member, found, text)
+        looser = entry is None and (entry := self._said_loosely(member, found)) is not None
+        order = self._same_order(member, found, email_id) if entry is None else None
+        entry = entry or order
         source = m.CONFIDENCE[("email_receipt", "amount date vendor" if entry else "new")]
 
         def read(value: Any, quote: str) -> Value:
@@ -141,9 +148,13 @@ class ExpenseFill:
                 ("vendor", place, vendor_quote),
                 ("date", on.isoformat(), date_quote),
             ):
-                if key in wanted and value is not None and entry.get(key) is None:
+                renamed = looser and key == "vendor"
+                if key in wanted and value is not None and (entry.get(key) is None or renamed):
                     self.expenses.set(entry.id, key, read(value, quote or ""))
-            entry = self.expenses.attach_email(entry.id, email_id)
+            if order is None:
+                entry = self.expenses.attach_email(entry.id, email_id)
+            else:  # it keeps its first email
+                entry = self.expenses.entry(entry.id)
             self._tell(entry)
             return entry
         sheet = self._route(member, kind, f"{vendor} {' '.join(items)}")
@@ -184,6 +195,49 @@ class ExpenseFill:
             ],
             text,
         )
+
+    def _said_loosely(self, member: Member, receipt: m.Known) -> Entry | None:
+        """F83a: an entry said in chat with the receipt's amount on its day, whose place shares
+        a telling word with the receipt's ("Ethiopian food", from Zeni Ethiopian)."""
+        if receipt.amount is None or not receipt.vendor or receipt.on is None:
+            return None
+        ids = [s.id for s in self.expenses.visible_sheets(member)]
+        found = [
+            e
+            for e in self.expenses.entries(ids, receipt.on, receipt.on + timedelta(days=1))
+            if e.email_id is None
+            and e.get("amount") == receipt.amount
+            and m.alike_vendor(str(e.get("vendor") or ""), receipt.vendor)
+        ]
+        return found[-1] if found else None
+
+    def _same_order(self, member: Member, receipt: m.Known, email_id: int) -> Entry | None:
+        """F83a: the entry another email about this order made: the same sender and place,
+        within a few hours, and not two different totals. The closest in time wins."""
+        mail = "SELECT id, from_address, received_at FROM emails WHERE id = ?"
+        this = self.db.one(mail, (email_id,))
+        if this is None or not receipt.vendor or receipt.on is None:
+            return None
+        came = datetime.fromisoformat(this["received_at"])
+        ids = [s.id for s in self.expenses.visible_sheets(member)]
+        near = timedelta(days=1)
+        best: tuple[timedelta, Entry] | None = None
+        for entry in self.expenses.entries(ids, receipt.on - near, receipt.on + 2 * near):
+            if entry.email_id is None or entry.origin != "email":
+                continue
+            other = self.db.one(mail, (entry.email_id,))
+            if other is None or not m.same_sender(this["from_address"], other["from_address"]):
+                continue
+            apart = abs(came - datetime.fromisoformat(other["received_at"]))
+            amount = entry.get("amount")
+            if (
+                apart <= m.SAME_ORDER
+                and m.same_vendor(str(entry.get("vendor") or ""), receipt.vendor)
+                and (amount is None or receipt.amount is None or amount == receipt.amount)
+                and (best is None or apart < best[0])
+            ):
+                best = (apart, entry)
+        return best[1] if best else None
 
     def _route(self, member: Member, kind: str, words: str) -> Sheet | None:
         if kind == "takeout":

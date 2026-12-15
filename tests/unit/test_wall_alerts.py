@@ -161,7 +161,8 @@ def test_the_soonest_running_timer_and_the_next() -> None:
     assert card.bar_since == at(17, 37)
     assert (card.next_line, card.next_at) == ("Then: Pad Thai · Noodles, step 5", at(17, 56))
     # FD2 renumbered the ranks: food at the door (2) comes before a running timer
-    assert (card.icon, card.sound, card.buttons, card.rank) == ("pot", "", (), RANK_RUNNING)
+    assert (card.icon, card.sound, card.rank) == ("pot", "", RANK_RUNNING)
+    assert [b.label for b in card.buttons] == ["Cancel"]  # F84
 
 
 def test_a_timer_thats_up_counts_up_and_comes_first() -> None:
@@ -274,6 +275,11 @@ def test_a_countdown_at_zero_asks_for_the_alerts_at_once() -> None:
     assert 'hx-trigger="every 15s, wall-refresh from:body, wall-due"' in home
     assert 'window.htmx.trigger("#wall-alerts", "wall-due")' in SCRIPT
     assert "dueAsked.indexOf(mark) < 0" in SCRIPT
+
+
+def test_f84_a_timer_changed_elsewhere_is_asked_about_every_3_seconds() -> None:
+    assert 'fetch("/wall/alerts/mark")' in SCRIPT
+    assert "setInterval(askMark, 3000)" in SCRIPT
 
 
 # ----- F73b (idea #316): the oven's own timer, set on the range ----------------------------

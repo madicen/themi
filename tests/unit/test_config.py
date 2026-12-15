@@ -43,6 +43,7 @@ def before_cr5a(s: Settings) -> list[str]:
     from themi_home import home_settings as hs
     from themi_home.connectors.catgenie import CatGenieConfig
     from themi_home.connectors.gkeep import GKeepAccount
+    from themi_home.connectors.gkeep import installed as keep_installed
     from themi_home.connectors.homeconnect import HomeConnectClient
     from themi_home.connectors.ourgroceries import OurGroceriesClient
     from themi_home.connectors.roborock import library as roborock_library
@@ -70,7 +71,7 @@ def before_cr5a(s: Settings) -> list[str]:
         "roborock": roborock_library.available(),
         "tuya": TuyaConfig(),
         "catgenie": CatGenieConfig(),
-        "keep": GKeepAccount,
+        "keep": GKeepAccount if keep_installed() else None,  # F83g
     }
     return [m.name for m in family_modules(**options)]
 

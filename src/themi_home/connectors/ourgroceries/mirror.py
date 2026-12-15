@@ -63,7 +63,8 @@ def _name(item: RemoteItem) -> str | None:
 
 
 def backoff(attempts: int) -> timedelta:
-    return min(timedelta(minutes=2 ** max(attempts - 1, 0)), MAX_BACKOFF)
+    # F83g: the power is limited first; weeks of failures were too many minutes for a timedelta
+    return min(timedelta(minutes=2 ** min(max(attempts - 1, 0), 10)), MAX_BACKOFF)
 
 
 class GroceryMirror:

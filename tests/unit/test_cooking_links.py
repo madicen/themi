@@ -139,7 +139,8 @@ async def test_no_model_means_rule_links_only(scenario: Scenario, cooking: Cooki
     scenario.primary.queue_error(PermanentError("no key"), op="structured")
     scenario.fallback.queue_error(PermanentError("no key"), op="structured")
     await cooking.links.ensure(erin, recipe, items)
-    assert cooking.links.links(recipe, items) == {0: []}
+    every = list(range(len(recipe.ingredients)))
+    assert cooking.links.links(recipe, items) == {0: every}  # F83e: one step uses them all
     assert cooking.links.cached(recipe) is None  # asked again next time
 
 
@@ -259,3 +260,92 @@ async def test_model_links_are_joined_to_the_rules_for_a_gap(
     )  # fmt: skip
     await cooking.links.ensure(scenario.member("Erin"), recipe, items)
     assert cooking.links.links(recipe, items) == {0: [0, 1, 2, 3, 4], 1: [0]}  # step 2: no gap
+
+
+# ----- F83e: the Pi's recipes (#336, #338, #340) ------------------------------------------
+
+HAM = (
+    ["15 oz Can of Cannellini Beans (or Navy)", "1 Tbsp Miso Paste", "2 cups Vital Wheat Gluten"],
+    ["Open the can of beans, and do not drain the beans", "Blend everything else",
+     "Knead for 3 - 5 minutes"],
+)  # fmt: skip
+CAKE = (
+    ["2 Tbsp all purpose flour", "1 Tbsp canola oil, melted coconut oil or vegan butter",
+     "3 Tbsp non-dairy milk"],
+    ["Melt the butter if using.", "Add in the remainder ingredients.",
+     "Microwave for 90 seconds or until done"],
+)  # fmt: skip
+
+
+def stored(cooking: Cooking, made: tuple[list[str], list[str]], name: str = "Pancakes"):  # type: ignore[no-untyped-def]
+    """The Pi's lines and steps, in place of a cookbook recipe's."""
+    import json
+
+    db = cooking.services.store.db
+    db.execute(
+        "UPDATE recipes SET ingredients = ?, steps = ? WHERE name = ?",
+        (*(json.dumps([{"text": t, "group": ""} for t in part]) for part in made), name),
+    )
+    recipe = next(r for r in cooking.recipes.all() if r.name == name)
+    return recipe, [read_line(i.text) for i in recipe.ingredients]
+
+
+def mapped(*steps: list[tuple[int, str]]) -> dict:
+    return {"steps": [
+        {"step": s, "lines": [{"line": n, "item": item} for n, item in found]}
+        for s, found in enumerate(steps, start=1)
+    ]}  # fmt: skip
+
+
+async def test_bug_340_the_beans_are_shown(scenario: Scenario, cooking: Cooking) -> None:
+    recipe, items = stored(cooking, HAM)
+    assert rule_links(recipe, items)[0] == [] and 0 in gaps(recipe, rule_links(recipe, items))
+    scenario.primary.queue_structured(mapped([(1, "beans")], [(2, "miso paste")], []))
+    await cooking.links.ensure(scenario.member("Erin"), recipe, items)
+    found = cooking.links.links(recipe, items)
+    assert found[0] == [0] and found[2] == []  # kneading uses none
+
+
+async def test_bug_338_only_the_butter_is_melted(scenario: Scenario, cooking: Cooking) -> None:
+    recipe, items = stored(cooking, CAKE)
+    scenario.primary.queue_structured(
+        mapped([(2, "vegan butter")], [(1, "flour"), (3, "milk")], [])
+    )
+    await cooking.links.ensure(scenario.member("Erin"), recipe, items)
+    assert cooking.links.links(recipe, items) == {0: [1], 1: [0, 2], 2: []}
+
+
+async def test_bug_336_one_step_uses_every_line(scenario: Scenario, cooking: Cooking) -> None:
+    recipe, items = stored(cooking, (CAKE[0], ["Microwave for 60 seconds or until done"]))
+    calls = len(scenario.primary.requests)
+    await cooking.links.ensure(scenario.member("Erin"), recipe, items)
+    assert len(scenario.primary.requests) == calls  # nothing to ask
+    assert cooking.links.links(recipe, items) == {0: [0, 1, 2]}
+
+
+async def test_f83e_a_whole_recipe_on_one_step_is_taken_back(cooking: Cooking) -> None:
+    from pathlib import Path
+
+    from themi_home import cooking as module
+    from themi_home.cooking_links import digest
+    from themi_home.cooking_notes import add_fix
+
+    recipe, items = stored(cooking, CAKE)
+    db = cooking.services.store.db
+
+    def tapped(chip: str, said: str, add: list[int]) -> None:
+        note = db.execute(
+            "INSERT INTO cooking_notes (recipe_id, member_id, chip, said, how, recipe_digest, "
+            "created_at) VALUES (?, 1, ?, ?, 'tap', ?, '2026-12-10')",
+            (recipe.id, chip, said, digest(recipe)),
+        )
+        add_fix(db, recipe, 0, "links", {"add": add, "remove": []}, note)
+
+    tapped("Missing ingredients", "", [0, 1, 2])  # the Pi's recipe_fixes 2
+    sql = Path(module.__file__).parent / "cooking_schema" / "0007_whole_recipe_fixes.sql"
+    assert cooking.links.links(recipe, items)[0] == [0, 1, 2]
+    db.execute(sql.read_text())
+    assert cooking.links.links(recipe, items)[0] == []
+    tapped("Missing ingredients", "", [1])
+    db.execute(sql.read_text())
+    assert cooking.links.links(recipe, items)[0] == [1]  # one line: a real fix

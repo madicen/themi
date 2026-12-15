@@ -271,8 +271,8 @@ and a master token per person. That token can do nearly anything to its Google a
 doesn't expire: Themi keeps it encrypted and uses it only for Keep. The library may break if
 Google changes Keep; Themi then logs it and retries, and the grocery list carries on.
 
-1. Install the library: `pip install -e '.[keep]'`. (The Docker image doesn't include it;
-   add `keep` to the `pip install` line in the Dockerfile.)
+1. Outside Docker, install the library: `pip install -e '.[keep]'`. The Docker image
+   includes it.
 2. For each person, run `themi keep link <name>` (add `--list "<name>"` if their list isn't
    called "Shopping list") and follow its steps: sign in at Google's EmbeddedSetup page and
    paste the `oauth_token` cookie. Themi needn't be restarted.

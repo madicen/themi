@@ -4,6 +4,7 @@ clock starts Wednesday 21 October 2026, 9 am; Erin's Gmail is linked and watched
 from __future__ import annotations
 
 from datetime import timedelta
+from pathlib import Path
 
 from tests.fakes.gmail_api import FakeGmail
 from tests.scenarios.harness import Scenario
@@ -12,6 +13,7 @@ from tests.scenarios.test_spending import inbox
 from tests.scenarios.test_triage import arrive, verdict
 from themi import clock
 from themi.localtime import to_utc_iso
+from themi.storage.migrations import split_statements
 
 __all__ = ["inbox"]
 
@@ -156,3 +158,124 @@ async def test_the_chat_around_a_spend_fills_what_it_says(scenario: Scenario) ->
 
     await scenario.run_periodic("expenses.fill")  # read once
     assert len([r for r in scenario.primary.requests if r.schema and "the chat" in r.prompt]) == 1
+
+
+# ----- F83a: one order is one spend ------------------------------------------------------
+
+DOORDASH = "DoorDash <no-reply@doordash.com>"
+CONFIRMED = {
+    "sender": DOORDASH,
+    "subject": "Order Confirmation for Michael from Chipotle Mexican Grill",
+    "text": "Thanks for your order\nPaid with Apple Pay Chipotle Mexican Grill Total: $53.36",
+}
+DROPPED = {
+    "sender": DOORDASH,
+    "subject": "Details of your no-contact delivery from Chipotle Mexican Grill",
+    "text": "Your no-contact order was dropped off. Your Dasher dropped off your order.",
+}
+
+
+async def order_mail(
+    scenario: Scenario, fake: FakeGmail, mail: dict, total: int, vendor: str
+) -> int:
+    (email,) = await arrive(scenario, fake, mail)
+    scenario.primary.queue_structured({"results": [verdict(email, "receipt", mail["subject"])]})
+    scenario.primary.queue_structured(
+        {"kind": "takeout", "vendor": vendor, "total_cents": total, "items": []}
+    )
+    await scenario.run_periodic("email.triage")
+    return email
+
+
+def takeout(scenario: Scenario) -> list[tuple[str, int | None]]:
+    e = expenses(scenario)
+    return [(x.get("vendor"), x.get("amount")) for x in e.entries([e.takeout_sheet().id])]
+
+
+CHIPOTLE = "Chipotle Mexican Grill"
+
+
+async def test_bug_334_an_orders_second_email_is_the_same_spend(
+    scenario: Scenario, inbox: FakeGmail
+) -> None:
+    first = await order_mail(scenario, inbox, CONFIRMED, 5336, CHIPOTLE)
+    await scenario.advance(minutes=32)
+    await order_mail(scenario, inbox, DROPPED, 0, CHIPOTLE)
+    assert takeout(scenario) == [(CHIPOTLE, 5336)]
+    assert expenses(scenario).entry(1).email_id == first
+    await scenario.advance(hours=26)
+    await scenario.run_periodic("expenses.ask")
+    assert scenario.app.db.scalar("SELECT COUNT(*) FROM expense_asks") == 0  # nothing to ask
+
+
+async def test_f83a_the_delivery_email_first(scenario: Scenario, inbox: FakeGmail) -> None:
+    await order_mail(scenario, inbox, DROPPED, 0, CHIPOTLE)
+    assert takeout(scenario) == [(CHIPOTLE, None)]
+    await scenario.advance(minutes=10)
+    await order_mail(scenario, inbox, CONFIRMED, 5336, CHIPOTLE)
+    assert takeout(scenario) == [(CHIPOTLE, 5336)]
+    amount = expenses(scenario).entry(1).values["amount"]
+    assert amount.evidence.endswith("Total: $53.36")
+
+
+async def test_f83a_two_orders_from_one_place_stay_two(
+    scenario: Scenario, inbox: FakeGmail
+) -> None:
+    await order_mail(scenario, inbox, CONFIRMED, 5336, CHIPOTLE)
+    await scenario.advance(hours=3)
+    again = {**CONFIRMED, "text": CONFIRMED["text"].replace("53.36", "12.00")}
+    await order_mail(scenario, inbox, again, 1200, CHIPOTLE)
+    assert takeout(scenario) == [(CHIPOTLE, 5336), (CHIPOTLE, 1200)]
+
+
+async def test_f83a_a_meal_said_in_looser_words_takes_its_receipt(
+    scenario: Scenario, inbox: FakeGmail
+) -> None:
+    await add(
+        scenario, "Erin", "$81.51 on Ethiopian food", "takeout",
+        [value("vendor", "Ethiopian food"), value("amount", "81.51")],
+    )  # fmt: skip
+    zeni = {
+        "sender": "Zeni <orders@zeni.com>",
+        "subject": "Your order from Zeni Ethiopian",
+        "text": "Zeni Ethiopian\nTotal $81.51",
+    }
+    await order_mail(scenario, inbox, zeni, 8151, "Zeni Ethiopian")
+    assert takeout(scenario) == [("Zeni Ethiopian", 8151)]
+    other = {
+        "sender": "Nopa <orders@nopa.com>", "subject": "Your order from Nopa",
+        "text": "Nopa\nTotal $81.51",
+    }  # fmt: skip
+    await order_mail(scenario, inbox, other, 8151, "Nopa")  # the same total, another place
+    assert takeout(scenario) == [("Zeni Ethiopian", 8151), ("Nopa", 8151)]
+
+
+async def test_f83a_the_doubles_already_kept_go(scenario: Scenario, inbox: FakeGmail) -> None:
+    from themi_home.expenses import Value
+    from themi_home.spending import SpendingModule
+
+    e, erin, db = expenses(scenario), scenario.member("Erin"), scenario.app.db
+    sheet = e.takeout_sheet()
+
+    def entry(vendor: str, cents: int, origin: str = "email", email: int | None = None) -> int:
+        values = {
+            "amount": Value.said(cents),
+            "date": Value.said("2026-10-31"),
+            "vendor": Value.said(vendor),
+        }
+        return e.add(sheet, erin, values, origin=origin, email_id=email).id  # type: ignore[arg-type]
+
+    first = (await arrive(scenario, inbox, CONFIRMED))[0]
+    await scenario.advance(minutes=32)
+    second = (await arrive(scenario, inbox, DROPPED))[0]
+    zeni = (await arrive(scenario, inbox, {**MERIT, "subject": "Zeni"}))[0]
+    kept = entry(CHIPOTLE, 5336, email=first)
+    entry(CHIPOTLE, 5336, email=second)  # the amount typed when Themi asked
+    entry("Ethiopian food", 8151, origin="chat")
+    read = entry("Zeni Ethiopian", 8151, email=zeni)
+    other = entry("Nopa", 8151, origin="chat")
+    assert SpendingModule.migrations is not None
+    schema = Path(SpendingModule.migrations) / "0005_one_order_one_spend.sql"
+    for statement in split_statements(schema.read_text()):
+        db.execute(statement)
+    assert [x.id for x in e.entries([sheet.id])] == [kept, read, other]

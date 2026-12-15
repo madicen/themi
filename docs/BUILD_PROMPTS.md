@@ -494,6 +494,14 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F82d | Bug: a parking question held overnight says the right day when it goes | Feedback | [x] 2026-12-07 |
 | F82e | Bug: "1 minute" after a parking question is its answer, never a copy of an old bug report | Feedback | [x] 2026-12-07 |
 | F82f | Bug: Not important is about this email, not everything from its sender | Feedback | [x] 2026-12-07 |
+| F83a | Bug: one delivery order is one spend, and its price is never asked for twice | Feedback | [x] 2026-12-15 |
+| F83b | Bug: "used up" after cooking puts it on the grocery list, staple or not | Feedback | [x] 2026-12-15 |
+| F83c | Bug: on the phone, the leave card's buttons can be reached | Feedback | [x] 2026-12-15 |
+| F83d | Bug: on the phone's People tab, an alert is over the page, not through it | Feedback | [x] 2026-12-15 |
+| F83e | Bug: a cooking step shows its ingredients when they're called by a common word | Feedback | [x] 2026-12-15 |
+| F83f | Bug: an errand at a place and a time is one message: on the calendar, at the saved address | Feedback | [x] 2026-12-15 |
+| F83g | Bug: Google Keep's sync says it can't run, and a long failure never breaks the wait | Feedback | [x] 2026-12-15 |
+| F84 | Bug: a timer turned off on the oven goes from the wall, and the wall counts in step with it | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25025,6 +25033,384 @@ Notes:
 - Tests: 3 new in `test_email_buttons.py` (`test_f82f_*`: this email only, and a sign-in
   alert from AWS still alerts; Undo; triage's request carries the correction, no body).
 - Michael: AWS's level is 0 on the Pi since 6 Dec 09:26. Put it back once this is live.
+
+### F83a · Bug (2026-12-15): one delivery order is one spend, and its price is never asked for twice
+Status: [x] 2026-12-15
+Depends on: EX2a, EX2b
+Read first: `themi_home/expense_fill.py` (`receipt`, `_match`), `themi_home/expense_matching.py`
+(`match`, `best_match`), `themi_home/expense_asks.py`, `themi_home/pantry.py` (where it calls
+`fill.receipt`), `tests/scenarios/test_expense_fill.py`, `tests/scenarios/test_expense_asks.py`.
+
+What the Pi shows (Michael's bugs #334, 7 Dec: "can't you discern the cost of the meal from the
+email? The price is in the body", and #337, 9 Dec: "get this information from my email"):
+- DoorDash sends two emails an order. "Order Confirmation for Michael from Chipotle Mexican
+  Grill" has "Total: $53.36", and Themi read it (entry 11). About half an hour later "Details of
+  your no-contact delivery from Chipotle Mexican Grill" comes, with no price in it. It became a
+  second entry (12) with no amount, and Themi asked Michael for that one's.
+- `_match` only looks at entries with no email (`if e.email_id is None`), so a second email about
+  the same order never matches the first one's entry.
+- Every DoorDash order since 13 Nov is in twice: entries 5/6, 7/8, 9/10, 11/12 and 13/14, the
+  second of each with the amount Michael typed. The sheet is $418.01 too high.
+- Entries 2 and 3, both $81.51 on 31 Oct, are one order too (Michael, 2026-12-15). He said it in
+  chat at 18:26 UTC as "Ethiopian food"; the receipt came 6 minutes later from "Zeni Ethiopian".
+  `match` wants the whole vendor to agree, so it made a second entry. With it the sheet is
+  $499.52 too high.
+
+Build:
+- An email about an order that already has an entry joins it: the same vendor (`same_vendor`),
+  from the same sender's domain, within 6 hours of the entry's email, and no amount of its own
+  (or the same amount). It fills what's missing and makes no entry. Two emails that each have a
+  different total are two orders, as now.
+- The other order works too: the delivery email first, then the one with the total, which fills
+  the amount and settles a question still waiting (`receipt_listeners`).
+- An email with no amount and nothing to join still makes an entry and asks, as now.
+- A receipt also fills an entry said in chat with the same amount on the same day when the two
+  vendors share a word that isn't a common one ("Ethiopian", not "food" or "restaurant"). The
+  receipt's vendor name replaces the looser one.
+- A migration removes (`removed_at`) the later entry of each pair that meets the email test, and
+  the chat entry of a pair that meets the receipt test (Michael agreed to both, 2026-12-15). The
+  Google Sheets sync and the CSV follow a removed entry as they do now.
+
+Tests: `test_expense_fill.py`: the Pi's two Chipotle emails give one entry of $53.36; the same
+in the other order; two orders from one place with different totals stay two; the migration on
+the Pi's six pairs leaves six entries; "Ethiopian food" at $81.51 then Zeni Ethiopian's receipt
+is one entry, and two places with the same total on one day stay two. `test_expense_asks.py` (the
+scenario): after both emails, nothing is asked. Starts failing: two entries, one question.
+
+**Energy:** none: expense rows, no new data stream or outbox kind.
+
+Data/Setup: update the Pi. Mark #334 and #337 reviewed once live.
+
+Notes:
+- `ExpenseFill._same_order`: a second email from the same sender's domain about the same place,
+  within 6 hours (`SAME_ORDER`), joins the entry the first one made, which keeps its first email.
+  The closest in time wins; two different totals stay two orders.
+- `_said_loosely`: a spend said in chat with the receipt's amount on its day, and a telling word
+  of the place in both (`alike_vendor`), takes the receipt and its name for the place.
+- Spending's 0005 takes the doubles off, all stamped 2026-12-15T00:00:00+00:00; the Google Sheets
+  copy's 0003 queues those for any linked book. For "Ethiopian food" the receipt's entry stays,
+  so its category is takeout, not the "eating out" said in chat.
+- Tests: 5 in `test_expense_fill.py` (the "nothing is asked" check is in the first), 2 in
+  `test_expense_matching.py`.
+
+### F83b · Bug (2026-12-15): "used up" after cooking puts it on the grocery list, staple or not
+Status: [x] 2026-12-15
+Depends on: CK6
+Read first: `themi_home/cooking_wrap.py` (`used_up`, `to_groceries`), `themi_home/pantry.py`
+(`stage_restock`), `cook/_step.html`, `tests/unit/test_cook_wrap.py`.
+
+What the Pi shows (Michael's bug #342, 14 Dec: "I marked 2 ingredients as run out after cooking a
+dish, but nether were added to the grocery list"):
+- After Deli Ham Slices he tapped vital wheat gluten and garlic powder under "Anything used up?".
+  Both are `out` in the pantry since 13:31, and neither is on the list.
+- `used_up` only stages a staple. The household has no staples set (0 of 65 pantry items), so a
+  tap there has never added anything. The same happened on 7 Dec with the Chocolate Mug Cake's
+  chocolate chips and non-dairy milk.
+
+Build:
+- A "used up" tap marks the item out and stages it as `grocery_list_add`, staple or not, through
+  the trust tiers as now. The screen says what happened: added, waiting for a yes in chat, or
+  already on the list.
+- The card says what a tap does: "Anything used up? A tap adds it to the grocery list."
+- `update_pantry` in chat doesn't change: a non-staple said to be out there isn't offered.
+
+Tests: `test_cook_wrap.py`: a non-staple tapped is out and staged; one already needed isn't added
+twice; a staple as before. Scenario: the Pi's two taps, both on the list. Change any test that
+expects a non-staple to be left off (it's the point of the prompt; say so in the commit).
+
+**Energy:** none: a grocery list row through an existing category.
+
+Data/Setup: update the Pi. Gluten and garlic powder need adding by hand. Mark #342 reviewed once
+live.
+
+Notes:
+- `used_up` stages whatever's tapped through `Pantry.stage_restock`, staple or not. When nothing is
+  staged it says why: already on the list, or waiting for a yes in chat.
+- Changed on purpose: `test_used_up_stages_the_staple_only` became `..._each_one_tapped`, and the
+  pancakes scenario's almond milk goes onto the list after the yes.
+
+### F83c · Bug (2026-12-15): on the phone, the leave card's buttons can be reached
+Status: [x] 2026-12-15
+Depends on: WA2, WL12
+Read first: `wall.css` (the alerts block and the phone block's "the alerts and the night"),
+`wall/_alerts.html`, `tests/integration/test_wall_phone_browser.py`.
+
+What the Pi shows (Michael's bug #341, 14 Dec, 0.12.2, with a screenshot: "can't reach buttons on
+the phone layout"):
+- The card for "Pick up Erin from AMAE at 3:30" runs from under the clock to past the tab bar.
+  Its last line is cut off and its buttons are below the screen. Nothing scrolls.
+- The phone block makes the words smaller but keeps the frame's padding, gaps, chameleon and 7rem
+  buttons. `.wall-alerts` is fixed and centred with no overflow, so what doesn't fit is lost.
+
+Build:
+- On both phone shapes the card is sized for the phone: less padding and gap, a smaller chameleon,
+  buttons about 3.25rem high (never under 44 px).
+- The layer stops above the tab bar (upright) or beside the rail (sideways), with the safe area.
+  When the cards are still taller than that, the words scroll inside the card and the buttons stay
+  in view.
+- The same for every kind of card: leaving, the last minutes, behind, kitchen, parcel, and two at
+  once. The frame's two shapes don't change.
+
+Tests (`test_wall_phone_browser.py`): at 393 x 660 (Michael's, with the browser's bars), 375 x 550
+and 740 x 340, for each kind of card and for two at once, every button is wholly in the viewport,
+clear of the tabs, and is what a tap at its centre hits. Starts failing on the Pi's card.
+
+**Energy:** none: layout only.
+
+Data/Setup: update the Pi. Mark #341 reviewed once live, with F83d.
+
+Notes:
+- `wall.css`'s phone block: the whole card is sized for the phone, and the layer ends above the tab
+  bar (upright) or beside the rail (sideways). `.wall-alert` scrolls when it's taller than the
+  room, with `.alert-buttons` stuck to its foot. With two cards, the first is the one that scrolls.
+  Sideways, the parcel card leaves out its picture.
+- A parcel's own Not there is in the part that scrolls: it can be a scroll away, its card's Got it
+  never is.
+- The tucked strip (WA7) was frame-sized on the phone and covered the page's top; it's phone-sized
+  now and the page starts under it.
+- Tests: `test_wall_phone_alerts_browser.py` (new file, not `test_wall_phone_browser.py`): nine
+  kinds of card and two pairs, at 393 x 660, 375 x 550 and 740 x 340.
+
+### F83d · Bug (2026-12-15): on the phone's People tab, an alert is over the page, not through it
+Status: [x] 2026-12-15
+Depends on: F83c
+Read first: F73a's Notes; WA5's Notes (bug #285); `wall.css` (`.wall-alerts` z-index 10,
+`#wall-view` z-index 11, the People rules in the phone block).
+
+What the Pi shows (Michael's bug #328, 5 Dec, with a screenshot: "alerts rendering behind elements
+on some tabs of the phone view. Should check other views too"):
+- On People, the "Leaving now" card is drawn under Michael's day: the headings and cards of the
+  page cover its countdown and buttons.
+- A view's sheet is meant to be above the alerts (#285), so `#wall-view` is z-index 11 and the
+  alerts 10. On the phone the People page is in `#wall-view` too, though there it's the tab
+  itself, not a sheet opened over the wall.
+
+Build:
+- On the phone's People tab, the page is below the alerts and dims under them as the other tabs
+  do. A sheet opened from any tab is still above them.
+- Check the rest, as he asked: each tab upright and sideways, and the frame in both shapes, with a
+  card up and with it tucked. Fix what's found here, and list what was checked in Notes.
+
+Tests (`test_wall_phone_browser.py`): on each tab, in both phone shapes, the point at the middle of
+the card's countdown and of each button belongs to the alert; with a sheet open, to the sheet.
+Starts failing on People.
+
+**Energy:** none: layout only.
+
+Data/Setup: update the Pi. Mark #328 reviewed once live.
+
+Notes:
+- On the phone's People tab `#wall-view` is z-index 1 and dims, unless it holds a sheet that isn't
+  the page (`:has`), which stays above the alerts (#285). Sideways, the people pills go under too.
+- Checked, as Michael asked: Today, Lists and People, upright (393 x 760) and sideways (844 x 390),
+  with the card up and tucked, and a sheet opened over a card. Only People was wrong, apart from
+  the tucked strip (F83c). The frame's two shapes keep their rules and their own tests pass.
+- Tests: `test_bug_328_*` in `test_wall_phone_alerts_browser.py`; it failed on People without the fix.
+
+### F83e · Bug (2026-12-15): a cooking step shows its ingredients when they're called by a common word
+Status: [x] 2026-12-15
+Depends on: CF1, CF3
+Read first: CF1's and CF3's Notes; `themi_home/cooking_links.py` (`rule_links`, `gaps`, `links`,
+`ensure`); `themi_home/cooking_notes.py` (`display_fix`, `SORT_SYSTEM`, `undo_fix`);
+`tests/unit/test_cooking_links.py`.
+
+What the Pi shows (#336, #338 and #340, which the cook screen filed from Michael's "Missing
+ingredients" taps, and #335 from "Something else"):
+- Deli Ham Slices, step 1, "Open the can of beans": no ingredients shown. Chocolate Mug Cake,
+  step 1, "Melt the butter if using": none shown.
+- The model had both right: `cooking_links` has the beans for the first and the butter line for the
+  second. `links()` uses the model's answer only for `gaps()` steps, and these aren't gaps. The
+  rule skips "beans" and "butter" because they're `GENERIC`, then finds no amount word either.
+- Mug Cake's one step when he first made it, "Microwave for 60 seconds or until done" (#336), names
+  no ingredient, so the model was never asked.
+- The fix made from #338's tap put all nine lines on "Melt the butter" (`recipe_fixes` 2), not the
+  butter line. It's still live.
+- #335 is a "Something else" tap with no words. It was filed as an idea, with nothing to act on.
+
+Build:
+- A step the rule finds nothing for uses the model's cached lines, whether it's a gap or not.
+- `gaps` also has a step with no lines that says a `GENERIC` word one of the ingredients has
+  ("beans", "butter"), so the model is asked. A recipe with one step uses every line, no call.
+- A display note's `add` is checked: when the cached links have lines for that step, only those are
+  added. The sorter is told to add only what the step itself uses.
+- "Something else" with no words files no report; the sheet asks for a few words first.
+- A migration marks `recipe_fixes` made by a "Missing ingredients" tap as undone when they add every
+  line of a recipe with more than one step.
+
+Tests: `test_cooking_links.py`: the Pi's two recipes show the beans and the butter line, and no
+others, from the cached links; with nothing cached the model is asked; the one-step cake shows all
+nine. `test_cooking_notes*.py`: an `add` of all nine on the butter step keeps only the butter; an
+empty "Something else" files nothing. Starts failing: both steps show none.
+
+**Energy:** none: what the cook screen shows.
+
+Data/Setup: update the Pi. Mark #335, #336, #338 and #340 reviewed once live.
+
+Notes:
+A step that uses a can, or says only "the butter", no longer counts as using nothing: the
+model is asked about it, and its stored answer fills any step the word rule left empty. A recipe
+with one step shows every line when nothing says which (no call). Deviations: the "Something
+else" chip is gone (the box under the chips is for that, and a bare tap filed an empty report);
+a bare "Missing ingredients" tap adds only lines the links' own answer puts on that step, while
+one with words is taken at its word. Migration 0007 takes back fixes from bare taps that put a
+whole several-step recipe on one step (the Pi's fix 2). Each recipe on the Pi asks the model once
+more the first time it's opened.
+
+### F83f · Bug (2026-12-15): an errand at a place and a time is one message: on the calendar, at the saved address
+Status: [x] 2026-12-15
+Depends on: F57b, F80e, F80g
+Read first: F80e's and F80g's Notes; `themi/standard/places.py` (`find`, `save`);
+`themi_google/events.py` (`add_calendar_event`); `themi/standard/tasks.py` (`create_task`,
+`update_task`); `tests/unit/test_saved_places.py`.
+
+What the Pi shows (Michael's bug #339, 13 Dec 12:47 to 12:49: "that took way more messages than it
+should have"):
+- Said aloud: "We need to pick up Lysol from the Bird Hotel at 4:00" (he meant Lysa). `create_task`
+  made a task for 3:45 to 4 pm. No event, so no drive time.
+- "Lysa, not lysol": the title changed and the step still said "Pick up Lysol from the Bird Hotel".
+  The answer was only "Done."
+- "Add it to the calendar": a card to approve, with "Bird Hotel" as the address. He tapped it.
+- "You should have the address for the bird hotel already": it did. "San Francisco Bird Hotel"
+  (183 Utah Ave) was saved on 10 Dec, also called "SF Bird Hotel". `Places.find` matches when the
+  phrase holds a saved name, not when a saved name holds the phrase, so "Bird Hotel" found nothing.
+- The last reply then saved "Bird Hotel" as a second place with the same address.
+
+Build:
+- `Places.find`, when nothing else matches: a phrase of two words or more that ends a saved name
+  ("Bird Hotel" in "San Francisco Bird Hotel") is that place, if only one address fits. One word
+  ("hotel") never is.
+- `Places.save` with an address already saved in that scope adds the new name to that place, and
+  makes no second one. A migration joins the Pi's two (the older row keeps its id).
+- `add_calendar_event` puts the saved place's address on the event, so the card shows it.
+- An errand with a clock time at a named place goes on the calendar in the first reply. With no
+  clock time it's a task, as now.
+- `update_task`: a corrected word in the title is corrected in the steps too. The answer says the
+  new title, not "Done."
+- The card stays: `calendar_event` still asks first, as its trust tier says.
+
+Tests: `test_saved_places.py`: "Bird Hotel" finds it, "hotel" doesn't, two addresses that fit give
+none; saving the same address again adds a name. Scenario: the Pi's first message gives one card
+with 183 Utah Ave; "Lysa, not Lysol" on a task changes title and step and says so. A routing eval
+for the first message (`add_calendar_event`, not `create_task`).
+
+**Energy:** none: events and tasks as today, no new data stream or outbox kind.
+
+Data/Setup: update the Pi. Mark #339 reviewed once live.
+
+Notes:
+The Pi's first message had no calendar tools at all ("at 4:00" matched none of that group's
+words): an errand's verb with "at <time>" reaches them now, and the routing eval has the case.
+`create_task` also refuses an errand at a saved place at a clock time and names
+`add_calendar_event`, unless they said task, reminder or list, or a deadline ("by 4"); at a
+place that isn't saved only the tool's description says so. The end of a name that says whose
+("parents' house") never matches. The same address is the same number and street with no other
+city, unit or ZIP; the older place keeps its name, the new one becomes another name. A rename
+is said ("It's now: ..., in its steps too."); a step's word follows when they said "not <it>"
+or the new word is a near spelling. Migration 0217 joins the Pi's places 5 and 6.
+
+### F83g · Bug (2026-12-15): Google Keep's sync says it can't run, and a long failure never breaks the wait
+Status: [x] 2026-12-15
+Depends on: GK1
+Read first: `themi_home/keep_groceries.py` (`sync`, `_failed`), `themi_home/connectors/gkeep/client.py`
+(`_library`), `backoff` in `connectors/ourgroceries/mirror.py` and `themi_cozyla/cozyla_todos.py`,
+the Dockerfile's `EXTRAS`, the Modules page's "Not in this install", `tests/scenarios/test_keep.py`.
+
+What the Pi shows (not reported; found in the log sent with #342):
+- `groceries.keep` fails 682 times a day. Michael's Keep list is linked (since 30 Oct), but the
+  image leaves `gkeepapi` out, so each run fails. The last item taken from Keep was on 1 Nov.
+- After enough failures `timedelta(minutes=2 ** n)` is too big and raises `OverflowError` before the
+  hour's limit applies. So there's no wait any more: it fails every 2 minutes with a traceback.
+  The same sum is in both `backoff` functions.
+
+Build:
+- Both `backoff` functions limit the exponent first, so any number of failures gives the limit.
+- With the library missing, the job doesn't run for anyone: one log line at start, not one a run.
+  The Modules page and `themi keep` say "Not in this install" and that a list is linked.
+- The library is in the image since 2026-12-15 (Michael: Keep is how what's said to Google Home
+  reaches the grocery list). What's left here is the wait, and saying so when it's missing.
+
+Tests: `backoff(5000)` is the limit, for both. `test_keep.py`: linked with no library, a day of runs
+logs once and raises nothing. Starts failing with the `OverflowError`.
+
+**Energy:** none: a sync's errors.
+
+Data/Setup: update the Pi. The first sync takes every unchecked item on Michael's Keep list "Grocery"
+(nothing has been read since 1 Nov), so check off what's been bought there before the update.
+
+Notes:
+With `gkeepapi` missing the Keep module isn't built (the same "Not in this install" the oven
+and the vacuum use), so no job runs. Every missing library is now one warning in the log at
+start. The Modules page adds "A Google Keep list is linked, and isn't being read." when one is;
+`themi keep link` says it's missing before asking for the one-time cookie. Both `backoff`s give
+the hour for any number of failures (the Cozyla one is also used by its chores and routines).
+
+### F84 · Bug (2026-12-15): a timer turned off on the oven goes from the wall, and the wall counts in step with it
+Status: [x] 2026-12-15
+Depends on: F73b, F73d, OV5, F45f, F59h, WA3
+Read first: `OvenControl.on_reading`, `_kitchen_timer`, `_timer_done`, `_follow_cook_timers`
+and `wall_timers` (`themi_home/oven.py`); `OvenWatcher.poll` and `_write`
+(`connectors/smarthq/watch.py`); `LibrarySession` (`library.py`); `kitchen_alerts` and
+`answer_alert` (`wall_alerts.py`); `alertsTick` (`wall.js`).
+
+What Michael asked (2026-12-15): "Why does Themi not cancel a timer on the wall when it is
+turned off on the oven? Turning it off on one interactable surface should turn it off on all
+of them. Also the timer when it is set on the oven is often not really in sync on the wall."
+
+What the code and the Pi show:
+- The range pushes every change, but Themi looked at what it had pushed only every 30 s, and
+  the wall asked for its alerts every 15 s: up to 45 s for a timer to appear or go.
+- The end was worked out once, from the reading that first saw the timer, so the wall ran up
+  to 30 s behind, and was never corrected. A change of one minute was taken as drift.
+- Back to 0 within a minute of the end counted as run out, so a timer turned off then showed
+  "Time's up", and a linked cook timer rang.
+- A linked timer given a new time at the range didn't move its cook timer, and could show twice.
+- The oven's timer reads 0 as soon as it ends, beeping or silenced (on the Pi, 0 at the
+  first reading after the end, every time). So silencing the beep says nothing Themi reads,
+  and "Time's up" stays until Got it: 6 min 23 s for `oven-timer:5`, 8 Dec.
+
+Build:
+- Each push from the range is read as it comes; the 30 s read stays as the backup.
+- The oven's minutes are rounded up, so as they change exactly that many are left: the end
+  comes into step at each change. A time that goes up, or drops by more than the end can be
+  out, is a new one.
+- Turned off at the range is told from run out to within seconds, when pushed. A linked cook
+  timer is cancelled or moved with it.
+- A running timer's card has Cancel: a cook timer goes as from the cook screen, with the
+  oven's; one set at the range is cleared there. Not on a bake's cook time, which would turn
+  the oven off.
+- The page asks for a short mark of the kitchen's timers every 3 s, and for the alerts when it
+  changes.
+- What the range sends while its timer runs, and for 10 minutes after, is logged.
+
+Tests: `tests/scenarios/test_oven_timers.py` (`test_f84_*`), with `FakeSmartHQ.push`.
+
+**Energy:** none: the same readings, sooner. No new data stream or outbox kind.
+
+Data/Setup: migration `smarthq_schema/0005_timer_late.sql` runs on update. Update the Pi, then
+do the beep test below.
+
+Notes:
+- `SmartHQSession.listen` is the new seam; `LibrarySession` hears the library's
+  `EVENT_APPLIANCE_STATE_CHANGE`, each call in a task of its own, so a read may wait on a write.
+- `oven_kitchen_timers.late_s`: how late the row's end may be (10 s once a push has put it in
+  step, else 60). A timer turned off in its last 10 s still counts as run out.
+- A timer still being dialled in (changed within a minute of starting) stays one row.
+- The oven has one timer: sending it a second cook timer lets the first go, which counts on by
+  itself. Before, cancelling the first cleared the second's.
+- "The oven timer's done." is no longer sent for a timer turned off early.
+- A cook timer sent to the oven part way (14:46 left) is still rounded up there (15:00): the
+  range takes whole minutes, so it beeps up to a minute after Themi.
+- The wall's Cancel on the range's own timer is staged as the household's first member: the
+  frame has nobody signed in.
+- When the timer is the second card (under a leave card), it has no Cancel: the second card
+  shows only its main button (`wall.css`).
+- A cook time (F73d) keeps its first end: how the range rounds it hasn't been seen.
+- Changed on purpose: `test_the_soonest_running_timer_and_the_next` asserted a running
+  card has no buttons; it has Cancel now.
+- **Open, needs Michael at the range:** set a 1-minute timer, let it beep 20 seconds, silence
+  it, then read the log (`docker compose logs --since 10m themi | grep "The range sent"`). If
+  silencing sends something, clear the wall's card on it. If not, let the card go by itself
+  after a minute or two. Also try whether writing 0 stops the beep, so Got it can silence it.
 
 ## Conversation mode
 

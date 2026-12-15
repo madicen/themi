@@ -98,6 +98,8 @@ CALENDAR = ToolGroup(
         "ime for|find (?:me )?time|summary|my week|the week|week ahead|weather|forecast|"
         "rain|snow|umbrella|my day\\b|morning picture"  # F42g: show_day
         "|fit (?:it |this |that )?in|when could"  # F81c: "when could I fit in …"
+        # F83f (bug #339): an errand with a clock time
+        r"|(?:pick(?:ing)? up|drop(?:ping)? off|pick (?:him|her|them) up)\b[^.?!\n]*\bat \d"
     ),
     examples=(
         "What's on my calendar today?",

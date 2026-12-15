@@ -18,6 +18,10 @@ are joined to the rule's.
 Units (a preference): "As written", or "With grams", which puts a weight the line already
 gives next to its amount ("1 Cup (130 g) cashews, soaked ..."). Nothing is converted that
 the recipe doesn't state.
+
+F83e: a step that says only a word the rule won't go by ("the beans", "the butter": several
+foods end in it) is a gap too, and any step the rule finds nothing for shows the model's lines
+once it has been asked. A recipe with one step uses every line when nothing says which.
 """
 
 from __future__ import annotations
@@ -100,6 +104,7 @@ GENERIC = {
         "flakes", "zest", "yeast", "chips", "mix", "cloves", "tea",
     )
 }  # fmt: skip
+VAGUE = GENERIC - {stem("water")}  # F83e: most steps with water in them use the tap's
 WEIGHT = re.compile(r"\s*\(\s*(?P<n>\d+(?:\.\d+)?)\s*(?:g|grams?)\s*\)", re.IGNORECASE)
 MORE = re.compile(rf"\s*\+\s*(?:{AMOUNT.pattern})", re.IGNORECASE)
 UNITS = ("written", "grams")
@@ -143,11 +148,14 @@ def rule_links(recipe: Recipe, items: list[Ingredient]) -> dict[int, list[int]]:
 
 
 def gaps(recipe: Recipe, links: dict[int, list[int]]) -> list[int]:
-    """Steps the rule found nothing for, though they name amounts or ingredients, and steps
-    with a collective word whatever it found (CF1)."""
+    """Steps the rule found nothing for, though they name amounts or ingredients (F83e: or a
+    word several foods end in, "the beans"), and steps with a collective word whatever it
+    found (CF1)."""
+    common = VAGUE & {w for line in recipe.ingredients for w in words(line.text)}
     return [
         s for s, step in enumerate(recipe.steps)
-        if (not links.get(s) and AMOUNT_WORDS.search(step.text)) or COLLECTIVE.search(step.text)
+        if COLLECTIVE.search(step.text)
+        or (not links.get(s) and (AMOUNT_WORDS.search(step.text) or common & words(step.text)))
     ]  # fmt: skip
 
 
@@ -177,14 +185,18 @@ class StepLinks:
         return {int(k): [int(n) for n in v] for k, v in json.loads(row["data"]).items()}
 
     def links(self, recipe: Recipe, items: list[Ingredient]) -> dict[int, list[int]]:
-        """Rule links, joined by the cached model's links for the gap steps (CF1), then the
-        recipe's own link fixes from cooking notes (CF3), lines added and removed."""
+        """Rule links, joined by the cached model's links for the gap steps (CF1) and the
+        steps the rule found nothing for (F83e), then the recipe's own link fixes from
+        cooking notes (CF3), lines added and removed."""
         from themi_home.cooking_notes import live_fixes
 
         found = rule_links(recipe, items)
         model = self.cached(recipe) or {}
-        for s in gaps(recipe, found):
+        empty = [s for s, lines in found.items() if not lines]
+        for s in {*gaps(recipe, found), *empty}:
             found[s] = sorted(set(found.get(s, [])) | set(model.get(s, [])))
+        if len(recipe.steps) == 1 and not found.get(0):  # F83e: there's no other step for them
+            found[0] = list(range(len(recipe.ingredients)))
         for s, fixes in live_fixes(self.db, recipe, "links").items():
             lines = set(found.get(s, []))
             for fix in fixes:

@@ -60,7 +60,8 @@ ENDS = ("off", "not_going", "got_it")  # answers that take an alert off the wall
 QUIET = "quiet"  # keeps the card, without its sounds
 NOT_THERE, FOUND = "not_there", "found"  # PD4: a parcel's answers
 SKIP_STOP = "skip_stop"  # RS6: take the stop on the way off, and time the drive again
-ANSWERS = (*ENDS, QUIET, NOT_THERE, FOUND, SKIP_STOP)
+CANCEL = "cancel"  # F84: stop a running kitchen timer, here and on the oven
+ANSWERS = (*ENDS, QUIET, NOT_THERE, FOUND, SKIP_STOP, CANCEL)
 PARCELS = "parcels"  # PD4: the doorstep card's key, the same while parcels come and go
 FOOD = "food"  # FD2: the food card's key, apart from the parcels'
 GROCERIES = "groceries"  # FD6: a grocery order's card, apart from dinner's
@@ -360,6 +361,7 @@ def kitchen_alerts(
                 next_line=line,
                 next_at=at,
                 icon=icon(row),
+                buttons=(Button(CANCEL, "Cancel"),) if row.get("can_cancel", True) else (),
             )
         )
     return out
@@ -677,6 +679,23 @@ class AlertAnswers:
                 continue
             kept.append(replace(alert, silent=True) if QUIET in said else alert)
         return kept
+
+
+async def cancel_timer(services: Services, key: str) -> None:
+    """F84: Cancel on a running timer's card. A cook timer goes as from the cook screen, and
+    the oven's with it when it has one; the oven's own is cleared on the range."""
+    kind, _, number = key.partition(":")
+    if kind == "oven-timer":
+        oven = services.maybe(keys.oven)
+        if oven is not None:
+            await oven.cancel_from_wall(int(number))
+        return
+    cooking = services.maybe(keys.cooking)
+    row = services.store.db.one("SELECT member_id FROM cooking_timers WHERE id = ?", (int(number),))
+    if cooking is None or cooking.timers is None or row is None:
+        return
+    if cooking.timers.cancel(row["member_id"], int(number)):
+        await cooking.timers.changed()
 
 
 def answer_alert(services: Services, key: str, answer: str) -> None:

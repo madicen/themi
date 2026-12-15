@@ -94,7 +94,7 @@ async def finish(scenario: Scenario, cooking: Cooking, session_id: int) -> None:
     await tap(cooking, scenario, session_id, "finish")
 
 
-async def test_used_up_stages_the_staple_only(scenario: Scenario, cooking: Cooking) -> None:
+async def test_used_up_stages_each_one_tapped(scenario: Scenario, cooking: Cooking) -> None:
     erin = scenario.member("Erin")
     session_id = await start(scenario, cooking, "Silken Tofu Ranch Dressing", RANCH)
     scenario.primary.queue_structured({"jobs": []})
@@ -102,7 +102,7 @@ async def test_used_up_stages_the_staple_only(scenario: Scenario, cooking: Cooki
     await tap(cooking, scenario, session_id, "next")
     await tap(cooking, scenario, session_id, "finish")
     wrap = cooking.state(erin)["wrap"]
-    assert wrap["kind"] == "used" and wrap["text"] == "Anything used up?"
+    assert wrap["kind"] == "used" and wrap["text"].startswith("Anything used up?")
     assert "water" not in [c["name"] for c in wrap["chips"]]
     tapped = await tap(cooking, scenario, session_id, "wrap_used", name="olive oil")
     assert tapped.said.startswith("Olive oil: out.")
@@ -114,7 +114,10 @@ async def test_used_up_stages_the_staple_only(scenario: Scenario, cooking: Cooki
                                   "summary": "Olive oil for the grocery list"}]  # fmt: skip
     assert not groceries.is_needed("olive oil")  # waits on a yes
     await tap(cooking, scenario, session_id, "wrap_used", name="garlic")
-    assert len(pending(scenario)) == 1  # not a staple: out, and not offered for the list
+    assert [a["summary"] for a in pending(scenario)] == [  # F83b: not a staple, staged too
+        "Olive oil for the grocery list",
+        "Garlic for the grocery list",
+    ]
     assert not await tap(cooking, scenario, session_id, "wrap_used", name="olive oil")  # once
     chips = cooking.state(erin)["wrap"]["chips"]
     assert [c["name"] for c in chips if c["on"]] == ["olive oil", "garlic"]
@@ -254,3 +257,14 @@ async def test_nothing_left_doesnt_ask(
     await finish(scenario, cooking, session_id)
     await tap(cooking, scenario, session_id, "wrap_used_done")
     assert cooking.state(erin)["wrap"]["kind"] == "cleanup"
+
+
+async def test_f83b_used_up_but_already_there(scenario: Scenario, cooking: Cooking) -> None:
+    groceries = scenario.app.services.maybe(keys.groceries)
+    assert groceries is not None
+    groceries.add(["garlic"], by=scenario.member("Erin"))
+    session_id = await start(scenario, cooking, "Silken Tofu Ranch Dressing", RANCH)
+    await finish(scenario, cooking, session_id)
+    tapped = await tap(cooking, scenario, session_id, "wrap_used", name="garlic")
+    assert tapped.said == "Garlic: out, and already on the grocery list."
+    assert pending(scenario) == []

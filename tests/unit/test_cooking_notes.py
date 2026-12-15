@@ -109,7 +109,7 @@ async def test_the_note_sheet_on_the_screen(
     session = await at_step(scenario, cooking, "2")
     state = (await site.get("/session/state")).json()
     assert state["notes"] == {"on": True, "count": 0, "chips": [
-        "Missing ingredients", "Split this step", "Wrong amount", "Something else"],
+        "Missing ingredients", "Split this step", "Wrong amount"],
         "line_chips": ["Not used here", "Wrong amount"]}  # fmt: skip
     page = (await site.get("/session/cook/view")).text
     assert "A note for after. Nothing to answer now." in page and "Save note" in page
