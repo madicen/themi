@@ -10,12 +10,14 @@ the same, and a reworded step loses it.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from themi.accounts import Member
 from themi.core import keys
 from themi.core.services import Services
 from themi_home.little import STAGE
+
+STAGES = (STAGE, "school")  # KS8: her steps go on at School age
 
 if TYPE_CHECKING:
     from themi_home.recipes import Recipe
@@ -32,14 +34,18 @@ class KidSteps:
         self.services = services
         self.db = services.store.db
 
+    def _kids(self) -> list[Any]:
+        """Little ones, and (KS8) School age children, whose steps a recipe can have."""
+        children = self.services.get(keys.children)
+        return [c for stage in STAGES for c in children.in_stage_now(stage)]
+
     def names(self) -> str:
         """Who the cook screen names: "Allie", or "Allie and Ben"."""
-        little = self.services.get(keys.children).in_stage_now(STAGE)
-        return " and ".join(c.called for c in little)
+        return " and ".join(c.called for c in self._kids())
 
     def may_tag(self, member: Member) -> bool:
         children = self.services.get(keys.children)
-        return any(children.can_act_for(member.id, c.id) for c in children.in_stage_now(STAGE))
+        return any(children.can_act_for(member.id, c.id) for c in self._kids())
 
     def tagged(self, recipe: Recipe) -> set[int]:
         """The recipe's steps (0-based) tagged as hers."""
@@ -70,8 +76,9 @@ class KidSteps:
         )
         return True
 
-    def for_step(self, recipe: Recipe, step: int) -> str:
-        """Her name for a tagged step on the cook screen, or "" (untagged, or no little one)."""
+    def for_step(self, recipe: Recipe, step: int, names: str = "") -> str:
+        """Her name for a tagged step on the cook screen, or "" (untagged, or no little one).
+        KS8: `names` is who it's cooked with on her recipe night, when it is."""
         if step not in self.tagged(recipe):
             return ""
-        return self.names()
+        return names or self.names()

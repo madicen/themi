@@ -6,6 +6,7 @@
   <header class="cook-head">
     <div class="cook-titles">
       <p class="cook-recipe" data-field="heading">{{ state.recipe }}</p>
+      {% if state.with_her %}<p class="cook-her">{{ state.with_her }}'s recipe night</p>{% endif %}{# KS8 #}
       {% if state.meta %}<p class="cook-meta">{{ state.meta }}</p>{% endif %}
     </div>
     <div class="cook-tools">

@@ -73,6 +73,12 @@ class SchoolSettings(HouseholdSettings):
         "'lincoln.k12.ca.us'): their mail becomes events and her bag list. Grades and reports "
         "are never put on the wall.",
     )
+    recipe_night: str = Field(
+        default="",
+        title="Her recipe night",
+        description="A day of the week ('Friday'): the dish one of you cooks that evening is "
+        "cooked with her, and kept as her recipe. Empty for none.",
+    )
     school_out: str = Field(
         default="15:00",
         title="School's out",
@@ -90,6 +96,15 @@ class SchoolSettings(HouseholdSettings):
             return time.fromisoformat(value.strip()).strftime("%H:%M")
         except ValueError as exc:
             raise ValueError(f"{value!r} isn't a time like 15:00") from exc
+
+    @field_validator("recipe_night")
+    @classmethod
+    def _night(cls, value: str) -> str:
+        day = value.strip().capitalize()
+        days = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+        if day and day not in days:
+            raise ValueError(f"{value!r} isn't a day of the week")
+        return day
 
     @field_validator("season_ends")
     @classmethod
@@ -151,6 +166,7 @@ class SchoolJobs:
         self.reminders: Any = None  # KS5: her own reminders (`HerReminders`)
         self.email: Any = None  # KS6: the school's mail and her bag list (`SchoolEmail`)
         self.activities: Any = None  # KS7: her activities (`Activities`)
+        self.recipe_night: Any = None  # KS8: her recipe night (`RecipeNight`)
 
     @property
     def children(self) -> Children:
@@ -463,7 +479,7 @@ class SchoolModule(StageModule):
     aliases = ("school age", "school", "kid jobs", "her jobs", "chores for kids")
     requires = ("children", "children_little")  # the help library
     # KS6: installed after them, to hear school mail; KS7: and travel, for her activities
-    optional = ("email_triage", "calendar", "travel")
+    optional = ("email_triage", "calendar", "travel", "cookbook_save")  # KS8: the cookbook
     migrations = Path(__file__).parent / "children_school_schema"
     ownership = own.tables(
         {
@@ -476,6 +492,7 @@ class SchoolModule(StageModule):
             "school_emails": own.member("member_id"),  # KS6: the reader's
             "child_bag_items": own.member("child_id"),  # KS6
             "child_activities": own.member("child_id"),  # KS7
+            "child_recipes": own.HOUSEHOLD,  # KS8: the family's cookbook, marked as hers
         }
     )
     household = SchoolSettings
@@ -524,6 +541,13 @@ class SchoolModule(StageModule):
             travel.stops.append(jobs.activities.stop)
             travel.with_child.append(jobs.activities.with_child)
         ctx.periodic("school.gear", timedelta(minutes=15), jobs.activities.gear_due)
+        from themi_home.school_recipes import RecipeNight
+
+        jobs.recipe_night = RecipeNight(jobs)  # KS8
+        ctx.services.cooking_end_listeners.append(jobs.recipe_night.on_end)
+        saver = ctx.services.maybe(keys.cookbook_save)
+        if saver is not None:
+            saver.marks.append(jobs.recipe_night.mark)
         children = ctx.services.maybe(keys.children)
         if children is not None:
             children.on_turn_on.append(move_settings_across(ctx.services))

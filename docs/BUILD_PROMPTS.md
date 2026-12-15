@@ -820,7 +820,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KS5 | School age: her reminders on request | Children: School age | [x] 2026-12-14 |
 | KS6 | School age: school email | Children: School age | [x] 2026-12-14 |
 | KS7 | School age: activities | Children: School age | [x] 2026-12-14 |
-| KS8 | School age: her recipe night | Children: School age | [ ] |
+| KS8 | School age: her recipe night | Children: School age | [x] 2026-12-14 |
 | KS9 | School age: what Themi knows about me | Children: School age | [ ] |
 | KS10 | School age: her firsts | Children: School age | [x] 2026-12-14 (KG5) |
 | KT1 | Tween: the stage module, privacy scopes and her privacy page | Children: Tween | [ ] |
@@ -38340,7 +38340,7 @@ Notes:
 - Tests: `tests/scenarios/test_school_activities.py` (5).
 
 ### KS8 · School age: her recipe night
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KL7
 Read first: KL7's Notes; `themi_home/cookbook.py`.
 - A weekly cook-screen session marked with her name: her steps (KL7), and her recipe kept in
@@ -38349,6 +38349,23 @@ Energy: none.
 Tests: the session carries her name; her recipe is saved to the cookbook marked as hers.
 
 Notes:
+- `themi_home/school_recipes.py`: `RecipeNight` (on `SchoolJobs.recipe_night`). "Weekly" is
+  a new setting, `SchoolSettings.recipe_night` (a day of the week, empty for none). A cooking
+  session one of her parents starts on that day from 3 pm is cooked with her. Nothing is
+  stored at the start: it's worked out from the session.
+- The cook screen: the state gains `with_her` ("Allie") only then, and the header shows
+  "Allie's recipe night". Steps tagged as hers (KL7) carry her name on that night.
+  `KidSteps.for_step` takes the names, and `KidSteps` now lets School age children's parents
+  tag steps too (`STAGES`).
+- Finished on her night (the `finished` outcome, through `cooking_end_listeners`), the recipe
+  is kept as hers in `child_recipes` (household-owned: it marks the family's cookbook).
+  - The recipe page says "Allie's recipe".
+  - `CookbookSave` gains a `marks` hook: when the recipe goes into the cookbook doc (RC5), its
+    entry gets "Allie's recipe." after the steps, with the notes.
+  - A recipe already in the doc isn't rewritten: changing an entry is the doc's own job, as
+    RC5 says. It's marked locally.
+- Nothing counts her nights or her steps. Goldens unchanged.
+- Tests: `tests/scenarios/test_school_recipes.py` (4).
 
 ### KS9 · School age: what Themi knows about me
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
