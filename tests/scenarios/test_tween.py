@@ -420,3 +420,75 @@ async def test_the_cook_screen_carries_her_name(wall: Scenario) -> None:
     await cooking.finish(session)
     other = await cooking.start(wall.member("Erin"), ranch)  # not hers, before 3 pm
     assert "with_her" not in draw(cooking, other, ranch, wall.member("Erin"))
+
+
+# ----- KT8: savings goals ------------------------------------------------------------------------
+
+
+def allowance(s: Scenario) -> None:
+    from themi_home.tween import TweenSettings
+
+    s.app.store.save_household(s.member("Erin"), TweenSettings, allowance=True)
+
+
+async def test_the_jar_is_off_by_default(wall: Scenario) -> None:
+    from themi_home.tween import TweenSettings
+
+    assert TweenSettings().allowance is False
+    allie = allie_tween(wall)
+    talk = jobs(wall).talk
+    for said in ("I'm saving for a skateboard, $60", "I put in $5", "how's my jar?"):
+        assert talk.answer(allie, said) == "You can ask me what needs doing."
+    assert wall.app.db.query("SELECT * FROM child_money") == []
+    privacy = wall.app.services.get(keys.tween_privacy)
+    assert "money" not in [kind for kind, _, _ in privacy.choices(allie.id)]
+    assert "Saving" not in her_today(jobs(wall), allie)
+
+
+async def test_a_jar_with_her_goal(wall: Scenario) -> None:
+    allowance(wall)
+    allie = allie_tween(wall)
+    talk = jobs(wall).talk
+    assert talk.answer(allie, "how's my jar?").startswith("Your jar's empty.")
+    assert talk.answer(allie, "I'm saving for a skateboard, $60") == (
+        "Saving for a skateboard: $0 of $60. $60 to go."
+    )
+    assert talk.answer(allie, "I put in $25") == "Saving for a skateboard: $25 of $60. $35 to go."
+    assert talk.answer(allie, "I spent $2.50") == (
+        "Saving for a skateboard: $22.50 of $60. $37.50 to go."
+    )
+    assert talk.answer(allie, "I took out $100") == "Your jar has $22.50."
+    assert talk.answer(allie, "add $37.50 to my jar") == "You've got it: $60 for a skateboard."
+    assert jobs(wall).lists.lists(allie.id, "her") == []  # "add ... to my jar" isn't a list
+    # With her parents, to start with: on her day, not on the wall
+    assert "Saving for a skateboard: $60 of $60" in her_today(jobs(wall), allie)
+    column = her_column(wall)
+    assert column is not None and "My jar" not in [s.title for s in column.sections]
+    privacy = wall.app.services.get(keys.tween_privacy)
+    privacy.choose(allie, "money", "family")
+    column = her_column(wall)
+    assert column is not None
+    (jar,) = [s for s in column.sections if s.title == "My jar"]
+    assert [(i.title, i.sub) for i in jar.items] == [("A skateboard", "$60 of $60")]
+
+
+async def test_no_path_from_a_job_to_money(wall: Scenario) -> None:
+    from tests.scenarios.test_school import chore
+
+    clock.freeze(datetime(2028, 3, 21, 15, 30, tzinfo=PACIFIC))  # after school
+    allowance(wall)
+    allie = allie_tween(wall, "tick")
+    jobs(wall).talk.answer(allie, "I'm saving for a book, $12")
+    birds = await chore(wall, "Feed the birds", "Husband")
+    board = wall.app.services.get(keys.taskboard)
+    await board.reschedule(birds.id, date(2028, 3, 21))
+    jobs(wall).choose(wall.member("Erin"), allie.id, [birds.id])
+    await tap(wall, f"task-{birds.id}")
+    run = wall.app.db.one("SELECT done_by FROM task_runs WHERE task_id = ?", (birds.id,))
+    assert run is not None and run["done_by"] == allie.id  # her tick counted as a tick
+    (row,) = wall.app.db.query("SELECT * FROM child_money")
+    assert row["saved_cents"] == 0  # a ticked job earns nothing
+    columns = {c["name"] for c in wall.app.db.query("PRAGMA table_info(child_money)")}
+    assert not columns & {"task_id", "job_id", "reward", "points"}
+    tools = {t.name for t in wall.app.services.tools.specs()}
+    assert not {t for t in tools if "allowance" in t or "money" in t or "jar" in t}

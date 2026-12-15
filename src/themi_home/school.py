@@ -193,6 +193,7 @@ class SchoolJobs:
         self.trips: Any = None  # KT5: on her own (`Trips`), from nine
         self.projects: Any = None  # KT6: her projects in steps (`HerProjects`), from nine
         self.dinner: Any = None  # KT7: her dinner night (`DinnerNight`), from nine
+        self.money: Any = None  # KT8: her savings jar (`SavingsJar`), with an allowance
 
     @property
     def children(self) -> Children:

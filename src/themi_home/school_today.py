@@ -52,6 +52,8 @@ def her_today(jobs: SchoolJobs, child: Child, audience: str = PARENTS) -> str:
             lines.append(f"Her {found.name} list: {items}")
     if jobs.dinner is not None and (dinner := jobs.dinner.for_parents(child)):
         lines.append(dinner)  # KT7
+    if jobs.money is not None and (jar := jobs.money.for_parents(child, audience)):
+        lines.append(jar)  # KT8
     if not lines:
         return f"Nothing on {child.called}'s day that I can see."
     return f"{child.called} today:\n" + "\n".join(f"- {line}" for line in lines)

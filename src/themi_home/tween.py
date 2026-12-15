@@ -51,6 +51,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "calendar": ("My calendar", WITH_PARENTS),
     "chat": ("My chat with Themi", JUST_ME),
     "projects": ("My projects", FAMILY),  # KT6 (not in the mock: like her lists)
+    "money": ("My savings jar", WITH_PARENTS),  # KT8, when the family gives an allowance
 }
 # The two fixed rows, in the same words on her page (the safety exceptions)
 FIXED = (
@@ -98,7 +99,12 @@ class TweenPrivacy:
 
     def choices(self, child_id: int) -> list[tuple[str, str, str]]:
         """(kind, label, scope) for her page."""
-        return [(k, label, self.scope_for(child_id, k)) for k, (label, _) in KINDS.items()]
+        allowance = self.services.store.household(TweenSettings).allowance
+        return [
+            (k, label, self.scope_for(child_id, k))
+            for k, (label, _) in KINDS.items()
+            if k != "money" or allowance  # KT8: no jar without an allowance
+        ]
 
     def choose(self, child: Child, kind: str, scope: str) -> None:
         """Her choice for a kind. It applies to what she makes from now on, and to what
@@ -143,6 +149,7 @@ TABLES: dict[str, tuple[str, ...]] = {
     "jobs": ("child_day_picks",),
     "lists": ("child_lists",),  # KT2: its items keep the list's scope
     "projects": ("child_projects",),  # KT6: its steps keep the project's scope
+    "money": ("child_money",),  # KT8
 }
 
 
@@ -157,6 +164,12 @@ class TweenSettings(HouseholdSettings):
         title="Grace before a late “I'm here”",
         description="Minutes after she planned to be there before one of you hears that her "
         "“I'm here” hasn't come.",
+    )
+    allowance: bool = Field(
+        default=False,
+        title="The family gives an allowance",
+        description="Off to start. With it on, she can keep a savings jar at the wall, with a "
+        "goal she sets. It's never tied to her jobs.",
     )
 
 
@@ -195,6 +208,7 @@ class TweenModule(StageModule):
             "child_projects": own.member("child_id"),  # KT6
             "child_project_steps": own.member_via("child_projects", "project_id"),
             "child_dinner_picks": own.member("child_id"),  # KT7
+            "child_money": own.member("child_id"),  # KT8
         }
     )
     household = TweenSettings
@@ -216,6 +230,9 @@ class TweenModule(StageModule):
             from themi_home.tween_dinner import DinnerNight
 
             school.dinner = DinnerNight(school)  # KT7: her dinner night
+            from themi_home.tween_money import SavingsJar
+
+            school.money = SavingsJar(school)  # KT8: her savings jar, with an allowance
 
             school.trips = Trips(school)  # KT5: on her own, with an "I'm here" tap
             if school.talk is not None:
@@ -223,6 +240,7 @@ class TweenModule(StageModule):
                 school.talk.intents.insert(1, school.trips.intent)
                 school.talk.intents.insert(1, school.projects.intent)
                 school.talk.intents.insert(1, school.dinner.intent)
+                school.talk.intents.insert(1, school.money.intent)
             ctx.button(BUTTON, school.trips.on_button)
             ctx.periodic("tween.trips", timedelta(minutes=5), school.trips.check_late)
             ctx.tool(child_trip)
@@ -239,6 +257,10 @@ class TweenModule(StageModule):
             children.keeps_if(
                 self.name, "your dinner night picks",
                 "SELECT 1 FROM child_dinner_picks WHERE child_id = ? LIMIT 1",
+            )  # fmt: skip
+            children.keeps_if(
+                self.name, "your savings jar",
+                "SELECT 1 FROM child_money WHERE child_id = ? LIMIT 1",
             )  # fmt: skip
             children.keeps_if(
                 self.name, "your lists",

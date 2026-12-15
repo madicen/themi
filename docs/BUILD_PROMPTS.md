@@ -830,7 +830,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KT5 | Tween: on her own | Children: Tween | [x] 2026-12-14 |
 | KT6 | Tween: projects and focus | Children: Tween | [x] 2026-12-14 |
 | KT7 | Tween: her dinner night | Children: Tween | [x] 2026-12-14 |
-| KT8 | Tween: savings goals | Children: Tween | [ ] |
+| KT8 | Tween: savings goals | Children: Tween | [x] 2026-12-14 |
 | KN1 | Teen: the young-adult member | Children: Teen | [ ] |
 | KN2 | Teen: sharing and the family view | Children: Teen | [ ] |
 | KN3 | Teen: the shared car | Children: Teen | [ ] |
@@ -38612,7 +38612,7 @@ Notes: `tween_dinner.py` (`DinnerNight`, on `school.dinner`). Her night is KS8's
 - Goldens unchanged. Setup doc sections for KT6 and KT7.
 
 ### KT8 · Tween: savings goals
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KT1
 - `child_money`, off by default: if the family gives an allowance, a jar with a goal she sets.
   Never linked to jobs, and no reward for them.
@@ -38620,6 +38620,11 @@ Energy: none.
 Tests: off by default; no path from a job to money.
 
 Notes:
+Notes: `tween_money.py` (`SavingsJar`, on `school.money`). The switch is `TweenSettings.allowance` (off), so `child_money` is a household setting plus one table (0006, member-owned, one jar a child). Off: her jar words fall through to the usual answer, nothing is kept, and the "My savings jar" row isn't on her privacy page.
+- With the allowance on, at the wall: a goal ("I'm saving for a skateboard, $60"), "I put in $5", "I spent $2.50", "how's my jar?". It keeps her count only: no bank, no payments, no tools.
+- A new privacy kind, "money" (with her parents by default): her day (`child_today`) shows "Saving for a skateboard: $25 of $60". The wall column's "My jar" shows only if she makes it the family's.
+- Never linked to jobs: nothing in the module reads tasks; the table has no task, reward or points column; a ticked job leaves the jar as it was (tested).
+- Goldens unchanged.
 
 ### KN1 · Teen: the young-adult member
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)

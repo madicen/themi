@@ -1018,6 +1018,15 @@ class WallView:
                         )  # fmt: skip
                 if steps:
                     sections.append(WallSection("Projects", tuple(steps)))
+            if school.money is not None and (jar := school.money.jar(child.id)) is not None:
+                from themi_home.tween_money import money
+
+                if jar.goal:  # KT8: only when she's made her jar the family's
+                    sections.append(WallSection("My jar", (
+                        WallItem(f"her-jar-{child.id}", jar.goal[:1].upper() + jar.goal[1:],
+                                 sub=f"{money(jar.saved_cents)} of {money(jar.goal_cents)}",
+                                 tappable=False),
+                    )))  # fmt: skip
             if school.lists is not None:  # KT2: her lists, the family's only on the wall
                 for found_list in school.lists.lists(child.id):
                     sections.append(

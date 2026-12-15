@@ -43,3 +43,10 @@ what it needs that isn't in the house. With the **Add what her dinner night need
 grocery list** grant (on her page), those go onto the grocery list. Without it, nothing is
 added: she's told to ask you, and "what's on Allie's day?" shows the pick and what it needs.
 That evening the cook screen says "Allie's dinner night".
+
+## Her savings jar
+
+Off to start. Turn on **The family gives an allowance** and she can keep a jar at the wall:
+"I'm saving for a skateboard, $60", "I put in $5", "I spent $3", "how's my jar?". Themi
+only keeps her count: there's no bank or payment, and her jobs never earn money or points.
+You see the jar on her day; it shows in her wall column only if she makes it the family's.
