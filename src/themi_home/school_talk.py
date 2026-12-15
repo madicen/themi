@@ -19,11 +19,12 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from themi import clock
 from themi.accounts import Child
 from themi.standard.tasks import Task
+from themi_home.privacy_scope import EVERYONE, FAMILY, scope_sql
 from themi_home.school import SchoolJobs
 
 ASK = re.compile(
@@ -34,6 +35,7 @@ NONE = re.compile(r"^(?:none|no|nope|nothing|no thanks|not now|not today|none of
 ORDINALS = {"first": 0, "1st": 0, "second": 1, "2nd": 1, "third": 2, "3rd": 2, "last": -1}
 SMALL = {"the", "a", "an", "i", "ll", "do", "will", "can", "please", "one", "it", "out", "up"}
 SHOWN = 3
+JUST_SAID = timedelta(minutes=2)  # KT1: a Tween's private exchange stays on the sheet this long
 # Her set-aside picks, for the board: off whoever's list while they're hers today
 PICKED = "SELECT task_id FROM child_day_picks"
 
@@ -45,6 +47,7 @@ Intent = Callable[[Child, str], str | None]
 class Line:
     mine: bool
     text: str
+    at: datetime | None = None
 
 
 def _words(text: str) -> set[str]:
@@ -66,9 +69,16 @@ class HerTalk:
         return self.jobs.wall_children()
 
     def lines(self, child_id: int) -> list[Line]:
-        """Today's exchange, for the sheet only: held in memory, never stored."""
+        """Today's exchange, for the sheet only: held in memory, never stored. KT1: a Tween
+        whose chat isn't the family's sees only what she just said, for a couple of minutes,
+        so whoever taps her name later doesn't read it."""
         day, found = self._lines.get(child_id, (None, []))
-        return list(found) if day == self.jobs.today() else []
+        if day != self.jobs.today():
+            return []
+        if self.jobs.scope_for(child_id, "chat") != FAMILY:
+            since = clock.now() - JUST_SAID
+            return [line for line in found if line.at is not None and line.at >= since]
+        return list(found)
 
     def answer(self, child: Child, said: str) -> str:
         text = " ".join(said.split()).strip()
@@ -82,7 +92,9 @@ class HerTalk:
         today = self.jobs.today()
         day, found = self._lines.get(child.id, (today, []))
         found = found if day == today else []
-        self._lines[child.id] = (today, [*found, Line(True, text), Line(False, reply)][-10:])
+        now = clock.now()
+        pair = [Line(True, text, now), Line(False, reply, now)]
+        self._lines[child.id] = (today, [*found, *pair][-10:])
         return reply
 
     # ----- what needs doing ------------------------------------------------------------
@@ -147,15 +159,18 @@ class HerTalk:
             return None
         self._offers.pop(child.id, None)
         self.db.execute(
-            "INSERT OR IGNORE INTO child_day_picks (child_id, task_id, day, picked_at) "
-            "VALUES (?, ?, ?, ?)",
-            (child.id, chosen.id, self.jobs.today().isoformat(), clock.now().isoformat()),
-        )
+            "INSERT OR IGNORE INTO child_day_picks (child_id, task_id, day, picked_at, "
+            "privacy_scope) VALUES (?, ?, ?, ?, ?)",
+            (child.id, chosen.id, self.jobs.today().isoformat(), clock.now().isoformat(),
+             self.jobs.scope_for(child.id, "jobs")),
+        )  # fmt: skip
         return f"{chosen.title.strip().rstrip('.')} is in your column for today."
 
-    def picks(self, child_id: int) -> list[int]:
+    def picks(self, child_id: int, audience: str = EVERYONE) -> list[int]:
+        """Hers for today that `audience` may see (KT1: the wall is the family's)."""
         rows = self.db.query(
-            "SELECT task_id FROM child_day_picks WHERE child_id = ? AND day = ? ORDER BY picked_at",
+            "SELECT task_id FROM child_day_picks WHERE child_id = ? AND day = ? AND "
+            f"{scope_sql(audience)} ORDER BY picked_at",
             (child_id, self.jobs.today().isoformat()),
         )
         return [r["task_id"] for r in rows]

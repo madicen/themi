@@ -123,6 +123,10 @@
     "group": "little",
     "spec": "782a3f84e499"
   },
+  "child_today": {
+    "group": "school_age",
+    "spec": "7e5f85b96137"
+  },
   "choose_session_sound": {
     "group": "body_double",
     "spec": "a263c17250fb"
@@ -333,7 +337,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "6f4deb7b08d4"
+    "spec": "de2d4bf801e9"
   },
   "move_expense": {
     "group": "spending",

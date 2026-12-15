@@ -823,10 +823,10 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KS8 | School age: her recipe night | Children: School age | [x] 2026-12-14 |
 | KS9 | School age: what Themi knows about me | Children: School age | [x] 2026-12-14 |
 | KS10 | School age: her firsts | Children: School age | [x] 2026-12-14 (KG5) |
-| KT1 | Tween: the stage module, privacy scopes and her privacy page | Children: Tween | [ ] |
+| KT1 | Tween: the stage module, privacy scopes and her privacy page | Children: Tween | [x] 2026-12-14 |
 | KT2 | Tween: her reminders and lists | Children: Tween | [ ] |
-| KT3 | Tween: the family group | Children: Tween | [ ] |
-| KT4 | Tween: her web chat and safety signals | Children: Tween | [ ] |
+| KT3 | Tween: the family group | Children: Tween | [~] blocked (Michael: Telegram or not) |
+| KT4 | Tween: her web chat and safety signals | Children: Tween | [~] blocked (open questions) |
 | KT5 | Tween: on her own | Children: Tween | [ ] |
 | KT6 | Tween: projects and focus | Children: Tween | [ ] |
 | KT7 | Tween: her dinner night | Children: Tween | [ ] |
@@ -38403,7 +38403,7 @@ Depends on: KG5
 - The School age plan's KS10 is the Milestones plan's KG5; see KG5's Notes.
 
 ### KT1 · Tween: the stage module, privacy scopes and her privacy page
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KS1 to KS9
 Read first: the Tween plan's "Mock: her privacy page" and "Energy and privacy"; every read
 path of child-made rows (wall, chat tools, day card, exports).
@@ -38421,6 +38421,40 @@ export (no item, no count); "me and my parents" and "family" show where they sho
 lists every kind.
 
 Notes:
+- `themi_home/tween.py`: `TweenModule` (`children_tween`, stage `tween`, requires
+  `children_school`) and `TweenPrivacy` (`keys.tween_privacy`). The key count is 106.
+- The School module serves both stages (`school.STAGES`, `SchoolJobs.school_age()` and
+  `in_stages`): her jobs, column, wall talk, reminders, school email, activities and recipe
+  night carry on. Its household settings are the same ones, so "moving her settings across"
+  has nothing to move.
+- `themi_home/privacy_scope.py`: the three scopes and who sees each (`HER`, `PARENTS`,
+  `EVERYONE` at the wall), shared so the School module doesn't import the Tween one.
+- `privacy_scope` on every row she makes now: `child_reminders` and `child_day_picks`
+  (school migration 0008; earlier rows and a School age child's are `family`). A new row takes
+  her choice for its kind. A changed choice re-scopes what she's kept of that kind
+  (`tween.TABLES`; KT2 adds lists).
+- Defaults, from the mock: reminders and chat just her; lists and jobs the family's; her
+  calendar with her parents. The two fixed rows are shown in the same words.
+- Read paths:
+  - **The wall** (the family's): her column's Reminders and her picks, and the reminder
+    alerts. "Just me" things aren't there, and neither is their section, so there's no count.
+  - **Her talk sheet**: anyone can tap her name, so for a Tween whose chat isn't the
+    family's, her exchange stays on the sheet for two minutes only.
+  - **A parent's chat**: a new tool `child_today` (group `school_age`), "what's on Allie's
+    day?". It shows her events, jobs due and the reminders she shares with them.
+  - **The day card** reads no child-made rows. The test checks her words never reach it.
+  - **Exports**: a parent's MG export holds none of her rows.
+- Her privacy page is a wall sheet, `/wall/privacy?member=ID`, reached from her talk sheet
+  ("Who can see what"). It shows the scopes per kind (she changes them there), the two fixed
+  rows and the safety words, everything kept about her by kind (KS9's `kept_about`; the Tween
+  module adds "the safety notes sent about you"), and the safety log (`child_safety_notes`,
+  written by KT5 and KT4).
+- **Deviation:** there's no child login yet, so the page is on the wall as her, the way her
+  talk is. Anyone at the wall could open it; it shows kinds and choices, never items. It moves
+  behind her own login with KT4's `/me` or KN1.
+- Goldens: `tools.json` gains `child_today` (and `more_tools`' spec, which lists the
+  groups). Setup doc `children_tween.md`.
+- Tests: `tests/scenarios/test_tween.py` (5).
 
 ### KT2 · Tween: her reminders and lists
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
@@ -38437,7 +38471,8 @@ the new jobs are offered at her age.
 Notes:
 
 ### KT3 · Tween: the family group
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [~] (Michael's go-ahead to build now, 2026-12-14; blocked on Michael's decision, see
+Notes)
 Depends on: KT1
 Read first: `themi/channels/telegram.py`; the Tween plan's "Her own chat" row and its answered
 question on Telegram's minimum age.
@@ -38449,10 +38484,15 @@ Energy: none.
 Tests: a family-scoped reply in the group; a private item never shown there.
 
 Notes:
+- **Blocked:** the prompt says to ask Michael whether to drop this. The Tween plan's answered
+  question says Telegram's minimum age is 18+ in the EU, UK and Australia (December 2026), so
+  the web chat is her long-term home and Telegram waits until 18. The plan's feature table
+  still says "First the family Telegram group". Michael decides: drop KT3 (the family thread
+  lives in KT4's web chat), or build the group where the family lives allows her age.
 
 ### KT4 · Tween: her web chat and safety signals
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
-safety signal is about a parent, and which crisis line to show)
+Status: [~] (Michael's go-ahead to build now, 2026-12-14; blocked on the plan's two open
+questions, see Notes)
 Depends on: KT1, KT2
 Read first: the plan's "Mock: her own chat", "Her chat", and "Safety signals: default set";
 `themi/standard/web_chat.py`; KM4.
@@ -38470,6 +38510,11 @@ Tests: the tool set has no browsing or email; a signal notes a parent without he
 logs it; a joke ("I'll die if I fail this test") isn't a signal; she sees the log.
 
 Notes:
+- **Blocked:** the Tween plan still has two open questions only Michael can answer: who hears
+  when a safety signal is about a parent ("he hits me" naming her dad), and which crisis line
+  to show where the family lives. The prompt also says the default signal list is reviewed by
+  a parent and a counsellor before this ships. Until those are settled, nothing of KT4 is
+  built. KT1's privacy page and safety log (`child_safety_notes`) are ready for it.
 
 ### KT5 · Tween: on her own
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)

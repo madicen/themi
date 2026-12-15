@@ -1,0 +1,142 @@
+"""The Tween stage (Children: Tween Plan, KT prompts): nine to thirteen. Allie is ten on
+Tuesday 21 March 2028, 2 pm in Los Angeles."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import AsyncIterator
+from datetime import date, datetime, timedelta
+from html import unescape
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from tests.fakes.telegram_api import FakeTelegram
+from tests.fixtures.family import SeededFamily
+from tests.fixtures.web import web_client
+from tests.integration.test_wall_screen import frame, with_wall
+from tests.scenarios.harness import Scenario
+from tests.scenarios.test_school import her_column, say_at_the_wall
+from themi import clock
+from themi.accounts import Child
+from themi.core import keys
+from themi_home.school import SchoolJobs
+from themi_home.school_today import her_today
+from themi_home.wall_view import WallView
+
+PACIFIC = ZoneInfo("America/Los_Angeles")
+
+
+@pytest.fixture
+async def wall(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIterator[Scenario]:
+    scenario = with_wall(family, fake_telegram)
+    clock.freeze(datetime(2028, 3, 21, 14, 0, tzinfo=PACIFIC))
+    await scenario.start()
+    try:
+        yield scenario
+    finally:
+        await scenario.stop()
+
+
+def allie_tween(s: Scenario, *grants: str) -> Child:
+    erin, husband = s.member("Erin"), s.member("Husband")
+    allie = s.app.store.create_child(erin, "Alex", date(2017, 8, 14), nickname="Allie")
+    s.app.store.add_guardian(erin, allie.id, husband.id)
+    children = s.app.services.get(keys.children)
+    children.turn_on(erin, allie.id, "tween")
+    for grant in ("wall_column", "own_reminders", *grants):
+        children.give(erin, allie.id, grant)
+    return s.app.store.get_child(allie.id)
+
+
+def jobs(s: Scenario) -> SchoolJobs:
+    return s.app.services.get(keys.school_jobs)
+
+
+def reminders_on_the_wall(s: Scenario) -> list[str]:
+    column = her_column(s)
+    shown = [i.title for c in [column] if c for sec in c.sections for i in sec.items]
+    alerts = [a.numerals for a in WallView(s.app.services).alerts() if a.kind == "reminder"]
+    return shown + alerts
+
+
+async def secret_reminder(s: Scenario, allie: Child) -> None:
+    await say_at_the_wall(s, allie, "remind me to wrap dad's present at 3")
+
+
+# ----- KT1: privacy scopes ----------------------------------------------------------------------
+
+
+async def test_a_parent_sees_nothing_of_just_me(wall: Scenario) -> None:
+    allie = allie_tween(wall)
+    await secret_reminder(wall, allie)  # her reminders are "just me" by default
+    (row,) = wall.app.db.query("SELECT privacy_scope FROM child_reminders")
+    assert row["privacy_scope"] == "just_me"
+    column = her_column(wall)
+    assert column is not None
+    assert "Reminders" not in [s.title for s in column.sections]  # no section, no count
+    clock.freeze(datetime(2028, 3, 21, 15, 5, tzinfo=PACIFIC))
+    assert reminders_on_the_wall(wall) == []
+    said = her_today(jobs(wall), allie)  # a parent's chat
+    assert "present" not in said and "Reminders" not in said and "1" not in said
+    svg = wall.app.services.get(keys.drawings).day_card.svg(wall.member("Erin"), date(2028, 3, 21))
+    assert "present" not in svg
+    moves = wall.app.services.get(keys.moves)
+    for parent in ("Erin", "Husband"):
+        contents = moves.exporter().export(wall.member(parent).id, set())
+        assert "present" not in json.dumps(contents.files)
+
+
+async def test_with_parents_and_family_show_where_they_should(wall: Scenario) -> None:
+    allie = allie_tween(wall)
+    await secret_reminder(wall, allie)
+    privacy = wall.app.services.get(keys.tween_privacy)
+    privacy.choose(allie, "reminders", "me_and_parents")  # what she kept already follows
+    assert "Reminders she set: wrap dad's present" in her_today(jobs(wall), allie)
+    assert reminders_on_the_wall(wall) == []  # the wall is the family's
+    privacy.choose(allie, "reminders", "family")
+    assert reminders_on_the_wall(wall) == ["Wrap dad's present"]
+    await say_at_the_wall(wall, allie, "remind me to pack my bag at 4")
+    (newest,) = wall.app.db.query(
+        "SELECT privacy_scope FROM child_reminders WHERE words = 'pack my bag'"
+    )
+    assert newest["privacy_scope"] == "family"
+
+
+async def test_a_school_age_childs_things_stay_the_familys(wall: Scenario) -> None:
+    erin = wall.member("Erin")
+    ben = wall.app.store.create_child(erin, "Ben", date(2021, 1, 4))
+    children = wall.app.services.get(keys.children)
+    children.turn_on(erin, ben.id, "school")
+    assert wall.app.services.get(keys.tween_privacy).scope_for(ben.id, "reminders") == "family"
+
+
+async def test_her_privacy_page_lists_every_kind(wall: Scenario) -> None:
+    allie = allie_tween(wall)
+    await secret_reminder(wall, allie)
+    privacy = wall.app.services.get(keys.tween_privacy)
+    privacy.log_safety(allie.id, "A walk to Priya's was late", "Erin")
+    async with web_client(wall) as client:
+        await frame(wall, client)
+        page = unescape((await client.get(f"/wall/privacy?member={allie.id}")).text)
+        talk = unescape((await client.get(f"/wall/talk?member={allie.id}")).text)
+    for label in ("My reminders", "My lists", "My jobs", "My calendar", "My chat with Themi"):
+        assert label in page
+    assert "Trips on my own" in page and "Me and my parents, for safety" in page
+    assert "Health and doses" in page and "My parents keep these until I'm 13" in page
+    kinds = [w for _, w in wall.app.services.get(keys.children).kept_about(allie)]
+    assert "the reminders you ask for" in kinds
+    for words in kinds:
+        assert words[:1].upper() + words[1:] in page
+    assert "A walk to Priya's was late, to Erin" in page
+    assert "present" not in page  # kinds, never the records
+    assert "Who can see what" in talk
+
+
+async def test_her_talk_isnt_left_on_the_sheet_for_whoever_taps_next(wall: Scenario) -> None:
+    allie = allie_tween(wall)
+    await secret_reminder(wall, allie)
+    talk = jobs(wall).talk
+    assert any("present" in line.text for line in talk.lines(allie.id))  # she just said it
+    clock.advance(timedelta(minutes=3))
+    assert talk.lines(allie.id) == []

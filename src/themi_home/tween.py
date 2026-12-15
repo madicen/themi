@@ -1,0 +1,170 @@
+"""KT1 (Children: Tween Plan): the Tween stage, from nine to thirteen, and privacy scopes.
+
+From nine she starts running parts of her own day with Themi, and a few things become hers
+alone. Everything from the School age stage carries on (her jobs, her column, talking at the
+wall, her reminders, school email, activities, her recipe night): the School module serves
+both stages, and its household settings are the same ones, so there's nothing to move.
+
+Privacy scopes. Each thing she makes has one: "just me", "me and my parents" or "the family"
+(`privacy_scope` on the row), from her choice for its kind, with the defaults from the plan's
+mock (reminders and her chat just her; lists and jobs the family; her calendar with her
+parents). Every read path keeps to it:
+
+- the wall is the family's view: only "family" things are there;
+- her parents' views (their chat's `child_today`) add "me and my parents";
+- "just me" is hers alone: her parents don't see the items, a count of them, or that any
+  exist. Nothing says "1 private reminder".
+
+The only exceptions are the safety ones (KT5's late "I'm here", and KT4's safety signals once
+they're built). Both are on her privacy page in the same words, with the log of every safety
+note sent. A School age child's things are all "family", as before.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import ClassVar
+
+from themi import clock
+from themi.accounts import Child, InvalidValue
+from themi.core import keys
+from themi.core.services import Services
+from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
+from themi.modules import ModuleContext
+from themi_home.children import Children, StageModule
+from themi_home.privacy_scope import FAMILY, JUST_ME, SCOPES, WITH_PARENTS
+
+STAGE = "tween"
+SCOPE_WORDS = {JUST_ME: "Just me", WITH_PARENTS: "With parents", FAMILY: "Family"}
+# Each kind she keeps, its label on her page and its default (the plan's mock)
+KINDS: dict[str, tuple[str, str]] = {
+    "reminders": ("My reminders", JUST_ME),
+    "lists": ("My lists", FAMILY),
+    "jobs": ("My jobs", FAMILY),
+    "calendar": ("My calendar", WITH_PARENTS),
+    "chat": ("My chat with Themi", JUST_ME),
+}
+# The two fixed rows, in the same words on her page (the safety exceptions)
+FIXED = (
+    ("Trips on my own", "Me and my parents, for safety"),
+    ("Health and doses", "My parents keep these until I'm 13"),
+)
+SAFETY_WORDS = (
+    "If a walk on your own is late, one of your parents hears, so they can check you're okay. "
+    "That's the only time Themi tells them about a trip."
+)
+
+
+@dataclass(frozen=True)
+class SafetyNote:
+    id: int
+    child_id: int
+    what: str  # "A walk to Priya's was late"
+    sent_to: str  # "Erin"
+    at: datetime
+
+
+class TweenPrivacy:
+    """KT1 (`keys.tween_privacy`): her choices, and the safety log."""
+
+    def __init__(self, services: Services) -> None:
+        self.services = services
+        self.db = services.store.db
+
+    @property
+    def children(self) -> Children:
+        return self.services.get(keys.children)
+
+    def is_tween(self, child_id: int) -> bool:
+        return self.children.in_stage(child_id, STAGE)
+
+    def scope_for(self, child_id: int, kind: str) -> str:
+        """The scope a new thing of `kind` she makes gets: her choice, else the default; a
+        School age child's are the family's, as before."""
+        if kind not in KINDS or not self.is_tween(child_id):
+            return FAMILY
+        row = self.db.one(
+            "SELECT scope FROM child_privacy WHERE child_id = ? AND kind = ?", (child_id, kind)
+        )
+        return row["scope"] if row is not None else KINDS[kind][1]
+
+    def choices(self, child_id: int) -> list[tuple[str, str, str]]:
+        """(kind, label, scope) for her page."""
+        return [(k, label, self.scope_for(child_id, k)) for k, (label, _) in KINDS.items()]
+
+    def choose(self, child: Child, kind: str, scope: str) -> None:
+        """Her choice for a kind. It applies to what she makes from now on, and to what
+        she's kept of that kind already."""
+        if kind not in KINDS or scope not in SCOPES:
+            raise InvalidValue("That isn't a choice on this page.")
+        if not self.is_tween(child.id):
+            raise InvalidValue("Privacy choices start at the Tween stage.")
+        self.db.execute(
+            "INSERT INTO child_privacy (child_id, kind, scope, set_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (child_id, kind) DO UPDATE SET scope = excluded.scope, "
+            "set_at = excluded.set_at",
+            (child.id, kind, scope, to_utc_iso(clock.now())),
+        )
+        for table in TABLES.get(kind, ()):
+            self.db.execute(
+                f"UPDATE {table} SET privacy_scope = ? WHERE child_id = ?", (scope, child.id)
+            )
+
+    # ----- the safety log ------------------------------------------------------------------
+
+    def log_safety(self, child_id: int, what: str, sent_to: str) -> None:
+        self.db.execute(
+            "INSERT INTO child_safety_notes (child_id, what, sent_to, at) VALUES (?, ?, ?, ?)",
+            (child_id, what, sent_to, to_utc_iso(clock.now())),
+        )
+
+    def safety_log(self, child_id: int) -> list[SafetyNote]:
+        return [
+            SafetyNote(r["id"], r["child_id"], r["what"], r["sent_to"],
+                       datetime.fromisoformat(r["at"]))
+            for r in self.db.query(
+                "SELECT * FROM child_safety_notes WHERE child_id = ? ORDER BY at DESC, id DESC",
+                (child_id,),
+            )
+        ]  # fmt: skip
+
+
+# The tables of things she makes, by kind: a new choice re-scopes them (KT2 adds lists)
+TABLES: dict[str, tuple[str, ...]] = {
+    "reminders": ("child_reminders",),
+    "jobs": ("child_day_picks",),
+}
+
+
+class TweenModule(StageModule):
+    """KT1: nine to thirteen: her own things, and who sees them."""
+
+    name = "children_tween"
+    stage = STAGE
+    title = "Tween"
+    summary = "From nine to thirteen: her own reminders and things only she can see."
+    aliases = ("tween", "preteen", "her privacy")
+    requires = ("children", "children_school")  # her jobs and her column carry on
+    migrations = Path(__file__).parent / "children_tween_schema"
+    ownership = own.tables(
+        {
+            "child_privacy": own.member("child_id"),
+            "child_safety_notes": own.member("child_id"),
+        }
+    )
+    child_safe_kinds: ClassVar[tuple[str, ...]] = ()
+
+    def install(self, ctx: ModuleContext) -> None:
+        privacy = ctx.provide(TweenPrivacy(ctx.services))
+        school = ctx.services.maybe(keys.school_jobs)
+        if school is not None:
+            school.privacy = privacy
+        children = ctx.services.maybe(keys.children)
+        if children is not None:  # KS9's registry, read by her privacy page
+            children.keeps_if(
+                self.name, "the safety notes sent about you",
+                "SELECT 1 FROM child_safety_notes WHERE child_id = ? LIMIT 1",
+            )  # fmt: skip

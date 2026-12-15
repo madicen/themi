@@ -1090,9 +1090,11 @@ def routes(kit: Kit) -> APIRouter:
             found = wall_talk.lines(kit.app.services, member, view.tz()) if member else ()
         working = member is not None and answering.busy(member.id)
         tones = {c.member_id: c.tone for c in view.columns() if c.child}
+        privacy = kit.app.services.maybe(keys.tween_privacy)
         return sheet(
             request, "_view_talk.html", member=member, lines=found, missed=missed,
             working=working,
+            her_privacy=child is not None and privacy is not None and privacy.is_tween(child.id),
             people=[(m.id, m.name, view.tone_of(m)) for m in people]
             + [(c.id, c.called, tones.get(c.id, "p0")) for c in kids],
         )  # fmt: skip
@@ -1138,6 +1140,48 @@ def routes(kit: Kit) -> APIRouter:
             return (await client.transcribe(audio, mime)).text.strip()
         except Exception:  # nothing heard: the sheet says so
             return ""
+
+    def privacy_sheet(request: Request, child: Any, said: str = "") -> Response:
+        """KT1: her privacy page: who sees each kind she keeps, the two fixed rows, what's
+        kept about her by kind, and every safety note sent."""
+        from themi_home import tween
+
+        privacy = kit.app.services.get(keys.tween_privacy)
+        children = kit.app.services.get(keys.children)
+        return sheet(
+            request, "_view_privacy.html", child=child, choices=privacy.choices(child.id),
+            scopes=tween.SCOPE_WORDS, fixed=tween.FIXED, safety_words=tween.SAFETY_WORDS,
+            kept=[w for _, w in children.kept_about(child)],
+            log=privacy.safety_log(child.id), tz=WallView(kit.app.services).tz(), said=said,
+        )  # fmt: skip
+
+    def tween_of(member_id: str) -> Any:
+        privacy = kit.app.services.maybe(keys.tween_privacy)
+        child = next((c for c in her_talk() if str(c.id) == member_id), None)
+        if privacy is None or child is None or not privacy.is_tween(child.id):
+            return None
+        return child
+
+    @router.get("/wall/privacy", response_class=HTMLResponse)
+    def privacy_page(request: Request, member: str = "") -> Response:
+        if viewer(request) is None:
+            return gone()
+        child = tween_of(member)
+        if child is None:
+            return HTMLResponse("", status_code=404)
+        return privacy_sheet(request, child)
+
+    @router.post("/wall/privacy", response_class=HTMLResponse)
+    async def privacy_choose(request: Request) -> Response:
+        form = await posted(request)
+        if form is None:
+            return gone()
+        child = tween_of(form.get("member", ""))
+        if child is None:
+            return HTMLResponse("", status_code=404)
+        privacy = kit.app.services.get(keys.tween_privacy)
+        privacy.choose(child, form.get("kind", ""), form.get("scope", ""))
+        return privacy_sheet(request, child, said="Changed.")
 
     @router.get("/wall/talk", response_class=HTMLResponse)
     def talk_page(request: Request, member: str = "") -> Response:

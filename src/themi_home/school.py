@@ -29,6 +29,7 @@ from themi.accounts.household import HouseholdSettings
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.services import Services
+from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
 from themi.modules import ModuleContext
 from themi.standard.tasks import Task, TaskBoard
@@ -36,9 +37,29 @@ from themi_home.children import Children, Stage, StageModule
 from themi_home.little import HelpLibrary, LittleSettings, age_words
 
 STAGE = "school"
+STAGES = (STAGE, "tween")  # KT1: everything here carries on through the Tween stage
 MAX_JOBS = 3
 SEASON_KIND = "child.jobs_season"  # a parent is offered the next choosing
 PAGES = (("Her jobs", "/children/jobs"), ("Activities", "/children/activities"))
+SCHOOL = ToolGroup(
+    name="school_age",
+    description="what's on a school-age or tween child's day: her events, jobs and reminders",
+    words=(
+        "(?:allie|her|his|the kids?'?s?)'?s? day|what'?s (?:she|he) got|"
+        "what does (?:she|he) have|her jobs today|her reminders"
+    ),
+    examples=(
+        "What's on Allie's day?",
+        "What has Allie got today?",
+        "What does she have today?",
+        "Anything on Allie's plate today?",
+        "What are Allie's jobs today?",
+        "Does Allie have soccer today?",
+    ),
+    tools=("child_today",),
+    order=118,
+)
+
 # Set aside from everyone's lists while it's hers (the board's `set_aside`)
 HERS = "SELECT task_id FROM child_jobs WHERE ended_at IS NULL"
 
@@ -167,6 +188,7 @@ class SchoolJobs:
         self.email: Any = None  # KS6: the school's mail and her bag list (`SchoolEmail`)
         self.activities: Any = None  # KS7: her activities (`Activities`)
         self.recipe_night: Any = None  # KS8: her recipe night (`RecipeNight`)
+        self.privacy: Any = None  # KT1: her privacy scopes (`TweenPrivacy`), from nine
 
     @property
     def children(self) -> Children:
@@ -186,13 +208,21 @@ class SchoolJobs:
         return clock.now().astimezone(self.zone()).date()
 
     def school_age(self) -> list[Child]:
-        return self.children.in_stage_now(STAGE)
+        return [c for stage in STAGES for c in self.children.in_stage_now(stage)]
+
+    def in_stages(self, child_id: int) -> bool:
+        return any(self.children.in_stage(child_id, stage) for stage in STAGES)
+
+    def scope_for(self, child_id: int, kind: str) -> str:
+        """KT1: the privacy scope a new thing she makes gets ('family' before the Tween
+        stage, or without its module)."""
+        return self.privacy.scope_for(child_id, kind) if self.privacy is not None else "family"
 
     def _require(self, actor: Member, child_id: int) -> Child:
         if not self.children.can_act_for(actor.id, child_id):
             raise PermissionDenied("Only her parents choose her jobs with her.")
-        if not self.children.in_stage(child_id, STAGE):
-            raise InvalidValue("Jobs are for the School age stage.")
+        if not self.in_stages(child_id):
+            raise InvalidValue("Jobs are for the School age and Tween stages.")
         return self.children.get(child_id)
 
     # ----- the chores she could pick --------------------------------------------------
@@ -380,7 +410,7 @@ class SchoolJobs:
         return [c for c in self.school_age() if self.children.has_grant(c.id, "wall_column")]
 
     def may_tick(self, child_id: int) -> bool:
-        return self.children.in_stage(child_id, STAGE) and self.children.has_grant(child_id, "tick")
+        return self.in_stages(child_id) and self.children.has_grant(child_id, "tick")
 
     def is_hers(self, child: Child, title: str, place: str = "") -> bool:
         """An event she's going to: it names her, or holds the words of one of her events."""
@@ -504,6 +534,7 @@ class SchoolModule(StageModule):
         ("child.activity_gear", "neither"),  # KS7: her gear list, to whoever drives her
     )
     child_safe_kinds = ("child.own_reminder",)  # KM4: may reach her, once she has a channel
+    tool_groups = (SCHOOL,)  # KT1: "what's on Allie's day?"
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.school_talk import PICKED, HerTalk
@@ -516,6 +547,9 @@ class SchoolModule(StageModule):
         jobs.reminders = HerReminders(jobs)  # KS5
         jobs.talk.intents.insert(0, jobs.reminders.intent)
         from themi_home.school_privacy import KnowsAboutMe
+        from themi_home.school_today import child_today
+
+        ctx.tool(child_today)  # KT1
 
         jobs.talk.intents.append(KnowsAboutMe(jobs).intent)  # KS9
         board = ctx.services.maybe(keys.taskboard)
@@ -567,8 +601,6 @@ class SchoolModule(StageModule):
                 lambda child: [f"when you have {a.name}" for a in jobs.activities.of(child.id)],
             )
             children.on_turn_on.append(move_settings_across(ctx.services))
-            children.links.append(
-                lambda child: list(PAGES) if children.in_stage(child.id, STAGE) else []
-            )
+            children.links.append(lambda child: list(PAGES) if jobs.in_stages(child.id) else [])
         ctx.web(school_pages.routes)
         ctx.web(school_pages.activity_routes)

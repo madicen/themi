@@ -17,6 +17,7 @@ from datetime import date, datetime, time, timedelta
 
 from themi import clock
 from themi.accounts import Child
+from themi_home.privacy_scope import EVERYONE, scope_sql
 from themi_home.school import SchoolJobs, SchoolSettings
 
 KIND = "child.own_reminder"  # child-safe: for her own chat, from KT
@@ -109,9 +110,11 @@ class HerReminders:
         if not words or due is None:
             return "When? Say it with a time, like 'after school' or 'at 5'."
         self.db.execute(
-            "INSERT INTO child_reminders (child_id, words, due_at, made_at) VALUES (?, ?, ?, ?)",
-            (child.id, words, due.isoformat(), clock.now().isoformat()),
-        )
+            "INSERT INTO child_reminders (child_id, words, due_at, made_at, privacy_scope) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (child.id, words, due.isoformat(), clock.now().isoformat(),
+             self.jobs.scope_for(child.id, "reminders")),
+        )  # fmt: skip
         day = "" if due.date() == now.date() else " tomorrow"
         return f'Okay. I\'ll show you "{words}" on the wall{day} at {_clock(due)}.'
 
@@ -121,14 +124,15 @@ class HerReminders:
             row["done_at"] is not None,
         )  # fmt: skip
 
-    def today(self, child_id: int) -> list[HerReminder]:
-        """Hers today, for her column: the ones still to come and the ones showing."""
+    def today(self, child_id: int, audience: str = EVERYONE) -> list[HerReminder]:
+        """Hers today, for her column: the ones still to come and the ones showing, that
+        `audience` may see (KT1: the wall is the family's)."""
         now = clock.now().astimezone(self.jobs.zone())
         start = datetime.combine(now.date(), time(0), now.tzinfo)
         end = start + timedelta(days=1)
         rows = self.db.query(
-            "SELECT * FROM child_reminders WHERE child_id = ? AND done_at IS NULL ORDER BY "
-            "due_at, id",
+            "SELECT * FROM child_reminders WHERE child_id = ? AND done_at IS NULL AND "
+            f"{scope_sql(audience)} ORDER BY due_at, id",
             (child_id,),
         )
         found = [self._of(r) for r in rows]
@@ -137,7 +141,9 @@ class HerReminders:
     def showing(self) -> list[HerReminder]:
         """The ones due now, for the wall's alerts: from their time for half an hour."""
         now = clock.now()
-        rows = self.db.query("SELECT * FROM child_reminders WHERE done_at IS NULL")
+        rows = self.db.query(  # KT1: on the wall, only the family's
+            f"SELECT * FROM child_reminders WHERE done_at IS NULL AND {scope_sql(EVERYONE)}"
+        )
         found = [self._of(r) for r in rows]
         kids = {c.id for c in self.jobs.wall_children()}
         return sorted(

@@ -14,6 +14,7 @@
 <div class="talk-head">
   {{ head("Talk to Themi", "Hi, " ~ member.name, "Themi answers here and in Telegram.") }}
   <button type="button" class="talk-not" hx-get="/wall/talk?member=0" hx-target="#wall-view" hx-swap="innerHTML">Not {{ member.name }}?</button>
+  {% if her_privacy %}<button type="button" class="talk-not" hx-get="/wall/privacy?member={{ member.id }}" hx-target="#wall-view" hx-swap="innerHTML">Who can see what</button>{% endif %}{# KT1 #}
 </div>
 <div class="talk-log" hx-get="/wall/talk/lines?member={{ member.id }}" hx-trigger="every 3s" hx-swap="innerHTML">
   {% include "wall/_talk_lines.html" %}

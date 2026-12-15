@@ -98,6 +98,7 @@ if TYPE_CHECKING:
     from themi_home.little_routines import PictureRoutines
     from themi_home.little_stories import CalmStories
     from themi_home.little_together import TogetherTiles
+    from themi_home.tween import TweenPrivacy
     from themi_home.maintenance import Maintenance
     from themi_home.meals import Meals
     from themi_home.milestones import Milestones
@@ -161,6 +162,7 @@ help_library: Key[HelpLibrary] = Key("HelpLibrary")  # KL1: ways a small child c
 little_cues: Key[Cues] = Key("Cues")  # KL2: bring-her-in cues
 little_routines: Key[PictureRoutines] = Key("PictureRoutines")  # KL3: picture routines
 school_jobs: Key[SchoolJobs] = Key("SchoolJobs")  # KS1: her chosen jobs
+tween_privacy: Key[TweenPrivacy] = Key("TweenPrivacy")  # KT1: her privacy scopes
 together_tiles: Key[TogetherTiles] = Key("TogetherTiles")  # KL4: "she helped", for the day
 daycare: Key[Daycare] = Key("Daycare")  # KL6: daycare and sick days
 kid_steps: Key[KidSteps] = Key("KidSteps")  # KL7: recipe steps tagged as hers
