@@ -125,6 +125,29 @@ class Children:
         # KL1: called after a guardian turns a stage on (actor, child id, the stage now, the
         # one before), so the new stage's module can move her settings across
         self.on_turn_on: list[Callable[[Member, int, Stage, Stage | None], None]] = []
+        # KS9: what each children's module keeps about a child, as kinds in plain words to
+        # her ("your jobs", "when you have soccer"), never the records (`keeps`)
+        self.kept: list[tuple[str, Callable[[Child], list[str]]]] = []
+
+    # ----- what Themi keeps about her (KS9) ------------------------------------------
+
+    def keeps(self, module: str, kinds: Callable[[Child], list[str]]) -> None:
+        """A module names the kinds of thing it keeps about a child: `kinds` gives those
+        that apply to her now, each a few plain words spoken to her."""
+        self.kept.append((module, kinds))
+
+    def keeps_if(self, module: str, words: str, sql: str) -> None:
+        """A kind kept when `sql` (with the child's id for its one `?`) finds a row."""
+        self.keeps(module, lambda child: [words] if self.db.one(sql, (child.id,)) else [])
+
+    def kept_about(self, child: Child) -> list[tuple[str, str]]:
+        """(module, kind) for everything kept about her, in the order modules named them."""
+        found: list[tuple[str, str]] = []
+        for module, kinds in self.kept:
+            for words in kinds(child):
+                if (module, words) not in found:
+                    found.append((module, words))
+        return found
 
     # ----- who ---------------------------------------------------------------------
 
@@ -307,5 +330,8 @@ class ChildrenModule(Module):
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.web import children_pages
 
-        ctx.provide(Children(ctx.services, ctx.has))
+        children = ctx.provide(Children(ctx.services, ctx.has))
+        children.keeps(
+            "children", lambda child: ["your name and birthday", "who your grown-ups are"]
+        )
         ctx.web(children_pages.routes)

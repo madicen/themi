@@ -654,3 +654,32 @@ def test_a_school_sender_is_an_address_or_a_domain() -> None:
     assert from_school("Teacher@Gmail.com", senders)
     assert not from_school("someone@gmail.com", senders)
     assert not from_school("x@notlincoln.k12.example", senders)
+
+
+# ----- KS9: what Themi knows about me ------------------------------------------------------------
+
+
+async def test_what_themi_knows_lists_kinds_from_the_registry(wall: Scenario) -> None:
+    allie, birds = await her_birds(wall)
+    children = wall.app.services.get(keys.children)
+    for grant in ("wall_column", "own_reminders"):
+        children.give(wall.member("Erin"), allie.id, grant)
+    await say_at_the_wall(wall, allie, "remind me to feed the cat after school")
+    await jobs(wall).activities.save(wall.member("Erin"), allie.id, "soccer")
+    said = jobs(wall).talk.answer(allie, "What does Themi know about me?")
+    kinds = [w for _, w in children.kept_about(allie)]
+    assert "your jobs" in kinds and "the reminders you ask for" in kinds
+    assert "when you have soccer" in kinds
+    assert said == (
+        "I keep " + ", ".join(kinds[:-1]) + f" and {kinds[-1]}. Your grown-ups can see them too."
+    )
+    for record in (birds.title, "feed the cat", "Alex", "2021"):
+        assert record.casefold() not in said.casefold()
+
+
+async def test_a_module_names_its_own_kinds(wall: Scenario) -> None:
+    allie = allie_school(wall)
+    children = wall.app.services.get(keys.children)
+    children.keeps("test", lambda child: ["your favourite colour"])
+    assert ("test", "your favourite colour") in children.kept_about(allie)
+    assert ("children_school", "your jobs") not in children.kept_about(allie)  # none kept yet

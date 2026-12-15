@@ -515,6 +515,9 @@ class SchoolModule(StageModule):
 
         jobs.reminders = HerReminders(jobs)  # KS5
         jobs.talk.intents.insert(0, jobs.reminders.intent)
+        from themi_home.school_privacy import KnowsAboutMe
+
+        jobs.talk.intents.append(KnowsAboutMe(jobs).intent)  # KS9
         board = ctx.services.maybe(keys.taskboard)
         if board is not None:  # hers until the date (or the day): off whoever had it
             board.set_aside.append(HERS)
@@ -549,7 +552,20 @@ class SchoolModule(StageModule):
         if saver is not None:
             saver.marks.append(jobs.recipe_night.mark)
         children = ctx.services.maybe(keys.children)
-        if children is not None:
+        if children is not None:  # KS9: what this module keeps about her, by kind
+            for words, table in (
+                ("your jobs", "child_jobs"),
+                ("the reminders you ask for", "child_reminders"),
+                ("what you bring to school", "child_bag_items"),
+                ("your recipes", "child_recipes"),
+            ):
+                children.keeps_if(
+                    self.name, words, f"SELECT 1 FROM {table} WHERE child_id = ? LIMIT 1"
+                )
+            children.keeps(
+                self.name,
+                lambda child: [f"when you have {a.name}" for a in jobs.activities.of(child.id)],
+            )
             children.on_turn_on.append(move_settings_across(ctx.services))
             children.links.append(
                 lambda child: list(PAGES) if children.in_stage(child.id, STAGE) else []

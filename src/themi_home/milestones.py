@@ -492,6 +492,10 @@ class MilestonesModule(Module):
         ctx.button(BUTTON, before.on_button)  # KG3
         ctx.periodic("milestones.asks", timedelta(hours=1), before.asks_due)
         ctx.web(milestone_pages.routes)
+        milestones.children.keeps_if(  # KS9
+            "children_milestones", "your firsts",
+            "SELECT 1 FROM milestones WHERE child_id = ? LIMIT 1",
+        )  # fmt: skip
         milestones.children.links.append(
             lambda child: (
                 [

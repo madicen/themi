@@ -821,7 +821,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KS6 | School age: school email | Children: School age | [x] 2026-12-14 |
 | KS7 | School age: activities | Children: School age | [x] 2026-12-14 |
 | KS8 | School age: her recipe night | Children: School age | [x] 2026-12-14 |
-| KS9 | School age: what Themi knows about me | Children: School age | [ ] |
+| KS9 | School age: what Themi knows about me | Children: School age | [x] 2026-12-14 |
 | KS10 | School age: her firsts | Children: School age | [x] 2026-12-14 (KG5) |
 | KT1 | Tween: the stage module, privacy scopes and her privacy page | Children: Tween | [ ] |
 | KT2 | Tween: her reminders and lists | Children: Tween | [ ] |
@@ -38368,7 +38368,7 @@ Notes:
 - Tests: `tests/scenarios/test_school_recipes.py` (4).
 
 ### KS9 · School age: what Themi knows about me
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KS3
 Read first: the plan's "Privacy view".
 - A small registry where each children's module names the kinds of thing it keeps about a
@@ -38379,6 +38379,23 @@ Energy: none.
 Tests: the answer lists kinds from the registry only; no record's text in it.
 
 Notes:
+- The registry is on the children service: `Children.keeps(module, kinds)` (a function from
+  the child to the kinds that apply to her now, in plain words spoken to her),
+  `keeps_if(module, words, sql)` (a kind kept when a row exists for her), and
+  `kept_about(child)` → [(module, words)]. KT1's privacy page reads `kept_about`.
+- What each module names:
+  - Children: "your name and birthday", "who your grown-ups are".
+  - Baby: "notes about eating, sleeping and medicine".
+  - Little: "your picture routines", "your daycare days".
+  - Milestones: "your firsts".
+  - School: "your jobs", "the reminders you ask for", "what you bring to school", "your
+    recipes", and "when you have soccer" for each activity. The activity name is the only
+    word a parent wrote that appears, as the plan's example has it.
+- `themi_home/school_privacy.py`: `KnowsAboutMe`, the last of her wall-talk intents ("what
+  does Themi know about me?", "what do you keep about me"). The answer: "I keep your name
+  and birthday, ..., your jobs and when you have soccer. Your grown-ups can see them too."
+  Never the records. Nothing she asks is kept (the talk is in memory only, KS3).
+- Goldens unchanged. Tests: two more in `tests/scenarios/test_school.py`.
 
 ### KS10 · School age: her firsts
 Status: [x] 2026-12-14 (built as KG5)

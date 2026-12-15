@@ -611,6 +611,12 @@ class BabyModule(StageModule):
         from themi_home.baby_nights import NIGHT_INPUT, SHIFT_INPUT, BabyShifts, baby_shift
 
         logs = ctx.provide(BabyLogs(ctx.services))
+        children = ctx.services.maybe(keys.children)
+        if children is not None:  # KS9
+            children.keeps_if(
+                "children_baby", "notes about eating, sleeping and medicine",
+                "SELECT 1 FROM child_logs WHERE child_id = ? LIMIT 1",
+            )  # fmt: skip
         ctx.button(BUTTON, logs.on_button)  # KB2
         for t in (log_child, child_last, child_days, baby_shift):
             ctx.tool(t)

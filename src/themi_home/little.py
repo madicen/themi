@@ -434,6 +434,14 @@ class LittleModule(StageModule):
             travel.child_ready.append(LeaveWithHer(ctx.services))
         children = ctx.services.maybe(keys.children)
         if children is not None:
+            children.keeps_if(  # KS9
+                "children_little", "your picture routines",
+                "SELECT 1 FROM little_routines WHERE child_id = ? LIMIT 1",
+            )  # fmt: skip
+            children.keeps_if(
+                "children_little", "your daycare days",
+                "SELECT 1 FROM little_daycare_week WHERE child_id = ? LIMIT 1",
+            )  # fmt: skip
             children.on_turn_on.append(move_settings_across(ctx.services))
             # On her card on /children while she's in the stage, not on every household's
             # More page: a family without a little one sees nothing new.
