@@ -76,6 +76,7 @@ EVENING_BEFORE_QUIET = timedelta(hours=1)  # as routines' own evening (R1a)
 IMPORTANCE = {"high": 0, "normal": 1, "low": 2}
 COOKING = re.compile(r"\bcook", re.IGNORECASE)  # a list of dishes ("Things to cook")
 DAY_STARTS = 8  # the timeline's earliest start, unless an event is earlier
+DAY_STOPS = 21  # F85: where Today ends, unless an event is later (the day card's `DAY_ENDS`)
 EVENING_STARTS = time(17)  # F52b: when nobody has an evening routine, as routines' default
 MISSING_SHOWN = timedelta(days=3)  # PD5: the note after Not there stays this long
 
@@ -84,6 +85,13 @@ MISSING_SHOWN = timedelta(days=3)  # PD5: the note after Not there stays this lo
 Look = Literal["Follow the frame", "Light", "Dark", "Dark in the evening"]
 AlertSounds = Literal["On", "Kitchen only", "Off"]  # WA4
 LastChance = Literal["Off", "1 am", "2 am", "3 am", "4 am"]  # F65m
+# F85: Today's card, its hours when nothing is earlier or later
+TodayStarts = Literal[
+    "5 am", "6 am", "7 am", "8 am", "9 am", "10 am", "11 am", "noon"
+]  # fmt: skip
+TodayStops = Literal[
+    "3 pm", "4 pm", "5 pm", "6 pm", "7 pm", "8 pm", "9 pm", "10 pm", "11 pm", "midnight"
+]  # fmt: skip
 LAST_CHANCE = "Last chance"  # F65m: the strip of yesterday's leftovers, after midnight
 THEME_COLOR = {"light": "#e8ece6", "dark": "#111317"}
 MIN_BLOCK = 1.5  # % of the hours: the narrowest event drawn (a 5-minute one is still seen)
@@ -361,8 +369,9 @@ class AgendaItem:
 @dataclass(frozen=True)
 class TrackLine:
     """F77a (Michael, 4 Dec, from the mock-up): the rest of today on one track, from the top of
-    the hour to the day's end. Every row's events that haven't ended, in their row's colour;
-    ones that overlap stacked in lanes, the track a line per lane."""
+    the hour to the day's end (F85: to the last event's). Every row's events that haven't
+    ended, in their row's colour; ones that overlap stacked in lanes, the track a line per
+    lane."""
 
     start: datetime
     end: datetime
@@ -432,7 +441,8 @@ class WallSettings(HouseholdSettings):
     WL8: whether Themi's note mentions parcels due today (off for present season).
     WA4: the leave and kitchen alerts, and their sounds.
     F52b: light or dark, or as the frame is set, or dark from the evening routine.
-    F65m: until when, after midnight, yesterday's leftovers stay as a last chance."""
+    F65m: until when, after midnight, yesterday's leftovers stay as a last chance.
+    F85: the hours Today's card shows, and whether it ends with the day's last event."""
 
     module: ClassVar[str] = "wall"
     bedtime: str = "23:00"
@@ -456,6 +466,21 @@ class WallSettings(HouseholdSettings):
         "Follow the frame",
         description="Follow the frame uses the frame's own dark theme. Dark in the evening "
         "goes dark when the evening routine starts and light again at the first morning one.",
+    )
+    today_starts: TodayStarts = Field(
+        "8 am",
+        description="Until this time, Today on the wall starts here. After it, Today starts at "
+        "the current hour. An earlier event still shows.",
+    )
+    today_stops: TodayStops = Field(
+        "9 pm",
+        description="Where Today on the wall ends, when it isn't fitted to the day's events. "
+        "A later event still shows.",
+    )
+    today_fits: bool = Field(
+        True,
+        description="Fit Today to the day's events: it ends with the last one, so there's no "
+        "blank space after it. Off, it runs to the stop time.",
     )
     last_chance_until: LastChance = Field(
         "Off",
@@ -1697,7 +1722,16 @@ class WallView:
         now = self.now()
         rows = self.timeline_rows()
         tomorrow = self.events(now.date() + timedelta(days=1))
-        return lay_out_today(now, rows, self.events(now.date()), tomorrow)
+        settings = self.services.store.household(WallSettings)
+        return lay_out_today(
+            now,
+            rows,
+            self.events(now.date()),
+            tomorrow,
+            starts=_hour(settings.today_starts),
+            stops=_hour(settings.today_stops),
+            fit=settings.today_fits,
+        )
 
     def _week_events(self) -> list[tuple[date, list[WallEvent]]]:
         """The seven days from tomorrow and each one's events, read once per screen."""
@@ -1887,6 +1921,14 @@ def _small(name: str, items: list[str]) -> SmallList:
     )
 
 
+def _hour(words: str) -> int:
+    """F85: a setting's hour ("8 am", "noon", "9 pm") as 0 to 24; "midnight" is the day's end."""
+    if words in ("noon", "midnight"):
+        return 12 if words == "noon" else 24
+    number, half = words.split()
+    return int(number) % 12 + (12 if half == "pm" else 0)
+
+
 def lay_out_today(
     now: datetime,
     rows: list[tuple[str, str, str]],
@@ -1894,10 +1936,14 @@ def lay_out_today(
     tomorrow: list[WallEvent],
     *,
     live: bool = True,
+    starts: int = DAY_STARTS,
+    stops: int = DAY_STOPS,
+    fit: bool = False,
 ) -> TodayLine:
     """Today's events on hours laid sideways, by the day card's rules (`themi.drawing.
     layout`): 8 am to 9 pm, stretched to take in an earlier or later event; a label every
-    two hours on a long day; events that overlap stacked in their row."""
+    two hours on a long day; events that overlap stacked in their row. F85: `starts`, `stops`
+    (hours, 24 for midnight) and `fit` are the home screen's track only."""
     from themi.drawing.layout import Span, Timeline, columns, window
     from themi.standard.day_card import span_words
 
@@ -1927,7 +1973,10 @@ def lay_out_today(
                 )
             )
         placed.append(TimelineRow(key, name, tone, tuple(blocks)))
-    track = _track(now, start, end, rows, timed) if live else None
+    track = None
+    if live:
+        hours = window(morning.replace(hour=starts), spans, until=stops)
+        track = _track(now, *hours, rows, timed, fit=fit)
     rails, shared = _rails(now, line, rows, timed, live=live)
     return TodayLine(
         start=start,
@@ -2010,18 +2059,24 @@ def _track(
     end: datetime,
     rows: list[tuple[str, str, str]],
     timed: list[WallEvent],
+    *,
+    fit: bool = False,
 ) -> TrackLine:
     """F77a: the rest of today on one track: from the top of the hour (or the day's start)
     to the day's end; events that have ended are left off, and one under way starts at the
-    left edge. Events that overlap go in lanes (`columns`), the track a line per lane."""
-    from themi.drawing.layout import Span, Timeline, columns
+    left edge. Events that overlap go in lanes (`columns`), the track a line per lane.
+    F85: with `fit`, it ends with the last event left, on the hour; with none left, at `end`."""
+    from themi.drawing.layout import Span, Timeline, columns, window
     from themi.standard.day_card import span_words
 
+    who = {key: (name, tone) for key, name, tone in rows}
+    if fit and (ahead := [e for e in timed if e.row in who and e.end > now and e.start < end]):
+        # `until=0`: no stop time of its own, so the last event's end is the window's
+        _, end = window(start, [Span("", e.start, e.end) for e in ahead], until=0)
     begins = min(max(start, now.replace(minute=0, second=0, microsecond=0)), end)
     if begins >= end:
         begins = end - timedelta(hours=1)
     line = Timeline(begins, end, 0.0, 100.0)
-    who = {key: (name, tone) for key, name, tone in rows}
     left = sorted(
         (e for e in timed if e.row in who and e.end > now and e.start < end),
         key=lambda e: (e.start, e.end, e.row),

@@ -28,6 +28,11 @@ off at night. If Themi restarts or the Wi-Fi drops, the frame keeps its last scr
 
 **Bedtime** (below) is when the night view starts; 11 pm unless you change it.
 
+**Today starts**, **Today stops** and **Today fits** (below): the hours Today's card shows.
+It starts at the current hour, or at the start time before then. Fitted (the default), it
+ends with the day's last event; otherwise it runs to the stop time. An event outside those
+times still shows.
+
 **Look** (below): light or dark. **Follow the frame** (the default) uses the frame's own
 dark theme from its Android settings; **Dark in the evening** goes dark when the evening
 routine starts and light again at the first morning routine. A touch at night always

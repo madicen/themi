@@ -105,17 +105,19 @@ def _ceil_hour(at: datetime) -> datetime:
     return floor if floor == at else floor + timedelta(hours=1)
 
 
-def window(from_: datetime, spans: Sequence[Span]) -> tuple[datetime, datetime]:
+def window(
+    from_: datetime, spans: Sequence[Span], *, until: int = DAY_ENDS.hour
+) -> tuple[datetime, datetime]:
     """The day's window: from `from_` (the morning message's time) or the first event, to
-    9 pm or the last event's end, on the hour, inside the day."""
+    9 pm (`until`, an hour up to 24) or the last event's end, on the hour, inside the day."""
     midnight = from_.replace(hour=0, minute=0, second=0, microsecond=0)
     next_midnight = midnight + timedelta(days=1)
-    day_end = midnight.replace(hour=DAY_ENDS.hour)
+    day_end = midnight + timedelta(hours=until)
     starts = [s.start for s in spans if s.start < next_midnight and s.end > midnight]
     ends = [s.end for s in spans if s.start < next_midnight and s.end > midnight]
     start = _floor_hour(max(midnight, min([from_, *starts])))
     end = min(next_midnight, _ceil_hour(max([day_end, *ends])))
-    if end <= start:  # a morning time after 9 pm: an hour, at least
+    if end <= start:  # a morning time after the day's end: an hour, at least
         end = min(next_midnight, start + timedelta(hours=1))
     return start, end
 
