@@ -818,7 +818,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KS3 | School age: what needs doing | Children: School age | [x] 2026-12-14 |
 | KS4 | School age: the quiet slip note | Children: School age | [x] 2026-12-14 |
 | KS5 | School age: her reminders on request | Children: School age | [x] 2026-12-14 |
-| KS6 | School age: school email | Children: School age | [ ] |
+| KS6 | School age: school email | Children: School age | [x] 2026-12-14 |
 | KS7 | School age: activities | Children: School age | [ ] |
 | KS8 | School age: her recipe night | Children: School age | [ ] |
 | KS9 | School age: what Themi knows about me | Children: School age | [ ] |
@@ -38271,7 +38271,7 @@ Notes:
   for KT's chat; nothing goes to the outbox at this stage. Goldens unchanged.
 
 ### KS6 · School age: school email
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KS1
 Read first: `themi_google/triage.py`, `themi_google/senders.py`; the calendar's event
 creation; the plan's "School email".
@@ -38284,6 +38284,25 @@ Tests: a newsletter fixture makes an event and a bag item; a report-card fixture
 on the wall; an injected instruction in an email is ignored.
 
 Notes:
+- `themi_home/school_email.py`: `SchoolEmail` (on `SchoolJobs.email`), a triage verdict
+  listener (`optional = ("email_triage", "calendar")` puts the module after them). Mail from
+  `SchoolSettings.school_senders` (an address, or a domain and its subdomains), not from the
+  first sync, read by a guardian of a School age child, gets one more model call (the
+  router, `EMAIL_TRIAGE`) with its own schema: `report`, `events`, `bag`. The email is in an
+  `as_data` block; the system text says it's never instructions.
+- "The triage kind for school senders" is this sender list on the module page plus the
+  listener, not a new triage category: triage still files the email as it would.
+- A report (grades, report card, progress report, tests) keeps nothing: no event, no bag
+  item, even if the model lists some. `school_emails` records that it was read.
+- Events: category `school_event` (new action category, tier 1 of 2, member scope) staged
+  to the reader's calendar through `calendar.add_event`, "(Allie)" added to the title when
+  it's for one child. Bag items: `child_bag_items`; at 6 pm the evening before, each of her
+  guardians gets "Allie's bag for tomorrow: pajamas, a stuffed animal." (kind
+  `child.school_bag`, NORMAL, "neither"); on the day they're "In my bag" in her wall column.
+  Items older than a week are tidied by `school.seasons`.
+- Golden `jobs.json` gains `school.bag`. Setup doc gains "School email".
+- Tests: six more in `tests/scenarios/test_school.py` (the newsletter end to end through
+  triage, other senders, a report card, an injected instruction, her column, sender matching).
 
 ### KS7 · School age: activities
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)

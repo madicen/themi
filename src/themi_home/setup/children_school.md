@@ -14,6 +14,14 @@ one of you is offered the next choosing; nothing carries on unasked.
 
 The seasons end on the days in **When a season of jobs ends** (month and day).
 
+## School email
+
+List the school's senders under **School email senders**, an address or a domain a line each
+(`lincoln.k12.ca.us`). Their mail, in an inbox Themi watches, becomes days for your calendar
+(a card to add each, until you let it add them itself) and her bag list: you both hear it at
+6 pm the evening before, and it's in her wall column on the day. Grades and reports are never
+put on the wall.
+
 ## What Themi won't do
 
 - No points, totals, stars or streaks, anywhere.

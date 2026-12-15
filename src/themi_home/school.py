@@ -66,6 +66,13 @@ class SchoolSettings(HouseholdSettings):
         "and then the next choosing is offered.",
     )
 
+    school_senders: tuple[str, ...] = Field(
+        default=(),
+        title="School email senders",
+        description="An address or a domain a line each ('office@lincoln.k12.ca.us', "
+        "'lincoln.k12.ca.us'): their mail becomes events and her bag list. Grades and reports "
+        "are never put on the wall.",
+    )
     school_out: str = Field(
         default="15:00",
         title="School's out",
@@ -142,6 +149,7 @@ class SchoolJobs:
         self.db = services.store.db
         self.talk: Any = None  # KS3: her side of the wall mic (`HerTalk`), once installed
         self.reminders: Any = None  # KS5: her own reminders (`HerReminders`)
+        self.email: Any = None  # KS6: the school's mail and her bag list (`SchoolEmail`)
 
     @property
     def children(self) -> Children:
@@ -384,6 +392,8 @@ class SchoolJobs:
         now = clock.now().isoformat()
         if self.talk is not None:  # KS3: yesterday's picks go back
             self.talk.tidy()
+        if self.email is not None:  # KS6: last week's bag lists
+            self.email.tidy()
         self.db.execute(
             "UPDATE child_jobs SET ended_at = ?, ended_how = 'season' WHERE ended_at IS NULL "
             "AND until_day <= ?",
@@ -451,6 +461,7 @@ class SchoolModule(StageModule):
     )
     aliases = ("school age", "school", "kid jobs", "her jobs", "chores for kids")
     requires = ("children", "children_little")  # the help library
+    optional = ("email_triage", "calendar")  # KS6: installed after them, to hear school mail
     migrations = Path(__file__).parent / "children_school_schema"
     ownership = own.tables(
         {
@@ -460,6 +471,8 @@ class SchoolModule(StageModule):
             "child_day_picks": own.member("child_id"),  # KS3
             "child_job_slips": own.member("child_id"),  # KS4
             "child_reminders": own.member("child_id"),  # KS5
+            "school_emails": own.member("member_id"),  # KS6: the reader's
+            "child_bag_items": own.member("child_id"),  # KS6
         }
     )
     household = SchoolSettings
@@ -467,6 +480,7 @@ class SchoolModule(StageModule):
         (SEASON_KIND, "neither"),
         ("child.job_slip", "neither"),
         ("child.own_reminder", "neither"),  # KS5: hers, asked for; to her own chat from KT
+        ("child.school_bag", "neither"),  # KS6: tomorrow's bag list, to her parents
     )
     child_safe_kinds = ("child.own_reminder",)  # KM4: may reach her, once she has a channel
 
@@ -490,6 +504,13 @@ class SchoolModule(StageModule):
         slips = Slips(jobs)  # KS4
         ctx.button(BUTTON, slips.on_button)
         ctx.periodic("school.slips", timedelta(minutes=30), slips.send_due)
+        from themi_home.school_email import SchoolEmail
+
+        jobs.email = SchoolEmail(jobs)  # KS6
+        triage = ctx.services.maybe(keys.triage)
+        if triage is not None:
+            triage.verdict_listeners.append(jobs.email.on_verdict)
+        ctx.periodic("school.bag", timedelta(minutes=30), jobs.email.evening)
         children = ctx.services.maybe(keys.children)
         if children is not None:
             children.on_turn_on.append(move_settings_across(ctx.services))

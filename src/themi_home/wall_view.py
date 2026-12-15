@@ -992,6 +992,19 @@ class WallView:
                             ),
                         )
                     )  # fmt: skip
+            if school.email is not None:  # KS6: what she brings today, from school email
+                bag = school.email.bag(child.id, today)
+                if bag:
+                    sections.append(
+                        WallSection(
+                            "In my bag",
+                            tuple(
+                                WallItem(f"her-bag-{b.id}", b.item[:1].upper() + b.item[1:],
+                                         tappable=False)
+                                for b in bag
+                            ),
+                        )
+                    )  # fmt: skip
             if pictures is not None and routines is not None:
                 for routine in pictures.routines_with(child.id):
                     steps = tuple(
