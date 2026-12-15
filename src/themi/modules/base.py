@@ -72,6 +72,8 @@ class AccountNeed:
     who: Literal["each person", "an admin", "anyone"] = "each person"
     # SP3b: a query that finds a row once it's linked (by anyone), for `accounts_linked`
     linked_when: str = ""
+    # F83g: said when one is linked and this install lacks the module's library
+    already: str = ""
 
 
 def as_job(fn: Callable[[], object]) -> Callable[[], Awaitable[object]]:

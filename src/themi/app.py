@@ -11,6 +11,7 @@ Telegram's command menu and of each hook list, so a module goes where its featur
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -170,6 +171,8 @@ from themi_home.which_list import WhichListModule
 ChannelFactory = Callable[[AccountStore], Channel]  # CR20a1: any channel
 
 __all__ = ["App", "ChannelFactory", "PeriodicTask", "build_app", "family_modules"]
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -483,6 +486,9 @@ def build_app(
         kind = next((type(m).kind for m in modules if m.name == name), "feature")
         report.note(name, state, kind, reason)
     services.start_report = report
+    for status in report.modules.values():  # F83g: once, here, not each time a job would run
+        if status.state == "needs_library":
+            log.warning("%s isn't in this install: %s", status.name, status.reason)
 
     # ----- the core again: updates from the website, and backups -----------------------
     server = ServerControl(services, control_dir)

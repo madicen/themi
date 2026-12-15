@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import tomllib
 
 import pytest
@@ -99,15 +100,22 @@ def test_removed_and_unconfigured_modules_say_why() -> None:
 
 @pytest.mark.parametrize(
     ("name", "library", "extra"),
-    [("smarthq", "gehomesdk", "smarthq"), ("roborock", "roborock", "roborock")],
+    [
+        ("smarthq", "gehomesdk", "smarthq"),
+        ("roborock", "roborock", "roborock"),
+        ("keep", "gkeepapi", "keep"),
+    ],
 )
 def test_a_connector_without_its_library_says_so_not_that_it_needs_settings(
     monkeypatch: pytest.MonkeyPatch, name: str, library: str, extra: str
 ) -> None:
     import importlib
 
-    connector = importlib.import_module(f"themi_home.connectors.{name}.library")
-    monkeypatch.setattr(connector, "_library", lambda: None)
+    if name == "keep":  # F83g
+        monkeypatch.setitem(sys.modules, "gkeepapi", None)  # importing it fails
+    else:
+        connector = importlib.import_module(f"themi_home.connectors.{name}.library")
+        monkeypatch.setattr(connector, "_library", lambda: None)
     modules, report = resolve_start(config(), settings())
     assert name not in [m.name for m in modules]
     assert report.state(name) == "needs_library"
@@ -185,3 +193,13 @@ def test_an_install_that_raises_is_taken_back_and_left_out(family: SeededFamily)
 def test_without_a_report_an_install_that_raises_still_stops(family: SeededFamily) -> None:
     with pytest.raises(RuntimeError, match="its service answered 500"):
         build_app(family.db, family.store.cipher, None, modules=[Fine(), Breaks()])
+
+
+def test_f83g_a_missing_library_is_logged_once_at_the_start(
+    family: SeededFamily, caplog: pytest.LogCaptureFixture
+) -> None:
+    report = StartReport()
+    report.note("keep", "needs_library", "connector", "the gkeepapi library is missing")
+    build_app(family.db, family.store.cipher, None, modules=[Fine()], report=report)
+    said = [r.getMessage() for r in caplog.records if "isn't in this install" in r.getMessage()]
+    assert said == ["keep isn't in this install: the gkeepapi library is missing"]

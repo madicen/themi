@@ -181,6 +181,7 @@ class KeepModule(Module):
         "/accounts",
         "each person",
         "SELECT 1 FROM keep_accounts LIMIT 1",
+        already="A Google Keep list is linked, and isn't being read.",
     )
     requires = ("groceries", "pantry")
 
@@ -189,8 +190,10 @@ class KeepModule(Module):
 
     @classmethod
     def build(cls, setup: ModuleSetup) -> Module | None:
-        from themi_home.connectors.gkeep import GKeepAccount
+        from themi_home.connectors.gkeep import GKeepAccount, installed
 
+        if not installed():  # F83g: said once, at the start; no job fails every 2 minutes
+            raise LibraryMissing("gkeepapi", "keep")
         return cls(GKeepAccount)
 
     def install(self, ctx: ModuleContext) -> None:

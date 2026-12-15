@@ -500,7 +500,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F83d | Bug: on the phone's People tab, an alert is over the page, not through it | Feedback | [x] 2026-12-15 |
 | F83e | Bug: a cooking step shows its ingredients when they're called by a common word | Feedback | [x] 2026-12-15 |
 | F83f | Bug: an errand at a place and a time is one message: on the calendar, at the saved address | Feedback | [x] 2026-12-15 |
-| F83g | Bug: Google Keep's sync says it can't run, and a long failure never breaks the wait | Feedback | [ ] |
+| F83g | Bug: Google Keep's sync says it can't run, and a long failure never breaks the wait | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25308,7 +25308,7 @@ is said ("It's now: ..., in its steps too."); a step's word follows when they sa
 or the new word is a near spelling. Migration 0217 joins the Pi's places 5 and 6.
 
 ### F83g · Bug (2026-12-15): Google Keep's sync says it can't run, and a long failure never breaks the wait
-Status: [ ]
+Status: [x] 2026-12-15
 Depends on: GK1
 Read first: `themi_home/keep_groceries.py` (`sync`, `_failed`), `themi_home/connectors/gkeep/client.py`
 (`_library`), `backoff` in `connectors/ourgroceries/mirror.py` and `themi_cozyla/cozyla_todos.py`,
@@ -25335,6 +25335,13 @@ logs once and raises nothing. Starts failing with the `OverflowError`.
 
 Data/Setup: update the Pi. The first sync takes every unchecked item on Michael's Keep list "Grocery"
 (nothing has been read since 1 Nov), so check off what's been bought there before the update.
+
+Notes:
+With `gkeepapi` missing the Keep module isn't built (the same "Not in this install" the oven
+and the vacuum use), so no job runs. Every missing library is now one warning in the log at
+start. The Modules page adds "A Google Keep list is linked, and isn't being read." when one is;
+`themi keep link` says it's missing before asking for the one-time cookie. Both `backoff`s give
+the hour for any number of failures (the Cozyla one is also used by its chores and routines).
 
 ## Conversation mode
 

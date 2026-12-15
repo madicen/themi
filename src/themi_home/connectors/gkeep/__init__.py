@@ -8,6 +8,7 @@ from themi_home.connectors.gkeep.client import (
     KeepItem,
     KeepLogin,
     exchange_token,
+    installed,
 )
 
 __all__ = [
@@ -18,4 +19,5 @@ __all__ = [
     "KeepItem",
     "KeepLogin",
     "exchange_token",
+    "installed",
 ]

@@ -647,7 +647,7 @@ def _keep(command: str, name: str, list_name: str) -> int:
     from getpass import getpass
 
     from themi.accounts import AccountsError
-    from themi_home.connectors.gkeep import GKeepAccount, KeepError, exchange_token
+    from themi_home.connectors.gkeep import GKeepAccount, KeepError, exchange_token, installed
     from themi_home.keep_groceries import KeepLinks, run_keep_link
 
     store = _store()
@@ -661,6 +661,18 @@ def _keep(command: str, name: str, list_name: str) -> int:
             f"Forgot {member.name}'s Google Keep." if gone else f"{member.name} hadn't linked Keep."
         )
         return 0
+    if not installed():  # F83g: before they go and fetch a cookie that works once
+        print(
+            "Google Keep is not in this install: the gkeepapi library is missing (the keep "
+            "extra, or a Themi image built with it).",
+            file=sys.stderr,
+        )
+        if any(linked.member_id == member.id for linked in links.all()):
+            print(
+                f"{member.name}'s Keep list is linked already, and is read once it's there.",
+                file=sys.stderr,
+            )
+        return 1
     try:
         asyncio.run(
             run_keep_link(

@@ -62,6 +62,15 @@ def _library() -> Any:
     return gkeepapi
 
 
+def installed() -> bool:
+    """Whether this install has the library (F83g)."""
+    try:
+        _library()
+    except KeepError:
+        return False
+    return True
+
+
 def exchange_token(email: str, oauth_token: Secret, device_id: str) -> Secret:
     """Turn the `oauth_token` cookie from Google's EmbeddedSetup page into a master token."""
     _library()

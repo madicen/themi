@@ -361,3 +361,60 @@ async def test_unlinking_stops_the_sync(scenario: Scenario, fake_keep: FakeKeep)
     fake_keep.put(ERIN, "Jam")
     assert await sync(scenario) == 0
     assert fake_keep.unchecked_texts(ERIN) == ["Jam"]
+
+
+# ----- F83g: failing for weeks, and no library ---------------------------------------------
+
+
+async def test_f83g_after_weeks_of_failures_it_waits_an_hour_and_raises_nothing(
+    scenario: Scenario, fake_keep: FakeKeep, caplog: pytest.LogCaptureFixture
+) -> None:
+    from themi_home.keep_groceries import KeepGroceries
+
+    link(scenario, fake_keep, scenario.family.erin, ERIN)
+    jobs = KeepGroceries(scenario.app.db, links(scenario), groceries(scenario), fake_keep.connect)
+    jobs._failures[scenario.family.erin.id] = 5000
+    fake_keep.fail("items", times=100)
+    for _ in range(24 * 30):  # a day, every 2 minutes
+        assert await jobs.sync() == 0
+        clock.advance(timedelta(minutes=2))
+    waits = [r for r in caplog.records if r.getMessage().startswith("Keep for Erin waits")]
+    assert len(waits) == 24  # one an hour
+
+
+async def test_f83g_a_linked_list_with_no_library_is_said_on_the_modules_page(
+    scenario: Scenario, fake_keep: FakeKeep
+) -> None:
+    from tests.scenarios.test_modules_page import admin_site, card_of
+    from themi.modules import LibraryMissing, StartReport
+
+    report = StartReport(template="family")
+    report.note("keep", "needs_library", "connector", str(LibraryMissing("gkeepapi", "keep")))
+    scenario.app.services.start_report = report
+    said = "A Google Keep list is linked, and isn&#39;t being read."
+    async with admin_site(scenario) as site:
+        before = card_of((await site.get("/modules")).text, "keep")
+        link(scenario, fake_keep, scenario.family.erin, ERIN)
+        after = card_of((await site.get("/modules")).text, "keep")
+    assert "Not in this install" in before and "gkeepapi" in before and said not in before
+    assert "Not in this install" in after and said in after
+
+
+def test_f83g_linking_with_no_library_says_so_before_asking_for_a_cookie(
+    scenario: Scenario,
+    fake_keep: FakeKeep,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import sys
+
+    from themi import cli
+
+    monkeypatch.setattr(cli, "_store", lambda: scenario.family.store)
+    monkeypatch.setattr(cli, "_ask", lambda *_: pytest.fail("asked"))
+    monkeypatch.setitem(sys.modules, "gkeepapi", None)  # importing it fails
+    link(scenario, fake_keep, scenario.family.erin, ERIN)
+    assert cli._keep("link", "Erin", "Shopping list") == 1
+    said = capsys.readouterr().err
+    assert "Google Keep is not in this install" in said
+    assert "Erin's Keep list is linked already" in said

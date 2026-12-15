@@ -9,6 +9,7 @@ website, whether anyone has.
 
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass, field
 from datetime import timedelta
 from types import SimpleNamespace
@@ -211,6 +212,18 @@ class FieldView:
     copied: bool = False  # SP8a: set on the server, and copied into Themi already
 
 
+def linked_already(cls: type[Module], services: Any) -> bool:
+    """F83g: someone has linked an account this module can't use here (Michael's Keep list
+    waited six weeks for a library the image didn't have, and nothing said so)."""
+    need = cls.needs_accounts
+    if need is None or not need.linked_when or not need.already:
+        return False
+    try:
+        return services.store.db.scalar(need.linked_when) is not None
+    except sqlite3.OperationalError:
+        return False  # its tables come with its first install
+
+
 @dataclass
 class Overview:
     """Everything the page needs, read once per request."""
@@ -238,14 +251,11 @@ class Overview:
             badge = "needs_account" if linked is False else "on"
         else:
             badge = "off"
-        return Card(
-            name,
-            cls.title or name,
-            cls.summary,
-            cls.kind,
-            badge,
-            status.reason if status and state != "on" else "",
-        )
+        reason = status.reason if status and state != "on" else ""
+        if badge == "needs_library" and linked_already(cls, services):
+            assert cls.needs_accounts is not None
+            reason += f". {cls.needs_accounts.already}"
+        return Card(name, cls.title or name, cls.summary, cls.kind, badge, reason)
 
     def _changed(self, name: str) -> bool:
         draft = self.draft
