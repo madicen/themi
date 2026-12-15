@@ -189,6 +189,7 @@ class SchoolJobs:
         self.activities: Any = None  # KS7: her activities (`Activities`)
         self.recipe_night: Any = None  # KS8: her recipe night (`RecipeNight`)
         self.privacy: Any = None  # KT1: her privacy scopes (`TweenPrivacy`), from nine
+        self.lists: Any = None  # KT2: her own lists (`HerLists`), from nine
 
     @property
     def children(self) -> Children:

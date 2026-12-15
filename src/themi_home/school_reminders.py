@@ -17,7 +17,7 @@ from datetime import date, datetime, time, timedelta
 
 from themi import clock
 from themi.accounts import Child
-from themi_home.privacy_scope import EVERYONE, scope_sql
+from themi_home.privacy_scope import EVERYONE, said_scope, scope_sql
 from themi_home.school import SchoolJobs, SchoolSettings
 
 KIND = "child.own_reminder"  # child-safe: for her own chat, from KT
@@ -99,7 +99,7 @@ class HerReminders:
             return None
         if not self.jobs.children.has_grant(child.id, "own_reminders"):
             return "A grown-up can turn on reminders for you."
-        rest = found.group(1).strip()
+        rest, scope = said_scope(found.group(1).strip())  # KT2: ", just for me"
         when = WHEN.search(rest)
         if when is None:
             return "When? Say it with a time, like 'after school' or 'at 5'."
@@ -113,7 +113,7 @@ class HerReminders:
             "INSERT INTO child_reminders (child_id, words, due_at, made_at, privacy_scope) "
             "VALUES (?, ?, ?, ?, ?)",
             (child.id, words, due.isoformat(), clock.now().isoformat(),
-             self.jobs.scope_for(child.id, "reminders")),
+             scope or self.jobs.scope_for(child.id, "reminders")),
         )  # fmt: skip
         day = "" if due.date() == now.date() else " tomorrow"
         return f'Okay. I\'ll show you "{words}" on the wall{day} at {_clock(due)}.'

@@ -992,6 +992,18 @@ class WallView:
                             ),
                         )
                     )  # fmt: skip
+            if school.lists is not None:  # KT2: her lists, the family's only on the wall
+                for found_list in school.lists.lists(child.id):
+                    sections.append(
+                        WallSection(
+                            found_list.name[:1].upper() + found_list.name[1:],
+                            tuple(
+                                WallItem(f"her-list-{found_list.id}-{n}", text, tappable=False)
+                                for n, text in enumerate(found_list.items)
+                            ),
+                            empty="Nothing on it yet",
+                        )
+                    )
             if school.email is not None:  # KS6: what she brings today, from school email
                 bag = school.email.bag(child.id, today)
                 if bag:

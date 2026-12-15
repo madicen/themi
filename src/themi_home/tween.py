@@ -136,6 +136,7 @@ class TweenPrivacy:
 TABLES: dict[str, tuple[str, ...]] = {
     "reminders": ("child_reminders",),
     "jobs": ("child_day_picks",),
+    "lists": ("child_lists",),  # KT2: its items keep the list's scope
 }
 
 
@@ -153,6 +154,8 @@ class TweenModule(StageModule):
         {
             "child_privacy": own.member("child_id"),
             "child_safety_notes": own.member("child_id"),
+            "child_lists": own.member("child_id"),  # KT2
+            "child_list_items": own.member_via("child_lists", "list_id"),
         }
     )
     child_safe_kinds: ClassVar[tuple[str, ...]] = ()
@@ -162,8 +165,17 @@ class TweenModule(StageModule):
         school = ctx.services.maybe(keys.school_jobs)
         if school is not None:
             school.privacy = privacy
+            from themi_home.tween_lists import HerLists
+
+            school.lists = HerLists(school)  # KT2: her own lists, by voice
+            if school.talk is not None:
+                school.talk.intents.insert(1, school.lists.intent)
         children = ctx.services.maybe(keys.children)
         if children is not None:  # KS9's registry, read by her privacy page
+            children.keeps_if(
+                self.name, "your lists",
+                "SELECT 1 FROM child_lists WHERE child_id = ? LIMIT 1",
+            )  # fmt: skip
             children.keeps_if(
                 self.name, "the safety notes sent about you",
                 "SELECT 1 FROM child_safety_notes WHERE child_id = ? LIMIT 1",

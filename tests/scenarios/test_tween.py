@@ -140,3 +140,66 @@ async def test_her_talk_isnt_left_on_the_sheet_for_whoever_taps_next(wall: Scena
     assert any("present" in line.text for line in talk.lines(allie.id))  # she just said it
     clock.advance(timedelta(minutes=3))
     assert talk.lines(allie.id) == []
+
+
+# ----- KT2: her reminders and lists --------------------------------------------------------------
+
+
+async def test_she_makes_a_list_with_a_scope(wall: Scenario) -> None:
+    allie = allie_tween(wall)
+    talk = jobs(wall).talk
+    assert talk.answer(allie, "Make a list called sleepover") == (
+        "Okay. Your sleepover list is ready. Say what to add."
+    )
+    assert talk.answer(allie, "add snacks to my sleepover list") == (
+        "Added snacks to your sleepover list."
+    )
+    talk.answer(allie, "put sleeping bag on my sleepover list")
+    assert talk.answer(allie, "what's on my sleepover list?") == (
+        "Your sleepover list: snacks, sleeping bag."
+    )
+    column = her_column(wall)
+    assert column is not None  # lists are the family's to start with
+    shown = {s.title: [i.title for i in s.items] for s in column.sections}
+    assert shown["Sleepover"] == ["snacks", "sleeping bag"]
+    talk.answer(allie, "take snacks off my sleepover list")
+    talk.answer(allie, "start a gift ideas list, just for me")
+    talk.answer(allie, "add a sketchbook for mom to my gift ideas list")
+    (secret,) = wall.app.db.query("SELECT privacy_scope FROM child_lists WHERE name = 'gift ideas'")
+    assert secret["privacy_scope"] == "just_me"
+    column = her_column(wall)
+    assert column is not None
+    titles = [s.title for s in column.sections]
+    assert "Gift ideas" not in titles and "Sleepover" in titles
+    said = her_today(jobs(wall), allie)
+    assert "sketchbook" not in said and "gift" not in said
+    assert talk.answer(allie, "what's on my gift ideas list") == (
+        "Your gift ideas list: a sketchbook for mom."
+    )
+
+
+async def test_a_secret_birthday_reminder_stays_out_of_the_parents_view(wall: Scenario) -> None:
+    allie = allie_tween(wall)
+    privacy = wall.app.services.get(keys.tween_privacy)
+    privacy.choose(allie, "reminders", "family")  # she shares her reminders, but not this one
+    said = jobs(wall).talk.answer(allie, "remind me to buy mom's birthday card at 3, just for me")
+    assert said == "Okay. I'll show you \"buy mom's birthday card\" on the wall at 3."
+    (row,) = wall.app.db.query("SELECT privacy_scope FROM child_reminders")
+    assert row["privacy_scope"] == "just_me"
+    clock.freeze(datetime(2028, 3, 21, 15, 5, tzinfo=PACIFIC))
+    assert reminders_on_the_wall(wall) == []
+    assert "birthday" not in her_today(jobs(wall), allie)
+
+
+async def test_house_jobs_are_offered_at_her_age(wall: Scenario) -> None:
+    from tests.scenarios.test_school import chore
+
+    allie = allie_tween(wall)
+    clean = await chore(wall, "Weekly clean of the bathroom")
+    choice = next(c for c in jobs(wall).choices(allie) if c.task.id == clean.id)
+    assert choice.allowed and "weekly clean" in choice.note
+    erin = wall.member("Erin")
+    ben = wall.app.store.create_child(erin, "Ben", date(2021, 1, 4))
+    wall.app.services.get(keys.children).turn_on(erin, ben.id, "school")
+    younger = next(c for c in jobs(wall).choices(ben) if c.task.id == clean.id)
+    assert not younger.allowed and "from age 9" in younger.note

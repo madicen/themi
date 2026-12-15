@@ -824,7 +824,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KS9 | School age: what Themi knows about me | Children: School age | [x] 2026-12-14 |
 | KS10 | School age: her firsts | Children: School age | [x] 2026-12-14 (KG5) |
 | KT1 | Tween: the stage module, privacy scopes and her privacy page | Children: Tween | [x] 2026-12-14 |
-| KT2 | Tween: her reminders and lists | Children: Tween | [ ] |
+| KT2 | Tween: her reminders and lists | Children: Tween | [x] 2026-12-14 |
 | KT3 | Tween: the family group | Children: Tween | [~] blocked (Michael: Telegram or not) |
 | KT4 | Tween: her web chat and safety signals | Children: Tween | [~] blocked (open questions) |
 | KT5 | Tween: on her own | Children: Tween | [ ] |
@@ -38457,7 +38457,7 @@ Notes:
 - Tests: `tests/scenarios/test_tween.py` (5).
 
 ### KT2 · Tween: her reminders and lists
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KT1
 Read first: `themi/standard/reminders.py`, `themi/standard/lists.py`; KS5's Notes.
 - Child-audience reminders and lists she makes herself, by voice at the wall or in her chat
@@ -38469,6 +38469,27 @@ Tests: made by her with a scope; a secret birthday reminder stays out of the par
 the new jobs are offered at her age.
 
 Notes:
+- Her reminders are KS5's, made by voice at the wall, now with KT1's scope. A scope said at
+  the end sets it for that one: "..., just for me" or "secret", "for my parents too", "for the
+  family" (`privacy_scope.said_scope`). In her chat once KT4 is built.
+- `themi_home/tween_lists.py`: `HerLists` (on `SchoolJobs.lists`). Tables `child_lists`
+  (with `privacy_scope`) and `child_list_items` (they keep the list's scope). Her wall-talk
+  intent understands:
+  - "make a list called sleepover" / "start a sleepover list" (with a scope at the end, if
+    she says one);
+  - "add / put X to / on my Y list";
+  - "what's on my Y list?";
+  - "take / cross X off my Y list".
+- Where her lists show: the family's in her column on the wall, one section per list; the
+  ones shared with her parents in `child_today`; "just me" lists nowhere but her own
+  questions. KS9's registry gains "your lists". `tween.TABLES["lists"]` re-scopes them
+  when she changes her choice.
+- The help library gains house jobs from nine (the seed, and
+  `children_little_schema/0009_tween_help.sql` for a library already seeded): a load of
+  laundry start to finish, the weekly bathroom clean, washing the dishes, a simple dinner.
+- **Deviation:** her lists are her own tables, not the household's lists module, so a "just
+  me" list can't leak through the family list tools.
+- Goldens unchanged. Tests: three more in `tests/scenarios/test_tween.py`.
 
 ### KT3 · Tween: the family group
 Status: [~] (Michael's go-ahead to build now, 2026-12-14; blocked on Michael's decision, see

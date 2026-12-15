@@ -46,6 +46,10 @@ def her_today(jobs: SchoolJobs, child: Child, audience: str = PARENTS) -> str:
         mine = jobs.reminders.today(child.id, audience)
         if mine:
             lines.append("Reminders she set: " + ", ".join(r.words for r in mine))
+    if jobs.lists is not None:  # KT2: the lists she shares with them
+        for found in jobs.lists.lists(child.id, audience):
+            items = ", ".join(found.items) or "nothing on it yet"
+            lines.append(f"Her {found.name} list: {items}")
     if not lines:
         return f"Nothing on {child.called}'s day that I can see."
     return f"{child.called} today:\n" + "\n".join(f"- {line}" for line in lines)

@@ -108,6 +108,16 @@ SEED: tuple[tuple[str, int, int, str], ...] = (
         216,
         "With a grown-up: she could wash and cut soft vegetables.",
     ),
+    # KT2: real house jobs from nine (the Tween stage)
+    ("washer, wash, laundry", 108, 216, "She could run a load of laundry, start to finish."),
+    (
+        "weekly clean, bathroom, clean the bathroom",
+        108,
+        216,
+        "She could do the weekly clean of the bathroom sink, mirror and floor.",
+    ),
+    ("dishes, wash up", 108, 216, "She could wash the dishes."),
+    ("cook, dinner", 108, 216, "She could cook a simple dinner, with you nearby."),
 )
 
 
