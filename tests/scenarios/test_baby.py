@@ -124,7 +124,7 @@ def buttons_to(scenario: Scenario, name: str) -> list[str]:
     return []
 
 
-async def test_log_buttons_follow_the_last_four_kinds(scenario: Scenario, afternoon: None) -> None:
+async def test_log_buttons_follow_the_kinds_used(scenario: Scenario, afternoon: None) -> None:
     allie = allie_as_a_baby(scenario)
     logs, erin = baby_logs(scenario), scenario.member("Erin")
     for minutes, kind, details in [
@@ -138,7 +138,9 @@ async def test_log_buttons_follow_the_last_four_kinds(scenario: Scenario, aftern
     scenario.primary.queue_tool_call("log_child", log_args(kind="diaper", diaper="dirty"))
     assert (await scenario.say("Erin", "dirty diaper"))[-1] == "Logged: dirty diaper at 3:30."
     # the latest of each kind, newest first; a dose is never one tap
-    assert buttons_to(scenario, "Erin") == ["Dirty diaper", "Up", "Down", "Fed 4oz"]
+    assert buttons_to(scenario, "Erin") == [
+        "Log dirty diaper", "Down for a nap", "Log 4oz feed"
+    ]  # fmt: skip
 
 
 async def test_a_tap_logs_now_as_the_tapper(scenario: Scenario, afternoon: None) -> None:
@@ -148,11 +150,55 @@ async def test_a_tap_logs_now_as_the_tapper(scenario: Scenario, afternoon: None)
     )
     await scenario.say("Erin", "fed 4oz on the right at 3")
     clock.freeze(datetime(2026, 12, 13, 18, 5, tzinfo=PACIFIC))
-    replies = await scenario.tap("Erin", "Fed 4oz")
+    replies = await scenario.tap("Erin", "Log 4oz feed")
     assert replies[-1] == "Logged: 4oz at 6:05."
     last = baby_logs(scenario).last(allie.id, "feed")
     assert last is not None and last.details == {"amount": "4oz"}
     assert last.logged_by == scenario.member("Erin").id and last.at == clock.now()
+
+
+async def test_f89_one_sleep_button_that_follows_her_state(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie = allie_as_a_baby(scenario)
+    logs = baby_logs(scenario)
+    labels = lambda: [b.label for b in logs.buttons(allie.id)]  # noqa: E731
+    logs.log(allie.id, "sleep", at=clock.now() - timedelta(minutes=35))
+    assert labels() == ["She's up"]  # though no waking was ever logged
+    logs.log(allie.id, "wake")
+    assert labels() == ["Down for a nap"]
+    clock.freeze(datetime(2026, 12, 14, 3, 0, tzinfo=PACIFIC))
+    assert labels() == ["Down to sleep"]  # no nap at 3 am
+    logs.log(allie.id, "sleep")
+    scenario.app.store.set_child_pronouns(scenario.member("Erin"), allie.id, "he")
+    assert labels() == ["He's up"]
+
+
+async def test_f89_the_buttons_say_what_a_tap_does(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    logs = baby_logs(scenario)
+    logs.log(allie.id, "feed", {"side": "left"}, at=clock.now() - timedelta(minutes=5))
+    logs.log(allie.id, "diaper", {"diaper": "both"})
+    assert [b.label for b in logs.buttons(allie.id)] == ["Log wet and dirty diaper", "Log a feed"]
+
+
+async def test_f89_a_second_down_keeps_the_naps_start(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    logs = baby_logs(scenario)
+    logs.log(allie.id, "wake", at=clock.now() - timedelta(hours=2))
+    for name in ("Erin", "Husband"):  # each has a message with the buttons
+        scenario.primary.queue_tool_call("log_child", log_args(kind="feed", amount="4oz"))
+        await scenario.say(name, "fed 4oz")
+    started = clock.now()
+    assert (await scenario.tap("Erin", "Down for a nap"))[-1] == "Logged: down at 3:30."
+    clock.freeze(datetime(2026, 12, 13, 16, 5, tzinfo=PACIFIC))
+    replies = await scenario.tap("Husband", "Down for a nap")  # from before Erin's tap
+    assert replies[-1] == "Allie's already down, since 3:30."
+    assert "She's up" in buttons_to(scenario, "Husband")
+    assert logs.asleep(allie.id) == (True, started)
+    assert (await scenario.tap("Husband", "She's up"))[-1] == "Logged: up at 4:05."
+    clock.freeze(datetime(2026, 12, 13, 16, 20, tzinfo=PACIFIC))
+    assert (await scenario.tap("Erin", "She's up"))[-1] == "Allie's already up, since 4:05."
 
 
 # ----- KB3: night shifts ------------------------------------------------------------------

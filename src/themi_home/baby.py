@@ -34,7 +34,8 @@ KINDS = ("feed", "sleep", "wake", "diaper", "dose", "growth", "note")
 SIDES = ("left", "right", "both")
 DIAPERS = ("wet", "dirty", "both")
 BUTTON = "baby_log"  # KB2: the one-tap log buttons' kind
-BUTTONS = 4  # the last four kinds used
+NIGHT_STARTS = time(20, 0)  # a night runs from 8pm...
+NIGHT_ENDS = time(7, 0)  # ...to 7am
 # Kinds a button may log in one tap: a dose never (KB5 asks before a second one), nor growth
 # or a note, which need their words.
 TAPPABLE = ("feed", "sleep", "wake", "diaper")
@@ -153,11 +154,16 @@ def length_words(span: timedelta) -> str:
     return " ".join(parts)
 
 
-def button_label(kind: str, details: dict[str, str]) -> str:
-    """'Fed 4oz', 'Down', 'Up', 'Wet diaper'."""
+def button_label(kind: str, details: dict[str, str], *, night: bool = False) -> str:
+    """F89: what a tap does, never read as how she is now: 'Log 4oz feed', 'Log wet diaper',
+    'Down for a nap' ('Down to sleep' at night), 'She's up'."""
+    if kind == "sleep":
+        return "Down to sleep" if night else "Down for a nap"
+    if kind == "wake":
+        return "She's up"
     if kind == "feed":
-        return f"Fed {details['amount']}" if details.get("amount") else "Fed"
-    return what_words(kind, details).capitalize()
+        return f"Log {details['amount']} feed" if details.get("amount") else "Log a feed"
+    return f"Log {what_words(kind, details)}" if details.get("diaper") else "Log a diaper"
 
 
 def what_words(kind: str, details: dict[str, str]) -> str:
@@ -282,9 +288,14 @@ class BabyLogs:
         return (last.kind == "sleep", last.at) if last else None
 
     def buttons(self, child_id: int) -> list[Button]:
-        """KB2: one-tap buttons for the last four kinds used, from her log, so they follow
+        """KB2: one-tap buttons for the kinds used, latest first, from her log, so they follow
         the family's habits. A feed keeps its usual amount, a diaper which it was; a side
-        isn't kept (it changes each time)."""
+        isn't kept (it changes each time). F89: one button for sleep, the one that changes
+        how she is now: up while she's down, down while she's up."""
+        child = self.store.get_child(child_id)
+        asleep = self.asleep(child_id)
+        local = clock.now().astimezone(self.tz()).time()
+        night = local >= NIGHT_STARTS or local < NIGHT_ENDS
         rows = self.db.query(
             f"SELECT * FROM child_logs WHERE child_id = ? AND kind IN "
             f"({', '.join('?' * len(TAPPABLE))}) ORDER BY at DESC, id DESC LIMIT 200",
@@ -294,12 +305,22 @@ class BabyLogs:
         for row in rows:
             entry = self._from_row(row)
             keep = {k: v for k, v in entry.details.items() if k in ("amount", "diaper")}
-            if entry.kind not in found:  # the latest of each kind
-                payload = {"child": child_id, "kind": entry.kind, "details": keep}
-                found[entry.kind] = Button(button_label(entry.kind, keep), BUTTON, payload)
-            if len(found) == BUTTONS:
-                break
+            kind = entry.kind
+            if kind in ("sleep", "wake"):
+                kind = "wake" if asleep is not None and asleep[0] else "sleep"
+            if kind not in found:  # the latest of each kind
+                payload = {"child": child_id, "kind": kind, "details": keep}
+                label = child.spoken(button_label(kind, keep, night=night))
+                found[kind] = Button(label, BUTTON, payload)
         return list(found.values())
+
+    def already(self, child_id: int, kind: str) -> datetime | None:
+        """F89: since when she's been down (or up), when a button says so again: a second tap,
+        or an older message's button. Logging it would lose when the nap really began."""
+        asleep = self.asleep(child_id)
+        if asleep is None or kind not in ("sleep", "wake") or asleep[0] != (kind == "sleep"):
+            return None
+        return asleep[1]
 
     async def say_logged(self, member: Member, entry: ChildLog) -> str:
         """The one-line reply, with the buttons under it (KB2)."""
@@ -322,6 +343,15 @@ class BabyLogs:
             await self.services.outbox.send(
                 member, "That button isn't yours to use.", priority=Priority.REPLY
             )
+            return
+        since = self.already(child_id, kind)
+        if since is not None:
+            name = self.store.get_child(child_id).called
+            when = clock_words(since, clock.now(), self.tz())
+            await self.services.outbox.send(
+                member, f"{name}'s already {what_words(kind, {})}, since {when}.",
+                priority=Priority.REPLY, kind="baby_log", buttons=self.buttons(child_id),
+            )  # fmt: skip
             return
         entry = self.log(child_id, kind, dict(payload.get("details") or {}), by=member)
         await self.say_logged(member, entry)

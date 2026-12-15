@@ -126,6 +126,8 @@ class BabyWall:
         if by is None:
             night = self.shifts.night_of(clock.now())
             by = self.shifts.on_shift(night) if night is not None else None
+        if self.logs.already(child_id, kind) is not None:  # F89: a second tap changes nothing
+            return True
         details = {k: form.get(k, "") for k in ("amount", "diaper")}
         self.logs.log(child_id, kind, details, by=by)
         return True

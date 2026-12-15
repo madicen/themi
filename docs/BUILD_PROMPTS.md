@@ -506,6 +506,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F86 | Bug: the milestones checklist speaks of her as "she", never "he" | Feedback | [x] 2026-12-15 |
 | F87 | Idea: each person's pronouns, adult and child, are a setting | Feedback | [x] 2026-12-15 |
 | F88 | Idea: by day the baby card is as quiet as Together's other rows, and waits for a log | Feedback | [x] 2026-12-15 |
+| F89 | Bug: a button to put her down for a nap while she's already down | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25547,6 +25548,40 @@ Data/Setup: update the Pi, reload the wall.
 
 Notes:
 - The night rules no longer inherit the day's, so each can change alone.
+
+### F89 · Bug (2026-12-15): a button to put her down for a nap while she's already down
+Status: [x] 2026-12-15
+Depends on: KB2, KB7, F87
+Read first: `BabyLogs.buttons` and `on_button` (`themi_home/baby.py`); `BabyWall.tap`.
+
+What Michael asked (2026-12-15): "I put her down for a nap, and there seems to be a button to
+put her down again. Or is that supposed to be a status?", and yes to fixing the buttons on
+the wall and in Telegram.
+
+What was wrong: the buttons were the last kinds logged, whatever she was doing now. After a
+nap was logged there was "Down" while she was down, no "Up" until a waking had been logged
+once, and a tap on "Down" moved the nap's start to now.
+
+Build:
+- One button for sleep, from the first sleep or waking logged: "She's up" (her pronouns, F87)
+  while she's down, "Down for a nap" while she's up, "Down to sleep" from 8pm to 7am.
+- The others say what a tap does: "Log 4oz feed", "Log a feed", "Log wet diaper".
+- Down while she's already down (or up while she's up) logs nothing. In chat the answer is
+  "Allie's already down, since 3:30.", with the buttons as they are now; the wall just shows
+  the card again.
+
+Tests: `test_f89_*` in `tests/scenarios/test_baby.py` and `test_baby_wall.py`; both
+`baby_card_*` goldens change (the buttons' words only).
+
+**Energy:** none: what buttons say, and a log not written twice. No new data stream or kind.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+- "Down to sleep" at night wasn't in what Michael was asked: "a nap" read wrong at 3 am.
+- Saying it in chat ("she went down at 2") still logs every time, so a start can be corrected.
+- The sitter card's own buttons ("Asleep", "Awake") are unchanged: a second tap there still
+  logs again.
 
 ## Conversation mode
 

@@ -6,6 +6,7 @@ import os
 import re
 from collections.abc import AsyncIterator
 from datetime import date, datetime
+from html import unescape
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -62,7 +63,7 @@ def card(html: str) -> str:
     """The card's words, as the family reads them."""
     found = re.search(r'<div class="wall-baby.*?</div>\s*</div>', html, re.DOTALL)
     assert found is not None, "no baby card"
-    return words(found.group(0))
+    return unescape(words(found.group(0)))
 
 
 def golden(name: str, text: str) -> None:
@@ -156,3 +157,14 @@ async def test_f88_no_card_by_day_until_something_is_logged(wall: Scenario) -> N
     clock.freeze(at(14, 15, 0))
     baby_logs(wall).log(allie.id, "feed", {"amount": "4oz"}, by=erin)
     assert "Last fed" in card(await get_part(wall, "columns"))
+
+
+async def test_f89_a_second_down_on_the_wall_keeps_the_naps_start(wall: Scenario) -> None:
+    allie = an_afternoon(wall)  # down since 2:25, no waking ever logged
+    html = await post_tap(wall, child=str(allie.id), kind="sleep", amount="", diaper="")
+    text = card(html)
+    assert "Nap from 2:25 pm" in text and "She's up" in text and "Down" not in text
+    await post_tap(wall, child=str(allie.id), kind="wake", amount="", diaper="")
+    clock.freeze(at(13, 15, 20))
+    text = card(await post_tap(wall, child=str(allie.id), kind="wake", amount="", diaper=""))
+    assert "Allie · awake 20 min" in text and "Down for a nap" in text
