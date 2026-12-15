@@ -495,7 +495,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F82e | Bug: "1 minute" after a parking question is its answer, never a copy of an old bug report | Feedback | [x] 2026-12-07 |
 | F82f | Bug: Not important is about this email, not everything from its sender | Feedback | [x] 2026-12-07 |
 | F83a | Bug: one delivery order is one spend, and its price is never asked for twice | Feedback | [x] 2026-12-15 |
-| F83b | Bug: "used up" after cooking puts it on the grocery list, staple or not | Feedback | [ ] |
+| F83b | Bug: "used up" after cooking puts it on the grocery list, staple or not | Feedback | [x] 2026-12-15 |
 | F83c | Bug: on the phone, the leave card's buttons can be reached | Feedback | [ ] |
 | F83d | Bug: on the phone's People tab, an alert is over the page, not through it | Feedback | [ ] |
 | F83e | Bug: a cooking step shows its ingredients when they're called by a common word | Feedback | [ ] |
@@ -25093,7 +25093,7 @@ Notes:
   `test_expense_matching.py`.
 
 ### F83b · Bug (2026-12-15): "used up" after cooking puts it on the grocery list, staple or not
-Status: [ ]
+Status: [x] 2026-12-15
 Depends on: CK6
 Read first: `themi_home/cooking_wrap.py` (`used_up`, `to_groceries`), `themi_home/pantry.py`
 (`stage_restock`), `cook/_step.html`, `tests/unit/test_cook_wrap.py`.
@@ -25121,6 +25121,12 @@ expects a non-staple to be left off (it's the point of the prompt; say so in the
 
 Data/Setup: update the Pi. Gluten and garlic powder need adding by hand. Mark #342 reviewed once
 live.
+
+Notes:
+- `used_up` stages whatever's tapped through `Pantry.stage_restock`, staple or not. When nothing is
+  staged it says why: already on the list, or waiting for a yes in chat.
+- Changed on purpose: `test_used_up_stages_the_staple_only` became `..._each_one_tapped`, and the
+  pancakes scenario's almond milk goes onto the list after the yes.
 
 ### F83c · Bug (2026-12-15): on the phone, the leave card's buttons can be reached
 Status: [ ]

@@ -7,8 +7,8 @@ Themi drawer with the pantry in the context as data.
 
 After [All done], one offer at a time, each once: the warm line (CK5), RC5's save offer for
 a recipe from the web (or F49i's "A keeper?" for one from Recipes to try), then "Anything
-used up?" with the session's ingredient items as chips (each tap does what "used the last
-olive oil" does: the pantry item is out, and a staple is staged for the grocery list), then
+used up?" with the session's ingredient items as chips (each tap: the pantry item is out, and
+it's staged for the grocery list, staple or not, F83b), then
 "Want company for cleanup?" [Yes] [Not now]. Yes starts a body double Sprint Partner
 session, "Clean up after Pancakes" (with the dishwasher's status line when that module is
 on), and /session turns to it. Nothing is said in chat about any of it, and nothing more if
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 LOW = ("out", "low")
-USED_TEXT = "Anything used up?"
+USED_TEXT = "Anything used up? A tap adds it to the grocery list."
 SAVE_TEXT = "Keep this one in the cookbook?"
 KEEP_TEXT = "A keeper? It can go into the cookbook."
 CLEANUP_TEXT = "Want company for cleanup?"
@@ -173,16 +173,17 @@ async def tap(
 
 
 async def used_up(cooking: Cooking, member: Member, name: str) -> str:
-    """As "used the last olive oil" in chat (`update_pantry`): the item is out, and a
-    staple is staged for the grocery list through the tiers."""
+    """The item is out, and staged for the grocery list through the tiers: a tap under "A tap
+    adds it" asks for that, so staples and the rest alike (F83b; in chat, `update_pantry`
+    offers only the staples)."""
     pantry = cooking.services.maybe(keys.pantry)
     if pantry is None:
         return ""
     item = pantry.set_status(name, "out", source="said", by=member)
-    if not item.staple:
-        return f"{item.name.capitalize()}: out."
     outcome = await pantry.stage_restock(member, [item.name], interactive=True)
     if outcome is None:
+        if item.name in pantry.groceries.awaiting_approval():
+            return f"{item.name.capitalize()}: out, and waiting for a yes in chat."
         return f"{item.name.capitalize()}: out, and already on the grocery list."
     return f"{item.name.capitalize()}: out. {outcome.message}"
 

@@ -194,11 +194,16 @@ async def test_pancakes_end_with_almond_milk_used_up_and_cleanup_company(
     done = await act("finish")
     assert (done["phase"], done["line"], done["scene"]) == ("done", "All done. Enjoy it!",
                                                             "cheering")  # fmt: skip
-    assert done["wrap"]["text"] == "Anything used up?"
+    assert done["wrap"]["text"] == "Anything used up? A tap adds it to the grocery list."
     page = (await site.get("/session/cook/view")).text
     assert "Anything used up?" in page and 'value="almond milk"' in page
     used = await act("wrap_used", name="almond milk")
-    assert used["said"] == "Almond milk: out."
+    # bug #342: not a staple, and on its way to the list all the same (their yes is in chat)
+    assert used["said"].startswith("Almond milk: out. ")
+    groceries = scenario.app.services.maybe(keys.groceries)
+    assert groceries is not None and groceries.awaiting_approval() == {"almond milk"}
+    await scenario.tap("Erin", "Go ahead")
+    assert groceries.is_needed("almond milk")
     pantry = scenario.app.services.maybe(keys.pantry)
     assert pantry is not None and pantry.item("almond milk").status == "out"  # type: ignore[union-attr]
     offer = await act("wrap_used_done")
