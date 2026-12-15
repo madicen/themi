@@ -831,14 +831,14 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KT6 | Tween: projects and focus | Children: Tween | [x] 2026-12-14 |
 | KT7 | Tween: her dinner night | Children: Tween | [x] 2026-12-14 |
 | KT8 | Tween: savings goals | Children: Tween | [x] 2026-12-14 |
-| KN1 | Teen: the young-adult member | Children: Teen | [ ] |
-| KN2 | Teen: sharing and the family view | Children: Teen | [ ] |
-| KN3 | Teen: the shared car | Children: Teen | [ ] |
-| KN4 | Teen: the drive log | Children: Teen | [ ] |
-| KN5 | Teen: work shifts and her own email | Children: Teen | [ ] |
-| KN6 | Teen: her energy read | Children: Teen | [ ] |
-| KN7 | Teen: turning 18 | Children: Teen | [ ] |
-| KN8 | Teen: moving out | Children: Teen | [ ] |
+| KN1 | Teen: the young-adult member | Children: Teen | [~] blocked (Michael: her chat, Telegram or web; KT3, KT4) |
+| KN2 | Teen: sharing and the family view | Children: Teen | [ ] waiting (KN1) |
+| KN3 | Teen: the shared car | Children: Teen | [ ] waiting (KN1) |
+| KN4 | Teen: the drive log | Children: Teen | [ ] waiting (KN1) |
+| KN5 | Teen: work shifts and her own email | Children: Teen | [ ] waiting (KN1) |
+| KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
+| KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
+| KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | MG1 | Account migration: the ownership registry | Account migration | [x] 2026-12-14 |
 | MG2 | Account migration: pairing two Themis | Account migration | [x] 2026-12-14 |
 | MG3 | Account migration: export and the dry run | Account migration | [x] 2026-12-14 |
@@ -38627,7 +38627,7 @@ Notes: `tween_money.py` (`SavingsJar`, on `school.money`). The switch is `TweenS
 - Goldens unchanged.
 
 ### KN1 · Teen: the young-adult member
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [~] blocked (Michael: her chat, Telegram or web; KT3, KT4)
 Depends on: KT1 to KT8
 Read first: the Teen plan's "What Themi does from 13 to 18" and "Energy, trust tiers and
 privacy"; KM1's Notes (`list_members` and `young_adult`).
@@ -38648,6 +38648,11 @@ Tests: her rows unreadable by a parent; `list_members` includes her; her tiers c
 a parent's; a family thing at the lowest tier.
 
 Notes:
+- **Blocked:** (2026-12-14) the prompt says to ask Michael before building:
+  - Does her chat at 13 move to Telegram, as the Teen plan's table says? Or does it stay the website chat until 18, as the Tween plan's December answer has it (Telegram's age rules: 18 in the EU, UK and Australia)?
+  - It also depends on KT1 to KT8. KT3 (the family group, Telegram or not) and KT4 (her chat, and the plan's open questions on safety words and which crisis line) are blocked on Michael too. KN1's "her chat always offers crisis lines" is KT4's work.
+  - Everything else here (the `children_teen` module, `young_adult` members in `list_members`, her rows scoped to her, the tier ceiling) can be built once the chat question is answered.
+- KN2 to KN8 wait on KN1.
 
 ### KN2 · Teen: sharing and the family view
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
