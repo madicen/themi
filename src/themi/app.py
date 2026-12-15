@@ -159,11 +159,11 @@ from themi_home.recipe_ideas import RecipeIdeasModule
 from themi_home.recipes import RecipesModule
 from themi_home.safeway import SafewayModule
 from themi_home.school import SchoolModule
-from themi_home.tween import TweenModule
 from themi_home.spending import SpendingModule
 from themi_home.step_images import StepPicturesModule
 from themi_home.takeout import TakeoutModule
 from themi_home.trips import TripsModule
+from themi_home.tween import TweenModule
 from themi_home.web_recipes import WebRecipesModule
 from themi_home.which_list import WhichListModule
 

@@ -457,7 +457,8 @@ class BodyDouble:
             label = f"{routine.name} routine"
         label = (task.title if task is not None else label.strip()) or "this"
         now = clock.now()
-        energy = self.services.energy.suggested_level(member)
+        # KT6: a child's sessions aren't read: no level kept for her
+        energy = None if member.is_child else self.services.energy.suggested_level(member)
         category = None
         chosen = False  # Themi picked the mode: the start says so, as an offer (BD2)
         queue = list(then or [])
@@ -1357,6 +1358,8 @@ class BodyDoubleModule(Module):
             if value is None:
                 return
             member = body_double._owner(session)
+            if member.is_child:  # KT6: her sessions aren't evidence about anyone
+                return
             ctx.services.energy.record(member, "session", value, f"body double {outcome}")
             if outcome in ("stopped", "left") and body_double.stopped_today(member) >= 2:
                 ctx.services.energy.record(  # EM4: a hard day, said by how sessions went

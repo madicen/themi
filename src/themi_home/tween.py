@@ -50,6 +50,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "jobs": ("My jobs", FAMILY),
     "calendar": ("My calendar", WITH_PARENTS),
     "chat": ("My chat with Themi", JUST_ME),
+    "projects": ("My projects", FAMILY),  # KT6 (not in the mock: like her lists)
 }
 # The two fixed rows, in the same words on her page (the safety exceptions)
 FIXED = (
@@ -141,6 +142,7 @@ TABLES: dict[str, tuple[str, ...]] = {
     "reminders": ("child_reminders",),
     "jobs": ("child_day_picks",),
     "lists": ("child_lists",),  # KT2: its items keep the list's scope
+    "projects": ("child_projects",),  # KT6: its steps keep the project's scope
 }
 
 
@@ -190,6 +192,8 @@ class TweenModule(StageModule):
             "child_lists": own.member("child_id"),  # KT2
             "child_list_items": own.member_via("child_lists", "list_id"),
             "child_trips": own.member("child_id"),  # KT5
+            "child_projects": own.member("child_id"),  # KT6
+            "child_project_steps": own.member_via("child_projects", "project_id"),
         }
     )
     household = TweenSettings
@@ -204,12 +208,16 @@ class TweenModule(StageModule):
             from themi_home.tween_lists import HerLists
 
             school.lists = HerLists(school)  # KT2: her own lists, by voice
+            from themi_home.tween_projects import HerProjects
             from themi_home.tween_trips import BUTTON, Trips, child_trip
+
+            school.projects = HerProjects(school)  # KT6: her projects in steps
 
             school.trips = Trips(school)  # KT5: on her own, with an "I'm here" tap
             if school.talk is not None:
                 school.talk.intents.insert(1, school.lists.intent)
                 school.talk.intents.insert(1, school.trips.intent)
+                school.talk.intents.insert(1, school.projects.intent)
             ctx.button(BUTTON, school.trips.on_button)
             ctx.periodic("tween.trips", timedelta(minutes=5), school.trips.check_late)
             ctx.tool(child_trip)
@@ -218,6 +226,10 @@ class TweenModule(StageModule):
             children.keeps_if(
                 self.name, "your walks on your own",
                 "SELECT 1 FROM child_trips WHERE child_id = ? LIMIT 1",
+            )  # fmt: skip
+            children.keeps_if(
+                self.name, "your projects",
+                "SELECT 1 FROM child_projects WHERE child_id = ? LIMIT 1",
             )  # fmt: skip
             children.keeps_if(
                 self.name, "your lists",

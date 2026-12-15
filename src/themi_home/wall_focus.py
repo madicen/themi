@@ -53,6 +53,13 @@ def choices(services: Services, member: Member, tz: ZoneInfo) -> list[FocusChoic
     """What they might work on: tasks due by today first, then other open ones, then their
     routines with something still open today."""
     found: list[FocusChoice] = []
+    if member.is_child:  # KT6: her project steps, next first
+        school = services.maybe(keys.school_jobs)
+        projects = school.projects if school is not None else None
+        for project in projects.projects(member.id, "her") if projects is not None else []:
+            for step in [s for s in project.steps if not s.done][:2]:
+                found.append(FocusChoice(f"step:{step.id}", step.text, project.title))
+        return found[:TASKS_OFFERED]
     today = member_day(member, clock.now(), tz)
     board = services.maybe(keys.taskboard)
     if board is not None:

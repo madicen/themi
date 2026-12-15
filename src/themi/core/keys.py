@@ -98,7 +98,6 @@ if TYPE_CHECKING:
     from themi_home.little_routines import PictureRoutines
     from themi_home.little_stories import CalmStories
     from themi_home.little_together import TogetherTiles
-    from themi_home.tween import TweenPrivacy
     from themi_home.maintenance import Maintenance
     from themi_home.meals import Meals
     from themi_home.milestones import Milestones
@@ -117,6 +116,7 @@ if TYPE_CHECKING:
     from themi_home.takeout import Takeout
     from themi_home.trip_ready import TripReady
     from themi_home.trips import Trips
+    from themi_home.tween import TweenPrivacy
     from themi_home.vacuum import Vacuum
     from themi_home.web_recipes import WebRecipes
     from themi_home.which_list import WhichList

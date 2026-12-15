@@ -1113,6 +1113,10 @@ def routes(kit: Kit) -> APIRouter:
         talk = school_talk()
         return talk.talkers() if talk is not None else []
 
+    def in_tween(child_id: int) -> bool:
+        children = kit.app.services.maybe(keys.children)
+        return children is not None and children.in_stage(child_id, "tween")
+
     def child_of(member: Member) -> Any:
         return next((c for c in her_talk() if c.id == member.id), None)
 
@@ -1284,6 +1288,10 @@ def routes(kit: Kit) -> APIRouter:
         people = view.people()
         chosen = member_id if member_id is not None else talking.who(token)
         member = next((m for m in people if m.id == chosen), None)
+        focusers = [c for c in her_talk() if in_tween(c.id)]  # KT6: a Tween's own sessions
+        if member is None and chosen is not None:
+            child = next((c for c in focusers if c.id == chosen), None)
+            member = kit.app.store.get_member(child.id) if child is not None else None
         if member is not None:
             talking.keep(token, member.id)
         bd = wall_focus.body_double(kit.app.services)
@@ -1295,7 +1303,8 @@ def routes(kit: Kit) -> APIRouter:
             request, "wall/_view_focus.html", member=member, state=state, finished=finished,
             refused=refused, modes=wall_focus.MODES, lengths=wall_focus.LENGTHS,
             choices=wall_focus.choices(kit.app.services, member, view.tz()) if member else (),
-            people=[(m.id, m.name, view.tone_of(m)) for m in people],
+            people=[(m.id, m.name, view.tone_of(m)) for m in people]
+            + [(c.id, c.called, "p0") for c in focusers],
             close_after=0 if running else (10 if finished else CLOSE_AFTER),
         )  # fmt: skip
 
@@ -1390,12 +1399,18 @@ def routes(kit: Kit) -> APIRouter:
             return HTMLResponse("", status_code=404)
         what = form.get("what", "")
         kind, _, number = what.partition(":")
+        typed = form.get("typed", "") if kind == "typed" else ""
+        if kind == "step" and number.isdigit():  # KT6: one of her project steps
+            school = kit.app.services.maybe(keys.school_jobs)
+            projects = school.projects if school is not None else None
+            step = projects.step(int(number), member.id) if projects is not None else None
+            typed = step.text if step is not None else ""
         try:
             await bd.begin_from_page(
                 member,
                 task_id=int(number) if kind == "task" and number.isdigit() else 0,
                 routine_id=int(number) if kind == "routine" and number.isdigit() else 0,
-                what=form.get("typed", "") if kind == "typed" else "",
+                what=typed,
                 mode=form.get("mode", "") if form.get("mode", "") in ("silent", "sprint",
                                                                        "guided") else "",
                 minutes=int(form["minutes"]) if form.get("minutes", "").isdigit() else 0,

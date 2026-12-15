@@ -1006,6 +1006,18 @@ class WallView:
                             ),
                         ),
                     )  # fmt: skip
+            if school.projects is not None:  # KT6: each project's next step, the family's
+                steps = []
+                for project in school.projects.projects(child.id):
+                    step = project.next_step
+                    if step is not None:
+                        steps.append(
+                            WallItem(f"her-step-{step.id}", step.text,
+                                     sub=f"{project.title} · by {step.due_on:%a}",
+                                     tappable=False)
+                        )  # fmt: skip
+                if steps:
+                    sections.append(WallSection("Projects", tuple(steps)))
             if school.lists is not None:  # KT2: her lists, the family's only on the wall
                 for found_list in school.lists.lists(child.id):
                     sections.append(

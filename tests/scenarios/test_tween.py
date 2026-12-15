@@ -274,3 +274,72 @@ def test_no_location_is_read_anywhere() -> None:
     source = Path(trips.__file__).read_text().casefold()
     for word in ("latitude", "longitude", "geolocation", "gps", "lat=", "lon="):
         assert word not in source.replace("no location", "")
+
+
+# ----- KT6: projects and focus -------------------------------------------------------------------
+
+
+async def volcano(s: Scenario) -> Child:
+    allie = allie_tween(s)
+    talk = jobs(s).talk
+    assert talk.answer(allie, "New project: volcano model, due April 10") == (
+        "Okay: volcano model, due Mon Apr 10. What are its steps? Say 'add a step to volcano "
+        "model: what to do by when'."
+    )
+    assert talk.answer(allie, "add a step to volcano model: build the cone by Friday") == (
+        "Added: build the cone, by Fri Mar 24."
+    )
+    talk.answer(allie, "add a step to volcano model: paint it by April 3")
+    return allie
+
+
+async def test_steps_with_her_dates(wall: Scenario) -> None:
+    allie = await volcano(wall)
+    talk = jobs(wall).talk
+    assert talk.answer(allie, "what's next for volcano model?") == (
+        "Next for volcano model: build the cone, by Fri Mar 24."
+    )
+    assert talk.answer(allie, "build the cone is done") == "Done: build the cone."
+    assert talk.answer(allie, "what's next for volcano model") == (
+        "Next for volcano model: paint it, by Mon Apr 3."
+    )
+    column = her_column(wall)
+    assert column is not None
+    shown = {s.title: [(i.title, i.sub) for i in s.items] for s in column.sections}
+    assert shown["Projects"] == [("paint it", "volcano model · by Mon")]
+
+
+async def test_no_reminder_unasked(wall: Scenario) -> None:
+    allie = await volcano(wall)
+    for day in (23, 24, 25):
+        clock.freeze(datetime(2028, 3, day, 16, 0, tzinfo=PACIFIC))
+        for job in ("school.slips", "school.seasons", "tween.trips"):
+            await wall.run_periodic(job)
+    assert wall.app.db.query("SELECT * FROM child_reminders") == []
+    assert wall.app.db.query("SELECT * FROM outbox WHERE member_id = ?", (allie.id,)) == []
+    board = wall.app.services.get(keys.taskboard)
+    assert board.open_for(wall.app.store.get_member(allie.id)) == []
+    assert [a for a in WallView(wall.app.services).alerts() if a.kind == "reminder"] == []
+
+
+async def test_a_focus_session_at_the_wall_as_her(wall: Scenario) -> None:
+    allie = await volcano(wall)
+    (project,) = jobs(wall).projects.projects(allie.id, "her")
+    step = project.steps[0]
+    async with web_client(wall) as client:
+        await frame(wall, client)
+        page = await client.get("/wall")
+        csrf = page.text.split('"X-CSRF-Token": "')[1].split('"')[0]
+        sheet = unescape((await client.get(f"/wall/focus?member={allie.id}")).text)
+        assert "build the cone" in sheet
+        sent = await client.post(
+            "/wall/focus/start",
+            data={"csrf": csrf, "member": str(allie.id), "what": f"step:{step.id}",
+                  "mode": "silent", "minutes": "25"},
+        )  # fmt: skip
+        assert sent.status_code == 200
+    body_double = wall.app.services.get(keys.body_double)
+    session = body_double.current(wall.app.store.get_member(allie.id))
+    assert session is not None and session.label == "build the cone"
+    (row,) = wall.app.db.query("SELECT energy_level FROM body_double_sessions")
+    assert row["energy_level"] is None  # her sessions aren't read

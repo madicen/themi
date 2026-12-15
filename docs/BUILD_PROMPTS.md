@@ -828,7 +828,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KT3 | Tween: the family group | Children: Tween | [~] blocked (Michael: Telegram or not) |
 | KT4 | Tween: her web chat and safety signals | Children: Tween | [~] blocked (open questions) |
 | KT5 | Tween: on her own | Children: Tween | [x] 2026-12-14 |
-| KT6 | Tween: projects and focus | Children: Tween | [ ] |
+| KT6 | Tween: projects and focus | Children: Tween | [x] 2026-12-14 |
 | KT7 | Tween: her dinner night | Children: Tween | [ ] |
 | KT8 | Tween: savings goals | Children: Tween | [ ] |
 | KN1 | Teen: the young-adult member | Children: Teen | [ ] |
@@ -38584,7 +38584,7 @@ Notes:
   the clock after `start()`, as intended.
 
 ### KT6 · Tween: projects and focus
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KT2
 Read first: `themi/standard/task_parts.py`; `themi_home/body_double.py`.
 - A school project split into steps with dates she picks; reminders only if she asks.
@@ -38593,6 +38593,7 @@ Energy: none (her sessions aren't read).
 Tests: steps with her dates; no reminder unasked; a focus session at the wall as her.
 
 Notes:
+Notes: `tween_projects.py` (`HerProjects`, on `school.projects`): "new project: X, due D", "add a step to X: words by D", "what's next for X", "X is done"; dates from her words (`day_from`). Tables child_projects (privacy_scope, the "projects" kind, family by default) and child_project_steps (0004). Her column shows each project's next step ("Title · by Fri"). No reminders, no messages, no taskboard rows: nothing nudges her unless she asks. The wall's focus sheet lists tweens too, and her steps are its choices (`step:ID`); a child's body-double session keeps no energy level and sends no energy signal (`body_double.py`). The outbox refuses the start message to her (KM4), so the session is on the wall only. Goldens unchanged.
 
 ### KT7 · Tween: her dinner night
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)

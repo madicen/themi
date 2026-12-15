@@ -191,6 +191,7 @@ class SchoolJobs:
         self.privacy: Any = None  # KT1: her privacy scopes (`TweenPrivacy`), from nine
         self.lists: Any = None  # KT2: her own lists (`HerLists`), from nine
         self.trips: Any = None  # KT5: on her own (`Trips`), from nine
+        self.projects: Any = None  # KT6: her projects in steps (`HerProjects`), from nine
 
     @property
     def children(self) -> Children:
