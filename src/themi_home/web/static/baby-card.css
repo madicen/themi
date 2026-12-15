@@ -12,30 +12,31 @@
   }
 }
 
-/* By day, two rows: how she is, then the last of each beside the buttons. */
-.wall-baby { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.35rem 0 0; padding: 0.6rem 0.65rem; border-radius: 1rem; background: var(--item-bg); color: var(--fg); }
+/* By day, two rows: how she is, then the last of each beside the buttons. The sizes leave room
+   for a wide font (DejaVu Sans), as each device brings its own. */
+.wall-baby { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.35rem 0 0; padding: 0.6rem 0.5rem; border-radius: 1rem; background: var(--item-bg); color: var(--fg); }
 .wall-baby svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .wall-baby button, .wall-baby a { margin: 0; border: 0; font: inherit; text-decoration: none; cursor: pointer; }
 .wall-baby form { display: flex; margin: 0; }
-.wall-baby-top { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; }
-.wall-baby-initial { flex: none; display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 0.7rem; background: var(--tint); color: var(--tone); font-size: 1.1rem; font-weight: 800; }
+.wall-baby-top { display: flex; align-items: center; gap: 0.45rem; min-height: 2.75rem; }
+.wall-baby-initial { flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 0.7rem; background: var(--tint); color: var(--tone); font-size: 1.1rem; font-weight: 800; }
 .wall-baby-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.3rem; font-weight: 700; line-height: 1.15; }
 .wall-baby-since { display: block; font-size: 0.9rem; font-weight: 500; color: var(--sub); }
-.wall-baby-pill { flex: none; margin-left: auto; display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.65rem 0.3rem 0.5rem; border-radius: 1rem; background: var(--tint); color: var(--tone); font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.wall-baby-pill { flex: none; margin-left: auto; display: flex; align-items: center; gap: 0.25rem; padding: 0.3rem 0.5rem 0.3rem 0.4rem; border-radius: 1rem; background: var(--tint); color: var(--tone); font-size: 0.95rem; font-weight: 600; white-space: nowrap; }
 .wall-baby-pill.up { background: var(--p3-tint); color: var(--p3); }
 .wall-baby-pill svg, .wall-baby-back svg, .wall-baby-undo svg { width: 1.15rem; height: 1.15rem; }
 .wall-baby .wall-baby-back { flex: none; margin-left: auto; display: flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 0.85rem 0 0.6rem; border: 1.5px solid var(--edge); border-radius: 1.4rem; background: transparent; color: var(--sub); font-size: 1rem; font-weight: 600; }
-.wall-baby-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
-.wall-baby-facts { flex: 1 1 7rem; min-width: 0; display: flex; flex-direction: column; font-size: 0.95rem; line-height: 1.4; color: var(--sub); }
+.wall-baby-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.wall-baby-facts { flex: 1 1 7rem; min-width: 0; display: flex; flex-direction: column; font-size: 0.88rem; line-height: 1.5; color: var(--sub); }
 .wall-baby-facts > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wall-baby-facts b { font-weight: 600; color: var(--fg); }
-.wall-baby-buttons { display: flex; gap: 0.4rem; }
+.wall-baby-buttons { display: flex; gap: 0.25rem; }
 .wall-baby .wall-baby-b { display: flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border-radius: 0.95rem; background: var(--tint); color: var(--tone); font-weight: 600; }
 .wall-baby .wall-baby-b.main { background: var(--tone); color: var(--on-tone); }
-.wall-baby-answers { gap: 0.35rem; }
+.wall-baby-answers { gap: 0.25rem; }
 .wall-baby-answers > * { flex: 1 1 auto; }
 .wall-baby-answers form .wall-baby-b { flex: 1 1 auto; }
-.wall-baby .wall-baby-answers .wall-baby-b { padding: 0 0.1rem; color: var(--fg); font-size: 1rem; line-height: 1.05; }
+.wall-baby .wall-baby-answers .wall-baby-b { padding: 0 0.1rem; color: var(--fg); font-size: 0.95rem; line-height: 1.05; }
 .wall-baby-answers .wall-baby-b span { width: min-content; }  /* "No amount" on two lines: five fit a row */
 .wall-baby-undo { display: flex; align-items: center; gap: 0.4rem; padding-left: 0.7rem; border-radius: 0.8rem; background: var(--p0-tint); color: var(--p0); font-size: 1rem; font-weight: 600; }
 .wall-baby-undo > span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

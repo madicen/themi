@@ -25,6 +25,10 @@ __all__ = ["wall"]  # the fixture
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
 
 
+# The wall's font is whatever the device has, and they differ in width: its own, and a wide one.
+FONTS = ["", "DejaVu Sans"]
+
+
 async def look(tab: Tab, selector: str) -> dict[str, str]:
     return json.loads(await tab.value(
         f"(function () {{ var s = getComputedStyle(document.querySelector({json.dumps(selector)}));"
@@ -33,9 +37,8 @@ async def look(tab: Tab, selector: str) -> dict[str, str]:
     ))  # fmt: skip
 
 
-async def test_f88_the_day_card_looks_like_a_row(
-    wall: Scenario,
-) -> None:
+@pytest.mark.parametrize("font", FONTS)
+async def test_f88_the_day_card_looks_like_a_row(wall: Scenario, font: str) -> None:
     allie = allie_as_a_baby(wall)
     baby_logs(wall).log(allie.id, "feed", {"amount": "4oz"}, by=wall.member("Erin"))
     await task(wall, "Erin", "Vet")
@@ -53,26 +56,30 @@ async def test_f88_the_day_card_looks_like_a_row(
         card, name = await look(tab, ".wall-baby"), await look(tab, ".wall-baby-name")
         assert (card["border"], card["back"]) == ("0px", row["back"])
         assert name["size"] == title["size"]
-        assert await tab.value(FITS)
+        await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
+        assert await tab.value(MISFITS) == ""
 
 
 # Each button at least 44px, nothing cut off or running out of the card, and the card short.
-FITS = """(function () {
-  var card = document.querySelector('.wall-baby'), box = card.getBoundingClientRect();
-  var ok = box.height < 130;
+MISFITS = """(function () {
+  var card = document.querySelector('.wall-baby'), box = card.getBoundingClientRect(), bad = [];
+  if (box.height >= 130) bad.push('card ' + box.height + 'px tall');
   card.querySelectorAll('button').forEach(function (b) {
     var r = b.getBoundingClientRect();
-    ok = ok && r.height >= 43.9 && r.width >= 43.9 && r.right <= box.right;
+    if (r.height < 43.9 || r.width < 43.9 || r.right > box.right)
+      bad.push('button ' + b.textContent.trim() + ' ' + r.width + 'x' + r.height);
   });
   card.querySelectorAll('*').forEach(function (e) {
-    ok = ok && (e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === 'inline');
+    if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')
+      bad.push(e.textContent.trim() + ' needs ' + e.scrollWidth + ', has ' + e.clientWidth);
   });
-  return ok;
+  return bad.join('; ');
 })()"""
 
 
+@pytest.mark.parametrize("font", FONTS)
 @pytest.mark.parametrize("ask", ["", "feed", "diaper"])
-async def test_f93_two_short_rows_at_their_longest(wall: Scenario, ask: str) -> None:
+async def test_f93_two_short_rows_at_their_longest(wall: Scenario, ask: str, font: str) -> None:
     allie = allie_as_a_baby(wall)
     logs = baby_logs(wall)
     at(wall, 12, 50)
@@ -92,7 +99,8 @@ async def test_f93_two_short_rows_at_their_longest(wall: Scenario, ask: str) -> 
         await tab.value(
             f"document.querySelector('.wall-baby').outerHTML = {json.dumps(card[0])}; true"
         )
-        assert await tab.value(FITS)
+        await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
+        assert await tab.value(MISFITS) == ""
 
 
 async def test_f92_her_initial_can_be_read_at_night(wall: Scenario) -> None:

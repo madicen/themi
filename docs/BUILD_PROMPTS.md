@@ -25711,6 +25711,9 @@ Notes:
   read as today's. Day times have no am or pm, to fit.
 - `baby-card.css` is shared by the wall and the sitter's page; the colours are each page's.
 - Telegram draws its own buttons, so the redesign's green companion card isn't possible there.
+- Follow-up (PR 180's CI, 2026-12-15): the card fitted this machine's font (Noto Sans) but was
+  cut off in a wider one (DejaVu Sans). Its spacing and text are a little tighter, and the size
+  tests run in both fonts and say what doesn't fit.
 
 ## Conversation mode
 
