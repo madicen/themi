@@ -97,8 +97,8 @@ starts the scheduler and the website (`/health` on port 8080). Then carry on fro
 [step 2](#2-claim-it), at <http://localhost:8080>.
 
 Some device libraries are optional extras: `pip install -e '.[thinq]'`, `'.[roborock]'`,
-`'.[smarthq]'`, `'.[ourgroceries]'` and `'.[keep]'`. The Docker image includes all but
-Keep. A module whose library is missing says "Not in this install" on the Modules page.
+`'.[smarthq]'`, `'.[ourgroceries]'` and `'.[keep]'`. The Docker image includes them
+all. A module whose library is missing says "Not in this install" on the Modules page.
 
 ### Settings from the environment
 

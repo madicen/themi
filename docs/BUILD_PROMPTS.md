@@ -25050,8 +25050,10 @@ email? The price is in the body", and #337, 9 Dec: "get this information from my
   the same order never matches the first one's entry.
 - Every DoorDash order since 13 Nov is in twice: entries 5/6, 7/8, 9/10, 11/12 and 13/14, the
   second of each with the amount Michael typed. The sheet is $418.01 too high.
-- Entries 2 (no email) and 3 (Zeni Ethiopian), both $81.51 on 31 Oct, may be one order too. Not
-  certain: ask Michael, don't merge them.
+- Entries 2 and 3, both $81.51 on 31 Oct, are one order too (Michael, 2026-12-15). He said it in
+  chat at 18:26 UTC as "Ethiopian food"; the receipt came 6 minutes later from "Zeni Ethiopian".
+  `match` wants the whole vendor to agree, so it made a second entry. With it the sheet is
+  $499.52 too high.
 
 Build:
 - An email about an order that already has an entry joins it: the same vendor (`same_vendor`),
@@ -25061,12 +25063,17 @@ Build:
 - The other order works too: the delivery email first, then the one with the total, which fills
   the amount and settles a question still waiting (`receipt_listeners`).
 - An email with no amount and nothing to join still makes an entry and asks, as now.
-- A migration removes (`removed_at`) the later entry of each pair that meets the same test. The
+- A receipt also fills an entry said in chat with the same amount on the same day when the two
+  vendors share a word that isn't a common one ("Ethiopian", not "food" or "restaurant"). The
+  receipt's vendor name replaces the looser one.
+- A migration removes (`removed_at`) the later entry of each pair that meets the email test, and
+  the chat entry of a pair that meets the receipt test (Michael agreed to both, 2026-12-15). The
   Google Sheets sync and the CSV follow a removed entry as they do now.
 
 Tests: `test_expense_fill.py`: the Pi's two Chipotle emails give one entry of $53.36; the same
 in the other order; two orders from one place with different totals stay two; the migration on
-the five pairs leaves five entries, and leaves entries 2 and 3. `test_expense_asks.py` (the
+the Pi's six pairs leaves six entries; "Ethiopian food" at $81.51 then Zeni Ethiopian's receipt
+is one entry, and two places with the same total on one day stay two. `test_expense_asks.py` (the
 scenario): after both emails, nothing is asked. Starts failing: two entries, one question.
 
 **Energy:** none: expense rows, no new data stream or outbox kind.
@@ -25259,15 +25266,16 @@ Build:
 - Both `backoff` functions limit the exponent first, so any number of failures gives the limit.
 - With the library missing, the job doesn't run for anyone: one log line at start, not one a run.
   The Modules page and `themi keep` say "Not in this install" and that a list is linked.
-- Whether the Pi's image should include Keep is Michael's to decide (below).
+- The library is in the image since 2026-12-15 (Michael: Keep is how what's said to Google Home
+  reaches the grocery list). What's left here is the wait, and saying so when it's missing.
 
 Tests: `backoff(5000)` is the limit, for both. `test_keep.py`: linked with no library, a day of runs
 logs once and raises nothing. Starts failing with the `OverflowError`.
 
 **Energy:** none: a sync's errors.
 
-Data/Setup: update the Pi. Michael decides: add `keep` to the image's `EXTRAS`, or unlink with
-`themi keep unlink` and use OurGroceries.
+Data/Setup: update the Pi. The first sync takes every unchecked item on Michael's Keep list "Grocery"
+(nothing has been read since 1 Nov), so check off what's been bought there before the update.
 
 ## Conversation mode
 
