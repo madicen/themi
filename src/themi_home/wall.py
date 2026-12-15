@@ -538,17 +538,20 @@ def routes(kit: Kit) -> APIRouter:
     async def baby_tap(request: Request) -> Response:
         """KB7: a button on the baby card logs it now (as whoever's signed in on a phone; on
         a frame at night, as the parent on shift). Answers with the columns, or at night with
-        the night screen (`part=night`)."""
+        the night screen (`part=night`). F91: `ask` (a kind) shows its question first,
+        `back` puts the buttons back, `undo` takes the last log back."""
         form = await posted(request)
         if form is None:
             return gone()
+        child = form.get("child", "")
+        asking = (int(child) if child.isdigit() else 0, form.get("ask", ""))
         baby_wall = kit.app.services.maybe(keys.baby_wall)
-        if baby_wall is not None:
+        if baby_wall is not None and not asking[1] and not form.get("back"):
             by = None
             with contextlib.suppress(NotSignedIn):
                 by = kit.current(request).member
             baby_wall.tap(form, by)
-        screen = WallView(kit.app.services).screen()
+        screen = WallView(kit.app.services).screen(ask_baby=asking)
         part = "night" if form.get("part") == "night" else "columns"
         return kit.page(request, f"wall/_{part}.html", screen=screen)
 

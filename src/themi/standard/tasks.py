@@ -598,7 +598,9 @@ class TaskBoard:
         elif assignee is None:
             assignment = self.matcher.assign(kind, effort, requester)
         elif assignee.id == requester.id:
-            assignment = Assignment(assignee, assignee, f"{requester.name} said they'd do it.")
+            assignment = Assignment(
+                assignee, assignee, requester.name + requester.spoken(" said she'd do it.")
+            )
         else:
             assignment = Assignment(
                 assignee, assignee, f"{requester.name} asked for {assignee.name} to do it."

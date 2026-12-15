@@ -91,6 +91,9 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>Name <input name="name" required></label>
       <label>What the family calls them <input name="nickname" placeholder="optional"></label>
+      <label>Pronouns
+        <select name="pronouns"><option value="she">she/her</option><option value="he">he/him</option><option value="they" selected>they/them</option></select>
+      </label>
       <label>Birth date <input type="date" name="birth_date" required></label>
       <p class="muted">A child has no login or chat of their own. Themi helps the grown-ups.</p>
       <button class="primary">Add</button>

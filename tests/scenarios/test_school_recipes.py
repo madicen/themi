@@ -29,7 +29,7 @@ __all__ = ["site"]
 def allie_seven(scenario: Scenario, night: str = "Wednesday") -> Child:
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
     store = scenario.app.store
-    allie = store.create_child(erin, "Alex", date(2019, 8, 14), nickname="Allie")
+    allie = store.create_child(erin, "Alex", date(2019, 8, 14), nickname="Allie", pronouns="she")
     store.add_guardian(erin, allie.id, husband.id)
     scenario.app.services.get(keys.children).turn_on(erin, allie.id, "school")
     store.save_household(erin, SchoolSettings, recipe_night=night)

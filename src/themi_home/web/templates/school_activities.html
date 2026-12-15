@@ -4,7 +4,7 @@
 {% macro fields(a=None) %}
   <label>What it is called on the calendar
     <input name="name" value="{{ a.name if a else '' }}" placeholder="soccer" required></label>
-  <label>Who drives her
+  <label>{{ "Who drives her" | spoken(child) }}
     <select name="driver">
       <option value="">Whoever has it on their calendar</option>
       {% for d in drivers %}<option value="{{ d.id }}"{% if a and a.driver_id == d.id %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
@@ -20,12 +20,12 @@
 <section class="card">
   <h1>Activities</h1>
   {% if not child %}
-  <p>Activities are for a child in the School age stage. Turn it on for her on the
+  <p>Activities are for a child in the School age stage. Turn the stage on from the
   <a href="/children">Children</a> page.</p>
   {% else %}
   {% if kids | length > 1 %}<p>{% for k in kids %}<a href="/children/activities?child={{ k.id }}">{{ k.called }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   <p class="muted">{{ child.called }}'s practices and lessons. Only the driver gets the leave
-  time, through the carpool's house when there is one, and her gear list two hours before.</p>
+  time, through the carpool's house when there is one, and {{ "her gear list" | spoken(child) }} two hours before.</p>
   {% for a in activities %}
   <form method="post" action="/children/activities" class="school-activity">
     <input type="hidden" name="csrf" value="{{ csrf }}">

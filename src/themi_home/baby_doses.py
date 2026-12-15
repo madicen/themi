@@ -94,7 +94,7 @@ class ChildMedicines:
         instructions: str = "",
     ) -> Medicine:
         if not self.logs.children.can_act_for(actor.id, child_id):
-            raise PermissionError("only her guardian saves her medicines")
+            raise PermissionError("only a child's guardian saves medicines")
         name = " ".join(name.split())
         if not name:
             raise ValueError("Which medicine?")
@@ -122,7 +122,7 @@ class ChildMedicines:
 
     def stop(self, actor: Member, child_id: int, name: str) -> bool:
         if not self.logs.children.can_act_for(actor.id, child_id):
-            raise PermissionError("only her guardian changes her medicines")
+            raise PermissionError("only a child's guardian changes medicines")
         stopped = False
         for medicine in self.active(child_id):
             if same_medicine(medicine.name, name):
@@ -191,7 +191,7 @@ class ChildMedicines:
             + f" ({length_words(at - last.at)} before this one)."
         )
         rule = (
-            f" Her saved instructions say every {saved.every_hours:g} hours."
+            child.spoken(f" Her saved instructions say every {saved.every_hours:g} hours.")
             if saved and saved.every_hours
             else ""
         )
@@ -271,7 +271,12 @@ class ChildMedicines:
             return
         answer = payload["answer"]
         if answer == "not_sure":
-            await outbox.send(member, NOT_SURE_TEXT, priority=Priority.REPLY, kind=KIND)
+            await outbox.send(
+                member,
+                self.store.get_child(child_id).spoken(NOT_SURE_TEXT),
+                priority=Priority.REPLY,
+                kind=KIND,
+            )
             return
         if answer == "later":
             await outbox.send(member, "Okay, later.", priority=Priority.REPLY, kind=KIND)

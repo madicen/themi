@@ -153,7 +153,7 @@ class Children:
     # ----- who ---------------------------------------------------------------------
 
     def links_for(self, child: Child) -> list[tuple[str, str]]:
-        return [link for found in self.links for link in found(child)]
+        return [(child.spoken(label), url) for found in self.links for label, url in found(child)]
 
     def children(self) -> list[Child]:
         return self.store.list_children()
@@ -175,7 +175,7 @@ class Children:
 
     def _require_guardian(self, actor: Member, child_id: int) -> None:
         if not self.can_act_for(actor.id, child_id):
-            raise PermissionDenied("only her guardians can change that")
+            raise PermissionDenied("only a child's guardians can change that")
 
     # ----- stages --------------------------------------------------------------------
 

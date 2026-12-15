@@ -12,7 +12,7 @@ BORN = date(2026, 8, 14)
 
 def test_both_adults_are_guardians_by_default(frozen_clock: datetime, family: SeededFamily) -> None:
     store = family.store
-    allie = store.create_child(family.erin, "Alex", BORN, nickname="Allie")
+    allie = store.create_child(family.erin, "Alex", BORN, nickname="Allie", pronouns="she")
     assert [g.name for g in store.guardians(allie.id)] == ["Erin", "Husband"]
     assert store.children_of(family.husband.id) == [allie]
     assert store.can_act_for(family.husband.id, allie.id)
@@ -28,7 +28,7 @@ def test_removing_a_child_waits_for_every_guardian(
     frozen_clock: datetime, family: SeededFamily
 ) -> None:
     store = family.store
-    allie = store.create_child(family.erin, "Alex", BORN, nickname="Allie")
+    allie = store.create_child(family.erin, "Alex", BORN, nickname="Allie", pronouns="she")
     with pytest.raises(InvalidValue, match="every guardian"):
         store.delete_member(family.erin, allie.id)
     waiting = store.ask_child_change(family.erin, allie.id, "remove_child")
@@ -54,7 +54,7 @@ def test_only_a_guardian_asks_and_no_can_end_it(
 
 def test_a_child_always_keeps_a_guardian(frozen_clock: datetime, family: SeededFamily) -> None:
     store = family.store
-    allie = store.create_child(family.erin, "Alex", BORN, nickname="Allie")
+    allie = store.create_child(family.erin, "Alex", BORN, nickname="Allie", pronouns="she")
     waiting = store.ask_child_change(family.erin, allie.id, "remove_guardian", family.husband.id)
     assert waiting is not None
     assert store.say_yes(family.husband, waiting.id) is None

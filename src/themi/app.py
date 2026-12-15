@@ -41,7 +41,7 @@ from themi.core.agent import Agent
 from themi.core.approvals import ApprovalsUI
 from themi.core.model_gone import ModelGone
 from themi.core.prompts import CORE_RULES
-from themi.core.pronouns import set_themi_pronouns
+from themi.core.pronouns import set_pronouns, set_themi_pronouns
 from themi.core.routing import EmbeddingRouter
 from themi.core.rules import Rulebook
 from themi.core.services import Services
@@ -449,6 +449,7 @@ def build_app(
     rulebook = ctx.provide(Rulebook(services.autonomy, outbox))
     rulebook.install(services)
     services.tools.register(set_themi_pronouns)  # F35a
+    services.tools.register(set_pronouns)  # F87
     ctx.provide(energy)  # core, until the energy model becomes a module
     agent = ctx.provide(Agent(services))  # reads services per message, so it can come first
     channel.handler = agent

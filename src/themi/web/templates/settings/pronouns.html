@@ -1,0 +1,12 @@
+{# F87: the member's own pronouns (a core section). #}
+{% from "_row.html" import row %}
+  {% call(part) row("My pronouns", meta=person_pronouns[member.pronouns], id="pronouns") %}{% if part == "body" %}
+    <label>Pronouns
+      <select name="pronouns">
+        {% for key, label in person_pronouns.items() %}
+        <option value="{{ key }}" {% if key == member.pronouns %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <p class="muted">How Themi speaks of you to others here. A child's are on the Children page.</p>
+  {% endif %}{% endcall %}

@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from themi.core import keys
 from themi.web.kit import Kit
+from themi_home.baby import QUESTIONS
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -17,12 +18,19 @@ def routes(kit: Kit) -> APIRouter:
         return kit.page(request, "sitter.html", status=410, card=None, token="")
 
     @router.get("/sitter/{token}", response_class=HTMLResponse)
-    def sitter(request: Request, token: str) -> Response:
+    def sitter(request: Request, token: str, ask: str = "") -> Response:
         links = kit.app.services.maybe(keys.sitter_links)
         link = links.live(token) if links is not None else None
         if links is None or link is None:
             return ended(request)
-        response = kit.page(request, "sitter.html", card=links.card(link), token=token)
+        response = kit.page(
+            request,
+            "sitter.html",
+            card=links.card(link),
+            token=token,
+            question=QUESTIONS.get(ask, ""),
+            ask=ask,
+        )
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Robots-Tag"] = "noindex"
         return response
@@ -33,7 +41,11 @@ def routes(kit: Kit) -> APIRouter:
         if links is None or links.live(token) is None:
             return ended(request)
         form = await request.form()
-        links.log(token, str(form.get("kind", "")))
+        if undo := str(form.get("undo", "")):  # F91
+            links.undo(token, undo)
+        else:
+            details = {k: str(form[k]) for k in ("amount", "diaper") if form.get(k)}
+            links.log(token, str(form.get("kind", "")), details)
         return RedirectResponse(f"/sitter/{token}", status_code=303)
 
     return router

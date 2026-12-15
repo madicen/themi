@@ -104,7 +104,7 @@ and restart Themi to put changes in place. Started from the {{ template }} templ
     <li class="card module" id="module-{{ card.name }}"{% if row.depth %} data-depth="{{ [row.depth, 3] | min }}"{% endif %}>
       <a href="/modules/{{ card.name }}"><strong>{{ card.title }}</strong></a>
       <span class="chip {{ card.badge_colour }}">{{ card.badge_words }}</span>
-      <p class="muted">{{ card.summary }}</p>
+      <p class="muted">{{ card.summary | spoken }}</p>
       {% if card.reason and card.badge in ("failed", "needs_settings", "needs_library") %}<p class="muted">{{ card.reason }}</p>{% endif %}
       {% if row.needs %}<p class="muted">Needs {{ row.needs | join(", ") }}</p>{% endif %}
       {% if row.cost %}<p class="muted">{{ row.cost }}</p>{% endif %}

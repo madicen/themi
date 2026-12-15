@@ -5,14 +5,14 @@
 <section class="card">
   <h1>Daycare</h1>
   {% if not rows %}
-  <p>Daycare is for a child in the Little stage. Turn it on for her on the
+  <p>Daycare is for a child in the Little stage. Turn the stage on from the
   <a href="/children">Children</a> page.</p>
   {% else %}
   <p class="muted">The evening before a daycare day, drop-off and pick-up go on the calendar of
   whoever does each (a card first, until you make it automatic), and the bag list goes to whoever
-  drops her off. Swap one in chat ("can you do pick-up tomorrow?"); say when she's home sick.
-  Leave a day's times empty for a day she's home.</p>
-  <p class="muted">Daycare's address: {{ settings.daycare_place or "not set" }}. Her bag:
+  {{ "drops her off" | spoken }}. Swap one in chat ("can you do pick-up tomorrow?"); say {{ "when she's home sick" | spoken }}.
+  Leave a day's times empty for a day {{ "she's home" | spoken }}.</p>
+  <p class="muted">Daycare's address: {{ settings.daycare_place or "not set" }}. {{ "Her bag" | spoken }}:
   {{ settings.daycare_bag | join(", ") if settings.daycare_bag else "not set" }}. Change them on
   <a href="/modules/children_little">the Little module's page</a>.</p>
   {% endif %}
@@ -43,7 +43,7 @@
       {% endfor %}
       </tbody>
     </table>
-    <button>Save her week</button>
+    <button>{{ "Save her week" | spoken(child) }}</button>
   </form>
 </section>
 {% endfor %}

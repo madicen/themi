@@ -3,7 +3,7 @@
 {% block title %}Children · Themi{% endblock %}
 {% block content %}
 <h1>Children</h1>
-<p class="muted">Only her guardians see this page's details.</p>
+<p class="muted">Only a child's guardians see this page's details.</p>
 <div class="rows">
   {% for child in children %}
   {% call(part) row(child.called, meta=(child.name if child.nickname else "") ~ (" · " if child.nickname else "") ~ child.age_words(today), id="child-" ~ child.id) %}
@@ -11,6 +11,15 @@
     <p class="muted">Born {{ child.birth_date.strftime("%B %-d, %Y") }}. Only grown-ups in the household see this.</p>
     {% set her_guardians = guardians[child.id] %}
     <p>Guardians: {{ her_guardians | map(attribute="name") | join(" and ") }}</p>
+    <form method="post" action="/family/children/{{ child.id }}/pronouns" class="buttons">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Pronouns
+        <select name="pronouns">
+          {% for key, label in person_pronouns.items() %}<option value="{{ key }}"{% if key == child.pronouns %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <button>Save</button>
+    </form>
     {% for change in changes[child.id] %}
     <div class="card">
       <p>{% if change.change == "remove_child" %}Remove {{ child.called }} from Themi{% else %}{% for g in her_guardians if g.id == change.adult_id %}{{ g.name }} stops being a guardian{% endfor %}{% endif %}:
@@ -56,12 +65,12 @@
     <p><a href="{{ url }}">{{ label }}</a></p>
     {% endfor %}
     {% set given = stages.grants(child.id) %}
-    <p>On her own: {{ (given | map(attribute="words") | join(", ")) if given else "nothing yet" }}</p>
+    <p>{{ "On her own" | spoken(child) }}: {{ (given | map(attribute="words") | join(", ") | spoken(child)) if given else "nothing yet" }}</p>
     {% for grant in given %}
     <form method="post" action="/children/{{ child.id }}/grants" class="buttons">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="grant" value="{{ grant.name }}">
-      <button name="action" value="take_back">Take back: {{ grant.words | lower }}</button>
+      <button name="action" value="take_back">Take back: {{ grant.words | lower | spoken(child) }}</button>
     </form>
     {% endfor %}
     {% endif %}
@@ -69,8 +78,8 @@
       <summary>Remove {{ child.called }}</summary>
       <form method="post" action="/family/children/{{ child.id }}/remove">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <p class="muted">This deletes everything Themi keeps about her, once every guardian has said yes.</p>
-        <label>Type her name to confirm <input name="confirm_name" autocomplete="off"></label>
+        <p class="muted">{{ "This deletes everything Themi keeps about her, once every guardian has said yes." | spoken(child) }}</p>
+        <label>{{ "Type her name to confirm" | spoken(child) }} <input name="confirm_name" autocomplete="off"></label>
         <button class="danger">Ask to remove</button>
       </form>
     </details>

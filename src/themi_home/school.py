@@ -45,8 +45,8 @@ SCHOOL = ToolGroup(
     name="school_age",
     description="what's on a school-age or tween child's day: her events, jobs and reminders",
     words=(
-        "(?:allie|her|his|the kids?'?s?)'?s? day|what'?s (?:she|he) got|"
-        "what does (?:she|he) have|her jobs today|her reminders"
+        "(?:allie|her|his|their|the kids?'?s?)'?s? day|what'?s (?:she|he|they) got|"
+        "what does (?:she|he|they) have|(?:her|his|their) (?:jobs today|reminders)"
     ),
     examples=(
         "What's on Allie's day?",
@@ -231,7 +231,7 @@ class SchoolJobs:
 
     def _require(self, actor: Member, child_id: int) -> Child:
         if not self.children.can_act_for(actor.id, child_id):
-            raise PermissionDenied("Only her parents choose her jobs with her.")
+            raise PermissionDenied("Only a parent chooses jobs with a child.")
         if not self.in_stages(child_id):
             raise InvalidValue("Jobs are for the School age and Tween stages.")
         return self.children.get(child_id)
@@ -268,7 +268,7 @@ class SchoolJobs:
         months = child.age_months(self.today())
         fitting = library.for_chore(task.title, months)
         if fitting:
-            return fitting[0].line, True
+            return child.spoken(fitting[0].line, either=True), True
         later = [e for e in library.entries() if e.matches(task.title) and e.from_months > months]
         if later:
             first = min(e.from_months for e in later)
@@ -339,13 +339,13 @@ class SchoolJobs:
 
     def _pickable(self, child: Child, task_ids: list[int]) -> None:
         if len(task_ids) > MAX_JOBS:
-            raise InvalidValue(f"Up to {MAX_JOBS} jobs: pick the ones she wants most.")
+            raise InvalidValue(f"Up to {MAX_JOBS} jobs: pick the ones wanted most.")
         if len(set(task_ids)) != len(task_ids):
             raise InvalidValue("That job's picked already.")
         allowed = {c.task.id for c in self.choices(child) if c.allowed}
         for task_id in task_ids:
             if task_id not in allowed:
-                raise InvalidValue("That one isn't a family chore she can pick now.")
+                raise InvalidValue("That one isn't a family chore to pick now.")
 
     def choose(
         self, actor: Member, child_id: int, task_ids: list[int], until: date | None = None
@@ -387,7 +387,7 @@ class SchoolJobs:
             "SELECT child_id FROM child_jobs WHERE id = ? AND ended_at IS NULL", (job_id,)
         )
         if row is None:
-            raise InvalidValue("That job isn't hers any more.")
+            raise InvalidValue("That job has ended already.")
         child = self._require(actor, row["child_id"])
         job = next(j for j in self.jobs(child.id) if j.id == job_id)
         return child, job
@@ -481,8 +481,9 @@ class SchoolJobs:
         await self.services.outbox.send(
             parent,
             f"{child.called}'s jobs for the season are done, and they're back with whoever "
-            f"had them. Choose the next ones with her when you're both at the wall: "
-            f"{self.services.site_url.rstrip('/')}/children/jobs",
+            "had them. "
+            + child.spoken("Choose the next ones with her when you're both at the wall: ")
+            + f"{self.services.site_url.rstrip('/')}/children/jobs",
             priority=Priority.LOW,
             kind=SEASON_KIND,
             dedupe_key=f"school-season:{child.id}:{self.today().isoformat()}",
@@ -514,9 +515,7 @@ class SchoolModule(StageModule):
     name = "children_school"
     stage = STAGE
     title = "School age"
-    summary = (
-        "From five to nine: a few of the family's real jobs she chooses and owns for a season."
-    )
+    summary = "From five to nine: a few of the family's real jobs she chooses, to own for a season."
     aliases = ("school age", "school", "kid jobs", "her jobs", "chores for kids")
     requires = ("children", "children_little")  # the help library
     # KS6: installed after them, to hear school mail; KS7: and travel, for her activities

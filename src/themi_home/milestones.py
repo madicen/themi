@@ -99,7 +99,7 @@ class Milestones:
 
     def _require(self, member: Member, child_id: int) -> None:
         if not self.children.can_act_for(member.id, child_id):
-            raise PermissionError("only her guardians see or keep her milestones")
+            raise PermissionError("only a child's guardians see or keep milestones")
 
     # ----- keeping ----------------------------------------------------------------------
 
@@ -118,7 +118,7 @@ class Milestones:
         self._require(actor, child.id)
         words = " ".join(words.split())
         if not words and item is None:
-            raise ValueError("What did she do?")
+            raise ValueError(child.spoken("What did she do?"))
         if kind not in ("milestone", "first") or mark not in MARKS:
             raise ValueError("not a milestone kind or mark")
         seen_on = seen_on or self.today()
@@ -286,7 +286,7 @@ def which_child(ctx: ToolContext, milestones: Milestones, name: str) -> Child:
             "stage on on the Children page (/children)."
         )
     name = " ".join(name.split()).casefold()
-    if name and name not in ("she", "he", "her", "him", "the baby", "baby"):
+    if name and name not in ("she", "he", "her", "him", "they", "them", "the baby", "baby"):
         for kid in kids:
             if name in (kid.name.casefold(), kid.called.casefold()):
                 return kid
@@ -351,7 +351,7 @@ async def note_milestone(ctx: ToolContext, args: dict[str, Any]) -> str:
     if found is None:
         return f"{kept} It's kept as a first."
     return (
-        f'{kept} That\'s "{found.text}" on the CDC\'s {found.age} checklist. Say "just a '
+        f'{kept} That\'s "{found.said(child)}" on the CDC\'s {found.age} checklist. Say "just a '
         'first" to keep it as a first only.'
     )
 
@@ -362,7 +362,7 @@ def _just_first(ctx: ToolContext, milestones: Milestones, child: Child) -> str:
         if e.kind == "milestone" and e.mark == "seen"
     ]  # fmt: skip
     if not mine:
-        return "Nothing kept for her was matched to the checklist."
+        return child.spoken("Nothing kept for her was matched to the checklist.")
     last = max(mine, key=lambda e: e.id)
     milestones.change(ctx.member, last.id, kind="first", item=None)
     return f'"{last.words}" is kept as a first only.'
@@ -390,7 +390,7 @@ def _stopped(
         return kept
     contacts = ctx.services.store.household(BabySettings).contacts
     number = next((c for c in contacts if re.search(r"pediatric|doctor|\bdr\b", c, re.I)), "")
-    return f"{kept} {LOST_LINE}" + (f" {number}." if number else "")
+    return f"{kept} {child.spoken(LOST_LINE)}" + (f" {number}." if number else "")
 
 
 def day_words(day: date, today: date) -> str:

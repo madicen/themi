@@ -107,7 +107,7 @@ class BabyVisits:
 
     def ask(self, actor: Member, child: Child, question: str) -> Visit | None:
         if not self.logs.children.can_act_for(actor.id, child.id):
-            raise PermissionError("only her guardian adds her questions")
+            raise PermissionError("only a guardian adds questions")
         question = " ".join(question.split())
         if not question:
             raise ValueError("What's the question?")
@@ -209,7 +209,11 @@ async def child_checkup(ctx: ToolContext, args: dict[str, Any]) -> str:
             visits.ask(ctx.member, baby, str(args.get("question") or ""))
         except (PermissionError, ValueError) as exc:
             raise ToolFailed(str(exc)) from exc
-        target = f"for {when}{on}" if visit else "for her next visit (none on the calendar yet)"
+        target = (
+            f"for {when}{on}"
+            if visit
+            else baby.spoken("for her next visit (none on the calendar yet)")
+        )
         return f"Added to {baby.called}'s questions {target}."
     if action == "clear":
         done = visits.clear(baby, visits.just_had_or_next(baby))

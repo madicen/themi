@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import re
+from datetime import UTC, date, datetime
+
 import pytest
 
+from themi.accounts import Child
 from themi_home.milestones_checklists import checklists, match_in_code
 
 
@@ -22,6 +26,25 @@ def test_the_data_loads_with_its_credit() -> None:
     assert (
         data.checklist_for(4) == 4 and data.checklist_for(5) == 4 and data.checklist_for(1) is None
     )
+
+
+@pytest.mark.parametrize(
+    ("pronouns", "others"),
+    [
+        ("she", "he|him|his|himself"),
+        ("he", "she|her|hers|herself"),
+        ("they", "he|him|his|himself|she|her|hers|herself"),
+    ],
+)
+def test_f87_every_item_is_in_the_childs_pronouns(pronouns: str, others: str) -> None:
+    """F86, F87: the CDC's lists alternate he and she; the data keeps its words."""
+    child = Child(1, "Sam", "", date(2026, 8, 14), datetime(2026, 8, 14, tzinfo=UTC), pronouns)
+    for item in checklists().items:
+        assert not re.search(rf"\b({others})\b", item.said(child), re.I), item.id
+    smiles = checklists().item("4m.social.1")
+    assert smiles is not None and smiles.text == "Smiles on his own to get your attention"
+    own = {"she": "her", "he": "his", "they": "their"}[pronouns]
+    assert smiles.said(child) == f"Smiles on {own} own to get your attention"
 
 
 @pytest.mark.parametrize(

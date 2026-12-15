@@ -80,7 +80,9 @@ def logs_for(family: SeededFamily) -> tuple[BabyLogs, int]:
     apply_track(family.store.db, BabyModule.name, BabyModule.migrations)
     services = Services.__new__(Services)
     services.store = family.store  # only the store is read here
-    allie = family.store.create_child(family.erin, "Alex", date(2026, 8, 14), nickname="Allie")
+    allie = family.store.create_child(
+        family.erin, "Alex", date(2026, 8, 14), nickname="Allie", pronouns="she"
+    )
     return BabyLogs(services), allie.id
 
 

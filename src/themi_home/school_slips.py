@@ -97,7 +97,7 @@ class Slips:
                     priority=Priority.NORMAL,  # the evening is when it's for: not held over
                     kind=KIND,
                     buttons=[
-                        Button(label, BUTTON, {"job": job.id, "answer": answer})
+                        Button(child.spoken(label), BUTTON, {"job": job.id, "answer": answer})
                         for answer, label in ANSWERS.items()
                     ],
                     expires=ends,

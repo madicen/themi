@@ -42,7 +42,7 @@ def at_seven() -> None:
 def allie_school(scenario: Scenario, *, from_little: bool = True) -> Child:
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
     store = scenario.app.store
-    allie = store.create_child(erin, "Alex", BORN, nickname="Allie")
+    allie = store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
     store.add_guardian(erin, allie.id, husband.id)
     children = scenario.app.services.get(keys.children)
     if from_little:

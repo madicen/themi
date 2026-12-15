@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {#- KL1: the help library. Real tasks beside an adult; nothing here counts or rewards. -#}
-{% block title %}Ways she can help · Themi{% endblock %}
+{% block title %}{{ "Ways she can help" | spoken }} · Themi{% endblock %}
 {% block content %}
 <section class="card help-library">
-  <h1>Ways she can help</h1>
-  <p class="muted">For each chore, how a small child could join in at her age. Themi suggests
+  <h1>{{ "Ways she can help" | spoken }}</h1>
+  <p class="muted">For each chore, {{ "how a small child could join in at her age" | spoken }}. Themi suggests
   one of these when that chore comes up. Real jobs, done beside you, slowly and messily, with
   no reward.</p>
   <ul class="help-rows">
@@ -17,12 +17,12 @@
         <input name="pattern" value="{{ e.pattern }}" aria-label="Chores">
         <input name="from" value="{{ age_words(e.from_months) }}" size="4" aria-label="From age">
         <input name="to" value="{{ age_words(e.to_months) }}" size="4" aria-label="To age">
-        <input name="line" value="{{ e.line }}" aria-label="How she could help">
+        <input name="line" value="{{ e.line | spoken }}" aria-label="{{ "How she could help" | spoken }}">
         <button name="action" value="change">Save</button>
         <button name="action" value="remove">Remove</button>
       </form>
       {% else %}
-      <strong>{{ e.pattern }}</strong> <span class="muted">{{ e.ages }}</span> {{ e.line }}
+      <strong>{{ e.pattern }}</strong> <span class="muted">{{ e.ages }}</span> {{ e.line | spoken }}
       {% endif %}
     </li>
     {% endfor %}
@@ -58,8 +58,8 @@
       <input id="help-from" name="from" placeholder="2"></div>
     <div class="field"><label for="help-to">To age</label>
       <input id="help-to" name="to" placeholder="4"></div>
-    <div class="field"><label for="help-line">How she could help</label>
-      <input id="help-line" name="line" placeholder="She could match the socks."></div>
+    <div class="field"><label for="help-line">{{ "How she could help" | spoken }}</label>
+      <input id="help-line" name="line" placeholder="{{ "She could match the socks." | spoken }}"></div>
     <button name="action" value="add">Add</button>
   </form>
   <form method="post" action="/children/help">

@@ -40,7 +40,9 @@ async def wall(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIterat
 
 def allie_tween(s: Scenario, *grants: str) -> Child:
     erin, husband = s.member("Erin"), s.member("Husband")
-    allie = s.app.store.create_child(erin, "Alex", date(2017, 8, 14), nickname="Allie")
+    allie = s.app.store.create_child(
+        erin, "Alex", date(2017, 8, 14), nickname="Allie", pronouns="she"
+    )
     s.app.store.add_guardian(erin, allie.id, husband.id)
     children = s.app.services.get(keys.children)
     children.turn_on(erin, allie.id, "tween")

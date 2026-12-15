@@ -26,7 +26,7 @@ def everything_loaded(scenario: Scenario) -> Children:
 
 def add_allie(scenario: Scenario):
     erin = scenario.member("Erin")
-    return scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie")
+    return scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
 
 
 def test_the_children_group_and_module() -> None:

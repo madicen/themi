@@ -37,6 +37,7 @@ ANSWER_WORDS = {"seen": "seen", "not_yet": "not yet", "not_sure": "not sure"}
 @dataclass(frozen=True)
 class Row:
     item: Item
+    text: str  # the item, in her pronouns
     mark: str  # "seen", "not_yet", "not_sure" or "" (not marked)
     words: str  # "seen Nov 20", "not yet", "not sure", "not marked"
 
@@ -122,11 +123,18 @@ class BeforeVisit:
                     continue
                 entry = marks.get(item.id)
                 if entry is None:
-                    rows.append(Row(item, "", "not marked"))
+                    rows.append(Row(item, item.said(child), "", "not marked"))
                 elif entry.mark == "seen":
-                    rows.append(Row(item, "seen", f"seen {day_words(entry.seen_on, today)}"))
+                    rows.append(
+                        Row(
+                            item,
+                            item.said(child),
+                            "seen",
+                            f"seen {day_words(entry.seen_on, today)}",
+                        )
+                    )
                 else:
-                    rows.append(Row(item, entry.mark, MARK_WORDS[entry.mark]))
+                    rows.append(Row(item, item.said(child), entry.mark, MARK_WORDS[entry.mark]))
             if rows:
                 sections.append((section, tuple(rows)))
         visits = self.services.maybe(keys.baby_visits)
@@ -160,7 +168,7 @@ class BeforeVisit:
             raise ValueError("not a checklist item, or the Baby module isn't on")
         entry = self.marks(actor, child.id).get(item_id)
         said = MARK_WORDS.get(entry.mark, "not sure") if entry else "not sure"
-        return visits.ask(actor, child, f"{item.text}: {said}")
+        return visits.ask(actor, child, f"{item.said(child)}: {said}")
 
     # ----- gentle asks ---------------------------------------------------------------
 
@@ -171,7 +179,8 @@ class BeforeVisit:
         day = day_words(visit.starts_at.astimezone(self.zone()).date(), self.milestones.today())
         return (
             f"{child.called}'s {visit_age(item.age)} visit is {day}. "
-            f'One from the CDC\'s checklist, if you know: "{item.text}". Has she started this?'
+            f'One from the CDC\'s checklist, if you know: "{item.said(child)}". '
+            + child.spoken("Has she started this?")
         )
 
     def next_item(self, child: Child, visit: Any, visit_at: str) -> Item | None:
@@ -270,7 +279,7 @@ class BeforeVisit:
         when = (
             day_words(visit.starts_at.astimezone(self.zone()).date(), self.milestones.today())
             if visit
-            else "her next visit"
+            else child.spoken("her next visit")
         )
 
         async def say(text: str, buttons: tuple[Button, ...] = ()) -> None:
@@ -283,7 +292,7 @@ class BeforeVisit:
             )
         if answer == "yes":
             self.mark(member, child, item.id, "seen")
-            await say(f"Noted as seen, on her {visit_age(item.age)} checklist.")
+            await say(child.spoken(f"Noted as seen, on her {visit_age(item.age)} checklist."))
         elif answer == "not_yet":
             self.mark(member, child, item.id, "not_yet")
             await say(
@@ -294,7 +303,7 @@ class BeforeVisit:
                 ),
             )
         elif answer == "skip":
-            await say("Okay. No more of these before her visit.")
+            await say(child.spoken("Okay. No more of these before her visit."))
         elif answer == "add":
             self.add_question(member, child, item.id)
             await say(f"Added to the questions for {when}.")
@@ -313,7 +322,7 @@ class BeforeVisit:
             doc.gap(6)
             doc.text(section.upper(), size=8.5, bold=True, grey=True)
             for row in rows:
-                doc.text(row.item.text, size=9.5, right=row.words)
+                doc.text(row.text, size=9.5, right=row.words)
         if page.questions:
             doc.gap(10)
             doc.text(

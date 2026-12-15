@@ -38,6 +38,7 @@ ADDED = {
     "track_talks": "CV7",
     "track_child_night": "KB3", "track_child_shift": "KB3",
     "track_child_sick_day": "KL6",
+    "pronouns": "F87",
 }  # fmt: skip
 
 
@@ -105,6 +106,7 @@ SECTIONS = [
     "expenses",  # EX2b, the spending module's
     "contacts",  # F66g, with Google
     "email", "phrasing",
+    "pronouns",  # F87, the core's
     "themi",  # F35a, the core's
     "pda", "tracking",
 ]  # fmt: skip

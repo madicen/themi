@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {#- KS1: choosing her jobs with a parent (School Age Plan, "Mock: choosing her jobs"). -#}
-{% block title %}Her jobs · Themi{% endblock %}
+{% block title %}{{ "Her jobs" | spoken(child) }} · Themi{% endblock %}
 {% block content %}
 <section class="card">
   {% if not child %}
-  <h1>Her jobs</h1>
-  <p>Jobs are for a child in the School age stage. Turn it on for her on the
+  <h1>{{ "Her jobs" | spoken }}</h1>
+  <p>Jobs are for a child in the School age stage. Turn the stage on from the
   <a href="/children">Children</a> page.</p>
   {% else %}
   {% if kids | length > 1 %}<p>{% for k in kids %}<a href="/children/jobs?child={{ k.id }}">{{ k.called }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   <h1>Which jobs does {{ child.called }} want to own until {{ until | string }}?</h1>
-  <p class="muted">Pick up to {{ most }}, with her. She can swap any time. Picking none is a
+  {% filter spoken(child) %}<p class="muted">Pick up to {{ most }}, with her. She can swap any time. Picking none is a
   fine answer: Themi asks again next season. A job she picks comes off the list of whoever
-  has it now, and goes back to them when the season ends.</p>
+  has it now, and goes back to them when the season ends.</p>{% endfilter %}
   <form method="post" action="/children/jobs" class="school-choose">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="child" value="{{ child.id }}">
@@ -22,7 +22,7 @@
       <li class="{{ '' if c.allowed else 'school-not-yet' }}">
         <label><input type="checkbox" name="task" value="{{ c.task.id }}"{% if c.owner == 'Hers' %} checked{% endif %}{% if not c.allowed %} disabled{% endif %}>
         <strong>{{ c.task.title }}</strong></label>
-        <span class="muted">{{ c.owner }}{% if c.owner and c.note %} · {% endif %}{{ c.note }}</span>
+        <span class="muted">{{ "Hers" | spoken(child) if c.owner == "Hers" else c.owner }}{% if c.owner and c.note %} · {% endif %}{{ c.note }}</span>
       </li>
     {% endfor %}
     </ul>
@@ -34,13 +34,13 @@
   {% set not_yet = choices | rejectattr("allowed") | list %}
   {% if not_yet %}
   <details>
-    <summary>Let her pick one before its age</summary>
+    <summary>{{ "Let her pick one before its age" | spoken(child) }}</summary>
     {% for c in not_yet %}
     <form method="post" action="/children/jobs" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="child" value="{{ child.id }}">
       <input type="hidden" name="task" value="{{ c.task.id }}">
-      <button name="action" value="allow">{{ c.task.title }}: she can</button>
+      <button name="action" value="allow">{{ c.task.title }}: {{ "she can" | spoken(child) }}</button>
     </form>
     {% endfor %}
   </details>
@@ -49,7 +49,7 @@
 </section>
 {% if child and jobs %}
 <section class="card">
-  <h2>Hers until {{ jobs[0].until_day | string }}</h2>
+  <h2>{{ "Hers" | spoken(child) }} until {{ jobs[0].until_day | string }}</h2>
   {% for j in jobs %}
   <form method="post" action="/children/jobs" class="inline">
     <input type="hidden" name="csrf" value="{{ csrf }}">

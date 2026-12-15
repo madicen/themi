@@ -91,7 +91,7 @@ class Daycare:
 
     def _guardian(self, member: Member, child_id: int) -> None:
         if not self.services.get(keys.children).can_act_for(member.id, child_id):
-            raise PermissionError("only her parents set her daycare")
+            raise PermissionError("only a parent sets daycare")
 
     # ----- her week ------------------------------------------------------------------
 
@@ -287,7 +287,7 @@ class Daycare:
             await self._offer_moves(child, day, parent)
         said = f"{child.called} is down as home sick {self._day_name(day)}."
         if dropped:
-            said += " Her drop-off and pick-up are coming off the calendar."
+            said += child.spoken(" Her drop-off and pick-up are coming off the calendar.")
         return said
 
     def _day_name(self, day: date) -> str:
@@ -328,7 +328,7 @@ class Daycare:
                 "themi_id": event["id"],
             }
             member = self.store.get_member(event["member_id"])
-            summary = f"Take {event['title']} off the calendar: she's home sick"
+            summary = f"Take {event['title']} off the calendar: {child.spoken("she's")} home sick"
             delete = "calendar.delete_event"
             await autonomy.stage("calendar_event", member, summary, payload, delete)
         return any_found
@@ -378,7 +378,7 @@ def which_child(ctx: ToolContext, daycare: Daycare, name: str) -> Child:
     if not mine:
         raise ToolFailed("No child of theirs is in the Little stage.")
     said = " ".join(name.split()).casefold()
-    if said and said not in ("she", "her", "he", "him"):
+    if said and said not in ("she", "her", "he", "him", "they", "them"):
         for child in mine:
             if said in (child.name.casefold(), child.called.casefold()):
                 return child

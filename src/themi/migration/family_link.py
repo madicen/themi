@@ -203,7 +203,7 @@ class FamilyLinks:
             return
         if row["side"] == "in":
             if row["member_id"] != member.id:
-                raise PermissionError("Only she ends her family link.")
+                raise PermissionError("Only the person who moved ends the family link here.")
             with contextlib.suppress(PairingError):  # ended here either way
                 await self.ask(member, "end", send)
             self._end(link_id, "me")

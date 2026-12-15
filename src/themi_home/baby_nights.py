@@ -13,7 +13,7 @@ shows only in timing."""
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from themi import clock
@@ -23,10 +23,7 @@ from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi_home.baby import BabyLogs, ChildLog
-
-NIGHT_STARTS = time(20, 0)  # a night runs from 8pm...
-NIGHT_ENDS = time(7, 0)  # ...to 7am
+from themi_home.baby import NIGHT_ENDS, NIGHT_STARTS, BabyLogs, ChildLog
 
 NIGHT_INPUT = (
     "child_night",

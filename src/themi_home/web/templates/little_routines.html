@@ -5,12 +5,10 @@
 <section class="card">
   <h1>Picture routines</h1>
   {% if not children %}
-  <p>Picture routines are for a child in the Little stage. Turn it on for her on the
+  <p>Picture routines are for a child in the Little stage. Turn the stage on from the
   <a href="/children">Children</a> page.</p>
   {% else %}
-  <p class="muted">A routine you do with her shows on the wall as big picture tiles while
-  it's on. She touches a tile to dim it, and that ticks your step too. Add a photo of her doing
-  each step; until then a plain drawing stands in. Photos stay here and go to no AI.</p>
+  <p class="muted">{{ "A routine you do with her shows on the wall as big picture tiles while it's on. She touches a tile to dim it, and that ticks your step too. Add a photo of her doing each step" | spoken }}; until then a plain drawing stands in. Photos stay here and go to no AI.</p>
   {% endif %}
 </section>
 {% for row in rows %}

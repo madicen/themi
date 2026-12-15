@@ -37,6 +37,8 @@ def routes(kit: Kit) -> APIRouter:
             grant = children.give(session.member, child_id, name)
         except AccountsError as exc:
             return kit.redirect("/children", str(exc))
-        return kit.redirect("/children", f"Given: {grant.words.lower()}.")
+        return kit.redirect(
+            "/children", f"Given: {children.get(child_id).spoken(grant.words.lower())}."
+        )
 
     return router

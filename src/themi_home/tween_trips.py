@@ -135,11 +135,11 @@ class Trips:
         if not self.jobs.children.in_stage(child.id, "tween") and not self.jobs.children.in_stage(
             child.id, "teen"
         ):
-            raise ValueError("Trips on her own start at the Tween stage.")
+            raise ValueError("Trips alone start at the Tween stage.")
         now = clock.now()
         leave_at = leave_at or now
         if arrive_by <= leave_at:
-            raise ValueError("She'd be there before she leaves.")
+            raise ValueError(child.spoken("She'd be there before she leaves."))
         place = " ".join(place.split())[:60] or "home"
         trip_id = self.db.execute(
             "INSERT INTO child_trips (child_id, how, place, leave_at, arrive_by, made_by, "
@@ -233,12 +233,12 @@ class Trips:
             place = "home" if trip.place == "home" else "there"
             await self.services.outbox.send(
                 parent,
-                f"No “I'm here” yet from {child.called}'s {trip.words}. She planned to be "
-                f"{place} by {by}.",
+                f"No “I'm here” yet from {child.called}'s {trip.words}. "
+                + child.spoken(f"She planned to be {place} by {by}."),
                 priority=Priority.URGENT,
                 kind=LATE_KIND,
                 dedupe_key=f"trip-late:{trip.id}",
-                buttons=[Button(FINE, BUTTON, {"trip": trip.id})],
+                buttons=[Button(child.spoken(FINE), BUTTON, {"trip": trip.id})],
             )
             privacy = self.jobs.privacy
             if privacy is not None:  # her page's log: which, and when, never more
@@ -253,7 +253,9 @@ class Trips:
         self.here(trip.id)
         if event.button.message_id is not None:
             await self.services.outbox.edit(
-                event.member, event.button.message_id, "Okay. Glad she's fine."
+                event.member,
+                event.button.message_id,
+                self.jobs.children.get(trip.child_id).spoken("Okay. Glad she's fine."),
             )
 
     def tidy(self) -> None:
@@ -285,7 +287,7 @@ async def child_trip(ctx: ToolContext, args: dict[str, Any]) -> str:
         if jobs.children.can_act_for(ctx.member.id, c.id) and jobs.children.in_stage(c.id, "tween")
     ]  # fmt: skip
     said = " ".join(str(args.get("child", "")).split()).casefold()
-    if said and said not in ("she", "her", "he", "him"):
+    if said and said not in ("she", "her", "he", "him", "they", "them"):
         mine = [c for c in mine if said in (c.name.casefold(), c.called.casefold())]
     if not mine:
         raise ToolFailed("No child of theirs by that name is in the Tween stage.")
@@ -303,7 +305,8 @@ async def child_trip(ctx: ToolContext, args: dict[str, Any]) -> str:
                           made_by=ctx.member)  # fmt: skip
     except ValueError as exc:
         raise ToolFailed(f"arrive_by and leave_at are HH:MM today ({exc}).") from exc
+    grace = int(trips.grace().total_seconds() // 60)
     return (
         f"Kept: {child.called}'s {trip.words}, there by {_clock(arrive)}. You'll hear only if "
-        f"her “I'm here” is more than {int(trips.grace().total_seconds() // 60)} minutes late."
+        f"{child.their} “I'm here” is more than {grace} minutes late."
     )

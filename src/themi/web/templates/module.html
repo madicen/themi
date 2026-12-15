@@ -45,13 +45,13 @@
   {% set id = "input-" ~ i.name %}
   <div class="field">
     {% if i.kind == "elsewhere" %}
-      <strong>{{ i.label }}</strong>
-      <a class="button edit-elsewhere" href="{{ i.edited_on }}">Edit the {{ i.label | lower }}</a>
+      <strong>{{ i.label | spoken }}</strong>
+      <a class="button edit-elsewhere" href="{{ i.edited_on }}">Edit the {{ i.label | lower | spoken }}</a>
       <span class="muted">{{ i.value }} {{ "item" if i.value == 1 else "items" }}.</span>
     {% elif i.kind == "bool" %}
-      <label class="check"><input id="{{ id }}" type="checkbox" name="{{ i.name }}"{% if i.value %} checked{% endif %}> {{ i.label }}</label>
+      <label class="check"><input id="{{ id }}" type="checkbox" name="{{ i.name }}"{% if i.value %} checked{% endif %}> {{ i.label | spoken }}</label>
     {% else %}
-      <label for="{{ id }}">{{ i.label }}</label>
+      <label for="{{ id }}">{{ i.label | spoken }}</label>
       {% if i.kind == "lines" %}
       <textarea id="{{ id }}" name="{{ i.name }}" rows="4">{{ i.value }}</textarea>
       {% elif i.kind == "choice" %}
@@ -63,14 +63,14 @@
       {% endif %}
     {% endif %}
     {% if i.optional and i.kind == "time" %}<span class="muted">Leave it empty for off.</span>{% endif %}
-    {% if i.hint %}<span class="muted">{{ i.hint }}</span>{% endif %}
+    {% if i.hint %}<span class="muted">{{ i.hint | spoken }}</span>{% endif %}
   </div>
 {% endmacro %}
 {% block content %}
 <script src="{{ asset('modules.js') }}" defer></script>
 <nav class="breadcrumb" aria-label="Where it is"><a href="/modules">Modules</a> › <a href="/modules#group-{{ group.id }}">{{ group.title }}</a> › {{ card.title }}</nav>
 <h1>{{ card.title }} {{ badge(card) }}</h1>
-<p>{{ card.summary }}</p>
+<p>{{ card.summary | spoken }}</p>
 {% if cls.cost %}<p class="muted">{{ cls.cost }}</p>{% endif %}
 {% if metered %}<p><a href="/admin/usage#module-{{ card.name }}">What it used, against its free tier</a></p>{% endif %}
 {% if card.reason and card.badge != "on" %}<p class="alert">{{ card.reason }}</p>{% endif %}

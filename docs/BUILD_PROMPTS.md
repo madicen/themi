@@ -503,6 +503,14 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F83g | Bug: Google Keep's sync says it can't run, and a long failure never breaks the wait | Feedback | [x] 2026-12-15 |
 | F84 | Bug: a timer turned off on the oven goes from the wall, and the wall counts in step with it | Feedback | [x] 2026-12-15 |
 | F85 | Idea: Today on the wall ends with the day's last event, and its start and stop times are settings | Feedback | [x] 2026-12-15 |
+| F86 | Bug: the milestones checklist speaks of her as "she", never "he" | Feedback | [x] 2026-12-15 |
+| F87 | Idea: each person's pronouns, adult and child, are a setting | Feedback | [x] 2026-12-15 |
+| F88 | Idea: by day the baby card is as quiet as Together's other rows, and waits for a log | Feedback | [x] 2026-12-15 |
+| F89 | Bug: a button to put her down for a nap while she's already down | Feedback | [x] 2026-12-15 |
+| F90 | Bug: the sitter card's sleep buttons log the same nap again | Feedback | [x] 2026-12-15 |
+| F91 | Idea: pick how much she had, and Undo the last log | Feedback | [x] 2026-12-15 |
+| F92 | Idea: the diaper button asks which, and her initial can be read at night | Feedback | [x] 2026-12-15 |
+| F93 | Idea: the baby card redesigned: two short rows with icons, words at night and for the sitter | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25444,6 +25452,268 @@ Notes:
   how long there is until it.
 - Only Today's card changes: the Day view and the calendar's planner keep 8 am to 9 pm, and
   the phone's Today is a list.
+
+### F86 · Bug (2026-12-15): the milestones checklist speaks of her as "she", never "he"
+Status: [x] 2026-12-15
+Depends on: KG2, KG3, KG4
+Read first: `checklists` (`themi_home/milestones_checklists.py`); the Milestones plan's
+decision on the CDC's text ("don't change their substance").
+
+What Michael asked (2026-12-15): "The children feature refers to my daughter with male
+pronouns. Let's address that."
+
+What the code shows: the CDC's items alternate "he" and "she" ("Smiles on his own to get your
+attention"), and KG2 and KG3 showed them word for word.
+
+Build:
+- `for_her` turns he, him, his and himself into she, her and herself as the items are loaded,
+  so the gentle asks, the checklist page and its PDF, her story, the chat replies and the
+  visit's questions all say "she". Nothing else in the items changes.
+- `cdc_2022.json` keeps the CDC's own words.
+
+Tests: `tests/unit/test_milestone_checklists.py` (`test_f86_*`).
+
+**Energy:** none: wording only. No new data stream or outbox kind.
+
+Data/Setup: update the Pi.
+
+Notes:
+- This replaces KG3's "its pronoun is the CDC's". The credit lines are unchanged.
+- Golden: `milestone_ask.txt` says "on her own". `test_milestones.py` expected the CDC's "him"
+  and "his" in three places; it expects "her" now.
+- A question already added to a visit's list keeps the words it was saved with.
+- F87 replaced `for_her` the same day: each child has their own pronouns.
+
+### F87 · Idea (2026-12-15): each person's pronouns, adult and child, are a setting
+Status: [x] 2026-12-15
+Depends on: F86, F35a, KM1, KM2
+Read first: `themi/core/pronouns.py` (Themi's own); `themi/accounts/models.py`;
+`Item.said` (`themi_home/milestones_checklists.py`).
+
+What Michael asked (2026-12-15): "There needs to be a pronoun setting for each account,
+child and adult."
+
+Build:
+- `members.pronouns`: she, he or they; "they" until someone says, never guessed from a name.
+- A grown-up sets their own on My settings ("My pronouns") or in chat ("I use he/him"). A
+  guardian sets a child's on the Children page, when adding the child, or in chat ("Allie is
+  she/her"). Nobody sets another grown-up's.
+- The system prompt lists everyone's pronouns, and the speaker's children's.
+- Everything fixed that Themi says of a child uses the child's: messages, buttons, pages, the
+  PDF, the CDC's items, the help library's lines, the module pages and their guides.
+
+Tests: `tests/unit/test_spoken.py`, `tests/scenarios/test_pronouns.py`,
+`test_f87_every_item_is_in_the_childs_pronouns`.
+
+**Energy:** none: wording only. No new data stream or outbox kind.
+
+Data/Setup: migration `0218_member_pronouns.sql` runs on update. Update the Pi. Children
+already there stay "she"; grown-ups start as "they", so each sets theirs on My settings.
+
+Notes:
+- Fixed text is still written with "she" and said through `child.spoken(...)`
+  (`themi/accounts/spoken.py`), or `| spoken(child)` in a template. It fixes the verb after
+  "they" and tells "her" (him) from "her" (his) by the next word. Only Themi's own words go
+  through it, never a parent's words or a title. A second verb isn't seen ("she picks and
+  goes"): write it as two sentences.
+- Text about children in general (module pages, the help library) uses their pronouns when
+  they all share them, else "they" (`| spoken` with no child).
+- Saving a help library line as the page shows it keeps the stored line, so it still follows
+  the next child.
+- Errors a non-guardian can see are now worded without a pronoun.
+- The tools' descriptions still say "she" of any child; the prompt's line says to go by its
+  list.
+- Golden: `tools.json` gains `set_pronouns`, `routes.json` the Children page's new form.
+- Tests changed on purpose: Allie is made with `pronouns="she"`; the settings form has the
+  new field and section; the milestone match's prompt says "The child's age".
+
+### F88 · Idea (2026-12-15): by day the baby card is as quiet as Together's other rows, and waits for a log
+Status: [x] 2026-12-15
+Depends on: KB7
+Read first: `BabyWall` (`themi_home/baby_wall.py`); `.wall-baby` (`wall.css`).
+
+What Michael asked (2026-12-15): "The wall currently highlights Allie in the Together column
+in a way that really stands out", and yes to three changes: hidden until something is logged,
+like the rest of the column by day, the night version as it was.
+
+Build:
+- By day, no card until a feed, sleep, waking or diaper is logged: before that it was a box
+  with a name in it and no buttons.
+- By day it has the rows' background, text sizes and corners: no border, no tint of its own.
+  The buttons keep their size.
+- At night it looks as it did. With nothing logged it shows only when someone's on shift.
+
+Tests: `test_f88_*` in `tests/scenarios/test_baby_wall.py` and
+`tests/integration/test_wall_baby_card_browser.py`.
+
+**Energy:** none: how a card looks. No new data stream or outbox kind.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+- The night rules no longer inherit the day's, so each can change alone.
+
+### F89 · Bug (2026-12-15): a button to put her down for a nap while she's already down
+Status: [x] 2026-12-15
+Depends on: KB2, KB7, F87
+Read first: `BabyLogs.buttons` and `on_button` (`themi_home/baby.py`); `BabyWall.tap`.
+
+What Michael asked (2026-12-15): "I put her down for a nap, and there seems to be a button to
+put her down again. Or is that supposed to be a status?", and yes to fixing the buttons on
+the wall and in Telegram.
+
+What was wrong: the buttons were the last kinds logged, whatever she was doing now. After a
+nap was logged there was "Down" while she was down, no "Up" until a waking had been logged
+once, and a tap on "Down" moved the nap's start to now.
+
+Build:
+- One button for sleep, from the first sleep or waking logged: "She's up" (her pronouns, F87)
+  while she's down, "Down for a nap" while she's up, "Down to sleep" from 8pm to 7am.
+- The others say what a tap does: "Log 4oz feed", "Log a feed", "Log wet diaper".
+- Down while she's already down (or up while she's up) logs nothing. In chat the answer is
+  "Allie's already down, since 3:30.", with the buttons as they are now; the wall just shows
+  the card again.
+
+Tests: `test_f89_*` in `tests/scenarios/test_baby.py` and `test_baby_wall.py`; both
+`baby_card_*` goldens change (the buttons' words only).
+
+**Energy:** none: what buttons say, and a log not written twice. No new data stream or kind.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+- "Down to sleep" at night wasn't in what Michael was asked: "a nap" read wrong at 3 am.
+- Saying it in chat ("she went down at 2") still logs every time, so a start can be corrected.
+- The sitter card has its own buttons: F90.
+
+### F90 · Bug (2026-12-15): the sitter card's sleep buttons log the same nap again
+Status: [x] 2026-12-15
+Depends on: KB9, F89
+Read first: `SitterLinks.card` and `log` (`themi_home/baby_sitter.py`).
+
+What Michael asked (2026-12-15), after F89: "Yes, fix the sitter card buttons too".
+
+What was wrong: "Asleep" and "Awake" were both always there, read like a status, and a second
+tap on "Asleep" moved the nap's start.
+
+Build:
+- "Log a feed", "Log a diaper", and one sleep button as in F89 ("Down for a nap", "Down to
+  sleep" at night, "She's up" in her pronouns).
+- A repeat (a double tap, a page left open) logs nothing; the card just shows again.
+
+Tests: `test_f90_*` in `tests/scenarios/test_baby.py`.
+
+**Energy:** none: what buttons say, and a log not written twice. No new data stream or kind.
+
+Data/Setup: update the Pi. Links already sent keep working.
+
+Notes:
+- The words and the state come from `BabyLogs.label` and `sleep_kind`, shared with F89's.
+
+### F91 · Idea (2026-12-15): pick how much she had, and Undo the last log
+Status: [x] 2026-12-15
+Depends on: KB2, KB7, KB9, F89, F90
+Read first: `BabyLogs` (`themi_home/baby.py`); `BabyWall`; `SitterLinks`.
+
+What Michael asked (2026-12-15): "How do we log other amounts of feeding?", and yes to an
+amount picker and an Undo. Until now a feed's button only repeated the last amount, the
+sitter's had none, and a log couldn't be taken back.
+
+Build:
+- "Log a feed" asks "How much?": the last three different amounts, a step down and up from
+  the latest (1oz, or half an ounce at 2oz and under; 30ml, or 10ml at 60ml and under), "No
+  amount" and "Back". On the wall, under replies in chat, and on the sitter card.
+- While no feed has an amount (nursing), it logs in one tap as before.
+- On the wall the question holds off the screen's own refresh for up to a minute.
+- Undo. In chat it's under each "Logged: ..." reply and takes back that log ("Removed: 5oz
+  at 3:30."). The wall and the sitter card offer it for ten minutes after the last log, named
+  ("Undo 5oz feed"); a sitter only for their own.
+
+Tests: `test_f91_*` in `tests/scenarios/test_baby.py`, `test_baby_wall.py` and
+`tests/integration/test_wall_baby_card_browser.py`; the `baby_card_*` goldens change
+("Log 4oz feed" is "Log a feed").
+
+**Energy:** none: how a log is made or taken back. A night already pushed isn't pushed again
+after an Undo. No new data stream or kind.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+- A dose has no Undo, in chat either: without it the double-dose guard (KB5) wouldn't know
+  one was given.
+- Undo names a log by its number and when it was made: SQLite gives a deleted log's number to
+  the next one, so an old message's Undo could have taken a newer log.
+- After an Undo the card offers none for what came before it, so a double tap takes one.
+- A button on a message from before this still does what it says ("Log 4oz feed" logs 4oz).
+- Undo and Back are outlined: as bare text they didn't read as buttons.
+
+### F92 · Idea (2026-12-15): the diaper button asks which, and her initial can be read at night
+Status: [x] 2026-12-15
+Depends on: F91
+Read first: `BabyLogs.choices` (`themi_home/baby.py`); `.wall-baby-night` (`wall.css`).
+
+What Michael asked (2026-12-15), shown renders of the card: yes to both. The diaper button
+only repeated the last kind, so after a wet one a dirty one couldn't be logged from the wall.
+At night the initial in her circle was near black on black.
+
+Build:
+- "Log a diaper" asks "Wet, dirty or both?", with "Back", on the wall, in chat and on the
+  sitter card, the way a feed asks how much.
+- At night her initial is in the card's light colour, in a thin circle.
+
+Tests: `test_f92_*` in `tests/scenarios/test_baby.py`, `test_baby_wall.py` and
+`tests/integration/test_wall_baby_card_browser.py`; the `baby_card_*` goldens change
+("Log wet diaper" is "Log a diaper").
+
+**Energy:** none: how a log is made, and a colour. No new data stream or kind.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+- `BabyLogs.choices(child, kind)` is the one place that says what a button asks; the wall,
+  chat and the sitter card all read it.
+- The circle took its colour from a column's, and the night screen has no columns.
+
+### F93 · Idea (2026-12-15): the baby card redesigned: two short rows with icons, words at night and for the sitter
+Status: [x] 2026-12-15
+Depends on: F88 to F92
+Read first: `BabyWall.card` (`themi_home/baby_wall.py`); `wall/_baby.html`, `sitter.html`;
+`baby-card.css`.
+
+What Michael asked (2026-12-15), with a redesign drawn for it: "zhuzh up the UI. Try not to
+take up too much vertical space in the Together column. Maybe we could just use icons instead
+of text on the buttons." Shown mockups: "Icon only looks great".
+
+Build:
+- By day, two rows, half the height it was: her initial, name, when she went down and how she
+  is ("Asleep 35 min"); then the last feed and diaper beside three icons (bottle: a feed,
+  diaper, moon: down, sun: she's up). A question takes their place, so the card doesn't grow.
+  Undo is a green strip under it for its ten minutes. At most four amounts.
+- Every button is there from the first log, always in the same place ("Fed none yet").
+- At night: bigger, the same icons with words, and who's on tonight (no longer by day).
+- The sitter card: what to log first, then the routine with its times apart, the allergies,
+  and who to call as buttons that dial.
+- In chat: "🍼 Feed", "🧷 Diaper", "🌙 Nap" or "☀️ Up" on one row, "↩️ Undo" under them.
+
+Tests: `test_f93_*` in `tests/scenarios/test_baby.py`, `test_baby_wall.py` and
+`tests/integration/test_wall_baby_card_browser.py` (nothing cut off at its longest, each
+button at least 44px). The `baby_card_*` goldens and the buttons' labels in earlier tests
+change on purpose.
+
+**Energy:** none: how a card and its buttons look. No new data stream or kind.
+
+Data/Setup: update the Pi, reload the wall. Sitter links already sent show the new card.
+
+Notes:
+- The redesign's heart is her initial here, so two children can be told apart.
+- Icon-only buttons keep their words for a screen reader ("Log a feed").
+- A feed or diaper from over twelve hours ago says its day ("Sat 2:00"): a bare time would
+  read as today's. Day times have no am or pm, to fit.
+- `baby-card.css` is shared by the wall and the sitter's page; the colours are each page's.
+- Telegram draws its own buttons, so the redesign's green companion card isn't possible there.
+- Follow-up (PR 180's CI, 2026-12-15): the card fitted this machine's font (Noto Sans) but was
+  cut off in a wider one (DejaVu Sans). Its spacing and text are a little tighter, and the size
+  tests run in both fonts and say what doesn't fit.
 
 ## Conversation mode
 

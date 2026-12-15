@@ -2,8 +2,9 @@
 `milestones_data/`, and matching a parent's sentence to an item.
 
 Every page that shows the items carries the credit: "Source: CDC", that it doesn't imply
-CDC endorsement, and that the checklists are free at cdc.gov/ActEarly. The text isn't
-changed; no CDC logo.
+CDC endorsement, and that the checklists are free at cdc.gov/ActEarly. No CDC logo. The
+CDC's items alternate "he" and "she": the data keeps them as written, and `Item.said` gives
+one in a child's own pronouns (F86, F87). Nothing else in the text is changed.
 
 Matching happens in code from the item's words first: the item's leading verb ("Rolls",
 "Laughs", "Sits") found in the sentence, and among items sharing it, the one with the most
@@ -20,7 +21,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from themi.accounts import Member
+from themi.accounts import Child, Member
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
@@ -39,7 +40,11 @@ class Item:
     months: int
     age: str  # "6 months"
     section: str
-    text: str
+    text: str  # the CDC's own words
+
+    def said(self, child: Child) -> str:
+        """F87: in her own pronouns, for anything a person reads."""
+        return child.spoken(self.text, either=True)
 
 
 @dataclass(frozen=True)
@@ -168,7 +173,7 @@ async def match_with_router(
     """One call: the parent's sentence and her age in months, nothing from the record."""
     near = checklists().near(age_months)
     system = MATCH_SYSTEM.format(items="\n".join(f"{i.id}: {i.text}" for i in near))
-    prompt = f"{as_data('the parent', sentence)}\nHer age: {age_months} months."
+    prompt = f"{as_data('the parent', sentence)}\nThe child's age: {age_months} months."
     client = services.router.client_for(member.id, AITask.STRUCTURED_MISC)
     try:
         response = await client.structured(

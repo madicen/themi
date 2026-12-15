@@ -168,7 +168,7 @@ class Importer:
                 (peer_id, old),
             )
         if found is None:
-            raise BundleError("Bring her guardian's account in first: she moves beside them.")
+            raise BundleError("Bring a guardian's account in first: a child moves beside them.")
         return int(found["new_id"])
 
     def _settle(self, member_id: int, guardian: int | None) -> None:

@@ -106,7 +106,7 @@ class PictureRoutines:
             self.db.execute("DELETE FROM little_routines WHERE routine_id = ?", (routine_id,))
             return
         if not self._children().can_act_for(actor.id, child_id):
-            raise PermissionError("only her parents do a routine with her")
+            raise PermissionError("only a parent does a routine with a child")
         self.db.execute(
             "INSERT INTO little_routines (routine_id, child_id, marked_by, marked_at) "
             "VALUES (?, ?, ?, ?) ON CONFLICT (routine_id) DO UPDATE SET "

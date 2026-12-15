@@ -147,7 +147,7 @@ async def test_the_router_gets_only_the_sentence_and_her_age(
     said = await noted(scenario, "Erin", "She said mama!", router="12m.language.2")
     assert "Calls a parent" in said
     asked = [r for r in scenario.primary.requests if r.op == "structured"][-1]
-    assert asked.prompt.endswith("Her age: 3 months.")
+    assert asked.prompt.endswith("The child's age: 3 months.")
     assert "She said mama!" in asked.prompt
     assert "glasses" not in asked.prompt and "glasses" not in (asked.system or "")
     assert "Allie" not in (asked.system or "") and "Alex" not in asked.prompt
@@ -281,7 +281,7 @@ async def test_not_yet_can_go_on_the_visits_questions(
     assert visits.questions(allie, visits.next_visit(allie)) == [f"{item[1]}: not yet"]
     page = before_visit(scenario).page(scenario.member("Erin"), allie)
     assert page is not None
-    marks = {r.item.text: r.words for _, rows in page.sections for r in rows}
+    marks = {r.text: r.words for _, rows in page.sections for r in rows}
     assert marks[item[1]] == "not yet"
     assert "not marked" in marks.values()
 
@@ -300,7 +300,7 @@ async def test_the_checklist_page_and_its_export(
         assert f"/children/{allie.id}/milestones" in (await client.get("/children")).text
         html = (await client.get(f"/children/{allie.id}/milestones")).text
         assert "Allie · 4-month checklist" in html and "Visit Dec 27, 2026" in html
-        assert "Holds head steady without support when you are holding him" in html
+        assert "Holds head steady without support when you are holding her" in html
         assert "Questions for Dec 27, 2026" in html and "the new soap?" in html
         assert "Source: CDC" in html and "cdc.gov/ActEarly" in html
         assert "endorsement" in html
@@ -322,7 +322,7 @@ async def test_the_checklist_page_and_its_export(
     # every checklist fits on one page
     lists = checklists()
     for months, _ in lists.ages:
-        rows = tuple(Row(i, "", "not marked") for i in lists.for_age(months))
+        rows = tuple(Row(i, i.said(allie), "", "not marked") for i in lists.for_age(months))
         asked = ("A question that runs on for a while, as some do",) * 4
         page = ChecklistPage(allie, "5 years", "", "", (("S", rows),), asked, (lists.credit,))
         assert len(pypdf.PdfReader(io.BytesIO(before_visit(scenario).pdf(page))).pages) == 1
@@ -388,7 +388,7 @@ async def test_the_story_by_month_leaves_empty_months_out(
         assert f"/children/{allie.id}/story" in (await client.get("/children")).text
         html = (await client.get(f"/children/{allie.id}/story")).text
     said = page_words(html)
-    assert "November" not in said and "Smiles on his own" not in said
+    assert "November" not in said and "Smiles on her own" not in said
     assert said.index("December 2026") < said.index("October 2026")
     assert not re.search(r"\d+ (?:of|/) \d+|behind|on track|should|percent|score", said, re.I)
 
@@ -463,7 +463,7 @@ async def test_the_story_exports_as_a_pdf(scenario: Scenario, afternoon: None) -
     for said in ("Allie's story", "December 2026 · 3 months", "she rolled over!! tummy to back",
                  "a first · Husband, Dec 9, 2026", "October 2026"):  # fmt: skip
         assert said in text
-    assert "November" not in text and "Smiles on his own" not in text
+    assert "November" not in text and "Smiles on her own" not in text
     assert b"/DCTDecode" in pdf.content  # her photo
 
 
@@ -472,7 +472,9 @@ async def test_the_story_exports_as_a_pdf(scenario: Scenario, afternoon: None) -
 
 def allie_at_school(scenario: Scenario) -> Child:
     erin = scenario.member("Erin")
-    allie = scenario.app.store.create_child(erin, "Alex", date(2020, 8, 14), nickname="Allie")
+    allie = scenario.app.store.create_child(
+        erin, "Alex", date(2020, 8, 14), nickname="Allie", pronouns="she"
+    )
     # The School age module (KS) isn't built yet, so it can't be turned on: her stage row is
     # written as turning it on would write it.
     scenario.app.store.db.execute(

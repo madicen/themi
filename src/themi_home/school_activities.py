@@ -91,7 +91,7 @@ class Activities:
 
     def _require(self, actor: Member, child_id: int) -> Child:
         if not self.jobs.children.can_act_for(actor.id, child_id):
-            raise PermissionDenied("Only her parents keep her activities.")
+            raise PermissionDenied("Only a parent keeps activities.")
         return self.jobs.children.get(child_id)
 
     async def save(
@@ -115,7 +115,7 @@ class Activities:
         if driver_id is not None and driver_id not in {
             g.id for g in self.jobs.children.guardians(child_id)
         }:
-            raise InvalidValue("The driver is one of her parents.")
+            raise InvalidValue("The driver is one of the parents.")
         carpool_name = " ".join(carpool_name.split())[:40]
         carpool_address = " ".join(carpool_address.split())[:200]
         place = None
