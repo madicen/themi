@@ -816,7 +816,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KS1 | School age: the stage module and chosen jobs | Children: School age | [x] 2026-12-14 |
 | KS2 | School age: her column | Children: School age | [x] 2026-12-14 |
 | KS3 | School age: what needs doing | Children: School age | [x] 2026-12-14 |
-| KS4 | School age: the quiet slip note | Children: School age | [ ] |
+| KS4 | School age: the quiet slip note | Children: School age | [x] 2026-12-14 |
 | KS5 | School age: her reminders on request | Children: School age | [ ] |
 | KS6 | School age: school email | Children: School age | [ ] |
 | KS7 | School age: activities | Children: School age | [ ] |
@@ -38213,7 +38213,7 @@ Notes:
 - `HerTalk.intents` is the list KS5 (her reminders) and KS9 (what Themi knows) add to.
 
 ### KS4 · School age: the quiet slip note
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KS1
 Read first: the plan's "Mock: the parents' side".
 - A chosen job a day late: one parent hears once, in the evening, with "I'll talk to her" and
@@ -38225,6 +38225,24 @@ Energy: `child.job_slip` is an outbox kind; kinds-table row `neither`.
 Tests: one note per slip, in the evening; never to her; both buttons close it; golden wording.
 
 Notes:
+- `school_slips.py`: `Slips`. Migration `children_school_schema/0003_slips.sql`:
+  `child_job_slips`, one row per job (member-owned).
+- Job `school.slips` (every 30 minutes) sends between 7 and 9:30 pm local. For each of her
+  chosen jobs whose round was due yesterday or before and is still open, one parent gets one
+  note: the guardian with the most capacity (the energy timing), never her and never the wall.
+- Once per job, never repeated: a job that keeps slipping waits for the next choosing (the
+  plan's mock note).
+- The wording opens with what happened, "Not done yesterday or today: Feed the birds. It's
+  one of Allie's jobs until June 15. Up to you whether to mention it." Opening with the
+  chore's verb got rewritten as a command ("Up next: ...") by the PDA phrasing.
+- **Deviation (the plan's mock):** three buttons, not two. "I did it" is the mock's "I fed
+  them", generic, and closes the round as the parent. All three ("I'll talk to her", "I did
+  it", "Leave it") reply "Okay. Nothing more about it.", with no follow-up.
+- **Deviation:** priority NORMAL, not LOW. A LOW note is held to the next morning's good
+  moment, and the plan wants it in the evening. The job's evening window does the timing;
+  the note expires at 9 am the next day.
+- Kind `child.job_slip`: energy row "neither". Goldens: handlers.json gains the
+  `school_slip` button; jobs.json gains school.slips.
 
 ### KS5 · School age: her reminders on request
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)

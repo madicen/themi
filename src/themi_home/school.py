@@ -439,10 +439,14 @@ class SchoolModule(StageModule):
             "child_job_choosings": own.member("child_id"),
             "child_job_overrides": own.member("child_id"),
             "child_day_picks": own.member("child_id"),  # KS3
+            "child_job_slips": own.member("child_id"),  # KS4
         }
     )
     household = SchoolSettings
-    energy_kinds = ((SEASON_KIND, "neither"),)  # KS1: the next choosing, offered
+    energy_kinds = (  # KS1: the next choosing, offered; KS4: a job a day late, to a parent
+        (SEASON_KIND, "neither"),
+        ("child.job_slip", "neither"),
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.school_talk import PICKED, HerTalk
@@ -455,6 +459,11 @@ class SchoolModule(StageModule):
             board.set_aside.append(HERS)
             board.set_aside.append(PICKED)
         ctx.periodic("school.seasons", timedelta(hours=1), jobs.seasons)
+        from themi_home.school_slips import BUTTON, Slips
+
+        slips = Slips(jobs)  # KS4
+        ctx.button(BUTTON, slips.on_button)
+        ctx.periodic("school.slips", timedelta(minutes=30), slips.send_due)
         children = ctx.services.maybe(keys.children)
         if children is not None:
             children.on_turn_on.append(move_settings_across(ctx.services))

@@ -376,3 +376,64 @@ async def test_no_mood_question_and_nothing_kept_but_the_pick(wall: Scenario) ->
     assert db.query("SELECT * FROM message_log WHERE member_id = ?", (allie.id,)) == []
     assert [r["task_id"] for r in db.query("SELECT task_id FROM child_day_picks")] != []
     assert db.query("SELECT * FROM outbox WHERE member_id = ?", (allie.id,)) == []
+
+
+# ----- KS4: the quiet slip note --------------------------------------------------------------
+
+
+async def birds_slipped(s: Scenario) -> tuple[Child, Task]:
+    """Allie's birds were due yesterday and aren't done."""
+    clock.freeze(datetime(2028, 3, 21, 15, 30, tzinfo=PACIFIC))
+    allie = allie_school(s)
+    birds = await chore(s, "Feed the birds", "Husband")
+    board = s.app.services.get(keys.taskboard)
+    jobs(s).choose(s.member("Erin"), allie.id, [birds.id])
+    await board.reschedule(birds.id, date(2028, 3, 20))
+    return allie, board.get(birds.id)
+
+
+SLIP = (
+    "Not done yesterday or today: Feed the birds. It's one of Allie's jobs until June 15. "
+    "Up to you whether to mention it."
+)
+
+
+def slip_notes(s: Scenario) -> list[tuple[str, str]]:
+    return [(n, m) for n in ("Erin", "Husband") for m in s.inbox(n) if "Up to you" in m]
+
+
+async def test_one_note_in_the_evening_never_to_her(scenario: Scenario) -> None:
+    allie, _ = await birds_slipped(scenario)
+    await scenario.run_periodic("school.slips")
+    assert slip_notes(scenario) == []  # not before the evening
+    clock.freeze(datetime(2028, 3, 21, 19, 30, tzinfo=PACIFIC))
+    await scenario.run_periodic("school.slips")
+    await scenario.advance(minutes=5)
+    (note,) = slip_notes(scenario)
+    assert note[1] == SLIP  # the golden wording
+    assert (
+        scenario.app.db.query("SELECT * FROM outbox WHERE member_id = ?", (allie.id,)) == []
+    )  # never to her
+    clock.freeze(datetime(2028, 3, 22, 19, 30, tzinfo=PACIFIC))
+    await scenario.run_periodic("school.slips")
+    await scenario.advance(minutes=5)
+    assert len(slip_notes(scenario)) == 1  # never repeated: it waits for the next choosing
+
+
+@pytest.mark.parametrize("button", ["I'll talk to her", "Leave it", "I did it"])
+async def test_each_button_closes_it_the_same_way(scenario: Scenario, button: str) -> None:
+    _, birds = await birds_slipped(scenario)
+    clock.freeze(datetime(2028, 3, 21, 19, 30, tzinfo=PACIFIC))
+    await scenario.run_periodic("school.slips")
+    await scenario.advance(minutes=5)
+    ((parent, _),) = slip_notes(scenario)
+    assert scenario.last_buttons(parent) == ["I'll talk to her", "I did it", "Leave it"]
+    replies = await scenario.tap(parent, button)
+    assert replies == ["Okay. Nothing more about it."]
+    board = scenario.app.services.get(keys.taskboard)
+    done = board.get(birds.id).due_on != date(2028, 3, 20)
+    assert done == (button == "I did it")  # only "I did it" closes the round
+    clock.freeze(datetime(2028, 3, 22, 19, 30, tzinfo=PACIFIC))
+    await scenario.run_periodic("school.slips")
+    await scenario.advance(minutes=5)
+    assert len(slip_notes(scenario)) == 1  # no follow-up either way
