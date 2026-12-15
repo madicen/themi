@@ -100,6 +100,7 @@ modules = [
     "children_baby",  # KB1: the first year's logs
     "children_milestones",  # KG1: her milestones and firsts
     "children_little",  # KL1: one to five, bringing her in
+    "children_school",  # KS1: five to nine, jobs she chose
     "account_migration",  # MG2: moving an account to another Themi
     "trips",  # VA1: vacation mode, last so the devices and chores it works with are there
 ]

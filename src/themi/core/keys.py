@@ -111,6 +111,7 @@ if TYPE_CHECKING:
     from themi_home.recipes import Recipes
     from themi_home.safeway import SafewayCart
     from themi_home.safeway_orders import SafewayOrders
+    from themi_home.school import SchoolJobs
     from themi_home.spending import Spending
     from themi_home.takeout import Takeout
     from themi_home.trip_ready import TripReady
@@ -159,6 +160,7 @@ story: Key[Story] = Key("Story")  # KG4: her story, and its grandparent links
 help_library: Key[HelpLibrary] = Key("HelpLibrary")  # KL1: ways a small child can help
 little_cues: Key[Cues] = Key("Cues")  # KL2: bring-her-in cues
 little_routines: Key[PictureRoutines] = Key("PictureRoutines")  # KL3: picture routines
+school_jobs: Key[SchoolJobs] = Key("SchoolJobs")  # KS1: her chosen jobs
 together_tiles: Key[TogetherTiles] = Key("TogetherTiles")  # KL4: "she helped", for the day
 daycare: Key[Daycare] = Key("Daycare")  # KL6: daycare and sick days
 kid_steps: Key[KidSteps] = Key("KidSteps")  # KL7: recipe steps tagged as hers

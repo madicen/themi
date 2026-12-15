@@ -158,6 +158,7 @@ from themi_home.recipe_groceries import RecipeGroceriesModule
 from themi_home.recipe_ideas import RecipeIdeasModule
 from themi_home.recipes import RecipesModule
 from themi_home.safeway import SafewayModule
+from themi_home.school import SchoolModule
 from themi_home.spending import SpendingModule
 from themi_home.step_images import StepPicturesModule
 from themi_home.takeout import TakeoutModule
@@ -316,6 +317,7 @@ def family_modules(
         BabyModule(),  # KB1
         MilestonesModule(),  # KG1
         LittleModule(),  # KL1
+        SchoolModule(),  # KS1
         AccountMigrationModule(),  # MG2
         TripsModule(),  # VA1: last, so the devices and chores it works with are there
     ]

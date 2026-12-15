@@ -813,32 +813,32 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KL6 | Little: daycare and sick days | Children: Little | [x] 2026-12-14 |
 | KL7 | Little: her steps on the cook screen | Children: Little | [x] 2026-12-14 |
 | KL8 | Little: calm stories | Children: Little | [x] 2026-12-14 |
-| KS1 | School age: the stage module and chosen jobs | Children: School age | [ ] waiting |
-| KS2 | School age: her column | Children: School age | [ ] waiting |
-| KS3 | School age: what needs doing | Children: School age | [ ] waiting |
-| KS4 | School age: the quiet slip note | Children: School age | [ ] waiting |
-| KS5 | School age: her reminders on request | Children: School age | [ ] waiting |
-| KS6 | School age: school email | Children: School age | [ ] waiting |
-| KS7 | School age: activities | Children: School age | [ ] waiting |
-| KS8 | School age: her recipe night | Children: School age | [ ] waiting |
-| KS9 | School age: what Themi knows about me | Children: School age | [ ] waiting |
+| KS1 | School age: the stage module and chosen jobs | Children: School age | [x] 2026-12-14 |
+| KS2 | School age: her column | Children: School age | [ ] |
+| KS3 | School age: what needs doing | Children: School age | [ ] |
+| KS4 | School age: the quiet slip note | Children: School age | [ ] |
+| KS5 | School age: her reminders on request | Children: School age | [ ] |
+| KS6 | School age: school email | Children: School age | [ ] |
+| KS7 | School age: activities | Children: School age | [ ] |
+| KS8 | School age: her recipe night | Children: School age | [ ] |
+| KS9 | School age: what Themi knows about me | Children: School age | [ ] |
 | KS10 | School age: her firsts | Children: School age | [x] 2026-12-14 (KG5) |
-| KT1 | Tween: the stage module, privacy scopes and her privacy page | Children: Tween | [ ] waiting |
-| KT2 | Tween: her reminders and lists | Children: Tween | [ ] waiting |
-| KT3 | Tween: the family group | Children: Tween | [ ] waiting |
-| KT4 | Tween: her web chat and safety signals | Children: Tween | [ ] waiting |
-| KT5 | Tween: on her own | Children: Tween | [ ] waiting |
-| KT6 | Tween: projects and focus | Children: Tween | [ ] waiting |
-| KT7 | Tween: her dinner night | Children: Tween | [ ] waiting |
-| KT8 | Tween: savings goals | Children: Tween | [ ] waiting |
-| KN1 | Teen: the young-adult member | Children: Teen | [ ] waiting |
-| KN2 | Teen: sharing and the family view | Children: Teen | [ ] waiting |
-| KN3 | Teen: the shared car | Children: Teen | [ ] waiting |
-| KN4 | Teen: the drive log | Children: Teen | [ ] waiting |
-| KN5 | Teen: work shifts and her own email | Children: Teen | [ ] waiting |
-| KN6 | Teen: her energy read | Children: Teen | [ ] waiting |
-| KN7 | Teen: turning 18 | Children: Teen | [ ] waiting |
-| KN8 | Teen: moving out | Children: Teen | [ ] waiting |
+| KT1 | Tween: the stage module, privacy scopes and her privacy page | Children: Tween | [ ] |
+| KT2 | Tween: her reminders and lists | Children: Tween | [ ] |
+| KT3 | Tween: the family group | Children: Tween | [ ] |
+| KT4 | Tween: her web chat and safety signals | Children: Tween | [ ] |
+| KT5 | Tween: on her own | Children: Tween | [ ] |
+| KT6 | Tween: projects and focus | Children: Tween | [ ] |
+| KT7 | Tween: her dinner night | Children: Tween | [ ] |
+| KT8 | Tween: savings goals | Children: Tween | [ ] |
+| KN1 | Teen: the young-adult member | Children: Teen | [ ] |
+| KN2 | Teen: sharing and the family view | Children: Teen | [ ] |
+| KN3 | Teen: the shared car | Children: Teen | [ ] |
+| KN4 | Teen: the drive log | Children: Teen | [ ] |
+| KN5 | Teen: work shifts and her own email | Children: Teen | [ ] |
+| KN6 | Teen: her energy read | Children: Teen | [ ] |
+| KN7 | Teen: turning 18 | Children: Teen | [ ] |
+| KN8 | Teen: moving out | Children: Teen | [ ] |
 | MG1 | Account migration: the ownership registry | Account migration | [x] 2026-12-14 |
 | MG2 | Account migration: pairing two Themis | Account migration | [x] 2026-12-14 |
 | MG3 | Account migration: export and the dry run | Account migration | [x] 2026-12-14 |
@@ -38095,7 +38095,7 @@ Notes:
   count is 101.
 
 ### KS1 · School age: the stage module and chosen jobs
-Status: [ ] waiting (build in early 2031; reread the School age plan first)
+Status: [x] 2026-12-14
 Depends on: KL1 to KL8
 Read first: the School age plan's "What Themi does from 5 to 9" and "Mock: choosing her jobs";
 KL1's settings move; the chores modules.
@@ -38111,9 +38111,38 @@ Tests: choosing one to three; none is accepted; a swap; the season ends and the 
 offered again; no points, totals or streaks anywhere.
 
 Notes:
+- `school.py`: `SchoolModule` (`children_school`, stage `school`; requires `children_little`
+  for the help library), `SchoolSettings`, `SchoolJobs` (`keys.school_jobs`; the class is
+  named for its key). Migration `children_school_schema/0001_jobs.sql`: `child_jobs`,
+  `child_job_choosings` (one a season, kept when she picks none), `child_job_overrides` (a
+  parent lets her pick before the help library's age). All three are member-owned by
+  `child_id`, since the plan says her jobs' history moves with her.
+- Turning School age on from Little carries contacts, allergies and her events across.
+- The family chores she can pick: repeating chores on an adult's list, not medicines, not
+  Themi's own, and not one another child owns.
+  - Each shows who does it now ("Husband now", "Either of you") and the help library's line
+    for her age.
+  - It says "Not yet · from age 9" when the library only has it from a later age. A parent
+    can say she can anyway.
+- The help library gained school-age lines (5 on): in Little's `SEED`, and for a library
+  already seeded, Little migration `0008_school_help.sql`.
+- A chosen job comes off the owner's lists while it's hers (`TaskBoard.set_aside`), so no
+  nudges or chart for them. It goes back when she swaps or drops it, or the season ends.
+- Seasons end on `season_ends` (month-day lines, default Mar 15, Jun 15, Sep 15, Dec 15),
+  the next one at least a week ahead. A parent can pick the day on the first choosing.
+- Job `school.seasons` (hourly) ends jobs on their last day. It then offers the next
+  choosing once to the parent who chose with her last time (kind `child.jobs_season`, LOW,
+  energy "neither": a new kind the prompt didn't name).
+- **Deviation:** the choosing is the /children/jobs page (linked from her card on
+  /children), opened on the wall's browser or a phone beside her, not a new wall card.
+  KS2 puts her jobs on the wall.
+- No points, totals or streaks: the page test checks for none of those words. The setup
+  guide says an allowance stays outside Themi.
+- Goldens: routes.json gains /children/jobs (GET, POST); jobs.json gains school.seasons.
+  The key count is 105.
 
 ### KS2 · School age: her column
-Status: [ ] waiting (build in early 2031)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KS1
 Read first: the plan's "Mock: her column and 'what needs doing?'"; `themi_home/wall_columns.py`;
 KM3's grants (`wall_column`, `tick`) and `sibling_sees_column`.
@@ -38128,7 +38157,7 @@ with the grant taken back it's gone.
 Notes:
 
 ### KS3 · School age: what needs doing
-Status: [ ] waiting (build in early 2031)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KS2
 Read first: `themi_home/wall_talk.py` (the wall mic); KL1's help library.
 - "What needs doing?" asked at the wall: two or three family chores due now that match the
@@ -38142,7 +38171,7 @@ kept from what she said except the pick.
 Notes:
 
 ### KS4 · School age: the quiet slip note
-Status: [ ] waiting (build in early 2031)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KS1
 Read first: the plan's "Mock: the parents' side".
 - A chosen job a day late: one parent hears once, in the evening, with "I'll talk to her" and
@@ -38156,7 +38185,7 @@ Tests: one note per slip, in the evening; never to her; both buttons close it; g
 Notes:
 
 ### KS5 · School age: her reminders on request
-Status: [ ] waiting (build in early 2031)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KS2
 Read first: `themi/standard/reminders.py`; KM4's child-safe kinds; the wall alerts
 (`themi_home/wall_alerts.py`).
@@ -38171,7 +38200,7 @@ didn't ask for.
 Notes:
 
 ### KS6 · School age: school email
-Status: [ ] waiting (build in early 2031)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KS1
 Read first: `themi_google/triage.py`, `themi_google/senders.py`; the calendar's event
 creation; the plan's "School email".
@@ -38186,7 +38215,7 @@ on the wall; an injected instruction in an email is ignored.
 Notes:
 
 ### KS7 · School age: activities
-Status: [ ] waiting (build in early 2031)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KS1, KL5
 Read first: `themi_google/route_stops.py`; `themi_google/travel.py`; KL5's Notes.
 - A child event (practice, lesson) with a driver; a carpool as route stops; a gear list for
@@ -38199,7 +38228,7 @@ unchanged.
 Notes:
 
 ### KS8 · School age: her recipe night
-Status: [ ] waiting (build in early 2031)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KL7
 Read first: KL7's Notes; `themi_home/cookbook.py`.
 - A weekly cook-screen session marked with her name: her steps (KL7), and her recipe kept in
@@ -38210,7 +38239,7 @@ Tests: the session carries her name; her recipe is saved to the cookbook marked 
 Notes:
 
 ### KS9 · School age: what Themi knows about me
-Status: [ ] waiting (build in early 2031)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KS3
 Read first: the plan's "Privacy view".
 - A small registry where each children's module names the kinds of thing it keeps about a
@@ -38228,7 +38257,7 @@ Depends on: KG5
 - The School age plan's KS10 is the Milestones plan's KG5; see KG5's Notes.
 
 ### KT1 · Tween: the stage module, privacy scopes and her privacy page
-Status: [ ] waiting (build in early 2035; reread the Tween plan first)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KS1 to KS9
 Read first: the Tween plan's "Mock: her privacy page" and "Energy and privacy"; every read
 path of child-made rows (wall, chat tools, day card, exports).
@@ -38248,7 +38277,7 @@ lists every kind.
 Notes:
 
 ### KT2 · Tween: her reminders and lists
-Status: [ ] waiting (build in early 2035)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KT1
 Read first: `themi/standard/reminders.py`, `themi/standard/lists.py`; KS5's Notes.
 - Child-audience reminders and lists she makes herself, by voice at the wall or in her chat
@@ -38262,7 +38291,7 @@ the new jobs are offered at her age.
 Notes:
 
 ### KT3 · Tween: the family group
-Status: [ ] waiting (build in early 2035; check Telegram's minimum age where the family lives)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KT1
 Read first: `themi/channels/telegram.py`; the Tween plan's "Her own chat" row and its answered
 question on Telegram's minimum age.
@@ -38276,7 +38305,7 @@ Tests: a family-scoped reply in the group; a private item never shown there.
 Notes:
 
 ### KT4 · Tween: her web chat and safety signals
-Status: [ ] waiting (build in early 2035; and the plan's two open questions: who hears when a
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 safety signal is about a parent, and which crisis line to show)
 Depends on: KT1, KT2
 Read first: the plan's "Mock: her own chat", "Her chat", and "Safety signals: default set";
@@ -38297,7 +38326,7 @@ logs it; a joke ("I'll die if I fail this test") isn't a signal; she sees the lo
 Notes:
 
 ### KT5 · Tween: on her own
-Status: [ ] waiting (build in early 2035)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KT1, KL5
 Read first: the plan's "Mock: getting there on her own".
 - `child_trips`: the place, leave and arrive-by times, and an "I'm here" tap (wall, her chat).
@@ -38312,7 +38341,7 @@ setting; no location read anywhere.
 Notes:
 
 ### KT6 · Tween: projects and focus
-Status: [ ] waiting (build in early 2035)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KT2
 Read first: `themi/standard/task_parts.py`; `themi_home/body_double.py`.
 - A school project split into steps with dates she picks; reminders only if she asks.
@@ -38323,7 +38352,7 @@ Tests: steps with her dates; no reminder unasked; a focus session at the wall as
 Notes:
 
 ### KT7 · Tween: her dinner night
-Status: [ ] waiting (build in early 2035)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KS8
 Read first: `themi_home/safeway.py`; KS8's Notes.
 - She plans one family dinner a week: picks the recipe, adds what's missing to the Safeway list
@@ -38334,7 +38363,7 @@ Tests: a recipe pick adds the missing items only with the grant; the cook screen
 Notes:
 
 ### KT8 · Tween: savings goals
-Status: [ ] waiting (build in early 2035)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KT1
 - `child_money`, off by default: if the family gives an allowance, a jar with a goal she sets.
   Never linked to jobs, and no reward for them.
@@ -38344,7 +38373,7 @@ Tests: off by default; no path from a job to money.
 Notes:
 
 ### KN1 · Teen: the young-adult member
-Status: [ ] waiting (build in early 2039; reread the Teen plan first)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KT1 to KT8
 Read first: the Teen plan's "What Themi does from 13 to 18" and "Energy, trust tiers and
 privacy"; KM1's Notes (`list_members` and `young_adult`).
@@ -38367,7 +38396,7 @@ a parent's; a family thing at the lowest tier.
 Notes:
 
 ### KN2 · Teen: sharing and the family view
-Status: [ ] waiting (build in early 2039)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KN1
 Read first: the plan's "Mock: what she shares".
 - Her sharing settings (her schedule, where she's driving, her jobs), changeable any time; the
@@ -38384,7 +38413,7 @@ request leaves the health records.
 Notes:
 
 ### KN3 · Teen: the shared car
-Status: [ ] waiting (build in early 2039)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KN1
 Read first: the plan's "Mock: her morning and the car".
 - The car as a family resource with bookings: "Can I have the car Saturday 6 to 10?" checks the
@@ -38396,7 +38425,7 @@ Tests: a free slot is booked; a clash sends one ask; Yes and No reach her.
 Notes:
 
 ### KN4 · Teen: the drive log
-Status: [ ] waiting (build in early 2039; recheck the state's hours)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KN1
 - `drive_log`: a parent taps to log supervised practice (time, day or night). The total is
   shown against the state's requirement, set by hand (California in December 2026: 50 hours,
@@ -38408,7 +38437,7 @@ hand.
 Notes:
 
 ### KN5 · Teen: work shifts and her own email
-Status: [ ] waiting (build in early 2039)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KN1
 Read first: `themi_google/triage.py`; the expense sheets.
 - If she connects her email, triage works for her as for the adults, in her scope.
@@ -38420,7 +38449,7 @@ Tests: a schedule email fixture makes shifts; nothing reaches a parent; the budg
 Notes:
 
 ### KN6 · Teen: her energy read
-Status: [ ] waiting (build in early 2039)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KN1
 Read first: the Energy Model Plan's per-member model.
 - The per-member energy model for her, opt-in, off by default, behind her own switch. Only
@@ -38432,7 +38461,7 @@ Tests: off by default; a parent can't turn it on or read it; her parents' models
 Notes:
 
 ### KN7 · Teen: turning 18
-Status: [ ] waiting (build in early 2039)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KN1 to KN6
 Read first: the plan's "Mock: turning 18".
 - The handover, which she confirms: her history choices, an export, guardian access ended, and
@@ -38446,7 +38475,7 @@ message; the export.
 Notes:
 
 ### KN8 · Teen: moving out
-Status: [ ] waiting (build in early 2039)
+Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
 Depends on: KN7, MG1 to MG6
 Read first: the Account Migration Plan.
 - When she moves out, she takes her account to a Themi of her own with the account migration

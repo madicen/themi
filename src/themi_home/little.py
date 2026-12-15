@@ -84,6 +84,30 @@ SEED: tuple[tuple[str, int, int, str], ...] = (
     ("litter", 36, 60, "She could hold the bag open."),
     ("pets, dog, walk", 30, 60, "She could hold the leash with you."),
     ("fridge, leftovers", 36, 60, "She could hand you what's going in."),
+    # KS1: from five, the family's real jobs she could own (School Age Plan); the ages say
+    # when one is hers to choose
+    ("birds, bird feeder, feeder", 60, 216, "She could fill the feeder and feed the birds."),
+    ("table, dinner", 60, 216, "She could set the table for everyone."),
+    ("plants, water the", 60, 216, "She could water the plants."),
+    ("bins, trash, garbage", 60, 108, "With a grown-up: she could wheel the small bin out."),
+    ("bins, trash, garbage", 108, 216, "She could take the bins out."),
+    ("recycling", 60, 216, "She could sort the recycling."),
+    ("cage, bird cage", 108, 216, "She could clean the bird cage."),
+    ("dishwasher", 60, 216, "She could empty the dishwasher."),
+    ("towels", 60, 216, "She could fold the towels."),
+    ("laundry, put away", 60, 216, "She could put her own clean clothes away."),
+    ("cat, feed the cat, dog, feed the dog", 60, 216, "She could feed the pets."),
+    ("vacuum", 84, 216, "She could vacuum a room."),
+    ("bed, sheets", 60, 216, "She could make her own bed."),
+    ("mail, post", 60, 216, "She could bring the mail in."),
+    ("leaves, rake", 60, 216, "She could rake the leaves."),
+    ("groceries, unpack", 60, 216, "She could put the groceries away."),
+    (
+        "cook, dinner, lunch, breakfast",
+        72,
+        216,
+        "With a grown-up: she could wash and cut soft vegetables.",
+    ),
 )
 
 
