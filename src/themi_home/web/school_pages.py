@@ -9,7 +9,7 @@ from datetime import date
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
-from themi.accounts import InvalidValue, NotFound, PermissionDenied
+from themi.accounts import Child, InvalidValue, NotFound, PermissionDenied
 from themi.core import keys
 from themi.web.kit import Kit
 from themi_home.school import MAX_JOBS, SchoolJobs
@@ -22,6 +22,9 @@ def routes(kit: Kit) -> APIRouter:
 
     def jobs() -> SchoolJobs | None:
         return kit.app.services.maybe(keys.school_jobs)
+
+    def kid(child_id: int) -> Child:
+        return kit.app.store.get_child(child_id)
 
     @router.get(PAGE, response_class=HTMLResponse)
     def page(request: Request, child: int = 0) -> Response:
@@ -59,16 +62,18 @@ def routes(kit: Kit) -> APIRouter:
                 )
                 if not chosen:
                     return kit.redirect(back, "None this season. That's a fine answer.")
-                return kit.redirect(back, "Her jobs: " + ", ".join(j.title for j in chosen) + ".")
+                return kit.redirect(
+                    back, kid(child).spoken("Her jobs: ") + ", ".join(j.title for j in chosen) + "."
+                )
             if action == "swap":
                 job = found.swap(me, int(form.get("job", 0)), int(form.get("task", 0)))
-                return kit.redirect(back, f"Swapped: {job.title} is hers now.")
+                return kit.redirect(back, f"Swapped: {job.title}.")
             if action == "drop":
                 found.drop(me, int(form.get("job", 0)))
                 return kit.redirect(back, "Given back.")
             if action == "allow":
                 found.allow(me, child, int(form.get("task", 0)))
-                return kit.redirect(back, "She can pick that one.")
+                return kit.redirect(back, kid(child).spoken("She can pick that one."))
         except (InvalidValue, PermissionDenied, ValueError) as exc:
             return kit.redirect(back, str(exc))
         return kit.redirect(back)

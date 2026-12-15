@@ -41,15 +41,15 @@ def her_today(jobs: SchoolJobs, child: Child, audience: str = PARENTS) -> str:
         if task is not None and task.status == "open" and task.due_on and task.due_on <= today:
             due.append(task.title)
     if due:
-        lines.append("Her jobs: " + ", ".join(due))
+        lines.append(child.spoken("Her jobs: ") + ", ".join(due))
     if jobs.reminders is not None:
         mine = jobs.reminders.today(child.id, audience)
         if mine:
-            lines.append("Reminders she set: " + ", ".join(r.words for r in mine))
+            lines.append(child.spoken("Reminders she set: ") + ", ".join(r.words for r in mine))
     if jobs.lists is not None:  # KT2: the lists she shares with them
         for found in jobs.lists.lists(child.id, audience):
             items = ", ".join(found.items) or "nothing on it yet"
-            lines.append(f"Her {found.name} list: {items}")
+            lines.append(f"{child.their.capitalize()} {found.name} list: {items}")
     if jobs.dinner is not None and (dinner := jobs.dinner.for_parents(child)):
         lines.append(dinner)  # KT7
     if jobs.money is not None and (jar := jobs.money.for_parents(child, audience)):
@@ -73,7 +73,7 @@ async def child_today(ctx: ToolContext, args: dict[str, Any]) -> str:
     if not mine:
         raise ToolFailed("No child of theirs is in the School age or Tween stage.")
     said = " ".join(str(args.get("child", "")).split()).casefold()
-    if said and said not in ("she", "her", "he", "him"):
+    if said and said not in ("she", "her", "he", "him", "they", "them"):
         found = [c for c in mine if said in (c.name.casefold(), c.called.casefold())]
         if not found:
             raise ToolFailed(f"None of their school-age children is called {args['child']}.")

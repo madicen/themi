@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, Response
 from themi import clock
 from themi.accounts import AccountsError, InvalidValue, Role
 from themi.accounts.setup import pairing_instructions, parse_money_to_cents
+from themi.accounts.spoken import DEFAULT, PRONOUNS
 from themi.autonomy import AutonomyError
 from themi.connectors.travel import TravelError
 from themi.core import keys
@@ -113,8 +114,8 @@ def routes(kit: Kit) -> APIRouter:
 
     @router.post("/family/children")
     async def add_child(request: Request) -> Response:
-        """KM1: an admin adds a child with her name, what the family calls her and her birth
-        date. She gets no invite: a child has no login."""
+        """KM1: an admin adds a child with her name, what the family calls her, her
+        pronouns and her birth date. She gets no invite: a child has no login."""
         session, form = await kit.checked(request, admin=True)
         try:
             born = date.fromisoformat(str(form.get("birth_date", "")).strip())
@@ -126,6 +127,7 @@ def routes(kit: Kit) -> APIRouter:
                 str(form.get("name", "")),
                 born,
                 nickname=str(form.get("nickname", "")),
+                pronouns=str(form.get("pronouns", "")) or DEFAULT,
             )
         except AccountsError as exc:
             return kit.redirect("/family", str(exc))
@@ -145,6 +147,7 @@ def routes(kit: Kit) -> APIRouter:
             changes={c.id: store.child_changes(c.id) for c in children},
             members=store.list_members(),
             today=clock.now().date(),
+            person_pronouns=PRONOUNS,
             stages=app.services.maybe(keys.children),  # KM3: the Children module's, if on
         )
 
@@ -157,14 +160,28 @@ def routes(kit: Kit) -> APIRouter:
             child.name.lower(),
             child.nickname.lower() or child.name.lower(),
         ):
-            return kit.redirect("/children", f"To remove {child.called}, type her name to confirm.")
+            return kit.redirect("/children", child.spoken("Type her name to confirm."))
         try:
             waiting = store.ask_child_change(session.member, child_id, "remove_child")
         except AccountsError as exc:
             return kit.redirect("/children", str(exc))
         if waiting is None:
-            return kit.redirect("/children", f"{child.called} has been removed, with her data.")
+            return kit.redirect(
+                "/children", f"{child.called} has been removed, with everything kept."
+            )
         return kit.redirect("/children", "Asked. It happens once every guardian has said yes.")
+
+    @router.post("/family/children/{child_id:int}/pronouns")
+    async def child_pronouns(request: Request, child_id: int) -> Response:
+        """F87: a guardian says which pronouns the child goes by."""
+        session, form = await kit.checked(request)
+        try:
+            child = store.set_child_pronouns(
+                session.member, child_id, str(form.get("pronouns", ""))
+            )
+        except AccountsError as exc:
+            return kit.redirect("/children", str(exc))
+        return kit.redirect("/children", f"Saved: {child.called} is {PRONOUNS[child.pronouns]}.")
 
     @router.post("/family/children/{child_id:int}/guardians")
     async def change_guardian(request: Request, child_id: int) -> Response:

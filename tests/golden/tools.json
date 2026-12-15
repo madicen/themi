@@ -555,6 +555,10 @@
     "group": "calendar",
     "spec": "d6f0072abacf"
   },
+  "set_pronouns": {
+    "group": "core",
+    "spec": "6687e1b658e5"
+  },
   "set_recipe_yield": {
     "group": "recipes",
     "spec": "599662c3c881"

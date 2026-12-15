@@ -7,6 +7,8 @@ from datetime import date, datetime, time
 from enum import StrEnum
 from typing import Literal
 
+from themi.accounts.spoken import DEFAULT, FORMS, spoken
+
 Direction = Literal["in", "out"]
 
 
@@ -106,6 +108,7 @@ class Member:
     channels: tuple[str, ...] = ()
     kind: MemberKind = MemberKind.ADULT  # KM1
     nickname: str = ""  # KM1: what the family calls them ("Allie"); empty: their name
+    pronouns: str = DEFAULT  # F87: she, he or they
 
     @property
     def is_child(self) -> bool:
@@ -114,6 +117,10 @@ class Member:
     @property
     def called(self) -> str:
         return self.nickname or self.name
+
+    def spoken(self, text: str) -> str:
+        """F87: Themi's own text, written with "she", in this person's pronouns."""
+        return spoken(text, self.pronouns)
 
     @property
     def reachable(self) -> bool:
@@ -142,10 +149,21 @@ class Child:
     nickname: str
     birth_date: date = field(repr=False)
     created_at: datetime
+    pronouns: str = DEFAULT  # F87: a guardian sets it
 
     @property
     def called(self) -> str:
         return self.nickname or self.name
+
+    def spoken(self, text: str, *, either: bool = False) -> str:
+        """F87: Themi's own text, written with "she", in this child's pronouns (`either`: text
+        that may say "he" too)."""
+        return spoken(text, self.pronouns, either=either)
+
+    @property
+    def their(self) -> str:
+        """F87: "her", "his" or "their", before a word that isn't Themi's own."""
+        return FORMS[self.pronouns]["pos"]
 
     def age_months(self, on: date) -> int:
         """Whole months old on `on` (0 before the first month-day)."""

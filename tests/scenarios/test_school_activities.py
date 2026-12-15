@@ -28,7 +28,7 @@ MAYA = "12 Elm St, Springfield"
 def allie_seven(scenario: Scenario) -> Child:
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
     store = scenario.app.store
-    allie = store.create_child(erin, "Alex", date(2019, 8, 14), nickname="Allie")
+    allie = store.create_child(erin, "Alex", date(2019, 8, 14), nickname="Allie", pronouns="she")
     store.add_guardian(erin, allie.id, husband.id)
     scenario.app.services.get(keys.children).turn_on(erin, allie.id, "school")
     return store.get_child(allie.id)

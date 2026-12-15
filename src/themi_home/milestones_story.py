@@ -70,9 +70,9 @@ class Story:
 
     # ----- the story -----------------------------------------------------------------
 
-    def _entry(self, entry: Entry, photos: set[int]) -> StoryEntry:
+    def _entry(self, child: Child, entry: Entry, photos: set[int]) -> StoryEntry:
         item = checklists().item(entry.item)
-        said = entry.words or (item.text if item else "")
+        said = entry.words or (item.said(child) if item else "")
         where = f"on the {visit_age(item.age)} checklist" if item else "a first"
         by = f"{entry.by_name}, " if entry.by_name else ""
         return StoryEntry(
@@ -93,7 +93,9 @@ class Story:
         for month, entries in self.milestones.by_month(viewer, child.id):
             age = child.age_words(entries[0].seen_on)
             found.append(
-                StoryMonth(f"{month} · {age}", tuple(self._entry(e, photos) for e in entries))
+                StoryMonth(
+                    f"{month} · {age}", tuple(self._entry(child, e, photos) for e in entries)
+                )
             )
         return found
 
@@ -106,7 +108,7 @@ class Story:
     def add_photo(self, actor: Member, entry_id: int, data: bytes) -> None:
         entry = self.milestones.get(entry_id)
         if not self.milestones.children.can_act_for(actor.id, entry.child_id):
-            raise PermissionError("only her guardians add her photos")
+            raise PermissionError("only a child's guardians add photos")
         if len(data) > MAX_PHOTO:
             raise ValueError("That photo is too big: 8 MB at most.")
         mime = photo_mime(data)
@@ -132,7 +134,7 @@ class Story:
     def make_link(self, actor: Member, child: Child, for_whom: str) -> str:
         """A new link's token (shown once; only its hash is kept)."""
         if not self.milestones.children.can_act_for(actor.id, child.id):
-            raise PermissionError("only her guardians share her story")
+            raise PermissionError("only a child's guardians share the story")
         for_whom = " ".join(for_whom.split())[:60]
         if not for_whom:
             raise ValueError("Who is the link for?")

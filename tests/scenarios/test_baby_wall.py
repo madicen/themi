@@ -123,7 +123,9 @@ async def test_a_tap_logs_it(wall: Scenario) -> None:
 async def test_no_card_without_a_baby(wall: Scenario) -> None:
     clock.freeze(at(13, 15, 0))
     erin = wall.member("Erin")
-    wall.app.store.create_child(erin, "Beatrice", date(2026, 9, 1), nickname="Bea")  # stage off
+    wall.app.store.create_child(
+        erin, "Beatrice", date(2026, 9, 1), nickname="Bea", pronouns="she"
+    )  # stage off
     assert "wall-baby" not in await get_part(wall, "columns")
 
 

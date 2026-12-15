@@ -182,7 +182,7 @@ class Moves:
             raise MoveRefused("Only they can start their own move.")
         guardian = self.store.can_act_for(actor.id, member.id)
         if member.kind is not MemberKind.ADULT and actor.id != member.id and not guardian:
-            raise MoveRefused("Only her guardians can start her move.")
+            raise MoveRefused("Only a child's guardians can start the move.")
         if member.kind is MemberKind.CHILD:
             mine = self.open_move(actor.id)
             if mine is None or mine.peer_id != peer_id:
@@ -212,7 +212,7 @@ class Moves:
         if move.status != "waiting" or move.member_id is None:
             raise MoveRefused("That move isn't waiting for anyone.")
         if not self.store.can_act_for(guardian.id, move.member_id):
-            raise MoveRefused("Only her guardians confirm her move.")
+            raise MoveRefused("Only a child's guardians confirm the move.")
         self._confirmed(move_id, guardian.id)
         return await self._maybe_cut_over(self.get(move_id))
 

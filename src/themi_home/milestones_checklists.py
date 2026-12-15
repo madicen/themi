@@ -3,9 +3,8 @@
 
 Every page that shows the items carries the credit: "Source: CDC", that it doesn't imply
 CDC endorsement, and that the checklists are free at cdc.gov/ActEarly. No CDC logo. The
-CDC's items alternate "he" and "she"; the data keeps them as written, and `checklists()`
-gives every item with "she" and "her", as Themi speaks of her everywhere (F86). Nothing else
-in the text is changed.
+CDC's items alternate "he" and "she": the data keeps them as written, and `Item.said` gives
+one in a child's own pronouns (F86, F87). Nothing else in the text is changed.
 
 Matching happens in code from the item's words first: the item's leading verb ("Rolls",
 "Laughs", "Sits") found in the sentence, and among items sharing it, the one with the most
@@ -22,7 +21,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from themi.accounts import Member
+from themi.accounts import Child, Member
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
@@ -41,7 +40,11 @@ class Item:
     months: int
     age: str  # "6 months"
     section: str
-    text: str
+    text: str  # the CDC's own words
+
+    def said(self, child: Child) -> str:
+        """F87: in her own pronouns, for anything a person reads."""
+        return child.spoken(self.text, either=True)
 
 
 @dataclass(frozen=True)
@@ -69,24 +72,11 @@ class Checklists:
         return max(reached) if reached else None
 
 
-HERS = {"he": "she", "him": "her", "his": "her", "himself": "herself"}
-
-
-def for_her(text: str) -> str:
-    """F86: a CDC item with her pronouns: "Smiles on his own" is "Smiles on her own"."""
-
-    def hers(match: re.Match[str]) -> str:
-        word = HERS[match[0].lower()]
-        return word.capitalize() if match[0][0].isupper() else word
-
-    return re.sub(r"\b(?:he|him|his|himself)\b", hers, text, flags=re.I)
-
-
 @cache
 def checklists() -> Checklists:
     raw: dict[str, Any] = json.loads(DATA.read_text())
     items = tuple(
-        Item(i["id"], a["months"], a["label"], i["section"], for_her(i["text"]))
+        Item(i["id"], a["months"], a["label"], i["section"], i["text"])
         for a in raw["ages"]
         for i in a["items"]
     )
@@ -183,7 +173,7 @@ async def match_with_router(
     """One call: the parent's sentence and her age in months, nothing from the record."""
     near = checklists().near(age_months)
     system = MATCH_SYSTEM.format(items="\n".join(f"{i.id}: {i.text}" for i in near))
-    prompt = f"{as_data('the parent', sentence)}\nHer age: {age_months} months."
+    prompt = f"{as_data('the parent', sentence)}\nThe child's age: {age_months} months."
     client = services.router.client_for(member.id, AITask.STRUCTURED_MISC)
     try:
         response = await client.structured(

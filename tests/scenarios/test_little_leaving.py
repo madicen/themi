@@ -19,7 +19,7 @@ from themi_home.little_ready import minutes_by_age
 
 def allie_little(scenario: Scenario) -> Child:
     erin = scenario.member("Erin")
-    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie")
+    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
     scenario.app.services.get(keys.children).turn_on(erin, allie.id, "little")
     return allie
 

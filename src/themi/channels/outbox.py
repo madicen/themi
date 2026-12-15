@@ -277,7 +277,7 @@ class Outbox:
         if kind not in self.child_safe:
             return "not a child-safe kind"
         if member.telegram_user_id is None and not member.channels:
-            return "she has no channel"
+            return "the child has no channel"
         return ""
 
     async def send_about(

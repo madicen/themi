@@ -31,7 +31,7 @@ only knows what she taps or says.
 ## Projects
 
 At the wall she sets up a school project in steps ("new project: volcano model, due April
-10", "add a step to volcano model: build the cone by Friday") and asks what's next. Her
+10", "add a step to volcano model: build the cone by Friday"), and can ask what's next. Her
 column shows each project's next step. Steps never remind her: she asks for a reminder if
 she wants one. She can start a focus session as herself on the wall's focus sheet.
 

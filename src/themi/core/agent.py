@@ -920,7 +920,10 @@ class Agent:
             pinned,
             personal_rules=personal,
             owner=member.name,
-            base=pronouns.with_line(services.system_text(), pronouns.chosen(services.store)),
+            base=pronouns.with_line(
+                services.system_text(), pronouns.chosen(services.store)
+            ).rstrip()
+            + f"\n\n{pronouns.people_line(services.store, member)}",  # F87
         )
         conversation = services.maybe(keys.conversation)
         plain = (  # CV4: their reply style, while /chat is on

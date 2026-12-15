@@ -406,6 +406,7 @@ def routes(kit: Kit) -> APIRouter:
             )
         cls = view.known[name]
         card = view.card(name, app.services)
+        said = kit.templates.env.filters["spoken"]  # F87
         text = guide(cls)
         module = view.built.get(name)
         views = field_views(kit, name, view.draft)
@@ -419,14 +420,14 @@ def routes(kit: Kit) -> APIRouter:
             session,
             card=card,
             cls=cls,
-            guide=render(text.replace("$SITE", kit.ctx.base_url)) if text else None,
+            guide=render(said(text).replace("$SITE", kit.ctx.base_url)) if text else None,
             fields=[f for f in views if not f.spec.advanced],
             advanced=[f for f in views if f.spec.advanced],
             requires=cards(cls.requires),
             required_by=cards(view.required_by(name)),
             optional=cards(cls.optional),
             improves=cards(view.improves(name)),
-            groups=[g.description for g in cls.tool_groups],
+            groups=[said(g.description) for g in cls.tool_groups],
             need=cls.needs_accounts,
             linked=module.accounts_linked(app.services) if module is not None else None,
             website=cls.website,

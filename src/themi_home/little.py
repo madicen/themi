@@ -24,6 +24,7 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import InvalidValue, Member, PermissionDenied
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.spoken import shared, spoken
 from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
@@ -174,8 +175,8 @@ LITTLE = ToolGroup(  # KL6
         "stories that rehearse a hard moment for her"
     ),
     words=(
-        "daycare|day care|preschool|nursery|drop-?off|pick-?up|pick (?:her|him) up|"
-        "drop (?:her|him) off|home sick|sick today|stay(?:ing)? home|can'?t go in|"
+        "daycare|day care|preschool|nursery|drop-?off|pick-?up|pick (?:her|him|them) up|"
+        "drop (?:her|him|them) off|home sick|sick today|stay(?:ing)? home|can'?t go in|"
         "\\bstor(?:y|ies)\\b|keep it"
     ),
     examples=(
@@ -285,6 +286,10 @@ class HelpLibrary:
         rows = self.db.query("SELECT * FROM children_help ORDER BY pattern, from_months, id")
         return [_entry(r) for r in rows]
 
+    def shown(self, entry: HelpEntry) -> str:
+        """F87: its line on the library's page, in the household's children's pronouns."""
+        return spoken(entry.line, shared(self.store.list_children()))
+
     def for_chore(self, title: str, months: int) -> list[HelpEntry]:
         """The ways she could help with this chore at her age, best fit first (the entry
         whose ages sit closest around hers)."""
@@ -307,7 +312,7 @@ class HelpLibrary:
         if not pattern:
             raise InvalidValue("Say which chores it's for (a word from their names).")
         if not line:
-            raise InvalidValue("Say how she could help.")
+            raise InvalidValue("Say how a child could help.")
         if not 0 <= start < end <= 216:
             raise InvalidValue("The ages run from the younger to the older.")
         return pattern, start, end, line
@@ -326,6 +331,9 @@ class HelpLibrary:
     ) -> None:
         self._require(member)
         pattern, start, end, line = self._checked(pattern, start, end, line)
+        kept = next((e for e in self.entries() if e.id == entry_id), None)
+        if kept is not None and line == self.shown(kept):
+            line = kept.line  # F87: saved as the page showed it: not their own wording
         self.db.execute(
             "UPDATE children_help SET pattern = ?, from_months = ?, to_months = ?, line = ?, "
             "updated_at = ? WHERE id = ?",

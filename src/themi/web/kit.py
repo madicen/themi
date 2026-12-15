@@ -16,6 +16,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
 from themi.accounts import Member
+from themi.accounts.spoken import spoken_filter
 from themi.core import keys
 from themi.localtime import to_local
 from themi.web.auth import COOKIE_NAME, SESSION_TTL, Session, WebAuth
@@ -103,6 +104,8 @@ class Kit:
         self.templates = Jinja2Templates(directory=[str(f) for f in folders])
         self.templates.env.filters["local_time"] = self.local_time
         self.templates.env.filters["clock"] = clock
+        # F87: fixed text written with "she", in the child's (or the children's) pronouns
+        self.templates.env.filters["spoken"] = spoken_filter(ctx.app.store.list_children)
         self.templates.env.globals["asset"] = lambda name: asset(name, self.static_folders)
         self.templates.env.globals["inline_svg"] = lambda name: inline_svg(
             name, self.static_folders

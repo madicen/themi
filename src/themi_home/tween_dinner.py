@@ -162,7 +162,7 @@ class DinnerNight:
         if found is None:
             return ""
         when = "tonight" if found.night_on == self.jobs.today() else f"{found.night_on:%A}"
-        line = f"Her dinner night ({when}): {found.recipe}"
+        line = f"{child.spoken('Her dinner night')} ({when}): {found.recipe}"
         if found.needs and not found.added:
             line += f"; it needs {_and(found.needs)}, not on the list"
         return line

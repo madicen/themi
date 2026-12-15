@@ -60,7 +60,7 @@ class KidSteps:
     def toggle(self, member: Member, recipe: Recipe, step: int) -> bool:
         """Tag the step as hers, or take the tag off. Returns whether it's hers now."""
         if not self.may_tag(member):
-            raise PermissionError("Only her parents mark steps as hers.")
+            raise PermissionError("Only a parent marks a child's steps.")
         if not 0 <= step < len(recipe.steps):
             raise ValueError("That step isn't in the recipe.")
         text = _key(recipe.steps[step].text)

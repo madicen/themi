@@ -128,6 +128,7 @@
   "POST /family/children",
   "POST /family/children/changes/{change_id:int}",
   "POST /family/children/{child_id:int}/guardians",
+  "POST /family/children/{child_id:int}/pronouns",
   "POST /family/children/{child_id:int}/remove",
   "POST /family/home",
   "POST /family/home-connect/link",

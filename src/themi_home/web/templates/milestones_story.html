@@ -13,7 +13,7 @@
 <section class="card story">
   <h1>{{ child.called }}'s story</h1>
   <p class="muted">Firsts and milestones, newest first{% if not token %} · <a href="/children/{{ child.id }}/story.pdf">Export as PDF</a>{% endif %}</p>
-  {% if not months %}<p>Nothing is kept yet. Tell Themi when she does something you want to keep.</p>{% endif %}
+  {% if not months %}<p>Nothing is kept yet. {{ "Tell Themi when she does something you want to keep." | spoken(child) }}</p>{% endif %}
   {% for month in months %}
   <h2>{{ month.heading }}</h2>
   <ul class="story-month">
@@ -51,7 +51,7 @@
     </li>
     {% endfor %}
   </ul>
-  {% else %}<p>Only you and her other guardians.</p>{% endif %}
+  {% else %}<p>{{ "Only you and her other guardians." | spoken(child) }}</p>{% endif %}
   <form method="post" action="/children/{{ child.id }}/story/links" class="buttons">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Who is it for? <input name="for_whom" placeholder="Grandma" autocomplete="off"></label>

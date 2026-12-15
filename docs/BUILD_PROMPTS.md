@@ -504,6 +504,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F84 | Bug: a timer turned off on the oven goes from the wall, and the wall counts in step with it | Feedback | [x] 2026-12-15 |
 | F85 | Idea: Today on the wall ends with the day's last event, and its start and stop times are settings | Feedback | [x] 2026-12-15 |
 | F86 | Bug: the milestones checklist speaks of her as "she", never "he" | Feedback | [x] 2026-12-15 |
+| F87 | Idea: each person's pronouns, adult and child, are a setting | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25475,8 +25476,50 @@ Notes:
 - Golden: `milestone_ask.txt` says "on her own". `test_milestones.py` expected the CDC's "him"
   and "his" in three places; it expects "her" now.
 - A question already added to a visit's list keeps the words it was saved with.
-- The children modules say "she" throughout, as the plans do: there is no pronoun setting per
-  child.
+- F87 replaced `for_her` the same day: each child has their own pronouns.
+
+### F87 · Idea (2026-12-15): each person's pronouns, adult and child, are a setting
+Status: [x] 2026-12-15
+Depends on: F86, F35a, KM1, KM2
+Read first: `themi/core/pronouns.py` (Themi's own); `themi/accounts/models.py`;
+`Item.said` (`themi_home/milestones_checklists.py`).
+
+What Michael asked (2026-12-15): "There needs to be a pronoun setting for each account,
+child and adult."
+
+Build:
+- `members.pronouns`: she, he or they; "they" until someone says, never guessed from a name.
+- A grown-up sets their own on My settings ("My pronouns") or in chat ("I use he/him"). A
+  guardian sets a child's on the Children page, when adding the child, or in chat ("Allie is
+  she/her"). Nobody sets another grown-up's.
+- The system prompt lists everyone's pronouns, and the speaker's children's.
+- Everything fixed that Themi says of a child uses the child's: messages, buttons, pages, the
+  PDF, the CDC's items, the help library's lines, the module pages and their guides.
+
+Tests: `tests/unit/test_spoken.py`, `tests/scenarios/test_pronouns.py`,
+`test_f87_every_item_is_in_the_childs_pronouns`.
+
+**Energy:** none: wording only. No new data stream or outbox kind.
+
+Data/Setup: migration `0218_member_pronouns.sql` runs on update. Update the Pi. Children
+already there stay "she"; grown-ups start as "they", so each sets theirs on My settings.
+
+Notes:
+- Fixed text is still written with "she" and said through `child.spoken(...)`
+  (`themi/accounts/spoken.py`), or `| spoken(child)` in a template. It fixes the verb after
+  "they" and tells "her" (him) from "her" (his) by the next word. Only Themi's own words go
+  through it, never a parent's words or a title. A second verb isn't seen ("she picks and
+  goes"): write it as two sentences.
+- Text about children in general (module pages, the help library) uses their pronouns when
+  they all share them, else "they" (`| spoken` with no child).
+- Saving a help library line as the page shows it keeps the stored line, so it still follows
+  the next child.
+- Errors a non-guardian can see are now worded without a pronoun.
+- The tools' descriptions still say "she" of any child; the prompt's line says to go by its
+  list.
+- Golden: `tools.json` gains `set_pronouns`, `routes.json` the Children page's new form.
+- Tests changed on purpose: Allie is made with `pronouns="she"`; the settings form has the
+  new field and section; the milestone match's prompt says "The child's age".
 
 ## Conversation mode
 

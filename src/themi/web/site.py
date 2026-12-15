@@ -37,6 +37,7 @@ from themi.accounts import BusyTime, InvalidValue, Member
 from themi.accounts.models import DAY_NAMES
 from themi.accounts.passkeys import Passkeys
 from themi.accounts.preferences import Preferences
+from themi.accounts.spoken import PRONOUNS
 from themi.accounts.store import MENU_BAR_MAX
 from themi.autonomy import Decision
 from themi.core import keys, pronouns
@@ -485,6 +486,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
             "strengths": STRENGTH_LABELS,
             "pronoun_choices": pronouns.CHOICES,  # F35a
             "themi_pronouns": pronouns.chosen(app.store),
+            "person_pronouns": PRONOUNS,  # F87
             "conversation_offered": conversation_mode.offered(app.services, member),
             "sections": settings_sections(app.services),  # CR7d: core's and modules', in order
             "prefs": {  # CR7a: each loaded module's preferences, by module
@@ -522,6 +524,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
                 phrasing_notes=str(form.get("phrasing_notes", "")),
                 listen_first=form.get("listen_first") == "on",
                 day_ends=as_int(form.get("day_ends")),
+                pronouns=str(form.get("pronouns", "")) or None,
                 tracking={
                     name: form.get(f"track_{name}") == "on" for name in app.store.tracking_inputs()
                 },
@@ -836,6 +839,7 @@ CORE_SETTINGS = (
     (20, "settings/limit.html"),
     (60, "settings/calendars.html"),
     (80, "settings/phrasing.html"),
+    (84, "settings/pronouns.html"),  # F87: the member's own
     (85, "settings/themi.html"),  # F35a: Themi's pronouns, the family's one choice
     (90, "settings/gentle.html"),
     (100, "settings/tracking.html"),

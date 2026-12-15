@@ -51,7 +51,7 @@ class SitterLinks:
     ) -> str:
         """A new link's token (shown once; only its hash is kept)."""
         if not self.logs.children.can_act_for(actor.id, child.id):
-            raise PermissionError("only her guardian makes a sitter card")
+            raise PermissionError("only a guardian makes a sitter card")
         sitter = " ".join(sitter.split())[:60] or "the sitter"
         if ends_at <= clock.now():
             raise ValueError("The card's end has to be later than now.")
@@ -83,7 +83,7 @@ class SitterLinks:
 
     def stop_all(self, actor: Member, child: Child) -> int:
         if not self.logs.children.can_act_for(actor.id, child.id):
-            raise PermissionError("only her guardian stops a sitter card")
+            raise PermissionError("only a guardian stops a sitter card")
         rows = self.db.query(
             "SELECT id FROM sitter_links WHERE child_id = ? AND stopped_at IS NULL AND ends_at > ?",
             (child.id, to_utc_iso(clock.now())),
@@ -105,7 +105,9 @@ class SitterLinks:
         until = wall_time(ends, zone)
         if ends.astimezone(zone).date() != now.astimezone(zone).date():
             until = f"{ends.astimezone(zone):%a} {until}"
-        allergies = settings.allergies or "None saved here: ask us before giving her any food."
+        allergies = settings.allergies or child.spoken(
+            "None saved here: ask us before giving her any food."
+        )
         buttons = tuple(LOGGABLE.items()) if link["allow_logs"] else ()
         return SitterCard(
             child.called,

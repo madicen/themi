@@ -176,7 +176,10 @@ class TweenSettings(HouseholdSettings):
 TWEEN = ToolGroup(
     name="tween",
     description="a tween child's walk or ride on her own, with an \"I'm here\" tap",
-    words="walk(?:ing)? (?:to|home)|on her own|by herself|i'?m here|there by|home by",
+    words=(
+        "walk(?:ing)? (?:to|home)|on (?:her|his|their) own|"
+        "by (?:herself|himself|themsel(?:f|ves))|i'?m here|there by|home by"
+    ),
     examples=(
         "Allie's walking to Priya's after school, there by 4",
         "She's walking home from school today, home by 3:30",

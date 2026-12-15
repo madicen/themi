@@ -47,7 +47,7 @@ def at_two() -> None:
 
 def allie_little(scenario: Scenario, *, from_baby: bool = True) -> Child:
     erin = scenario.member("Erin")
-    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie")
+    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
     children = scenario.app.services.get(keys.children)
     if from_baby:
         children.turn_on(erin, allie.id, "baby")
@@ -69,7 +69,7 @@ async def test_little_moves_her_settings_and_the_baby_module_stops(
 ) -> None:
     erin = scenario.member("Erin")
     store = scenario.app.store
-    allie = store.create_child(erin, "Alex", BORN, nickname="Allie")
+    allie = store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
     children = scenario.app.services.get(keys.children)
     children.turn_on(erin, allie.id, "baby")
     store.save_household(
@@ -89,7 +89,7 @@ async def test_a_guardian_turns_little_on_never_a_birthday(
     scenario: Scenario, at_two: None
 ) -> None:
     erin = scenario.member("Erin")
-    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie")
+    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
     children = scenario.app.services.get(keys.children)
     offered = children.offered(allie, clock.now().date())
     assert offered is not None and offered.id == "little"
@@ -757,7 +757,7 @@ async def test_her_pages_are_on_her_card_while_shes_little(
     scenario: Scenario, site: httpx.AsyncClient, at_two: None
 ) -> None:
     erin = scenario.member("Erin")
-    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie")
+    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
     children = scenario.app.services.get(keys.children)
     children.turn_on(erin, allie.id, "baby")
     await sign_in(scenario, site, "Erin")

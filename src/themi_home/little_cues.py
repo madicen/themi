@@ -109,7 +109,7 @@ class Cues:
     def turn_back_on(self, member: Member, child_id: int, task_id: int) -> None:
         children = self.services.get(keys.children)
         if not children.can_act_for(member.id, child_id):
-            raise PermissionError("only her parents can turn those back on")
+            raise PermissionError("only a parent can turn those back on")
         self.db.execute(
             "INSERT INTO little_cue_restarts (child_id, task_id, restarted_by, restarted_at) "
             "VALUES (?, ?, ?, ?)",
@@ -179,10 +179,11 @@ class Cues:
         title = task.title.strip().rstrip(".")
         title = title[:1].upper() + title[1:]
         when = at_words(at) if at is not None else "today"
-        line = way.line
+        line = child.spoken(way.line, either=True)  # F87
         others = self.services.get(keys.children).in_stage_now(STAGE)
-        if len(others) > 1 and line.startswith("She "):
-            line = f"{child.called} {line.removeprefix('She ')}"
+        subject = child.spoken("She ")
+        if len(others) > 1 and line.startswith(subject):
+            line = f"{child.called} {line.removeprefix(subject)}"
         return f"{title} {when}. {line}"
 
     async def send_due(self) -> None:
@@ -251,7 +252,8 @@ class Cues:
             await outbox.send(
                 member,
                 f"Okay. No more of these for {row['task_title']}. They can come back from "
-                "Ways she can help on the website.",
+                + self.store.get_child(row["child_id"]).spoken("Ways she can help")
+                + " on the website.",
                 priority=Priority.REPLY,
                 kind=KIND,
             )

@@ -41,6 +41,7 @@ from themi.accounts.models import (
     Workspace,
 )
 from themi.accounts.preferences import Preferences
+from themi.accounts.spoken import DEFAULT, PRONOUNS
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, Secret
 
@@ -115,6 +116,11 @@ MAX_DAY_BUDGET = 20  # things on a day, when the rest is spread out (O1b)
 NOISE_EMAILS = ("daily", "twice", "every_other_day")  # F16b
 
 
+def _check_pronouns(pronouns: str) -> None:
+    if pronouns not in PRONOUNS:
+        raise InvalidValue("pronouns are she, he or they")
+
+
 def _busy_json(busy: BusyTime) -> dict[str, Any]:
     if not busy.days:
         raise InvalidValue("a busy time needs at least one day")
@@ -180,6 +186,7 @@ def _member_from_row(row: dict[str, Any]) -> Member:
         day_ends=row["day_ends"],
         kind=MemberKind(row["kind"]),
         nickname=row["nickname"],
+        pronouns=row["pronouns"],
     )
 
 
@@ -445,6 +452,7 @@ class AccountStore:
             nickname=row["nickname"],
             birth_date=date.fromisoformat(self._cipher.decrypt(row["birth_date"]).reveal()),
             created_at=_parse_dt(row["created_at"]),
+            pronouns=row["pronouns"],
         )
 
     def list_children(self) -> list[Child]:
@@ -467,7 +475,14 @@ class AccountStore:
             None,
         )
 
-    def create_child(self, actor: Actor, name: str, birth_date: date, nickname: str = "") -> Child:
+    def create_child(
+        self,
+        actor: Actor,
+        name: str,
+        birth_date: date,
+        nickname: str = "",
+        pronouns: str = DEFAULT,
+    ) -> Child:
         """An admin adds a child: a member with no login, channels, email, AI keys or tracking
         inputs, whose birth date is kept encrypted."""
         if self.get_family() is None:
@@ -478,6 +493,7 @@ class AccountStore:
         name, nickname = name.strip(), nickname.strip()
         if not name:
             raise InvalidValue("a child needs a name")
+        _check_pronouns(pronouns)
         if birth_date > clock.now().date():
             raise InvalidValue("the birth date can't be in the future")
         taken = {m.name.lower() for m in self.everyone()} | {
@@ -489,12 +505,13 @@ class AccountStore:
         given_by = None if isinstance(actor, SystemActor) else actor.id
         with self.db.transaction():
             child_id = self.db.execute(
-                "INSERT INTO members (name, role, kind, nickname, birth_date, tracking, "
-                "picture_daily_cap, created_at, updated_at) "
-                "VALUES (?, 'member', 'child', ?, ?, ?, 0, ?, ?)",
+                "INSERT INTO members (name, role, kind, nickname, pronouns, birth_date, "
+                "tracking, picture_daily_cap, created_at, updated_at) "
+                "VALUES (?, 'member', 'child', ?, ?, ?, ?, 0, ?, ?)",
                 (
                     name,
                     nickname,
+                    pronouns,
                     self._cipher.encrypt(birth_date.isoformat()),
                     json.dumps(dict.fromkeys(TRACKING_INPUTS, False)),
                     now,
@@ -508,6 +525,17 @@ class AccountStore:
                         "VALUES (?, ?, ?, ?)",
                         (child_id, adult.id, now, given_by),
                     )
+        return self.get_child(child_id)
+
+    def set_child_pronouns(self, actor: Member, child_id: int, pronouns: str) -> Child:
+        """F87: a guardian says which pronouns the child goes by."""
+        if not self.can_act_for(actor.id, child_id):
+            raise PermissionDenied("only a child's guardians can change that")
+        _check_pronouns(pronouns)
+        self.db.execute(
+            "UPDATE members SET pronouns = ?, updated_at = ? WHERE id = ?",
+            (pronouns, _iso(clock.now()), child_id),
+        )
         return self.get_child(child_id)
 
     # ----- guardians (KM2) -----------------------------------------------------------
@@ -585,12 +613,12 @@ class AccountStore:
         guardian has said yes; the asker's ask is their yes. Returns the change still waiting,
         or None when it's done."""
         if not self.can_act_for(actor.id, child_id):
-            raise PermissionDenied("only her guardians can change that")
+            raise PermissionDenied("only a child's guardians can change that")
         if change not in ("remove_child", "remove_guardian"):
             raise InvalidValue(f"unknown change {change!r}")
         if change == "remove_guardian":
             if adult_id is None or not self.can_act_for(adult_id, child_id):
-                raise InvalidValue("that person isn't her guardian")
+                raise InvalidValue("that person isn't the child's guardian")
             if len(self.guardians(child_id)) == 1:
                 raise InvalidValue("a child always has at least one guardian")
         else:
@@ -631,7 +659,7 @@ class AccountStore:
         if row is None:
             return
         if not self.can_act_for(actor.id, row["child_id"]):
-            raise PermissionDenied("only her guardians can change that")
+            raise PermissionDenied("only a child's guardians can change that")
         self.db.execute("DELETE FROM child_changes WHERE id = ?", (change_id,))
 
     def _settle_change(self, change_id: int) -> ChildChange | None:
@@ -765,6 +793,7 @@ class AccountStore:
         phrasing_notes: str | None = None,
         listen_first: bool | None = None,
         day_ends: int | None = None,  # F34j: 0 (midnight) to 4 am
+        pronouns: str | None = None,  # F87
     ) -> Member:
         """Personal settings: only the member themselves (or SYSTEM) may change them."""
         self._require_self(actor, member_id)
@@ -814,6 +843,9 @@ class AccountStore:
             if not 0 <= day_ends <= 4:
                 raise InvalidValue("a day ends at midnight or by 4 am")
             changes["day_ends"] = day_ends
+        if pronouns is not None:
+            _check_pronouns(pronouns)
+            changes["pronouns"] = pronouns
         if busy_times is not None:
             changes["busy_times"] = json.dumps([_busy_json(b) for b in busy_times])
             if len(busy_times) > MAX_BUSY_TIMES:

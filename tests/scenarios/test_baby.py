@@ -46,7 +46,7 @@ def baby_logs(scenario: Scenario) -> BabyLogs:
 
 def allie_as_a_baby(scenario: Scenario) -> Child:
     erin = scenario.member("Erin")
-    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie")
+    allie = scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
     scenario.app.services.get(keys.children).turn_on(erin, allie.id, "baby")
     return allie
 
@@ -96,7 +96,7 @@ async def test_how_long_has_she_been_down(scenario: Scenario, afternoon: None) -
 async def test_two_babies_and_no_name_asks_which(scenario: Scenario, afternoon: None) -> None:
     allie_as_a_baby(scenario)
     erin = scenario.member("Erin")
-    bea = scenario.app.store.create_child(erin, "Beatrice", BORN, nickname="Bea")
+    bea = scenario.app.store.create_child(erin, "Beatrice", BORN, nickname="Bea", pronouns="she")
     scenario.app.services.get(keys.children).turn_on(erin, bea.id, "baby")
     scenario.primary.queue_tool_call("log_child", log_args(kind="diaper", diaper="wet"))
     scenario.primary.queue_text("")
@@ -107,7 +107,7 @@ async def test_two_babies_and_no_name_asks_which(scenario: Scenario, afternoon: 
 
 async def test_nothing_without_the_baby_stage(scenario: Scenario, afternoon: None) -> None:
     erin = scenario.member("Erin")
-    scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie")
+    scenario.app.store.create_child(erin, "Alex", BORN, nickname="Allie", pronouns="she")
     scenario.primary.queue_tool_call("log_child", log_args(kind="feed", amount="4oz"))
     scenario.primary.queue_text("The Baby stage isn't on for her.")
     await scenario.say("Erin", "fed 4oz")

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import json
 import re
+from datetime import UTC, date, datetime
 
 import pytest
 
-from themi_home.milestones_checklists import DATA, checklists, for_her, match_in_code
+from themi.accounts import Child
+from themi_home.milestones_checklists import checklists, match_in_code
 
 
 def test_the_data_loads_with_its_credit() -> None:
@@ -27,24 +28,23 @@ def test_the_data_loads_with_its_credit() -> None:
     )
 
 
-def test_f86_every_item_speaks_of_her() -> None:
-    """The CDC's lists alternate he and she; the data keeps its words, Themi says she."""
-    items = checklists()
-    for item in items.items:
-        assert not re.search(r"\b(he|him|his|himself)\b", item.text, re.I), item.id
-    said = {i.id: i.text for i in items.items}
-    assert said["4m.social.1"] == "Smiles on her own to get your attention"
-    assert said["4m.cognitive.1"] == "If hungry, opens mouth when she sees breast or bottle"
-    assert said["18m.movement.4"] == "Feeds herself with her fingers"
-    raw = {i["id"]: i["text"] for a in json.loads(DATA.read_text())["ages"] for i in a["items"]}
-    assert raw["4m.social.1"] == "Smiles on his own to get your attention"
-    assert all(said[k] == text for k, text in raw.items() if for_her(text) == text)
-
-
-def test_f86_only_whole_pronouns_change() -> None:
-    assert for_her("He's with him: this, the other, himself") == (
-        "She's with her: this, the other, herself"
-    )
+@pytest.mark.parametrize(
+    ("pronouns", "others"),
+    [
+        ("she", "he|him|his|himself"),
+        ("he", "she|her|hers|herself"),
+        ("they", "he|him|his|himself|she|her|hers|herself"),
+    ],
+)
+def test_f87_every_item_is_in_the_childs_pronouns(pronouns: str, others: str) -> None:
+    """F86, F87: the CDC's lists alternate he and she; the data keeps its words."""
+    child = Child(1, "Sam", "", date(2026, 8, 14), datetime(2026, 8, 14, tzinfo=UTC), pronouns)
+    for item in checklists().items:
+        assert not re.search(rf"\b({others})\b", item.said(child), re.I), item.id
+    smiles = checklists().item("4m.social.1")
+    assert smiles is not None and smiles.text == "Smiles on his own to get your attention"
+    own = {"she": "her", "he": "his", "they": "their"}[pronouns]
+    assert smiles.said(child) == f"Smiles on {own} own to get your attention"
 
 
 @pytest.mark.parametrize(

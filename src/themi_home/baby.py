@@ -396,7 +396,7 @@ def which_baby(ctx: ToolContext, logs: BabyLogs, name: str, *, little: bool = Fa
             "page (/children)."
         )
     name = " ".join(name.split()).casefold()
-    if name and name not in ("she", "he", "her", "him", "the baby", "baby"):
+    if name and name not in ("she", "he", "her", "him", "they", "them", "the baby", "baby"):
         for baby in babies:
             if name in (baby.name.casefold(), baby.called.casefold()):
                 return baby
@@ -524,7 +524,9 @@ async def child_days(ctx: ToolContext, args: dict[str, Any]) -> str:
     logs = _logs(ctx)
     baby = which_baby(ctx, logs, str(args.get("child") or ""))
     days = max(1, min(14, int(args.get("days") or 7)))
-    return f"{baby.called}'s last {days} day(s), from her log:\n{logs.summary(baby.id, days)}"
+    return (
+        f"{baby.called}'s last {days} day(s), from {baby.their} log:\n{logs.summary(baby.id, days)}"
+    )
 
 
 BABY = ToolGroup(  # KB1

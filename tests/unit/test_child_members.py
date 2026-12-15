@@ -13,7 +13,7 @@ BORN = date(2026, 8, 14)
 
 
 def add_allie(family: SeededFamily):
-    return family.store.create_child(family.erin, "Alex", BORN, nickname="Allie")
+    return family.store.create_child(family.erin, "Alex", BORN, nickname="Allie", pronouns="she")
 
 
 def test_everyone_before_the_children_plan_is_an_adult(family: SeededFamily) -> None:
