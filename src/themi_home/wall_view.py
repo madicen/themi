@@ -48,6 +48,7 @@ from themi_home.wall_alerts import (
     food_alerts,
     fridge_alert,
     heard,
+    her_reminder_alert,
     kitchen_alerts,
     leave_alert,
     parcel_alerts,
@@ -618,6 +619,7 @@ class WallView:
         opening = fridge.door.card(now) if fridge is not None and fridge.door else None
         if opening is not None:
             found.append(fridge_alert(opening, now, tz))
+        found += self._her_reminders(tz)  # KS5
         kept = AlertAnswers(self.services.store.db).apply(found)
         return tuple(heard(a, settings.alert_sounds) for a in ranked(kept))
 
@@ -901,7 +903,20 @@ class WallView:
             columns.append(replace(together, tone=place.tone))
         return (*columns, *self._children_columns(len(people)))
 
-    # ----- KS2: a School age child's column ----------------------------------------------
+    def _her_reminders(self, tz: ZoneInfo) -> list[WallAlert]:
+        """KS5: a reminder a child asked for, due now, as a card in her column's colour."""
+        school = self.services.maybe(keys.school_jobs)
+        if school is None or school.reminders is None:
+            return []
+        tones = {c.member_id: c.tone for c in self._children_columns(len(self.people()))}
+        names = {c.id: c.called for c in school.wall_children()}
+        return [
+            her_reminder_alert(r.id, names.get(r.child_id, ""), r.words, r.due_at,
+                               tones.get(r.child_id, "p0"), tz)
+            for r in school.reminders.showing()
+        ]  # fmt: skip
+
+    # ----- KS2: a school age child's column -----------------------------------------------
 
     def _children_columns(self, after: int) -> list[WallColumn]:
         """Her chosen jobs, her routine and today's school things, beside the parents'
@@ -963,6 +978,20 @@ class WallView:
                         )
                     )
             sections.append(WallSection("My jobs", tuple(items), empty="Nothing due today"))
+            if school.reminders is not None:  # KS5: hers, asked for, in her words
+                mine = school.reminders.today(child.id)
+                if mine:
+                    sections.append(
+                        WallSection(
+                            "Reminders",
+                            tuple(
+                                WallItem(f"her-reminder-{r.id}", r.words[:1].upper() + r.words[1:],
+                                         sub=_clock(r.due_at.astimezone(self.tz())),
+                                         tappable=False)
+                                for r in mine
+                            ),
+                        )
+                    )  # fmt: skip
             if pictures is not None and routines is not None:
                 for routine in pictures.routines_with(child.id):
                     steps = tuple(

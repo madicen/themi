@@ -21,6 +21,7 @@ from themi.standard.repeat import Repeat
 from themi.standard.tasks import Task
 from themi_home.little import LittleSettings
 from themi_home.school import SchoolJobs, SchoolSettings, season_end
+from themi_home.school_reminders import when_from
 from themi_home.wall_view import WallColumn, WallView
 
 __all__ = ["site"]
@@ -437,3 +438,67 @@ async def test_each_button_closes_it_the_same_way(scenario: Scenario, button: st
     await scenario.run_periodic("school.slips")
     await scenario.advance(minutes=5)
     assert len(slip_notes(scenario)) == 1  # no follow-up either way
+
+
+# ----- KS5: her reminders on request -------------------------------------------------------------
+
+
+def test_her_words_for_when() -> None:
+    now = datetime(2028, 3, 21, 14, 0, tzinfo=PACIFIC)
+    out = time(15)
+    assert when_from("after school", now, out) == datetime(2028, 3, 21, 15, 0, tzinfo=PACIFIC)
+    assert when_from("at 5", now, out) == datetime(2028, 3, 21, 17, 0, tzinfo=PACIFIC)
+    assert when_from("in 10 minutes", now, out) == datetime(2028, 3, 21, 14, 10, tzinfo=PACIFIC)
+    assert when_from("before bed", now, out) == datetime(2028, 3, 21, 19, 30, tzinfo=PACIFIC)
+    assert when_from("tomorrow morning", now, out) == datetime(
+        2028, 3, 22, 7, 30, tzinfo=PACIFIC
+    )
+    assert when_from("someday", now, out) is None
+
+
+async def test_only_with_the_grant(wall: Scenario) -> None:
+    clock.freeze(datetime(2028, 3, 21, 14, 0, tzinfo=PACIFIC))
+    allie = allie_school(wall)
+    children = wall.app.services.get(keys.children)
+    children.give(wall.member("Erin"), allie.id, "wall_column")
+    talk = jobs(wall).talk
+    said = talk.answer(allie, "remind me to feed the cat after school")
+    assert said == "A grown-up can turn on reminders for you."
+    assert wall.app.db.query("SELECT * FROM child_reminders") == []
+    children.give(wall.member("Erin"), allie.id, "own_reminders")
+    said = talk.answer(allie, "Remind me to feed the cat after school")
+    assert said == 'Okay. I\'ll show you "feed the cat" on the wall at 3.'
+
+
+async def test_it_fires_on_the_wall_in_her_words(wall: Scenario) -> None:
+    clock.freeze(datetime(2028, 3, 21, 14, 0, tzinfo=PACIFIC))
+    allie = allie_school(wall)
+    children = wall.app.services.get(keys.children)
+    for grant in ("wall_column", "own_reminders"):
+        children.give(wall.member("Erin"), allie.id, grant)
+    await say_at_the_wall(wall, allie, "remind me to feed the cat after school")
+    column = her_column(wall)
+    assert column is not None
+    shown = {s.title: [i.title for i in s.items] for s in column.sections}
+    assert shown["Reminders"] == ["Feed the cat"]
+    assert not [a for a in WallView(wall.app.services).alerts() if a.kind == "reminder"]
+    clock.freeze(datetime(2028, 3, 21, 15, 5, tzinfo=PACIFIC))
+    (alert,) = [a for a in WallView(wall.app.services).alerts() if a.kind == "reminder"]
+    assert alert.numerals == "Feed the cat" and alert.label == "For Allie"
+    assert wall.app.db.query("SELECT * FROM outbox WHERE member_id = ?", (allie.id,)) == []
+    clock.freeze(datetime(2028, 3, 21, 15, 40, tzinfo=PACIFIC))
+    assert not [a for a in WallView(wall.app.services).alerts() if a.kind == "reminder"]
+
+
+async def test_nothing_reminds_her_that_she_didnt_ask_for(wall: Scenario) -> None:
+    allie, birds = await her_birds(wall)
+    children = wall.app.services.get(keys.children)
+    for grant in ("wall_column", "own_reminders", "tick"):
+        children.give(wall.member("Erin"), allie.id, grant)
+    for hour in (16, 18, 20):
+        clock.freeze(datetime(2028, 3, 21, hour, 0, tzinfo=PACIFIC))
+        await wall.run_periodic("school.slips")
+        await wall.advance(minutes=30)
+        assert not [a for a in WallView(wall.app.services).alerts() if a.kind == "reminder"]
+    assert wall.app.db.query("SELECT * FROM outbox WHERE member_id = ?", (allie.id,)) == []
+    assert birds.title not in " ".join(a.numerals for a in WallView(wall.app.services).alerts())

@@ -817,7 +817,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KS2 | School age: her column | Children: School age | [x] 2026-12-14 |
 | KS3 | School age: what needs doing | Children: School age | [x] 2026-12-14 |
 | KS4 | School age: the quiet slip note | Children: School age | [x] 2026-12-14 |
-| KS5 | School age: her reminders on request | Children: School age | [ ] |
+| KS5 | School age: her reminders on request | Children: School age | [x] 2026-12-14 |
 | KS6 | School age: school email | Children: School age | [ ] |
 | KS7 | School age: activities | Children: School age | [ ] |
 | KS8 | School age: her recipe night | Children: School age | [ ] |
@@ -38245,7 +38245,7 @@ Notes:
   `school_slip` button; jobs.json gains school.slips.
 
 ### KS5 · School age: her reminders on request
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KS2
 Read first: `themi/standard/reminders.py`; KM4's child-safe kinds; the wall alerts
 (`themi_home/wall_alerts.py`).
@@ -38258,6 +38258,17 @@ Tests: only with the grant; it fires on the wall in her words; nothing reminds h
 didn't ask for.
 
 Notes:
+- `school_reminders.HerReminders` (on `SchoolJobs.reminders`) is the first intent in her wall
+  talk: "remind me to <words> <when>", with "after school" (the new `school_out` setting,
+  default 15:00), "at 5", "in 10 minutes", "before bed" (19:30), "tomorrow morning" (7:30).
+  Without `own_reminders` she hears "A grown-up can turn on reminders for you."; nothing is kept.
+  An unparsed time gets a question back, not a guess.
+- Kept in `child_reminders` (member-owned by child_id). It shows in her column's
+  "Reminders" section from the moment she asks, and from its time for 30 minutes as a wall
+  alert ("For Allie", her words big, Got it closes it). The alert uses the general alert
+  section and colours; no new CSS.
+- Kind `child.own_reminder` is declared child-safe (`child_safe_kinds`) and energy "neither",
+  for KT's chat; nothing goes to the outbox at this stage. Goldens unchanged.
 
 ### KS6 · School age: school email
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)

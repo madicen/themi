@@ -16,7 +16,7 @@ stays outside Themi at this stage. There are no points, totals or streaks anywhe
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from pathlib import Path
 from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
@@ -65,6 +65,24 @@ class SchoolSettings(HouseholdSettings):
         description="Month and day, a line each ('06-15'): her jobs last until the next one, "
         "and then the next choosing is offered.",
     )
+
+    school_out: str = Field(
+        default="15:00",
+        title="School's out",
+        description="When 'after school' is, for her reminders (24-hour, like 15:00).",
+    )
+
+    @property
+    def school_out_time(self) -> time:
+        return time.fromisoformat(self.school_out)
+
+    @field_validator("school_out")
+    @classmethod
+    def _out(cls, value: str) -> str:
+        try:
+            return time.fromisoformat(value.strip()).strftime("%H:%M")
+        except ValueError as exc:
+            raise ValueError(f"{value!r} isn't a time like 15:00") from exc
 
     @field_validator("season_ends")
     @classmethod
@@ -123,6 +141,7 @@ class SchoolJobs:
         self.store = services.store
         self.db = services.store.db
         self.talk: Any = None  # KS3: her side of the wall mic (`HerTalk`), once installed
+        self.reminders: Any = None  # KS5: her own reminders (`HerReminders`)
 
     @property
     def children(self) -> Children:
@@ -440,13 +459,16 @@ class SchoolModule(StageModule):
             "child_job_overrides": own.member("child_id"),
             "child_day_picks": own.member("child_id"),  # KS3
             "child_job_slips": own.member("child_id"),  # KS4
+            "child_reminders": own.member("child_id"),  # KS5
         }
     )
     household = SchoolSettings
     energy_kinds = (  # KS1: the next choosing, offered; KS4: a job a day late, to a parent
         (SEASON_KIND, "neither"),
         ("child.job_slip", "neither"),
+        ("child.own_reminder", "neither"),  # KS5: hers, asked for; to her own chat from KT
     )
+    child_safe_kinds = ("child.own_reminder",)  # KM4: may reach her, once she has a channel
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.school_talk import PICKED, HerTalk
@@ -454,6 +476,10 @@ class SchoolModule(StageModule):
 
         jobs = ctx.provide(SchoolJobs(ctx.services))
         jobs.talk = HerTalk(jobs)  # KS3
+        from themi_home.school_reminders import HerReminders
+
+        jobs.reminders = HerReminders(jobs)  # KS5
+        jobs.talk.intents.insert(0, jobs.reminders.intent)
         board = ctx.services.maybe(keys.taskboard)
         if board is not None:  # hers until the date (or the day): off whoever had it
             board.set_aside.append(HERS)
