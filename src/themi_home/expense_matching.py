@@ -30,6 +30,7 @@ CONFIDENCE: dict[tuple[str, str], float] = {
     ("chat_context", "said nearby"): 0.7,
 }
 SAME_SPEND = timedelta(days=2)  # a receipt and an entry this close are the same spend
+SAME_ORDER = timedelta(hours=6)  # F83a: a service's emails about one order come this close
 
 # Delivery services and the like: "DoorDash - Merit" is Merit.
 VIA = re.compile(
@@ -39,6 +40,11 @@ VIA = re.compile(
 )
 VIA_AFTER = re.compile(r"\s*(?:via|through|on)\s+(?:doordash|uber ?eats|grubhub)\s*$", re.I)
 FILLER = {"the", "restaurant", "inc", "llc", "ltd", "co", "cafe", "and", "&", "order", "from"}
+# F83a: words many places have, so sharing one says nothing ("Thai food", "Zeni's Kitchen")
+COMMON = FILLER | {
+    "food", "kitchen", "grill", "house", "bar", "bistro", "place", "takeout", "delivery",
+    "dinner", "lunch", "breakfast", "brunch", "meal",
+}  # fmt: skip
 MEAL_WORDS = re.compile(r"\b(lunch|dinner|breakfast|brunch|coffee|drinks|meal)\b", re.I)
 
 
@@ -137,6 +143,19 @@ def money_forms(cents: int) -> list[str]:
     """How an amount may be written: 1234.5 -> "1,234.50", "1234.50"."""
     whole = f"{cents / 100:.2f}"
     return list(dict.fromkeys([f"{cents / 100:,.2f}", whole]))
+
+
+def alike_vendor(a: str, b: str) -> bool:
+    """F83a: the names share a word that isn't a common one: "Ethiopian food" and "Zeni
+    Ethiopian". Only enough with the same amount on the same day."""
+    wa, wb = set(vendor_key(a).split()), set(vendor_key(b).split())
+    return any(len(w) > 2 for w in (wa & wb) - COMMON)
+
+
+def same_sender(a: str, b: str) -> bool:
+    """Two email addresses at the same domain."""
+    da, db = a.rpartition("@")[2].strip().lower(), b.rpartition("@")[2].strip().lower()
+    return bool(da) and da == db
 
 
 def amount_line(cents: int, text: str) -> str | None:

@@ -494,7 +494,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F82d | Bug: a parking question held overnight says the right day when it goes | Feedback | [x] 2026-12-07 |
 | F82e | Bug: "1 minute" after a parking question is its answer, never a copy of an old bug report | Feedback | [x] 2026-12-07 |
 | F82f | Bug: Not important is about this email, not everything from its sender | Feedback | [x] 2026-12-07 |
-| F83a | Bug: one delivery order is one spend, and its price is never asked for twice | Feedback | [ ] |
+| F83a | Bug: one delivery order is one spend, and its price is never asked for twice | Feedback | [x] 2026-12-15 |
 | F83b | Bug: "used up" after cooking puts it on the grocery list, staple or not | Feedback | [ ] |
 | F83c | Bug: on the phone, the leave card's buttons can be reached | Feedback | [ ] |
 | F83d | Bug: on the phone's People tab, an alert is over the page, not through it | Feedback | [ ] |
@@ -25034,7 +25034,7 @@ Notes:
 - Michael: AWS's level is 0 on the Pi since 6 Dec 09:26. Put it back once this is live.
 
 ### F83a · Bug (2026-12-15): one delivery order is one spend, and its price is never asked for twice
-Status: [ ]
+Status: [x] 2026-12-15
 Depends on: EX2a, EX2b
 Read first: `themi_home/expense_fill.py` (`receipt`, `_match`), `themi_home/expense_matching.py`
 (`match`, `best_match`), `themi_home/expense_asks.py`, `themi_home/pantry.py` (where it calls
@@ -25079,6 +25079,18 @@ scenario): after both emails, nothing is asked. Starts failing: two entries, one
 **Energy:** none: expense rows, no new data stream or outbox kind.
 
 Data/Setup: update the Pi. Mark #334 and #337 reviewed once live.
+
+Notes:
+- `ExpenseFill._same_order`: a second email from the same sender's domain about the same place,
+  within 6 hours (`SAME_ORDER`), joins the entry the first one made, which keeps its first email.
+  The closest in time wins; two different totals stay two orders.
+- `_said_loosely`: a spend said in chat with the receipt's amount on its day, and a telling word
+  of the place in both (`alike_vendor`), takes the receipt and its name for the place.
+- Spending's 0005 takes the doubles off, all stamped 2026-12-15T00:00:00+00:00; the Google Sheets
+  copy's 0003 queues those for any linked book. For "Ethiopian food" the receipt's entry stays,
+  so its category is takeout, not the "eating out" said in chat.
+- Tests: 5 in `test_expense_fill.py` (the "nothing is asked" check is in the first), 2 in
+  `test_expense_matching.py`.
 
 ### F83b · Bug (2026-12-15): "used up" after cooking puts it on the grocery list, staple or not
 Status: [ ]

@@ -83,3 +83,22 @@ def test_confidence_is_a_table_in_code() -> None:
 def test_calendar_events(title: str, location: str, vendor: str | None, fits: bool) -> None:
     assert m.event_vendor(title, location) == vendor
     assert m.event_fits(title, location, ["Acme"]) is fits
+
+
+@pytest.mark.parametrize(
+    ("said", "read", "alike"),
+    [
+        ("Ethiopian food", "Zeni Ethiopian", True),  # the Pi's, 31 Oct
+        ("Thai food", "Mexican food", False),
+        ("the restaurant", "Merit Restaurant", False),
+        ("", "Merit", False),
+    ],
+)
+def test_f83a_a_place_said_in_looser_words(said: str, read: str, alike: bool) -> None:
+    assert m.alike_vendor(said, read) is alike
+
+
+def test_f83a_one_sender() -> None:
+    assert m.same_sender("no-reply@doordash.com", "orders@DoorDash.com")
+    assert not m.same_sender("no-reply@doordash.com", "no-reply@ubereats.com")
+    assert not m.same_sender("", "")
