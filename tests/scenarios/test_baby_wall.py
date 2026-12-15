@@ -142,3 +142,17 @@ async def test_no_card_without_the_module(
         assert "wall-baby" not in await get_part(off, "columns")
     finally:
         await off.stop()
+
+
+async def test_f88_no_card_by_day_until_something_is_logged(wall: Scenario) -> None:
+    clock.freeze(at(13, 15, 0))
+    allie, erin = allie_as_a_baby(wall), wall.member("Erin")
+    assert "wall-baby" not in await get_part(wall, "columns")
+    shifts(wall).set(erin, erin, date(2026, 12, 13))
+    baby_logs(wall).log(allie.id, "dose", {"medicine": "Tylenol"}, by=erin)
+    assert "wall-baby" not in await get_part(wall, "columns")  # the card doesn't show a dose
+    clock.freeze(at(14, 2, 0))  # at night, who's on is worth reading
+    assert "Erin is on tonight" in words(await get_part(wall, "night"))
+    clock.freeze(at(14, 15, 0))
+    baby_logs(wall).log(allie.id, "feed", {"amount": "4oz"}, by=erin)
+    assert "Last fed" in card(await get_part(wall, "columns"))

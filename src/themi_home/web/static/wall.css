@@ -1279,16 +1279,22 @@ html[data-shape="phone-wide"] .wall-sheet:not(.wall-page) { left: 4.75rem; }
 .away-item.done { opacity: 0.6; }
 .away-box { flex: none; width: 3rem; height: 3rem; border-radius: 0.8rem; border: 0.2rem solid currentColor; display: grid; place-items: center; font-size: 2rem; }
 
-/* KB7: the baby card, at the top of Together; at night, what stays lit. */
-.wall-baby { border: 2px solid var(--tone, currentColor); border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 0 0 0.75rem; background: color-mix(in srgb, var(--tone, currentColor) 10%, transparent); }
-.wall-baby p { margin: 0.15rem 0; }
-.wall-baby-state { font-weight: 600; font-size: 1.15rem; display: flex; align-items: center; gap: 0.5rem; }
-.wall-baby-since { opacity: 0.75; }
-.wall-baby-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
-.wall-baby-buttons button { min-height: 2.75rem; padding: 0 1rem; border-radius: 1.4rem; border: 1.5px solid currentColor; background: transparent; color: inherit; font: inherit; }
-.wall-baby-night { font-size: 1.6rem; border-color: var(--night-fg); color: var(--night-fg); background: transparent; }
-.wall-baby-night .wall-baby-state { font-size: 2rem; }
-.wall-baby-night .wall-baby-buttons button { min-height: 4rem; font-size: 1.4rem; }
+/* KB7: the baby card, at the top of Together. F88 (Michael): by day it looks like the column's
+   other rows, so it doesn't outshout them. */
+.wall-baby { border-radius: 1rem; padding: 0.5rem 0.65rem; margin: 0.35rem 0 0; background: var(--item-bg); }
+.wall-baby p { margin: 0.1rem 0; font-size: 1rem; color: var(--sub); }
+.wall-baby .wall-baby-state { font-size: 1.3rem; line-height: 1.25; font-weight: 500; color: inherit; display: flex; align-items: center; gap: 0.9rem; }
+.wall-baby .wall-avatar { width: 2.1rem; height: 2.1rem; font-size: 1rem; }
+.wall-baby-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.wall-baby-buttons button { min-height: 2.75rem; padding: 0 1rem; border-radius: 1.4rem; border: 0; background: var(--tint); color: inherit; font: inherit; font-size: 1.05rem; }
+/* At night it's what stays lit: big and outlined, to read across the room. */
+.wall-baby-night { font-size: 1.6rem; border: 2px solid var(--night-fg); border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 0 0 0.75rem; color: var(--night-fg); background: transparent; }
+.wall-baby-night p { margin: 0.15rem 0; font-size: inherit; color: inherit; }
+.wall-baby-night .wall-baby-state { font-size: 2rem; line-height: inherit; font-weight: 600; gap: 0.5rem; }
+.wall-baby-night .wall-avatar { width: 3.1rem; height: 3.1rem; font-size: 1.4rem; }
+.wall-baby-night .wall-baby-since { opacity: 0.75; }
+.wall-baby-night .wall-baby-buttons { margin-top: 0.6rem; }
+.wall-baby-night .wall-baby-buttons button { min-height: 4rem; border: 1.5px solid currentColor; background: transparent; font-size: 1.4rem; }
 
 /* KL3: picture routines, tiles a small child can touch. Dimmed when done; nothing else. */
 .wall-little { margin: 0 0 0.75rem; }

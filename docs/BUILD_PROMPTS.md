@@ -505,6 +505,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F85 | Idea: Today on the wall ends with the day's last event, and its start and stop times are settings | Feedback | [x] 2026-12-15 |
 | F86 | Bug: the milestones checklist speaks of her as "she", never "he" | Feedback | [x] 2026-12-15 |
 | F87 | Idea: each person's pronouns, adult and child, are a setting | Feedback | [x] 2026-12-15 |
+| F88 | Idea: by day the baby card is as quiet as Together's other rows, and waits for a log | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25520,6 +25521,32 @@ Notes:
 - Golden: `tools.json` gains `set_pronouns`, `routes.json` the Children page's new form.
 - Tests changed on purpose: Allie is made with `pronouns="she"`; the settings form has the
   new field and section; the milestone match's prompt says "The child's age".
+
+### F88 · Idea (2026-12-15): by day the baby card is as quiet as Together's other rows, and waits for a log
+Status: [x] 2026-12-15
+Depends on: KB7
+Read first: `BabyWall` (`themi_home/baby_wall.py`); `.wall-baby` (`wall.css`).
+
+What Michael asked (2026-12-15): "The wall currently highlights Allie in the Together column
+in a way that really stands out", and yes to three changes: hidden until something is logged,
+like the rest of the column by day, the night version as it was.
+
+Build:
+- By day, no card until a feed, sleep, waking or diaper is logged: before that it was a box
+  with a name in it and no buttons.
+- By day it has the rows' background, text sizes and corners: no border, no tint of its own.
+  The buttons keep their size.
+- At night it looks as it did. With nothing logged it shows only when someone's on shift.
+
+Tests: `test_f88_*` in `tests/scenarios/test_baby_wall.py` and
+`tests/integration/test_wall_baby_card_browser.py`.
+
+**Energy:** none: how a card looks. No new data stream or outbox kind.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+- The night rules no longer inherit the day's, so each can change alone.
 
 ## Conversation mode
 

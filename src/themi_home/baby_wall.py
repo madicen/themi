@@ -2,7 +2,8 @@
 
 Only the current state and the last of each kind: asleep or awake and for how long, the last
 feed and side, the last diaper, who's on. Never a day's totals or a chart. An initial, no
-photo. KB2's buttons under it: a tap logs it now. At night the wall dims and the card is
+photo. KB2's buttons under it: a tap logs it now. By day it looks like the column's other rows
+and isn't there until something is logged (F88). At night the wall dims and the card is
 what stays lit, big enough to read across the room."""
 
 from __future__ import annotations
@@ -57,8 +58,12 @@ class BabyWall:
         self.shifts = shifts
 
     def cards(self, now: datetime | None = None) -> tuple[BabyCard, ...]:
+        """F88: by day, only once something it shows is logged (never an empty box); at night
+        also when someone's on."""
         now = now or clock.now()
-        return tuple(self.card(baby, now) for baby in self.logs.babies())
+        night = self.shifts.night_of(now) is not None
+        found = (self.card(baby, now) for baby in self.logs.babies())
+        return tuple(c for c in found if c.buttons or (night and c.on))
 
     def card(self, baby: Child, now: datetime) -> BabyCard:
         zone = self.logs.tz()
