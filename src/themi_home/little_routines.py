@@ -79,6 +79,17 @@ class PictureRoutines:
         )
         return row["child_id"] if row else None
 
+    def routines_with(self, child_id: int) -> list[Routine]:
+        """KS2: the routines a parent does with her, for her column on the wall."""
+        routines = self.routines
+        if routines is None:
+            return []
+        rows = self.db.query(
+            "SELECT routine_id FROM little_routines WHERE child_id = ? ORDER BY routine_id",
+            (child_id,),
+        )
+        return [routines.get(row["routine_id"]) for row in rows]  # removed: cascades
+
     def _own_routine(self, actor: Member, routine_id: int) -> Routine:
         routines = self.routines
         if routines is None:

@@ -98,6 +98,10 @@ class Choice:
     allowed: bool  # at her age, or a parent let her
 
 
+def _words(text: str) -> set[str]:
+    return set("".join(c if c.isalnum() else " " for c in text.casefold()).split())
+
+
 def season_end(today: date, ends: tuple[str, ...]) -> date:
     """The next season's end after today (a week at least, so a choosing never ends at
     once)."""
@@ -322,6 +326,33 @@ class SchoolJobs:
         self.db.execute(
             "UPDATE child_jobs SET ended_at = ?, ended_how = 'dropped' WHERE id = ?",
             (clock.now().isoformat(), job_id),
+        )
+
+    # ----- KS2: her column on the wall ---------------------------------------------------
+
+    def wall_children(self) -> list[Child]:
+        """The School age children with the `wall_column` grant: each has a column."""
+        return [c for c in self.school_age() if self.children.has_grant(c.id, "wall_column")]
+
+    def may_tick(self, child_id: int) -> bool:
+        return self.children.in_stage(child_id, STAGE) and self.children.has_grant(child_id, "tick")
+
+    def is_hers(self, child: Child, title: str, place: str = "") -> bool:
+        """An event she's going to: it names her, or holds the words of one of her events."""
+        said = _words(f"{title} {place}")
+        if {child.name.casefold(), child.called.casefold()} & said:
+            return True
+        theirs = self.store.household(SchoolSettings).her_events
+        return any(_words(e) and _words(e) <= _words(title) for e in theirs)
+
+    def done_since(self, task_id: int, since: str) -> bool:
+        """A job's round ticked since the day began (by anyone)."""
+        return bool(
+            self.db.one(
+                "SELECT 1 FROM task_runs WHERE task_id = ? AND done_at >= ? "
+                "AND IFNULL(missed, 0) = 0",
+                (task_id, since),
+            )
         )
 
     # ----- the season ends ------------------------------------------------------------

@@ -814,7 +814,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KL7 | Little: her steps on the cook screen | Children: Little | [x] 2026-12-14 |
 | KL8 | Little: calm stories | Children: Little | [x] 2026-12-14 |
 | KS1 | School age: the stage module and chosen jobs | Children: School age | [x] 2026-12-14 |
-| KS2 | School age: her column | Children: School age | [ ] |
+| KS2 | School age: her column | Children: School age | [x] 2026-12-14 |
 | KS3 | School age: what needs doing | Children: School age | [ ] |
 | KS4 | School age: the quiet slip note | Children: School age | [ ] |
 | KS5 | School age: her reminders on request | Children: School age | [ ] |
@@ -38142,7 +38142,7 @@ Notes:
   The key count is 105.
 
 ### KS2 · School age: her column
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KS1
 Read first: the plan's "Mock: her column and 'what needs doing?'"; `themi_home/wall_columns.py`;
 KM3's grants (`wall_column`, `tick`) and `sibling_sees_column`.
@@ -38155,6 +38155,26 @@ Tests: the column only with the grant; her tick closes the round as her; a sibli
 with the grant taken back it's gone.
 
 Notes:
+- `WallView._children_columns` adds a column for each School age child with the
+  `wall_column` grant, after the people's columns (`WallColumn.child`; key `c<id>`, her own
+  tone). Its sections:
+  - **Today:** the events that are hers, from the wall's own events (titles shown only).
+    "Hers" means it names her, or holds one of `SchoolSettings.her_events`' words
+    (`SchoolJobs.is_hers`).
+  - **My jobs:** her chosen jobs due today, struck through once ticked today.
+  - **Her routines:** the ones a parent marked "with her" (KL3's `little_routines`, now
+    `PictureRoutines.routines_with`), as words.
+- She has no count in her column: `summary` is empty, since there are no totals at this
+  stage.
+- With the `tick` grant her items are tappable. The wall's tap handler stages a tap on her
+  column as her (`wall_tap`, requested), so the round's `task_runs.done_by` is hers. Without
+  the grant, a tap changes nothing.
+- Her column is no drop target (`data-to` empty, no Chores/To-do kinds), and has no "View
+  full day".
+- `sibling_sees_column`: the shared wall shows every child's column to the whole family, so
+  a sibling sees it there. The setting has nothing to hide on one shared screen. It's left
+  for a sibling's own view (KT's chat and web), which reads it.
+- Today's school things fill in from KS6 (school email's events) and KS7 (who's driving).
 
 ### KS3 · School age: what needs doing
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)

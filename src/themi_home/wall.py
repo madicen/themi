@@ -603,6 +603,15 @@ def routes(kit: Kit) -> APIRouter:
             return columns(request, view)
         column, item = found
         people = {m.id: m for m in view.people()}
+        if column.child:  # KS2: her tick closes the round as her, with the `tick` grant
+            school = kit.app.services.maybe(keys.school_jobs)
+            if (
+                column.member_id is not None
+                and school is not None
+                and school.may_tick(column.member_id)
+            ):
+                await stage(kit.app.store.get_member(column.member_id), key, item)
+            return columns(request, view)
         if column.member_id is not None:
             by = people.get(column.member_id)
         elif item.done:  # unticking a shared one: whoever ticked it doesn't matter

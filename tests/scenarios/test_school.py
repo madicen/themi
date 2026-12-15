@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from collections.abc import AsyncIterator
+from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
-from tests.fixtures.web import flash, sign_in, site
+from tests.fakes.telegram_api import FakeTelegram
+from tests.fixtures.family import SeededFamily
+from tests.fixtures.web import flash, sign_in, site, web_client
+from tests.integration.test_wall_screen import frame, with_wall
 from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.accounts import Child, InvalidValue, PermissionDenied
@@ -17,6 +21,7 @@ from themi.standard.repeat import Repeat
 from themi.standard.tasks import Task
 from themi_home.little import LittleSettings
 from themi_home.school import SchoolJobs, SchoolSettings, season_end
+from themi_home.wall_view import WallColumn, WallView
 
 __all__ = ["site"]
 
@@ -185,3 +190,105 @@ async def test_choosing_on_the_page_has_no_points_totals_or_streaks(
         assert word not in page
     card = (await site.get("/children")).text
     assert '<a href="/children/jobs">Her jobs</a>' in card
+
+
+# ----- KS2: her column ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+async def wall(family: SeededFamily, fake_telegram: FakeTelegram) -> AsyncIterator[Scenario]:
+    scenario = with_wall(family, fake_telegram)
+    await scenario.start()
+    try:
+        yield scenario
+    finally:
+        await scenario.stop()
+
+
+async def her_birds(s: Scenario) -> tuple[Child, Task]:
+    """Allie at seven owns feeding the birds, due today; Erin's after-school routine is done
+    with her."""
+    clock.freeze(datetime(2028, 3, 21, 15, 30, tzinfo=PACIFIC))
+    allie = allie_school(s)
+    erin = s.member("Erin")
+    birds = await chore(s, "Feed the birds", "Husband")
+    board = s.app.services.get(keys.taskboard)
+    await board.reschedule(birds.id, date(2028, 3, 21))
+    jobs(s).choose(erin, allie.id, [birds.id])
+    routines = s.app.services.get(keys.routines)
+    after, _ = routines.set(erin, "After school", time(15), time(18))
+    for step in ("Snack", "Reading", "Play"):
+        routines.add_item(after, step)
+    s.app.services.get(keys.little_routines).mark(erin, after.id, allie.id)
+    return allie, board.get(birds.id)
+
+
+def her_column(s: Scenario) -> WallColumn | None:
+    return next((c for c in WallView(s.app.services).columns() if c.child), None)
+
+
+async def test_her_column_shows_only_with_the_grant(wall: Scenario) -> None:
+    allie, _ = await her_birds(wall)
+    assert her_column(wall) is None
+    children = wall.app.services.get(keys.children)
+    children.give(wall.member("Erin"), allie.id, "wall_column")
+    column = her_column(wall)
+    assert column is not None and column.name == "Allie" and column.summary == ""
+    shown = {s.title: [i.title for i in s.items] for s in column.sections}
+    assert shown["My jobs"] == ["Feed the birds"]
+    assert shown["After school"] == ["Snack", "Reading", "Play"]
+    assert not any(i.tappable for s in column.sections for i in s.items)  # no tick grant
+    husband = WallView(wall.app.services).columns()[1]
+    assert "Feed the birds" not in [i.title for s in husband.sections for i in s.items]
+    children.take_back(wall.member("Erin"), allie.id, "wall_column")
+    assert her_column(wall) is None
+
+
+async def tap(s: Scenario, key: str) -> None:
+    async with web_client(s) as client:
+        await frame(s, client)
+        page = await client.get("/wall")
+        csrf = page.text.split('"X-CSRF-Token": "')[1].split('"')[0]
+        response = await client.post("/wall/tap", data={"key": key, "csrf": csrf})
+        assert response.status_code == 200
+
+
+async def test_her_tick_closes_the_round_as_her(wall: Scenario) -> None:
+    allie, birds = await her_birds(wall)
+    children = wall.app.services.get(keys.children)
+    erin = wall.member("Erin")
+    children.give(erin, allie.id, "wall_column")
+    await tap(wall, f"task-{birds.id}")
+    assert jobs(wall).done_since(birds.id, "2028-03-21") is False  # no tick grant: nothing
+    children.give(erin, allie.id, "tick")
+    await tap(wall, f"task-{birds.id}")
+    run = wall.app.db.one("SELECT done_by FROM task_runs WHERE task_id = ?", (birds.id,))
+    assert run is not None and run["done_by"] == allie.id
+    column = her_column(wall)
+    assert column is not None
+    (job,) = next(s for s in column.sections if s.title == "My jobs").items
+    assert job.done and not job.tappable
+
+
+async def test_a_sibling_sees_her_column(wall: Scenario) -> None:
+    allie, _ = await her_birds(wall)
+    erin = wall.member("Erin")
+    store = wall.app.store
+    sam = store.create_child(erin, "Sam", date(2022, 1, 5))
+    children = wall.app.services.get(keys.children)
+    children.turn_on(erin, sam.id, "school")
+    for kid in (allie.id, sam.id):
+        children.give(erin, kid, "wall_column")
+    names = [c.name for c in WallView(wall.app.services).columns() if c.child]
+    assert names == ["Allie", "Sam"]  # the shared wall shows both
+
+
+async def test_her_school_things_are_the_events_that_are_hers(
+    scenario: Scenario, at_seven: None
+) -> None:
+    allie = allie_school(scenario)
+    scenario.app.store.set_household_value(SchoolSettings.module, "her_events", ["soccer"])
+    school = jobs(scenario)
+    assert school.is_hers(allie, "Library day: Allie brings her book")
+    assert school.is_hers(allie, "Soccer practice")
+    assert not school.is_hers(allie, "Erin's dentist")

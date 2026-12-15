@@ -142,6 +142,7 @@ class WallColumn:
     sections: tuple[WallSection, ...]
     member_id: int | None = None
     focus: str = ""  # F60e: "Body double · 12 min left" while a session's going for them
+    child: bool = False  # KS2: a School age child's column (`member_id` is hers)
 
 
 @dataclass(frozen=True)
@@ -898,7 +899,96 @@ class WallView:
             if ask:
                 together = _asking(together, ask)
             columns.append(replace(together, tone=place.tone))
-        return tuple(columns)
+        return (*columns, *self._children_columns(len(people)))
+
+    # ----- KS2: a School age child's column ----------------------------------------------
+
+    def _children_columns(self, after: int) -> list[WallColumn]:
+        """Her chosen jobs, her routine and today's school things, beside the parents'
+        columns: for each School age child with the `wall_column` grant. No count of what
+        she's done: no totals at this stage."""
+        school = self.services.maybe(keys.school_jobs)
+        if school is None:
+            return []
+        kids = school.wall_children()
+        if not kids:
+            return []
+        today = self.household_day()
+        start = to_utc_iso(self.since(None))
+        events = [e for e in self.events(today) if e.title != "Busy"]
+        board = self.services.maybe(keys.taskboard)
+        pictures = self.services.maybe(keys.little_routines)
+        routines = self.services.maybe(keys.routines)
+        tones = ("p0", "p1", "p2", "p3", "p4", "p5", "p6")
+        found = []
+        for n, child in enumerate(kids):
+            ticks = school.may_tick(child.id)
+            sections: list[WallSection] = []
+            hers = [e for e in events if school.is_hers(child, e.title, e.place)]
+            if hers:
+                sections.append(
+                    WallSection(
+                        "Today",
+                        tuple(
+                            WallItem(
+                                f"her-event-{e.event_id or i}",
+                                e.title,
+                                sub="" if e.all_day else _clock(e.start),
+                                tappable=False,
+                            )
+                            for i, e in enumerate(hers)
+                        ),
+                    )
+                )
+            items = []
+            for job in school.jobs(child.id) if board is not None else []:
+                task = board.get(job.task_id) if board is not None else None
+                if task is None or task.status != "open":
+                    continue
+                if school.done_since(task.id, start):
+                    items.append(
+                        WallItem(
+                            f"task-{task.id}",
+                            task.title,
+                            done=True,
+                            tappable=False,
+                            emoji=self.emoji_of(task),
+                        )
+                    )
+                elif task.due_on is not None and task.due_on <= today:
+                    items.append(
+                        WallItem(
+                            f"task-{task.id}", task.title, tappable=ticks, emoji=self.emoji_of(task)
+                        )
+                    )
+            sections.append(WallSection("My jobs", tuple(items), empty="Nothing due today"))
+            if pictures is not None and routines is not None:
+                for routine in pictures.routines_with(child.id):
+                    steps = tuple(
+                        WallItem(
+                            f"step-{i.id}-{today.isoformat()}",
+                            i.title,
+                            done=routines.ticked(i, today),
+                            tappable=ticks,
+                            emoji=step_emoji(i.title),
+                        )
+                        for i in routines.today_items(routine, today)
+                    )
+                    if steps:
+                        sections.append(WallSection(routine.name, steps))
+            found.append(
+                WallColumn(
+                    key=f"c{child.id}",
+                    name=child.called,
+                    initial=child.called[:1].upper(),
+                    tone=tones[(after + n) % len(tones)],
+                    summary="",
+                    sections=tuple(sections),
+                    member_id=child.id,
+                    child=True,
+                )
+            )
+        return found
 
     def _with_helpers(self, together: WallColumn) -> WallColumn:
         """KL4: her picture on a done Together chore a parent long-pressed today."""
