@@ -585,8 +585,9 @@ class WallView:
 
     # ----- the whole screen -------------------------------------------------------------
 
-    def screen(self, ask: str = "") -> WallScreen:
-        """The whole screen; `ask`: the Together item whose "Who did it?" is showing."""
+    def screen(self, ask: str = "", ask_feed: int = 0) -> WallScreen:
+        """The whole screen; `ask`: the Together item whose "Who did it?" is showing;
+        `ask_feed`: the baby whose "How much?" is (F91)."""
         now = self.now()
         trips = self.services.maybe(keys.trips)
         away = trips.wall_screen(clock.now()) if trips is not None else None  # VA9
@@ -612,7 +613,7 @@ class WallView:
             alerts=self.alerts() if away is None or away.coming_home else (),
             alert_volume=self.alert_volume(),
             away=away,
-            baby=baby_wall.cards() if baby_wall is not None else (),
+            baby=baby_wall.cards(asking=ask_feed) if baby_wall is not None else (),
             little=pictures.cards() if pictures is not None else (),
         )
 

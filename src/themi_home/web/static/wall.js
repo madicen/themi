@@ -651,6 +651,11 @@
     fit();
     if (event.target.id === "wall-view") watchView();
     if (event.target.id === "wall-night") nightMode();
+    // F91: "How much?" keeps its place through the refreshes, but not for ever
+    event.target.querySelectorAll("[data-hold-for]").forEach(function (asks) {
+      setTimeout(function () { asks.removeAttribute("data-hold-for"); },
+                 Number(asks.dataset.holdFor) * 1000);
+    });
     // F64g: an Undo bar goes after its few seconds
     event.target.querySelectorAll("[data-undo-for]").forEach(function (bar) {
       setTimeout(function () { bar.remove(); }, Number(bar.dataset.undoFor) * 1000);
@@ -872,7 +877,9 @@
   // F70f: the columns' poll waits while a task is held, or its Undo or question is up
   document.addEventListener("htmx:beforeRequest", function (event) {
     var elt = event.detail && event.detail.elt;
-    if (!elt || elt.id !== "wall-columns") return;
+    if (!elt || (elt.id !== "wall-columns" && elt.id !== "wall-night")) return;
+    if (elt.querySelector("[data-hold-for]")) { event.preventDefault(); return; }  // F91
+    if (elt.id !== "wall-columns") return;
     if (held || elt.querySelector("[data-undo-for], .wall-ask")) event.preventDefault();
   });
   document.addEventListener("pointerdown", function (event) {

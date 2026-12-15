@@ -39,6 +39,10 @@ NIGHT_ENDS = time(7, 0)  # ...to 7am
 # Kinds a button may log in one tap: a dose never (KB5 asks before a second one), nor growth
 # or a note, which need their words.
 TAPPABLE = ("feed", "sleep", "wake", "diaper")
+# F91: what Undo may remove. Never a dose: with it gone, the double-dose guard wouldn't know.
+UNDOABLE = tuple(k for k in KINDS if k != "dose")
+UNDO_FOR = timedelta(minutes=10)  # how long the wall and the sitter card offer it
+RECENT_AMOUNTS = 3  # the picker: the last few amounts used, and a step either side
 # What each kind's details may hold (anything else is dropped).
 FIELDS = ("amount", "side", "diaper", "medicine", "dose", "weight", "length", "text")
 
@@ -52,6 +56,13 @@ class ChildLog:
     at: datetime
     logged_by: int | None
     by_name: str  # who logged it, as they're called (a sitter has no member, KB9)
+    made: str = ""  # when it was written down (`at` may be earlier), as stored
+
+    @property
+    def key(self) -> str:
+        """F91: names this log to Undo. Its time too: SQLite gives a deleted log's number to
+        the next one."""
+        return f"{self.id}@{self.made}"
 
 
 def _lines(value: tuple[str, ...]) -> tuple[str, ...]:
@@ -155,15 +166,58 @@ def length_words(span: timedelta) -> str:
 
 
 def button_label(kind: str, details: dict[str, str], *, night: bool = False) -> str:
-    """F89: what a tap does, never read as how she is now: 'Log 4oz feed', 'Log wet diaper',
+    """F89: what a tap does, never read as how she is now: 'Log a feed', 'Log wet diaper',
     'Down for a nap' ('Down to sleep' at night), 'She's up'."""
     if kind == "sleep":
         return "Down to sleep" if night else "Down for a nap"
     if kind == "wake":
         return "She's up"
-    if kind == "feed":
-        return f"Log {details['amount']} feed" if details.get("amount") else "Log a feed"
+    if kind == "feed":  # F91: how much is asked next
+        return "Log a feed"
     return f"Log {what_words(kind, details)}" if details.get("diaper") else "Log a diaper"
+
+
+_AMOUNT = re.compile(r"^(\d+(?:\.\d+)?)\s*(oz|ounces?|mls?)\.?$", re.IGNORECASE)
+
+
+def measured(amount: str) -> tuple[float, str] | None:
+    """'4 ounces' -> (4.0, 'oz'); None for what isn't a plain amount."""
+    found = _AMOUNT.match(amount.strip())
+    if found is None:
+        return None
+    return float(found[1]), "ml" if found[2].lower().startswith("ml") else "oz"
+
+
+def feed_amounts(recent: list[str]) -> list[str]:
+    """F91: the amounts to pick from, smallest first: the last few different ones (`recent`,
+    latest first), and a step down and up from the latest."""
+    sizes: list[tuple[float, str]] = []
+    other: list[str] = []
+    for amount in recent:
+        size = measured(amount)
+        if len(sizes) + len(other) < RECENT_AMOUNTS:
+            if size is None and amount not in other:
+                other.append(amount)
+            elif size is not None and size not in sizes:
+                sizes.append(size)
+    latest = measured(recent[0]) if recent else None
+    if latest is not None:
+        value, unit = latest
+        step = (30.0 if value > 60 else 10.0) if unit == "ml" else (1.0 if value > 2 else 0.5)
+        for size in ((value - step, unit), (value + step, unit)):
+            if size[0] > 0 and size not in sizes:
+                sizes.append(size)
+    sizes.sort(key=lambda s: s[0] * (30 if s[1] == "oz" else 1))
+    return [f"{value:g}{unit}" for value, unit in sizes] + other
+
+
+def undo_label(entry: ChildLog) -> str:
+    """'Undo 4oz feed', 'Undo wet diaper', 'Undo asleep': which log it takes back."""
+    if entry.kind == "feed":
+        amount = entry.details.get("amount", "")
+        return f"Undo {amount} feed" if amount else "Undo feed"
+    words = {"sleep": "asleep", "wake": "awake"}
+    return f"Undo {words.get(entry.kind) or what_words(entry.kind, entry.details)}"
 
 
 def what_words(kind: str, details: dict[str, str]) -> str:
@@ -199,6 +253,9 @@ class BabyLogs:
         self.services = services
         self.store = services.store
         self.db = services.store.db
+        # F91: per child, when the last log undone was made: nothing older is offered, so a
+        # double tap on Undo can't take two.
+        self._undone: dict[int, str] = {}
 
     @property
     def children(self) -> Children:
@@ -251,7 +308,7 @@ class BabyLogs:
                 to_utc_iso(now),
             ),
         )
-        return ChildLog(log_id, child_id, kind, kept, at, by and by.id, name)
+        return ChildLog(log_id, child_id, kind, kept, at, by and by.id, name, to_utc_iso(now))
 
     def _from_row(self, row: dict[str, Any]) -> ChildLog:
         details = json.loads(self.store.cipher.decrypt(row["details"]).reveal())
@@ -263,6 +320,7 @@ class BabyLogs:
             datetime.fromisoformat(row["at"]),
             row["logged_by"],
             row["by_name"],
+            row["created_at"],
         )
 
     def last(self, child_id: int, *kinds: str, before: datetime | None = None) -> ChildLog | None:
@@ -289,9 +347,9 @@ class BabyLogs:
 
     def buttons(self, child_id: int) -> list[Button]:
         """KB2: one-tap buttons for the kinds used, latest first, from her log, so they follow
-        the family's habits. A feed keeps its usual amount, a diaper which it was; a side
-        isn't kept (it changes each time). F89: one button for sleep, the one that changes
-        how she is now: up while she's down, down while she's up."""
+        the family's habits. A diaper keeps which it was; a side isn't kept (it changes each
+        time), and how much is asked once an amount is known (F91). F89: one button for
+        sleep, the one that changes how she is now: up while she's down, down while she's up."""
         child = self.store.get_child(child_id)
         sleep = self.sleep_kind(child_id)
         rows = self.db.query(
@@ -302,14 +360,50 @@ class BabyLogs:
         found: dict[str, Button] = {}
         for row in rows:
             entry = self._from_row(row)
-            keep = {k: v for k, v in entry.details.items() if k in ("amount", "diaper")}
+            keep = {k: v for k, v in entry.details.items() if k == "diaper"}
             kind = entry.kind
             if kind in ("sleep", "wake"):
                 kind = sleep
             if kind not in found:  # the latest of each kind
                 payload = {"child": child_id, "kind": kind, "details": keep}
+                if kind == "feed" and self.amounts(child_id):
+                    payload["ask"] = True
                 found[kind] = Button(self.label(child, kind, keep), BUTTON, payload)
         return list(found.values())
+
+    def amounts(self, child_id: int) -> list[str]:
+        """F91: the amounts a feed's button offers; none while no feed had one (nursing)."""
+        rows = self.db.query(
+            "SELECT * FROM child_logs WHERE child_id = ? AND kind = 'feed' "
+            "ORDER BY at DESC, id DESC LIMIT 30",
+            (child_id,),
+        )
+        found = (self._from_row(row).details.get("amount", "") for row in rows)
+        return feed_amounts([a for a in found if a and len(a) <= 20])
+
+    def undoable(self, child_id: int) -> ChildLog | None:
+        """F91: the log Undo takes back on a card: the last one made, for ten minutes."""
+        row = self.db.one(
+            f"SELECT * FROM child_logs WHERE child_id = ? AND kind IN "
+            f"({', '.join('?' * len(TAPPABLE))}) AND created_at > ? AND created_at > ? "
+            "ORDER BY created_at DESC, id DESC LIMIT 1",
+            (child_id, *TAPPABLE, to_utc_iso(clock.now() - UNDO_FOR),
+             self._undone.get(child_id, "")),
+        )  # fmt: skip
+        return self._from_row(row) if row else None
+
+    def undo(self, child_id: int, key: str) -> ChildLog | None:
+        """F91: take a log back, by its key. None when it's gone already, or a dose."""
+        number, _, made = key.partition("@")
+        row = self.db.one(
+            "SELECT * FROM child_logs WHERE id = ? AND child_id = ? AND created_at = ?",
+            (int(number) if number.isdigit() else 0, child_id, made),
+        )
+        if row is None or row["kind"] not in UNDOABLE:
+            return None
+        self.db.execute("DELETE FROM child_logs WHERE id = ?", (row["id"],))
+        self._undone[child_id] = max(made, self._undone.get(child_id, ""))
+        return self._from_row(row)
 
     def sleep_kind(self, child_id: int) -> str:
         """F89: what the one sleep button logs: a waking while she's down, else a sleep."""
@@ -335,31 +429,65 @@ class BabyLogs:
         now, zone = clock.now(), self.tz()
         what, when = what_words(entry.kind, entry.details), clock_words(entry.at, now, zone)
         line = f"Logged: {what} at {when}."
-        await self.services.outbox.send(
-            member, line, priority=Priority.REPLY, kind="baby_log",
-            buttons=self.buttons(entry.child_id),
-        )  # fmt: skip
+        buttons = self.buttons(entry.child_id)
+        if entry.kind in UNDOABLE:  # F91
+            payload = {"child": entry.child_id, "undo": entry.key}
+            buttons.append(Button("Undo", BUTTON, payload))
+        await self._reply(member, line, buttons)
         return line
 
+    async def _reply(self, member: Member, text: str, buttons: list[Button]) -> None:
+        await self.services.outbox.send(
+            member, text, priority=Priority.REPLY, kind="baby_log", buttons=buttons
+        )
+
+    async def _ask_amount(self, member: Member, child: Child) -> None:
+        """F91: how much, before a feed is logged."""
+        feed = {"child": child.id, "kind": "feed"}
+        picks = [
+            Button(a, BUTTON, {**feed, "details": {"amount": a}}) for a in self.amounts(child.id)
+        ]
+        picks.append(Button("No amount", BUTTON, {**feed, "details": {}}))
+        picks.append(Button("Back", BUTTON, {**feed, "back": True}))
+        await self._reply(member, child.spoken("How much did she have?"), picks)
+
+    async def _undo_tap(self, member: Member, child_id: int, key: str) -> None:
+        gone = self.undo(child_id, key)
+        text = "That one's already gone."
+        if gone is not None:
+            when = clock_words(gone.at, clock.now(), self.tz())
+            text = f"Removed: {what_words(gone.kind, gone.details)} at {when}."
+        await self._reply(member, text, self.buttons(child_id))
+
     async def on_button(self, event: InboundEvent) -> None:
-        """KB2: a tap logs it now, as the tapper's."""
+        """KB2: a tap logs it now, as the tapper's. F91: a feed's asks how much first, and
+        Undo takes a log back."""
         assert event.button is not None
         payload: dict[str, Any] = event.button.payload
-        child_id, kind = int(payload["child"]), str(payload["kind"])
+        child_id, kind = int(payload["child"]), str(payload.get("kind", ""))
         member = event.member
-        if kind not in TAPPABLE or not self.children.can_act_for(member.id, child_id):
+        if (kind not in TAPPABLE and "undo" not in payload) or not self.children.can_act_for(
+            member.id, child_id
+        ):
             await self.services.outbox.send(
                 member, "That button isn't yours to use.", priority=Priority.REPLY
             )
+            return
+        if "undo" in payload:
+            await self._undo_tap(member, child_id, str(payload["undo"]))
+            return
+        if payload.get("ask"):
+            await self._ask_amount(member, self.store.get_child(child_id))
+            return
+        if payload.get("back"):
+            await self._reply(member, "Nothing logged.", self.buttons(child_id))
             return
         since = self.already(child_id, kind)
         if since is not None:
             name = self.store.get_child(child_id).called
             when = clock_words(since, clock.now(), self.tz())
-            await self.services.outbox.send(
-                member, f"{name}'s already {what_words(kind, {})}, since {when}.",
-                priority=Priority.REPLY, kind="baby_log", buttons=self.buttons(child_id),
-            )  # fmt: skip
+            text = f"{name}'s already {what_words(kind, {})}, since {when}."
+            await self._reply(member, text, self.buttons(child_id))
             return
         entry = self.log(child_id, kind, dict(payload.get("details") or {}), by=member)
         await self.say_logged(member, entry)

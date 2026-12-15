@@ -17,12 +17,12 @@ def routes(kit: Kit) -> APIRouter:
         return kit.page(request, "sitter.html", status=410, card=None, token="")
 
     @router.get("/sitter/{token}", response_class=HTMLResponse)
-    def sitter(request: Request, token: str) -> Response:
+    def sitter(request: Request, token: str, feed: str = "") -> Response:
         links = kit.app.services.maybe(keys.sitter_links)
         link = links.live(token) if links is not None else None
         if links is None or link is None:
             return ended(request)
-        response = kit.page(request, "sitter.html", card=links.card(link), token=token)
+        response = kit.page(request, "sitter.html", card=links.card(link), token=token, feed=feed)
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Robots-Tag"] = "noindex"
         return response
@@ -33,7 +33,10 @@ def routes(kit: Kit) -> APIRouter:
         if links is None or links.live(token) is None:
             return ended(request)
         form = await request.form()
-        links.log(token, str(form.get("kind", "")))
+        if undo := str(form.get("undo", "")):  # F91
+            links.undo(token, undo)
+        else:
+            links.log(token, str(form.get("kind", "")), str(form.get("amount", "")))
         return RedirectResponse(f"/sitter/{token}", status_code=303)
 
     return router

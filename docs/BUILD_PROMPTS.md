@@ -508,6 +508,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F88 | Idea: by day the baby card is as quiet as Together's other rows, and waits for a log | Feedback | [x] 2026-12-15 |
 | F89 | Bug: a button to put her down for a nap while she's already down | Feedback | [x] 2026-12-15 |
 | F90 | Bug: the sitter card's sleep buttons log the same nap again | Feedback | [x] 2026-12-15 |
+| F91 | Idea: pick how much she had, and Undo the last log | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25606,6 +25607,43 @@ Data/Setup: update the Pi. Links already sent keep working.
 
 Notes:
 - The words and the state come from `BabyLogs.label` and `sleep_kind`, shared with F89's.
+
+### F91 · Idea (2026-12-15): pick how much she had, and Undo the last log
+Status: [x] 2026-12-15
+Depends on: KB2, KB7, KB9, F89, F90
+Read first: `BabyLogs` (`themi_home/baby.py`); `BabyWall`; `SitterLinks`.
+
+What Michael asked (2026-12-15): "How do we log other amounts of feeding?", and yes to an
+amount picker and an Undo. Until now a feed's button only repeated the last amount, the
+sitter's had none, and a log couldn't be taken back.
+
+Build:
+- "Log a feed" asks "How much?": the last three different amounts, a step down and up from
+  the latest (1oz, or half an ounce at 2oz and under; 30ml, or 10ml at 60ml and under), "No
+  amount" and "Back". On the wall, under replies in chat, and on the sitter card.
+- While no feed has an amount (nursing), it logs in one tap as before.
+- On the wall the question holds off the screen's own refresh for up to a minute.
+- Undo. In chat it's under each "Logged: ..." reply and takes back that log ("Removed: 5oz
+  at 3:30."). The wall and the sitter card offer it for ten minutes after the last log, named
+  ("Undo 5oz feed"); a sitter only for their own.
+
+Tests: `test_f91_*` in `tests/scenarios/test_baby.py`, `test_baby_wall.py` and
+`tests/integration/test_wall_baby_card_browser.py`; the `baby_card_*` goldens change
+("Log 4oz feed" is "Log a feed").
+
+**Energy:** none: how a log is made or taken back. A night already pushed isn't pushed again
+after an Undo. No new data stream or kind.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+- A dose has no Undo, in chat either: without it the double-dose guard (KB5) wouldn't know
+  one was given.
+- Undo names a log by its number and when it was made: SQLite gives a deleted log's number to
+  the next one, so an old message's Undo could have taken a newer log.
+- After an Undo the card offers none for what came before it, so a double tap takes one.
+- A button on a message from before this still does what it says ("Log 4oz feed" logs 4oz).
+- Undo and Back are outlined: as bare text they didn't read as buttons.
 
 ## Conversation mode
 

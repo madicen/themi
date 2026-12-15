@@ -1,15 +1,27 @@
 {#- KB7: the baby card. Only the current state and the last of each kind, never totals or a
     chart; an initial, never a photo. `part`: "night" for the night screen's card. -#}
+{% macro baby_button(label, sends, part, quiet=False) -%}
+<button type="button"{% if quiet %} class="wall-baby-quiet"{% endif %} hx-post="/wall/baby" hx-vals='{{ dict(sends, part=part or "columns") | tojson }}' hx-target="{{ '#wall-night' if part == 'night' else '#wall-columns' }}" hx-swap="innerHTML">{{ label }}</button>
+{%- endmacro %}
 {% for b in screen.baby %}
 <div class="wall-baby{% if part == 'night' %} wall-baby-night{% endif %}" data-child="{{ b.child_id }}">
   <p class="wall-baby-state"><span class="wall-avatar" aria-hidden="true">{{ b.initial }}</span> {{ b.state }}</p>
   {% if b.since %}<p class="wall-baby-since">{{ b.since }}</p>{% endif %}
   {% for line in b.lines %}<p class="wall-baby-line">{{ line }}</p>{% endfor %}
   {% if b.on %}<p class="wall-baby-on">{{ b.on }}</p>{% endif %}
-  {% if b.buttons %}
+  {% if b.amounts %}{#- F91 -#}
+  <div class="wall-baby-buttons" role="group" aria-label="How much?" data-hold-for="60">
+    <span class="wall-baby-ask">How much?</span>
+    {% for btn in b.amounts %}{{ baby_button(btn.label, {"child": btn.child_id, "kind": "feed", "amount": btn.amount}, part) }}
+    {% endfor %}{{ baby_button("Back", {"child": b.child_id, "back": "1"}, part, quiet=True) }}
+  </div>
+  {% elif b.buttons %}
   <div class="wall-baby-buttons" role="group" aria-label="Log for {{ b.name }}">
     {% for btn in b.buttons %}
-    <button type="button" hx-post="/wall/baby" hx-vals='{"child": "{{ btn.child_id }}", "kind": "{{ btn.kind }}", "amount": "{{ btn.amount }}", "diaper": "{{ btn.diaper }}", "part": "{{ part or 'columns' }}"}' hx-target="{{ '#wall-night' if part == 'night' else '#wall-columns' }}" hx-swap="innerHTML">{{ btn.label }}</button>
+    {% if btn.undo %}{{ baby_button(btn.label, {"child": btn.child_id, "undo": btn.undo}, part, quiet=True) }}
+    {% elif btn.ask %}{{ baby_button(btn.label, {"child": btn.child_id, "ask": "1"}, part) }}
+    {% else %}{{ baby_button(btn.label, {"child": btn.child_id, "kind": btn.kind, "diaper": btn.diaper}, part) }}
+    {% endif %}
     {% endfor %}
   </div>
   {% endif %}

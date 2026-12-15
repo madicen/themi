@@ -1287,6 +1287,8 @@ html[data-shape="phone-wide"] .wall-sheet:not(.wall-page) { left: 4.75rem; }
 .wall-baby .wall-avatar { width: 2.1rem; height: 2.1rem; font-size: 1rem; }
 .wall-baby-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
 .wall-baby-buttons button { min-height: 2.75rem; padding: 0 1rem; border-radius: 1.4rem; border: 0; background: var(--tint); color: inherit; font: inherit; font-size: 1.05rem; }
+.wall-baby-buttons .wall-baby-quiet { background: transparent; color: var(--sub); border: 1.5px solid var(--edge); }  /* F91: Undo, Back */
+.wall-baby-ask { width: 100%; font-size: 1.05rem; color: var(--sub); }
 /* At night it's what stays lit: big and outlined, to read across the room. */
 .wall-baby-night { font-size: 1.6rem; border: 2px solid var(--night-fg); border-radius: 0.75rem; padding: 0.75rem 1rem; margin: 0 0 0.75rem; color: var(--night-fg); background: transparent; }
 .wall-baby-night p { margin: 0.15rem 0; font-size: inherit; color: inherit; }
@@ -1294,7 +1296,9 @@ html[data-shape="phone-wide"] .wall-sheet:not(.wall-page) { left: 4.75rem; }
 .wall-baby-night .wall-avatar { width: 3.1rem; height: 3.1rem; font-size: 1.4rem; }
 .wall-baby-night .wall-baby-since { opacity: 0.75; }
 .wall-baby-night .wall-baby-buttons { margin-top: 0.6rem; }
+.wall-baby-night .wall-baby-ask { font-size: inherit; color: inherit; }
 .wall-baby-night .wall-baby-buttons button { min-height: 4rem; border: 1.5px solid currentColor; background: transparent; font-size: 1.4rem; }
+.wall-baby-night .wall-baby-buttons .wall-baby-quiet { border: 1.5px dashed currentColor; color: inherit; opacity: 0.75; }
 
 /* KL3: picture routines, tiles a small child can touch. Dimmed when done; nothing else. */
 .wall-little { margin: 0 0 0.75rem; }

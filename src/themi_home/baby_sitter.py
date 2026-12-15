@@ -19,7 +19,7 @@ from themi.accounts import Child, Member
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi_home.baby import BabyLogs, BabySettings, ChildLog, what_words, which_baby
+from themi_home.baby import BabyLogs, BabySettings, ChildLog, undo_label, what_words, which_baby
 from themi_home.baby_wall import BabyWall, wall_time
 from themi_home.card_links import looks_like_token, new_token, token_hash
 
@@ -37,6 +37,8 @@ class SitterCard:
     good_to_know: tuple[str, ...]
     contacts: tuple[str, ...]
     buttons: tuple[tuple[str, str], ...]  # (kind, label); empty unless logs are allowed
+    amounts: tuple[str, ...] = ()  # F91: what a feed's "How much?" offers
+    undo: tuple[str, str] | None = None  # F91: (key, "Undo 4oz feed"), their own last log
 
 
 class SitterLinks:
@@ -111,6 +113,7 @@ class SitterLinks:
         # F90: one button for sleep, the one that changes how she is now
         kinds = ("feed", "diaper", self.logs.sleep_kind(child.id)) if link["allow_logs"] else ()
         buttons = tuple((kind, self.logs.label(child, kind)) for kind in kinds)
+        last = self.theirs(link) if buttons else None
         return SitterCard(
             child.called,
             link["sitter"],
@@ -121,6 +124,8 @@ class SitterLinks:
             settings.good_to_know,
             settings.contacts,
             buttons,
+            tuple(self.logs.amounts(child.id)) if buttons else (),
+            (last.key, undo_label(last)) if last is not None else None,
         )
 
     def today(self, child: Child, now: datetime) -> tuple[str, ...]:
@@ -142,15 +147,38 @@ class SitterLinks:
         )
         return tuple(lines)
 
-    def log(self, token: str, kind: str) -> bool:
-        """A sitter's tap, when the link allows it: logged as the sitter's."""
+    def theirs(self, link: dict[str, Any]) -> ChildLog | None:
+        """F91: the last log, when it's this sitter's and new enough to undo."""
+        last = self.logs.undoable(int(link["child_id"]))
+        return last if last is not None and last.by_name == _signed(link) else None
+
+    def undo(self, token: str, key: str) -> bool:
+        """F91: a sitter takes back their own last log."""
+        link = self.live(token)
+        if link is None or not link["allow_logs"]:
+            return False
+        last = self.theirs(link)
+        if last is None or last.key != key:
+            return False
+        return self.logs.undo(last.child_id, key) is not None
+
+    def log(self, token: str, kind: str, amount: str = "") -> bool:
+        """A sitter's tap, when the link allows it: logged as the sitter's. The amount only
+        as the card offers it (F91)."""
         link = self.live(token)
         if link is None or not link["allow_logs"] or kind not in LOGGABLE:
             return False
         child_id = int(link["child_id"])
         if self.logs.already(child_id, kind) is None:  # F90: a second tap changes nothing
-            self.logs.log(child_id, kind, {}, by_name=f"{link['sitter']} (sitter)")
+            offered = kind == "feed" and amount in self.logs.amounts(child_id)
+            details = {"amount": amount} if offered else {}
+            self.logs.log(child_id, kind, details, by_name=_signed(link))
         return True
+
+
+def _signed(link: dict[str, Any]) -> str:
+    """Whose log it is: 'Mom (sitter)'."""
+    return f"{link['sitter']} (sitter)"
 
 
 def _naps(logs: list[ChildLog], zone: object) -> list[str]:

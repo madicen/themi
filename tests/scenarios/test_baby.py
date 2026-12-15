@@ -140,7 +140,7 @@ async def test_log_buttons_follow_the_kinds_used(scenario: Scenario, afternoon: 
     assert (await scenario.say("Erin", "dirty diaper"))[-1] == "Logged: dirty diaper at 3:30."
     # the latest of each kind, newest first; a dose is never one tap
     assert buttons_to(scenario, "Erin") == [
-        "Log dirty diaper", "Down for a nap", "Log 4oz feed"
+        "Log dirty diaper", "Down for a nap", "Log a feed", "Undo"
     ]  # fmt: skip
 
 
@@ -151,7 +151,8 @@ async def test_a_tap_logs_now_as_the_tapper(scenario: Scenario, afternoon: None)
     )
     await scenario.say("Erin", "fed 4oz on the right at 3")
     clock.freeze(datetime(2026, 12, 13, 18, 5, tzinfo=PACIFIC))
-    replies = await scenario.tap("Erin", "Log 4oz feed")
+    assert (await scenario.tap("Erin", "Log a feed"))[-1] == "How much did she have?"
+    replies = await scenario.tap("Erin", "4oz")
     assert replies[-1] == "Logged: 4oz at 6:05."
     last = baby_logs(scenario).last(allie.id, "feed")
     assert last is not None and last.details == {"amount": "4oz"}
@@ -200,6 +201,86 @@ async def test_f89_a_second_down_keeps_the_naps_start(scenario: Scenario, aftern
     assert (await scenario.tap("Husband", "She's up"))[-1] == "Logged: up at 4:05."
     clock.freeze(datetime(2026, 12, 13, 16, 20, tzinfo=PACIFIC))
     assert (await scenario.tap("Erin", "She's up"))[-1] == "Allie's already up, since 4:05."
+
+
+# ----- F91: the amount picker and Undo -----------------------------------------------------
+
+
+async def test_f91_the_amounts_are_the_usual_ones_and_a_step_either_side(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie = allie_as_a_baby(scenario)
+    logs = baby_logs(scenario)
+
+    def feeds(*amounts: str) -> list[str]:
+        for amount in amounts:
+            clock.advance(timedelta(minutes=1))
+            logs.log(allie.id, "feed", {"amount": amount})
+        return logs.amounts(allie.id)
+
+    assert feeds("") == []  # nursing: nothing to pick from
+    assert feeds("4oz") == ["3oz", "4oz", "5oz"]
+    assert feeds("4 ounces") == ["3oz", "4oz", "5oz"]  # the same amount, said another way
+    assert feeds("2.5oz", "6oz", "3oz") == ["2oz", "2.5oz", "3oz", "4oz", "6oz"]
+    assert feeds("1oz") == ["0.5oz", "1oz", "1.5oz", "3oz", "6oz"]  # small steps when small
+    assert feeds("60ml", "half a bottle") == ["1oz", "60ml", "half a bottle"]
+
+
+async def test_f91_another_amount_in_chat_and_back(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    logs = baby_logs(scenario)
+    logs.log(allie.id, "feed", {"amount": "4oz"}, at=clock.now() - timedelta(hours=3))
+    scenario.primary.queue_tool_call("log_child", log_args(kind="diaper", diaper="wet"))
+    await scenario.say("Erin", "wet diaper")
+    await scenario.tap("Erin", "Log a feed")
+    assert buttons_to(scenario, "Erin") == ["3oz", "4oz", "5oz", "No amount", "Back"]
+    assert len(logs.between(allie.id, at_pacific(13, 0), at_pacific(14, 0))) == 2  # not yet
+    assert (await scenario.tap("Erin", "5oz"))[-1] == "Logged: 5oz at 3:30."
+    await scenario.tap("Erin", "Log a feed")
+    await scenario.tap("Erin", "Back")  # nothing logged, and the buttons are back
+    assert len(logs.between(allie.id, at_pacific(13, 0), at_pacific(14, 0))) == 3
+    await scenario.tap("Erin", "Log a feed")
+    assert (await scenario.tap("Erin", "No amount"))[-1] == "Logged: a feed at 3:30."
+
+
+async def test_f91_undo_removes_that_log_and_only_once(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    logs = baby_logs(scenario)
+    down = clock.now() - timedelta(minutes=35)
+    logs.log(allie.id, "sleep", at=down)
+    scenario.primary.queue_tool_call("log_child", log_args(kind="wake"))
+    await scenario.say("Erin", "she's up")
+    assert logs.asleep(allie.id) == (False, clock.now())
+    assert (await scenario.tap("Erin", "Undo"))[-1] == "Removed: up at 3:30."
+    assert logs.asleep(allie.id) == (True, down)
+    assert buttons_to(scenario, "Erin") == ["She's up"]
+
+
+async def test_f91_an_old_undo_never_takes_a_newer_log(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    logs = baby_logs(scenario)
+    scenario.primary.queue_tool_call("log_child", log_args(kind="feed", amount="4oz"))
+    await scenario.say("Erin", "fed 4oz")
+    first = logs.last(allie.id, "feed")
+    assert first is not None and logs.undo(allie.id, first.key) is not None  # on the wall
+    clock.advance(timedelta(minutes=2))
+    newer = logs.log(allie.id, "diaper", {"diaper": "wet"})
+    assert newer.id == first.id  # SQLite gives the number out again
+    assert (await scenario.tap("Erin", "Undo"))[-1] == "That one's already gone."
+    assert logs.last(allie.id, "diaper") is not None
+
+
+async def test_f91_a_dose_has_no_undo(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    scenario.primary.queue_tool_call(
+        "log_child", log_args(kind="dose", medicine="Tylenol", dose="2.5ml")
+    )
+    await scenario.say("Erin", "gave her Tylenol 2.5ml")
+    assert "Undo" not in buttons_to(scenario, "Erin")
+    logs = baby_logs(scenario)
+    dose = logs.last(allie.id, "dose")
+    assert dose is not None and logs.undo(allie.id, dose.key) is None
+    assert logs.last(allie.id, "dose") is not None
 
 
 # ----- KB3: night shifts ------------------------------------------------------------------
@@ -714,3 +795,32 @@ async def test_f90_the_sitters_sleep_button_follows_her_state(
         await tap("sleep")
         scenario.app.store.set_child_pronouns(erin, allie.id, "he")
         assert (await buttons())[-1] == "He's up"
+
+
+async def test_f91_the_sitter_picks_an_amount_and_undoes_only_their_own(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie = allie_as_a_baby(scenario)
+    logs, erin = baby_logs(scenario), scenario.member("Erin")
+    logs.log(allie.id, "feed", {"amount": "4oz"}, by=erin)
+    token = await a_sitter_card(scenario, allow_logs=True)
+    async with web_client(scenario) as client:
+        page = (await client.get(f"/sitter/{token}")).text
+        assert "Undo" not in page  # Erin's feed isn't theirs to remove
+        asking = (await client.get(f"/sitter/{token}?feed=1")).text
+        assert re.findall(r'name="amount" value="(.*?)"', asking) == ["3oz", "4oz", "5oz", ""]
+        assert "Down for a nap" not in asking and "Back" in asking
+        clock.advance(timedelta(minutes=1))
+        await client.post(f"/sitter/{token}/log", data={"kind": "feed", "amount": "5oz"})
+        fed = logs.last(allie.id, "feed")
+        assert fed is not None and fed.details == {"amount": "5oz"}
+        page = (await client.get(f"/sitter/{token}")).text
+        assert "Undo 5oz feed" in page
+        await client.post(f"/sitter/{token}/log", data={"undo": fed.key})
+        fed = logs.last(allie.id, "feed")
+        assert fed is not None and fed.details == {"amount": "4oz"}
+        await client.post(f"/sitter/{token}/log", data={"undo": fed.key})  # not theirs
+        assert logs.last(allie.id, "feed") is not None
+        await client.post(f"/sitter/{token}/log", data={"kind": "feed", "amount": "<b>lots</b>"})
+        fed = logs.last(allie.id, "feed")
+        assert fed is not None and fed.details == {}  # only an amount that was offered

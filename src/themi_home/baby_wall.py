@@ -13,7 +13,7 @@ from datetime import datetime
 
 from themi import clock
 from themi.accounts import Child, Member
-from themi_home.baby import BabyLogs, ChildLog, what_words
+from themi_home.baby import TAPPABLE, BabyLogs, ChildLog, undo_label, what_words
 from themi_home.baby_nights import BabyShifts
 
 
@@ -22,8 +22,10 @@ class CardButton:
     label: str
     child_id: int
     kind: str
-    amount: str
-    diaper: str
+    diaper: str = ""
+    amount: str = ""
+    ask: bool = False  # F91: asks how much first
+    undo: str = ""  # F91: takes this log back
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,7 @@ class BabyCard:
     lines: tuple[str, ...]  # "Last fed 2:10 pm, 4oz", "Last diaper 1:50 pm"
     on: str  # "Erin is on tonight", or ""
     buttons: tuple[CardButton, ...]
+    amounts: tuple[CardButton, ...] = ()  # F91: "How much?" is showing, in the buttons' place
 
 
 def wall_time(moment: datetime, zone: object) -> str:
@@ -57,15 +60,15 @@ class BabyWall:
         self.logs = logs
         self.shifts = shifts
 
-    def cards(self, now: datetime | None = None) -> tuple[BabyCard, ...]:
+    def cards(self, now: datetime | None = None, asking: int = 0) -> tuple[BabyCard, ...]:
         """F88: by day, only once something it shows is logged (never an empty box); at night
-        also when someone's on."""
+        also when someone's on. `asking`: the child whose "How much?" is showing (F91)."""
         now = now or clock.now()
         night = self.shifts.night_of(now) is not None
-        found = (self.card(baby, now) for baby in self.logs.babies())
+        found = (self.card(baby, now, asking == baby.id) for baby in self.logs.babies())
         return tuple(c for c in found if c.buttons or (night and c.on))
 
-    def card(self, baby: Child, now: datetime) -> BabyCard:
+    def card(self, baby: Child, now: datetime, asking: bool = False) -> BabyCard:
         zone = self.logs.tz()
         night = self.shifts.night_of(now) is not None
         state, since = baby.called, ""
@@ -85,16 +88,23 @@ class BabyWall:
             if diaper is not None:
                 lines.append(f"Last diaper {wall_time(diaper.at, zone)}")
         on = self.shifts.on_shift(self.shifts.tonight(now))
-        buttons = tuple(
+        buttons = [
             CardButton(
                 b.label,
                 baby.id,
                 str(b.payload["kind"]),
-                str(b.payload["details"].get("amount", "")),
-                str(b.payload["details"].get("diaper", "")),
+                diaper=str(b.payload["details"].get("diaper", "")),
+                ask=bool(b.payload.get("ask")),
             )
             for b in self.logs.buttons(baby.id)
-        )
+        ]
+        last = self.logs.undoable(baby.id)
+        if last is not None:
+            buttons.append(CardButton(undo_label(last), baby.id, "", undo=last.key))
+        amounts = []
+        if asking:
+            amounts = [CardButton(a, baby.id, "feed", amount=a) for a in self.logs.amounts(baby.id)]
+            amounts.append(CardButton("No amount", baby.id, "feed"))
         return BabyCard(
             baby.id,
             baby.called[:1].upper(),
@@ -103,7 +113,8 @@ class BabyWall:
             since,
             tuple(lines),
             f"{on.called} is on tonight" if on is not None else "",
-            buttons,
+            tuple(buttons),
+            tuple(amounts),
         )
 
     @staticmethod
@@ -116,12 +127,14 @@ class BabyWall:
         at night, the parent on shift; otherwise nobody in particular."""
         child_id = int(form.get("child", "0") or 0)
         kind = form.get("kind", "")
-        if child_id not in {b.id for b in self.logs.babies()} or kind not in (
-            "feed",
-            "sleep",
-            "wake",
-            "diaper",
-        ):
+        if child_id not in {b.id for b in self.logs.babies()}:
+            return False
+        if undo := form.get("undo"):  # F91: only the one the card offers
+            last = self.logs.undoable(child_id)
+            return (
+                last is not None and last.key == undo and self.logs.undo(child_id, undo) is not None
+            )
+        if kind not in TAPPABLE:
             return False
         if by is None:
             night = self.shifts.night_of(clock.now())
