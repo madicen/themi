@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ asset('themi.css') }}">
   <link rel="stylesheet" href="{{ asset('scene.css') }}">
   <script src="{{ asset('htmx.min.js') }}" defer></script>
+  {% block head %}{% endblock %}
 </head>
 {% set path = request.url.path %}
 <body class="{% if member %}signed-in{% endif %}"{% if csrf %} hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'{% endif %}>

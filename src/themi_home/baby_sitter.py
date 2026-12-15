@@ -20,7 +20,7 @@ from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi_home.baby import BabyLogs, BabySettings, ChildLog, undo_label, what_words, which_baby
-from themi_home.baby_wall import BabyWall, wall_time
+from themi_home.baby_wall import NONE_YET, feed_words, tight_length, undo_words, wall_time
 from themi_home.card_links import looks_like_token, new_token, token_hash
 
 LOGGABLE = ("feed", "diaper", "sleep", "wake")
@@ -31,15 +31,46 @@ class SitterCard:
     child: str
     sitter: str
     until: str  # "11 pm", or "Tue 11 pm" past today
-    today: tuple[str, ...]  # "Last fed 5:30 pm, 4oz", "Napped 3:00 to 4:10 pm"
+    initial: str
+    state: str  # "Asleep", "Awake", or "" with no sleep logged today
+    length: str  # "1h 40m"
+    fed: str  # today's last: "5:30 pm, 4oz", or "none yet"
+    diaper: str  # "1:50 pm", or "none yet"
+    today: tuple[str, ...]  # the rest of it: "Napped 3:00 to 4:10 pm", "Given Tylenol..."
     routine: tuple[str, ...]
     allergies: str
     good_to_know: tuple[str, ...]
     contacts: tuple[str, ...]
-    buttons: tuple[tuple[str, str], ...]  # (kind, label); empty unless logs are allowed
+    buttons: tuple[tuple[str, str], ...]  # (kind, word); empty unless logs are allowed
     # F91, F92: what a button asks first: kind -> its answers (the words, what they log)
     asks: dict[str, list[tuple[str, dict[str, str]]]] = field(default_factory=dict)
     undo: tuple[str, str] | None = None  # F91: (key, "Undo 4oz feed"), their own last log
+
+    @property
+    def undone(self) -> str:
+        """What the strip says was logged: '4oz feed'."""
+        return undo_words(self.undo[1]) if self.undo else ""
+
+    @property
+    def times(self) -> list[tuple[str, str]]:
+        """F93: the routine with each line's time apart: ('7:00', 'Bottle'), ('', 'Bath')."""
+        found = [_TIMED.match(line) for line in self.routine]
+        return [
+            (m[1], m[2]) if m else ("", line) for m, line in zip(found, self.routine, strict=True)
+        ]
+
+    @property
+    def calls(self) -> list[tuple[str, str]]:
+        """F93: who to call, with the number to dial when a line has one."""
+        out = []
+        for line in self.contacts:
+            found = _PHONE.search(line)
+            out.append((line, re.sub(r"[^\d+]", "", found[0]) if found else ""))
+        return out
+
+
+_TIMED = re.compile(r"^(\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?)[\s:,-]+(\D.*)$", re.IGNORECASE)
+_PHONE = re.compile(r"\+?\(?\d[\d\s().-]{5,}\d")
 
 
 class SitterLinks:
@@ -113,12 +144,14 @@ class SitterLinks:
         )
         # F90: one button for sleep, the one that changes how she is now
         kinds = ("feed", "diaper", self.logs.sleep_kind(child.id)) if link["allow_logs"] else ()
-        buttons = tuple((kind, self.logs.label(child, kind)) for kind in kinds)
+        buttons = tuple((kind, self.logs.word(child, kind)) for kind in kinds)
         last = self.theirs(link) if buttons else None
         return SitterCard(
             child.called,
             link["sitter"],
             until,
+            child.called[:1].upper(),
+            *self.now_words(child, now),
             self.today(child, now),
             settings.sitter_routine,
             allergies,
@@ -129,19 +162,33 @@ class SitterLinks:
             (last.key, undo_label(last)) if last is not None else None,
         )
 
-    def today(self, child: Child, now: datetime) -> tuple[str, ...]:
-        """Today's log only (since midnight), as plain lines."""
+    def _todays(self, child: Child, now: datetime) -> list[ChildLog]:
+        """Today's log only (since midnight)."""
         zone = self.logs.tz()
         start = datetime.combine(now.astimezone(zone).date(), time(), zone)
-        logs = self.logs.between(child.id, start, now + timedelta(seconds=1))
-        lines = []
-        fed = [e for e in logs if e.kind == "feed"]
-        if fed:
-            lines.append(BabyWall.fed_words(fed[-1], zone))
-        lines.extend(_naps(logs, zone))
-        diapers = [e for e in logs if e.kind == "diaper"]
-        if diapers:
-            lines.append(f"Last diaper {wall_time(diapers[-1].at, zone)}")
+        return self.logs.between(child.id, start, now + timedelta(seconds=1))
+
+    def now_words(self, child: Child, now: datetime) -> tuple[str, str, str, str]:
+        """F93: how she is and for how long, her last feed and her last diaper, from today."""
+        zone, last = self.logs.tz(), {}
+        for entry in self._todays(child, now):
+            last["sleep" if entry.kind == "wake" else entry.kind] = entry
+        state = length = ""
+        if slept := last.get("sleep"):
+            state = "Asleep" if slept.kind == "sleep" else "Awake"
+            length = tight_length(round((now - slept.at).total_seconds() / 60))
+        fed = diaper = NONE_YET
+        if feed := last.get("feed"):
+            fed = ", ".join(filter(None, (wall_time(feed.at, zone), feed_words(feed))))
+        if changed := last.get("diaper"):
+            diaper = wall_time(changed.at, zone)
+        return state, length, fed, diaper
+
+    def today(self, child: Child, now: datetime) -> tuple[str, ...]:
+        """Today's naps and doses, as plain lines."""
+        zone = self.logs.tz()
+        logs = self._todays(child, now)
+        lines = _naps(logs, zone)
         doses = [e for e in logs if e.kind == "dose"]
         lines.extend(
             f"Given {what_words('dose', d.details)} at {wall_time(d.at, zone)}" for d in doses

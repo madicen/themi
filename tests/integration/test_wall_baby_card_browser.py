@@ -1,10 +1,13 @@
-"""F88 (Michael): by day the baby card is as quiet as Together's other rows; at night it keeps
-its border and its size, to be read across the room. Skipped without Chrome."""
+"""F88 (Michael): by day the baby card is as quiet as Together's other rows; at night it's
+bigger, to be read across the room. F93: two short rows, with icons for buttons.
+Skipped without Chrome."""
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Awaitable
+from datetime import timedelta
 
 import pytest
 
@@ -15,6 +18,7 @@ from tests.integration.test_wall_screen import screen, task, wall
 from tests.integration.test_wall_top_browser import the_wall
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import allie_as_a_baby, baby_logs
+from tests.scenarios.test_baby_wall import post_tap
 from themi import clock
 
 __all__ = ["wall"]  # the fixture
@@ -29,12 +33,13 @@ async def look(tab: Tab, selector: str) -> dict[str, str]:
     ))  # fmt: skip
 
 
-async def test_f88_the_day_card_looks_like_a_row_and_the_night_card_stands_out(
+async def test_f88_the_day_card_looks_like_a_row(
     wall: Scenario,
 ) -> None:
     allie = allie_as_a_baby(wall)
     baby_logs(wall).log(allie.id, "feed", {"amount": "4oz"}, by=wall.member("Erin"))
     await task(wall, "Erin", "Vet")
+    clock.advance(timedelta(minutes=11))
     page = await screen(wall)
     clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
@@ -45,23 +50,55 @@ async def test_f88_the_day_card_looks_like_a_row_and_the_night_card_stands_out(
         )
         row = await look(tab, "#row .wall-item")
         title = await look(tab, "#row .wall-title")
-        card, state = await look(tab, ".wall-baby"), await look(tab, ".wall-baby-state")
+        card, name = await look(tab, ".wall-baby"), await look(tab, ".wall-baby-name")
         assert (card["border"], card["back"]) == ("0px", row["back"])
-        assert (state["size"], state["weight"]) == (title["size"], title["weight"])
-        height = await tab.value(
-            "document.querySelector('.wall-baby-buttons button').getBoundingClientRect().height"
+        assert name["size"] == title["size"]
+        assert await tab.value(FITS)
+
+
+# Each button at least 44px, nothing cut off or running out of the card, and the card short.
+FITS = """(function () {
+  var card = document.querySelector('.wall-baby'), box = card.getBoundingClientRect();
+  var ok = box.height < 130;
+  card.querySelectorAll('button').forEach(function (b) {
+    var r = b.getBoundingClientRect();
+    ok = ok && r.height >= 43.9 && r.width >= 43.9 && r.right <= box.right;
+  });
+  card.querySelectorAll('*').forEach(function (e) {
+    ok = ok && (e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === 'inline');
+  });
+  return ok;
+})()"""
+
+
+@pytest.mark.parametrize("ask", ["", "feed", "diaper"])
+async def test_f93_two_short_rows_at_their_longest(wall: Scenario, ask: str) -> None:
+    allie = allie_as_a_baby(wall)
+    logs = baby_logs(wall)
+    at(wall, 12, 50)
+    now = clock.now()
+    for hours, amount in ((8, "2.5oz"), (6, "6oz"), (0.2, "4.5oz")):
+        logs.log(allie.id, "feed", {"amount": amount}, at=now - timedelta(hours=hours))
+    logs.log(allie.id, "diaper", {"diaper": "wet"}, at=now - timedelta(minutes=10))
+    logs.log(allie.id, "wake", at=now - timedelta(hours=11, minutes=45))
+    clock.advance(timedelta(minutes=11))  # past Undo
+    html = await post_tap(wall, child=str(allie.id), ask=ask) if ask else await screen(wall)
+    card = re.search(r'<div class="wall-baby.*?<!-- /baby -->', html, re.S)
+    assert card is not None
+    page = await screen(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await the_wall(tab, page, "Wednesday, October 21")
+        await tab.value(
+            f"document.querySelector('.wall-baby').outerHTML = {json.dumps(card[0])}; true"
         )
-        assert float(height) >= 44  # still easy to tap
-        await tab.value("document.querySelector('.wall-baby').classList.add('wall-baby-night')")
-        night, big = await look(tab, ".wall-baby"), await look(tab, ".wall-baby-state")
-        assert night["border"] == "2px" and big["weight"] == "600"
-        assert float(big["size"][:-2]) > 1.4 * float(state["size"][:-2])
+        assert await tab.value(FITS)
 
 
 async def test_f92_her_initial_can_be_read_at_night(wall: Scenario) -> None:
     allie = allie_as_a_baby(wall)
     at(wall, 23, 33)
-    baby_logs(wall).log(allie.id, "feed", {"amount": "4oz"}, by=wall.member("Erin"))
+    baby_logs(wall).log(allie.id, "sleep", by=wall.member("Erin"))
     page = await screen(wall)
     clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
@@ -71,8 +108,8 @@ async def test_f92_her_initial_can_be_read_at_night(wall: Scenario) -> None:
             "(function (s) { return getComputedStyle(document.querySelector('#wall-night ' + s))"
             ".color; })"
         )
-        assert await tab.value(f"{ink}('.wall-avatar')") == await tab.value(
-            f"{ink}('.wall-baby-state')"
+        assert await tab.value(f"{ink}('.wall-baby-initial')") == await tab.value(
+            f"{ink}('.wall-baby-pill')"
         )
 
 

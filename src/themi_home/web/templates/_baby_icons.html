@@ -1,0 +1,13 @@
+{#- F93: the baby card's icons, for the wall and the sitter card. `wake` is the sun, `sleep` the
+    moon: a button shows what it does, and her state shows beside a word. -#}
+{% set paths = {
+  "feed": "M10.2 6.4c0-1.6.5-1.6.5-2.7a1.3 1.3 0 0 1 2.6 0c0 1.1.5 1.1.5 2.7M8 6.4h8v2.4H8zM8.6 8.8v10.4a2.3 2.3 0 0 0 2.3 2.3h2.2a2.3 2.3 0 0 0 2.3-2.3V8.8M12.6 12.6h2.8M12.6 16h2.8",
+  "diaper": "M3.2 6.3h17.6v4.5c-4 .5-5.8 3.2-6.2 7H9.4c-.4-3.8-2.2-6.5-6.2-7zM3.2 9h3.2M17.6 9h3.2",
+  "sleep": "M20 14.3A8.4 8.4 0 1 1 9.7 4 6.9 6.9 0 0 0 20 14.3z",
+  "wake": "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4",
+  "back": "M19 12H5.5M11 6l-6 6 6 6",
+  "done": "M5 12.5l4.5 4.5L19 7.5",
+  "undo": "M4 9h10.5a5 5 0 0 1 0 10H9M8 5L4 9l4 4",
+} %}
+{% macro icon(name) %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ paths[name] }}"/></svg>{% endmacro %}
+{% macro pill(state, length) %}{% if state %}<span class="wall-baby-pill{% if state == "Awake" %} up{% endif %}">{{ icon("sleep" if state == "Asleep" else "wake") }} {{ state }} {{ length }}</span>{% endif %}{% endmacro %}

@@ -61,9 +61,19 @@ async def post_tap(s: Scenario, **form: str) -> str:
 
 def card(html: str) -> str:
     """The card's words, as the family reads them."""
-    found = re.search(r'<div class="wall-baby.*?</div>\s*</div>', html, re.DOTALL)
+    found = re.search(r'<div class="wall-baby.*?<!-- /baby -->', html, re.DOTALL)
     assert found is not None, "no baby card"
     return unescape(words(found.group(0)))
+
+
+def labels(html: str) -> list[str]:
+    """What the card's buttons say to a screen reader: by day they're icons alone (F93)."""
+    found = re.search(r'<div class="wall-baby.*', html, re.DOTALL)
+    assert found is not None
+    return [
+        unescape(label)
+        for label in re.findall(r'hx-post="/wall/baby"[^>]*aria-label="(.*?)"', found.group(0))
+    ]
 
 
 def golden(name: str, text: str) -> None:
@@ -108,7 +118,7 @@ async def test_the_night_layout(wall: Scenario) -> None:
 async def test_a_tap_logs_it(wall: Scenario) -> None:
     allie = an_afternoon(wall)
     html = await post_tap(wall, child=str(allie.id), kind="wake", amount="", diaper="")
-    assert "Allie · awake 0 min" in card(html)
+    assert "Awake 0 min" in card(html)
     last = baby_logs(wall).last(allie.id, "wake")
     assert last is not None and last.at == clock.now() and last.logged_by is None
     # at night on a frame, it's the parent on shift's
@@ -153,21 +163,21 @@ async def test_f88_no_card_by_day_until_something_is_logged(wall: Scenario) -> N
     baby_logs(wall).log(allie.id, "dose", {"medicine": "Tylenol"}, by=erin)
     assert "wall-baby" not in await get_part(wall, "columns")  # the card doesn't show a dose
     clock.freeze(at(14, 2, 0))  # at night, who's on is worth reading
-    assert "Erin is on tonight" in words(await get_part(wall, "night"))
+    assert "On tonight Erin" in words(await get_part(wall, "night"))
     clock.freeze(at(14, 15, 0))
     baby_logs(wall).log(allie.id, "feed", {"amount": "4oz"}, by=erin)
-    assert "Last fed" in card(await get_part(wall, "columns"))
+    assert "Fed 3:00 · 4oz" in card(await get_part(wall, "columns"))
 
 
 async def test_f89_a_second_down_on_the_wall_keeps_the_naps_start(wall: Scenario) -> None:
     allie = an_afternoon(wall)  # down since 2:25, no waking ever logged
     html = await post_tap(wall, child=str(allie.id), kind="sleep", amount="", diaper="")
     text = card(html)
-    assert "Nap from 2:25 pm" in text and "She's up" in text and "Down" not in text
+    assert "since 2:25" in text and labels(html)[:3] == ["Log a feed", "Log a diaper", "She's up"]
     await post_tap(wall, child=str(allie.id), kind="wake", amount="", diaper="")
     clock.freeze(at(13, 15, 20))
-    text = card(await post_tap(wall, child=str(allie.id), kind="wake", amount="", diaper=""))
-    assert "Allie · awake 20 min" in text and "Down for a nap" in text
+    html = await post_tap(wall, child=str(allie.id), kind="wake", amount="", diaper="")
+    assert "Awake 20 min" in card(html) and "Down for a nap" in labels(html)
 
 
 async def test_f91_the_wall_asks_how_much(wall: Scenario) -> None:
@@ -175,15 +185,15 @@ async def test_f91_the_wall_asks_how_much(wall: Scenario) -> None:
     logs = baby_logs(wall)
     html = await post_tap(wall, child=str(allie.id), ask="feed")
     text = card(html)
-    assert "How much? 3oz 4oz 5oz No amount Back" in text and "She's up" not in text
+    assert "How much? Back 3oz 4oz 5oz No amount" in text and "Asleep" not in text
     assert "data-hold-for" in html  # the columns' refresh waits for the answer
     assert "How much?" not in card(await post_tap(wall, child=str(allie.id), back="1"))
-    text = card(await post_tap(wall, child=str(allie.id), kind="feed", amount="5oz", diaper=""))
-    assert "Last fed 3:00 pm, 5oz" in text and "Undo 5oz feed" in text
+    html = await post_tap(wall, child=str(allie.id), kind="feed", amount="5oz", diaper="")
+    assert "Fed 3:00 · 5oz" in card(html) and "Undo 5oz feed" in labels(html)
     fed = logs.last(allie.id, "feed")
     assert fed is not None
     text = card(await post_tap(wall, child=str(allie.id), undo=fed.key))
-    assert "Last fed 2:10 pm, 4oz" in text and "Undo" not in text  # a second tap finds nothing
+    assert "Fed 2:10 · 4oz" in text and "Undo" not in text  # a second tap finds nothing
     # at night it's the night card that asks
     clock.freeze(at(14, 2, 0))
     html = await post_tap(wall, child=str(allie.id), ask="feed", part="night")
@@ -194,7 +204,7 @@ async def test_f91_undo_goes_after_ten_minutes(wall: Scenario) -> None:
     allie = an_afternoon(wall)
     logs = baby_logs(wall)
     logs.log(allie.id, "diaper", {"diaper": "wet"})
-    assert "Undo wet diaper" in card(await get_part(wall, "columns"))
+    assert "Undo wet diaper" in labels(await get_part(wall, "columns"))
     clock.freeze(at(13, 15, 11))
     assert "Undo" not in card(await get_part(wall, "columns"))
     wet = logs.last(allie.id, "diaper")
@@ -208,16 +218,52 @@ async def test_f91_nursing_stays_one_tap(wall: Scenario) -> None:
     allie = allie_as_a_baby(wall)
     baby_logs(wall).log(allie.id, "feed", {"side": "left"}, at=at(13, 12, 0))
     html = await get_part(wall, "columns")
-    assert '"ask"' not in html and "Log a feed" in card(html)
+    assert '"ask": "feed"' not in html and "Log a feed" in labels(html)
+    assert "Fed 12:00 · left" in card(html)
 
 
 async def test_f92_the_wall_asks_which_diaper(wall: Scenario) -> None:
     allie = an_afternoon(wall)
-    assert "Log a diaper" in card(await get_part(wall, "columns"))
+    assert "Log a diaper" in labels(await get_part(wall, "columns"))
     text = card(await post_tap(wall, child=str(allie.id), ask="diaper"))
-    assert "Wet, dirty or both? Wet Dirty Both Back" in text
-    text = card(await post_tap(wall, child=str(allie.id), kind="diaper", diaper="dirty"))
-    assert "Last diaper 3:00 pm" in text and "Undo dirty diaper" in text
+    assert "What kind? Back Wet Dirty Both" in text
+    html = await post_tap(wall, child=str(allie.id), kind="diaper", diaper="dirty")
+    assert "Diaper 3:00" in card(html) and "Undo dirty diaper" in labels(html)
     clock.freeze(at(14, 2, 0))
     text = card(await post_tap(wall, child=str(allie.id), ask="diaper", part="night"))
-    assert "Wet, dirty or both?" in text
+    assert "What kind?" in text
+
+
+async def test_f93_the_day_card_keeps_its_place_and_says_when_it_was_another_day(
+    wall: Scenario,
+) -> None:
+    clock.freeze(at(13, 15, 0))
+    allie = allie_as_a_baby(wall)
+    logs = baby_logs(wall)
+    logs.log(allie.id, "diaper", {"diaper": "wet"}, at=at(13, 14, 0))
+    html = await get_part(wall, "columns")
+    assert "Fed none yet" in card(html)  # and every button's there from the first log
+    assert labels(html) == ["Log a feed", "Log a diaper", "Down for a nap", "Undo wet diaper"]
+    logs.log(allie.id, "feed", {"amount": "4oz"}, at=at(12, 14, 0))
+    assert "Fed Sat 2:00" in card(await get_part(wall, "columns"))  # not this afternoon's
+
+
+async def test_f93_four_amounts_at_most_by_day_and_all_of_them_at_night(wall: Scenario) -> None:
+    allie = an_afternoon(wall)
+    logs = baby_logs(wall)
+    for hour, amount in ((8, "2.5oz"), (10, "6oz")):
+        logs.log(allie.id, "feed", {"amount": amount}, at=at(13, hour))
+    text = card(await post_tap(wall, child=str(allie.id), ask="feed"))
+    assert "Back 2.5oz 4oz 5oz 6oz No amount" in text
+    clock.freeze(at(14, 2, 0))
+    text = card(await post_tap(wall, child=str(allie.id), ask="feed", part="night"))
+    assert "3oz 4oz 5oz 6oz No amount" in text
+
+
+async def test_f93_at_night_the_buttons_have_words(wall: Scenario) -> None:
+    allie = an_afternoon(wall)
+    clock.freeze(at(14, 2, 0))
+    baby_logs(wall).log(allie.id, "wake", at=at(14, 1, 48))
+    text = card(await get_part(wall, "night"))
+    assert "Awake 12 min" in text and "Feed Diaper Down" in text
+    assert "On tonight" not in card(await get_part(wall, "columns"))

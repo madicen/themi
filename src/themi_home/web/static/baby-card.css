@@ -1,0 +1,78 @@
+/* F93: the baby card, on the wall (KB7) and on the sitter's phone (KB9). Its colours are the
+   tone's (--tone, --tint, --item-bg, --ring) and the page's tokens: awake is --p3's amber, just
+   logged --p0's green. The wall has them in wall.css; the sitter's page gets them here. */
+.sitter-card {
+  --tone: #54409a; --tint: #eae5f7; --item-bg: #ffffff; --ring: #afa2da; --on-tone: #ffffff;
+  --sub: #62666d; --edge: #c9ccd1; --p3: #8a5a12; --p3-tint: #f4ead9; --p0: #3f6a2c; --p0-tint: #e4eedd;
+}
+@media (prefers-color-scheme: dark) {
+  .sitter-card {
+    --tone: #b9a8f0; --tint: #2d2645; --item-bg: #262523; --ring: #8a78c9; --on-tone: #111317;
+    --sub: #a9aeb6; --edge: #4a5059; --p3: #e0b26a; --p3-tint: #3a2e1b; --p0: #93c47d; --p0-tint: #26331f;
+  }
+}
+
+/* By day, two rows: how she is, then the last of each beside the buttons. */
+.wall-baby { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.35rem 0 0; padding: 0.6rem 0.65rem; border-radius: 1rem; background: var(--item-bg); color: var(--fg); }
+.wall-baby svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wall-baby button, .wall-baby a { margin: 0; border: 0; font: inherit; text-decoration: none; cursor: pointer; }
+.wall-baby form { display: flex; margin: 0; }
+.wall-baby-top { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; }
+.wall-baby-initial { flex: none; display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 0.7rem; background: var(--tint); color: var(--tone); font-size: 1.1rem; font-weight: 800; }
+.wall-baby-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.3rem; font-weight: 700; line-height: 1.15; }
+.wall-baby-since { display: block; font-size: 0.9rem; font-weight: 500; color: var(--sub); }
+.wall-baby-pill { flex: none; margin-left: auto; display: flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.65rem 0.3rem 0.5rem; border-radius: 1rem; background: var(--tint); color: var(--tone); font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.wall-baby-pill.up { background: var(--p3-tint); color: var(--p3); }
+.wall-baby-pill svg, .wall-baby-back svg, .wall-baby-undo svg { width: 1.15rem; height: 1.15rem; }
+.wall-baby .wall-baby-back { flex: none; margin-left: auto; display: flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 0.85rem 0 0.6rem; border: 1.5px solid var(--edge); border-radius: 1.4rem; background: transparent; color: var(--sub); font-size: 1rem; font-weight: 600; }
+.wall-baby-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.wall-baby-facts { flex: 1 1 7rem; min-width: 0; display: flex; flex-direction: column; font-size: 0.95rem; line-height: 1.4; color: var(--sub); }
+.wall-baby-facts > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wall-baby-facts b { font-weight: 600; color: var(--fg); }
+.wall-baby-buttons { display: flex; gap: 0.4rem; }
+.wall-baby .wall-baby-b { display: flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border-radius: 0.95rem; background: var(--tint); color: var(--tone); font-weight: 600; }
+.wall-baby .wall-baby-b.main { background: var(--tone); color: var(--on-tone); }
+.wall-baby-answers { gap: 0.35rem; }
+.wall-baby-answers > * { flex: 1 1 auto; }
+.wall-baby-answers form .wall-baby-b { flex: 1 1 auto; }
+.wall-baby .wall-baby-answers .wall-baby-b { padding: 0 0.1rem; color: var(--fg); font-size: 1rem; line-height: 1.05; }
+.wall-baby-answers .wall-baby-b span { width: min-content; }  /* "No amount" on two lines: five fit a row */
+.wall-baby-undo { display: flex; align-items: center; gap: 0.4rem; padding-left: 0.7rem; border-radius: 0.8rem; background: var(--p0-tint); color: var(--p0); font-size: 1rem; font-weight: 600; }
+.wall-baby-undo > span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wall-baby .wall-baby-undoes { display: flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 0.7rem; background: transparent; color: inherit; font-weight: 700; }
+
+/* At night it's what stays lit: bigger, to read across the room, with words on the buttons. */
+.wall-baby-night { gap: 0.9rem; margin: 0; padding: 1.1rem 1.25rem; border: 1.5px solid var(--edge); border-radius: 1.5rem; }
+.wall-baby-night svg { width: 2rem; height: 2rem; }
+.wall-baby-night .wall-baby-top { min-height: 3.6rem; gap: 0.9rem; }
+.wall-baby-night .wall-baby-initial { width: 3.4rem; height: 3.4rem; border-radius: 1rem; font-size: 1.6rem; }
+.wall-baby-night .wall-baby-name { font-size: 2rem; }
+.wall-baby-night .wall-baby-since { font-size: 1.25rem; }
+.wall-baby-night .wall-baby-pill { gap: 0.6rem; padding: 0.45rem 1.1rem 0.45rem 0.85rem; border-radius: 2rem; font-size: 1.6rem; }
+.wall-baby-night .wall-baby-pill svg, .wall-baby-night .wall-baby-back svg, .wall-baby-night .wall-baby-undo svg { width: 1.6rem; height: 1.6rem; }
+.wall-baby-night .wall-baby-back { min-height: 3.6rem; padding: 0 1.3rem 0 1rem; border-radius: 1.8rem; font-size: 1.5rem; }
+.wall-baby-night .wall-baby-facts { flex: none; flex-direction: row; gap: 3rem; font-size: 1.6rem; }
+.wall-baby-night .wall-baby-buttons { flex: 1 1 auto; gap: 0.6rem; }
+.wall-baby-night .wall-baby-b { flex: 1 1 0; gap: 0.7rem; min-height: 4.4rem; border-radius: 1.3rem; font-size: 1.5rem; }
+.wall-baby-night .wall-baby-b.main { background: var(--ring); }  /* dimmer than by day */
+.wall-baby-night .wall-baby-answers .wall-baby-b { font-size: 1.5rem; }
+.wall-baby-night .wall-baby-answers .wall-baby-b span { width: auto; }
+.wall-baby-night .wall-baby-undo { padding-left: 1.1rem; border-radius: 1.1rem; font-size: 1.45rem; }
+.wall-baby-night .wall-baby-undoes { min-height: 3.6rem; padding: 0 1.1rem; gap: 0.5rem; }
+
+/* The sitter's phone: the card, then the routine, allergies and who to call. */
+.sitter-card .wall-baby { gap: 0.75rem; margin: 0.75rem 0; padding: 0.9rem; border: 1px solid var(--line); }
+.sitter-card .wall-baby-facts { flex: none; flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; font-size: 1rem; }
+.sitter-card .wall-baby-buttons > * { flex: 1 1 0; }
+.sitter-card .wall-baby-buttons form .wall-baby-b { flex: 1 1 auto; }
+.sitter-card .wall-baby-b { min-height: 3.5rem; }
+.sitter-card .wall-baby-buttons .wall-baby-b { flex-direction: column; gap: 0.1rem; font-size: 0.9rem; line-height: 1.2; }
+.sitter-card .wall-baby-undo form { flex: none; }
+.sitter-today { margin: 0 0 0.5rem; padding: 0 0.25rem; list-style: none; color: var(--muted); }
+.sitter-lines { margin: 0 0 0.5rem; padding: 0; list-style: none; display: grid; gap: 0.4rem; }
+.sitter-lines li { display: flex; gap: 0.75rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.sitter-lines b { flex: none; min-width: 2.6rem; color: var(--tone); }
+.sitter-allergies { margin: 0 0 0.5rem; padding: 0.65rem 0.8rem; border-radius: 12px; background: var(--p3-tint); color: var(--p3); font-weight: 600; }
+.sitter-calls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.sitter-calls > * { flex: 1 1 auto; display: grid; place-items: center; min-height: var(--tap); padding: 0.3rem 0.9rem; border-radius: 14px; background: var(--tint); color: var(--tone); font-weight: 600; text-decoration: none; }
+.sitter-calls .sos { background: var(--bad-bg); color: var(--bad); }

@@ -1,31 +1,34 @@
 """KB7: the baby card in the wall's Together column (the baby is everyone's job).
 
 Only the current state and the last of each kind: asleep or awake and for how long, the last
-feed and side, the last diaper, who's on. Never a day's totals or a chart. An initial, no
-photo. KB2's buttons under it: a tap logs it now. By day it looks like the column's other rows
-and isn't there until something is logged (F88). At night the wall dims and the card is
-what stays lit, big enough to read across the room."""
+feed and the last diaper. Never a day's totals or a chart. An initial, no photo. By day it's
+two short rows with icons for buttons (F93), as quiet as the column's other rows, and isn't
+there until something is logged (F88). At night the wall dims and the card is what stays lit:
+bigger, with words on the buttons and who's on. A tap logs it now (KB2)."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from themi import clock
 from themi.accounts import Child, Member
 from themi_home.baby import QUESTIONS, TAPPABLE, BabyLogs, ChildLog, undo_label, what_words
 from themi_home.baby_nights import BabyShifts
 
+DAY_AMOUNTS = 4  # F93: how many amounts fit one row by day
+NONE_YET = "none yet"
+
 
 @dataclass(frozen=True)
 class CardButton:
-    label: str
+    label: str  # what a tap does, for a screen reader ("Log a feed"); an answer's own words
     child_id: int
-    kind: str
+    kind: str  # its icon too
+    word: str = ""  # beside the icon at night
     amount: str = ""
     diaper: str = ""
     ask: bool = False  # F91, F92: asks how much, or which, first
-    undo: str = ""  # F91: takes this log back
 
 
 @dataclass(frozen=True)
@@ -33,11 +36,14 @@ class BabyCard:
     child_id: int
     initial: str  # the avatar: never a photo
     name: str  # "Allie"
-    state: str  # "Allie · asleep 35 min", or the name alone before any sleep log
-    since: str  # "Nap from 2:25 pm", "Asleep since 1:05 am", or ""
-    lines: tuple[str, ...]  # "Last fed 2:10 pm, 4oz", "Last diaper 1:50 pm"
-    on: str  # "Erin is on tonight", or ""
+    state: str  # "Asleep", "Awake", or "" before any sleep log
+    length: str  # "35 min", "1h 40m" ("1 hr 40 min" at night)
+    since: str  # asleep: "since 2:25" ("since 1:05 am" at night)
+    fed: str  # "2:10 · 4oz" ("12:40 am, 4oz" at night), "none yet"
+    diaper: str  # "1:50", "none yet"
+    on: str  # at night: "Erin"
     buttons: tuple[CardButton, ...]
+    undo: tuple[str, str, str] | None = None  # F91: (key, "Undo 5oz feed", "5oz feed")
     question: str = ""  # F91, F92: "How much?" is showing, its answers in the buttons' place
     answers: tuple[CardButton, ...] = ()
 
@@ -56,6 +62,26 @@ def short_length(span_minutes: int) -> str:
     return f"{hours} hr" + (f" {minutes} min" if minutes else "")
 
 
+def tight_length(span_minutes: int) -> str:
+    """F93: '35 min', '1h 10m', '3h'."""
+    hours, minutes = divmod(max(0, span_minutes), 60)
+    if not hours:
+        return f"{minutes} min"
+    return f"{hours}h" + (f" {minutes}m" if minutes else "")
+
+
+def feed_words(fed: ChildLog) -> str:
+    """'4oz, left side', 'right side', or '' when it was just a feed."""
+    what = what_words("feed", fed.details)
+    return "" if what == "a feed" else what
+
+
+def undo_words(label: str) -> str:
+    """What the Undo strip says was logged: 'Undo 5oz feed' -> '5oz feed', 'Asleep'."""
+    said = label.removeprefix("Undo ")
+    return said[:1].upper() + said[1:]
+
+
 class BabyWall:
     def __init__(self, logs: BabyLogs, shifts: BabyShifts) -> None:
         self.logs = logs
@@ -67,45 +93,33 @@ class BabyWall:
         """F88: by day, only once something it shows is logged (never an empty box); at night
         also when someone's on. `asking`: the child and kind whose question is up (F91)."""
         now = now or clock.now()
-        night = self.shifts.night_of(now) is not None
         found = (
             self.card(baby, now, asking[1] if asking[0] == baby.id else "")
             for baby in self.logs.babies()
+            if self.logs.last(baby.id, *TAPPABLE) is not None
+            or (self.shifts.night_of(now) is not None and self.on(now))
         )
-        return tuple(c for c in found if c.buttons or (night and c.on))
+        return tuple(found)
+
+    def on(self, now: datetime) -> str:
+        on = self.shifts.on_shift(self.shifts.tonight(now))
+        return on.called if on is not None else ""
 
     def card(self, baby: Child, now: datetime, asking: str = "") -> BabyCard:
         zone = self.logs.tz()
         night = self.shifts.night_of(now) is not None
-        state, since = baby.called, ""
+        state = length = since = ""
         asleep = self.logs.asleep(baby.id)
         if asleep is not None:
             down, at = asleep
             minutes = round((now - at).total_seconds() / 60)
-            state = f"{baby.called} · {'asleep' if down else 'awake'} {short_length(minutes)}"
+            state = "Asleep" if down else "Awake"
+            length = short_length(minutes) if night else tight_length(minutes)
             if down:
-                since = f"{'Asleep since' if night else 'Nap from'} {wall_time(at, zone)}"
-        lines = []
-        fed = self.logs.last(baby.id, "feed")
-        if fed is not None:
-            lines.append(self.fed_words(fed, zone))
-        if not night:  # the night layout keeps to what matters at 3 am
-            diaper = self.logs.last(baby.id, "diaper")
-            if diaper is not None:
-                lines.append(f"Last diaper {wall_time(diaper.at, zone)}")
-        on = self.shifts.on_shift(self.shifts.tonight(now))
-        buttons = [
-            CardButton(
-                b.label,
-                baby.id,
-                str(b.payload["kind"]),
-                ask=bool(b.payload.get("ask")),
-            )
-            for b in self.logs.buttons(baby.id)
-        ]
-        last = self.logs.undoable(baby.id)
-        if last is not None:
-            buttons.append(CardButton(undo_label(last), baby.id, "", undo=last.key))
+                since = f"since {wall_time(at, zone) if night else self.day_time(at, now)}"
+        fed, diaper = self.logs.last(baby.id, "feed"), self.logs.last(baby.id, "diaper")
+        kinds = ("feed", "diaper", self.logs.sleep_kind(baby.id))
+        most = 5 if night else DAY_AMOUNTS
         answers = tuple(
             CardButton(
                 words,
@@ -114,25 +128,52 @@ class BabyWall:
                 amount=details.get("amount", ""),
                 diaper=details.get("diaper", ""),
             )
-            for words, details in self.logs.choices(baby.id, asking)
+            for words, details in self.logs.choices(baby.id, asking, most)
         )
+        last = self.logs.undoable(baby.id)
+        label = undo_label(last) if last is not None else ""
         return BabyCard(
             baby.id,
             baby.called[:1].upper(),
             baby.called,
             state,
+            length,
             since,
-            tuple(lines),
-            f"{on.called} is on tonight" if on is not None else "",
-            tuple(buttons),
+            self.fed(fed, now, night),
+            self.day_time(diaper.at, now) if diaper is not None else NONE_YET,
+            self.on(now) if night else "",
+            tuple(
+                CardButton(
+                    self.logs.label(baby, kind),
+                    baby.id,
+                    kind,
+                    word=self.logs.word(baby, kind),
+                    ask=bool(self.logs.choices(baby.id, kind)),
+                )
+                for kind in kinds
+            ),
+            (last.key, label, undo_words(label)) if last is not None else None,
             QUESTIONS[asking] if answers else "",
             answers,
         )
 
-    @staticmethod
-    def fed_words(fed: ChildLog, zone: object) -> str:
-        what = what_words("feed", fed.details)
-        return f"Last fed {wall_time(fed.at, zone)}" + ("" if what == "a feed" else f", {what}")
+    def day_time(self, moment: datetime, now: datetime) -> str:
+        """F93: '2:10', or 'Sat 2:10' once half a day has gone by, when it could be read as
+        today's."""
+        local = moment.astimezone(self.logs.tz())
+        words = f"{local.hour % 12 or 12}:{local.minute:02d}"
+        return words if now - moment < timedelta(hours=12) else f"{local:%a} {words}"
+
+    def fed(self, fed: ChildLog | None, now: datetime, night: bool) -> str:
+        if fed is None:
+            return NONE_YET
+        what = feed_words(fed)
+        if night:
+            return wall_time(fed.at, self.logs.tz()) + (f", {what}" if what else "")
+        when = self.day_time(fed.at, now)
+        # one short line: the amount, or with none the side; another day's, only when
+        what = fed.details.get("amount", "") or what.removesuffix(" side")
+        return f"{when} · {what}" if what and not when[0].isalpha() else when
 
     def tap(self, form: dict[str, str], by: Member | None) -> bool:
         """A button on the card: logs it now. `by`: who's signed in on a phone; on a frame

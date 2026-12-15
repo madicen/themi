@@ -43,7 +43,13 @@ TAPPABLE = ("feed", "sleep", "wake", "diaper")
 UNDOABLE = tuple(k for k in KINDS if k != "dose")
 UNDO_FOR = timedelta(minutes=10)  # how long the wall and the sitter card offer it
 RECENT_AMOUNTS = 3  # the picker: the last few amounts used, and a step either side
-QUESTIONS = {"feed": "How much?", "diaper": "Wet, dirty or both?"}  # F91, F92
+QUESTIONS = {"feed": "How much?", "diaper": "What kind?"}  # F91, F92: on a card
+CHAT_QUESTIONS = {"feed": "How much did she have?", "diaper": "Wet, dirty or both?"}
+# F93: a button's one word, and its picture in chat. At most eight characters in chat, so the
+# three sit on one row (`channels.buttons.SHORT_LABEL`).
+WORDS = {"feed": "Feed", "diaper": "Diaper", "sleep": "Nap", "wake": "She's up"}
+CHAT_LABELS = {"feed": "🍼 Feed", "diaper": "🧷 Diaper", "sleep": "🌙 Nap", "wake": "☀️ Up"}
+CHAT_UNDO = "↩️ Undo"
 # What each kind's details may hold (anything else is dropped).
 FIELDS = ("amount", "side", "diaper", "medicine", "dose", "weight", "length", "text")
 
@@ -187,9 +193,9 @@ def measured(amount: str) -> tuple[float, str] | None:
     return float(found[1]), "ml" if found[2].lower().startswith("ml") else "oz"
 
 
-def feed_amounts(recent: list[str]) -> list[str]:
+def feed_amounts(recent: list[str], most: int = 5) -> list[str]:
     """F91: the amounts to pick from, smallest first: the last few different ones (`recent`,
-    latest first), and a step down and up from the latest."""
+    latest first), and a step up and down from the latest while there's room (`most`)."""
     sizes: list[tuple[float, str]] = []
     other: list[str] = []
     for amount in recent:
@@ -203,8 +209,9 @@ def feed_amounts(recent: list[str]) -> list[str]:
     if latest is not None:
         value, unit = latest
         step = (30.0 if value > 60 else 10.0) if unit == "ml" else (1.0 if value > 2 else 0.5)
-        for size in ((value - step, unit), (value + step, unit)):
-            if size[0] > 0 and size not in sizes:
+        for size in ((value + step, unit), (value - step, unit)):
+            room = len(sizes) + len(other) < most
+            if room and size[0] > 0 and size not in sizes:
                 sizes.append(size)
     sizes.sort(key=lambda s: s[0] * (30 if s[1] == "oz" else 1))
     return [f"{value:g}{unit}" for value, unit in sizes] + other
@@ -345,41 +352,29 @@ class BabyLogs:
         return (last.kind == "sleep", last.at) if last else None
 
     def buttons(self, child_id: int) -> list[Button]:
-        """KB2: one-tap buttons for the kinds used, latest first, from her log, so they follow
-        the family's habits. How much, or which diaper, is asked after the tap (F91, F92). F89:
-        one button for sleep, the one that changes how she is now: up while she's down, down
-        while she's up."""
-        child = self.store.get_child(child_id)
-        sleep = self.sleep_kind(child_id)
-        rows = self.db.query(
-            f"SELECT * FROM child_logs WHERE child_id = ? AND kind IN "
-            f"({', '.join('?' * len(TAPPABLE))}) ORDER BY at DESC, id DESC LIMIT 200",
-            (child_id, *TAPPABLE),
-        )
-        found: dict[str, Button] = {}
-        for row in rows:
-            entry = self._from_row(row)
-            kind = entry.kind
-            if kind in ("sleep", "wake"):
-                kind = sleep
-            if kind not in found:  # the latest of each kind
-                payload = {"child": child_id, "kind": kind, "details": {}}
-                if self.choices(child_id, kind):
-                    payload["ask"] = True
-                found[kind] = Button(self.label(child, kind), BUTTON, payload)
-        return list(found.values())
+        """KB2: one-tap buttons for chat. F93: always the same three in the same places: a
+        feed, a diaper, and the sleep that changes how she is now (F89). How much, or which
+        diaper, is asked after the tap (F91, F92)."""
+        out = []
+        for kind in ("feed", "diaper", self.sleep_kind(child_id)):
+            payload: dict[str, Any] = {"child": child_id, "kind": kind, "details": {}}
+            if self.choices(child_id, kind):
+                payload["ask"] = True
+            label = "🌙 Down" if kind == "sleep" and self.is_night() else CHAT_LABELS[kind]
+            out.append(Button(label, BUTTON, payload))
+        return out
 
-    def choices(self, child_id: int, kind: str) -> list[tuple[str, dict[str, str]]]:
+    def choices(self, child_id: int, kind: str, most: int = 5) -> list[tuple[str, dict[str, str]]]:
         """What a button asks before it logs: each answer's words and the details it logs.
-        Empty: it logs at once. The question is QUESTIONS[kind]."""
+        Empty: it logs at once. `most`: amounts, at most. The question is QUESTIONS[kind]."""
         if kind == "diaper":  # F92
             return [(which.capitalize(), {"diaper": which}) for which in DIAPERS]
-        amounts = self.amounts(child_id) if kind == "feed" else []
+        amounts = self.amounts(child_id, most) if kind == "feed" else []
         if not amounts:
             return []
         return [*((a, {"amount": a}) for a in amounts), ("No amount", {})]
 
-    def amounts(self, child_id: int) -> list[str]:
+    def amounts(self, child_id: int, most: int = 5) -> list[str]:
         """F91: the amounts a feed's button offers; none while no feed had one (nursing)."""
         rows = self.db.query(
             "SELECT * FROM child_logs WHERE child_id = ? AND kind = 'feed' "
@@ -387,7 +382,7 @@ class BabyLogs:
             (child_id,),
         )
         found = (self._from_row(row).details.get("amount", "") for row in rows)
-        return feed_amounts([a for a in found if a and len(a) <= 20])
+        return feed_amounts([a for a in found if a and len(a) <= 20], most)
 
     def undoable(self, child_id: int) -> ChildLog | None:
         """F91: the log Undo takes back on a card: the last one made, for ten minutes."""
@@ -420,9 +415,16 @@ class BabyLogs:
 
     def label(self, child: Child, kind: str) -> str:
         """A log button's words, for now and in the child's pronouns."""
+        return child.spoken(button_label(kind, night=self.is_night()))
+
+    def word(self, child: Child, kind: str) -> str:
+        """F93: the same in a word, beside the button's icon: 'Feed', 'Nap' ('Down' at
+        night), 'She's up'."""
+        return "Down" if kind == "sleep" and self.is_night() else child.spoken(WORDS[kind])
+
+    def is_night(self) -> bool:
         local = clock.now().astimezone(self.tz()).time()
-        night = local >= NIGHT_STARTS or local < NIGHT_ENDS
-        return child.spoken(button_label(kind, night=night))
+        return local >= NIGHT_STARTS or local < NIGHT_ENDS
 
     def already(self, child_id: int, kind: str) -> datetime | None:
         """F89: since when she's been down (or up), when a button says so again: a second tap,
@@ -440,7 +442,7 @@ class BabyLogs:
         buttons = self.buttons(entry.child_id)
         if entry.kind in UNDOABLE:  # F91
             payload = {"child": entry.child_id, "undo": entry.key}
-            buttons.append(Button("Undo", BUTTON, payload))
+            buttons.append(Button(CHAT_UNDO, BUTTON, payload))
         await self._reply(member, line, buttons)
         return line
 
@@ -457,8 +459,7 @@ class BabyLogs:
             for words, details in self.choices(child.id, kind)
         ]
         picks.append(Button("Back", BUTTON, {**log, "back": True}))
-        asks = "How much did she have?" if kind == "feed" else QUESTIONS[kind]
-        await self._reply(member, child.spoken(asks), picks)
+        await self._reply(member, child.spoken(CHAT_QUESTIONS[kind]), picks)
 
     async def _undo_tap(self, member: Member, child_id: int, key: str) -> None:
         gone = self.undo(child_id, key)

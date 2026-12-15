@@ -510,6 +510,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F90 | Bug: the sitter card's sleep buttons log the same nap again | Feedback | [x] 2026-12-15 |
 | F91 | Idea: pick how much she had, and Undo the last log | Feedback | [x] 2026-12-15 |
 | F92 | Idea: the diaper button asks which, and her initial can be read at night | Feedback | [x] 2026-12-15 |
+| F93 | Idea: the baby card redesigned: two short rows with icons, words at night and for the sitter | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25672,6 +25673,44 @@ Notes:
 - `BabyLogs.choices(child, kind)` is the one place that says what a button asks; the wall,
   chat and the sitter card all read it.
 - The circle took its colour from a column's, and the night screen has no columns.
+
+### F93 · Idea (2026-12-15): the baby card redesigned: two short rows with icons, words at night and for the sitter
+Status: [x] 2026-12-15
+Depends on: F88 to F92
+Read first: `BabyWall.card` (`themi_home/baby_wall.py`); `wall/_baby.html`, `sitter.html`;
+`baby-card.css`.
+
+What Michael asked (2026-12-15), with a redesign drawn for it: "zhuzh up the UI. Try not to
+take up too much vertical space in the Together column. Maybe we could just use icons instead
+of text on the buttons." Shown mockups: "Icon only looks great".
+
+Build:
+- By day, two rows, half the height it was: her initial, name, when she went down and how she
+  is ("Asleep 35 min"); then the last feed and diaper beside three icons (bottle: a feed,
+  diaper, moon: down, sun: she's up). A question takes their place, so the card doesn't grow.
+  Undo is a green strip under it for its ten minutes. At most four amounts.
+- Every button is there from the first log, always in the same place ("Fed none yet").
+- At night: bigger, the same icons with words, and who's on tonight (no longer by day).
+- The sitter card: what to log first, then the routine with its times apart, the allergies,
+  and who to call as buttons that dial.
+- In chat: "🍼 Feed", "🧷 Diaper", "🌙 Nap" or "☀️ Up" on one row, "↩️ Undo" under them.
+
+Tests: `test_f93_*` in `tests/scenarios/test_baby.py`, `test_baby_wall.py` and
+`tests/integration/test_wall_baby_card_browser.py` (nothing cut off at its longest, each
+button at least 44px). The `baby_card_*` goldens and the buttons' labels in earlier tests
+change on purpose.
+
+**Energy:** none: how a card and its buttons look. No new data stream or kind.
+
+Data/Setup: update the Pi, reload the wall. Sitter links already sent show the new card.
+
+Notes:
+- The redesign's heart is her initial here, so two children can be told apart.
+- Icon-only buttons keep their words for a screen reader ("Log a feed").
+- A feed or diaper from over twelve hours ago says its day ("Sat 2:00"): a bare time would
+  read as today's. Day times have no am or pm, to fit.
+- `baby-card.css` is shared by the wall and the sitter's page; the colours are each page's.
+- Telegram draws its own buttons, so the redesign's green companion card isn't possible there.
 
 ## Conversation mode
 

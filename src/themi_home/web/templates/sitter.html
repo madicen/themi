@@ -1,55 +1,70 @@
 {% extends "base.html" %}
 {#- KB9: the sitter card. Today only: no history, no photos, no growth. -#}
 {% block title %}{% if card %}Looking after {{ card.child }}{% else %}Sitter card{% endif %} · Themi{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('home/baby-card.css') }}">{% endblock %}
 {% block content %}
+{% from "_baby_icons.html" import icon, pill %}
 {% if not card %}
 <section class="card">
   <h1>This card has ended</h1>
   <p>Ask the parents for a new link if you need one.</p>
 </section>
 {% else %}
-<section class="card sitter-card">
+{#- F93: what to log comes first; the buttons have words, for someone new to them. -#}
+<section class="sitter-card tone-family">
   <h1>Looking after {{ card.child }}</h1>
   <p class="muted">For {{ card.sitter }}, until {{ card.until }}</p>
-  <h2>Today so far</h2>
-  {% if card.today %}<ul>{% for line in card.today %}<li>{{ line }}</li>{% endfor %}</ul>
-  {% else %}<p>Nothing logged yet today.</p>{% endif %}
+  <div class="wall-baby" id="log">
+    <div class="wall-baby-top">
+      <span class="wall-baby-initial" aria-hidden="true">{{ card.initial }}</span>
+      {% if card.asks.get(ask) %}
+      <span class="wall-baby-name">{{ question }}</span>
+      <a class="wall-baby-back" href="/sitter/{{ token }}#log">{{ icon("back") }} Back</a>
+      {% else %}
+      <span class="wall-baby-name">{{ card.child }}</span>
+      {{ pill(card.state, card.length) }}
+      {% endif %}
+    </div>
+    {% if card.asks.get(ask) %}{#- F91, F92 -#}
+    <div class="wall-baby-row wall-baby-answers">
+      {% for words, details in card.asks[ask] %}
+      <form method="post" action="/sitter/{{ token }}/log"><input type="hidden" name="kind" value="{{ ask }}">{% for k, v in details.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button class="wall-baby-b"><span>{{ words }}</span></button></form>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="wall-baby-facts"><span>Fed <b>{{ card.fed }}</b></span> <span>Diaper <b>{{ card.diaper }}</b></span></div>
+    {% if card.buttons %}
+    <div class="wall-baby-row wall-baby-buttons">
+      {% for kind, word in card.buttons %}
+      {% if card.asks.get(kind) %}
+      <a href="/sitter/{{ token }}?ask={{ kind }}#log" class="wall-baby-b{% if loop.first %} main{% endif %}">{{ icon(kind) }} <span>{{ word }}</span></a>
+      {% else %}
+      <form method="post" action="/sitter/{{ token }}/log"><input type="hidden" name="kind" value="{{ kind }}"><button class="wall-baby-b{% if loop.first %} main{% endif %}">{{ icon(kind) }} <span>{{ word }}</span></button></form>
+      {% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if card.undo %}
+    <div class="wall-baby-undo">{{ icon("done") }} <span>{{ card.undone }}</span>
+      <form method="post" action="/sitter/{{ token }}/log"><input type="hidden" name="undo" value="{{ card.undo[0] }}"><button class="wall-baby-undoes" aria-label="{{ card.undo[1] }}">{{ icon("undo") }} Undo</button></form>
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+  {% if card.today %}<ul class="sitter-today">{% for line in card.today %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
   {% if card.routine %}
   <h2>{{ card.child }}'s routine</h2>
-  <ul>{% for line in card.routine %}<li>{{ line }}</li>{% endfor %}</ul>
+  <ul class="sitter-lines">{% for at, line in card.times %}<li>{% if at %}<b>{{ at }}</b> {% endif %}<span>{{ line }}</span></li>{% endfor %}</ul>
   {% endif %}
   <h2>Good to know</h2>
-  <ul>
-    <li>Allergies: {{ card.allergies }}</li>
-    {% for line in card.good_to_know %}<li>{{ line }}</li>{% endfor %}
-  </ul>
+  <p class="sitter-allergies">Allergies: {{ card.allergies }}</p>
+  {% if card.good_to_know %}<ul class="sitter-lines">{% for line in card.good_to_know %}<li><span>{{ line }}</span></li>{% endfor %}</ul>{% endif %}
   <h2>If you need us</h2>
-  <ul>
-    {% for line in card.contacts %}<li>{{ line }}</li>{% endfor %}
-    <li><strong>Emergency: 911</strong></li>
-  </ul>
-  {% if card.asks.get(ask) %}{#- F91, F92 -#}
-  <h2 id="log">{{ question }}</h2>
-  <div class="sitter-buttons buttons">
-    {% for words, details in card.asks[ask] %}
-    <form method="post" action="/sitter/{{ token }}/log"><input type="hidden" name="kind" value="{{ ask }}">{% for k, v in details.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button>{{ words }}</button></form>
+  <div class="sitter-calls">
+    {% for line, number in card.calls %}{% if number %}<a href="tel:{{ number }}">{{ line }}</a>{% else %}<span>{{ line }}</span>{% endif %}
     {% endfor %}
-    <a class="button" href="/sitter/{{ token }}">Back</a>
+    <a class="sos" href="tel:911">Emergency: 911</a>
   </div>
-  {% elif card.buttons %}
-  <div class="sitter-buttons buttons" id="log">
-    {% for kind, label in card.buttons %}
-    {% if card.asks.get(kind) %}
-    <a class="button" href="/sitter/{{ token }}?ask={{ kind }}#log">{{ label }}</a>
-    {% else %}
-    <form method="post" action="/sitter/{{ token }}/log"><input type="hidden" name="kind" value="{{ kind }}"><button>{{ label }}</button></form>
-    {% endif %}
-    {% endfor %}
-    {% if card.undo %}
-    <form method="post" action="/sitter/{{ token }}/log"><input type="hidden" name="undo" value="{{ card.undo[0] }}"><button class="quiet">{{ card.undo[1] }}</button></form>
-    {% endif %}
-  </div>
-  {% endif %}
 </section>
 {% endif %}
 {% endblock %}
