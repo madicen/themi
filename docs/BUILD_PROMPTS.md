@@ -498,7 +498,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F83b | Bug: "used up" after cooking puts it on the grocery list, staple or not | Feedback | [x] 2026-12-15 |
 | F83c | Bug: on the phone, the leave card's buttons can be reached | Feedback | [x] 2026-12-15 |
 | F83d | Bug: on the phone's People tab, an alert is over the page, not through it | Feedback | [x] 2026-12-15 |
-| F83e | Bug: a cooking step shows its ingredients when they're called by a common word | Feedback | [ ] |
+| F83e | Bug: a cooking step shows its ingredients when they're called by a common word | Feedback | [x] 2026-12-15 |
 | F83f | Bug: an errand at a place and a time is one message: on the calendar, at the saved address | Feedback | [ ] |
 | F83g | Bug: Google Keep's sync says it can't run, and a long failure never breaks the wait | Feedback | [ ] |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
@@ -25207,7 +25207,7 @@ Notes:
 - Tests: `test_bug_328_*` in `test_wall_phone_alerts_browser.py`; it failed on People without the fix.
 
 ### F83e · Bug (2026-12-15): a cooking step shows its ingredients when they're called by a common word
-Status: [ ]
+Status: [x] 2026-12-15
 Depends on: CF1, CF3
 Read first: CF1's and CF3's Notes; `themi_home/cooking_links.py` (`rule_links`, `gaps`, `links`,
 `ensure`); `themi_home/cooking_notes.py` (`display_fix`, `SORT_SYSTEM`, `undo_fix`);
@@ -25244,6 +25244,16 @@ empty "Something else" files nothing. Starts failing: both steps show none.
 **Energy:** none: what the cook screen shows.
 
 Data/Setup: update the Pi. Mark #335, #336, #338 and #340 reviewed once live.
+
+Notes:
+A step that uses a can, or says only "the butter", no longer counts as using nothing: the
+model is asked about it, and its stored answer fills any step the word rule left empty. A recipe
+with one step shows every line when nothing says which (no call). Deviations: the "Something
+else" chip is gone (the box under the chips is for that, and a bare tap filed an empty report);
+a bare "Missing ingredients" tap adds only lines the links' own answer puts on that step, while
+one with words is taken at its word. Migration 0007 takes back fixes from bare taps that put a
+whole several-step recipe on one step (the Pi's fix 2). Each recipe on the Pi asks the model once
+more the first time it's opened.
 
 ### F83f · Bug (2026-12-15): an errand at a place and a time is one message: on the calendar, at the saved address
 Status: [ ]

@@ -45,7 +45,8 @@ SORT_JOB = "cooking.note_sort"
 MAX_SORTS = 2  # the first sort, and once more when the doc moved on (CF4's stale)
 KINDS = ("display", "change", "note", "other")
 NOTED = "Noted for after."
-CHIPS = ("Missing ingredients", "Split this step", "Wrong amount", "Something else")
+# F83e (bug #335): no "Something else": a tap on it said nothing to act on. That's the words box.
+CHIPS = ("Missing ingredients", "Split this step", "Wrong amount")
 LINE_CHIPS = ("Not used here", "Wrong amount")
 MAX_SAID = 500
 HOWS = ("tap", "typed", "voice", "page")
@@ -461,6 +462,8 @@ class CookingNotes:
             links = data.get("links") or {}
             add = self._lines(recipe, links.get("add") or [])
             remove = self._lines(recipe, links.get("remove") or [])
+            if add and not note.said:  # F83e (bug #338): a bare "Missing ingredients" tap
+                add = self._used(recipe, note.step_index, add)
             if add or remove:
                 fix["links"] = {"add": add, "remove": [n for n in remove if n not in add]}
         prep = data.get("prep") or {}
@@ -491,6 +494,15 @@ class CookingNotes:
                             "amount": float(grams["amount"]), "unit": str(grams.get("unit") or ""),
                             "grams": float(grams["grams"])}  # fmt: skip
         return fix
+
+    def _used(self, recipe: Recipe, step: int, add: list[int]) -> list[int]:
+        """F83e: the lines to add to a step nobody named any for: those the links' own call
+        says it uses, when they aren't all shown already; else the sorter's."""
+        known = set((self.cooking.links.cached(recipe) or {}).get(step, []))
+        showing = self.cooking.links.links(recipe, self.cooking.groceries.known(recipe))
+        if known <= set(showing.get(step, [])):
+            return add
+        return sorted(known & set(add)) or sorted(known)
 
     @staticmethod
     def _lines(recipe: Recipe, said: list[dict[str, Any]]) -> list[int]:
@@ -697,9 +709,10 @@ Someone cooking a recipe on Themi's cook screen left a note on a step. Sort it i
   aren't listed" when the step says "add the spices" and the spice lines weren't in the
   ingredients shown for the step; "the oil isn't used here". Give links: the ingredient
   lines (numbers as given, and the item's name as the line says it) to add to or remove
-  from the step's ingredients. A gram weight that's wrong ("1 tsp salt isn't 15 g") is
-  display too: give grams (ingredient, amount, unit: cup, tbsp, tsp, ml or each, and the
-  right grams).
+  from the step's ingredients: only lines this step's own words use ("melt the butter" is
+  the butter line alone), never every line because none was shown. A gram weight that's
+  wrong ("1 tsp salt isn't 15 g") is display too: give grams (ingredient, amount, unit:
+  cup, tbsp, tsp, ml or each, and the right grams).
   A prep job shown wrong (a job for an ingredient that isn't prepped that way, or not at
   all): give prep: the job exactly as shown, and to: the job as it should read, or "" to
   take it off. A timer button wrong on the step: give timer: said, the button's time as

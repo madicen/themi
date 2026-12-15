@@ -15,6 +15,7 @@ from tests.unit.test_cook_screen import lines
 from themi.ai.errors import PermanentError
 from themi.core import keys
 from themi_home.cooking import Cooking, Session
+from themi_home.cooking_links import digest
 
 CHANA = [
     ("T", "Madicen Family Cookbook"),
@@ -194,3 +195,34 @@ async def test_a_wrong_gram_weight_waits_for_wrap_up(scenario: Scenario, cooking
     assert (note.kind, note.status) == ("display", "open")  # the guide is a doc: a tap first
     assert note.proposal == {"grams": {"ingredient": "cumin", "amount": 1.0, "unit": "tsp",
                                        "grams": 2.5}}  # fmt: skip
+
+
+async def test_f83e_a_bare_tap_adds_only_what_the_step_uses(
+    scenario: Scenario, cooking: Cooking
+) -> None:
+    """Bug #338: the sorter put every line on one step. The links' own answer bounds it; a
+    person who names the line is taken at their word."""
+    session = await at_step(scenario, cooking, 3)  # "Stir in the chickpeas ..."
+    chana = cooking.recipes.get(session.recipe_id)
+    assert chana is not None
+    scenario.app.db.execute(
+        "INSERT OR REPLACE INTO cooking_links (recipe_id, hash, data, created_at) "
+        "VALUES (?, ?, ?, '2026-10-21')",
+        (chana.id, digest(chana), json.dumps({"2": [1, 3]})),
+    )
+    every = [{"line": n, "item": i} for n, i in enumerate(ITEMS, start=1)]
+    data = answer("display", links={"add": every, "remove": []})
+    note = await note_and_sort(scenario, cooking, session, data, chip="Missing ingredients")
+    assert note.proposal == {"links": {"add": [1, 3], "remove": []}}
+    data = answer("display", links={"add": [{"line": 3, "item": "paprika"}], "remove": []})
+    note = await note_and_sort(scenario, cooking, session, data, said="the paprika's missing")
+    assert note.proposal == {"links": {"add": [2], "remove": []}}
+
+
+async def test_bug_335_something_else_without_words_is_nothing(
+    scenario: Scenario, cooking: Cooking
+) -> None:
+    session = await at_step(scenario, cooking, 2)
+    assert cooking.notes is not None
+    assert cooking.notes.add(session, scenario.member("Erin"), chip="Something else") is None
+    assert reports(scenario) == []
