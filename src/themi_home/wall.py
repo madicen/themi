@@ -1076,15 +1076,38 @@ def routes(kit: Kit) -> APIRouter:
         people = view.people()
         chosen = member_id if member_id is not None else talking.who(token)
         member = next((m for m in people if m.id == chosen), None)
+        kids = her_talk()
+        child = next((c for c in kids if c.id == chosen), None) if member is None else None
+        if child is not None:  # KS3: her exchange today, held in memory only
+            member = kit.app.store.get_member(child.id)
         if member is not None:
             talking.keep(token, member.id)
-        found = wall_talk.lines(kit.app.services, member, view.tz()) if member else ()
+        if child is not None:
+            found: tuple[wall_talk.TalkLine, ...] = tuple(
+                wall_talk.TalkLine(line.mine, line.text) for line in school_talk().lines(child.id)
+            )
+        else:
+            found = wall_talk.lines(kit.app.services, member, view.tz()) if member else ()
         working = member is not None and answering.busy(member.id)
+        tones = {c.member_id: c.tone for c in view.columns() if c.child}
         return sheet(
             request, "_view_talk.html", member=member, lines=found, missed=missed,
             working=working,
-            people=[(m.id, m.name, view.tone_of(m)) for m in people],
+            people=[(m.id, m.name, view.tone_of(m)) for m in people]
+            + [(c.id, c.called, tones.get(c.id, "p0")) for c in kids],
         )  # fmt: skip
+
+    def school_talk() -> Any:
+        school = kit.app.services.maybe(keys.school_jobs)
+        return school.talk if school is not None else None
+
+    def her_talk() -> list[Any]:
+        """KS3: the School age children who may talk at the wall."""
+        talk = school_talk()
+        return talk.talkers() if talk is not None else []
+
+    def child_of(member: Member) -> Any:
+        return next((c for c in her_talk() if c.id == member.id), None)
 
     async def hand_over(event: Any) -> None:
         handler = getattr(kit.app.channel, "handler", None)
@@ -1093,7 +1116,28 @@ def routes(kit: Kit) -> APIRouter:
 
     def speaker(member_id: str) -> Member | None:
         people = {m.id: m for m in WallView(kit.app.services).people()}
-        return people.get(int(member_id)) if member_id.isdigit() else None
+        if not member_id.isdigit():
+            return None
+        if int(member_id) in people:
+            return people[int(member_id)]
+        child = next((c for c in her_talk() if c.id == int(member_id)), None)
+        return kit.app.store.get_member(child.id) if child is not None else None
+
+    async def hear(child: Any, audio: bytes, mime: str) -> str:
+        """KS3: a child's clip, transcribed through a guardian's AI (she has none); the words
+        go no further than her answer."""
+        from themi.ai.settings import AITask
+
+        if not audio or len(audio) > wall_talk.MAX_AUDIO:
+            return ""
+        guardians = kit.app.services.get(keys.children).guardians(child.id)
+        if not guardians:
+            return ""
+        client = kit.app.services.router.client_for(guardians[0].id, AITask.TRANSCRIPTION)
+        try:
+            return (await client.transcribe(audio, mime)).text.strip()
+        except Exception:  # nothing heard: the sheet says so
+            return ""
 
     @router.get("/wall/talk", response_class=HTMLResponse)
     def talk_page(request: Request, member: str = "") -> Response:
@@ -1135,6 +1179,10 @@ def routes(kit: Kit) -> APIRouter:
         member = speaker(form["member"])
         if member is None:
             return HTMLResponse("", status_code=404)
+        child = child_of(member)
+        if child is not None:  # KS3: answered here, within her grants; never the agent
+            school_talk().answer(child, str(form.get("text", ""))[: wall_talk.MAX_TEXT])
+            return talk_sheet(request, token, member.id)
         event = wall_talk.typed(kit.app.services, member, form.get("text", ""))
         if event is not None:  # F80c: answered in the background; the poll brings it
             answering.start(member.id, lambda: hand_over(event))
@@ -1157,6 +1205,12 @@ def routes(kit: Kit) -> APIRouter:
         if clip is None or isinstance(clip, str):
             return HTMLResponse("No sound came through.", status_code=400)
         audio = await clip.read()
+        child = child_of(member)
+        if child is not None:  # KS3: only transcribed, then answered within her grants
+            heard_text = await hear(child, audio, clip.content_type or "audio/webm")
+            if heard_text:
+                school_talk().answer(child, heard_text)
+            return talk_sheet(request, token, member.id, missed=not heard_text)
         db = kit.app.services.store.db
         mark = db.scalar("SELECT COALESCE(MAX(id), 0) FROM message_log")
         await hand_over(wall_talk.said(member, audio, clip.content_type or "audio/webm"))

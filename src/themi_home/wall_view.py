@@ -941,8 +941,9 @@ class WallView:
                     )
                 )
             items = []
-            for job in school.jobs(child.id) if board is not None else []:
-                task = board.get(job.task_id) if board is not None else None
+            picked = school.talk.picks(child.id) if school.talk is not None else []  # KS3
+            for task_id in [j.task_id for j in school.jobs(child.id)] + picked:
+                task = board.get(task_id) if board is not None else None
                 if task is None or task.status != "open":
                     continue
                 if school.done_since(task.id, start):

@@ -292,3 +292,87 @@ async def test_her_school_things_are_the_events_that_are_hers(
     assert school.is_hers(allie, "Library day: Allie brings her book")
     assert school.is_hers(allie, "Soccer practice")
     assert not school.is_hers(allie, "Erin's dentist")
+
+
+# ----- KS3: what needs doing ---------------------------------------------------------------------
+
+
+async def due_today(s: Scenario, title: str, who: str = "Erin") -> Task:
+    task = await chore(s, title, who)
+    board = s.app.services.get(keys.taskboard)
+    await board.reschedule(task.id, date(2028, 3, 21))
+    return board.get(task.id)
+
+
+async def ready_at_the_wall(s: Scenario) -> tuple[Child, dict[str, Task]]:
+    clock.freeze(datetime(2028, 3, 21, 15, 30, tzinfo=PACIFIC))
+    allie = allie_school(s)
+    s.app.services.get(keys.children).give(s.member("Erin"), allie.id, "wall_column")
+    chores = {
+        "dishwasher": await due_today(s, "Empty the dishwasher"),
+        "plants": await due_today(s, "Water the plants", "Husband"),
+        "towels": await due_today(s, "Fold the towels"),
+        "bills": await due_today(s, "Pay the bills"),  # nothing in the library for it
+    }
+    return allie, chores
+
+
+async def say_at_the_wall(s: Scenario, child: Child, text: str) -> str:
+    async with web_client(s) as client:
+        await frame(s, client)
+        page = await client.get("/wall")
+        csrf = page.text.split('"X-CSRF-Token": "')[1].split('"')[0]
+        response = await client.post(
+            "/wall/talk", data={"member": str(child.id), "text": text, "csrf": csrf}
+        )
+        assert response.status_code == 200
+        return response.text
+
+
+async def test_what_needs_doing_names_two_or_three_for_her_age(wall: Scenario) -> None:
+    allie, _ = await ready_at_the_wall(wall)
+    sheet = await say_at_the_wall(wall, allie, "Themi, what needs doing?")
+    reply = jobs(wall).talk.lines(allie.id)[-1].text
+    assert reply == (
+        "Three things are ready now: Empty the dishwasher, Water the plants and Fold the "
+        "towels. Any of them, or none."
+    )
+    assert "Pay the bills" not in reply and "Any of them, or none." in sheet
+
+
+async def test_a_pick_is_hers_for_the_day_only(wall: Scenario) -> None:
+    allie, chores = await ready_at_the_wall(wall)
+    talk = jobs(wall).talk
+    talk.answer(allie, "what needs doing?")
+    picked = talk.answer(allie, "I'll do the plants.")
+    assert picked == "Water the plants is in your column for today."
+    board = wall.app.services.get(keys.taskboard)
+    assert chores["plants"].id not in {t.id for t in board.open_for(wall.member("Husband"))}
+    column = her_column(wall)
+    assert column is not None
+    assert "Water the plants" in [i.title for s in column.sections for i in s.items]
+    assert jobs(wall).jobs(allie.id) == []  # never a chosen job
+    clock.freeze(datetime(2028, 3, 22, 9, 0, tzinfo=PACIFIC))
+    await wall.run_periodic("school.seasons")
+    assert chores["plants"].id in {t.id for t in board.open_for(wall.member("Husband"))}
+
+
+async def test_none_ends_it_without_a_follow_up(wall: Scenario) -> None:
+    allie, _ = await ready_at_the_wall(wall)
+    talk = jobs(wall).talk
+    talk.answer(allie, "what can I do?")
+    assert talk.answer(allie, "none") == "Okay."
+    assert wall.app.db.query("SELECT * FROM child_day_picks") == []
+
+
+async def test_no_mood_question_and_nothing_kept_but_the_pick(wall: Scenario) -> None:
+    allie, _ = await ready_at_the_wall(wall)
+    for said in ("what needs doing?", "I'm sad, what needs doing?", "the dishwasher"):
+        await say_at_the_wall(wall, allie, said)
+    replies = [line.text.casefold() for line in jobs(wall).talk.lines(allie.id) if not line.mine]
+    for word in ("feel", "mood", "sad", "how are you", "you should"):
+        assert not any(word in r for r in replies)
+    db = wall.app.db
+    assert db.query("SELECT * FROM message_log WHERE member_id = ?", (allie.id,)) == []
+    assert [r["task_id"] for r in db.query("SELECT task_id FROM child_day_picks")] != []
+    assert db.query("SELECT * FROM outbox WHERE member_id = ?", (allie.id,)) == []

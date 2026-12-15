@@ -815,7 +815,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KL8 | Little: calm stories | Children: Little | [x] 2026-12-14 |
 | KS1 | School age: the stage module and chosen jobs | Children: School age | [x] 2026-12-14 |
 | KS2 | School age: her column | Children: School age | [x] 2026-12-14 |
-| KS3 | School age: what needs doing | Children: School age | [ ] |
+| KS3 | School age: what needs doing | Children: School age | [x] 2026-12-14 |
 | KS4 | School age: the quiet slip note | Children: School age | [ ] |
 | KS5 | School age: her reminders on request | Children: School age | [ ] |
 | KS6 | School age: school email | Children: School age | [ ] |
@@ -38177,7 +38177,7 @@ Notes:
 - Today's school things fill in from KS6 (school email's events) and KS7 (who's driving).
 
 ### KS3 · School age: what needs doing
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KS2
 Read first: `themi_home/wall_talk.py` (the wall mic); KL1's help library.
 - "What needs doing?" asked at the wall: two or three family chores due now that match the
@@ -38189,6 +38189,28 @@ Tests: two or three, matched to her age; a pick lasts the day; no mood question;
 kept from what she said except the pick.
 
 Notes:
+- `school_talk.py`: `HerTalk`, on `SchoolJobs.talk`. A School age child with the
+  `wall_column` grant gets her own chip in the wall's "Who's this?", and her lines never reach
+  the agent (she has no chat at this stage). They're answered by plain matching, within her
+  grants:
+  - typed lines go straight to `HerTalk.answer`;
+  - a said line is transcribed through a guardian's AI (`router.client_for`, transcription
+    only), then answered the same way.
+- "What needs doing?" (and "what can I do", "can I help"...) names up to three open family
+  chores due today or earlier. Each has a help-library way for her age, and the most overdue
+  comes first. Medicines and Themi's own are left out.
+- She answers with a chore's words, "the first/second/third" or "none"; "none" gets "Okay."
+  and nothing more. A pick goes in `child_day_picks` (migration
+  `children_school_schema/0002_day_picks.sql`, member-owned). That makes it:
+  - hers today, in her column's "My jobs";
+  - off the list of whoever had it (`TaskBoard.set_aside`);
+  - never a chosen job.
+
+  The hourly `school.seasons` job clears past days' picks.
+- Nothing she says is kept: her exchange shows on the sheet from memory (today only), and
+  nothing goes to `message_log`, the outbox or the energy model. No mood question and no
+  "you should": the test checks her replies for those words.
+- `HerTalk.intents` is the list KS5 (her reminders) and KS9 (what Themi knows) add to.
 
 ### KS4 · School age: the quiet slip note
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)

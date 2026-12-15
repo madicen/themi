@@ -122,6 +122,7 @@ class SchoolJobs:
         self.services = services
         self.store = services.store
         self.db = services.store.db
+        self.talk: Any = None  # KS3: her side of the wall mic (`HerTalk`), once installed
 
     @property
     def children(self) -> Children:
@@ -362,6 +363,8 @@ class SchoolJobs:
         offered the next choosing, once."""
         today = self.today().isoformat()
         now = clock.now().isoformat()
+        if self.talk is not None:  # KS3: yesterday's picks go back
+            self.talk.tidy()
         self.db.execute(
             "UPDATE child_jobs SET ended_at = ?, ended_how = 'season' WHERE ended_at IS NULL "
             "AND until_day <= ?",
@@ -435,18 +438,22 @@ class SchoolModule(StageModule):
             "child_jobs": own.member("child_id"),  # the plan: her jobs' history moves
             "child_job_choosings": own.member("child_id"),
             "child_job_overrides": own.member("child_id"),
+            "child_day_picks": own.member("child_id"),  # KS3
         }
     )
     household = SchoolSettings
     energy_kinds = ((SEASON_KIND, "neither"),)  # KS1: the next choosing, offered
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi_home.school_talk import PICKED, HerTalk
         from themi_home.web import school_pages
 
         jobs = ctx.provide(SchoolJobs(ctx.services))
+        jobs.talk = HerTalk(jobs)  # KS3
         board = ctx.services.maybe(keys.taskboard)
-        if board is not None:  # hers until the date: off the list of whoever had it
+        if board is not None:  # hers until the date (or the day): off whoever had it
             board.set_aside.append(HERS)
+            board.set_aside.append(PICKED)
         ctx.periodic("school.seasons", timedelta(hours=1), jobs.seasons)
         children = ctx.services.maybe(keys.children)
         if children is not None:
