@@ -819,7 +819,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | KS4 | School age: the quiet slip note | Children: School age | [x] 2026-12-14 |
 | KS5 | School age: her reminders on request | Children: School age | [x] 2026-12-14 |
 | KS6 | School age: school email | Children: School age | [x] 2026-12-14 |
-| KS7 | School age: activities | Children: School age | [ ] |
+| KS7 | School age: activities | Children: School age | [x] 2026-12-14 |
 | KS8 | School age: her recipe night | Children: School age | [ ] |
 | KS9 | School age: what Themi knows about me | Children: School age | [ ] |
 | KS10 | School age: her firsts | Children: School age | [x] 2026-12-14 (KG5) |
@@ -38305,7 +38305,7 @@ Notes:
   triage, other senders, a report card, an injected instruction, her column, sender matching).
 
 ### KS7 · School age: activities
-Status: [ ] (Michael's go-ahead to build now, 2026-12-14)
+Status: [x] 2026-12-14
 Depends on: KS1, KL5
 Read first: `themi_google/route_stops.py`; `themi_google/travel.py`; KL5's Notes.
 - A child event (practice, lesson) with a driver; a carpool as route stops; a gear list for
@@ -38316,6 +38316,28 @@ Tests: the driver's leave time; a carpool's stops; the gear list; a non-driving 
 unchanged.
 
 Notes:
+- `themi_home/school_activities.py`: `Activities` (on `SchoolJobs.activities`), table
+  `child_activities` (name, driver, carpool name and address with its place, gear lines),
+  kept on a new page `/children/activities` (a link on her card, "Activities").
+- An event is her activity when the activity's words are in its title (with two children
+  doing the same one, the one the title names).
+- Travel gains three hooks, so it doesn't import the School module:
+  - `drives`: with a driver set, nobody else gets the heads-up. Also, the event isn't
+    "the event before" for anyone else's next drive.
+  - `stops`: the carpool as a kept stop of the new kind `CARPOOL` ("plus picking up Maya";
+    on the wall "a pick-up at Maya, Elm St").
+  - `with_child`: the driving loads say "driving there (with Allie)".
+- The carpool address is found on the map when it's saved, so the leave time needs no lookup.
+  Only one pick-up per activity, because travel routes through one stop. Several pick-ups
+  would need a route with more than one waypoint; that's a follow-up.
+- The driver is one per activity. A one-off swap for a day isn't there yet (follow-up, if
+  wanted).
+- The gear list goes two hours before, once, to the driver (or, with none, to each guardian
+  whose calendar has it): "Soccer at 3 pm: Allie's cleats, shin guards, water bottle." Kind
+  `child.activity_gear`, "neither", NORMAL; job `school.gear` every 15 minutes.
+- Energy: no new kind. The parent not driving has no heads-up, so their day has no driving.
+- Goldens: `jobs.json` gains `school.gear`, `routes.json` gains `/children/activities`.
+- Tests: `tests/scenarios/test_school_activities.py` (5).
 
 ### KS8 · School age: her recipe night
 Status: [ ] (Michael's go-ahead to build now, 2026-12-14)

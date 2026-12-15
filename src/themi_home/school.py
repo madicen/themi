@@ -38,7 +38,7 @@ from themi_home.little import HelpLibrary, LittleSettings, age_words
 STAGE = "school"
 MAX_JOBS = 3
 SEASON_KIND = "child.jobs_season"  # a parent is offered the next choosing
-PAGES = (("Her jobs", "/children/jobs"),)
+PAGES = (("Her jobs", "/children/jobs"), ("Activities", "/children/activities"))
 # Set aside from everyone's lists while it's hers (the board's `set_aside`)
 HERS = "SELECT task_id FROM child_jobs WHERE ended_at IS NULL"
 
@@ -150,6 +150,7 @@ class SchoolJobs:
         self.talk: Any = None  # KS3: her side of the wall mic (`HerTalk`), once installed
         self.reminders: Any = None  # KS5: her own reminders (`HerReminders`)
         self.email: Any = None  # KS6: the school's mail and her bag list (`SchoolEmail`)
+        self.activities: Any = None  # KS7: her activities (`Activities`)
 
     @property
     def children(self) -> Children:
@@ -461,7 +462,8 @@ class SchoolModule(StageModule):
     )
     aliases = ("school age", "school", "kid jobs", "her jobs", "chores for kids")
     requires = ("children", "children_little")  # the help library
-    optional = ("email_triage", "calendar")  # KS6: installed after them, to hear school mail
+    # KS6: installed after them, to hear school mail; KS7: and travel, for her activities
+    optional = ("email_triage", "calendar", "travel")
     migrations = Path(__file__).parent / "children_school_schema"
     ownership = own.tables(
         {
@@ -473,6 +475,7 @@ class SchoolModule(StageModule):
             "child_reminders": own.member("child_id"),  # KS5
             "school_emails": own.member("member_id"),  # KS6: the reader's
             "child_bag_items": own.member("child_id"),  # KS6
+            "child_activities": own.member("child_id"),  # KS7
         }
     )
     household = SchoolSettings
@@ -481,6 +484,7 @@ class SchoolModule(StageModule):
         ("child.job_slip", "neither"),
         ("child.own_reminder", "neither"),  # KS5: hers, asked for; to her own chat from KT
         ("child.school_bag", "neither"),  # KS6: tomorrow's bag list, to her parents
+        ("child.activity_gear", "neither"),  # KS7: her gear list, to whoever drives her
     )
     child_safe_kinds = ("child.own_reminder",)  # KM4: may reach her, once she has a channel
 
@@ -511,6 +515,15 @@ class SchoolModule(StageModule):
         if triage is not None:
             triage.verdict_listeners.append(jobs.email.on_verdict)
         ctx.periodic("school.bag", timedelta(minutes=30), jobs.email.evening)
+        from themi_home.school_activities import Activities
+
+        jobs.activities = Activities(jobs)  # KS7
+        travel = ctx.services.maybe(keys.travel)
+        if travel is not None:
+            travel.drives.append(jobs.activities.drives)
+            travel.stops.append(jobs.activities.stop)
+            travel.with_child.append(jobs.activities.with_child)
+        ctx.periodic("school.gear", timedelta(minutes=15), jobs.activities.gear_due)
         children = ctx.services.maybe(keys.children)
         if children is not None:
             children.on_turn_on.append(move_settings_across(ctx.services))
@@ -518,3 +531,4 @@ class SchoolModule(StageModule):
                 lambda child: list(PAGES) if children.in_stage(child.id, STAGE) else []
             )
         ctx.web(school_pages.routes)
+        ctx.web(school_pages.activity_routes)

@@ -63,6 +63,7 @@ from themi.standard.lists import name_key
 from themi.standard.places import NOT_SURE_TEXT, Places, SavedPlace, day_label, named_place
 from themi_google.events import When, title_matches, when_words
 from themi_google.route_stops import (
+    CARPOOL,
     MAX_DETOUR,
     KeptStop,
     RouteStopSettings,
@@ -320,6 +321,20 @@ class TravelHeadsUps:
         # KL5: a child's time to get ready for an event she's going to (shoes, the car
         # seat, the bag), from the Little module: (minutes, words such as "to start shoes")
         self.child_ready: list[Callable[[Entry], tuple[int, str]]] = []
+        # KS7: a child's activity with a driver. `drives` says False when someone else
+        # drives this person's event (no heads-up, so no driving on their day); `stops` gives
+        # a stop on the way kept with it (a carpool pick-up); `with_child` names the child an
+        # event is for, to tag the driving with her.
+        self.drives: list[Callable[[Member, Entry], bool | None]] = []
+        self.stops: list[Callable[[Member, Entry], KeptStop | None]] = []
+        self.with_child: list[Callable[[str], str | None]] = []
+
+    def driven_by_someone_else(self, member: Member, entry: Entry) -> bool:
+        """KS7: another adult drives her to this one."""
+        return any(hook(member, entry) is False for hook in self.drives)
+
+    def _child_of(self, title: str) -> str | None:
+        return next((n for hook in self.with_child if (n := hook(title))), None)
 
     def install(self) -> None:
         self.services.provide(keys.travel, self)
@@ -374,7 +389,7 @@ class TravelHeadsUps:
         same drive), and the evening after a day with three or more places in it."""
         found: list[Load] = []
         rows = self.db.query(
-            "SELECT event_id, starts_at, leave_by, drive_minutes FROM travel_headsups "
+            "SELECT event_id, starts_at, leave_by, drive_minutes, title FROM travel_headsups "
             "WHERE member_id = ? AND leave_by IS NOT NULL AND leave_by < ? AND starts_at > ?",
             (member.id, to_utc_iso(end + timedelta(days=1)), to_utc_iso(start - timedelta(days=1))),
         )
@@ -388,11 +403,13 @@ class TravelHeadsUps:
         for row in rows:
             leave, arrive = (datetime.fromisoformat(row["leave_by"]),
                              datetime.fromisoformat(row["starts_at"]))  # fmt: skip
-            found.append(Load(leave, arrive, DRIVE_LOAD, "driving there"))
+            her = self._child_of(row["title"] or "")  # KS7: tagged with her
+            tag = f" (with {her})" if her else ""
+            found.append(Load(leave, arrive, DRIVE_LOAD, f"driving there{tag}"))
             home_at = ends.get(arrive)
             if home_at is not None and row["drive_minutes"]:
                 back = home_at + timedelta(minutes=row["drive_minutes"])
-                found.append(Load(home_at, back, DRIVE_LOAD, "driving home"))
+                found.append(Load(home_at, back, DRIVE_LOAD, f"driving home{tag}"))
         by_day: dict[date, list[datetime]] = {}
         for entry in entries:
             if entry.location and not entry.all_day and not entry.video:
@@ -440,6 +457,8 @@ class TravelHeadsUps:
             ):
                 continue
             for entry in reader.entries(member, now, now + LOOK_AHEAD):
+                if self.driven_by_someone_else(member, entry):
+                    continue  # KS7: her activity, and someone else is driving
                 if await self._consider(member, entry, home, now):
                     sent += 1
         return sent
@@ -1315,6 +1334,7 @@ class TravelHeadsUps:
             and entry.starts_at - BACK_TO_BACK <= e.ends_at <= entry.starts_at
             and e.ends_at.astimezone(tz).date() == day
             and (e.title, e.starts_at) != (entry.title, entry.starts_at)
+            and not self.driven_by_someone_else(owner, e)  # KS7: they weren't there
         ]  # fmt: skip
         for before in sorted(candidates, key=lambda e: e.ends_at, reverse=True):
             address = self.address_for(owner, before.location)
@@ -1524,7 +1544,9 @@ class TravelHeadsUps:
                 "ORDER BY updated_at DESC",
                 (key, day),
             )
-        return kept_from(row) if row else None
+        if row is None:  # KS7: a carpool pick-up kept with her activity
+            return next((s for hook in self.stops if (s := hook(member, entry))), None)
+        return kept_from(row)
 
     def save_stop(self, member: Member, entry: Entry, stop: KeptStop | None) -> None:
         """Keep (or, None, take off) the stop for this event. On a family-calendar event it's
@@ -2286,6 +2308,8 @@ WIDE_DETOUR = timedelta(minutes=20)  # RS5: a station they named may be further 
 
 
 def _noun(kind: str) -> str:
+    if kind == CARPOOL:  # KS7: "a pick-up at Maya, Elm St on the way"
+        return "a pick-up"
     found = kind_named(kind)
     return found.noun if found else ("a stop" if kind else "")
 

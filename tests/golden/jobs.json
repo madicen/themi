@@ -74,6 +74,7 @@
   "safeway.expire": 300,
   "safeway.orders": 600,
   "school.bag": 1800,
+  "school.gear": 900,
   "school.seasons": 3600,
   "school.slips": 1800,
   "server.results": 60,

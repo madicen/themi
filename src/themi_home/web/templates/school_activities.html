@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{#- KS7: her activities: practices and lessons, who drives, a carpool, the gear list. -#}
+{% block title %}Activities · Themi{% endblock %}
+{% macro fields(a=None) %}
+  <label>What it is called on the calendar
+    <input name="name" value="{{ a.name if a else '' }}" placeholder="soccer" required></label>
+  <label>Who drives her
+    <select name="driver">
+      <option value="">Whoever has it on their calendar</option>
+      {% for d in drivers %}<option value="{{ d.id }}"{% if a and a.driver_id == d.id %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+    </select></label>
+  <label>Carpool: who's picked up on the way
+    <input name="carpool_name" value="{{ a.carpool_name if a else '' }}" placeholder="Maya"></label>
+  <label>Their address
+    <input name="carpool_address" value="{{ a.carpool_address if a else '' }}" placeholder="12 Elm St, Springfield"></label>
+  <label>Gear, a line each
+    <textarea name="gear" rows="3" placeholder="cleats">{{ a.gear | join('\n') if a else '' }}</textarea></label>
+{% endmacro %}
+{% block content %}
+<section class="card">
+  <h1>Activities</h1>
+  {% if not child %}
+  <p>Activities are for a child in the School age stage. Turn it on for her on the
+  <a href="/children">Children</a> page.</p>
+  {% else %}
+  {% if kids | length > 1 %}<p>{% for k in kids %}<a href="/children/activities?child={{ k.id }}">{{ k.called }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  <p class="muted">{{ child.called }}'s practices and lessons. Only the driver gets the leave
+  time, through the carpool's house when there is one, and her gear list two hours before.</p>
+  {% for a in activities %}
+  <form method="post" action="/children/activities" class="school-activity">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="child" value="{{ child.id }}">
+    <input type="hidden" name="activity" value="{{ a.id }}">
+    <h2>{{ a.name }}</h2>
+    {{ fields(a) }}
+    <button name="action" value="save">Save</button>
+    <button name="action" value="remove">Take it off</button>
+  </form>
+  {% endfor %}
+  <form method="post" action="/children/activities" class="school-activity">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="child" value="{{ child.id }}">
+    <h2>Add one</h2>
+    {{ fields() }}
+    <button name="action" value="save">Add</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

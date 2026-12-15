@@ -22,6 +22,14 @@ List the school's senders under **School email senders**, an address or a domain
 6 pm the evening before, and it's in her wall column on the day. Grades and reports are never
 put on the wall.
 
+## Activities
+
+On **Activities** (from her card on the Children page), add each of her activities by the word
+it has on the calendar (`soccer`). Pick who drives her: only they get the leave time and the
+wall's countdown for it, and the other parent's day is as it was. A carpool friend's address
+makes the drive go through their house ("plus picking up Maya"). Her gear list comes to the
+driver two hours before.
+
 ## What Themi won't do
 
 - No points, totals, stars or streaks, anywhere.
