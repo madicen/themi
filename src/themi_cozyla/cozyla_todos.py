@@ -357,9 +357,8 @@ class CozylaTodos:
         )
         shared = todo.assignee is not None and todo.assignee == self._family
         # Added on the wall: nobody is known to have added it, so the nudge names no one.
-        self.db.execute(
-            "UPDATE tasks SET created_by = NULL, shared = ? WHERE id = ?", (int(shared), task.id)
-        )
+        self.board.from_elsewhere(task.id)
+        self.board.set_for_both(task.id, shared=shared)
         self._linked(task.id, todo.id, todo.list_id)
         if nudge is None:
             return

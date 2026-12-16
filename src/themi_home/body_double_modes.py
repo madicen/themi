@@ -270,7 +270,7 @@ class ModeChooser:
     def set_task_category(self, task_id: int, category: str) -> None:
         if category not in CATEGORIES:
             raise ValueError(f"the kinds of job are {', '.join(CATEGORIES)}")
-        self.db.execute("UPDATE tasks SET category = ? WHERE id = ?", (category, task_id))
+        self.services.get(keys.taskboard).set_category(task_id, category)
 
     async def category(self, member: Member, task: Task | None, label: str) -> str:
         """The task's kept category; else the words; else one cheap call (kept on a task)."""

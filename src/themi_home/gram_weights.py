@@ -1365,7 +1365,7 @@ class GramWeights:
                           (task_id,))  # fmt: skip
         if row is None or row["assign_reason"] == WEIGH_REASON:
             return
-        self.db.execute("UPDATE tasks SET assign_reason = ? WHERE id = ?", (WEIGH_REASON, task_id))
+        board.set_reason(task_id, WEIGH_REASON)
         if cook is None and not row["shared"]:
             await board.reassign(task_id, None, shared=True, nudge=False)
         elif cook is not None and (row["assignee"] != cook.id or row["shared"]):

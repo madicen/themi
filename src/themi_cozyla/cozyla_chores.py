@@ -40,7 +40,7 @@ from themi.accounts import Member
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.standard.reminders import MEDICINE
-from themi.standard.tasks import Task, TaskBoard
+from themi.standard.tasks import Task, TaskBoard, nudges_for
 from themi_cozyla import keys
 from themi_cozyla.connector import WALL_WHERE, Chore, CozylaClient, CozylaError, WallSchedule
 from themi_cozyla.connector.client import LOCKED_OUT, TOKEN_EXPIRED, WRONG_LOGIN
@@ -180,10 +180,8 @@ class CozylaChores:
             # From the wall: nobody is known to have added it, so its nudges name no one.
             # Medicine-like chores start as important (C2c).
             importance = "high" if MEDICINE.search(chore.name) else "normal"
-            self.db.execute(
-                "UPDATE tasks SET created_by = NULL, importance = ? WHERE id = ?",
-                (importance, task.id),
-            )
+            self.board.from_elsewhere(task.id)
+            self.board.set_importance(task.id, importance)
             await self.board.set_schedule(
                 task.id, self._admin(), repeat=repeat, either=len(people) > 1
             )
@@ -274,12 +272,7 @@ class CozylaChores:
         """Fill the charts of people who see a few at a time; a chore that comes up gets its
         nudge then (it was held back while it waited)."""
         for member, task in self.queue.refresh():
-            queued = self.db.one(
-                "SELECT 1 FROM outbox WHERE status = 'queued' AND member_id = ? "
-                "AND dedupe_key LIKE ?",
-                (member.id, f"task-{task.id}-%"),
-            )
-            if not queued:
+            if not self.services.outbox.waiting(nudges_for(task.id), member):
                 await self.board.prompt(task, member=member)
             self.queue.prompted(member, task)
 

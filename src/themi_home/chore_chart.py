@@ -46,7 +46,7 @@ from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
 from themi.standard.repeat import fixed_days
-from themi.standard.tasks import Task, TaskBoard
+from themi.standard.tasks import Task, TaskBoard, nudged_task
 from themi_home import keys
 
 log = logging.getLogger(__name__)
@@ -361,13 +361,9 @@ class ChartQueue:
 
     def _quiet_waiting(self, member: Member) -> None:
         """Take back nudges to this person queued for chores now waiting their turn."""
-        for row in self.db.query(
-            "SELECT o.id, t.id AS task_id FROM outbox o JOIN tasks t "
-            "ON o.dedupe_key LIKE 'task-' || t.id || '-%' "
-            "WHERE o.status = 'queued' AND o.member_id = ?",
-            (member.id,),
-        ):
-            if self.held(self.board.get(row["task_id"]), member):
+        for row in self.services.outbox.waiting("task-", member):
+            task_id = nudged_task(row)
+            if task_id is not None and self.held(self.board.get(task_id), member):
                 self.services.outbox.cancel(row["id"])
 
     # ----- asked for in chat --------------------------------------------------------------

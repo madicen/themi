@@ -227,10 +227,7 @@ class Reminders:
             for person in people:  # F43c (#209): each copy is written for its reader
                 lead = self._lead(task, stage, today, person or self._doer(task))
                 await self.board.prompt(task, member=person, lead=lead)
-            self.db.execute(
-                "UPDATE tasks SET overdue_reminders = ?, overdue_reminded_on = ? WHERE id = ?",
-                (stage, today.isoformat(), task.id),
-            )
+            self.board.raised_overdue(task.id, stage, today)
             raised += 1
         return raised
 
@@ -330,9 +327,7 @@ async def set_task_importance(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolFailed("There's no task with that number.") from exc
     if not board.can_edit(task, ctx.member):
         raise ToolFailed("That task isn't theirs to change.")
-    ctx.services.store.db.execute(
-        "UPDATE tasks SET importance = ? WHERE id = ?", (args["importance"], task.id)
-    )
+    board.set_importance(task.id, args["importance"])
     log.info("Task %s importance: %s", task.id, args["importance"])
     if args["importance"] == "high":  # CV3, bug #313: the reply says it, unless it names it
 
