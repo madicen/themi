@@ -300,6 +300,11 @@ class CookingTimers:
         if ends < was:
             self.jobs.enqueue(JOB, {"timer": timer_id}, run_after=ends)
 
+    def owner_of(self, timer_id: int) -> int | None:
+        """Whose timer it is, for a tap from a screen that's everyone's (the wall)."""
+        row = self.db.one("SELECT member_id FROM cooking_timers WHERE id = ?", (timer_id,))
+        return int(row["member_id"]) if row is not None else None
+
     def cancel(self, member_id: int, timer_id: int) -> bool:
         """One running timer off, as a typed "cancel the timer" (whose job finds it gone)."""
         return bool(
@@ -521,5 +526,8 @@ class CookingTimersModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.cooking import Cooking  # at install: at the top it would be an import cycle
+        from themi_home.kitchen_wall import cook_timers
 
-        ctx.provide(CookingTimers(ctx.get(Cooking), ctx.scheduler)).install()
+        timers = ctx.provide(CookingTimers(ctx.get(Cooking), ctx.scheduler))
+        timers.install()
+        ctx.wall(cook_timers(timers))

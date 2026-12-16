@@ -15,6 +15,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR6a | Tasks and the outbox: ways to ask, not tables to read | Architecture upkeep | [x] |
 | AR6b | A check that modules keep to their own tables | Architecture upkeep | [x] |
 | AR7a | The wall: cards and layers from the modules | Architecture upkeep | [x] |
+| AR7b | The wall: alerts and columns from the modules | Architecture upkeep | [x] |
 
 ### AR1a · Test setup: one database template with every module's tables
 Status: [x] 2026-12-15
@@ -348,3 +349,23 @@ Notes:
 - Test changed: `test_wall_fullscreen.py` imports `DISPLAYS` from where it is now.
 - For Michael: with four people or more, Together becomes a strip and the cards at its top
   (baby, picture routines) aren't drawn there. It was so before; left as it is.
+
+### AR7b · The wall: alerts and columns from the modules
+Status: [x] 2026-12-15
+Depends on: AR7a
+- The alerts above the wall come from the modules that know them, each with what its own
+  taps do: the fridge door, the kitchen's timers (cooking and the oven), her reminders.
+- A school age child's column is the School module's, and so is a tick on it.
+- The Google pack may not import the home pack, so leaving and the parcels stay the wall's.
+Energy: none.
+Tests: the wall's tests unchanged, each with its module off.
+Notes:
+- `WallPart` gained `alerts`, `timers`, `columns`, `tapped`, `answered` and `cancel`. The fridge's
+  door is `fridge_wall.py`, the cook timers and the oven's `kitchen_wall.py`, a school age
+  child's column and her reminders `school_wall.py` (one long function before, a section a
+  method now).
+- The order of the alerts is still the wall's (`ranked`), and so are its settings (kitchen
+  alerts, sounds) and what's kept of an answer.
+- The wall no longer reads `cooking_timers` for whose timer it is: `CookingTimers.owner_of`.
+- Still the wall's own: leaving and the parcels (the Google pack may not import the home pack),
+  the top note's leftovers, and a child's talk and projects in their views (KT6, KT7).

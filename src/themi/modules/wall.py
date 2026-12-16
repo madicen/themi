@@ -7,7 +7,7 @@ The wall is itself a module (`themi_home.wall`), and may not be there: a part is
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Protocol
@@ -81,6 +81,21 @@ class WallPart:
     on_phone: bool = False  # it's on the phone's Today tab too, polled by itself
     layer: Callable[[datetime], WallLayer | None] | None = None
     routes: Callable[[WallDesk], APIRouter] | None = None
+    # AR7b: each is given the wall as it's being drawn (`themi_home.wall_view.WallView`: the
+    # time zone, the people's colours, the day's events).
+    # Alerts of its own (`themi_home.wall_alerts.WallAlert`), each with its rank.
+    alerts: Callable[[Any], Sequence[Any]] | None = None
+    # Timers for the kitchen's card, as rows `wall_alerts.kitchen_alerts` reads.
+    timers: Callable[[Any], Sequence[dict[str, Any]]] | None = None
+    # Columns after the family's (`wall_view.WallColumn`), and whose tick a tap on one is:
+    # given the child and the thing's key, None when the tap is dealt with, or isn't hers.
+    columns: Callable[[Any], Sequence[Any]] | None = None
+    tapped: Callable[[int, str], Member | None] | None = None
+    # What else a tap on an alert does, by its key and the answer ("got_it"). The wall keeps
+    # the answer itself. A key that isn't this module's is let be.
+    answered: Callable[[str, str], None] | None = None
+    # Cancel on a timer's card: True when the key is this module's.
+    cancel: Callable[[str], Awaitable[bool]] | None = None
     # Who helped with a shared task today, as initials to put on it once it's done; None when
     # there's nobody to (a little one's picture, KL4).
     helped: Callable[[int], tuple[str, ...] | None] | None = None

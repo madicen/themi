@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| AR7b | The wall: alerts and columns from the modules | Architecture upkeep | [ ] |
 | AR7c | The wall: a router per view | Architecture upkeep | [ ] |
 
 ## Tracks
@@ -978,16 +977,6 @@ how to find it again. Rules every AR prompt keeps:
 - A prompt that finds a bug starts with a failing test for it.
 - Measure before and after, and write both in Notes. Compare runs made one after the other:
   another session's tests can double a time.
-
-### AR7b · The wall: alerts and columns from the modules
-Status: [ ]
-Depends on: AR7a
-- The alerts above the wall come from the modules that know them, each with what its own
-  taps do: the fridge door, the kitchen's timers (cooking and the oven), her reminders.
-- A school age child's column is the School module's, and so is a tick on it.
-- The Google pack may not import the home pack, so leaving and the parcels stay the wall's.
-Energy: none.
-Tests: the wall's tests unchanged, each with its module off.
 
 ### AR7c · The wall: a router per view
 Status: [ ]

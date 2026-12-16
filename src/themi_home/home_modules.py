@@ -471,5 +471,8 @@ class SmartHQModule(Module):
 
         oven = ctx.provide(OvenControl(s, watcher, ctx.get(ApprovalsUI)))  # OV3
         oven.install()
+        from themi_home.kitchen_wall import oven_timers
+
+        ctx.wall(oven_timers(oven))
         ctx.periodic("oven.left_on", timedelta(minutes=5), oven.left_on)
         _row(ctx, "smarthq", "accounts/smarthq.html", 60)

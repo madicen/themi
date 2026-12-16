@@ -554,9 +554,11 @@ class SchoolModule(StageModule):
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.school_talk import PICKED, HerTalk
+        from themi_home.school_wall import wall_part
         from themi_home.web import school_pages
 
         jobs = ctx.provide(SchoolJobs(ctx.services))
+        ctx.wall(wall_part(jobs))  # KS2
         jobs.talk = HerTalk(jobs)  # KS3
         from themi_home.school_reminders import HerReminders
 

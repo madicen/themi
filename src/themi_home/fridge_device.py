@@ -241,6 +241,9 @@ class LgFridgeModule(Module):
         fridge.door = FridgeDoor(ctx.services, fridge)  # FX3
         fridge.door.install()
         ctx.periodic("fridge.door", CHECK_EVERY, fridge.door.check)
+        from themi_home.fridge_wall import wall_part
+
+        ctx.wall(wall_part(fridge.door))
         from themi_home.fridge_controls import FridgeControls
 
         fridge.controls = FridgeControls(ctx.services, fridge)  # FX5

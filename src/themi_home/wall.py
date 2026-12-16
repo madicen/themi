@@ -212,19 +212,12 @@ def routes(kit: Kit) -> APIRouter:
             return columns(request, view)
         column, item = found
         people = {m.id: m for m in view.people()}
-        if column.child:  # KS2: her tick closes the round as her, with the `tick` grant
-            school = kit.app.services.maybe(keys.school_jobs)
-            if key.startswith("trip-") and school is not None and school.trips is not None:
-                trip = school.trips.get(int(key.removeprefix("trip-") or 0))
-                if trip is not None and trip.child_id == column.member_id:
-                    school.trips.here(trip.id)  # KT5: her "I'm here", nothing more
-                return columns(request, view)
-            if (
-                column.member_id is not None
-                and school is not None
-                and school.may_tick(column.member_id)
-            ):
-                await stage(kit.app.store.get_member(column.member_id), key, item)
+        if column.part:  # AR7: a module's column (KS2: a child's); it says who's ticking
+            for part in kit.app.services.wall_parts:
+                if part.name == column.part and part.tapped and column.member_id is not None:
+                    by = part.tapped(column.member_id, key)
+                    if by is not None:
+                        await stage(by, key, item)
             return columns(request, view)
         if column.member_id is not None:
             by = people.get(column.member_id)

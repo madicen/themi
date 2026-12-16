@@ -18,6 +18,7 @@ from themi.modules import Module, ModuleContext, ModuleError
 from themi.modules.groups import YOUR_DAY
 from themi.modules.wall import WallDesk, WallLayer, WallPart
 from themi_home.wall import WallModule
+from themi_home.wall_alerts import AlertAnswers, answer_alert, cancel_timer
 from themi_home.wall_view import WallView
 
 BRINGS_PARTS = frozenset(
@@ -140,5 +141,46 @@ async def test_a_layer_holds_the_alerts_unless_it_says(
         assert view.screen().layers[0].shown == "water everywhere"
         plants.over = WallLayer("water everywhere", alerts=True)
         assert view.screen().alerts == ("an alert",)
+    finally:
+        await s.stop()
+
+
+async def test_without_the_kitchens_modules_the_wall_has_no_timers(
+    family: SeededFamily, fake_telegram: FakeTelegram
+) -> None:
+    without = BRINGS_PARTS | {"cooking_timers", "smarthq", "lg_fridge"}
+    s = await started(family, fake_telegram, without=without)
+    try:
+        view = WallView(s.app.services)
+        assert view.kitchen_rows() == [] and view.kitchen_mark() == ""
+        assert view.screen().alerts == ()
+        assert not [c for c in view.columns() if c.part]
+    finally:
+        await s.stop()
+
+
+async def test_a_tap_on_an_alert_reaches_the_module_and_is_kept(
+    family: SeededFamily, fake_telegram: FakeTelegram
+) -> None:
+    told: list[tuple[str, str]] = []
+    stopped: list[str] = []
+
+    async def cancel(key: str) -> bool:
+        stopped.append(key)
+        return key.startswith("egg:")
+
+    class Eggs(Plants):
+        name = "eggs"
+
+        def install(self, ctx: ModuleContext) -> None:
+            ctx.wall(WallPart("eggs", answered=lambda k, a: told.append((k, a)), cancel=cancel))
+
+    s = await started(family, fake_telegram, Eggs(), without=BRINGS_PARTS)
+    try:
+        answer_alert(s.app.services, "egg:1", "got_it")
+        assert told == [("egg:1", "got_it")]
+        assert AlertAnswers(s.app.services.store.db).given() == {"egg:1": {"got_it"}}
+        await cancel_timer(s.app.services, "egg:1")
+        assert stopped == ["egg:1"]
     finally:
         await s.stop()
