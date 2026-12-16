@@ -59,6 +59,7 @@ class PeriodicTask:
     name: str
     every: timedelta
     run: Callable[[], Awaitable[object]]
+    prompt: bool = False  # AR3: someone waits for it, so no other job holds it up
 
 
 @dataclass(frozen=True)

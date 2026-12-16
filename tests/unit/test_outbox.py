@@ -375,6 +375,37 @@ async def test_a_message_being_sent_isnt_sent_again_by_a_flush(
     assert sender.texts() == ["Saved."]
 
 
+async def test_a_gated_kind_waits_for_one_still_on_its_way(
+    family: SeededFamily, sender: FakeSender
+) -> None:
+    """AR3: a job can be sending while the flush runs, and a gate only sees what was sent:
+    two task nudges would have gone one right after the other."""
+
+    class SlowShield(PdaShield):
+        def __init__(self) -> None:
+            super().__init__(None)
+            self.gate = asyncio.Event()
+
+        async def apply(self, text, member, **kwargs):  # type: ignore[no-untyped-def]
+            await self.gate.wait()
+            return await super().apply(text, member, **kwargs)
+
+    shield = SlowShield()
+    outbox = Outbox(family.store, sender, shield)
+    outbox.gates["task"] = lambda member, when: None  # nothing it can see
+    clock.freeze(at(21, 10))
+    first = asyncio.create_task(
+        outbox.send(family.erin, "The bins?", priority=Priority.NORMAL, kind="task")
+    )
+    await asyncio.sleep(0)
+    second = await outbox.send(family.erin, "The vet?", priority=Priority.NORMAL, kind="task")
+    assert second.status == "queued"
+    assert await outbox.flush() == 0
+    shield.gate.set()
+    assert (await first).status == "sent" and sender.texts() == ["The bins?"]
+    assert await outbox.flush() == 1  # its turn
+
+
 async def test_sending_gives_up_after_five_attempts(
     family: SeededFamily, outbox: Outbox, sender: FakeSender
 ) -> None:

@@ -109,6 +109,7 @@ PROACTIVE = (Priority.URGENT, Priority.NORMAL, Priority.LOW)
 IMMEDIATE = (Priority.REPLY, Priority.URGENT)
 # A message whose deadline is in quiet hours or a busy time goes this long before it starts.
 BEFORE_QUIET = timedelta(minutes=30)
+ON_ITS_WAY = timedelta(minutes=1)  # AR3: a gated kind waits for one being sent right now
 PRAISE_KIND = "praise"  # a warm word for something done (F19b): goes when it's news
 SERVER_KIND = "server"  # how an update or restart they asked for went (F23a, bug #130)
 BODY_DOUBLE_KIND = "body_double"  # a session's own questions, at the times they set (BD1a)
@@ -245,8 +246,10 @@ class Outbox:
         # it short."), and when a kind someone chose to bundle may go.
         self.shape_hint: Callable[[Member], str] | None = None
         self.bundled: Callable[[Member, str, datetime], datetime | None] | None = None
-        # Rows on their way out, so a flush running meanwhile doesn't send them again.
-        self._sending: set[int] = set()
+        # Rows on their way out (id -> member, kind), so a flush running meanwhile doesn't
+        # send them again, and a gated kind's next one waits for this one (AR3: a job can be
+        # sending while the flush runs).
+        self._sending: dict[int, tuple[int, str]] = {}
         # F49b: when a send last failed to reach the channel; a poll after it means it's back.
         self._unreachable_at: datetime | None = None
         # Holds a feature puts on its own kind ("task": one nudge at a time, idea #11).
@@ -640,11 +643,11 @@ class Outbox:
     async def _deliver(self, row: dict[str, Any]) -> OutboxResult:
         if row["id"] in self._sending:
             return OutboxResult("queued", row["id"])
-        self._sending.add(row["id"])
+        self._sending[row["id"]] = (row["member_id"], row["kind"])
         try:
             return await self._deliver_now(row)
         finally:
-            self._sending.discard(row["id"])
+            self._sending.pop(row["id"], None)
 
     async def _deliver_now(self, row: dict[str, Any]) -> OutboxResult:
         member = self.store.get_member(row["member_id"])
@@ -919,8 +922,7 @@ class Outbox:
             if together is not None:
                 when = max(when, together)
         if gated:
-            gate = self.gates.get(kind)
-            until = gate(member, when) if gate is not None else None
+            until = self._gate(member, kind, when)
             if until is not None:
                 when = max(when, until)
         # Whatever was chosen, it can't land inside quiet hours or a busy time.
@@ -987,9 +989,18 @@ class Outbox:
     def _gated(self, member: Member, kind: str, now: datetime, priority: Priority) -> bool:
         if priority in IMMEDIATE or kind in BREAKTHROUGH_KINDS:
             return False
-        gate = self.gates.get(kind)
-        until = gate(member, now) if gate is not None else None
+        until = self._gate(member, kind, now)
         return until is not None and until > now
+
+    def _gate(self, member: Member, kind: str, when: datetime) -> datetime | None:
+        """A kind's own hold on its messages. One on its way out counts as out: its gate
+        can't see it yet, and the next would go right behind it."""
+        gate = self.gates.get(kind)
+        if gate is None:
+            return None
+        if (member.id, kind) in self._sending.values():
+            return when + ON_ITS_WAY
+        return gate(member, when)
 
     def release_held(self, member: Member) -> int:
         """After a pause ends early, let held messages be reconsidered at the next flush."""

@@ -138,7 +138,7 @@ class Music:
         for t in (play_music, pause_music, stop_music_after, cancel_music_watch):
             s.tools.register(t)
         if self.jobs is not None:
-            self.jobs.handler(WATCH_JOB)(self.run_watch_job)
+            self.jobs.handler(WATCH_JOB, prompt=True)(self.run_watch_job)
 
     def premium(self, member: Member) -> bool | None:
         """None when they haven't linked Spotify."""

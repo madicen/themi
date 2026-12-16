@@ -178,12 +178,22 @@ class ModuleContext:
         module keeps open. One that hangs or fails is logged and left (`runtime.close_all`)."""
         self.services.closers.append((name, close))
 
-    def periodic(self, name: str, every: timedelta, run: Callable[[], Awaitable[object]]) -> None:
+    def periodic(
+        self,
+        name: str,
+        every: timedelta,
+        run: Callable[[], Awaitable[object]],
+        *,
+        prompt: bool = False,
+    ) -> None:
+        """`prompt` (AR3): someone is waiting for what the job does, so it isn't held up by
+        the others, which run one after another. A job that asks a service or a model
+        for something isn't: what it found goes out through the outbox, which is."""
         if any(job.name == name for job in self.jobs):
             raise ModuleError(f"periodic job {name} is added twice (last by {self._who()})")
         if self._current:  # a module's: it waits for the family (the core's never do)
             run = self._once_claimed(run)
-        self.jobs.append(PeriodicTask(name, every, run))
+        self.jobs.append(PeriodicTask(name, every, run, prompt))
 
     def _once_claimed(
         self, run: Callable[[], Awaitable[object]]

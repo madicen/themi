@@ -29,4 +29,14 @@ limit. Providers change their limits; when one here is wrong, set the household'
 {% endcall %}
 {% endfor %}
 </div>
+{% if jobs %}
+<h2>Slowest background jobs</h2>
+<p class="muted">Since Themi last started. Timers and messages don't wait for these, but the other
+jobs do. One that goes past its limit is stopped and tried again later.</p>
+<ul class="slow-jobs">
+{% for j in jobs %}
+<li><code>{{ j.name }}</code>: {{ j.longest }} at its slowest, {{ j.last }} last time, run {{ j.runs }} time{{ "" if j.runs == 1 else "s" }}{% if j.stopped %}. Stopped at its limit {{ j.stopped }} time{{ "" if j.stopped == 1 else "s" }}{% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}
 {% endblock %}

@@ -874,7 +874,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | AR1b | Test setup: one Chrome per test process | Architecture upkeep | [x] 2026-12-15 |
 | AR1c | Test setup: test-changed for pages, and CI's halves | Architecture upkeep | [x] 2026-12-15 |
 | AR2 | Module loading: declared order, and a failed install taken back whole | Architecture upkeep | [x] 2026-12-15 |
-| AR3 | Scheduler: a slow job holds up nothing else | Architecture upkeep | [ ] |
+| AR3 | Scheduler: a slow job holds up nothing else | Architecture upkeep | [x] 2026-12-15 |
 | AR4 | The build prompts: finished ones out of the way | Architecture upkeep | [ ] |
 | AR5a | One list of modules | Architecture upkeep | [ ] |
 | AR5b | A module says what its messages are | Architecture upkeep | [ ] |
@@ -40028,7 +40028,7 @@ Notes:
   neither are module-level globals: nothing registers that way today.
 
 ### AR3 · Scheduler: a slow job holds up nothing else
-Status: [ ]
+Status: [x] 2026-12-15
 Depends on: none
 Read first: `src/themi/scheduler.py`, `src/themi/storage/db.py` (`transaction`), RC3c's Notes.
 - Found: `run_due` awaits about 95 periodic jobs, then the queued ones, in turn. A job waiting
@@ -40046,6 +40046,24 @@ Read first: `src/themi/scheduler.py`, `src/themi/storage/db.py` (`transaction`),
 Energy: none.
 Tests: a job that hangs doesn't delay a timer or the flush; one never overlaps itself; a
 stop waits for the job in progress, as now; scenario tests unchanged.
+Notes:
+- A job says it's `prompt` where it's registered (`ctx.periodic(..., prompt=True)`,
+  `scheduler.handler(kind, prompt=True)`), and has a lane to itself: the outbox's flush,
+  `cooking.timer`, `body_double.tick` and `music.watch`. Everything else shares the background
+  lane, one after the other as before, so no two of those interleave that didn't.
+- Limits: 10 minutes for a periodic job, 30 for a queued one (a session's step pictures). A
+  periodic one runs again when it's next due; a queued one goes back with the usual backoff.
+  Stopping it is what a restart already did to it.
+- The Usage page (admins) lists the slowest jobs since the start, when one took a second or
+  more. In memory only. `/health` is unchanged: it's read by the container's check.
+- Looked for: no `db.transaction()` holds across an `await` (an AST search of all 43). Jobs
+  in different lanes that touch the same rows: the cooking and body double jobs set single
+  columns, guarded by `seq`, `fired_at` or `ended_at`, as they had to be for a tap on the page
+  at the same moment. The flush and a job that sends: a task's nudge waits for one that was
+  sent, and one still being sent wasn't seen, so two could have gone together. The outbox now
+  counts one on its way as out, for the kinds with a gate.
+- The daily limit still counts only what was sent: a job sending while the flush runs could
+  go one over it, as a chat reply in that moment already could.
 
 ### AR4 · The build prompts: finished ones out of the way
 Status: [ ]

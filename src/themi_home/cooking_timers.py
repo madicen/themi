@@ -173,7 +173,7 @@ class CookingTimers:
         self.jobs = jobs
 
     def install(self) -> None:
-        self.jobs.handler(JOB)(self.run_job)
+        self.jobs.handler(JOB, prompt=True)(self.run_job)
         self.services.tools.register(start_timer)  # WA6
         self.cooking.timers = self
         self.services.button_handlers["cooking_timer"] = self.on_button

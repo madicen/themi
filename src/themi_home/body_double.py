@@ -287,7 +287,7 @@ class BodyDouble:
     def install(self) -> None:
         s = self.services
         s.provide(keys.body_double, self)
-        self.jobs.handler(JOB)(self.run_job)
+        self.jobs.handler(JOB, prompt=True)(self.run_job)
         s.button_handlers["body_double"] = self.on_button
         s.add_command(
             "/bodydouble",

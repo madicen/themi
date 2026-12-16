@@ -453,7 +453,7 @@ def build_app(
     ctx.provide(energy)  # core, until the energy model becomes a module
     agent = ctx.provide(Agent(services))  # reads services per message, so it can come first
     channel.handler = agent
-    ctx.periodic("outbox.flush", timedelta(seconds=30), outbox.flush)
+    ctx.periodic("outbox.flush", timedelta(seconds=30), outbox.flush, prompt=True)
     ctx.periodic("approvals.resurface", timedelta(minutes=5), approvals.resurface)
     ctx.periodic("approvals.expire", timedelta(hours=1), approvals.expire)
     ctx.periodic("rules.expire_drafts", timedelta(hours=1), rulebook.expire_drafts)

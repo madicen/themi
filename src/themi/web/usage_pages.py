@@ -16,6 +16,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 from markupsafe import Markup
 
+from themi.scheduler import Scheduler
 from themi.standard.usage_card import (
     UsageCard,
     backend_labels,
@@ -109,6 +110,36 @@ def meter_views(usage: UsageBook) -> list[MeterView]:
     return views
 
 
+@dataclass(frozen=True)
+class JobView:
+    """AR3: one of the background jobs that took longest, in words."""
+
+    name: str
+    longest: str
+    last: str
+    runs: int
+    stopped: int
+
+
+def seconds(value: float) -> str:
+    if value < 1:
+        return "under a second"
+    if value < 90:
+        return f"{value:.0f} second{'' if round(value) == 1 else 's'}"
+    return f"{value / 60:.0f} minutes"
+
+
+def job_views(scheduler: Scheduler | None) -> list[JobView]:
+    """The slowest since Themi started, leaving out those nobody would notice."""
+    if scheduler is None:
+        return []
+    return [
+        JobView(t.name, seconds(t.longest), seconds(t.last), t.runs, t.stopped)
+        for t in scheduler.slowest()
+        if t.longest >= 1 or t.stopped
+    ]
+
+
 def _number(raw: object) -> float | None:
     """A limit from the form: blank is none; anything else a whole number, not negative."""
     text = str(raw or "").replace(",", "").strip()
@@ -134,7 +165,14 @@ def routes(kit: Kit) -> APIRouter:
         data = collect(usage, backend_labels(app.services))
         # The template escaped every word from data; the SVG is Themi's own markup.
         card = Markup(usage_svg(data, theme))
-        return kit.with_flash(request, "usage.html", session, card=card, meters=meter_views(usage))
+        return kit.with_flash(
+            request,
+            "usage.html",
+            session,
+            card=card,
+            meters=meter_views(usage),
+            jobs=job_views(app.scheduler),
+        )
 
     @router.post("/admin/usage/{key}/limit")
     async def set_limit(request: Request, key: str) -> Response:
