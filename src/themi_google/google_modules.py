@@ -16,7 +16,7 @@ from functools import partial
 from typing import Any
 
 from themi.accounts import Member
-from themi.channels.kinds import TASK_MESSAGE, MessageKind
+from themi.channels.kinds import COMPANY, TASK_MESSAGE, MessageKind
 from themi.connectors.rates import FrankfurterClient, RateSource
 from themi.core import groups
 from themi.core.approvals import ApprovalsUI, NotEver
@@ -345,7 +345,7 @@ class CalendarTwinsModule(Module):
     """F34e: the same event on two calendars, asked about once (CR18b)."""
 
     name = "calendar_twins"
-    message_kinds = (MessageKind("calendar_twin", "receptivity"),)
+    message_kinds = (MessageKind("calendar_twin", "receptivity", held_by=(*COMPANY, "burnout")),)
     title = "Duplicate events"
     group = CALENDAR
     summary = "Notices the same event on two calendars and asks about it once."

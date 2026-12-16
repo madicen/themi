@@ -596,7 +596,7 @@ class ExpenseSyncModule(Module):
 
     name = "expense_sync"
     message_kinds = (
-        MessageKind("expense_gsheet", "receptivity"),
+        MessageKind("expense_gsheet", "receptivity", held_by=(*COMPANY, "burnout")),
         MessageKind("expense", "receptivity", held_by=(*COMPANY, "burnout")),
         MessageKind("expense_review", "receptivity", held_by=(*COMPANY, "burnout")),
     )

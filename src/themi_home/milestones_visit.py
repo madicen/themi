@@ -257,6 +257,7 @@ class BeforeVisit:
                     Button("Skip", BUTTON, {"ask": ask_id, "answer": "skip"}),
                 ],
                 deadline=visit.starts_at,
+                expires=visit.starts_at,  # AR9a: a pause may hold it past the visit
                 dedupe_key=f"milestone-ask:{ask_id}",
             )
 

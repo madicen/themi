@@ -31,7 +31,10 @@ class MessageKind:
     timing: Timing = "held"
 
 
-# While they rest, cook or have company on a job, nudges and check-ins wait.
+# While they rest, cook or have company on a job, nudges and check-ins wait. AR9a (Michael,
+# 2026-12-15): so does what asks something of them with no hurry, and in burnout mode too; a
+# trip holds what only someone at home could do. What can't wait (a child's bag, gear or dose,
+# anything safety or travel) is held by "everything" alone.
 COMPANY = ("break", "cooking", "body_double")
 
 CORE: tuple[MessageKind, ...] = (
@@ -46,7 +49,9 @@ CORE: tuple[MessageKind, ...] = (
     MessageKind("server", "neither", timing="answer"),
     MessageKind("slow_notice", "neither"),
     MessageKind("usage", "neither"),
-    MessageKind("bundle_offer", "neither"),  # EM8b: Themi's own offer
+    MessageKind(
+        "bundle_offer", "neither", held_by=(*COMPANY, "burnout")
+    ),  # EM8b: Themi's own offer
 )
 
 # Sent by more than one module.

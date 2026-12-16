@@ -37,7 +37,7 @@ from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
-from themi.channels.kinds import MessageKind
+from themi.channels.kinds import COMPANY, MessageKind
 from themi.channels.outbox import Priority
 from themi.connectors.search import SearchError, SearchResult
 from themi.core.prompts import as_data
@@ -1185,7 +1185,10 @@ class GramWeights:
         for member_id, names in done.items():
             member = self.services.store.get_member(member_id)
             await self.services.outbox.send(
-                member, FOUND_TEXT.format(names=names_said(names)), priority=Priority.LOW
+                member,
+                FOUND_TEXT.format(names=names_said(names)),
+                priority=Priority.LOW,
+                kind=BUTTON_KIND,
             )
 
     def _to_tell(self, row: dict[str, Any], needed: dict[str, set[int]]) -> Member | None:
@@ -1893,7 +1896,9 @@ class GramWeights:
         buttons.append(Button("Keep", BUTTON_KIND, {"action": "keep", "line": entry.line,
                                                     "part": part}))  # fmt: skip
         self._mark(entry.line, part, "asked")
-        await self.services.outbox.send(member, text, priority=Priority.LOW, buttons=buttons)
+        await self.services.outbox.send(
+            member, text, priority=Priority.LOW, kind=BUTTON_KIND, buttons=buttons
+        )
 
     async def weighed(
         self,
@@ -2347,7 +2352,7 @@ class GramWeightsModule(Module):
     """GW1: recipes' amounts in grams, from the family's weights guide."""
 
     name = "gram_weights"
-    message_kinds = (MessageKind("gram_weight", "receptivity"),)
+    message_kinds = (MessageKind("gram_weight", "receptivity", held_by=(*COMPANY, "burnout")),)
     title = "Grams for recipes"
     group = COOKING
     summary = "Shows recipes' amounts in grams, from your weights guide."

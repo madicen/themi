@@ -16,8 +16,12 @@ from themi.config import available_modules
 
 NUDGES = {"task", "task_summary", "habit", "routine", "review"}
 EXPENSES = {"expense", "expense_review"}
-# What each pause held when the lists were one table in pauses.py (2026-12-15). Change one
-# here only when a pause is meant to hold something else.
+# AR9a: questions and offers of Themi's own, with no hurry.
+ASKS = {
+    "bundle_offer", "calendar_twin", "expense_gsheet", "gram_weight", "parking_question",
+    "child.cue", "child.job_slip", "child.jobs_season", "child.milestone_ask",
+}  # fmt: skip
+# What each pause holds. Change one here only when a pause is meant to hold something else.
 HELD = {
     "meals": {"meal"},
     "laundry": {"laundry"},
@@ -28,17 +32,18 @@ HELD = {
     "tasks": {"task", "task_summary"},
     "habits": {"habit", "routine", "review"},
     "approvals": {"approval", "rule"},
-    "notes": {"relay", "alignment"},
-    "break": NUDGES | EXPENSES,
-    "cooking": NUDGES | EXPENSES,
-    "body_double": NUDGES | EXPENSES,
-    "burnout": NUDGES | EXPENSES | {
+    "notes": {"relay", "alignment", "talk_shared"},
+    "break": NUDGES | EXPENSES | ASKS,
+    "cooking": NUDGES | EXPENSES | ASKS,
+    "body_double": NUDGES | EXPENSES | ASKS,
+    "burnout": NUDGES | EXPENSES | ASKS | {
         "email", "focus", "summary", "approval", "rule", "email_audit", "laundry", "vacuum",
         "feeder", "litter_box", "maintenance", "takeout", "safeway", "alignment", "someday",
     },
     "trip": NUDGES | {
         "laundry", "vacuum", "feeder", "litter_box", "maintenance", "fridge_check", "meal",
         "food", "takeout", "safeway", "recipes", "someday",
+        "child.cue", "child.job_slip", "child.jobs_season",
     },
 }  # fmt: skip
 
@@ -46,6 +51,16 @@ HELD = {
 @pytest.mark.parametrize("topic", sorted(HELD))
 def test_every_pause_holds_what_it_held(topic: str) -> None:
     assert kinds.held_by(topic) == HELD[topic]
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["selfcare", "task_taken", "trip_ready", "travel", "reminder", "oven", "fridge_door",
+     "baby_dose", "baby_handoff", "child.daycare_bag", "child.sick_day", "child.school_bag",
+     "child.activity_gear", "child.trip_late"],
+)  # fmt: skip
+def test_what_cant_wait_is_held_only_by_pausing_everything(kind: str) -> None:
+    assert kinds.declared()[kind].held_by == ()
 
 
 def test_every_pause_has_its_list_and_its_words() -> None:

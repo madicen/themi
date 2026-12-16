@@ -693,7 +693,7 @@ class TalksModule(Module):
         MessageKind(OPTIONS_KIND, "neither"),
         MessageKind(ACTIONS_KIND, "neither"),
         MessageKind(SUMMARY_KIND, "neither"),
-        MessageKind(SHARED_KIND, "receptivity"),
+        MessageKind(SHARED_KIND, "receptivity", held_by=("notes",)),
     )
 
     def install(self, ctx: ModuleContext) -> None:

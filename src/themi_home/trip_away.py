@@ -38,7 +38,10 @@ log = logging.getLogger(__name__)
 TOPIC = "trip"
 HOME_KINDS = ("physical", "errand")  # task kinds only someone at home can do
 # Held kinds that are about the days they're away: dropped at the end, never said again.
-STALE = frozenset({"habit", "routine", "review", "meal", "task_summary", "fridge_check", "recipes"})
+STALE = frozenset({
+    "habit", "routine", "review", "meal", "task_summary", "fridge_check", "recipes",
+    "child.cue", "child.job_slip",  # AR9a: about a day that's gone
+})  # fmt: skip
 TASK_KEY = re.compile(r"^task-(\d+)-")
 
 

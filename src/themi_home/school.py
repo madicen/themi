@@ -26,7 +26,7 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Child, InvalidValue, Member, NotFound, PermissionDenied
 from themi.accounts.household import HouseholdSettings
-from themi.channels.kinds import MessageKind
+from themi.channels.kinds import COMPANY, MessageKind
 from themi.channels.outbox import Priority
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
@@ -543,8 +543,8 @@ class SchoolModule(StageModule):
     # KS6: tomorrow's bag list, to her parents
     # KS7: her gear list, to whoever drives her
     message_kinds = (
-        MessageKind(SEASON_KIND, "neither"),
-        MessageKind("child.job_slip", "neither"),
+        MessageKind(SEASON_KIND, "neither", held_by=(*COMPANY, "burnout", "trip")),
+        MessageKind("child.job_slip", "neither", held_by=(*COMPANY, "burnout", "trip")),
         MessageKind("child.own_reminder", "neither"),
         MessageKind("child.school_bag", "neither"),
         MessageKind("child.activity_gear", "neither"),

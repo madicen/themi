@@ -21,6 +21,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR8b | Tables kept by their feature: lists, routines and groceries | Architecture upkeep | [x] 2026-12-15 |
 | AR8c | Tables kept by their feature: devices, appliances and the oven's timer | Architecture upkeep | [x] 2026-12-15 |
 | AR8d | Tables kept by their feature: accounts, check-ins and the rest | Architecture upkeep | [x] 2026-12-15 |
+| AR9a | Pauses hold what asks something or can wait | Architecture upkeep | [x] 2026-12-15 |
 
 From the architecture audit of 2026-12-15 (asked for by Michael): what was good enough for
 twenty modules and isn't for a hundred. No design doc: each prompt says what was found, and
@@ -483,3 +484,31 @@ Notes:
   `Recipes.drop_new_book`.
 - New scenario: a new recipe book whose doc can't be read isn't kept, and its name is free again.
 - `make lint` and `make test-all` ran once, for AR8a to AR8d together.
+
+### AR9a · Pauses hold what asks something or can wait
+Status: [x] 2026-12-15
+Depends on: AR5b
+- AR5b listed 60 kinds that only "pause everything" holds. Michael: use your best judgement for
+  now. The rule: what asks something of them, or is a chore with no hurry, waits in burnout mode
+  and while they rest, cook or have company on a job; what only someone at home could do waits
+  out a trip; what their partner passed on goes with the partner's notes.
+- What can't wait still comes: a child's bag, gear, sick day and doses, anything safety or
+  travel, and the self-care check-ins burnout mode keeps on purpose.
+- Something held past its use goes away unsent, and isn't said at the trip's end.
+Energy: none (the rows keep their energy; only the pauses change).
+Tests: the table of what each pause holds; a held milestone question goes away at the visit.
+Notes:
+- Of AR5b's 60 kinds, most are button names or only ever replies, which no pause holds. These
+  changed (Michael: best judgement for now, so each is one word to take back):
+  - burnout, a break, cooking and a body double now hold `parking_question`, `calendar_twin`,
+    `expense_gsheet`, `gram_weight`, `bundle_offer`, `child.cue`, `child.job_slip`,
+    `child.jobs_season` and `child.milestone_ask`;
+  - a trip holds `child.cue`, `child.job_slip` and `child.jobs_season` too;
+  - `talk_shared` is held with the partner's notes, and by nothing else, as `relay` is.
+- Left alone, on purpose: the self-care check-ins burnout keeps, "Erin took that on"
+  (`task_taken`: good news, nothing to do), the trip's own getting-ready messages, parcels, the
+  oven and fridge door, doses and shifts, and a child's bag, gear and sick day.
+- The two gram messages Themi sends unasked went out as plain chat, so nothing could hold them;
+  they're `gram_weight` now.
+- A milestone question has an expiry, the visit. A pause that outlasts an expiry drops the
+  message: a missed-job slip or a "ways she can help" in burnout mode isn't sent later.

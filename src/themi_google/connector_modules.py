@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from themi.channels.kinds import TASK_MESSAGE, TRAVEL_MESSAGE, MessageKind
+from themi.channels.kinds import COMPANY, TASK_MESSAGE, TRAVEL_MESSAGE, MessageKind
 from themi.connectors.travel import TravelClient
 from themi.core import groups
 from themi.core.agent import Agent
@@ -109,7 +109,7 @@ class TravelModule(Module):
     message_kinds = (
         TRAVEL_MESSAGE,
         MessageKind("travel_map", "receptivity", timing="at_once"),
-        MessageKind("parking_question", "receptivity"),
+        MessageKind("parking_question", "receptivity", held_by=(*COMPANY, "burnout")),
     )
     title = "Travel times"
     group = CALENDAR
