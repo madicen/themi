@@ -614,7 +614,7 @@ class PantryModule(Module):
     tool_groups = (home_groups.PANTRY,)
     household = PantrySettings
     requires = ("groceries",)
-    optional = ("gmail",)  # receipts read from email fill it in
+    optional = ("email_triage",)  # receipts read from email fill it in
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.groceries import (

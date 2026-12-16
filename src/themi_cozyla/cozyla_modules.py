@@ -49,6 +49,7 @@ class CozylaTodosModule(Module):
     )
     settings = CozylaSettings
     requires = ("tasks",)
+    optional = ("lists",)  # a named list can go on the wall
     migrations = Path(__file__).parent / "cozyla_todos_schema"  # CR21b: the wall's lists
     ownership = own.tables(  # MG1
         {

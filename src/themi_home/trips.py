@@ -1003,6 +1003,7 @@ class TripsModule(Module):
     aliases = ("vacation", "vacation mode", "away", "holiday", "travel", "getting away")
     tool_groups = (home_groups.TRIPS,)
     household = TripsSettings
+    optional = ("tasks",)  # a getting-ready task says which trip it's for
     migrations = Path(__file__).parent / "trips_schema"
     ownership = own.tables(  # MG1
         {

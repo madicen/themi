@@ -280,6 +280,7 @@ class CalendarModule(Module):
     tool_groups = (groups.CALENDAR,)
     preferences = CalendarPreferences
     requires = ("google", "tasks")
+    optional = ("email_triage",)  # events made from emails
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.prompt(*CALENDAR_PROMPT_RULES)

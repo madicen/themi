@@ -783,6 +783,7 @@ class BabyModule(StageModule):
     )
     tool_groups = (BABY,)
     household = BabySettings  # KB9: what the sitter card shows
+    optional = ("day_summary", "pantry")  # the morning message's lines; supplies running low
     # KB1-KB3: the replies and taps are answers; what's about her goes to both parents.
     energy_kinds = (("baby_log", "neither"), ("baby_handoff", "neither"), ("baby_dose", "neither"))
 

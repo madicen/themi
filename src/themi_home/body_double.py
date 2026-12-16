@@ -1364,6 +1364,7 @@ class BodyDoubleModule(Module):
     summary = "Keeps someone company through a task, in timed blocks."
     tool_groups = (home_groups.BODY_DOUBLE,)
     preferences = BodyDoublePreferences
+    optional = ("tasks",)  # a task's nudge gets its button
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.web import session_pages
