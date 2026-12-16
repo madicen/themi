@@ -26,7 +26,8 @@ async def size(tab: Tab, width: int, height: int) -> None:
 
 async def wall_in(tab: Tab, page: str, layout: str = "") -> None:
     """The wall's page drawn in the tab with its shape script run (as the frame's head runs
-    it), counting the "wall-shape" events it sends."""
+    it), counting the "wall-shape" events it sends. Waits for its stylesheet, which the sizes
+    come from."""
     script = re.search(r'<script src="([^"]*wall-shape\.js[^"]*)"></script>', page)
     assert script is not None
     await tab.value(
@@ -39,6 +40,9 @@ async def wall_in(tab: Tab, page: str, layout: str = "") -> None:
         "document.head.appendChild(s); true"
     )  # fmt: skip
     assert await until(lambda: tab.value("!!window.themiWallShape"))
+    assert await until(lambda: tab.value(
+        "[...document.styleSheets].some(s => /wall\\.css/.test(s.href) && s.cssRules.length > 0)"
+    ))  # fmt: skip
 
 
 async def shape(tab: Tab) -> str:
