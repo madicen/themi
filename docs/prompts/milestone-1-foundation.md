@@ -1,0 +1,619 @@
+# Milestone 1: Foundation: finished prompts
+
+The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
+
+| # | Prompt | Milestone | Status |
+| --- | --- | --- | --- |
+| 01 | Repository bootstrap and test harness | 1 Foundation | [x] |
+| 02 | Settings, storage, migrations, encryption | 1 Foundation | [x] |
+| 03 | Family and member data model | 1 Foundation | [x] |
+| 04 | AI layer: interface, scripted provider, retry policy | 1 Foundation | [x] |
+| 05 | AI layer: Claude, Gemini, OpenAI-compatible adapters | 1 Foundation | [x] |
+| 06 | AI layer: per-person routing, fallback, breaker, JSON mode | 1 Foundation | [x] |
+| 07 | Telegram channel | 1 Foundation | [x] |
+| 08 | Outbox and PDA shield | 1 Foundation | [x] |
+| 09 | Agent core and scenario harness | 1 Foundation | [x] |
+| 10 | Process runtime, scheduler, Docker | 1 Foundation | [x] |
+
+### 01 · Repository bootstrap and test harness
+Status: [x] (2026-10-24)
+Depends on: none
+Read first: plan sections "Testing", "Architecture" (code package table).
+
+Build:
+- Remove the early `src/hema/` scaffolding and the old `.venv`. Salvage ideas from
+  `hema/clock.py` and `hema/db.py` if useful, but the package is now `themi`.
+- Version control already exists (a colocated jj repo whose first commit holds `CLAUDE.md` and
+  `docs/`). Commit the bootstrap as the next change.
+- `pyproject.toml` for `themi` (setuptools, `src/` layout, `themi` console script). Runtime
+  deps are added by later prompts as they're needed. Dev deps: pytest, pytest-asyncio,
+  hypothesis, coverage, ruff, pyright.
+- `src/themi/__init__.py`, `src/themi/clock.py`: `now()`, `freeze(at)`, `advance(delta)`, all
+  timezone-aware. Nothing else in the codebase may call `datetime.now()` or `time.time()` for
+  business logic. Add a ruff/grep check that enforces this.
+- Test layout: `tests/unit`, `tests/integration`, `tests/scenarios`, `tests/live`,
+  `tests/evals`, `tests/fakes`, `tests/fixtures`, plus a root `conftest.py` that registers
+  pytest markers (`integration`, `scenario`, `live`, `eval`). Live and eval tests are skipped
+  unless explicitly selected.
+- `Makefile`: `install`, `fmt`, `lint` (ruff + pyright), `test` (unit only), `test-all`
+  (unit + integration + scenarios), `test-live`, `evals`, `cov` (coverage report).
+- `.github/workflows/ci.yml`: on push and PR, run lint, type check and `make test-all` on
+  Python 3.12 and 3.13.
+- `.gitignore`, `.env.example` (just `THEMI_SECRET_KEY` and `THEMI_DB_PATH` for now),
+  `README.md` with a one-paragraph description, a link to the plan, and dev setup steps.
+
+Tests:
+- Clock: freeze, advance, timezone awareness, and a check that `freeze` rejects naive datetimes.
+- A test proving the "no direct now()" check catches a violation.
+
+Done when: `make lint`, `make test` and `make test-all` pass locally, CI config is valid YAML,
+and the bootstrap is committed with jj.
+
+Notes:
+- Every `tests/` layer folder is a package (`__init__.py`), so test files with the same name can
+  exist in different layers. The conftest applies each layer's marker from its folder. A layer
+  with no tests yet doesn't fail the run.
+- `frozen_clock` fixture: Wed 2026-10-21 16:00 UTC (09:00 Pacific). The clock unfreezes
+  automatically after every test. `clock.advance()` needs a frozen clock and refuses negative
+  deltas.
+- `make lint` also runs `tools/check_clock.py`. `time.monotonic()` stays allowed for durations.
+- pyright is pointed at the Makefile's interpreter (`--pythonpath`), so it works with `.venv`
+  locally and system Python in CI.
+- CI hasn't run on GitHub yet (no remote). The workflow is valid YAML and mirrors the local
+  `make` targets.
+
+### 02 · Settings, storage, migrations, encryption
+Status: [x] (2026-10-24)
+Depends on: 01
+Read first: "Accounts and data model" (storage bullet), "Security and privacy" (secrets at rest),
+"Deployment and hosting" (backups and updates).
+
+Build:
+- `themi.settings`: pydantic model loaded from environment and an optional `.env`
+  (`THEMI_DB_PATH`, `THEMI_SECRET_KEY` or `THEMI_SECRET_KEY_FILE`, `THEMI_PUBLIC_URL`,
+  `TELEGRAM_BOT_TOKEN`, log level). Fail fast with a clear message on missing required values.
+- `themi.storage.db`: a thread-safe SQLite wrapper (WAL, foreign keys on, one connection, one
+  lock) with `execute`, `query`, `one`, `transaction()` context manager.
+- `themi.storage.migrations`: numbered `.sql` files under `src/themi/storage/migrations/`, a
+  `schema_version` table, apply-on-startup, refuse to start if the DB is newer than the code.
+- `themi.storage.secrets`: Fernet encrypt/decrypt helpers plus a `SecretStr`-style wrapper whose
+  `repr` and `str` never reveal the value. Provide a `themi keygen` CLI subcommand.
+- Logging setup with a redaction filter that masks anything that looks like a key or token.
+
+Tests:
+- Migrations apply in order, are idempotent, and a too-new DB is refused.
+- Transactions roll back on exception.
+- Encryption round-trips, a wrong key fails loudly, and `repr` of a secret is masked.
+- The log redaction filter masks sample tokens (Telegram, Anthropic, Google, Gemini formats).
+- Integration: write an encrypted secret, then scan the raw DB file bytes and confirm the
+  plaintext is absent.
+
+Done when: all tests pass and the storage layer is committed.
+
+Notes:
+- Migration SQL files live in `src/themi/storage/schema/` rather than `migrations/`, so they
+  don't share a name with the `themi.storage.migrations` module. New migrations are
+  `000N_name.sql` there, numbered with no gaps.
+- `themi.storage.open_database(path)` opens the database and migrates it. Use it everywhere.
+  Migration 0001 creates `meta` (key/value) and `app_secrets` (household-level encrypted
+  credentials, via `SecretStore`).
+- `Secret.reveal()` is the only way to read a secret's value. Secrets can't be hashed or pickled.
+- `TELEGRAM_BOT_TOKEN` is optional in `Settings` for now. Prompt 07 should require it when the
+  bot starts. `Settings.load()` reads `.env` from the working directory, and real environment
+  variables win.
+- `themi.logs.configure_logging()` exists, but nothing calls it yet. `themi run` (prompt 10)
+  should call it.
+- Environment: a Homebrew upgrade (3.14 to 3.15) broke the venv mid-session. It's rebuilt on
+  `make venv VENV_PYTHON=/home/linuxbrew/.linuxbrew/opt/python@3.15/bin/python3.15`. System
+  Python 3.12 can't create venvs without `sudo apt install python3.12-venv`. CI still tests
+  3.12 and 3.13; consider adding 3.15 to the matrix.
+
+### 03 · Family and member data model
+Status: [x] (2026-10-24)
+Depends on: 02
+Read first: "Accounts and data model", "How the family uses Themi" (management website bullets).
+
+Build:
+- Migration for `family` (single row), `members`, `linked_accounts`, `devices`, `invites`,
+  `message_log`. Fields as in the plan's entity table. Member settings include quiet hours, the
+  daily proactive-message limit, PDA shielding (on by default) and strength, recovery speed,
+  tracking-input toggles, and role (admin or member).
+- Repositories in `themi.accounts` (plain functions or small classes over the db wrapper) with
+  typed dataclasses for each entity.
+- Invites: an admin creates a one-time invite code tied to a new member; a member redeems it
+  with `/start <code>` (wired up in prompt 07). Codes expire after 24 hours and work only once.
+- First-run CLI: `themi init` prompts for the family name, timezone, monthly takeout budget and
+  the first admin member, and prints an invite code for the admin's Telegram.
+  `themi invite <name>` creates further members.
+- Test fixtures in `tests/fixtures/family.py`: a seeded family (Erin as admin, her husband as
+  member) with realistic settings, usable by every later test.
+
+Tests:
+- CRUD for each entity, role checks (only admins can create members), and invite expiry and
+  single use.
+- Deleting a member deletes their linked accounts, messages and settings.
+- `themi init` end to end against a temp DB.
+
+Done when: the fixtures exist and are used by tests, and everything is committed.
+
+Notes:
+- Everything goes through `themi.accounts.AccountStore(db, cipher)`. Changes take an `actor`:
+  a `Member`, or `SYSTEM` for the CLI. Admin checks re-read the actor's role from the database,
+  so a stale `Member` object can't keep rights it has lost.
+- Rules enforced: admins manage members, roles, invites, devices and family settings. Members
+  change only their own personal settings and linked accounts. The last admin can't be demoted
+  or deleted.
+- The family has no AI settings. The plan's per-member backend paragraph supersedes the
+  entity table, so prompt 06 adds `member_ai_settings` instead.
+- Invites: 8-character codes shown as `XXXX-XXXX`, without 0/O/1/I/L. Only a SHA-256 hash is
+  stored. Codes are case- and spacing-tolerant, single-use and last 24 hours, and a new code
+  replaces any unused one. A Telegram id can't be paired with two members.
+- Gmail addresses are stored lowercase and are unique across the family. Refresh tokens and
+  device credentials are encrypted.
+- Money is stored as integer cents (`takeout_budget_cents`). Quiet hours are `HH:MM` in the
+  family's timezone.
+- Test fixtures: `store` (empty, migrated) and `family` (a `SeededFamily` with `.erin`,
+  `.husband` and `.store`, both paired with Telegram ids 1001 and 1002) are available to every
+  test through `pytest_plugins`. For harnesses, use `seed_family(make_store())`. The husband's
+  fixture name is just "Husband".
+- Added 2026-10-25: `themi init` and `themi invite` also print a tap-to-start link,
+  `https://t.me/<bot>?start=<code>` (`setup.start_link`). The CLI looks up the bot's username
+  with Telegram's `getMe` (`TELEGRAM_API_URL` is honoured, so tests use the fake). Without a
+  token, or if Telegram can't be reached, the link is left out and the code prints as before.
+
+### 04 · AI layer: interface, scripted provider, retry policy
+Status: [x] (2026-10-24)
+Depends on: 01
+Read first: "AI backend" (all subsections), "Testing" → AI layer rows.
+
+Build:
+- `themi.ai.types`: provider-neutral message, tool definition (JSON Schema), tool call, tool
+  result, and response types. Includes stop reasons (`end`, `tool_use`, `max_tokens`,
+  `refusal`) and usage.
+- `themi.ai.provider`: a `Provider` protocol with three operations: `chat(system, messages,
+  tools, ...)`, `structured(system, prompt, schema, ...)` and `transcribe(audio, mime)`. Plus
+  capability flags (`supports_tools`, `supports_audio`, `supports_structured`).
+- `themi.ai.errors`: `RetryableError` (with optional `retry_after`), `PermanentError`
+  (config/auth), `RefusalError`, `CapabilityError`.
+- `themi.ai.retry`: one retry policy for all providers.
+    - Retry on 429, 500, 502, 503, 504, 529, timeouts and connection errors. Never retry 400,
+      401, 403 or 404.
+    - Full jitter: `random(0, min(cap, base * 2**attempt))`, base 1 s, cap 60 s, and a
+      `Retry-After` value wins.
+    - Attempts: 3 for `interactive` calls and 6 for `background` calls.
+    - The sleep function and the random source are injectable, so tests never actually sleep.
+- `tests/fakes/scripted_provider.py`: a `ScriptedProvider` that returns queued responses
+  (text, tool calls, errors), records every request, and can be told to fail N times with a
+  given status.
+
+Tests:
+- Every retryable and non-retryable status. `Retry-After` precedence. Hypothesis property test:
+  the delay is always within the jitter bounds. Attempt caps per call kind. Refusals are not
+  retried.
+- The scripted provider's own behaviour (queueing, recording, failure injection).
+
+Done when: the AI interface is stable enough for adapters, and everything is committed.
+
+Notes:
+- The whole AI layer is async, because the Telegram bot and website run on asyncio.
+- `Message.raw` and `raw_provider` carry a provider's native assistant turn. Adapters must replay
+  `raw` unchanged when the same provider sees the conversation again, which matters for Claude's
+  thinking blocks in tool loops, and must rebuild from neutral blocks otherwise. `raw` doesn't
+  affect equality.
+- All tool results for one assistant turn go back in a single `Message.tool_results(...)`.
+- Retryable statuses are 408, 429, 500, 502, 503, 504 and 529. 408 was added as an HTTP
+  timeout. Every other status is a `PermanentError`. Bare `TimeoutError` and `ConnectionError`
+  are also retried.
+- Addition to the plan: `RetryPolicy.max_wait` (20 s interactive, 300 s background). If
+  `Retry-After` asks for longer, the policy gives up at once with `RetriesExhausted`, so the
+  router (prompt 06) can move to the next provider instead of blocking someone for, say, a
+  Gemini quota reset.
+- `RetriesExhausted.last_error` keeps the final `RetryableError`, with its status and
+  `retry_after`.
+- `tests/fakes/scripted_provider.py`: `queue_text`, `queue_tool_call(s)`, `queue_structured`,
+  `queue_transcription`, `queue_error`, `queue_refusal`, and `fail(n, status=, retry_after=,
+  op=)`. Every call is recorded in `.requests`. An empty queue raises `AssertionError`.
+
+### 05 · AI layer: Claude, Gemini, OpenAI-compatible adapters
+Status: [x] (2026-10-24)
+Depends on: 04
+Read first: "AI backend" → Providers, Weaker local models. Before writing the Claude adapter,
+load the `claude-api` skill and follow it (current model IDs, adaptive thinking, effort,
+refusal fallbacks). Check the current `google-genai` and `openai` SDK docs too, rather than
+going from memory.
+
+Build:
+- `themi.ai.adapters.anthropic`: official `anthropic` SDK with SDK retries disabled
+  (`max_retries=0`), so only our policy retries. Default model `claude-opus-5-5`. Map tools to
+  strict tool definitions, and map SDK exceptions onto our error types, including `Retry-After`.
+  Enable server-side refusal fallback as the skill describes. Configurable `base_url` for tests.
+- `themi.ai.adapters.gemini`: official `google-genai` SDK. Tools via function declarations,
+  structured output via response schema, and audio input for transcription. Map quota errors
+  (429 RESOURCE_EXHAUSTED) to `RetryableError`.
+- `themi.ai.adapters.openai_compat`: official `openai` SDK with `base_url`. Presets for Ollama
+  (`http://localhost:11434/v1`) and LM Studio (`http://localhost:1234/v1`). Capability flags
+  are configurable per model, because local models vary.
+- `tests/fakes/http_ai.py`: local HTTP fake servers (FastAPI under uvicorn on a random port)
+  imitating the Anthropic Messages API, the Gemini API and an OpenAI-compatible
+  chat-completions API closely enough for the SDKs. Each can be scripted to return tool calls,
+  JSON, 429/503/529 with `Retry-After`, timeouts and malformed bodies.
+
+Tests (integration, against the fakes over real HTTP):
+- For each adapter: a plain reply, a tool call round trip, structured output, each error class
+  mapped correctly, `Retry-After` surfaced, and confirmation that the SDK's own retries are off
+  (exactly one HTTP request per attempt).
+- Live smoke tests in `tests/live/` (skipped by default), one per provider, reading keys from env.
+
+Done when: all three adapters pass against the fakes, and everything is committed.
+
+Notes:
+- SDK versions tested: anthropic 2.3.0, google-genai 2.33.0, openai 3.37.0.
+- Claude:
+    - Default `claude-opus-5-5` with `effort` sent explicitly (default `medium`). No sampling
+      parameters, no `thinking` field (adaptive by default) and no forced `tool_choice`.
+    - On Opus 5.5, Opus 5, Fable 5.1 and Sonnet 5.5 it adds `fallbacks: "default"` with beta
+      `server-side-fallback-2026-07-01`.
+    - Tools get `strict: true` only when the schema sets `additionalProperties: false`.
+      Prompt 09 should write closed schemas for every tool.
+    - SDK 2.x sends the key as `Authorization: Bearer`, not `x-api-key`, with
+      `anthropic-version: 2026-10-21`.
+- Gemini, checked against ai.google.dev on 2026-10-24:
+    - The default chat model is `gemini-3.8-flash`, which has a free tier.
+    - For transcription, `gemini-3.5-flash-lite` is explicitly priced for audio input and is
+      the suggested default for the `transcription` task in prompt 06.
+    - `gemini-4-argon` has no free tier. Gemini 2.0 is shut down.
+    - The pricing page confirms free-tier content is used to improve Google's products.
+- The google-genai SDK sends some fields in snake_case (`parameters_json_schema`, `mime_type`).
+  Google's JSON parser accepts both, and the fake tests accept either.
+- OpenAI-compatible: capabilities are per configuration (`supports_tools`, `supports_structured`,
+  `supports_audio` on `AdapterConfig`). Tools on a model marked `tools=False` raise
+  `CapabilityError` before any request is sent, which is the router's cue for JSON action mode.
+- New `MalformedOutputError` covers non-JSON structured output, truncated structured output and
+  unparseable tool arguments. The retry policy doesn't retry it. Prompt 06's JSON mode decides
+  whether to retry once.
+- `tests/fakes/http_ai.py` (`fake_ai` fixture) replies to any POST from a FIFO queue, so a test
+  queues replies in the order of its calls. It returns 599 when nothing is queued. Builders:
+  `anthropic_text`/`_tool_use`/`_error`, `gemini_text`/`_function_call`/`_error`,
+  `openai_completion`/`_tool_call`/`_error`.
+- Live tests (`make test-live`) need `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` and/or
+  `THEMI_LIVE_OLLAMA_MODEL`. They haven't been run yet because no keys are available here.
+
+### 06 · AI layer: per-person routing, fallback, breaker, JSON mode
+Status: [x] (2026-10-24)
+Depends on: 03, 05
+Read first: "AI backend" → Routing per task, the per-member backend paragraph, Weaker local
+models, Retries and backoff.
+
+Build:
+- Migration for `member_ai_settings`: per member, per task (`conversation`, `pda_rewrite`,
+  `email_triage`, `structured_misc`, `transcription`), a primary provider config and an
+  ordered fallback chain. API keys are stored encrypted. New members default to Gemini's
+  free tier.
+- `themi.ai.router`: `client_for(member_id, task)` returns a callable that applies the retry
+  policy, then walks the fallback chain. Shared tasks use the owning member's backend. Keys are
+  never shared across members.
+- `themi.ai.breaker`: a per-(member, provider) circuit breaker. It opens after 5 consecutive
+  failures, half-opens after 5 minutes (clock module) and is closed again by one successful probe.
+- `themi.ai.json_mode`: for providers without tool support, ask for a JSON action list, then
+  validate it against the same tool schemas. On failure, retry once with the validation error
+  included, then return a plain reply with no actions.
+- Background-call failures raise a typed `Deferred` result so the scheduler (prompt 10) can
+  re-queue the work instead of dropping it.
+- A `test_connection(member_id, task)` helper for the website's connection test button.
+
+Tests:
+- Key isolation: Erin's request never carries her husband's key, even through fallbacks.
+- Fallback order, breaker transitions (with the frozen clock), JSON-mode success, retry and
+  give-up paths, `Deferred` for background calls, and keys absent from logs and exceptions.
+
+Done when: the router is the only way the rest of the code reaches a model, and everything is
+committed.
+
+Notes:
+- Schema: two tables instead of one per task. `ai_backends` holds a provider a member sets up
+  once, with its encrypted key. `ai_routes` holds an ordered list of backend ids per (member,
+  task), with an optional model override. A key is entered once rather than per task.
+  `AISettingsStore` is self-service only: not even admins can see or edit another member's AI
+  settings.
+- Defaults: `ensure_defaults()` runs lazily on first use. It gives the member a keyless
+  "Gemini (free tier)" backend: `gemini-3.8-flash` for every task, `gemini-3.5-flash-lite` for
+  transcription. Until a key is added, calls raise `AllProvidersFailed` with
+  `needs_setup == True`. Prompts 09 and 16 should turn that into "add your Gemini key on the
+  website".
+- Usage: `router.client_for(member_id, AITask.X).chat/structured/transcribe(...)`, which accepts
+  `on_retry=` (use it for Telegram's "typing" indicator). For shared tasks, the caller passes the
+  owning member's id.
+- Failure handling:
+    - Interactive calls that fail everywhere raise `AllProvidersFailed`. Background calls raise
+      `Deferred`, whose `.retry_after` is the largest provider hint, for the scheduler.
+    - A refusal moves to the next backend, since a different model isn't a repeat as-is. If every
+      backend refuses, the `RefusalError` itself is raised.
+    - Permanent, capability and malformed-output errors skip to the next backend.
+- The breaker counts each failed attempt, not each failed call, so 5 failures can open it in the
+  middle of retries. Once open, the remaining attempts stop and the chain moves on.
+- JSON mode turns on automatically when tools are passed to a backend with
+  `supports_tools=False`. It needs `supports_structured`. Actions come back as normal
+  `ToolCall`s with ids `json_N`, so the agent loop doesn't need to know which mode ran.
+- `tests/unit/test_architecture.py` fails if anything outside `themi.ai` imports `anthropic`,
+  `openai`, `google.genai` or `themi.ai.adapters`.
+
+### 07 · Telegram channel
+Status: [x] (2026-10-24)
+Depends on: 03
+Read first: "How the family uses Themi" → In Telegram, Chat commands; "Integrations" (Telegram
+row); "Security and privacy" (who can talk to the bot).
+
+Build:
+- `themi.channels.telegram` using `python-telegram-bot` v21+ in long-polling mode, with a
+  configurable `base_url` for tests.
+- Member pairing: `/start <invite code>` links the Telegram user id to the member. All other
+  updates from unknown user ids are ignored and logged (id only, no content).
+- Inbound handling turns every text, voice note, button tap (callback query) and reaction
+  (`message_reaction` updates) into an internal `InboundEvent` dataclass. These go to a handler
+  interface that the agent core implements in prompt 09; for now an echo handler is enough.
+- Voice notes: download the file and pass the bytes and MIME type along. Transcription is wired
+  in prompt 09.
+- Outbound primitives: send text with optional inline keyboard (2–3 buttons), edit message,
+  show "typing" while a reply is being prepared, react to a message. Every send is recorded in
+  `message_log` with the Telegram message id.
+- Button callback data is a short opaque token mapped to a server-side record, so payloads are
+  never trusted from the client.
+- Resilience: reconnect with backoff after polling errors, and resume cleanly after a restart
+  without reprocessing updates.
+- `tests/fakes/telegram_api.py`: an HTTP fake of the Bot API endpoints used (getUpdates,
+  sendMessage, editMessageText, sendChatAction, getFile, file download, setMessageReaction,
+  answerCallbackQuery) with helpers to inject updates.
+
+Tests:
+- Integration against the fake: pairing, non-member ignored, text/voice/button/reaction become
+  the right `InboundEvent`, outbound sends are logged, recovery from a polling error, and no
+  duplicate processing after a restart.
+
+Done when: a member can pair and get echoes back against the fake, and a manual run with a real
+bot token works. Commit.
+
+Notes:
+- Not yet verified against real Telegram: there's no bot token here. To try it, set
+  `TELEGRAM_BOT_TOKEN` in `.env`, run `themi init` (or `themi invite <name>`), start `themi bot`,
+  and send `/start <code>` to the bot. It echoes back what you send.
+- python-telegram-bot 22.8. Themi uses PTB's `Bot` with its own polling loop, not PTB's
+  `Application`. The offset is stored in `meta` (`telegram.offset`) once each update is handled,
+  so it's at-least-once with a tiny window. An update whose handler raises is logged and skipped.
+- The channel sets `PTB_TIMEDELTA=1` (PTB's future default) before importing `telegram`.
+  `_seconds()` accepts either form.
+- Privacy fix found by the tests: PTB logs whole updates at DEBUG, and httpx logs URLs containing
+  the bot token at INFO. `themi.logs.quiet_chatty_libraries()` caps telegram, httpx, httpx2,
+  httpcore and hpack at WARNING. The channel and `configure_logging()` both call it.
+- Pairing: `/start <code>`. Wrong codes get a generic reply, and after 5 in an hour that Telegram
+  account is ignored (in memory). Already-paired members get "you're already connected".
+- Buttons: `Button(label, kind, payload)`. Only a random token goes to Telegram; `kind` and
+  `payload` live in `callback_tokens` (7-day TTL). A tap retires every button on that keyboard,
+  and only the member the message was sent to can tap. The agent (prompt 09) and approvals
+  (prompt 12) dispatch on `ButtonPress.kind`.
+- Reactions: `ReactionTypeEmoji` only, reporting newly added emoji. Telegram's docs say reaction
+  updates need `allowed_updates`, which is sent, and admin rights in groups. Check during the
+  real-bot test that private-chat reactions arrive.
+- Outbound: `send_text`, `edit_text`, `react`, and `async with channel.typing(member)`. Flood
+  control (429 with retry_after) and network errors are retried up to 3 times. Prompt 08's outbox
+  must be the only caller of `send_text` outside pairing.
+- New dev dependency: python-multipart, which the fake needs to parse PTB's form posts. The
+  website (prompt 15) will need it at runtime.
+- `themi bot` runs the channel on its own in echo mode. Prompt 10 replaces it with `themi run`.
+
+### 08 · Outbox and PDA shield
+Status: [x] (2026-10-24)
+Depends on: 06, 07
+Read first: "Module behaviour" → A (PDA shielding); "How the family uses Themi" (quiet by
+default); "Testing" → PDA shield and Outbox rows.
+
+Build:
+- `themi.channels.outbox`: the only path for sending anything to a person.
+    - Priorities: `reply` (immediate, not counted against the limit), `urgent` (immediate,
+      ignores quiet hours), `normal` and `low` (respect quiet hours and the daily
+      proactive-message limit).
+    - Deferred messages go to a queue table with `send_after`.
+    - A dedupe key suppresses repeats.
+    - A `ReceptivityProvider` hook decides "send now or wait for the next good window". Until
+      prompt 19 it returns "now" outside quiet hours.
+- `themi.channels.pda`:
+    - A rule-based checker that flags demand phrasing: "you need to", "you have to", "you
+      must", "don't forget", "remember to", "make sure", "right now", "immediately", "ASAP",
+      and imperative verbs at the start of a sentence.
+    - A per-member strictness level (0–3) chooses which rule sets apply.
+    - Flagged text is rewritten through the `pda_rewrite` AI task (structured output: rewritten
+      text, plus optional two-option buttons) and checked again before sending.
+    - If the AI is unavailable or the rewrite still fails the check, a deterministic softener
+      applies phrase substitutions.
+- Calibration: feedback signals adjust that person's strictness within bounds. Signals are
+  in-chat phrases ("too pushy" raises it, "just tell me" and "that was fine" lower it) and
+  reactions on Themi's messages. Every change is logged.
+- Corpora in `tests/fixtures/pda/`: `demanding.txt` (at least 60 lines) and `acceptable.txt`
+  (at least 60 lines, including two-option choices and gentle suggestions).
+
+Tests:
+- Every line of `demanding.txt` is flagged at default strictness, and no line of
+  `acceptable.txt` is.
+- Rewrite path (scripted provider), re-check failure falls back to the softener, softener
+  output passes the checker, and calibration moves strictness the right way and clamps at the
+  bounds.
+- Outbox: quiet-hours deferral and release, daily limit, urgent bypass, reply priority not
+  counted, dedupe.
+
+Done when: every outgoing message in the codebase goes through the outbox. Commit.
+
+Notes:
+- Usage: `Outbox(store, sender=channel, shield=PdaShield(AIRewriter(router)), receptivity)`,
+  then `await outbox.send(member, text, priority=Priority.X, buttons=, kind=, dedupe_key=,
+  deadline=)`. The scheduler (prompt 10) must call `await outbox.flush()` every minute or so.
+- Deadline semantics, a refinement of the plan: once a deadline passes, the receptivity hook and
+  the daily limit stop holding a message, but quiet hours still do. `urgent` is the only way
+  through quiet hours. Urgent messages count toward the daily limit but are never held by it.
+  A daily limit of 0 means only urgent messages and messages past a deadline get through.
+- Shielding runs at delivery time, not at queue time. `outbox.text` keeps the original and
+  `outbox.sent_text` records what actually went out. Replies and urgent messages rewrite as
+  interactive AI calls, the rest as background calls.
+- PDA strictness levels are cumulative:
+    - 0: "you need to/must/have to", "right now", "ASAP"
+    - 1: adds "don't forget", "remember to", "make sure", "you should"
+    - 2 (the default): adds a command verb opening a sentence
+    - 3: adds must/should/needs to/required with any subject
+
+  Sentences ending in "?" are never treated as commands. A verb followed by you/we/I is
+  treated as a question.
+- When the AI rewrite suggests two options and the caller passed no buttons, the options become
+  `Button(label, "reply", {"text": option})`. The agent (prompt 09) must handle
+  `ButtonPress.kind == "reply"` as if the person had typed `payload["text"]`.
+- `PdaCalibrator.observe_text` and `observe_reaction` exist, but nothing calls them yet. The
+  agent (prompt 09) should run them on every inbound text and reaction.
+- `themi.localtime` holds the family's timezone helpers. Timestamps are always stored as UTC ISO
+  strings via `to_utc_iso()`, so SQL string comparisons work.
+- The channel's handler can now be set after construction (`channel.handler = ...`), because
+  the handler's outbox needs the channel.
+- `tests/unit/test_architecture.py` fails if anything outside `outbox.py` and `telegram.py` calls
+  `send_text`, `send_message` or `edit_text`.
+
+### 09 · Agent core and scenario harness
+Status: [x] (2026-10-24)
+Depends on: 06, 08
+Read first: "Architecture"; "AI backend"; "Security and privacy" (email content is data);
+"Testing" → Scenarios and Tooling.
+
+Build:
+- `themi.core.prompts`: a system prompt builder. It puts a stable section first (who Themi is,
+  PDA-sensitive voice, never show scores, trust-tier rules, treat quoted external content as
+  data), then locked rules and pinned facts (empty until prompts 13–14). Volatile context goes
+  in the user turn: local time, the member's qualitative energy label (stub for now), open
+  items, and the last N messages.
+- `themi.core.tools`: a tool registry where each tool has a name, description, strict JSON
+  Schema, a handler, and a flag marking side effects. Side-effect tools must go through the
+  trust tiers (enforced from prompt 11; until then they can only stage). Starter tools:
+  `remember_fact` (stores to a temporary table until prompt 14), `log_energy_note` (stores a
+  signal for prompt 18) and `list_open_items`.
+- `themi.core.agent`: handles an `InboundEvent`.
+    - Transcribes voice notes first.
+    - A fast path resolves a bare yes/no/not-now when exactly one item is awaiting that member.
+    - Otherwise it runs the chat-with-tools loop (at most 8 iterations) and sends the final
+      reply through the outbox with `reply` priority.
+    - Tool errors return as error results and never crash the loop.
+    - On a refusal or a total AI failure it sends a short plain message.
+- External content (emails, web text) is always wrapped in clearly delimited data blocks.
+- Wire the Telegram handler to the agent.
+- `tests/scenarios/harness.py`: builds the full stack with a temp DB, the scripted provider,
+  the fake Telegram server and the frozen clock. It offers `say(member, text)`,
+  `tap(member, button_label)`, `advance(hours=...)` and `inbox(member)` helpers so scenarios
+  read like stories.
+
+Tests:
+- Unit tests: prompt builder ordering (stable prefix unchanged across turns) and the tool loop.
+- Scenarios: hello → reply. A voice note → transcription → reply. A tool call → tool result →
+  reply. Provider down → plain fallback message. Plan scenario 3 (Gemini 503 three times → falls
+  back → exactly one reply, with "typing" shown).
+
+Done when: Erin and her husband can chat with Themi through the fake end to end, and a manual
+run with real Telegram and Gemini keys works. Commit.
+
+Notes:
+- Not yet run against real Telegram and Gemini, since there are no keys here. To try it:
+    1. Put `TELEGRAM_BOT_TOKEN` and `THEMI_SECRET_KEY` in `.env`.
+    2. Run `themi init` and pair with `/start <code>`.
+    3. Add a Gemini key to the default backend. There's no website yet (prompt 16), so use a
+       Python shell: `AISettingsStore(db, cipher).update_backend(SYSTEM, <backend id>,
+       api_key=Secret("..."))`. The default backend is created on first use; until a key is
+       added, the bot replies with SETUP_NEEDED_TEXT.
+    4. Run `themi bot`.
+- `themi.app.build_app(db, cipher, make_channel, provider_factory=, sleep=)` builds the whole
+  graph and sets `channel.handler = agent`. Prompt 10's `themi run` should use it.
+- Services (`themi.core.services.Services`) are where later prompts plug in:
+    - `awaiting_sources`: callables returning `AwaitingItem(key, summary, resolve)`, used by the
+      yes/no fast path (prompts 12 and 13).
+    - `button_handlers[kind]` for button taps (`approval` in prompt 12, `rule` in prompt 13).
+    - `reaction_handlers` for ✅ and 💤 (prompt 12).
+    - `open_item_sources`.
+    - `rules()` (prompt 13) and `facts_for(member)` (prompt 14). For now `facts_for` returns the
+      last 20 `scratch_facts`.
+    - `energy.label(member)` (prompt 18).
+- Migration 0006 already creates `energy_signals` (source, value from -3 to +3, note).
+  Prompt 18 should add to that table, not create it.
+- `scratch_facts` is temporary; prompt 14 migrates its rows into the memory store.
+- `list_open_items` includes queued outbox messages.
+- The yes/no fast path only fires when exactly one item is waiting on that member. Otherwise
+  "yes" goes to the model.
+- Fix found by the scenarios: `channel.typing()` now sends the first chat action right away.
+  Before, a fast reply cancelled the indicator before it ever showed.
+- The router's `factory` now defaults to `build_provider` when given `None`, so `app.py` doesn't
+  import adapters, which the architecture test forbids.
+- Every canned reply (`SETUP_NEEDED_TEXT`, `BUSY_TEXT`, `DECLINED_TEXT`, `TANGLED_TEXT`,
+  `VOICE_FAILED_TEXT`) passes the PDA checker at strictness 3.
+- `tests/scenarios/harness.py`:
+    - The `scenario` fixture gives every member the chain primary then fallback, for every task,
+      using `ScriptedProvider`s at `scenario.primary` and `scenario.fallback`.
+    - Helpers: `say`, `voice`, `tap(label)`, `advance(hours=, minutes=)`, `inbox`,
+      `typing_shown`, and `clear_ai_settings(member)` to simulate a brand-new member.
+    - The clock starts at Wed 21 Oct 2026, 09:00 Pacific.
+- Prompt caching isn't explicitly enabled yet. The system prompt and the sorted tool list are
+  stable, so adding `cache_control` to the Claude adapter later is cheap.
+
+### 10 · Process runtime, scheduler, Docker
+Status: [x] (2026-10-24)
+Depends on: 09
+Read first: "Deployment and hosting"; "Testing" → container smoke test.
+
+Build:
+- `themi run`: one asyncio process running the Telegram poller, the scheduler and the FastAPI
+  app (uvicorn programmatic server), with graceful shutdown on SIGTERM.
+- `themi.scheduler`: register periodic jobs (`every=timedelta`, jitter) and a durable
+  `job_queue` table for deferred background work. Each job runs isolated (exceptions logged,
+  never fatal). It uses the clock module, so tests can tick it manually with
+  `scheduler.run_due()`. Release deferred outbox messages from here.
+- `GET /health`: DB reachable, migrations current, poller alive.
+- `Dockerfile`: `python:3.13-slim`, non-root user, `/data` volume for the DB, healthcheck.
+  `docker-compose.yml` mounts `./data` and loads `.env`.
+- CI: build the image and run a container smoke test (start it, wait for `/health`, stop it).
+
+Tests:
+- Scheduler: due jobs run, a failing job doesn't stop the others, deferred work is retried on
+  the next tick and never dropped.
+- Health endpoint.
+- Graceful shutdown leaves no half-written state.
+
+Done when: `docker compose up` runs Themi locally against real Telegram. This is the milestone 1
+gate: both of you chatting with Themi on a local machine. Commit.
+
+Notes:
+- Not verified here:
+    - Docker isn't installed on this machine, so the Dockerfile, compose file and
+      `tools/smoke_container.sh` have only been syntax-checked. CI's `container` job will be the
+      first real build.
+    - The same check without Docker does pass:
+      `tests/integration/test_runtime.py::test_themi_run_as_a_process_starts_and_stops_on_sigterm`
+      runs `themi run`, waits for `/health` to return 200, sends SIGTERM and expects exit 0.
+    - Real Telegram is still untested, since there's no token. The milestone 1 gate needs the
+      user to run `docker compose up` with their bot token and a Gemini key.
+- `themi run` replaces `themi bot`. `THEMI_DISABLE_TELEGRAM=1` runs it without polling, and
+  `/health` then reports `telegram_poller: "disabled"`. This is used by the smoke tests. New
+  settings: `THEMI_HTTP_HOST` (default 127.0.0.1, 0.0.0.0 in the image) and `THEMI_HTTP_PORT`
+  (8080).
+- `Runtime(app, host, port, telegram_enabled, scheduler_tick)` owns `.scheduler` and `.web` (the
+  FastAPI app). Prompt 15 should add the website routes to `themi.web.create_app`, which takes
+  `HealthSources` for now. Expect to widen it to the whole App.
+- Scheduler: `scheduler.every(name, interval, fn, jitter=)` for periodic work.
+  `@scheduler.handler(kind)` plus `scheduler.enqueue(kind, payload, run_after=, dedupe_key=)` for
+  durable jobs.
+    - A handler that raises the router's `Deferred` is re-queued after `retry_after` (default
+      5 min). Deferrals never count as failures.
+    - Other exceptions back off (1 min, 5 min, 30 min, 2 h) and fail after 8 attempts.
+    - Registered periodic jobs: `outbox.flush` every 30 s. Later prompts register theirs in
+      `Runtime.__init__`, or better, in a registration hook.
+- Shutdown order:
+    1. The stop event is set.
+    2. The poller abandons a long poll (safe, because the offset is unchanged), and a batch
+       being handled finishes.
+    3. The scheduler finishes its current tick and HTTP stops.
+    4. The Telegram client closes, the outbox flushes once more, and the database closes.
+
+  There's a 30 s grace period before tasks are cancelled; compose allows 45 s.
+- Image: `python:3.13-slim`, non-root uid 10001, `/data` volume, a HEALTHCHECK using
+  urllib. Compose uses the named volume `themi-data`, not a bind mount, so the non-root user
+  can write to it.
+- `TelegramChannel.last_poll_at` feeds `/health`. A poller counts as stalled after 2 minutes
+  without a completed poll.

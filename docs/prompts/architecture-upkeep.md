@@ -1,0 +1,182 @@
+# Architecture upkeep: finished prompts
+
+The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
+
+| # | Prompt | Milestone | Status |
+| --- | --- | --- | --- |
+| AR1a | Test setup: one database template with every module's tables | Architecture upkeep | [x] 2026-12-15 |
+| AR1b | Test setup: one Chrome per test process | Architecture upkeep | [x] 2026-12-15 |
+| AR1c | Test setup: test-changed for pages, and CI's halves | Architecture upkeep | [x] 2026-12-15 |
+| AR2 | Module loading: declared order, and a failed install taken back whole | Architecture upkeep | [x] 2026-12-15 |
+| AR3 | Scheduler: a slow job holds up nothing else | Architecture upkeep | [x] 2026-12-15 |
+| AR4 | The build prompts: finished ones out of the way | Architecture upkeep | [x] 2026-12-15 |
+
+### AR1a · Test setup: one database template with every module's tables
+Status: [x] 2026-12-15
+Depends on: none
+- Found: tests copy a database already migrated (`tests/fixtures/db.py`), but it had only the
+  core's tables. Since CR6 the modules have their own tracks, so every app a test built ran 27
+  tracks again, most of `build_app`'s time. Every website a test built compiled its pages
+  again too.
+- The template holds every installed module's tables (`ownership.build`). `core_db()` is the
+  core's alone.
+- Compiled page templates are kept for the test process (`tests/fixtures/web.py`).
+- With the tables always there, no test would notice code that reads the table of a module
+  that's off. So a test on `core_db()` runs every job and opens every page with no features,
+  with the standard modules only, and with the family's without connectors.
+- Coverage measures `themi_cozyla` too; it was left out when the pack was made (CR21c).
+Energy: none (no new data stream or outbox kind).
+Tests: the template is the real schema, the core's and each module's; the absent-module test,
+seen to fail on a planted breach; an ordinary fixture has no module migrations left to run.
+Notes:
+- Files run before and after, alone in one process: five website files 81-83s to 50s; seven
+  mixed files 99-115s to 73-77s (the database part only).
+- Three files that test what a module's own track brings (`test_expense_sheets`,
+  `test_task_parts_track`, `test_autonomy`) use the core's tables alone (`make_core_store`),
+  which is what they had before.
+- `template_packages()` is read once per process, in production as well: it went over every
+  installed package each time a template was loaded.
+- What's left in a website test is mostly FastAPI working out its 260 routes for each app
+  (about 0.2s). Not touched: caching it would reach into FastAPI's insides.
+
+### AR1b · Test setup: one Chrome per test process
+Status: [x] 2026-12-15
+Depends on: none
+- Found: each browser test started and stopped its own Chrome, built the website twice (once
+  to serve it, once only to sign in), and waited in steps of a tenth of a second.
+- `tests/fixtures/chrome.py` holds the harness, moved from `test_session_page_browser.py`
+  (which still offers it, as 30 files import it from there). The first page starts Chrome;
+  each page gets its own browser context (cookies, storage, window), thrown away after it.
+  `pytest_sessionfinish` stops it. One that died is started again.
+Energy: none.
+Tests: two pages share a Chrome and nothing in it; a Chrome that died is started again; a
+stopped Chrome leaves no profile. The last replaces the test that looked for each page's own
+profile, and `free_port`'s test patches it in its new place: both reached into what moved.
+Notes:
+- The fold and cook screen files, old and new in turn: 83s to 57-64s, CPU 45s to 29s.
+
+### AR1c · Test setup: test-changed for pages, and CI's halves
+Status: [x] 2026-12-15
+Depends on: AR1a
+- Found: `make test-changed` ran every test when any file that isn't Python had changed. Of
+  the last 600 commits, 74 changed `wall.css` and 73 `tools.json`.
+- While testmon runs, the page files (templates, stylesheets, scripts) each test file opens
+  are noted in `.test_reads/` (`tests/fixtures/page_reads.py`). A changed page runs the test
+  files that read it, and a changed golden file the tests that mention golden files
+  (`tools/changed_tests.py`). Anything else that isn't Python still runs everything, and so
+  does a page no test has been seen reading.
+- `.test_durations` refreshed: it was from 2026-11-08, with 3,600 of today's 6,900 tests, so
+  CI's two halves were split half by guesswork.
+Energy: none.
+Tests: what each kind of changed file runs; only files newer than the last run count; a test
+file's reads are kept and added to.
+Notes:
+- The first `make test-changed` after this is a full run, as there's no record yet.
+- Not seen: pages read by a Themi a test starts as another process (the CLI and `make dev`
+  tests). `make test-all` is still the check before a commit.
+
+### AR2 · Module loading: declared order, and a failed install taken back whole
+Status: [x] 2026-12-15
+Depends on: none
+Read first: `src/themi/modules/context.py`, `loader.py`; CR18b's and SP1's Notes.
+- Bug: a module that looks for another with `maybe()` while it installs, and doesn't name it
+  in `requires` or `optional`, loses the link when the other installs later, without a word.
+  A new Themi's modules load in the order they were turned on, so it happens: Pantry turned
+  on before Email triage never reads a receipt (no listener, no `pantry.receipts` job). The
+  family's own order loses nothing. Found by installing the family's modules in shuffled
+  orders and comparing every list of hooks, tools and jobs. Lost in some order:
+  - `pantry` without `email_triage` (it names `gmail`, which isn't what it looks for);
+  - `body_double` without `tasks` (its nudge button);
+  - calendar's `Events` without `email_triage` (events from emails);
+  - `children_baby` without `day_summary` (two morning blocks) and `pantry` (supplies);
+  - `trips` without `tasks` (a task's trip detail);
+  - the Cozyla to-dos without `lists` (`put_list_on_wall`).
+- Declare them. Then the shuffle is a test: a dozen fixed seeds, each compared with the
+  template's order, so the next one fails a test instead of a family.
+- Bug: a module whose install raises is "taken back" (SP1), but only from the services, tools,
+  channels, executors, mirrors and usage. What it added to the energy model (conditions, load
+  sources, inputs, kinds), to the outbox (listeners, `child_safe`), and to another module's
+  listeners (the task board's) stays, and runs. Take those back too. `ctx` hands a module
+  what it needs to register, so prefer having it record each addition with how to undo it
+  over copying more objects' insides.
+Energy: none (no new stream; a module that failed no longer feeds the model).
+Tests: the shuffle; each loss above as its own failing test first; a module that registers
+one of everything and then raises leaves nothing behind.
+Notes:
+- Each module above names the other in `optional`. `pantry` names `email_triage` instead of
+  `gmail`, which triage needs anyway. The Modules page shows these where it says what a
+  module works with, so its words there changed for these six.
+- `tests/scenarios/test_module_order.py`: the template's order against its reverse (every two
+  modules the other way round) and 11 shuffles, about 2s; and each lost link by itself.
+- The taking back copies every object a module can reach (`_Snapshot`: the services, what's
+  provided, and Themi's objects those hold) rather than having `ctx` record each addition.
+  There are about 60 places where a module adds to another's list directly, and the next one
+  would have had to remember to go through `ctx`; this way there's nothing to remember.
+- What's in a list or dict isn't followed (a module that changes an object inside one), and
+  neither are module-level globals: nothing registers that way today.
+
+### AR3 · Scheduler: a slow job holds up nothing else
+Status: [x] 2026-12-15
+Depends on: none
+Read first: `src/themi/scheduler.py`, `src/themi/storage/db.py` (`transaction`), RC3c's Notes.
+- Found: `run_due` awaits about 95 periodic jobs, then the queued ones, in turn. A job waiting
+  on Gmail or a model (60s before one call times out) holds up the outbox's flush, cooking
+  timers and body double blocks, which are queued jobs. Shown with a 3s job: the timer was 3s
+  late. A job that never returns stops all of them, and nothing says so.
+- Lanes: what people wait for (the outbox flush, timers, blocks) never waits for what talks to
+  a service or a model. Each job still runs one at a time with itself.
+- A limit on how long one periodic job may take, logged with its name when it's passed, and
+  the slowest jobs shown where the admin pages show health.
+- Jobs that interleave are new: before choosing the lanes, find every `db.transaction()` that
+  holds across an `await`, and every pair of jobs that write the same rows. Say what you
+  found in Notes.
+- `run_due()` stays the way tests tick it, and in the order it has now.
+Energy: none.
+Tests: a job that hangs doesn't delay a timer or the flush; one never overlaps itself; a
+stop waits for the job in progress, as now; scenario tests unchanged.
+Notes:
+- A job says it's `prompt` where it's registered (`ctx.periodic(..., prompt=True)`,
+  `scheduler.handler(kind, prompt=True)`), and has a lane to itself: the outbox's flush,
+  `cooking.timer`, `body_double.tick` and `music.watch`. Everything else shares the background
+  lane, one after the other as before, so no two of those interleave that didn't.
+- Limits: 10 minutes for a periodic job, 30 for a queued one (a session's step pictures). A
+  periodic one runs again when it's next due; a queued one goes back with the usual backoff.
+  Stopping it is what a restart already did to it.
+- The Usage page (admins) lists the slowest jobs since the start, when one took a second or
+  more. In memory only. `/health` is unchanged: it's read by the container's check.
+- Looked for: no `db.transaction()` holds across an `await` (an AST search of all 43). Jobs
+  in different lanes that touch the same rows: the cooking and body double jobs set single
+  columns, guarded by `seq`, `fired_at` or `ended_at`, as they had to be for a tap on the page
+  at the same moment. The flush and a job that sends: a task's nudge waits for one that was
+  sent, and one still being sent wasn't seen, so two could have gone together. The outbox now
+  counts one on its way as out, for the kinds with a gate.
+- The daily limit still counts only what was sent: a job sending while the flush runs could
+  go one over it, as a chat reply in that moment already could.
+
+### AR4 · The build prompts: finished ones out of the way
+Status: [x] 2026-12-15
+Depends on: none
+- Found: this file is 2.7 MB and 40,000 lines, nearly all of it done. 472 of the last 600
+  commits changed it, it's the likeliest conflict between two sessions, and "implement the
+  next prompt" starts by opening it.
+- `docs/BUILD_PROMPTS.md` keeps how it works, the technical choices, one line per track, and
+  the prompts not yet done. A finished track moves whole to `docs/prompts/<track>.md`, ids and
+  Notes as they were. A prompt moves when it's done, in the commit that finishes it.
+- The Progress table lists what's open; a finished prompt's line moves with it.
+- `tools/prompts.py`: next (the first that can be taken, with its dependencies' state), show
+  an id from whichever file, and a check that no id is in two places or missing. `make lint`
+  runs the check.
+- CLAUDE.md's "Implement the next prompt" says so, and its list of design docs moves to a
+  file of its own that CLAUDE.md points at: it's read in full at the start of every session.
+Energy: none.
+Tests: the tool on a small made-up set; every id in today's file is found after the move.
+Notes:
+- BUILD_PROMPTS.md went from 2.7 MB and 40,000 lines to 66 KB and 1,100. 42 files in
+  `docs/prompts/`, one per track. Every line of the old file is in one of them (compared line
+  by line), except the headings of tracks with nothing left to do.
+- `python tools/prompts.py next`, `show ID`, `file` (moves what's finished) and `check`.
+  Split and moved prompts count as finished; deferred, parked and waiting ones stay, and
+  `next` says why it passed them over.
+- CLAUDE.md went from 15 KB to 8. The design docs are in docs/DESIGN_DOCS.md.
+- A session with prompts of its own in the old file: keep its new text in BUILD_PROMPTS.md,
+  then `python tools/prompts.py file`.

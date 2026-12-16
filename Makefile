@@ -35,6 +35,7 @@ lint:
 	$(PYTHON) tools/check_clock.py
 	$(PYTHON) tools/check_layers.py
 	$(PYTHON) tools/check_packs.py
+	$(PYTHON) tools/prompts.py check
 
 test:
 	$(PYTEST) $(PARALLEL) $(PYTEST_ARGS) tests/unit
