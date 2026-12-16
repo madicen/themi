@@ -22,6 +22,11 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR8c | Tables kept by their feature: devices, appliances and the oven's timer | Architecture upkeep | [x] 2026-12-15 |
 | AR8d | Tables kept by their feature: accounts, check-ins and the rest | Architecture upkeep | [x] 2026-12-15 |
 | AR9a | Pauses hold what asks something or can wait | Architecture upkeep | [x] 2026-12-15 |
+| AR9b | The wall: modules' cards with four people or more | Architecture upkeep | [x] 2026-12-15 |
+
+Michael's answers to what AR5b and AR7a left open (2026-12-15).
+
+
 
 From the architecture audit of 2026-12-15 (asked for by Michael): what was good enough for
 twenty modules and isn't for a hundred. No design doc: each prompt says what was found, and
@@ -512,3 +517,21 @@ Notes:
   they're `gram_weight` now.
 - A milestone question has an expiry, the visit. A pause that outlasts an expiry drops the
   message: a missed-job slip or a "ways she can help" in burnout mode isn't sent later.
+
+### AR9b · The wall: modules' cards with four people or more
+Status: [x] 2026-12-15
+Depends on: AR7a
+- With four people or more, Together is a strip (F77c) and the cards at its top weren't drawn at
+  all. Michael: the baby card should still show if there's a baby.
+- The cards get a row of their own between the people and the strip, and only when one of them
+  has something to show. The phone is as it was.
+Energy: none.
+Tests: the card with four people, its taps, no row without a baby; in Chrome, at the frame's
+portrait and landscape sizes, nothing cut off or pushed off the screen.
+Notes:
+- `WallScreen.strip_cards`, and a `.wall-cards` row in `_columns.html`: the cards with something
+  to show, between the people and the strip. It's every module's card, so the picture routines
+  came back with the baby card.
+- As F88 has it, by day the baby card is there from the first thing logged, not before.
+- The columns give up the card's height (about 145px, 190 with its Undo) and still scroll.
+  Looked at in Chrome with four and six people, upright and sideways.

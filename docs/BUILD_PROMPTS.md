@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| AR9b | The wall: modules' cards with four people or more | Architecture upkeep | [~] |
 
 ## Tracks
 
@@ -394,21 +393,6 @@ Notes:
   first. Once it exists, the card is OV4's `OvenControl.heat()` from a [Preheat] button
   (`offered_at` the card's time), sent at the dinner's time less the preheat (about 15
   minutes at 25°F a minute).
-
-## Architecture upkeep
-
-Michael's answers to what AR5b and AR7a left open (2026-12-15).
-
-### AR9b · The wall: modules' cards with four people or more
-Status: [~]
-Depends on: AR7a
-- With four people or more, Together is a strip (F77c) and the cards at its top weren't drawn at
-  all. Michael: the baby card should still show if there's a baby.
-- The cards get a row of their own between the people and the strip, and only when one of them
-  has something to show. The phone is as it was.
-Energy: none.
-Tests: the card with four people, its taps, no row without a baby; in Chrome, at the frame's
-portrait and landscape sizes, nothing cut off or pushed off the screen.
 
 ## Package tracking
 

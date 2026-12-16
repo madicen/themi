@@ -70,6 +70,12 @@
 {% endfor %}
 </div>
 {% set strip = screen.together_strip %}
+{#- AR9b: what modules bring to the top of Together (the baby card), over the strip -#}
+{% if screen.strip_cards %}
+<div class="wall-cards tone-{{ strip.column.tone }}">
+  {% for card in screen.strip_cards %}{% set part = "columns" %}{% include card.template %}{% endfor %}
+</div>
+{% endif %}
 {% if strip %}
 {#- F77c: Together as a strip under the columns: its head opens the shared list, its first
     open items tick in place ("Who did it?" across the strip), "+N" and the arrow open the rest.

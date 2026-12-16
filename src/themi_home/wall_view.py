@@ -567,6 +567,14 @@ class WallScreen:
         return sum(1 for c in self.columns if c.member_id is not None)
 
     @property
+    def strip_cards(self) -> tuple[WallCard, ...]:
+        """AR9b: the cards that have something to show, in a row of their own over Together's
+        strip, which has no room for them."""
+        if self.together_strip is None:
+            return ()
+        return tuple(card for card in self.cards if card.shown)
+
+    @property
     def together_strip(self) -> TogetherStrip | None:
         """F77c: with STRIP_FROM people or more, Together leaves the columns for a strip."""
         if self.people_count < STRIP_FROM:
