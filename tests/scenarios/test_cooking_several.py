@@ -11,7 +11,7 @@ from tests.fixtures.cookbook import load
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_cooking import ALFREDO, card, card_buttons, items, to_the_steps
 from themi.ai.types import ToolResult
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking import Cooking
 
 

@@ -9,8 +9,8 @@ from tests.fixtures.cookbook import document, load
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import ALFREDO, RANCH, lines
 from themi.ai.errors import PermanentError
-from themi.core import keys
 from themi_home import cookbook as book
+from themi_home import keys
 from themi_home.cooking import Cooking, CookingPreferences
 from themi_home.cooking_links import gaps, group_words, rule_links, with_grams, words
 from themi_home.recipe_groceries import read_line

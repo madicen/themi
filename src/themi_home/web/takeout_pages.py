@@ -13,8 +13,8 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import InvalidValue
 from themi.accounts.setup import parse_money_to_cents
-from themi.core import keys
 from themi.web.kit import Kit
+from themi_home import keys
 from themi_home.spending import money
 from themi_home.takeout import Takeout, TakeoutSettings
 

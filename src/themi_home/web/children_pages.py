@@ -7,8 +7,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
 from themi.accounts import AccountsError
-from themi.core import keys
 from themi.web.kit import Kit
+from themi_home import keys
 
 
 def routes(kit: Kit) -> APIRouter:

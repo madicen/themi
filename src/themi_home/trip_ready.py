@@ -35,10 +35,10 @@ from datetime import date, datetime, timedelta
 
 from themi import clock
 from themi.accounts import Member
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.standard.tasks import Task, TaskBoard
+from themi_home import keys
 from themi_home.trip_template import Item, parse_template
 from themi_home.trips import Trip, Trips, day_words
 

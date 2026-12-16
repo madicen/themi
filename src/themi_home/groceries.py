@@ -21,7 +21,6 @@ from typing import TYPE_CHECKING, Any, Literal
 from themi import clock
 from themi.accounts import InvalidValue, Member
 from themi.autonomy import ExecutionContext
-from themi.core import keys
 from themi.core.tools import (
     Proposal,
     ToolContext,
@@ -39,6 +38,7 @@ from themi.core.wording import (  # CR10a: moved there; still importable from he
 )
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
+from themi_home import keys
 from themi_home.groups import GROCERIES
 
 if TYPE_CHECKING:

@@ -23,12 +23,12 @@ from pydantic import Field
 from themi import clock
 from themi.accounts import Child, Member
 from themi.accounts.household import HouseholdSettings
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
+from themi_home import keys
 from themi_home.children import Children
 from themi_home.groups import CHILDREN
 

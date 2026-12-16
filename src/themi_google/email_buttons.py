@@ -20,8 +20,8 @@ from themi import clock
 from themi.accounts import LinkedAccount
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi_google import keys
 from themi_google.connectors.gmail.parse import web_link
 
 if TYPE_CHECKING:

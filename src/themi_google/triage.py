@@ -56,12 +56,12 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.energy.model import Load
 from themi.localtime import to_utc_iso
+from themi_google import keys
 from themi_google.connectors.gmail import GmailSync
 from themi_google.connectors.gmail.parse import in_primary
 from themi_google.deliveries import STATUSES as PARCEL_STATUSES

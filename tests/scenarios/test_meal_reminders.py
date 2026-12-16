@@ -14,7 +14,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_meals_calls import MEALS
 from themi import clock
 from themi.ai.errors import PermanentError
-from themi.core import keys
+from themi_home import keys
 from themi_home.meals import Meals
 from themi_home.spending import Spending
 from themi_home.takeout import Takeout

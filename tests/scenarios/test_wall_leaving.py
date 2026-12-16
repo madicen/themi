@@ -16,8 +16,8 @@ from tests.integration.test_wall_screen import frame, words
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import ERIN
 from tests.unit.test_cook_tablet import alfredo, to_steps
-from themi.core import keys
 from themi_google.travel import TravelPreferences
+from themi_home import keys
 
 __all__ = ["leaving"]  # the fixture
 

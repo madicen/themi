@@ -34,14 +34,13 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import in_quiet_hours, to_local, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groups import COOKING, FRIDGE, GROCERIES
 from themi_home.pantry import Pantry, PantryItem
 

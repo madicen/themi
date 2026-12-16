@@ -18,7 +18,7 @@ from tests.scenarios.test_recipe_ideas import CHANA_PANTRY
 from tests.scenarios.test_recipes_to_try import cook_and_finish
 from tests.scenarios.test_triage import ERIN
 from themi.ai.types import ToolResult
-from themi.core import keys
+from themi_home import keys
 from themi_home.recipes import Recipe, Recipes
 
 CHEESE_ID = "1CheeseDocForVeganCheeseRecipesXyz"

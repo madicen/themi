@@ -15,7 +15,7 @@ from tests.fixtures.cookbook import load, recipe
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import ENERGY_WORDS, lines
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking import Cooking, CookingPreferences
 
 PANCAKE_ITEMS = [

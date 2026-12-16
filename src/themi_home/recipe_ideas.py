@@ -26,12 +26,11 @@ from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_local, to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.cooking import ahead_of_time
 from themi_home.groceries import CATEGORY, EXECUTOR, and_list, list_summary
 from themi_home.groups import COOKING

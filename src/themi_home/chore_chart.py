@@ -37,7 +37,6 @@ from themi.accounts import InvalidValue, Member, NotFound, PermissionDenied
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.accounts.store import MAX_CHART_LIMIT
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list
@@ -47,6 +46,7 @@ from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
 from themi.standard.repeat import fixed_days
 from themi.standard.tasks import Task, TaskBoard
+from themi_home import keys
 
 log = logging.getLogger(__name__)
 

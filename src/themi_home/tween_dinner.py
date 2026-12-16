@@ -25,8 +25,8 @@ from typing import Any
 
 from themi import clock
 from themi.accounts import Child
-from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.school import SchoolJobs
 
 GRANT = "safeway_list"

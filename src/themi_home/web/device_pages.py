@@ -16,9 +16,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 
 from themi.accounts import AccountsError, Member
-from themi.core import keys
 from themi.web.accounts_page import back, household_models, render
 from themi.web.kit import Kit
+from themi_home import keys
 from themi_home.connectors.catgenie import CatGenieError
 from themi_home.connectors.catgenie.events import settings_words
 from themi_home.connectors.homeconnect import HomeConnectAccount, HomeConnectError

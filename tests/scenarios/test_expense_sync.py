@@ -19,7 +19,7 @@ from tests.scenarios.test_spending import inbox
 from tests.scenarios.test_triage import ERIN
 from themi import clock
 from themi.autonomy.engine import Decision
-from themi.core import keys
+from themi_home import keys
 from themi_home.expense_sync import (
     COLOURS,
     GONE_TEXT,

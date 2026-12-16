@@ -38,10 +38,10 @@ from typing import TYPE_CHECKING, Any, Literal
 from zoneinfo import ZoneInfo
 
 from themi import clock
-from themi.core import keys
 from themi.localtime import to_utc_iso
 from themi_google import parcel_words
 from themi_google.food_orders import GROCERS, SUPPORT
+from themi_home import keys
 from themi_home.cooking_timers import _short
 
 if TYPE_CHECKING:

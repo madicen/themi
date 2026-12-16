@@ -38,9 +38,9 @@ from themi.accounts import Member
 from themi.autonomy import Decision
 from themi.channels.events import Button
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import in_quiet_hours, quiet_hours_start, to_utc_iso
+from themi_home import keys
 from themi_home.connectors.smarthq import (
     LOWER,
     UPPER,

@@ -23,8 +23,8 @@ from typing import TYPE_CHECKING, Any
 
 from themi.accounts import Member
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import as_data
+from themi_home import keys
 from themi_home.cooking_notes_wrap import NOTE_TAPS
 
 if TYPE_CHECKING:

@@ -14,9 +14,9 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_little import chore, cues_now
 from themi import clock
 from themi.accounts import Child, InvalidValue, PermissionDenied
-from themi.core import keys
 from themi.storage import migrations
 from themi.storage.db import Database
+from themi_home import keys
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 HER = re.compile(r"\b(?:she|her|hers|herself)\b", re.I)

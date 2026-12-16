@@ -24,12 +24,12 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Device, Member
 from themi.autonomy import ExecutionContext
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import member_day_start, to_utc_iso
 from themi.modules.mirrors import MirrorError
 from themi.standard.tasks import TaskBoard, clock_words
 from themi_google.events import title_matches
+from themi_home import keys
 from themi_home.connectors.homeconnect import (
     RUN,
     ApplianceOffline,

@@ -14,7 +14,7 @@ from tests.fakes.google_oauth import FakeGoogle
 from tests.fixtures.web import flash, sign_in
 from tests.scenarios.harness import Scenario
 from themi.ai.errors import PermanentError
-from themi.core import keys
+from themi_google import keys
 from themi_google.triage import ReceiptFound
 
 ERIN = "erin@gmail.com"

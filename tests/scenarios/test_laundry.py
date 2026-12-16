@@ -18,9 +18,9 @@ from tests.fixtures.web import csrf_of, flash, sign_in
 from tests.scenarios.harness import START, Scenario
 from themi import clock
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.energy.windows import next_window
 from themi.standard.tasks import clock_words
+from themi_home import keys
 from themi_home.laundry import RESCUE_TEXT, SUPERSEDED_TEXT, WASHED_TEXT, Laundry, LaundrySettings
 
 WASHER, DRYER = "lg-washer-1", "lg-dryer-1"

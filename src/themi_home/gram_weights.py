@@ -39,7 +39,6 @@ from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.connectors.search import SearchError, SearchResult
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.matching import Assignment
@@ -47,7 +46,7 @@ from themi.localtime import start_of_local_day, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.standard.guides import Guide, GuideNotes, Guides
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groups import COOKING
 from themi_home.quantities import AMOUNT, number
 from themi_home.recipes import stem

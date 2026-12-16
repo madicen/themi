@@ -28,8 +28,8 @@ from datetime import datetime, timedelta
 
 from themi.accounts import Member
 from themi.channels.pauses import TOPICS, PauseBook
-from themi.core import keys
 from themi.core.services import Services
+from themi_home import keys
 from themi_home.trips import Trip, Trips
 
 log = logging.getLogger(__name__)

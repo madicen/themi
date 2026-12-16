@@ -15,9 +15,9 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from themi.clock import now as clock_now
-from themi.core import keys
 from themi.core.tools import ToolContext, tool
 from themi.core.wording import and_list
+from themi_google import keys
 from themi_google.deliveries import Parcel
 from themi_google.food_orders import GROCERS
 

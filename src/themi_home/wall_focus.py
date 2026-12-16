@@ -18,8 +18,8 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from themi import clock
-from themi.core import keys
 from themi.localtime import member_day
+from themi_home import keys
 
 if TYPE_CHECKING:
     from zoneinfo import ZoneInfo

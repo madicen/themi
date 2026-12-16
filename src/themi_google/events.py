@@ -34,7 +34,6 @@ from themi import clock
 from themi.accounts import LinkedAccount, Member
 from themi.autonomy import Action, ExecutionContext
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences, Entry, event_line
 from themi.core.rules import RuleError
 from themi.core.tools import (
@@ -59,6 +58,7 @@ from themi.core.wording import (  # CR10b1: the matching helpers live there
 )
 from themi.localtime import to_utc_iso
 from themi.standard.places import Places, day_label, span_words
+from themi_google import keys
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
 from themi_google.connectors.gcal.busy import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK
 from themi_google.connectors.google import CALENDAR_SCOPE

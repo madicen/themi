@@ -9,7 +9,7 @@ from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.ai.errors import PermanentError
 from themi.ai.types import ToolResult
-from themi.core import keys
+from themi_home import keys
 from themi_home.pantry import Pantry
 
 

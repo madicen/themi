@@ -12,7 +12,7 @@ import pytest
 from tests.fakes.smarthq import FakeSmartHQ
 from tests.scenarios.harness import Scenario
 from themi import clock
-from themi.core import keys
+from themi_home import keys
 from themi_home.connectors.smarthq import LOWER, UPPER
 from themi_home.connectors.smarthq import events as ov
 from themi_home.oven import OvenControl

@@ -19,7 +19,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_school import her_column, say_at_the_wall, tap
 from themi import clock
 from themi.accounts import Child
-from themi.core import keys
+from themi_home import keys
 from themi_home.school import SchoolJobs
 from themi_home.school_today import her_today
 from themi_home.wall_view import WallView

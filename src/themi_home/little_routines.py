@@ -19,10 +19,10 @@ from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.accounts import Child, Member
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.standard.routines import Item, Routine, Routines
+from themi_home import keys
 from themi_home.children import Children
 from themi_home.little import STAGE
 from themi_home.milestones_story import MAX_PHOTO, photo_mime

@@ -32,7 +32,7 @@ from tests.fakes.tuya import ACCESS_ID as TUYA_ACCESS_ID
 from tests.fakes.tuya import SECRET as TUYA_SECRET
 from tests.fakes.wiring import wall_list
 from themi import clock
-from themi.core import keys
+from themi_home import keys
 from themi_home.connectors.catgenie.events import read_device as read_litter_box
 from themi_home.connectors.catgenie.events import state_word as litter_word
 from themi_home.connectors.roborock import RoborockError

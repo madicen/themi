@@ -21,9 +21,9 @@ from datetime import date, datetime, timedelta
 
 from themi import clock
 from themi.accounts import Member
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.trip_ready import TripReady
 from themi_home.trip_supplies import TripSupplies
 from themi_home.trips import Trip, Trips, TripsSettings

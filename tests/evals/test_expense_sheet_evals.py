@@ -27,9 +27,9 @@ from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.accounts.store import SYSTEM
 from themi.channels.pda import find_demands
-from themi.core import keys
 from themi.localtime import to_utc_iso
 from themi.storage.secrets import Secret
+from themi_home import keys
 from themi_home.expense_matching import quoted
 from themi_home.expenses import FieldDef
 

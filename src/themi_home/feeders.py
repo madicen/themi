@@ -41,12 +41,11 @@ from themi import clock
 from themi.accounts import Device, Member
 from themi.autonomy import ExecutionContext
 from themi.channels.outbox import Button, Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool
 from themi.localtime import in_quiet_hours, to_local, to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
-from themi_home import supplies
+from themi_home import keys, supplies
 from themi_home.connectors.tuya import (
     FAULT,
     FOOD,

@@ -37,9 +37,8 @@ from themi import clock
 from themi.accounts.preferences import Preferences
 from themi.channels.events import Button
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.localtime import to_utc_iso
-from themi_google import parcel_words
+from themi_google import keys, parcel_words
 from themi_google.deliveries import Deliveries, Parcel
 from themi_google.food_orders import PARCEL
 

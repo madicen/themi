@@ -20,9 +20,9 @@ from tests.scenarios.test_appliance_status import tool_names, tool_result
 from themi import clock
 from themi.app import family_modules
 from themi.config import available_modules
-from themi.core import keys
 from themi.energy.model import EnergyModel
 from themi.modules.groups import guests, members
+from themi_home import keys
 from themi_home.connectors.thinq.client import ThinqError
 from themi_home.connectors.thinq.fridge import OPEN, SHUT
 from themi_home.fridge_controls import MINUS

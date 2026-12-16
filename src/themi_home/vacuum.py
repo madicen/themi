@@ -50,12 +50,12 @@ from themi import clock
 from themi.accounts import Device, Member
 from themi.autonomy import ExecutionContext
 from themi.channels.outbox import Button, Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import in_quiet_hours, member_day_start, to_local, to_utc_iso
 from themi.modules.mirrors import MirrorError
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
 from themi_google.events import words_in_common
+from themi_home import keys
 from themi_home.connectors.roborock import (
     BIN,
     FAULT,

@@ -36,7 +36,6 @@ from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import OutboxResult, Priority
-from themi.core import keys
 from themi.core.prompts import OpenItem
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import in_quiet_hours, start_of_local_day, to_local, to_utc_iso
@@ -44,6 +43,7 @@ from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
 from themi.standard.tasks import clock_words
+from themi_home import keys
 
 if TYPE_CHECKING:
     from themi.core.services import Services

@@ -39,7 +39,6 @@ from themi.accounts import Member
 from themi.autonomy.engine import ExecutionContext
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
@@ -56,7 +55,7 @@ from themi_google.connectors.gsheets import (
     delete_sheet,
     update_sheet,
 )
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.expenses import SOURCE_WORDS, STATUS_WORDS, Book, Entry, Expenses, Field, Sheet
 from themi_home.groups import MONEY
 

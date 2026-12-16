@@ -17,7 +17,7 @@ from tests.fixtures.web import csrf_of, flash, sign_in
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_appliance_status import ask, tool_names
 from themi import clock
-from themi.core import keys
+from themi_home import keys
 from themi_home.vacuum import CATEGORY, DONE_CATEGORY, EXPIRED_TEXT
 
 ROBOT = "rr-duid-1"

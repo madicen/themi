@@ -42,10 +42,10 @@ from themi.accounts.store import NOISE_EMAILS
 from themi.autonomy import Action, Decision
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, tool
 from themi.localtime import to_utc_iso
+from themi_google import keys
 from themi_google.connectors.gmail.parse import in_primary
 
 if TYPE_CHECKING:

@@ -22,12 +22,12 @@ from themi.accounts import Child, Member
 from themi.accounts.household import HouseholdSettings
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import ModuleContext
+from themi_home import keys
 from themi_home.children import Children, StageModule
 
 KINDS = ("feed", "sleep", "wake", "diaper", "dose", "growth", "note")

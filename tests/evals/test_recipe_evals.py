@@ -20,7 +20,7 @@ from tests.evals.runner import use_backend
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import Scenario
-from themi.core import keys
+from themi_home import keys
 from themi_home.recipe_groceries import line_key
 
 LINES: list[tuple[str, tuple[str, ...]]] = [

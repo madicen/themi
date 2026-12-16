@@ -12,8 +12,8 @@ from tests.scenarios.test_litter_box import seen as box_seen
 from tests.scenarios.test_vacuum import robot  # noqa: F401
 from themi import clock
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.standard.day_summary import DaySummaryPreferences
+from themi_home import keys
 from themi_home.trip_food import TripFood
 from themi_home.trip_home import TripHome
 from themi_home.trips import Trip, Trips

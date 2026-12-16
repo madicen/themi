@@ -15,8 +15,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import AccountsError
-from themi.core import keys
 from themi.web.kit import Kit
+from themi_home import keys
 from themi_home.trip_template import (
     CHECK_WORDS,
     CHECKS,

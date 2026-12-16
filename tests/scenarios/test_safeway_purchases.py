@@ -13,7 +13,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_safeway import connect, safeway
 from tests.scenarios.test_safeway_learning import model
 from themi import clock
-from themi.core import keys
+from themi_home import keys
 from themi_home.safeway_orders import Known
 
 SILK = "Silk Dairy Free Vegan Organic Plain Unsweetened Soy Milk Half Gallon - 64 Fl. Oz."

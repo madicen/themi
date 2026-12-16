@@ -40,7 +40,6 @@ from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import Done, ToolContext, ToolFailed, in_their_words, tool
 from themi.energy.matching import Assignment
@@ -53,7 +52,7 @@ from themi.standard.lists import name_key
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clean_steps, day_arg
 from themi_google.connectors.gcal import CalendarSync, event_id
 from themi_google.events import title_matches
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groceries import and_list
 from themi_home.groups import HOME
 

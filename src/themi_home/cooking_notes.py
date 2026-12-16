@@ -26,10 +26,10 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_local, to_utc_iso
+from themi_home import keys
 from themi_home.cookbook_edit import Op, Rejected, apply, note_text, shape_of
 from themi_home.cooking_links import digest, in_line
 
@@ -777,7 +777,7 @@ SORT_SCHEMA: dict[str, Any] = {
 
 
 def _notes(ctx: ToolContext) -> CookingNotes:
-    from themi.core import keys
+    from themi_home import keys
 
     cooking = ctx.services.maybe(keys.cooking)
     notes = getattr(cooking, "notes", None) if cooking is not None else None

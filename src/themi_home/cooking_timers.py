@@ -29,10 +29,10 @@ from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import next_waking_start, to_utc_iso
 from themi.modules import Module, ModuleContext
+from themi_home import keys
 from themi_home.groups import COOKING
 
 if TYPE_CHECKING:

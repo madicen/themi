@@ -15,13 +15,13 @@ from typing import TYPE_CHECKING, Any
 
 from themi.accounts import Member
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.drawing.emoji import item_emoji
 from themi.drawing.svg import write_svg
 from themi.drawing.text import wrap
 from themi.standard.day_card import THEMES
 from themi.standard.drawings import DrawingsPreferences
+from themi_home import keys
 
 if TYPE_CHECKING:
     from themi_home.chore_chart import ChartQueue

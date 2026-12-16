@@ -12,7 +12,7 @@ from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import arrive, inbox, verdict
 from themi.ai.types import ToolResult
-from themi.core import keys
+from themi_home import keys
 from themi_home.spending import Spending
 
 __all__ = ["inbox"]  # the fixture, shared with the triage scenarios

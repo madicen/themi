@@ -13,8 +13,8 @@ from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.accounts import Child
-from themi.core import keys
 from themi.core.services import Services
+from themi_home import keys
 from themi_home.little import STAGE
 
 

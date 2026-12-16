@@ -18,8 +18,8 @@ from themi import clock
 from themi.accounts import Child, Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.energy.model import EnergyModel
+from themi_home import keys
 from themi_home.school import Job, SchoolJobs
 
 KIND = "child.job_slip"

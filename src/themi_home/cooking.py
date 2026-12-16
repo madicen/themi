@@ -46,7 +46,6 @@ from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.channels.step_card import StepCard
-from themi.core import keys
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE, hour_of_week
@@ -54,7 +53,7 @@ from themi.localtime import to_local, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.cooking_links import UNITS, StepLinks
 from themi_home.cooking_mixes import CookingMixes
 from themi_home.cooking_titles import TITLES_FIELD, TITLES_RULE, StepTitles

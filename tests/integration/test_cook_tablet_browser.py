@@ -13,7 +13,7 @@ from tests.integration.test_cook_screen_browser import short_timer, to_step_thre
 from tests.integration.test_session_page_browser import CHROME, page_in_chrome, until
 from tests.scenarios.harness import Scenario
 from themi import clock
-from themi.core import keys
+from themi_home import keys
 
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
 

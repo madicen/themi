@@ -22,7 +22,7 @@ from tests.scenarios.test_triage import ERIN
 from tests.unit.test_pdf import a_jpeg
 from themi import clock
 from themi.accounts import Child, Role
-from themi.core import keys
+from themi_home import keys
 from themi_home.baby import BabySettings
 from themi_home.milestones import Entry, Milestones, MilestonesSettings
 from themi_home.milestones_checklists import checklists

@@ -12,7 +12,7 @@ from tests.fixtures.cookbook import load, recipe
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import lines
 from tests.unit.test_cooking_note_sort import answer, live, note_and_sort
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking import Cooking, step_parts
 
 S1 = "Mix the flour, salt and yeast in a large bowl until there are no lumps left at all."

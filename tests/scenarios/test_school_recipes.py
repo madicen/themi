@@ -17,7 +17,7 @@ from tests.scenarios.test_cookbook_save import entry_in_doc, show
 from tests.scenarios.test_cookbook_save import ready as ready
 from themi import clock
 from themi.accounts import Child, InvalidValue
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking import Session
 from themi_home.cooking_screen import draw
 from themi_home.recipes import Recipe

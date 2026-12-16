@@ -26,8 +26,8 @@ from themi import clock
 from themi.accounts import Child, InvalidValue, Member, NotFound, PermissionDenied
 from themi.channels.outbox import Priority
 from themi.connectors.travel import Place
-from themi.core import keys
 from themi.core.calendar_view import Entry
+from themi_home import keys
 from themi_home.school import SchoolJobs, _words
 
 GEAR_KIND = "child.activity_gear"

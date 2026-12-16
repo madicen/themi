@@ -8,8 +8,8 @@ from __future__ import annotations
 from typing import Any
 
 from themi.accounts import Child
-from themi.core import keys
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
+from themi_home import keys
 from themi_home.privacy_scope import PARENTS
 from themi_home.school import SchoolJobs
 

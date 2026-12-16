@@ -13,7 +13,7 @@ from tests.fakes.gmail_api import FakeGmail
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import arrive, inbox, verdict
 from themi import clock
-from themi.core import keys
+from themi_home import keys
 from themi_home.pantry import RECEIPT_SYSTEM
 from themi_home.safeway_orders import ITEM_SYSTEM
 

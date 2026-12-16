@@ -27,12 +27,12 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.autonomy import ExecutionContext
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool
 from themi.localtime import to_utc_iso
 from themi.modules.mirrors import Mirror
 from themi.standard.lists import Lists, list_key, name_key, named_in
+from themi_cozyla import keys
 from themi_cozyla.connector import WALL_WHERE, CozylaClient, CozylaError, Todo, TodoList
 
 if TYPE_CHECKING:

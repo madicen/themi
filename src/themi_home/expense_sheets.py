@@ -40,11 +40,11 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi_google.connectors.gmail.parse import web_link
+from themi_home import keys
 from themi_home.expenses import (
     FIELD_TYPES,
     MODES,

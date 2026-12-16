@@ -18,8 +18,8 @@ from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from themi import clock
-from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.wall_lists import on_the_wall
 from themi_home.wall_view import (
     COOKING,

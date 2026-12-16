@@ -16,7 +16,7 @@ from tests.scenarios.test_safeway import ask_for_cart, card, connect, on_the_lis
 from tests.scenarios.test_safeway_learning import FULL, model, safeway_email
 from tests.scenarios.test_triage import inbox
 from themi import clock
-from themi.core import keys
+from themi_home import keys
 from themi_home.safeway import search_link
 
 __all__ = ["inbox"]  # the fixture

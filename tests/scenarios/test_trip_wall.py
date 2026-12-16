@@ -17,7 +17,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_trips import change, plan
 from themi import clock
 from themi.accounts import InvalidValue
-from themi.core import keys
+from themi_home import keys
 from themi_home.trips import TripsSettings
 
 

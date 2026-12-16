@@ -18,9 +18,9 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import arrive, inbox, verdict
 from themi import clock
 from themi.accounts import Child, InvalidValue, PermissionDenied
-from themi.core import keys
 from themi.standard.repeat import Repeat
 from themi.standard.tasks import Task
+from themi_home import keys
 from themi_home.little import LittleSettings
 from themi_home.school import SchoolJobs, SchoolSettings, season_end
 from themi_home.school_email import from_school

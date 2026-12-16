@@ -41,7 +41,6 @@ from fastapi.responses import (
 from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
-from themi.core import keys
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
@@ -50,7 +49,7 @@ from themi.modules.web import MenuEntry
 from themi.standard.lists import THINGS_TO_BUY
 from themi.storage.db import Database
 from themi.web import icons
-from themi_home import wall_focus, wall_talk
+from themi_home import keys, wall_focus, wall_talk
 from themi_home.wall_alerts import (
     ANSWERS,
     CANCEL,

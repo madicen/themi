@@ -35,12 +35,12 @@ from themi.accounts import InvalidValue, Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
 from themi.autonomy import ExecutionContext
-from themi.core import keys
 from themi.core.approvals import ApprovalsUI
 from themi.energy.model import THINGS_DONE
 from themi.localtime import time_words, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
+from themi_home import keys
 from themi_home.groups import MONEY
 from themi_home.spending import SpendingSettings, money
 

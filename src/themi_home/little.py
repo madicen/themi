@@ -25,11 +25,11 @@ from themi import clock
 from themi.accounts import InvalidValue, Member, PermissionDenied
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.spoken import shared, spoken
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
 from themi.modules import ModuleContext
+from themi_home import keys
 from themi_home.baby import BabySettings
 from themi_home.children import Children, Stage, StageModule
 

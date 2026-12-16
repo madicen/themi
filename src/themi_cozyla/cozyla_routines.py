@@ -38,7 +38,6 @@ from themi.accounts import Member, NotFound
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import (
     Proposal,
@@ -62,6 +61,7 @@ from themi.standard.routines import (  # CR10a: the routines' own; the wall's bu
     asked_to_remove,
 )
 from themi.standard.tasks import Task, TaskBoard
+from themi_cozyla import keys
 from themi_cozyla.connector import (
     WALL_WHERE,
     CozylaClient,

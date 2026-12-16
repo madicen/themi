@@ -52,7 +52,6 @@ from themi.connectors.travel import (
     estimate,
     walk_guess,
 )
-from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences, Entry
 from themi.core.partner import named
 from themi.core.prompts import as_data
@@ -62,6 +61,7 @@ from themi.energy.model import Load
 from themi.localtime import to_local, to_utc_iso
 from themi.standard.lists import name_key
 from themi.standard.places import NOT_SURE_TEXT, Places, SavedPlace, day_label, named_place
+from themi_google import keys
 from themi_google.events import When, title_matches, when_words
 from themi_google.route_stops import (
     CARPOOL,

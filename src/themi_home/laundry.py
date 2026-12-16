@@ -34,11 +34,11 @@ from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
 from themi.channels.outbox import Button, Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.energy.windows import STEP, Projection, next_window
 from themi.localtime import to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
+from themi_home import keys
 from themi_home.connectors.thinq import FINISHED, IDLE, RUNNING, ApplianceEvent, ThinqWatcher
 
 log = logging.getLogger(__name__)

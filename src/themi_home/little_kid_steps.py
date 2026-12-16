@@ -13,8 +13,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from themi.accounts import Member
-from themi.core import keys
 from themi.core.services import Services
+from themi_home import keys
 from themi_home.little import STAGE
 
 STAGES = (STAGE, "school")  # KS8: her steps go on at School age

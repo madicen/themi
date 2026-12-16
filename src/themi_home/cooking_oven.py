@@ -22,8 +22,8 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from themi import clock
-from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.connectors.smarthq import LOWER, UPPER, SmartHQError
 from themi_home.connectors.smarthq import events as ov
 from themi_home.cooking import oven_heat

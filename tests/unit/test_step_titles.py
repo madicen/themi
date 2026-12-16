@@ -10,7 +10,7 @@ import pytest
 from tests.fixtures.cookbook import load
 from tests.scenarios.harness import Scenario
 from themi.ai.errors import PermanentError
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking import Cooking
 from themi_home.cooking_titles import fallback_title
 from themi_home.recipes import Recipe

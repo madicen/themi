@@ -6,8 +6,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from themi.core import keys
 from themi.web.kit import Kit
+from themi_home import keys
 from themi_home.baby import QUESTIONS
 
 

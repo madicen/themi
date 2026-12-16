@@ -52,11 +52,11 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member, NotFound
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange
+from themi_cozyla import keys
 from themi_cozyla.connector import (
     WALL_WHERE,
     CozylaClient,

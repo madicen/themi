@@ -31,13 +31,12 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groceries import CATEGORY, EXECUTOR, and_list, item_name, list_summary
 from themi_home.groups import COOKING
 from themi_home.quantities import NeedsYield, describe, scale_for, scale_line

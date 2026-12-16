@@ -41,7 +41,6 @@ from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import BODY_DOUBLE_KIND, Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE
 from themi.localtime import start_of_local_day, to_local, to_utc_iso
@@ -49,7 +48,7 @@ from themi.modules import Module, ModuleContext
 from themi.standard import praise
 from themi.standard.lists import name_key
 from themi.standard.tasks import NotFound, Task
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.body_double_scene import CHEER_FOR, pick_state
 from themi_home.groups import BODY_DOUBLING
 

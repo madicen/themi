@@ -15,10 +15,10 @@ from typing import Any
 
 from themi import clock
 from themi.accounts import Child, Member
-from themi.core import keys
 from themi.core.calendar_view import Entry
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.baby import BabyLogs, what_words, which_baby
 from themi_home.baby_doses import time_words
 

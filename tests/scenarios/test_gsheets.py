@@ -15,7 +15,6 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_gmail import link
 from tests.scenarios.test_triage import ERIN
 from themi.autonomy.engine import Tier
-from themi.core import keys
 from themi_google.connectors.google import DRIVE_FILE_SCOPE
 from themi_google.connectors.google.oauth import LINK_SCOPES
 from themi_google.connectors.gsheets import (
@@ -26,6 +25,7 @@ from themi_google.connectors.gsheets import (
     delete_sheet,
     update_sheet,
 )
+from themi_home import keys
 from themi_home.expense_sync import CATEGORY
 
 GREEN = (0.85, 0.94, 0.83)

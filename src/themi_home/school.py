@@ -27,12 +27,12 @@ from themi import clock
 from themi.accounts import Child, InvalidValue, Member, NotFound, PermissionDenied
 from themi.accounts.household import HouseholdSettings
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
 from themi.modules import ModuleContext
 from themi.standard.tasks import Task, TaskBoard
+from themi_home import keys
 from themi_home.children import Children, Stage, StageModule
 from themi_home.little import HelpLibrary, LittleSettings, age_words
 

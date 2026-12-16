@@ -41,9 +41,9 @@ from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.autonomy.engine import ExecutionContext
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_local, to_utc_iso
+from themi_home import keys
 from themi_home.connectors.spotify import (
     Device,
     Item,

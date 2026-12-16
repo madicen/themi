@@ -32,10 +32,10 @@ from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.channels.step_card import StepCard
-from themi.core import keys
 from themi.core.prompts import PHRASING_WORDS, as_data
 from themi.modules import Module, ModuleContext
 from themi.standard.tasks import clean_steps, step_depth
+from themi_home import keys
 from themi_home.body_double import KIND, OPEN_ENDED, SILENT, BodyDouble, Session
 from themi_home.body_double_scene import CHEER_FOR
 from themi_home.groups import BODY_DOUBLING

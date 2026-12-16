@@ -24,11 +24,11 @@ from pydantic import Field
 from themi import clock
 from themi.accounts import Device
 from themi.accounts.preferences import Preferences
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
+from themi_home import keys
 from themi_home.connectors.thinq import ThinqError, ThinqWatcher
 from themi_home.connectors.thinq.fridge import KIND, FridgeReading, fields, push_fields
 from themi_home.groups import FRIDGE, HOME

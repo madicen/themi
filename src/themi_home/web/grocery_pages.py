@@ -7,9 +7,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
 from themi.accounts import InvalidValue
-from themi.core import keys
 from themi.core.wording import item_name
 from themi.web.kit import Kit
+from themi_home import keys
 from themi_home.groceries import CATEGORY, EXECUTOR, list_summary
 
 GROCERIES_ON_LISTS = "/lists?open=groceries#groceries"

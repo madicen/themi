@@ -21,11 +21,11 @@ from typing import Any
 
 from themi import clock
 from themi.autonomy import ExecutionContext
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.scheduler import Scheduler
 from themi.standard.tasks import Task, TaskBoard, TaskChange
+from themi_google import keys
 from themi_google.connectors.gcal import CalendarSync, event_id
 
 log = logging.getLogger(__name__)

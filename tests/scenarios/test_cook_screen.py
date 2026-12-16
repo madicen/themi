@@ -10,7 +10,7 @@ from tests.fixtures.cookbook import load, recipe
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import ALFREDO, lines
-from themi.core import keys
+from themi_home import keys
 
 
 async def test_next_typed_in_telegram_shows_on_the_page(

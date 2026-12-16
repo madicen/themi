@@ -17,7 +17,7 @@ from tests.scenarios.test_triage import ERIN
 from tests.scenarios.test_walk_in import travel
 from themi import clock
 from themi.accounts import Child
-from themi.core import keys
+from themi_home import keys
 from themi_home.school import SchoolJobs
 
 __all__ = ["site"]

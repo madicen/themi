@@ -36,13 +36,12 @@ from themi.accounts.household import HouseholdSettings
 from themi.accounts.preferences import Preferences
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.localtime import household_day, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groups import FRIDGE
 
 Kind = Literal["leftover", "use_soon", "ripening"]

@@ -24,10 +24,10 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from themi.accounts import InvalidValue
-from themi.core import keys
 from themi.modules.guides import guide
 from themi.web.kit import Kit
 from themi.web.markdown import render
+from themi_home import keys
 from themi_home.safeway import Helper, InvalidResults, SafewayCart, check_product
 from themi_home.safeway_checkout import InvalidSnapshot
 from themi_home.safeway_orders import InvalidPurchases, Known, check_purchases

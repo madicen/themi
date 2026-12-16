@@ -39,13 +39,12 @@ from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.localtime import household_day, time_words, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groups import TRIPS
 from themi_home.leftovers import day_from
 from themi_home.trip_template import DEFAULT_TEMPLATE, parse_template

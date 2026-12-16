@@ -36,7 +36,7 @@ from themi.accounts import InvalidValue, Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import groups, keys
+from themi.core import groups
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool, tool
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
@@ -50,6 +50,7 @@ from themi.standard.lists import (
     name_key,
     refuse_correction,
 )
+from themi_home import keys
 from themi_home.groceries import and_list, asks_to_add, picture_asks_to_add, refuse_spending
 from themi_home.groups import GROCERIES
 

@@ -13,7 +13,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_cookbook import choose
 from tests.scenarios.test_cookbook import linked as linked  # a fixture
 from themi.ai.types import ToolResult
-from themi.core import keys
+from themi_home import keys
 
 URL = "https://plants.example/vegan-brownies"
 BROWNIES = {

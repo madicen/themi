@@ -20,7 +20,7 @@ from tests.integration.test_wall_screen import screen, task
 from tests.integration.test_wall_top_browser import the_wall
 from tests.scenarios.harness import Scenario
 from themi import clock
-from themi.core import keys
+from themi_home import keys
 
 __all__ = ["kitchen"]  # the fixture
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")

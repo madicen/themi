@@ -25,7 +25,6 @@ from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import OpenItem, as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
@@ -33,7 +32,7 @@ from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
 from themi.standard.tasks import Task, TaskBoard, TaskChange
-from themi_home import home_groups
+from themi_home import home_groups, keys
 
 log = logging.getLogger(__name__)
 

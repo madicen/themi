@@ -22,7 +22,7 @@ from tests.scenarios.test_baby import allie_as_a_baby, baby_logs, shifts
 from themi import clock
 from themi.accounts import Child
 from themi.app import family_modules
-from themi.core import keys
+from themi_home import keys
 from themi_home.wall import WallModule
 
 PACIFIC = ZoneInfo("America/Los_Angeles")

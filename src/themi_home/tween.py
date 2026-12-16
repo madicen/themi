@@ -32,12 +32,12 @@ from pydantic import Field
 from themi import clock
 from themi.accounts import Child, InvalidValue
 from themi.accounts.household import HouseholdSettings
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import ModuleContext
+from themi_home import keys
 from themi_home.children import Children, StageModule
 from themi_home.privacy_scope import FAMILY, JUST_ME, SCOPES, WITH_PARENTS
 

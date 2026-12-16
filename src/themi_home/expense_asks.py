@@ -39,8 +39,8 @@ from themi.accounts.setting import setting
 from themi.accounts.store import parse_hhmm
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.localtime import time_words, to_utc_iso
+from themi_home import keys
 from themi_home.expense_sheets import (
     ENTRY_BUTTON,
     ExpenseSheets,

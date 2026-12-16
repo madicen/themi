@@ -20,9 +20,9 @@ from themi import clock
 from themi.accounts import Child, Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.drawing.pdf import Document
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.milestones import Entry, Milestones, MilestonesSettings
 from themi_home.milestones_checklists import Item, checklists
 

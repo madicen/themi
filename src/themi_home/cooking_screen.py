@@ -19,8 +19,8 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
-from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.body_double_scene import CHEER_FOR, pick_cooking_state
 from themi_home.cooking_links import MORE, shown
 from themi_home.cooking_notes_wrap import NOTE_TAPS
@@ -422,7 +422,7 @@ def now_words(said: str, factor: float) -> str:
 
 def music(cooking: Cooking, session: Session, viewer: Member) -> dict[str, Any] | None:
     """CK5: the body double page's music, with BD5c's suggestion for cooking."""
-    from themi.core import keys
+    from themi_home import keys
     from themi_home.body_double_music import DEFAULTS, LOOPS
     from themi_home.music import choices, shuffled
     from themi_home.music_mix import MUSICAL

@@ -26,9 +26,9 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.channels.pauses import TOPICS
 from themi.connectors.weather import Forecast
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.trip_ready import TripReady
 from themi_home.trips import Trip, Trips, day_words
 

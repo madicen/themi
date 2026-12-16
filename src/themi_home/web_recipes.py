@@ -34,14 +34,13 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind, ImageBlock
 from themi.channels.events import Picture
 from themi.connectors.search import SearchError
-from themi.core import keys
 from themi.core.capabilities import PICTURES
 from themi.core.kept_pictures import MOST_TOGETHER
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext, as_job
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.connectors.recipe_page import (
     Blocked,
     PageError,

@@ -19,10 +19,10 @@ from typing import Any
 from themi import clock
 from themi.accounts import Member
 from themi.channels.outbox import IMMEDIATE, OutboxResult, Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.baby import NIGHT_ENDS, NIGHT_STARTS, BabyLogs, ChildLog
 
 NIGHT_INPUT = (

@@ -46,11 +46,11 @@ from themi.accounts import (
 from themi.accounts.store import SystemActor
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolContext, tool
 from themi.localtime import to_local, to_utc_iso
 from themi.standard.currency import Money, about, find_money
+from themi_google import keys
 from themi_google.connectors.gmail import EmailReceived, GmailSync
 from themi_google.email_buttons import notice_buttons
 

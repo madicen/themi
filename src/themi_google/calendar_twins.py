@@ -32,11 +32,11 @@ from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences
 from themi.core.wording import untitled
 from themi.localtime import to_utc_iso
 from themi.standard.lists import name_key
+from themi_google import keys
 from themi_google.connectors.gcal.busy import TASK_BLOCK
 from themi_google.events import MERGE, Events, Found, When, title_matches
 

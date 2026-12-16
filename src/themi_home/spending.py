@@ -32,13 +32,12 @@ from themi.accounts import InvalidValue, Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
 from themi.accounts.setup import parse_money_to_cents
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.modules.prompt import PromptFragment
 from themi_google.connectors.gmail.parse import web_link
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.expense_asks import ASK_EVERY, ExpenseAsks, SpendingPreferences
 from themi_home.expense_fill import FILL_EVERY, ExpenseFill
 from themi_home.expense_sheets import ExpenseSheets

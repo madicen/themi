@@ -36,10 +36,10 @@ from themi.accounts import InvalidValue, Member
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.localtime import to_utc_iso
 from themi_home import expense_matching as m
+from themi_home import keys
 from themi_home.expense_sheets import ExpenseSheets, calendar_ref, parse_value
 from themi_home.expenses import Entry, Expenses, Sheet, Value
 

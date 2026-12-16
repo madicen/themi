@@ -16,10 +16,10 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import LinkedAccount, Member
-from themi.core import keys
 from themi.web.kit import Kit
 from themi_google.connectors.gdocs import DocsError, doc_id_from
 from themi_google.connectors.google import DRIVE_FILE_SCOPE
+from themi_home import keys
 from themi_home.gram_weights import viewer_lines
 from themi_home.quantities import NeedsYield, batch_after, scale_for, scale_line
 from themi_home.recipe_card import card_png

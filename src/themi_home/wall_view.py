@@ -28,7 +28,6 @@ from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import SettingsHeading, setting
-from themi.core import keys
 from themi.localtime import (
     household_day,
     latest_rollover,
@@ -41,7 +40,7 @@ from themi.modules.groups import HOUSE_HEADING
 from themi_google import parcel_words
 from themi_google.deliveries import Parcel
 from themi_google.food_orders import FOOD as FOOD_KIND
-from themi_home import wall_focus
+from themi_home import keys, wall_focus
 from themi_home.cooking_screen import FIRED_SHOWN
 from themi_home.leftovers import plural_verb
 from themi_home.wall_alerts import (

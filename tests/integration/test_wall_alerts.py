@@ -27,10 +27,10 @@ from tests.scenarios.test_triage import ERIN, link
 from tests.unit.test_cook_tablet import alfredo, to_steps
 from themi import clock
 from themi.channels.outbox import TRAVEL_KIND, TRAVEL_MAP_KIND
-from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences
 from themi.localtime import to_utc_iso
 from themi_google.travel import TravelPreferences
+from themi_home import keys
 from themi_home.cooking import Cooking, Session
 from themi_home.cooking_screen import FIRED_SHOWN, timers
 from themi_home.wall_view import WallSettings, WallView

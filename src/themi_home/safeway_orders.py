@@ -332,7 +332,7 @@ class SafewayOrders:
         self.namer: Namer = namer or self._model_names
 
     def install(self) -> None:
-        from themi.core import keys
+        from themi_home import keys
 
         if (triage := self.services.maybe(keys.triage)) is not None:
             triage.verdict_listeners.append(self.on_verdict)
@@ -562,7 +562,7 @@ class SafewayOrders:
     def family_names(self, member: Member | None) -> list[str]:
         """The names the model should reuse: the grocery list, the pantry, the things to buy
         (for `member`) and the items already in the history."""
-        from themi.core import keys
+        from themi_home import keys
 
         names: set[str] = set(self.known_items())
         s = self.services
@@ -667,7 +667,7 @@ class SafewayOrders:
     async def deliver(self, order: Order, member: Member | None) -> None:
         """Record the order's purchases (replacing any made before), and the first time
         for a live order, tick its items off and say what didn't come."""
-        from themi.core import keys
+        from themi_home import keys
 
         row = self.db.one("SELECT handled_at FROM safeway_orders WHERE id = ?", (order.id,))
         first = row is not None and row["handled_at"] is None
@@ -713,8 +713,8 @@ class SafewayOrders:
 
     async def _say_missing(self, member: Member, order: Order, missing: list[OrderLine]) -> None:
         from themi.channels.outbox import Priority
-        from themi.core import keys
         from themi.core.wording import and_list
+        from themi_home import keys
 
         groceries = self.services.maybe(keys.groceries)
         listed = {item_key(g.name) for g in groceries.needed()} if groceries else set()

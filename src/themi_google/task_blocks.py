@@ -30,7 +30,6 @@ from themi.accounts import Member, NotFound
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool
 from themi.core.wording import and_list
 from themi.energy.model import EnergyModel
@@ -38,6 +37,7 @@ from themi.energy.windows import windows
 from themi.localtime import to_utc_iso
 from themi.standard.lists import name_key
 from themi.standard.tasks import Task, TaskBoard
+from themi_google import keys
 from themi_google.connectors.gcal.busy import TASK_BLOCK
 from themi_google.events import MAKE_TIME, OWN, When, parse_when, when_words
 

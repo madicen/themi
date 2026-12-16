@@ -153,7 +153,7 @@ async def test_stop_in_chat_asks_there_and_leave_it_on_keeps_the_warning(
     scenario: Scenario, kitchen: FakeSmartHQ
 ) -> None:
     from tests.unit.test_cooking_look_ahead import BAKED, items
-    from themi.core import keys
+    from themi_home import keys
 
     load(scenario.app.services, BAKED)
     scenario.primary.queue_tool_call("start_cooking", {"recipe": "alfredo sauce", "scale": ""})

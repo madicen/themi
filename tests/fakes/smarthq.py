@@ -301,7 +301,7 @@ def fake_smarthq() -> FakeSmartHQ:
 @pytest.fixture
 async def kitchen(scenario: Any, fake_smarthq: FakeSmartHQ) -> FakeSmartHQ:
     """The range linked in a scenario (signed in with the emailed code) and read once."""
-    from themi.core import keys
+    from themi_home import keys
 
     watcher = scenario.app.services.get(keys.smarthq)
     await watcher.sign_in(scenario.member("Erin"), EMAIL, PASSWORD, "US")

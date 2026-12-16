@@ -27,8 +27,8 @@ from datetime import date, datetime, time, timedelta
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
+from themi_home import keys
 from themi_home.supplies import Supply
 from themi_home.trip_ready import TripReady
 from themi_home.trip_supplies import TripSupplies

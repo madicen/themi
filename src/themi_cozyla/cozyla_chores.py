@@ -37,11 +37,11 @@ from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.accounts import Member
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.standard.reminders import MEDICINE
 from themi.standard.tasks import Task, TaskBoard
+from themi_cozyla import keys
 from themi_cozyla.connector import WALL_WHERE, Chore, CozylaClient, CozylaError, WallSchedule
 from themi_cozyla.connector.client import LOCKED_OUT, TOKEN_EXPIRED, WRONG_LOGIN
 from themi_cozyla.connector.emoji import better_icon, chore_icon
