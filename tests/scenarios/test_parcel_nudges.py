@@ -222,7 +222,7 @@ async def test_the_settings_page_has_both_and_saves_them(parcels: Scenario) -> N
         csrf = await sign_in(parcels, site, "Erin")
         page = (await site.get("/settings")).text
         assert 'name="parcel_problems" checked' in page
-        assert 'name="parcel_delivered" >' in page
+        assert 'name="parcel_delivered"' in page and 'name="parcel_delivered" checked' not in page
         form = {"csrf": csrf, "quiet_start": "21:30", "quiet_end": "08:00", "daily_limit": "8"}
         await site.post("/settings", data={**form, "parcel_delivered": "on"})
     erin = parcels.member("Erin")

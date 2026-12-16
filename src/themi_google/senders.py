@@ -23,10 +23,11 @@ from themi import clock
 from themi.accounts import AccountsError, LinkedAccount, Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list
 from themi.localtime import to_utc_iso
+from themi.storage.db import Database
+from themi_google import keys
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -54,6 +55,22 @@ class Candidate:
     label: str  # the sender's name, or the address
     reason: str  # "money", "waiting on replies"
     weight: int
+
+
+def suggested(db: Database, account_id: int, address: str, label: str) -> int:
+    """A sender offered as one whose mail is urgent: its id, for the button. One offered
+    before keeps its own (bug: a second keep failed on UNIQUE)."""
+    offered = db.one(
+        "SELECT id FROM sender_suggestions WHERE account_id = ? AND address = ?",
+        (account_id, address),
+    )
+    if offered is not None:
+        return int(offered["id"])
+    return db.execute(
+        "INSERT INTO sender_suggestions (account_id, address, label, offered_at) "
+        "VALUES (?, ?, ?, ?)",
+        (account_id, address, label, to_utc_iso(clock.now())),
+    )
 
 
 class SenderSuggestions:
@@ -142,11 +159,7 @@ class SenderSuggestions:
             buttons = []
             audit = self.services.maybe(keys.email_audit)
             for c in found:
-                suggestion = self.db.execute(
-                    "INSERT INTO sender_suggestions (account_id, address, label, offered_at) "
-                    "VALUES (?, ?, ?, ?)",
-                    (account.id, c.address, c.label, to_utc_iso(clock.now())),
-                )
+                suggestion = suggested(self.db, account.id, c.address, c.label)
                 if audit is not None:  # E2: waiting in the audit, not a message of its own
                     audit.add_sender(account, c.address, c.label, c.reason, suggestion)
                 buttons.append(Button(c.label[:40], "urgent_sender", {"suggestion": suggestion}))

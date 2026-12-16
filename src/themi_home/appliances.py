@@ -20,13 +20,12 @@ from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.accounts import Device
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolContext, tool
 from themi.modules import Module, ModuleContext
 from themi.modules.prompt import PromptFragment
 from themi.standard.tasks import clock_words
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.connectors.catgenie import CatGenieError
 from themi_home.connectors.catgenie.events import settings_words
 from themi_home.connectors.catgenie.events import state_word as litter_words

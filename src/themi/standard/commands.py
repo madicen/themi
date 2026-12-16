@@ -13,6 +13,7 @@ from typing import Any
 from themi import clock
 from themi.accounts import TRACKING_INPUTS, Member, TrackingInput
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.channels.pauses import (
     EVERYTHING,
@@ -254,7 +255,7 @@ class CommandsModule(Module):
     """Themi's own commands (/help, /pause and the rest)."""
 
     name = "commands"
-    energy_kinds = (("tracking", "neither"),)  # EM2b
+    message_kinds = (MessageKind("tracking", "neither"),)
     title = "Chat commands"
     group = BEHIND_THE_SCENES
     summary = "Themi's own commands, like /help and /pause."

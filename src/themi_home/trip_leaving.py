@@ -27,8 +27,8 @@ from datetime import date, datetime, time, timedelta
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
+from themi_home import keys
 from themi_home.supplies import Supply
 from themi_home.trip_ready import TripReady
 from themi_home.trip_supplies import TripSupplies
@@ -83,7 +83,7 @@ class TripLeaving:
                 continue
             if not all(self.confirmed(trip, check) for check in item.checked_by):
                 continue
-            for row in self.ready._rows(trip, item):
+            for row in self.ready.item_rows(trip, item):
                 task = board.get(int(str(row["task_id"])))
                 if task.status in ("open", "snoozed") and task.assignee is not None:
                     owner = self.services.store.get_member(task.assignee)

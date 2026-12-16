@@ -15,7 +15,7 @@ from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import ALFREDO, lines
 from themi.ai.errors import PermanentError
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking import Cooking
 from themi_home.cooking_links import digest
 from themi_home.cooking_screen import meta, name_and_amount, split_headline

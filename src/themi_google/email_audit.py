@@ -26,16 +26,16 @@ of it reaches the model.
 from __future__ import annotations
 
 import logging
-import secrets
 from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import LinkedAccount, Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
+from themi_google import keys
+from themi_google.connectors.gmail.emails import Emails
 from themi_google.connectors.gmail.parse import web_link
 
 if TYPE_CHECKING:
@@ -169,6 +169,14 @@ class EmailAudit:
             self.store.update_linked_account(member, account.id, urgent_senders=listed)
         await self.refresh(member)
 
+    def email_handled(self, email_id: int) -> bool:
+        """It's been dealt with in the inbox: no question about it. Whether one was waiting."""
+        return bool(
+            self.db.update(
+                "DELETE FROM email_audit_items WHERE email_id = ? AND answer IS NULL", (email_id,)
+            )
+        )
+
     def add_email(self, account: LinkedAccount, row: dict[str, Any], summary: str) -> None:
         self.db.execute(
             "INSERT INTO email_audit_items (member_id, account_id, email_id, address, label, "
@@ -219,7 +227,7 @@ class EmailAudit:
         """Done, under its plain title: "Marked done: Email audit." (F31b)."""
         # Straight to the row: the audit's task is off the wall, and a retitle through the
         # board is a change people hear about.
-        self.db.execute("UPDATE tasks SET title = ? WHERE id = ?", (DONE_TITLE, task_id))
+        self.board.retitle(task_id, DONE_TITLE)
         await self.board.complete(task_id, member)
 
     def waiting(self, member: Member) -> list[dict[str, Any]]:
@@ -266,7 +274,8 @@ class EmailAudit:
         waiting = len(self.waiting(member))
         if waiting == 0:
             return True  # nothing to ask about; refresh() closes it
-        result = await self.services.outbox.send(
+        await self.board.send_nudge(
+            task,
             member,
             NUDGE_TEXT.format(n=waiting),
             priority=Priority.NORMAL,
@@ -277,12 +286,7 @@ class EmailAudit:
             ],
             not_before=not_before,
             deadline=deadline,
-            dedupe_key=f"task-{task.id}-{secrets.token_hex(4)}",  # one of the task's nudges
         )
-        if result.outbox_id is not None:
-            self.db.execute(
-                "UPDATE tasks SET prompt_outbox_id = ? WHERE id = ?", (result.outbox_id, task.id)
-            )
         return True
 
     async def start(self, member: Member) -> bool:
@@ -407,14 +411,9 @@ class EmailAudit:
                 self.services.get(keys.senders).add(member, item["suggestion_id"])
             return
         if urgent:
-            self.db.execute(
-                "UPDATE emails SET category = 'urgent' WHERE id = ?", (item["email_id"],)
-            )
+            Emails(self.db).count_as(item["email_id"], "urgent")
         elif answer == "important":
-            self.db.execute(
-                "UPDATE emails SET category = 'routine' WHERE id = ? AND category = 'noise'",
-                (item["email_id"],),
-            )
+            Emails(self.db).not_noise(item["email_id"])
 
     async def _finish(self, member: Member) -> None:
         audit = self.db.one("SELECT * FROM email_audits WHERE member_id = ?", (member.id,))

@@ -1,0 +1,106 @@
+"""AR5b: a kind of message is declared once, by the module that sends it, with the pauses
+that hold it and whether quiet hours and the rest do."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pytest
+
+from tests.fixtures.family import SeededFamily
+from themi import clock
+from themi.channels import kinds
+from themi.channels.kinds import CORE, MessageKind
+from themi.channels.pauses import EVERYTHING, TOPIC_WORDS, TOPICS, PauseBook
+from themi.config import available_modules
+
+NUDGES = {"task", "task_summary", "habit", "routine", "review"}
+EXPENSES = {"expense", "expense_review"}
+# AR9a: questions and offers of Themi's own, with no hurry.
+ASKS = {
+    "bundle_offer", "calendar_twin", "expense_gsheet", "gram_weight", "parking_question",
+    "child.cue", "child.job_slip", "child.jobs_season", "child.milestone_ask",
+}  # fmt: skip
+# What each pause holds. Change one here only when a pause is meant to hold something else.
+HELD = {
+    "meals": {"meal"},
+    "laundry": {"laundry"},
+    "vacuum": {"vacuum"},
+    "feeders": {"feeder"},
+    "litter": {"litter_box"},
+    "maintenance": {"maintenance"},
+    "tasks": {"task", "task_summary"},
+    "habits": {"habit", "routine", "review"},
+    "approvals": {"approval", "rule"},
+    "notes": {"relay", "alignment", "talk_shared"},
+    "break": NUDGES | EXPENSES | ASKS,
+    "cooking": NUDGES | EXPENSES | ASKS,
+    "body_double": NUDGES | EXPENSES | ASKS,
+    "burnout": NUDGES | EXPENSES | ASKS | {
+        "email", "focus", "summary", "approval", "rule", "email_audit", "laundry", "vacuum",
+        "feeder", "litter_box", "maintenance", "takeout", "safeway", "alignment", "someday",
+    },
+    "trip": NUDGES | {
+        "laundry", "vacuum", "feeder", "litter_box", "maintenance", "fridge_check", "meal",
+        "food", "takeout", "safeway", "recipes", "someday",
+        "child.cue", "child.job_slip", "child.jobs_season",
+    },
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("topic", sorted(HELD))
+def test_every_pause_holds_what_it_held(topic: str) -> None:
+    assert kinds.held_by(topic) == HELD[topic]
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["selfcare", "task_taken", "trip_ready", "travel", "reminder", "oven", "fridge_door",
+     "baby_dose", "baby_handoff", "child.daycare_bag", "child.sick_day", "child.school_bag",
+     "child.activity_gear", "child.trip_late"],
+)  # fmt: skip
+def test_what_cant_wait_is_held_only_by_pausing_everything(kind: str) -> None:
+    assert kinds.declared()[kind].held_by == ()
+
+
+def test_every_pause_has_its_list_and_its_words() -> None:
+    assert set(TOPICS) == {*HELD, EVERYTHING}
+    assert set(TOPIC_WORDS) | {"cooking"} == set(TOPICS)  # nobody names the cooking one
+
+
+def test_what_goes_past_quiet_hours_and_isnt_counted() -> None:
+    assert set(kinds.timed("answer")) == {"praise", "server", "body_double"}
+    assert set(kinds.timed("at_once")) == {"travel", "reminder", "travel_map"}
+
+
+def declarations() -> dict[str, dict[str, MessageKind]]:
+    found: dict[str, dict[str, MessageKind]] = {k.name: {"core": k} for k in CORE}
+    for module in available_modules().values():
+        for kind in module.message_kinds:
+            found.setdefault(kind.name, {})[module.name] = kind
+    return found
+
+
+def test_modules_that_send_the_same_kind_say_the_same_of_it() -> None:
+    """Which of them is installed mustn't matter."""
+    for name, by in declarations().items():
+        assert len(set(by.values())) == 1, f"{name}: {by}"
+
+
+def test_a_kind_is_only_held_by_pauses_there_are() -> None:
+    for by in declarations().values():
+        for module, kind in by.items():
+            assert set(kind.held_by) <= set(TOPICS) - {EVERYTHING}, f"{module}: {kind}"
+
+
+def test_everything_holds_a_kind_nobody_declared(
+    family: SeededFamily, frozen_clock: object
+) -> None:
+    book = PauseBook(family.db)
+    until = clock.now() + timedelta(hours=2)
+    book.pause(family.erin, "tasks", until)
+    assert book.held_until(family.erin, "task") == until
+    assert book.held_until(family.erin, "brand_new") is None
+    book.pause(family.erin, "everything", until)
+    assert book.held_until(family.erin, "brand_new") == until
+    assert kinds.timing("brand_new") == "held"

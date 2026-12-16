@@ -27,9 +27,10 @@ import re
 from datetime import datetime, timedelta
 
 from themi.accounts import Member
-from themi.channels.pauses import TOPICS, PauseBook
-from themi.core import keys
+from themi.channels import kinds
+from themi.channels.pauses import PauseBook
 from themi.core.services import Services
+from themi_home import keys
 from themi_home.trips import Trip, Trips
 
 log = logging.getLogger(__name__)
@@ -37,7 +38,10 @@ log = logging.getLogger(__name__)
 TOPIC = "trip"
 HOME_KINDS = ("physical", "errand")  # task kinds only someone at home can do
 # Held kinds that are about the days they're away: dropped at the end, never said again.
-STALE = frozenset({"habit", "routine", "review", "meal", "task_summary", "fridge_check", "recipes"})
+STALE = frozenset({
+    "habit", "routine", "review", "meal", "task_summary", "fridge_check", "recipes",
+    "child.cue", "child.job_slip",  # AR9a: about a day that's gone
+})  # fmt: skip
 TASK_KEY = re.compile(r"^task-(\d+)-")
 
 
@@ -136,7 +140,7 @@ class TripAway:
         matters (a chore still open, a device still asking), none for the rest."""
         board = self.services.maybe(keys.taskboard)
         lines: list[str] = []
-        for row in self.services.outbox.take_back(member, set(TOPICS[TOPIC])):
+        for row in self.services.outbox.take_back(member, set(kinds.held_by(TOPIC))):
             if row["kind"] in STALE:
                 continue
             found = TASK_KEY.match(str(row.get("dedupe_key") or ""))

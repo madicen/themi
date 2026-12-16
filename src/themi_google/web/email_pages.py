@@ -6,8 +6,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
-from themi.core import keys
 from themi.web.kit import Kit
+from themi_google import keys
 from themi_google.noise_digest import NoiseDigest
 
 

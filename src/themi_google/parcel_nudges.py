@@ -37,9 +37,8 @@ from themi import clock
 from themi.accounts.preferences import Preferences
 from themi.channels.events import Button
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.localtime import to_utc_iso
-from themi_google import parcel_words
+from themi_google import keys, parcel_words
 from themi_google.deliveries import Deliveries, Parcel
 from themi_google.food_orders import PARCEL
 
@@ -62,7 +61,10 @@ class ParcelsPreferences(Preferences):
     """PT6b: what Telegram tells each person about their own parcels."""
 
     module: ClassVar[str] = NAME
-    settings_anchor: ClassVar[str] = "parcels"  # MP5
+    row_title: ClassVar[str] = "My parcels"
+    row_intro: ClassVar[str] = (
+        "Only parcels found in my email. The wall shows everyone's either way, by shop only."
+    )
     parcel_problems: bool = Field(
         default=True,
         title="Tell me about problems",
@@ -76,6 +78,13 @@ class ParcelsPreferences(Preferences):
         title="Tell me when it's delivered",
         description="A message when a parcel found in my email comes, and where it was left.",
     )
+
+    def said(self) -> str:
+        if self.parcel_problems and self.parcel_delivered:
+            return "Problems and deliveries"
+        if self.parcel_problems:
+            return "Problems"
+        return "Deliveries" if self.parcel_delivered else "No messages"
 
 
 def problem_key(p: Parcel) -> str:

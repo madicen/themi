@@ -23,12 +23,12 @@ from typing import Any
 from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import held_by
 from themi.channels.outbox import Priority
-from themi.channels.pauses import TOPICS
 from themi.connectors.weather import Forecast
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.trip_ready import TripReady
 from themi_home.trips import Trip, Trips, day_words
 
@@ -263,7 +263,7 @@ class TripOutside:
             offered = set(self.ready.suggestions(trip))  # at packing: not again
             items = [x for x in self.weather_items(trip) if x not in have | offered]
             if items:
-                await self.ready._offer(member, nl.id, nl.name, items)
+                await self.ready.offer_for_list(member, nl.id, nl.name, items)
 
     # ----- home, while away --------------------------------------------------------------
 
@@ -271,7 +271,7 @@ class TripOutside:
         at = datetime.combine(day, time(9), self.trips.tz())
         if self.trips.away(member, max(at, clock.now())) is None:
             return None
-        kinds = TOPICS["trip"]
+        kinds = held_by("trip")
         waiting = [r for r in self.services.outbox.queued(member.id) if r["kind"] in kinds]
         if not waiting:
             return "All quiet at home."

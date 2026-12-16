@@ -20,10 +20,10 @@ from themi import clock
 from themi.accounts import Child, Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list, name_key
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.baby import BabyLogs, ChildLog, clock_words, length_words, which_baby
 from themi_home.baby_nights import BabyShifts
 

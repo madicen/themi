@@ -37,14 +37,15 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.accounts.store import NOISE_EMAILS
 from themi.autonomy import Action, Decision
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, tool
 from themi.localtime import to_utc_iso
+from themi_google import keys
 from themi_google.connectors.gmail.parse import in_primary
 
 if TYPE_CHECKING:
@@ -78,8 +79,25 @@ class NoisePreferences(Preferences):
     """CR7b1: when noise emails are offered for archiving, together (F16b)."""
 
     module: ClassVar[str] = "gmail"
-    settings_anchor: ClassVar[str] = "email"  # MP5
-    noise_emails: str = "daily"
+    row: ClassVar[str] = "email"
+    row_title: ClassVar[str] = "Emails that look like noise"
+    row_intro: ClassVar[str] = (
+        "One message lists them, with a button to archive them all. You can also pick on the "
+        "Emails to archive page. Emails you've already moved out of your inbox are left out."
+    )
+    noise_emails: str = setting(
+        "daily",
+        "Ask me about them, all together,",
+        choices={
+            "daily": "once a day (6 pm)",
+            "twice": "twice a day (noon and 6 pm)",
+            "every_other_day": "every other day (6 pm)",
+        },
+    )
+
+    def said(self) -> str:
+        words = {"daily": "Once a day", "twice": "Twice a day"}
+        return words.get(self.noise_emails, "Every other day")
 
     @field_validator("noise_emails")
     @classmethod
@@ -204,11 +222,7 @@ class NoiseDigest:
             return False
         if datetime.fromisoformat(row["created_at"]) > now - REBUILD_AFTER:
             return False
-        return bool(
-            self.db.one(
-                "SELECT 1 FROM outbox WHERE id = ? AND status = 'queued'", (row["outbox_id"],)
-            )
-        )
+        return self.services.outbox.is_waiting(row["outbox_id"])
 
     async def send(self, member: Member) -> bool:
         """List what's waiting, in one message. False (and nothing sent) if nothing is."""
@@ -372,10 +386,7 @@ class NoiseDigest:
         row = self._latest(member)
         if row is None or not row["outbox_id"] or row["answer"] is not None:
             return
-        queued = self.db.one(
-            "SELECT 1 FROM outbox WHERE id = ? AND status = 'queued'", (row["outbox_id"],)
-        )
-        if queued:
+        if self.services.outbox.is_waiting(row["outbox_id"]):
             await self.send(member)
 
     # ----- small things ---------------------------------------------------------------

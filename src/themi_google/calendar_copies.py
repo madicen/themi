@@ -33,11 +33,12 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
-from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi_google import keys
 from themi_google.connectors.gcal import CalendarNotFound, event_id
 from themi_google.connectors.gcal.busy import TASK_BLOCK
-from themi_google.events import When, _times
+from themi_google.connectors.gcal.entries import KeptEntries
+from themi_google.events import When, event_times
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -112,10 +113,7 @@ class CalendarCopies:
         usual = default_labels(member.name)
         kept = {k: v.strip()[:60] for k, v in labels.items() if k in KINDS and v.strip()}
         kept = {k: v for k, v in kept.items() if v != usual[k]}
-        self.db.execute(
-            "UPDATE members SET calendar_labels = ? WHERE id = ?",
-            (json.dumps(kept) if kept else None, member.id),
-        )
+        self.services.store.set_calendar_labels(member.id, kept)
 
     async def set_rule(
         self, member: Member, account_id: int, calendar_id: str, name: str, level: str
@@ -216,7 +214,7 @@ class CalendarCopies:
             body = {
                 "summary": _title(rule.level, row, labels),
                 "location": row["location"] if rule.level == "full" else "",
-                **_times(when, tz),
+                **event_times(when, tz),
                 "transparency": "transparent",
                 "extendedProperties": {"private": {"themi": f"{COPY}{row['event_id']}"}},
             }
@@ -267,7 +265,7 @@ class CalendarCopies:
                     row["calendar_id"], row["event_id"]
                 )
         self.db.execute("DELETE FROM calendar_copies WHERE id = ?", (row["id"],))
-        self.db.execute("DELETE FROM calendar_entries WHERE event_id = ?", (row["event_id"],))
+        KeptEntries(self.db).remove(row["event_id"])
 
     async def _remove_copies(self, rule: Rule) -> None:
         now = to_utc_iso(clock.now())

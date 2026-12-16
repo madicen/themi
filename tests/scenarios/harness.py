@@ -50,7 +50,7 @@ from tests.fakes.thinq import FakeThinq
 from tests.fakes.travel import FakeTravel
 from tests.fakes.tuya import FakeTuya
 from tests.fakes.weather import FakeWeather
-from tests.fakes.wiring import connector_options, wall_list
+from tests.fakes.wiring import connector_options, family_modules, wall_list
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi.accounts import Member
@@ -154,6 +154,31 @@ class Scenario:
         self.models = ModelBank()
         self.cozyla = cozyla
         self.cozyla_list = wall_list(cozyla) if cozyla else 0  # the synced list's id
+        clients = connector_options(
+            google=google,
+            gmail=gmail,
+            gcal=gcal,
+            gtasks=gtasks,
+            people=people,
+            gdocs=gdocs,
+            gsheets=gsheets,
+            ourgroceries=ourgroceries,
+            cozyla=cozyla,
+            travel=travel,
+            search=search,
+            home_connect=home_connect,
+            spotify=spotify,
+            thinq=thinq,
+            roborock=roborock,
+            tuya=tuya,
+            catgenie=catgenie,
+            smarthq=smarthq,
+            keep=keep,
+            weather=weather,
+            rates=rates,
+            carriers=carriers,
+            timezone=family.family.timezone,
+        )
         self.app: App = build_app(
             family.db,
             family.store.cipher,
@@ -171,33 +196,8 @@ class Scenario:
             tool_routing=tool_routing,
             control_dir=runner.folder if runner else None,
             hedge_after=hedge_after,
-            modules=modules,
+            modules=family_modules(clients) if modules is None else modules,
             template=template,
-            **connector_options(
-                google=google,
-                gmail=gmail,
-                gcal=gcal,
-                gtasks=gtasks,
-                people=people,
-                gdocs=gdocs,
-                gsheets=gsheets,
-                ourgroceries=ourgroceries,
-                cozyla=cozyla,
-                travel=travel,
-                search=search,
-                home_connect=home_connect,
-                spotify=spotify,
-                thinq=thinq,
-                roborock=roborock,
-                tuya=tuya,
-                catgenie=catgenie,
-                smarthq=smarthq,
-                keep=keep,
-                weather=weather,
-                rates=rates,
-                carriers=carriers,
-                timezone=family.family.timezone,
-            ),
         )
         if not real_models:
             for member in {m.id: m for m in (family.erin, family.husband)}.values():

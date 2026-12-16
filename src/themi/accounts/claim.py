@@ -98,13 +98,13 @@ class Claim:
     ) -> Member:
         """Use the code: the household (on `template`) and its first admin. `folder`:
         where the code's file is, to delete it."""
-        from themi.accounts.setup import _timezone
+        from themi.accounts.setup import checked_timezone
 
         household, name = household.strip(), name.strip()
         if not household or not name:
             raise ClaimError("Give this Themi a name, and say your own.")
         try:
-            timezone = _timezone(timezone.strip())
+            timezone = checked_timezone(timezone.strip())
         except InvalidValue as exc:
             raise ClaimError(str(exc)) from exc
         self.check(code)

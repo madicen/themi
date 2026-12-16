@@ -30,6 +30,7 @@ from themi.modules.mirrors import Mirrors
 from themi.modules.prompt import PromptFragment, compose_system
 from themi.modules.registry import Registry
 from themi.modules.report import StartReport
+from themi.modules.wall import WallPart
 from themi.modules.web import (
     AccountsSection,
     MenuEntry,
@@ -246,15 +247,10 @@ class Services(Registry):
     preference_models: list[type[Preferences]] = field(default_factory=list)
     # CR7c: each loaded module's household settings, for the family and accounts pages.
     household_models: list[type[HouseholdSettings]] = field(default_factory=list)
-    # CR7d: the settings form's sections from modules, as (order, template).
-    settings_sections: list[tuple[int, str]] = field(default_factory=list)
-    # CR10a: what a module's settings section shows beyond its preferences, and how it
-    # saves those (the body double's mode for each kind of job).
-    settings_values: list[Callable[[Member], dict[str, Any]]] = field(default_factory=list)
-    settings_savers: list[Callable[[Member, Any], None]] = field(default_factory=list)
     # CR17a: the dashboard's panels, the Accounts page's sections, and links in "Waiting
     # on you", from modules.
     dashboard_panels: list[Panel] = field(default_factory=list)
+    wall_parts: list[WallPart] = field(default_factory=list)  # AR7: modules' cards on the wall
     # CR17b: each loaded pack's `web` folder, by its short name ("home", "google"): its
     # page templates, and its static files under /static/<name>/.
     web_folders: dict[str, Path] = field(default_factory=dict)

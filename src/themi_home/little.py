@@ -25,11 +25,12 @@ from themi import clock
 from themi.accounts import InvalidValue, Member, PermissionDenied
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.spoken import shared, spoken
-from themi.core import keys
+from themi.channels.kinds import COMPANY, MessageKind
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
 from themi.modules import ModuleContext
+from themi_home import keys
 from themi_home.baby import BabySettings
 from themi_home.children import Children, Stage, StageModule
 
@@ -206,6 +207,7 @@ class LittleSettings(HouseholdSettings):
     """KL1: what carries over from the Baby stage (KL5, KL6 and KL2 add their own)."""
 
     module: ClassVar[str] = "children_little"
+    row_order: ClassVar[int] = 40
     contacts: tuple[str, ...] = Field(
         default=(),
         title="Who to call",
@@ -410,10 +412,11 @@ class LittleModule(StageModule):
     )
     household = LittleSettings
     optional = ("travel",)  # KL5: installed first, so her time joins the leave times
-    energy_kinds = (  # KL2, KL6: whether she's brought in, her bag, a sick day's offer
-        ("child.cue", "neither"),
-        ("child.daycare_bag", "neither"),
-        ("child.sick_day", "neither"),
+    # KL2, KL6: whether she's brought in, her bag, a sick day's offer
+    message_kinds = (
+        MessageKind("child.cue", "neither", held_by=(*COMPANY, "burnout", "trip")),
+        MessageKind("child.daycare_bag", "neither"),
+        MessageKind("child.sick_day", "neither"),
     )
     tool_groups = (LITTLE,)
 
@@ -427,11 +430,12 @@ class LittleModule(StageModule):
         ctx.button(BUTTON, cues.on_button)
         ctx.periodic("little.cues", timedelta(minutes=15), cues.send_due)
         from themi_home.little_routines import PictureRoutines
+        from themi_home.web.little_wall_pages import helped_part, pictures_part
 
-        ctx.provide(PictureRoutines(ctx.services))  # KL3
+        ctx.wall(pictures_part(ctx.provide(PictureRoutines(ctx.services))))  # KL3
         from themi_home.little_together import TogetherTiles
 
-        ctx.provide(TogetherTiles(ctx.services))  # KL4
+        ctx.wall(helped_part(ctx.provide(TogetherTiles(ctx.services))))  # KL4
         from themi_home.little_daycare import SICK_INPUT, Daycare, child_sick_day, daycare_swap
         from themi_home.little_kid_steps import KidSteps
 

@@ -19,8 +19,8 @@ from typing import TYPE_CHECKING
 from themi import clock
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
+from themi_home import keys
 from themi_home.connectors.thinq.fridge import REPLACE, FridgeReading
 from themi_home.maintenance import Item, Maintenance
 

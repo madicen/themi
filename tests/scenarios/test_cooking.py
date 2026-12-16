@@ -8,7 +8,7 @@ import pytest
 
 from tests.fixtures.cookbook import load
 from tests.scenarios.harness import Scenario
-from themi.core import keys
+from themi_home import keys
 
 ALFREDO = [
     "cashews", "water", "garlic", "miso", "lemon juice", "salt", "nutmeg", "onion powder",

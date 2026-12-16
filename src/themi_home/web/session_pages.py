@@ -26,9 +26,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from themi.accounts.store import InvalidValue
-from themi.core import keys
 from themi.web.auth import COOKIE_NAME, SESSION_TTL
 from themi.web.kit import Kit, NotSignedIn
+from themi_home import keys
 
 log = logging.getLogger(__name__)
 # A tap from a phone (the Mini App, or a phone's browser): Spotify plays on that phone

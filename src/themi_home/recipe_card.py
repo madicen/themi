@@ -19,11 +19,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.drawing.svg import write_svg
 from themi.drawing.text import fit, text_width, wrap
 from themi.standard.drawings import DrawingsPreferences
+from themi_home import keys
 from themi_home.cooking_titles import fallback_title
 from themi_home.quantities import AMOUNT, BRACKET
 

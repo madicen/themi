@@ -38,9 +38,10 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import BODY_DOUBLE_KIND, Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE
 from themi.localtime import start_of_local_day, to_local, to_utc_iso
@@ -48,7 +49,7 @@ from themi.modules import Module, ModuleContext
 from themi.standard import praise
 from themi.standard.lists import name_key
 from themi.standard.tasks import NotFound, Task
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.body_double_scene import CHEER_FOR, pick_state
 from themi_home.groups import BODY_DOUBLING
 
@@ -212,11 +213,28 @@ class BodyDoublePreferences(Preferences):
     """CR7a: each person's body double settings (BD1a, BD5a)."""
 
     module: ClassVar[str] = "body_double"
-    settings_anchor: ClassVar[str] = "body-double"  # MP5
-    sprint_work_minutes: int = 25  # a sprint's work block
-    sprint_break_minutes: int = 5  # and its break
-    body_double_sound: str = "lofi"  # the session page's built-in loop
-    body_double_volume: int = 50  # 0-100
+    row: ClassVar[str] = "body-double"
+    row_intro: ClassVar[str] = (
+        'Say "sit with me while I do the taxes" (or /bodydouble) and Themi keeps you company: '
+        "quietly, in sprints with breaks, or a step at a time. Task nudges and check-ins wait "
+        "until you're done."
+    )
+    sprint_work_minutes: int = setting(25, "A sprint works for", unit="minutes", low=5, high=90)
+    sprint_break_minutes: int = setting(5, "then breaks for", unit="minutes", low=1, high=30)
+    body_double_sound: str = setting(  # `body_double_music.LOOPS`
+        "lofi",
+        "Sound on the session page",
+        choices={
+            "lofi": "Lofi",
+            "rain": "Rain",
+            "soft_piano": "Soft piano",
+            "brown_noise": "Brown noise",
+        },
+    )
+    body_double_volume: int = setting(50, "Its volume", low=0, high=100, widget="range")
+
+    def said(self) -> str:
+        return f"{self.sprint_work_minutes} on, {self.sprint_break_minutes} off"
 
     @field_validator("sprint_work_minutes")
     @classmethod
@@ -269,7 +287,7 @@ class BodyDouble:
     def install(self) -> None:
         s = self.services
         s.provide(keys.body_double, self)
-        self.jobs.handler(JOB)(self.run_job)
+        self.jobs.handler(JOB, prompt=True)(self.run_job)
         s.button_handlers["body_double"] = self.on_button
         s.add_command(
             "/bodydouble",
@@ -311,7 +329,7 @@ class BodyDouble:
         )
         return _session(row) if row else None
 
-    def _set(self, session: Session, **changes: Any) -> Session:
+    def save(self, session: Session, **changes: Any) -> Session:
         """Save changes and bump `seq`, so jobs and buttons from before are stale."""
         changes["seq"] = session.seq + 1
         values = {k: to_utc_iso(v) if isinstance(v, datetime) else v for k, v in changes.items()}
@@ -324,7 +342,7 @@ class BodyDouble:
         assert fresh is not None
         return fresh
 
-    def _owner(self, session: Session) -> Member:
+    def owner(self, session: Session) -> Member:
         return self.store.get_member(session.member_id)
 
     def remember_message(self, session: Session, message_id: int | None) -> None:
@@ -349,12 +367,12 @@ class BodyDouble:
         local = to_local(moment, self._tz())
         return local.weekday() * 24 + local.hour
 
-    def _hold(self, session: Session, until: datetime) -> None:
+    def hold_nudges(self, session: Session, until: datetime) -> None:
         """Nudges wait until `until` and the hour after it (a question waits that long)."""
         if session.pause_id is not None:
             self.pauses.move(session.pause_id, until + LEFT_AFTER)
 
-    def _schedule(self, session: Session, at: datetime, **extra: Any) -> None:
+    def schedule(self, session: Session, at: datetime, **extra: Any) -> None:
         self.jobs.enqueue(JOB, {"session": session.id, "seq": session.seq, **extra}, run_after=at)
 
     # ----- CK13: the page open, chat quiet ------------------------------------------------------
@@ -386,7 +404,7 @@ class BodyDouble:
             return
         seen = self._page_seen(session)
         if seen is not None and clock.now() - seen <= PAGE_OPEN:
-            self._schedule(session, seen + PAGE_OPEN + timedelta(seconds=1), held=1)
+            self.schedule(session, seen + PAGE_OPEN + timedelta(seconds=1), held=1)
             return
         self.db.execute("UPDATE body_double_sessions SET ask_held = 0 WHERE id = ?", (session.id,))
         await self._send_ask(session)
@@ -568,7 +586,7 @@ class BodyDouble:
         run, if there is one, starts in the same mode: "Next up: Put the laundry away"."""
         said = await self.finish(session)
         queue = list(json.loads(session.row.get("queue") or "[]"))
-        member = self._owner(session)
+        member = self.owner(session)
         while queue:
             item = queue.pop(0)
             task = routine = None
@@ -613,16 +631,16 @@ class BodyDouble:
         """The first block of a session in its mode, and what to say."""
         now = clock.now()
         if session.mode == GUIDED and self.guided is not None:
-            session = self._set(session, phase="work", asking=None, phase_ends_at=None)
-            self._hold(session, now + OPEN_ENDED)
+            session = self.save(session, phase="work", asking=None, phase_ends_at=None)
+            self.hold_nudges(session, now + OPEN_ENDED)
             return await self.guided.begin(session)
         if session.mode == SPRINT:
             return self._work_block(session, SPRINT_START_TEXT)
         ends = session.ends_at or session.started_at + OPEN_ENDED
         ends = max(ends, now + timedelta(minutes=1))
-        session = self._set(session, phase="work", asking=None, phase_ends_at=ends)
-        self._hold(session, ends)
-        self._schedule(session, ends)
+        session = self.save(session, phase="work", asking=None, phase_ends_at=ends)
+        self.hold_nudges(session, ends)
+        self.schedule(session, ends)
         if session.ends_at is None:
             return session, START_OPEN_TEXT, []
         return session, START_UNTIL_TEXT.format(until=self._clock(ends)), []
@@ -632,9 +650,9 @@ class BodyDouble:
         ends = now + timedelta(minutes=session.work_minutes)
         if session.ends_at is not None and session.ends_at > now:
             ends = min(ends, max(session.ends_at, now + timedelta(minutes=1)))
-        session = self._set(session, phase="work", asking=None, phase_ends_at=ends)
-        self._hold(session, ends)
-        self._schedule(session, ends)
+        session = self.save(session, phase="work", asking=None, phase_ends_at=ends)
+        self.hold_nudges(session, ends)
+        self.schedule(session, ends)
         text = template.format(work=session.work_minutes, brk=session.break_minutes)
         return session, text, []
 
@@ -653,7 +671,7 @@ class BodyDouble:
             await self.guided.on_job(session)
             return
         if session.phase == "asking":
-            await self._end(session, "left", quietly=True)
+            await self.end_with(session, "left", quietly=True)
             return
         if session.phase == "break":
             await self._ask(session, "break_end")
@@ -664,7 +682,7 @@ class BodyDouble:
             planned is None and elapsed >= OPEN_ENDED - timedelta(seconds=30)
         )
         if session.mode == SPRINT:  # a block done: the chameleon cheers for a moment (BD3b)
-            session = self._set(
+            session = self.save(
                 session, blocks_done=session.blocks_done + 1, cheer_until=clock.now() + CHEER_FOR
             )
         if session.mode == SPRINT and not over:
@@ -703,15 +721,15 @@ class BodyDouble:
 
     async def _ask(self, session: Session, asking: str) -> None:
         now = clock.now()
-        session = self._set(session, phase="asking", asking=asking, phase_ends_at=now)
-        self._hold(session, now)
-        self._schedule(session, now + LEFT_AFTER)
+        session = self.save(session, phase="asking", asking=asking, phase_ends_at=now)
+        self.hold_nudges(session, now)
+        self.schedule(session, now + LEFT_AFTER)
         if self.page_open(session):  # CK13: shown on the page; to chat if it goes quiet
             self.db.execute(
                 "UPDATE body_double_sessions SET ask_held = 1 WHERE id = ?", (session.id,)
             )
             seen = self._page_seen(session) or now
-            self._schedule(session, seen + PAGE_OPEN + timedelta(seconds=1), held=1)
+            self.schedule(session, seen + PAGE_OPEN + timedelta(seconds=1), held=1)
             return
         self.db.execute("UPDATE body_double_sessions SET ask_held = 0 WHERE id = ?", (session.id,))
         await self._send_ask(session)
@@ -719,7 +737,7 @@ class BodyDouble:
     async def _send_ask(self, session: Session) -> None:
         now = clock.now()
         text, buttons = self.question(session)
-        member = self._owner(session)
+        member = self.owner(session)
         result = await self.services.outbox.send(
             member, text, priority=Priority.NORMAL, kind=KIND, buttons=buttons,
             deadline=now + timedelta(minutes=5),  # they set the time: on time
@@ -758,10 +776,10 @@ class BodyDouble:
             await self._reply(event, member, text, buttons)
             return
         text, buttons = await self.act(session, str(payload.get("action", "")))
-        self._carry_message(session, member, event.button.message_id)
+        self.carry_message(session, member, event.button.message_id)
         await self._reply(event, member, text, buttons)
 
-    def _carry_message(self, session: Session, member: Member, message_id: int | None) -> None:
+    def carry_message(self, session: Session, member: Member, message_id: int | None) -> None:
         """F34hb: the next part of a run shows on the same message as the part before."""
         now = self.current(member)
         if now is not None and now.id != session.id:
@@ -784,9 +802,9 @@ class BodyDouble:
         now = clock.now()
         if action in ("break", "break_longer"):
             ends = now + timedelta(minutes=session.break_minutes)
-            session = self._set(session, phase="break", asking=None, phase_ends_at=ends)
-            self._hold(session, ends)
-            self._schedule(session, ends)
+            session = self.save(session, phase="break", asking=None, phase_ends_at=ends)
+            self.hold_nudges(session, ends)
+            self.schedule(session, ends)
             template = BREAK_TEXT if action == "break" else BREAK_LONGER_TEXT
             return template.format(until=self._clock(ends)), []
         if action in ("keep_going", "carry_on"):
@@ -795,16 +813,16 @@ class BodyDouble:
         if action == "longer":
             ends = now + timedelta(minutes=LONGER)
             planned = int((ends - session.started_at).total_seconds() // 60)
-            session = self._set(
+            session = self.save(
                 session, phase="work", asking=None, phase_ends_at=ends, planned_minutes=planned
             )
-            self._hold(session, ends)
-            self._schedule(session, ends)
+            self.hold_nudges(session, ends)
+            self.schedule(session, ends)
             return LONGER_TEXT.format(until=self._clock(ends)), []
         if action == "done":
             return await self.finish_or_next(session)
         if action == "not_finished":
-            await self._end(session, "stopped")
+            await self.end_with(session, "stopped")
             return NOT_FINISHED_TEXT, []
         if action == "stop":
             return await self.stop(session)
@@ -842,11 +860,11 @@ class BodyDouble:
 
     async def finish(self, session: Session) -> str:
         """Done: the task too, as `complete_task` would (its warm word with it)."""
-        await self._end(session, "finished")
+        await self.end_with(session, "finished")
         return await self._done_text(session)
 
     async def _done_text(self, session: Session) -> str:
-        member = self._owner(session)
+        member = self.owner(session)
         if session.task_id is not None and self.services.maybe(keys.taskboard) is not None:
             return await self._task_done(member, session.task_id)
         return DONE_TEXT.format(praise=praise.word(f"bd-{session.id}"))
@@ -867,7 +885,7 @@ class BodyDouble:
         return said
 
     async def stop(self, session: Session) -> tuple[str, list[Button]]:
-        await self._end(session, "stopped")
+        await self.end_with(session, "stopped")
         if session.task_id is None or self.services.maybe(keys.taskboard) is None:
             return STOPPED_TEXT, []
         task = self.services.get(keys.taskboard).get(session.task_id)
@@ -888,11 +906,11 @@ class BodyDouble:
             )
         )
 
-    async def _end(self, session: Session, outcome: str, *, quietly: bool = False) -> None:
+    async def end_with(self, session: Session, outcome: str, *, quietly: bool = False) -> None:
         if session.ended_at is not None:
             return
-        self._set(session, ended_at=clock.now(), outcome=outcome, asking=None)
-        member = self._owner(session)
+        self.save(session, ended_at=clock.now(), outcome=outcome, asking=None)
+        member = self.owner(session)
         if session.phase == "asking" and session.ask_outbox_id is not None:
             message_id = self.services.outbox.message_id(session.ask_outbox_id)
             if message_id is not None:  # the question loses its buttons
@@ -914,7 +932,7 @@ class BodyDouble:
         session = self.current(member)
         if session is None:
             return False
-        await self._end(session, outcome)
+        await self.end_with(session, outcome)
         return True
 
     async def end(self, member: Member, *, finished: bool) -> str:
@@ -936,7 +954,7 @@ class BodyDouble:
             raise ValueError(f"the modes are {', '.join(MODES)}")
         if mode == old.mode:
             return old, f"It's {MODE_NAMES[mode]} already.", []
-        await self._end(old, "switched")
+        await self.end_with(old, "switched")
         pause = self.pauses.pause(member, TOPIC, clock.now() + OPEN_ENDED + LEFT_AFTER)
         session_id = self.db.execute(
             "INSERT INTO body_double_sessions (member_id, task_id, label, category, mode, "
@@ -1152,7 +1170,7 @@ class BodyDouble:
             self.remember_message(new, target)
         else:
             text, buttons = await self.act(session, action)
-            self._carry_message(session, member, target)
+            self.carry_message(session, member, target)
         if target is not None:
             await self.services.outbox.edit(member, target, text, buttons)
         return True
@@ -1340,12 +1358,13 @@ class BodyDoubleModule(Module):
     """BD1a: body double sessions; block ends are scheduler jobs."""
 
     name = "body_double"
-    energy_kinds = (("body_double", "capacity"),)  # EM2b
+    message_kinds = (MessageKind("body_double", "capacity", timing="answer"),)
     title = "Body double"
     group = BODY_DOUBLING
     summary = "Keeps someone company through a task, in timed blocks."
     tool_groups = (home_groups.BODY_DOUBLE,)
     preferences = BodyDoublePreferences
+    optional = ("tasks",)  # a task's nudge gets its button
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.web import session_pages
@@ -1357,7 +1376,7 @@ class BodyDoubleModule(Module):
             value = SESSION_SIGNALS.get(outcome)
             if value is None:
                 return
-            member = body_double._owner(session)
+            member = body_double.owner(session)
             if member.is_child:  # KT6: her sessions aren't evidence about anyone
                 return
             ctx.services.energy.record(member, "session", value, f"body double {outcome}")
@@ -1388,8 +1407,7 @@ class BodyDoubleModule(Module):
                     )
 
         ctx.settings_section(
-            "settings/body_double.html",
-            40,
+            "settings/job_modes.html",
             values=lambda member: {"job_modes": job_modes(member)},
             save=save_modes,
         )

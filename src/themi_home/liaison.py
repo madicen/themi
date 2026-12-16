@@ -35,8 +35,8 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import OutboxResult, Priority
-from themi.core import keys
 from themi.core.prompts import OpenItem
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import in_quiet_hours, start_of_local_day, to_local, to_utc_iso
@@ -44,6 +44,7 @@ from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
 from themi.standard.tasks import clock_words
+from themi_home import keys
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -402,12 +403,11 @@ class Liaison:
     def waiting_from(self, member: Member) -> list[Relay]:
         """Notes this person asked to pass on that haven't gone yet."""
         rows = self.db.query(
-            "SELECT l.* FROM liaison_items l JOIN outbox o ON o.id = l.outbox_id "
-            "WHERE l.from_member_id = ? AND l.kind = 'relay' AND l.delivered_at IS NULL "
-            "AND o.status = 'queued' ORDER BY l.id",
+            "SELECT * FROM liaison_items WHERE from_member_id = ? AND kind = 'relay' "
+            "AND delivered_at IS NULL ORDER BY id",
             (member.id,),
         )
-        return [_relay(r) for r in rows]
+        return [_relay(r) for r in rows if self.outbox.is_waiting(r["outbox_id"])]
 
     def on_sent(self, row: dict[str, Any], message_id: int | None) -> None:
         """Outbox listener: a note went out."""
@@ -466,12 +466,12 @@ class Liaison:
         await self.outbox.send(member, text, priority=Priority.REPLY)
 
     def _alignments_waiting(self, member: Member) -> list[dict[str, Any]]:
-        return self.db.query(
-            "SELECT l.* FROM liaison_items l JOIN outbox o ON o.id = l.outbox_id "
-            "WHERE l.from_member_id = ? AND l.kind = 'alignment' AND l.delivered_at IS NULL "
-            "AND o.status = 'queued' ORDER BY l.id",
+        rows = self.db.query(
+            "SELECT * FROM liaison_items WHERE from_member_id = ? AND kind = 'alignment' "
+            "AND delivered_at IS NULL ORDER BY id",
             (member.id,),
         )
+        return [r for r in rows if self.outbox.is_waiting(r["outbox_id"])]
 
     async def flag_conflict(
         self, member: Member, topic: str, question: str, options: tuple[str, str]
@@ -523,13 +523,15 @@ class Liaison:
 
     def _open_alignment(self, topic: str) -> dict[str, Any] | None:
         """An unsettled question on this topic (still waiting to go, or not answered yet)."""
-        return self.db.one(
-            "SELECT l.* FROM liaison_items l LEFT JOIN outbox o ON o.id = l.outbox_id "
-            "WHERE l.kind = 'alignment' AND l.resolved_at IS NULL AND lower(l.topic) = lower(?) "
-            "AND (o.status IS NULL OR o.status != 'failed') "
-            "AND (l.delivered_at IS NOT NULL OR o.status = 'queued')",
+        for row in self.db.query(
+            "SELECT * FROM liaison_items WHERE kind = 'alignment' AND resolved_at IS NULL "
+            "AND lower(topic) = lower(?) ORDER BY id",
             (topic,),
-        )
+        ):
+            status = self.outbox.status(row["outbox_id"])
+            if status == "queued" or (row["delivered_at"] is not None and status != "failed"):
+                return row
+        return None
 
     def alignment_said_back(self, result: OutboxResult) -> str:
         if result.status == "sent":
@@ -746,7 +748,10 @@ class LiaisonModule(Module):
     """Passing notes between partners."""
 
     name = "liaison"
-    energy_kinds = (("relay", "receptivity"), ("alignment", "receptivity"))  # EM2b
+    message_kinds = (
+        MessageKind("relay", "receptivity", held_by=("notes",)),
+        MessageKind("alignment", "receptivity", held_by=("notes", "burnout")),
+    )
     title = "Passing notes"
     group = TASKS
     summary = "Passes a note from one partner to the other, at a good moment."

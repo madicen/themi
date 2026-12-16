@@ -236,11 +236,11 @@ def read_entry(document: dict[str, Any], key: str, name: str) -> Entry | None:
             continue
         nxt = found[n + 1].start if n + 1 < len(found) else doc_end - 1
         text = block.text
-        plain = book._plain(text)
+        plain = book.plain_text(text)
         role = "other"
         if block.kind != "paragraph" or block.style == book.RECIPE_STYLE or not plain:
             pass
-        elif (word := book._part_word(text)) is not None and len(plain.split()) == 1:
+        elif (word := book.part_named(text)) is not None and len(plain.split()) == 1:
             if (
                 word == "ingredients"
                 and part == "ingredients"
@@ -250,7 +250,7 @@ def read_entry(document: dict[str, Any], key: str, name: str) -> Entry | None:
             part = word
         elif block.style == book.GROUP_STYLE:
             group = plain if part != "instructions" else group
-        elif book.SOURCE.match(book._clean(text)) or book.SEPARATOR.match(text):
+        elif book.SOURCE.match(book.clean_text(text)) or book.SEPARATOR.match(text):
             part = "after" if part == "instructions" else part
         elif part in ("", "ingredients") and not book.NOTE.match(text):
             role = "line"
@@ -260,7 +260,7 @@ def read_entry(document: dict[str, Any], key: str, name: str) -> Entry | None:
                 numbering = numbering or found_number.group(1)
         else:
             role, part = "note", "after" if part == "instructions" else part
-        body = book._clean(text)
+        body = book.clean_text(text)
         if role == "step":
             body = clean(book.NUMBERING.sub("", body))
         elif role == "line":
@@ -416,7 +416,7 @@ class CookbookEdits:
             from themi_home.cooking_notes import note_text
 
             words = note.said or note.words
-            ops = [Op("add_note", new=(note_text(words, self.notes._today()),))]
+            ops = [Op("add_note", new=(note_text(words, self.notes.today()),))]
         else:
             ops = [Op.from_json(o) for o in note.proposal.get("ops") or []]
         apply(ops, shape_of(recipe))  # still fits Themi's copy
@@ -488,11 +488,11 @@ class CookbookEdits:
             self.db.execute("UPDATE cookbook_edits SET undone_at = ? WHERE id = ?",
                             (_now(), int(undo)))  # fmt: skip
             if note is not None:
-                self.notes._set(note, status="undone")
+                self.notes.change(note, status="undone")
             return f"Put {recipe.name} back as it was in {where}."
         if note is not None:
             kept = all(o.op == "add_note" for o in ops)
-            self.notes._set(note, status="kept" if kept else "done", edit_id=edit_id,
+            self.notes.change(note, status="kept" if kept else "done", edit_id=edit_id,
                             decided_by=context.member.id, decided_at=_now())  # fmt: skip
         if all(o.op == "add_note" for o in ops):
             return f"Added the note to {recipe.name} in {where}."
@@ -524,7 +524,7 @@ class CookbookEdits:
                 log.info("%s: the doc moved on (%s)", recipe.name, exc)
                 return None
 
-        written = await CookbookSave._write(client, doc_id, where, requests,
+        written = await CookbookSave.write_to_doc(client, doc_id, where, requests,
                                             nothing="nothing was changed")  # fmt: skip
         if not written:
             return False, seen.get("before", ""), ""

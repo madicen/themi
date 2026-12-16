@@ -19,9 +19,9 @@ from typing import TYPE_CHECKING
 
 from themi import clock
 from themi.accounts import Member
-from themi.core import keys
 from themi.localtime import to_utc_iso
 from themi.standard.lists import THINGS_TO_BUY
+from themi_home import keys
 
 if TYPE_CHECKING:
     from themi.core.services import Services

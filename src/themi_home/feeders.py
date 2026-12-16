@@ -33,7 +33,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-import secrets
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -41,12 +40,11 @@ from themi import clock
 from themi.accounts import Device, Member
 from themi.autonomy import ExecutionContext
 from themi.channels.outbox import Button, Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool
 from themi.localtime import in_quiet_hours, to_local, to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
-from themi_home import supplies
+from themi_home import keys, supplies
 from themi_home.connectors.tuya import (
     FAULT,
     FOOD,
@@ -168,7 +166,7 @@ class Feeders:
             if task is None or task.assignee is None:
                 continue
             member = self.store.get_member(task.assignee)
-            if self._sent(task):
+            if self.board.asked_at(task) is not None:
                 await self.board.complete(task.id, member)
             else:
                 await self.board.cancel(task.id, member)
@@ -199,8 +197,9 @@ class Feeders:
             deadline = not_before  # due when it may go: the daily limit doesn't hold it
             if nobody_home(self.services):  # VA2: everyone's away, so it can't wait
                 priority, text = Priority.URGENT, text + NOBODY_HOME
-        self._withdraw(task, member)  # one nudge per problem waiting for them
-        result = await self.services.outbox.send(
+        self.board.withdraw_for(task, member)  # one nudge per problem waiting for them
+        await self.board.send_nudge(
+            task,
             member,
             text,
             priority=priority,
@@ -211,12 +210,7 @@ class Feeders:
             ],
             not_before=not_before,
             deadline=deadline,
-            dedupe_key=f"task-{task.id}-{secrets.token_hex(4)}",  # one of the task's nudges
         )
-        if result.outbox_id is not None:
-            self.db.execute(
-                "UPDATE tasks SET prompt_outbox_id = ? WHERE id = ?", (result.outbox_id, task.id)
-            )
         return True
 
     async def _task_changed(self, task: Task, change: TaskChange, interactive: bool) -> None:
@@ -319,12 +313,9 @@ class Feeders:
                 whose = f"{self.store.get_member(task.assignee).name}'s"
             else:
                 whose = "nobody's yet"
-            asked = self.db.scalar(
-                "SELECT MIN(sent_at) FROM outbox WHERE status = 'sent' AND dedupe_key LIKE ?",
-                (f"task-{task.id}-%",),
-            )
+            asked = self.board.asked_at(task)
             when = (
-                f"asked at {clock_words(to_local(datetime.fromisoformat(asked), self._timezone()))}"
+                f"asked at {clock_words(to_local(asked, self._timezone()))}"
                 if asked
                 else "not asked yet"
             )
@@ -397,18 +388,6 @@ class Feeders:
 
     # ----- small things -------------------------------------------------------------------
 
-    def _withdraw(self, task: Task, member: Member) -> None:
-        """Before a new nudge: this person's waiting ones go. A chore for either of you keeps
-        the other's."""
-        if not task.shared:
-            self.board.withdraw_prompt(task)
-            return
-        for queued in self.db.query(
-            "SELECT id FROM outbox WHERE status = 'queued' AND member_id = ? AND dedupe_key LIKE ?",
-            (member.id, f"task-{task.id}-%"),
-        ):
-            self.services.outbox.cancel(queued["id"])
-
     def _left(self, row: dict[str, Any]) -> str:
         level = self.db.scalar(
             "SELECT level FROM feeder_states WHERE device_id = ?", (row["device_id"],)
@@ -431,15 +410,6 @@ class Feeders:
             return None
         task = self.board.get(row["task_id"])
         return task if task.status in ("open", "snoozed") else None
-
-    def _sent(self, task: Task) -> bool:
-        return (
-            self.db.one(
-                "SELECT 1 FROM outbox WHERE status = 'sent' AND dedupe_key LIKE ?",
-                (f"task-{task.id}-%",),
-            )
-            is not None
-        )
 
     def _device(self, device_id: int) -> Device | None:
         return next((d for d in self.watcher.devices() if d.id == device_id), None)

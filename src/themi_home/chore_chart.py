@@ -35,8 +35,9 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import InvalidValue, Member, NotFound, PermissionDenied
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.accounts.store import MAX_CHART_LIMIT
-from themi.core import keys
+from themi.channels.kinds import MessageKind
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list
@@ -45,7 +46,8 @@ from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
 from themi.standard.repeat import fixed_days
-from themi.standard.tasks import Task, TaskBoard
+from themi.standard.tasks import Task, TaskBoard, nudged_task
+from themi_home import keys
 
 log = logging.getLogger(__name__)
 
@@ -77,9 +79,27 @@ class ChartPreferences(Preferences):
     chores for either of them count toward it. The cozyla_chores module's."""
 
     module: ClassVar[str] = "cozyla_chores"
-    settings_anchor: ClassVar[str] = "chart"  # MP5
-    chart_limit: int = 0  # 0 is no limit
-    chart_counts_shared: bool = True
+    row: ClassVar[str] = "chart"
+    row_title: ClassVar[str] = "My chore chart"
+    chart_limit: int = setting(
+        0,
+        "Show",
+        "0 shows them all. The rest wait their turn; medicines and other important chores "
+        "always show.",
+        unit="of my chores at a time",
+        low=0,
+        high=MAX_CHART_LIMIT,
+    )
+    chart_counts_shared: bool = setting(
+        True,
+        "Chores either of us can do count toward that number",
+        "Unticked, chores for either of you always show too.",
+    )
+
+    def said(self) -> str:
+        if self.chart_limit == 0:
+            return "All of my chores"
+        return f"{self.chart_limit} of my chores at a time"
 
     @field_validator("chart_limit")
     @classmethod
@@ -131,7 +151,7 @@ class ChartQueue:
             )
         self._refreshed_at = None  # what's up may change now
         task = self.board.get(task_id)
-        await self.board._changed(task, "moved", True)
+        await self.board.changed(task, "moved", True)
         return task
 
     def take_off(self, task_id: int) -> None:
@@ -190,7 +210,7 @@ class ChartQueue:
         if self.prefs(member).chart_limit > 0:
             self._keep_fresh()
             return [self.board.get(p.task_id) for p in self.picks(member)]
-        today = self._today()
+        today = self.today()
         return [
             t
             for t in self.board.open_for(member)
@@ -240,7 +260,7 @@ class ChartQueue:
         waiting chores' nudges back. Returns the chores up that haven't had their nudge."""
         self._refreshed_at = clock.now()
         unprompted = []
-        today = self._today()
+        today = self.today()
         for member in self.limited():
             self._forget_finished(member)
             up = self.picks(member)
@@ -341,13 +361,9 @@ class ChartQueue:
 
     def _quiet_waiting(self, member: Member) -> None:
         """Take back nudges to this person queued for chores now waiting their turn."""
-        for row in self.db.query(
-            "SELECT o.id, t.id AS task_id FROM outbox o JOIN tasks t "
-            "ON o.dedupe_key LIKE 'task-' || t.id || '-%' "
-            "WHERE o.status = 'queued' AND o.member_id = ?",
-            (member.id,),
-        ):
-            if self.held(self.board.get(row["task_id"]), member):
+        for row in self.services.outbox.waiting("task-", member):
+            task_id = nudged_task(row)
+            if task_id is not None and self.held(self.board.get(task_id), member):
                 self.services.outbox.cancel(row["id"])
 
     # ----- asked for in chat --------------------------------------------------------------
@@ -358,7 +374,7 @@ class ChartQueue:
                 "They have no limit on the chart, so all their chores show already. "
                 "set_chore_chart_limit sets one."
             )
-        today = self._today()
+        today = self.today()
         wanted = self._wanted(member, task_id) if task_id else None
         up = self.picks(member)
         if wanted is not None and any(p.task_id == wanted.id for p in up):
@@ -412,7 +428,7 @@ class ChartQueue:
             "minutes."
         )
 
-    def _today(self) -> date:
+    def today(self) -> date:
         family = self.store.get_family()
         return clock.now().astimezone(ZoneInfo(family.timezone if family else "UTC")).date()
 
@@ -508,7 +524,7 @@ async def put_task_on_chore_chart(ctx: ToolContext, args: dict[str, Any]) -> str
         raise ToolFailed("There's no task with that number.") from exc
     except PermissionDenied as exc:
         raise ToolFailed("That task isn't theirs to change.") from exc
-    day = day_words(task.due_on or board._today())
+    day = day_words(task.due_on or board.today())
     return (
         f"Task {task.id} ({task.title}) is moving to the wall's chore chart, where it shows on "
         f"{day} (its day). It's off the to-do list, and the chart has it within a few minutes. "
@@ -541,11 +557,11 @@ async def _routine_item_to_chart(ctx: ToolContext, title: str) -> str:
     )
     if item.only_on is not None:
         await chart.put_on(task.id, ctx.member)
-        day = "today" if item.only_on == board._today() else day_words(item.only_on)
+        day = "today" if item.only_on == board.today() else day_words(item.only_on)
         return f"Moved {item.title} {where} to the chore chart, for {day}. Say it in a line."
     days = and_list([DAY_NAMES[d] for d in item.days])
     phrase = f"every {days}" if item.days else "every day"
-    await board.set_schedule(task.id, ctx.member, repeat=parse(phrase, board._today()))
+    await board.set_schedule(task.id, ctx.member, repeat=parse(phrase, board.today()))
     when = (
         "every day" if not item.days else "on " + and_list([DAY_NAMES[d] + "s" for d in item.days])
     )
@@ -561,7 +577,7 @@ class ChoreChartModule(Module):
     Cozyla wall) shows it; the dashboard does too."""
 
     name = "chore_chart"
-    energy_kinds = (("chart", "capacity"),)  # EM2b
+    message_kinds = (MessageKind("chart", "capacity"),)
     title = "Chore chart"
     group = TASKS
     summary = "The family's chore chart: who does what, and how many each day."
@@ -575,7 +591,6 @@ class ChoreChartModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.settings_section("settings/chart.html", 50)
         queue = ChartQueue(ctx.services, ctx.get(TaskBoard))
         queue.install()
         from themi_home.chore_card import show_chore_chart

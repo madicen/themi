@@ -27,6 +27,7 @@ from themi import clock
 from themi.accounts import Member, NotFound, PermissionDenied
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import TASK_MESSAGE, TASK_SUMMARY_MESSAGE
 from themi.channels.outbox import Outbox, Priority
 from themi.core import groups, keys, naming
 from themi.core.capabilities import PICTURES
@@ -332,6 +333,17 @@ def clean_steps(steps: Sequence[str]) -> list[str]:
     return cleaned
 
 
+def nudges_for(task_id: int) -> str:
+    """What a task's messages are about, to the outbox ("task-12-")."""
+    return f"task-{task_id}-"
+
+
+def nudged_task(row: dict[str, Any]) -> int | None:
+    """The task a message is a nudge for, from its dedupe key ("task-12-ab12cd34")."""
+    parts = str(row.get("dedupe_key") or "").split("-")
+    return int(parts[1]) if len(parts) > 2 and parts[0] == "task" and parts[1].isdigit() else None
+
+
 class TaskBoard:
     def __init__(self, services: Services, matcher: Matcher) -> None:
         self.services = services
@@ -397,15 +409,22 @@ class TaskBoard:
     def _one_at_a_time(self, member: Member, when: datetime) -> datetime | None:
         """While a task nudge sent to this person is unanswered (still open, not put off),
         the next waits, for up to two hours (idea #11)."""
-        row = self.db.one(
-            "SELECT MAX(o.sent_at) AS sent_at FROM tasks t "
-            "JOIN outbox o ON o.id = t.prompt_outbox_id WHERE o.member_id = ? "
-            "AND o.status = 'sent' AND t.status = 'open' AND o.sent_at > ?",
-            (member.id, to_utc_iso(when - ONE_AT_A_TIME_FOR)),
+        since = when - ONE_AT_A_TIME_FOR
+        recent = {
+            row["id"]: row["sent_at"]
+            for row in self.outbox.find(member_id=member.id, status="sent", sent_since=since)
+            if row["sent_at"] > to_utc_iso(since)
+        }
+        marks = ", ".join("?" * len(recent))
+        unanswered = self.db.query(
+            f"SELECT prompt_outbox_id FROM tasks WHERE status = 'open' "
+            f"AND prompt_outbox_id IN ({marks})",
+            tuple(recent),
         )
-        if row is None or row["sent_at"] is None:
+        if not unanswered:
             return None
-        return datetime.fromisoformat(row["sent_at"]) + ONE_AT_A_TIME_FOR
+        last = max(recent[row["prompt_outbox_id"]] for row in unanswered)
+        return datetime.fromisoformat(last) + ONE_AT_A_TIME_FOR
 
     def _nudge_order(self, row: dict[str, Any]) -> tuple[Any, ...]:
         """Which waiting task nudge goes first (T1, Erin's idea #44)."""
@@ -422,7 +441,7 @@ class TaskBoard:
         if found is None:
             return (9,)
         since = datetime.fromisoformat(found["last_done"] or found["created_at"])
-        return priority.rank(self.get(int(task_id[1])), self._today(), since, clock.now())
+        return priority.rank(self.get(int(task_id[1])), self.today(), since, clock.now())
 
     # ----- reading ------------------------------------------------------------
 
@@ -515,7 +534,7 @@ class TaskBoard:
     def open_items(self, member: Member) -> list[OpenItem]:
         from themi.standard import priority
 
-        items, today = [], self._today()
+        items, today = [], self.today()
         for t in self.open_for(member):
             due = f", due {_day_words(t.due_on, today)}" if t.due_on else ""  # weekday (#64)
             if t.either:
@@ -534,9 +553,9 @@ class TaskBoard:
             schedule = f" {self.summary(t)}." if t.repeats else ""
             if t.repeats and (last := self._last_done(t)) is not None:
                 # Bug #64: without it, the model guessed a run "was missed".
-                schedule += f" Last done {last.astimezone(self._tz()):%a %d %b}."
+                schedule += f" Last done {last.astimezone(self.tz()):%a %d %b}."
             if t.progression is not None:
-                week = t.progression.words_on(self._today())
+                week = t.progression.words_on(self.today())
                 schedule += f" Plan: {plan_read_back(t.progression)}" + (
                     f"; {week}." if week else "."
                 )
@@ -556,7 +575,7 @@ class TaskBoard:
         lately = self.done_lately(member)
         if lately:  # F76c (bug #319): what's done, so "did you mark it?" has an answer
             done = "; ".join(
-                f"Task {t.id}: {t.title}, done {when.astimezone(self._tz()):%a %H:%M}"
+                f"Task {t.id}: {t.title}, done {when.astimezone(self.tz()):%a %H:%M}"
                 for t, when in lately
             )
             items.append(OpenItem(f"Done lately (not open, nothing to do): {done}."))
@@ -642,10 +661,10 @@ class TaskBoard:
             else:
                 await self.prompt(task, not_before=first, after_deadline=first is not None)
         task = self.get(task_id)
-        await self._changed(task, "created", interactive)
+        await self.changed(task, "created", interactive)
         return task
 
-    async def _changed(self, task: Task, change: TaskChange, interactive: bool) -> None:
+    async def changed(self, task: Task, change: TaskChange, interactive: bool) -> None:
         for listener in self.change_listeners:
             try:
                 await listener(task, change, interactive)
@@ -688,7 +707,7 @@ class TaskBoard:
         for own in self.own_nudges:  # a task with its own kind of nudge (E2's email audit)
             if await own(task, member, not_before, deadline):
                 return
-        parts = [self._steps_for(task, member), *(source(task) for source in self.details)]
+        parts = [self.steps_for(task, member), *(source(task) for source in self.details)]
         details = "\n\n".join(d for d in parts if d)
         added_by = (
             self.store.get_member(task.created_by)
@@ -720,12 +739,9 @@ class TaskBoard:
             )
         ask = MEDICINE_ASK if task.medicine else "Done already, or later?"
         text = f"{lead}.\n\n{details}\n\n{ask}" if details else f"{lead}. {ask}"
-        for queued in self.db.query(  # one nudge per task waiting for them (bug #49)
-            "SELECT id FROM outbox WHERE status = 'queued' AND member_id = ? AND dedupe_key LIKE ?",
-            (member.id, f"task-{task.id}-%"),
-        ):
-            self.outbox.cancel(queued["id"])
-        result = await self.outbox.send(
+        self.outbox.withdraw(nudges_for(task.id), member)  # one per task waiting (bug #49)
+        await self.send_nudge(
+            task,
             member,
             text,
             priority=priority,
@@ -746,18 +762,59 @@ class TaskBoard:
             ],
             deadline=deadline,
             not_before=not_before,
-            dedupe_key=f"task-{task.id}-{secrets.token_hex(4)}",  # tags it, for withdrawing
+        )
+
+    async def send_nudge(
+        self,
+        task: Task,
+        member: Member,
+        text: str,
+        *,
+        kind: str,
+        buttons: Sequence[Button],
+        priority: Priority = Priority.NORMAL,
+        not_before: datetime | None = None,
+        deadline: datetime | None = None,
+    ) -> None:
+        """Send a nudge for a task (a module's own words for its chore, an `own_nudges`), kept
+        as one of the task's: it's withdrawn when the task is done, and answered for it."""
+        result = await self.outbox.send(
+            member,
+            text,
+            priority=priority,
+            kind=kind,
+            buttons=buttons,
+            not_before=not_before,
+            deadline=deadline,
+            dedupe_key=nudges_for(task.id) + secrets.token_hex(4),
         )
         if result.outbox_id is not None:
             self.db.execute(
                 "UPDATE tasks SET prompt_outbox_id = ? WHERE id = ?", (result.outbox_id, task.id)
             )
 
+    def withdraw_for(self, task: Task, member: Member) -> None:
+        """Before a new nudge to someone: their waiting ones for it go. A chore for either of
+        them keeps the other's."""
+        if task.shared:
+            self.outbox.withdraw(nudges_for(task.id), member)
+        else:
+            self.withdraw_prompt(task)
+
+    def last_nudge_sent_at(self, task_id: int) -> datetime | None:
+        """When its latest nudge went; None while it waits, or with none made."""
+        latest = self.db.scalar("SELECT prompt_outbox_id FROM tasks WHERE id = ?", (task_id,))
+        return self.outbox.sent_at(latest)
+
+    def asked_at(self, task: Task) -> datetime | None:
+        """When the first nudge for it went, to anyone."""
+        return self.outbox.asked_at(nudges_for(task.id))
+
     async def _morning_list(self, member: Member, rows: list[dict[str, Any]]) -> bool:
         """Bug #49: when quiet hours end with several task nudges waiting, they go as one
         list, a button per task, instead of one after another. Later in the day they keep
         coming one at a time (idea #11)."""
-        tz = self._tz()
+        tz = self.tz()
         now = clock.now()
         local = now.astimezone(tz)
         end = member.quiet_end
@@ -769,7 +826,7 @@ class TaskBoard:
         tasks: list[Task] = []
         seen: set[int] = set()
         for row in rows:  # already in their order (T1)
-            task_id = _task_id(row)
+            task_id = nudged_task(row)
             task = self.get(task_id) if task_id is not None else None
             if task is not None and task.status == "open" and task.id not in seen:
                 seen.add(task.id)
@@ -799,7 +856,7 @@ class TaskBoard:
     async def send_list(self, member: Member, tasks: list[Task]) -> None:
         """The morning list, asked for (MM3: Today's tasks on the morning message): a reply,
         so it's sent now and not counted. It's their nudge for each task on it."""
-        text, buttons = self._list_message(tasks, self._today())
+        text, buttons = self._list_message(tasks, self.today())
         result = await self.outbox.send(
             member, text, priority=Priority.REPLY, kind="task_summary", buttons=buttons
         )
@@ -845,7 +902,7 @@ class TaskBoard:
             done = f"{ticked} {MORNING_LIST_DONE}"
             await self.outbox.edit(event.member, event.button.message_id, done)
             return
-        text, buttons = self._list_message(left, self._today())
+        text, buttons = self._list_message(left, self.today())
         await self.outbox.edit(
             event.member, event.button.message_id, f"{ticked}\n\n{text}", buttons
         )
@@ -855,7 +912,7 @@ class TaskBoard:
         chore's), else 9 am."""
         if task.due_on is None:
             return None
-        return _on(task.due_on, self.time_of(task) or time(9), self._tz())
+        return _on(task.due_on, self.time_of(task) or time(9), self.tz())
 
     def time_of(self, task: Task, day: date | None = None) -> time | None:
         """When its nudge comes: a window's start, else its time, else the chore's (F9b: by
@@ -866,7 +923,7 @@ class TaskBoard:
             return None
         if task.repeat.before_sunset is None:
             return task.repeat.at
-        by_sunset = self.sunset_time(day or task.due_on or self._today(), task.repeat.before_sunset)
+        by_sunset = self.sunset_time(day or task.due_on or self.today(), task.repeat.before_sunset)
         if by_sunset is None:
             return task.repeat.at  # no home on the map yet: its own time, if it has one
         return min(task.repeat.at, by_sunset) if task.repeat.at else by_sunset
@@ -876,13 +933,13 @@ class TaskBoard:
         home = self.db.one("SELECT lat, lon FROM family_home WHERE id = 1")
         if home is None:
             return None
-        down = sunset(day, home["lat"], home["lon"], self._tz())
+        down = sunset(day, home["lat"], home["lon"], self.tz())
         if down is None:
             return None
         moment = down - timedelta(minutes=before)
         return time(moment.hour, moment.minute - moment.minute % 5)
 
-    def _tz(self) -> ZoneInfo:
+    def tz(self) -> ZoneInfo:
         family = self.store.get_family()
         return ZoneInfo(family.timezone if family else "UTC")
 
@@ -891,9 +948,9 @@ class TaskBoard:
         if task.due_on is None:
             return None
         at = self.time_of(task)
-        return _on(task.due_on, at, self._tz()) if at else self._day_start(task.due_on)
+        return _on(task.due_on, at, self.tz()) if at else self._day_start(task.due_on)
 
-    def _steps_for(self, task: Task, member: Member) -> str | None:
+    def steps_for(self, task: Task, member: Member) -> str | None:
         """The steps for a nudge. With (Low)/(Medium)/(High) tags, only the level that suits
         the person today (each level takes in the ones below it), in words (S4)."""
         if not task.steps:
@@ -942,15 +999,10 @@ class TaskBoard:
             )
             if changes.get("title", task.title) != task.title:
                 # F20c: a nudge already waiting goes out under the new name.
-                for queued in self.db.query(
-                    "SELECT id, text FROM outbox WHERE status = 'queued' AND dedupe_key LIKE ?",
-                    (f"task-{task.id}-%",),
-                ):
-                    self.db.execute(
-                        "UPDATE outbox SET text = ? WHERE id = ?",
-                        (queued["text"].replace(task.title, changes["title"]), queued["id"]),
-                    )
-            await self._changed(self.get(task_id), "edited", interactive)
+                for queued in self.outbox.waiting(nudges_for(task.id)):
+                    renamed = queued["text"].replace(task.title, changes["title"])
+                    self.outbox.reword(queued["id"], renamed)
+            await self.changed(self.get(task_id), "edited", interactive)
         return self.get(task_id)
 
     async def complete(
@@ -977,7 +1029,14 @@ class TaskBoard:
         if task.status in ("done", "cancelled"):
             return SETTLED_TEXT
         self._end_own_snoozes(task.id)
-        await self._settle_sent(task, tapped)
+        # Its nudges already sent stop asking (bug #40: ticked on a display, the check-in kept
+        # its Done and Later buttons).
+        await self.outbox.settle(
+            nudges_for(task.id),
+            DONE_TEXT.format(title=task.title),
+            since=clock.now() - SETTLE_WITHIN,
+            but=tapped,
+        )
         if task.repeats and not task.hold_once:  # "next time" (T2) is done once
             said = await self._complete_round(task, by, interactive, on, for_day)
         else:
@@ -986,7 +1045,7 @@ class TaskBoard:
                 (to_utc_iso(clock.now()), task_id),
             )
             self.withdraw_prompt(task)
-            await self._changed(self.get(task_id), "done", interactive)
+            await self.changed(self.get(task_id), "done", interactive)
             said = DONE_TEXT.format(title=task.title)
         if task.holds_target:
             await self._release(task)
@@ -1026,21 +1085,6 @@ class TaskBoard:
         value = DONE_PER_EFFORT * task.effort + (DONE_OVERDUE if overdue else 0.0)
         self.services.energy.record(by, "done", value, f"did: {task.title}"[:200])
 
-    async def _settle_sent(self, task: Task, tapped: int | None) -> None:
-        """Its nudges already sent stop asking once it's done some other way (bug #40: ticked
-        on a display, the check-in kept its Done and Later buttons)."""
-        rows = self.db.query(
-            "SELECT member_id, telegram_message_id FROM outbox WHERE status = 'sent' "
-            "AND dedupe_key LIKE ? AND sent_at >= ? AND telegram_message_id IS NOT NULL",
-            (f"task-{task.id}-%", to_utc_iso(clock.now() - SETTLE_WITHIN)),
-        )
-        for row in rows:
-            if row["telegram_message_id"] != tapped:
-                member = self.store.get_member(row["member_id"])
-                await self.outbox.edit(
-                    member, row["telegram_message_id"], DONE_TEXT.format(title=task.title)
-                )
-
     async def reassign(
         self, task_id: int, member: Member | None, *, shared: bool = False, nudge: bool = True
     ) -> Task:
@@ -1068,7 +1112,7 @@ class TaskBoard:
         )
         for person in people if nudge else []:
             await self.prompt(task, member=person)
-        await self._changed(task, "reassigned", False)
+        await self.changed(task, "reassigned", False)
         return task
 
     def whose_list(self, task: Task) -> str:
@@ -1089,12 +1133,12 @@ class TaskBoard:
         )
         task = self.get(task_id)
         await self.prompt(task)
-        await self._changed(task, "reopened", False)
+        await self.changed(task, "reopened", False)
         return task
 
     # ----- repeating chores (F6b) ------------------------------------------------
 
-    def _today(self, member: Member | None = None) -> date:
+    def today(self, member: Member | None = None) -> date:
         """The family's date, or with `member`, the day it is for them (F34j: still the day
         before until their day ends)."""
         family = self.store.get_family()
@@ -1105,14 +1149,14 @@ class TaskBoard:
 
     def _household_today(self) -> date:
         """F65l: the household's day: not over until everyone's day has ended."""
-        return household_day(self.store.list_members(), clock.now(), self._tz())
+        return household_day(self.store.list_members(), clock.now(), self.tz())
 
-    def _doer_today(self, task: Task) -> date:
+    def doer_today(self, task: Task) -> date:
         """The day it is for whoever does the task; for a shared one or one nobody has, the
         household's (F65l: not the calendar's, so it isn't missed before everyone's day ends)."""
         if task.assignee is None or task.shared:
             return self._household_today()
-        return self._today(self.store.get_member(task.assignee))
+        return self.today(self.store.get_member(task.assignee))
 
     def _day_start(self, day: date) -> datetime:
         family = self.store.get_family()
@@ -1222,7 +1266,7 @@ class TaskBoard:
             task = self.get(task_id)
             self.withdraw_prompt(task)
             await self.prompt(task, not_before=self._round_starts(task))
-            await self._changed(task, "rescheduled", True)
+            await self.changed(task, "rescheduled", True)
         elif task.due_on is not None and self.withdraw_prompt(task):
             # The nudge queued when the task was made waits for the chore's own day (bug #10).
             await self.prompt(task, not_before=self._round_starts(task))
@@ -1270,7 +1314,7 @@ class TaskBoard:
         if task.repeat is not None and task.missed == "next_day":
             parts.append("a missed day moves to the next day")
         if task.repeat is not None and task.repeat.before_sunset is not None:
-            at = self.time_of(task, self._today())
+            at = self.time_of(task, self.today())
             parts.append(
                 f"today that's about {clock_words(at)}"
                 if at
@@ -1285,7 +1329,7 @@ class TaskBoard:
         start = self._round_starts(task)
         upcoming = [start] if start else []
         after = start or clock.now()
-        upcoming += next_occurrences(task.repeat, after, self._tz(), count)
+        upcoming += next_occurrences(task.repeat, after, self.tz(), count)
         return upcoming[:count]
 
     def _first_due(self, task: Task) -> date | None:
@@ -1297,8 +1341,8 @@ class TaskBoard:
             return None
         now = clock.now()
         if task.repeat.at is None:  # a date-only round today is still today's
-            now = self._day_start(self._today()) - timedelta(microseconds=1)
-        found = next_occurrences(task.repeat, now, self._tz())
+            now = self._day_start(self.today()) - timedelta(microseconds=1)
+        found = next_occurrences(task.repeat, now, self.tz())
         return self._after_rest(task, found[0].date()) if found else None
 
     def round_end(self, task: Task) -> date | None:
@@ -1323,7 +1367,7 @@ class TaskBoard:
         """Which day a round's tick goes on: the day it was done, when that was one of the
         round's days (Sunday for a weekend run done Sunday), else its due date. `by`: who
         did it, whose day it was (F34j)."""
-        day = member_day(by, done_at, self._tz()) if by else done_at.astimezone(self._tz()).date()
+        day = member_day(by, done_at, self.tz()) if by else done_at.astimezone(self.tz()).date()
         end = round_end(task.repeat, due_on) if task.repeat is not None else due_on
         return day if due_on <= day <= end else due_on
 
@@ -1334,7 +1378,7 @@ class TaskBoard:
         last = self._last_done(task)
         if last is None:
             return day
-        return max(day, last.astimezone(self._tz()).date() + timedelta(days=2))
+        return max(day, last.astimezone(self.tz()).date() + timedelta(days=2))
 
     def _deadline_due(self, task: Task) -> date | None:
         """The day before the other chore's round, unless this chore was already done for
@@ -1346,7 +1390,7 @@ class TaskBoard:
             return task.due_on
         if target.due_on is None:
             return task.due_on
-        tz = self._tz()
+        tz = self.tz()
         round_day = target.due_on
         last = self._last_done(task)
         if last is not None and target.repeat is not None:
@@ -1413,13 +1457,13 @@ class TaskBoard:
             return
         if target.status not in ("open", "snoozed") or self.waiting_on(target):
             return
-        today = self._today()
+        today = self.today()
         end = self.round_end(target)
         if end is not None and end < today:
             until = None
             if target.repeat is not None:
                 after = self._day_start(today + timedelta(days=1)) - timedelta(microseconds=1)
-                found = next_occurrences(target.repeat, after, self._tz())
+                found = next_occurrences(target.repeat, after, self.tz())
                 until = found[0].date() - timedelta(days=1) if found else None
             self.db.execute(
                 "UPDATE tasks SET due_on = ?, round_until = ?, overdue_reminders = 0, "
@@ -1427,7 +1471,7 @@ class TaskBoard:
                 (today.isoformat(), until.isoformat() if until else None, target.id),
             )
             target = self.get(target.id)
-            await self._changed(target, "rescheduled", False)
+            await self.changed(target, "rescheduled", False)
         await self.prompt(target)
 
     def _next_due_after_done(self, task: Task, today: date) -> date | None:
@@ -1438,7 +1482,7 @@ class TaskBoard:
             # This round counts as done, early or late: the next one is after it.
             last_day = max(today, task.due_on or today)
             after = self._day_start(last_day + timedelta(days=1)) - timedelta(microseconds=1)
-            found = next_occurrences(task.repeat, after, self._tz())
+            found = next_occurrences(task.repeat, after, self.tz())
             if found:
                 return self._after_rest(task, found[0].date())
             return None if task.repeat.until else today + timedelta(days=7)
@@ -1459,7 +1503,7 @@ class TaskBoard:
         if missed is not None:
             return self._fill_missed(task, by, missed)
         self.withdraw_prompt(task)  # before its prompt_outbox_id is cleared below
-        today = self._today(by)  # F34j: after midnight and before their rollover, the day before
+        today = self.today(by)  # F34j: after midnight and before their rollover, the day before
         day = min(for_day or on or today, today)
         end = self.round_end(task)
         on_time = end is None or day <= end
@@ -1484,7 +1528,7 @@ class TaskBoard:
         )
         fresh = self.get(task.id)
         await self.prompt(fresh, not_before=self._round_starts(fresh))
-        await self._changed(fresh, "rescheduled", interactive)
+        await self.changed(fresh, "rescheduled", interactive)
         await self._maybe_offer_step_up(fresh)
         return (
             DONE_TEXT.format(title=task.title)
@@ -1495,7 +1539,7 @@ class TaskBoard:
     def _just_missed(self, task: Task) -> dict[str, Any] | None:
         """The run of a round that rolled on undone and ended yesterday, while the next hasn't
         begun: "I brought the bins in" the morning after is for that one, not next week's."""
-        today = self._today()
+        today = self.today()
         if task.repeat is None or task.due_on is None or task.due_on <= today:
             return None
         last = self.db.one(
@@ -1556,13 +1600,13 @@ class TaskBoard:
             (to_utc_iso(clock.now()), task.id),
         )
         self.withdraw_prompt(task)
-        await self._changed(self.get(task.id), "done", interactive)
+        await self.changed(self.get(task.id), "done", interactive)
 
     async def _settle_missed_round(self, task: Task) -> Task:
         """An anchored round whose day has passed: roll on to the next date (recording a missed
         run), for catch-up chores leave it owed, or for next-day ones move it to tomorrow
         (F9a). Deadline chores follow their target."""
-        today = self._doer_today(task)  # F34j: not missed until their day is over
+        today = self.doer_today(task)  # F34j: not missed until their day is over
         if task.due_before_task is not None:
             due = self._deadline_due(task)
             if (
@@ -1574,7 +1618,7 @@ class TaskBoard:
                 # The other chore's round moved on; if this one wasn't done for it, it's missed.
                 # One that holds it back (T2) stays owed instead, now for the new round.
                 last = self._last_done(task)
-                late = last is None or last.astimezone(self._tz()).date() < task.due_on
+                late = last is None or last.astimezone(self.tz()).date() < task.due_on
                 if late and not task.holds_target:
                     self._record_missed(task)
                 self._move_round(task, due)
@@ -1588,7 +1632,7 @@ class TaskBoard:
             # Waiting for the chore that holds it back (T2): not a miss. It moves on, with
             # nothing recorded, once the next round's day has come.
             latest = previous_occurrence(
-                task.repeat, self._day_start(today + timedelta(days=1)), self._tz()
+                task.repeat, self._day_start(today + timedelta(days=1)), self.tz()
             )
             if latest is not None and task.due_on is not None and latest.date() > task.due_on:
                 self._move_round(task, latest.date())
@@ -1596,7 +1640,7 @@ class TaskBoard:
         if task.missed == "next_day":  # unless the next round comes first: then it rolls on
             tomorrow = self._after_rest(task, today)
             following = next_occurrences(
-                task.repeat, self._day_start(end + timedelta(days=1)), self._tz()
+                task.repeat, self._day_start(end + timedelta(days=1)), self.tz()
             )
             if following and tomorrow < following[0].date():
                 self._move_round(task, tomorrow)
@@ -1607,7 +1651,7 @@ class TaskBoard:
         # when this runs after midnight (or after their rollover).
         dated = task.round_until is not None or task.repeat.at is None
         after = self._day_start(today) - timedelta(microseconds=1) if dated else None
-        found = next_occurrences(task.repeat, after or clock.now(), self._tz())
+        found = next_occurrences(task.repeat, after or clock.now(), self.tz())
         if found:
             self._move_round(task, self._after_rest(task, found[0].date()))
         elif task.repeat.until is not None:
@@ -1723,7 +1767,7 @@ class TaskBoard:
             (to_utc_iso(clock.now()), task_id),
         )
         self.withdraw_prompt(task)
-        await self._changed(self.get(task_id), "cancelled", interactive)
+        await self.changed(self.get(task_id), "cancelled", interactive)
         if task.holds_target:
             await self._release(task)
         return CANCELLED_TEXT.format(title=task.title)
@@ -1738,7 +1782,7 @@ class TaskBoard:
         )
         task = self.get(task_id)
         await self.prompt(task)
-        await self._changed(task, "reopened", False)
+        await self.changed(task, "reopened", False)
         return task
 
     async def reschedule(
@@ -1787,7 +1831,7 @@ class TaskBoard:
                         await self.prompt(task, member=member)
             else:
                 await self.prompt(task)
-        await self._changed(task, "rescheduled", interactive)
+        await self.changed(task, "rescheduled", interactive)
         both = BOTH_MOVED_TEXT if task.shared and interactive else ""
         if due_on is None:
             return UNSCHEDULED_TEXT.format(title=task.title) + both
@@ -1801,7 +1845,7 @@ class TaskBoard:
         said = amount_said(text, plan.unit) if plan is not None else None
         if plan is None or said is None:
             return False
-        day = max(task.due_on or self._today(), self._today())
+        day = max(task.due_on or self.today(), self.today())
         planned = plan.amount_on(day)
         if planned is None or abs(planned - said) < 1e-9:
             return False
@@ -1842,7 +1886,7 @@ class TaskBoard:
             return SETTLED_TEXT
         if task.repeat is None:
             raise ValueError("only a repeating chore has rounds; a one-off is rescheduled")
-        today = self._today()
+        today = self.today()
         target = self._after_rest(task, day or today + timedelta(days=1))
         if target <= today:
             raise ValueError("the new day has to be after today")
@@ -1866,7 +1910,7 @@ class TaskBoard:
             (day.isoformat(), task.id),
         )
         task = self.get(task.id)
-        await self._changed(task, "rescheduled", False)
+        await self.changed(task, "rescheduled", False)
         return task
 
     def where_line(self, task: Task, member_id: int) -> str:
@@ -1885,7 +1929,7 @@ class TaskBoard:
         """ "Thu 29 Oct, 2 pm", "Fri 30 Oct, 12-1 pm", or "Thu 29 Oct"."""
         assert task.due_on is not None
         day = f"{task.due_on:%a %d %b}"
-        if task.due_on.year != self._today().year:  # a wrong year shows (#84)
+        if task.due_on.year != self.today().year:  # a wrong year shows (#84)
             day += f" {task.due_on.year}"
         at = task.due_time or (task.repeat.at if task.repeat else None)
         if task.from_time and task.due_time:
@@ -1897,8 +1941,56 @@ class TaskBoard:
         nudge goes)."""
         self.db.execute("UPDATE tasks SET off_displays = 0 WHERE id = ?", (task_id,))
         task = self.get(task_id)
-        await self._changed(task, "moved", False)
+        await self.changed(task, "moved", False)
         return task
+
+    # ----- changes a module makes to its own tasks, which nobody hears about ----------
+
+    def _set(self, task_id: int, **columns: Any) -> None:
+        named = ", ".join(f"{column} = :{column}" for column in columns)
+        self.db.execute(f"UPDATE tasks SET {named} WHERE id = :id", {**columns, "id": task_id})
+
+    def set_category(self, task_id: int, category: str) -> None:
+        """The kind of job it is (BD3)."""
+        self._set(task_id, category=category)
+
+    def set_reason(self, task_id: int, reason: str) -> None:
+        """Why it's with whoever has it."""
+        self._set(task_id, assign_reason=reason)
+
+    def set_importance(self, task_id: int, importance: str) -> None:
+        self._set(task_id, importance=importance)
+
+    def retitle(self, task_id: int, title: str) -> None:
+        """A new title and nothing else: no listener hears of it, as they do with `update`."""
+        self._set(task_id, title=title)
+
+    def from_elsewhere(self, task_id: int) -> None:
+        """It was added on a display: nobody is known to have added it, so its nudges name
+        no one."""
+        self._set(task_id, created_by=None)
+
+    def set_for_both(self, task_id: int, *, shared: bool, either: bool | None = None) -> None:
+        """On everyone's list (or not), and whether either may do it; nobody's asked again."""
+        if either is None:
+            self._set(task_id, shared=int(shared))
+        else:
+            self._set(task_id, either=int(either), shared=int(shared))
+
+    def set_off_displays(self, task_id: int, off: bool) -> None:
+        self._set(task_id, off_displays=int(off))
+
+    def end_snooze(self, task_id: int) -> None:
+        """A snooze ends now, without asking about it."""
+        self._set(task_id, status="open", snoozed_until=None)
+
+    def close(self, task_id: int) -> None:
+        """Done with no one doing it (a split task, its parts all done)."""
+        self._set(task_id, status="done", completed_at=to_utc_iso(clock.now()))
+
+    def raised_overdue(self, task_id: int, times: int, on: date) -> None:
+        """It's overdue and was raised again: for the `times`th time, on this day (C2c)."""
+        self._set(task_id, overdue_reminders=times, overdue_reminded_on=on.isoformat())
 
     async def make_either(self, task_id: int) -> Task:
         """Either of them can do it (bug #26, "one of us"): on both lists, asked of both,
@@ -1943,11 +2035,7 @@ class TaskBoard:
             "ON CONFLICT (task_id, member_id) DO UPDATE SET until = excluded.until",
             (task.id, by.id, to_utc_iso(until)),
         )
-        for queued in self.db.query(
-            "SELECT id FROM outbox WHERE status = 'queued' AND member_id = ? AND dedupe_key LIKE ?",
-            (by.id, f"task-{task.id}-%"),
-        ):
-            self.outbox.cancel(queued["id"])
+        self.outbox.withdraw(nudges_for(task.id), by)
         text = (
             YOURS_UNTIL_TEXT.format(title=task.title, when=self._until_words(until))
             if said
@@ -1963,10 +2051,10 @@ class TaskBoard:
         return text
 
     def _until_words(self, until: datetime) -> str:
-        local = until.astimezone(self._tz())
+        local = until.astimezone(self.tz())
         when = clock_words(local)
         # Bug #54: which day, when it isn't today; #104: "until 2 pm" became "tomorrow".
-        return f"{local:%a %d %b}, {when}" if local.date() != self._today() else f"{when} today"
+        return f"{local:%a %d %b}, {when}" if local.date() != self.today() else f"{when} today"
 
     def put_off_until(self, task: Task, member: Member | None = None) -> datetime | None:
         """When a snooze that hasn't ended runs out ("tonight at 9", #18), else None. With a
@@ -1996,12 +2084,7 @@ class TaskBoard:
         row = self.db.one("SELECT prompt_outbox_id FROM tasks WHERE id = ?", (task.id,))
         if row and row["prompt_outbox_id"]:
             withdrawn = self.outbox.cancel(row["prompt_outbox_id"])
-        for queued in self.db.query(
-            "SELECT id FROM outbox WHERE status = 'queued' AND dedupe_key LIKE ?",
-            (f"task-{task.id}-%",),
-        ):
-            withdrawn = self.outbox.cancel(queued["id"]) or withdrawn
-        return withdrawn
+        return self.outbox.withdraw(nudges_for(task.id)) or withdrawn
 
     async def resurface(self) -> int:
         """Snoozed tasks whose time has come are offered again; one person's put-off of a
@@ -2052,12 +2135,6 @@ class TaskBoard:
             reply = self.snooze(task_id, by=event.member)
         if event.button.message_id is not None:
             await self.outbox.edit(event.member, event.button.message_id, reply)
-
-
-def _task_id(row: dict[str, Any]) -> int | None:
-    """The task a queued nudge is for, from its dedupe key ("task-12-ab12cd34")."""
-    parts = str(row.get("dedupe_key") or "").split("-")
-    return int(parts[1]) if len(parts) > 2 and parts[0] == "task" and parts[1].isdigit() else None
 
 
 def _praise(task: Task) -> str:
@@ -2217,7 +2294,7 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
     due = None
     if args["due_date"]:
         try:
-            due = day_arg(args["due_date"], _board(ctx)._today())
+            due = day_arg(args["due_date"], _board(ctx).today())
         except ValueError:
             return "Not created: the due date should look like 2026-11-03."
     try:
@@ -2228,9 +2305,9 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
     if from_time and (due_time is None or from_time >= due_time):
         return "Not created: a window needs its start (from_time) before its end (due_time)."
     if due_time and due is None:
-        due = _board(ctx)._today()  # a time with no date means today
+        due = _board(ctx).today()  # a time with no date means today
     if due is None and URGENT_WORDS.search(ctx.request_text.lower()):
-        due = _board(ctx)._today()  # T1: urgent is a due date that's soon
+        due = _board(ctx).today()  # T1: urgent is a due date that's soon
     _not_an_errand_at_a_time(ctx, due_time)
     try:
         chosen, both = _assignee(ctx, args["assign_to"])
@@ -2326,7 +2403,7 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
     due = f", due {_board(ctx).when_words(task)}" if task.due_on else ""
     said = (
         _RELATIVE_DAY.search(task.title)
-        if task.due_on and task.due_on != _board(ctx)._today()
+        if task.due_on and task.due_on != _board(ctx).today()
         else None
     )
     rename = (  # bug #95: "...the tutoring session today", read tomorrow
@@ -2604,7 +2681,7 @@ async def set_task_schedule(ctx: ToolContext, args: dict[str, Any]) -> str:
     phrase = args["repeat"].strip()
     try:
         await _check_meant(ctx, board.get(args["task_id"]), "Not changed")
-        repeat = parse(phrase, board._today()) if phrase else None
+        repeat = parse(phrase, board.today()) if phrase else None
         task = await board.set_schedule(
             args["task_id"],
             ctx.member,
@@ -2705,7 +2782,7 @@ async def complete_task(ctx: ToolContext, args: dict[str, Any]) -> str | DoneLin
         )
     await _check_meant(ctx, task, "Not marked done", must_name=True)
     board = _board(ctx)
-    on = board._today() - timedelta(days=1) if DONE_YESTERDAY.search(text) else None
+    on = board.today() - timedelta(days=1) if DONE_YESTERDAY.search(text) else None
     said = await board.complete(task.id, ctx.member, interactive=True, on=on)
     ctx.done.append(said)
     return (
@@ -2881,7 +2958,7 @@ async def reschedule_task(ctx: ToolContext, args: dict[str, Any]) -> str:
     await _check_meant(ctx, task, "Not changed")
     said = str(args["due_date"]).strip().lower()
     try:
-        today = board._today()
+        today = board.today()
         due = task.due_on if not said else None if said == "none" else day_arg(said, today)
         due_time = _time_arg(args["due_time"])
         from_time = _time_arg(args["from_time"])
@@ -2893,7 +2970,7 @@ async def reschedule_task(ctx: ToolContext, args: dict[str, Any]) -> str:
             "rather than that it moved."
         )
     if due is None and said != "none":
-        due = board._today() if not isinstance(due_time, Keep) else None  # a time: today
+        due = board.today() if not isinstance(due_time, Keep) else None  # a time: today
     try:
         return await board.reschedule(
             task.id, due, due_time=due_time, from_time=from_time, interactive=True
@@ -2934,7 +3011,7 @@ def _time_arg(value: Any) -> time | Keep | None:
 )
 async def snooze_task(ctx: ToolContext, args: dict[str, Any]) -> str:
     board = _board(ctx)
-    tz = board._tz()
+    tz = board.tz()
     now = clock.now().astimezone(tz)
     said, day = str(args["until"]).strip(), str(args["day"]).strip()
     until = None
@@ -2976,7 +3053,7 @@ async def skip_round(ctx: ToolContext, args: dict[str, Any]) -> DoneLine:
     said = str(args.get("day") or "").strip()
     try:
         _not_settled(board.get(int(args["task_id"])))
-        day = day_arg(said, board._today()) if said else None
+        day = day_arg(said, board.today()) if said else None
         text = await board.skip_round(int(args["task_id"]), ctx.member, day, interactive=True)
     except NotFound as exc:
         raise ToolFailed("There's no task with that number.") from exc
@@ -3012,7 +3089,7 @@ async def set_task_plan(ctx: ToolContext, args: dict[str, Any]) -> str:
     board = _board(ctx)
     phrase = args["plan"].strip()
     try:
-        plan = parse_plan(phrase, board._today()) if phrase else None
+        plan = parse_plan(phrase, board.today()) if phrase else None
         task = board.set_progression(args["task_id"], ctx.member, plan)
     except NotFound as exc:
         raise ToolFailed("There's no task with that number.") from exc
@@ -3024,7 +3101,7 @@ async def set_task_plan(ctx: ToolContext, args: dict[str, Any]) -> str:
         return f"Task {task.id} ({task.title}) has no plan any more."
     # The read-back is built here from what was stored, and sent as it is.
     text = f"Saved for {task.title}: {plan_read_back(task.progression)}."
-    week = task.progression.words_on(board._today())
+    week = task.progression.words_on(board.today())
     text += f" Now: {week}." if week else ""
     await ctx.services.outbox.send(ctx.member, text, priority=Priority.REPLY)
     return (
@@ -3144,7 +3221,7 @@ class TasksModule(Module):
     """The task board: tasks, chores, schedules and check-ins."""
 
     name = "tasks"
-    energy_kinds = (("task", "capacity"), ("task_summary", "capacity_half"))  # EM2b
+    message_kinds = (TASK_MESSAGE, TASK_SUMMARY_MESSAGE)
     title = "Tasks and chores"
     group = TASKS
     summary = "The task board: tasks, chores, schedules and check-ins."

@@ -12,9 +12,9 @@ from __future__ import annotations
 
 from themi import clock
 from themi.accounts import Child
-from themi.core import keys
 from themi.core.calendar_view import Entry
 from themi.core.services import Services
+from themi_home import keys
 from themi_home.little import STAGE, LittleSettings
 
 WORDS = "to start shoes"

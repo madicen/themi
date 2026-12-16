@@ -24,7 +24,7 @@ async def admin(scenario: Scenario) -> AsyncIterator[tuple[httpx.AsyncClient, st
         yield client, csrf
 
 
-async def test_the_takeout_budget_saved_on_spendings_page_shows_on_family(
+async def test_the_takeout_budget_saved_on_spendings_page_shows_on_settings(
     scenario: Scenario,
 ) -> None:
     async with admin(scenario) as (site, csrf):
@@ -34,9 +34,9 @@ async def test_the_takeout_budget_saved_on_spendings_page_shows_on_family(
             "/modules/spending/household", data={"csrf": csrf, "takeout_budget_cents": "250.50"}
         )
         assert done.status_code == 303
-        family = (await site.get("/family")).text
+        settings = (await site.get("/settings/household")).text
     assert scenario.app.store.household(SpendingSettings).takeout_budget_cents == 25050
-    assert 'value="250.50"' in family
+    assert 'value="250.50"' in settings
 
 
 async def test_a_bad_household_value_says_why(scenario: Scenario) -> None:
@@ -51,7 +51,7 @@ async def test_a_preference_saved_there_is_the_admins_own(scenario: Scenario) ->
     erin, husband = scenario.member("Erin"), scenario.member("Husband")
     async with admin(scenario) as (site, csrf):
         page = (await site.get("/modules/breaks")).text
-        assert "Your settings" in page and 'href="/settings#breaks"' in page
+        assert "Your settings" in page and 'href="/settings?open=breaks#breaks"' in page
         await site.post(
             "/modules/breaks/preferences", data={"csrf": csrf, "break_extend_minutes": "25"}
         )

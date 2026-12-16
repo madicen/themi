@@ -1,5 +1,5 @@
 {#- VA9: everyone's away: a layer over the whole wall; the pet-sitter's checklist by day -#}
-{% set a = screen.away %}
+{% set a = card.shown %}
 {% if a %}
 <section class="wall-away" aria-label="Away">
   <p class="away-time">{{ screen.time }}<span>{{ screen.meridiem }}</span></p>

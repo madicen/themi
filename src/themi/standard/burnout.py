@@ -44,6 +44,7 @@ from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
 from themi.standard.habits import CATEGORY as HABIT_CATEGORY
 from themi.standard.habits import EXECUTOR as HABIT_EXECUTOR
+from themi.standard.habits import KeptHabits
 from themi.standard.tasks import Task, TaskBoard
 
 if TYPE_CHECKING:
@@ -185,7 +186,7 @@ class Burnout:
     def _time_sensitive(self, task: Task) -> bool:
         """Due today or overdue, with a time or marked important. Never shared (the
         partner has those already)."""
-        today = self.board._today()
+        today = self.board.today()
         due = task.due_on is not None and task.due_on <= today
         return (
             due
@@ -202,12 +203,13 @@ class Burnout:
             for t in self.board.open_for(member)
             if t.status == "open" and not t.medicine and t.due_on is not None
         ]
-        far = self.board._today() + timedelta(days=10_000)
+        far = self.board.today() + timedelta(days=10_000)
         return min(tasks, key=lambda t: (t.effort, t.due_on or far, t.id), default=None)
 
     async def keep_check_in(self, member: Member, check_in: str, mode: str, words: str) -> str:
         """Set a check-in's place in burnout mode; a new burnout-only one is offered for a
         yes. Returns what to tell them."""
+        kept = KeptHabits(self.db)
         rows = self.db.query(
             "SELECT * FROM habits WHERE member_id = ? AND status IN ('active', 'offered')",
             (member.id,),
@@ -216,10 +218,7 @@ class Burnout:
         best = max(scored, key=lambda s: s[0], default=(0, None))
         habit = best[1] if best[0] else None
         if habit is not None:
-            self.db.execute(
-                "UPDATE habits SET burnout = ?, burnout_prompt = ? WHERE id = ?",
-                (mode, words or None, habit["id"]),
-            )
+            kept.in_burnout(int(habit["id"]), mode, words)
             idea = str(habit["idea"])
             said = f' as "{words}"' if words and mode != "held" else ""
             text = KEEP_TEXT[mode].format(idea=f'"{idea}"', words=said)
@@ -230,23 +229,7 @@ class Burnout:
                 "from the reserve, offered for a yes; here only a burnout-only one can be "
                 "added (mode only)."
             )
-        now = to_utc_iso(clock.now())
-        same = self.db.one(  # an idea they had before (declined, retired) starts again
-            "SELECT id FROM habits WHERE member_id = ? AND idea = ?", (member.id, check_in)
-        )
-        if same is not None:
-            habit_id = int(same["id"])
-            self.db.execute(
-                "UPDATE habits SET prompt = ?, status = 'offered', burnout = 'only', "
-                "burnout_prompt = ?, offered_at = ?, ignored_streak = 0 WHERE id = ?",
-                (words or check_in, words or None, now, habit_id),
-            )
-        else:
-            habit_id = self.db.execute(
-                "INSERT INTO habits (member_id, idea, prompt, status, burnout, "
-                "burnout_prompt, offered_at) VALUES (?, ?, ?, 'offered', 'only', ?, ?)",
-                (member.id, check_in, words or check_in, words or None, now),
-            )
+        habit_id = kept.new_for_burnout(member.id, check_in, words)
         outcome = await self.services.autonomy.stage(
             HABIT_CATEGORY,
             member,
@@ -254,9 +237,7 @@ class Burnout:
             {"habit": habit_id},
             HABIT_EXECUTOR,
         )
-        self.db.execute(
-            "UPDATE habits SET action_id = ? WHERE id = ?", (outcome.action.id, habit_id)
-        )
+        kept.asked_with(habit_id, outcome.action.id)
         return ""  # the card is the answer
 
     async def on_command(self, member: Member, argument: str) -> None:

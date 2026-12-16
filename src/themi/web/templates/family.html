@@ -12,11 +12,9 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <label>{{ words.name }} <input name="name" value="{{ family.name }}" required></label>
   <label>Timezone <input name="timezone" value="{{ family.timezone }}" required></label>
-  {% if household.spending %}<label>Monthly takeout budget ($) <input name="budget" inputmode="decimal" value="{{ budget }}"></label>{% endif %}
-  {% if household.pantry %}<label>Staples (one per line)
-    <textarea name="staples" rows="5">{{ household.pantry.staples | join("\n") }}</textarea>
-  </label>{% endif %}
   <button class="primary">Save</button>
+  <p class="muted">What the household shares (the takeout budget, staples, the wall) is on
+  <a href="/settings/household">Settings, under Household</a>.</p>
 </form>
 
 {% if travel %}

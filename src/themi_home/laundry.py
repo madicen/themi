@@ -22,7 +22,6 @@ Nothing here changes anything outside Themi: the task and its nudges are Themi's
 from __future__ import annotations
 
 import logging
-import secrets
 from datetime import date, datetime, timedelta
 from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
@@ -32,12 +31,14 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
-from themi.channels.outbox import Button, Priority
-from themi.core import keys
+from themi.accounts.setting import setting
+from themi.channels.outbox import Button
 from themi.core.services import Services
 from themi.energy.windows import STEP, Projection, next_window
 from themi.localtime import to_utc_iso
-from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
+from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words, nudges_for
+from themi_home import keys
+from themi_home.connectors.device_log import DeviceLog
 from themi_home.connectors.thinq import FINISHED, IDLE, RUNNING, ApplianceEvent, ThinqWatcher
 
 log = logging.getLogger(__name__)
@@ -65,8 +66,16 @@ class LaundrySettings(HouseholdSettings):
     module's."""
 
     module: ClassVar[str] = "thinq"
-    laundry_fresh_hours: float = 8.0
-    laundry_rinse_minutes: int = 30
+    row_title: ClassVar[str] = "Laundry"
+    laundry_fresh_hours: float = setting(
+        8.0, "A wet load stays fresh for", unit="hours", low=1, high=48
+    )
+    laundry_rinse_minutes: int = setting(
+        30, "Washing it again takes", unit="minutes", low=5, high=180
+    )
+
+    def said(self) -> str:
+        return f"A wet load keeps {self.laundry_fresh_hours:g} hours"
 
     @field_validator("laundry_fresh_hours")
     @classmethod
@@ -90,6 +99,7 @@ class Laundry:
         self.watcher = watcher
         self.store = services.store
         self.db = services.store.db
+        self.kept = DeviceLog(self.db)
 
     def install(self) -> None:
         self.services.provide(keys.laundry, self)
@@ -116,7 +126,7 @@ class Laundry:
             return
         # Read every few minutes, a washer can finish and power off between reads: running,
         # then off, is a finished wash all the same.
-        was_running = self._running(event.device_id) is not None
+        was_running = self.kept.running(event.device_id)
         self._cycle(event)
         if event.appliance == "washer" and event.state == RUNNING:
             for load in self._wet(washer=event.device_id):
@@ -130,23 +140,10 @@ class Laundry:
                 await self._dried(load)
 
     def _cycle(self, event: ApplianceEvent) -> None:
-        at = to_utc_iso(event.at)
-        running = self._running(event.device_id)
-        if event.state == RUNNING and running is None:
-            self.db.execute(
-                "INSERT INTO appliance_cycles (device_id, started_at) VALUES (?, ?)",
-                (event.device_id, at),
-            )
-        elif event.state != RUNNING and running is not None:
-            self.db.execute(
-                "UPDATE appliance_cycles SET ended_at = ? WHERE id = ?", (at, running["id"])
-            )
-
-    def _running(self, device_id: int) -> dict[str, Any] | None:
-        return self.db.one(
-            "SELECT id FROM appliance_cycles WHERE device_id = ? AND ended_at IS NULL",
-            (device_id,),
-        )
+        if event.state != RUNNING:
+            self.kept.ended(event.device_id, event.at)
+        elif not self.kept.running(event.device_id):
+            self.kept.started(event.device_id, event.at)
 
     async def _washed(self, event: ApplianceEvent) -> None:
         assignment = self.board.matcher.roomiest("physical", 1, event.at)
@@ -178,7 +175,7 @@ class Laundry:
         task = self._task(load)
         if task is None:
             return
-        await self._settle_sent(task, SUPERSEDED_TEXT)
+        await self.services.outbox.settle(nudges_for(task.id), SUPERSEDED_TEXT)
         await self.board.cancel(task.id, self._admin())
 
     # ----- the freshness check ----------------------------------------------------------
@@ -258,10 +255,10 @@ class Laundry:
             not_before = max(now, start - RESCUE_LEAD)
             deadline = min(deadline or start, start)
         self.board.withdraw_prompt(task)  # one nudge per load waiting for them
-        result = await self.services.outbox.send(
+        await self.board.send_nudge(
+            task,
             member,
             text,
-            priority=Priority.NORMAL,
             kind=KIND,
             buttons=[
                 Button(done, "task", {"task": task.id, "action": "done"}),
@@ -269,12 +266,7 @@ class Laundry:
             ],
             not_before=not_before,
             deadline=deadline,
-            dedupe_key=f"task-{task.id}-{secrets.token_hex(4)}",  # one of the task's nudges
         )
-        if result.outbox_id is not None:
-            self.db.execute(
-                "UPDATE tasks SET prompt_outbox_id = ? WHERE id = ?", (result.outbox_id, task.id)
-            )
         return True
 
     async def _task_changed(self, task: Task, change: TaskChange, interactive: bool) -> None:
@@ -309,17 +301,6 @@ class Laundry:
             return None
         task = self.board.get(load["task_id"])
         return task if task.status in ("open", "snoozed") else None
-
-    async def _settle_sent(self, task: Task, text: str) -> None:
-        """Its nudges already sent stop asking."""
-        rows = self.db.query(
-            "SELECT member_id, telegram_message_id FROM outbox WHERE status = 'sent' "
-            "AND dedupe_key LIKE ? AND telegram_message_id IS NOT NULL",
-            (f"task-{task.id}-%",),
-        )
-        for row in rows:
-            member = self.store.get_member(row["member_id"])
-            await self.services.outbox.edit(member, row["telegram_message_id"], text)
 
     def _when(self, local: datetime, today: date) -> str:
         """The time on `today` ("3:40 pm"), or with its day off it ("yesterday at 3:40 pm")."""

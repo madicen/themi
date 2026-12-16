@@ -18,7 +18,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_body_double import own_playlists
 from tests.unit.test_cook_screen import ALFREDO, lines
 from themi import clock
-from themi.core import keys
+from themi_home import keys
 from themi_home.music import SpotifyPlayback
 
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")

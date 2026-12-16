@@ -16,12 +16,12 @@ from themi.modules.settings import ModuleSettings, env_field
 from themi.storage.secrets import Secret
 
 
-def _https(name: str, url: str) -> None:
+def require_https(name: str, url: str) -> None:
     if url and not url.startswith(("https://", "http://127.0.0.1")):
         raise ValueError(f"{name} must be an https:// address, not {url}")
 
 
-def _together(first: str, second: str, a: object, b: object) -> None:
+def require_together(first: str, second: str, a: object, b: object) -> None:
     if bool(a) != bool(b):
         raise ValueError(f"{first} and {second} go together; set both or neither")
 

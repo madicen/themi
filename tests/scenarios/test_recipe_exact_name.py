@@ -7,7 +7,7 @@ from __future__ import annotations
 from tests.fixtures.cookbook import cookbook, load, recipe
 from tests.scenarios.harness import Scenario
 from themi.ai.types import ToolResult
-from themi.core import keys
+from themi_google import keys
 
 COOKIES = recipe(
     "Chocolate Chip Cookies",

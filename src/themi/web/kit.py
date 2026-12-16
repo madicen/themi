@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import datetime
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -13,12 +13,14 @@ from urllib.parse import quote, unquote
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
+from jinja2.runtime import Context
 from markupsafe import Markup
 
 from themi.accounts import Member
 from themi.accounts.spoken import spoken_filter
 from themi.core import keys
-from themi.localtime import to_local
+from themi.localtime import time_words, to_local
 from themi.web.auth import COOKIE_NAME, SESSION_TTL, Session, WebAuth
 
 HERE = Path(__file__).parent
@@ -44,15 +46,6 @@ def asset(name: str, packs: dict[str, Path] | None = None) -> str:
     an old copy after an update (Michael's phone kept the pre-W1 stylesheet)."""
     digest = hashlib.sha256(static_file(name, packs).read_bytes()).hexdigest()[:12]
     return f"/static/{name}?v={digest}"
-
-
-def clock(moment: time | None) -> str:
-    """A time of day as people say it: "10 pm", "7:30 am" (W4's summaries)."""
-    if moment is None:
-        return ""
-    hour = moment.hour % 12 or 12
-    minutes = f":{moment.minute:02d}" if moment.minute else ""
-    return f"{hour}{minutes} {'am' if moment.hour < 12 else 'pm'}"
 
 
 def inline_svg(name: str, packs: dict[str, Path] | None = None) -> Markup:
@@ -103,13 +96,20 @@ class Kit:
         ]
         self.templates = Jinja2Templates(directory=[str(f) for f in folders])
         self.templates.env.filters["local_time"] = self.local_time
-        self.templates.env.filters["clock"] = clock
+        self.templates.env.filters["clock"] = time_words
         # F87: fixed text written with "she", in the child's (or the children's) pronouns
-        self.templates.env.filters["spoken"] = spoken_filter(ctx.app.store.list_children)
+        self.spoken = spoken_filter(ctx.app.store.list_children)
+        self.templates.env.filters["spoken"] = self._spoken_now
         self.templates.env.globals["asset"] = lambda name: asset(name, self.static_folders)
         self.templates.env.globals["inline_svg"] = lambda name: inline_svg(
             name, self.static_folders
         )
+
+    @pass_context
+    def _spoken_now(self, context: Context, text: str, *who: Any, **either: bool) -> str:
+        """Taking the context is what has Jinja ask each time: a filter on fixed words alone
+        is worked out once, as the page is compiled, and a later change of pronouns missed."""
+        return self.spoken(text, *who, **either)
 
     def timezone(self) -> str:
         family = self.app.store.get_family()

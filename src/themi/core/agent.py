@@ -732,11 +732,13 @@ class Agent:
         or a card has gone to them in this turn already (bug #77: the day's summary went
         first, so the word came after the answer had begun), the message doesn't go."""
         answered = False
-        mark = self.services.store.db.scalar("SELECT COALESCE(MAX(id), 0) FROM outbox")
+        mark = self.services.outbox.newest()
 
         async def watch() -> None:
             await clock.sleep(SLOW_AFTER)
-            if answered or self._replied_since(member, mark):
+            if answered or self.services.outbox.replied_since(
+                member.id, mark, besides="slow_notice"
+            ):
                 return
             notice = pick_notice(self.services.store.db, member.id, self._rng)
             timer.notice = notice
@@ -759,15 +761,6 @@ class Agent:
                 watcher.cancel()
             with suppress(asyncio.CancelledError):
                 await watcher  # a notice on its way goes before the reply
-
-    def _replied_since(self, member: Member, mark: int) -> bool:
-        return bool(
-            self.services.store.db.one(
-                "SELECT 1 FROM outbox WHERE id > ? AND member_id = ? AND priority = 'reply' "
-                "AND kind != 'slow_notice'",
-                (mark, member.id),
-            )
-        )
 
     # ----- steps --------------------------------------------------------------
 

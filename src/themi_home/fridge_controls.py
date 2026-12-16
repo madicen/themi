@@ -17,9 +17,9 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from themi.autonomy import ExecutionContext
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool
+from themi_home import keys
 from themi_home.connectors.thinq.client import DeviceOffline, ThinqError
 from themi_home.connectors.thinq.fridge import (
     Range,

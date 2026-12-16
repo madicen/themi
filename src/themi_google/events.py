@@ -34,7 +34,6 @@ from themi import clock
 from themi.accounts import LinkedAccount, Member
 from themi.autonomy import Action, ExecutionContext
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences, Entry, event_line
 from themi.core.rules import RuleError
 from themi.core.tools import (
@@ -51,16 +50,18 @@ from themi.core.tools import (
 from themi.core.wording import (  # CR10b1: the matching helpers live there
     FILLER,
     STOPWORDS,
-    _same_word,
     name_key,
+    same_word,
     title_matches,
     untitled,
     words_in_common,
 )
 from themi.localtime import to_utc_iso
 from themi.standard.places import Places, day_label, span_words
+from themi_google import keys
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
 from themi_google.connectors.gcal.busy import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK
+from themi_google.connectors.gcal.entries import KeptEntries
 from themi_google.connectors.google import CALENDAR_SCOPE
 from themi_google.route_stops import is_generic
 
@@ -159,7 +160,7 @@ def named_as_anchor(title: str, request_text: str) -> bool:
     that up so there's time before tutoring"): that event isn't the one to move (bug #73)."""
     said = name_key(request_text).split()
     words = [w for w in name_key(title).split() if w not in FILLER]
-    hits = [i for i, w in enumerate(said) if any(_same_word(w, t) for t in words)]
+    hits = [i for i, w in enumerate(said) if any(same_word(w, t) for t in words)]
     return bool(hits) and all(ANCHOR.search(" ".join(said[max(0, i - 3) : i]) + " ") for i in hits)
 
 
@@ -395,9 +396,9 @@ class Events:
         given). The same event on their calendar and the family's (one copied from the
         other: same title and times) comes back as both copies, to change together (F29a,
         bug #154: every change failed with "more than one matches")."""
-        tz = self._tz()
+        tz = self.tz()
         day = date.fromisoformat(on) if on.strip() else None
-        start = _at(day or self._today(), time(0), tz)
+        start = _at(day or self.today(), time(0), tz)
         end = start + (timedelta(days=1) if day else timedelta(days=60))
         found: dict[str, Found] = {}
         for row in self.db.query(
@@ -405,13 +406,13 @@ class Events:
             "AND ends_at > ? AND starts_at < ?",
             (member.id, to_utc_iso(start), to_utc_iso(end)),
         ):
-            found[row["event_id"]] = self._found(row, row["id"])
+            found[row["event_id"]] = self.found_of(row, row["id"])
         for row in self.db.query(
             "SELECT * FROM calendar_entries WHERE member_id = ? AND ends_at > ? AND starts_at < ?",
             (member.id, to_utc_iso(start), to_utc_iso(end)),
         ):
             if row["event_id"] not in found:
-                found[row["event_id"]] = self._found(row, None)
+                found[row["event_id"]] = self.found_of(row, None)
         matches = [f for f in found.values() if title_matches(words, f.title)]
         if calendar in ("mine", "family"):
             # F34d, bug #174: "mine" for their only match, on the shared family calendar,
@@ -440,7 +441,7 @@ class Events:
         busy = self.services.maybe(keys.calendars)
         if busy is None:
             raise ToolFailed("Themi can't read their calendar. Ask them for the address.")
-        tz = self._tz()
+        tz = self.tz()
         try:
             day = date.fromisoformat(on.strip()) if on.strip() else None
         except ValueError:
@@ -452,7 +453,7 @@ class Events:
             rows = await busy.entries_between(member, start, start + timedelta(days=1))
             where = f"on {day:%a %d %b}"
         else:
-            today = _at(self._today(), time(0), tz)
+            today = _at(self.today(), time(0), tz)
             rows = busy.entries(member, today - LOOK_BACK, today + LOOK_AHEAD)
             where = "in the last week or the next two"
         seen: dict[tuple[str, datetime], Entry] = {}
@@ -521,7 +522,7 @@ class Events:
         )
 
     @staticmethod
-    def _found(row: dict[str, Any], themi_id: int | None) -> Found:
+    def found_of(row: dict[str, Any], themi_id: int | None) -> Found:
         when = When(
             datetime.fromisoformat(row["starts_at"]),
             datetime.fromisoformat(row["ends_at"]),
@@ -535,7 +536,7 @@ class Events:
     def made_that_day(self, member: Member, calendar: str, title: str, when: When) -> Found | None:
         """An event Themi made on that calendar with this title on the same day (bug #35:
         the lunch went on three times)."""
-        tz = self._tz()
+        tz = self.tz()
         start = _at(when.starts.astimezone(tz).date(), time(0), tz)
         whose = (
             "calendar_id != 'primary'"
@@ -551,7 +552,7 @@ class Events:
             ),
         ):  # fmt: skip
             if name_key(row["title"]) == name_key(title):
-                return self._found(row, row["id"])
+                return self.found_of(row, row["id"])
         return None
 
     async def replace_waiting(self, member: Member, payload: dict[str, Any]) -> None:
@@ -559,7 +560,7 @@ class Events:
         new one; the very same event is already waiting, so nothing new (bug #35). A card
         asked for from chat in the last few minutes, the same day and overlapping times, is
         one this corrects, even with another title or length (F29d, bug #157)."""
-        tz = self._tz()
+        tz = self.tz()
         starts = datetime.fromisoformat(payload["starts"])
         ends = datetime.fromisoformat(payload["ends"])
         day = starts.astimezone(tz).date()
@@ -622,7 +623,7 @@ class Events:
     async def _there_now(self, member: Member, payload: dict[str, Any]) -> bool:
         """Is this booking on their calendar now, read from Google rather than the last
         calendar read (F29b), judged as `same_booking` does (F37b)?"""
-        tz = self._tz()
+        tz = self.tz()
         when = _payload_when(payload)
         day = when.starts.astimezone(tz).date()
         try:
@@ -647,7 +648,7 @@ class Events:
     async def make(self, member: Member, payload: dict[str, Any], key: str) -> tuple[int, str]:
         """Put an event on the calendar from an add payload; returns its `themi_events` id
         and the read-back. `key` (the action's) keeps a retry from making it twice."""
-        tz = self._tz()
+        tz = self.tz()
         when = When(
             datetime.fromisoformat(payload["starts"]),
             datetime.fromisoformat(payload["ends"]),
@@ -695,16 +696,16 @@ class Events:
         copies = [payload, *payload.get("also", [])]
         for each in copies:
             found = self._payload_found(each)
-            await self._change(found, when, title, location, payload)
+            await self.change_event(found, when, title, location, payload)
             await self.withdraw_changes(found.event_id, keep=ctx.action_id)
         first = self._payload_found(payload)
         shown = describe(title or first.title, when,
-                         first.location if location is None else location, self._tz())  # fmt: skip
+                         first.location if location is None else location, self.tz())  # fmt: skip
         both = " (on both calendars)" if len(copies) > 1 else ""
         only_times = title is None and location is None and not payload.get("notes")
         return f"{'Moved' if only_times else 'Changed'}: {shown}{both}."
 
-    async def _change(
+    async def change_event(
         self, found: Found, when: When, title: str | None, location: str | None,
         payload: dict[str, Any],
     ) -> None:  # fmt: skip
@@ -723,7 +724,7 @@ class Events:
             await self._write(found.account_id, found.calendar_id, found.event_id, new_title,
                               new_location, when, found.themi_id or 0)  # fmt: skip
         else:
-            event.update(_times(when, self._tz()))
+            event.update(event_times(when, self.tz()))
             event["summary"], event["location"] = new_title, new_location
             event["description"] = self._notes(
                 str(event.get("description") or ""), found, when, payload
@@ -736,12 +737,9 @@ class Events:
                 (new_title, new_location, to_utc_iso(when.starts), to_utc_iso(when.ends),
                  int(when.all_day), found.themi_id),
             )  # fmt: skip
-        self.db.execute(
-            "UPDATE calendar_entries SET title = ?, location = ?, starts_at = ?, ends_at = ?, "
-            "all_day = ? WHERE event_id = ?",
-            (new_title, new_location, to_utc_iso(when.starts), to_utc_iso(when.ends),
-             int(when.all_day), found.event_id),
-        )  # fmt: skip
+        KeptEntries(self.db).change(
+            found.event_id, new_title, new_location, when.starts, when.ends, all_day=when.all_day
+        )
         self.forget_ranges()  # F65e
 
     def _notes(self, description: str, found: Found, when: When, payload: dict[str, Any]) -> str:
@@ -755,7 +753,7 @@ class Events:
             )
         if not payload.get("setup_note") or when.all_day:
             return description
-        tz = self._tz()
+        tz = self.tz()
         line = SETUP_LINE.search(description)
         if line is not None:  # moved before: its real start is the one already noted
             try:
@@ -782,12 +780,12 @@ class Events:
                     "UPDATE themi_events SET deleted_at = ? WHERE id = ?",
                     (to_utc_iso(clock.now()), found.themi_id),
                 )
-            self.db.execute("DELETE FROM calendar_entries WHERE event_id = ?", (found.event_id,))
+            KeptEntries(self.db).remove(found.event_id)
             await self.withdraw_changes(found.event_id, keep=ctx.action_id)
         self.forget_ranges()  # F65e
         found = self._payload_found(payload)
         both = " (both calendars)" if len(copies) > 1 else ""
-        shown = describe(found.title, found.when, "", self._tz())
+        shown = describe(found.title, found.when, "", self.tz())
         return f"Deleted from the calendar{both}: {shown}."
 
     async def _execute_merge(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
@@ -803,14 +801,14 @@ class Events:
         notes = [await self._description(keep), await self._description(other)]
         merged = "\n".join(dict.fromkeys(n.strip() for n in notes if n.strip()))
         each = {"notes": {"text": merged, "mode": "replace"}} if merged else {}
-        await self._change(keep, when, title, location, each)
+        await self.change_event(keep, when, title, location, each)
         await self.withdraw_changes(keep.event_id, keep=ctx.action_id)
         if payload.get("both"):
-            await self._change(other, when, title, location, each)
+            await self.change_event(other, when, title, location, each)
         else:
             await self._execute_delete(payload["other"], ctx)
         await self.withdraw_changes(other.event_id, keep=ctx.action_id)
-        shown = describe(title, when, location, self._tz())
+        shown = describe(title, when, location, self.tz())
         where = "both calendars" if payload.get("both") else self.calendar_words(keep, to_them=True)
         return f"Merged into one event on {where}: {shown}."
 
@@ -837,7 +835,7 @@ class Events:
         }
         where = "both calendars" if keep_on == "both" else self.calendar_words(keep, to_them=True)
         summary = (
-            f"Merging {placeholder.title} into {detailed.title}, {when_words(when, self._tz())}"
+            f"Merging {placeholder.title} into {detailed.title}, {when_words(when, self.tz())}"
             f"{f', at {location}' if location else ''}: one event on {where}"
         )
         return payload, summary
@@ -862,7 +860,7 @@ class Events:
         body: dict[str, Any] = {
             "summary": title,
             "location": location,
-            **_times(when, self._tz()),
+            **event_times(when, self.tz()),
             "extendedProperties": {"private": {"themi": self._marker(themi_id)}},
         }
         if description:  # F34n: a ticket's booking number
@@ -900,19 +898,12 @@ class Events:
         ]
         if not readers and not only_readers:
             readers = [(member.id, account_id)]
-        self.db.execute("DELETE FROM calendar_entries WHERE event_id = ?", (eid,))
-        for reader_id, reader_account in readers:
-            self.db.execute(
-                "INSERT INTO calendar_entries (member_id, account_id, calendar_id, event_id, "
-                "title, location, starts_at, ends_at, all_day, video, busy, source, fetched_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)",
-                (
-                    reader_id, reader_account, calendar_id, eid, title, location,
-                    to_utc_iso(when.starts), to_utc_iso(when.ends), int(when.all_day),
-                    int(not when.all_day and not self._marker(themi_id).startswith(TASK_BLOCK)),
-                    self._marker(themi_id), to_utc_iso(clock.now()),
-                ),
-            )  # fmt: skip
+        marker = self._marker(themi_id)
+        KeptEntries(self.db).add(
+            readers, calendar_id, eid, title, location, when.starts, when.ends,
+            all_day=when.all_day, source=marker,
+            busy=not when.all_day and not marker.startswith(TASK_BLOCK),
+        )  # fmt: skip
 
     def _payload_found(self, payload: dict[str, Any]) -> Found:
         when = When(
@@ -945,9 +936,7 @@ class Events:
         ):
             return
         try:
-            when = parse_when(
-                event["date"], event["start"], event["end"], self._today(), self._tz()
-            )
+            when = parse_when(event["date"], event["start"], event["end"], self.today(), self.tz())
         except ToolFailed:
             log.info("Email %s's booking had no usable date or time", row["id"])
             return
@@ -967,7 +956,7 @@ class Events:
         await self.services.autonomy.stage(
             FROM_EMAIL,
             member,
-            f"From an email: {describe(title, when, event['location'], self._tz())}, for your "
+            f"From an email: {describe(title, when, event['location'], self.tz())}, for your "
             f"calendar{to}",
             payload,
             ADD,
@@ -982,7 +971,7 @@ class Events:
         return self._like_it(member, payload) is not None or any(
             same_booking(
                 str(payload["title"]), str(payload.get("location") or ""),
-                _payload_when(payload), _payload_as_found(old), self._tz(),
+                _payload_when(payload), _payload_as_found(old), self.tz(),
             )
             for row in self.db.query(
                 "SELECT payload FROM pending_actions WHERE member_id = ? AND executor = ? "
@@ -994,7 +983,7 @@ class Events:
 
     def _like_it(self, member: Member, payload: dict[str, Any]) -> Found | None:
         """An event on their calendars (as last read, and Themi's own) that is this booking."""
-        tz = self._tz()
+        tz = self.tz()
         when = _payload_when(payload)
         day = when.starts.astimezone(tz).date()
         lo = to_utc_iso(datetime.combine(day, time(), tz))
@@ -1012,7 +1001,7 @@ class Events:
             (
                 found
                 for row in rows
-                if same_booking(title, location, when, found := self._found(row, None), tz)
+                if same_booking(title, location, when, found := self.found_of(row, None), tz)
             ),
             None,
         )
@@ -1134,15 +1123,15 @@ class Events:
         family = self.services.store.get_family()
         return family.created_at.isoformat() if family else "themi"
 
-    def _today(self) -> date:
-        return clock.now().astimezone(self._tz()).date()
+    def today(self) -> date:
+        return clock.now().astimezone(self.tz()).date()
 
-    def _tz(self) -> ZoneInfo:
+    def tz(self) -> ZoneInfo:
         family = self.services.store.get_family()
         return ZoneInfo(family.timezone if family else "UTC")
 
 
-def _times(when: When, tz: ZoneInfo) -> dict[str, Any]:
+def event_times(when: When, tz: ZoneInfo) -> dict[str, Any]:
     if when.all_day:
         return {
             "start": {"date": when.starts.astimezone(tz).date().isoformat()},
@@ -1504,17 +1493,17 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
         when = When(stop.starts, stop.ends, False)
     else:
         if before:  # F81a: their times, read against the event it comes before
-            given = await _given_before(ctx, before, location, said_location, args, events._tz())
+            given = await _given_before(ctx, before, location, said_location, args, events.tz())
         when = (
             given[0]
             if given is not None
-            else parse_when(args["date"], start, end, events._today(), events._tz())
+            else parse_when(args["date"], start, end, events.today(), events.tz())
         )
     if not before and not from_picture(ctx):
         _tied_overlap(ctx, events, args, title, when)
     calendar = str(args["calendar"])
     where = "the family calendar" if calendar == "family" else "your calendar"
-    tz = events._tz()
+    tz = events.tz()
     _keep_to_hours(ctx, said_location or location, location, when, tz)  # F58e
     same = events.made_that_day(ctx.member, calendar, title, when)
     if same is not None and same.when == when:
@@ -1652,7 +1641,7 @@ def _tied_overlap(
     tied = tied_event([ctx.request_text, ctx.previous_text], title, [t for t, _, _ in timed])
     if tied is None:
         return
-    tz = events._tz()
+    tz = events.tz()
     for other, starts, ends in timed:
         if other == tied and when.starts < ends and when.ends > starts:
             raise ToolFailed(
@@ -1671,11 +1660,11 @@ def _timed_that_day_at(
 ) -> list[tuple[str, datetime, datetime]]:
     """The timed events on that day that this person can see, with their times: Themi's
     own (just made, maybe not synced yet) and their calendars'."""
-    tz = events._tz()
+    tz = events.tz()
     try:
         day = date.fromisoformat(str(args.get("date") or "").strip())
     except ValueError:
-        day = events._today()
+        day = events.today()
     start = _at(day, time(0), tz)
     found = [
         (
@@ -1761,7 +1750,7 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
             "If they meant a task (a run, a chore), reschedule_task changes its time; "
             "otherwise ask which one."
         )
-    tz = events._tz()
+    tz = events.tz()
     title = _capital(" ".join(str(args.get("title") or "").split())[:MAX_TITLE])  # F81e
     said = " ".join(str(args.get("location") or "").split())[:200]
     if str(args.get("location_from") or "").strip():  # F71b: as written on that event
@@ -1781,7 +1770,7 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
             given = await _given_before(
                 ctx, before, location or found.location, said or found.location, args, tz
             )
-        when = given[0] if given is not None else _new_when(found.when, args, events._today(), tz)
+        when = given[0] if given is not None else _new_when(found.when, args, events.today(), tz)
     notes = str(args.get("notes") or "").strip()[:MAX_NOTES]
     if errand_as_note(ctx.request_text, notes):  # F81f
         raise ToolFailed(
@@ -1925,7 +1914,7 @@ async def delete_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
     themi_made = all(each.themi_id is not None for each in copies)
     proposal = Proposal(
         OWN if themi_made else CHANGE,
-        f"Deleting {found.title} ({when_words(found.when, events._tz())}) from {both}",
+        f"Deleting {found.title} ({when_words(found.when, events.tz())}) from {both}",
         DELETE,
         {**_found_payload(found), "also": [_found_payload(each) for each in copies[1:]]},
     )

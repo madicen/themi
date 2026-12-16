@@ -39,13 +39,14 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting, words_for
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.channels.step_card import StepCard
-from themi.core import keys
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE, hour_of_week
@@ -53,11 +54,12 @@ from themi.localtime import to_local, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.cooking_links import UNITS, StepLinks
 from themi_home.cooking_mixes import CookingMixes
 from themi_home.cooking_titles import TITLES_FIELD, TITLES_RULE, StepTitles
 from themi_home.groups import COOKING
+from themi_home.kinds import RECIPES_MESSAGE
 from themi_home.quantities import AMOUNT, BRACKET, NeedsYield, batch_after, scale_for, scale_line
 from themi_home.recipe_groceries import Ingredient, resolve
 from themi_home.recipes import Recipe, Recipes, search, stem
@@ -424,22 +426,46 @@ TYPED = {
 
 
 class CookingPreferences(Preferences):
-    """Each person's cook screen settings (CK2 on), under "Cooking" in the body double
-    section of the settings page."""
+    """Each person's cook screen settings (CK2 on)."""
 
     module: ClassVar[str] = "cooking"
-    settings_anchor: ClassVar[str] = "cooking"  # MP5
-    cooking_units: str = "written"  # CK2: "written" (as the recipe says) or "grams"
-    cooking_chime_volume: int = 70  # CK3: a timer's chime on the cook screen, 0-100
-    cooking_text_size: int = 100  # CK7: the cook screen's text, percent (A- A+)
-    cooking_theme: str = "auto"  # CK7: auto (as the device), light, dark or kitchen
-    cooking_steps_view: str = "one"  # CK7: one step at a time, or "all" with this one marked
-    cooking_voice: bool = False  # CK8: push-to-talk on the cook screen, off until turned on
+    row_title: ClassVar[str] = "The cook screen"
+    row_intro: ClassVar[str] = "Open it from [Open in kitchen view] on a recipe's card in chat."
+    cooking_text_size: int = setting(  # CK7: A- and A+ step through these
+        100, "Text size", choices={size: f"{size}%" for size in TEXT_SIZES}
+    )
+    cooking_theme: str = setting(  # CK7
+        "auto",
+        "Theme",
+        choices={
+            "auto": "As the device",
+            "light": "Light",
+            "dark": "Dark",
+            "kitchen": "Kitchen (high contrast)",
+        },
+    )
+    cooking_steps_view: str = setting(  # CK7
+        "one",
+        "Steps",
+        choices={"one": "One at a time", "all": "The whole list, this one marked"},
+    )
+    cooking_units: str = setting(  # CK2
+        "written", "Amounts", choices={"written": "As written", "grams": "With grams"}
+    )
+    cooking_chime_volume: int = setting(  # CK3
+        70, "Timer chime volume", low=0, high=100, widget="range"
+    )
+    cooking_voice: bool = setting(  # CK8: push-to-talk, off until turned on
+        False,
+        "Voice on the cook screen",
+        'Hold the mic button and say "next", "back", "go to step 4", "add two minutes" or '
+        '"how long left". Only where the browser can recognise speech: Chrome sends the audio '
+        "to Google to recognise it. Nothing listens until you press the button.",
+    )
 
-    @classmethod
-    def on_form(cls, services: Any, member: Member) -> set[str] | None:
-        """Shown inside the body double section: without it, nothing is on the form."""
-        return None if services.maybe(keys.body_double) is not None else set()
+    def said(self) -> str:
+        theme = words_for(type(self), "cooking_theme", self.cooking_theme).lower()
+        return f"Text at {self.cooking_text_size}%, {theme}"
 
     @field_validator("cooking_chime_volume")
     @classmethod
@@ -542,7 +568,7 @@ class Cooking:
         """F64e: their other recipes on the go, set aside behind this one."""
         if session.in_group:
             return []
-        return [s for s in self.open_sessions(self._owner(session)) if s.id != session.id]
+        return [s for s in self.open_sessions(self.owner(session)) if s.id != session.id]
 
     def where(self, session: Session) -> str:
         """F64e: where a recipe on the go is, in a few words: "step 9", "gathering"."""
@@ -574,7 +600,7 @@ class Cooking:
         one's card comes again at the bottom of the chat, as it was. F65f (bug #279):
         `in_place`, a switch made on the cook screen: no new message, only edits (its card,
         if it has one, says it's in front again; the other's says it's set aside)."""
-        member = self._owner(session)
+        member = self.owner(session)
         front = self.current(member)
         self.db.execute(
             f"UPDATE cooking_sessions SET front = ({NEXT_FRONT}) WHERE id = ?",
@@ -582,7 +608,7 @@ class Cooking:
         )
         if front is not None and front.id != session.id:
             await self.set_aside(front)
-            self._bump(front)
+            self.bump(front)
         if in_place and session.message_id is None:
             self._save(session)  # no card to edit: the screen redraws, the chat stays quiet
             return
@@ -597,7 +623,7 @@ class Cooking:
             session, fresh=True, note=f"Back to {self.name_of(session)}, {self.where(session)}."
         )
 
-    def _bump(self, session: Session) -> None:
+    def bump(self, session: Session) -> None:
         """The cook screen redraws (CK1's `seq`) without the session moving."""
         self.db.execute("UPDATE cooking_sessions SET seq = seq + 1 WHERE id = ?", (session.id,))
 
@@ -642,7 +668,7 @@ class Cooking:
             "WHERE id = ? AND ended_at IS NULL",
             (to_utc_iso(clock.now()), outcome, session.id),
         )
-        member = self._owner(session)
+        member = self.owner(session)
         if self.current(member) is None and self.services.outbox.pauses.resume(member, PAUSE_TOPIC):
             self.services.outbox.release_held(member)  # what waited goes at the next flush
         for listener in self.end_listeners:
@@ -652,7 +678,7 @@ class Cooking:
     def end_listeners(self) -> list[Any]:
         return self.services.cooking_end_listeners
 
-    def _owner(self, session: Session) -> Member:
+    def owner(self, session: Session) -> Member:
         return self.services.store.get_member(session.member_id)
 
     # ----- after the end (CK3, CK6) --------------------------------------------------------
@@ -682,7 +708,7 @@ class Cooking:
             session.wrap["timers"] = "kept" if kept else "cancelled"
             self.save_wrap(session)
 
-    def _tz(self) -> str:
+    def tz(self) -> str:
         family = self.services.store.get_family()
         return family.timezone if family else "UTC"
 
@@ -713,12 +739,12 @@ class Cooking:
             (
                 member.id, recipe.id, scale, scale_said, "ready" if ahead else "gather",
                 int(in_group), json.dumps(ahead), now, now, energy,
-                hour_of_week(clock.now(), self._tz()), now, int(from_page),
+                hour_of_week(clock.now(), self.tz()), now, int(from_page),
             ),
         )  # fmt: skip
         if going and not in_group:  # F64e: the one that was in front waits, said on its card
             await self.set_aside(going[0])
-            self._bump(going[0])
+            self.bump(going[0])
         session = self.get(session_id)
         assert session is not None
         self.services.outbox.pauses.pause(
@@ -806,7 +832,7 @@ class Cooking:
             buttons.append(Button("All here", "cooking", {**tap, "action": "next"}))
             return "\n".join(rows), buttons
         if session.phase == "prep":
-            shown = self.prep_lines(session, recipe, self._owner(session))
+            shown = self.prep_lines(session, recipe, self.owner(session))
             rows = [f"Prep for {head}:"] + [f"> {text}" for text in shown]
             return "\n".join(rows), [
                 Button("Prep done", "cooking", {**tap, "action": "next"}),
@@ -876,7 +902,7 @@ class Cooking:
         if music is None:
             return
         found = [{"uri": p.uri, "name": p.name, "link": p.link, "count": p.count}
-                 for p in await music.playlists(self._owner(session))]  # fmt: skip
+                 for p in await music.playlists(self.owner(session))]  # fmt: skip
         self.playlists[session.id] = ranked(found, "cooking", None)
 
     def seen(self, member: Member) -> None:
@@ -988,8 +1014,8 @@ class Cooking:
             await self._read_playlists(session)
         if session is None or recipe is None or session.phase != "cook":
             return  # the links are shown with the steps
-        await self.links.ensure(self._owner(session), recipe, self.groceries.known(recipe))
-        await self.titles.ensure(self._owner(session), recipe)  # CK12: prep read before CK12
+        await self.links.ensure(self.owner(session), recipe, self.groceries.known(recipe))
+        await self.titles.ensure(self.owner(session), recipe)  # CK12: prep read before CK12
 
     async def mix(self, member: Member, kind: str, *, fresh: bool = False) -> dict[str, Any] | None:
         """CK15b: a mix made for the recipe on their cook screen (`CookingMixes.make`)."""
@@ -999,7 +1025,7 @@ class Cooking:
         recipe = self.recipes.get(session.recipe_id) if session is not None else None
         if session is None or recipe is None or session.ended_at is not None:
             return None
-        owner = self._owner(session)
+        owner = self.owner(session)
         return await self.mixes.make(owner, session.id, recipe.id, recipe.name, kind, fresh=fresh)
 
     def state(self, member: Member) -> dict[str, Any]:
@@ -1056,7 +1082,7 @@ class Cooking:
         if session.from_page and session.message_id is None and not fresh:
             return
         session.message_id = await self.card.show(
-            self._owner(session), text, buttons, message_id=session.message_id,
+            self.owner(session), text, buttons, message_id=session.message_id,
             in_group=session.in_group, fresh=fresh,
         )  # fmt: skip
 
@@ -1117,9 +1143,9 @@ class Cooking:
             await self._to_card(session, f"Stopped cooking {recipe.name}.", (), fresh=fresh)
             screen_only = session.from_page and self.screen_open(session)  # F41b: it asks
             if self.timers is not None and not screen_only:
-                await self.timers.ask_on_end(self._owner(session), session.id)
+                await self.timers.ask_on_end(self.owner(session), session.id)
             await self._ask_oven_off(session, in_chat=not self.screen_open(session))
-            await self.next_in_front(self._owner(session))  # F64e
+            await self.next_in_front(self.owner(session))  # F64e
             return
         before = session.phase
         if session.phase == "ready":
@@ -1128,7 +1154,7 @@ class Cooking:
             session.phase = "gather"
         elif session.phase == "gather":
             session.phase = "prep"
-            session.prep = await self.prep_jobs(self._owner(session), recipe)
+            session.prep = await self.prep_jobs(self.owner(session), recipe)
             if not session.prep:
                 await self.after_prep(session)
         elif session.phase == "prep":
@@ -1189,13 +1215,13 @@ class Cooking:
         session.phase = "done"
         await self.say(session, DONE_LINE)  # CK5: the card said it already
         if self.timers is not None and not self.screen_open(session):  # CK13: the screen asks
-            await self.timers.ask_on_end(self._owner(session), session.id)
+            await self.timers.ask_on_end(self.owner(session), session.id)
         await self._ask_oven_off(session, in_chat=not self.screen_open(session))
         if self.notes is not None and not self.screen_open(session):  # CF5: in chat instead
             from themi_home.cooking_notes_wrap import next_in_chat
 
             await next_in_chat(self, self.get(session.id) or session)
-        await self.next_in_front(self._owner(session))  # F64e
+        await self.next_in_front(self.owner(session))  # F64e
 
     async def _ask_oven_off(self, session: Session, *, in_chat: bool) -> None:
         """OV6: an oven this session started still on: "Turn it off too?"."""
@@ -1207,7 +1233,7 @@ class Cooking:
     async def remind_tomorrow(self, session: Session) -> None:
         recipe = self.recipes.get(session.recipe_id)
         assert recipe is not None
-        member = self._owner(session)
+        member = self.owner(session)
         family = self.services.store.get_family()
         tz = family.timezone if family else "UTC"
         local = to_local(clock.now(), tz)
@@ -1318,7 +1344,7 @@ class Cooking:
         recipe = self.recipes.get(session.recipe_id)
         assert recipe is not None
         parts = step_parts(recipe)
-        member = self._owner(session)
+        member = self.owner(session)
         if session.step + 1 < len(parts):
             nxt = parts[session.step + 1]
             text = f"After this, step {nxt.label}:\n> {nxt.text}"
@@ -1535,10 +1561,10 @@ class CookingModule(Module):
     """RC3a: cooking a recipe, prep first, then one step at a time."""
 
     name = "cooking"
-    energy_kinds = (  # EM2b
-        ("cooking", "capacity"),
-        ("cooking_note", "receptivity"),
-        ("recipes", "receptivity"),
+    message_kinds = (
+        MessageKind("cooking", "capacity"),
+        MessageKind("cooking_note", "receptivity"),
+        RECIPES_MESSAGE,
     )
     title = "Cooking along"
     group = COOKING
@@ -1572,7 +1598,7 @@ class CookingModule(Module):
             value = COOKING_SIGNALS.get(outcome)
             if value is not None:
                 ctx.services.energy.record(
-                    cooking._owner(session), "session", value, f"cooking {outcome}"
+                    cooking.owner(session), "session", value, f"cooking {outcome}"
                 )
 
         cooking.end_listeners.append(cooking_signal)

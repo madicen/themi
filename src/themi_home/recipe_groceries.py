@@ -31,15 +31,15 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groceries import CATEGORY, EXECUTOR, and_list, item_name, list_summary
 from themi_home.groups import COOKING
+from themi_home.kinds import RECIPES_MESSAGE
 from themi_home.quantities import NeedsYield, describe, scale_for, scale_line
 from themi_home.recipes import Recipe, Recipes, clear_match, stem
 
@@ -695,7 +695,7 @@ class RecipeGroceriesModule(Module):
     """RC2a: a recipe's ingredients onto the grocery list."""
 
     name = "recipe_groceries"
-    energy_kinds = (("recipes", "receptivity"),)  # EM2b
+    message_kinds = (RECIPES_MESSAGE,)
     title = "Recipe groceries"
     group = COOKING
     summary = "Puts a recipe's ingredients on the grocery list."

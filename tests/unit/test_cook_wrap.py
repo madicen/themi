@@ -11,7 +11,7 @@ import pytest
 from tests.fixtures.cookbook import load
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import ALFREDO, RANCH, lines
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking import Cooking
 
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from themi.channels.kinds import COMPANY, TASK_MESSAGE, TRAVEL_MESSAGE, MessageKind
 from themi.connectors.travel import TravelClient
 from themi.core import groups
 from themi.core.agent import Agent
@@ -31,7 +32,7 @@ class EmailAuditModule(Module):
     """E2: the email audit, over Gmail."""
 
     name = "email_audit"
-    energy_kinds = (("email_audit", "receptivity"), ("task", "capacity"))  # EM2b
+    message_kinds = (MessageKind("email_audit", "receptivity", held_by=("burnout",)), TASK_MESSAGE)
     title = "Email audit"
     group = EMAIL
     summary = "Goes through an inbox with someone, sender by sender, to decide what matters."
@@ -46,7 +47,7 @@ class GoogleTasksModule(Module):
     """GT1: a Google Tasks list as an inbox, and Themi's tasks kept in step with it."""
 
     name = "google_tasks"
-    energy_kinds = (("google_task", "capacity"),)  # EM2b
+    message_kinds = (MessageKind("google_task", "capacity"),)
     title = "Google Tasks"
     group = CALENDAR
     summary = "Tasks added to Google Tasks, like by voice on a speaker, come into Themi."
@@ -105,10 +106,10 @@ class TravelModule(Module):
     """K4: travel times, and "time to get ready"."""
 
     name = "travel"
-    energy_kinds = (  # EM2b
-        ("travel", "receptivity"),
-        ("travel_map", "receptivity"),
-        ("parking_question", "receptivity"),
+    message_kinds = (
+        TRAVEL_MESSAGE,
+        MessageKind("travel_map", "receptivity", timing="at_once"),
+        MessageKind("parking_question", "receptivity", held_by=(*COMPANY, "burnout")),
     )
     title = "Travel times"
     group = CALENDAR

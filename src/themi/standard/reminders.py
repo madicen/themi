@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member, NotFound
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import TASK_SUMMARY_MESSAGE, MessageKind
 from themi.channels.outbox import Priority
 from themi.core import groups, keys
 from themi.core.services import Services
@@ -203,7 +204,7 @@ class Reminders:
             task = self.board.get(row["id"])
             if task.due_on is None or self._moves_by_itself(task):
                 continue
-            if (self.board.round_end(task) or task.due_on) >= self.board._doer_today(task):
+            if (self.board.round_end(task) or task.due_on) >= self.board.doer_today(task):
                 continue  # an either-day round's second day is still on time
             last = row["overdue_reminded_on"]
             if last and (today - date.fromisoformat(last)).days < CADENCE[task.importance]:
@@ -226,10 +227,7 @@ class Reminders:
             for person in people:  # F43c (#209): each copy is written for its reader
                 lead = self._lead(task, stage, today, person or self._doer(task))
                 await self.board.prompt(task, member=person, lead=lead)
-            self.db.execute(
-                "UPDATE tasks SET overdue_reminders = ?, overdue_reminded_on = ? WHERE id = ?",
-                (stage, today.isoformat(), task.id),
-            )
+            self.board.raised_overdue(task.id, stage, today)
             raised += 1
         return raised
 
@@ -329,9 +327,7 @@ async def set_task_importance(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolFailed("There's no task with that number.") from exc
     if not board.can_edit(task, ctx.member):
         raise ToolFailed("That task isn't theirs to change.")
-    ctx.services.store.db.execute(
-        "UPDATE tasks SET importance = ? WHERE id = ?", (args["importance"], task.id)
-    )
+    board.set_importance(task.id, args["importance"])
     log.info("Task %s importance: %s", task.id, args["importance"])
     if args["importance"] == "high":  # CV3, bug #313: the reply says it, unless it names it
 
@@ -412,7 +408,10 @@ class RemindersModule(Module):
     """Reminders: a day's end and overdue tasks."""
 
     name = "reminders"
-    energy_kinds = (("reminder", "capacity_half"), ("task_summary", "capacity_half"))  # EM2b
+    message_kinds = (
+        MessageKind("reminder", "capacity_half", timing="at_once"),
+        TASK_SUMMARY_MESSAGE,
+    )
     title = "Reminders"
     group = TASKS
     summary = "Reminders at the end of the day and for overdue tasks."

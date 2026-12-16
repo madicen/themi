@@ -192,14 +192,14 @@ def _store() -> AccountStore:
 def build_runtime(
     settings: Settings,
     *,
-    connectors: Mapping[str, Any] | None = None,
+    connectors: Mapping[str, Sequence[object]] | None = None,
     config: InstanceConfig | None = None,
     **runtime_options: Any,
 ) -> Runtime:
     """Wire Themi from its settings, as `themi run` (and `make dev`) runs it.
 
     The modules come from themi.toml, or the family template (CR5a). `connectors` instead
-    gives the family's modules these connectors (`make dev` passes the fakes, D5a)."""
+    puts the family's modules on these clients, by module (`make dev` passes the fakes, D5a)."""
     from themi.app import build_app
     from themi.channels.telegram import TelegramChannel
     from themi.runtime import Runtime
@@ -207,11 +207,9 @@ def build_runtime(
     from themi.storage import open_database
     from themi.storage.secrets import Secret
 
-    modules = None
     template = None
     report = None
-    options: dict[str, Any] = {}
-    from themi.config import load_template, resolve_start, with_roles
+    from themi.config import load_template, on_clients, resolve_start, with_roles
     from themi.modules.store import ModuleSecrets
 
     # SP1: a module's problem leaves it off and Themi starts; Telegram with no token is
@@ -222,12 +220,10 @@ def build_runtime(
     db = open_database(settings.db_path)
     stored = ModuleSecrets(db, settings.cipher()).all()  # SP2: set on the Modules page
     if connectors is not None and config is None:  # `make dev`: the family, on the fakes
-        options = dict(connectors)
+        modules = on_clients(connectors)
     elif connectors is not None and config is not None:  # CR16: any setup, on the fakes
-        from themi.app import family_modules
-
         config = _chat_in_the_simulator(config)
-        on_fakes = {m.name: m for m in family_modules(**connectors)}
+        on_fakes = {m.name: m for m in on_clients(connectors)}
         modules, report = resolve_start(config, settings, given=on_fakes, unavailable=unavailable)
         template = with_roles(load_template(config.template), config)  # MP5
     else:  # CR5a: the modules themi.toml (or the family template) names
@@ -243,7 +239,7 @@ def build_runtime(
         log.warning("%s", line)
     # CR20b: Telegram's channel, when the setup has the telegram module (the family's
     # always does). The runner builds it, since only it knows the simulator's address.
-    telegram = modules is None or any(m.name == "telegram" for m in modules)
+    telegram = any(m.name == "telegram" for m in modules)
     if telegram and settings.telegram_enabled and settings.telegram_bot_token is None:
         raise SettingsError("TELEGRAM_BOT_TOKEN is required to run Themi (get one from @BotFather)")
     # With Telegram disabled the channel is never started; sends simply queue.
@@ -270,7 +266,6 @@ def build_runtime(
         modules=modules,
         template=template,
         report=report,
-        **options,
     )
     from themi.accounts.claim import CODE_FILE, Claim
     from themi.web import site_base_url
@@ -524,8 +519,8 @@ def _energy_relearn(force: bool) -> int:
 
     kinds = KindTable()
     for module in available_modules().values():
-        for kind, row in module.energy_kinds:
-            kinds.declare(kind, row)
+        for kind in module.message_kinds:
+            kinds.declare(kind.name, kind.energy)
     replayed = relearn(_store().db, kinds, force=force)
     if replayed is None:
         print("Already re-learned; --force runs it again.")
@@ -760,6 +755,7 @@ def _catgenie_capture(out: str) -> int:
 
 def _email_try_link(email_id: int | None, member_id: int | None) -> int:
     """F58a: the signed try-out page for an email notice (the newest the member got)."""
+    from themi.channels.messages import Messages
     from themi.settings import Settings
     from themi.web import site_base_url
     from themi_google.email_buttons import OPEN_PATH, OPEN_PURPOSE
@@ -767,17 +763,16 @@ def _email_try_link(email_id: int | None, member_id: int | None) -> int:
 
     store = _store()
     if email_id is None:
-        row = store.db.one(
-            "SELECT CAST(substr(dedupe_key, length('email-urgent:') + 1) AS INTEGER) AS id "
-            "FROM outbox WHERE dedupe_key LIKE 'email-urgent:%' "
-            + ("AND member_id = ? " if member_id is not None else "")
-            + "ORDER BY id DESC LIMIT 1",
-            (member_id,) if member_id is not None else (),
+        sent = Messages(store.db)
+        row = (
+            sent.last(about="email-urgent:")
+            if member_id is None
+            else sent.last(about="email-urgent:", member_id=member_id)
         )
-        if row is None or not row["id"]:
+        if row is None:
             print("No email notice has gone out yet.", file=sys.stderr)
             return 1
-        email_id = int(row["id"])
+        email_id = int(str(row["dedupe_key"]).split(":")[1])
     settings = Settings.load()
     base = site_base_url(settings.public_url, settings.http_host, settings.http_port)
     signature = store.cipher.sign(OPEN_PURPOSE, str(email_id))

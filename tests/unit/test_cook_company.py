@@ -19,8 +19,8 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_body_double import own_playlists
 from tests.unit.test_cook_screen import ALFREDO, lines
 from themi import clock
-from themi.core import keys
 from themi_home import cooking as cooking_module
+from themi_home import keys
 from themi_home.body_double_guided import STUCK_TEXT
 from themi_home.body_double_scene import pick_cooking_state
 from themi_home.cooking import Cooking

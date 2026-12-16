@@ -14,7 +14,7 @@ from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_calendar_events import PACIFIC, local
 from tests.scenarios.test_triage import ERIN, link
-from themi.core import keys
+from themi_google import keys
 from themi_google.calendar_copies import CalendarCopies
 
 GUESTS = [{"email": ERIN, "self": True}, {"email": "boss@example.com"}]

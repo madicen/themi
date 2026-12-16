@@ -16,7 +16,7 @@ and the family's to-dos (tasks on both lists).
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
@@ -27,28 +27,28 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
-from themi.core import keys
+from themi.accounts.setting import SettingsHeading, setting
 from themi.localtime import (
     household_day,
     latest_rollover,
     member_day,
     member_day_start,
+    time_words,
     to_utc_iso,
 )
+from themi.modules.groups import HOUSE_HEADING
+from themi.modules.wall import WallCard
 from themi_google import parcel_words
 from themi_google.deliveries import Parcel
 from themi_google.food_orders import FOOD as FOOD_KIND
-from themi_home import wall_focus
-from themi_home.cooking_screen import FIRED_SHOWN
+from themi_home import keys, wall_focus
 from themi_home.leftovers import plural_verb
 from themi_home.wall_alerts import (
     LOOKING,
     AlertAnswers,
     WallAlert,
     food_alerts,
-    fridge_alert,
     heard,
-    her_reminder_alert,
     kitchen_alerts,
     leave_alert,
     parcel_alerts,
@@ -152,6 +152,7 @@ class WallColumn:
     member_id: int | None = None
     focus: str = ""  # F60e: "Body double · 12 min left" while a session's going for them
     child: bool = False  # KS2: a School age child's column (`member_id` is hers)
+    part: str = ""  # AR7: whose column it is, when a module brought it (`WallPart.name`)
 
 
 @dataclass(frozen=True)
@@ -445,50 +446,72 @@ class WallSettings(HouseholdSettings):
     F85: the hours Today's card shows, and whether it ends with the day's last event."""
 
     module: ClassVar[str] = "wall"
-    bedtime: str = "23:00"
-    deliveries: bool = True
+    row_heading: ClassVar[SettingsHeading | None] = HOUSE_HEADING  # the household's, not a day's
+
+    def said(self) -> str:
+        quiet = time_words(time.fromisoformat(self.bedtime))
+        return f"Quiet from {quiet}, {self.look[:1].lower()}{self.look[1:]}"
+
+    bedtime: str = setting("23:00", "The wall goes quiet for the night at", widget="time")
+    deliveries: bool = setting(
+        True,
+        "Parcels due today in Themi's note",
+        "Off for present season, when a parcel may be a surprise.",
+    )
     # WA4: the big countdowns (Themi Wall Alerts Plan) and their trills
     leave_alerts: bool = Field(
-        True, description="A countdown to out the door when it's time to get ready for a drive."
+        True,
+        title="Countdown to out the door",
+        description="A countdown to out the door when it's time to get ready for a drive.",
     )
-    kitchen_alerts: bool = Field(True, description="A countdown to the next cook timer.")
+    kitchen_alerts: bool = Field(
+        True, title="Countdown to the cook timer", description="A countdown to the next cook timer."
+    )
     parcel_alerts: bool = Field(  # PD4
         True,
+        title="Tell the wall when a parcel is delivered",
         description=(
             "Themi at the front door when a parcel is delivered, with Got it and Not there."
         ),
     )
     alert_sounds: AlertSounds = Field(
         "On",
+        title="Sounds with alerts",
         description="Themi's short trills when an alert comes and changes. Half as loud at night.",
     )
     look: Look = Field(
         "Follow the frame",
+        title="Light or dark",
         description="Follow the frame uses the frame's own dark theme. Dark in the evening "
         "goes dark when the evening routine starts and light again at the first morning one.",
     )
     today_starts: TodayStarts = Field(
         "8 am",
+        title="Today starts at",
         description="Until this time, Today on the wall starts here. After it, Today starts at "
         "the current hour. An earlier event still shows.",
     )
     today_stops: TodayStops = Field(
         "9 pm",
+        title="Today stops at",
         description="Where Today on the wall ends, when it isn't fitted to the day's events. "
         "A later event still shows.",
     )
     today_fits: bool = Field(
         True,
+        title="Fit Today to the day's events",
         description="Fit Today to the day's events: it ends with the last one, so there's no "
         "blank space after it. Off, it runs to the stop time.",
     )
     last_chance_until: LastChance = Field(
         "Off",
+        title="Last chance, until",
         description="After midnight, yesterday's unfinished routine steps and chores stay on "
         "the wall until this hour, so they can still be ticked.",
     )
     skip_empty_lists: bool = Field(  # F69a
         True,
+        title="Hide empty lists",
         description="A list with nothing on it has no card at the foot of the wall until "
         "something goes on it. Groceries always shows.",
     )
@@ -533,13 +556,23 @@ class WallScreen:
     alerts: tuple[WallAlert, ...] = ()  # WA1: the big countdowns, at most two
     alert_volume: float = 1.0  # WA4: half at night
     short_day: str = ""  # F73a (bug #317): "Thu 19 Nov", the phone's slim top
-    away: Any = None  # VA9: the trips module's away screen while everyone's away
-    baby: tuple[Any, ...] = ()  # KB7: the Baby module's cards, at the top of Together
-    little: tuple[Any, ...] = ()  # KL3: a routine with her, as picture tiles, in Together
+    # AR7: what modules bring (`themi.modules.wall`): the cards at the top of Together, and
+    # the layers over the whole wall. A card or layer with nothing to show now is here too
+    # (`shown` empty): its place on the page is what the next poll fills.
+    cards: tuple[WallCard, ...] = ()
+    layers: tuple[WallCard, ...] = ()
 
     @property
     def people_count(self) -> int:
         return sum(1 for c in self.columns if c.member_id is not None)
+
+    @property
+    def strip_cards(self) -> tuple[WallCard, ...]:
+        """AR9b: the cards that have something to show, in a row of their own over Together's
+        strip, which has no room for them."""
+        if self.together_strip is None:
+            return ()
+        return tuple(card for card in self.cards if card.shown)
 
     @property
     def together_strip(self) -> TogetherStrip | None:
@@ -585,14 +618,12 @@ class WallView:
 
     # ----- the whole screen -------------------------------------------------------------
 
-    def screen(self, ask: str = "", ask_baby: tuple[int, str] = (0, "")) -> WallScreen:
+    def screen(self, ask: str = "", asked: Mapping[str, Any] | None = None) -> WallScreen:
         """The whole screen; `ask`: the Together item whose "Who did it?" is showing;
-        `ask_baby`: the baby and the kind of log whose question is (F91)."""
+        `asked`: what a tap asked of a module's card, by its name (the baby card's question,
+        F91)."""
         now = self.now()
-        trips = self.services.maybe(keys.trips)
-        away = trips.wall_screen(clock.now()) if trips is not None else None  # VA9
-        baby_wall = self.services.maybe(keys.baby_wall)  # KB7
-        pictures = self.services.maybe(keys.little_routines)  # KL3
+        layers, quiet = self.layers()
         return WallScreen(
             now=now,
             weekday=f"{now:%A}, {now:%B} {now.day}",
@@ -610,12 +641,33 @@ class WallView:
             night=self.night(),
             look=self.look(),
             focus=wall_focus.body_double(self.services) is not None,
-            alerts=self.alerts() if away is None or away.coming_home else (),
+            alerts=() if quiet else self.alerts(),
             alert_volume=self.alert_volume(),
-            away=away,
-            baby=baby_wall.cards(asking=ask_baby) if baby_wall is not None else (),
-            little=pictures.cards() if pictures is not None else (),
+            cards=self.cards(asked or {}),
+            layers=layers,
         )
+
+    # ----- AR7: what modules bring ------------------------------------------------------
+
+    def cards(self, asked: Mapping[str, Any]) -> tuple[WallCard, ...]:
+        parts = sorted(self.services.wall_parts, key=lambda p: p.order)
+        return tuple(
+            WallCard(p.name, p.template, p.card(asked.get(p.name)), p.at_night, p.on_phone)
+            for p in parts
+            if p.card is not None
+        )
+
+    def layers(self) -> tuple[tuple[WallCard, ...], bool]:
+        """The layers, and whether one that's showing holds the alerts (the away screen)."""
+        now = clock.now()
+        found, quiet = [], False
+        for part in self.services.wall_parts:
+            if part.layer is None:
+                continue
+            layer = part.layer(now)
+            found.append(WallCard(part.name, part.template, layer.shown if layer else None))
+            quiet = quiet or (layer is not None and not layer.alerts)
+        return tuple(found), quiet
 
     # ----- WA1: the alerts -------------------------------------------------------------
 
@@ -641,18 +693,16 @@ class WallView:
         if settings.kitchen_alerts:
             found += self.kitchen(now, tz)
         found += self.parcel_alerts(now, tz, settings)
-        fridge = self.services.maybe(keys.fridge_device)  # FX3: awake or asleep
-        opening = fridge.door.card(now) if fridge is not None and fridge.door else None
-        if opening is not None:
-            found.append(fridge_alert(opening, now, tz))
-        found += self._her_reminders(tz)  # KS5
+        for part in self.services.wall_parts:  # AR7: the fridge's door, her reminders
+            if part.alerts is not None:
+                found += part.alerts(self)
         kept = AlertAnswers(self.services.store.db).apply(found)
         return tuple(heard(a, settings.alert_sounds) for a in ranked(kept))
 
     def kitchen(self, now: datetime, tz: ZoneInfo) -> list[WallAlert]:
         """WA3: the cook timers; F73b (idea #316): and the oven's own, set on the range, in
         the together colour (nobody set it through Themi)."""
-        rows = self.kitchen_rows(now)
+        rows = self.kitchen_rows()
         if not rows:
             return []
         tones = {m.id: self.tone_of(m) for m in self.people()}
@@ -664,18 +714,16 @@ class WallView:
             return ""
         return " ".join(
             f"{r.get('source', 'cook')}-{r['id']}-{r['ends_at']}-{bool(r['fired_at'])}"
-            for r in self.kitchen_rows(clock.now())
+            for r in self.kitchen_rows()
         )
 
-    def kitchen_rows(self, now: datetime) -> list[dict[str, Any]]:
-        rows: list[dict[str, Any]] = []
-        cooking = self.services.maybe(keys.cooking)
-        if cooking is not None and cooking.timers is not None:
-            rows += cooking.timers.shown(now, FIRED_SHOWN)
-        oven = self.services.maybe(keys.oven)
-        if oven is not None:
-            together = self.together_tone()
-            rows += [{**r, "tone": together} for r in oven.wall_timers(now, FIRED_SHOWN)]
+    def kitchen_rows(self) -> list[dict[str, Any]]:
+        rows = [
+            row
+            for part in self.services.wall_parts
+            if part.timers is not None
+            for row in part.timers(self)
+        ]
         return sorted(rows, key=lambda r: (r["ends_at"], r["id"]))
 
     def parcel_alerts(self, now: datetime, tz: ZoneInfo, settings: WallSettings) -> list[WallAlert]:
@@ -858,8 +906,8 @@ class WallView:
         mine = self.order(member)
         return sorted(
             tasks,
-            key=lambda t: (0, mine[t.id], *_rank(t, today)) if t.id in mine
-            else (1, 0, *_rank(t, today)),
+            key=lambda t: (0, mine[t.id], *task_rank(t, today)) if t.id in mine
+            else (1, 0, *task_rank(t, today)),
         )  # fmt: skip
 
     def set_order(self, member: Member, task_ids: list[int]) -> None:
@@ -885,8 +933,8 @@ class WallView:
         ours = self.family_order()
         return sorted(
             tasks,
-            key=lambda t: (0, ours[t.id], *_rank(t, today)) if t.id in ours
-            else (1, 0, *_rank(t, today)),
+            key=lambda t: (0, ours[t.id], *task_rank(t, today)) if t.id in ours
+            else (1, 0, *task_rank(t, today)),
         )  # fmt: skip
 
     def set_family_order(self, task_ids: list[int]) -> None:
@@ -921,220 +969,35 @@ class WallView:
 
     def columns(self, ask: str = "") -> tuple[WallColumn, ...]:
         people = self.people()
-        tasks = self._open_tasks(people)
+        tasks = self.open_tasks(people)
         late = self.last_chance_day()
         columns = []
         for place in self.places():
             if (member := place.member) is not None:
-                done = self._done_tasks(people, self.since(member))
+                done = self.done_tasks(people, self.since(member))
                 column = self._person(member, place.tone, tasks, done, self.day_of(member))
                 columns.append(self._with_last_chance(column, member, late))
                 continue
-            done = self._done_tasks(people, self.since(None))
+            done = self.done_tasks(people, self.since(None))
             together = self._together(
                 tasks, done, self.household_day(), {m.id: m.name for m in people}
             )
             together = self._with_last_chance(together, None, late)
-            together = self._with_helpers(together)  # KL4
+            together = self._with_helped(together)  # KL4
             if ask:
                 together = _asking(together, ask)
             columns.append(replace(together, tone=place.tone))
-        return (*columns, *self._children_columns(len(people)))
+        for part in self.services.wall_parts:  # AR7: a school age child's
+            if part.columns is not None:
+                columns += [replace(c, part=part.name) for c in part.columns(self)]
+        return tuple(columns)
 
-    def _her_reminders(self, tz: ZoneInfo) -> list[WallAlert]:
-        """KS5: a reminder a child asked for, due now, as a card in her column's colour."""
-        school = self.services.maybe(keys.school_jobs)
-        if school is None or school.reminders is None:
-            return []
-        tones = {c.member_id: c.tone for c in self._children_columns(len(self.people()))}
-        names = {c.id: c.called for c in school.wall_children()}
-        return [
-            her_reminder_alert(r.id, names.get(r.child_id, ""), r.words, r.due_at,
-                               tones.get(r.child_id, "p0"), tz)
-            for r in school.reminders.showing()
-        ]  # fmt: skip
-
-    # ----- KS2: a school age child's column -----------------------------------------------
-
-    def _children_columns(self, after: int) -> list[WallColumn]:
-        """Her chosen jobs, her routine and today's school things, beside the parents'
-        columns: for each School age child with the `wall_column` grant. No count of what
-        she's done: no totals at this stage."""
-        school = self.services.maybe(keys.school_jobs)
-        if school is None:
-            return []
-        kids = school.wall_children()
-        if not kids:
-            return []
-        today = self.household_day()
-        start = to_utc_iso(self.since(None))
-        events = [e for e in self.events(today) if e.title != "Busy"]
-        board = self.services.maybe(keys.taskboard)
-        pictures = self.services.maybe(keys.little_routines)
-        routines = self.services.maybe(keys.routines)
-        tones = ("p0", "p1", "p2", "p3", "p4", "p5", "p6")
-        found = []
-        for n, child in enumerate(kids):
-            ticks = school.may_tick(child.id)
-            sections: list[WallSection] = []
-            hers = [e for e in events if school.is_hers(child, e.title, e.place)]
-            if hers:
-                sections.append(
-                    WallSection(
-                        "Today",
-                        tuple(
-                            WallItem(
-                                f"her-event-{e.event_id or i}",
-                                e.title,
-                                sub="" if e.all_day else _clock(e.start),
-                                tappable=False,
-                            )
-                            for i, e in enumerate(hers)
-                        ),
-                    )
-                )
-            items = []
-            picked = school.talk.picks(child.id) if school.talk is not None else []  # KS3
-            for task_id in [j.task_id for j in school.jobs(child.id)] + picked:
-                task = board.get(task_id) if board is not None else None
-                if task is None or task.status != "open":
-                    continue
-                if school.done_since(task.id, start):
-                    items.append(
-                        WallItem(
-                            f"task-{task.id}",
-                            task.title,
-                            done=True,
-                            tappable=False,
-                            emoji=self.emoji_of(task),
-                        )
-                    )
-                elif task.due_on is not None and task.due_on <= today:
-                    items.append(
-                        WallItem(
-                            f"task-{task.id}", task.title, tappable=ticks, emoji=self.emoji_of(task)
-                        )
-                    )
-            sections.append(WallSection("My jobs", tuple(items), empty="Nothing due today"))
-            if school.reminders is not None:  # KS5: hers, asked for, in her words
-                mine = school.reminders.today(child.id)
-                if mine:
-                    sections.append(
-                        WallSection(
-                            "Reminders",
-                            tuple(
-                                WallItem(f"her-reminder-{r.id}", r.words[:1].upper() + r.words[1:],
-                                         sub=_clock(r.due_at.astimezone(self.tz())),
-                                         tappable=False)
-                                for r in mine
-                            ),
-                        )
-                    )  # fmt: skip
-            if school.trips is not None:  # KT5: her "I'm here", never where she's going
-                trips = school.trips.open_for(child.id)
-                if trips:
-                    sections.insert(
-                        0,
-                        WallSection(
-                            "On my own",
-                            tuple(
-                                WallItem(f"trip-{t.id}", "I'm here",
-                                         sub=f"by {_clock(t.arrive_by.astimezone(self.tz()))}")
-                                for t in trips
-                            ),
-                        ),
-                    )  # fmt: skip
-            if school.projects is not None:  # KT6: each project's next step, the family's
-                steps = []
-                for project in school.projects.projects(child.id):
-                    step = project.next_step
-                    if step is not None:
-                        steps.append(
-                            WallItem(f"her-step-{step.id}", step.text,
-                                     sub=f"{project.title} · by {step.due_on:%a}",
-                                     tappable=False)
-                        )  # fmt: skip
-                if steps:
-                    sections.append(WallSection("Projects", tuple(steps)))
-            if school.money is not None and (jar := school.money.jar(child.id)) is not None:
-                from themi_home.tween_money import money
-
-                if jar.goal:  # KT8: only when she's made her jar the family's
-                    sections.append(WallSection("My jar", (
-                        WallItem(f"her-jar-{child.id}", jar.goal[:1].upper() + jar.goal[1:],
-                                 sub=f"{money(jar.saved_cents)} of {money(jar.goal_cents)}",
-                                 tappable=False),
-                    )))  # fmt: skip
-            if school.lists is not None:  # KT2: her lists, the family's only on the wall
-                for found_list in school.lists.lists(child.id):
-                    sections.append(
-                        WallSection(
-                            found_list.name[:1].upper() + found_list.name[1:],
-                            tuple(
-                                WallItem(f"her-list-{found_list.id}-{n}", text, tappable=False)
-                                for n, text in enumerate(found_list.items)
-                            ),
-                            empty="Nothing on it yet",
-                        )
-                    )
-            if school.email is not None:  # KS6: what she brings today, from school email
-                bag = school.email.bag(child.id, today)
-                if bag:
-                    sections.append(
-                        WallSection(
-                            "In my bag",
-                            tuple(
-                                WallItem(f"her-bag-{b.id}", b.item[:1].upper() + b.item[1:],
-                                         tappable=False)
-                                for b in bag
-                            ),
-                        )
-                    )  # fmt: skip
-            if pictures is not None and routines is not None:
-                for routine in pictures.routines_with(child.id):
-                    steps = tuple(
-                        WallItem(
-                            f"step-{i.id}-{today.isoformat()}",
-                            i.title,
-                            done=routines.ticked(i, today),
-                            tappable=ticks,
-                            emoji=step_emoji(i.title),
-                        )
-                        for i in routines.today_items(routine, today)
-                    )
-                    if steps:
-                        sections.append(WallSection(routine.name, steps))
-            found.append(
-                WallColumn(
-                    key=f"c{child.id}",
-                    name=child.called,
-                    initial=child.called[:1].upper(),
-                    tone=tones[(after + n) % len(tones)],
-                    summary="",
-                    sections=tuple(sections),
-                    member_id=child.id,
-                    child=True,
-                )
-            )
-        return found
-
-    def _with_helpers(self, together: WallColumn) -> WallColumn:
-        """KL4: her picture on a done Together chore a parent long-pressed today."""
-        tiles = self.services.maybe(keys.together_tiles)
-        if tiles is None or not tiles.little_ones():
-            return together
-
-        def helped(item: WallItem) -> WallItem:
-            if not item.done or not item.key.startswith("task-"):
-                return item
-            task_id = int(item.key.removeprefix("task-"))
-            initials = tuple(h.initial for h in tiles.helpers(task_id))
-            return replace(item, helped=initials, helpable=True)
-
-        sections = tuple(
-            replace(s, items=tuple(helped(i) for i in s.items)) for s in together.sections
-        )
-        return replace(together, sections=sections)
+    def _with_helped(self, together: WallColumn) -> WallColumn:
+        """KL4: who helped with a done Together chore, as the modules say."""
+        for part in self.services.wall_parts:
+            if part.helped is not None:
+                together = _helped(together, part.helped)
+        return together
 
     # ----- F65m: the last chance ----------------------------------------------------------
 
@@ -1172,7 +1035,9 @@ class WallView:
                 for t in board.missed_on(day)
                 if not t.off_displays
                 and (
-                    _for_both(t) if member is None else t.assignee == member.id and not _for_both(t)
+                    is_for_both(t)
+                    if member is None
+                    else t.assignee == member.id and not is_for_both(t)
                 )
             ]
         items = [i for i in items if i.key not in showing]
@@ -1191,7 +1056,7 @@ class WallView:
                         return column, item
         return None
 
-    def _done_tasks(
+    def done_tasks(
         self, people: list[Member], start: datetime | None = None
     ) -> list[tuple[Task, int | None, datetime]]:
         """Tasks (or a chore's round) done today, each once, with who did it and when: they
@@ -1209,7 +1074,7 @@ class WallView:
                     seen.setdefault(done.task.id, (done.task, done.by, done.at))
         return list(seen.values())
 
-    def _open_tasks(self, people: list[Member]) -> list[Task]:
+    def open_tasks(self, people: list[Member]) -> list[Task]:
         board = self.services.maybe(keys.taskboard)
         if board is None:
             return []
@@ -1232,7 +1097,7 @@ class WallView:
         routine_section = self._routine(member)
         if routine_section is not None:
             sections.append(routine_section)
-        mine = [t for t in tasks if t.assignee == member.id and not _for_both(t)]
+        mine = [t for t in tasks if t.assignee == member.id and not is_for_both(t)]
         chores = self.ordered(  # F64i: in their own order, where they've set one
             (
                 t
@@ -1250,14 +1115,14 @@ class WallView:
         finished = [
             (t, at)
             for t, _, at in done
-            if t.assignee == member.id and not _for_both(t) and t.id not in shown
+            if t.assignee == member.id and not is_for_both(t) and t.id not in shown
         ]
         recent, folded = self._fold(finished)
         sections.append(
             WallSection(
                 "Chores",
-                tuple(self._task_item(t, today) for t in chores)
-                + tuple(_done_item(t, emoji=self.emoji_of(t)) for t in recent if t.repeats),
+                tuple(self.task_item(t, today) for t in chores)
+                + tuple(done_item(t, emoji=self.emoji_of(t)) for t in recent if t.repeats),
                 folded=sum(1 for t in folded if t.repeats),
                 kind="chores",
             )
@@ -1265,21 +1130,21 @@ class WallView:
         sections.append(
             WallSection(
                 "To-do",
-                tuple(self._task_item(t, today) for t in todos[:TODOS_SHOWN])
-                + tuple(_done_item(t, emoji=self.emoji_of(t)) for t in recent if not t.repeats),
+                tuple(self.task_item(t, today) for t in todos[:TODOS_SHOWN])
+                + tuple(done_item(t, emoji=self.emoji_of(t)) for t in recent if not t.repeats),
                 empty="Nothing on the list",
                 more=max(0, len(todos) - TODOS_SHOWN),
                 folded=sum(1 for t in folded if not t.repeats),
                 kind="todos",
             )
         )
-        count = self._done_today(member)
+        count = self.done_today(member)
         return WallColumn(
             key=f"m{member.id}",
             name=member.name,
             initial=member.name[:1].upper(),
             tone=tone,
-            summary=f"{count} done {self._today_word()}" if count else self._part_word(),
+            summary=f"{count} done {self.today_word()}" if count else self.part_word(),
             # F70f: an empty Chores stays, drawn only as a place to drop a held chore
             sections=tuple(s for s in sections if s.items or s.empty or s.folded or s.kind),
             member_id=member.id,
@@ -1300,19 +1165,19 @@ class WallView:
         today: date,
         names: dict[int, str],
     ) -> WallColumn:
-        both = [t for t in tasks if _for_both(t)]
+        both = [t for t in tasks if is_for_both(t)]
         either = self.family_ordered(  # F65j: the family's own order first
             (t for t in both if t.repeats and t.due_on is not None and t.due_on <= today), today
         )
         family = self.family_ordered((t for t in both if not t.repeats), today)
         shown = {t.id for t in either} | {t.id for t in family[:FAMILY_TODOS_SHOWN]}
-        ours = [(t, at) for t, _, at in done if _for_both(t) and t.id not in shown]
+        ours = [(t, at) for t, _, at in done if is_for_both(t) and t.id not in shown]
         recent, folded = self._fold(ours)
         who = {t.id: by for t, by, _ in done}
         finished = [
             (
                 t,
-                _done_item(
+                done_item(
                     t,
                     f"{names[by]} did it" if (by := who[t.id]) in names else "",
                     emoji=self.emoji_of(t),
@@ -1325,18 +1190,18 @@ class WallView:
             name="Together",
             initial="",
             tone="family",
-            summary=self._part_word(),
+            summary=self.part_word(),
             sections=(
                 WallSection(
                     "Either of you",
-                    tuple(self._task_item(t, today) for t in either)
+                    tuple(self.task_item(t, today) for t in either)
                     + tuple(item for t, item in finished if t.repeats),
                     folded=sum(1 for t in folded if t.repeats),
                     kind="chores",
                 ),
                 WallSection(
                     "Family to-do",
-                    tuple(self._task_item(t, today) for t in family[:FAMILY_TODOS_SHOWN])
+                    tuple(self.task_item(t, today) for t in family[:FAMILY_TODOS_SHOWN])
                     + tuple(item for t, item in finished if not t.repeats),
                     empty="Nothing on the list",
                     more=max(0, len(family) - FAMILY_TODOS_SHOWN),
@@ -1346,7 +1211,7 @@ class WallView:
             ),
         )
 
-    def _task_item(self, task: Task, today: date) -> WallItem:
+    def task_item(self, task: Task, today: date) -> WallItem:
         return WallItem(
             f"task-{task.id}", task.title, since(task.due_on, today), emoji=self.emoji_of(task)
         )
@@ -1359,7 +1224,7 @@ class WallView:
         board = self.services.maybe(keys.taskboard)
         return item_emoji(task.title, board.icon_of(task) if board is not None else "")
 
-    def _done_today(self, member: Member) -> int:
+    def done_today(self, member: Member) -> int:
         board = self.services.maybe(keys.taskboard)
         routines = self.services.maybe(keys.routines)
         now = self.now()
@@ -1405,11 +1270,11 @@ class WallView:
         part = routine.name.lower()
         return WallSection(heading, items, empty=f"Nothing set for this {part}")
 
-    def _part_word(self) -> str:
+    def part_word(self) -> str:
         hour = self.now().hour
         return "This morning" if hour < 12 else "This afternoon" if hour < 17 else "This evening"
 
-    def _today_word(self) -> str:
+    def today_word(self) -> str:
         return "tonight" if self.now().hour >= 17 else "today"
 
     # ----- the top: weather and the note --------------------------------------------------
@@ -1454,7 +1319,9 @@ class WallView:
                 key = f"alert-{alert.event}"
                 if alert.starts <= now and _in_force(alert, now) and key not in quiet:
                     until = (
-                        f" until {_clock(alert.ends.astimezone(now.tzinfo))}" if alert.ends else ""
+                        f" until {clock_words(alert.ends.astimezone(now.tzinfo))}"
+                        if alert.ends
+                        else ""
                     )
                     return WallNote(
                         f"{alert.event}{until}. Worth a look before heading out.",
@@ -1599,7 +1466,7 @@ class WallView:
         waiting = sorted(
             (
                 t
-                for t in self._open_tasks(self.people())
+                for t in self.open_tasks(self.people())
                 if t.repeats
                 and t.due_on is not None
                 and t.due_on < today
@@ -1608,7 +1475,7 @@ class WallView:
                 and not (t.assignee in people and self.held(t, people[t.assignee]))
             ),
             # either of you first: an offer suits a shared screen best
-            key=lambda t: (not _for_both(t), IMPORTANCE.get(t.importance, 1), t.due_on, t.id),
+            key=lambda t: (not is_for_both(t), IMPORTANCE.get(t.importance, 1), t.due_on, t.id),
         )
         if not waiting:
             return None
@@ -1616,7 +1483,7 @@ class WallView:
         assert task.due_on is not None
         when = "yesterday" if task.due_on == today - timedelta(days=1) else "earlier"
         names = {m.id: m.name for m in self.people()}
-        if _for_both(task):
+        if is_for_both(task):
             text = f"{task.title} is still waiting from {when}. Whoever has a moment could do it."
             whose = "either of you"
         else:
@@ -1626,7 +1493,7 @@ class WallView:
             f"{task.title} was due {when if when == 'yesterday' else f'on {task.due_on:%A}'} "
             f"and is still open ({whose})."
         )
-        return WallNote(text, why, f"task-{task.id}", task.id, _for_both(task), task.assignee)
+        return WallNote(text, why, f"task-{task.id}", task.id, is_for_both(task), task.assignee)
 
     def _quiet(self) -> set[str]:
         rows = self.services.store.db.query(
@@ -1862,11 +1729,11 @@ class WallView:
 # ----- helpers ------------------------------------------------------------------------
 
 
-def _for_both(task: Task) -> bool:
+def is_for_both(task: Task) -> bool:
     return task.shared or task.either
 
 
-def _rank(task: Task, today: date) -> tuple[int, int, date, int]:
+def task_rank(task: Task, today: date) -> tuple[int, int, date, int]:
     """The wall's order (F18d): due or overdue first, then important, then the soonest."""
     due = task.due_on or date.max
     return (0 if due <= today else 1, IMPORTANCE.get(task.importance, 1), due, task.id)
@@ -1910,7 +1777,7 @@ def _in_force(alert: object, now: datetime) -> bool:
     return ends is None or ends > now
 
 
-def _clock(at: datetime) -> str:
+def clock_words(at: datetime) -> str:
     hour = at.hour % 12 or 12
     minutes = f":{at.minute:02d}" if at.minute else ""
     return f"{hour}{minutes} {'am' if at.hour < 12 else 'pm'}"
@@ -2112,7 +1979,7 @@ def _track(
     )
 
 
-def _done_item(task: Task, sub: str = "", *, emoji: str = "") -> WallItem:
+def done_item(task: Task, sub: str = "", *, emoji: str = "") -> WallItem:
     """Ticked today: struck through. A one-off can be unticked; a chore's round can't."""
     return WallItem(
         f"task-{task.id}", task.title, sub, done=True, tappable=not task.repeats, emoji=emoji
@@ -2125,6 +1992,22 @@ def step_emoji(title: str) -> str:
     from themi.drawing.emoji import item_emoji
 
     return item_emoji(title)
+
+
+def _helped(together: WallColumn, whose: Callable[[int], tuple[str, ...] | None]) -> WallColumn:
+    """The done chores with who helped on them. A chore `whose` answers None for can't have
+    anyone put on it."""
+
+    def one(item: WallItem) -> WallItem:
+        if not item.done or not item.key.startswith("task-"):
+            return item
+        initials = whose(int(item.key.removeprefix("task-")))
+        if initials is None:
+            return item
+        return replace(item, helped=(*item.helped, *initials), helpable=True)
+
+    sections = tuple(replace(s, items=tuple(one(i) for i in s.items)) for s in together.sections)
+    return replace(together, sections=sections)
 
 
 def _asking(column: WallColumn, key: str) -> WallColumn:

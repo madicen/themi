@@ -163,6 +163,29 @@ class ReplyTimer:
             log.warning("Couldn't record a reply's timing", exc_info=True)
 
 
+def mark_wrong(db: Database, reply_id: int) -> None:
+    """P4: somebody's 👎 on it. It's kept until it's labelled."""
+    db.execute(
+        "UPDATE replies SET marked_at = ? WHERE id = ? AND marked_at IS NULL",
+        (to_utc_iso(clock.now()), reply_id),
+    )
+
+
+def unmark_wrong(db: Database, reply_id: int) -> None:
+    """The 👎 taken back, unless it's been labelled."""
+    db.execute(
+        "UPDATE replies SET marked_at = NULL WHERE id = ? AND labelled_at IS NULL", (reply_id,)
+    )
+
+
+def label_wrong(db: Database, reply_id: int, label: str, right_tool: str | None) -> None:
+    """What was wrong with it, and the tool it wanted."""
+    db.execute(
+        "UPDATE replies SET label = ?, right_tool = ?, labelled_at = ? WHERE id = ?",
+        (label, right_tool, to_utc_iso(clock.now()), reply_id),
+    )
+
+
 def pick_notice(db: Database, member_id: int, rng: random.Random) -> str:
     """One of SLOW_NOTICES, not the one this person had last."""
     last = db.scalar(

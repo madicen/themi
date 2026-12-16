@@ -11,8 +11,8 @@ import pytest
 
 from tests.fixtures.cookbook import ALFREDO, document, load, recipe
 from tests.scenarios.harness import Scenario
-from themi.core import keys
 from themi_home import cookbook as book
+from themi_home import keys
 from themi_home.cooking import Cooking
 from themi_home.cooking_ahead import look_ahead
 

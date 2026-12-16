@@ -5,7 +5,7 @@ timezone, who does which kind of task) stay on `Family`.
 
     class SpendingSettings(HouseholdSettings):
         module: ClassVar[str] = "spending"
-        takeout_budget_cents: int = 0
+        takeout_budget_cents: int = setting(0, "Takeout budget")
 
     store.household(SpendingSettings).takeout_budget_cents
     store.save_household(admin, SpendingSettings, takeout_budget_cents=300_00)
@@ -13,12 +13,9 @@ timezone, who does which kind of task) stay on `Family`.
 
 from __future__ import annotations
 
-from typing import ClassVar
-
-from pydantic import BaseModel, ConfigDict
+from themi.accounts.setting import SettingsModel
 
 
-class HouseholdSettings(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    module: ClassVar[str] = ""
+class HouseholdSettings(SettingsModel):
+    """The household's settings for one module; shown to admins on Settings, under
+    Household, and on the module's own page (ST1)."""

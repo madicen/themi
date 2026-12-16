@@ -27,10 +27,10 @@ from tests.unit.test_cook_screen import lines
 from tests.unit.test_pdf import a_jpeg
 from themi import clock
 from themi.accounts import SYSTEM, Child, PermissionDenied, Role
-from themi.core import keys
 from themi.energy.model import EnergyModel, band_for
 from themi.standard.routines import Item
 from themi.standard.tasks import Task
+from themi_home import keys
 from themi_home.baby import BabySettings
 from themi_home.little import PAGES, SEED, HelpLibrary, LittleSettings, months_from_words
 from themi_home.little_daycare import Daycare

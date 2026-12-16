@@ -1,0 +1,38 @@
+{#- ST1: one setting, the same on the Settings page and on its module's page.
+
+  {% from "_setting_inputs.html" import setting_input %}
+  {{ setting_input(i) }}   {# i: a themi.web.model_forms.Input #}
+-#}
+{% macro setting_input(i) %}
+  {% set id = "input-" ~ i.name %}
+  {% set hint = ' aria-describedby="' ~ id ~ '-hint"' if i.hint else "" %}
+  <div class="field">
+    {% if i.kind == "elsewhere" %}
+      <strong>{{ i.label | spoken }}</strong>
+      <a class="button edit-elsewhere" href="{{ i.edited_on }}">Edit the {{ i.label | lower | spoken }}</a>
+      <span class="muted">{{ i.value }} {{ "item" if i.value == 1 else "items" }}.</span>
+    {% elif i.kind == "bool" %}
+      <label class="check"><input id="{{ id }}" type="checkbox" name="{{ i.name }}"{% if i.value %} checked{% endif %}{{ hint | safe }}> {{ i.label | spoken }}</label>
+    {% else %}
+      <label for="{{ id }}">{{ i.label | spoken }}</label>
+      {% if i.kind == "lines" %}
+      <textarea id="{{ id }}" name="{{ i.name }}" rows="{{ [[i.value.splitlines() | length + 1, 2] | max, 8] | min }}"{{ hint | safe }}>{{ i.value }}</textarea>
+      {% elif i.kind == "choice" %}
+      <select id="{{ id }}" name="{{ i.name }}"{{ hint | safe }}>
+        {% for value, words in i.choices %}<option value="{{ value }}"{% if value == i.value %} selected{% endif %}>{{ words }}</option>{% endfor %}
+      </select>
+      {% elif i.kind == "range" %}
+      <input id="{{ id }}" name="{{ i.name }}" type="range" min="{{ i.low or 0 }}" max="{{ 100 if i.high is none else i.high }}" value="{{ i.value }}"{{ hint | safe }}>
+      {% elif i.kind in ("number", "decimal") %}
+      <span class="with-unit"><input id="{{ id }}" name="{{ i.name }}"
+        {%- if i.low is not none %} min="{{ i.low }}"{% endif %}{% if i.high is not none %} max="{{ i.high }}"{% endif %} value="{{ i.value }}" type="number"
+        {%- if i.step %} step="{{ i.step }}"{% elif i.kind == "decimal" %} step="any"{% endif %}{{ hint | safe }}>{% if i.unit %} <span>{{ i.unit }}</span>{% endif %}</span>
+      {% else %}
+      <input id="{{ id }}" name="{{ i.name }}" value="{{ i.value }}" type="{{ 'time' if i.kind == 'time' else 'text' }}"
+        {%- if i.kind == "money" %} inputmode="decimal"{% endif %}{{ hint | safe }}>
+      {% endif %}
+    {% endif %}
+    {% if i.optional and i.kind == "time" %}<span class="muted">Leave it empty for off.</span>{% endif %}
+    {% if i.hint %}<span class="muted" id="{{ id }}-hint">{{ i.hint | spoken }}</span>{% endif %}
+  </div>
+{% endmacro %}

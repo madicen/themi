@@ -14,7 +14,7 @@ from tests.fixtures.cookbook import COOKBOOK_ID, LINK, TITLE, cookbook
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import ERIN, link
-from themi.core import keys
+from themi_google import keys
 from themi_google.connectors.google import DRIVE_FILE_SCOPE
 from themi_google.connectors.google.oauth import LINK_SCOPES
 

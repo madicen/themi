@@ -9,7 +9,7 @@ import pytest
 from tests.fixtures.cookbook import load
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking import Cooking
 
 

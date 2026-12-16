@@ -31,10 +31,10 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Child, Member
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.little import STAGE, LittleSettings
 
 CATEGORY = "daycare"

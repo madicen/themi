@@ -35,14 +35,14 @@ from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.preferences import Preferences
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.localtime import household_day, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groups import FRIDGE
 
 Kind = Literal["leftover", "use_soon", "ripening"]
@@ -160,6 +160,7 @@ class LeftoversSettings(HouseholdSettings):
     """FR1: the places the household keeps food, the first the default."""
 
     module: ClassVar[str] = "leftovers"
+    row_title: ClassVar[str] = "Where food is kept"
     places: tuple[str, ...] = Field(
         default=DEFAULT_PLACES,
         title="Places",
@@ -178,6 +179,10 @@ class LeftoversSettings(HouseholdSettings):
         parse_places(lines)
         return lines
 
+    def said(self) -> str:
+        names = [place.name for place in parse_places(self.places)]
+        return f"{len(names)} places" if len(names) > 1 else names[0]
+
 
 class LeftoversPreferences(Preferences):
     """FR4: each person's own say in what the fridge list adds to their messages."""
@@ -187,6 +192,7 @@ class LeftoversPreferences(Preferences):
         default=True,
         title="Fridge in my morning message",
         description="A line when something I put in the fridge is best today or ready today.",
+        json_schema_extra={"row": "day-summary"},
     )
 
 
@@ -952,7 +958,9 @@ class LeftoversModule(Module):
     tool_groups = (home_groups.FRIDGE,)
     household = LeftoversSettings
     preferences = LeftoversPreferences
-    energy_kinds = ((CHECK_KIND, "receptivity"),)  # FR5: low stakes, timing only
+    message_kinds = (
+        MessageKind(CHECK_KIND, "receptivity", held_by=("trip",)),
+    )  # FR5: low stakes, timing only
     migrations = Path(__file__).parent / "leftovers_schema"
     ownership = own.tables(  # MG1
         {

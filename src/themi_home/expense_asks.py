@@ -35,11 +35,12 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.accounts.store import parse_hhmm
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
-from themi.localtime import to_utc_iso
+from themi.localtime import time_words, to_utc_iso
+from themi_home import keys
 from themi_home.expense_sheets import (
     ENTRY_BUTTON,
     ExpenseSheets,
@@ -81,10 +82,27 @@ class SpendingPreferences(Preferences):
     """EX2b: when Themi asks about expense sheets."""
 
     module: ClassVar[str] = "spending"
-    settings_anchor: ClassVar[str] = "expenses"  # MP5
-    expense_ask_after_hours: int = 24
-    expense_review_day: str = "friday"
-    expense_review_time: time = time(15, 0)
+    row: ClassVar[str] = "expenses"
+    row_title: ClassVar[str] = "Expense sheets"
+    row_intro: ClassVar[str] = "Never during a break or a session with Themi: it waits until after."
+    expense_ask_after_hours: int = setting(
+        24,
+        "When a key field (an amount) is still empty, ask after",
+        "Receipts often come a few hours after the meal, so Themi waits, and asks only once.",
+        unit="hours",
+        low=1,
+        high=168,
+    )
+    expense_review_day: str = setting(
+        "friday",
+        "Business expenses with something empty come up once a week, on",
+        choices={d: d.capitalize() for d in DAYS},
+    )
+    expense_review_time: time = setting(time(15, 0), "at")
+
+    def said(self) -> str:
+        at = time_words(self.expense_review_time)
+        return f"Business review {self.expense_review_day.capitalize()} at {at}"
 
     @field_validator("expense_ask_after_hours")
     @classmethod

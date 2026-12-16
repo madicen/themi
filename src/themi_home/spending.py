@@ -30,19 +30,21 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import InvalidValue, Member
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.accounts.setup import parse_money_to_cents
-from themi.core import keys
+from themi.channels.kinds import MessageKind
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.modules.prompt import PromptFragment
 from themi_google.connectors.gmail.parse import web_link
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.expense_asks import ASK_EVERY, ExpenseAsks, SpendingPreferences
 from themi_home.expense_fill import FILL_EVERY, ExpenseFill
 from themi_home.expense_sheets import ExpenseSheets
 from themi_home.expenses import Entry, Expenses, Value
 from themi_home.groups import MONEY
+from themi_home.kinds import TAKEOUT_MESSAGE
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -92,7 +94,11 @@ class SpendingSettings(HouseholdSettings):
     """CR7c: the household's monthly takeout budget (X1)."""
 
     module: ClassVar[str] = "spending"
-    takeout_budget_cents: int = 0
+    row_title: ClassVar[str] = "Takeout budget"
+    takeout_budget_cents: int = setting(0, "Takeout budget ($)", "For a month.")
+
+    def said(self) -> str:
+        return f"${self.takeout_budget_cents / 100:,.2f} a month"
 
     @field_validator("takeout_budget_cents")
     @classmethod
@@ -423,7 +429,7 @@ class SpendingModule(Module):
     """X1: takeout, eating out and business expenses."""
 
     name = "spending"
-    energy_kinds = (("takeout", "receptivity"), ("business", "receptivity"))  # EM2b
+    message_kinds = (TAKEOUT_MESSAGE, MessageKind("business", "receptivity"))
     title = "Spending"
     group = MONEY
     summary = "Keeps track of takeout, eating out and business expenses."
@@ -470,4 +476,3 @@ class SpendingModule(Module):
         asks = ctx.provide(ExpenseAsks(ctx.services, expenses, sheets))
         asks.install()  # EX2b
         ctx.periodic("expenses.ask", ASK_EVERY, asks.run)
-        ctx.settings_section("settings/expenses.html", 62)

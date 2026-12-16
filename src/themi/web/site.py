@@ -25,15 +25,16 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from datetime import time
 from pathlib import Path
-from typing import Any, get_origin
+from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Scope
 
 from themi.accounts import BusyTime, InvalidValue, Member
+from themi.accounts.household import HouseholdSettings
 from themi.accounts.models import DAY_NAMES
 from themi.accounts.passkeys import Passkeys
 from themi.accounts.preferences import Preferences
@@ -43,10 +44,11 @@ from themi.autonomy import Decision
 from themi.core import keys, pronouns
 from themi.modules import StartReport
 from themi.modules.web import GROUP_ORDER, MenuEntry
-from themi.standard import conversation_mode
 from themi.web import icons, welcome
 from themi.web.auth import COOKIE_NAME
+from themi.web.core_rows import CORE_ROWS
 from themi.web.kit import HERE, AdminsOnly, Kit, NotSignedIn, SiteContext, static_file
+from themi.web.setting_rows import SettingsPage
 from themi.web.welcome import SITE_LINK_CHANNELS
 
 __all__ = ["SiteContext", "install_site"]
@@ -472,9 +474,17 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
 
     # ----- personal settings ------------------------------------------------------
 
-    def settings_values(member: Member, **extra: Any) -> dict[str, Any]:
-        return {
+    def settings_values(
+        member: Member,
+        opened: str = "",
+        typed: dict[str, Any] | None = None,
+        error: str = "",
+    ) -> dict[str, Any]:
+        """ST1: what the Settings page's Mine tab shows: the core's rows and every loaded
+        module's. `typed`: a form that wasn't saved, kept on the page with `error`."""
+        values: dict[str, Any] = {
             "day_names": DAY_NAMES,
+            "member": member,
             "tracking": [  # EM3: and the switches the installed modules declared
                 (
                     name,
@@ -487,20 +497,17 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
             "pronoun_choices": pronouns.CHOICES,  # F35a
             "themi_pronouns": pronouns.chosen(app.store),
             "person_pronouns": PRONOUNS,  # F87
-            "conversation_offered": conversation_mode.offered(app.services, member),
-            "sections": settings_sections(app.services),  # CR7d: core's and modules', in order
-            "prefs": {  # CR7a: each loaded module's preferences, by module
-                model.module: app.store.preferences(member.id, model)
-                for model in app.services.preference_models
-            },
-            **{k: v for values in app.services.settings_values for k, v in values(member).items()},
-            **extra,
         }
+        page = SettingsPage(app, Preferences, member, CORE_ROWS)
+        groups = page.groups(values, opened, typed)
+        return {**values, "tab": "mine", "groups": groups, "shown": page.shown(), "error": error}
 
     @router.get("/settings", response_class=HTMLResponse)
-    def settings_page(request: Request) -> HTMLResponse:
+    def settings_page(request: Request, opened: str = Query("", alias="open")) -> HTMLResponse:
         session = kit.current(request)
-        return kit.with_flash(request, "settings.html", session, **settings_values(session.member))
+        values = settings_values(session.member, opened)
+        del values["member"]  # with_flash gives it
+        return kit.with_flash(request, "settings.html", session, **values)
 
     @router.post("/settings")
     async def save_settings(request: Request) -> Response:
@@ -508,38 +515,34 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
         member = session.member  # always the signed-in member; any member_id field is ignored
         was_off = {n for n in app.store.tracking_inputs() if not member.tracks(n)}
         try:
-            for model in app.services.preference_models:  # CR7a: each module's own
-                shown = model.on_form(app.services, member)
-                values = from_form(model, form, shown)
-                app.store.save_preferences(member, member.id, model, **values)
-            app.store.update_settings(
-                member,
-                member.id,
-                quiet_start=str(form.get("quiet_start", "")) or None,
-                quiet_end=str(form.get("quiet_end", "")) or None,
-                daily_limit=as_int(form.get("daily_limit")),
-                pda_enabled=form.get("pda_enabled") == "on",
-                pda_strength=as_int(form.get("pda_strength")),
-                phrasing=str(form.get("phrasing", "")) or None,
-                phrasing_notes=str(form.get("phrasing_notes", "")),
-                listen_first=form.get("listen_first") == "on",
-                day_ends=as_int(form.get("day_ends")),
-                pronouns=str(form.get("pronouns", "")) or None,
-                tracking={
-                    name: form.get(f"track_{name}") == "on" for name in app.store.tracking_inputs()
-                },
-            )
+            with app.store.db.transaction():  # ST1: all of it, or none
+                SettingsPage(app, Preferences, member, CORE_ROWS).save(form)
+                app.store.update_settings(
+                    member,
+                    member.id,
+                    quiet_start=str(form.get("quiet_start", "")) or None,
+                    quiet_end=str(form.get("quiet_end", "")) or None,
+                    daily_limit=as_int(form.get("daily_limit")),
+                    pda_enabled=form.get("pda_enabled") == "on",
+                    pda_strength=as_int(form.get("pda_strength")),
+                    phrasing=str(form.get("phrasing", "")) or None,
+                    phrasing_notes=str(form.get("phrasing_notes", "")),
+                    listen_first=form.get("listen_first") == "on",
+                    day_ends=as_int(form.get("day_ends")),
+                    pronouns=str(form.get("pronouns", "")) or None,
+                    tracking={
+                        name: form.get(f"track_{name}") == "on"
+                        for name in app.store.tracking_inputs()
+                    },
+                )
         except InvalidValue as exc:
             return kit.page(
                 request,
                 "settings.html",
                 400,
-                member=member,
                 csrf=session.csrf_token,
-                **settings_values(member, error=str(exc)),
+                **settings_values(member, typed=form, error=str(exc)),
             )
-        for save in app.services.settings_savers:  # CR10a: the modules' own, not preferences
-            save(member, form)
         choice = str(form.get("themi_pronouns", ""))
         if choice in pronouns.CHOICES:  # F35a: anyone in the family may change it
             app.store.set_household_value(pronouns.PronounSettings.module, "themi_pronouns", choice)
@@ -552,6 +555,38 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
                 "/settings", f"Saved. Now noticing: {words}. Nothing it notices is ever shown."
             )
         return kit.redirect("/settings", "Saved.")
+
+    # ----- ST1: the household's settings, for admins ----------------------------------------
+
+    def household_values(
+        member: Member, opened: str = "", typed: dict[str, Any] | None = None, error: str = ""
+    ) -> dict[str, Any]:
+        page = SettingsPage(app, HouseholdSettings, member)
+        groups = page.groups({}, opened, typed)
+        return {"tab": "household", "groups": groups, "shown": page.shown(), "error": error}
+
+    @router.get("/settings/household", response_class=HTMLResponse)
+    def household_page(request: Request, opened: str = Query("", alias="open")) -> HTMLResponse:
+        session = kit.admin(request)
+        values = household_values(session.member, opened)
+        return kit.with_flash(request, "settings.html", session, **values)
+
+    @router.post("/settings/household")
+    async def save_household(request: Request) -> Response:
+        session, form = await kit.checked(request, admin=True)
+        try:
+            with app.store.db.transaction():
+                SettingsPage(app, HouseholdSettings, session.member).save(form)
+        except InvalidValue as exc:
+            return kit.page(
+                request,
+                "settings.html",
+                400,
+                member=session.member,
+                csrf=session.csrf_token,
+                **household_values(session.member, typed=form, error=str(exc)),
+            )
+        return kit.redirect("/settings/household", "Saved.")
 
     @router.post("/settings/busy")
     async def add_busy_time(request: Request) -> Response:
@@ -569,11 +604,10 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
                 request,
                 "settings.html",
                 400,
-                member=member,
                 csrf=session.csrf_token,
-                **settings_values(member, error=str(exc)),
+                **settings_values(member, "busy", error=str(exc)),
             )
-        return kit.redirect("/settings", f"Busy time added: {busy.label()}.")
+        return kit.redirect("/settings?open=busy#busy", f"Busy time added: {busy.label()}.")
 
     @router.post("/settings/busy/{index:int}/remove")
     async def remove_busy_time(request: Request, index: int) -> Response:
@@ -582,7 +616,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
         if 0 <= index < len(member.busy_times):
             kept = [b for i, b in enumerate(member.busy_times) if i != index]
             app.store.update_settings(member, member.id, busy_times=kept)
-        return kit.redirect("/settings", "Busy time removed.")
+        return kit.redirect("/settings?open=busy#busy", "Busy time removed.")
 
     return router
 
@@ -830,45 +864,6 @@ class Menu:
             }
         )
         return items
-
-
-# CR7d: the settings form's own sections, as (order, template). Modules add theirs between
-# (breaks 30, body double 40, the chore chart 50, email 70).
-CORE_SETTINGS = (
-    (10, "settings/quiet.html"),
-    (20, "settings/limit.html"),
-    (60, "settings/calendars.html"),
-    (80, "settings/phrasing.html"),
-    (84, "settings/pronouns.html"),  # F87: the member's own
-    (85, "settings/themi.html"),  # F35a: Themi's pronouns, the family's one choice
-    (90, "settings/gentle.html"),
-    (100, "settings/tracking.html"),
-)
-
-
-def settings_sections(services: Any) -> list[str]:
-    return [template for _, template in sorted([*CORE_SETTINGS, *services.settings_sections])]
-
-
-def from_form(model: type[Preferences], form: Any, shown: set[str] | None = None) -> dict[str, Any]:
-    """CR7a: a module's preferences from the settings form, for the fields the page showed
-    (`shown`; None is all of them). A checkbox left unticked is False; a number left empty
-    is left as it was; text is passed on as written ("" may mean off)."""
-    values: dict[str, Any] = {}
-    for name, info in model.model_fields.items():
-        if shown is not None and name not in shown:
-            continue
-        if info.annotation is bool:
-            values[name] = form.get(name) == "on"
-        elif info.annotation is int:
-            values[name] = as_int(form.get(name))
-        elif get_origin(info.annotation) is tuple and name in form:  # one per line (F62b)
-            values[name] = tuple(
-                line.strip() for line in str(form.get(name)).splitlines() if line.strip()
-            )
-        elif name in form:
-            values[name] = str(form.get(name))
-    return values
 
 
 def _is_on(href: str, path: str) -> bool:

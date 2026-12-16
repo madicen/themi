@@ -20,20 +20,13 @@ from fastapi.responses import HTMLResponse, Response
 from themi.accounts import Member, NotFound, PermissionDenied
 from themi.core import keys
 from themi.standard import priority
-from themi.standard.praise import TasksPreferences
+from themi.standard.praise import GROUPINGS, TasksPreferences
 from themi.standard.tasks import Task, TaskBoard
 from themi.web.kit import Kit
 
 HOME_TASKS = 5  # W2: the dashboard shows the first few, with Done
 
 # F32a: the ways the Tasks page can group them, with the words on its chips.
-GROUPINGS = {
-    "due": "Due date",
-    "urgency": "Urgency",
-    "kind": "Kind",
-    "repeats": "Repeats",
-    "none": "None",
-}
 KIND_HEADINGS = {
     "call": "Calls",
     "errand": "Errands",
@@ -124,7 +117,7 @@ def task_rows(app: Any, member: Member, limit: int | None = None) -> dict[str, A
     board: TaskBoard = app.services.maybe(keys.taskboard)
     family = app.store.get_family()
     tz = ZoneInfo(family.timezone if family else "UTC")
-    today = board._today()
+    today = board.today()
     mine = sorted(board.open_for(member), key=lambda t: _order(t, today))
     if limit is not None:
         mine = mine[:limit]

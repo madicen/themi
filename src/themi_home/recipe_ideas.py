@@ -26,15 +26,15 @@ from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_local, to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.cooking import ahead_of_time
 from themi_home.groceries import CATEGORY, EXECUTOR, and_list, list_summary
 from themi_home.groups import COOKING
+from themi_home.kinds import RECIPES_MESSAGE
 from themi_home.recipe_groceries import RecipeGroceries
 from themi_home.recipes import Recipe, Recipes, stem
 
@@ -218,7 +218,7 @@ class RecipeIdeasModule(Module):
     """RC7: cookbook recipes in meal ideas."""
 
     name = "recipe_ideas"
-    energy_kinds = (("recipes", "receptivity"),)  # EM2b
+    message_kinds = (RECIPES_MESSAGE,)
     title = "Cookbook meal ideas"
     group = COOKING
     summary = "Brings the family's own recipes into meal ideas."

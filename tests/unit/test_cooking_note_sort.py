@@ -13,7 +13,7 @@ from tests.fixtures.cookbook import load, recipe
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import lines
 from themi.ai.errors import PermanentError
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking import Cooking, Session
 from themi_home.cooking_links import digest
 

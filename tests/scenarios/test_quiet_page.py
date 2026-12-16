@@ -11,7 +11,7 @@ import pytest
 from tests.fixtures.cookbook import load
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_company import start, tap
-from themi.core import keys
+from themi_home import keys
 from themi_home.body_double import BodyDouble
 from themi_home.cooking import Cooking
 

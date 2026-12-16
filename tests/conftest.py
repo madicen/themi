@@ -42,6 +42,7 @@ pytest_plugins = [
     "tests.scenarios.harness",
     "tests.fixtures.web",
     "tests.fixtures.dev",
+    "tests.fixtures.page_reads",  # AR1c
 ]
 
 # Folder -> marker, so a test's layer is decided by where it lives.
@@ -119,6 +120,11 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    import sys
+
+    # AR1b: this process's Chrome, if a browser test started one
+    if chrome := sys.modules.get("tests.fixtures.chrome"):
+        chrome.stop_shared_chrome()
     # A layer with no tests yet (e.g. evals before prompt 28) is not a failure.
     if exitstatus == pytest.ExitCode.NO_TESTS_COLLECTED:
         session.exitstatus = pytest.ExitCode.OK

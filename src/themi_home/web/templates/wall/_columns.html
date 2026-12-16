@@ -43,7 +43,7 @@
   <button type="button" class="wall-focus-chip" hx-get="/wall/focus?member={{ c.member_id }}" hx-target="#wall-view" hx-swap="innerHTML">{{ c.focus }}</button>
   {% endif %}
   <div class="wall-col-body">
-  {% if not c.member_id %}{% set part = "columns" %}{% include "wall/_baby.html" %}{% include "wall/_little.html" %}{% endif %}
+  {% if not c.member_id %}{% for card in screen.cards %}{% set part = "columns" %}{% include card.template %}{% endfor %}{% endif %}
   {% for sec in c.sections %}{% if sec.items or sec.empty or sec.folded %}
     <h3{% if sec.sub %} class="wall-h-late"{% endif %}>{{ sec.title }}{% if sec.sub %} <span class="wall-h-sub">{{ sec.sub }}</span>{% endif %}</h3>
     {% if sec.items %}
@@ -70,6 +70,12 @@
 {% endfor %}
 </div>
 {% set strip = screen.together_strip %}
+{#- AR9b: what modules bring to the top of Together (the baby card), over the strip -#}
+{% if screen.strip_cards %}
+<div class="wall-cards tone-{{ strip.column.tone }}">
+  {% for card in screen.strip_cards %}{% set part = "columns" %}{% include card.template %}{% endfor %}
+</div>
+{% endif %}
 {% if strip %}
 {#- F77c: Together as a strip under the columns: its head opens the shared list, its first
     open items tick in place ("Who did it?" across the strip), "+N" and the arrow open the rest.

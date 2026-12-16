@@ -4,7 +4,7 @@
 <section class="wall-night" aria-label="Night">
   <p class="night-time">{{ screen.time }}<span>{{ screen.meridiem }}</span></p>
   <p class="night-date">{{ screen.weekday }}{% if n.low %} · {{ n.low }}{% endif %}</p>
-  {% set part = "night" %}{% include "wall/_baby.html" %}{#- KB7: what stays lit -#}
+  {% for card in screen.cards if card.at_night %}{% set part = "night" %}{% include card.template %}{% endfor %}{#- KB7: what stays lit -#}
   <h2 class="night-heading">{{ n.heading }}</h2>
   {% if n.plan %}
   <ul class="night-plan">{% for c in n.plan %}<li class="dot-chip tone-{{ c.tone }}">{{ c.title }}</li>{% endfor %}</ul>

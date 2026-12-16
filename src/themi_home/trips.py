@@ -36,15 +36,16 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
-from themi.localtime import household_day, to_utc_iso
+from themi.localtime import household_day, time_words, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groups import TRIPS
 from themi_home.leftovers import day_from
 from themi_home.trip_template import DEFAULT_TEMPLATE, parse_template
@@ -120,14 +121,22 @@ class TripsSettings(HouseholdSettings):
         description="What the sitter ticks on the wall each day, a list per animal.",
         json_schema_extra={"edited_on": "/trips/setup#sitter"},  # VA11: "Animal | item"
     )
-    sitter_from: int = Field(
-        default=8, ge=0, le=23, title="Sitter's day starts",
-        description="The hour the wall shows the pet-sitter checklist from.",
-    )  # fmt: skip
-    sitter_until: int = Field(
-        default=20, ge=1, le=24, title="Sitter's day ends",
-        description="The hour the checklist goes away; anything still open then is said.",
-    )  # fmt: skip
+    sitter_from: int = setting(
+        8,
+        "Sitter's day starts",
+        "The hour the wall shows the pet-sitter checklist from.",
+        choices={h: time_words(time(h)) for h in range(24)},
+        ge=0,
+        le=23,
+    )
+    sitter_until: int = setting(
+        20,
+        "Sitter's day ends",
+        "The hour the checklist goes away; anything still open then is said.",
+        choices={h: time_words(time(h)) if h < 24 else "midnight" for h in range(1, 25)},
+        ge=1,
+        le=24,
+    )
 
     @field_validator("sitter_list")
     @classmethod
@@ -214,11 +223,6 @@ def day_words(day: date, today: date, *, dated: bool = False) -> str:
     if not dated and today < day < today + timedelta(days=7):
         return f"{day:%A}"
     return full
-
-
-def time_words(at: time) -> str:
-    words = at.strftime("%I:%M %p").lstrip("0").lower()
-    return words.replace(":00 ", " ")
 
 
 def parse_time(said: str) -> time | None:
@@ -330,9 +334,8 @@ class Trips:
         # VA8: the weather where they are while away: a line, "" for nothing worth saying,
         # or None when they aren't away (the home forecast is theirs)
         self.weather_lines: list[Callable[[Member, datetime], str | None]] = []
-        # VA9: the wall's away screen (None: the usual wall), and a sitter's tap on it
+        # VA9: the wall's away screen (None: the usual wall)
         self.wall_screen: Callable[[datetime], Any] = lambda now: None
-        self.sitter_tap: Callable[[str], bool] = lambda key: False
 
     def install(self) -> None:
         s = self.services
@@ -999,6 +1002,7 @@ class TripsModule(Module):
     aliases = ("vacation", "vacation mode", "away", "holiday", "travel", "getting away")
     tool_groups = (home_groups.TRIPS,)
     household = TripsSettings
+    optional = ("tasks",)  # a getting-ready task says which trip it's for
     migrations = Path(__file__).parent / "trips_schema"
     ownership = own.tables(  # MG1
         {
@@ -1014,7 +1018,11 @@ class TripsModule(Module):
         }
     )
     # VA1: `trip`, /trip and its buttons' replies; VA5: the leaving check; VA7: welcome home
-    energy_kinds = (("trip", "neither"), ("trip_ready", "receptivity"), ("trip_home", "neither"))
+    message_kinds = (
+        MessageKind("trip", "neither"),
+        MessageKind("trip_ready", "receptivity"),
+        MessageKind("trip_home", "neither"),
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi.modules.web import MenuEntry
@@ -1028,6 +1036,7 @@ class TripsModule(Module):
         from themi_home.trip_supplies import TripSupplies
         from themi_home.trip_wall import TripWall
         from themi_home.web import trip_pages
+        from themi_home.web.trip_wall_pages import wall_part
 
         ctx.web(
             trip_pages.routes,
@@ -1055,6 +1064,8 @@ class TripsModule(Module):
         outside = ctx.provide(TripOutside(ctx.services, trips, ready))
         outside.install()  # VA8
         ctx.periodic("trips.calendar", timedelta(hours=1), outside.offer)
-        TripWall(ctx.services, trips, ready, supplies).install()  # VA9
+        trip_wall = TripWall(ctx.services, trips, ready, supplies)  # VA9
+        trip_wall.install()
+        ctx.wall(wall_part(trip_wall))
         ctx.command("/trip", trips.command, "The trip you're planning")
         ctx.periodic("trips.tick", timedelta(minutes=10), trips.tick)

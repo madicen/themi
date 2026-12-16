@@ -10,6 +10,7 @@ from datetime import datetime
 from itertools import count
 
 from tests.fakes.telegram_api import FakeTelegram
+from tests.fakes.wiring import family_modules
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import ModelBank
 from themi import clock
@@ -82,7 +83,8 @@ def test_telegram_is_a_channel(fake_telegram: FakeTelegram, family: SeededFamily
 async def test_a_channel_that_isnt_telegram_carries_a_reply(family: SeededFamily) -> None:
     letters = LetterChannel()
     models = ModelBank()
-    app = build_app(family.db, family.store.cipher, lambda _store: letters, provider_factory=models)
+    app = build_app(family.db, family.store.cipher, lambda _store: letters, provider_factory=models,
+                    modules=family_modules())  # fmt: skip
     assert app.channel.get("telegram") is letters  # CR20b: in the app's set of channels
     assert letters.handler is not None
     erin = family.erin

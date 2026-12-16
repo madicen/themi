@@ -16,6 +16,7 @@ from functools import partial
 from typing import Any
 
 from themi.accounts import Member
+from themi.channels.kinds import COMPANY, TASK_MESSAGE, MessageKind
 from themi.connectors.rates import FrankfurterClient, RateSource
 from themi.core import groups
 from themi.core.approvals import ApprovalsUI, NotEver
@@ -48,6 +49,7 @@ from themi_google.events import FROM_EMAIL, Events
 from themi_google.expected import ExpectedEmails
 from themi_google.google_settings import GoogleSettings
 from themi_google.groups import CALENDAR, EMAIL
+from themi_google.kinds import EMAIL_MESSAGE
 from themi_google.noise_digest import NoiseDigest, NoisePreferences
 from themi_google.parcel_follow_up import ParcelFollowUp
 from themi_google.senders import SenderSuggestions
@@ -113,7 +115,7 @@ class GmailModule(Module):
     modules of its own that require this one."""
 
     name = "gmail"
-    energy_kinds = (("email", "receptivity"),)  # EM2b
+    message_kinds = (EMAIL_MESSAGE,)
     title = "Gmail"
     group = EMAIL
     summary = "Reads each linked Gmail account every minute, for the email features."
@@ -134,7 +136,7 @@ class EmailTriageModule(Module):
     """New mail sorted: what needs them now, what can wait, what's noise (CR18b)."""
 
     name = "email_triage"
-    energy_kinds = (("email", "receptivity"), ("other", "receptivity"))  # EM2b
+    message_kinds = (EMAIL_MESSAGE, MessageKind("other", "receptivity"))
     title = "Email triage"
     group = EMAIL
     summary = "Sorts new mail into what needs someone now, what can wait, and what's noise."
@@ -192,7 +194,7 @@ class ExpectedEmailsModule(Module):
     through triage."""
 
     name = "expected_emails"
-    energy_kinds = (("email", "receptivity"),)  # EM2b
+    message_kinds = (EMAIL_MESSAGE,)
     title = "Expected emails"
     group = EMAIL
     summary = "Watches for mail that should arrive, like a bill, and says when it doesn't."
@@ -217,7 +219,7 @@ class NoiseDigestModule(Module):
     finds them."""
 
     name = "noise_digest"
-    energy_kinds = (("email", "receptivity"),)  # EM2b
+    message_kinds = (EMAIL_MESSAGE,)
     title = "Noise digest"
     group = EMAIL
     summary = "Gathers emails that look like noise and offers to archive them together."
@@ -225,7 +227,6 @@ class NoiseDigestModule(Module):
     requires = ("gmail", "email_triage")
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.settings_section("settings/email.html", 70)
         s = ctx.services
         noise = ctx.provide(NoiseDigest(s, ctx.get(ApprovalsUI), ctx.get(GmailSync)))
         noise.install()
@@ -272,7 +273,7 @@ class CalendarModule(Module):
     modules of their own that require this one."""
 
     name = "calendar"
-    energy_kinds = (("calendar", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("calendar", "receptivity"),)
     title = "Google Calendar"
     group = CALENDAR
     summary = "Each person's calendars, events made from chat, and the family calendar."
@@ -281,6 +282,7 @@ class CalendarModule(Module):
     tool_groups = (groups.CALENDAR,)
     preferences = CalendarPreferences
     requires = ("google", "tasks")
+    optional = ("email_triage",)  # events made from emails
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.prompt(*CALENDAR_PROMPT_RULES)
@@ -313,7 +315,7 @@ class CalendarModule(Module):
                     events.unskip(member, row["address"], row["category"])
 
         ctx.settings_section(
-            "settings/skipped_senders.html", 75, values=skipped_senders, save=save_skips
+            "settings/skipped_senders.html", values=skipped_senders, save=save_skips
         )
 
 
@@ -343,7 +345,7 @@ class CalendarTwinsModule(Module):
     """F34e: the same event on two calendars, asked about once (CR18b)."""
 
     name = "calendar_twins"
-    energy_kinds = (("calendar_twin", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("calendar_twin", "receptivity", held_by=(*COMPANY, "burnout")),)
     title = "Duplicate events"
     group = CALENDAR
     summary = "Notices the same event on two calendars and asks about it once."
@@ -370,7 +372,7 @@ class TaskBlocksModule(Module):
     """Time held on the calendar for a task (CR18b)."""
 
     name = "task_blocks"
-    energy_kinds = (("task", "capacity"),)  # EM2b
+    message_kinds = (TASK_MESSAGE,)
     title = "Time for tasks"
     group = CALENDAR
     summary = "Holds time on the calendar for a task."

@@ -9,7 +9,7 @@ from tests.fakes.ourgroceries import FakeOurGroceries
 from tests.fixtures.cookbook import load
 from tests.scenarios.harness import Scenario
 from themi.ai.types import ToolResult
-from themi.core import keys
+from themi_home import keys
 
 BIRYANI = [
     ("shallots", False), ("garlic", False), ("ginger", False), ("cardamom", False),

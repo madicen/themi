@@ -1,0 +1,61 @@
+{#- A module's server settings (keys, addresses), with Test: on its own page and on Settings,
+under Server. Needs `name` (the module), `fields`, `advanced`, `has_check`, `last_test`, and
+`back` ("settings" to land back there). -#}
+{% macro field_input(f, module) %}
+  {% set id = module ~ "-" ~ f.spec.name %}
+  <div class="field">
+    <label for="{{ id }}">{{ f.spec.label }}</label>
+    {% if f.source == "environment" %}
+      <input id="{{ id }}" disabled value="{{ '' if f.spec.secret else f.value }}" placeholder="Set on the server">
+      {% if f.copied %}
+      <span class="muted">Set on the server, and copied into Themi: delete <code>{{ f.spec.env }}</code> from .env on the server and restart, and Themi uses its copy.</span>
+      {% else %}
+      <span class="muted">Set on the server (<code>{{ f.spec.env }}</code> in .env), so it can't be changed here.
+        <button form="move-{{ module }}-{{ f.spec.name }}" class="link">Move it to Themi</button></span>
+      {% endif %}
+    {% elif f.spec.secret %}
+      <input id="{{ id }}" name="{{ f.spec.name }}" type="password" autocomplete="off"
+        placeholder="{{ 'Saved, ends in …' ~ f.ending if f.source == 'stored' else f.spec.placeholder }}">
+      {% if f.source == "stored" %}<span class="muted">Saved, ends in …{{ f.ending }}. Type a new one to replace it.</span>
+      <label class="check"><input type="checkbox" name="clear_{{ f.spec.name }}" value="1"> Clear it</label>{% endif %}
+    {% elif f.spec.kind == "bool" %}
+      <label class="check"><input id="{{ id }}" type="checkbox" name="{{ f.spec.name }}" value="on"{% if f.value %} checked{% endif %}> Yes</label>
+    {% elif f.spec.kind == "choice" %}
+      <select id="{{ id }}" name="{{ f.spec.name }}">
+        <option value="">(not set)</option>
+        {% for choice in f.spec.choices %}<option{% if f.value == choice %} selected{% endif %}>{{ choice }}</option>{% endfor %}
+      </select>
+    {% else %}
+      <input id="{{ id }}" name="{{ f.spec.name }}" type="{{ 'number' if f.spec.kind == 'number' else ('url' if f.spec.kind == 'url' else 'text') }}"
+        value="{{ '' if f.value is none else f.value }}" placeholder="{{ f.spec.placeholder }}">
+    {% endif %}
+    {% if f.waiting %}<span class="chip info">Waiting for restart</span>{% endif %}
+    {% if f.spec.hint %}<span class="muted">{{ f.spec.hint }}</span>{% endif %}
+  </div>
+{% endmacro %}
+{% if fields or advanced %}
+<form method="post" action="/modules/{{ name }}/settings" class="settings-form" data-watch>
+  <input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+  {% for f in fields %}{{ field_input(f, name) }}{% endfor %}
+  {% if advanced %}
+  <details>
+    <summary>Advanced settings</summary>
+    {% for f in advanced %}{{ field_input(f, name) }}{% endfor %}
+  </details>
+  {% endif %}
+  <button class="primary">Save, for after the restart</button>
+</form>
+{% for f in fields + advanced %}{% if f.source == "environment" and not f.copied %}
+<form id="move-{{ name }}-{{ f.spec.name }}" method="post" action="/modules/{{ name }}/move/{{ f.spec.name }}" hidden>
+  <input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+</form>
+{% endif %}{% endfor %}
+{% endif %}
+{% if has_check %}
+<form method="post" action="/modules/{{ name }}/test" class="module-action" id="{{ "test-" ~ name if back else "test" }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+  <button>Test</button>
+  <span class="muted">Tries the settings as saved here, against the service.</span>
+</form>
+{% if last_test %}<p class="muted last-test">Last test, {{ last_test[1] | local_time }}: {{ last_test[0] }}</p>{% endif %}
+{% endif %}

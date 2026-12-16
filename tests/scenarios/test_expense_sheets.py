@@ -10,7 +10,7 @@ import httpx
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_spending import tool_result
-from themi.core import keys
+from themi_home import keys
 from themi_home.expenses import Expenses
 
 

@@ -10,12 +10,13 @@ from typing import Any
 import httpx
 
 from tests.fakes.telegram_api import FakeTelegram
+from tests.fakes.wiring import family_modules
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import csrf_of, web_client
 from tests.scenarios.harness import ModelBank, Scenario
 from themi.accounts import SYSTEM, Member, Role
 from themi.ai.settings import AITask, RouteEntry
-from themi.app import App, build_app, family_modules
+from themi.app import App, build_app
 from themi.standard.web_chat import WebChatChannel, WebChatModule
 from themi.web.auth import WebAuth
 

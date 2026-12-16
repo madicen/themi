@@ -24,11 +24,12 @@ from pydantic import Field
 from themi import clock
 from themi.accounts import Device
 from themi.accounts.preferences import Preferences
-from themi.core import keys
+from themi.channels.kinds import MessageKind
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
+from themi_home import keys
 from themi_home.connectors.thinq import ThinqError, ThinqWatcher
 from themi_home.connectors.thinq.fridge import KIND, FridgeReading, fields, push_fields
 from themi_home.groups import FRIDGE, HOME
@@ -47,6 +48,8 @@ class FridgePreferences(Preferences):
     """FX3: each person's say in the fridge's messages (on for everyone)."""
 
     module: ClassVar[str] = "lg_fridge"
+    row: ClassVar[str] = "fridge"
+    row_title: ClassVar[str] = "Messages from the fridge"
     fridge_alerts: bool = Field(
         default=True,
         title="Fridge alerts",
@@ -227,7 +230,7 @@ class LgFridgeModule(Module):
         }
     )
     # FX3: the door left open; nothing about anyone's energy, sent at once (urgent)
-    energy_kinds = (("fridge_door", "neither"),)
+    message_kinds = (MessageKind("fridge_door", "neither"),)
     preferences = FridgePreferences
 
     def install(self, ctx: ModuleContext) -> None:
@@ -238,6 +241,9 @@ class LgFridgeModule(Module):
         fridge.door = FridgeDoor(ctx.services, fridge)  # FX3
         fridge.door.install()
         ctx.periodic("fridge.door", CHECK_EVERY, fridge.door.check)
+        from themi_home.fridge_wall import wall_part
+
+        ctx.wall(wall_part(fridge.door))
         from themi_home.fridge_controls import FridgeControls
 
         fridge.controls = FridgeControls(ctx.services, fridge)  # FX5

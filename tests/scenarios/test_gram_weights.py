@@ -13,7 +13,7 @@ from tests.fixtures.weights_guide import WEIGHTS_GUIDE
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import ALFREDO, lines
 from tests.unit.test_day_card import golden
-from themi.core import keys
+from themi_google import keys
 from themi_home.cooking import Cooking, CookingPreferences
 from themi_home.gram_weights import GramWeights, key
 from themi_home.recipe_card import card_svg

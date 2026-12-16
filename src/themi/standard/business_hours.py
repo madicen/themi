@@ -29,6 +29,7 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import TASK_MESSAGE, MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
@@ -334,8 +335,8 @@ class BusinessHours:
         area = search.home_area()
         query = f"{name} hours" if area is None else near_home(f"{name} hours", area)
         try:
-            backend = search._ready()
-            results = await search._search(backend, member_id, query, deep=False)
+            backend = search.ready_backend()
+            results = await search.search_with(backend, member_id, query, deep=False)
         except Exception as exc:  # the cap, or the service: no hours this time
             log.info("No hours lookup for task %s (%s)", task.id, type(exc).__name__)
             return None
@@ -434,7 +435,7 @@ class BusinessHours:
         now = clock.now().astimezone(tz)
         action = payload.get("action")
         if action == "now":
-            steps = self.board._steps_for(task, member)
+            steps = self.board.steps_for(task, member)
             number = f": {place['phone']}" if place["phone"] else ""
             text = CALL_TEXT.format(name=place["name"], number=number)
             text = f"{text}\n\n{steps}" if steps else text
@@ -512,7 +513,7 @@ class BusinessHoursModule(Module):
     """F34k: errands that need a place to be open."""
 
     name = "business_hours"
-    energy_kinds = (("task", "capacity"), ("closing", "capacity_half"))  # EM2b
+    message_kinds = (TASK_MESSAGE, MessageKind("closing", "capacity_half"))
     title = "Opening hours"
     group = TASKS
     summary = "Plans errands for when the place they need is open."

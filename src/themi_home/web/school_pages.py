@@ -10,8 +10,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import Child, InvalidValue, NotFound, PermissionDenied
-from themi.core import keys
 from themi.web.kit import Kit
+from themi_home import keys
 from themi_home.school import MAX_JOBS, SchoolJobs
 
 PAGE = "/children/jobs"

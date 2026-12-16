@@ -21,13 +21,14 @@ from themi import clock
 from themi.accounts import Child, Member
 from themi.accounts.household import HouseholdSettings
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import ModuleContext
+from themi_home import keys
 from themi_home.children import Children, StageModule
 
 KINDS = ("feed", "sleep", "wake", "diaper", "dose", "growth", "note")
@@ -80,6 +81,7 @@ class BabySettings(HouseholdSettings):
     """KB9: what the sitter card shows, as the parents wrote it."""
 
     module: ClassVar[str] = "children_baby"
+    row_order: ClassVar[int] = 20
     sitter_routine: tuple[str, ...] = Field(
         default=(),
         title="Her routine, for a sitter",
@@ -316,7 +318,7 @@ class BabyLogs:
         )
         return ChildLog(log_id, child_id, kind, kept, at, by and by.id, name, to_utc_iso(now))
 
-    def _from_row(self, row: dict[str, Any]) -> ChildLog:
+    def from_row(self, row: dict[str, Any]) -> ChildLog:
         details = json.loads(self.store.cipher.decrypt(row["details"]).reveal())
         return ChildLog(
             row["id"],
@@ -337,14 +339,14 @@ class BabyLogs:
             f"({', '.join('?' * len(wanted))}) AND at <= ? ORDER BY at DESC, id DESC LIMIT 1",
             (child_id, *wanted, to_utc_iso(before or clock.now())),
         )
-        return self._from_row(row) if row else None
+        return self.from_row(row) if row else None
 
     def between(self, child_id: int, start: datetime, end: datetime) -> list[ChildLog]:
         rows = self.db.query(
             "SELECT * FROM child_logs WHERE child_id = ? AND at >= ? AND at < ? ORDER BY at, id",
             (child_id, to_utc_iso(start), to_utc_iso(end)),
         )
-        return [self._from_row(r) for r in rows]
+        return [self.from_row(r) for r in rows]
 
     def asleep(self, child_id: int) -> tuple[bool, datetime] | None:
         """Whether she's down, and since when (None before any sleep or wake log)."""
@@ -381,7 +383,7 @@ class BabyLogs:
             "ORDER BY at DESC, id DESC LIMIT 30",
             (child_id,),
         )
-        found = (self._from_row(row).details.get("amount", "") for row in rows)
+        found = (self.from_row(row).details.get("amount", "") for row in rows)
         return feed_amounts([a for a in found if a and len(a) <= 20], most)
 
     def undoable(self, child_id: int) -> ChildLog | None:
@@ -393,7 +395,7 @@ class BabyLogs:
             (child_id, *TAPPABLE, to_utc_iso(clock.now() - UNDO_FOR),
              self._undone.get(child_id, "")),
         )  # fmt: skip
-        return self._from_row(row) if row else None
+        return self.from_row(row) if row else None
 
     def undo(self, child_id: int, key: str) -> ChildLog | None:
         """F91: take a log back, by its key. None when it's gone already, or a dose."""
@@ -406,7 +408,7 @@ class BabyLogs:
             return None
         self.db.execute("DELETE FROM child_logs WHERE id = ?", (row["id"],))
         self._undone[child_id] = max(made, self._undone.get(child_id, ""))
-        return self._from_row(row)
+        return self.from_row(row)
 
     def sleep_kind(self, child_id: int) -> str:
         """F89: what the one sleep button logs: a waking while she's down, else a sleep."""
@@ -782,8 +784,13 @@ class BabyModule(StageModule):
     )
     tool_groups = (BABY,)
     household = BabySettings  # KB9: what the sitter card shows
+    optional = ("day_summary", "pantry")  # the morning message's lines; supplies running low
     # KB1-KB3: the replies and taps are answers; what's about her goes to both parents.
-    energy_kinds = (("baby_log", "neither"), ("baby_handoff", "neither"), ("baby_dose", "neither"))
+    message_kinds = (
+        MessageKind("baby_log", "neither"),
+        MessageKind("baby_handoff", "neither"),
+        MessageKind("baby_dose", "neither"),
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.baby_nights import NIGHT_INPUT, SHIFT_INPUT, BabyShifts, baby_shift
@@ -820,8 +827,9 @@ class BabyModule(StageModule):
         ctx.periodic("baby.doses", timedelta(minutes=5), medicines.remind_due)
         from themi_home.baby_visits import BabyVisits, child_checkup
         from themi_home.baby_wall import BabyWall
+        from themi_home.web.baby_wall_pages import wall_part
 
-        ctx.provide(BabyWall(logs, shifts))  # KB7: the wall's baby card
+        ctx.wall(wall_part(ctx.provide(BabyWall(logs, shifts))))  # KB7: the wall's baby card
         from themi_home.baby_sitter import SitterLinks, sitter_card
         from themi_home.web import sitter_pages
 

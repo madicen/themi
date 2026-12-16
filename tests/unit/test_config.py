@@ -4,17 +4,16 @@ from __future__ import annotations
 
 import dataclasses
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from themi.app import family_modules
 from themi.config import (
     available_modules,
     config_path,
     load_config,
     load_template,
+    on_clients,
     parse_config,
     resolve_modules,
 )
@@ -55,25 +54,37 @@ def before_cr5a(s: Settings) -> list[str]:
         return read_settings(model, s.environment, {}, "x")
 
     search = read(cs.SearchSettings)
-    options: dict[str, Any] = {
-        "google": read(gs.GoogleSettings).config(),
-        "grocery_list": OurGroceriesClient(g)
-        if (g := read(hs.OurGroceriesSettings).config())
-        else None,
-        "cozyla": CozylaClient(w) if (w := read(CozylaSettings).config()) else None,
-        "travel": TravelClient(read(gs.TravelSettings).tomtom_api_key),
-        "search": choose_search(search.backend, search.tavily_api_key, search.firecrawl_api_key),
-        "home_connect": HomeConnectClient(h)
-        if (h := read(hs.HomeConnectSettings).config())
-        else None,
-        "spotify": SpotifyClient(sp) if (sp := read(hs.SpotifySettings).config()) else None,
-        "thinq": dataclasses.replace(read(hs.ThinqSettings).config(), mqtt=thinq_mqtt.available()),
-        "roborock": roborock_library.available(),
-        "tuya": TuyaConfig(),
-        "catgenie": CatGenieConfig(),
-        "keep": GKeepAccount if keep_installed() else None,  # F83g
+    clients: dict[str, tuple[Any, ...]] = {
+        "web_search": (
+            choose_search(search.backend, search.tavily_api_key, search.firecrawl_api_key),
+        ),
+        "travel": (TravelClient(read(gs.TravelSettings).tomtom_api_key),),
+        "thinq": (
+            dataclasses.replace(read(hs.ThinqSettings).config(), mqtt=thinq_mqtt.available()),
+        ),
+        "tuya": (TuyaConfig(),),
+        "catgenie": (CatGenieConfig(),),
     }
-    return [m.name for m in family_modules(**options)]
+    if google := read(gs.GoogleSettings).config():
+        clients |= {
+            "google": (google,),
+            "google_tasks": (google.tasks_url,),
+            "contacts": (google.people_url,),
+        }
+    if g := read(hs.OurGroceriesSettings).config():
+        clients["ourgroceries"] = (OurGroceriesClient(g),)
+    if wall := read(CozylaSettings).config():
+        clients |= {"cozyla_todos": (CozylaClient(wall),)} if wall.todo_list else {}
+        clients |= {"cozyla_chores": (CozylaClient(wall),)} if wall.chores else {}
+    if h := read(hs.HomeConnectSettings).config():
+        clients["home_connect"] = (HomeConnectClient(h),)
+    if sp := read(hs.SpotifySettings).config():
+        clients["spotify"] = (SpotifyClient(sp),)
+    if library := roborock_library.available():
+        clients["roborock"] = (library,)
+    if keep_installed():  # F83g
+        clients["keep"] = (GKeepAccount,)
+    return [m.name for m in on_clients(clients)]
 
 
 def names(config_text: str = "", **env: str) -> list[str]:
@@ -100,30 +111,27 @@ def test_no_file_gives_the_module_list_build_runtime_gave(env: dict[str, str]) -
     assert [m.name for m in resolve_modules(load_config(None), s)] == before_cr5a(s)
 
 
-def test_the_family_template_is_family_modules_in_order() -> None:
-    every = SimpleNamespace(
-        tasks_url="x", people_url="x", config=SimpleNamespace(todo_list="F", chores=True)
-    )
-    full = family_modules(
-        **{
-            k: every
-            for k in (
-                "google",
-                "grocery_list",
-                "cozyla",
-                "travel",
-                "home_connect",
-                "spotify",
-                "thinq",
-                "roborock",
-                "tuya",
-                "catgenie",
-                "smarthq",  # OV2
-                "keep",
-            )
-        }  # type: ignore[arg-type]
-    )
-    assert load_template("family").modules == tuple(m.name for m in full)
+NEEDS_A_CLIENT = (
+    "google", "google_tasks", "contacts", "ourgroceries", "cozyla_todos", "cozyla_chores",
+    "travel", "home_connect", "spotify", "thinq", "roborock", "tuya", "catgenie", "smarthq",
+    "keep", "web_search",
+)  # fmt: skip
+
+
+def test_on_every_client_the_family_is_its_whole_template_in_order() -> None:
+    full = on_clients({name: ("a client",) for name in NEEDS_A_CLIENT})
+    assert tuple(m.name for m in full) == load_template("family").modules
+
+
+def test_without_a_client_a_module_and_what_needs_it_are_left_out() -> None:
+    found = [m.name for m in on_clients({"web_search": (None,)})]
+    assert not set(found) & {"google", "gmail", "email_triage", "expected_emails", "lg_fridge"}
+    assert {"tasks", "web_search", "recipes"} <= set(found)
+
+
+def test_a_client_for_a_module_the_template_hasnt_adds_it_last() -> None:
+    assert "weather" not in load_template("family").modules
+    assert on_clients({"weather": ("a client",)})[-1].name == "weather"
 
 
 def test_every_installed_module_is_found_by_its_name() -> None:

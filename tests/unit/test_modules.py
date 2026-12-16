@@ -215,8 +215,8 @@ def test_reactions_and_wrong_replies_install_alone(family: SeededFamily) -> None
 
 
 def test_services_files_objects_under_their_class_name(family: SeededFamily) -> None:
-    from themi.core import keys
     from themi.standard.lists import Lists
+    from themi_google import keys
 
     services = bare_services(family.store)
     lists = Lists(services)
@@ -227,7 +227,7 @@ def test_services_files_objects_under_their_class_name(family: SeededFamily) -> 
 
 
 def test_providing_none_takes_it_away_and_get_then_says_so(family: SeededFamily) -> None:
-    from themi.core import keys
+    from themi_google import keys
 
     services = bare_services(family.store)
 
@@ -253,10 +253,15 @@ def test_every_key_names_a_class_the_full_app_provides() -> None:
     """A key whose name matches nothing would always find None, silently."""
     import inspect
 
-    from themi.core import keys
+    import themi.core.keys
+    import themi_cozyla.keys
+    import themi_google.keys
+    import themi_home.keys
     from themi.modules.registry import Key
 
-    found = {name: k for name, k in vars(keys).items() if isinstance(k, Key)}
+    # AR5a: each pack's file has its own and the one before's, so the last has them all
+    files = (themi.core.keys, themi_google.keys, themi_home.keys, themi_cozyla.keys)
+    found = {name: k for name, k in vars(files[-1]).items() if isinstance(k, Key)}
     # 35a: takeout; F26c: task_parts; EX1a-EX4a: expense sheets; WX1; DC1; OV2/OV3: the oven;
     # F50b: currency; WL8: deliveries; F66g: contacts; CV5: talks; FR1: leftovers
     # FX1: fridge_device; VA1, VA3: trips, trip_ready; SG1: safeway_orders; KM3: children;
@@ -265,6 +270,6 @@ def test_every_key_names_a_class_the_full_app_provides() -> None:
     # little_routines, together_tiles; KL6-KL8: daycare, kid_steps, calm_stories;
     # MG2, MG3, MG6: pairing, moves, family_links; KS1: school_jobs
     assert len(found) == 106
-    source = inspect.getsource(keys)
+    source = "\n".join(inspect.getsource(keys) for keys in files)
     for attr, key in found.items():
         assert f"import {key.name}\n" in source, f"keys.{attr} names {key.name}, never imported"

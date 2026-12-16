@@ -22,7 +22,7 @@ from tests.fakes.telegram_api import FakeTelegram
 from tests.fixtures.cookbook import cookbook, load, recipe
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import Scenario
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking_links import words
 from themi_home.recipe_groceries import read_line
 

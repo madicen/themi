@@ -271,7 +271,7 @@ class ApprovalGroups:
         if shown == group["shown"]:
             return
         outbox_id = group["outbox_id"]
-        status = self.db.scalar("SELECT status FROM outbox WHERE id = ?", (outbox_id,))
+        status = self.outbox.status(outbox_id)
         if status == "queued":  # its refresher has it right when it goes
             if fresh is None:
                 self.outbox.cancel(outbox_id)
@@ -419,12 +419,15 @@ class ApprovalGroups:
         self._shown(group_id, json.dumps([text, []]))
 
     def group_for_message(self, member_id: int, message_id: int) -> int | None:
-        row = self.db.one(
-            "SELECT g.id FROM approval_groups g JOIN outbox o ON o.id = g.outbox_id "
-            "WHERE g.member_id = ? AND o.telegram_message_id = ? AND g.closed_at IS NULL",
-            (member_id, message_id),
-        )
-        return row["id"] if row else None
+        meant = {row["id"] for row in self.outbox.find(message_id=message_id)}
+        for group in self.db.query(
+            "SELECT id, outbox_id FROM approval_groups WHERE member_id = ? AND closed_at IS NULL "
+            "ORDER BY id",
+            (member_id,),
+        ):
+            if group["outbox_id"] in meant:
+                return group["id"]
+        return None
 
     async def on_reaction(self, member: Member, message_id: int, decision: Decision) -> bool:
         """✅, 💤 or 👎 (F38c) on a group's message answers all of what's in it. False: not a
@@ -450,13 +453,11 @@ class ApprovalGroups:
         items: list[AwaitingItem] = []
         covered: set[int] = set()
         for group in self.db.query(
-            "SELECT g.*, o.telegram_message_id AS message_id FROM approval_groups g "
-            "LEFT JOIN outbox o ON o.id = g.outbox_id WHERE g.member_id = ? "
-            "AND g.closed_at IS NULL ORDER BY g.id",
+            "SELECT * FROM approval_groups WHERE member_id = ? AND closed_at IS NULL ORDER BY id",
             (member.id,),
         ):
             covered |= {a.id for a, _ in self._items(group["id"])}
-            asked = (group["message_id"],) if group["message_id"] else ()
+            asked = self.outbox.shown_as([group["outbox_id"]])
             lines = [a for a in self.lines(group["id"]) if a.status == "pending"]
             if not lines:
                 continue

@@ -1,7 +1,7 @@
 """EM2b: every outbox kind is declared, so its outcomes teach the right read.
 
-Modules declare their own kinds (`Module.energy_kinds`); core's are in
-`themi.energy.kinds.CORE_KINDS`. A kind sent anywhere in `src/` that nobody declares fails
+Modules declare their own kinds (`Module.message_kinds`); core's are in
+`themi.channels.kinds.CORE`. A kind sent anywhere in `src/` that nobody declares fails
 here, so a new kind can't slip past the energy checklist.
 """
 
@@ -18,7 +18,7 @@ from themi.energy.kinds import CORE_KINDS, ROWS, STEPS, KindTable
 from themi.energy.outcomes import OutcomeTracker
 
 SRC = Path(__file__).resolve().parents[2] / "src"
-SENDS = {"send", "send_photo", "send_document", "schedule", "send_picture", "notify"}
+SENDS = {"send", "send_photo", "send_document", "schedule", "send_picture", "notify", "send_nudge"}
 TASK_KINDS = {"text", "call", "physical", "errand"}  # a task's kind, not a message's
 
 
@@ -78,7 +78,7 @@ def sent_kinds() -> dict[str, str]:
 def declared() -> dict[str, str]:
     rows: dict[str, str] = dict(CORE_KINDS)
     for module in available_modules().values():
-        rows.update(dict(module.energy_kinds))
+        rows.update({kind.name: kind.energy for kind in module.message_kinds})
     return rows
 
 
@@ -86,15 +86,15 @@ def test_every_kind_sent_is_declared() -> None:
     rows = declared()
     missing = {k: f for k, f in sent_kinds().items() if k not in rows}
     assert not missing, (
-        "Declare these in the sending module's `energy_kinds` (or CORE_KINDS for core), "
+        "Declare these in the sending module's `message_kinds` (or `channels.kinds.CORE`), "
         f"answering the Energy Model Plan's kinds table: {missing}"
     )
 
 
 def test_every_declaration_names_a_row() -> None:
     for module in available_modules().values():
-        for kind, row in module.energy_kinds:
-            assert row in ROWS, f"{module.name}: {kind} -> {row}"
+        for kind in module.message_kinds:
+            assert kind.energy in ROWS, f"{module.name}: {kind}"
 
 
 def test_the_scan_finds_kinds() -> None:  # guards the scan itself

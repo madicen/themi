@@ -18,8 +18,8 @@ from themi import clock
 from themi.accounts import Member
 from themi.ai.adapters.gemini import DEFAULT_EMBEDDING_MODEL as GEMINI_EMBEDDING_MODEL
 from themi.ai.settings import AITask, RouteEntry
-from themi.core import keys
 from themi.storage.secrets import Secret
+from themi_google import keys
 from themi_google.connectors.google.oauth import LINK_SCOPES
 from themi_home.body_double import MODE_WORDS
 from themi_home.groceries import list_summary

@@ -423,6 +423,28 @@ class AccountStore:
             _member_from_row(r) for r in self.db.query(f"{MEMBERS} WHERE {NOT_HELD} ORDER BY m.id")
         ]
 
+    def set_image_cap(self, member_id: int, cap: int) -> None:
+        """BD4a: how many pictures Themi draws for them a day."""
+        self.db.execute("UPDATE members SET image_daily_cap = ? WHERE id = ?", (cap, member_id))
+
+    def set_picture_cap(self, member_id: int, cap: int) -> None:
+        """F34gb: how many of the pictures they send Themi looks at a day."""
+        self.db.execute("UPDATE members SET picture_daily_cap = ? WHERE id = ?", (cap, member_id))
+
+    def set_calendar_labels(self, member_id: int, labels: dict[str, str]) -> None:
+        """What their work shows as on the family's calendar, where it isn't the usual."""
+        self.db.execute(
+            "UPDATE members SET calendar_labels = ? WHERE id = ?",
+            (json.dumps(labels) if labels else None, member_id),
+        )
+
+    def set_family_calendar(self, account_id: int | None, name: str) -> None:
+        """Whose Google account the family's calendar is in, and what it's called."""
+        self.db.execute(
+            "UPDATE family SET calendar_account_id = ?, calendar_name = ? WHERE id = 1",
+            (account_id, name),
+        )
+
     def hold_member(self, member_id: int, until: datetime | None) -> None:
         """MG8: hold her old copy until `until` (a move's hand-over), or lift the hold."""
         self.db.execute(
@@ -1057,6 +1079,43 @@ class AccountStore:
         else:
             self.db.execute("UPDATE linked_accounts SET enabled = 0 WHERE id = ?", (account_id,))
 
+    # How the sync with an account is going (AR8d; `themi_google.connectors.gmail.sync`).
+
+    def account_synced(self, account_id: int, next_at: datetime) -> None:
+        self.db.execute(
+            "UPDATE linked_accounts SET last_synced_at = ?, poll_after = ?, poll_failures = 0 "
+            "WHERE id = ?",
+            (_iso(clock.now()), _iso(next_at), account_id),
+        )
+
+    def account_sync_failed(self, account_id: int, retry_at: datetime) -> None:
+        """One more failure in a row, and not asked again until `retry_at`."""
+        self.db.execute(
+            "UPDATE linked_accounts SET poll_failures = poll_failures + 1, poll_after = ? "
+            "WHERE id = ?",
+            (_iso(retry_at), account_id),
+        )
+
+    def account_synced_to(self, account_id: int, history_id: str) -> None:
+        """How far into the account's history the sync has read."""
+        self.db.execute(
+            "UPDATE linked_accounts SET history_id = ? WHERE id = ?", (history_id, account_id)
+        )
+
+    def account_loss_told(self, account_id: int) -> None:
+        """Its owner heard it needs linking again; linking it clears this."""
+        self.db.execute(
+            "UPDATE linked_accounts SET alerted_at = ? WHERE id = ?",
+            (_iso(clock.now()), account_id),
+        )
+
+    def account_tabs_learned(self, account_id: int, tabs: dict[str, bool]) -> None:
+        """Which of Gmail's category tabs the account shows, as of now."""
+        self.db.execute(
+            "UPDATE linked_accounts SET gmail_tabs = ?, gmail_tabs_checked_at = ? WHERE id = ?",
+            (json.dumps(tabs, sort_keys=True), _iso(clock.now()), account_id),
+        )
+
     def remove_linked_account(self, actor: Actor, account_id: int) -> None:
         account = self.get_linked_account(account_id)
         self._require_self(actor, account.member_id)
@@ -1152,6 +1211,14 @@ class AccountStore:
             )
             for r in rows
         ]
+
+
+def forget_devices(db: Database, provider: str) -> None:
+    """AR8c: an account unlinked: its maker's devices go with it (their connector's
+    `unlink`, after the page checked who's asking)."""
+    if provider not in DEVICE_PROVIDERS:
+        raise InvalidValue(f"unknown device provider {provider!r}")
+    db.execute("DELETE FROM devices WHERE provider = ?", (provider,))
 
 
 def sender_pattern(raw: str) -> str:

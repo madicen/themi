@@ -149,7 +149,7 @@ class Receptivity:
         for kind in sorted({k for f, k, _ in self.speaking(member_id) if f == "kind"}):
             best = self.best_part(member_id, kind)
             if best is not None:
-                clauses.append(f"{_kind_words(kind)} land best in {PART_WORDS[best]}")
+                clauses.append(f"{kind_words(kind)} land best in {PART_WORDS[best]}")
         return "; ".join(clauses[:MAX_CLAUSES])
 
     def keep_short(self, member_id: int) -> bool:
@@ -195,14 +195,14 @@ class Receptivity:
         return worst if best.rate - parts[worst].rate >= GAP else None
 
 
-def _kind_words(kind: str) -> str:
+def kind_words(kind: str) -> str:
     return KIND_WORDS.get(kind, f"{kind.replace('_', ' ')} messages")
 
 
 def _clause(feature: str, value: str, gap: float) -> str | None:
     good = gap > 0
     if feature == "kind":
-        return f"{_kind_words(value)} {'usually get done' if good else 'often wait'}"
+        return f"{kind_words(value)} {'usually get done' if good else 'often wait'}"
     if feature == "length":
         if value == "short":
             return "short ones do better than long ones" if good else None

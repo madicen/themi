@@ -38,11 +38,12 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.autonomy.engine import ExecutionContext
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_local, to_utc_iso
+from themi_home import keys
 from themi_home.connectors.spotify import (
     Device,
     Item,
@@ -137,7 +138,7 @@ class Music:
         for t in (play_music, pause_music, stop_music_after, cancel_music_watch):
             s.tools.register(t)
         if self.jobs is not None:
-            self.jobs.handler(WATCH_JOB)(self.run_watch_job)
+            self.jobs.handler(WATCH_JOB, prompt=True)(self.run_watch_job)
 
     def premium(self, member: Member) -> bool | None:
         """None when they haven't linked Spotify."""
@@ -200,9 +201,7 @@ class Music:
         except MissingScope:
             return RELINK_TEXT
         except NeedsPremium:
-            self.db.execute(
-                "UPDATE spotify_links SET premium = 0 WHERE member_id = ?", (member.id,)
-            )
+            self.links.is_free(member)
             return FREE_TEXT.format(link=item.link or item.uri) if item else NO_DEVICE_TEXT
         except LinkRevoked:
             return NOT_LINKED_TEXT
@@ -466,11 +465,13 @@ def pick_device(devices: list[Device], *, from_phone: bool = False) -> Device | 
 
 
 class SpotifyPlayback(Preferences):
-    """F47a: how their Spotify plays from Themi. Its own, off the settings form (a checkbox
-    there that the form didn't show would be unticked on every save)."""
+    """F47a: how their Spotify plays from Themi."""
 
     module: ClassVar[str] = "spotify"
-    spotify_shuffle: bool = False  # the chosen playlist in a random order
+    spotify_shuffle: bool = setting(False, "Play my playlist in a random order")
+
+    def said(self) -> str:
+        return "In a random order" if self.spotify_shuffle else "In the playlist's order"
 
 
 def shuffled(store: Any, member: Member) -> bool:

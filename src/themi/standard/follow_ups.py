@@ -95,7 +95,7 @@ class FollowUps:
                 row["title"],
                 "physical",
                 1,
-                self.board._today(),
+                self.board.today(),
                 assignee=member,
                 steps=json.loads(row["steps"]),
                 nudge=False,

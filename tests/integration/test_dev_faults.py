@@ -13,7 +13,7 @@ from tests.fakes.roborock import CODE, EMAIL
 from tests.fixtures.dev import Panel
 from themi import clock
 from themi.connectors.travel import TravelError
-from themi.core import keys
+from themi_home import keys
 from tools.dev import controls
 from tools.dev.controls import SECTIONS, Values
 from tools.dev.scenes import SCENES, At, Do, Scene, Wait

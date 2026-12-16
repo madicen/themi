@@ -18,8 +18,8 @@ from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from themi import clock
-from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.wall_lists import on_the_wall
 from themi_home.wall_view import (
     COOKING,
@@ -30,14 +30,14 @@ from themi_home.wall_view import (
     WallPerson,
     WallSection,
     WallView,
-    _done_item,
-    _for_both,
-    _rank,
     current_routine,
+    done_item,
+    is_for_both,
     last_routine,
     lay_out_today,
     since,
     step_emoji,
+    task_rank,
 )
 
 if TYPE_CHECKING:
@@ -273,14 +273,14 @@ class WallViews:
         live = day == today
         moment = now if live else datetime.combine(day, now.time().min, tzinfo=now.tzinfo)
         line = lay_out_today(moment, rows, self.view.events(day), [], live=live)
-        weather, icon = self._day_weather(day)
+        weather, icon = self.day_weather(day)
         offset = (day - today).days
         return DayView(
             day=day,
             heading=f"{day:%A}, {day:%B} {day.day}",
             near="Today" if offset == 0 else "Tomorrow" if offset == 1 else f"In {offset} days",
             line=line,
-            due=self._due(day),
+            due=self.due_on_day(day),
             weather=weather,
             icon=icon,
             before=(day - timedelta(days=1)).isoformat() if day > today else "",
@@ -288,16 +288,16 @@ class WallViews:
             tone=self.view.together_tone(),
         )
 
-    def _due(self, day: date) -> tuple[Due, ...]:
+    def due_on_day(self, day: date) -> tuple[Due, ...]:
         names = {m.id: m.name for m in self.view.people()}
-        tasks = self.view._open_tasks(self.view.people())
-        due = sorted((t for t in tasks if t.due_on == day), key=lambda t: _rank(t, day))
+        tasks = self.view.open_tasks(self.view.people())
+        due = sorted((t for t in tasks if t.due_on == day), key=lambda t: task_rank(t, day))
         return tuple(
-            Due(t.title, "Either of you" if _for_both(t) else names.get(t.assignee or 0, ""))
+            Due(t.title, "Either of you" if is_for_both(t) else names.get(t.assignee or 0, ""))
             for t in due
         )
 
-    def _day_weather(self, day: date) -> tuple[str, str]:
+    def day_weather(self, day: date) -> tuple[str, str]:
         from themi.drawing.svg import icon
         from themi.standard.day_card import ICONS, degrees
 
@@ -363,7 +363,7 @@ class WallViews:
         ahead = any(not e.all_day and e.end > now for e in mine)
         routines = self._routine_parts(member, opened)
         chores, todos = self._tasks(member, self.view.day_of(member))  # F59c: their day
-        count = self.view._done_today(member)
+        count = self.view.done_today(member)
         return PersonView(
             member_id=member.id,
             name=member.name,
@@ -371,13 +371,13 @@ class WallViews:
             events=events,
             sections=(*(r.section for r in routines), chores, todos),
             day=f"{now:%A}, {now:%B} {now.day}",
-            headline=f"{count} done {self.view._today_word()}" if count else self.view._part_word(),
+            headline=f"{count} done {self.view.today_word()}" if count else self.view.part_word(),
             listed=_listed(
                 sum(1 for i in chores.items if not i.done),
                 sum(1 for i in todos.items if not i.done),
             ),
             schedule=schedule,
-            breathe="" if ahead else f"Nothing else {self.view._part_word().lower()}",
+            breathe="" if ahead else f"Nothing else {self.view.part_word().lower()}",
             routines=routines,
             chores=chores,
             todos=todos,
@@ -437,28 +437,28 @@ class WallViews:
         names = {m.id: m.name for m in people}
         now = view.now()
         today = view.household_day()  # F59c
-        both = [t for t in view._open_tasks(people) if _for_both(t)]
+        both = [t for t in view.open_tasks(people) if is_for_both(t)]
         either = view.family_ordered(  # F65j: the family's own order first
             (t for t in both if t.repeats and t.due_on is not None and t.due_on <= today), today
         )
         family = view.family_ordered((t for t in both if not t.repeats), today)
         done = tuple(
-            _done_item(t, f"{names[by]} did it" if by in names else "", emoji=view.emoji_of(t))
-            for t, by, _ in view._done_tasks(people, view.since(None))
-            if _for_both(t)
+            done_item(t, f"{names[by]} did it" if by in names else "", emoji=view.emoji_of(t))
+            for t, by, _ in view.done_tasks(people, view.since(None))
+            if is_for_both(t)
         )
 
         def items(tasks: list[Any]) -> tuple[WallItem, ...]:
             return tuple(
                 replace(i, asking=True) if i.key == asking else i
-                for i in (view._task_item(t, today) for t in tasks)
+                for i in (view.task_item(t, today) for t in tasks)
             )
 
         open_count = len(either) + len(family)
         return TogetherView(
             day=f"{now:%A}, {now:%B} {now.day}",
             tone=view.together_tone(),
-            headline=view._part_word(),
+            headline=view.part_word(),
             line=f"{open_count} open · {len(done)} done",
             either=WallSection("Either of you", items(either), empty="Nothing due"),
             family=WallSection("Family to-do", items(family), empty="Nothing on the list"),
@@ -473,8 +473,8 @@ class WallViews:
         )
 
     def _tasks(self, member: Member, today: date) -> tuple[WallSection, WallSection]:
-        tasks = self.view._open_tasks([member])
-        mine = [t for t in tasks if t.assignee == member.id and not _for_both(t)]
+        tasks = self.view.open_tasks([member])
+        mine = [t for t in tasks if t.assignee == member.id and not is_for_both(t)]
         chores = self.view.ordered(  # F64i: their own order first
             (
                 t
@@ -494,23 +494,23 @@ class WallViews:
         )
         done = [
             t
-            for t, _, _ in self.view._done_tasks([member], self.view.since(member))
-            if t.assignee == member.id and not _for_both(t)
+            for t, _, _ in self.view.done_tasks([member], self.view.since(member))
+            if t.assignee == member.id and not is_for_both(t)
         ]
         shown = {t.id for t in chores} | {t.id for t in todos}
         finished = [t for t in done if t.id not in shown]
         return (
             WallSection(
                 "Chores",
-                tuple(self.view._task_item(t, today) for t in chores)
-                + tuple(_done_item(t, emoji=self.view.emoji_of(t)) for t in finished if t.repeats),
+                tuple(self.view.task_item(t, today) for t in chores)
+                + tuple(done_item(t, emoji=self.view.emoji_of(t)) for t in finished if t.repeats),
                 empty="Nothing due",
             ),
             WallSection(
                 "To-do",
-                tuple(self.view._task_item(t, today) for t in todos)
+                tuple(self.view.task_item(t, today) for t in todos)
                 + tuple(
-                    _done_item(t, emoji=self.view.emoji_of(t)) for t in finished if not t.repeats
+                    done_item(t, emoji=self.view.emoji_of(t)) for t in finished if not t.repeats
                 ),
                 empty="Nothing on the list",
             ),
@@ -665,13 +665,13 @@ def list_view(views: WallViews, which: str, opened: int = 0, said: str = "") -> 
     if which.startswith("list/"):
         return _named_list(views, which, said)
     whose = which.removeprefix("todo/")
-    tasks = view._open_tasks(people)
+    tasks = view.open_tasks(people)
     if whose == "family":
-        mine = [t for t in tasks if _for_both(t) and not t.repeats]
+        mine = [t for t in tasks if is_for_both(t) and not t.repeats]
         owner, title, tone = None, "Family to-do", view.together_tone()
     elif whose.isdigit() and (index := _index(people, int(whose))) is not None:
         owner = people[index]
-        mine = [t for t in tasks if t.assignee == owner.id and not _for_both(t) and not t.repeats]
+        mine = [t for t in tasks if t.assignee == owner.id and not is_for_both(t) and not t.repeats]
         title, tone = f"{owner.name}'s to-do list", view.tone_of(owner)
     else:
         return None
@@ -680,7 +680,7 @@ def list_view(views: WallViews, which: str, opened: int = 0, said: str = "") -> 
         ListRow(
             t.id, t.title, since(t.due_on, today) or _due_words(t.due_on, today), t.id == opened
         )
-        for t in sorted(mine, key=lambda t: _rank(t, today))
+        for t in sorted(mine, key=lambda t: task_rank(t, today))
     )
     lately = _lately(views, people, owner)
     others = tuple((m.id, m.name) for m in people if owner is None or m.id != owner.id)
@@ -742,7 +742,9 @@ def _lately(views: WallViews, people: list[Member], owner: Member | None) -> tup
             task = done.task
             if task.repeats or task.off_displays:
                 continue
-            if (owner is None) == _for_both(task) and (owner is None or task.assignee == owner.id):
+            if (owner is None) == is_for_both(task) and (
+                owner is None or task.assignee == owner.id
+            ):
                 seen.setdefault(task.id, task.title)
     return tuple(seen.values())
 
@@ -800,7 +802,7 @@ def dish_view(views: WallViews, item_id: int, said: str = "") -> DishView | None
     )
     if item is None:
         return None
-    recipe = _recipe(views, item.name)
+    recipe = recipe_named(views, item.name)
     shopping = views.services.maybe(keys.recipe_groceries)
     names: tuple[str, ...] = ()
     if recipe is not None and shopping is not None:
@@ -816,7 +818,7 @@ def dish_view(views: WallViews, item_id: int, said: str = "") -> DishView | None
     )
 
 
-def _recipe(views: WallViews, name: str) -> Any:
+def recipe_named(views: WallViews, name: str) -> Any:
     recipes = views.services.maybe(keys.recipes)
     if recipes is None:
         return None
@@ -964,7 +966,7 @@ async def calendar_view(views: WallViews, *, day: str = "", month: str = "") -> 
     now = view.now()
     moment = now if live else datetime.combine(when, now.time().min, tzinfo=now.tzinfo)
     line = lay_out_today(moment, view.timeline_rows(), events, [], live=live)
-    weather, icon = views._day_weather(when) if when >= today else ("", "")
+    weather, icon = views.day_weather(when) if when >= today else ("", "")
     offset = (when - today).days
     near = (
         "Today" if offset == 0 else "Tomorrow" if offset == 1 else "Yesterday" if offset == -1
@@ -980,7 +982,7 @@ async def calendar_view(views: WallViews, *, day: str = "", month: str = "") -> 
             heading=f"{when:%A}, {when:%B} {when.day}",
             near=near,
             line=line,
-            due=views._due(when),
+            due=views.due_on_day(when),
             weather=weather,
             icon=icon,
             before=before.isoformat() if before >= lo else "",

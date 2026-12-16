@@ -15,7 +15,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Outbox, Priority
-from themi.energy.receptivity import _kind_words
+from themi.energy.receptivity import kind_words
 from themi.localtime import to_local, to_utc_iso
 
 if TYPE_CHECKING:
@@ -66,7 +66,7 @@ class Bundles:
                 "INSERT INTO energy_bundles (member_id, kind, offered_at) VALUES (?, ?, ?)",
                 (member.id, kind, to_utc_iso(now)),
             )
-            words = _kind_words(kind)
+            words = kind_words(kind)
             await self.outbox.send(
                 member,
                 OFFER_TEXT.format(kinds=words[:1].upper() + words[1:]),
@@ -90,7 +90,7 @@ class Bundles:
             "WHERE member_id = ? AND kind = ?",
             (answer, to_utc_iso(clock.now()), member.id, kind),
         )
-        text = (YES_TEXT if answer == "yes" else NO_TEXT).format(kinds=_kind_words(kind))
+        text = (YES_TEXT if answer == "yes" else NO_TEXT).format(kinds=kind_words(kind))
         if event.button.message_id is not None:
             await self.outbox.edit(member, event.button.message_id, text, ())
 

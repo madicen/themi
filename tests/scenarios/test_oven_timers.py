@@ -23,8 +23,8 @@ from tests.scenarios.test_cook_screen import PANCAKE_LINKS, PANCAKES
 from tests.scenarios.test_oven_cook_screen import Screen
 from tests.unit.test_cook_screen import lines
 from themi import clock
-from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.connectors.smarthq import LOWER, UPPER
 from themi_home.connectors.smarthq import events as ov
 from themi_home.cooking_screen import FIRED_SHOWN

@@ -27,7 +27,7 @@ async def chore(scenario: Scenario, title: str, phrase: str, who: str = "Erin", 
     member = scenario.member(who)
     task = await board(scenario).create(member, title, "physical", 2, assignee=member)
     return await board(scenario).set_schedule(
-        task.id, member, repeat=parse(phrase, board(scenario)._today()), **kw
+        task.id, member, repeat=parse(phrase, board(scenario).today()), **kw
     )
 
 

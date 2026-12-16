@@ -26,6 +26,7 @@ from typing import ClassVar
 from pydantic import Field, field_validator
 
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.connectors.travel import Place, Station
 
 CARPOOL = "carpool"  # KS7: a child picked up on the way to her activity (not a search kind)
@@ -146,13 +147,17 @@ class RouteStopSettings(HouseholdSettings):
     """RS3: the family's gas stops, for family-calendar events and as everyone's default."""
 
     module: ClassVar[str] = "travel"
+    row_title: ClassVar[str] = "Gas stops on the way"
     gas_brands_preferred: tuple[str, ...] = Field(
         default=(), title="Gas brands we prefer", description="One per line (Costco, Shell)."
     )
     gas_brands_avoided: tuple[str, ...] = Field(
         default=(), title="Gas brands we avoid", description="One per line."
     )
-    minutes_at_the_pump: int = Field(default=10, title="Minutes at the pump")
+    minutes_at_the_pump: int = setting(10, "Minutes at the pump", unit="minutes", low=1, high=60)
+
+    def said(self) -> str:
+        return ", ".join(self.gas_brands_preferred) or "Any gas station"
 
     @field_validator("gas_brands_preferred", "gas_brands_avoided")
     @classmethod

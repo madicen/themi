@@ -14,9 +14,9 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_little import chore, cues_now
 from themi import clock
 from themi.accounts import Child, InvalidValue, PermissionDenied
-from themi.core import keys
 from themi.storage import migrations
 from themi.storage.db import Database
+from themi_home import keys
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 HER = re.compile(r"\b(?:she|her|hers|herself)\b", re.I)
@@ -144,6 +144,18 @@ async def test_the_pages_speak_of_him_and_a_save_keeps_the_line(
     assert kept.line == entry.line  # only the page's pronouns differed: the next child's own
     scenario.app.store.set_child_pronouns(scenario.member("Erin"), sam.id, "she")
     assert "She could match the socks." in (await site.get("/children/help")).text
+
+
+async def test_a_pages_fixed_words_follow_a_change_of_pronouns(
+    scenario: Scenario, site: httpx.AsyncClient, at_two: None
+) -> None:
+    """AR5a: Jinja works a filter on fixed words out once, as it compiles the page, so the
+    heading kept the first pronouns until Themi started again."""
+    sam = a_little_one(scenario, "he")
+    await sign_in(scenario, site, "Erin")
+    assert "Ways he can help" in (await site.get("/children/help")).text
+    scenario.app.store.set_child_pronouns(scenario.member("Erin"), sam.id, "she")
+    assert "Ways she can help" in (await site.get("/children/help")).text
 
 
 def test_the_children_already_here_stay_she_and_the_grown_ups_are_they() -> None:

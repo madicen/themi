@@ -23,6 +23,7 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import InvalidValue, Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.autonomy import ExecutionContext
 from themi.core import groups, keys
 from themi.core.prompts import OpenItem
@@ -136,8 +137,23 @@ class ListsPreferences(Preferences):
     """CR7b1: how a list's levels show in chat (F29g): dashes, bullets or numbers."""
 
     module: ClassVar[str] = "lists"
-    settings_anchor: ClassVar[str] = "lists"  # MP5
-    list_style: str = "dashes"
+    row_title: ClassVar[str] = "Lists in chat"
+    list_style: str = setting(
+        "dashes",
+        "Lists with sub-items show their levels as",
+        choices={
+            "dashes": "Dashes (- , -- )",
+            "bullets": "Indented bullets",
+            "numbers": "Numbers (1., 1.1.)",
+        },
+    )
+
+    def said(self) -> str:
+        return {
+            "dashes": "Sub-items with dashes",
+            "bullets": "Sub-items as indented bullets",
+            "numbers": "Sub-items numbered",
+        }[self.list_style]
 
     @field_validator("list_style")
     @classmethod
@@ -290,6 +306,55 @@ class Lists:
             "UPDATE list_items SET name = ? WHERE id = ?",
             (_clean(name, limit, "list item"), item.id),
         )
+
+    def someday_asked(self, item_id: int) -> None:
+        """A someday item was brought up (or they said to keep it): not again for a while."""
+        self.db.execute(
+            "UPDATE list_items SET someday_asked_at = ? WHERE id = ?",
+            (to_utc_iso(clock.now()), item_id),
+        )
+
+    # ----- AR8b: kept the same somewhere else (`services.mirrors`) -------------------
+    # What a mirror heard there. It's taken as written (nobody's words to tidy), and isn't
+    # `pending`, which is what's still to send.
+
+    def heard_list(self, name: str) -> int:
+        """A shared list made there."""
+        return self.db.execute(
+            "INSERT INTO lists (name, owner_id, created_by, created_at) VALUES (?, NULL, NULL, ?)",
+            (name, to_utc_iso(clock.now())),
+        )
+
+    def heard_list_name(self, list_id: int, name: str) -> None:
+        self.db.execute("UPDATE lists SET name = ? WHERE id = ?", (name, list_id))
+
+    def heard_item(self, list_id: int, name: str, done: bool) -> int:
+        now = to_utc_iso(clock.now())
+        return self.db.execute(
+            "INSERT INTO list_items (list_id, name, done, done_at, added_by, added_at) "
+            "VALUES (?, ?, ?, ?, NULL, ?)",
+            (list_id, name, int(done), now if done else None, now),
+        )
+
+    def heard_change(self, item_id: int, name: str, done: bool) -> None:
+        """Renamed, ticked or unticked there. Who ticked it here, and when, stay."""
+        self.db.execute(
+            "UPDATE list_items SET name = ?, done = ?, done_by = CASE WHEN ? THEN done_by END, "
+            "done_at = CASE WHEN ? THEN COALESCE(done_at, ?) END WHERE id = ?",
+            (name, int(done), int(done), int(done), to_utc_iso(clock.now()), item_id),
+        )
+
+    def heard_gone(self, item_id: int) -> None:
+        """Taken off there, so nothing to tell it (`remove` does)."""
+        self.db.execute("DELETE FROM list_items WHERE id = ?", (item_id,))
+
+    def sent(self, item_id: int) -> None:
+        """The mirror has it as it is here."""
+        self.db.execute("UPDATE list_items SET pending = 0 WHERE id = ?", (item_id,))
+
+    def nothing_to_send(self, list_id: int) -> None:
+        """It isn't mirrored any more."""
+        self.db.execute("UPDATE list_items SET pending = 0 WHERE list_id = ?", (list_id,))
 
     def describe(self, nl: NamedList) -> str:
         """A list in a line; things to buy grouped by where they usually come from, and

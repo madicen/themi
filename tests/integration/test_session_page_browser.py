@@ -7,192 +7,31 @@ installed."""
 from __future__ import annotations
 
 import asyncio
-import contextlib
-import json
 import os
-import shutil
-import signal
 import socket
-import subprocess
-import sys
-import tempfile
-import time
-import urllib.request
-from collections.abc import AsyncIterator
-from pathlib import Path
-from typing import Any
 
 import httpx
 import pytest
-import uvicorn
-import websockets
 
 from tests.fakes.spotify import FakeSpotify
-from tests.fixtures.web import web_client
-from tests.integration.test_session_page import init_data
+from tests.fixtures import chrome
+from tests.fixtures.chrome import (
+    CHROME,
+    CHROME_PROFILE_PREFIX,
+    Chrome,
+    Tab,
+    blank_tab,
+    page_in_chrome,
+    shared_chrome,
+    stop_chrome,
+    until,
+)
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_body_double import own_playlists, start
 from themi import clock
-from themi.accounts import Member
-from themi.web import HealthSources, create_app
-from themi.web.kit import SiteContext
 
-CHROME = shutil.which("google-chrome") or shutil.which("chromium")
-CHROME_PROFILE_PREFIX = "themi-chrome-"  # tests/conftest.py sweeps up any a crash left
+__all__ = ["CHROME", "Tab", "page_in_chrome", "until"]  # the other browser tests' too (AR1b)
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
-
-
-def stop_chrome(chrome: subprocess.Popen[bytes], profile: str) -> None:
-    """Stop Chrome and every helper it started (the network service went on writing into
-    the profile after the main process died), then delete its profile."""
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(chrome.pid, signal.SIGKILL)
-    with contextlib.suppress(subprocess.TimeoutExpired):
-        chrome.wait(timeout=10)
-    for _ in range(20):  # a helper's last write can land just after the group is killed
-        shutil.rmtree(profile, ignore_errors=True)
-        if not os.path.exists(profile):
-            return
-        time.sleep(0.05)
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
-class Tab:
-    """Just enough of the Chrome DevTools protocol to load a page and run a line in it."""
-
-    def __init__(self, ws: Any, profile: str = "") -> None:
-        self.ws = ws
-        self.n = 0
-        self.profile = profile  # its Chrome's profile folder, deleted when Chrome stops
-
-    async def call(self, method: str, **params: Any) -> dict[str, Any]:
-        self.n += 1
-        await self.ws.send(json.dumps({"id": self.n, "method": method, "params": params}))
-        while True:
-            message = json.loads(await self.ws.recv())
-            if message.get("id") == self.n:
-                return message
-
-    async def value(self, expression: str) -> Any:
-        answer = await self.call("Runtime.evaluate", expression=expression)
-        return answer["result"]["result"].get("value")
-
-
-async def until(check: Any, seconds: float = 8) -> Any:
-    for _ in range(int(seconds * 10)):
-        if found := await check():
-            return found
-        await asyncio.sleep(0.1)
-    return None
-
-
-@contextlib.asynccontextmanager
-async def page_in_chrome(
-    scenario: Scenario,
-    member: Member,
-    ready: str = ".session-moves",
-    *,
-    width: int = 0,
-    height: int = 0,
-    before: str = "",
-    hash: str = "",
-) -> AsyncIterator[Tab]:
-    """The session page served for real and open in a headless Chrome, signed in as the Mini
-    App signs in, its deferred script run (`ready`: what shows once it has; CK1's cook screen
-    has `.cook-moves`). `width` and `height`: the window's size (CK7). `before`: a script run
-    before the page's own (CK10's faked Telegram); `hash`: added to the address (`#...`)."""
-    assert CHROME is not None and member.telegram_user_id is not None
-    # CI 2026-11-24: a port from `free_port` could be taken by another worker before uvicorn
-    # bound it, and uvicorn's `sys.exit` then broke that worker. The socket is bound here and
-    # handed over, so there's no gap.
-    listening = socket.socket()
-    listening.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    listening.bind(("127.0.0.1", 0))
-    listening.listen()
-    port = int(listening.getsockname()[1])
-    web = create_app(
-        HealthSources(scenario.app.db, None, clock.now()),
-        SiteContext(scenario.app, base_url=f"http://127.0.0.1:{port}", secure_cookies=False),
-    )
-    server = uvicorn.Server(
-        uvicorn.Config(web, host="127.0.0.1", port=port, log_level="warning", lifespan="off")
-    )
-
-    async def serve() -> None:
-        try:
-            await server.serve(sockets=[listening])
-        except SystemExit as exc:  # never let uvicorn end the test worker
-            raise RuntimeError(f"the test server didn't start (exit {exc.code})") from None
-
-    serving = asyncio.create_task(serve())
-    errors = tempfile.TemporaryFile()  # noqa: SIM115 - closed in the finally below
-    # Each Chrome gets its own profile, deleted when it exits (they were left behind, tens
-    # of MB each, and filled the disk on 2026-11-10). Chrome's own temp files go in it too.
-    profile = tempfile.mkdtemp(prefix=CHROME_PROFILE_PREFIX)
-    # --no-sandbox: CI runners (Ubuntu 24.04) block the user namespaces Chrome's sandbox
-    # needs, so it exited at once there; this Chrome only ever loads our own local page.
-    chrome = subprocess.Popen(
-        [CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
-         "--no-first-run", "--disable-breakpad", "--disk-cache-size=1",
-         "--remote-debugging-port=0", f"--user-data-dir={profile}",
-         *([f"--window-size={width},{height}"] if width else []), "about:blank"],
-        stdout=subprocess.DEVNULL, stderr=errors, env={**os.environ, "TMPDIR": profile},
-        start_new_session=True,  # its own process group: its helpers are stopped with it
-    )  # fmt: skip
-    try:
-        assert await until(lambda: asyncio.sleep(0, server.started))
-        async with web_client(scenario) as site:
-            signed = await site.post(
-                "/session/telegram", data={"init_data": init_data(member.telegram_user_id)}
-            )
-        ticket = signed.json()["ticket"]
-
-        async def targets() -> list[dict[str, Any]] | None:
-            # Chrome picks its own debugging port and writes it here (port 0: no race).
-            try:
-                debug = int(Path(profile, "DevToolsActivePort").read_text().split()[0])
-            except (OSError, ValueError, IndexError):
-                return None
-            try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{debug}/json") as answer:
-                    return [t for t in json.loads(answer.read()) if t["type"] == "page"]
-            except OSError:
-                return None
-
-        pages = await until(targets, seconds=30)
-        if not pages:  # Chrome couldn't start here: that's the machine, not the page
-            errors.seek(0)
-            said = errors.read().decode(errors="replace").strip().splitlines()[-3:]
-            pytest.skip(f"Chrome didn't start (exit {chrome.poll()}): {' | '.join(said)}")
-        async with websockets.connect(pages[0]["webSocketDebuggerUrl"], max_size=None) as ws:
-            tab = Tab(ws, profile)
-            if before:
-                await tab.call("Page.enable")
-                await tab.call("Page.addScriptToEvaluateOnNewDocument", source=before)
-            address = f"http://127.0.0.1:{port}/session?ticket={ticket}"
-            await tab.call("Page.navigate", url=address + (f"#{hash}" if hash else ""))
-            # session.js is deferred: a tap before it ran was a plain form post that left the
-            # page (flaky on a busy CI runner, 2026-11-07). "complete" comes after it has run.
-            if width:  # the page's own size, whatever the window's frame takes
-                await tab.call("Emulation.setDeviceMetricsOverride", width=width, height=height,
-                               deviceScaleFactor=1, mobile=False)  # fmt: skip
-            assert await until(lambda: tab.value(
-                f"document.readyState === 'complete' && !!document.querySelector('{ready}')"
-            ))  # fmt: skip
-            yield tab
-    finally:
-        stop_chrome(chrome, profile)
-        errors.close()
-        server.should_exit = True
-        try:
-            await serving
-        finally:
-            listening.close()
 
 
 async def test_a_port_taken_by_another_worker_doesnt_stop_the_page(
@@ -206,7 +45,7 @@ async def test_a_port_taken_by_another_worker_doesnt_stop_the_page(
     taken.bind(("127.0.0.1", 0))
     taken.listen()
     try:
-        monkeypatch.setattr(sys.modules[__name__], "free_port", lambda: taken.getsockname()[1])
+        monkeypatch.setattr(chrome, "free_port", lambda: taken.getsockname()[1])
         await start(scenario, "Sit with me while I do the dishes", mode="quiet", minutes=30)
         async with page_in_chrome(scenario, scenario.member("Erin"), ".session") as tab:
             assert await tab.value("!!document.querySelector('.session')")
@@ -214,17 +53,38 @@ async def test_a_port_taken_by_another_worker_doesnt_stop_the_page(
         taken.close()
 
 
-async def test_chrome_leaves_no_profile_behind(scenario: Scenario) -> None:
-    """2026-11-10: each Chrome's profile was left in the temp folder and filled the disk.
-    Only its own profile is looked at: other workers' Chromes share the temp folder."""
+async def test_chrome_leaves_no_profile_behind() -> None:
+    """2026-11-10: each Chrome's profile was left in the temp folder and filled the disk."""
+    own = Chrome()
+    assert os.path.basename(own.profile).startswith(CHROME_PROFILE_PREFIX)
+    assert await until(lambda: asyncio.sleep(0, own.address()), seconds=30)
+    assert os.path.isdir(own.profile)  # its own, while it runs
+    own.stop()
+    assert not own.running() and not os.path.exists(own.profile)
+
+
+async def test_pages_share_a_chrome_and_nothing_in_it(scenario: Scenario) -> None:
+    """AR1b: one Chrome for the whole run, and each page as if in a new one."""
     clock.unfreeze()
-    erin = scenario.member("Erin")
     await start(scenario, "Sit with me while I do the dishes", mode="quiet", minutes=30)
-    async with page_in_chrome(scenario, erin, ".session") as tab:
-        profile = tab.profile
-        assert os.path.basename(profile).startswith(CHROME_PROFILE_PREFIX)
-        assert os.path.isdir(profile)  # its own, while it runs
-    assert not os.path.exists(profile)
+    kept = "document.cookie + '|' + JSON.stringify(localStorage)"
+    async with page_in_chrome(scenario, scenario.member("Erin"), ".session") as first:
+        before = await first.value(kept)
+        await first.value("document.cookie = 'left=1; path=/'")
+        await first.value("localStorage.setItem('left', '1')")
+        assert await first.value(kept) != before
+        async with page_in_chrome(scenario, scenario.member("Erin"), ".session") as second:
+            assert second.profile == first.profile  # the same Chrome
+            assert await second.value(kept) == before
+            assert not await second.value("document.hidden")
+
+
+async def test_a_chrome_that_died_is_started_again() -> None:
+    running, _ = await shared_chrome()
+    stop_chrome(running.process, running.profile)
+    async with blank_tab() as tab:
+        assert await tab.value("1 + 1") == 2
+        assert tab.profile != running.profile
 
 
 async def test_go_on_the_page_moves_the_session(scenario: Scenario) -> None:

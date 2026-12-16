@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
@@ -131,7 +132,10 @@ class TakingModule(Module):
     """Taking a task on, from the other person or the chart."""
 
     name = "taking"
-    energy_kinds = (("take_task", "receptivity"), ("task_taken", "receptivity"))  # EM2b
+    message_kinds = (
+        MessageKind("take_task", "receptivity"),
+        MessageKind("task_taken", "receptivity"),
+    )
     title = "Taking tasks on"
     group = TASKS
     summary = "Lets someone take a task on from another person or the chart."

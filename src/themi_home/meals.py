@@ -33,15 +33,15 @@ from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import in_quiet_hours, to_local, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groups import COOKING, FRIDGE, GROCERIES
 from themi_home.pantry import Pantry, PantryItem
 
@@ -424,7 +424,7 @@ class MealsModule(Module):
     """Meal ideas from what the pantry has, and meal reminders (35a)."""
 
     name = "meals"
-    energy_kinds = (("meal", "capacity_half"),)  # EM2b
+    message_kinds = (MessageKind("meal", "capacity_half", held_by=("meals", "trip")),)
     title = "Meal ideas"
     group = GROCERIES
     also_in = (COOKING, FRIDGE)  # FR1: what turns the fridge list into dinner

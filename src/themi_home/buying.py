@@ -35,8 +35,9 @@ from themi import clock
 from themi.accounts import InvalidValue, Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
-from themi.core import groups, keys
+from themi.core import groups
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool, tool
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
@@ -50,6 +51,7 @@ from themi.standard.lists import (
     name_key,
     refuse_correction,
 )
+from themi_home import keys
 from themi_home.groceries import and_list, asks_to_add, picture_asks_to_add, refuse_spending
 from themi_home.groups import GROCERIES
 
@@ -246,9 +248,7 @@ class ThingsToBuy:
 
     async def _nudge(self, member: Member, row: dict[str, Any], now: datetime) -> None:
         item = str(row["name"])
-        self.db.execute(
-            "UPDATE list_items SET someday_asked_at = ? WHERE id = ?", (to_utc_iso(now), row["id"])
-        )
+        self.lists.someday_asked(row["id"])
         tap = {"item": row["id"]}
         await self.services.outbox.send(
             member,
@@ -283,10 +283,7 @@ class ThingsToBuy:
                 self.lists.remove(item)
             text = DROPPED_TEXT.format(nudge=nudge)
         else:
-            self.db.execute(
-                "UPDATE list_items SET someday_asked_at = ? WHERE id = ?",
-                (to_utc_iso(clock.now()), row["id"]),
-            )
+            self.lists.someday_asked(row["id"])
             text = KEPT_TEXT.format(nudge=nudge)
         if event.message_id is not None:
             await self.services.outbox.edit(event.member, event.message_id, text)
@@ -465,7 +462,10 @@ class BuyingModule(Module):
     """L2a: things to buy that aren't food, and their stores."""
 
     name = "buying"
-    energy_kinds = (("someday", "receptivity"), ("other", "receptivity"))  # EM2b
+    message_kinds = (
+        MessageKind("someday", "receptivity", held_by=("burnout", "trip")),
+        MessageKind("other", "receptivity"),
+    )
     title = "Things to buy"
     group = GROCERIES
     summary = "Things to buy that aren't food, sorted by the store that has them."

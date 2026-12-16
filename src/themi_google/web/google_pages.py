@@ -23,10 +23,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from markupsafe import Markup
 
 from themi.accounts import AccountsError, LinkedAccount, Member
-from themi.core import keys
 from themi.web.accounts_page import back
 from themi.web.auth import COOKIE_NAME
 from themi.web.kit import Kit
+from themi_google import keys
 from themi_google.connectors.gcal import CalendarError
 from themi_google.connectors.google import (
     CALENDAR_SCOPE,

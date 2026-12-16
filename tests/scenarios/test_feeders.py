@@ -17,7 +17,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_appliance_status import ask, tool_names, tool_result
 from themi import clock
 from themi.accounts import SYSTEM
-from themi.core import keys
+from themi_home import keys
 
 FEEDER, MOCHI = "ebfeeder1", "ebfeeder2"
 LOW = "The cat feeder is running low on food (about 15% left). Top it up when you can?"

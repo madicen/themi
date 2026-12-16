@@ -43,12 +43,13 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.accounts.store import MAX_DAY_BUDGET, MAX_FOCUS_COUNT
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys, listening, partner
 from themi.core.tools import ToolContext, ToolFailed, tool
-from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
 from themi.standard import priority
@@ -137,9 +138,22 @@ class FocusPreferences(Preferences):
     """CR7b1: things "for now" when it's too much (O1a), and a day's budget (O1b)."""
 
     module: ClassVar[str] = "focus"
-    settings_anchor: ClassVar[str] = "phrasing"  # MP5
-    focus_count: int = 3
-    day_budget: int = 0  # at most this many on a day when the rest is spread; 0: usual
+    row_title: ClassVar[str] = "When it's too much"
+    row_order: ClassVar[int] = 20
+    focus_count: int = setting(
+        3, "Show me just", unit="things for now", low=1, high=MAX_FOCUS_COUNT
+    )
+    day_budget: int = setting(
+        0,
+        "With the rest spread out, at most",
+        "0: what I usually get done.",
+        unit="things on a day",
+        low=0,
+        high=MAX_DAY_BUDGET,
+    )
+
+    def said(self) -> str:
+        return f"{self.focus_count} thing{'s' if self.focus_count != 1 else ''} at a time"
 
     @field_validator("focus_count")
     @classmethod
@@ -216,12 +230,8 @@ class Focus:
         """How many times it's been too much today, this one included."""
         today = self.summary.today(member)
         start = datetime(today.year, today.month, today.day, tzinfo=self._tz())
-        sent = self.services.store.db.scalar(
-            "SELECT COUNT(*) FROM outbox WHERE member_id = ? AND kind = 'focus' "
-            "AND created_at >= ?",
-            (member.id, to_utc_iso(start)),
-        )
-        return int(sent or 0) + 1
+        outbox = self.services.outbox
+        return outbox.count(member_id=member.id, kind="focus", written_since=start) + 1
 
     def text(self, member: Member, few: list[Task], rest: list[Task], after: str = "") -> str:
         """The few, then `after` (what became of the rest), or that the rest are kept."""
@@ -458,7 +468,7 @@ class FocusModule(Module):
     """O1a: a few things for now when it's too much."""
 
     name = "focus"
-    energy_kinds = (("focus", "capacity_half"),)  # EM2b
+    message_kinds = (MessageKind("focus", "capacity_half", held_by=("burnout",)),)
     title = "Focus"
     group = YOUR_DAY
     summary = "A few things to do now, when everything feels like too much."

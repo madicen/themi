@@ -462,7 +462,7 @@ async def test_i_ran_yesterday_counts_for_yesterday(scenario: Scenario) -> None:
     assert reply.startswith("Marked done: Go for a run. ")
     assert reply.endswith(" Counted for yesterday, Sun 25 Oct. Next round: Tue 27 Oct.")
     (done,) = board(scenario).runs(run.id)[-1:]
-    assert done.done_at.astimezone(board(scenario)._tz()).date() == date(2026, 10, 25)
+    assert done.done_at.astimezone(board(scenario).tz()).date() == date(2026, 10, 25)
 
 
 async def test_bug_282_a_long_yes_to_is_it_done_marks_it(scenario: Scenario) -> None:

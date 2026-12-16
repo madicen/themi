@@ -36,16 +36,16 @@ from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
 from themi_google.connectors.gdocs import DocsConflict, DocsError
 from themi_home import cookbook as book
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.cookbook import Line
 from themi_home.groups import COOKING
+from themi_home.kinds import RECIPES_MESSAGE
 from themi_home.recipes import (
     BOOK_FILLER,
     COOKBOOK,
@@ -301,7 +301,7 @@ class CookbookSave:
             )
         }
         entry = self.entry(recipe)
-        await self._write(client, doc_id, where, lambda d: book.entry_requests(
+        await self.write_to_doc(client, doc_id, where, lambda d: book.entry_requests(
             book.insert_at(book.parse(d), section, top=which != COOKBOOK), entry))  # fmt: skip
         after = book.parse(await client.get(doc_id))
         added = next(
@@ -323,7 +323,7 @@ class CookbookSave:
         return f"Added {recipe.name} to {where}{under}." + (f" {link}" if link else "")
 
     @staticmethod
-    async def _write(
+    async def write_to_doc(
         client: Any,
         doc_id: str,
         where: str,
@@ -376,7 +376,7 @@ class CookbookSave:
                 (MAIN_ID, MAIN_ID),
             )
         }
-        await self._write(client, doc_id, "the cookbook", lambda d: book.entry_requests(
+        await self.write_to_doc(client, doc_id, "the cookbook", lambda d: book.entry_requests(
             book.insert_at(book.parse(d), section), entry))  # fmt: skip
         after = book.parse(await client.get(doc_id))
         added = next(
@@ -396,7 +396,7 @@ class CookbookSave:
 
         out = ""
         try:
-            await self._write(try_client, trying["doc_id"], DOC_NAMES[TO_TRY], deleting,
+            await self.write_to_doc(try_client, trying["doc_id"], DOC_NAMES[TO_TRY], deleting,
                               nothing="it's in both now")  # fmt: skip
         except DocsError as exc:
             out = f" It's still in {DOC_NAMES[TO_TRY]} too ({exc}): delete it there by hand."
@@ -575,7 +575,7 @@ class CookbookSaveModule(Module):
     """RC5: saving a liked recipe to the cookbook."""
 
     name = "cookbook_save"
-    energy_kinds = (("recipes", "receptivity"),)  # EM2b
+    message_kinds = (RECIPES_MESSAGE,)
     title = "Save to the cookbook"
     group = COOKING
     summary = "Saves a recipe the family liked to the family cookbook."

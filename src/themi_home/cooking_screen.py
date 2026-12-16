@@ -19,8 +19,8 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
-from themi.core import keys
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.body_double_scene import CHEER_FOR, pick_cooking_state
 from themi_home.cooking_links import MORE, shown
 from themi_home.cooking_notes_wrap import NOTE_TAPS
@@ -422,7 +422,7 @@ def now_words(said: str, factor: float) -> str:
 
 def music(cooking: Cooking, session: Session, viewer: Member) -> dict[str, Any] | None:
     """CK5: the body double page's music, with BD5c's suggestion for cooking."""
-    from themi.core import keys
+    from themi_home import keys
     from themi_home.body_double_music import DEFAULTS, LOOPS
     from themi_home.music import choices, shuffled
     from themi_home.music_mix import MUSICAL
@@ -449,7 +449,7 @@ def going(cooking: Cooking, session: Session, recipe: Recipe) -> list[dict[str, 
     name, where it is ("4/15") and its soonest timer. A tap brings it to the front."""
     if session.in_group or session.ended_at is not None:
         return []
-    sessions = cooking.open_sessions(cooking._owner(session))
+    sessions = cooking.open_sessions(cooking.owner(session))
     if len(sessions) < 2:
         return []
     chips = []
@@ -457,7 +457,7 @@ def going(cooking: Cooking, session: Session, recipe: Recipe) -> list[dict[str, 
         r = recipe if s.id == session.id else cooking.recipes.get(s.recipe_id)
         if r is None:
             continue
-        where = f"{_step_label(s, r)}/{len(r.steps)}" if s.phase == "cook" else cooking.where(s)
+        where = f"{step_label(s, r)}/{len(r.steps)}" if s.phase == "cook" else cooking.where(s)
         soonest = cooking.db.scalar(
             "SELECT MIN(ends_at) FROM cooking_timers WHERE session_id = ? AND fired_at IS NULL "
             "AND cancelled_at IS NULL",
@@ -622,7 +622,7 @@ async def act(
     if action == "oven_timer" and cooking.timers is not None:  # OV5: Themi's and the oven's
         from themi_home import cooking_oven
 
-        owner = cooking._owner(session)
+        owner = cooking.owner(session)
         if str(form.get("timer", "")).isdigit():  # F59h: a timer already running
             timer_id = int(str(form["timer"]))
             mine = cooking.db.scalar(
@@ -638,7 +638,7 @@ async def act(
         minutes = _float(form.get("minutes"))
         if not 0 < minutes < 8 * 60:
             return Tapped(False)
-        step = str(form.get("step", "")) or _step_label(session, recipe)
+        step = str(form.get("step", "")) or step_label(session, recipe)
         timer_id, _ = cooking.timers.begin(owner, session, recipe, step, minutes)
         said = await cooking_oven.oven_timer(cooking, member, timer_id)
         await cooking.show(session)
@@ -693,9 +693,9 @@ async def act(
         minutes = _float(form.get("minutes") or form.get("typed"))
         if not 0 < minutes < 8 * 60:
             return Tapped(False)
-        step = str(form.get("step", "")) or _step_label(session, recipe)
+        step = str(form.get("step", "")) or step_label(session, recipe)
         label = str(form.get("label", "")).strip() or None
-        owner = cooking._owner(session)
+        owner = cooking.owner(session)
         timer_id, _ = cooking.timers.begin(owner, session, recipe, step, minutes, label)
         if form.get("oven"):  # F59h: [+ Add]'s "Oven timer too"
             from themi_home import cooking_oven
@@ -726,7 +726,7 @@ def note_tap(
     )  # fmt: skip
     if note is None:
         return Tapped(False)
-    cooking._bump(session)
+    cooking.bump(session)
     return Tapped(True, NOTED)
 
 
@@ -767,7 +767,7 @@ def timer_tap(cooking: Cooking, session: Session, action: str, form: dict[str, A
         return timers.clear(owner, timer_id)
     if session.ended_at is None or "timers" in session.wrap:
         return False  # the ending's question, asked once
-    member = cooking._owner(session)
+    member = cooking.owner(session)
     if action == "timers_cancel":
         timers.cancel_all(member)
     cooking.answer_timers(member, kept=action == "timers_keep")
@@ -786,7 +786,7 @@ def tick(session: Session, which: str, n: int, on: bool) -> None:
             items[n] = {**items[n], "done": on}
 
 
-def _step_label(session: Session, recipe: Recipe) -> str:
+def step_label(session: Session, recipe: Recipe) -> str:
     from themi_home.cooking import step_parts
 
     parts = step_parts(recipe)

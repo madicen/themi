@@ -55,7 +55,7 @@ from themi.core import keys
 from themi.localtime import free_from, to_utc_iso
 from themi.standard.day_summary import DaySummary, DaySummaryPreferences
 from themi.standard.drawings import DAY_CARD, DrawingsPreferences
-from themi.standard.tasks import TaskBoard
+from themi.standard.tasks import TaskBoard, nudged_task
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -135,10 +135,10 @@ class MorningMessage:
         return member.reachable and self._at(member) is not None
 
     def _today(self) -> date:
-        return clock.now().astimezone(self.summary._tz()).date()
+        return clock.now().astimezone(self.summary.tz()).date()
 
     def _on(self, day: date, at: time) -> datetime:
-        return datetime(day.year, day.month, day.day, at.hour, at.minute, tzinfo=self.summary._tz())
+        return datetime(day.year, day.month, day.day, at.hour, at.minute, tzinfo=self.summary.tz())
 
     def _record(self, member: Member, day: date) -> dict[str, Any] | None:
         return self.db.one(
@@ -152,14 +152,13 @@ class MorningMessage:
         at = self._at(member)
         if at is None or not member.reachable:
             return False
-        day = now.astimezone(self.summary._tz()).date()
+        day = now.astimezone(self.summary.tz()).date()
         record = self._record(member, day)
         if record is None:
             return now < self._on(day, at) + SEND_WITHIN
         if record["outbox_id"] is None:
             return False  # nothing to say this morning, or too late: the usual flow
-        status = self.db.scalar("SELECT status FROM outbox WHERE id = ?", (record["outbox_id"],))
-        return status == "queued"
+        return self.outbox.is_waiting(record["outbox_id"])
 
     # ----- the tray ------------------------------------------------------------------------
 
@@ -174,7 +173,7 @@ class MorningMessage:
         ):
             return None  # meant to go at once (a timely approval, a bundle already made)
         if kind in TASK_KINDS:
-            task_id = _task_id(row)
+            task_id = nudged_task(row)
             if task_id is not None and self._audit_task(task_id):
                 return EMAIL  # the email audit's nudge (E2)
             if task_id is not None and self._timed(task_id, now):
@@ -193,7 +192,7 @@ class MorningMessage:
             task = self.board.get(task_id)
         except NotFound:
             return False
-        today = now.astimezone(self.summary._tz()).date()
+        today = now.astimezone(self.summary.tz()).date()
         return task.medicine or (
             task.due_on == today and (task.due_time or task.from_time) is not None
         )
@@ -354,7 +353,7 @@ class MorningMessage:
 
     async def morning(self) -> int:
         """Send each morning message that's due. Returns how many went (or were queued)."""
-        tz = self.summary._tz()
+        tz = self.summary.tz()
         now = clock.now().astimezone(tz)
         today = now.date()
         sent = 0
@@ -401,7 +400,7 @@ class MorningMessage:
     async def recap(self) -> int:
         """Noon (5 pm when a busy time covers noon): one message for what still waits from
         the morning, with its buttons. Once a day at most. Returns how many went."""
-        tz = self.summary._tz()
+        tz = self.summary.tz()
         now = clock.now().astimezone(tz)
         today = now.date()
         sent = 0
@@ -411,9 +410,7 @@ class MorningMessage:
             record = self._record(member, today)
             if record is None or record["outbox_id"] is None or record["recap_at"]:
                 continue
-            status = self.db.scalar(
-                "SELECT status FROM outbox WHERE id = ?", (record["outbox_id"],)
-            )
+            status = self.outbox.status(record["outbox_id"])
             noon = self._on(today, RECAP_AT)
             if status != "sent" or now < noon:
                 continue
@@ -445,7 +442,7 @@ class MorningMessage:
     def _busy(self, member: Member, moment: datetime) -> bool:
         source = self.outbox.calendar_blocks
         blocks = source(member, moment, moment + timedelta(hours=6)) if source else []
-        return free_from(member, moment, str(self.summary._tz()), blocks) != moment
+        return free_from(member, moment, str(self.summary.tz()), blocks) != moment
 
     def _recapped(self, member: Member, day: date) -> None:
         self.db.execute(
@@ -524,11 +521,7 @@ class MorningMessage:
         day's): it shows what's been looked at."""
         if message_id is None:
             return
-        row = self.db.one(
-            "SELECT text, kind, dedupe_key, picture_sent FROM outbox WHERE member_id = ? "
-            "AND telegram_message_id = ? ORDER BY id DESC LIMIT 1",
-            (member.id, message_id),
-        )
+        row = self.outbox.last(member_id=member.id, message_id=message_id)
         if row is None:
             return
         words = row["text"]
@@ -541,7 +534,7 @@ class MorningMessage:
         tasks = list(self.summary.due(member, today))
         seen = {t.id for t in tasks}
         for row in self.outbox.trayed(member.id, TASKS):
-            task_id = _task_id(row)
+            task_id = nudged_task(row)
             self.outbox.cancel(row["id"])  # the list is their nudge now
             if task_id is None or task_id in seen:
                 continue
@@ -556,12 +549,6 @@ class MorningMessage:
             await self.outbox.send(member, NO_TASKS_TEXT, priority=Priority.REPLY)
             return
         await self.board.send_list(member, tasks)
-
-
-def _task_id(row: dict[str, Any]) -> int | None:
-    """The task a queued nudge is for, from its dedupe key ("task-12-ab12cd34")."""
-    parts = str(row.get("dedupe_key") or "").split("-")
-    return int(parts[1]) if len(parts) > 2 and parts[0] == "task" and parts[1].isdigit() else None
 
 
 def _day(row: dict[str, Any]) -> str:

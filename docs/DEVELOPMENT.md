@@ -27,6 +27,9 @@ CI splits the tests across runners, balanced by the times in `.test_durations`. 
 adding or speeding up a lot of tests, run `make durations` and commit the file. New tests
 still run before you do; the halves just get less even.
 
+`make test-changed` is the loop while working: it keeps its records in `.testmondata` and
+`.test_reads/` (neither is committed), so its first run is a full one.
+
 ## Trying Themi on this computer
 
 `make dev` runs Themi against a Telegram simulator, so you can chat with it without a bot

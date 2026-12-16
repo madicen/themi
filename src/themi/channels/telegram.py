@@ -89,6 +89,7 @@ from themi.channels.family_group import FamilyGroup, replies_to_group
 from themi.channels.mini_app import INIT_DATA_MAX_AGE, check_init_data
 from themi.http import tls
 from themi.logs import quiet_chatty_libraries
+from themi.storage.meta import remember, remembered
 from themi.storage.secrets import Secret
 
 log = logging.getLogger(__name__)
@@ -282,15 +283,11 @@ class TelegramChannel:
         return len(updates)
 
     def _offset(self) -> int | None:
-        row = self.store.db.one("SELECT value FROM meta WHERE key = ?", (OFFSET_KEY,))
-        return int(row["value"]) if row else None
+        kept = remembered(self.store.db, OFFSET_KEY)
+        return None if kept is None else int(kept)
 
     def _save_offset(self, offset: int) -> None:
-        self.store.db.execute(
-            "INSERT INTO meta (key, value) VALUES (?, ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (OFFSET_KEY, str(offset)),
-        )
+        remember(self.store.db, OFFSET_KEY, str(offset))
 
     # ----- inbound ------------------------------------------------------------
 

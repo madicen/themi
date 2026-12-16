@@ -10,8 +10,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import InvalidValue, PermissionDenied
-from themi.core import keys
 from themi.web.kit import Kit
+from themi_home import keys
 from themi_home.little import HelpLibrary, age_words, months_from_words
 from themi_home.little_cues import Stopped
 from themi_home.little_daycare import DAY_NAMES

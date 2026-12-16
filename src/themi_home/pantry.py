@@ -26,11 +26,11 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import SYSTEM, AccountsError, InvalidValue, Member, Role
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.autonomy import Outcome
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, tool
@@ -38,8 +38,9 @@ from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.standard.currency import in_dollars
 from themi_google import food_orders
+from themi_google.connectors.gmail.emails import Emails
 from themi_google.triage import ReceiptFound
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groceries import (
     CATEGORY,
     EXECUTOR,
@@ -155,7 +156,14 @@ class PantrySettings(HouseholdSettings):
     """CR7c: the household's staples, always kept in."""
 
     module: ClassVar[str] = "pantry"
-    staples: tuple[str, ...] = ()
+    row_title: ClassVar[str] = "Staples"
+    staples: tuple[str, ...] = setting(
+        (), "Staples", "One per line: what the house always keeps in."
+    )
+
+    def said(self) -> str:
+        count = len(self.staples)
+        return f"{count} thing{'s' if count != 1 else ''} always kept in" if count else "None yet"
 
     @field_validator("staples")
     @classmethod
@@ -373,10 +381,7 @@ class Pantry:
             )
         except AIError as exc:
             log.info("Receipt %s waits: %s", email_id, type(exc).__name__)
-            self.db.execute(
-                "UPDATE emails SET receipt_attempts = receipt_attempts + 1 WHERE id = ?",
-                (email_id,),
-            )
+            Emails(self.db).receipt_missed(email_id)
             return False
         data = response.data
         purchased_at = datetime.fromisoformat(row["received_at"])
@@ -425,11 +430,7 @@ class Pantry:
         if data.get("kind") in ("grocery", "shopping") and buying is not None and not by_rule:
             # L2a: things to buy that it bought are ticked off, and their store learned.
             buying.bought([str(line.get("name", "")) for line in lines], vendor, member)
-        self.db.execute(
-            "UPDATE emails SET receipt_parsed_at = ?, receipt_attempts = receipt_attempts + 1 "
-            "WHERE id = ?",
-            (to_utc_iso(clock.now()), email_id),
-        )
+        Emails(self.db).receipt_read(email_id)
         return True
 
     def order_purchases(
@@ -606,7 +607,7 @@ class PantryModule(Module):
     tool_groups = (home_groups.PANTRY,)
     household = PantrySettings
     requires = ("groceries",)
-    optional = ("gmail",)  # receipts read from email fill it in
+    optional = ("email_triage",)  # receipts read from email fill it in
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.groceries import (

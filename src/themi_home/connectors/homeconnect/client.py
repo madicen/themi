@@ -29,7 +29,7 @@ from urllib.parse import urlencode
 import httpx
 
 from themi import clock
-from themi.accounts import Member
+from themi.accounts import Member, forget_devices
 from themi.http import tls
 from themi.localtime import to_utc_iso
 from themi.storage.db import Database
@@ -291,7 +291,7 @@ class HomeConnectAccount:
 
     def unlink(self) -> None:
         self.db.execute("DELETE FROM home_connect_account")
-        self.db.execute("DELETE FROM devices WHERE provider = 'home_connect'")
+        forget_devices(self.db, "home_connect")
         self._access = None
 
     async def appliances(self) -> list[Appliance]:

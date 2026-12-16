@@ -31,7 +31,7 @@ from typing import Any
 import httpx
 
 from themi import clock
-from themi.accounts import Member
+from themi.accounts import Member, forget_devices
 from themi.http import tls
 from themi.localtime import to_utc_iso
 from themi.storage.db import Database
@@ -302,7 +302,7 @@ class ThinqAccount:
 
     async def unlink(self) -> None:
         self.db.execute("DELETE FROM thinq_account")
-        self.db.execute("DELETE FROM devices WHERE provider = 'lg_thinq'")
+        forget_devices(self.db, "lg_thinq")
         await self._close()
 
     async def devices(self) -> list[ThinqDevice]:

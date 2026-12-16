@@ -11,12 +11,11 @@ import pytest
 
 from tests.fakes.cozyla import FakeCozyla
 from tests.fakes.telegram_api import FakeTelegram
-from tests.fakes.wiring import connector_options
+from tests.fakes.wiring import connector_options, family_modules
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from themi import clock
-from themi.app import family_modules
 from themi.core import keys
 from themi.modules import ModuleError
 from themi.standard.tasks import TaskBoard
@@ -62,7 +61,7 @@ def test_a_family_without_the_chart_has_no_chart_tools(
 def test_the_wall_needs_the_chart(
     family: SeededFamily, fake_telegram: FakeTelegram, fake_cozyla: FakeCozyla
 ) -> None:
-    every = family_modules(**connector_options(cozyla=fake_cozyla))
+    every = family_modules(connector_options(cozyla=fake_cozyla))
     assert "cozyla_chores" in {m.name for m in every}
     with pytest.raises(ModuleError, match="chore_chart"):
         Scenario(

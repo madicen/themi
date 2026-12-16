@@ -1,4 +1,7 @@
+import asyncio
+import contextlib
 import random
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import datetime, timedelta
 
 import pytest
@@ -187,3 +190,154 @@ def test_jobs_interrupted_by_a_crash_are_requeued(db: Database) -> None:
     db.execute("UPDATE job_queue SET status = 'running' WHERE id = ?", (job_id,))
     restarted = Scheduler(db)
     assert restarted.jobs()[0]["status"] == "queued"
+
+
+# ----- lanes (AR3) ------------------------------------------------------------
+
+
+async def until(happened: Callable[[], bool]) -> None:
+    for _ in range(400):
+        if happened():
+            return
+        await asyncio.sleep(0.005)
+    raise AssertionError("it never happened")
+
+
+@contextlib.asynccontextmanager
+async def running(scheduler: Scheduler) -> AsyncIterator[asyncio.Event]:
+    """The scheduler going as Themi runs it, ticking quickly."""
+    stop = asyncio.Event()
+    task = asyncio.create_task(scheduler.run_forever(stop, tick=timedelta(milliseconds=5)))
+    try:
+        yield stop
+    finally:
+        stop.set()
+        await asyncio.wait_for(task, 5)
+
+
+async def test_a_job_that_hangs_holds_up_no_timer_and_no_message(scheduler: Scheduler) -> None:
+    done: list[str] = []
+    let_go = asyncio.Event()
+
+    async def flush() -> None:
+        done.append("flush")
+
+    async def timer(payload: dict[str, object]) -> None:
+        done.append("timer")
+
+    async def poll() -> None:
+        done.append("poll")
+        await let_go.wait()
+
+    async def after() -> None:
+        done.append("after")
+
+    scheduler.every("outbox.flush", timedelta(0), flush, prompt=True)
+    scheduler.every("gmail.poll", timedelta(minutes=1), poll)
+    scheduler.every("vacuum.poll", timedelta(minutes=1), after)
+    scheduler.handler("cooking.timer", prompt=True)(timer)
+    async with running(scheduler):
+        await until(lambda: "poll" in done)
+        scheduler.enqueue("cooking.timer")
+        await until(lambda: "timer" in done)
+        flushes = done.count("flush")
+        await until(lambda: done.count("flush") > flushes)
+        assert "after" not in done  # the background ones still go in turn
+        let_go.set()
+        await until(lambda: "after" in done)
+
+
+async def test_a_job_never_overlaps_itself(scheduler: Scheduler) -> None:
+    going = most = runs = 0
+
+    async def slow(payload: dict[str, object] | None = None) -> None:
+        nonlocal going, most, runs
+        going += 1
+        most = max(most, going)
+        await asyncio.sleep(0.02)
+        going -= 1
+        runs += 1
+
+    scheduler.every("outbox.flush", timedelta(0), slow, prompt=True)
+    async with running(scheduler):
+        await until(lambda: runs >= 3)
+    assert most == 1
+
+    going = most = runs = 0
+    del scheduler._periodic["outbox.flush"]
+    scheduler.handler("cooking.timer", prompt=True)(slow)
+    for _ in range(3):
+        scheduler.enqueue("cooking.timer")
+    async with running(scheduler):
+        await until(lambda: runs == 3)
+    assert most == 1
+
+
+async def test_stopping_waits_for_the_job_in_progress(scheduler: Scheduler) -> None:
+    done: list[str] = []
+
+    async def slow() -> None:
+        done.append("started")
+        await asyncio.sleep(0.05)
+        done.append("finished")
+
+    scheduler.every("backup", timedelta(minutes=1), slow)
+    async with running(scheduler) as stop:
+        await until(lambda: done == ["started"])
+        stop.set()
+    assert done == ["started", "finished"]
+
+
+async def test_a_job_past_its_limit_is_stopped_and_said(
+    db: Database, caplog: pytest.LogCaptureFixture
+) -> None:
+    short = timedelta(milliseconds=20)
+    scheduler = Scheduler(db, periodic_limit=short, queued_limit=short)
+    ran: list[str] = []
+
+    async def stuck(payload: dict[str, object] | None = None) -> None:
+        await asyncio.Event().wait()
+
+    async def fine() -> None:
+        ran.append("fine")
+
+    scheduler.every("gmail.poll", timedelta(minutes=1), stuck)
+    scheduler.every("fine", timedelta(minutes=1), fine)
+    scheduler.handler("pictures")(stuck)
+    job = scheduler.enqueue("pictures")
+    report = await scheduler.run_due()
+    assert report.failures == ["gmail.poll", f"pictures#{job}"] and ran == ["fine"]
+    assert "Job gmail.poll was still going after" in caplog.text
+    (row,) = scheduler.jobs()
+    assert (row["status"], row["attempts"]) == ("queued", 1)  # tried again later
+    assert {t.name: t.stopped for t in scheduler.slowest()} == {
+        "gmail.poll": 1, "pictures": 1, "fine": 0,
+    }  # fmt: skip
+
+
+async def test_a_job_giving_up_by_itself_isnt_its_limit(scheduler: Scheduler) -> None:
+    async def gives_up() -> None:
+        raise TimeoutError("the map service")
+
+    scheduler.every("travel", timedelta(minutes=1), gives_up)
+    assert (await scheduler.run_due()).failures == ["travel"]
+    assert scheduler.slowest()[0].stopped == 0
+
+
+async def test_by_hand_everything_due_runs_in_one_go(scheduler: Scheduler) -> None:
+    ran: list[str] = []
+
+    def job(name: str) -> Callable[..., Awaitable[None]]:
+        async def run(payload: dict[str, object] | None = None) -> None:
+            ran.append(name)
+
+        return run
+
+    scheduler.every("poll", timedelta(minutes=1), job("poll"))
+    scheduler.every("flush", timedelta(minutes=1), job("flush"), prompt=True)
+    scheduler.handler("pictures")(job("pictures"))
+    scheduler.handler("timer", prompt=True)(job("timer"))
+    scheduler.enqueue("pictures")
+    scheduler.enqueue("timer")
+    await scheduler.run_due()
+    assert ran == ["poll", "flush", "pictures", "timer"]  # the order they always had

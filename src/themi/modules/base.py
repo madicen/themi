@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, ClassVar, Literal, TypeVar
 
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.preferences import Preferences
+from themi.channels.kinds import MessageKind
 from themi.migration.ownership import Owned
 from themi.modules.settings import ModuleSettings, read_settings
 
@@ -59,6 +60,7 @@ class PeriodicTask:
     name: str
     every: timedelta
     run: Callable[[], Awaitable[object]]
+    prompt: bool = False  # AR3: someone waits for it, so no other job holds it up
 
 
 @dataclass(frozen=True)
@@ -157,9 +159,9 @@ class Module:
     migrations: ClassVar[str | Path | None] = None
     tool_groups: ClassVar[tuple[ToolGroup, ...]] = ()  # CR8b: the groups its tools are in
     website: ClassVar[str] = ""  # CR11: what's left to do on the website once it's set up
-    # EM2b: the outbox kinds it sends, and what their outcomes teach the energy model:
-    # "capacity", "capacity_half", "receptivity" or "neither" (`themi.energy.kinds`).
-    energy_kinds: ClassVar[tuple[tuple[str, str], ...]] = ()
+    # AR5b: the outbox kinds it sends: what their outcomes teach the energy model (EM2b),
+    # the pauses that hold them, and whether quiet hours and the rest do.
+    message_kinds: ClassVar[tuple[MessageKind, ...]] = ()
     # KM4: its outbox kinds that may reach a child member once she has a channel
     child_safe_kinds: ClassVar[tuple[str, ...]] = ()
     # MG1: who owns each table its migrations make (`themi.migration.ownership`): member,

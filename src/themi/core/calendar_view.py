@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from pydantic import field_validator
 
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 
 
 @dataclass(frozen=True)
@@ -54,14 +55,45 @@ def event_line(entry: Entry, tz: ZoneInfo) -> str:
     return text
 
 
+CALENDARS_INTRO = (
+    "Themi reads the calendars you choose on Accounts: titles, places and times, never "
+    "descriptions or who's invited. Whoever sees them, Themi waits while you're busy."
+)
+
+
 class CalendarPreferences(Preferences):
     """CR7b1: the calendar module's settings for each person."""
 
     module: ClassVar[str] = "calendar"
-    settings_anchor: ClassVar[str] = "calendars"  # MP5
-    calendar_details: str = "me"  # who sees their events' details: "me" or "partner" (K1)
-    calendar_twins: str = "ask"  # F34e: the same event on two calendars: ask, guess or keep
-    setup_note: bool = True  # F29a: an earlier start is noted as set-up time on the event
+    row: ClassVar[str] = "calendars"
+    row_title: ClassVar[str] = "My calendars"
+    row_intro: ClassVar[str] = CALENDARS_INTRO
+    row_order: ClassVar[int] = 10
+    # who sees their events' details (K1)
+    calendar_details: str = setting(
+        "me",
+        "Who sees what's on my calendars",
+        choices={"me": "Just me", "partner": "Me and my partner"},
+    )
+    calendar_twins: str = setting(  # F34e
+        "ask",
+        "The same event on two of my calendars",
+        choices={
+            "ask": "Ask me which to keep",
+            "guess": "Merge it where Themi thinks best (with an undo)",
+            "keep": "Keep both",
+        },
+    )
+    setup_note: bool = setting(  # F29a
+        True,
+        "When Themi starts an event earlier to give me set-up time, note the real start in "
+        "its description",
+    )
+
+    def said(self) -> str:
+        if self.calendar_details == "me":
+            return "Only I see what's on them"
+        return "My partner sees them too"
 
     @field_validator("calendar_details")
     @classmethod

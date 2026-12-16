@@ -12,7 +12,7 @@ from tests.fixtures.cookbook import load
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.unit.test_day_card import golden
-from themi.core import keys
+from themi_google import keys
 from themi_home.recipe_card import (
     COLORS,
     CONTENT,

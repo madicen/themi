@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from themi.core import keys
+from themi_google import keys
 
 COOKBOOK_ID = "12OocqIHwa2rLjZSMDZnMfnoYS_q4b6MdTOSEVSLkpkk"
 TITLE = "Madicen Family Cookbook"

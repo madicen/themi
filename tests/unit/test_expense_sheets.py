@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from tests.fakes.modules import bare_services
-from tests.fixtures.family import SeededFamily, make_store, seed_family
+from tests.fixtures.family import SeededFamily, make_core_store, seed_family
 from themi.accounts import InvalidValue
 from themi.accounts.store import SYSTEM
 from themi.core.tools import ToolFailed
@@ -34,7 +34,7 @@ def spend(
 @pytest.fixture
 def before() -> SeededFamily:
     """A database from X1, before EX1a: chat, email and business spends."""
-    family = seed_family(make_store())
+    family = seed_family(make_core_store())
     account = family.store.add_linked_account(
         SYSTEM, family.erin.id, "gmail", "erin@gmail.com", Secret("1//refresh")
     )
@@ -117,7 +117,7 @@ def test_values_keep_their_lineage(before: SeededFamily) -> None:
 
 
 def test_a_database_with_no_spending_migrates_too() -> None:
-    family = seed_family(make_store())
+    family = seed_family(make_core_store())
     apply_track(family.db, "spending", TRACK)
     expenses = Expenses(family.db)
     assert expenses.entries([expenses.takeout_sheet().id]) == []

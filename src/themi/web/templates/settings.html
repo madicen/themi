@@ -1,57 +1,85 @@
 {% extends "base.html" %}
 {% from "_row.html" import row %}
-{% block title %}My settings · Themi{% endblock %}
+{% from "_setting_inputs.html" import setting_input %}
+{% set titles = {"mine": "My settings", "household": "Household settings", "server": "Server settings"} %}
+{% set action = {"mine": "/settings", "household": "/settings/household"} %}
+{% block title %}{{ titles[tab] }} · Themi{% endblock %}
 {% block content %}
-<h1>My settings</h1>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<form method="post" action="/settings" class="settings">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="rows">
-  {% for section in sections %}
-  {% include section %}
+<script src="{{ asset('settings.js') }}" defer></script>
+<h1>{{ titles[tab] }}</h1>
+{% if member.is_admin %}
+<nav class="filter-chips setting-tabs" aria-label="Whose settings">
+  {% for key, href, words in [("mine", "/settings", "Mine"), ("household", "/settings/household", "Household"), ("server", "/settings/server", "Server")] %}
+  <a class="chip{% if key == tab %} selected{% endif %}" href="{{ href }}" data-tab{% if key == tab %} aria-current="page"{% endif %}>{{ words }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+{% if tab == "household" %}
+<p class="muted">Shared by everyone here; only admins change these. The home's name, timezone and
+address, and its people, are on <a href="/family">Family</a>.</p>
+{% elif tab == "server" %}
+<p class="muted">Keys and addresses for the modules that are on. They change when Themi restarts.
+To turn modules on or off, go to <a href="/modules">Modules</a>.</p>
+{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }} Nothing was saved yet.</p>{% endif %}
+<label class="settings-find" hidden>Find a setting <input type="search" id="settings-find" autocomplete="off"></label>
+<p class="muted" id="settings-none" hidden>Nothing here matches{% if member.is_admin %}; it may be on another tab{% endif %}.</p>
 
+{% if tab == "server" %}
+{% if server_rows %}
+<section class="setting-group" data-group>
+<h2>Modules that are on</h2>
+<div class="rows">
+  {% for r in server_rows %}
+  {% call(part) row(r.card.title, meta=r.card.reason if r.card.badge != "on" else "", chips=[(r.card.badge_words, r.card.badge_colour)], open=r.open, id=r.card.name) %}{% if part == "body" %}
+    {% for problem in r.problems %}<p class="alert" role="alert">{{ problem }}</p>{% endfor %}
+    {% with name = r.card.name, back = "settings", fields = r.fields, advanced = r.advanced, has_check = r.has_check, last_test = r.last_test %}{% include "_server_form.html" %}{% endwith %}
+    <p class="muted"><a href="/modules/{{ r.card.name }}">How to set it up, and what it works with</a></p>
+  {% endif %}{% endcall %}
+  {% endfor %}
+</div>
+</section>
+{% else %}
+<p class="muted">None of the modules that are on need any.</p>
+{% endif %}
+{% else %}
+<form method="post" action="{{ action[tab] }}" class="settings settings-form" data-watch>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="shown" value="{{ shown }}">
+  {% for section in groups %}
+  <section class="setting-group" data-group>
+  <h2>{{ section.heading.title }}</h2>
+  <div class="rows">
+  {% for r in section.rows %}
+  {% call(part) row(r.title | spoken, meta=r.meta | spoken, open=r.open, id=r.id) %}{% if part == "body" %}
+    {% if r.intro %}<p class="muted">{{ r.intro | spoken }}</p>{% endif %}
+    {% if r.template %}{% include r.template %}{% endif %}
+    {% for i in r.inputs %}{{ setting_input(i) }}{% endfor %}
+    {% for template in r.sections %}{% include template %}{% endfor %}
+    {% if member.is_admin and r.modules %}<p class="muted setting-from">{{ "Modules" if r.modules | length > 1 else "Module" }}: {% for name, title in r.modules %}<a href="/modules/{{ name }}">{{ title }}</a>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+  {% endif %}{% endcall %}
   {% endfor %}
   </div>
+  </section>
+  {% else %}
+  <p class="muted">None of the modules that are on have any.</p>
+  {% endfor %}
 
   <div class="savebar">
-    <span class="muted">Saves every section</span>
+    <span class="muted" id="save-said" role="status">{{ flash or "Saves everything on this page" }}</span>
     <button class="primary">Save</button>
   </div>
 </form>
+{% endif %}
 
+{% if tab == "mine" %}
+<form method="post" action="/settings/busy" id="busy-add" hidden><input type="hidden" name="csrf" value="{{ csrf }}"></form>
+{% for busy in member.busy_times %}
+<form method="post" action="/settings/busy/{{ loop.index0 }}/remove" id="busy-remove-{{ loop.index0 }}" hidden><input type="hidden" name="csrf" value="{{ csrf }}"></form>
+{% endfor %}
 {% if member.is_admin %}
 <h2 id="signing-in">Signing in</h2>
 <p><a href="/passkeys">Passkeys and a recovery code</a>, for signing in without Telegram.</p>
 {% endif %}
-
-<h2 id="busy">Busy times</h2>
-<p class="muted">Themi holds anything that can wait until a busy time ends. Replies to you and
-urgent alerts still come through.</p>
-<div class="rows">
-  {% for busy in member.busy_times %}
-  <form method="post" action="/settings/busy/{{ loop.index0 }}/remove" class="row-plain">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <span>{{ busy.label() }}</span> <button class="small quiet">Remove</button>
-  </form>
-  {% else %}
-  <p class="empty muted">None yet.</p>
-  {% endfor %}
-  <details class="add">
-    <summary>Add a busy time</summary>
-    <form method="post" action="/settings/busy">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <fieldset>
-        <legend>Days</legend>
-        <div class="days">
-        {% for name in day_names %}
-        <label class="check"><input type="checkbox" name="day_{{ loop.index0 }}" {% if loop.index0 < 5 %}checked{% endif %}> {{ name }}</label>
-        {% endfor %}
-        </div>
-        <label>From <input type="time" name="start" value="09:00" required></label>
-        <label>Until <input type="time" name="end" value="17:00" required></label>
-      </fieldset>
-      <button>Add</button>
-    </form>
-  </details>
-</div>
+{% endif %}
 {% endblock %}

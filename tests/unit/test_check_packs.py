@@ -44,8 +44,10 @@ def test_a_type_only_import_a_packs_own_code_and_the_root_are_fine(tmp_path: Pat
         "    from themi_home.pantry import Pantry\n",
     )
     plant(tmp_path, "themi_home/meals.py", "from themi_home.pantry import Pantry\n")
-    plant(tmp_path, "themi/app.py", "from themi_home.pantry import PantryModule\n")
+    plant(tmp_path, "themi/cli.py", "from themi_home.pantry import PantryModule\n")
     assert problems(tmp_path) == []
+    plant(tmp_path, "themi/app.py", "from themi_home.pantry import PantryModule\n")
+    assert len(problems(tmp_path)) == 1  # AR5a: it builds the modules it's given
 
 
 def test_home_may_use_google_and_google_may_not_use_home(tmp_path: Path) -> None:

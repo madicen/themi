@@ -35,10 +35,10 @@ from datetime import date, datetime, timedelta
 
 from themi import clock
 from themi.accounts import Member
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.standard.tasks import Task, TaskBoard
+from themi_home import keys
 from themi_home.trip_template import Item, parse_template
 from themi_home.trips import Trip, Trips, day_words
 
@@ -146,7 +146,7 @@ class TripReady:
         board = self.board
         if board is None:
             return 0
-        by = self._by(trip)
+        by = self.on_behalf_of(trip)
         made = 0
         for item in self.template():
             if item.who == "themi":
@@ -154,10 +154,10 @@ class TripReady:
             if item.packing:
                 continue
             need = self.need(trip, item)
-            rows = self._rows(trip, item)
+            rows = self.item_rows(trip, item)
             if not need.yes:
                 for row in rows:  # a refill done (VA4): done; else no longer wanted
-                    await self._close(board, row, by, done=item.only_if in self.conditions)
+                    await self.close_task(board, row, by, done=item.only_if in self.conditions)
                 continue
             due = self.due(trip, item)
             for owner in self.owners(trip, item):
@@ -202,14 +202,14 @@ class TripReady:
     async def take_away(self, trip: Trip, *, landing_too: bool = True) -> None:
         """Close the trip's open tasks; once they've left, not those for coming home."""
         board = self.board
-        by = self._by(trip)
+        by = self.on_behalf_of(trip)
         if board is None:
             return
         for row in self.db.query("SELECT * FROM trip_items WHERE trip_id = ?", (trip.id,)):
             if landing_too or not str(row["key"]).startswith("landing-"):
-                await self._close(board, row, by)
+                await self.close_task(board, row, by)
 
-    async def _close(
+    async def close_task(
         self, board: TaskBoard, row: dict[str, object], by: Member, *, done: bool = False
     ) -> None:
         if row["task_id"] is None:
@@ -223,13 +223,13 @@ class TripReady:
         else:
             await board.cancel(task.id, by)
 
-    def _rows(self, trip: Trip, item: Item) -> list[dict[str, object]]:
+    def item_rows(self, trip: Trip, item: Item) -> list[dict[str, object]]:
         return self.db.query(
             "SELECT rowid, * FROM trip_items WHERE trip_id = ? AND key = ? AND task_id IS NOT NULL",
             (trip.id, item.key),
         )
 
-    def _by(self, trip: Trip) -> Member:
+    def on_behalf_of(self, trip: Trip) -> Member:
         members = self.services.store.list_members()
         return next((m for m in members if m.id == trip.made_by), members[0])
 
@@ -286,7 +286,7 @@ class TripReady:
                 continue
             extras = [x for x in self.suggestions(trip) if x not in mine]
             if extras:
-                await self._offer(member, nl.id, nl.name, extras)
+                await self.offer_for_list(member, nl.id, nl.name, extras)
 
     def suggestions(self, trip: Trip) -> list[str]:
         """Things worth packing that Themi isn't sure of, from the trip: offered, not added."""
@@ -301,7 +301,9 @@ class TripReady:
             found += [x for x in source(trip) if x not in found]
         return found
 
-    async def _offer(self, member: Member, list_id: int, name: str, items: list[str]) -> None:
+    async def offer_for_list(
+        self, member: Member, list_id: int, name: str, items: list[str]
+    ) -> None:
         from themi.standard.lists import ADD_CATEGORY, ADD_EXECUTOR
 
         words = ", ".join(items[:-1]) + f" and {items[-1]}" if len(items) > 1 else items[0]

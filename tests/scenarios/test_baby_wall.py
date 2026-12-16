@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from tests.fakes.telegram_api import FakeTelegram
-from tests.fakes.wiring import connector_options
+from tests.fakes.wiring import connector_options, family_modules
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import web_client
 from tests.integration.test_wall_screen import frame, with_wall, words
@@ -21,8 +21,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import allie_as_a_baby, baby_logs, shifts
 from themi import clock
 from themi.accounts import Child
-from themi.app import family_modules
-from themi.core import keys
+from themi_home import keys
 from themi_home.wall import WallModule
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -145,7 +144,7 @@ async def test_no_card_without_the_module(
 ) -> None:
     clock.freeze(at(13, 15, 0))
     options = connector_options(timezone=family.family.timezone)
-    modules = [m for m in family_modules(**options) if m.name != "children_baby"]
+    modules = [m for m in family_modules(options) if m.name != "children_baby"]
     off = Scenario(family, fake_telegram, modules=[*modules, WallModule()])
     await off.start()
     try:

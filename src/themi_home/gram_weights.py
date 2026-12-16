@@ -37,9 +37,9 @@ from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import COMPANY, MessageKind
 from themi.channels.outbox import Priority
 from themi.connectors.search import SearchError, SearchResult
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.matching import Assignment
@@ -47,7 +47,7 @@ from themi.localtime import start_of_local_day, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.standard.guides import Guide, GuideNotes, Guides
-from themi_home import home_groups
+from themi_home import home_groups, keys
 from themi_home.groups import COOKING
 from themi_home.quantities import AMOUNT, number
 from themi_home.recipes import stem
@@ -1185,7 +1185,10 @@ class GramWeights:
         for member_id, names in done.items():
             member = self.services.store.get_member(member_id)
             await self.services.outbox.send(
-                member, FOUND_TEXT.format(names=names_said(names)), priority=Priority.LOW
+                member,
+                FOUND_TEXT.format(names=names_said(names)),
+                priority=Priority.LOW,
+                kind=BUTTON_KIND,
             )
 
     def _to_tell(self, row: dict[str, Any], needed: dict[str, set[int]]) -> Member | None:
@@ -1365,7 +1368,7 @@ class GramWeights:
                           (task_id,))  # fmt: skip
         if row is None or row["assign_reason"] == WEIGH_REASON:
             return
-        self.db.execute("UPDATE tasks SET assign_reason = ? WHERE id = ?", (WEIGH_REASON, task_id))
+        board.set_reason(task_id, WEIGH_REASON)
         if cook is None and not row["shared"]:
             await board.reassign(task_id, None, shared=True, nudge=False)
         elif cook is not None and (row["assignee"] != cook.id or row["shared"]):
@@ -1893,7 +1896,9 @@ class GramWeights:
         buttons.append(Button("Keep", BUTTON_KIND, {"action": "keep", "line": entry.line,
                                                     "part": part}))  # fmt: skip
         self._mark(entry.line, part, "asked")
-        await self.services.outbox.send(member, text, priority=Priority.LOW, buttons=buttons)
+        await self.services.outbox.send(
+            member, text, priority=Priority.LOW, kind=BUTTON_KIND, buttons=buttons
+        )
 
     async def weighed(
         self,
@@ -2347,7 +2352,7 @@ class GramWeightsModule(Module):
     """GW1: recipes' amounts in grams, from the family's weights guide."""
 
     name = "gram_weights"
-    energy_kinds = (("gram_weight", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("gram_weight", "receptivity", held_by=(*COMPANY, "burnout")),)
     title = "Grams for recipes"
     group = COOKING
     summary = "Shows recipes' amounts in grams, from your weights guide."

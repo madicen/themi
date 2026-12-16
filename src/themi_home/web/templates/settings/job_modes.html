@@ -1,0 +1,12 @@
+{# BD2, ST1: the body double's way of keeping company, for each kind of job (not a preference
+of its model: the mode chooser keeps and learns these). #}
+{% if job_modes %}<p class="muted">How to keep you company for each kind of job. Left to Themi, it starts with what usually suits and learns from how your sessions go.</p>
+{% for category, words, mode in job_modes %}<div class="field"><label for="job-mode-{{ category }}">{{ words | capitalize }}</label>
+  <select id="job-mode-{{ category }}" name="job_mode_{{ category }}">
+    <option value="" {% if not mode %}selected{% endif %}>Let Themi choose</option>
+    <option value="silent" {% if mode == "silent" %}selected{% endif %}>Quiet company</option>
+    <option value="sprint" {% if mode == "sprint" %}selected{% endif %}>Sprints with breaks</option>
+    <option value="guided" {% if mode == "guided" %}selected{% endif %}>Step by step</option>
+  </select>
+</div>
+{% endfor %}{% endif %}

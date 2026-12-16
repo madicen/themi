@@ -12,9 +12,9 @@ from tests.integration.test_wall_screen import frame, task, wall  # noqa: F401
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_meals_calls import MEALS
 from themi import clock
-from themi.core import keys
 from themi.energy.model import EnergyModel
 from themi.standard.day_summary import DaySummaryPreferences
+from themi_home import keys
 from themi_home.leftovers import (
     DEFAULT_PLACES,
     Item,

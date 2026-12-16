@@ -23,8 +23,8 @@ from typing import TYPE_CHECKING, Any
 
 from themi.accounts import Member
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import as_data
+from themi_home import keys
 from themi_home.cooking_notes_wrap import NOTE_TAPS
 
 if TYPE_CHECKING:
@@ -116,7 +116,7 @@ async def tap(
     cooking: Cooking, session: Session, recipe: Recipe, action: str, form: dict[str, Any]
 ) -> tuple[bool, str]:
     """A wrap-up tap: (done, what the screen says once)."""
-    member = cooking._owner(session)
+    member = cooking.owner(session)
     shown = offer(cooking, session, recipe)
     kind = shown["kind"] if shown else ""
     said = ""

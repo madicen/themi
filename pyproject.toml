@@ -260,7 +260,7 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["themi", "themi_google", "themi_home"]
+source = ["themi", "themi_google", "themi_home", "themi_cozyla"]
 branch = true
 # make cov runs the tests in parallel (xdist): measure each worker, then combine. CI splits
 # them across runners too (make cov-run SPLIT=n/2, then cov-report on all the files).
@@ -288,3 +288,5 @@ known-first-party = ["themi", "tools", "tests"]
 include = ["src", "tests", "tools"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
+# AR6b: what begins with `_` is its own class's, or its own file's. The tests may look inside.
+executionEnvironments = [{ root = "src", reportPrivateUsage = "error" }, { root = "." }]

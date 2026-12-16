@@ -40,7 +40,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher as AesCipher
 from cryptography.hazmat.primitives.ciphers import algorithms, modes
 
 from themi import clock
-from themi.accounts import Member
+from themi.accounts import Member, forget_devices
 from themi.http import tls
 from themi.localtime import to_utc_iso
 from themi.storage.db import Database
@@ -490,7 +490,7 @@ class CatGenieAccount:
 
     async def unlink(self) -> None:
         self.db.execute("DELETE FROM catgenie_account")
-        self.db.execute("DELETE FROM devices WHERE provider = 'catgenie'")
+        forget_devices(self.db, "catgenie")
         self.db.execute("DELETE FROM catgenie_notifications")
         await self.close()
 

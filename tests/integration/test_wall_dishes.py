@@ -11,7 +11,7 @@ from tests.integration.test_wall_card import foot, kicker
 from tests.integration.test_wall_list_views import get, post, soup
 from tests.integration.test_wall_screen import screen, wall, words
 from tests.scenarios.harness import Scenario
-from themi.core import keys
+from themi_home import keys
 
 __all__ = ["wall"]  # the fixture
 

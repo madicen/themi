@@ -20,9 +20,9 @@ from tests.scenarios.test_triage import ERIN
 from themi import clock
 from themi.accounts import Child
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.standard.day_summary import DaySummaryPreferences
 from themi.standard.morning import MorningMessage
+from themi_home import keys
 from themi_home.baby import BabyLogs, BabySettings
 from themi_home.baby_doses import ChildMedicines
 from themi_home.baby_handoff import Handoff

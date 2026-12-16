@@ -18,13 +18,13 @@ from typing import TYPE_CHECKING, Any
 
 from themi.autonomy import AutonomyError
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import Proposal, ToolContext, ToolFailed, tool
 from themi.core.wording import item_name
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import ADD_CATEGORY, ADD_EXECUTOR, THINGS_TO_BUY, list_key, name_key
-from themi_home import buying, groceries
+from themi_home import buying, groceries, keys
 from themi_home.groups import GROCERIES
 
 if TYPE_CHECKING:
@@ -174,7 +174,7 @@ class WhichListModule(Module):
     """Which list an item goes on, asked when unclear."""
 
     name = "which_list"
-    energy_kinds = (("which_list", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("which_list", "receptivity"),)
     title = "Which list"
     group = GROCERIES
     summary = "Asks which list something goes on when it isn't clear."

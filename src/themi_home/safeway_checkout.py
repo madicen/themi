@@ -92,7 +92,7 @@ class Checkout:
 
     def take(self, helper: Helper, raw: Any) -> bool:
         """A snapshot from the cart page. Returns whether it was kept (one per 10 minutes)."""
-        from themi.core import keys
+        from themi_home import keys
 
         lines = check_snapshot(raw)
         now = clock.now()

@@ -27,14 +27,16 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.accounts.store import parse_hhmm
+from themi.channels.kinds import TRAVEL_MESSAGE, MessageKind
 from themi.channels.outbox import Priority
 from themi.core import groups, keys
 from themi.core.calendar_view import CalendarPreferences, Entry, event_line
 from themi.core.partner import named
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolFailed, tool
-from themi.localtime import member_day
+from themi.localtime import member_day, time_words
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
 from themi.standard.tasks import Task, TaskBoard
@@ -49,9 +51,21 @@ class DaySummaryPreferences(Preferences):
     """CR7b1: a summary of their day (K2)."""
 
     module: ClassVar[str] = "day_summary"
-    settings_anchor: ClassVar[str] = "day-summary"  # MP5
-    morning_summary: time | None = None  # at this time; None: off
-    morning_summary_empty: bool = False  # sent on days with nothing on, too
+    row: ClassVar[str] = "day-summary"
+    row_title: ClassVar[str] = "Good-morning message"
+    row_order: ClassVar[int] = 10
+    morning_summary: time | None = setting(
+        None,
+        "Each morning at",
+        "Today's calendar (and the weather, when it's worth knowing), and the rest when I want it.",
+    )
+    morning_summary_empty: bool = setting(
+        False, "Send it on days with nothing on and nothing waiting, too"
+    )
+
+    def said(self) -> str:
+        at = self.morning_summary
+        return f"Each morning at {time_words(at)}" if at else "Off"
 
     @field_validator("morning_summary", mode="before")
     @classmethod
@@ -90,7 +104,7 @@ class DaySummary:
         `viewer`: who it's for, when not `member` (their partner): `member`'s events only if
         they share them. `tasks=False` (the morning message, MM1): the calendar alone, and
         not the events Themi put there for tasks (a task's copy, a block of time for it)."""
-        tz = self._tz()
+        tz = self.tz()
         start = datetime(day.year, day.month, day.day, tzinfo=tz)
         lines: list[tuple[tuple[int, datetime], str]] = []
         events = self.events(member, day, partner=partner, viewer=viewer, tasks=tasks, scope=scope)
@@ -136,7 +150,7 @@ class DaySummary:
         `entries` (F59f): where a person's events come from, when not the kept ones (a
         range read straight from the calendar)."""
         viewer = viewer or member
-        start = datetime(day.year, day.month, day.day, tzinfo=self._tz())
+        start = datetime(day.year, day.month, day.day, tzinfo=self.tz())
         out: list[tuple[Entry, str]] = []
         reader = self.services.maybe(keys.calendars)
         if reader is None:
@@ -181,7 +195,7 @@ class DaySummary:
         their turn for the chart are left out today; on a later day they'll be up. So is one
         put off past the day's end (bug #106: the tea snoozed to tomorrow was still on)."""
         today = self.today(member)
-        tz = self._tz()
+        tz = self.tz()
         ends = datetime(day.year, day.month, day.day, tzinfo=tz) + timedelta(days=1)
         found = []
         for task in self.board.open_for(member):
@@ -222,10 +236,10 @@ class DaySummary:
     def today(self, member: Member | None = None) -> date:
         """The family's date, or the day it is for `member` (F34j: their rollover)."""
         if member is not None:
-            return member_day(member, clock.now(), self._tz())
-        return clock.now().astimezone(self._tz()).date()
+            return member_day(member, clock.now(), self.tz())
+        return clock.now().astimezone(self.tz()).date()
 
-    def _tz(self) -> ZoneInfo:
+    def tz(self) -> ZoneInfo:
         family = self.services.store.get_family()
         return ZoneInfo(family.timezone if family else "UTC")
 
@@ -307,11 +321,11 @@ class DaySummaryModule(Module):
     """K2: what's on someone's day, and the morning summary."""
 
     name = "day_summary"
-    energy_kinds = (  # EM2b
-        ("summary", "capacity_half"),
-        ("morning", "capacity_half"),
-        ("morning_recap", "capacity_half"),
-        ("travel", "receptivity"),
+    message_kinds = (
+        MessageKind("summary", "capacity_half", held_by=("burnout",)),
+        MessageKind("morning", "capacity_half"),
+        MessageKind("morning_recap", "capacity_half"),
+        TRAVEL_MESSAGE,
     )
     title = "Day summary"
     group = YOUR_DAY

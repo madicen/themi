@@ -17,6 +17,8 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from pydantic import field_validator
 
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
+from themi.channels.kinds import MessageKind
 from themi.core import groups, keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.drawing.render import Renderer
@@ -40,17 +42,36 @@ class DrawingsPreferences(Preferences):
     """DC3: each person's pictures. On for everyone (Michael, 2026-11-13)."""
 
     module: ClassVar[str] = NAME
-    settings_anchor: ClassVar[str] = "day-summary"  # MP5
-    picture_morning: bool = True  # the day card with the morning message
+    picture_morning: bool = setting(  # the day card with the morning message
+        True,
+        "With a picture of the day",
+        "Events at their times, and the weather beside them.",
+        row="day-summary",
+    )
     # F49g (idea #221): the morning message's words beside the card: "all", or "greeting"
     # (only what the card doesn't show). Without the card, all of them.
-    morning_text: str = "all"
-    picture_counts: str = "dots"  # what's waiting: dots, numbers, or hidden
-    picture_theme: str = "light"
+    morning_text: str = setting(
+        "all",
+        "With the picture, the words are",
+        choices={
+            "all": "Everything",
+            "greeting": "Just the greeting (the picture shows the day)",
+        },
+        row="day-summary",
+    )
+    picture_counts: str = setting(
+        "dots",
+        "On the picture, what's waiting shows as",
+        choices={"dots": "A few dots", "numbers": "Numbers", "hide": "Nothing"},
+        row="day-summary",
+    )
+    picture_theme: str = setting(
+        "light", "The picture is", choices={"light": "Light", "dark": "Dark"}, row="day-summary"
+    )
 
     @classmethod
     def on_form(cls, services: Any, member: Any) -> set[str] | None:
-        """Shown in the good-morning message's row: not there without it."""
+        """The morning message's picture: nothing to set without that message."""
         return None if services.maybe(keys.day_summary) is not None else set()
 
     @field_validator("picture_counts")
@@ -212,11 +233,11 @@ class DrawingsModule(Module):
     """DC1: pictures drawn from Themi's own data, as SVG and PNG."""
 
     name = NAME
-    energy_kinds = (  # EM2b
-        ("plan", "receptivity"),
-        ("week", "receptivity"),
-        ("day_picture", "receptivity"),
-        ("tasks_picture", "receptivity"),
+    message_kinds = (
+        MessageKind("plan", "receptivity"),
+        MessageKind("week", "receptivity"),
+        MessageKind("day_picture", "receptivity"),
+        MessageKind("tasks_picture", "receptivity"),
     )
     title = "Drawings"
     group = VOICE_AND_PICTURES

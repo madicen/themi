@@ -174,10 +174,7 @@ class RoutinesWall:
             if part_of_day(routine.starts) != now.part:
                 member = self.store.get_member(routine.member_id)
                 target = self._routine_for(member, now.part)
-            self.db.execute(
-                "UPDATE routine_items SET title = ?, days = ?, routine_id = ? WHERE id = ?",
-                (now.title[:50], json.dumps(list(now.days)), target.id, item.id),
-            )
+            self.routines.heard_item(item, now.title, now.days, target)
             self._linked(item.id, wall_routine.id, now)  # as the wall has it: nothing to send
         gone = self.db.query(
             "SELECT l.item_id, l.wall_id FROM routine_item_links l WHERE l.wall_id IS NOT NULL "
@@ -190,7 +187,9 @@ class RoutinesWall:
             self.db.execute(
                 "UPDATE routine_item_links SET wall_id = NULL WHERE item_id = ?", (row["item_id"],)
             )
-            self.db.execute("DELETE FROM routine_items WHERE id = ?", (row["item_id"],))
+            gone_item = self._item(row["item_id"])
+            if gone_item is not None:
+                self.routines.remove_item(gone_item)
             self.db.execute("DELETE FROM routine_wall_seen WHERE wall_id = ?", (row["wall_id"],))
 
     def _routine_for(self, member: Member, part: str) -> ThemiRoutine:
@@ -234,11 +233,7 @@ class RoutinesWall:
                 wall_id = existing.id
                 await self.client.update_routine(existing, item.title, part, schedule, today)
             if item.only_on is not None:  # C3 deletes a just-for-today item the day after
-                self.db.execute(
-                    "INSERT OR REPLACE INTO wall_routine_once (routine_id, member_id, day) "
-                    "VALUES (?, ?, ?)",
-                    (wall_id, routine.member_id, item.only_on.isoformat()),
-                )
+                self.wall.just_for(wall_id, routine.member_id, item.only_on)
             self.db.execute(
                 "UPDATE routine_item_links SET wall_id = ?, state = CASE WHEN version = ? "
                 "THEN 'done' ELSE 'pending' END WHERE item_id = ?",

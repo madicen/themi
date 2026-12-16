@@ -30,7 +30,6 @@ from themi.accounts import Member, NotFound
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool
 from themi.core.wording import and_list
 from themi.energy.model import EnergyModel
@@ -38,6 +37,7 @@ from themi.energy.windows import windows
 from themi.localtime import to_utc_iso
 from themi.standard.lists import name_key
 from themi.standard.tasks import Task, TaskBoard
+from themi_google import keys
 from themi_google.connectors.gcal.busy import TASK_BLOCK
 from themi_google.events import MAKE_TIME, OWN, When, parse_when, when_words
 
@@ -205,13 +205,10 @@ class TaskBlocks:
 
     def _unanswered(self, task: Task, row: dict[str, Any]) -> bool:
         """The nudge that went as the block began is still waiting for an answer."""
-        return task.status == "open" and bool(
-            self.db.one(
-                "SELECT 1 FROM tasks t JOIN outbox o ON o.id = t.prompt_outbox_id "
-                "WHERE t.id = ? AND o.status = 'sent' AND o.sent_at >= ?",
-                (task.id, row["starts_at"]),
-            )
-        )
+        if task.status != "open":
+            return False
+        sent_at = self.board.last_nudge_sent_at(task.id)
+        return sent_at is not None and sent_at >= datetime.fromisoformat(row["starts_at"])
 
     def _follow(self, row: dict[str, Any], member: Member) -> dict[str, Any] | None:
         """The block as its event now stands: moved, or gone (None) once a read of the
@@ -304,10 +301,10 @@ async def block_time_for_task(ctx: ToolContext, args: dict[str, Any]) -> Proposa
             "They asked for a nudge at that time, not time on their calendar: use "
             "snooze_task with until (HH:MM) for an existing task."
         )
-    when = parse_when(args["date"], args["start"], args["end"], events._today(), events._tz())
+    when = parse_when(args["date"], args["start"], args["end"], events.today(), events.tz())
     proposal = Proposal(
         OWN,
-        f"Time for {titles(tasks)}: {when_words(when, events._tz())}, on your calendar",
+        f"Time for {titles(tasks)}: {when_words(when, events.tz())}, on your calendar",
         EXECUTOR,
         blocks.payload(tasks, when),
     )
@@ -339,7 +336,7 @@ async def find_time_for_task(ctx: ToolContext, args: dict[str, Any]) -> Proposal
         raise ToolFailed(f"There's no free {minutes} minutes in the next {days} days.")
     return Proposal(
         OWN,
-        f"Time for {task.title}: {when_words(when, events._tz())}, on your calendar",
+        f"Time for {task.title}: {when_words(when, events.tz())}, on your calendar",
         EXECUTOR,
         blocks.payload([task], when),
         expires=when.ends,  # a time that's past is no use (bug #64's stale card)

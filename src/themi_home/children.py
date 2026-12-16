@@ -73,11 +73,12 @@ GRANTS = {
 
 class ChildrenSettings(HouseholdSettings):
     module: ClassVar[str] = "children"
+    row_order: ClassVar[int] = 10
     sibling_sees_column: bool = Field(
         default=True,
         title="Siblings see each other's columns",
         description="From School age, a child's wall column is visible to her brothers and "
-        "sisters (Michael, 2026-12-13).",
+        "sisters.",
     )
 
 

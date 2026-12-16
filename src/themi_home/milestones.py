@@ -23,12 +23,13 @@ from pydantic import Field
 from themi import clock
 from themi.accounts import Child, Member
 from themi.accounts.household import HouseholdSettings
-from themi.core import keys
+from themi.channels.kinds import COMPANY, MessageKind
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
+from themi_home import keys
 from themi_home.children import Children
 from themi_home.groups import CHILDREN
 
@@ -57,6 +58,7 @@ class MilestonesSettings(HouseholdSettings):
     """KG3: the gentle asks before a visit, on unless a parent turns them off."""
 
     module: ClassVar[str] = "children_milestones"
+    row_order: ClassVar[int] = 30
     gentle_asks: bool = Field(
         default=True,
         title="Gentle asks before a checkup",
@@ -97,7 +99,7 @@ class Milestones:
         """KG5: the CDC's checklists end at 5: a School age child's record is firsts only."""
         return any(self.children.in_stage(child.id, s) for s in CHECKLIST_STAGES)
 
-    def _require(self, member: Member, child_id: int) -> None:
+    def require_parent(self, member: Member, child_id: int) -> None:
         if not self.children.can_act_for(member.id, child_id):
             raise PermissionError("only a child's guardians see or keep milestones")
 
@@ -115,7 +117,7 @@ class Milestones:
         seen_on: date | None = None,
         lost: bool = False,
     ) -> Entry:
-        self._require(actor, child.id)
+        self.require_parent(actor, child.id)
         words = " ".join(words.split())
         if not words and item is None:
             raise ValueError(child.spoken("What did she do?"))
@@ -150,7 +152,7 @@ class Milestones:
         photo: str | None = None,
     ) -> Entry:
         entry = self.get(entry_id)
-        self._require(actor, entry.child_id)
+        self.require_parent(actor, entry.child_id)
         new_item = entry.item if item is UNCHANGED else item
         self.db.execute(
             "UPDATE milestones SET kind = ?, details = ?, mark = ?, photo = ?, updated_at = ? "
@@ -168,7 +170,7 @@ class Milestones:
 
     def forget(self, actor: Member, entry_id: int) -> None:
         entry = self.get(entry_id)
-        self._require(actor, entry.child_id)
+        self.require_parent(actor, entry.child_id)
         self.db.execute("DELETE FROM milestones WHERE id = ?", (entry_id,))
 
     # ----- reading ----------------------------------------------------------------------
@@ -199,7 +201,7 @@ class Milestones:
         """Her record, oldest first. `viewer` must be her guardian (None: Themi's own, for a
         link a guardian made, KG4)."""
         if viewer is not None:
-            self._require(viewer, child_id)
+            self.require_parent(viewer, child_id)
         rows = self.db.query(
             "SELECT * FROM milestones WHERE child_id = ? ORDER BY seen_on, id", (child_id,)
         )
@@ -479,7 +481,9 @@ class MilestonesModule(Module):
     )
     tool_groups = (MILESTONES,)
     household = MilestonesSettings  # KG3: the gentle asks' switch
-    energy_kinds = (("child.milestone_ask", "neither"),)  # KG3: its answers teach nothing
+    message_kinds = (
+        MessageKind("child.milestone_ask", "neither", held_by=(*COMPANY, "burnout")),
+    )  # KG3: its answers teach nothing
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.milestones_story import Story

@@ -17,7 +17,7 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_appliance_status import ask, tool_names
 from themi import clock
 from themi.accounts import SYSTEM
-from themi.core import keys
+from themi_home import keys
 
 BOX = "CGR0000001"
 

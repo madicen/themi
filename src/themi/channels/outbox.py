@@ -48,8 +48,10 @@ from themi import clock
 from themi.accounts import AccountStore, Member
 from themi.ai.router import current_reply
 from themi.ai.types import CallKind
+from themi.channels import kinds
 from themi.channels.events import Button, MaybeSent, Unreachable
 from themi.channels.family_group import FamilyGroup, replies_to_group, shared_reader
+from themi.channels.messages import Messages
 from themi.channels.pauses import PauseBook
 from themi.channels.pda import PdaShield
 from themi.localtime import (
@@ -109,26 +111,17 @@ PROACTIVE = (Priority.URGENT, Priority.NORMAL, Priority.LOW)
 IMMEDIATE = (Priority.REPLY, Priority.URGENT)
 # A message whose deadline is in quiet hours or a busy time goes this long before it starts.
 BEFORE_QUIET = timedelta(minutes=30)
+ON_ITS_WAY = timedelta(minutes=1)  # AR3: a gated kind waits for one being sent right now
 PRAISE_KIND = "praise"  # a warm word for something done (F19b): goes when it's news
 SERVER_KIND = "server"  # how an update or restart they asked for went (F23a, bug #130)
 BODY_DOUBLE_KIND = "body_double"  # a session's own questions, at the times they set (BD1a)
-# Answers to what they did or asked for, not Themi starting a conversation: no quiet hours,
-# busy times or daily limit, and not counted. A pause they asked for still holds them.
-ANSWER_KINDS = (PRAISE_KIND, SERVER_KIND, BODY_DOUBLE_KIND)
-# F38b (Michael, bug #191: "prompts to get to events should break through everything"): the
-# leave heads-up goes when it's queued. Not held by quiet hours, busy times, calendar busy
-# events, the daily limit, the receptivity check, the morning tray or a pause, and not
-# counted. It's a kind, not `urgent`, so it isn't counted as an alert either; switching
-# `leave_heads_up` off is how they stop it.
-TRAVEL_KIND = "travel"
 # F50a (Michael, bug #231: a 10 am reminder held by his 9-5 busy time and lost): a reminder
 # they set goes at the time they set, held by nothing, as the leave heads-up does.
 REMINDER_KIND = "reminder"
+TRAVEL_KIND = "travel"
 # F67c (Michael's idea #301): the address after a leave heads-up, with its Maps button; it
 # goes when the heads-up does, so it breaks through as the heads-up does.
 TRAVEL_MAP_KIND = "travel_map"
-BREAKTHROUGH_KINDS = (TRAVEL_KIND, REMINDER_KIND, TRAVEL_MAP_KIND)
-UNCOUNTED_KINDS = (*ANSWER_KINDS, *BREAKTHROUGH_KINDS)
 _PRIORITY_ORDER = {Priority.REPLY: 0, Priority.URGENT: 1, Priority.NORMAL: 2, Priority.LOW: 3}
 
 
@@ -216,7 +209,7 @@ class OutboxResult:
     send_after: datetime | None = None
 
 
-class Outbox:
+class Outbox(Messages):
     def __init__(
         self,
         store: AccountStore,
@@ -225,6 +218,7 @@ class Outbox:
         receptivity: ReceptivityProvider | None = None,
         pauses: PauseBook | None = None,
     ) -> None:
+        super().__init__(store.db)
         self.store = store
         self.sender = sender
         self.shield = shield
@@ -245,8 +239,10 @@ class Outbox:
         # it short."), and when a kind someone chose to bundle may go.
         self.shape_hint: Callable[[Member], str] | None = None
         self.bundled: Callable[[Member, str, datetime], datetime | None] | None = None
-        # Rows on their way out, so a flush running meanwhile doesn't send them again.
-        self._sending: set[int] = set()
+        # Rows on their way out (id -> member, kind), so a flush running meanwhile doesn't
+        # send them again, and a gated kind's next one waits for this one (AR3: a job can be
+        # sending while the flush runs).
+        self._sending: dict[int, tuple[int, str]] = {}
         # F49b: when a send last failed to reach the channel; a poll after it means it's back.
         self._unreachable_at: datetime | None = None
         # Holds a feature puts on its own kind ("task": one nudge at a time, idea #11).
@@ -476,7 +472,7 @@ class Outbox:
             return False
         if Priority(row["priority"]) not in (Priority.NORMAL, Priority.LOW):
             return False
-        if row["kind"] in UNCOUNTED_KINDS:
+        if kinds.timing(row["kind"]) != "held":
             return False
         member = self.store.get_member(row["member_id"])
         tray = self.tray.tray_for(member, row, now)
@@ -640,11 +636,11 @@ class Outbox:
     async def _deliver(self, row: dict[str, Any]) -> OutboxResult:
         if row["id"] in self._sending:
             return OutboxResult("queued", row["id"])
-        self._sending.add(row["id"])
+        self._sending[row["id"]] = (row["member_id"], row["kind"])
         try:
             return await self._deliver_now(row)
         finally:
-            self._sending.discard(row["id"])
+            self._sending.pop(row["id"], None)
 
     async def _deliver_now(self, row: dict[str, Any]) -> OutboxResult:
         member = self.store.get_member(row["member_id"])
@@ -803,6 +799,18 @@ class Outbox:
             return False
         return True
 
+    async def settle(
+        self, about: str, text: str, *, since: datetime | None = None, but: int | None = None
+    ) -> None:
+        """Those about this already sent (`since`) stop asking: each now says `text`, without
+        its buttons. `but`: the message whose button did it, which its caller edits."""
+        for row in self.find(about=about, status="sent"):
+            number = row["telegram_message_id"]
+            if number is None or number == but:
+                continue
+            if since is None or row["sent_at"] >= to_utc_iso(since):
+                await self.edit(self.store.get_member(row["member_id"]), number, text)
+
     async def react(self, member: Member, message_id: int, emoji: str) -> bool:
         """A reaction on one of their own messages (CM1b's ✍): a quiet acknowledgement, not
         a message, so it isn't shielded, held or counted. False if it couldn't be set."""
@@ -815,22 +823,6 @@ class Outbox:
             log.info("Couldn't react to message %s (%s)", message_id, type(exc).__name__)
             return False
         return True
-
-    def cancel(self, outbox_id: int) -> bool:
-        """Withdraw a message that hasn't gone out yet. False if it already went."""
-        return bool(
-            self.store.db.update(
-                "DELETE FROM outbox WHERE id = ? AND status = 'queued'", (outbox_id,)
-            )
-        )
-
-    def message_id(self, outbox_id: int) -> int | None:
-        """The Telegram message id of a sent outbox message (None if not sent yet)."""
-        row = self.store.db.one(
-            "SELECT telegram_message_id FROM outbox WHERE id = ? AND status = 'sent'",
-            (outbox_id,),
-        )
-        return row["telegram_message_id"] if row else None
 
     def back_online(self) -> int:
         """F49b: the channel is reachable again, so every message waiting on a network
@@ -889,9 +881,9 @@ class Outbox:
         *,
         gated: bool = True,
     ) -> datetime:
-        if priority in IMMEDIATE or kind in BREAKTHROUGH_KINDS:
+        if priority in IMMEDIATE or kinds.timing(kind) == "at_once":
             return now  # F38b: a leave heads-up held is a heads-up too late
-        if kind in ANSWER_KINDS:
+        if kinds.timing(kind) == "answer":
             # A warm word answers what they just did (Michael, 2026-10-30), and an update's
             # result what they asked for (bug #130).
             return max(now, self.pauses.held_until(member, kind) or now)
@@ -919,8 +911,7 @@ class Outbox:
             if together is not None:
                 when = max(when, together)
         if gated:
-            gate = self.gates.get(kind)
-            until = gate(member, when) if gate is not None else None
+            until = self._gate(member, kind, when)
             if until is not None:
                 when = max(when, until)
         # Whatever was chosen, it can't land inside quiet hours or a busy time.
@@ -985,11 +976,20 @@ class Outbox:
         return when
 
     def _gated(self, member: Member, kind: str, now: datetime, priority: Priority) -> bool:
-        if priority in IMMEDIATE or kind in BREAKTHROUGH_KINDS:
+        if priority in IMMEDIATE or kinds.timing(kind) == "at_once":
             return False
-        gate = self.gates.get(kind)
-        until = gate(member, now) if gate is not None else None
+        until = self._gate(member, kind, now)
         return until is not None and until > now
+
+    def _gate(self, member: Member, kind: str, when: datetime) -> datetime | None:
+        """A kind's own hold on its messages. One on its way out counts as out: its gate
+        can't see it yet, and the next would go right behind it."""
+        gate = self.gates.get(kind)
+        if gate is None:
+            return None
+        if (member.id, kind) in self._sending.values():
+            return when + ON_ITS_WAY
+        return gate(member, when)
 
     def release_held(self, member: Member) -> int:
         """After a pause ends early, let held messages be reconsidered at the next flush."""
@@ -1007,11 +1007,12 @@ class Outbox:
         moment = now or clock.now()
         member = self.store.get_member(member_id)
         midnight = member_day_start(member, member_day(member, moment, self._tz), self._tz)
+        uncounted = kinds.timed("answer", "at_once")
         return self.store.db.scalar(  # a question to the family group counts for everyone
             "SELECT COUNT(*) FROM outbox WHERE (member_id = ? OR shared_buttons = 1) "
             "AND status = 'sent' AND priority IN ('urgent', 'normal', 'low') "
-            f"AND kind NOT IN ({', '.join('?' * len(UNCOUNTED_KINDS))}) AND sent_at >= ?",
-            (member_id, *UNCOUNTED_KINDS, to_utc_iso(midnight)),
+            f"AND kind NOT IN ({', '.join('?' * len(uncounted))}) AND sent_at >= ?",
+            (member_id, *uncounted, to_utc_iso(midnight)),
         )
 
     def _is_duplicate(self, member_id: int, key: str, now: datetime) -> bool:
@@ -1042,12 +1043,6 @@ class Outbox:
             if fresh is not None and self.cancel(row["id"]):
                 taken.append(fresh)
         return sorted(taken, key=lambda r: r["id"])
-
-    def queued(self, member_id: int) -> list[dict[str, Any]]:
-        return self.store.db.query(
-            "SELECT * FROM outbox WHERE member_id = ? AND status = 'queued' ORDER BY send_after",
-            (member_id,),
-        )
 
 
 def _error_name(exc: BaseException) -> str:

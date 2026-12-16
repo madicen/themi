@@ -12,14 +12,13 @@ import pytest
 from tests.fakes.google_oauth import FakeGoogle
 from tests.fakes.slack_api import FakeSlack
 from tests.fakes.telegram_api import FakeTelegram
-from tests.fakes.wiring import connector_options
+from tests.fakes.wiring import connector_options, family_modules
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.scenarios.slack_harness import SlackScenario
 from tests.scenarios.test_triage import ERIN
 from tests.scenarios.test_work_template import work_app
-from themi.app import family_modules
 from themi.core import keys
 from themi_google.connectors.google import (
     CALENDAR_SCOPES,
@@ -66,7 +65,7 @@ def test_without_the_cookbook_drive_isnt_asked(
         "meals",
         "expense_sync",
     }  # fmt: skip — EX4a: expense sheets use Drive too
-    modules = family_modules(**connector_options(google=fake_google))
+    modules = family_modules(connector_options(google=fake_google))
     gone = {m.name for m in modules if m.name in dependents}
     while needing := [m for m in modules if m.name not in gone and gone & set(m.requires)]:
         gone |= {m.name for m in needing}

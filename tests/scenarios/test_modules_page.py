@@ -156,9 +156,10 @@ async def test_add_ons_are_indented_and_guests_listed_in_both_groups(scenario: S
 def test_the_family_modules_own_what_they_added(scenario: Scenario) -> None:
     """MP4: each module's Settings and Accounts sections and menu entries are found by name."""
     services = scenario.app.services
-    assert [s.template for s in services.owned_by("spending").settings] == [
-        "settings/expenses.html"
+    assert [s.template for s in services.owned_by("body_double").settings] == [
+        "settings/job_modes.html"
     ]
+    assert services.owned_by("spending").settings == ()  # ST1: its model says it all
     assert [a.template for a in services.owned_by("safeway").accounts] == ["accounts/safeway.html"]
     assert any(m.href == "/recipes" for m in services.owned_by("recipes").menu)
     assert services.owned_by("tasks").accounts == ()

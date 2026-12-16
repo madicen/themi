@@ -16,7 +16,7 @@ from tests.fixtures.cookbook import COOKBOOK_ID
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_cookbook import choose
 from tests.scenarios.test_cookbook import linked as linked  # a fixture
-from themi.core import keys
+from themi_home import keys
 from themi_home.cookbook_edit import Rejected
 from themi_home.cooking import Cooking
 from themi_home.cooking_links import digest

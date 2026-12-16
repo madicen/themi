@@ -75,11 +75,19 @@ async def test_admins_edit_family_settings(scenario: Scenario, site: httpx.Async
             "csrf": csrf,
             "name": "The Household",
             "timezone": "America/Denver",
-            "budget": "$250",
-            "staples": "eggs\n\noat milk\n rice ",
         },
     )
     assert response.status_code == 303
+    shared = await site.post(  # ST1: what the household shares is on Settings
+        "/settings/household",
+        data={
+            "csrf": csrf,
+            "shown": "spending.takeout_budget_cents pantry.staples",
+            "spending.takeout_budget_cents": "$250",
+            "pantry.staples": "eggs\n\noat milk\n rice ",
+        },
+    )
+    assert shared.status_code == 303
     family = scenario.app.store.get_family()
     assert family is not None
     assert (family.name, family.timezone) == ("The Household", "America/Denver")

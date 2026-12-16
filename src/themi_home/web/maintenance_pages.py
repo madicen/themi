@@ -14,8 +14,8 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import Member
-from themi.core import keys
 from themi.web.kit import Kit
+from themi_home import keys
 from themi_home.maintenance import MONTHS, Maintenance, every_words, months_words
 
 

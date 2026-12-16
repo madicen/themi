@@ -11,8 +11,7 @@ from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import ALFREDO, lines
 from tests.unit.test_cooking_note_sort import live
-from themi.core import keys
-from themi_home import cooking_voice
+from themi_home import cooking_voice, keys
 from themi_home.cooking import Cooking, CookingPreferences
 from themi_home.cooking_notes import NOTED, said_note
 

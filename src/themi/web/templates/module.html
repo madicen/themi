@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ card.title }} · Modules · Themi{% endblock %}
+{% from "_setting_inputs.html" import setting_input %}
 {% macro badge(c) %}<span class="chip {{ c.badge_colour }}">{{ c.badge_words }}</span>{% endmacro %}
 {% macro related(c) %}<li><a href="/modules/{{ c.name }}">{{ c.title }}</a> {{ badge(c) }}
   {%- if c.name not in desired %}
@@ -9,63 +10,6 @@
     <button class="small" aria-label="Turn on {{ c.title }}">Turn on</button>
   </form>
   {%- endif %}</li>{% endmacro %}
-{% macro field_input(f) %}
-  {% set id = "field-" ~ f.spec.name %}
-  <div class="field">
-    <label for="{{ id }}">{{ f.spec.label }}</label>
-    {% if f.source == "environment" %}
-      <input id="{{ id }}" disabled value="{{ '' if f.spec.secret else f.value }}" placeholder="Set on the server">
-      {% if f.copied %}
-      <span class="muted">Set on the server, and copied into Themi: delete <code>{{ f.spec.env }}</code> from .env on the server and restart, and Themi uses its copy.</span>
-      {% else %}
-      <span class="muted">Set on the server (<code>{{ f.spec.env }}</code> in .env), so it can't be changed here.
-        <button form="move-{{ f.spec.name }}" class="link">Move it to Themi</button></span>
-      {% endif %}
-    {% elif f.spec.secret %}
-      <input id="{{ id }}" name="{{ f.spec.name }}" type="password" autocomplete="off"
-        placeholder="{{ 'Saved, ends in …' ~ f.ending if f.source == 'stored' else f.spec.placeholder }}">
-      {% if f.source == "stored" %}<span class="muted">Saved, ends in …{{ f.ending }}. Type a new one to replace it.</span>
-      <label class="check"><input type="checkbox" name="clear_{{ f.spec.name }}" value="1"> Clear it</label>{% endif %}
-    {% elif f.spec.kind == "bool" %}
-      <label class="check"><input id="{{ id }}" type="checkbox" name="{{ f.spec.name }}" value="on"{% if f.value %} checked{% endif %}> Yes</label>
-    {% elif f.spec.kind == "choice" %}
-      <select id="{{ id }}" name="{{ f.spec.name }}">
-        <option value="">(not set)</option>
-        {% for choice in f.spec.choices %}<option{% if f.value == choice %} selected{% endif %}>{{ choice }}</option>{% endfor %}
-      </select>
-    {% else %}
-      <input id="{{ id }}" name="{{ f.spec.name }}" type="{{ 'number' if f.spec.kind == 'number' else ('url' if f.spec.kind == 'url' else 'text') }}"
-        value="{{ '' if f.value is none else f.value }}" placeholder="{{ f.spec.placeholder }}">
-    {% endif %}
-    {% if f.waiting %}<span class="chip info">Waiting for restart</span>{% endif %}
-    {% if f.spec.hint %}<span class="muted">{{ f.spec.hint }}</span>{% endif %}
-  </div>
-{% endmacro %}
-{% macro model_input(i) %}
-  {% set id = "input-" ~ i.name %}
-  <div class="field">
-    {% if i.kind == "elsewhere" %}
-      <strong>{{ i.label | spoken }}</strong>
-      <a class="button edit-elsewhere" href="{{ i.edited_on }}">Edit the {{ i.label | lower | spoken }}</a>
-      <span class="muted">{{ i.value }} {{ "item" if i.value == 1 else "items" }}.</span>
-    {% elif i.kind == "bool" %}
-      <label class="check"><input id="{{ id }}" type="checkbox" name="{{ i.name }}"{% if i.value %} checked{% endif %}> {{ i.label | spoken }}</label>
-    {% else %}
-      <label for="{{ id }}">{{ i.label | spoken }}</label>
-      {% if i.kind == "lines" %}
-      <textarea id="{{ id }}" name="{{ i.name }}" rows="4">{{ i.value }}</textarea>
-      {% elif i.kind == "choice" %}
-      <select id="{{ id }}" name="{{ i.name }}">{% for c in i.choices %}<option{% if c == i.value %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
-      {% else %}
-      <input id="{{ id }}" name="{{ i.name }}" value="{{ i.value }}"
-        type="{{ {'number': 'number', 'time': 'time'}.get(i.kind, 'text') }}"
-        {%- if i.kind in ('money', 'decimal') %} inputmode="decimal"{% endif %}>
-      {% endif %}
-    {% endif %}
-    {% if i.optional and i.kind == "time" %}<span class="muted">Leave it empty for off.</span>{% endif %}
-    {% if i.hint %}<span class="muted">{{ i.hint | spoken }}</span>{% endif %}
-  </div>
-{% endmacro %}
 {% block content %}
 <script src="{{ asset('modules.js') }}" defer></script>
 <nav class="breadcrumb" aria-label="Where it is"><a href="/modules">Modules</a> › <a href="/modules#group-{{ group.id }}">{{ group.title }}</a> › {{ card.title }}</nav>
@@ -103,50 +47,31 @@
 
     {% if fields or advanced %}
     <h2 id="server">Server settings</h2>
-    <p class="muted">Keys and addresses Themi starts with. They wait for a restart.</p>
-    <form method="post" action="/modules/{{ card.name }}/settings" class="settings-form" data-watch>
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      {% for f in fields %}{{ field_input(f) }}{% endfor %}
-      {% if advanced %}
-      <details>
-        <summary>Advanced settings</summary>
-        {% for f in advanced %}{{ field_input(f) }}{% endfor %}
-      </details>
-      {% endif %}
-      <button class="primary">Save, for after the restart</button>
-    </form>
-    {% for f in fields + advanced %}{% if f.source == "environment" and not f.copied %}
-    <form id="move-{{ f.spec.name }}" method="post" action="/modules/{{ card.name }}/move/{{ f.spec.name }}" hidden>
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-    </form>
-    {% endif %}{% endfor %}
+    <p class="muted">Keys and addresses Themi starts with. They wait for a restart. Also on
+      <a href="/settings/server?open={{ card.name }}#{{ card.name }}">Settings, under Server</a>.</p>
     {% endif %}
-    {% if has_check %}
-    <form method="post" action="/modules/{{ card.name }}/test" class="module-action" id="test">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button>Test</button>
-      <span class="muted">Tries the settings as saved here, against the service.</span>
-    </form>
-    {% if last_test %}<p class="muted last-test">Last test, {{ last_test[1] | local_time }}: {{ last_test[0] }}</p>{% endif %}
-    {% endif %}
+    {% with name = card.name, back = "" %}{% include "_server_form.html" %}{% endwith %}
 
     {% if household_inputs %}
     <h2 id="household">For the household</h2>
-    <p class="muted">Shared by everyone, and saved now{% if not is_on %}; used once it's on{% endif %}. Also on <a href="/family">Family</a>.</p>
+    <p class="muted">Shared by everyone, and saved now{% if not is_on %}; used once it's on{% endif %}. Also on
+      <a href="/settings/household{% if household_rows %}?open={{ household_rows[0][0] }}#{{ household_rows[0][0] }}{% endif %}">Settings, under Household</a>.</p>
     <form method="post" action="/modules/{{ card.name }}/household" class="settings-form" data-watch>
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      {% for i in household_inputs %}{{ model_input(i) }}{% endfor %}
+      {% for i in household_inputs %}{{ setting_input(i) }}{% endfor %}
       <button class="primary">Save</button>
     </form>
     {% endif %}
 
-    {% if pref_inputs %}
+    {% if pref_inputs or pref_sections %}
     <h2 id="yours">Your settings</h2>
     <p class="muted">Yours only, and saved now{% if not is_on %}; used once it's on{% endif %}.
-      Each person sets theirs on <a href="/settings{% if settings_anchor %}#{{ settings_anchor }}{% endif %}">Settings</a>.</p>
+      Each person sets theirs on Settings, under
+      {% for row, title in your_rows %}<a href="/settings?open={{ row }}#{{ row }}">{{ title }}</a>{% if not loop.last %}{{ " and " if loop.index == loop.length - 1 else ", " }}{% endif %}{% endfor %}.</p>
     <form method="post" action="/modules/{{ card.name }}/preferences" class="settings-form" data-watch>
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      {% for i in pref_inputs %}{{ model_input(i) }}{% endfor %}
+      {% for i in pref_inputs %}{{ setting_input(i) }}{% endfor %}
+      {% for section in pref_sections %}{% include section %}{% endfor %}
       <button class="primary">Save</button>
     </form>
     {% endif %}

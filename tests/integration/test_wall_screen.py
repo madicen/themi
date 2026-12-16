@@ -20,19 +20,19 @@ from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.google_oauth import FakeGoogle
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.weather import FakeWeather
-from tests.fakes.wiring import connector_options
+from tests.fakes.wiring import connector_options, family_modules
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import sign_in, web_client
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_day_summary import local
 from tests.scenarios.test_triage import ERIN, link
 from themi import clock
-from themi.app import family_modules
 from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences
 from themi.drawing.layout import Span, window
 from themi.standard.tasks import Task
-from themi_home.wall import WALL_COOKIE, WallDevices, WallModule
+from themi_home.wall import WallModule
+from themi_home.wall_devices import WALL_COOKIE, WallDevices
 from themi_home.wall_view import WallEvent, WallView, lay_out_today, since
 
 EVENING = timedelta(hours=10, minutes=42)  # 9:00 am to 7:42 pm
@@ -41,7 +41,7 @@ EVENING = timedelta(hours=10, minutes=42)  # 9:00 am to 7:42 pm
 def with_wall(family: SeededFamily, telegram: FakeTelegram, **fakes: Any) -> Scenario:
     """The family's app with the wall module on, and any fakes (`weather=`)."""
     options = connector_options(**fakes, timezone=family.family.timezone)
-    return Scenario(family, telegram, **fakes, modules=[*family_modules(**options), WallModule()])
+    return Scenario(family, telegram, **fakes, modules=[*family_modules(options), WallModule()])
 
 
 @pytest.fixture

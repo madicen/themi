@@ -20,11 +20,11 @@ from themi.accounts import Child, Member
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
+from themi_home import keys
 
 log = logging.getLogger(__name__)
 

@@ -35,6 +35,8 @@ lint:
 	$(PYTHON) tools/check_clock.py
 	$(PYTHON) tools/check_layers.py
 	$(PYTHON) tools/check_packs.py
+	$(PYTHON) tools/check_tables.py
+	$(PYTHON) tools/prompts.py check
 
 test:
 	$(PYTEST) $(PARALLEL) $(PYTEST_ARGS) tests/unit
@@ -50,21 +52,27 @@ test-py:
 	$(PYTEST) $(PARALLEL) $(SPLIT_ARGS) $(PYTEST_ARGS) $(TESTS)
 
 # While working: only the tests that run code changed since the last test-changed
-# (pytest-testmon, its record in .testmondata). testmon sees Python only, so when a
-# migration, template, script, fixture, golden file or pyproject.toml is newer than that
-# record, every test runs (and the record is brought up to date). The first run is a
-# full one too. test-all is still the check before a commit.
-TESTMON_DATA := .testmondata
-NON_PY_CHANGED = $(if $(wildcard $(TESTMON_DATA)),$(shell find src tests tools pyproject.toml \
-	-type f ! -name '*.py' ! -path '*/__pycache__/*' -newer $(TESTMON_DATA) -print -quit))
+# (pytest-testmon, its record in .testmondata). testmon sees Python only, so for a changed
+# template, stylesheet, script or golden file the tests that read it run too, whichever
+# testmon picked (AR1c, tools/changed_tests.py); for anything else that isn't Python (a
+# migration, pyproject.toml) every test runs, and the record is brought up to date. The
+# first run is a full one too. test-all is still the check before a commit.
 test-changed:
-	@$(if $(NON_PY_CHANGED),echo "$(NON_PY_CHANGED) changed (and maybe more): running every test.")
-	$(PYTEST) $(PARALLEL) \
-		$(if $(NON_PY_CHANGED),--testmon-noselect,--testmon) $(PYTEST_ARGS) $(TESTS)
+	@extra="$$($(PYTHON) tools/changed_tests.py)" || exit 1; \
+	if [ "$$extra" = all ]; then \
+		$(PYTEST) $(PARALLEL) --testmon-noselect $(PYTEST_ARGS) $(TESTS); \
+	else \
+		status=0; \
+		$(PYTEST) $(PARALLEL) --testmon $(PYTEST_ARGS) $(TESTS) || status=1; \
+		if [ -n "$$extra" ]; then \
+			$(PYTEST) $(PARALLEL) --testmon-noselect $(PYTEST_ARGS) $$extra || status=1; \
+		fi; \
+		exit $$status; \
+	fi
 
 # After adding or speeding up a lot of tests, so CI's halves stay even. Commit the file.
 durations:
-	$(PYTEST) $(PARALLEL) $(TESTS) --store-durations
+	$(PYTEST) $(PARALLEL) $(TESTS) --store-durations --clean-durations
 
 test-live:
 	$(PYTEST) tests/live --run-live

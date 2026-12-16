@@ -11,18 +11,17 @@ import pytest
 
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.thinq import TOKEN, FakeThinq
-from tests.fakes.wiring import connector_options
+from tests.fakes.wiring import connector_options, family_modules
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import web_client
 from tests.integration.test_wall_screen import frame, with_wall
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_appliance_status import tool_names, tool_result
 from themi import clock
-from themi.app import family_modules
 from themi.config import available_modules
-from themi.core import keys
 from themi.energy.model import EnergyModel
 from themi.modules.groups import guests, members
+from themi_home import keys
 from themi_home.connectors.thinq.client import ThinqError
 from themi_home.connectors.thinq.fridge import OPEN, SHUT
 from themi_home.fridge_controls import MINUS
@@ -122,7 +121,7 @@ async def without_module(
     family: SeededFamily, fake_telegram: FakeTelegram, fake_thinq: FakeThinq
 ) -> AsyncIterator[Scenario]:
     options = connector_options(thinq=fake_thinq, timezone=family.family.timezone)
-    modules = [m for m in family_modules(**options) if not isinstance(m, LgFridgeModule)]
+    modules = [m for m in family_modules(options) if not isinstance(m, LgFridgeModule)]
     scenario = Scenario(family, fake_telegram, thinq=fake_thinq, modules=modules)
     await scenario.start()
     try:

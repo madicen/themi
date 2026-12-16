@@ -8,6 +8,8 @@ import httpx
 
 from tests.fixtures.web import flash, sign_in
 from tests.scenarios.harness import Scenario
+from themi.runtime import Runtime
+from themi.scheduler import JobTime
 from themi.standard.usage_card import collect
 from themi.web.usage_pages import stale
 
@@ -73,3 +75,28 @@ def test_a_limit_checked_over_six_months_ago_is_marked() -> None:
     assert not stale("2026-05", today)
     assert stale("2026-04", today)
     assert not stale("", today)
+
+
+async def test_the_slowest_jobs_are_listed(scenario: Scenario, site: httpx.AsyncClient) -> None:
+    """AR3: which background job holds the others up, for an admin."""
+    await sign_in(scenario, site, "Erin")
+    scheduler = scenario.app.scheduler
+    assert scheduler is not None
+    assert "Slowest background jobs" not in (await site.get("/admin/usage")).text
+    scheduler.times["gmail.poll"] = JobTime("gmail.poll", runs=4, last=2, longest=75.2)
+    scheduler.times["stuck"] = JobTime("stuck", runs=1, last=600, longest=600, stopped=1)
+    scheduler.times["quick"] = JobTime("quick", runs=9, last=0.01, longest=0.02)
+    text = " ".join((await site.get("/admin/usage")).text.split())
+    assert "gmail.poll</code>: 75 seconds at its slowest, 2 seconds last time, run 4 times" in text
+    assert "run 1 time. Stopped at its limit 1 time<" in text
+    assert "quick" not in text
+
+
+async def test_what_people_wait_for_has_its_own_lane(scenario: Scenario) -> None:
+    runtime = Runtime(scenario.app, host="127.0.0.1", port=0, telegram_enabled=False)
+    assert [lane.name for lane in runtime.scheduler.lanes()] == [
+        "outbox.flush",
+        "body_double.tick",
+        "cooking.timer",
+        "background",
+    ]

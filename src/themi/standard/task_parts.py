@@ -28,11 +28,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from themi import clock
 from themi.accounts import Member, NotFound
 from themi.core import groups, keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
-from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
@@ -140,13 +138,11 @@ class TaskParts:
         for number, (step, subs) in enumerate(tops, start=1):
             part = by_step.get(number, Part(number, "", None))
             made.append(await self._make(task, by, number, step, part, subs))
-        self.db.execute("UPDATE tasks SET off_displays = 1 WHERE id = ?", (task.id,))
+        self.board.set_off_displays(task.id, True)
         if task.status == "snoozed":
-            self.db.execute(
-                "UPDATE tasks SET status = 'open', snoozed_until = NULL WHERE id = ?", (task.id,)
-            )
+            self.board.end_snooze(task.id)
         self.board.withdraw_prompt(task)
-        await self.board._changed(self.board.get(task.id), "split", True)
+        await self.board.changed(self.board.get(task.id), "split", True)
         return made
 
     async def _make(
@@ -170,10 +166,7 @@ class TaskParts:
             nudge=not together,
         )
         if together:
-            self.db.execute(
-                "UPDATE tasks SET either = ?, shared = ? WHERE id = ?",
-                (int(parent.either), int(parent.shared), made.id),
-            )
+            self.board.set_for_both(made.id, shared=parent.shared, either=parent.either)
             made = self.board.get(made.id)
         self.db.execute(
             "INSERT INTO task_parts (task_id, parent_id, position) VALUES (?, ?, ?)",
@@ -215,7 +208,7 @@ class TaskParts:
         }
         # The split goes first, so a part's cancelling doesn't settle the parent (`_changed`).
         self.db.execute("DELETE FROM task_parts WHERE parent_id = ?", (parent.id,))
-        self.db.execute("UPDATE tasks SET off_displays = 0 WHERE id = ?", (parent.id,))
+        self.board.set_off_displays(parent.id, False)
         done = []
         for part in parts:
             if part.status in ("open", "snoozed"):
@@ -224,7 +217,7 @@ class TaskParts:
                 done.append(self._step_of(parent, part, positions.get(part.id)))
         back = self.board.get(parent.id)
         await self.board.prompt(back)  # its nudge was withdrawn at the split
-        await self.board._changed(back, "edited", True)
+        await self.board.changed(back, "edited", True)
         return back, done
 
     def _step_of(self, parent: Task, part: Task, position: int | None) -> str:
@@ -255,11 +248,8 @@ class TaskParts:
         if any(p.status in ("open", "snoozed") for p in parts):
             return
         if any(p.status == "done" for p in parts):
-            self.db.execute(
-                "UPDATE tasks SET status = 'done', completed_at = ? WHERE id = ?",
-                (to_utc_iso(clock.now()), parent.id),
-            )
-            await self.board._changed(self.board.get(parent.id), "done", interactive)
+            self.board.close(parent.id)
+            await self.board.changed(self.board.get(parent.id), "done", interactive)
         else:
             await self.board.cancel(parent.id, self._settler(task), interactive=interactive)
 

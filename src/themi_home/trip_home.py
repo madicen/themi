@@ -24,11 +24,11 @@ from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.wording import and_list
 from themi.energy.model import Load
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.connectors.roborock import RoborockError
 from themi_home.trip_away import TripAway
 from themi_home.trip_food import TripFood

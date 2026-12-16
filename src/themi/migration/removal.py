@@ -24,7 +24,7 @@ def remove_rows(db: Database, exporter: Exporter, member_id: int) -> dict[str, i
     for table in sorted(tables, key=lambda t: -_depth(exporter, t)):
         if table == "members":
             continue
-        where, _ = exporter._where(table)
+        where, _ = exporter.where_hers(table)
         params = (member_id,) * where.count("?")
         n = db.one(f"SELECT COUNT(*) AS n FROM {table} WHERE {where}", params)
         if n and n["n"]:

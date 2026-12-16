@@ -52,11 +52,11 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member, NotFound
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange
+from themi_cozyla import keys
 from themi_cozyla.connector import (
     WALL_WHERE,
     CozylaClient,
@@ -357,9 +357,8 @@ class CozylaTodos:
         )
         shared = todo.assignee is not None and todo.assignee == self._family
         # Added on the wall: nobody is known to have added it, so the nudge names no one.
-        self.db.execute(
-            "UPDATE tasks SET created_by = NULL, shared = ? WHERE id = ?", (int(shared), task.id)
-        )
+        self.board.from_elsewhere(task.id)
+        self.board.set_for_both(task.id, shared=shared)
         self._linked(task.id, todo.id, todo.list_id)
         if nudge is None:
             return

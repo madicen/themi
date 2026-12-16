@@ -14,9 +14,9 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import arrive, inbox, verdict
 from themi import clock
 from themi.ai.errors import PermanentError
-from themi.core import keys
 from themi.core.agent import WAITING_TEXT
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.groceries import GroceryList
 from themi_home.pantry import Pantry
 

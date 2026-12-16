@@ -21,7 +21,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-CORE_PACKAGES = ("accounts", "ai", "autonomy", "backup", "channels", "modules", "storage")
+CORE_PACKAGES = (
+    "accounts", "ai", "autonomy", "backup", "channels", "drawing", "energy", "migration",
+    "modules", "storage",
+)  # fmt: skip
 CORE_FILES = (
     "clock.py",
     "http.py",
@@ -34,6 +37,7 @@ CORE_FILES = (
 CORE_IN_FEATURES = {
     "themi.web.kit",  # the website's shell (CR4)
     "themi.core.kept_pictures",
+    "themi.core.keys",  # names: it imports a type only to check it
     "themi.core.naming",
     "themi.core.prompts",
     "themi.core.services",
@@ -48,6 +52,7 @@ OUTSIDE = (
     "themi.app",
     "themi_google",
     "themi_home",
+    "themi_cozyla",
 )
 
 # (file relative to the src root, imported module): the prompt that removes it.
@@ -65,7 +70,10 @@ def imports_of(path: Path) -> list[tuple[int, str]]:
     out = []
     for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
         if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            out.append((node.lineno, node.module))
+            if node.module == "themi.core":  # `from themi.core import keys`
+                out += [(node.lineno, f"themi.core.{alias.name}") for alias in node.names]
+            else:
+                out.append((node.lineno, node.module))
         elif isinstance(node, ast.Import):
             out.extend((node.lineno, alias.name) for alias in node.names)
     return out
@@ -82,8 +90,9 @@ def breaches(src: Path) -> list[tuple[str, int, str]]:
     found = []
     for path in core_files(src):
         rel = path.relative_to(src).as_posix()
+        own = ".".join(path.relative_to(src).parts[:2])  # `themi.energy` may use itself
         for line, module in imports_of(path):
-            if is_outside(module):
+            if is_outside(module) and not f"{module}.".startswith(f"{own}."):
                 found.append((rel, line, module))
     return found
 

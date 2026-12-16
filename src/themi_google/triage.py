@@ -56,18 +56,20 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.energy.model import Load
 from themi.localtime import to_utc_iso
+from themi_google import keys
 from themi_google.connectors.gmail import GmailSync
+from themi_google.connectors.gmail.emails import Emails
 from themi_google.connectors.gmail.parse import in_primary
 from themi_google.deliveries import STATUSES as PARCEL_STATUSES
 from themi_google.deliveries import parse_all as parse_parcels
 from themi_google.email_buttons import EmailNoticeButtons, notice_buttons
 from themi_google.events import title_matches
+from themi_google.senders import suggested
 from themi_google.tracking import from_json as tracking_from_json
 
 log = logging.getLogger(__name__)
@@ -296,7 +298,7 @@ ReceiptListener = Callable[[ReceiptFound], Awaitable[None]]
 VerdictListener = Callable[[Member, LinkedAccount, dict[str, Any], Verdict], Awaitable[None]]
 
 
-def _sender(row: dict[str, Any]) -> str:
+def sender_of(row: dict[str, Any]) -> str:
     return (
         f"{row['from_name']} <{row['from_address']}>" if row["from_name"] else row["from_address"]
     )
@@ -352,7 +354,7 @@ def email_prompt(
         account = accounts[row["account_id"]]
         attachments = ", ".join(a["filename"] for a in json.loads(row["attachments"]))
         header = (
-            f"email_id: {row['id']}\nTo inbox: {account.address}\nFrom: {_sender(row)}\n"
+            f"email_id: {row['id']}\nTo inbox: {account.address}\nFrom: {sender_of(row)}\n"
             f"Subject: {row['subject']}\n"
             + (f"Preview: {preview}\n" if (preview := _preview(row)) else "")
             + (f"Attachments: {attachments}\n" if attachments else "")
@@ -439,7 +441,7 @@ class EmailTriage:
                 "email_archive_noise",
                 member,
                 f"Probably noise, to archive: {row['subject'] or '(no subject)'} "
-                f"(from {_sender(row)})",
+                f"(from {sender_of(row)})",
                 {"email_id": row["id"]},
                 "gmail.archive",
             )
@@ -460,13 +462,8 @@ class EmailTriage:
         if self.services.maybe(keys.noise) is not None:
             await self.services.get(keys.noise).refresh(member)
         audit = self.services.maybe(keys.email_audit)
-        if audit is not None and how != "read":
-            asked = self.db.update(
-                "DELETE FROM email_audit_items WHERE email_id = ? AND answer IS NULL",
-                (email_id,),
-            )
-            if asked:
-                await audit.refresh(member)
+        if audit is not None and how != "read" and audit.email_handled(email_id):
+            await audit.refresh(member)
 
     # ----- setup --------------------------------------------------------------
 
@@ -547,10 +544,7 @@ class EmailTriage:
             account = batch_accounts[row["account_id"]]
             if verdict is None:
                 if row["triage_attempts"] + 1 < MAX_ATTEMPTS:
-                    self.db.execute(
-                        "UPDATE emails SET triage_attempts = triage_attempts + 1 WHERE id = ?",
-                        (row["id"],),
-                    )
+                    Emails(self.db).triage_missed(row["id"])
                     continue
                 verdict = Verdict(row["id"], "routine", None, False, row["subject"], "")
             if (
@@ -613,24 +607,14 @@ class EmailTriage:
         return heard
 
     def _record(self, row: dict[str, Any], verdict: Verdict) -> None:
-        self.db.execute(
-            "UPDATE emails SET triage_status = 'done', category = ?, urgent_kind = ?, summary = ?, "
-            "triaged_at = ?, triage_attempts = triage_attempts + 1 WHERE id = ?",
-            (
-                verdict.category,
-                verdict.urgent_kind,
-                verdict.summary,
-                to_utc_iso(clock.now()),
-                row["id"],
-            ),
-        )
+        Emails(self.db).triaged(row["id"], verdict.category, verdict.urgent_kind, verdict.summary)
 
     # ----- acting -------------------------------------------------------------
 
     async def _act(
         self, member: Member, account: LinkedAccount, row: dict[str, Any], verdict: Verdict
     ) -> None:
-        sender, subject = _sender(row), row["subject"] or "(no subject)"
+        sender, subject = sender_of(row), row["subject"] or "(no subject)"
         payload = {"email_id": row["id"]}
         stage = self.services.autonomy.stage
         audit = self.services.maybe(keys.email_audit)
@@ -825,8 +809,8 @@ async def keep_email(ctx: ToolContext, args: dict[str, Any]) -> str:
             f"No email from the last month matches {args['email']!r} in their linked inboxes."
         )
     db = ctx.services.store.db
-    db.execute("UPDATE emails SET category = 'urgent' WHERE id = ?", (row["id"],))
-    said: list[str] = [f"Kept as urgent: {row['subject'] or 'that email'} (from {_sender(row)})."]
+    Emails(db).count_as(row["id"], "urgent")
+    said: list[str] = [f"Kept as urgent: {row['subject'] or 'that email'} (from {sender_of(row)})."]
     payload_key = f'%"email_id": {row["id"]}%'
     for action in db.query(
         "SELECT id FROM pending_actions WHERE category = 'email_archive_noise' "
@@ -844,7 +828,7 @@ async def keep_email(ctx: ToolContext, args: dict[str, Any]) -> str:
         outcome = await ctx.services.autonomy.stage(
             "email_keep",
             ctx.member,
-            f"Back to the inbox: {row['subject'] or 'an email'} (from {_sender(row)})",
+            f"Back to the inbox: {row['subject'] or 'an email'} (from {sender_of(row)})",
             {"email_id": row["id"]},
             "gmail.unarchive",
             interactive=True,
@@ -857,19 +841,7 @@ async def keep_email(ctx: ToolContext, args: dict[str, Any]) -> str:
         said.append("Mail from that sender already counts as urgent.")
     else:
         label = row["from_name"] or address
-        offered = db.one(  # asked about before (bug: a second keep failed on UNIQUE)
-            "SELECT id FROM sender_suggestions WHERE account_id = ? AND address = ?",
-            (account.id, address),
-        )
-        suggestion = (
-            offered["id"]
-            if offered
-            else db.execute(
-                "INSERT INTO sender_suggestions (account_id, address, label, offered_at) "
-                "VALUES (?, ?, ?, ?)",
-                (account.id, address, label, to_utc_iso(clock.now())),
-            )
-        )
+        suggestion = suggested(db, account.id, address, label)
         await ctx.services.outbox.send(
             ctx.member,
             KEEP_OFFER_TEXT.format(label=label),

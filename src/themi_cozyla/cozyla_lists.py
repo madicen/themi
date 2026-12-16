@@ -25,14 +25,12 @@ from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from themi import clock
 from themi.autonomy import ExecutionContext
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool
-from themi.localtime import to_utc_iso
 from themi.modules.mirrors import Mirror
 from themi.standard.lists import Lists, list_key, name_key, named_in
+from themi_cozyla import keys
 from themi_cozyla.connector import WALL_WHERE, CozylaClient, CozylaError, Todo, TodoList
 
 if TYPE_CHECKING:
@@ -158,16 +156,10 @@ class WallLists:
                 None,
             )
             if same is not None:
-                self.db.execute(  # the wall's spelling, from now on
-                    "UPDATE lists SET name = ? WHERE id = ?", (wall_list.title, same["id"])
-                )
+                self.lists.heard_list_name(same["id"], wall_list.title)  # the wall's spelling
                 self._link(same["id"], wall_id, wall_list.title)
             else:
-                list_id = self.db.execute(
-                    "INSERT INTO lists (name, owner_id, created_by, created_at) "
-                    "VALUES (?, NULL, NULL, ?)",
-                    (wall_list.title, to_utc_iso(clock.now())),
-                )
+                list_id = self.lists.heard_list(wall_list.title)
                 self._link(list_id, wall_id, wall_list.title)
             first.add(wall_id)
         return first
@@ -176,7 +168,7 @@ class WallLists:
         """Renamed on the wall: renamed here. Renamed here since: renamed on the wall."""
         title = wall_list.title
         if title.strip() and title != row["wall_list_name"]:
-            self.db.execute("UPDATE lists SET name = ? WHERE id = ?", (title, row["id"]))
+            self.lists.heard_list_name(row["id"], title)
             self.db.execute(
                 "UPDATE wall_lists SET wall_name = ? WHERE list_id = ?", (title, row["id"])
             )
@@ -203,7 +195,7 @@ class WallLists:
             "(SELECT id FROM list_items WHERE list_id = ?)",
             (list_id,),
         )
-        self.db.execute("UPDATE list_items SET pending = 0 WHERE list_id = ?", (list_id,))
+        self.lists.nothing_to_send(list_id)
 
     # ----- items ------------------------------------------------------------------------
 
@@ -231,33 +223,18 @@ class WallLists:
             elif (todo.title, todo.completed) != (row["wall_copy"], bool(row["wall_copy_done"])):
                 self._follow(row, todo)
         for row in by_todo.values():  # gone from the wall, or someone's job now
-            self.db.execute("DELETE FROM list_items WHERE id = ?", (row["id"],))
+            self.lists.heard_gone(row["id"])
         for row in unsent:
             await self._create(wall_id, row)
 
     def _bring_in(self, list_id: int, todo: Todo) -> None:
-        item_id = self.db.execute(
-            "INSERT INTO list_items (list_id, name, done, done_at, added_by, added_at) "
-            "VALUES (?, ?, ?, ?, NULL, ?)",
-            (
-                list_id,
-                todo.title.strip(),
-                int(todo.completed),
-                to_utc_iso(clock.now()) if todo.completed else None,
-                to_utc_iso(clock.now()),
-            ),
-        )
+        item_id = self.lists.heard_item(list_id, todo.title.strip(), todo.completed)
         self._seen(item_id, todo)
 
     def _follow(self, row: dict[str, Any], todo: Todo) -> None:
         """Changed on the wall: renamed, ticked or unticked."""
         name = todo.title.strip() or row["name"]
-        done = todo.completed
-        self.db.execute(
-            "UPDATE list_items SET name = ?, done = ?, done_by = CASE WHEN ? THEN done_by END, "
-            "done_at = CASE WHEN ? THEN COALESCE(done_at, ?) END WHERE id = ?",
-            (name, int(done), int(done), int(done), to_utc_iso(clock.now()), row["id"]),
-        )
+        self.lists.heard_change(row["id"], name, todo.completed)
         self._seen(row["id"], todo)
 
     async def _send(self, row: dict[str, Any], todo: Todo) -> None:
@@ -297,7 +274,7 @@ class WallLists:
             "title = excluded.title, done = excluded.done",
             (item_id, todo_id, title, int(done)),
         )
-        self.db.execute("UPDATE list_items SET pending = 0 WHERE id = ?", (item_id,))
+        self.lists.sent(item_id)
 
     # ----- putting a list on the wall ----------------------------------------------------
 

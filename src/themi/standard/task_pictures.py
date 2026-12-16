@@ -132,7 +132,7 @@ async def tasks_from_picture(ctx: ToolContext, args: dict[str, Any]) -> str:
 
 async def _read(ctx: ToolContext, pictures: tuple[Any, ...]) -> list[dict[str, Any]]:
     board = ctx.services.get(keys.taskboard)
-    today = f"{board._today():%A %-d %B %Y}"
+    today = f"{board.today():%A %-d %B %Y}"
     count = len(pictures)
     prompt = (
         READ_PROMPT_SEVERAL.format(count=count, today=today)

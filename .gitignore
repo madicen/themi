@@ -14,5 +14,6 @@ data/
 htmlcov/
 .pytest_cache/
 .testmondata*
+.test_reads/
 .ruff_cache/
 .hypothesis/

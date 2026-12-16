@@ -15,13 +15,13 @@ from typing import TYPE_CHECKING, Any
 
 from themi.accounts import Member
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.drawing.emoji import item_emoji
 from themi.drawing.svg import write_svg
 from themi.drawing.text import wrap
 from themi.standard.day_card import THEMES
 from themi.standard.drawings import DrawingsPreferences
+from themi_home import keys
 
 if TYPE_CHECKING:
     from themi_home.chore_chart import ChartQueue
@@ -134,7 +134,7 @@ async def send_chart(ctx_services: Any, member: Member) -> bool:
     queue = ctx_services.maybe(keys.chart_queue)
     if queue is None:
         raise ToolFailed("The chore chart isn't set up.")
-    data = chart_data(queue, ctx_services.store.list_members(), queue._today())
+    data = chart_data(queue, ctx_services.store.list_members(), queue.today())
     drawings = ctx_services.maybe(keys.drawings)
     if drawings is not None and any(c.chores for c in data.columns):
         theme = ctx_services.store.preferences(member.id, DrawingsPreferences).picture_theme

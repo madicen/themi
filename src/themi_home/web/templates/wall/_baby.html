@@ -7,7 +7,7 @@
 {% macro baby_button(label, sends, part, cls="wall-baby-b") -%}
 <button type="button" class="{{ cls }}" hx-post="/wall/baby" hx-vals='{{ dict(sends, part=part or "baby") | tojson }}' hx-target="#wall-{{ part or 'baby' }}" hx-swap="innerHTML" aria-label="{{ label }}" title="{{ label }}">{{ caller() }}</button>
 {%- endmacro %}
-{% for b in screen.baby %}
+{% for b in card.shown %}
 <div class="wall-baby{% if part == 'night' %} wall-baby-night tone-family{% endif %}" data-child="{{ b.child_id }}">
   <div class="wall-baby-top">
     <span class="wall-baby-initial" aria-hidden="true">{{ b.initial }}</span>

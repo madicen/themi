@@ -38,11 +38,11 @@ from typing import TYPE_CHECKING, Any, Literal
 from zoneinfo import ZoneInfo
 
 from themi import clock
-from themi.core import keys
 from themi.localtime import to_utc_iso
 from themi_google import parcel_words
 from themi_google.food_orders import GROCERS, SUPPORT
-from themi_home.cooking_timers import _short
+from themi_home import keys
+from themi_home.cooking_timers import minutes_text
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -260,7 +260,7 @@ def up_words(minutes: float) -> str:
     if minutes < 1:
         return f"{round(minutes * 60)} seconds are up"
     if minutes >= 60:
-        return f"{_short(minutes)} is up"
+        return f"{minutes_text(minutes)} is up"
     if minutes == 1:
         return "1 minute is up"
     return f"{minutes:g} minutes are up"
@@ -589,51 +589,6 @@ async def answer_parcel(services: Services, key: str, answer: str, alert: WallAl
                     log.exception("A Not there listener failed for parcel %s", parcel_id)
 
 
-def fridge_alert(opening: Any, now: datetime, tz: ZoneInfo) -> WallAlert:
-    """FX3: the fridge door left open, counting up from when Themi first saw it open."""
-    since = short_time(opening.opened_at.astimezone(tz))
-    return WallAlert(
-        key=opening.key,
-        kind="fridge",
-        state="open",
-        label="The fridge door is open",
-        title="",
-        numerals=countdown((now - opening.opened_at).total_seconds()),
-        counts="up",
-        sub=f"Open since {'at least ' if opening.at_least else ''}{since}",
-        detail="",
-        ends_at=opening.opened_at,
-        rank=RANK_FRIDGE,
-        sound="got-it",  # one chirp
-        sound_key=opening.key,
-        icon="fridge",
-        buttons=(Button("got_it", "Got it", main=True),),
-    )
-
-
-def her_reminder_alert(
-    reminder_id: int, name: str, words: str, due: datetime, tone: str, tz: ZoneInfo
-) -> WallAlert:
-    """KS5: a reminder a School age child asked for herself, in her words, until Got it."""
-    said = words[:1].upper() + words[1:]
-    return WallAlert(
-        key=f"her-reminder-{reminder_id}",
-        kind="reminder",
-        state="now",
-        label=f"For {name}",
-        title="",
-        numerals=said,
-        sub=f"{name} asked for this, for {short_time(due.astimezone(tz))}",
-        detail="",
-        ends_at=due,
-        rank=RANK_LEAVE,
-        tone=tone,
-        sound="got-it",
-        sound_key=f"her-reminder-{reminder_id}",
-        buttons=(Button("got_it", "Got it", main=True),),
-    )
-
-
 def heard(alert: WallAlert, sounds: str) -> WallAlert:
     """WA4: the alert with no sound when the wall's setting (On, Kitchen only, Off) or its
     Quiet says so. Only a kitchen timer that's up plays a second time."""
@@ -682,35 +637,16 @@ class AlertAnswers:
 
 
 async def cancel_timer(services: Services, key: str) -> None:
-    """F84: Cancel on a running timer's card. A cook timer goes as from the cook screen, and
-    the oven's with it when it has one; the oven's own is cleared on the range."""
-    kind, _, number = key.partition(":")
-    if kind == "oven-timer":
-        oven = services.maybe(keys.oven)
-        if oven is not None:
-            await oven.cancel_from_wall(int(number))
-        return
-    cooking = services.maybe(keys.cooking)
-    row = services.store.db.one("SELECT member_id FROM cooking_timers WHERE id = ?", (int(number),))
-    if cooking is None or cooking.timers is None or row is None:
-        return
-    if cooking.timers.cancel(row["member_id"], int(number)):
-        await cooking.timers.changed()
+    """F84: Cancel on a running timer's card: the timer itself, by the module it's from."""
+    for part in services.wall_parts:
+        if part.cancel is not None and await part.cancel(key):
+            return
 
 
 def answer_alert(services: Services, key: str, answer: str) -> None:
-    """A tap on a card, kept so every frame agrees (WA2). Got it on a timer clears it as a
-    tap on the cook screen does (WA3), so the two agree."""
+    """A tap on a card, kept so every frame agrees (WA2), and told to the modules: Got it on a
+    timer clears it as a tap on the cook screen does (WA3), so the two agree."""
     AlertAnswers(services.store.db).answer(key, answer)
-    if answer == "got_it" and key.startswith("fridge-door-"):  # FX3: the message waits
-        fridge = services.maybe(keys.fridge_device)
-        if fridge is not None and fridge.door is not None:
-            fridge.door.got_it(int(key.removeprefix("fridge-door-")))
-    if answer == "got_it" and key.startswith("timer:"):
-        cooking = services.maybe(keys.cooking)
-        timer_id = int(key.removeprefix("timer:"))
-        row = services.store.db.one(
-            "SELECT member_id FROM cooking_timers WHERE id = ?", (timer_id,)
-        )
-        if cooking is not None and cooking.timers is not None and row is not None:
-            cooking.timers.clear(row["member_id"], timer_id)
+    for part in services.wall_parts:
+        if part.answered is not None:
+            part.answered(key, answer)

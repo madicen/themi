@@ -22,7 +22,7 @@ from tests.scenarios.test_triage import ERIN
 from tests.unit.test_pdf import a_jpeg
 from themi import clock
 from themi.accounts import Child, Role
-from themi.core import keys
+from themi_home import keys
 from themi_home.baby import BabySettings
 from themi_home.milestones import Entry, Milestones, MilestonesSettings
 from themi_home.milestones_checklists import checklists
@@ -237,6 +237,24 @@ async def test_at_most_one_ask_a_week(
     second = await asks(scenario)
     assert len(second) == 1
     assert scenario.inbox("Husband")[-1] == second[0]  # her guardians in turn
+
+
+async def test_an_ask_held_past_the_visit_goes_away(
+    scenario: Scenario, linked: FakeGcal, afternoon: None
+) -> None:
+    """AR9a: burnout mode holds it, and after the visit it's no use."""
+    allie_as_a_baby(scenario)
+    await a_visit(scenario, linked, visit_at(12, 27))
+    for name in ("Erin", "Husband"):
+        scenario.app.outbox.pauses.pause(scenario.member(name), "burnout", visit_at(12, 28))
+    assert await asks(scenario) == []
+    clock.freeze(datetime(2026, 12, 28, 10, 30, tzinfo=PACIFIC))  # the pause is over
+    await scenario.app.outbox.flush()
+    for name in ("Erin", "Husband"):
+        assert "child.milestone_ask" not in {
+            row["kind"] for row in scenario.app.outbox.queued(scenario.member(name).id)
+        }
+        assert not [m for m in scenario.inbox(name) if "checklist, if you know" in m]
 
 
 async def test_one_skip_ends_them_until_the_next_visit(

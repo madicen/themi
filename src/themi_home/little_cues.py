@@ -24,11 +24,11 @@ from themi import clock
 from themi.accounts import Child, Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.energy.model import EnergyModel, band_for
 from themi.localtime import to_utc_iso
 from themi.standard.tasks import Task, TaskBoard
+from themi_home import keys
 from themi_home.little import STAGE, HelpEntry, HelpLibrary, LittleSettings
 
 KIND = "child.cue"

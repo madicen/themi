@@ -1,29 +1,31 @@
-"""MP5: a module's household settings and preferences as a plain form on its Modules page.
-
-The Settings and Family pages have hand-written forms for these (several modules' fields
-side by side); a module's own page shows its models field by field instead, each saved on
-its own through the account store, as those pages save them.
+"""MP5, ST1: a module's household settings and preferences as form inputs, drawn from its
+model. The Settings page and the module's own page both use these, so a setting looks the
+same and has the same words on each.
 
 How a field shows: a bool is a checkbox; an int a whole number (`*_cents` as dollars); a
-float a number; a time a time picker; a tuple of words one per line; a `Literal` a choice;
-the rest text. The label is the field's `title`, else its name in words; its `description`
-is the hint under it. VA11: a field with `json_schema_extra={"edited_on": "/page"}` has an
-editor of its own on that page, so the form shows a link to it, and saving leaves it alone.
+float a number; a time a time picker; a tuple of words one per line; a `Literal`, or a field
+with `choices`, a dropdown; the rest text. `themi.accounts.setting.setting` gives the words
+and the rest (its unit, its range, a slider). VA11: a field `edited_on` another page shows a
+link to it, and saving leaves it alone.
 """
 
 from __future__ import annotations
 
 import types
-from dataclasses import dataclass
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, replace
 from datetime import time
 from typing import Any, Literal, Union, get_args, get_origin
 
 from pydantic import BaseModel
 
 from themi.accounts import InvalidValue
+from themi.accounts.setting import extra_of
 from themi.accounts.setup import parse_money_to_cents
 
-Kind = Literal["bool", "number", "decimal", "money", "time", "lines", "choice", "text", "elsewhere"]
+Kind = Literal[
+    "bool", "number", "decimal", "money", "range", "time", "lines", "choice", "text", "elsewhere"
+]
 
 
 @dataclass(frozen=True)
@@ -33,14 +35,31 @@ class Input:
     kind: Kind
     value: Any  # as the form shows it: "12.50", "07:15", "a\nb", True
     hint: str = ""
-    choices: tuple[str, ...] = ()
+    choices: tuple[tuple[str, str], ...] = ()  # (value, what it's called)
     optional: bool = False  # blank means off (an optional time)
     edited_on: str = ""  # VA11: "elsewhere": the page that edits it
+    unit: str = ""
+    low: Any = None
+    high: Any = None
+    step: Any = None
+
+    @property
+    def said(self) -> str:
+        """Its value in words, for a closed row."""
+        if self.kind == "bool":
+            return "On" if self.value else "Off"
+        if self.kind == "elsewhere":
+            return f"{self.value} item{'s' if self.value != 1 else ''}"
+        if self.kind == "choice":
+            return str(dict(self.choices).get(self.value, self.value))
+        if self.kind == "lines":
+            lines = self.value.splitlines()
+            return ", ".join(lines[:2]) + (f" and {len(lines) - 2} more" if lines[2:] else "")
+        return f"{self.value} {self.unit}".strip()
 
 
 def edited_on(info: Any) -> str:
-    extra = info.json_schema_extra
-    return str(extra.get("edited_on", "")) if isinstance(extra, dict) else ""
+    return str(extra_of(info).get("edited_on", ""))
 
 
 def _bare(annotation: Any) -> tuple[Any, bool]:
@@ -52,7 +71,13 @@ def _bare(annotation: Any) -> tuple[Any, bool]:
     return annotation, False
 
 
-def _kind(name: str, annotation: Any) -> tuple[Kind, tuple[str, ...]]:
+def _kind(name: str, info: Any) -> tuple[Kind, tuple[tuple[str, str], ...]]:
+    annotation, _ = _bare(info.annotation)
+    extra = extra_of(info)
+    if choices := extra.get("choices"):
+        return "choice", tuple((str(value), words) for value, words in choices.items())
+    if widget := extra.get("widget"):
+        return widget, ()
     if annotation is bool:
         return "bool", ()
     if annotation is int:
@@ -64,8 +89,18 @@ def _kind(name: str, annotation: Any) -> tuple[Kind, tuple[str, ...]]:
     if get_origin(annotation) is tuple:
         return "lines", ()
     if get_origin(annotation) is Literal:
-        return "choice", tuple(str(a) for a in get_args(annotation))
+        return "choice", tuple((str(a), str(a)) for a in get_args(annotation))
     return "text", ()
+
+
+def _limits(info: Any) -> tuple[Any, Any]:
+    """The range a form allows: `low` and `high`, else the field's own ge and le."""
+    extra = extra_of(info)
+    low, high = extra.get("low"), extra.get("high")
+    for rule in info.metadata:
+        low = getattr(rule, "ge", None) if low is None else low
+        high = getattr(rule, "le", None) if high is None else high
+    return low, high
 
 
 def label_of(name: str) -> str:
@@ -73,13 +108,20 @@ def label_of(name: str) -> str:
     return words[:1].upper() + words[1:] + (" ($)" if name.endswith("_cents") else "")
 
 
-def inputs(model: type[BaseModel], current: BaseModel, shown: set[str] | None) -> list[Input]:
+def inputs(
+    model: type[BaseModel],
+    current: BaseModel,
+    shown: Collection[str] | None,
+    typed: Mapping[str, Any] | None = None,
+) -> list[Input]:
+    """The inputs for `shown` (None: every field). `typed`: a form that wasn't saved, whose
+    values show in place of the current ones, so nothing has to be typed again."""
     out = []
     for name, info in model.model_fields.items():
         if shown is not None and name not in shown:
             continue
-        annotation, optional = _bare(info.annotation)
-        kind, choices = _kind(name, annotation)
+        _, optional = _bare(info.annotation)
+        kind, choices = _kind(name, info)
         value = getattr(current, name)
         if page := edited_on(info):
             count = len(value) if isinstance(value, tuple) else 0
@@ -97,29 +139,43 @@ def inputs(model: type[BaseModel], current: BaseModel, shown: set[str] | None) -
             shown_value = bool(value)
         else:
             shown_value = "" if value is None else str(value)
-        out.append(
-            Input(
-                name,
-                info.title or label_of(name),
-                kind,
-                shown_value,
-                info.description or "",
-                choices,
-                optional,
-            )
+        low, high = _limits(info)
+        field = Input(
+            name,
+            info.title or label_of(name),
+            kind,
+            shown_value,
+            info.description or "",
+            choices,
+            optional,
+            unit=str(extra_of(info).get("unit", "")),
+            low=low,
+            high=high,
+            step=extra_of(info).get("step"),
         )
+        if typed is not None:
+            said = typed.get(name)
+            if kind == "bool":
+                field = replace(field, value=said == "on")
+            elif said is not None:
+                field = replace(field, value=str(said).replace("\r\n", "\n"))
+        out.append(field)
     return out
 
 
-def parse(model: type[BaseModel], form: dict[str, Any], shown: set[str] | None) -> dict[str, Any]:
-    """The changes a form makes, for `save_preferences` / `save_household`. A checkbox left
-    unticked is False; an empty number is left as it was; an empty optional time is off."""
+def parse(
+    model: type[BaseModel], form: Mapping[str, Any], shown: Collection[str] | None
+) -> dict[str, Any]:
+    """The changes a form makes to `shown`, for `save_preferences` / `save_household`. A
+    checkbox left unticked is False; an empty number is left as it was; an empty optional
+    time is off. `shown` must be what the form really had: a checkbox it didn't have would
+    be read as unticked."""
     values: dict[str, Any] = {}
     for name, info in model.model_fields.items():
         if (shown is not None and name not in shown) or edited_on(info):
             continue
         annotation, optional = _bare(info.annotation)
-        kind, _ = _kind(name, annotation)
+        kind, _ = _kind(name, info)
         raw = form.get(name)
         if kind == "bool":
             values[name] = raw == "on"
@@ -129,7 +185,7 @@ def parse(model: type[BaseModel], form: dict[str, Any], shown: set[str] | None) 
         text = str(raw).strip()
         if kind == "money":
             values[name] = parse_money_to_cents(text) if text else None
-        elif kind == "number":
+        elif annotation is int:  # a number, a slider, or a choice of numbers
             values[name] = _number(text, int)
         elif kind == "decimal":
             values[name] = _number(text, float)
@@ -148,4 +204,5 @@ def _number(text: str, cast: type[int] | type[float]) -> int | float | None:
     try:
         return cast(text)
     except ValueError as exc:
-        raise InvalidValue(f"{text!r} isn't a number") from exc
+        what = "a whole number" if cast is int else "a number"
+        raise InvalidValue(f"{text!r} isn't {what}") from exc

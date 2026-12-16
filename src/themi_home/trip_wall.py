@@ -21,9 +21,9 @@ from datetime import date, datetime, timedelta
 
 from themi import clock
 from themi.accounts import Member
-from themi.core import keys
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.trip_ready import TripReady
 from themi_home.trip_supplies import TripSupplies
 from themi_home.trips import Trip, Trips, TripsSettings
@@ -66,7 +66,6 @@ class TripWall:
 
     def install(self) -> None:
         self.trips.wall_screen = self.screen
-        self.trips.sitter_tap = self.tap
         self.trips.on_change.append(self.changed)
         self.trips.on_tick.append(self.tick)
         self.trips.morning_lines.append(self.morning_line)
@@ -204,7 +203,7 @@ class TripWall:
         if board is None or not trip.live:
             return
         home = set(self.trips.animals_home(trip))
-        by = self.ready._by(trip)
+        by = self.ready.on_behalf_of(trip)
         for animal in self.trips.animals():
             name = animal.lower()
             for key, title, due in (
@@ -217,7 +216,7 @@ class TripWall:
                 )
                 if animal in home:
                     if row is not None:
-                        await self.ready._close(board, row, by)
+                        await self.ready.close_task(board, row, by)
                         self.db.execute(
                             "DELETE FROM trip_items WHERE trip_id = ? AND key = ?", (trip.id, key)
                         )

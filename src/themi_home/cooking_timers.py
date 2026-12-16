@@ -28,11 +28,12 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import next_waking_start, to_utc_iso
 from themi.modules import Module, ModuleContext
+from themi_home import keys
 from themi_home.groups import COOKING
 
 if TYPE_CHECKING:
@@ -78,7 +79,7 @@ def _minutes(value: float, unit: str) -> float:
     return value
 
 
-def _short(minutes: float) -> str:
+def minutes_text(minutes: float) -> str:
     if minutes < 1:
         return f"{round(minutes * 60)} sec"
     if minutes >= 60 and minutes % 60 == 0:
@@ -99,9 +100,9 @@ def durations(text: str) -> list[Found]:
         low = _minutes(float(match.group("low")), unit)
         high = _minutes(float(match.group("high")), unit) if match.group("high") else None
         if (high or low) >= LONG:
-            found.append(Found(high or low, _short(high or low), reminder=True))
+            found.append(Found(high or low, minutes_text(high or low), reminder=True))
             continue
-        said = _short(low)
+        said = minutes_text(low)
         if high is not None:
             said += f" ({match.group('low')}-{match.group('high')})"
         found.append(Found(low, said))
@@ -162,7 +163,7 @@ async def start_timer(ctx: ToolContext, args: dict[str, Any]) -> str:
     label = " ".join(str(args.get("label") or "").split()).removeprefix("the ")
     _, ends = timers.start_alone(ctx.member, minutes, label)
     named = f" for {label}" if label else ""
-    return f"Timer set: {_short(minutes)}{named}, done at {timers._clock(ends)}."
+    return f"Timer set: {minutes_text(minutes)}{named}, done at {timers.clock_text(ends)}."
 
 
 class CookingTimers:
@@ -173,7 +174,7 @@ class CookingTimers:
         self.jobs = jobs
 
     def install(self) -> None:
-        self.jobs.handler(JOB)(self.run_job)
+        self.jobs.handler(JOB, prompt=True)(self.run_job)
         self.services.tools.register(start_timer)  # WA6
         self.cooking.timers = self
         self.services.button_handlers["cooking_timer"] = self.on_button
@@ -250,7 +251,7 @@ class CookingTimers:
         """WA6: a timer from chat, with no cook session or step. Returns its id and end."""
         now = clock.now()
         ends = now + timedelta(minutes=minutes)
-        label = " ".join(label.split())[:LABEL] or f"{_short(minutes)} timer"
+        label = " ".join(label.split())[:LABEL] or f"{minutes_text(minutes)} timer"
         timer_id = self.db.execute(
             "INSERT INTO cooking_timers (session_id, member_id, recipe, step, minutes, ends_at, "
             "in_group, created_at, label) VALUES (NULL, ?, ?, '', ?, ?, 0, ?, ?)",
@@ -299,6 +300,11 @@ class CookingTimers:
         if ends < was:
             self.jobs.enqueue(JOB, {"timer": timer_id}, run_after=ends)
 
+    def owner_of(self, timer_id: int) -> int | None:
+        """Whose timer it is, for a tap from a screen that's everyone's (the wall)."""
+        row = self.db.one("SELECT member_id FROM cooking_timers WHERE id = ?", (timer_id,))
+        return int(row["member_id"]) if row is not None else None
+
     def cancel(self, member_id: int, timer_id: int) -> bool:
         """One running timer off, as a typed "cancel the timer" (whose job finds it gone)."""
         return bool(
@@ -308,6 +314,13 @@ class CookingTimers:
                 (to_utc_iso(clock.now()), timer_id, member_id),
             )
         )
+
+    def cleared_at_the_oven(self, timer_id: int) -> None:
+        """Its twin on the range was turned off: this goes too, whoever set it. The oven knows,
+        so it isn't told (`changed`)."""
+        owner = self.owner_of(timer_id)
+        if owner is not None:
+            self.cancel(owner, timer_id)
 
     async def changed(self) -> bool:
         """F45f (bug #215): the oven's timer follows a cancel or more time now. True when
@@ -366,7 +379,7 @@ class CookingTimers:
             and front.id != session.id else []
         )  # fmt: skip
         said = (
-            f"Time's up: {_short(row['minutes'])} for step {row['step']} of {row['recipe']}."
+            f"Time's up: {minutes_text(row['minutes'])} for step {row['step']} of {row['recipe']}."
             if row["step"]
             else f"Time's up: {row['label'] or row['recipe']}."  # WA6: a timer from chat
         )
@@ -444,7 +457,8 @@ class CookingTimers:
             said = f"I'll say when step {step}'s time is up."
         else:
             ends = self.start(owner, session, recipe, step, minutes)
-            said = f"Timer set: {_short(minutes)} for step {step}, done at {self._clock(ends)}."
+            done_at = self.clock_text(ends)
+            said = f"Timer set: {minutes_text(minutes)} for step {step}, done at {done_at}."
         await self.services.outbox.send(owner, said, priority=Priority.REPLY, kind=KIND)
         if event.button.message_id is not None:  # a keyboard takes one tap: fresh buttons
             session.message_id = event.button.message_id
@@ -464,7 +478,9 @@ class CookingTimers:
         elif found := ADD.match(said):
             row = self.running(member)[-1]
             ends = self.add(member.id, row["id"], int(found.group(1))) or clock.now()
-            reply = f"Added {found.group(1)} min: {timer_name(row)} is done at {self._clock(ends)}."
+            reply = (
+                f"Added {found.group(1)} min: {timer_name(row)} is done at {self.clock_text(ends)}."
+            )
         else:
             return False
         session = self.cooking.current(member) if event.from_page else None
@@ -497,7 +513,7 @@ class CookingTimers:
         family = self.services.store.get_family()
         return family.timezone if family else "UTC"
 
-    def _clock(self, moment: datetime) -> str:
+    def clock_text(self, moment: datetime) -> str:
         from themi.localtime import to_local
 
         local = to_local(moment, self._tz())
@@ -509,7 +525,7 @@ class CookingTimersModule(Module):
     """RC3c: a step's timers, as scheduler jobs."""
 
     name = "cooking_timers"
-    energy_kinds = (("cooking_timer", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("cooking_timer", "receptivity"),)
     title = "Cooking timers"
     group = COOKING
     summary = "Sets the timers a recipe's steps call for."
@@ -517,5 +533,8 @@ class CookingTimersModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.cooking import Cooking  # at install: at the top it would be an import cycle
+        from themi_home.kitchen_wall import cook_timers
 
-        ctx.provide(CookingTimers(ctx.get(Cooking), ctx.scheduler)).install()
+        timers = ctx.provide(CookingTimers(ctx.get(Cooking), ctx.scheduler))
+        timers.install()
+        ctx.wall(cook_timers(timers))

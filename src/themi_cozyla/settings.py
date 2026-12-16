@@ -6,7 +6,7 @@ from typing import Self
 
 from pydantic import model_validator
 
-from themi.core.connector_settings import _together
+from themi.core.connector_settings import require_together
 from themi.modules.settings import ModuleSettings, env_field
 from themi.storage.secrets import Secret
 from themi_cozyla.connector.client import CozylaConfig
@@ -27,7 +27,7 @@ class CozylaSettings(ModuleSettings):
 
     @model_validator(mode="after")
     def _pair(self) -> Self:
-        _together("COZYLA_EMAIL", "COZYLA_PASSWORD", self.email, self.password)
+        require_together("COZYLA_EMAIL", "COZYLA_PASSWORD", self.email, self.password)
         return self
 
     def config(self) -> CozylaConfig | None:

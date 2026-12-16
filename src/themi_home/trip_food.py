@@ -20,10 +20,10 @@ from typing import Any
 
 from themi import clock
 from themi.autonomy import ExecutionContext
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.wording import and_list
 from themi.localtime import to_utc_iso
+from themi_home import keys
 from themi_home.trip_ready import Need, TripReady
 from themi_home.trips import Trip, Trips
 
@@ -94,7 +94,7 @@ class TripFood:
         names = self.perishables()
         if not names or not self.trips.done_once(trip, KEY):
             return
-        by = self.ready._by(trip)
+        by = self.ready.on_behalf_of(trip)
         await self.services.autonomy.stage(
             CATEGORY, by,
             f"Take {and_list(names)} off the grocery list while you're away",

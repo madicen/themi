@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, TypeVar
 from themi.modules.base import Module, ModuleError, PeriodicTask
 from themi.modules.loader import order
 from themi.modules.registry import Key, name_of
+from themi.modules.wall import WallPart
 from themi.modules.web import (
     AccountsSection,
     MenuEntry,
@@ -28,6 +29,7 @@ from themi.modules.web import (
     Waiting,
     WebPages,
 )
+from themi.storage.db import Database
 from themi.storage.migrations import apply_track
 from themi.usage import Meter, Tally
 
@@ -116,8 +118,8 @@ class ModuleContext:
         if module.household is not None:  # CR7c: for the family's pages
             self.services.household_models.append(module.household)
         self._web_folder(module)
-        for kind, row in module.energy_kinds:  # EM2b: what its outcomes teach
-            self.services.energy.declare_kind(kind, row)
+        for kind in module.message_kinds:  # EM2b: what its outcomes teach
+            self.services.energy.declare_kind(kind.name, kind.energy)
         self.services.outbox.child_safe.update(module.child_safe_kinds)  # KM4
         self.services.tools.installing = module.name  # CR9: whose tools these are
         module.install(self)
@@ -177,12 +179,22 @@ class ModuleContext:
         module keeps open. One that hangs or fails is logged and left (`runtime.close_all`)."""
         self.services.closers.append((name, close))
 
-    def periodic(self, name: str, every: timedelta, run: Callable[[], Awaitable[object]]) -> None:
+    def periodic(
+        self,
+        name: str,
+        every: timedelta,
+        run: Callable[[], Awaitable[object]],
+        *,
+        prompt: bool = False,
+    ) -> None:
+        """`prompt` (AR3): someone is waiting for what the job does, so it isn't held up by
+        the others, which run one after another. A job that asks a service or a model
+        for something isn't: what it found goes out through the outbox, which is."""
         if any(job.name == name for job in self.jobs):
             raise ModuleError(f"periodic job {name} is added twice (last by {self._who()})")
         if self._current:  # a module's: it waits for the family (the core's never do)
             run = self._once_claimed(run)
-        self.jobs.append(PeriodicTask(name, every, run))
+        self.jobs.append(PeriodicTask(name, every, run, prompt))
 
     def _once_claimed(
         self, run: Callable[[], Awaitable[object]]
@@ -242,21 +254,15 @@ class ModuleContext:
     def settings_section(
         self,
         template: str,
-        order: int,
         *,
         values: Callable[[Member], dict[str, object]] | None = None,
         save: Callable[[Member, object], None] | None = None,
     ) -> None:
-        """CR7d: a section of the settings form (a template under the site's templates),
-        placed among the core's by `order` (quiet hours 10 ... what Themi notices 100).
-        CR10a: `values` adds to what the page shows; `save` takes the form after the
-        preferences are saved, for what isn't a preference."""
-        self.services.settings_sections.append((order, template))
-        self._own(SettingsSection(order, template, values, save))
-        if values is not None:
-            self.services.settings_values.append(values)
-        if save is not None:
-            self.services.settings_savers.append(save)
+        """Settings of each person's that a preferences model can't describe. Most modules
+        need none of this: a model with `setting` fields is on the Settings page and the
+        module's own page by itself (ST1). `template` goes under the model's settings on
+        both, `values` gives what it shows, and `save` takes the form."""
+        self._own(SettingsSection(template, values, save))
 
     def web(self, routes: Callable[[Kit], APIRouter], *menu: MenuEntry) -> None:
         """CR4: the module's website pages, and where they go in the menu."""
@@ -268,6 +274,13 @@ class ModuleContext:
         """CR17a: a panel on the dashboard, placed among the modules' by `order` (tasks 20,
         around the house 30, the grocery list 40), between "Waiting on you" and "Recently"."""
         self.services.dashboard_panels.append(Panel(order, template, values))
+
+    def wall(self, part: WallPart) -> None:
+        """AR7: this module's card, alerts or layer on the wall, and what a tap on it does
+        (`themi.modules.wall`). Nothing comes of it without the wall."""
+        if any(p.name == part.name for p in self.services.wall_parts):
+            raise ModuleError(f"wall part {part.name} is taken (asked by {self._who()})")
+        self.services.wall_parts.append(part)
 
     def accounts_section(
         self,
@@ -332,30 +345,26 @@ class ModuleContext:
 
 class _Snapshot:
     """SP1: what a module's install could change, as it was before, so a failed install can
-    be taken back: every list, dict and set on the services and on the registries modules
-    add to (tools, channels, executors, mirrors), the context's jobs, and the services'
-    other attributes. Only what lives in those is taken back; a module that changed
-    something else before raising leaves that changed. Its migrations stay applied (its
-    tables are harmless without it)."""
+    be taken back. AR2: that's every list, dict, set and attribute of the context, the
+    services, what the installed modules provide (the task board's listeners), and Themi's
+    own objects any of those holds (the outbox, the energy model and its kinds, the
+    scheduler's handlers): a module registers with all of them, most by adding to a list.
+    Objects inside a list or dict aren't followed, except what's provided. Its migrations
+    stay applied (its tables are harmless without it)."""
 
     def __init__(self, ctx: ModuleContext) -> None:
-        services = ctx.services
         self._objects: list[tuple[object, dict[str, object], dict[str, object]]] = []
-        targets = [
-            ctx,
-            services,
-            services.tools,
-            services.channels,
-            services.mirrors,
-            getattr(services.autonomy, "executors", None),
-            services.usage,  # UC1: its meters
-        ]
-        for target in targets:
-            if target is None:
+        seen: set[int] = set()
+        waiting: list[object] = [ctx, ctx.services, *ctx.services.registry().values()]
+        while waiting:
+            target = waiting.pop()
+            if id(target) in seen or not _ours(target):
                 continue
+            seen.add(id(target))
             attrs = dict(vars(target))
             copies = {k: _copy(v) for k, v in attrs.items() if isinstance(v, (list, dict, set))}
             self._objects.append((target, attrs, copies))
+            waiting.extend(attrs.values())
 
     def restore(self) -> None:
         for target, attrs, copies in self._objects:
@@ -367,6 +376,16 @@ class _Snapshot:
                     _refill(value, copies[name])
                 elif now.get(name) is not value:
                     setattr(target, name, value)
+
+
+def _ours(value: object) -> bool:
+    """One of Themi's own objects with state a module can add to. The database isn't: its
+    rows aren't taken back, and its connection and lock are nobody's to restore."""
+    return (
+        type(value).__module__.split(".")[0].startswith("themi")
+        and hasattr(value, "__dict__")
+        and not isinstance(value, Database)
+    )
 
 
 def _copy(value: object) -> object:

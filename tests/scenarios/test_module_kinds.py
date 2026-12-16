@@ -7,13 +7,12 @@ from pathlib import Path
 import pytest
 
 from tests.fakes.telegram_api import FakeTelegram
-from tests.fakes.wiring import connector_options
+from tests.fakes.wiring import connector_options, family_modules
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import Scenario
 from themi.ai.adapters import AdapterConfig
 from themi.ai.errors import PermanentError
 from themi.ai.router import module_factory
-from themi.app import family_modules
 from themi.config import available_modules, parse_config, resolve_modules
 from themi.core.agent import PICTURES_OFF_TEXT, VOICE_OFF_TEXT
 from themi.modules import KINDS
@@ -38,7 +37,7 @@ def without(
     family: SeededFamily, telegram: FakeTelegram, *left_out: str, **fakes: object
 ) -> Scenario:
     """The family's app with some modules left out, and what needs them."""
-    modules = family_modules(**connector_options(**fakes))  # type: ignore[arg-type]
+    modules = family_modules(connector_options(**fakes))  # type: ignore[arg-type]
     gone = set(left_out)
     while needing := [m for m in modules if m.name not in gone and gone & set(m.requires)]:
         gone |= {m.name for m in needing}

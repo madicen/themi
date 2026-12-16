@@ -17,7 +17,7 @@ from tests.scenarios.test_cookbook import linked as linked  # a fixture
 from tests.scenarios.test_cookbook_save import URL, show
 from tests.scenarios.test_triage import ERIN
 from themi.ai.types import ToolResult
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking_wrap import KEEP_TEXT
 from themi_home.recipes import NO_TRY_DOC_TEXT, Recipe, Recipes
 

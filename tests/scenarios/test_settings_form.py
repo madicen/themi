@@ -39,6 +39,11 @@ ADDED = {
     "track_child_night": "KB3", "track_child_shift": "KB3",
     "track_child_sick_day": "KL6",
     "pronouns": "F87",
+    "shown": "ST1", "task_grouping": "ST1", "maps_link": "ST1", "gas_brands_preferred": "ST1",
+    "gas_brands_avoided": "ST1", "minutes_at_the_pump": "ST1",
+    "fridge_in_morning": "ST1", "fridge_alerts": "ST1",
+    "body_double_sound": "ST1", "body_double_volume": "ST1", "spotify_shuffle": "ST1",
+    **{f"day_{n}": "ST1" for n in range(7)}, "start": "ST1", "end": "ST1",  # busy times' row
 }  # fmt: skip
 
 
@@ -100,16 +105,21 @@ async def section_ids(scenario: Scenario, site: httpx.AsyncClient) -> list[str]:
     )
 
 
-# CR7d: the sections, in the order the page had before they came from modules.
+# ST1: the core's rows, then the modules' under the Modules page's groups. (Until ST1, the
+# order the page had before its sections came from modules.)
 SECTIONS = [
-    "quiet", "limit", "breaks", "body-double", "chart", "day-summary", "calendars", "lists",
-    "expenses",  # EX2b, the spending module's
-    "contacts",  # F66g, with Google
-    "email", "phrasing",
-    "pronouns",  # F87, the core's
-    "themi",  # F35a, the core's
-    "pda", "tracking",
+    "quiet", "busy", "limit", "phrasing", "pda", "pronouns", "themi", "tracking",
+    "lists", "chart", "tasks",  # Tasks
+    "day-summary", "focus", "breaks",  # Your day
+    "body-double",  # ST2: under Your day
+    "fridge", "cooking",  # Kitchen
+    "calendars", "travel", "email",  # Email, calendar and trips
+    "contacts", "expenses", "spotify",  # Home, money and services
 ]  # fmt: skip
+
+
+# Not there with no connector set up
+NEED_ACCOUNTS = ("email", "calendars", "travel", "contacts", "spotify", "fridge")
 
 
 @pytest.mark.usefixtures(*CONNECTORS)
@@ -123,4 +133,4 @@ async def test_a_module_left_out_takes_its_section_with_it(
     scenario: Scenario, site: httpx.AsyncClient
 ) -> None:
     found = await section_ids(scenario, site)  # no Google (CR21a: the chart needs no wall)
-    assert found == [s for s in SECTIONS if s not in ("email", "calendars", "contacts")]
+    assert found == [s for s in SECTIONS if s not in NEED_ACCOUNTS]

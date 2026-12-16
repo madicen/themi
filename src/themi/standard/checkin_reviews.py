@@ -23,7 +23,9 @@ from typing import Any, ClassVar
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import COMPANY, MessageKind
 from themi.channels.outbox import Priority
 from themi.core import groups, keys
 from themi.core.services import Services
@@ -31,6 +33,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
+from themi.standard.habits import KeptHabits
 
 log = logging.getLogger(__name__)
 
@@ -65,8 +68,9 @@ class CheckinReviewsPreferences(Preferences):
     """CR7b1: now and then, ask whether a check-in is helping (idea #13)."""
 
     module: ClassVar[str] = "checkin_reviews"
-    settings_anchor: ClassVar[str] = "phrasing"  # MP5
-    checkin_reviews: bool = True
+    checkin_reviews: bool = setting(
+        True, "Now and then, ask whether a check-in is helping", row="limit"
+    )
 
 
 class CheckinReviews:
@@ -100,7 +104,7 @@ class CheckinReviews:
             return self.db.scalar("SELECT check_ins FROM habits WHERE id = ?", (ref_id,)) or 0
         return self.db.scalar("SELECT COUNT(*) FROM task_runs WHERE task_id = ?", (ref_id,))
 
-    def _row(self, check_in: CheckIn) -> dict[str, Any]:
+    def row_for(self, check_in: CheckIn) -> dict[str, Any]:
         row = self.db.one(
             "SELECT * FROM checkin_reviews WHERE kind = ? AND ref_id = ?",
             (check_in.kind, check_in.ref_id),
@@ -118,7 +122,7 @@ class CheckinReviews:
                 self._total(check_in.kind, check_in.ref_id),
             ),
         )
-        return self._row(check_in)
+        return self.row_for(check_in)
 
     # ----- asking ------------------------------------------------------------------------
 
@@ -127,7 +131,7 @@ class CheckinReviews:
         last ask. Returns how many were asked."""
         asked = 0
         for check_in in self.check_ins():
-            row = self._row(check_in)
+            row = self.row_for(check_in)
             member = self.store.get_member(check_in.member_id)
             if (
                 row["state"] != "on"
@@ -209,9 +213,7 @@ class CheckinReviews:
 
     async def _stop(self, review: dict[str, Any], member: Member) -> None:
         if review["kind"] == "habit":
-            self.db.execute(
-                "UPDATE habits SET status = 'retired' WHERE id = ?", (review["ref_id"],)
-            )
+            KeptHabits(self.db).retire(int(review["ref_id"]))
             log.info("Retired habit %s: not helping, said member %s", review["ref_id"], member.id)
             return
         board = self.services.maybe(keys.taskboard)
@@ -260,7 +262,7 @@ async def set_check_in_reviews(ctx: ToolContext, args: dict[str, Any]) -> str:
     if len(matches) != 1:
         names = "; ".join(c.name for c in reviews.check_ins(ctx.member.id)) or "none"
         raise ToolFailed(f"Say which check-in exactly. Theirs: {names}.")
-    row = reviews._row(matches[0])
+    row = reviews.row_for(matches[0])
     every = args["after"] if args["after"] > 0 else row["every"]
     state = "off" if args["stop_asking"] else "on"
     ctx.services.store.db.execute(
@@ -275,7 +277,9 @@ class CheckinReviewsModule(Module):
     """Now and then, asking whether a check-in is helping."""
 
     name = "checkin_reviews"
-    energy_kinds = (("review", "receptivity"),)  # EM2b
+    message_kinds = (
+        MessageKind("review", "receptivity", held_by=("habits", *COMPANY, "burnout", "trip")),
+    )
     title = "Check-in reviews"
     group = YOUR_DAY
     summary = "Asks now and then whether a regular check-in is still helping."

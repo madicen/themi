@@ -17,7 +17,7 @@ from tests.scenarios.test_cookbook import linked as linked  # a fixture
 from tests.scenarios.test_recipe_groceries import items
 from tests.scenarios.test_recipe_shelves import CHEESE_ID, choose_cheese
 from tests.scenarios.test_triage import ERIN
-from themi.core import keys
+from themi_home import keys
 from themi_home.recipes import Recipe, Recipes
 
 RICOTTA = "Rejuvelac Cultured Almond Ricotta"

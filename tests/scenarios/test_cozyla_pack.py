@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from tests.fakes.cozyla import FakeCozyla
 from tests.fakes.telegram_api import FakeTelegram
-from tests.fakes.wiring import connector_options
+from tests.fakes.wiring import connector_options, family_modules
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import Scenario
-from themi.app import build_app, family_modules
+from themi.app import build_app
 from themi.channels.telegram import TelegramChannel
 from themi.config import available_modules, load_template
 from themi.storage.secrets import Secret
@@ -32,7 +32,7 @@ def test_the_family_with_and_without_the_wall(
         family.db,
         family.store.cipher,
         lambda store: TelegramChannel.from_token(Secret("1:x"), store, None),
-        modules=family_modules(**connector_options(cozyla=fake_cozyla)),
+        modules=family_modules(connector_options(cozyla=fake_cozyla)),
     )
     assert {m.name for m in with_wall.modules} >= WALL_MODULES
     assert set(with_wall.services.mirrors.mirrors) == {"cozyla"}

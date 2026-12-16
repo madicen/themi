@@ -16,8 +16,8 @@ from tests.fixtures.web import web_client
 from tests.integration.test_wall_screen import frame, with_wall, words
 from tests.scenarios.harness import Scenario
 from themi import clock
-from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed
+from themi_home import keys
 from themi_home.cooking_timers import start_timer
 from themi_home.wall_view import WallView
 

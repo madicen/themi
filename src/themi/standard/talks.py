@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, ToolGroup, tool
@@ -234,7 +235,7 @@ class Talks:
             if words and any(w in f"{t.topic} {t.summary} {t.chosen}".lower() for w in words)
         ]
 
-    def _save(self, talk_id: int, **changes: Any) -> Talk:
+    def save(self, talk_id: int, **changes: Any) -> Talk:
         changes["updated_at"] = to_utc_iso(clock.now())
         for key in ("options", "details", "actions"):
             if key in changes:
@@ -252,7 +253,7 @@ class Talks:
         if open_now is not None:
             if open_now.topic.lower() == topic.lower():
                 return open_now
-            self._save(open_now.id, status="paused")
+            self.save(open_now.id, status="paused")
         now = to_utc_iso(clock.now())
         talk_id = self.db.execute(
             "INSERT INTO talks (member_id, topic, started_at, updated_at) VALUES (?, ?, ?, ?)",
@@ -278,8 +279,8 @@ class Talks:
         if talk is None:
             return None
         if open_now is not None:
-            self._save(open_now.id, status="paused")
-        return self._save(talk.id, status="open")
+            self.save(open_now.id, status="paused")
+        return self.save(talk.id, status="open")
 
     async def pause_quiet(self) -> int:
         """Scheduler job: a talk with nothing said for a day is paused."""
@@ -292,7 +293,7 @@ class Talks:
     def touch(self, member: Member) -> None:
         talk = self.current(member)
         if talk is not None:
-            self._save(talk.id)
+            self.save(talk.id)
 
     async def finish(self, member: Member, summary: str) -> Talk:
         """CV7: the talk ends with its summary, sent to them and kept; one energy signal."""
@@ -300,7 +301,7 @@ class Talks:
         if talk is None:
             raise ToolFailed("There's no talk going on to finish.")
         summary = " ".join(summary.split())[:1000] or self._plain_summary(talk)
-        talk = self._save(talk.id, summary=summary, stage="done", status="done")
+        talk = self.save(talk.id, summary=summary, stage="done", status="done")
         await self.services.outbox.send(
             member,
             f"{summary}\n\n{ENDED_TEXT.format(topic=talk.topic)}",
@@ -367,7 +368,7 @@ class Talks:
                 await self.finish(member, self._plain_summary(talk))
                 return
             else:
-                self._save(talk.id, status="paused")
+                self.save(talk.id, status="paused")
                 text = PAUSED_TEXT.format(topic=talk.topic)
         elif not word:
             talk = self.resume(member)
@@ -429,7 +430,7 @@ class Talks:
         sent = await self.services.outbox.send(
             member, text, priority=Priority.REPLY, buttons=buttons, kind=ACTIONS_KIND
         )
-        self._save(talk.id, actions_message_id=sent.message_id, stage="actions")
+        self.save(talk.id, actions_message_id=sent.message_id, stage="actions")
 
     async def _toggle(self, member: Member, talk_id: int, n: int, event: InboundEvent) -> None:
         talk = self.get(talk_id)
@@ -437,7 +438,7 @@ class Talks:
             return
         actions = [dict(a) for a in talk.actions]
         actions[n]["ticked"] = not actions[n].get("ticked")
-        talk = self._save(talk.id, actions=actions)
+        talk = self.save(talk.id, actions=actions)
         text, buttons = self._card(talk)
         if talk.actions_message_id is not None:
             await self.services.outbox.edit(member, talk.actions_message_id, text, buttons)
@@ -473,7 +474,7 @@ class Talks:
                     made = [line for _, line in ctx.made if isinstance(line, str)]
                     said += [*made, *ctx.done] or ctx.replies or [action["label"] + "."]
             actions.append(action)
-        talk = self._save(talk.id, actions=actions)
+        talk = self.save(talk.id, actions=actions)
         if said:
             await self.services.outbox.send(member, "\n".join(said), priority=Priority.REPLY)
         await self.finish(member, self._plain_summary(talk))
@@ -581,7 +582,7 @@ async def talk_options(ctx: ToolContext, args: dict[str, Any]) -> str:
     if len(options) < 2:
         raise ToolFailed("Offer at least two options.")
     talks = _talks(ctx)
-    talks._save(talk.id, options=options, stage="options")
+    talks.save(talk.id, options=options, stage="options")
     lines = [f"{n}. {o}" for n, o in enumerate(options, 1)]
     text = "Some ways to go about it:\n" + "\n".join(lines)
     buttons = [
@@ -603,7 +604,7 @@ async def talk_options(ctx: ToolContext, args: dict[str, Any]) -> str:
 async def talk_pick(ctx: ToolContext, args: dict[str, Any]) -> str:
     talk = _open(ctx)
     choice = " ".join(str(args["choice"]).split())[:300]
-    _talks(ctx)._save(talk.id, chosen=choice, stage="details")
+    _talks(ctx).save(talk.id, chosen=choice, stage="details")
     return f"Chosen: {choice}. Now settle the details with them (talk_note each one)."
 
 
@@ -615,7 +616,7 @@ async def talk_pick(ctx: ToolContext, args: dict[str, Any]) -> str:
 async def talk_note(ctx: ToolContext, args: dict[str, Any]) -> str:
     talk = _open(ctx)
     detail = " ".join(str(args["detail"]).split())[:300]
-    _talks(ctx)._save(talk.id, details=[*talk.details, detail], stage="details")
+    _talks(ctx).save(talk.id, details=[*talk.details, detail], stage="details")
     return f"Noted on the talk: {detail}."
 
 
@@ -660,7 +661,7 @@ async def talk_actions(ctx: ToolContext, args: dict[str, Any]) -> str:
     if not actions:
         raise ToolFailed("None of those are steps Themi can take; offer ones with real tools.")
     talks = _talks(ctx)
-    talk = talks._save(talk.id, actions=actions)
+    talk = talks.save(talk.id, actions=actions)
     await talks.send_actions(ctx.member, talk)
     ctx.cards.append("actions")
     return "The checklist went to them. Say nothing more."
@@ -688,11 +689,11 @@ class TalksModule(Module):
     tool_groups = (TALKS,)
     # Energy (CV5-CV7): replies she asked for teach nothing; one sent to the partner is read
     # as a message from the family is.
-    energy_kinds = (
-        (OPTIONS_KIND, "neither"),
-        (ACTIONS_KIND, "neither"),
-        (SUMMARY_KIND, "neither"),
-        (SHARED_KIND, "receptivity"),
+    message_kinds = (
+        MessageKind(OPTIONS_KIND, "neither"),
+        MessageKind(ACTIONS_KIND, "neither"),
+        MessageKind(SUMMARY_KIND, "neither"),
+        MessageKind(SHARED_KIND, "receptivity", held_by=("notes",)),
     )
 
     def install(self, ctx: ModuleContext) -> None:

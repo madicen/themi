@@ -86,7 +86,7 @@ async def test_from_last_time_on_the_step(scenario: Scenario, cooking: Cooking) 
     notes = cooking.notes  # decided: no longer shown
     assert notes is not None
     first = notes.for_recipe(recipe_id)[0]
-    notes._set(first, status="kept")
+    notes.change(first, status="kept")
     await cooking.advance(session, "goto:3")
     assert cooking.state(erin)["last_time"] == ["next time less salt"]
 

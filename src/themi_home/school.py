@@ -26,13 +26,14 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Child, InvalidValue, Member, NotFound, PermissionDenied
 from themi.accounts.household import HouseholdSettings
+from themi.channels.kinds import COMPANY, MessageKind
 from themi.channels.outbox import Priority
-from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
 from themi.modules import ModuleContext
 from themi.standard.tasks import Task, TaskBoard
+from themi_home import keys
 from themi_home.children import Children, Stage, StageModule
 from themi_home.little import HelpLibrary, LittleSettings, age_words
 
@@ -74,6 +75,7 @@ class SchoolSettings(HouseholdSettings):
     """KS1: what carries over from Little, and the seasons."""
 
     module: ClassVar[str] = "children_school"
+    row_order: ClassVar[int] = 60
     contacts: tuple[str, ...] = Field(
         default=(),
         title="Who to call",
@@ -165,7 +167,7 @@ class Choice:
     allowed: bool  # at her age, or a parent let her
 
 
-def _words(text: str) -> set[str]:
+def word_set(text: str) -> set[str]:
     return set("".join(c if c.isalnum() else " " for c in text.casefold()).split())
 
 
@@ -425,11 +427,11 @@ class SchoolJobs:
 
     def is_hers(self, child: Child, title: str, place: str = "") -> bool:
         """An event she's going to: it names her, or holds the words of one of her events."""
-        said = _words(f"{title} {place}")
+        said = word_set(f"{title} {place}")
         if {child.name.casefold(), child.called.casefold()} & said:
             return True
         theirs = self.store.household(SchoolSettings).her_events
-        return any(_words(e) and _words(e) <= _words(title) for e in theirs)
+        return any(word_set(e) and word_set(e) <= word_set(title) for e in theirs)
 
     def done_since(self, task_id: int, since: str) -> bool:
         """A job's round ticked since the day began (by anyone)."""
@@ -536,21 +538,27 @@ class SchoolModule(StageModule):
         }
     )
     household = SchoolSettings
-    energy_kinds = (  # KS1: the next choosing, offered; KS4: a job a day late, to a parent
-        (SEASON_KIND, "neither"),
-        ("child.job_slip", "neither"),
-        ("child.own_reminder", "neither"),  # KS5: hers, asked for; to her own chat from KT
-        ("child.school_bag", "neither"),  # KS6: tomorrow's bag list, to her parents
-        ("child.activity_gear", "neither"),  # KS7: her gear list, to whoever drives her
+    # KS1: the next choosing, offered; KS4: a job a day late, to a parent
+    # KS5: hers, asked for; to her own chat from KT
+    # KS6: tomorrow's bag list, to her parents
+    # KS7: her gear list, to whoever drives her
+    message_kinds = (
+        MessageKind(SEASON_KIND, "neither", held_by=(*COMPANY, "burnout", "trip")),
+        MessageKind("child.job_slip", "neither", held_by=(*COMPANY, "burnout", "trip")),
+        MessageKind("child.own_reminder", "neither"),
+        MessageKind("child.school_bag", "neither"),
+        MessageKind("child.activity_gear", "neither"),
     )
     child_safe_kinds = ("child.own_reminder",)  # KM4: may reach her, once she has a channel
     tool_groups = (SCHOOL,)  # KT1: "what's on Allie's day?"
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.school_talk import PICKED, HerTalk
+        from themi_home.school_wall import wall_part
         from themi_home.web import school_pages
 
         jobs = ctx.provide(SchoolJobs(ctx.services))
+        ctx.wall(wall_part(jobs))  # KS2
         jobs.talk = HerTalk(jobs)  # KS3
         from themi_home.school_reminders import HerReminders
 

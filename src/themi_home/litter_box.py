@@ -33,10 +33,8 @@ a clean that finishes is the only test there is.
 
 from __future__ import annotations
 
-import json
 import logging
 import re
-import secrets
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -44,13 +42,12 @@ from themi import clock
 from themi.accounts import Device, Member
 from themi.autonomy import ExecutionContext
 from themi.channels.outbox import Button, Priority
-from themi.core import keys
 from themi.core.prompts import OpenItem
 from themi.core.services import Services
 from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool, tool
 from themi.localtime import in_quiet_hours, to_local, to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
-from themi_home import supplies
+from themi_home import keys, supplies
 from themi_home.connectors.catgenie import (
     ALERT,
     ERROR,
@@ -339,8 +336,9 @@ class LitterBox:
             deadline = not_before  # due when it may go: the daily limit doesn't hold it
             if nobody_home(self.services):  # VA2: everyone's away, so it can't wait
                 priority, text = Priority.URGENT, text + NOBODY_HOME
-        self._withdraw(task, member)  # one nudge per problem waiting for them
-        result = await self.services.outbox.send(
+        self.board.withdraw_for(task, member)  # one nudge per problem waiting for them
+        await self.board.send_nudge(
+            task,
             member,
             text,
             priority=priority,
@@ -348,12 +346,7 @@ class LitterBox:
             buttons=chore_buttons(task.id, retry=kind in URGENT),
             not_before=not_before,
             deadline=deadline,
-            dedupe_key=f"task-{task.id}-{secrets.token_hex(4)}",  # one of the task's nudges
         )
-        if result.outbox_id is not None:
-            self.db.execute(
-                "UPDATE tasks SET prompt_outbox_id = ? WHERE id = ?", (result.outbox_id, task.id)
-            )
         return True
 
     async def _task_changed(self, task: Task, change: TaskChange, interactive: bool) -> None:
@@ -426,12 +419,9 @@ class LitterBox:
                 whose = f"{self.store.get_member(task.assignee).name}'s"
             else:
                 whose = "nobody's yet"
-            asked = self.db.scalar(
-                "SELECT MIN(sent_at) FROM outbox WHERE status = 'sent' AND dedupe_key LIKE ?",
-                (f"task-{task.id}-%",),
-            )
+            asked = self.board.asked_at(task)
             when = (
-                f"asked at {clock_words(to_local(datetime.fromisoformat(asked), self._timezone()))}"
+                f"asked at {clock_words(to_local(asked, self._timezone()))}"
                 if asked
                 else "not asked yet"
             )
@@ -603,10 +593,10 @@ class LitterBox:
         the = _the(device.name)
         if payload.get("clean"):
             await self.watcher.account.start_clean(device.external_id)
-            self._expect(device, cleaning=True)
+            self.watcher.asked(device, cleaning=True)
             return f"Started a clean on {the}."
         await self.watcher.account.stop_clean(device.external_id)
-        self._expect(device, cleaning=False)
+        self.watcher.asked(device, cleaning=False)
         return f"Stopped {_possessive(the)} clean."
 
     async def _configure(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
@@ -615,18 +605,6 @@ class LitterBox:
             raise CatGenieError("That litter box isn't linked any more.")
         await self.watcher.account.configure(device.external_id, dict(payload["fields"]))
         return f"Done: {_the(device.name)} now {payload['words']}."
-
-    def _expect(self, device: Device, *, cleaning: bool) -> None:
-        """The kept report says what was just asked of it until the next read."""
-        raw = self.watcher.raw(device)
-        if raw is None:
-            return
-        status = raw.setdefault("operationStatus", {})
-        status.update({"state": 1, "progress": 0} if cleaning else {"state": 0, "progress": 255})
-        self.db.execute(
-            "UPDATE catgenie_devices SET raw = ? WHERE device_id = ?",
-            (json.dumps(raw), device.id),
-        )
 
     def _retrying(self, row: dict[str, Any]) -> bool:
         if not row.get("retried_at") or row.get("retry_outcome"):
@@ -687,24 +665,12 @@ class LitterBox:
         if task is None or task.assignee is None:
             return
         member = self.store.get_member(task.assignee)
-        if self._sent(task):
+        if self.board.asked_at(task) is not None:
             await self.board.complete(task.id, member)
         else:
             await self.board.cancel(task.id, member)
 
     # ----- small things -------------------------------------------------------------------
-
-    def _withdraw(self, task: Task, member: Member) -> None:
-        """Before a new nudge: this person's waiting ones go. A chore for either of you keeps
-        the other's."""
-        if not task.shared:
-            self.board.withdraw_prompt(task)
-            return
-        for queued in self.db.query(
-            "SELECT id FROM outbox WHERE status = 'queued' AND member_id = ? AND dedupe_key LIKE ?",
-            (member.id, f"task-{task.id}-%"),
-        ):
-            self.services.outbox.cancel(queued["id"])
 
     def _left(self, row: dict[str, Any]) -> str:
         state = self.db.one(
@@ -732,15 +698,6 @@ class LitterBox:
             return None
         task = self.board.get(row["task_id"])
         return task if task.status in ("open", "snoozed") else None
-
-    def _sent(self, task: Task) -> bool:
-        return (
-            self.db.one(
-                "SELECT 1 FROM outbox WHERE status = 'sent' AND dedupe_key LIKE ?",
-                (f"task-{task.id}-%",),
-            )
-            is not None
-        )
 
     def _device(self, device_id: int) -> Device | None:
         return next((d for d in self.watcher.devices() if d.id == device_id), None)

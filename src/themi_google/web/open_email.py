@@ -64,6 +64,7 @@ class EmailLinkSettings(HouseholdSettings):
     the app (its `accountId` is the account's place there)."""
 
     module: ClassVar[str] = "email_triage"
+    row_title: ClassVar[str] = "The Gmail app on an iPhone"
     gmail_iphone_link: IphoneLink = Field(
         INBOX,
         title="Gmail app link on iPhone",

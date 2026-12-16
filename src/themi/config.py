@@ -22,11 +22,13 @@ SP2: Themi writes this file itself when an admin changes something on the Module
 
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from functools import cache
 from importlib import resources
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -250,9 +252,12 @@ def available_modules() -> dict[str, type[Module]]:
 TEMPLATE_ENTRY_POINTS = "themi.templates"
 
 
+@cache
 def template_packages() -> dict[str, str]:
     """CR10b2: each installed template's package, by name: a pack ships its own (the
-    family's is the home pack's), through the `themi.templates` entry points."""
+    family's is the home pack's), through the `themi.templates` entry points. Read once:
+    what's installed doesn't change while Themi runs, and reading it goes over every
+    installed package (AR1a)."""
     return {e.name: e.value for e in entry_points(group=TEMPLATE_ENTRY_POINTS)}
 
 
@@ -273,6 +278,35 @@ def load_template(name: str) -> Template:
         },
         dict(data.get("tools", {})),
         {name: str(g.get("description", "")) for name, g in data.get("groups", {}).items()},
+    )
+
+
+def on_clients(clients: Mapping[str, Sequence[object]], template: str = "family") -> list[Module]:
+    """AR5a: the template's modules, built on these clients instead of from settings: how
+    the tests and `make dev` put a Themi on fakes. `clients`: what a module's constructor
+    takes, by its name ({"travel": (a TravelClient,)}). One that needs a client and isn't
+    given it isn't set up, and is left out with what requires it, as in a real start. A
+    module given here that the template doesn't have comes last, as one that's added does."""
+    known = available_modules()
+    names = load_template(template).modules
+    built: dict[str, Module] = {}
+    for name in (*names, *(n for n in clients if n not in names)):
+        cls = known[name]
+        if name in clients:
+            built[name] = cls(*clients[name])
+        elif not _needs_a_client(cls):
+            built[name] = cls()
+    while missing := [n for n, m in built.items() if any(r not in built for r in m.requires)]:
+        for name in missing:
+            del built[name]
+    return list(built.values())
+
+
+def _needs_a_client(cls: type[Module]) -> bool:
+    taken = inspect.signature(cls).parameters.values()
+    return any(
+        p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
+        for p in taken
     )
 
 

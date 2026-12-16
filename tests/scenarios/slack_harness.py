@@ -13,7 +13,6 @@ from __future__ import annotations
 import asyncio
 
 from tests.fakes.slack_api import APP_TOKEN, BOT_TOKEN, MICHAEL, USER_TOKEN, FakeSlack
-from tests.fakes.wiring import connector_options
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import START, ModelBank
 from themi import clock
@@ -68,7 +67,6 @@ class SlackScenario:
             sleep=_no_sleep,
             modules=on_the_fake(modules, slack, status_sync=status_sync),
             template=template,
-            **connector_options(timezone=family.family.timezone),
         )
         self.app.services.site_url = "http://themi.test"
         self.channel = self.app.services.get(SlackChannel)

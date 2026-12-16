@@ -13,7 +13,7 @@ from tests.fixtures.cookbook import load
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import ALFREDO, lines
-from themi.core import keys
+from themi_home import keys
 from themi_home.cooking import Cooking, CookingPreferences
 from themi_home.cooking_timers import CookingTimers, default_label
 

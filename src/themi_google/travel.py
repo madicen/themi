@@ -39,6 +39,7 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import TRAVEL_KIND, TRAVEL_MAP_KIND, Priority
 from themi.connectors.travel import (
@@ -51,7 +52,6 @@ from themi.connectors.travel import (
     estimate,
     walk_guess,
 )
-from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences, Entry
 from themi.core.partner import named
 from themi.core.prompts import as_data
@@ -61,6 +61,7 @@ from themi.energy.model import Load
 from themi.localtime import to_local, to_utc_iso
 from themi.standard.lists import name_key
 from themi.standard.places import NOT_SURE_TEXT, Places, SavedPlace, day_label, named_place
+from themi_google import keys
 from themi_google.events import When, title_matches, when_words
 from themi_google.route_stops import (
     CARPOOL,
@@ -218,25 +219,30 @@ class TravelPreferences(Preferences):
     """CR7b1: "time to get ready" before events with a place (K4)."""
 
     module: ClassVar[str] = "travel"
-    settings_anchor: ClassVar[str] = "calendars"  # MP5
-    getting_ready_minutes: int = 15
-    arrive_settle_minutes: int = Field(
-        default=0,
-        title="Time to arrive and settle in",
-        description=(
-            "Minutes after parking and walking in, to get there with time to spare. It moves "
-            "the time to leave; getting ready only moves when the heads-up comes."
-        ),
+    row_title: ClassVar[str] = "Getting there"
+    row_order: ClassVar[int] = 20
+    leave_heads_up: bool = setting(
+        True, "Tell me when to start getting ready for things I have to drive to"
+    )
+    getting_ready_minutes: int = setting(15, "Getting ready takes", unit="minutes", low=0, high=120)
+    arrive_settle_minutes: int = setting(
+        0,
+        "Time to arrive and settle in",
+        "After parking and walking in, to get there with time to spare. It moves the time to "
+        "leave; getting ready only moves when the heads-up comes.",
+        unit="minutes",
+        low=0,
+        high=60,
     )  # PW1
-    unknown_walk_minutes: int = Field(
-        default=0,
-        title="Parking and walk-in when unknown",
-        description=(
-            "Minutes to allow for parking and walking in at a place Themi knows nothing about "
-            "yet. A place's own minutes, said or guessed from the map, win."
-        ),
+    unknown_walk_minutes: int = setting(
+        0,
+        "Parking and walk-in when unknown",
+        "For a place Themi knows nothing about yet. A place's own minutes, on the Places "
+        "page, win.",
+        unit="minutes",
+        low=0,
+        high=30,
     )  # PW2
-    leave_heads_up: bool = True
     maps_link: bool = Field(
         default=True,
         title="Maps link when it's time to leave",
@@ -275,7 +281,12 @@ class TravelPreferences(Preferences):
     gas_brands_avoided: tuple[str, ...] = Field(
         default=(), title="Gas brands I avoid", description="One per line; blank: the family's."
     )
-    minutes_at_the_pump: int = Field(default=0, title="Minutes at the pump (0: the family's)")
+    minutes_at_the_pump: int = setting(
+        0, "Minutes at the pump", "0: the family's.", unit="minutes", low=0, high=60
+    )
+
+    def said(self) -> str:
+        return f"Getting ready takes {self.getting_ready_minutes} minutes"
 
     @field_validator("gas_brands_preferred", "gas_brands_avoided")
     @classmethod
@@ -2035,10 +2046,12 @@ class TravelHeadsUps:
         if minutes is None or event.in_group:
             return False
         now = clock.now()
-        asked = self.db.one(
-            "SELECT dedupe_key, sent_at FROM outbox WHERE member_id = ? AND kind = ? "
-            "AND status = 'sent' AND sent_at >= ? ORDER BY sent_at DESC LIMIT 1",
-            (member.id, PARKING_KIND, to_utc_iso(now - ANSWER_WITHIN)),
+        asked = self.services.outbox.last(
+            by="sent_at",
+            member_id=member.id,
+            kind=PARKING_KIND,
+            status="sent",
+            sent_since=now - ANSWER_WITHIN,
         )
         if asked is None or not str(asked["dedupe_key"] or "").startswith("parking-new-"):
             return False

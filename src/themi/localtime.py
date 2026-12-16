@@ -153,3 +153,12 @@ def next_waking_start(member: Member, moment: datetime, timezone: str) -> dateti
     while candidate <= local:
         candidate += timedelta(days=1)
     return candidate
+
+
+def time_words(moment: time | None) -> str:
+    """A time of day as people say it: "10 pm", "7:30 am" (W4's summaries)."""
+    if moment is None:
+        return ""
+    hour = moment.hour % 12 or 12
+    minutes = f":{moment.minute:02d}" if moment.minute else ""
+    return f"{hour}{minutes} {'am' if moment.hour < 12 else 'pm'}"

@@ -16,6 +16,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from themi.accounts.setting import SettingsHeading
 from themi.modules.base import ModuleError
 
 if TYPE_CHECKING:
@@ -31,6 +32,17 @@ class ModuleGroup:
     # MP2: what "Turn on the group" ticks. None: every module in it that needs no account.
     starter: tuple[str, ...] | None = None
     folded: bool = False  # starts closed on the page
+    # ST2: the Settings page's heading for it, shared with other groups; None: its own title
+    heading: SettingsHeading | None = None
+
+    @property
+    def settings_heading(self) -> SettingsHeading:
+        return self.heading or SettingsHeading(self.title, self.order)
+
+
+# ST2: headings on the Settings page that groups share. A pack's own are beside its groups.
+YOUR_DAY_HEADING = SettingsHeading("Your day", 50)
+HOUSE_HEADING = SettingsHeading("Home, money and services", 130)
 
 
 TALKING = ModuleGroup(
@@ -64,6 +76,7 @@ YOUR_DAY = ModuleGroup(
     "Your day",
     "The shape of the day: summaries, focus, breaks and check-ins.",
     50,
+    heading=YOUR_DAY_HEADING,
 )
 SERVICES = ModuleGroup(
     "services",
@@ -71,6 +84,7 @@ SERVICES = ModuleGroup(
     "Outside services other modules build on.",
     130,
     starter=("google", "weather", "web_search"),
+    heading=HOUSE_HEADING,
 )
 BEHIND_THE_SCENES = ModuleGroup(
     "behind_the_scenes",

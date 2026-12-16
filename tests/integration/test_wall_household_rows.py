@@ -21,8 +21,10 @@ from tests.integration.test_wall_person_drag_browser import centre, mouse
 from tests.integration.test_wall_screen import frame, screen, task, wall
 from tests.integration.test_wall_taps import tap
 from tests.scenarios.harness import Scenario
+from tests.scenarios.test_baby import allie_as_a_baby, baby_logs
+from tests.scenarios.test_baby_wall import post_tap
 from themi import clock
-from themi.accounts import SYSTEM, Role
+from themi.accounts import SYSTEM, Child, Role
 from themi_home.wall_view import WallView, row_sizes
 
 __all__ = ["wall"]  # the fixture
@@ -192,3 +194,74 @@ async def test_a_held_task_dropped_on_the_strip_goes_to_together(wall: Scenario)
         await mouse(tab, "mouseReleased", tx, ty)
         (sent,) = json.loads(await tab.value(SENT))
         assert sent[3]["to"] == "family" and sent[3]["op"] == "move"
+
+
+# ----- AR9b: the baby card, and what else modules bring -----------------------------------
+
+CARD_ROW = 'class="wall-cards'
+
+
+def a_fed_baby(s: Scenario) -> Child:
+    """By day her card is there from the first thing logged (F88)."""
+    allie = allie_as_a_baby(s)
+    baby_logs(s).log(allie.id, "feed", {"amount": "4oz"}, by=s.member("Erin"))
+    return allie
+
+
+async def test_four_people_still_see_the_baby_card(wall: Scenario) -> None:
+    add(wall, 2)
+    assert CARD_ROW not in await screen(wall)  # no baby, no row
+    allie = a_fed_baby(wall)
+    page = await screen(wall)
+    columns = page[page.index('id="wall-columns"') :]
+    assert columns.index('class="wall-col-row"') < columns.index(CARD_ROW)
+    assert columns.index(CARD_ROW) < columns.index("wall-col wall-strip")
+    assert columns.count('class="wall-baby"') == 1
+    answer = await post_tap(wall, child=str(allie.id), ask="feed", part="columns")
+    assert "wall-baby-answers" in answer[answer.index(CARD_ROW) :]
+
+
+async def test_three_people_have_it_at_the_top_of_together(wall: Scenario) -> None:
+    add(wall, 1)
+    a_fed_baby(wall)
+    page = await screen(wall)
+    columns = page[page.index('id="wall-columns"') :]
+    assert CARD_ROW not in columns and columns.count('class="wall-baby"') == 1
+
+
+@chrome
+@pytest.mark.parametrize(("width", "height"), [(1080, 1920), (1920, 1080)])
+@pytest.mark.parametrize("more", [2, 4])
+async def test_the_card_fits_between_the_people_and_the_strip(
+    wall: Scenario, width: int, height: int, more: int
+) -> None:
+    add(wall, more)
+    a_fed_baby(wall)  # just now, so with its Undo: the card at its tallest
+    await task(wall, "Erin", "Vet")
+    page = await screen(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=width, height=height) as tab:
+        await drawn(tab, page)
+        assert (
+            await tab.value(
+                """(function () {
+  var bad = [], at = s => document.querySelector('#wall-columns ' + s).getBoundingClientRect();
+  var people = at('.wall-col-rows'), cards = at('.wall-cards'), strip = at('.wall-strip');
+  if (cards.height < 60) bad.push('cards ' + cards.height);
+  if (cards.height > 210) bad.push('tall cards ' + cards.height);
+  if (people.bottom > cards.top + 1) bad.push('people over cards');
+  if (cards.bottom > strip.top + 1) bad.push('cards over strip');
+  if (cards.right > innerWidth || strip.bottom > innerHeight) bad.push('off the screen');
+  document.querySelectorAll('.wall-col-rows .wall-col').forEach(function (r) {
+    var b = r.getBoundingClientRect();
+    if (b.height < 300) bad.push('a column ' + b.height);
+  });
+  document.querySelectorAll('#wall-columns .wall-baby button').forEach(function (b) {
+    var r = b.getBoundingClientRect();
+    if (r.height < 43.9 || r.width < 43.9 || r.right > cards.right) bad.push('button ' + b.title);
+  });
+  return bad.join('; ');
+})()"""
+            )
+            == ""
+        )

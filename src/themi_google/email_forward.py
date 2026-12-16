@@ -25,7 +25,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool
 from themi.localtime import to_utc_iso
-from themi_google.triage import _sender, find_email
+from themi_google.triage import find_email, sender_of
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -49,14 +49,14 @@ def told_about(ctx: ToolContext) -> dict[str, Any] | None:
     """The newest email Themi told this person about (an urgent notice) or put on a card,
     in the last two days: what "that email" means."""
     db = ctx.services.store.db
-    since = to_utc_iso(clock.now() - TOLD_WITHIN)
+    told_since = clock.now() - TOLD_WITHIN
+    since = to_utc_iso(told_since)
     found: list[tuple[str, int]] = []
-    for row in db.query(
-        "SELECT dedupe_key, COALESCE(sent_at, send_after) AS at FROM outbox WHERE member_id = ? "
-        "AND kind = 'email' AND dedupe_key LIKE 'email-urgent:%' AND send_after >= ?",
-        (ctx.member.id, since),
+    for row in ctx.services.outbox.find(
+        member_id=ctx.member.id, kind="email", about="email-urgent:", due_since=told_since
     ):
-        found.append((str(row["at"]), int(str(row["dedupe_key"]).split(":", 1)[1])))
+        at = row["sent_at"] or row["send_after"]
+        found.append((str(at), int(str(row["dedupe_key"]).split(":", 1)[1])))
     for row in db.query(
         "SELECT payload, created_at FROM pending_actions WHERE member_id = ? "
         "AND payload LIKE '%\"email_id\"%' AND created_at >= ?",
@@ -147,7 +147,7 @@ async def forward_email(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
     shown = name if name == address else f"{name} ({address})"
     return Proposal(
         CATEGORY,
-        f'Forwarding to {shown}: "{subject}" from {_sender(row)}'
+        f'Forwarding to {shown}: "{subject}" from {sender_of(row)}'
         + (f', with "{note}"' if note else ""),
         EXECUTOR,
         {"email_id": row["id"], "to": address, "to_name": name, "note": note},
