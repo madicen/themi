@@ -5,11 +5,12 @@ from __future__ import annotations
 import httpx
 
 from tests.fakes.telegram_api import FakeTelegram
+from tests.fakes.wiring import family_modules
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_module_lists import build
 from themi import clock
-from themi.app import App, family_modules
+from themi.app import App
 from themi.web import HealthSources, create_app
 from themi.web.auth import WebAuth
 from themi.web.kit import SiteContext

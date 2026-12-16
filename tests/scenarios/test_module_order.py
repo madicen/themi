@@ -15,10 +15,11 @@ from typing import Any
 import pytest
 
 from tests.fakes.telegram_api import FakeTelegram
+from tests.fakes.wiring import family_modules
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.test_module_lists import build
 from tests.scenarios.test_module_lists import options as options  # the fixture
-from themi.app import App, family_modules
+from themi.app import App
 from themi.modules import Module
 from themi_home.wall import WallModule
 
@@ -76,7 +77,7 @@ def lost(base: dict[str, Counter[str]], now: dict[str, Counter[str]]) -> list[st
 
 @pytest.fixture
 def modules(options: dict[str, Any]) -> Callable[[], list[Module]]:
-    return lambda: [*family_modules(**options), WallModule()]
+    return lambda: [*family_modules(options), WallModule()]
 
 
 def test_the_order_modules_are_turned_on_in_changes_nothing(

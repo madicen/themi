@@ -10,9 +10,10 @@ from typing import Any
 
 import pytest
 
+from tests.fakes.wiring import family_modules
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.test_module_order import hooks
-from themi.app import App, build_app, family_modules
+from themi.app import App, build_app
 from themi.core import keys
 from themi.energy import EnergyModel
 from themi.modules import Module, ModuleContext, StartReport

@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| AR5a | One list of modules | Architecture upkeep | [ ] |
 | AR5b | A module says what its messages are | Architecture upkeep | [ ] |
 | AR6a | Tasks and the outbox: ways to ask, not tables to read | Architecture upkeep | [ ] |
 | AR6b | A check that modules keep to their own tables | Architecture upkeep | [ ] |
@@ -981,21 +980,6 @@ how to find it again. Rules every AR prompt keeps:
 - A prompt that finds a bug starts with a failing test for it.
 - Measure before and after, and write both in Notes. Compare runs made one after the other:
   another session's tests can double a time.
-
-### AR5a · One list of modules
-Status: [ ]
-Depends on: AR2
-- Found: a new module is written down in `pyproject.toml`, `family.toml`, `app.py`'s imports
-  and `family_modules()`, and `core/keys.py` twice. `family_modules()` is a second copy of the
-  family template with a test that they agree; only the tests and `make dev` use it, and what
-  the Pi runs goes through `resolve_start`.
-- Tests and `make dev` build their modules the way a real start does: the template's names,
-  each built from its settings, with the fakes as the connectors. `family_modules()` goes, and
-  `app.py` imports no pack.
-- `core/keys.py` names every pack's classes from the core. Each pack keeps its own keys (CR10
-  meant to); the core's file has the core's.
-Energy: none.
-Tests: golden files unchanged; `check_packs` drops its exemption for `themi.app`.
 
 ### AR5b · A module says what its messages are
 Status: [ ]

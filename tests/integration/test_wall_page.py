@@ -11,11 +11,11 @@ import httpx
 import pytest
 
 from tests.fakes.telegram_api import FakeTelegram
+from tests.fakes.wiring import family_modules
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import sign_in, web_client
 from tests.scenarios.harness import Scenario
 from themi import clock
-from themi.app import family_modules
 from themi_home.wall import WALL_COOKIE, WallDevices, WallModule
 
 

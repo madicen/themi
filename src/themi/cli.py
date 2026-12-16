@@ -192,14 +192,14 @@ def _store() -> AccountStore:
 def build_runtime(
     settings: Settings,
     *,
-    connectors: Mapping[str, Any] | None = None,
+    connectors: Mapping[str, Sequence[object]] | None = None,
     config: InstanceConfig | None = None,
     **runtime_options: Any,
 ) -> Runtime:
     """Wire Themi from its settings, as `themi run` (and `make dev`) runs it.
 
     The modules come from themi.toml, or the family template (CR5a). `connectors` instead
-    gives the family's modules these connectors (`make dev` passes the fakes, D5a)."""
+    puts the family's modules on these clients, by module (`make dev` passes the fakes, D5a)."""
     from themi.app import build_app
     from themi.channels.telegram import TelegramChannel
     from themi.runtime import Runtime
@@ -207,11 +207,9 @@ def build_runtime(
     from themi.storage import open_database
     from themi.storage.secrets import Secret
 
-    modules = None
     template = None
     report = None
-    options: dict[str, Any] = {}
-    from themi.config import load_template, resolve_start, with_roles
+    from themi.config import load_template, on_clients, resolve_start, with_roles
     from themi.modules.store import ModuleSecrets
 
     # SP1: a module's problem leaves it off and Themi starts; Telegram with no token is
@@ -222,12 +220,10 @@ def build_runtime(
     db = open_database(settings.db_path)
     stored = ModuleSecrets(db, settings.cipher()).all()  # SP2: set on the Modules page
     if connectors is not None and config is None:  # `make dev`: the family, on the fakes
-        options = dict(connectors)
+        modules = on_clients(connectors)
     elif connectors is not None and config is not None:  # CR16: any setup, on the fakes
-        from themi.app import family_modules
-
         config = _chat_in_the_simulator(config)
-        on_fakes = {m.name: m for m in family_modules(**connectors)}
+        on_fakes = {m.name: m for m in on_clients(connectors)}
         modules, report = resolve_start(config, settings, given=on_fakes, unavailable=unavailable)
         template = with_roles(load_template(config.template), config)  # MP5
     else:  # CR5a: the modules themi.toml (or the family template) names
@@ -243,7 +239,7 @@ def build_runtime(
         log.warning("%s", line)
     # CR20b: Telegram's channel, when the setup has the telegram module (the family's
     # always does). The runner builds it, since only it knows the simulator's address.
-    telegram = modules is None or any(m.name == "telegram" for m in modules)
+    telegram = any(m.name == "telegram" for m in modules)
     if telegram and settings.telegram_enabled and settings.telegram_bot_token is None:
         raise SettingsError("TELEGRAM_BOT_TOKEN is required to run Themi (get one from @BotFather)")
     # With Telegram disabled the channel is never started; sends simply queue.
@@ -270,7 +266,6 @@ def build_runtime(
         modules=modules,
         template=template,
         report=report,
-        **options,
     )
     from themi.accounts.claim import CODE_FILE, Claim
     from themi.web import site_base_url

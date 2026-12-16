@@ -10,6 +10,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR2 | Module loading: declared order, and a failed install taken back whole | Architecture upkeep | [x] 2026-12-15 |
 | AR3 | Scheduler: a slow job holds up nothing else | Architecture upkeep | [x] 2026-12-15 |
 | AR4 | The build prompts: finished ones out of the way | Architecture upkeep | [x] 2026-12-15 |
+| AR5a | One list of modules | Architecture upkeep | [x] 2026-12-15 |
 
 ### AR1a · Test setup: one database template with every module's tables
 Status: [x] 2026-12-15
@@ -180,3 +181,35 @@ Notes:
 - CLAUDE.md went from 15 KB to 8. The design docs are in docs/DESIGN_DOCS.md.
 - A session with prompts of its own in the old file: keep its new text in BUILD_PROMPTS.md,
   then `python tools/prompts.py file`.
+
+### AR5a · One list of modules
+Status: [x] 2026-12-15
+Depends on: AR2
+- Found: a new module is written down in `pyproject.toml`, `family.toml`, `app.py`'s imports
+  and `family_modules()`, and `core/keys.py` twice. `family_modules()` is a second copy of the
+  family template with a test that they agree; only the tests and `make dev` use it, and what
+  the Pi runs goes through `resolve_start`.
+- Tests and `make dev` build their modules the way a real start does: the template's names,
+  each built from its settings, with the fakes as the connectors. `family_modules()` goes, and
+  `app.py` imports no pack.
+- `core/keys.py` names every pack's classes from the core. Each pack keeps its own keys (CR10
+  meant to); the core's file has the core's.
+Energy: none.
+Tests: golden files unchanged; `check_packs` drops its exemption for `themi.app`.
+Notes:
+- `themi.config.on_clients(clients)`: the template's modules on clients given by module name;
+  one that needs a client and isn't given it is left out with what requires it. `make dev`
+  uses it, and the tests' `family_modules` (`tests/fakes/wiring.py`) is one line around it.
+  `build_app` takes the modules it's to load and no connectors, and `app.py` imports no pack.
+- A new module is now written down in `pyproject.toml` and, if the family has it,
+  `family.toml`.
+- Parcels and weather, which aren't in the template, now install last in the tests, as they do
+  when someone turns them on.
+- `test_the_family_template_is_family_modules_in_order` is gone with the second list it
+  compared; what `on_clients` gives is tested against the template instead.
+- Keys: 52 home and 9 Google ones are in their packs' own `keys.py`, which take in the one
+  before's (home has Google's and the core's). The core's file keeps 16 of the packs' that the
+  core itself asks for, listed apart: they're what's left of the core knowing the packs.
+- Bug found (F87): a page's fixed words kept the pronouns they were first drawn with until
+  Themi started again ("Ways she can help"), as Jinja works a filter on fixed text out once.
+  AR1a's shared compiled pages showed it. Fixed, with its test.

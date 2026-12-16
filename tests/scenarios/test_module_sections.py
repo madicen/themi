@@ -15,12 +15,11 @@ import pytest
 from tests.fakes.google_oauth import FakeGoogle
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.thinq import FakeThinq
-from tests.fakes.wiring import connector_options
+from tests.fakes.wiring import connector_options, family_modules
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import sign_in, web_client
 from tests.scenarios.harness import Scenario
 from themi import clock
-from themi.app import family_modules
 from themi.localtime import to_utc_iso
 
 
@@ -76,7 +75,7 @@ async def without(
     family: SeededFamily, telegram: FakeTelegram, *left_out: str, **fakes: object
 ) -> AsyncIterator[Scenario]:
     """The family's app on these fakes, with some modules left out (and what needs them)."""
-    modules = family_modules(**connector_options(**fakes))  # type: ignore[arg-type]
+    modules = family_modules(connector_options(**fakes))  # type: ignore[arg-type]
     gone = set(left_out)
     while needing := [m for m in modules if m.name not in gone and gone & set(m.requires)]:
         gone |= {m.name for m in needing}

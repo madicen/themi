@@ -7,9 +7,9 @@ from typing import Any
 import pytest
 
 from tests.fakes.telegram_api import BOT_TOKEN, FakeTelegram
-from tests.fakes.wiring import connector_options
+from tests.fakes.wiring import connector_options, family_modules
 from tests.fixtures.family import SeededFamily
-from themi.app import App, build_app, family_modules
+from themi.app import App, build_app
 from themi.channels.telegram import TelegramChannel
 from themi.config import Template
 from themi.modules import Module
@@ -107,7 +107,7 @@ def build(
 
 
 def test_every_connector_module_is_in_the_list_when_configured(options: dict[str, Any]) -> None:
-    names = [m.name for m in family_modules(**options)]
+    names = [m.name for m in family_modules(options)]
     assert set(CONNECTOR_MODULES) <= set(names)
     assert len(names) == len(set(names))
 
@@ -123,7 +123,7 @@ def test_the_app_builds_with_a_connector_module_left_out(
     family: SeededFamily, fake_telegram: FakeTelegram, options: dict[str, Any], left_out: str
 ) -> None:
     gone = {left_out, *NEEDS.get(left_out, set())}
-    modules = [m for m in family_modules(**options) if m.name not in gone]
+    modules = [m for m in family_modules(options) if m.name not in gone]
     app = build(family, fake_telegram, modules)
     jobs = {job.name for job in app.periodic}
     for name in gone:
@@ -148,7 +148,7 @@ def requirements(name: str, modules: list[Module]) -> set[str]:
 def test_each_feature_module_installs_alone_on_its_base(
     family: SeededFamily, fake_telegram: FakeTelegram, options: dict[str, Any], feature: str
 ) -> None:
-    every = family_modules(**options)
+    every = family_modules(options)
     others = set(FEATURES) - {feature} - requirements(feature, every)
     gone = others | {"email_audit"}  # the audit leans on triage's answers
     app = build(family, fake_telegram, [m for m in every if m.name not in gone])
@@ -164,7 +164,7 @@ def test_the_bases_work_with_no_features(
     family: SeededFamily, fake_telegram: FakeTelegram, options: dict[str, Any]
 ) -> None:
     gone = set(FEATURES) | {"email_audit"}
-    app = build(family, fake_telegram, [m for m in family_modules(**options) if m.name not in gone])
+    app = build(family, fake_telegram, [m for m in family_modules(options) if m.name not in gone])
     names = {m.name for m in app.modules}
     assert {"gmail", "calendar"} <= names and not names & gone
     assert "gmail.poll" in {job.name for job in app.periodic}

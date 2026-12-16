@@ -7,12 +7,12 @@ from datetime import date
 from pathlib import Path
 
 from tests.fakes.telegram_api import FakeTelegram
+from tests.fakes.wiring import family_modules
 from tests.fixtures.db import migrated_file
 from tests.fixtures.family import SeededFamily, seed_family
 from tests.scenarios.test_module_lists import build
 from themi.accounts import AccountStore
 from themi.ai.types import ToolCall
-from themi.app import family_modules
 from themi.config import RoleSpec, load_template
 from themi.core.tools import ToolContext
 from themi.standard.tasks import TaskBoard

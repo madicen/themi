@@ -1,14 +1,15 @@
-"""The fakes as `build_app`'s connectors, one way for the scenario harness and `make dev` (D5a).
+"""The fakes as the modules' clients, one way for the scenario harness and `make dev` (D5a).
 
-    build_app(db, cipher, make_channel, **connector_options(gmail=fake_gmail, ...))
+    modules = family_modules(connector_options(gmail=fake_gmail, ...))
+    build_app(db, cipher, make_channel, modules=modules)
 
 Pass the fakes a run has; each one given is wired in as the real connector would be, and
-the rest are left out (None), as when a connector isn't set up.
+the rest are left out, as when a connector isn't set up.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Mapping, Sequence
 
 from tests.fakes.carriers import FakeCarriers
 from tests.fakes.catgenie import FakeCatGenie
@@ -34,6 +35,8 @@ from tests.fakes.thinq import FakeThinq
 from tests.fakes.travel import FakeTravel
 from tests.fakes.tuya import FakeTuya
 from tests.fakes.weather import FakeWeather
+from themi.config import on_clients
+from themi.modules import Module
 from themi.storage.secrets import Secret
 from themi_cozyla.connector import CozylaClient, CozylaConfig
 from themi_google.connectors.google import GoogleConfig
@@ -67,25 +70,45 @@ def connector_options(
     rates: FakeRates | None = None,
     carriers: FakeCarriers | None = None,
     timezone: str = "America/Los_Angeles",
-) -> dict[str, Any]:
-    return {
-        "google": google_config(google, gmail, gcal, gtasks, gdocs, gsheets, people),
-        "grocery_list": ourgroceries,
-        "cozyla": cozyla_client(cozyla, timezone) if cozyla else None,
-        "travel": travel.client() if travel else None,
-        "search": search.client() if search else None,
-        "home_connect": home_connect.client() if home_connect else None,
-        "spotify": spotify.client() if spotify else None,  # BD5b
-        "thinq": thinq.config() if thinq else None,
-        "roborock": roborock,
-        "tuya": tuya.config() if tuya else None,
-        "catgenie": catgenie.config() if catgenie else None,
-        "smarthq": smarthq,  # OV2
-        "keep": keep.connect if keep else None,
-        "weather": weather.client() if weather else None,  # WX1
-        "rates": (rates or FakeRates()).client(),  # F50b: never the real Frankfurter
-        "carriers": carriers.clients() if carriers else None,  # PT4
+) -> dict[str, tuple[object, ...]]:
+    config = google_config(google, gmail, gcal, gtasks, gdocs, gsheets, people)
+    clients: dict[str, tuple[object, ...]] = {
+        "expected_emails": ((rates or FakeRates()).client(),),  # F50b: never the real one
+        "web_search": (search.client() if search else None,),
     }
+
+    def given(name: str, client: object) -> None:
+        if client is not None:
+            clients[name] = (client,)
+
+    if config is not None:
+        for name in ("google", "recipes", "expense_sync"):
+            given(name, config)
+        given("google_tasks", config.tasks_url)
+        given("contacts", config.people_url)
+        given("parcels", carriers.clients() if carriers else None)  # PT4
+    if cozyla is not None:
+        wall = cozyla_client(cozyla, timezone)  # one client for both, as in a real start
+        given("cozyla_todos", wall)
+        given("cozyla_chores", wall)
+    given("ourgroceries", ourgroceries)
+    given("travel", travel.client() if travel else None)
+    given("home_connect", home_connect.client() if home_connect else None)
+    given("spotify", spotify.client() if spotify else None)  # BD5b
+    given("thinq", thinq.config() if thinq else None)
+    given("roborock", roborock)
+    given("tuya", tuya.config() if tuya else None)
+    given("catgenie", catgenie.config() if catgenie else None)
+    given("smarthq", smarthq)  # OV2
+    given("keep", keep.connect if keep else None)
+    given("weather", weather.client() if weather else None)  # WX1
+    return clients
+
+
+def family_modules(clients: Mapping[str, Sequence[object]] | None = None) -> list[Module]:
+    """The family template's modules on these clients (`connector_options`); with none, the
+    ones that need no connector. AR5a: built as `make dev` builds them."""
+    return on_clients({"web_search": (None,), **(clients or {})})
 
 
 def google_config(

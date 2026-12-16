@@ -13,11 +13,12 @@ from typing import Any
 import httpx
 import pytest
 
+from tests.fakes.wiring import family_modules
 from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import csrf_of, web_client
 from tests.scenarios.harness import ModelBank
 from themi.accounts import Member
-from themi.app import App, build_app, family_modules
+from themi.app import App, build_app
 from themi.autonomy import ExecutionContext
 from themi.channels.base import Channel
 from themi.channels.events import InboundEvent

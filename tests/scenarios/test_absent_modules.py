@@ -13,13 +13,13 @@ import httpx
 import pytest
 
 from tests.fakes.telegram_api import FakeTelegram
+from tests.fakes.wiring import family_modules
 from tests.fixtures.db import core_db
 from tests.fixtures.family import SeededFamily, seed_family
 from tests.fixtures.web import sign_in, web_client
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_golden import routes_of
 from themi.accounts import AccountStore
-from themi.app import family_modules
 from themi.config import available_modules
 from themi.modules import Module
 from themi.storage.secrets import Cipher, generate_key

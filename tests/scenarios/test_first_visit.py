@@ -8,14 +8,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from tests.fakes.cozyla import FakeCozyla
-from tests.fakes.wiring import WALL_LIST, connector_options
+from tests.fakes.wiring import WALL_LIST, connector_options, family_modules
 from tests.fixtures.family import seed_family
 from tests.fixtures.web import csrf_of, sign_in, web_client
 from tests.scenarios.harness import ModelBank
 from tests.scenarios.test_web_chat import said, scripted
 from themi.accounts import AccountStore
 from themi.accounts.claim import CODE_FILE, Claim
-from themi.app import build_app, family_modules
+from themi.app import build_app
 from themi.cli import build_runtime
 from themi.config import load_config
 from themi.modules.store import Draft, DraftStore
@@ -114,7 +114,7 @@ async def test_modules_wait_for_the_claim_before_their_jobs_run(
     settings = Settings.from_mapping(env)
     db = open_database(settings.db_path)
     modules = [
-        m for m in family_modules(**connector_options(cozyla=fake_cozyla)) if m.name != "telegram"
+        m for m in family_modules(connector_options(cozyla=fake_cozyla)) if m.name != "telegram"
     ]
     app = build_app(db, settings.cipher(), None, modules=modules)
     fake_cozyla.add_todo(fake_cozyla.add_list(WALL_LIST), "Water the plants")  # nobody's
