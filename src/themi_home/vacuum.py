@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import logging
 import re
-import secrets
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -224,7 +223,7 @@ class Vacuum:
             if task is None or task.assignee is None:
                 continue
             member = self.store.get_member(task.assignee)
-            if self._sent(task):  # EM3: the robot cleared it: nobody's effort
+            if self.board.asked_at(task) is not None:  # EM3: the robot cleared it: nobody's effort
                 await self.board.complete(task.id, member, credited=False)
             else:
                 await self.board.cancel(task.id, member)
@@ -419,11 +418,11 @@ class Vacuum:
             wait = AWAY_WAIT if kind == NOT_DOCKED else WAIT
             not_before = max(now, opened + wait, not_before or now)
             deadline = not_before
-        self._withdraw(task, member)  # one nudge per problem waiting for them
-        result = await self.services.outbox.send(
+        self.board.withdraw_for(task, member)  # one nudge per problem waiting for them
+        await self.board.send_nudge(
+            task,
             member,
             text,
-            priority=Priority.NORMAL,
             kind=KIND,
             buttons=[
                 Button(
@@ -435,12 +434,7 @@ class Vacuum:
             ],
             not_before=not_before,
             deadline=deadline,
-            dedupe_key=f"task-{task.id}-{secrets.token_hex(4)}",  # one of the task's nudges
         )
-        if result.outbox_id is not None:
-            self.db.execute(
-                "UPDATE tasks SET prompt_outbox_id = ? WHERE id = ?", (result.outbox_id, task.id)
-            )
         return True
 
     async def _task_changed(self, task: Task, change: TaskChange, interactive: bool) -> None:
@@ -510,12 +504,9 @@ class Vacuum:
                 whose = f"{self.store.get_member(task.assignee).name}'s"
             else:
                 whose = "nobody's yet"
-            asked = self.db.scalar(
-                "SELECT MIN(sent_at) FROM outbox WHERE status = 'sent' AND dedupe_key LIKE ?",
-                (f"task-{task.id}-%",),
-            )
+            asked = self.board.asked_at(task)
             when = (
-                f"asked at {clock_words(to_local(datetime.fromisoformat(asked), self._timezone()))}"
+                f"asked at {clock_words(to_local(asked, self._timezone()))}"
                 if asked
                 else "not asked yet"
             )
@@ -525,18 +516,6 @@ class Vacuum:
         return lines
 
     # ----- small things -------------------------------------------------------------------
-
-    def _withdraw(self, task: Task, member: Member) -> None:
-        """Before a new nudge: this person's waiting ones go. A chore for either of you keeps
-        the other's."""
-        if not task.shared:
-            self.board.withdraw_prompt(task)
-            return
-        for queued in self.db.query(
-            "SELECT id FROM outbox WHERE status = 'queued' AND member_id = ? AND dedupe_key LIKE ?",
-            (member.id, f"task-{task.id}-%"),
-        ):
-            self.services.outbox.cancel(queued["id"])
 
     def _timezone(self) -> str:
         family = self.store.get_family()
@@ -554,15 +533,6 @@ class Vacuum:
             return None
         task = self.board.get(row["task_id"])
         return task if task.status in ("open", "snoozed") else None
-
-    def _sent(self, task: Task) -> bool:
-        return (
-            self.db.one(
-                "SELECT 1 FROM outbox WHERE status = 'sent' AND dedupe_key LIKE ?",
-                (f"task-{task.id}-%",),
-            )
-            is not None
-        )
 
     def _device(self, device_id: int) -> Device | None:
         return next((d for d in self.watcher.devices() if d.id == device_id), None)

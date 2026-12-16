@@ -51,6 +51,7 @@ from themi.ai.types import CallKind
 from themi.channels import kinds
 from themi.channels.events import Button, MaybeSent, Unreachable
 from themi.channels.family_group import FamilyGroup, replies_to_group, shared_reader
+from themi.channels.messages import Messages
 from themi.channels.pauses import PauseBook
 from themi.channels.pda import PdaShield
 from themi.localtime import (
@@ -208,7 +209,7 @@ class OutboxResult:
     send_after: datetime | None = None
 
 
-class Outbox:
+class Outbox(Messages):
     def __init__(
         self,
         store: AccountStore,
@@ -217,6 +218,7 @@ class Outbox:
         receptivity: ReceptivityProvider | None = None,
         pauses: PauseBook | None = None,
     ) -> None:
+        super().__init__(store.db)
         self.store = store
         self.sender = sender
         self.shield = shield
@@ -797,6 +799,18 @@ class Outbox:
             return False
         return True
 
+    async def settle(
+        self, about: str, text: str, *, since: datetime | None = None, but: int | None = None
+    ) -> None:
+        """Those about this already sent (`since`) stop asking: each now says `text`, without
+        its buttons. `but`: the message whose button did it, which its caller edits."""
+        for row in self.find(about=about, status="sent"):
+            number = row["telegram_message_id"]
+            if number is None or number == but:
+                continue
+            if since is None or row["sent_at"] >= to_utc_iso(since):
+                await self.edit(self.store.get_member(row["member_id"]), number, text)
+
     async def react(self, member: Member, message_id: int, emoji: str) -> bool:
         """A reaction on one of their own messages (CM1b's ✍): a quiet acknowledgement, not
         a message, so it isn't shielded, held or counted. False if it couldn't be set."""
@@ -809,22 +823,6 @@ class Outbox:
             log.info("Couldn't react to message %s (%s)", message_id, type(exc).__name__)
             return False
         return True
-
-    def cancel(self, outbox_id: int) -> bool:
-        """Withdraw a message that hasn't gone out yet. False if it already went."""
-        return bool(
-            self.store.db.update(
-                "DELETE FROM outbox WHERE id = ? AND status = 'queued'", (outbox_id,)
-            )
-        )
-
-    def message_id(self, outbox_id: int) -> int | None:
-        """The Telegram message id of a sent outbox message (None if not sent yet)."""
-        row = self.store.db.one(
-            "SELECT telegram_message_id FROM outbox WHERE id = ? AND status = 'sent'",
-            (outbox_id,),
-        )
-        return row["telegram_message_id"] if row else None
 
     def back_online(self) -> int:
         """F49b: the channel is reachable again, so every message waiting on a network
@@ -1045,12 +1043,6 @@ class Outbox:
             if fresh is not None and self.cancel(row["id"]):
                 taken.append(fresh)
         return sorted(taken, key=lambda r: r["id"])
-
-    def queued(self, member_id: int) -> list[dict[str, Any]]:
-        return self.store.db.query(
-            "SELECT * FROM outbox WHERE member_id = ? AND status = 'queued' ORDER BY send_after",
-            (member_id,),
-        )
 
 
 def _error_name(exc: BaseException) -> str:

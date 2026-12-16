@@ -26,7 +26,6 @@ of it reaches the model.
 from __future__ import annotations
 
 import logging
-import secrets
 from typing import TYPE_CHECKING, Any
 
 from themi import clock
@@ -219,7 +218,7 @@ class EmailAudit:
         """Done, under its plain title: "Marked done: Email audit." (F31b)."""
         # Straight to the row: the audit's task is off the wall, and a retitle through the
         # board is a change people hear about.
-        self.db.execute("UPDATE tasks SET title = ? WHERE id = ?", (DONE_TITLE, task_id))
+        self.board.retitle(task_id, DONE_TITLE)
         await self.board.complete(task_id, member)
 
     def waiting(self, member: Member) -> list[dict[str, Any]]:
@@ -266,7 +265,8 @@ class EmailAudit:
         waiting = len(self.waiting(member))
         if waiting == 0:
             return True  # nothing to ask about; refresh() closes it
-        result = await self.services.outbox.send(
+        await self.board.send_nudge(
+            task,
             member,
             NUDGE_TEXT.format(n=waiting),
             priority=Priority.NORMAL,
@@ -277,12 +277,7 @@ class EmailAudit:
             ],
             not_before=not_before,
             deadline=deadline,
-            dedupe_key=f"task-{task.id}-{secrets.token_hex(4)}",  # one of the task's nudges
         )
-        if result.outbox_id is not None:
-            self.db.execute(
-                "UPDATE tasks SET prompt_outbox_id = ? WHERE id = ?", (result.outbox_id, task.id)
-            )
         return True
 
     async def start(self, member: Member) -> bool:

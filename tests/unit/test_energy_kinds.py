@@ -18,7 +18,7 @@ from themi.energy.kinds import CORE_KINDS, ROWS, STEPS, KindTable
 from themi.energy.outcomes import OutcomeTracker
 
 SRC = Path(__file__).resolve().parents[2] / "src"
-SENDS = {"send", "send_photo", "send_document", "schedule", "send_picture", "notify"}
+SENDS = {"send", "send_photo", "send_document", "schedule", "send_picture", "notify", "send_nudge"}
 TASK_KINDS = {"text", "call", "physical", "errand"}  # a task's kind, not a message's
 
 

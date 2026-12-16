@@ -22,7 +22,6 @@ Nothing here changes anything outside Themi: the task and its nudges are Themi's
 from __future__ import annotations
 
 import logging
-import secrets
 from datetime import date, datetime, timedelta
 from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
@@ -33,11 +32,11 @@ from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
-from themi.channels.outbox import Button, Priority
+from themi.channels.outbox import Button
 from themi.core.services import Services
 from themi.energy.windows import STEP, Projection, next_window
 from themi.localtime import to_utc_iso
-from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words
+from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words, nudges_for
 from themi_home import keys
 from themi_home.connectors.thinq import FINISHED, IDLE, RUNNING, ApplianceEvent, ThinqWatcher
 
@@ -187,7 +186,7 @@ class Laundry:
         task = self._task(load)
         if task is None:
             return
-        await self._settle_sent(task, SUPERSEDED_TEXT)
+        await self.services.outbox.settle(nudges_for(task.id), SUPERSEDED_TEXT)
         await self.board.cancel(task.id, self._admin())
 
     # ----- the freshness check ----------------------------------------------------------
@@ -267,10 +266,10 @@ class Laundry:
             not_before = max(now, start - RESCUE_LEAD)
             deadline = min(deadline or start, start)
         self.board.withdraw_prompt(task)  # one nudge per load waiting for them
-        result = await self.services.outbox.send(
+        await self.board.send_nudge(
+            task,
             member,
             text,
-            priority=Priority.NORMAL,
             kind=KIND,
             buttons=[
                 Button(done, "task", {"task": task.id, "action": "done"}),
@@ -278,12 +277,7 @@ class Laundry:
             ],
             not_before=not_before,
             deadline=deadline,
-            dedupe_key=f"task-{task.id}-{secrets.token_hex(4)}",  # one of the task's nudges
         )
-        if result.outbox_id is not None:
-            self.db.execute(
-                "UPDATE tasks SET prompt_outbox_id = ? WHERE id = ?", (result.outbox_id, task.id)
-            )
         return True
 
     async def _task_changed(self, task: Task, change: TaskChange, interactive: bool) -> None:
@@ -318,17 +312,6 @@ class Laundry:
             return None
         task = self.board.get(load["task_id"])
         return task if task.status in ("open", "snoozed") else None
-
-    async def _settle_sent(self, task: Task, text: str) -> None:
-        """Its nudges already sent stop asking."""
-        rows = self.db.query(
-            "SELECT member_id, telegram_message_id FROM outbox WHERE status = 'sent' "
-            "AND dedupe_key LIKE ? AND telegram_message_id IS NOT NULL",
-            (f"task-{task.id}-%",),
-        )
-        for row in rows:
-            member = self.store.get_member(row["member_id"])
-            await self.services.outbox.edit(member, row["telegram_message_id"], text)
 
     def _when(self, local: datetime, today: date) -> str:
         """The time on `today` ("3:40 pm"), or with its day off it ("yesterday at 3:40 pm")."""

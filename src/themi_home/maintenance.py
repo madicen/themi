@@ -28,7 +28,6 @@ from __future__ import annotations
 
 import json
 import logging
-import secrets
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -40,7 +39,6 @@ from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button
 from themi.channels.kinds import MessageKind
-from themi.channels.outbox import Priority
 from themi.core.services import Services
 from themi.core.tools import Done, ToolContext, ToolFailed, in_their_words, tool
 from themi.energy.matching import Assignment
@@ -577,10 +575,10 @@ class Maintenance:
             parts.append(NOTE_TEXT.format(on=f"{noted.done_on:%-d %b %Y}", notes=noted.notes))
         parts.append(ASK)
         self.board.withdraw_prompt(task)  # one nudge for it waiting at a time
-        result = await self.services.outbox.send(
+        await self.board.send_nudge(
+            task,
             member,
             "\n\n".join(parts),
-            priority=Priority.NORMAL,
             kind=KIND,
             buttons=[
                 Button("Done", "task", {"task": task.id, "action": "done"}),
@@ -589,12 +587,7 @@ class Maintenance:
             ],
             not_before=not_before,
             deadline=deadline,
-            dedupe_key=f"task-{task.id}-{secrets.token_hex(4)}",  # one of the task's nudges
         )
-        if result.outbox_id is not None:
-            self.db.execute(
-                "UPDATE tasks SET prompt_outbox_id = ? WHERE id = ?", (result.outbox_id, task.id)
-            )
         return True
 
     async def _task_done(self, task: Task, by: Member, interactive: bool) -> None:

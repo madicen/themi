@@ -333,6 +333,17 @@ def clean_steps(steps: Sequence[str]) -> list[str]:
     return cleaned
 
 
+def nudges_for(task_id: int) -> str:
+    """What a task's messages are about, to the outbox ("task-12-")."""
+    return f"task-{task_id}-"
+
+
+def nudged_task(row: dict[str, Any]) -> int | None:
+    """The task a message is a nudge for, from its dedupe key ("task-12-ab12cd34")."""
+    parts = str(row.get("dedupe_key") or "").split("-")
+    return int(parts[1]) if len(parts) > 2 and parts[0] == "task" and parts[1].isdigit() else None
+
+
 class TaskBoard:
     def __init__(self, services: Services, matcher: Matcher) -> None:
         self.services = services
@@ -398,15 +409,22 @@ class TaskBoard:
     def _one_at_a_time(self, member: Member, when: datetime) -> datetime | None:
         """While a task nudge sent to this person is unanswered (still open, not put off),
         the next waits, for up to two hours (idea #11)."""
-        row = self.db.one(
-            "SELECT MAX(o.sent_at) AS sent_at FROM tasks t "
-            "JOIN outbox o ON o.id = t.prompt_outbox_id WHERE o.member_id = ? "
-            "AND o.status = 'sent' AND t.status = 'open' AND o.sent_at > ?",
-            (member.id, to_utc_iso(when - ONE_AT_A_TIME_FOR)),
+        since = when - ONE_AT_A_TIME_FOR
+        recent = {
+            row["id"]: row["sent_at"]
+            for row in self.outbox.find(member_id=member.id, status="sent", sent_since=since)
+            if row["sent_at"] > to_utc_iso(since)
+        }
+        marks = ", ".join("?" * len(recent))
+        unanswered = self.db.query(
+            f"SELECT prompt_outbox_id FROM tasks WHERE status = 'open' "
+            f"AND prompt_outbox_id IN ({marks})",
+            tuple(recent),
         )
-        if row is None or row["sent_at"] is None:
+        if not unanswered:
             return None
-        return datetime.fromisoformat(row["sent_at"]) + ONE_AT_A_TIME_FOR
+        last = max(recent[row["prompt_outbox_id"]] for row in unanswered)
+        return datetime.fromisoformat(last) + ONE_AT_A_TIME_FOR
 
     def _nudge_order(self, row: dict[str, Any]) -> tuple[Any, ...]:
         """Which waiting task nudge goes first (T1, Erin's idea #44)."""
@@ -721,12 +739,9 @@ class TaskBoard:
             )
         ask = MEDICINE_ASK if task.medicine else "Done already, or later?"
         text = f"{lead}.\n\n{details}\n\n{ask}" if details else f"{lead}. {ask}"
-        for queued in self.db.query(  # one nudge per task waiting for them (bug #49)
-            "SELECT id FROM outbox WHERE status = 'queued' AND member_id = ? AND dedupe_key LIKE ?",
-            (member.id, f"task-{task.id}-%"),
-        ):
-            self.outbox.cancel(queued["id"])
-        result = await self.outbox.send(
+        self.outbox.withdraw(nudges_for(task.id), member)  # one per task waiting (bug #49)
+        await self.send_nudge(
+            task,
             member,
             text,
             priority=priority,
@@ -747,12 +762,53 @@ class TaskBoard:
             ],
             deadline=deadline,
             not_before=not_before,
-            dedupe_key=f"task-{task.id}-{secrets.token_hex(4)}",  # tags it, for withdrawing
+        )
+
+    async def send_nudge(
+        self,
+        task: Task,
+        member: Member,
+        text: str,
+        *,
+        kind: str,
+        buttons: Sequence[Button],
+        priority: Priority = Priority.NORMAL,
+        not_before: datetime | None = None,
+        deadline: datetime | None = None,
+    ) -> None:
+        """Send a nudge for a task (a module's own words for its chore, an `own_nudges`), kept
+        as one of the task's: it's withdrawn when the task is done, and answered for it."""
+        result = await self.outbox.send(
+            member,
+            text,
+            priority=priority,
+            kind=kind,
+            buttons=buttons,
+            not_before=not_before,
+            deadline=deadline,
+            dedupe_key=nudges_for(task.id) + secrets.token_hex(4),
         )
         if result.outbox_id is not None:
             self.db.execute(
                 "UPDATE tasks SET prompt_outbox_id = ? WHERE id = ?", (result.outbox_id, task.id)
             )
+
+    def withdraw_for(self, task: Task, member: Member) -> None:
+        """Before a new nudge to someone: their waiting ones for it go. A chore for either of
+        them keeps the other's."""
+        if task.shared:
+            self.outbox.withdraw(nudges_for(task.id), member)
+        else:
+            self.withdraw_prompt(task)
+
+    def last_nudge_sent_at(self, task_id: int) -> datetime | None:
+        """When its latest nudge went; None while it waits, or with none made."""
+        latest = self.db.scalar("SELECT prompt_outbox_id FROM tasks WHERE id = ?", (task_id,))
+        return self.outbox.sent_at(latest)
+
+    def asked_at(self, task: Task) -> datetime | None:
+        """When the first nudge for it went, to anyone."""
+        return self.outbox.asked_at(nudges_for(task.id))
 
     async def _morning_list(self, member: Member, rows: list[dict[str, Any]]) -> bool:
         """Bug #49: when quiet hours end with several task nudges waiting, they go as one
@@ -770,7 +826,7 @@ class TaskBoard:
         tasks: list[Task] = []
         seen: set[int] = set()
         for row in rows:  # already in their order (T1)
-            task_id = _task_id(row)
+            task_id = nudged_task(row)
             task = self.get(task_id) if task_id is not None else None
             if task is not None and task.status == "open" and task.id not in seen:
                 seen.add(task.id)
@@ -943,14 +999,9 @@ class TaskBoard:
             )
             if changes.get("title", task.title) != task.title:
                 # F20c: a nudge already waiting goes out under the new name.
-                for queued in self.db.query(
-                    "SELECT id, text FROM outbox WHERE status = 'queued' AND dedupe_key LIKE ?",
-                    (f"task-{task.id}-%",),
-                ):
-                    self.db.execute(
-                        "UPDATE outbox SET text = ? WHERE id = ?",
-                        (queued["text"].replace(task.title, changes["title"]), queued["id"]),
-                    )
+                for queued in self.outbox.waiting(nudges_for(task.id)):
+                    renamed = queued["text"].replace(task.title, changes["title"])
+                    self.outbox.reword(queued["id"], renamed)
             await self._changed(self.get(task_id), "edited", interactive)
         return self.get(task_id)
 
@@ -978,7 +1029,14 @@ class TaskBoard:
         if task.status in ("done", "cancelled"):
             return SETTLED_TEXT
         self._end_own_snoozes(task.id)
-        await self._settle_sent(task, tapped)
+        # Its nudges already sent stop asking (bug #40: ticked on a display, the check-in kept
+        # its Done and Later buttons).
+        await self.outbox.settle(
+            nudges_for(task.id),
+            DONE_TEXT.format(title=task.title),
+            since=clock.now() - SETTLE_WITHIN,
+            but=tapped,
+        )
         if task.repeats and not task.hold_once:  # "next time" (T2) is done once
             said = await self._complete_round(task, by, interactive, on, for_day)
         else:
@@ -1026,21 +1084,6 @@ class TaskBoard:
         overdue = task.due_on is not None and task.due_on < today
         value = DONE_PER_EFFORT * task.effort + (DONE_OVERDUE if overdue else 0.0)
         self.services.energy.record(by, "done", value, f"did: {task.title}"[:200])
-
-    async def _settle_sent(self, task: Task, tapped: int | None) -> None:
-        """Its nudges already sent stop asking once it's done some other way (bug #40: ticked
-        on a display, the check-in kept its Done and Later buttons)."""
-        rows = self.db.query(
-            "SELECT member_id, telegram_message_id FROM outbox WHERE status = 'sent' "
-            "AND dedupe_key LIKE ? AND sent_at >= ? AND telegram_message_id IS NOT NULL",
-            (f"task-{task.id}-%", to_utc_iso(clock.now() - SETTLE_WITHIN)),
-        )
-        for row in rows:
-            if row["telegram_message_id"] != tapped:
-                member = self.store.get_member(row["member_id"])
-                await self.outbox.edit(
-                    member, row["telegram_message_id"], DONE_TEXT.format(title=task.title)
-                )
 
     async def reassign(
         self, task_id: int, member: Member | None, *, shared: bool = False, nudge: bool = True
@@ -1901,6 +1944,54 @@ class TaskBoard:
         await self._changed(task, "moved", False)
         return task
 
+    # ----- changes a module makes to its own tasks, which nobody hears about ----------
+
+    def _set(self, task_id: int, **columns: Any) -> None:
+        named = ", ".join(f"{column} = :{column}" for column in columns)
+        self.db.execute(f"UPDATE tasks SET {named} WHERE id = :id", {**columns, "id": task_id})
+
+    def set_category(self, task_id: int, category: str) -> None:
+        """The kind of job it is (BD3)."""
+        self._set(task_id, category=category)
+
+    def set_reason(self, task_id: int, reason: str) -> None:
+        """Why it's with whoever has it."""
+        self._set(task_id, assign_reason=reason)
+
+    def set_importance(self, task_id: int, importance: str) -> None:
+        self._set(task_id, importance=importance)
+
+    def retitle(self, task_id: int, title: str) -> None:
+        """A new title and nothing else: no listener hears of it, as they do with `update`."""
+        self._set(task_id, title=title)
+
+    def from_elsewhere(self, task_id: int) -> None:
+        """It was added on a display: nobody is known to have added it, so its nudges name
+        no one."""
+        self._set(task_id, created_by=None)
+
+    def set_for_both(self, task_id: int, *, shared: bool, either: bool | None = None) -> None:
+        """On everyone's list (or not), and whether either may do it; nobody's asked again."""
+        if either is None:
+            self._set(task_id, shared=int(shared))
+        else:
+            self._set(task_id, either=int(either), shared=int(shared))
+
+    def set_off_displays(self, task_id: int, off: bool) -> None:
+        self._set(task_id, off_displays=int(off))
+
+    def end_snooze(self, task_id: int) -> None:
+        """A snooze ends now, without asking about it."""
+        self._set(task_id, status="open", snoozed_until=None)
+
+    def close(self, task_id: int) -> None:
+        """Done with no one doing it (a split task, its parts all done)."""
+        self._set(task_id, status="done", completed_at=to_utc_iso(clock.now()))
+
+    def raised_overdue(self, task_id: int, times: int, on: date) -> None:
+        """It's overdue and was raised again: for the `times`th time, on this day (C2c)."""
+        self._set(task_id, overdue_reminders=times, overdue_reminded_on=on.isoformat())
+
     async def make_either(self, task_id: int) -> Task:
         """Either of them can do it (bug #26, "one of us"): on both lists, asked of both,
         and whoever does it closes it."""
@@ -1944,11 +2035,7 @@ class TaskBoard:
             "ON CONFLICT (task_id, member_id) DO UPDATE SET until = excluded.until",
             (task.id, by.id, to_utc_iso(until)),
         )
-        for queued in self.db.query(
-            "SELECT id FROM outbox WHERE status = 'queued' AND member_id = ? AND dedupe_key LIKE ?",
-            (by.id, f"task-{task.id}-%"),
-        ):
-            self.outbox.cancel(queued["id"])
+        self.outbox.withdraw(nudges_for(task.id), by)
         text = (
             YOURS_UNTIL_TEXT.format(title=task.title, when=self._until_words(until))
             if said
@@ -1997,12 +2084,7 @@ class TaskBoard:
         row = self.db.one("SELECT prompt_outbox_id FROM tasks WHERE id = ?", (task.id,))
         if row and row["prompt_outbox_id"]:
             withdrawn = self.outbox.cancel(row["prompt_outbox_id"])
-        for queued in self.db.query(
-            "SELECT id FROM outbox WHERE status = 'queued' AND dedupe_key LIKE ?",
-            (f"task-{task.id}-%",),
-        ):
-            withdrawn = self.outbox.cancel(queued["id"]) or withdrawn
-        return withdrawn
+        return self.outbox.withdraw(nudges_for(task.id)) or withdrawn
 
     async def resurface(self) -> int:
         """Snoozed tasks whose time has come are offered again; one person's put-off of a
@@ -2053,12 +2135,6 @@ class TaskBoard:
             reply = self.snooze(task_id, by=event.member)
         if event.button.message_id is not None:
             await self.outbox.edit(event.member, event.button.message_id, reply)
-
-
-def _task_id(row: dict[str, Any]) -> int | None:
-    """The task a queued nudge is for, from its dedupe key ("task-12-ab12cd34")."""
-    parts = str(row.get("dedupe_key") or "").split("-")
-    return int(parts[1]) if len(parts) > 2 and parts[0] == "task" and parts[1].isdigit() else None
 
 
 def _praise(task: Task) -> str:
