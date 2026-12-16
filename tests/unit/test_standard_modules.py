@@ -20,6 +20,7 @@ from themi.standard.focus import Focus, FocusModule
 from themi.standard.follow_ups import FollowUps, FollowUpsModule
 from themi.standard.guides import Guides, GuidesModule
 from themi.standard.habits import HabitReserve, HabitsModule
+from themi.standard.item_emoji import ItemEmoji, ItemEmojiModule
 from themi.standard.journal import Journal, JournalModule
 from themi.standard.lists import Lists, ListsModule
 from themi.standard.memory import Memory, MemoryModule
@@ -48,6 +49,7 @@ CASES: list[tuple[Callable[[], Module], type, list[Callable[[], Module]], set[st
     (CheckinReviewsModule, CheckinReviews, [], {"checkins.reviews"}),
     (HabitsModule, HabitReserve, [], {"habits.offer", "habits.send"}),
     (RoutinesModule, Routines, [], {"routines.check"}),
+    (ItemEmojiModule, ItemEmoji, [], {"tasks.emoji"}),
     (JournalModule, Journal, [], {"memory.journal"}),
     (MemoryModule, Memory, [], {"memory.unpin_idle"}),
     (FeedbackModule, FeedbackChat, [], {"feedback.forget_pictures"}),

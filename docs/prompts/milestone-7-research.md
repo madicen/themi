@@ -313,6 +313,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F95 | Idea: how much she had is a slider, from 1oz to 8oz | Feedback | [x] 2026-12-16 |
 | F96 | Idea: the night screen is black and says little, with a last call for the evening routine | Feedback | [x] 2026-12-16 |
 | F97 | Idea: on the phone, the baby card is on the Together page, not Today | Feedback | [x] 2026-12-16 |
+| F98 | Idea: every task and routine step gets an emoji: a wider list, and a model for the rest | Feedback | [x] 2026-12-16 |
+| F99 | Idea: what the family tells Themi ("the Whoosh is a litter box") helps pick a task's emoji | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18248,3 +18250,72 @@ Data/Setup: update the Pi, reload the wall on the phone.
 
 Notes:
 - Logging on a phone now takes People, then Together, first; the tab remembers Together after.
+
+### F98 · Idea (2026-12-16): every task and routine step gets an emoji
+Status: [x] 2026-12-16
+Depends on: F43b, F55d
+Read first: `themi/drawing/emoji.py`; `TaskBoard.icon_of` (`themi/standard/tasks.py`);
+`WallView.emoji_of` (`themi_home/wall_view.py`); `themi/standard/journal.py` (a background call).
+
+What Michael asked (2026-12-16): "Why do so many tasks not get an assigned emoji?" The emoji came
+only from 24 groups of words, matched exactly. On the Pi, 21 of 29 open tasks had one and 99 of
+151 titles in all: the chores that come round did, one-offs mostly didn't.
+
+Build:
+- The household list knows more (food, baby things, packing, repairs, appointments...), and a
+  word fits with its other endings ("showering"). What a title is about goes before what's done
+  to it; "Weigh one 11oz package" is ⚖️, not the mail's ✉️.
+- A background job (`tasks.emoji`, every five minutes) asks the model about open tasks and
+  routine steps the list has nothing for, each person's on their own AI settings, and keeps the
+  answer by title: asked once, however the task was made.
+- Order: the family's own icon, the list, the model's, then none (or the chart's 🧹).
+- Only one real emoji the bundled font draws is shown, and never a warning, a clock or an alarm.
+- List items are never sent: a list can be private notes.
+
+Tests: `tests/unit/test_item_emoji.py`; `test_f98_*` in `tests/integration/test_wall_screen.py`.
+Scenario: `tests/scenarios/test_item_emoji.py`.
+
+**Energy:** none: what an item looks like. No new stream, switch or outbox kind.
+
+Data/Setup: update the Pi. The module's own table, `item_emoji`. Nothing to turn on.
+
+Notes:
+- The list alone gives 128 of the Pi's 151 titles one; the model is for the rest.
+- A new module, `item_emoji` ("Emoji for tasks"), in the family and work templates: turning it
+  off leaves the list. `emoji_for(services, title, icon)` is what the wall and pictures ask.
+- Calls use the "Other quick jobs" AI setting, up to 30 titles each. When no model answers, it
+  waits an hour. A title a model declines, or finds nothing for, isn't asked about again.
+- "book" is off the list ("Book the dentist" had 📚); "books" and "read" stay.
+- Not done: a model's pick isn't sent to the Cozyla app's own chart (it needs the emoji's
+  Unicode name), and there's no way to choose an emoji by hand on the website.
+
+### F99 · Idea (2026-12-16): what the family tells Themi helps pick a task's emoji
+Status: [x] 2026-12-16
+Depends on: F98, F57a
+Read first: `themi/standard/item_emoji.py`; `Memory.search` (`themi/standard/memory.py`).
+
+What Michael asked (2026-12-16), after a trial of F98 gave "Check the Whoosh" 🔍 and "Check the
+AI" 🤖: "Is that something that we could talk to Themi about and have it learn that they are
+litter boxes?"
+
+Build:
+- A title goes to the model with the facts that have one of its words (three at most), as data.
+- When those facts change (a new one, a correction, one forgotten), the title is asked about
+  again by the same job. The earlier emoji stays until then, and if the model can't answer.
+- Family facts only, never someone's own: everyone sees the wall, and an emoji could give a
+  private fact away.
+- Memory search reads initials as one word: "AI" finds "the A.I.", and the other way round.
+
+Tests: `tests/scenarios/test_item_emoji.py` (the F99 part); initials in
+`tests/unit/test_memory.py`.
+
+**Energy:** none, as F98.
+
+Data/Setup: update the Pi, then tell Themi "the Whoosh and the A.I. are our litter boxes".
+
+Notes:
+- Tried on the Pi's titles with the real models and nothing saved: the saved fact about the
+  Whoosh's drainage was enough for its three titles (🐱), and with the new fact all five
+  litter box titles were 🐈.
+- Facts don't reach a title the household list fits: "Clean the Whoosh" is 🧹.
+- The job's reading doesn't count as a fact coming up, so an idle pinned one is still unpinned.

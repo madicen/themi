@@ -36,7 +36,6 @@ from themi_home.wall_view import (
     last_routine,
     lay_out_today,
     since,
-    step_emoji,
     task_rank,
 )
 
@@ -422,7 +421,7 @@ class WallViews:
                     f"step-{item.id}-{day.isoformat()}",
                     item.title,
                     done=routines.ticked(item, day),
-                    emoji=step_emoji(item.title),
+                    emoji=self.view.step_emoji(item.title),
                 )
                 for item in routines.today_items(routine, day)
             ),

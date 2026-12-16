@@ -62,8 +62,8 @@ async def test_michael_and_erins_evening_on_one_screen(wall: Scenario) -> None:
     husband = words(column(page, f"m{wall.member('Husband').id}"))
     assert husband == (
         "H Husband This evening Evening routine 🍽️ Cycle the dishwasher 💊 Take meds "
-        "🦜 Cover the birdcage Chores Declutter the kitchen from yesterday 🥣 Refill pet feeders "
-        "To-do 🧹 Vacuum upstairs View full day"  # WL9c: each column's foot
+        "🦜 Cover the birdcage Chores 🧹 Declutter the kitchen from yesterday "
+        "🥣 Refill pet feeders To-do 🧹 Vacuum upstairs View full day"  # WL9c: each column's foot
     )
     erin = words(column(page, f"m{wall.member('Erin').id}"))
     assert erin == (

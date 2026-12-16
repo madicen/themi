@@ -82,6 +82,7 @@
   "talks.pause": 3600,
   "tasks.closing": 900,
   "tasks.day_end": 900,
+  "tasks.emoji": 300,
   "tasks.overdue": 3600,
   "tasks.resurface": 900,
   "tasks.schedules": 3600,

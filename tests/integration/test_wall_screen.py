@@ -566,6 +566,18 @@ async def test_a_routine_step_has_its_titles_emoji(wall: Scenario) -> None:
     assert emoji_before(husband, "Take meds") == "💊"
 
 
+async def test_f98_one_a_model_picked_is_on_tasks_and_steps(wall: Scenario) -> None:
+    await task(wall, "Husband", "Text Susan")
+    step(wall, "Husband", "Evening", "Ten minutes outside")
+    answer = [{"number": 1, "emoji": "💬"}, {"number": 2, "emoji": "🌳"}]
+    wall.primary.queue_structured({"items": answer})
+    await wall.run_periodic("tasks.emoji")
+    clock.advance(EVENING)
+    husband = column(await screen(wall), f"m{wall.member('Husband').id}")
+    assert emoji_before(husband, "Text Susan") == "💬"
+    assert emoji_before(husband, "Ten minutes outside") == "🌳"
+
+
 # ----- F55e (idea #243): Themi's note wears Themi ------------------------------------------
 
 

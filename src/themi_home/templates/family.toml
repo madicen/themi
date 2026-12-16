@@ -35,6 +35,7 @@ modules = [
     "pantry",
     "tasks",
     "task_parts",  # F26c
+    "item_emoji",  # F98: an emoji for each task and routine step
     "chore_chart",  # CR21a
     "follow_ups",
     "email_audit",
