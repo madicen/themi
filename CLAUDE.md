@@ -211,6 +211,9 @@ The repo uses jj (colocated with git). Use `jj` commands, not `git`, for history
 - Every new table declares who owns its rows (`themi.migration.ownership`: the core's `CORE`,
   a module's `ownership`): member, household, shared or local. `tests/unit/test_ownership.py`
   fails a table that declares nothing.
+- A module's setting is a `setting(...)` field (`themi.accounts.setting`) on its
+  `preferences` or `household` model, with its words there; Settings and the module's page
+  are both drawn from it. Never write a form for one by hand.
 - The default test run makes no real network calls. Fakes live in `tests/fakes`.
 - New behaviour ships with unit tests, plus a scenario when a person would notice it.
 - Bug fixes start with a failing test.
