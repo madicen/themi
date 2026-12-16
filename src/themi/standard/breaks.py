@@ -24,6 +24,7 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys
@@ -52,8 +53,17 @@ class BreaksPreferences(Preferences):
     """CR7a: what a break's "Extend" button offers (B1)."""
 
     module: ClassVar[str] = "breaks"
-    settings_anchor: ClassVar[str] = "breaks"  # MP5
-    break_extend_minutes: int = 15
+    row_intro: ClassVar[str] = (
+        'Say "I\'m taking a break" (or /break 30) and task nudges and check-ins wait until '
+        "it's over."
+    )
+    row_order: ClassVar[int] = 30
+    break_extend_minutes: int = setting(
+        15, "When a break is up, offer to extend it by", unit="minutes", low=5, high=120
+    )
+
+    def said(self) -> str:
+        return f"Offer {self.break_extend_minutes} minutes more"
 
     @field_validator("break_extend_minutes")
     @classmethod
@@ -75,7 +85,6 @@ class BreaksModule(Module):
     preferences = BreaksPreferences
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.settings_section("settings/breaks.html", 30)
         ctx.provide(Breaks(ctx.services)).install()
 
 

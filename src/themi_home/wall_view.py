@@ -27,12 +27,14 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.core import keys
 from themi.localtime import (
     household_day,
     latest_rollover,
     member_day,
     member_day_start,
+    time_words,
     to_utc_iso,
 )
 from themi_google import parcel_words
@@ -445,50 +447,71 @@ class WallSettings(HouseholdSettings):
     F85: the hours Today's card shows, and whether it ends with the day's last event."""
 
     module: ClassVar[str] = "wall"
-    bedtime: str = "23:00"
-    deliveries: bool = True
+
+    def said(self) -> str:
+        quiet = time_words(time.fromisoformat(self.bedtime))
+        return f"Quiet from {quiet}, {self.look[:1].lower()}{self.look[1:]}"
+
+    bedtime: str = setting("23:00", "The wall goes quiet for the night at", widget="time")
+    deliveries: bool = setting(
+        True,
+        "Parcels due today in Themi's note",
+        "Off for present season, when a parcel may be a surprise.",
+    )
     # WA4: the big countdowns (Themi Wall Alerts Plan) and their trills
     leave_alerts: bool = Field(
-        True, description="A countdown to out the door when it's time to get ready for a drive."
+        True,
+        title="Countdown to out the door",
+        description="A countdown to out the door when it's time to get ready for a drive.",
     )
-    kitchen_alerts: bool = Field(True, description="A countdown to the next cook timer.")
+    kitchen_alerts: bool = Field(
+        True, title="Countdown to the cook timer", description="A countdown to the next cook timer."
+    )
     parcel_alerts: bool = Field(  # PD4
         True,
+        title="Tell the wall when a parcel is delivered",
         description=(
             "Themi at the front door when a parcel is delivered, with Got it and Not there."
         ),
     )
     alert_sounds: AlertSounds = Field(
         "On",
+        title="Sounds with alerts",
         description="Themi's short trills when an alert comes and changes. Half as loud at night.",
     )
     look: Look = Field(
         "Follow the frame",
+        title="Light or dark",
         description="Follow the frame uses the frame's own dark theme. Dark in the evening "
         "goes dark when the evening routine starts and light again at the first morning one.",
     )
     today_starts: TodayStarts = Field(
         "8 am",
+        title="Today starts at",
         description="Until this time, Today on the wall starts here. After it, Today starts at "
         "the current hour. An earlier event still shows.",
     )
     today_stops: TodayStops = Field(
         "9 pm",
+        title="Today stops at",
         description="Where Today on the wall ends, when it isn't fitted to the day's events. "
         "A later event still shows.",
     )
     today_fits: bool = Field(
         True,
+        title="Fit Today to the day's events",
         description="Fit Today to the day's events: it ends with the last one, so there's no "
         "blank space after it. Off, it runs to the stop time.",
     )
     last_chance_until: LastChance = Field(
         "Off",
+        title="Last chance, until",
         description="After midnight, yesterday's unfinished routine steps and chores stay on "
         "the wall until this hour, so they can still be ticked.",
     )
     skip_empty_lists: bool = Field(  # F69a
         True,
+        title="Hide empty lists",
         description="A list with nothing on it has no card at the foot of the wall until "
         "something goes on it. Groceries always shows.",
     )

@@ -86,7 +86,6 @@ class ContactsPreferences(Preferences):
     """F66g: whether Themi may read this member's own Google contacts."""
 
     module: ClassVar[str] = NAME
-    settings_anchor: ClassVar[str] = "contacts"
     read_contacts: bool = Field(
         False,
         title="Read my contacts",
@@ -96,6 +95,9 @@ class ContactsPreferences(Preferences):
             "Nothing is ever changed in them, and nobody else's are read."
         ),
     )
+
+    def said(self) -> str:
+        return "Themi may look up my contacts" if self.read_contacts else "Not read"
 
 
 class Contacts:
@@ -229,4 +231,3 @@ class ContactsModule(Module):
             ),
         )
         ctx.tool(look_up_contact)
-        ctx.settings_section("settings/contacts.html", 65)

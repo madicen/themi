@@ -37,6 +37,7 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.accounts.store import NOISE_EMAILS
 from themi.autonomy import Action, Decision
 from themi.channels.events import Button, InboundEvent
@@ -78,8 +79,25 @@ class NoisePreferences(Preferences):
     """CR7b1: when noise emails are offered for archiving, together (F16b)."""
 
     module: ClassVar[str] = "gmail"
-    settings_anchor: ClassVar[str] = "email"  # MP5
-    noise_emails: str = "daily"
+    row: ClassVar[str] = "email"
+    row_title: ClassVar[str] = "Emails that look like noise"
+    row_intro: ClassVar[str] = (
+        "One message lists them, with a button to archive them all. You can also pick on the "
+        "Emails to archive page. Emails you've already moved out of your inbox are left out."
+    )
+    noise_emails: str = setting(
+        "daily",
+        "Ask me about them, all together,",
+        choices={
+            "daily": "once a day (6 pm)",
+            "twice": "twice a day (noon and 6 pm)",
+            "every_other_day": "every other day (6 pm)",
+        },
+    )
+
+    def said(self) -> str:
+        words = {"daily": "Once a day", "twice": "Twice a day"}
+        return words.get(self.noise_emails, "Every other day")
 
     @field_validator("noise_emails")
     @classmethod

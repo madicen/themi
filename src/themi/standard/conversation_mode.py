@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys
@@ -269,8 +270,12 @@ class ConversationPreferences(Preferences):
     """CR7b1: their own conversation mode switch (CM1a)."""
 
     module: ClassVar[str] = "conversation_mode"
-    settings_anchor: ClassVar[str] = "phrasing"  # MP5
-    conversation_mode: bool = False
+    conversation_mode: bool = setting(
+        False,
+        "Plain replies: Themi does it or answers it, no filler",
+        'Said in passing counts: "we need to clean the garage" goes on your lists.',
+        row="phrasing",
+    )
 
     @classmethod
     def on_form(cls, services: Any, member: Member) -> set[str] | None:

@@ -145,7 +145,6 @@ class ParcelsModule(Module):
         nudges = ctx.provide(ParcelNudges(ctx.services, deliveries))  # PT6b
         nudges.install()
         ctx.periodic("parcels.tell", TELL_EVERY, nudges.run)
-        ctx.settings_section("settings/parcels.html", 72)
 
 
 def tavily_from(setup: ModuleSetup) -> TavilySearch | None:

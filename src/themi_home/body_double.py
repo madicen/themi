@@ -38,6 +38,7 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import BODY_DOUBLE_KIND, Priority
 from themi.core import keys
@@ -212,11 +213,28 @@ class BodyDoublePreferences(Preferences):
     """CR7a: each person's body double settings (BD1a, BD5a)."""
 
     module: ClassVar[str] = "body_double"
-    settings_anchor: ClassVar[str] = "body-double"  # MP5
-    sprint_work_minutes: int = 25  # a sprint's work block
-    sprint_break_minutes: int = 5  # and its break
-    body_double_sound: str = "lofi"  # the session page's built-in loop
-    body_double_volume: int = 50  # 0-100
+    row: ClassVar[str] = "body-double"
+    row_intro: ClassVar[str] = (
+        'Say "sit with me while I do the taxes" (or /bodydouble) and Themi keeps you company: '
+        "quietly, in sprints with breaks, or a step at a time. Task nudges and check-ins wait "
+        "until you're done."
+    )
+    sprint_work_minutes: int = setting(25, "A sprint works for", unit="minutes", low=5, high=90)
+    sprint_break_minutes: int = setting(5, "then breaks for", unit="minutes", low=1, high=30)
+    body_double_sound: str = setting(  # `body_double_music.LOOPS`
+        "lofi",
+        "Sound on the session page",
+        choices={
+            "lofi": "Lofi",
+            "rain": "Rain",
+            "soft_piano": "Soft piano",
+            "brown_noise": "Brown noise",
+        },
+    )
+    body_double_volume: int = setting(50, "Its volume", low=0, high=100, widget="range")
+
+    def said(self) -> str:
+        return f"{self.sprint_work_minutes} on, {self.sprint_break_minutes} off"
 
     @field_validator("sprint_work_minutes")
     @classmethod
@@ -1388,8 +1406,7 @@ class BodyDoubleModule(Module):
                     )
 
         ctx.settings_section(
-            "settings/body_double.html",
-            40,
+            "settings/job_modes.html",
             values=lambda member: {"job_modes": job_modes(member)},
             save=save_modes,
         )

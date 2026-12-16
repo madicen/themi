@@ -33,11 +33,12 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import InvalidValue, Member
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.autonomy import ExecutionContext
 from themi.core import keys
 from themi.core.approvals import ApprovalsUI
 from themi.energy.model import THINGS_DONE
-from themi.localtime import to_utc_iso
+from themi.localtime import time_words, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi_home.groups import MONEY
@@ -79,9 +80,16 @@ class TakeoutSettings(HouseholdSettings):
     """The dinner window the rescue looks in, and the most one order may cost."""
 
     module: ClassVar[str] = "takeout"
-    dinner_from: str = "17:00"
-    dinner_until: str = "19:30"
-    order_cap_cents: int = 60_00
+    row_title: ClassVar[str] = "Takeout rescue"
+    dinner_from: str = setting("17:00", "Dinner is from", widget="time")
+    dinner_until: str = setting("19:30", "until", widget="time")
+    order_cap_cents: int = setting(60_00, "The most one order may cost ($)")
+
+    def said(self) -> str:
+        start, end = (
+            time_words(time.fromisoformat(t)) for t in (self.dinner_from, self.dinner_until)
+        )
+        return f"Dinner {start}\u2013{end}, up to ${self.order_cap_cents / 100:.0f}"
 
     @field_validator("dinner_from", "dinner_until")
     @classmethod

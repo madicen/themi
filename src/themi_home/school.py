@@ -74,6 +74,7 @@ class SchoolSettings(HouseholdSettings):
     """KS1: what carries over from Little, and the seasons."""
 
     module: ClassVar[str] = "children_school"
+    row_order: ClassVar[int] = 60
     contacts: tuple[str, ...] = Field(
         default=(),
         title="Who to call",

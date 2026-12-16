@@ -23,6 +23,7 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import InvalidValue, Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.autonomy import ExecutionContext
 from themi.core import groups, keys
 from themi.core.prompts import OpenItem
@@ -136,8 +137,23 @@ class ListsPreferences(Preferences):
     """CR7b1: how a list's levels show in chat (F29g): dashes, bullets or numbers."""
 
     module: ClassVar[str] = "lists"
-    settings_anchor: ClassVar[str] = "lists"  # MP5
-    list_style: str = "dashes"
+    row_title: ClassVar[str] = "Lists in chat"
+    list_style: str = setting(
+        "dashes",
+        "Lists with sub-items show their levels as",
+        choices={
+            "dashes": "Dashes (- , -- )",
+            "bullets": "Indented bullets",
+            "numbers": "Numbers (1., 1.1.)",
+        },
+    )
+
+    def said(self) -> str:
+        return {
+            "dashes": "Sub-items with dashes",
+            "bullets": "Sub-items as indented bullets",
+            "numbers": "Sub-items numbered",
+        }[self.list_style]
 
     @field_validator("list_style")
     @classmethod

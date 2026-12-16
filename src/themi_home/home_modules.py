@@ -50,7 +50,7 @@ from themi_home.home_settings import (
 from themi_home.keep_groceries import KeepGroceries, KeepLinks
 from themi_home.laundry import Laundry, LaundrySettings
 from themi_home.litter_box import LitterBox
-from themi_home.music import Music
+from themi_home.music import Music, SpotifyPlayback
 from themi_home.oven import OvenControl
 from themi_home.pantry import Pantry
 from themi_home.vacuum import Vacuum
@@ -71,6 +71,7 @@ class SpotifyModule(Module):
     )
     tool_groups = (home_groups.MUSIC,)
     settings = SpotifySettings
+    preferences = SpotifyPlayback
     migrations = Path(__file__).parent / "spotify_schema"  # MU1: music_watches
     ownership = own.tables(  # MG1
         {

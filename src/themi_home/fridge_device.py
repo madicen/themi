@@ -47,6 +47,8 @@ class FridgePreferences(Preferences):
     """FX3: each person's say in the fridge's messages (on for everyone)."""
 
     module: ClassVar[str] = "lg_fridge"
+    row: ClassVar[str] = "fridge"
+    row_title: ClassVar[str] = "Messages from the fridge"
     fridge_alerts: bool = Field(
         default=True,
         title="Fridge alerts",

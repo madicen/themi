@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import datetime
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -18,7 +18,7 @@ from markupsafe import Markup
 from themi.accounts import Member
 from themi.accounts.spoken import spoken_filter
 from themi.core import keys
-from themi.localtime import to_local
+from themi.localtime import time_words, to_local
 from themi.web.auth import COOKIE_NAME, SESSION_TTL, Session, WebAuth
 
 HERE = Path(__file__).parent
@@ -44,15 +44,6 @@ def asset(name: str, packs: dict[str, Path] | None = None) -> str:
     an old copy after an update (Michael's phone kept the pre-W1 stylesheet)."""
     digest = hashlib.sha256(static_file(name, packs).read_bytes()).hexdigest()[:12]
     return f"/static/{name}?v={digest}"
-
-
-def clock(moment: time | None) -> str:
-    """A time of day as people say it: "10 pm", "7:30 am" (W4's summaries)."""
-    if moment is None:
-        return ""
-    hour = moment.hour % 12 or 12
-    minutes = f":{moment.minute:02d}" if moment.minute else ""
-    return f"{hour}{minutes} {'am' if moment.hour < 12 else 'pm'}"
 
 
 def inline_svg(name: str, packs: dict[str, Path] | None = None) -> Markup:
@@ -103,7 +94,7 @@ class Kit:
         ]
         self.templates = Jinja2Templates(directory=[str(f) for f in folders])
         self.templates.env.filters["local_time"] = self.local_time
-        self.templates.env.filters["clock"] = clock
+        self.templates.env.filters["clock"] = time_words
         # F87: fixed text written with "she", in the child's (or the children's) pronouns
         self.templates.env.filters["spoken"] = spoken_filter(ctx.app.store.list_children)
         self.templates.env.globals["asset"] = lambda name: asset(name, self.static_folders)

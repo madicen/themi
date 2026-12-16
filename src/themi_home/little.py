@@ -206,6 +206,7 @@ class LittleSettings(HouseholdSettings):
     """KL1: what carries over from the Baby stage (KL5, KL6 and KL2 add their own)."""
 
     module: ClassVar[str] = "children_little"
+    row_order: ClassVar[int] = 40
     contacts: tuple[str, ...] = Field(
         default=(),
         title="Who to call",

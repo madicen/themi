@@ -157,6 +157,7 @@ class TweenSettings(HouseholdSettings):
     """KT5: how long after she planned to be there a parent hears."""
 
     module: ClassVar[str] = "children_tween"
+    row_order: ClassVar[int] = 70
     trip_grace_minutes: int = Field(
         default=15,
         ge=0,

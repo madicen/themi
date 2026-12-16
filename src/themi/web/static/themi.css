@@ -425,3 +425,19 @@ a.button.small { min-height: 36px; padding: .3rem .8rem; font-size: .9rem; }
 .story-month, .checklist { list-style: none; padding-left: 0; }
 .story-month > li, .checklist > li { margin: 0 0 1rem; }
 .story-photo { display: block; max-width: min(100%, 22rem); height: auto; border-radius: 8px; margin: 0.25rem 0; }
+
+/* ST1: the Settings page: rows under the Modules page's headings, one Save for the page. */
+[hidden] { display: none !important; }
+.setting-tabs .chip { min-height: 40px; padding: 0 1rem; font-size: .95rem; display: inline-flex; align-items: center; }
+.setting-group > h2 { margin-bottom: 0; }
+.settings-find { margin: var(--space-3) 0; }
+.settings-form .row-body .field { margin: var(--space-2) 0; }
+.settings-form .row-body .field > .muted, .setting-from { font-size: .9rem; }
+.settings-form .field > label.check { display: flex; padding-top: .6rem; gap: var(--space-2); }
+.settings-form .field input[type=time], .settings-form .field select { align-self: flex-start; }
+.settings-form .field input[type=range] { max-width: 20rem; padding: 0; }
+.settings-form .field input[inputmode=decimal] { max-width: 10rem; }
+.with-unit { display: flex; align-items: center; gap: var(--space-2); }
+.with-unit input { flex: none; }
+.setting-from { margin: var(--space-3) 0 0; }
+.busy-time { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: 0; }

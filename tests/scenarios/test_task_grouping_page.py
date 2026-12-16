@@ -71,7 +71,8 @@ async def test_saving_my_settings_keeps_the_grouping(scenario: Scenario) -> None
         page = (await site.get("/tasks")).text
         await site.post("/tasks/grouping", data={"csrf": csrf_of(page), "group": "kind"})
         settings = (await site.get("/settings")).text
-        assert "task_grouping" not in settings  # chosen on the page itself
+        # ST1: on Settings too, as every setting is, showing what the page chose
+        assert '<option value="kind" selected>Kind</option>' in settings
         await site.post(
             "/settings", data={"csrf": csrf_of(settings), "quiet_start": "23:00",
                                "quiet_end": "07:00"}

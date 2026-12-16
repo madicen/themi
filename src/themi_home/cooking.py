@@ -39,6 +39,7 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting, words_for
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
@@ -424,22 +425,46 @@ TYPED = {
 
 
 class CookingPreferences(Preferences):
-    """Each person's cook screen settings (CK2 on), under "Cooking" in the body double
-    section of the settings page."""
+    """Each person's cook screen settings (CK2 on)."""
 
     module: ClassVar[str] = "cooking"
-    settings_anchor: ClassVar[str] = "cooking"  # MP5
-    cooking_units: str = "written"  # CK2: "written" (as the recipe says) or "grams"
-    cooking_chime_volume: int = 70  # CK3: a timer's chime on the cook screen, 0-100
-    cooking_text_size: int = 100  # CK7: the cook screen's text, percent (A- A+)
-    cooking_theme: str = "auto"  # CK7: auto (as the device), light, dark or kitchen
-    cooking_steps_view: str = "one"  # CK7: one step at a time, or "all" with this one marked
-    cooking_voice: bool = False  # CK8: push-to-talk on the cook screen, off until turned on
+    row_title: ClassVar[str] = "The cook screen"
+    row_intro: ClassVar[str] = "Open it from [Open in kitchen view] on a recipe's card in chat."
+    cooking_text_size: int = setting(  # CK7: A- and A+ step through these
+        100, "Text size", choices={size: f"{size}%" for size in TEXT_SIZES}
+    )
+    cooking_theme: str = setting(  # CK7
+        "auto",
+        "Theme",
+        choices={
+            "auto": "As the device",
+            "light": "Light",
+            "dark": "Dark",
+            "kitchen": "Kitchen (high contrast)",
+        },
+    )
+    cooking_steps_view: str = setting(  # CK7
+        "one",
+        "Steps",
+        choices={"one": "One at a time", "all": "The whole list, this one marked"},
+    )
+    cooking_units: str = setting(  # CK2
+        "written", "Amounts", choices={"written": "As written", "grams": "With grams"}
+    )
+    cooking_chime_volume: int = setting(  # CK3
+        70, "Timer chime volume", low=0, high=100, widget="range"
+    )
+    cooking_voice: bool = setting(  # CK8: push-to-talk, off until turned on
+        False,
+        "Voice on the cook screen",
+        'Hold the mic button and say "next", "back", "go to step 4", "add two minutes" or '
+        '"how long left". Only where the browser can recognise speech: Chrome sends the audio '
+        "to Google to recognise it. Nothing listens until you press the button.",
+    )
 
-    @classmethod
-    def on_form(cls, services: Any, member: Member) -> set[str] | None:
-        """Shown inside the body double section: without it, nothing is on the form."""
-        return None if services.maybe(keys.body_double) is not None else set()
+    def said(self) -> str:
+        theme = words_for(type(self), "cooking_theme", self.cooking_theme).lower()
+        return f"Text at {self.cooking_text_size}%, {theme}"
 
     @field_validator("cooking_chime_volume")
     @classmethod

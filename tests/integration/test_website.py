@@ -276,7 +276,9 @@ async def test_busy_times_can_be_added_and_removed(
     form = {"csrf": csrf, "start": "09:00", "end": "17:00"}
     form |= {f"day_{d}": "on" for d in range(5)}
     response = await site.post("/settings/busy", data=form)
-    assert response.status_code == 303 and response.headers["location"] == "/settings"
+    assert (
+        response.status_code == 303 and response.headers["location"] == "/settings?open=busy#busy"
+    )
     erin = scenario.app.store.get_member(scenario.member("Erin").id)
     assert erin.busy_times == (BusyTime((0, 1, 2, 3, 4), time(9), time(17)),)
     assert "Mon-Fri 09:00-17:00" in (await site.get("/settings")).text
@@ -427,7 +429,7 @@ async def test_one_save_bar_saves_every_section(
     for field in ("quiet_start", "daily_limit", "chart_limit", "noise_emails", "phrasing",
                   "pda_strength", "track_text_notes"):  # fmt: skip
         assert f'name="{field}"' in form, field
-    assert '<div class="savebar">' in form and form.count("<button") == 1
+    assert '<div class="savebar">' in form and form.count('<button class="primary">') == 1
 
 
 async def test_a_changed_stylesheet_is_never_served_from_an_old_cache(

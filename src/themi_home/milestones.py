@@ -57,6 +57,7 @@ class MilestonesSettings(HouseholdSettings):
     """KG3: the gentle asks before a visit, on unless a parent turns them off."""
 
     module: ClassVar[str] = "children_milestones"
+    row_order: ClassVar[int] = 30
     gentle_asks: bool = Field(
         default=True,
         title="Gentle asks before a checkup",

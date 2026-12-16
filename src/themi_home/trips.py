@@ -36,12 +36,13 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
-from themi.localtime import household_day, to_utc_iso
+from themi.localtime import household_day, time_words, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi_home import home_groups
@@ -120,14 +121,22 @@ class TripsSettings(HouseholdSettings):
         description="What the sitter ticks on the wall each day, a list per animal.",
         json_schema_extra={"edited_on": "/trips/setup#sitter"},  # VA11: "Animal | item"
     )
-    sitter_from: int = Field(
-        default=8, ge=0, le=23, title="Sitter's day starts",
-        description="The hour the wall shows the pet-sitter checklist from.",
-    )  # fmt: skip
-    sitter_until: int = Field(
-        default=20, ge=1, le=24, title="Sitter's day ends",
-        description="The hour the checklist goes away; anything still open then is said.",
-    )  # fmt: skip
+    sitter_from: int = setting(
+        8,
+        "Sitter's day starts",
+        "The hour the wall shows the pet-sitter checklist from.",
+        choices={h: time_words(time(h)) for h in range(24)},
+        ge=0,
+        le=23,
+    )
+    sitter_until: int = setting(
+        20,
+        "Sitter's day ends",
+        "The hour the checklist goes away; anything still open then is said.",
+        choices={h: time_words(time(h)) if h < 24 else "midnight" for h in range(1, 25)},
+        ge=1,
+        le=24,
+    )
 
     @field_validator("sitter_list")
     @classmethod
@@ -214,11 +223,6 @@ def day_words(day: date, today: date, *, dated: bool = False) -> str:
     if not dated and today < day < today + timedelta(days=7):
         return f"{day:%A}"
     return full
-
-
-def time_words(at: time) -> str:
-    words = at.strftime("%I:%M %p").lstrip("0").lower()
-    return words.replace(":00 ", " ")
 
 
 def parse_time(said: str) -> time | None:

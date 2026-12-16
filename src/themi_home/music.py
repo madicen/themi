@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.autonomy.engine import ExecutionContext
 from themi.channels.outbox import Priority
 from themi.core import keys
@@ -466,11 +467,13 @@ def pick_device(devices: list[Device], *, from_phone: bool = False) -> Device | 
 
 
 class SpotifyPlayback(Preferences):
-    """F47a: how their Spotify plays from Themi. Its own, off the settings form (a checkbox
-    there that the form didn't show would be unticked on every save)."""
+    """F47a: how their Spotify plays from Themi."""
 
     module: ClassVar[str] = "spotify"
-    spotify_shuffle: bool = False  # the chosen playlist in a random order
+    spotify_shuffle: bool = setting(False, "Play my playlist in a random order")
+
+    def said(self) -> str:
+        return "In a random order" if self.spotify_shuffle else "In the playlist's order"
 
 
 def shuffled(store: Any, member: Member) -> bool:

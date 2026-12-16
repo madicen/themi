@@ -225,7 +225,6 @@ class NoiseDigestModule(Module):
     requires = ("gmail", "email_triage")
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.settings_section("settings/email.html", 70)
         s = ctx.services
         noise = ctx.provide(NoiseDigest(s, ctx.get(ApprovalsUI), ctx.get(GmailSync)))
         noise.install()
@@ -313,7 +312,7 @@ class CalendarModule(Module):
                     events.unskip(member, row["address"], row["category"])
 
         ctx.settings_section(
-            "settings/skipped_senders.html", 75, values=skipped_senders, save=save_skips
+            "settings/skipped_senders.html", values=skipped_senders, save=save_skips
         )
 
 

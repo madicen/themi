@@ -85,9 +85,10 @@ Waiting = Callable[["Member"], "WaitingLink | None"]
 
 @dataclass(frozen=True)
 class SettingsSection:
-    """A module's section of the Settings form (CR7d), with what it shows and saves."""
+    """A part of a module's settings that its model can't describe (the body double's way of
+    keeping company for each kind of job): shown on the module's row of the Settings page
+    and on its own page, under the model's settings (ST1)."""
 
-    order: int
     template: str
     values: Callable[[Member], dict[str, object]] | None = None
     save: Callable[[Member, object], None] | None = None

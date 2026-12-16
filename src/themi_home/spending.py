@@ -30,6 +30,7 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import InvalidValue, Member
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.accounts.setup import parse_money_to_cents
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
@@ -92,7 +93,11 @@ class SpendingSettings(HouseholdSettings):
     """CR7c: the household's monthly takeout budget (X1)."""
 
     module: ClassVar[str] = "spending"
-    takeout_budget_cents: int = 0
+    row_title: ClassVar[str] = "Takeout budget"
+    takeout_budget_cents: int = setting(0, "Takeout budget ($)", "For a month.")
+
+    def said(self) -> str:
+        return f"${self.takeout_budget_cents / 100:,.2f} a month"
 
     @field_validator("takeout_budget_cents")
     @classmethod
@@ -470,4 +475,3 @@ class SpendingModule(Module):
         asks = ctx.provide(ExpenseAsks(ctx.services, expenses, sheets))
         asks.install()  # EX2b
         ctx.periodic("expenses.ask", ASK_EVERY, asks.run)
-        ctx.settings_section("settings/expenses.html", 62)

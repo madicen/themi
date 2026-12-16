@@ -14,7 +14,7 @@ class Shelf(Module):
     name = "shelf"
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.settings_section("shelf_settings.html", 50, values=lambda m: {"x": 1})
+        ctx.settings_section("shelf_settings.html", values=lambda m: {"x": 1})
         ctx.accounts_section("shelf_accounts.html", 30, household=True)
         ctx.web(
             lambda kit: APIRouter(),
@@ -26,7 +26,7 @@ class Broken(Module):
     name = "broken"
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.settings_section("broken.html", 60)
+        ctx.settings_section("broken.html")
         raise RuntimeError("no")
 
 
@@ -35,7 +35,7 @@ def test_each_registration_carries_its_module(family: SeededFamily) -> None:
     ModuleContext(services).load(Shelf())
     owned = services.owned_by("shelf")
     assert [s.template for s in owned.settings] == ["shelf_settings.html"]
-    assert owned.settings[0].values is not None and owned.settings[0].order == 50
+    assert owned.settings[0].values is not None
     assert [a.template for a in owned.accounts] == ["shelf_accounts.html"]
     assert owned.accounts[0].household
     assert [m.href for m in owned.menu] == ["/shelf"]

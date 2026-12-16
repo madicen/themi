@@ -32,6 +32,7 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.channels.outbox import Button, Priority
 from themi.core import keys
 from themi.core.services import Services
@@ -65,8 +66,16 @@ class LaundrySettings(HouseholdSettings):
     module's."""
 
     module: ClassVar[str] = "thinq"
-    laundry_fresh_hours: float = 8.0
-    laundry_rinse_minutes: int = 30
+    row_title: ClassVar[str] = "Laundry"
+    laundry_fresh_hours: float = setting(
+        8.0, "A wet load stays fresh for", unit="hours", low=1, high=48
+    )
+    laundry_rinse_minutes: int = setting(
+        30, "Washing it again takes", unit="minutes", low=5, high=180
+    )
+
+    def said(self) -> str:
+        return f"A wet load keeps {self.laundry_fresh_hours:g} hours"
 
     @field_validator("laundry_fresh_hours")
     @classmethod

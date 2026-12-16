@@ -160,6 +160,7 @@ class LeftoversSettings(HouseholdSettings):
     """FR1: the places the household keeps food, the first the default."""
 
     module: ClassVar[str] = "leftovers"
+    row_title: ClassVar[str] = "Where food is kept"
     places: tuple[str, ...] = Field(
         default=DEFAULT_PLACES,
         title="Places",
@@ -187,6 +188,7 @@ class LeftoversPreferences(Preferences):
         default=True,
         title="Fridge in my morning message",
         description="A line when something I put in the fridge is best today or ready today.",
+        json_schema_extra={"row": "day-summary"},
     )
 
 

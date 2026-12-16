@@ -15,13 +15,12 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi import clock
 from themi.accounts import AccountsError, InvalidValue, Role
-from themi.accounts.setup import pairing_instructions, parse_money_to_cents
+from themi.accounts.setup import pairing_instructions
 from themi.accounts.spoken import DEFAULT, PRONOUNS
 from themi.autonomy import AutonomyError
 from themi.connectors.travel import TravelError
 from themi.core import keys
 from themi.core.rules import RuleError
-from themi.web.accounts_page import household_models, household_settings
 from themi.web.kit import Kit
 
 
@@ -34,12 +33,8 @@ def routes(kit: Kit) -> APIRouter:
 
     def family_values(**extra: Any) -> dict[str, Any]:
         family = store.get_family()
-        household = household_settings(app)  # CR7c: each loaded module's
-        spending = household.get("spending")
         return {
             "family": family,
-            "household": household,
-            "budget": f"{spending.takeout_budget_cents / 100:.2f}" if spending else "0.00",
             "members": store.list_members(),
             "children": store.list_children(),  # KM1
             "today": clock.now().date(),
@@ -77,19 +72,12 @@ def routes(kit: Kit) -> APIRouter:
     @router.post("/family")
     async def save_family(request: Request) -> Response:
         session, form = await kit.checked(request, admin=True)
-        models = household_models(app)
         try:
             store.update_family(
                 session.member,
                 name=str(form.get("name", "")),
                 timezone=str(form.get("timezone", "")),
             )
-            if "spending" in models and "budget" in form:  # CR7c: the module's own
-                cents = parse_money_to_cents(str(form.get("budget", "0")))
-                store.save_household(session.member, models["spending"], takeout_budget_cents=cents)
-            if "pantry" in models and "staples" in form:
-                lines = tuple(str(form.get("staples", "")).splitlines())
-                store.save_household(session.member, models["pantry"], staples=lines)
         except AccountsError as exc:
             return kit.page(
                 request,

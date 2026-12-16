@@ -23,6 +23,7 @@ from typing import Any, ClassVar
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import groups, keys
@@ -65,8 +66,9 @@ class CheckinReviewsPreferences(Preferences):
     """CR7b1: now and then, ask whether a check-in is helping (idea #13)."""
 
     module: ClassVar[str] = "checkin_reviews"
-    settings_anchor: ClassVar[str] = "phrasing"  # MP5
-    checkin_reviews: bool = True
+    checkin_reviews: bool = setting(
+        True, "Now and then, ask whether a check-in is helping", row="limit"
+    )
 
 
 class CheckinReviews:

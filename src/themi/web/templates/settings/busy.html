@@ -1,0 +1,20 @@
+{# ST1: their busy times. The row is inside the page's one form, so these have forms of their
+own at the foot of the page (settings.html), named by `form=`. #}
+<p class="muted">Themi holds anything that can wait until a busy time ends. Replies to you and
+urgent alerts still come through.</p>
+{% for busy in member.busy_times %}
+<p class="busy-time"><span>{{ busy.label() }}</span> <button class="small quiet" form="busy-remove-{{ loop.index0 }}" aria-label="Remove {{ busy.label() }}">Remove</button></p>
+{% else %}
+<p class="muted">None yet.</p>
+{% endfor %}
+<fieldset>
+  <legend>Add a busy time</legend>
+  <div class="days">
+  {% for name in day_names %}
+  <label class="check"><input form="busy-add" type="checkbox" name="day_{{ loop.index0 }}" {% if loop.index0 < 5 %}checked{% endif %}> {{ name }}</label>
+  {% endfor %}
+  </div>
+  <label>From <input form="busy-add" type="time" name="start" value="09:00" required></label>
+  <label>Until <input form="busy-add" type="time" name="end" value="17:00" required></label>
+  <button form="busy-add">Add it</button>
+</fieldset>

@@ -17,6 +17,7 @@ from typing import Any, ClassVar
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting, words_for
 from themi.channels.outbox import PRAISE_KIND, Outbox, Priority
 
 PRAISE = ("Nice work.", "Well done.", "Good job.", "Nicely done.", "That's one off the list.")
@@ -25,15 +26,29 @@ PRAISE_AFTER = timedelta(minutes=1)
 PRAISE_USEFUL = timedelta(hours=2)
 
 
+GROUPINGS = {
+    "due": "Due date",
+    "urgency": "Urgency",
+    "kind": "Kind",
+    "repeats": "Repeats",
+    "none": "None",
+}
+
+
 class TasksPreferences(Preferences):
     """CR7b1: a short warm word when they mark a task done (idea #102)."""
 
     module: ClassVar[str] = "tasks"
-    settings_anchor: ClassVar[str] = "phrasing"  # MP5
-    done_praise: bool = True
+    row_title: ClassVar[str] = "Tasks page"
+    done_praise: bool = setting(
+        True, 'A short "nice work" when I mark something done', row="phrasing"
+    )
     # F32a: how the website's Tasks page groups them (chosen on the page itself). A value
     # the page doesn't know is read as "due".
-    task_grouping: str = "due"
+    task_grouping: str = setting("due", "Group my tasks by", choices=GROUPINGS)
+
+    def said(self) -> str:
+        return f"By {words_for(type(self), 'task_grouping', self.task_grouping).lower()}"
 
 
 def word(seed: str) -> str:

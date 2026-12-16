@@ -15,12 +15,11 @@ from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi import clock
 from themi.accounts import AccountsError
-from themi.accounts.preferences import Preferences
 from themi.config import InstanceConfig, available_modules, template_packages
 from themi.localtime import to_utc_iso
 from themi.modules import Module, StartReport
@@ -41,8 +40,10 @@ from themi.modules.settings import FieldSpec, fields, value_sources
 from themi.modules.store import Draft, DraftStore, ModuleSecrets
 from themi.web import model_forms
 from themi.web.auth import Session
+from themi.web.core_rows import CORE_ROWS
 from themi.web.kit import Kit
 from themi.web.markdown import render
+from themi.web.setting_rows import linked_rows, offered
 
 # SP5: saving a secret, testing with new secrets and switching template need a sign-in
 # this recent
@@ -451,18 +452,24 @@ def routes(kit: Kit) -> APIRouter:
             if cls.household is not None
             else []
         )
-        prefs: list[model_forms.Input] = []
-        if cls.preferences is not None:
-            model = cls.preferences
-            prefs = model_forms.inputs(
-                model, store.preferences(member.id, model), shown_preferences(model, member)
-            )
         owned = app.services.owned_by(name)
+        sections = []  # ST1: what the model can't describe, as on Settings
+        extras: dict[str, Any] = {}
+        for section in owned.settings:
+            extra = section.values(member) if section.values else {}
+            if extra and not any(extra.values()):
+                continue
+            extras.update(extra)
+            sections.append(section.template)
+        running = [m for m in app.modules if m.name != name]
         roles = [(role, planner.may_use(role, name)) for role in sorted(planner.roles())]
         return {
             "household_inputs": household,
-            "pref_inputs": prefs,
-            "settings_anchor": (cls.preferences.settings_anchor if cls.preferences else ""),
+            "pref_inputs": own_inputs(cls, member),
+            "pref_sections": sections,
+            **extras,
+            "your_rows": linked_rows(cls, cls.preferences, running, CORE_ROWS),
+            "household_rows": linked_rows(cls, cls.household, running),
             "own_pages": [m for m in owned.menu if not m.admin_only or member.is_admin],
             "has_pages": bool(owned.menu),
             "is_on": name in view.built,
@@ -508,15 +515,24 @@ def routes(kit: Kit) -> APIRouter:
             "desired": desired,
         }
 
-    def shown_preferences(model: type[Preferences], member: Any) -> set[str] | None:
+    def own_fields(cls: type[Module], member: Any) -> set[str]:
+        """The admin's own settings on a module's page: all it has while it's off."""
+        if cls.preferences is None:
+            return set()
         try:
-            return model.on_form(app.services, member)
+            return offered(cls.preferences, app.services, member)
         except Exception:  # a module that's off may not have what its check reads
-            return None
+            return set(cls.preferences.model_fields)
+
+    def own_inputs(cls: type[Module], member: Any) -> list[model_forms.Input]:
+        if cls.preferences is None:
+            return []
+        now = app.store.preferences(member.id, cls.preferences)
+        return model_forms.inputs(cls.preferences, now, own_fields(cls, member))
 
     @router.post("/modules/{name}/household", response_class=HTMLResponse)
     async def save_household(request: Request, name: str) -> Response:
-        """MP5: the household's settings for a module, saved now (as on Family)."""
+        """MP5: the household's settings for a module, saved now (as on Settings)."""
         session, form = await kit.checked(request, admin=True)
         cls = available_modules().get(name)
         if cls is None or cls.household is None:
@@ -533,13 +549,18 @@ def routes(kit: Kit) -> APIRouter:
         """MP5: the admin's own preferences for a module, saved now (as on Settings)."""
         session, form = await kit.checked(request, admin=True)
         cls = available_modules().get(name)
-        if cls is None or cls.preferences is None:
+        sections = app.services.owned_by(name).settings
+        if cls is None or (cls.preferences is None and not sections):
             return kit.redirect("/modules", "That module has no settings of yours.")
         member = session.member
         try:
-            shown = shown_preferences(cls.preferences, member)
-            values = model_forms.parse(cls.preferences, form, shown)
-            app.store.save_preferences(member, member.id, cls.preferences, **values)
+            with app.db.transaction():
+                if cls.preferences is not None:
+                    values = model_forms.parse(cls.preferences, form, own_fields(cls, member))
+                    app.store.save_preferences(member, member.id, cls.preferences, **values)
+                for section in sections:
+                    if section.save is not None:
+                        section.save(member, form)
         except AccountsError as exc:
             return show_module(request, name, (str(exc),), 400)
         return kit.redirect(f"/modules/{name}#yours", "Saved.")
@@ -796,12 +817,70 @@ def routes(kit: Kit) -> APIRouter:
             "/modules", f"Saved: the {chosen} template. It changes when Themi restarts."
         )
 
+    # ----- ST1: every module's server settings, on Settings -----------------------------------
+
+    def show_server(
+        request: Request,
+        session: Session,
+        opened: str = "",
+        problems: tuple[str, ...] = (),
+        status: int = 200,
+    ) -> HTMLResponse:
+        """The Settings page's Server tab: a row for each module that's on (or coming on)
+        and has any, the same forms as on its own page."""
+        view = overview(kit)
+        desired = set(portal().planner(view.draft).desired())
+        groups = []
+        for group in known_groups(view.known.values()):
+            rows = []
+            for name in members(group, view.known):
+                cls = view.known[name]
+                if name not in desired or cls.settings is None or not fields(cls.settings):
+                    continue
+                card = view.card(name, app.services)
+                views = field_views(kit, name, view.draft)
+                has_check = cls.check is not Module.check
+                rows.append(
+                    {
+                        "card": card,
+                        "fields": [f for f in views if not f.spec.advanced],
+                        "advanced": [f for f in views if f.spec.advanced],
+                        "has_check": has_check,
+                        "last_test": portal().last_test(card.title) if has_check else None,
+                        "open": name == opened,
+                        "problems": problems if name == opened else (),
+                    }
+                )
+            if rows:
+                groups.append((group, sorted(rows, key=lambda r: r["card"].title.lower())))
+        response = kit.with_flash(
+            request, "settings.html", session, tab="server", server_groups=groups
+        )
+        response.status_code = status
+        return response
+
+    @router.get("/settings/server", response_class=HTMLResponse)
+    def server_page(request: Request, opened: str = Query("", alias="open")) -> HTMLResponse:
+        return show_server(request, kit.admin(request), opened)
+
+    def landing(name: str, form: dict[str, Any]) -> str:
+        """Where a module's server form goes back to: the page it was on."""
+        if form.get("back") == "settings":
+            return f"/settings/server?open={name}#{name}"
+        return f"/modules/{name}"
+
     @router.post("/modules/{name}/settings", response_class=HTMLResponse)
     async def save_settings(request: Request, name: str) -> Response:
         session, form = await kit.checked(request, admin=True)
         cls = available_modules().get(name)
         if cls is None or cls.settings is None:
             return kit.redirect("/modules", "That module has no settings.")
+
+        def refused(problems: tuple[str, ...]) -> HTMLResponse:
+            if form.get("back") == "settings":
+                return show_server(request, session, name, problems, 400)
+            return show_module(request, name, problems, 400)
+
         views = {v.spec.name: v for v in field_views(kit, name, DraftStore(app.db).get())}
         values: dict[str, Any] = {}
         secrets: dict[str, str | None] = {}
@@ -834,34 +913,34 @@ def routes(kit: Kit) -> APIRouter:
             if value != current:
                 values[spec.name] = value
         if secrets and not recently_signed_in(session):
-            return kit.redirect(f"/modules/{name}", SIGN_IN_AGAIN)
+            return kit.redirect(landing(name, form), SIGN_IN_AGAIN)
         if problems:
-            return show_module(request, name, tuple(problems), 400)
+            return refused(tuple(problems))
         try:
             saved = portal().save_settings(name, values, secrets, session.member)
         except PortalError as exc:
-            return kit.redirect(f"/modules/{name}", str(exc))
+            return kit.redirect(landing(name, form), str(exc))
         if saved.problems:
-            return show_module(request, name, saved.problems, 400)
+            return refused(saved.problems)
         message = "Saved. It changes when Themi restarts." if saved.changed else "Nothing changed."
-        return kit.redirect(f"/modules/{name}", message)
+        return kit.redirect(landing(name, form), message)
 
     @router.post("/modules/{name}/test", response_class=HTMLResponse)
     async def test(request: Request, name: str) -> Response:
-        session, _ = await kit.checked(request, admin=True)
+        session, form = await kit.checked(request, admin=True)
         draft = DraftStore(app.db).get()
         if draft and draft.secrets.get(name) and not recently_signed_in(session):
-            return kit.redirect(f"/modules/{name}", SIGN_IN_AGAIN)
+            return kit.redirect(landing(name, form), SIGN_IN_AGAIN)
         try:
             message = await portal().test(name, session.member)
         except PortalError as exc:
             message = str(exc)
-        return kit.redirect(f"/modules/{name}", message)
+        return kit.redirect(landing(name, form), message)
 
     @router.post("/modules/{name}/move/{field}", response_class=HTMLResponse)
     async def move(request: Request, name: str, field: str) -> Response:
         """SP8a: a setting from the server's .env copied into Themi."""
-        session, _ = await kit.checked(request, admin=True)
+        session, form = await kit.checked(request, admin=True)
         cls = available_modules().get(name)
         secret = (
             any(f.name == field and f.secret for f in fields(cls.settings))
@@ -869,13 +948,13 @@ def routes(kit: Kit) -> APIRouter:
             else False
         )
         if secret and not recently_signed_in(session):
-            return kit.redirect(f"/modules/{name}", SIGN_IN_AGAIN)
+            return kit.redirect(landing(name, form), SIGN_IN_AGAIN)
         try:
             variable = portal().move(name, field, session.member)
         except (PortalError, KeyError) as exc:
-            return kit.redirect(f"/modules/{name}", str(exc).strip("'"))
+            return kit.redirect(landing(name, form), str(exc).strip("'"))
         return kit.redirect(
-            f"/modules/{name}",
+            landing(name, form),
             f"Copied into Themi. On the server, delete the {variable} line from .env and "
             "restart Themi: it'll use the copy from then on.",
         )

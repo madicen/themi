@@ -242,21 +242,15 @@ class ModuleContext:
     def settings_section(
         self,
         template: str,
-        order: int,
         *,
         values: Callable[[Member], dict[str, object]] | None = None,
         save: Callable[[Member, object], None] | None = None,
     ) -> None:
-        """CR7d: a section of the settings form (a template under the site's templates),
-        placed among the core's by `order` (quiet hours 10 ... what Themi notices 100).
-        CR10a: `values` adds to what the page shows; `save` takes the form after the
-        preferences are saved, for what isn't a preference."""
-        self.services.settings_sections.append((order, template))
-        self._own(SettingsSection(order, template, values, save))
-        if values is not None:
-            self.services.settings_values.append(values)
-        if save is not None:
-            self.services.settings_savers.append(save)
+        """Settings of each person's that a preferences model can't describe. Most modules
+        need none of this: a model with `setting` fields is on the Settings page and the
+        module's own page by itself (ST1). `template` goes under the model's settings on
+        both, `values` gives what it shows, and `save` takes the form."""
+        self._own(SettingsSection(template, values, save))
 
     def web(self, routes: Callable[[Kit], APIRouter], *menu: MenuEntry) -> None:
         """CR4: the module's website pages, and where they go in the menu."""

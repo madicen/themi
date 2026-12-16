@@ -26,6 +26,7 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import SYSTEM, AccountsError, InvalidValue, Member, Role
 from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
@@ -155,7 +156,14 @@ class PantrySettings(HouseholdSettings):
     """CR7c: the household's staples, always kept in."""
 
     module: ClassVar[str] = "pantry"
-    staples: tuple[str, ...] = ()
+    row_title: ClassVar[str] = "Staples"
+    staples: tuple[str, ...] = setting(
+        (), "Staples", "One per line: what the house always keeps in."
+    )
+
+    def said(self) -> str:
+        count = len(self.staples)
+        return f"{count} thing{'s' if count != 1 else ''} always kept in" if count else "None yet"
 
     @field_validator("staples")
     @classmethod

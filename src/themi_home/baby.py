@@ -80,6 +80,7 @@ class BabySettings(HouseholdSettings):
     """KB9: what the sitter card shows, as the parents wrote it."""
 
     module: ClassVar[str] = "children_baby"
+    row_order: ClassVar[int] = 20
     sitter_routine: tuple[str, ...] = Field(
         default=(),
         title="Her routine, for a sitter",

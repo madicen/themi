@@ -35,6 +35,7 @@ from pydantic import field_validator
 from themi import clock
 from themi.accounts import InvalidValue, Member, NotFound, PermissionDenied
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import setting
 from themi.accounts.store import MAX_CHART_LIMIT
 from themi.core import keys
 from themi.core.services import Services
@@ -77,9 +78,27 @@ class ChartPreferences(Preferences):
     chores for either of them count toward it. The cozyla_chores module's."""
 
     module: ClassVar[str] = "cozyla_chores"
-    settings_anchor: ClassVar[str] = "chart"  # MP5
-    chart_limit: int = 0  # 0 is no limit
-    chart_counts_shared: bool = True
+    row: ClassVar[str] = "chart"
+    row_title: ClassVar[str] = "My chore chart"
+    chart_limit: int = setting(
+        0,
+        "Show",
+        "0 shows them all. The rest wait their turn; medicines and other important chores "
+        "always show.",
+        unit="of my chores at a time",
+        low=0,
+        high=MAX_CHART_LIMIT,
+    )
+    chart_counts_shared: bool = setting(
+        True,
+        "Chores either of us can do count toward that number",
+        "Unticked, chores for either of you always show too.",
+    )
+
+    def said(self) -> str:
+        if self.chart_limit == 0:
+            return "All of my chores"
+        return f"{self.chart_limit} of my chores at a time"
 
     @field_validator("chart_limit")
     @classmethod
@@ -575,7 +594,6 @@ class ChoreChartModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.settings_section("settings/chart.html", 50)
         queue = ChartQueue(ctx.services, ctx.get(TaskBoard))
         queue.install()
         from themi_home.chore_card import show_chore_chart
