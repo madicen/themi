@@ -956,8 +956,8 @@
   // WL12: the phone's tabs. Today, Lists and People switch in place (the bar's links reload
   // the page without the script); the address keeps the tab and whose page People shows, so
   // a refresh comes back to it. Only the shown tab's parts poll.
-  var TAB_PARTS = { today: ["top", "note", "baby", "today", "week"], lists: ["top", "smalls"], people: ["top"] };
-  var PART_TAB = { "wall-note": "today", "wall-baby": "today", "wall-today": "today", "wall-week": "today",
+  var TAB_PARTS = { today: ["top", "note", "today", "week"], lists: ["top", "smalls"], people: ["top"] };
+  var PART_TAB = { "wall-note": "today", "wall-baby": "people", "wall-today": "today", "wall-week": "today",
                    "wall-smalls": "lists", "wall-columns": "frame" };
   function onPhone() {
     var shape = document.documentElement.getAttribute("data-shape") || "";

@@ -116,7 +116,8 @@ def routes(desk: Desk) -> APIRouter:
         request: Request, view: WallView, asking: str = "", **shown: Any
     ) -> HTMLResponse:
         found = WallViews(view).together(asking)
-        return desk.sheet(request, "_view_together.html", view=found, **shown)
+        cards = [c for c in view.cards({}) if c.on_phone]  # F97
+        return desk.sheet(request, "_view_together.html", view=found, cards=cards, **shown)
 
     async def take_off(by: Member, task: Any, op: str) -> tuple[Any, dict[str, str] | None] | None:
         """F64i, F65j, F70f: a held task dropped on Delete ("delete", "stop": cancelled, its

@@ -1,5 +1,6 @@
 """F94 (Michael, 2026-12-15): the baby card on the wall's phone layout, which hides the columns
-the card was drawn in: on the Today tab by day, and sized for a phone at night. In a real
+the card was drawn in, and sized for a phone at night. F97 (Michael, 2026-12-16): by day it's on
+the People tab's Together page, as a frame has it in Together, and not on Today. In a real
 headless Chrome, upright and sideways. Skipped without Chrome."""
 
 from __future__ import annotations
@@ -38,9 +39,18 @@ def logged(s: Scenario) -> int:
     return allie.id
 
 
+async def open_together(tab: Tab) -> None:
+    """The People tab, then Together, as a finger does it."""
+    await tab.value("document.querySelector('.wall-tab[data-tab=people]').click(); true")
+    assert await until(lambda: tab.value("!!document.querySelector('#wall-view .sheet-person')"))
+    await tab.value("document.querySelector('.wall-who-pick[data-who=together]').click(); true")
+    wired = "!!(document.querySelector('#wall-view #wall-baby') || {})['htmx-internal-data']"
+    assert await until(lambda: tab.value(wired))  # drawn, and htmx has its poll
+
+
 @pytest.mark.parametrize("font", FONTS)
 @pytest.mark.parametrize("width, height", [UPRIGHT, SIDEWAYS])
-async def test_f94_the_card_is_on_the_phones_today_tab(
+async def test_f97_the_card_is_on_the_phones_together_page(
     wall: Scenario, width: int, height: int, font: str
 ) -> None:
     at(wall, 12, 50)
@@ -50,11 +60,24 @@ async def test_f94_the_card_is_on_the_phones_today_tab(
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=width, height=height) as tab:
         await drawn(tab, page)
         await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
-        card, today = await rect(tab, "#wall-baby .wall-baby"), await rect(tab, "#wall-today")
-        assert 0 < card["bottom"] <= today["top"]  # above the day, so it's there on opening
-        assert card["right"] <= width
+        assert not await shown(tab, "#wall-baby")  # not on Today
+        await open_together(tab)
+        assert await shown(tab, "#wall-view #wall-baby")
+        card = await rect(tab, "#wall-baby .wall-baby")
+        lists = await rect(tab, "#wall-view .page-pair")
+        assert 0 < card["bottom"] <= lists["top"]  # over the lists, as at the column's top
+        assert card["left"] >= 0 and card["right"] <= width
         assert await tab.value(misfits("#wall-baby .wall-baby", 130)) == ""
-        await tab.value("document.querySelector('.wall-tab[data-tab=lists]').click(); true")
+        # it keeps itself up to date there, and goes with the page
+        await tab.value("window.polls = []; htmx.trigger(document.body, 'wall-refresh'); true")
+        assert await until(lambda: tab.value("window.polls.includes('wall-baby')"))
+        erin = wall.member("Erin").id
+        await tab.value(
+            f"document.querySelector('.wall-who-pick[data-who=\"{erin}\"]').click(); true"
+        )
+        assert await until(
+            lambda: tab.value("!!document.querySelector('#wall-view .sheet-person')")
+        )
         assert not await shown(tab, "#wall-baby")
 
 
@@ -71,7 +94,9 @@ async def test_f94_a_tap_on_the_phone_asks_and_logs_in_place(wall: Scenario) -> 
     child = logged(wall)
     clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=390, height=844) as tab:
-        await tab.value("window.location.href = '/wall'; true")  # the real page, her session
+        await tab.value(
+            "window.location.href = '/wall?tab=people&who=together'; true"
+        )  # her session
         words = "document.querySelector('#wall-baby').innerText"
         await tap(tab, "ariaLabel === 'Log a feed'")
         assert await until(lambda: tab.value(f"{words}.includes('How much?')"))
@@ -94,6 +119,11 @@ async def test_f94_the_frame_doesnt_show_or_fetch_the_phones_card(wall: Scenario
     clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await drawn(tab, page)
+        await tab.value(
+            "htmx.ajax('GET', '/wall/view/together',"
+            " {target: '#wall-view', swap: 'innerHTML'}); true"
+        )  # F97: the same page opens over a frame, whose column has the card
+        assert await until(lambda: tab.value("!!document.querySelector('#wall-view #wall-baby')"))
         assert not await shown(tab, "#wall-baby")
         assert await shown(tab, "#wall-columns .wall-baby")
         await tab.value("window.polls = []; htmx.trigger(document.body, 'wall-refresh'); true")
