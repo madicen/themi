@@ -511,6 +511,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | F91 | Idea: pick how much she had, and Undo the last log | Feedback | [x] 2026-12-15 |
 | F92 | Idea: the diaper button asks which, and her initial can be read at night | Feedback | [x] 2026-12-15 |
 | F93 | Idea: the baby card redesigned: two short rows with icons, words at night and for the sitter | Feedback | [x] 2026-12-15 |
+| F94 | Bug: the wall's phone layout has no baby card by day, and at night it doesn't fit | Feedback | [x] 2026-12-15 |
 | CM1a | Conversation mode: the setting and the chat branch | Conversation mode | [x] 2026-11-05 |
 | CM1b | Conversation mode: the sidecar | Conversation mode | [x] 2026-11-05 |
 | CM1c | Conversation mode: sidecar evals and wider rollout | Conversation mode | [x] 2026-11-05 |
@@ -25714,6 +25715,33 @@ Notes:
 - Follow-up (PR 180's CI, 2026-12-15): the card fitted this machine's font (Noto Sans) but was
   cut off in a wider one (DejaVu Sans). Its spacing and text are a little tighter, and the size
   tests run in both fonts and say what doesn't fit.
+
+### F94 · Bug (2026-12-15): the wall's phone layout has no baby card by day, and at night it doesn't fit
+Status: [x] 2026-12-15
+Depends on: F93, WL12
+Read first: `wall/home.html`, `wall/_baby.html`; `wall.css`'s phone block; `wall.js`'s tabs.
+
+What Michael saw (2026-12-15): "none of this is on the phone layout". The phone hides the
+columns, and by day the card was only in Together's. At night the phone had the frame's card:
+her name squeezed to nothing, the buttons running out of it, and sideways the rail over it.
+
+Build:
+- The card is its own part (`/wall/part/baby`, `#wall-baby`) at the top of the phone's Today
+  tab, above the day's list; sideways, in the left column. The same card and taps as
+  Together's (`part=baby`), logged as whoever's phone it is. A frame neither shows nor polls it.
+- At night on a phone the card is the day's size, each word under its icon; the night's words
+  are smaller and keep clear of the tab bar or rail.
+
+Tests: `tests/integration/test_wall_phone_baby_browser.py`, upright (360 x 740) and sideways,
+in both fonts. F93's browser tests now name the column's card, as the page has two.
+
+**Energy:** none: where a card shows. No new data stream or kind.
+
+Data/Setup: update the Pi, reload the wall on the phone.
+
+Notes:
+- As on the wall, no card by day until something is logged (F88).
+- The picture routines (KL3) are in Together's column too, so a phone doesn't show them.
 
 ## Conversation mode
 

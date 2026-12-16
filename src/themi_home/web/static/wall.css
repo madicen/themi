@@ -1014,7 +1014,7 @@ html[data-shape="landscape"] #wall-view { position: absolute; width: 0; height: 
    the foot (upright) or a rail down the left (sideways, phone-wide); `data-tab` on <html> says
    which, from the address (`?tab=`) and wall.js. Plain phone sizes (1rem is 16 px, WL10),
    touch targets 44 px. The frames never show any of this. */
-.wall-tabs, .wall-people, .wall-agenda, .agenda-empty, .wk-list, .wall-date-short { display: none; }
+.wall-tabs, .wall-people, #wall-baby, .wall-agenda, .agenda-empty, .wk-list, .wall-date-short { display: none; }
 html[data-shape^="phone"] body { overscroll-behavior: none; }
 html[data-shape^="phone"] .wall-screen {
   height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
@@ -1024,6 +1024,7 @@ html[data-shape^="phone"] .wall-screen > * { flex: none; }
 /* what each tab shows; the rest stays in the page (and doesn't poll, wall.js) */
 html[data-shape^="phone"] .wall-screen > .wall-columns { display: none; }
 html[data-shape^="phone"]:not([data-tab="today"]) :is(#wall-note, #wall-today, #wall-week) { display: none; }
+html[data-shape^="phone"][data-tab="today"] #wall-baby:has(.wall-baby) { display: block; }  /* F94 */
 html[data-shape^="phone"]:not([data-tab="lists"]) .wall-smalls { display: none; }
 html[data-shape^="phone"][data-tab="people"] .wall-people { display: flex; }
 /* the slim top: time and date, the weather; Today's asks on their own line under it */
@@ -1235,11 +1236,18 @@ html[data-shape^="phone"] body.alerts-tucked .wall-alert .alert-title { font-siz
 html[data-shape^="phone"] body.alerts-tucked .wall-alert .alert-count { font-size: 1.75rem; margin-bottom: 0; }
 html[data-shape^="phone"] body.alerts-tucked .wall-screen { padding-top: 4.75rem; }
 html[data-shape="phone-wide"][data-tab="people"] body.alerts-tucked .wall-sheet.wall-page { top: 4.75rem; }
-html[data-shape^="phone"] .wall-night { padding: 3rem 1.5rem; gap: 1.25rem; }
+html[data-shape^="phone"] .wall-night { padding: 3rem 1rem; gap: 1.25rem; }
 html[data-shape^="phone"] .night-time { font-size: 4.5rem; }
 html[data-shape^="phone"] .night-time span { font-size: 1.5rem; }
 html[data-shape^="phone"] .night-date { font-size: 1.1rem; }
 html[data-shape^="phone"] .night-plan { font-size: 1.2rem; }
+/* F94: the night's words at a phone's size, clear of the tab bar (or sideways, the rail) */
+html[data-shape^="phone"] .night-heading { font-size: 0.9rem; margin-top: 0.5rem; }
+html[data-shape^="phone"] .night-line { font-size: 1.1rem; }
+html[data-shape^="phone"] .night-hint { font-size: 0.9rem; }
+html[data-shape="phone"] .wall-night { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+html[data-shape="phone-wide"] .wall-night { padding: 1rem 1rem 1rem calc(5.75rem + env(safe-area-inset-left)); gap: 0.75rem; }
+html[data-shape="phone-wide"] .night-time { font-size: 3rem; }
 
 /* WL12: the phone sideways (phone-wide), as the mock-up: the tabs a rail down the left, one
    slim top line with the asks in it, two columns on each tab */
@@ -1253,9 +1261,10 @@ html[data-shape="phone-wide"] .wall-asks { order: 0; flex: 0 1 auto; display: fl
 html[data-shape="phone-wide"] .wall-talk { min-height: 2.5rem; font-size: 0.8rem; padding: 0 0.75rem; }
 html[data-shape="phone-wide"][data-tab="today"] .wall-screen {
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-content: start;
-  grid-template-areas: "top top" "note week" "today week" "today ."; }
+  grid-template-areas: "top top" "note week" "baby week" "today week" "today ."; }
 html[data-shape="phone-wide"][data-tab="today"] .wall-top { grid-area: top; }
 html[data-shape="phone-wide"][data-tab="today"] #wall-note { grid-area: note; }
+html[data-shape="phone-wide"][data-tab="today"] #wall-baby { grid-area: baby; }
 html[data-shape="phone-wide"][data-tab="today"] #wall-today { grid-area: today; }
 html[data-shape="phone-wide"][data-tab="today"] #wall-week { grid-area: week; }
 html[data-shape="phone-wide"] #wall-view { position: absolute; width: 0; height: 0; }

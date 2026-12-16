@@ -96,7 +96,7 @@ WALL_COOKIE = "themi_wall"
 COOKIE_AGE = timedelta(days=400)  # the longest a browser keeps a cookie
 DEFAULT_NAME = "Wall"
 # refreshed on their own (WA2: and the alerts)
-PARTS = ("top", "note", "today", "columns", "week", "smalls", "night", "alerts", "away")
+PARTS = ("top", "note", "baby", "today", "columns", "week", "smalls", "night", "alerts", "away")
 TAP = "wall_tap"  # WL4: the category and executor of a tick on the wall
 WHERE = "on the wall"  # as praise says it ("Ticked off on the wall: ...")
 CLOSE_AFTER = 120  # WL5a: seconds without a touch before a view closes itself
@@ -538,8 +538,9 @@ def routes(kit: Kit) -> APIRouter:
     async def baby_tap(request: Request) -> Response:
         """KB7: a button on the baby card logs it now (as whoever's signed in on a phone; on
         a frame at night, as the parent on shift). Answers with the columns, or at night with
-        the night screen (`part=night`). F91: `ask` (a kind) shows its question first,
-        `back` puts the buttons back, `undo` takes the last log back."""
+        the night screen (`part=night`), on the phone's Today tab with the card (`part=baby`).
+        F91: `ask` (a kind) shows its question first, `back` puts the buttons back, `undo`
+        takes the last log back."""
         form = await posted(request)
         if form is None:
             return gone()
@@ -552,7 +553,8 @@ def routes(kit: Kit) -> APIRouter:
                 by = kit.current(request).member
             baby_wall.tap(form, by)
         screen = WallView(kit.app.services).screen(ask_baby=asking)
-        part = "night" if form.get("part") == "night" else "columns"
+        part = form.get("part", "")
+        part = part if part in ("night", "baby") else "columns"
         return kit.page(request, f"wall/_{part}.html", screen=screen)
 
     @router.post("/wall/helped", response_class=HTMLResponse)

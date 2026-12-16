@@ -43,6 +43,10 @@
   <div id="wall-note" hx-get="/wall/part/note" hx-trigger="every 30s, wall-refresh from:body" hx-swap="innerHTML">
     {% include "wall/_note.html" %}
   </div>
+  {#- F94: the baby card on the phone's Today tab (the columns, which have it, are hidden there) -#}
+  <div id="wall-baby" class="tone-family" hx-get="/wall/part/baby" hx-trigger="every 30s, wall-refresh from:body" hx-swap="innerHTML">
+    {% set part = "baby" %}{% include "wall/_baby.html" %}
+  </div>
   <div id="wall-today" hx-get="/wall/part/today" hx-trigger="every 30s" hx-swap="innerHTML">
     {% include "wall/_today.html" %}
   </div>
