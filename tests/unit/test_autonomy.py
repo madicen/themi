@@ -4,9 +4,9 @@ from typing import Any
 
 import pytest
 
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, make_core_store
 from themi import clock
-from themi.accounts import NotFound, PermissionDenied
+from themi.accounts import AccountStore, NotFound, PermissionDenied
 from themi.autonomy import (
     Autonomy,
     AutonomyError,
@@ -66,6 +66,11 @@ class Recorder:
             self.failures_left -= 1
             raise ConnectionError("gmail unreachable")
         return f"Archived {payload.get('count', 0)} emails."
+
+
+@pytest.fixture
+def store() -> AccountStore:  # the family fixture's: the core's categories only
+    return make_core_store()
 
 
 @pytest.fixture

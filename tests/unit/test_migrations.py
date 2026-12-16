@@ -290,14 +290,22 @@ def test_0114_items_start_at_the_top_level() -> None:
 
 
 def test_the_test_template_matches_a_fresh_migration() -> None:
-    """Fixtures copy one migrated template (tests/fixtures/db.py); it must be the real schema."""
-    from tests.fixtures.db import migrated_db
+    """Fixtures copy one migrated template (tests/fixtures/db.py); it must be the real schema:
+    the core's, and every module's (AR1a)."""
+    from tests.fixtures.db import core_db, migrated_db
+    from themi.config import available_modules
+    from themi.migration import ownership
 
     schema = "SELECT type, name, sql FROM sqlite_master ORDER BY type, name"
-    copied, fresh = migrated_db(), open_database(":memory:")
-    assert copied.query(schema) == fresh.query(schema)
-    assert copied.scalar("SELECT MAX(version) FROM schema_version") == migrations.latest_version()
-    assert copied.scalar("PRAGMA foreign_keys") == 1
+    versions = "SELECT track, MAX(version) AS v FROM schema_version GROUP BY track ORDER BY track"
+    core, fresh = core_db(), open_database(":memory:")
+    assert core.query(schema) == fresh.query(schema)
+    assert core.query(versions) == [{"track": "core", "v": migrations.latest_version()}]
+    ownership.build(fresh, available_modules().values())
+    every = migrated_db()
+    assert every.query(schema) == fresh.query(schema)
+    assert every.query(versions) == fresh.query(versions)
+    assert every.scalar("PRAGMA foreign_keys") == core.scalar("PRAGMA foreign_keys") == 1
 
 
 def test_0134_keeps_every_route_while_ai_backends_is_rebuilt(tmp_path: Path) -> None:

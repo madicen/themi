@@ -27,6 +27,7 @@ import os
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
+from functools import cache
 from importlib import resources
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -250,9 +251,12 @@ def available_modules() -> dict[str, type[Module]]:
 TEMPLATE_ENTRY_POINTS = "themi.templates"
 
 
+@cache
 def template_packages() -> dict[str, str]:
     """CR10b2: each installed template's package, by name: a pack ships its own (the
-    family's is the home pack's), through the `themi.templates` entry points."""
+    family's is the home pack's), through the `themi.templates` entry points. Read once:
+    what's installed doesn't change while Themi runs, and reading it goes over every
+    installed package (AR1a)."""
     return {e.name: e.value for e in entry_points(group=TEMPLATE_ENTRY_POINTS)}
 
 

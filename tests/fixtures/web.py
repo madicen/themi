@@ -4,15 +4,46 @@ from __future__ import annotations
 
 import re
 from collections.abc import AsyncIterator
+from typing import Any
 
 import httpx
+import jinja2
 import pytest
+from fastapi.templating import Jinja2Templates
 
 from tests.scenarios.harness import Scenario
 from themi import clock
-from themi.web import HealthSources, create_app
+from themi.web import HealthSources, create_app, kit
 from themi.web.auth import WebAuth
 from themi.web.kit import SiteContext
+
+
+class CompiledPages(jinja2.BytecodeCache):
+    """AR1a: each page template compiled once per test process, not once per app a test
+    builds (a fifth of a website test). Jinja keys an entry by the template's path and
+    checks it against the source, so an edited template is compiled again."""
+
+    def __init__(self) -> None:
+        self.compiled: dict[str, bytes] = {}
+
+    def load_bytecode(self, bucket: jinja2.bccache.Bucket) -> None:
+        if found := self.compiled.get(bucket.key):
+            bucket.bytecode_from_string(found)
+
+    def dump_bytecode(self, bucket: jinja2.bccache.Bucket) -> None:
+        self.compiled[bucket.key] = bucket.bytecode_to_string()
+
+
+_compiled = CompiledPages()
+
+
+class _Templates(Jinja2Templates):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.env.bytecode_cache = _compiled
+
+
+kit.Jinja2Templates = _Templates  # type: ignore[misc]  # this file is a conftest plugin
 
 
 def web_client(scenario: Scenario, *, secure: bool = False) -> httpx.AsyncClient:

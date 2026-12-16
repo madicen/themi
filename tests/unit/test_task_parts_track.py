@@ -3,11 +3,19 @@ the task board works without it (the work template has tasks but no task parts).
 
 from __future__ import annotations
 
+import pytest
+
 from tests.fakes.modules import module_context
-from tests.fixtures.family import SeededFamily
+from tests.fixtures.family import SeededFamily, make_core_store
+from themi.accounts import AccountStore
 from themi.standard.task_parts import TaskPartsModule
 from themi.standard.tasks import TaskBoard, TasksModule
 from themi.storage.migrations import current_version
+
+
+@pytest.fixture
+def store() -> AccountStore:  # the family fixture's
+    return make_core_store()
 
 
 def tables(family: SeededFamily) -> set[str]:

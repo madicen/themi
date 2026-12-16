@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from tests.fixtures.db import migrated_db
+from tests.fixtures.db import core_db, migrated_db
 from themi.accounts import SYSTEM, AccountStore, Family, Member, Role
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, generate_key
@@ -83,6 +83,11 @@ def seed_family(store: AccountStore) -> SeededFamily:
 
 def make_store() -> AccountStore:
     return AccountStore(migrated_db(), Cipher(generate_key()))
+
+
+def make_core_store() -> AccountStore:
+    """One with the core's tables only, for tests of what a module's own track brings."""
+    return AccountStore(core_db(), Cipher(generate_key()))
 
 
 @pytest.fixture
