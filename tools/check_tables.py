@@ -83,17 +83,7 @@ KNOWN: frozenset[tuple[str, str]] = frozenset(
         ("themi_google/calendar_copies.py", "members"),
         ("themi_google/connectors/gcal/sync.py", "family"),
         ("themi_google/connectors/gmail/sync.py", "linked_accounts"),
-        ("themi_home/connectors/catgenie/client.py", "devices"),
-        ("themi_home/connectors/homeconnect/client.py", "devices"),
-        ("themi_home/connectors/roborock/client.py", "devices"),
-        ("themi_home/connectors/thinq/client.py", "devices"),
-        ("themi_home/connectors/tuya/client.py", "devices"),
-        ("themi_home/dishwasher.py", "appliance_cycles"),
-        ("themi_home/dishwasher.py", "device_states"),
-        ("themi_home/laundry.py", "appliance_cycles"),
-        ("themi_home/litter_box.py", "catgenie_devices"),
         ("themi_home/music.py", "spotify_links"),
-        ("themi_home/oven.py", "cooking_timers"),
         ("themi_home/web/recipe_pages.py", "recipe_books"),
     }
 )

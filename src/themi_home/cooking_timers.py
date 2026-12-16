@@ -315,6 +315,13 @@ class CookingTimers:
             )
         )
 
+    def cleared_at_the_oven(self, timer_id: int) -> None:
+        """Its twin on the range was turned off: this goes too, whoever set it. The oven knows,
+        so it isn't told (`changed`)."""
+        owner = self.owner_of(timer_id)
+        if owner is not None:
+            self.cancel(owner, timer_id)
+
     async def changed(self) -> bool:
         """F45f (bug #215): the oven's timer follows a cancel or more time now. True when
         the oven's timer changed with it."""

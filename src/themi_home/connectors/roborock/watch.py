@@ -21,6 +21,7 @@ from typing import Any
 from themi import clock
 from themi.accounts import AccountStore, Device, Member
 from themi.localtime import to_utc_iso
+from themi_home.connectors.device_log import DeviceLog
 from themi_home.connectors.roborock.client import (
     LoginExpired,
     RoborockAccount,
@@ -259,12 +260,7 @@ class RoborockWatcher:
         return last is None or clock.now() >= last + PARTS_EVERY
 
     def _keep_word(self, device: Device, word: str) -> None:
-        self.db.execute(
-            "INSERT INTO device_states (device_id, state, seen_at) VALUES (?, ?, ?) "
-            "ON CONFLICT(device_id) DO UPDATE SET state = excluded.state, "
-            "seen_at = excluded.seen_at",
-            (device.id, word, to_utc_iso(clock.now())),
-        )
+        DeviceLog(self.db).said(device.id, word, clock.now())
 
     def _row(self, device: Device) -> dict[str, Any] | None:
         return self.db.one("SELECT * FROM vacuum_states WHERE device_id = ?", (device.id,))

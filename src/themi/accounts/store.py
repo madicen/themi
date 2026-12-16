@@ -1154,6 +1154,14 @@ class AccountStore:
         ]
 
 
+def forget_devices(db: Database, provider: str) -> None:
+    """AR8c: an account unlinked: its maker's devices go with it (their connector's
+    `unlink`, after the page checked who's asking)."""
+    if provider not in DEVICE_PROVIDERS:
+        raise InvalidValue(f"unknown device provider {provider!r}")
+    db.execute("DELETE FROM devices WHERE provider = ?", (provider,))
+
+
 def sender_pattern(raw: str) -> str:
     """An address, or `@domain` ("bank.example" means the whole domain)."""
     pattern = raw.strip().lower()

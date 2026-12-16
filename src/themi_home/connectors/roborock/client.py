@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from themi import clock
-from themi.accounts import Member
+from themi.accounts import Member, forget_devices
 from themi.localtime import to_utc_iso
 from themi.storage.db import Database
 from themi.storage.secrets import Cipher, Secret
@@ -154,7 +154,7 @@ class RoborockAccount:
 
     async def unlink(self) -> None:
         self.db.execute("DELETE FROM roborock_account")
-        self.db.execute("DELETE FROM devices WHERE provider = 'roborock'")
+        forget_devices(self.db, "roborock")
         await self.close()
 
     async def session(self) -> RoborockSession:

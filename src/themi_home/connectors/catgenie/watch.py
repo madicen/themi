@@ -37,6 +37,7 @@ from themi_home.connectors.catgenie.events import (
     read_device,
     state_word,
 )
+from themi_home.connectors.device_log import DeviceLog
 
 log = logging.getLogger(__name__)
 
@@ -110,6 +111,18 @@ class CatGenieWatcher:
         """What PetNovations last said about it, as it said it."""
         row = self.db.one("SELECT * FROM catgenie_devices WHERE device_id = ?", (device.id,))
         return json.loads(row["raw"]) if row else None
+
+    def asked(self, device: Device, *, cleaning: bool) -> None:
+        """The kept report says what was just asked of it until the next read."""
+        raw = self.raw(device)
+        if raw is None:
+            return
+        status = raw.setdefault("operationStatus", {})
+        status.update({"state": 1, "progress": 0} if cleaning else {"state": 0, "progress": 255})
+        self.db.execute(
+            "UPDATE catgenie_devices SET raw = ? WHERE device_id = ?",
+            (json.dumps(raw), device.id),
+        )
 
     def reading(self, device: Device) -> LitterBoxReading | None:
         raw = self.raw(device)
@@ -303,12 +316,7 @@ class CatGenieWatcher:
                     log.exception("Telling about the CatGenie sign-in failed")
 
     def _keep_word(self, device: Device, word: str) -> None:
-        self.db.execute(
-            "INSERT INTO device_states (device_id, state, seen_at) VALUES (?, ?, ?) "
-            "ON CONFLICT(device_id) DO UPDATE SET state = excluded.state, "
-            "seen_at = excluded.seen_at",
-            (device.id, word, to_utc_iso(clock.now())),
-        )
+        DeviceLog(self.db).said(device.id, word, clock.now())
 
 
 async def write_captures(watcher: CatGenieWatcher, folder: Path) -> Path:

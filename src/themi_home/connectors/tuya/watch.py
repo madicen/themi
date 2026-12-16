@@ -23,6 +23,7 @@ from typing import Any
 from themi import clock
 from themi.accounts import AccountStore, Device, Member
 from themi.localtime import to_utc_iso
+from themi_home.connectors.device_log import DeviceLog
 from themi_home.connectors.tuya.client import (
     DeviceOffline,
     KeyRejected,
@@ -307,12 +308,7 @@ class TuyaWatcher:
         )
 
     def _keep_word(self, device: Device, word: str) -> None:
-        self.db.execute(
-            "INSERT INTO device_states (device_id, state, seen_at) VALUES (?, ?, ?) "
-            "ON CONFLICT(device_id) DO UPDATE SET state = excluded.state, "
-            "seen_at = excluded.seen_at",
-            (device.id, word, to_utc_iso(clock.now())),
-        )
+        DeviceLog(self.db).said(device.id, word, clock.now())
 
 
 async def write_captures(watcher: TuyaWatcher, folder: Path) -> list[Path]:

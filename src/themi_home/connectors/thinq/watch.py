@@ -24,8 +24,7 @@ from typing import Any, Protocol
 
 from themi import clock
 from themi.accounts import SYSTEM, AccountStore, Device, Member
-from themi.localtime import to_utc_iso
-from themi.storage.db import Database
+from themi_home.connectors.device_log import DeviceLog
 from themi_home.connectors.thinq.client import (
     DeviceOffline,
     RateLimited,
@@ -156,7 +155,7 @@ class ThinqWatcher:
             for external_id, left in minutes.items():  # a timer-only push: a running cycle's
                 device = next((d for d in self.devices() if d.external_id == external_id), None)
                 if external_id not in states and device is not None:
-                    note_ends(self.db, device.id, clock.now(), left)
+                    DeviceLog(self.db).ends_in(device.id, clock.now(), left)
         return events
 
     async def poll(self) -> int:
@@ -221,12 +220,7 @@ class ThinqWatcher:
             return 0
         before = self.db.one("SELECT state FROM device_states WHERE device_id = ?", (device.id,))
         now = clock.now()
-        self.db.execute(
-            "INSERT INTO device_states (device_id, state, seen_at) VALUES (?, ?, ?) "
-            "ON CONFLICT(device_id) DO UPDATE SET state = excluded.state, "
-            "seen_at = excluded.seen_at",
-            (device.id, state, to_utc_iso(now)),
-        )
+        DeviceLog(self.db).said(device.id, state, now)
         changed = before is not None and before["state"] != state
         if changed:
             event = ApplianceEvent(device.id, device.appliance, state, now)
@@ -236,16 +230,8 @@ class ThinqWatcher:
                 except Exception:
                     log.exception("An appliance listener failed for %s", event)
         if minutes is not None and state == RUNNING:  # F40b: after the cycle is opened
-            note_ends(self.db, device.id, now, minutes)
+            DeviceLog(self.db).ends_in(device.id, now, minutes)
         return 1 if changed else 0
-
-
-def note_ends(db: Database, device_id: int, now: datetime, minutes: int) -> None:
-    """F40b: the running cycle should end `minutes` from now (the latest read wins)."""
-    db.execute(
-        "UPDATE appliance_cycles SET ends_at = ? WHERE device_id = ? AND ended_at IS NULL",
-        (to_utc_iso(now + timedelta(minutes=minutes)), device_id),
-    )
 
 
 def _lg_ids(devices: list[Device]) -> dict[str, str]:

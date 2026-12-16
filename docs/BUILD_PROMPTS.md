@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| AR8c | Tables kept by their feature: devices, appliances and the oven's timer | Architecture upkeep | [ ] |
 | AR8d | Tables kept by their feature: accounts, check-ins and the rest | Architecture upkeep | [ ] |
 
 ## Tracks
@@ -968,15 +967,6 @@ Tests: a scenario of her move with a family link, through MG's fakes.
 Notes:
 
 ## Architecture upkeep
-
-### AR8c · Tables kept by their feature: devices, appliances and the oven's timer
-Status: [ ]
-Depends on: AR8b
-- One "forget this provider's devices" for the five connectors; one class for appliances'
-  cycles (dishwasher, laundry); the litter box's CatGenie rows. The oven cancels a cook timer
-  with its own SQL, past `CookingTimers.cancel`: through it, or Notes say why not. AR8a's rules.
-Energy: none.
-Tests: as AR8a.
 
 ### AR8d · Tables kept by their feature: accounts, check-ins and the rest
 Status: [ ]

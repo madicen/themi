@@ -33,7 +33,6 @@ a clean that finishes is the only test there is.
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from datetime import date, datetime, timedelta
@@ -594,10 +593,10 @@ class LitterBox:
         the = _the(device.name)
         if payload.get("clean"):
             await self.watcher.account.start_clean(device.external_id)
-            self._expect(device, cleaning=True)
+            self.watcher.asked(device, cleaning=True)
             return f"Started a clean on {the}."
         await self.watcher.account.stop_clean(device.external_id)
-        self._expect(device, cleaning=False)
+        self.watcher.asked(device, cleaning=False)
         return f"Stopped {_possessive(the)} clean."
 
     async def _configure(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
@@ -606,18 +605,6 @@ class LitterBox:
             raise CatGenieError("That litter box isn't linked any more.")
         await self.watcher.account.configure(device.external_id, dict(payload["fields"]))
         return f"Done: {_the(device.name)} now {payload['words']}."
-
-    def _expect(self, device: Device, *, cleaning: bool) -> None:
-        """The kept report says what was just asked of it until the next read."""
-        raw = self.watcher.raw(device)
-        if raw is None:
-            return
-        status = raw.setdefault("operationStatus", {})
-        status.update({"state": 1, "progress": 0} if cleaning else {"state": 0, "progress": 255})
-        self.db.execute(
-            "UPDATE catgenie_devices SET raw = ? WHERE device_id = ?",
-            (json.dumps(raw), device.id),
-        )
 
     def _retrying(self, row: dict[str, Any]) -> bool:
         if not row.get("retried_at") or row.get("retry_outcome"):

@@ -430,7 +430,7 @@ WRITERS: dict[str, tuple[str, ...]] = {
     "themi_home.buying": ("item_homes",),
     "themi_home.calls": ("call_scripts",),
     "themi_home.chore_chart": ("cozyla_chart_picks", "cozyla_chart_skips"),
-    "themi_home.connectors*": ("device_states",),
+    "themi_home.connectors.device_log": ("appliance_cycles", "device_states"),
     "themi_home.connectors.catgenie*": (
         "catgenie_account",
         "catgenie_devices",
@@ -441,7 +441,7 @@ WRITERS: dict[str, tuple[str, ...]] = {
     "themi_home.connectors.ourgroceries*": ("ourgroceries_seen", "ourgroceries_sync"),
     "themi_home.connectors.roborock*": ("roborock_account", "vacuum_states"),
     "themi_home.connectors.spotify": ("spotify_links", "spotify_states"),
-    "themi_home.connectors.thinq*": ("appliance_cycles", "thinq_account"),
+    "themi_home.connectors.thinq*": ("thinq_account",),
     "themi_home.connectors.tuya*": (
         "feeder_feeds",
         "feeder_states",

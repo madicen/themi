@@ -355,12 +355,9 @@ class OvenControl:
             "UPDATE oven_timers SET done_at = ? WHERE id = ?", (to_utc_iso(clock.now()), row["id"])
         )
         if row["cooking_timer_id"] is not None:  # OV5: the cook screen's own timer says it
-            if cleared:  # at the range: both go
-                self.db.execute(
-                    "UPDATE cooking_timers SET cancelled_at = ? WHERE id = ? "
-                    "AND fired_at IS NULL AND cancelled_at IS NULL",
-                    (to_utc_iso(clock.now()), row["cooking_timer_id"]),
-                )
+            cooking = self.services.maybe(keys.cooking)
+            if cleared and cooking is not None and cooking.timers is not None:
+                cooking.timers.cleared_at_the_oven(int(row["cooking_timer_id"]))  # both go
             return
         if cleared:
             return  # whoever turned it off knows

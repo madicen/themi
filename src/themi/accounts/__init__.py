@@ -25,6 +25,7 @@ from themi.accounts.store import (
     InviteError,
     NotFound,
     PermissionDenied,
+    forget_devices,
     sender_pattern,
 )
 
@@ -50,6 +51,7 @@ __all__ = [
     "Role",
     "TrackingInput",
     "Workspace",
+    "forget_devices",
     "sender_matches",
     "sender_pattern",
 ]

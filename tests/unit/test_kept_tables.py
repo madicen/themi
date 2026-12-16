@@ -10,12 +10,14 @@ import pytest
 
 from tests.fixtures.family import SeededFamily
 from themi import clock
+from themi.accounts import SYSTEM, InvalidValue, forget_devices
 from themi.standard.lists import Lists
 from themi.storage.db import Database
 from themi_google.calendar import FollowedEvents
 from themi_google.connectors.gcal.entries import KeptEntries
 from themi_google.connectors.gmail.emails import Emails
 from themi_google.senders import suggested
+from themi_home.connectors.device_log import DeviceLog
 from themi_home.groceries import MirroredGroceries
 
 AT = datetime(2026, 12, 15, 18, 0, tzinfo=UTC)
@@ -234,3 +236,52 @@ def test_groceries_kept_the_same_in_another_app(family: SeededFamily, db: Databa
     assert rows()["milk"]["status"] == "removed"
     there.heard_bought(milk)  # gone already
     assert rows()["milk"]["status"] == "removed"
+
+
+# ----- AR8c: devices --------------------------------------------------------------------
+
+
+def device(family: SeededFamily, provider: str, external_id: str = "d1") -> int:
+    return family.store.add_device(SYSTEM, provider, external_id, "A device").id
+
+
+def test_unlinking_takes_only_that_makers_devices(family: SeededFamily, db: Database) -> None:
+    device(family, "tuya", "t1")
+    device(family, "tuya", "t2")
+    kept_one = device(family, "roborock", "r1")
+    forget_devices(db, "tuya")
+    assert [d.id for d in family.store.list_devices()] == [kept_one]
+    with pytest.raises(InvalidValue):
+        forget_devices(db, "nobody")
+
+
+def test_an_appliance_s_run(family: SeededFamily, db: Database) -> None:
+    log, washer, dryer = (
+        DeviceLog(db),
+        device(family, "lg_thinq", "w"),
+        device(family, "lg_thinq", "d"),
+    )
+    log.ended(washer, AT)  # none going: nothing to end
+    log.ends_in(washer, AT, 5)
+    assert not db.query("SELECT * FROM appliance_cycles")
+    log.started(washer, AT)
+    log.started(dryer, AT)
+    assert log.running(washer) and log.end_unknown(washer)
+    log.ends_in(washer, AT, 50)
+    log.ends_in(washer, AT, 40)  # the latest read wins
+    assert not log.end_unknown(washer) and log.end_unknown(dryer)
+    log.ended(washer, AT + timedelta(minutes=41))
+    assert not log.running(washer) and log.running(dryer)
+    row = db.one("SELECT * FROM appliance_cycles WHERE device_id = ?", (washer,))
+    assert row is not None
+    assert datetime.fromisoformat(row["ends_at"]) == AT + timedelta(minutes=40)
+    assert datetime.fromisoformat(row["ended_at"]) == AT + timedelta(minutes=41)
+
+
+def test_what_a_device_said_last(family: SeededFamily, db: Database) -> None:
+    log, vacuum = DeviceLog(db), device(family, "roborock")
+    log.said(vacuum, "cleaning", AT)
+    log.said(vacuum, "docked", AT + timedelta(minutes=5))
+    (row,) = db.query("SELECT * FROM device_states")
+    assert row["state"] == "docked"
+    assert datetime.fromisoformat(row["seen_at"]) == AT + timedelta(minutes=5)

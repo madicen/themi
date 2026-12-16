@@ -19,6 +19,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR7c | The wall: a router per view | Architecture upkeep | [x] 2026-12-15 |
 | AR8a | Tables kept by their feature: emails and calendar | Architecture upkeep | [x] 2026-12-15 |
 | AR8b | Tables kept by their feature: lists, routines and groceries | Architecture upkeep | [x] 2026-12-15 |
+| AR8c | Tables kept by their feature: devices, appliances and the oven's timer | Architecture upkeep | [x] 2026-12-15 |
 
 From the architecture audit of 2026-12-15 (asked for by Michael): what was good enough for
 twenty modules and isn't for a hundred. No design doc: each prompt says what was found, and
@@ -444,3 +445,22 @@ Notes:
   to send, and tidy somebody's words. Writing them as separate methods says so.
 - `routine_items` has triggers that tell the wall of a change (`0080_routines_wall.sql`). The
   order around them is as it was: the link is cleared, then the step removed.
+
+### AR8c · Tables kept by their feature: devices, appliances and the oven's timer
+Status: [x] 2026-12-15
+Depends on: AR8b
+- One "forget this provider's devices" for the five connectors; one class for appliances'
+  cycles (dishwasher, laundry); the litter box's CatGenie rows. The oven cancels a cook timer
+  with its own SQL, past `CookingTimers.cancel`: through it, or Notes say why not. AR8a's rules.
+Energy: none.
+Tests: as AR8a.
+Notes:
+- Ten more are gone (11 left). `forget_devices(db, provider)` beside the accounts store, for the
+  five connectors' `unlink`. `CatGenieWatcher.asked`, moved from the litter box's commands.
+- `themi_home/connectors/device_log.py` (`DeviceLog`): what a device said last, and a washer's,
+  dryer's or dishwasher's run. The five watchers had the same statement each; they use it too,
+  so `device_states` and `appliance_cycles` have one file as their home.
+- The oven's timer: through `CookingTimers.cancel`, by `cleared_at_the_oven`, which finds whose
+  it is. It isn't `changed`, which would go back to the oven.
+- One difference: with the cooking module off, an oven timer cleared at the range no longer
+  cancels the cook screen's row. Nothing shows or sends that row while the module's off.

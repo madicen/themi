@@ -30,6 +30,7 @@ from themi.modules.mirrors import MirrorError
 from themi.standard.tasks import TaskBoard, clock_words
 from themi_google.events import title_matches
 from themi_home import keys
+from themi_home.connectors.device_log import DeviceLog
 from themi_home.connectors.homeconnect import (
     RUN,
     ApplianceOffline,
@@ -59,6 +60,7 @@ class Dishwasher:
         self.account = account
         self.store = services.store
         self.db = services.store.db
+        self.kept = DeviceLog(self.db)
 
     def install(self) -> None:
         self.services.autonomy.executors.register(EXECUTOR)(self._execute)
@@ -104,31 +106,15 @@ class Dishwasher:
                 return started
             if await self._saw(device, state):
                 started += 1
-            if state == RUN and self._ends_unknown(device):  # F40b: once a cycle, for Home
+            if state == RUN and self.kept.end_unknown(device.id):  # F40b: once a cycle, for Home
                 try:
                     seconds = await self.account.seconds_left(device.external_id)
                 except HomeConnectError as exc:
                     log.info("Couldn't read the dishwasher's time left: %s", exc)
                     continue
                 if seconds is not None:
-                    self._note_ends(device, round(seconds / 60))
+                    self.kept.ends_in(device.id, clock.now(), round(seconds / 60))
         return started
-
-    def _note_ends(self, device: Device, minutes: int) -> None:
-        """F40b: the running cycle should end `minutes` from now (as LG's `note_ends`)."""
-        self.db.execute(
-            "UPDATE appliance_cycles SET ends_at = ? WHERE device_id = ? AND ended_at IS NULL",
-            (to_utc_iso(clock.now() + timedelta(minutes=minutes)), device.id),
-        )
-
-    def _ends_unknown(self, device: Device) -> bool:
-        return bool(
-            self.db.scalar(
-                "SELECT COUNT(*) FROM appliance_cycles "
-                "WHERE device_id = ? AND ended_at IS NULL AND ends_at IS NULL",
-                (device.id,),
-            )
-        )
 
     async def read(self, device: Device) -> tuple[str, int | None]:
         """F20b, asked how it's doing: its state read now (and kept, as a poll would), and
@@ -138,36 +124,21 @@ class Dishwasher:
         seconds = await self.account.seconds_left(device.external_id) if state == RUN else None
         minutes = None if seconds is None else round(seconds / 60)
         if minutes is not None:
-            self._note_ends(device, minutes)  # F40b
+            self.kept.ends_in(device.id, clock.now(), minutes)  # F40b
         return state, minutes
 
     async def _saw(self, device: Device, state: str) -> bool:
         """Note the state; True if a cycle started. Offline says nothing either way."""
-        now = to_utc_iso(clock.now())
-        self.db.execute(
-            "INSERT INTO device_states (device_id, state, seen_at) VALUES (?, ?, ?) "
-            "ON CONFLICT(device_id) DO UPDATE SET state = excluded.state, "
-            "seen_at = excluded.seen_at",
-            (device.id, state, now),
-        )
+        now = clock.now()
+        self.kept.said(device.id, state, now)
         if state == "Offline":
             return False
-        running = self.db.one(
-            "SELECT 1 FROM appliance_cycles WHERE device_id = ? AND ended_at IS NULL", (device.id,)
-        )
         if state != RUN:
-            if running:
-                self.db.execute(
-                    "UPDATE appliance_cycles SET ended_at = ? "
-                    "WHERE device_id = ? AND ended_at IS NULL",
-                    (now, device.id),
-                )
+            self.kept.ended(device.id, now)
             return False
-        if running:
+        if self.kept.running(device.id):
             return False
-        self.db.execute(
-            "INSERT INTO appliance_cycles (device_id, started_at) VALUES (?, ?)", (device.id, now)
-        )
+        self.kept.started(device.id, now)
         await self._started()
         return True
 

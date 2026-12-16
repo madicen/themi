@@ -38,6 +38,7 @@ from themi.energy.windows import STEP, Projection, next_window
 from themi.localtime import to_utc_iso
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clock_words, nudges_for
 from themi_home import keys
+from themi_home.connectors.device_log import DeviceLog
 from themi_home.connectors.thinq import FINISHED, IDLE, RUNNING, ApplianceEvent, ThinqWatcher
 
 log = logging.getLogger(__name__)
@@ -98,6 +99,7 @@ class Laundry:
         self.watcher = watcher
         self.store = services.store
         self.db = services.store.db
+        self.kept = DeviceLog(self.db)
 
     def install(self) -> None:
         self.services.provide(keys.laundry, self)
@@ -124,7 +126,7 @@ class Laundry:
             return
         # Read every few minutes, a washer can finish and power off between reads: running,
         # then off, is a finished wash all the same.
-        was_running = self._running(event.device_id) is not None
+        was_running = self.kept.running(event.device_id)
         self._cycle(event)
         if event.appliance == "washer" and event.state == RUNNING:
             for load in self._wet(washer=event.device_id):
@@ -138,23 +140,10 @@ class Laundry:
                 await self._dried(load)
 
     def _cycle(self, event: ApplianceEvent) -> None:
-        at = to_utc_iso(event.at)
-        running = self._running(event.device_id)
-        if event.state == RUNNING and running is None:
-            self.db.execute(
-                "INSERT INTO appliance_cycles (device_id, started_at) VALUES (?, ?)",
-                (event.device_id, at),
-            )
-        elif event.state != RUNNING and running is not None:
-            self.db.execute(
-                "UPDATE appliance_cycles SET ended_at = ? WHERE id = ?", (at, running["id"])
-            )
-
-    def _running(self, device_id: int) -> dict[str, Any] | None:
-        return self.db.one(
-            "SELECT id FROM appliance_cycles WHERE device_id = ? AND ended_at IS NULL",
-            (device_id,),
-        )
+        if event.state != RUNNING:
+            self.kept.ended(event.device_id, event.at)
+        elif not self.kept.running(event.device_id):
+            self.kept.started(event.device_id, event.at)
 
     async def _washed(self, event: ApplianceEvent) -> None:
         assignment = self.board.matcher.roomiest("physical", 1, event.at)
