@@ -35,6 +35,7 @@ from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.preferences import Preferences
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
@@ -957,7 +958,9 @@ class LeftoversModule(Module):
     tool_groups = (home_groups.FRIDGE,)
     household = LeftoversSettings
     preferences = LeftoversPreferences
-    energy_kinds = ((CHECK_KIND, "receptivity"),)  # FR5: low stakes, timing only
+    message_kinds = (
+        MessageKind(CHECK_KIND, "receptivity", held_by=("trip",)),
+    )  # FR5: low stakes, timing only
     migrations = Path(__file__).parent / "leftovers_schema"
     ownership = own.tables(  # MG1
         {

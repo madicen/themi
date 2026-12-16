@@ -29,6 +29,7 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import TASK_MESSAGE, MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
@@ -512,7 +513,7 @@ class BusinessHoursModule(Module):
     """F34k: errands that need a place to be open."""
 
     name = "business_hours"
-    energy_kinds = (("task", "capacity"), ("closing", "capacity_half"))  # EM2b
+    message_kinds = (TASK_MESSAGE, MessageKind("closing", "capacity_half"))
     title = "Opening hours"
     group = TASKS
     summary = "Plans errands for when the place they need is open."

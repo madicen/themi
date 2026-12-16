@@ -14,6 +14,7 @@ from tests.fakes.wiring import family_modules
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.test_module_order import hooks
 from themi.app import App, build_app
+from themi.channels.kinds import MessageKind
 from themi.core import keys
 from themi.energy import EnergyModel
 from themi.modules import Module, ModuleContext, StartReport
@@ -28,7 +29,7 @@ class HalfWay(Module):
 
     name = "half_way"
     child_safe_kinds = ("half_way_kind",)
-    energy_kinds = (("half_way_kind", "neither"),)
+    message_kinds = (MessageKind("half_way_kind", "neither"),)
 
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services

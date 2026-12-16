@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member, NotFound
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import TASK_SUMMARY_MESSAGE, MessageKind
 from themi.channels.outbox import Priority
 from themi.core import groups, keys
 from themi.core.services import Services
@@ -412,7 +413,10 @@ class RemindersModule(Module):
     """Reminders: a day's end and overdue tasks."""
 
     name = "reminders"
-    energy_kinds = (("reminder", "capacity_half"), ("task_summary", "capacity_half"))  # EM2b
+    message_kinds = (
+        MessageKind("reminder", "capacity_half", timing="at_once"),
+        TASK_SUMMARY_MESSAGE,
+    )
     title = "Reminders"
     group = TASKS
     summary = "Reminders at the end of the day and for overdue tasks."

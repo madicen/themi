@@ -25,6 +25,7 @@ from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import COMPANY, MessageKind
 from themi.channels.outbox import Priority
 from themi.core import groups, keys
 from themi.core.services import Services
@@ -277,7 +278,9 @@ class CheckinReviewsModule(Module):
     """Now and then, asking whether a check-in is helping."""
 
     name = "checkin_reviews"
-    energy_kinds = (("review", "receptivity"),)  # EM2b
+    message_kinds = (
+        MessageKind("review", "receptivity", held_by=("habits", *COMPANY, "burnout", "trip")),
+    )
     title = "Check-in reviews"
     group = YOUR_DAY
     summary = "Asks now and then whether a regular check-in is still helping."

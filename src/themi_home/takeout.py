@@ -42,6 +42,7 @@ from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi_home import keys
 from themi_home.groups import MONEY
+from themi_home.kinds import TAKEOUT_MESSAGE
 from themi_home.spending import SpendingSettings, money
 
 if TYPE_CHECKING:
@@ -329,7 +330,7 @@ class TakeoutModule(Module):
     """35a: a takeout order staged when everyone is running on empty at dinner time."""
 
     name = "takeout"
-    energy_kinds = (("takeout", "receptivity"),)  # EM2b
+    message_kinds = (TAKEOUT_MESSAGE,)
     title = "Takeout rescue"
     group = MONEY
     summary = (

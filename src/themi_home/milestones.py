@@ -23,6 +23,7 @@ from pydantic import Field
 from themi import clock
 from themi.accounts import Child, Member
 from themi.accounts.household import HouseholdSettings
+from themi.channels.kinds import MessageKind
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
@@ -480,7 +481,9 @@ class MilestonesModule(Module):
     )
     tool_groups = (MILESTONES,)
     household = MilestonesSettings  # KG3: the gentle asks' switch
-    energy_kinds = (("child.milestone_ask", "neither"),)  # KG3: its answers teach nothing
+    message_kinds = (
+        MessageKind("child.milestone_ask", "neither"),
+    )  # KG3: its answers teach nothing
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.milestones_story import Story

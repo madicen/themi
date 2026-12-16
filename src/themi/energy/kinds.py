@@ -4,15 +4,17 @@ An ignored email card says something about email cards, not about someone's ener
 outbox kind has a row: whether its outcomes teach the hour-of-week capacity baseline (fully,
 or at half the step), only receptivity (EM8a), or neither.
 
-Modules declare their own kinds (`Module.energy_kinds`, passed to `declare_kind` by the
-loader); only the kinds core itself sends are listed here. An undeclared kind teaches
+Modules declare their own kinds (`Module.message_kinds`, passed to `declare_kind` by the
+loader); what core itself sends is in `themi.channels.kinds`. An undeclared kind teaches
 receptivity only, so a new module can't skew capacity by accident.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import Literal
+from typing import Literal, cast
+
+from themi.channels.kinds import CORE
 
 log = logging.getLogger(__name__)
 
@@ -27,18 +29,7 @@ STEPS: dict[Row, float] = {
 UNDECLARED: Row = "receptivity"
 
 # What core sends (the channels, the agent, approvals, rules, backups).
-CORE_KINDS: dict[str, Row] = {
-    "chat": "receptivity",
-    "approval": "receptivity",
-    "not_ever": "receptivity",
-    "rule": "receptivity",
-    "praise": "receptivity",
-    "system": "neither",
-    "server": "neither",
-    "slow_notice": "neither",
-    "usage": "neither",
-    "bundle_offer": "neither",  # EM8b: Themi's own offer
-}
+CORE_KINDS: dict[str, Row] = {kind.name: cast(Row, kind.energy) for kind in CORE}
 
 
 class KindTable:

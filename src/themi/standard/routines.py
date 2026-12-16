@@ -33,6 +33,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import ROUTINE_MESSAGE
 from themi.channels.outbox import Priority
 from themi.core import groups, keys
 from themi.core.services import Services
@@ -809,7 +810,7 @@ class RoutinesModule(Module):
     """Routines: morning, evening and the rest."""
 
     name = "routines"
-    energy_kinds = (("routine", "capacity"),)  # EM2b
+    message_kinds = (ROUTINE_MESSAGE,)
     title = "Routines"
     group = TASKS
     summary = "Morning, evening and other routines, one step at a time."

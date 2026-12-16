@@ -48,6 +48,7 @@ from themi import clock
 from themi.accounts import AccountStore, Member
 from themi.ai.router import current_reply
 from themi.ai.types import CallKind
+from themi.channels import kinds
 from themi.channels.events import Button, MaybeSent, Unreachable
 from themi.channels.family_group import FamilyGroup, replies_to_group, shared_reader
 from themi.channels.pauses import PauseBook
@@ -113,23 +114,13 @@ ON_ITS_WAY = timedelta(minutes=1)  # AR3: a gated kind waits for one being sent 
 PRAISE_KIND = "praise"  # a warm word for something done (F19b): goes when it's news
 SERVER_KIND = "server"  # how an update or restart they asked for went (F23a, bug #130)
 BODY_DOUBLE_KIND = "body_double"  # a session's own questions, at the times they set (BD1a)
-# Answers to what they did or asked for, not Themi starting a conversation: no quiet hours,
-# busy times or daily limit, and not counted. A pause they asked for still holds them.
-ANSWER_KINDS = (PRAISE_KIND, SERVER_KIND, BODY_DOUBLE_KIND)
-# F38b (Michael, bug #191: "prompts to get to events should break through everything"): the
-# leave heads-up goes when it's queued. Not held by quiet hours, busy times, calendar busy
-# events, the daily limit, the receptivity check, the morning tray or a pause, and not
-# counted. It's a kind, not `urgent`, so it isn't counted as an alert either; switching
-# `leave_heads_up` off is how they stop it.
-TRAVEL_KIND = "travel"
 # F50a (Michael, bug #231: a 10 am reminder held by his 9-5 busy time and lost): a reminder
 # they set goes at the time they set, held by nothing, as the leave heads-up does.
 REMINDER_KIND = "reminder"
+TRAVEL_KIND = "travel"
 # F67c (Michael's idea #301): the address after a leave heads-up, with its Maps button; it
 # goes when the heads-up does, so it breaks through as the heads-up does.
 TRAVEL_MAP_KIND = "travel_map"
-BREAKTHROUGH_KINDS = (TRAVEL_KIND, REMINDER_KIND, TRAVEL_MAP_KIND)
-UNCOUNTED_KINDS = (*ANSWER_KINDS, *BREAKTHROUGH_KINDS)
 _PRIORITY_ORDER = {Priority.REPLY: 0, Priority.URGENT: 1, Priority.NORMAL: 2, Priority.LOW: 3}
 
 
@@ -479,7 +470,7 @@ class Outbox:
             return False
         if Priority(row["priority"]) not in (Priority.NORMAL, Priority.LOW):
             return False
-        if row["kind"] in UNCOUNTED_KINDS:
+        if kinds.timing(row["kind"]) != "held":
             return False
         member = self.store.get_member(row["member_id"])
         tray = self.tray.tray_for(member, row, now)
@@ -892,9 +883,9 @@ class Outbox:
         *,
         gated: bool = True,
     ) -> datetime:
-        if priority in IMMEDIATE or kind in BREAKTHROUGH_KINDS:
+        if priority in IMMEDIATE or kinds.timing(kind) == "at_once":
             return now  # F38b: a leave heads-up held is a heads-up too late
-        if kind in ANSWER_KINDS:
+        if kinds.timing(kind) == "answer":
             # A warm word answers what they just did (Michael, 2026-10-30), and an update's
             # result what they asked for (bug #130).
             return max(now, self.pauses.held_until(member, kind) or now)
@@ -987,7 +978,7 @@ class Outbox:
         return when
 
     def _gated(self, member: Member, kind: str, now: datetime, priority: Priority) -> bool:
-        if priority in IMMEDIATE or kind in BREAKTHROUGH_KINDS:
+        if priority in IMMEDIATE or kinds.timing(kind) == "at_once":
             return False
         until = self._gate(member, kind, now)
         return until is not None and until > now
@@ -1018,11 +1009,12 @@ class Outbox:
         moment = now or clock.now()
         member = self.store.get_member(member_id)
         midnight = member_day_start(member, member_day(member, moment, self._tz), self._tz)
+        uncounted = kinds.timed("answer", "at_once")
         return self.store.db.scalar(  # a question to the family group counts for everyone
             "SELECT COUNT(*) FROM outbox WHERE (member_id = ? OR shared_buttons = 1) "
             "AND status = 'sent' AND priority IN ('urgent', 'normal', 'low') "
-            f"AND kind NOT IN ({', '.join('?' * len(UNCOUNTED_KINDS))}) AND sent_at >= ?",
-            (member_id, *UNCOUNTED_KINDS, to_utc_iso(midnight)),
+            f"AND kind NOT IN ({', '.join('?' * len(uncounted))}) AND sent_at >= ?",
+            (member_id, *uncounted, to_utc_iso(midnight)),
         )
 
     def _is_duplicate(self, member_id: int, key: str, now: datetime) -> bool:

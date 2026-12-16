@@ -38,6 +38,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.autonomy.engine import ExecutionContext
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import COMPANY, MessageKind
 from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
@@ -594,10 +595,10 @@ class ExpenseSyncModule(Module):
     """EX4a, EX4b: expense sheets kept in step in Google Sheets."""
 
     name = "expense_sync"
-    energy_kinds = (  # EM2b
-        ("expense_gsheet", "receptivity"),
-        ("expense", "receptivity"),
-        ("expense_review", "receptivity"),
+    message_kinds = (
+        MessageKind("expense_gsheet", "receptivity"),
+        MessageKind("expense", "receptivity", held_by=(*COMPANY, "burnout")),
+        MessageKind("expense_review", "receptivity", held_by=(*COMPANY, "burnout")),
     )
     kind = "connector"
     title = "Expense sheets in Google Sheets"

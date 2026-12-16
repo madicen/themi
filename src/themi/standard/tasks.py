@@ -27,6 +27,7 @@ from themi import clock
 from themi.accounts import Member, NotFound, PermissionDenied
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import TASK_MESSAGE, TASK_SUMMARY_MESSAGE
 from themi.channels.outbox import Outbox, Priority
 from themi.core import groups, keys, naming
 from themi.core.capabilities import PICTURES
@@ -3144,7 +3145,7 @@ class TasksModule(Module):
     """The task board: tasks, chores, schedules and check-ins."""
 
     name = "tasks"
-    energy_kinds = (("task", "capacity"), ("task_summary", "capacity_half"))  # EM2b
+    message_kinds = (TASK_MESSAGE, TASK_SUMMARY_MESSAGE)
     title = "Tasks and chores"
     group = TASKS
     summary = "The task board: tasks, chores, schedules and check-ins."

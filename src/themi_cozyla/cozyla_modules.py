@@ -7,6 +7,7 @@ from __future__ import annotations
 from datetime import timedelta
 from pathlib import Path
 
+from themi.channels.kinds import ROUTINE_MESSAGE
 from themi.core import groups
 from themi.energy.model import THINGS_DONE
 from themi.migration import ownership as own
@@ -108,7 +109,7 @@ class CozylaChoresModule(Module):
     """The Cozyla wall's chore chart and routines, and Themi's routines shown there."""
 
     name = "cozyla_chores"
-    energy_kinds = (("routine", "capacity"),)  # EM2b
+    message_kinds = (ROUTINE_MESSAGE,)
     title = "Cozyla chores and routines"
     group = HOME
     summary = "Keeps the Cozyla wall's chore chart and routines in step with Themi's."

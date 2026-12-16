@@ -41,6 +41,7 @@ from fastapi.responses import (
 from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
+from themi.channels.kinds import MessageKind
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
@@ -2095,13 +2096,13 @@ class WallModule(Module):
     """WL1: the wall page for the Cozyla frame, and the frame's own sign-in."""
 
     name = NAME
-    energy_kinds = (  # EM2b
-        ("chores", "capacity"),
-        ("todos", "receptivity"),
-        ("wall", "receptivity"),
-        ("kitchen", "receptivity"),
-        ("leave", "receptivity"),
-        ("parcel", "receptivity"),
+    message_kinds = (
+        MessageKind("chores", "capacity"),
+        MessageKind("todos", "receptivity"),
+        MessageKind("wall", "receptivity"),
+        MessageKind("kitchen", "receptivity"),
+        MessageKind("leave", "receptivity"),
+        MessageKind("parcel", "receptivity"),
     )
     title = "Wall"
     group = YOUR_DAY

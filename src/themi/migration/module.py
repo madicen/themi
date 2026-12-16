@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import timedelta
 from pathlib import Path
 
+from themi.channels.kinds import MessageKind
 from themi.core import keys
 from themi.migration import ownership as own
 from themi.modules import ModuleContext
@@ -29,11 +30,12 @@ class AccountMigrationModule(Module):
     aliases = ("move out", "moving", "pairing", "migrate", "transfer account")
     # MG5: the old chat's closing line, the old household's one message, a held account's
     # answer: none says anything about energy
-    energy_kinds = (
-        ("migration.closing", "neither"),
-        ("migration.moved", "neither"),
-        ("migration.read_only", "neither"),
-        ("migration.cancelled", "neither"),  # MG7: the new Themi's admins hear of a cancel
+    # MG7: the new Themi's admins hear of a cancel
+    message_kinds = (
+        MessageKind("migration.closing", "neither"),
+        MessageKind("migration.moved", "neither"),
+        MessageKind("migration.read_only", "neither"),
+        MessageKind("migration.cancelled", "neither"),
     )
     migrations = Path(__file__).parent / "schema"
     ownership = own.tables(

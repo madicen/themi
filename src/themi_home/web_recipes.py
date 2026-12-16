@@ -50,6 +50,7 @@ from themi_home.connectors.recipe_page import (
     schema_recipe,
 )
 from themi_home.groups import COOKING
+from themi_home.kinds import RECIPES_MESSAGE
 from themi_home.recipes import PICTURE_SOURCE, Recipe, Recipes, site_name
 
 if TYPE_CHECKING:
@@ -538,7 +539,7 @@ class WebRecipesModule(Module):
     """RC4a: recipes from links and from the web."""
 
     name = "web_recipes"
-    energy_kinds = (("recipes", "receptivity"),)  # EM2b
+    message_kinds = (RECIPES_MESSAGE,)
     title = "Recipes from the web"
     group = COOKING
     summary = "Reads recipes from links and finds new ones online."

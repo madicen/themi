@@ -38,6 +38,7 @@ from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
@@ -1018,7 +1019,11 @@ class TripsModule(Module):
         }
     )
     # VA1: `trip`, /trip and its buttons' replies; VA5: the leaving check; VA7: welcome home
-    energy_kinds = (("trip", "neither"), ("trip_ready", "receptivity"), ("trip_home", "neither"))
+    message_kinds = (
+        MessageKind("trip", "neither"),
+        MessageKind("trip_ready", "receptivity"),
+        MessageKind("trip_home", "neither"),
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi.modules.web import MenuEntry

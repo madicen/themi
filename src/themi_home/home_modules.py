@@ -15,6 +15,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 
+from themi.channels.kinds import MessageKind
 from themi.migration import ownership as own
 from themi.modules import (
     AccountNeed,
@@ -256,7 +257,7 @@ class ThinqModule(Module):
     fridge rides the same link (`lg_fridge`)."""
 
     name = "thinq"
-    energy_kinds = (("laundry", "capacity"),)  # EM2b
+    message_kinds = (MessageKind("laundry", "capacity", held_by=("laundry", "burnout", "trip")),)
     title = "LG ThinQ"
     group = HOME
     summary = "The LG washer, dryer and fridge."
@@ -305,7 +306,7 @@ class RoborockModule(Module):
     """V1: the robot vacuum, through Roborock."""
 
     name = "roborock"
-    energy_kinds = (("vacuum", "capacity"),)  # EM2b
+    message_kinds = (MessageKind("vacuum", "capacity", held_by=("vacuum", "burnout", "trip")),)
     title = "Robot vacuum (Roborock)"
     group = HOME
     summary = "Says when the robot vacuum is stuck or needs emptying."
@@ -346,7 +347,7 @@ class TuyaModule(Module):
     """32: the pet feeders, through Tuya's cloud."""
 
     name = "tuya"
-    energy_kinds = (("feeder", "capacity"),)  # EM2b
+    message_kinds = (MessageKind("feeder", "capacity", held_by=("feeders", "burnout", "trip")),)
     title = "Pet feeders (SmartLife)"
     group = HOME
     summary = "Says when a pet feeder runs low on food or gets stuck."
@@ -385,7 +386,7 @@ class CatGenieModule(Module):
     """CG1a: the litter box, through CatGenie's cloud."""
 
     name = "catgenie"
-    energy_kinds = (("litter_box", "capacity"),)  # EM2b
+    message_kinds = (MessageKind("litter_box", "capacity", held_by=("litter", "burnout", "trip")),)
     title = "CatGenie litter box"
     group = HOME
     summary = "Says when the litter box has an error or its sani-solution runs low."
@@ -424,7 +425,7 @@ class SmartHQModule(Module):
     """OV2: the family's GE range (two ovens), through SmartHQ."""
 
     name = "smarthq"
-    energy_kinds = (("oven", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("oven", "receptivity"),)
     title = "Oven (SmartHQ)"
     group = HOME
     also_in = (COOKING,)

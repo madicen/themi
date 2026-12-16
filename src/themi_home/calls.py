@@ -24,6 +24,7 @@ from themi.accounts import Member, NotFound
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
+from themi.channels.kinds import TASK_MESSAGE
 from themi.channels.outbox import Priority
 from themi.core.prompts import OpenItem, as_data
 from themi.core.services import Services
@@ -292,7 +293,7 @@ class CallsModule(Module):
     """Calls to vendors, prepared for a person to make."""
 
     name = "calls"
-    energy_kinds = (("task", "capacity"),)  # EM2b
+    message_kinds = (TASK_MESSAGE,)
     title = "Calls"
     group = TASKS
     summary = "Prepares calls to companies and vendors, for a person to make."

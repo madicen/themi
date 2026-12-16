@@ -32,6 +32,7 @@ from pydantic import field_validator
 
 from themi import clock
 from themi.accounts import Member
+from themi.channels.kinds import MessageKind
 from themi.connectors.weather import (
     ALERT_KINDS,
     Alert,
@@ -521,7 +522,7 @@ class WeatherModule(Module):
     """WX1: the forecast at home, for the morning message's weather line (MM5)."""
 
     name = NAME
-    energy_kinds = (("weather", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("weather", "receptivity"),)
     title = "Weather"
     group = SERVICES
     summary = "A line in the morning message when the day's weather is worth knowing."

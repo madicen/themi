@@ -45,6 +45,7 @@ from themi_home import cookbook as book
 from themi_home import home_groups, keys
 from themi_home.cookbook import Line
 from themi_home.groups import COOKING
+from themi_home.kinds import RECIPES_MESSAGE
 from themi_home.recipes import (
     BOOK_FILLER,
     COOKBOOK,
@@ -574,7 +575,7 @@ class CookbookSaveModule(Module):
     """RC5: saving a liked recipe to the cookbook."""
 
     name = "cookbook_save"
-    energy_kinds = (("recipes", "receptivity"),)  # EM2b
+    message_kinds = (RECIPES_MESSAGE,)
     title = "Save to the cookbook"
     group = COOKING
     summary = "Saves a recipe the family liked to the family cookbook."

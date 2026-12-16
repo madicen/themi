@@ -18,6 +18,7 @@ from pydantic import field_validator
 
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
+from themi.channels.kinds import MessageKind
 from themi.core import groups, keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.drawing.render import Renderer
@@ -232,11 +233,11 @@ class DrawingsModule(Module):
     """DC1: pictures drawn from Themi's own data, as SVG and PNG."""
 
     name = NAME
-    energy_kinds = (  # EM2b
-        ("plan", "receptivity"),
-        ("week", "receptivity"),
-        ("day_picture", "receptivity"),
-        ("tasks_picture", "receptivity"),
+    message_kinds = (
+        MessageKind("plan", "receptivity"),
+        MessageKind("week", "receptivity"),
+        MessageKind("day_picture", "receptivity"),
+        MessageKind("tasks_picture", "receptivity"),
     )
     title = "Drawings"
     group = VOICE_AND_PICTURES

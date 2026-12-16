@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import next_waking_start, to_utc_iso
@@ -509,7 +510,7 @@ class CookingTimersModule(Module):
     """RC3c: a step's timers, as scheduler jobs."""
 
     name = "cooking_timers"
-    energy_kinds = (("cooking_timer", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("cooking_timer", "receptivity"),)
     title = "Cooking timers"
     group = COOKING
     summary = "Sets the timers a recipe's steps call for."

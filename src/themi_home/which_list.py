@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi.autonomy import AutonomyError
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core.tools import Proposal, ToolContext, ToolFailed, tool
 from themi.core.wording import item_name
@@ -173,7 +174,7 @@ class WhichListModule(Module):
     """Which list an item goes on, asked when unclear."""
 
     name = "which_list"
-    energy_kinds = (("which_list", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("which_list", "receptivity"),)
     title = "Which list"
     group = GROCERIES
     summary = "Asks which list something goes on when it isn't clear."

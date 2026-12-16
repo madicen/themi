@@ -37,6 +37,7 @@ from themi.accounts import InvalidValue, Member, NotFound, PermissionDenied
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.accounts.store import MAX_CHART_LIMIT
+from themi.channels.kinds import MessageKind
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list
@@ -580,7 +581,7 @@ class ChoreChartModule(Module):
     Cozyla wall) shows it; the dashboard does too."""
 
     name = "chore_chart"
-    energy_kinds = (("chart", "capacity"),)  # EM2b
+    message_kinds = (MessageKind("chart", "capacity"),)
     title = "Chore chart"
     group = TASKS
     summary = "The family's chore chart: who does what, and how many each day."

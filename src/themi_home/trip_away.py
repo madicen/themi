@@ -27,7 +27,8 @@ import re
 from datetime import datetime, timedelta
 
 from themi.accounts import Member
-from themi.channels.pauses import TOPICS, PauseBook
+from themi.channels import kinds
+from themi.channels.pauses import PauseBook
 from themi.core.services import Services
 from themi_home import keys
 from themi_home.trips import Trip, Trips
@@ -136,7 +137,7 @@ class TripAway:
         matters (a chore still open, a device still asking), none for the rest."""
         board = self.services.maybe(keys.taskboard)
         lines: list[str] = []
-        for row in self.services.outbox.take_back(member, set(TOPICS[TOPIC])):
+        for row in self.services.outbox.take_back(member, set(kinds.held_by(TOPIC))):
             if row["kind"] in STALE:
                 continue
             found = TASK_KEY.match(str(row.get("dedupe_key") or ""))

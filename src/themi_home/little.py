@@ -25,6 +25,7 @@ from themi import clock
 from themi.accounts import InvalidValue, Member, PermissionDenied
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.spoken import shared, spoken
+from themi.channels.kinds import MessageKind
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
@@ -411,10 +412,11 @@ class LittleModule(StageModule):
     )
     household = LittleSettings
     optional = ("travel",)  # KL5: installed first, so her time joins the leave times
-    energy_kinds = (  # KL2, KL6: whether she's brought in, her bag, a sick day's offer
-        ("child.cue", "neither"),
-        ("child.daycare_bag", "neither"),
-        ("child.sick_day", "neither"),
+    # KL2, KL6: whether she's brought in, her bag, a sick day's offer
+    message_kinds = (
+        MessageKind("child.cue", "neither"),
+        MessageKind("child.daycare_bag", "neither"),
+        MessageKind("child.sick_day", "neither"),
     )
     tool_groups = (LITTLE,)
 

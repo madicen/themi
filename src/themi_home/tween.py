@@ -32,6 +32,7 @@ from pydantic import Field
 from themi import clock
 from themi.accounts import Child, InvalidValue
 from themi.accounts.household import HouseholdSettings
+from themi.channels.kinds import MessageKind
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.localtime import to_utc_iso
@@ -223,7 +224,9 @@ class TweenModule(StageModule):
     )
     household = TweenSettings
     tool_groups = (TWEEN,)
-    energy_kinds = (("child.trip_late", "neither"),)  # KT5: a late "I'm here", to a parent
+    message_kinds = (
+        MessageKind("child.trip_late", "neither"),
+    )  # KT5: a late "I'm here", to a parent
 
     def install(self, ctx: ModuleContext) -> None:
         privacy = ctx.provide(TweenPrivacy(ctx.services))

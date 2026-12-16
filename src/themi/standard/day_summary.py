@@ -29,6 +29,7 @@ from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.accounts.store import parse_hhmm
+from themi.channels.kinds import TRAVEL_MESSAGE, MessageKind
 from themi.channels.outbox import Priority
 from themi.core import groups, keys
 from themi.core.calendar_view import CalendarPreferences, Entry, event_line
@@ -320,11 +321,11 @@ class DaySummaryModule(Module):
     """K2: what's on someone's day, and the morning summary."""
 
     name = "day_summary"
-    energy_kinds = (  # EM2b
-        ("summary", "capacity_half"),
-        ("morning", "capacity_half"),
-        ("morning_recap", "capacity_half"),
-        ("travel", "receptivity"),
+    message_kinds = (
+        MessageKind("summary", "capacity_half", held_by=("burnout",)),
+        MessageKind("morning", "capacity_half"),
+        MessageKind("morning_recap", "capacity_half"),
+        TRAVEL_MESSAGE,
     )
     title = "Day summary"
     group = YOUR_DAY

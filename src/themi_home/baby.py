@@ -21,6 +21,7 @@ from themi import clock
 from themi.accounts import Child, Member
 from themi.accounts.household import HouseholdSettings
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
@@ -785,7 +786,11 @@ class BabyModule(StageModule):
     household = BabySettings  # KB9: what the sitter card shows
     optional = ("day_summary", "pantry")  # the morning message's lines; supplies running low
     # KB1-KB3: the replies and taps are answers; what's about her goes to both parents.
-    energy_kinds = (("baby_log", "neither"), ("baby_handoff", "neither"), ("baby_dose", "neither"))
+    message_kinds = (
+        MessageKind("baby_log", "neither"),
+        MessageKind("baby_handoff", "neither"),
+        MessageKind("baby_dose", "neither"),
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.baby_nights import NIGHT_INPUT, SHIFT_INPUT, BabyShifts, baby_shift

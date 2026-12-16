@@ -39,6 +39,7 @@ from themi.standard.lists import name_key
 from themi_home import home_groups, keys
 from themi_home.groceries import CATEGORY, EXECUTOR, and_list, item_name, list_summary
 from themi_home.groups import COOKING
+from themi_home.kinds import RECIPES_MESSAGE
 from themi_home.quantities import NeedsYield, describe, scale_for, scale_line
 from themi_home.recipes import Recipe, Recipes, clear_match, stem
 
@@ -694,7 +695,7 @@ class RecipeGroceriesModule(Module):
     """RC2a: a recipe's ingredients onto the grocery list."""
 
     name = "recipe_groceries"
-    energy_kinds = (("recipes", "receptivity"),)  # EM2b
+    message_kinds = (RECIPES_MESSAGE,)
     title = "Recipe groceries"
     group = COOKING
     summary = "Puts a recipe's ingredients on the grocery list."

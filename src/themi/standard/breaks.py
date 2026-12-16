@@ -26,6 +26,7 @@ from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import SETTINGS, ToolContext, ToolDeclined, ToolFailed, tool
@@ -77,7 +78,7 @@ class BreaksModule(Module):
     """B1: a rest mode that ends with a question."""
 
     name = "breaks"
-    energy_kinds = (("break", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("break", "receptivity"),)
     title = "Breaks"
     group = YOUR_DAY
     summary = "A rest mode: Themi goes quiet for a while, then checks in gently."

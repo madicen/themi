@@ -40,6 +40,7 @@ from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import BODY_DOUBLE_KIND, Priority
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE
@@ -1357,7 +1358,7 @@ class BodyDoubleModule(Module):
     """BD1a: body double sessions; block ends are scheduler jobs."""
 
     name = "body_double"
-    energy_kinds = (("body_double", "capacity"),)  # EM2b
+    message_kinds = (MessageKind("body_double", "capacity", timing="answer"),)
     title = "Body double"
     group = BODY_DOUBLING
     summary = "Keeps someone company through a task, in timed blocks."

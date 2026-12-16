@@ -4,8 +4,8 @@ A pause holds matching messages in the outbox until it ends; nothing is
 dropped. Replies and urgent alerts are never paused: someone saying "pause
 everything" still hears back, and still hears about a burst pipe.
 
-Topics map onto outbox message kinds. Features tag what they send with a
-kind ("meal", "laundry", ...) and add it to a topic here.
+Features tag what they send with a kind ("meal", "laundry", ...) and say, where they
+declare it, which of these topics hold it (`themi.channels.kinds`).
 """
 
 from __future__ import annotations
@@ -16,92 +16,38 @@ from datetime import datetime, timedelta
 
 from themi import clock
 from themi.accounts import Member
+from themi.channels import kinds
 from themi.localtime import next_waking_start, start_of_local_day, to_utc_iso
 from themi.storage.db import Database
 
 EVERYTHING = "everything"
-TOPICS: dict[str, frozenset[str]] = {
-    "meals": frozenset({"meal"}),
-    "laundry": frozenset({"laundry"}),
-    "vacuum": frozenset({"vacuum"}),
-    "feeders": frozenset({"feeder"}),
-    "litter": frozenset({"litter_box"}),
-    "maintenance": frozenset({"maintenance"}),
-    "tasks": frozenset({"task", "task_summary"}),
-    "habits": frozenset({"habit", "routine", "review"}),
-    "approvals": frozenset({"approval", "rule"}),
-    # notes passed on from your partner, and questions for you both (34b)
-    "notes": frozenset({"relay", "alignment"}),
-    # B1; EX2b: questions about expense sheets wait out a break too (a break is rest)
-    "break": frozenset(
-        {"task", "task_summary", "habit", "routine", "review", "expense", "expense_review"}
-    ),
+# Which kinds each holds is the kinds' own to say (`MessageKind.held_by`, AR5b).
+TOPICS: tuple[str, ...] = (
+    "meals",
+    "laundry",
+    "vacuum",
+    "feeders",
+    "litter",
+    "maintenance",
+    "tasks",
+    "habits",
+    "approvals",
+    "notes",  # notes passed on from your partner, and questions for you both (34b)
+    "break",  # B1; EX2b: questions about expense sheets wait out a break too (it's rest)
     # RC3b: while cooking with Themi, nudges and check-ins wait; replies, approvals, urgent
     # alerts and their own timers still come.
-    "cooking": frozenset(
-        {"task", "task_summary", "habit", "routine", "review", "expense", "expense_review"}
-    ),
-    # BD1a: while someone keeps them company on a job, the same wait as a break.
-    "body_double": frozenset(
-        {"task", "task_summary", "habit", "routine", "review", "expense", "expense_review"}
-    ),
+    "cooking",
+    "body_double",  # BD1a: while someone keeps them company on a job, the same as a break
     # F22d: whatever asks something of them; replies, urgent alerts, their own reminders,
-    # meals and travel heads-ups still come. F42b (Erin, bug #204): a time-sensitive email
-    # alert (`normal`) waits too; an urgent one is `urgent`, which no pause holds.
-    "burnout": frozenset(
-        {
-            "email",
-            "task",
-            "task_summary",
-            "habit",
-            "routine",
-            "review",
-            "focus",
-            "summary",
-            "approval",
-            "rule",
-            "email_audit",
-            "laundry",
-            "vacuum",
-            "feeder",
-            "litter_box",
-            "maintenance",
-            "takeout",
-            "safeway",
-            "alignment",
-            "expense",  # EX2b
-            "expense_review",
-            "someday",  # F36b
-        }
-    ),
+    # meals and travel heads-ups still come.
+    "burnout",
     # VA2: while someone's away on a trip, what only someone at home could see to, and
     # check-ins about days they're not having. Urgent alerts (the feeder out of food with
     # nobody home, the fridge door) are never held. At the trip's end what's left is said in
     # one welcome-home message, not sent one by one.
-    "trip": frozenset(
-        {
-            "task",
-            "task_summary",
-            "habit",
-            "routine",
-            "review",
-            "laundry",
-            "vacuum",
-            "feeder",
-            "litter_box",
-            "maintenance",
-            "fridge_filter",
-            "fridge_check",
-            "meal",
-            "food",
-            "takeout",
-            "safeway",
-            "recipes",
-            "someday",
-        }
-    ),
-    EVERYTHING: frozenset(),  # every proactive message
-}
+    "trip",
+    EVERYTHING,  # every proactive message
+)
 TOPIC_WORDS = {
     "meals": "meal reminders",
     "laundry": "laundry nudges",
@@ -239,7 +185,10 @@ class PauseBook:
 
     def held_until(self, member: Member, kind: str) -> datetime | None:
         """When a proactive message of `kind` may go out, if a pause is holding it."""
-        covering = [
-            p.until for p in self.active(member) if p.topic == EVERYTHING or kind in TOPICS[p.topic]
-        ]
+        active = self.active(member)
+        if not active:
+            return None
+        declared = kinds.declared().get(kind)
+        held_by = declared.held_by if declared is not None else ()
+        covering = [p.until for p in active if p.topic == EVERYTHING or p.topic in held_by]
         return max(covering) if covering else None

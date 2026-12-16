@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, ToolGroup, tool
@@ -688,11 +689,11 @@ class TalksModule(Module):
     tool_groups = (TALKS,)
     # Energy (CV5-CV7): replies she asked for teach nothing; one sent to the partner is read
     # as a message from the family is.
-    energy_kinds = (
-        (OPTIONS_KIND, "neither"),
-        (ACTIONS_KIND, "neither"),
-        (SUMMARY_KIND, "neither"),
-        (SHARED_KIND, "receptivity"),
+    message_kinds = (
+        MessageKind(OPTIONS_KIND, "neither"),
+        MessageKind(ACTIONS_KIND, "neither"),
+        MessageKind(SUMMARY_KIND, "neither"),
+        MessageKind(SHARED_KIND, "receptivity"),
     )
 
     def install(self, ctx: ModuleContext) -> None:

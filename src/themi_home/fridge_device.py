@@ -24,6 +24,7 @@ from pydantic import Field
 from themi import clock
 from themi.accounts import Device
 from themi.accounts.preferences import Preferences
+from themi.channels.kinds import MessageKind
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
@@ -229,7 +230,7 @@ class LgFridgeModule(Module):
         }
     )
     # FX3: the door left open; nothing about anyone's energy, sent at once (urgent)
-    energy_kinds = (("fridge_door", "neither"),)
+    message_kinds = (MessageKind("fridge_door", "neither"),)
     preferences = FridgePreferences
 
     def install(self, ctx: ModuleContext) -> None:

@@ -519,8 +519,8 @@ def _energy_relearn(force: bool) -> int:
 
     kinds = KindTable()
     for module in available_modules().values():
-        for kind, row in module.energy_kinds:
-            kinds.declare(kind, row)
+        for kind in module.message_kinds:
+            kinds.declare(kind.name, kind.energy)
     replayed = relearn(_store().db, kinds, force=force)
     if replayed is None:
         print("Already re-learned; --force runs it again.")

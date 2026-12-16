@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from themi import clock
 from themi.accounts import InvalidValue, Member
 from themi.autonomy import ExecutionContext
+from themi.channels.kinds import MessageKind
 from themi.core.tools import (
     Proposal,
     ToolContext,
@@ -249,7 +250,7 @@ class GroceriesModule(Module):
     """The grocery list."""
 
     name = "groceries"
-    energy_kinds = (("food", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("food", "receptivity", held_by=("trip",)),)
     title = "Grocery list"
     group = GROCERIES
     summary = "The family's grocery list, kept from chat and shown on the website."

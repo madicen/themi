@@ -37,6 +37,7 @@ from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.connectors.search import SearchError, SearchResult
 from themi.core.prompts import as_data
@@ -2346,7 +2347,7 @@ class GramWeightsModule(Module):
     """GW1: recipes' amounts in grams, from the family's weights guide."""
 
     name = "gram_weights"
-    energy_kinds = (("gram_weight", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("gram_weight", "receptivity"),)
     title = "Grams for recipes"
     group = COOKING
     summary = "Shows recipes' amounts in grams, from your weights guide."

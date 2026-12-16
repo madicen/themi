@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.accounts import LinkedAccount, Member
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
@@ -45,6 +46,7 @@ from themi_home import cookbook as book
 from themi_home import home_groups, keys
 from themi_home.cookbook import Line, ParsedRecipe
 from themi_home.groups import COOKING
+from themi_home.kinds import RECIPES_MESSAGE
 from themi_home.quantities import weight_after_unit
 
 if TYPE_CHECKING:
@@ -1244,7 +1246,7 @@ class RecipesModule(Module):
     """RC1a: the family cookbook, read from its Google Doc."""
 
     name = "recipes"
-    energy_kinds = (("recipes", "receptivity"), ("recipe_card", "receptivity"))  # EM2b
+    message_kinds = (RECIPES_MESSAGE, MessageKind("recipe_card", "receptivity"))
     title = "Family cookbook"
     group = COOKING
     summary = "Reads the family's recipes from their Google Doc cookbook."

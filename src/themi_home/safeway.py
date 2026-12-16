@@ -45,6 +45,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool
 from themi.localtime import to_utc_iso
@@ -988,7 +989,7 @@ class SafewayModule(Module):
     """35c: the Safeway cart, filled by the helper extension."""
 
     name = "safeway"
-    energy_kinds = (("safeway", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("safeway", "receptivity", held_by=("burnout", "trip")),)
     title = "Safeway cart"
     group = GROCERIES
     summary = "Fills the Safeway cart from the grocery list, with the helper extension."

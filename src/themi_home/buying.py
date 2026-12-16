@@ -35,6 +35,7 @@ from themi import clock
 from themi.accounts import InvalidValue, Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core import groups
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool, tool
@@ -466,7 +467,10 @@ class BuyingModule(Module):
     """L2a: things to buy that aren't food, and their stores."""
 
     name = "buying"
-    energy_kinds = (("someday", "receptivity"), ("other", "receptivity"))  # EM2b
+    message_kinds = (
+        MessageKind("someday", "receptivity", held_by=("burnout", "trip")),
+        MessageKind("other", "receptivity"),
+    )
     title = "Things to buy"
     group = GROCERIES
     summary = "Things to buy that aren't food, sorted by the store that has them."

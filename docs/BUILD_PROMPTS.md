@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| AR5b | A module says what its messages are | Architecture upkeep | [ ] |
 | AR6a | Tasks and the outbox: ways to ask, not tables to read | Architecture upkeep | [ ] |
 | AR6b | A check that modules keep to their own tables | Architecture upkeep | [ ] |
 | AR7 | The wall: cards from the modules | Architecture upkeep | [ ] |
@@ -980,20 +979,6 @@ how to find it again. Rules every AR prompt keeps:
 - A prompt that finds a bug starts with a failing test for it.
 - Measure before and after, and write both in Notes. Compare runs made one after the other:
   another session's tests can double a time.
-
-### AR5b · A module says what its messages are
-Status: [ ]
-Depends on: AR5a
-- Found: `channels/pauses.py` lists by hand which outbox kinds each pause holds, so the core
-  names feeders, litter boxes and Safeway, and a new kind is in no list until someone
-  remembers. `google_task`, `gram_weight` and `parking_question` are in none. The kinds that
-  go at once or aren't counted are a second list, in `outbox.py`.
-- A kind is declared once, by its module, beside its energy row: which pauses hold it, whether
-  it answers something, whether it breaks through. `pauses.py` and `outbox.py` read those.
-- The holds are exactly today's. Kinds in no pause are listed in Notes for Michael to decide.
-Energy: none (the rows move with their kinds, unchanged).
-Tests: every pause holds what it held, from a list written before the change; a kind sent and
-not declared fails, as `test_energy_kinds` does now.
 
 ### AR6a · Tasks and the outbox: ways to ask, not tables to read
 Status: [ ]

@@ -44,6 +44,7 @@ from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.channels.step_card import StepCard
 from themi.core.prompts import OpenItem, as_data
@@ -58,6 +59,7 @@ from themi_home.cooking_links import UNITS, StepLinks
 from themi_home.cooking_mixes import CookingMixes
 from themi_home.cooking_titles import TITLES_FIELD, TITLES_RULE, StepTitles
 from themi_home.groups import COOKING
+from themi_home.kinds import RECIPES_MESSAGE
 from themi_home.quantities import AMOUNT, BRACKET, NeedsYield, batch_after, scale_for, scale_line
 from themi_home.recipe_groceries import Ingredient, resolve
 from themi_home.recipes import Recipe, Recipes, search, stem
@@ -1559,10 +1561,10 @@ class CookingModule(Module):
     """RC3a: cooking a recipe, prep first, then one step at a time."""
 
     name = "cooking"
-    energy_kinds = (  # EM2b
-        ("cooking", "capacity"),
-        ("cooking_note", "receptivity"),
-        ("recipes", "receptivity"),
+    message_kinds = (
+        MessageKind("cooking", "capacity"),
+        MessageKind("cooking_note", "receptivity"),
+        RECIPES_MESSAGE,
     )
     title = "Cooking along"
     group = COOKING

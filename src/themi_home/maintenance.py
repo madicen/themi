@@ -39,6 +39,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core.services import Services
 from themi.core.tools import Done, ToolContext, ToolFailed, in_their_words, tool
@@ -865,7 +866,9 @@ class MaintenanceModule(Module):
     """Home maintenance, offered when it comes due."""
 
     name = "maintenance"
-    energy_kinds = (("maintenance", "capacity"),)  # EM2b
+    message_kinds = (
+        MessageKind("maintenance", "capacity", held_by=("maintenance", "burnout", "trip")),
+    )
     title = "Home maintenance"
     group = HOME
     summary = "Offers upkeep like filters and gutters when it comes due."

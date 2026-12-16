@@ -19,6 +19,7 @@ from dataclasses import replace
 
 import httpx
 
+from themi.channels.kinds import MessageKind
 from themi.connectors.carriers import Carrier, CarrierError, UpsClient, UspsClient
 from themi.connectors.carriers.ups import UPS_URL
 from themi.connectors.carriers.usps import USPS_URL
@@ -63,7 +64,7 @@ class ParcelsModule(Module):
     their keys) the carriers themselves."""
 
     name = NAME
-    energy_kinds = (("parcels", "receptivity"),)  # EM2b
+    message_kinds = (MessageKind("parcels", "receptivity"),)
     title = "Parcels"
     group = EMAIL
     summary = (

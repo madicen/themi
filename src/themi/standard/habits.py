@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
+from themi.channels.kinds import COMPANY, MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.services import Services
@@ -230,7 +231,10 @@ class HabitsModule(Module):
     """The habit reserve: small habits offered when there is room."""
 
     name = "habits"
-    energy_kinds = (("habit", "capacity"), ("selfcare", "capacity"))  # EM2b
+    message_kinds = (
+        MessageKind("habit", "capacity", held_by=("habits", *COMPANY, "burnout", "trip")),
+        MessageKind("selfcare", "capacity"),
+    )
     title = "Habits"
     group = TASKS
     summary = "Offers small habits when there's room in the day."

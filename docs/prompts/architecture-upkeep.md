@@ -11,6 +11,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR3 | Scheduler: a slow job holds up nothing else | Architecture upkeep | [x] 2026-12-15 |
 | AR4 | The build prompts: finished ones out of the way | Architecture upkeep | [x] 2026-12-15 |
 | AR5a | One list of modules | Architecture upkeep | [x] 2026-12-15 |
+| AR5b | A module says what its messages are | Architecture upkeep | [x] |
 
 ### AR1a · Test setup: one database template with every module's tables
 Status: [x] 2026-12-15
@@ -213,3 +214,35 @@ Notes:
 - Bug found (F87): a page's fixed words kept the pronouns they were first drawn with until
   Themi started again ("Ways she can help"), as Jinja works a filter on fixed text out once.
   AR1a's shared compiled pages showed it. Fixed, with its test.
+
+### AR5b · A module says what its messages are
+Status: [x] 2026-12-15
+Depends on: AR5a
+- Found: `channels/pauses.py` lists by hand which outbox kinds each pause holds, so the core
+  names feeders, litter boxes and Safeway, and a new kind is in no list until someone
+  remembers. `google_task`, `gram_weight` and `parking_question` are in none. The kinds that
+  go at once or aren't counted are a second list, in `outbox.py`.
+- A kind is declared once, by its module, beside its energy row: which pauses hold it, whether
+  it answers something, whether it breaks through. `pauses.py` and `outbox.py` read those.
+- The holds are exactly today's. Kinds in no pause are listed in Notes for Michael to decide.
+Energy: none (the rows move with their kinds, unchanged).
+Tests: every pause holds what it held, from a list written before the change; a kind sent and
+not declared fails, as `test_energy_kinds` does now.
+Notes:
+- `themi.channels.kinds.MessageKind(name, energy, held_by, timing)`, declared once in the
+  module's `message_kinds` (it was `energy_kinds`). `timing` is "held", "answer" (held by a
+  pause alone, not counted) or "at_once". The core's own are `kinds.CORE`; the ones several
+  modules send are shared constants there and in each pack's `kinds.py`.
+- `pauses.TOPICS` is now the pauses' names; `outbox.py`'s `ANSWER_KINDS`, `BREAKTHROUGH_KINDS`
+  and `UNCOUNTED_KINDS` are gone.
+- A kind counts whether its module is on or off, so a message left waiting by a module since
+  turned off is held as it was.
+- The trip pause held `fridge_filter`, which nothing sends (it's a button's name; the nudge
+  goes as `maintenance`, which the trip holds), so it's gone from the list.
+- For Michael to decide: 60 of 99 kinds are held by "pause everything" and by no other pause.
+  Many should be (what they asked for, an oven left on). The ones worth a look, as they ask
+  something or could wait: `google_task`, `gram_weight`, `parking_question`, `take_task`,
+  `task_taken`, `which_list`, `selfcare`, `closing`, `business`, `cooking_note`,
+  `expense_gsheet`, `calendar_twin`, `talk_actions`, `tracking`, `chores`, `todos` and the
+  children's `child.cue`, `child.job_slip`, `child.jobs_season`, `child.milestone_ask`.
+  Resting and burnout hold none of them today. Each is one word in its module's declaration.

@@ -32,6 +32,7 @@ from themi.accounts import InvalidValue, Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
 from themi.accounts.setup import parse_money_to_cents
+from themi.channels.kinds import MessageKind
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
@@ -43,6 +44,7 @@ from themi_home.expense_fill import FILL_EVERY, ExpenseFill
 from themi_home.expense_sheets import ExpenseSheets
 from themi_home.expenses import Entry, Expenses, Value
 from themi_home.groups import MONEY
+from themi_home.kinds import TAKEOUT_MESSAGE
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -427,7 +429,7 @@ class SpendingModule(Module):
     """X1: takeout, eating out and business expenses."""
 
     name = "spending"
-    energy_kinds = (("takeout", "receptivity"), ("business", "receptivity"))  # EM2b
+    message_kinds = (TAKEOUT_MESSAGE, MessageKind("business", "receptivity"))
     title = "Spending"
     group = MONEY
     summary = "Keeps track of takeout, eating out and business expenses."

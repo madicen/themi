@@ -46,6 +46,7 @@ from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.accounts.store import MAX_DAY_BUDGET, MAX_FOCUS_COUNT
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys, listening, partner
 from themi.core.tools import ToolContext, ToolFailed, tool
@@ -472,7 +473,7 @@ class FocusModule(Module):
     """O1a: a few things for now when it's too much."""
 
     name = "focus"
-    energy_kinds = (("focus", "capacity_half"),)  # EM2b
+    message_kinds = (MessageKind("focus", "capacity_half", held_by=("burnout",)),)
     title = "Focus"
     group = YOUR_DAY
     summary = "A few things to do now, when everything feels like too much."

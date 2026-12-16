@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
+from themi.channels.kinds import MessageKind
 from themi.channels.outbox import OutboxResult, Priority
 from themi.core.prompts import OpenItem
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
@@ -746,7 +747,10 @@ class LiaisonModule(Module):
     """Passing notes between partners."""
 
     name = "liaison"
-    energy_kinds = (("relay", "receptivity"), ("alignment", "receptivity"))  # EM2b
+    message_kinds = (
+        MessageKind("relay", "receptivity", held_by=("notes",)),
+        MessageKind("alignment", "receptivity", held_by=("notes", "burnout")),
+    )
     title = "Passing notes"
     group = TASKS
     summary = "Passes a note from one partner to the other, at a good moment."
