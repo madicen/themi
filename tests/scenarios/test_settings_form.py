@@ -111,9 +111,10 @@ SECTIONS = [
     "quiet", "busy", "limit", "phrasing", "pda", "pronouns", "themi", "tracking",
     "lists", "chart", "tasks",  # Tasks
     "day-summary", "focus", "breaks",  # Your day
-    "body-double", "cooking", "fridge", "expenses",
-    "email", "calendars", "travel",
-    "contacts", "spotify",  # Services
+    "body-double",  # ST2: under Your day
+    "fridge", "cooking",  # Kitchen
+    "calendars", "travel", "email",  # Email, calendar and trips
+    "contacts", "expenses", "spotify",  # Home, money and services
 ]  # fmt: skip
 
 

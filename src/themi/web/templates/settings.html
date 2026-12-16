@@ -26,11 +26,11 @@ To turn modules on or off, go to <a href="/modules">Modules</a>.</p>
 <p class="muted" id="settings-none" hidden>Nothing here matches{% if member.is_admin %}; it may be on another tab{% endif %}.</p>
 
 {% if tab == "server" %}
-{% for group, rows in server_groups %}
+{% if server_rows %}
 <section class="setting-group" data-group>
-<h2>{{ group.title }}</h2>
+<h2>Modules that are on</h2>
 <div class="rows">
-  {% for r in rows %}
+  {% for r in server_rows %}
   {% call(part) row(r.card.title, meta=r.card.reason if r.card.badge != "on" else "", chips=[(r.card.badge_words, r.card.badge_colour)], open=r.open, id=r.card.name) %}{% if part == "body" %}
     {% for problem in r.problems %}<p class="alert" role="alert">{{ problem }}</p>{% endfor %}
     {% with name = r.card.name, back = "settings", fields = r.fields, advanced = r.advanced, has_check = r.has_check, last_test = r.last_test %}{% include "_server_form.html" %}{% endwith %}
@@ -41,14 +41,14 @@ To turn modules on or off, go to <a href="/modules">Modules</a>.</p>
 </section>
 {% else %}
 <p class="muted">None of the modules that are on need any.</p>
-{% endfor %}
+{% endif %}
 {% else %}
 <form method="post" action="{{ action[tab] }}" class="settings settings-form" data-watch>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="shown" value="{{ shown }}">
   {% for section in groups %}
   <section class="setting-group" data-group>
-  <h2>{{ section.group.title }}</h2>
+  <h2>{{ section.heading.title }}</h2>
   <div class="rows">
   {% for r in section.rows %}
   {% call(part) row(r.title | spoken, meta=r.meta | spoken, open=r.open, id=r.id) %}{% if part == "body" %}

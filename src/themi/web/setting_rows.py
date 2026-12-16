@@ -1,10 +1,10 @@
 """ST1: the Settings page's rows, made from the loaded modules' models.
 
 Every `setting` of every loaded module is on the page: each person's under Mine, the
-household's under Household. A model has a row under its module's group, in the Modules
-page's order and with its headings; a field that names another row goes there while that
-row is on the page. The core's own rows (quiet hours, phrasing) come first, under "You and
-Themi", and modules' fields can join those too.
+household's under Household. A model has a row under its module's group's heading
+(`ModuleGroup.settings_heading`), which groups with little to set share; a field that names
+another row goes there while that row is on the page. The core's own rows (quiet hours,
+phrasing) come first, under "You and Themi", and modules' fields can join those too.
 
 The form says which settings it showed (`SHOWN`), and only those are saved. A page left
 open since before an update doesn't have a setting the update added, and a checkbox it
@@ -20,13 +20,13 @@ from typing import Any
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.preferences import Preferences
-from themi.accounts.setting import SettingsModel, extra_of
+from themi.accounts.setting import SettingsHeading, SettingsModel, extra_of
 from themi.modules.base import Module
-from themi.modules.groups import ModuleGroup, group_of
+from themi.modules.groups import group_of
 from themi.web import model_forms
 
 SHOWN = "shown"  # the form's field naming the settings it has, as "model.field" words
-YOU = ModuleGroup("you", "You and Themi", "How Themi talks to you, and when.", 0)
+YOU = SettingsHeading("You and Themi", 0)
 
 
 @dataclass(frozen=True)
@@ -44,7 +44,7 @@ class CoreRow:
 class Row:
     id: str
     title: str
-    group: ModuleGroup
+    heading: SettingsHeading
     order: int
     meta: str = ""
     intro: str = ""
@@ -57,7 +57,7 @@ class Row:
 
 @dataclass(frozen=True)
 class RowGroup:
-    group: ModuleGroup
+    heading: SettingsHeading
     rows: list[Row]
 
 
@@ -67,6 +67,10 @@ def own_row(cls: type[Module] | Module, model: type[SettingsModel]) -> str:
 
 def row_title(cls: type[Module] | Module, model: type[SettingsModel]) -> str:
     return model.row_title or cls.title or cls.name
+
+
+def heading_of(cls: type[Module], model: type[SettingsModel]) -> SettingsHeading:
+    return model.row_heading or group_of(cls).settings_heading
 
 
 def places(
@@ -179,17 +183,17 @@ class SettingsPage:
             self._from(row, module)
         if opened in rows:
             rows[opened].open = True
-        by_group: dict[str, RowGroup] = {}
-        for row in sorted(rows.values(), key=lambda r: (r.group.order, r.order, r.title)):
-            by_group.setdefault(row.group.id, RowGroup(row.group, [])).rows.append(row)
-        return list(by_group.values())
+        under: dict[SettingsHeading, RowGroup] = {}
+        for row in sorted(rows.values(), key=lambda r: (r.heading.order, r.order, r.title)):
+            under.setdefault(row.heading, RowGroup(row.heading, [])).rows.append(row)
+        return list(under.values())
 
     @staticmethod
     def _row(module: Module, model: type[SettingsModel]) -> Row:
         return Row(
             own_row(module, model),
             row_title(module, model),
-            group_of(type(module)),
+            heading_of(type(module), model),
             model.row_order,
             intro=model.row_intro,
         )

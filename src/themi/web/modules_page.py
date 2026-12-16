@@ -830,32 +830,26 @@ def routes(kit: Kit) -> APIRouter:
         and has any, the same forms as on its own page."""
         view = overview(kit)
         desired = set(portal().planner(view.draft).desired())
-        groups = []
-        for group in known_groups(view.known.values()):
-            rows = []
-            for name in members(group, view.known):
-                cls = view.known[name]
-                if name not in desired or cls.settings is None or not fields(cls.settings):
-                    continue
-                card = view.card(name, app.services)
-                views = field_views(kit, name, view.draft)
-                has_check = cls.check is not Module.check
-                rows.append(
-                    {
-                        "card": card,
-                        "fields": [f for f in views if not f.spec.advanced],
-                        "advanced": [f for f in views if f.spec.advanced],
-                        "has_check": has_check,
-                        "last_test": portal().last_test(card.title) if has_check else None,
-                        "open": name == opened,
-                        "problems": problems if name == opened else (),
-                    }
-                )
-            if rows:
-                groups.append((group, sorted(rows, key=lambda r: r["card"].title.lower())))
-        response = kit.with_flash(
-            request, "settings.html", session, tab="server", server_groups=groups
-        )
+        rows = []
+        for name, cls in view.known.items():
+            if name not in desired or cls.settings is None or not fields(cls.settings):
+                continue
+            card = view.card(name, app.services)
+            views = field_views(kit, name, view.draft)
+            has_check = cls.check is not Module.check
+            rows.append(
+                {
+                    "card": card,
+                    "fields": [f for f in views if not f.spec.advanced],
+                    "advanced": [f for f in views if f.spec.advanced],
+                    "has_check": has_check,
+                    "last_test": portal().last_test(card.title) if has_check else None,
+                    "open": name == opened,
+                    "problems": problems if name == opened else (),
+                }
+            )
+        rows.sort(key=lambda r: r["card"].title.lower())
+        response = kit.with_flash(request, "settings.html", session, tab="server", server_rows=rows)
         response.status_code = status
         return response
 

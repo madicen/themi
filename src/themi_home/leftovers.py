@@ -179,6 +179,10 @@ class LeftoversSettings(HouseholdSettings):
         parse_places(lines)
         return lines
 
+    def said(self) -> str:
+        names = [place.name for place in parse_places(self.places)]
+        return f"{len(names)} places" if len(names) > 1 else names[0]
+
 
 class LeftoversPreferences(Preferences):
     """FR4: each person's own say in what the fridge list adds to their messages."""

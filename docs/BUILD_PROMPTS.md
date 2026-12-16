@@ -867,6 +867,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MG8 | Account migration: the household sees nothing new during the window | Account migration | [x] 2026-12-14 |
 | MG9 | Account migration: Old household only with a family link | Account migration | [x] 2026-12-14 |
 | ST1 | Settings page: every setting described once, on Settings and on its module's page | Settings page | [x] 2026-12-15 |
+| ST2 | Settings page: fewer headings | Settings page | [x] 2026-12-15 |
 
 ## Fixed technical choices
 
@@ -39882,3 +39883,17 @@ Notes:
 - On a page for the first time: gas brands, Maps link, the task grouping, the session sound
   and volume, Spotify's order.
 - Not done: values the bug already turned off stay off. Each person can check the three.
+
+### ST2 · Settings page: fewer headings
+Status: [x] 2026-12-15
+Depends on: ST1
+- Five of Mine's headings had one row. Groups with little to set share a heading: Your day
+  (with Body doubling), Kitchen (Cooking, Groceries, Fridge), Email, calendar and trips, and
+  Home, money and services. The Modules page keeps its own groups.
+- The Server tab is one list by title. "Where food is kept" says "6 places".
+Tests: no heading has one row with every module on; the order; the places line.
+Energy: none. A settings page; no new data stream or outbox kind.
+Notes: `ModuleGroup.heading` (a `SettingsHeading`; None: the group's own title), and
+`row_heading` on a model whose row belongs elsewhere (the wall's, under Home). A household
+with few modules on can still have a heading with one row: headings are fixed, so rows don't
+move when a module is turned on or off.

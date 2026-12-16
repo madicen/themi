@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from themi.modules.groups import ModuleGroup
+from themi.accounts.setting import SettingsHeading
+from themi.modules.groups import HOUSE_HEADING, YOUR_DAY_HEADING, ModuleGroup
+from themi_google.groups import CALENDAR_HEADING
+
+KITCHEN_HEADING = SettingsHeading("Kitchen", 70)  # ST2: one heading on the Settings page
 
 BODY_DOUBLING = ModuleGroup(
     "body_doubling",
@@ -10,6 +14,7 @@ BODY_DOUBLING = ModuleGroup(
     "Themi keeps someone company through a task: steps, modes, music and pictures.",
     60,
     starter=("body_double", "guided_steps", "mode_chooser", "music_offers"),
+    heading=YOUR_DAY_HEADING,
 )
 COOKING = ModuleGroup(
     "cooking",
@@ -26,6 +31,7 @@ COOKING = ModuleGroup(
         "web_recipes",
         "gram_weights",
     ),
+    heading=KITCHEN_HEADING,
 )
 GROCERIES = ModuleGroup(
     "groceries",
@@ -33,6 +39,7 @@ GROCERIES = ModuleGroup(
     "The grocery list, what's in the pantry, and meals from it.",
     80,
     starter=("groceries", "pantry", "which_list", "buying", "meals"),
+    heading=KITCHEN_HEADING,
 )
 FRIDGE = ModuleGroup(  # FR1: shown because Leftovers is in it
     "fridge",
@@ -40,6 +47,7 @@ FRIDGE = ModuleGroup(  # FR1: shown because Leftovers is in it
     "What's in the fridge and freezer to get to, and when it's best.",
     85,
     starter=("leftovers",),
+    heading=KITCHEN_HEADING,
 )
 MONEY = ModuleGroup(
     "money",
@@ -47,6 +55,7 @@ MONEY = ModuleGroup(
     "What the family spends, and takeout against its budget.",
     90,
     starter=("spending", "takeout"),
+    heading=HOUSE_HEADING,
 )
 CHILDREN = ModuleGroup(  # KM3: a child in the household, by stage
     "children",
@@ -61,6 +70,7 @@ TRIPS = ModuleGroup(  # VA1: vacation mode
     "Getting the house ready for a trip, a quiet house while you're away, and coming home.",
     125,
     starter=("trips",),
+    heading=CALENDAR_HEADING,
 )
 HOME = ModuleGroup(
     "home",
@@ -68,4 +78,5 @@ HOME = ModuleGroup(
     "Appliances and devices around the house, and keeping the home up.",
     120,
     starter=("appliances", "maintenance"),
+    heading=HOUSE_HEADING,
 )

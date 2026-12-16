@@ -17,7 +17,7 @@ from themi.accounts.setting import extra_of
 from themi.config import available_modules
 from themi.standard.breaks import BreaksPreferences
 from themi.web.core_rows import CORE_ROWS
-from themi.web.setting_rows import own_row
+from themi.web.setting_rows import heading_of, own_row, places
 from themi_google.travel import TravelPreferences
 from themi_home.baby import BabySettings
 from themi_home.fridge_device import FridgePreferences
@@ -129,6 +129,28 @@ def test_every_setting_has_its_words(name: str, model: type[BaseModel]) -> None:
         for value in extra.get("choices") or {}:
             others = {"sitter_from": 1} if field == "sitter_until" else {}
             model(**{field: value, **others})  # every choice offered is one it takes
+
+
+def test_no_heading_has_just_one_row() -> None:
+    """ST2: with every module on. Groups with little to set share a heading."""
+    known = available_modules()
+    for kind in ("preferences", "household"):
+        models = [(cls, getattr(cls, kind)) for cls in known.values() if getattr(cls, kind)]
+        rows = {c.id for c in CORE_ROWS} | {own_row(cls, m) for cls, m in models}
+        under: dict[str, set[str]] = {}
+        for cls, model in models:
+            if own_row(cls, model) in places(cls, model, rows).values():
+                under.setdefault(heading_of(cls, model).title, set()).add(own_row(cls, model))
+        assert {title: on for title, on in under.items() if len(on) < 2} == {}, kind
+
+
+async def test_where_food_is_kept_is_said_in_a_few_words(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    await sign_in(scenario, site, "Erin")
+    page = (await site.get("/settings/household")).text
+    row = page.split('id="leftovers"', 1)[1].split("</summary>", 1)[0]
+    assert '<span class="row-meta">6 places</span>' in row
 
 
 def test_no_two_personal_settings_share_a_name() -> None:

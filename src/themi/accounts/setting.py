@@ -12,17 +12,27 @@ household's) and that's all: its own page under Modules and the Settings page ar
 drawn from it, so a setting is always on both. Nothing is registered by hand, and a
 setting can't be left off one of them.
 
-On the Settings page each model has a row, under its module's group (the Modules page's
-own headings). A setting that belongs with another row's names it (`row="day-summary"`),
-and goes there while that row is on the page; without it, it's on its own model's row.
+On the Settings page each model has a row, under its module's group. Groups with little to
+set share a heading (`ModuleGroup.heading`), so a heading seldom has just one row. A setting
+that belongs with another row's names it (`row="day-summary"`), and goes there while that row
+is on the page; without it, it's on its own model's row.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any, ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+@dataclass(frozen=True)
+class SettingsHeading:
+    """A heading on the Settings page: one group's own, or one several groups share."""
+
+    title: str
+    order: int  # place on the page, smallest first
 
 
 class SettingsModel(BaseModel):
@@ -37,6 +47,8 @@ class SettingsModel(BaseModel):
     row_title: ClassVar[str] = ""
     row_intro: ClassVar[str] = ""
     row_order: ClassVar[int] = 50
+    # The heading its row is under, when that isn't its module's group's
+    row_heading: ClassVar[SettingsHeading | None] = None
 
     def said(self) -> str:
         """What's set now, in a few words, for the row while it's closed. Empty: the page
