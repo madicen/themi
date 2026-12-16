@@ -538,8 +538,9 @@ def routes(kit: Kit) -> APIRouter:
     async def baby_tap(request: Request) -> Response:
         """KB7: a button on the baby card logs it now (as whoever's signed in on a phone; on
         a frame at night, as the parent on shift). Answers with the columns, or at night with
-        the night screen (`part=night`), on the phone's Today tab with the card (`part=baby`). F91: `ask` (a kind) shows its question first,
-        `back` puts the buttons back, `undo` takes the last log back."""
+        the night screen (`part=night`), on the phone's Today tab with the card (`part=baby`).
+        F91: `ask` (a kind) shows its question first, `back` puts the buttons back, `undo`
+        takes the last log back."""
         form = await posted(request)
         if form is None:
             return gone()
