@@ -152,7 +152,7 @@ def test_the_people_keep_their_hues() -> None:
 
 
 def test_the_night_keeps_its_own_colours() -> None:
-    assert tokens(":root", "--night-bg")["--night-bg"] == "#14161b"
+    assert tokens(":root", "--night-bg")["--night-bg"] == "#000000"  # F96
     assert "body.night:not(.awake) { background: var(--night-bg); }" in CSS
 
 

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {#- KB9: the sitter card. Today only: no history, no photos, no growth. -#}
 {% block title %}{% if card %}Looking after {{ card.child }}{% else %}Sitter card{% endif %} · Themi{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ asset('home/baby-card.css') }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('home/baby-card.css') }}"><script src="{{ asset('home/baby-slider.js') }}" defer></script>{% endblock %}
 {% block content %}
-{% from "_baby_icons.html" import icon, pill %}
+{% from "_baby_icons.html" import amount, icon, pill %}
 {% if not card %}
 <section class="card">
   <h1>This card has ended</h1>
@@ -25,6 +25,9 @@
       {{ pill(card.state, card.length) }}
       {% endif %}
     </div>
+    {% if card.asks.get(ask) and ask == "feed" and card.slider %}{#- F95 -#}
+    <form method="post" action="/sitter/{{ token }}/log" class="wall-baby-amount"><input type="hidden" name="kind" value="feed">{{ amount(card.slider) }}</form>
+    {% endif %}
     {% if card.asks.get(ask) %}{#- F91, F92 -#}
     <div class="wall-baby-row wall-baby-answers">
       {% for words, details in card.asks[ask] %}

@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from themi.web.kit import Kit
 from themi_home import keys
-from themi_home.baby import QUESTIONS
+from themi_home.baby import QUESTIONS, slid
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -45,6 +45,8 @@ def routes(kit: Kit) -> APIRouter:
             links.undo(token, undo)
         else:
             details = {k: str(form[k]) for k in ("amount", "diaper") if form.get(k)}
+            if amount := slid(str(form.get("ounces", ""))):  # F95: the slider
+                details["amount"] = amount
             links.log(token, str(form.get("kind", "")), details)
         return RedirectResponse(f"/sitter/{token}", status_code=303)
 

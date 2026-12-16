@@ -1,13 +1,13 @@
 /* F93: the baby card, on the wall (KB7) and on the sitter's phone (KB9). Its colours are the
-   tone's (--tone, --tint, --item-bg) and the page's tokens: awake is --p3's amber, just
+   tone's (--tone, --tint, --item-bg, --on-tone) and the page's tokens: awake is --p3's amber, just
    logged --p0's green. The wall has them in wall.css; the sitter's page gets them here. */
 .sitter-card {
-  --tone: #54409a; --tint: #eae5f7; --item-bg: #ffffff;
+  --tone: #54409a; --tint: #eae5f7; --item-bg: #ffffff; --on-tone: #ffffff;
   --sub: #62666d; --edge: #c9ccd1; --p3: #8a5a12; --p3-tint: #f4ead9; --p0: #3f6a2c; --p0-tint: #e4eedd;
 }
 @media (prefers-color-scheme: dark) {
   .sitter-card {
-    --tone: #b9a8f0; --tint: #2d2645; --item-bg: #262523;
+    --tone: #b9a8f0; --tint: #2d2645; --item-bg: #262523; --on-tone: #111317;
     --sub: #a9aeb6; --edge: #4a5059; --p3: #e0b26a; --p3-tint: #3a2e1b; --p0: #93c47d; --p0-tint: #26331f;
   }
 }
@@ -41,39 +41,65 @@
 .wall-baby-undo > span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wall-baby .wall-baby-undoes { display: flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 0.7rem; background: transparent; color: inherit; font-weight: 700; }
 
-/* At night it's what stays lit: bigger, to read across the room, with words on the buttons. */
-.wall-baby-night { gap: 0.9rem; margin: 0; padding: 1.1rem 1.25rem; border: 1.5px solid var(--edge); border-radius: 1.5rem; }
-.wall-baby-night svg { width: 2rem; height: 2rem; }
-.wall-baby-night .wall-baby-top { min-height: 3.6rem; gap: 0.9rem; }
-.wall-baby-night .wall-baby-initial { width: 3.4rem; height: 3.4rem; border-radius: 1rem; font-size: 1.6rem; }
-.wall-baby-night .wall-baby-name { font-size: 2rem; }
-.wall-baby-night .wall-baby-since { font-size: 1.25rem; }
-.wall-baby-night .wall-baby-pill { gap: 0.6rem; padding: 0.45rem 1.1rem 0.45rem 0.85rem; border-radius: 2rem; font-size: 1.6rem; }
-.wall-baby-night .wall-baby-pill svg, .wall-baby-night .wall-baby-back svg, .wall-baby-night .wall-baby-undo svg { width: 1.6rem; height: 1.6rem; }
-.wall-baby-night .wall-baby-back { min-height: 3.6rem; padding: 0 1.3rem 0 1rem; border-radius: 1.8rem; font-size: 1.5rem; }
-.wall-baby-night .wall-baby-facts { flex: none; flex-direction: row; gap: 3rem; font-size: 1.6rem; }
-.wall-baby-night .wall-baby-buttons { flex: 1 1 auto; gap: 0.6rem; }
-.wall-baby-night .wall-baby-b { flex: 1 1 0; gap: 0.7rem; min-height: 4.4rem; border-radius: 1.3rem; font-size: 1.5rem; }
-.wall-baby-night .wall-baby-answers .wall-baby-b { font-size: 1.5rem; }
-.wall-baby-night .wall-baby-answers .wall-baby-b span { width: auto; }
-.wall-baby-night .wall-baby-undo { padding-left: 1.1rem; border-radius: 1.1rem; font-size: 1.45rem; }
-.wall-baby-night .wall-baby-undoes { min-height: 3.6rem; padding: 0 1.1rem; gap: 0.5rem; }
+/* F95: "How much?", a slider from 1oz to 8oz. --thumb is its size, --at (0 to 1) where it is:
+   baby-slider.js sets it. The marks sit under the thumb's stops. */
+.wall-baby-amount { --thumb: 1.9rem; --line: 0.6rem; --left: color-mix(in srgb, var(--tone) 25%, var(--item-bg)); display: flex; align-items: flex-start; gap: 0.6rem; margin: 0; }
+.wall-baby-slide { flex: 1 1 0; min-width: 0; }
+.wall-baby-slide input { display: block; box-sizing: border-box; width: 100%; height: 2.25rem; margin: 0; padding: 0; border: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: none; }
+.wall-baby-slide input::-webkit-slider-runnable-track { height: var(--line); border-radius: 1rem; background: linear-gradient(to right, var(--tone) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at, 0)), var(--left) 0); }
+.wall-baby-slide input::-moz-range-track { height: var(--line); border-radius: 1rem; background: linear-gradient(to right, var(--tone) calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at, 0)), var(--left) 0); }
+.wall-baby-slide input::-webkit-slider-thumb { -webkit-appearance: none; box-sizing: border-box; width: var(--thumb); height: var(--thumb); margin-top: calc((var(--line) - var(--thumb)) / 2); border: 0.25rem solid var(--tone); border-radius: 50%; background: var(--item-bg); }
+.wall-baby-slide input::-moz-range-thumb { box-sizing: border-box; width: var(--thumb); height: var(--thumb); border: 0.25rem solid var(--tone); border-radius: 50%; background: var(--item-bg); }
+.wall-baby-slide input:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; border-radius: 1rem; }
+.wall-baby-marks { display: flex; justify-content: space-between; color: var(--sub); font-size: 0.82rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.wall-baby-marks span { width: var(--thumb); text-align: center; }
+.wall-baby .wall-baby-log { flex: none; width: 5.9rem; background: var(--tone); color: var(--on-tone); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wall-baby .wall-baby-back + .wall-baby-back { margin-left: 0; }
+.wall-baby-top:has(.wall-baby-icon) .wall-baby-back { padding: 0 0.45rem; font-size: 0.85rem; }
+.wall-baby-top:has(.wall-baby-icon) { gap: 0.3rem; }
+.wall-baby-top:has(.wall-baby-icon) .wall-baby-name { padding-left: 0.2rem; font-size: 1.1rem; }  /* no room for her initial */
+.wall-baby .wall-baby-icon { justify-content: center; min-width: 2.75rem; }
 
-/* F94: on the phone the night's card is the day's size, each word under its icon. */
-html[data-shape^="phone"] .wall-baby-night { gap: 0.6rem; padding: 0.8rem; border-radius: 1.1rem; }
+/* F96 (Michael): on the night screen she's a few white words and three outlined icons, with no
+   box or colour, in the night's own tokens (wall.css). */
+.wall-baby-night { --tone: var(--night-fg); --item-bg: var(--night-bg); --sub: var(--night-faint); gap: 0; margin: 4.5rem 0 0; padding: 0; border-radius: 0; background: transparent; color: var(--night-soft); font-size: 1.75rem; line-height: 1.4; }
+.wall-baby-night p { margin: 0; }
+.wall-baby-night .baby-night-how { color: var(--night-fg); font-size: 2.5rem; line-height: 1.3; }
+.wall-baby-night svg { width: 2.25rem; height: 2.25rem; stroke-width: 1.5; }
+.wall-baby-night button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0; background: transparent; color: inherit; font-size: 1.65rem; white-space: nowrap; }
+.baby-night-now, .baby-night-ask { display: flex; align-items: center; gap: 1.25rem 2rem; }
+.baby-night-words, .baby-night-ask .baby-night-how { flex: 1 1 0; min-width: 0; }
+.baby-night-buttons, .baby-night-answers { display: flex; gap: 1.1rem; }
+.baby-night-answers { margin-top: 1.25rem; }
+.wall-baby-night .baby-night-round { width: 5.25rem; height: 5.25rem; border: 1.5px solid var(--night-edge); border-radius: 50%; }
+.wall-baby-night .baby-night-pill { min-width: 9rem; min-height: 5.25rem; padding: 0 1.5rem; border: 1.5px solid var(--night-faint); border-radius: 2.7rem; color: var(--night-fg); }
+.wall-baby-night .baby-night-word { min-height: 3.75rem; padding: 0 0.25rem; }
+.baby-night-undo { display: flex; align-items: center; gap: 1.75rem; margin-top: 0.5rem; font-size: 1.65rem; }
+.wall-baby-night .baby-night-undo button { color: var(--night-fg); }
+.wall-baby-night .wall-baby-amount { --thumb: 2.75rem; --line: 0.25rem; --left: var(--night-edge); align-items: center; gap: 2.5rem; margin-top: 1rem; }
+.wall-baby-night .wall-baby-slide input { height: 3.75rem; }
+.wall-baby-night .wall-baby-slide input::-webkit-slider-thumb { border-width: 2px; }
+.wall-baby-night .wall-baby-slide input::-moz-range-thumb { border-width: 2px; }
+.wall-baby-night .wall-baby-marks { font-size: 1.5rem; }
+.wall-baby-night .wall-baby-log { width: 13rem; min-height: 5.25rem; border: 1.5px solid var(--night-faint); border-radius: 2.7rem; background: transparent; color: var(--night-fg); font-size: 1.85rem; font-weight: 400; }
+
+/* F94: on a phone, the same at a phone's size, the icons under the words. */
+html[data-shape^="phone"] .wall-baby-night { margin-top: 1rem; font-size: 1.05rem; }
+html[data-shape^="phone"] .wall-baby-night .baby-night-how { font-size: 1.4rem; }
 html[data-shape^="phone"] .wall-baby-night svg { width: 1.6rem; height: 1.6rem; }
-html[data-shape^="phone"] .wall-baby-night .wall-baby-top { min-height: 2.75rem; gap: 0.45rem; }
-html[data-shape^="phone"] .wall-baby-night .wall-baby-initial { width: 2.1rem; height: 2.1rem; border-radius: 0.7rem; font-size: 1.1rem; }
-html[data-shape^="phone"] .wall-baby-night .wall-baby-name { font-size: 1.3rem; }
-html[data-shape^="phone"] .wall-baby-night .wall-baby-since { font-size: 0.9rem; }
-html[data-shape^="phone"] .wall-baby-night .wall-baby-pill { gap: 0.25rem; padding: 0.3rem 0.5rem 0.3rem 0.4rem; font-size: 0.9rem; }
-html[data-shape^="phone"] .wall-baby-night :is(.wall-baby-pill, .wall-baby-back, .wall-baby-undo) svg { width: 1.15rem; height: 1.15rem; }
-html[data-shape^="phone"] .wall-baby-night .wall-baby-back { min-height: 2.75rem; padding: 0 0.85rem 0 0.6rem; font-size: 1rem; }
-html[data-shape^="phone"] .wall-baby-night .wall-baby-facts { flex-wrap: wrap; gap: 0 1.25rem; font-size: 1rem; }
-html[data-shape^="phone"] .wall-baby-night .wall-baby-buttons .wall-baby-b { flex-direction: column; gap: 0.1rem; min-height: 3.5rem; font-size: 0.9rem; line-height: 1.2; }
-html[data-shape^="phone"] .wall-baby-night .wall-baby-answers .wall-baby-b { min-height: 3rem; padding: 0 0.5rem; font-size: 1rem; }
-html[data-shape^="phone"] .wall-baby-night .wall-baby-undo { padding-left: 0.7rem; font-size: 1rem; }
-html[data-shape^="phone"] .wall-baby-night .wall-baby-undoes { min-height: 2.75rem; padding: 0 0.7rem; }
+html[data-shape^="phone"] .wall-baby-night button { font-size: 1rem; }
+html[data-shape="phone"] .baby-night-now { flex-direction: column; align-items: flex-start; gap: 0.75rem; }
+html[data-shape="phone"] .baby-night-words { flex: none; }
+html[data-shape^="phone"] .baby-night-ask { gap: 1rem; }
+html[data-shape^="phone"] .baby-night-answers { gap: 0.6rem; margin-top: 0.5rem; }
+html[data-shape^="phone"] .wall-baby-night .baby-night-round { width: 3.5rem; height: 3.5rem; }
+html[data-shape^="phone"] .wall-baby-night .baby-night-pill { min-width: 5rem; min-height: 3rem; padding: 0 1rem; }
+html[data-shape^="phone"] .wall-baby-night .baby-night-word { min-width: 2.75rem; min-height: 2.75rem; }
+html[data-shape^="phone"] .baby-night-undo { gap: 1rem; margin-top: 0.25rem; font-size: 1rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-amount { --thumb: 1.9rem; gap: 0.9rem; margin-top: 0.25rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-slide input { height: 2.75rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-marks { font-size: 0.9rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-log { width: 6.4rem; min-height: 3rem; font-size: 1rem; }
 
 /* The sitter's phone: the card, then the routine, allergies and who to call. */
 .sitter-card .wall-baby { gap: 0.75rem; margin: 0.75rem 0; padding: 0.9rem; border: 1px solid var(--line); }
@@ -83,6 +109,7 @@ html[data-shape^="phone"] .wall-baby-night .wall-baby-undoes { min-height: 2.75r
 .sitter-card .wall-baby-b { min-height: 3.5rem; }
 .sitter-card .wall-baby-buttons .wall-baby-b { flex-direction: column; gap: 0.1rem; font-size: 0.9rem; line-height: 1.2; }
 .sitter-card .wall-baby-undo form { flex: none; }
+.sitter-card .wall-baby-log { align-self: flex-start; min-height: 2.75rem; }
 .sitter-today { margin: 0 0 0.5rem; padding: 0 0.25rem; list-style: none; color: var(--muted); }
 .sitter-lines { margin: 0 0 0.5rem; padding: 0; list-style: none; display: grid; gap: 0.4rem; }
 .sitter-lines li { display: flex; gap: 0.75rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }

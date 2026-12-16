@@ -4,7 +4,7 @@ Only the current state and the last of each kind: asleep or awake and for how lo
 feed and the last diaper. Never a day's totals or a chart. An initial, no photo. By day it's
 two short rows with icons for buttons (F93), as quiet as the column's other rows, and isn't
 there until something is logged (F88). At night the wall dims and the card is what stays lit:
-bigger, with words on the buttons and who's on. A tap logs it now (KB2)."""
+a few white words, and who's on (F96). A tap logs it now (KB2)."""
 
 from __future__ import annotations
 
@@ -13,10 +13,18 @@ from datetime import datetime, timedelta
 
 from themi import clock
 from themi.accounts import Child, Member
-from themi_home.baby import QUESTIONS, TAPPABLE, BabyLogs, ChildLog, undo_label, what_words
+from themi_home.baby import (
+    QUESTIONS,
+    TAPPABLE,
+    BabyLogs,
+    ChildLog,
+    Slider,
+    slid,
+    undo_label,
+    what_words,
+)
 from themi_home.baby_nights import BabyShifts
 
-DAY_AMOUNTS = 4  # F93: how many amounts fit one row by day
 NONE_YET = "none yet"
 
 
@@ -25,7 +33,6 @@ class CardButton:
     label: str  # what a tap does, for a screen reader ("Log a feed"); an answer's own words
     child_id: int
     kind: str  # its icon too
-    word: str = ""  # beside the icon at night
     amount: str = ""
     diaper: str = ""
     ask: bool = False  # F91, F92: asks how much, or which, first
@@ -38,7 +45,7 @@ class BabyCard:
     name: str  # "Allie"
     state: str  # "Asleep", "Awake", or "" before any sleep log
     length: str  # "35 min", "1h 40m" ("1 hr 40 min" at night)
-    since: str  # asleep: "since 2:25" ("since 1:05 am" at night)
+    since: str  # by day, asleep: "since 2:25"
     fed: str  # "2:10 · 4oz" ("12:40 am, 4oz" at night), "none yet"
     diaper: str  # "1:50", "none yet"
     on: str  # at night: "Erin"
@@ -46,6 +53,7 @@ class BabyCard:
     undo: tuple[str, str, str] | None = None  # F91: (key, "Undo 5oz feed", "5oz feed")
     question: str = ""  # F91, F92: "How much?" is showing, its answers in the buttons' place
     answers: tuple[CardButton, ...] = ()
+    slider: Slider | None = None  # F95: how much, beside its one answer, "No amount"
 
 
 def wall_time(moment: datetime, zone: object) -> str:
@@ -106,7 +114,6 @@ class BabyWall:
         return on.called if on is not None else ""
 
     def card(self, baby: Child, now: datetime, asking: str = "") -> BabyCard:
-        zone = self.logs.tz()
         night = self.shifts.night_of(now) is not None
         state = length = since = ""
         asleep = self.logs.asleep(baby.id)
@@ -116,10 +123,9 @@ class BabyWall:
             state = "Asleep" if down else "Awake"
             length = short_length(minutes) if night else tight_length(minutes)
             if down:
-                since = f"since {wall_time(at, zone) if night else self.day_time(at, now)}"
+                since = f"since {self.day_time(at, now)}"
         fed, diaper = self.logs.last(baby.id, "feed"), self.logs.last(baby.id, "diaper")
         kinds = ("feed", "diaper", self.logs.sleep_kind(baby.id))
-        most = 5 if night else DAY_AMOUNTS
         answers = tuple(
             CardButton(
                 words,
@@ -128,7 +134,7 @@ class BabyWall:
                 amount=details.get("amount", ""),
                 diaper=details.get("diaper", ""),
             )
-            for words, details in self.logs.choices(baby.id, asking, most)
+            for words, details in self.logs.card_choices(baby.id, asking)
         )
         last = self.logs.undoable(baby.id)
         label = undo_label(last) if last is not None else ""
@@ -147,14 +153,14 @@ class BabyWall:
                     self.logs.label(baby, kind),
                     baby.id,
                     kind,
-                    word=self.logs.word(baby, kind),
-                    ask=bool(self.logs.choices(baby.id, kind)),
+                    ask=bool(self.logs.card_choices(baby.id, kind)),
                 )
                 for kind in kinds
             ),
             (last.key, label, undo_words(label)) if last is not None else None,
             QUESTIONS[asking] if answers else "",
             answers,
+            self.logs.slider(baby.id) if asking == "feed" else None,
         )
 
     def day_time(self, moment: datetime, now: datetime) -> str:
@@ -195,5 +201,7 @@ class BabyWall:
         if self.logs.already(child_id, kind) is not None:  # F89: a second tap changes nothing
             return True
         details = {k: form.get(k, "") for k in ("amount", "diaper")}
+        if ounces := form.get("ounces"):  # F95: the slider
+            details["amount"] = slid(ounces)
         self.logs.log(child_id, kind, details, by=by)
         return True

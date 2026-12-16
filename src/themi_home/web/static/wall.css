@@ -70,8 +70,8 @@ html.dark, body.night {
 }
 /* The night view keeps its own colours, whatever the look. */
 :root {
-  --night-bg: #14161b; --night-fg: #e9e6e0; --night-soft: #a9a6a0; --night-faint: #8e8b86;
-  --night-line: #bdb9b2;
+  --night-bg: #000000; --night-fg: #f2f2f2; --night-soft: #a6a6a6; --night-faint: #8c8c8c;
+  --night-edge: #333333;
 }
 * { box-sizing: border-box; }
 body.wall {
@@ -574,15 +574,21 @@ button.wall-item:focus-visible { outline: 0.2rem solid var(--focus); outline-off
 body.night:not(.awake) #wall-night { display: block; }
 body.night:not(.awake) .wall-screen { display: none; }
 body.night:not(.awake) { background: var(--night-bg); }
-.wall-night { height: 100vh; height: 100dvh; overflow: hidden; box-sizing: border-box; padding: 7.5rem 6rem; color: var(--night-fg); display: flex; flex-direction: column; gap: 2.5rem; }
-.night-time { font-size: 10rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
-.night-time span { font-size: 3rem; margin-left: 0.8rem; color: var(--night-soft); }
-.night-date { font-size: 2.25rem; color: var(--night-soft); }
-.night-heading { font-size: 1.4rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--night-faint); font-weight: 600; margin-top: 2rem; }
-.night-plan { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.9rem; font-size: 2.1rem; }
-.night-plan .dot-chip::before { width: 0.9rem; height: 0.9rem; }
-.night-line { font-size: 1.9rem; line-height: 1.4; color: var(--night-line); max-width: 48rem; }
-.night-hint { margin-top: auto; font-size: 1.3rem; color: var(--night-faint); }
+.wall-night { height: 100vh; height: 100dvh; overflow: hidden; box-sizing: border-box; padding: 7.5rem 6rem; color: var(--night-fg); display: flex; flex-direction: column; }
+.night-time { font-size: 11rem; font-weight: 300; letter-spacing: -0.03em; line-height: 1; }
+.night-time span { font-size: 2.75rem; letter-spacing: 0; margin-left: 0.9rem; color: var(--night-soft); }
+.wall-night > .night-date { margin-top: 1.5rem; font-size: 2.1rem; color: var(--night-soft); }
+.wall-night > .night-line { margin-top: 1.1rem; font-size: 2.1rem; line-height: 1.4; }
+/* F96: the evening's steps still open, to tick without waking the wall */
+.night-last { margin-top: 4.5rem; }
+.night-last h2 { margin: 0 0 0.75rem; font-size: 1.65rem; font-weight: 400; color: var(--night-faint); }
+.night-last button { display: flex; align-items: center; gap: 1.5rem; width: 100%; min-height: 4.75rem; margin: 0; padding: 0; border: 0; background: transparent; color: var(--night-fg); font: inherit; font-size: 2rem; text-align: left; cursor: pointer; }
+.night-last button[aria-checked="true"] { color: var(--night-faint); }
+.night-last svg { flex: none; width: 2.4rem; height: 2.4rem; fill: none; stroke: var(--night-faint); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.night-last path { stroke: var(--night-fg); stroke-width: 1.8; }
+.night-last button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.night-last small { flex: none; font-size: 1.65rem; color: var(--night-faint); }
+.wall-night > .night-hint { margin-top: auto; font-size: 1.3rem; color: var(--night-faint); }
 
 /* WL7: an event's notes in its view */
 .sheet-notes { background: var(--soft); border-radius: 1.25rem; padding: 1.1rem 1.4rem; margin-top: 1rem; }
@@ -1005,7 +1011,8 @@ html:is([data-shape="landscape"], [data-shape^="phone"]) :is(.flow-tag, .flow-sh
 html:is([data-shape="landscape"], [data-shape^="phone"]) .small-rows { grid-template-columns: minmax(0, 1fr); }
 /* views open centred, no wider than the portrait frame; whole pages use the width */
 html[data-shape="landscape"] .wall-sheet:not(.wall-page) { left: 50%; right: auto; width: 57.5rem; transform: translate(-50%, -50%); }
-html[data-shape="landscape"] .wall-night { max-width: 67.5rem; margin: 0 auto; padding: 5rem 4rem; }
+html[data-shape="landscape"] .wall-night { max-width: 67.5rem; margin: 0 auto; padding: 4rem; }
+html[data-shape="landscape"] :is(.night-last, .wall-baby-night) { margin-top: 2.5rem; }
 html[data-shape="landscape"] .wall-alerts { padding-top: 9rem; }
 html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert-list { width: 100%; max-width: 67.5rem; margin: 0 auto; }
 html[data-shape="landscape"] .wall-stale { right: 2rem; bottom: 1rem; }
@@ -1239,17 +1246,21 @@ html[data-shape^="phone"] body.alerts-tucked .wall-alert .alert-title { font-siz
 html[data-shape^="phone"] body.alerts-tucked .wall-alert .alert-count { font-size: 1.75rem; margin-bottom: 0; }
 html[data-shape^="phone"] body.alerts-tucked .wall-screen { padding-top: 4.75rem; }
 html[data-shape="phone-wide"][data-tab="people"] body.alerts-tucked .wall-sheet.wall-page { top: 4.75rem; }
-html[data-shape^="phone"] .wall-night { padding: 3rem 1rem; gap: 1.25rem; }
+html[data-shape^="phone"] .wall-night { padding: 3rem 1rem; }
 html[data-shape^="phone"] .night-time { font-size: 4.5rem; }
 html[data-shape^="phone"] .night-time span { font-size: 1.5rem; }
-html[data-shape^="phone"] .night-date { font-size: 1.1rem; }
-html[data-shape^="phone"] .night-plan { font-size: 1.2rem; }
+html[data-shape^="phone"] .night-date { margin-top: 0.6rem; font-size: 1.1rem; }
 /* F94: the night's words at a phone's size, clear of the tab bar (or sideways, the rail) */
-html[data-shape^="phone"] .night-heading { font-size: 0.9rem; margin-top: 0.5rem; }
-html[data-shape^="phone"] .night-line { font-size: 1.1rem; }
+html[data-shape^="phone"] .night-line { margin-top: 0.4rem; font-size: 1.1rem; }
+html[data-shape^="phone"] .night-last { margin-top: 1.25rem; }
+html[data-shape^="phone"] .night-last h2 { margin-bottom: 0.25rem; font-size: 1rem; }
+html[data-shape^="phone"] .night-last button { gap: 0.75rem; min-height: 2.75rem; font-size: 1.15rem; }
+html[data-shape^="phone"] .night-last svg { width: 1.5rem; height: 1.5rem; }
+html[data-shape^="phone"] .night-last small { font-size: 0.95rem; }
+html[data-shape="phone-wide"] .night-last { display: none; }  /* no room sideways */
 html[data-shape^="phone"] .night-hint { font-size: 0.9rem; }
 html[data-shape="phone"] .wall-night { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
-html[data-shape="phone-wide"] .wall-night { padding: 1rem 1rem 1rem calc(5.75rem + env(safe-area-inset-left)); gap: 0.75rem; }
+html[data-shape="phone-wide"] .wall-night { padding: 1rem 1rem 1rem calc(5.75rem + env(safe-area-inset-left)); }
 html[data-shape="phone-wide"] .night-time { font-size: 3rem; }
 
 /* WL12: the phone sideways (phone-wide), as the mock-up: the tabs a rail down the left, one

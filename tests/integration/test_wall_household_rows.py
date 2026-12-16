@@ -218,7 +218,7 @@ async def test_four_people_still_see_the_baby_card(wall: Scenario) -> None:
     assert columns.index(CARD_ROW) < columns.index("wall-col wall-strip")
     assert columns.count('class="wall-baby"') == 1
     answer = await post_tap(wall, child=str(allie.id), ask="feed", part="columns")
-    assert "wall-baby-answers" in answer[answer.index(CARD_ROW) :]
+    assert "wall-baby-amount" in answer[answer.index(CARD_ROW) :]
 
 
 async def test_three_people_have_it_at_the_top_of_together(wall: Scenario) -> None:

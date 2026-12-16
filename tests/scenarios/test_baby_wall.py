@@ -162,7 +162,7 @@ async def test_f88_no_card_by_day_until_something_is_logged(wall: Scenario) -> N
     baby_logs(wall).log(allie.id, "dose", {"medicine": "Tylenol"}, by=erin)
     assert "wall-baby" not in await get_part(wall, "columns")  # the card doesn't show a dose
     clock.freeze(at(14, 2, 0))  # at night, who's on is worth reading
-    assert "On tonight Erin" in words(await get_part(wall, "night"))
+    assert "Erin's on tonight" in unescape(words(await get_part(wall, "night")))
     clock.freeze(at(14, 15, 0))
     baby_logs(wall).log(allie.id, "feed", {"amount": "4oz"}, by=erin)
     assert "Fed 3:00 · 4oz" in card(await get_part(wall, "columns"))
@@ -184,11 +184,13 @@ async def test_f91_the_wall_asks_how_much(wall: Scenario) -> None:
     logs = baby_logs(wall)
     html = await post_tap(wall, child=str(allie.id), ask="feed")
     text = card(html)
-    assert "How much? Back 3oz 4oz 5oz No amount" in text and "Asleep" not in text
+    assert "How much? No amount" in text and "Log 4oz" in text and "Asleep" not in text
+    assert 'name="ounces" min="1" max="8" step="0.5" value="4"' in html  # F95: the last feed's
     assert "data-hold-for" in html  # the columns' refresh waits for the answer
     assert "How much?" not in card(await post_tap(wall, child=str(allie.id), back="1"))
-    html = await post_tap(wall, child=str(allie.id), kind="feed", amount="5oz", diaper="")
-    assert "Fed 3:00 · 5oz" in card(html) and "Undo 5oz feed" in labels(html)
+    html = await post_tap(wall, child=str(allie.id), kind="feed", ounces="5.5")
+    assert "Fed 3:00 · 5.5oz" in card(html) and "Undo 5.5oz feed" in labels(html)
+    assert 'value="5.5"' in await post_tap(wall, child=str(allie.id), ask="feed")
     fed = logs.last(allie.id, "feed")
     assert fed is not None
     text = card(await post_tap(wall, child=str(allie.id), undo=fed.key))
@@ -247,25 +249,17 @@ async def test_f93_the_day_card_keeps_its_place_and_says_when_it_was_another_day
     assert "Fed Sat 2:00" in card(await get_part(wall, "columns"))  # not this afternoon's
 
 
-async def test_f93_four_amounts_at_most_by_day_and_all_of_them_at_night(wall: Scenario) -> None:
-    allie = an_afternoon(wall)
-    logs = baby_logs(wall)
-    for hour, amount in ((8, "2.5oz"), (10, "6oz")):
-        logs.log(allie.id, "feed", {"amount": amount}, at=at(13, hour))
-    text = card(await post_tap(wall, child=str(allie.id), ask="feed"))
-    assert "Back 2.5oz 4oz 5oz 6oz No amount" in text
-    clock.freeze(at(14, 2, 0))
-    text = card(await post_tap(wall, child=str(allie.id), ask="feed", part="night"))
-    assert "3oz 4oz 5oz 6oz No amount" in text
-
-
-async def test_f93_at_night_the_buttons_have_words(wall: Scenario) -> None:
+async def test_f96_at_night_shes_a_few_words_and_plain_icons(wall: Scenario) -> None:
     allie = an_afternoon(wall)
     clock.freeze(at(14, 2, 0))
     baby_logs(wall).log(allie.id, "wake", at=at(14, 1, 48))
-    text = card(await get_part(wall, "night"))
-    assert "Awake 12 min" in text and "Feed Diaper Down" in text
-    assert "On tonight" not in card(await get_part(wall, "columns"))
+    html = await get_part(wall, "night")
+    assert card(html).startswith("Allie's awake, 12 min Fed 2:10 pm, 4oz, left side")
+    assert labels(html)[:3] == ["Log a feed", "Log a diaper", "Down to sleep"]
+    assert "tone-" not in html and "wall-baby-pill" not in html  # no colour, no box
+    assert "on tonight" not in card(await get_part(wall, "columns"))
+    html = await post_tap(wall, child=str(allie.id), kind="feed", ounces="4.5", part="night")
+    assert "Fed 2:00 am, 4.5oz" in card(html) and "4.5oz feed logged Undo" in card(html)
 
 
 async def test_no_button_on_the_card_stands_out(wall: Scenario) -> None:
@@ -274,5 +268,6 @@ async def test_no_button_on_the_card_stands_out(wall: Scenario) -> None:
     day = await get_part(wall, "columns")
     clock.freeze(at(14, 2, 0))
     baby_logs(wall).log(allie.id, "wake", at=at(14, 1, 48))
-    for page in (day, await get_part(wall, "night")):
-        assert re.findall(r'class="(wall-baby-b(?: [^"]*)?)"', page) == ["wall-baby-b"] * 3
+    night = await get_part(wall, "night")
+    for page, plain in ((day, "wall-baby-b"), (night, "baby-night-round")):
+        assert re.findall(rf'class="({plain}(?: [^"]*)?)"', page) == [plain] * 3

@@ -11,3 +11,7 @@
 } %}
 {% macro icon(name) %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ paths[name] }}"/></svg>{% endmacro %}
 {% macro pill(state, length) %}{% if state %}<span class="wall-baby-pill{% if state == "Awake" %} up{% endif %}">{{ icon("sleep" if state == "Asleep" else "wake") }} {{ state }} {{ length }}</span>{% endif %}{% endmacro %}
+{#- F95: how much she had: ounces by the half. baby-slider.js fills the line up to the thumb
+    and keeps the button's words ("Log 4.5oz"). -#}
+{% macro amount(s) %}<div class="wall-baby-slide"><input type="range" name="ounces" min="{{ '%g' % s.least }}" max="{{ '%g' % s.most }}" step="{{ '%g' % s.step }}" value="{{ '%g' % s.at }}" aria-label="How much, in ounces" aria-valuetext="{{ '%g' % s.at }}oz"><div class="wall-baby-marks" aria-hidden="true">{% for n in s.marks %}<span>{{ n }}</span>{% endfor %}</div></div>
+<button class="wall-baby-b wall-baby-log"><span>Log <span data-ounces>{{ '%g' % s.at }}oz</span></span></button>{% endmacro %}

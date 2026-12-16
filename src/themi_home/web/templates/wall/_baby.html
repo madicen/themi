@@ -1,42 +1,44 @@
 {#- KB7: the baby card. Only the current state and the last of each kind, never totals or a
     chart; an initial, never a photo. `part`: "night" for the night screen's card, "columns" for
     Together's, and the part itself, "baby", on the phone's Today tab (F94). F93: two
-    short rows by day, its buttons icons alone (their words are for a screen reader); words
-    beside them at night. A question takes the buttons' place, so the card doesn't grow. -#}
-{% from "_baby_icons.html" import icon, pill %}
+    short rows by day, its buttons icons alone (their words are for a screen reader); at
+    night `_baby_night.html` (F96). A question takes the buttons' place, so the card doesn't grow. -#}
+{% from "_baby_icons.html" import amount, icon, pill %}
 {% macro baby_button(label, sends, part, cls="wall-baby-b") -%}
 <button type="button" class="{{ cls }}" hx-post="/wall/baby" hx-vals='{{ dict(sends, part=part or "baby") | tojson }}' hx-target="#wall-{{ part or 'baby' }}" hx-swap="innerHTML" aria-label="{{ label }}" title="{{ label }}">{{ caller() }}</button>
 {%- endmacro %}
+{% macro how_much(b, part) -%}{#- F95 -#}
+<form class="wall-baby-amount" hx-post="/wall/baby" hx-vals='{{ dict(child=b.child_id, kind="feed", part=part or "baby") | tojson }}' hx-target="#wall-{{ part or 'baby' }}" hx-swap="innerHTML" aria-label="{{ b.question }}" data-hold-for="60">{{ amount(b.slider) }}</form>
+{%- endmacro %}
 {% for b in card.shown %}
-<div class="wall-baby{% if part == 'night' %} wall-baby-night tone-family{% endif %}" data-child="{{ b.child_id }}">
+{% if part == "night" %}{% include "wall/_baby_night.html" %}{% else %}
+<div class="wall-baby" data-child="{{ b.child_id }}">
   <div class="wall-baby-top">
-    <span class="wall-baby-initial" aria-hidden="true">{{ b.initial }}</span>
+    {% if not b.slider %}<span class="wall-baby-initial" aria-hidden="true">{{ b.initial }}</span>{% endif %}
     {% if b.answers %}
     <span class="wall-baby-name">{{ b.question }}</span>
-    {% call baby_button("Back", {"child": b.child_id, "back": "1"}, part, "wall-baby-back") %}{{ icon("back") }} Back{% endcall %}
+    {% if b.slider %}{% for btn in b.answers %}{% call baby_button(btn.label, {"child": btn.child_id, "kind": btn.kind}, part, "wall-baby-back") %}{{ btn.label }}{% endcall %}{% endfor %}{% endif %}
+    {% call baby_button("Back", {"child": b.child_id, "back": "1"}, part, "wall-baby-back" ~ (" wall-baby-icon" if b.slider else "")) %}{{ icon("back") }}{% if not b.slider %} Back{% endif %}{% endcall %}
     {% else %}
     <span class="wall-baby-name">{{ b.name }}{% if b.since %} <span class="wall-baby-since">{{ b.since }}</span>{% endif %}</span>
     {{ pill(b.state, b.length) }}
     {% endif %}
   </div>
-  {% set facts %}
-  <div class="wall-baby-facts">
-    <span>Fed <b>{{ b.fed }}</b></span>
-    {% if part == "night" %}{% if b.on %}<span>On tonight <b>{{ b.on }}</b></span>{% endif %}
-    {% else %}<span>Diaper <b>{{ b.diaper }}</b></span>{% endif %}
-  </div>
-  {% endset %}
-  {% if part == "night" %}{{ facts }}{% endif %}
-  {% if b.answers %}
+  {% if b.slider %}{#- F95 -#}
+  {{ how_much(b, part) }}
+  {% elif b.answers %}
   <div class="wall-baby-row wall-baby-answers" role="group" aria-label="{{ b.question }}" data-hold-for="60">
     {% for btn in b.answers %}{% call baby_button(btn.label, {"child": btn.child_id, "kind": btn.kind, "amount": btn.amount, "diaper": btn.diaper}, part) %}<span>{{ btn.label }}</span>{% endcall %}
     {% endfor %}
   </div>
   {% else %}
   <div class="wall-baby-row">
-    {% if part != "night" %}{{ facts }}{% endif %}
+    <div class="wall-baby-facts">
+      <span>Fed <b>{{ b.fed }}</b></span>
+      <span>Diaper <b>{{ b.diaper }}</b></span>
+    </div>
     <div class="wall-baby-buttons" role="group" aria-label="Log for {{ b.name }}">
-    {% for btn in b.buttons %}{% call baby_button(btn.label, {"child": btn.child_id, "ask": btn.kind} if btn.ask else {"child": btn.child_id, "kind": btn.kind}, part) %}{{ icon(btn.kind) }}{% if part == "night" %} <span>{{ btn.word }}</span>{% endif %}{% endcall %}
+    {% for btn in b.buttons %}{% call baby_button(btn.label, {"child": btn.child_id, "ask": btn.kind} if btn.ask else {"child": btn.child_id, "kind": btn.kind}, part) %}{{ icon(btn.kind) }}{% endcall %}
     {% endfor %}
     </div>
   </div>
@@ -47,4 +49,5 @@
   {% endif %}
   {% endif %}
 </div><!-- /baby -->
+{% endif %}
 {% endfor %}

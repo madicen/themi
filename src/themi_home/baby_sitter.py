@@ -19,7 +19,15 @@ from themi.accounts import Child, Member
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi_home import keys
-from themi_home.baby import BabyLogs, BabySettings, ChildLog, undo_label, what_words, which_baby
+from themi_home.baby import (
+    BabyLogs,
+    BabySettings,
+    ChildLog,
+    Slider,
+    undo_label,
+    what_words,
+    which_baby,
+)
 from themi_home.baby_wall import NONE_YET, feed_words, tight_length, undo_words, wall_time
 from themi_home.card_links import looks_like_token, new_token, token_hash
 
@@ -45,6 +53,7 @@ class SitterCard:
     # F91, F92: what a button asks first: kind -> its answers (the words, what they log)
     asks: dict[str, list[tuple[str, dict[str, str]]]] = field(default_factory=dict)
     undo: tuple[str, str] | None = None  # F91: (key, "Undo 4oz feed"), their own last log
+    slider: Slider | None = None  # F95: how much, when "feed" is asked
 
     @property
     def undone(self) -> str:
@@ -158,8 +167,9 @@ class SitterLinks:
             settings.good_to_know,
             settings.contacts,
             buttons,
-            {kind: found for kind in kinds if (found := self.logs.choices(child.id, kind))},
+            {kind: found for kind in kinds if (found := self.logs.card_choices(child.id, kind))},
             (last.key, undo_label(last)) if last is not None else None,
+            self.logs.slider(child.id),
         )
 
     def _todays(self, child: Child, now: datetime) -> list[ChildLog]:
@@ -218,8 +228,7 @@ class SitterLinks:
             return False
         child_id = int(link["child_id"])
         if self.logs.already(child_id, kind) is None:  # F90: a second tap changes nothing
-            offered = [found for _, found in self.logs.choices(child_id, kind)]
-            kept = details if details in offered else {}
+            kept = details if details and self.logs.offers(child_id, kind, details) else {}
             self.logs.log(child_id, kind, kept, by_name=_signed(link))
         return True
 
