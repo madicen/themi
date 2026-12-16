@@ -66,7 +66,6 @@ class TripWall:
 
     def install(self) -> None:
         self.trips.wall_screen = self.screen
-        self.trips.sitter_tap = self.tap
         self.trips.on_change.append(self.changed)
         self.trips.on_tick.append(self.tick)
         self.trips.morning_lines.append(self.morning_line)

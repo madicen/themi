@@ -430,11 +430,12 @@ class LittleModule(StageModule):
         ctx.button(BUTTON, cues.on_button)
         ctx.periodic("little.cues", timedelta(minutes=15), cues.send_due)
         from themi_home.little_routines import PictureRoutines
+        from themi_home.web.little_wall_pages import helped_part, pictures_part
 
-        ctx.provide(PictureRoutines(ctx.services))  # KL3
+        ctx.wall(pictures_part(ctx.provide(PictureRoutines(ctx.services))))  # KL3
         from themi_home.little_together import TogetherTiles
 
-        ctx.provide(TogetherTiles(ctx.services))  # KL4
+        ctx.wall(helped_part(ctx.provide(TogetherTiles(ctx.services))))  # KL4
         from themi_home.little_daycare import SICK_INPUT, Daycare, child_sick_day, daycare_swap
         from themi_home.little_kid_steps import KidSteps
 

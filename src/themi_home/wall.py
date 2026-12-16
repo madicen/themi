@@ -18,16 +18,13 @@ The Themi Wall Plan is the design. This prompt is the module and the frame's sig
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import hmac
 import logging
 import re
-import secrets
-from dataclasses import dataclass, replace
-from datetime import date, datetime, time, timedelta
+from dataclasses import replace
+from datetime import date, time, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
 from fastapi.responses import (
@@ -40,15 +37,11 @@ from fastapi.responses import (
 
 from themi import clock
 from themi.accounts import Member
-from themi.autonomy import ExecutionContext
 from themi.channels.kinds import MessageKind
-from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
 from themi.modules.web import MenuEntry
-from themi.standard.lists import THINGS_TO_BUY
-from themi.storage.db import Database
 from themi.web import icons
 from themi_home import keys, wall_focus, wall_talk
 from themi_home.wall_alerts import (
@@ -61,7 +54,17 @@ from themi_home.wall_alerts import (
 )
 from themi_home.wall_calendars import WallCalendars
 from themi_home.wall_columns import TONES, BadLayout, WallColumns, moved
+from themi_home.wall_desk import Desk
+from themi_home.wall_devices import (
+    CODE_TTL,
+    DISPLAYS,
+    LAYOUTS,
+    WALL_COOKIE,
+    WallDevice,
+    WallDevices,
+)
 from themi_home.wall_lists import GROCERIES, OfferedList, WallLists
+from themi_home.wall_taps import TAP, WHERE, WallTaps
 from themi_home.wall_view import (
     COOKING,
     STRIP_FROM,
@@ -84,332 +87,16 @@ from themi_home.wall_views import (
 )
 
 if TYPE_CHECKING:
-    from themi.core.services import Services
     from themi.web.kit import Kit
 
 NAME = "wall"
-CODE_TTL = timedelta(minutes=10)
-MISSES_ALLOWED = 5
-LOCKED_FOR = timedelta(minutes=10)
 log = logging.getLogger(__name__)
-WALL_COOKIE = "themi_wall"
 COOKIE_AGE = timedelta(days=400)  # the longest a browser keeps a cookie
-DEFAULT_NAME = "Wall"
-# refreshed on their own (WA2: and the alerts)
-PARTS = ("top", "note", "baby", "today", "columns", "week", "smalls", "night", "alerts", "away")
-TAP = "wall_tap"  # WL4: the category and executor of a tick on the wall
-WHERE = "on the wall"  # as praise says it ("Ticked off on the wall: ...")
+PHONE_TABS = ("today", "lists", "people")  # WL12: the phone's tabs, in the tab bar's order
 CLOSE_AFTER = 120  # WL5a: seconds without a touch before a view closes itself
 LATER_TONIGHT = 21  # WL5b: "Later tonight" brings the note back at 9 pm
 QUIET_ALERT_HOURS = 12  # an alert's "Got it": quiet for the rest of it, or this long
 OP_WORDS = {"tomorrow": "tomorrow", "nextweek": "next week", "family": "a family to-do"}
-
-
-def _hash(value: str) -> str:
-    return hashlib.sha256(value.encode()).hexdigest()
-
-
-@dataclass(frozen=True)
-class WallDevice:
-    id: int
-    name: str
-    csrf_token: str
-    paired_at: datetime
-    last_seen_at: datetime
-    display: str | None = None
-    layout: str | None = None  # WL10: None follows the screen
-
-
-# F52a: how a frame's page says it's shown (the Themi-Wall-Display header), and what Wall
-# frames says about it.
-DISPLAY_HEADER = "Themi-Wall-Display"
-DISPLAYS = {
-    "fullscreen": "Full screen app",
-    "fullscreen-api": "Full screen from its button",  # F74a
-    "standalone": "In its own window, with Android's bars",
-    "browser": "In a Chrome tab: see the guide",
-}
-
-# WL12: the phone's tabs, in the tab bar's order
-PHONE_TABS = ("today", "lists", "people")
-
-# WL10: each frame's Layout. None (no row value) follows the screen's shape.
-LAYOUTS = {
-    "": "Follow the screen",
-    "portrait": "Always portrait",
-    "landscape": "Always landscape",
-}
-
-
-class WallDevices:
-    """The household's paired frames and the codes that pair them."""
-
-    def __init__(self, db: Database) -> None:
-        self.db = db
-
-    # ----- pairing ---------------------------------------------------------------------
-
-    def new_code(self, admin: Member) -> str:
-        """A fresh 6-digit code; any earlier code still open stops working."""
-        now = clock.now()
-        code = f"{secrets.randbelow(10**6):06d}"
-        with self.db.transaction():
-            self.db.execute(
-                "UPDATE wall_pairing_codes SET used_at = ? WHERE used_at IS NULL",
-                (to_utc_iso(now),),
-            )
-            self.db.execute(
-                "INSERT OR REPLACE INTO wall_pairing_codes "
-                "(code_hash, created_by, created_at, expires_at) VALUES (?, ?, ?, ?)",
-                (_hash(code), admin.id, to_utc_iso(now), to_utc_iso(now + CODE_TTL)),
-            )
-        return code
-
-    def locked(self) -> bool:
-        since = to_utc_iso(clock.now() - LOCKED_FOR)
-        misses = self.db.scalar("SELECT COUNT(*) FROM wall_pairing_misses WHERE at > ?", (since,))
-        return int(misses or 0) >= MISSES_ALLOWED
-
-    def pair(self, code: str, name: str = "") -> str | None:
-        """The new frame's token, or None for a wrong, used or expired code (or while
-        pairing is locked)."""
-        if self.locked():
-            return None
-        now = clock.now()
-        cleaned = "".join(ch for ch in code if ch.isdigit())
-        with self.db.transaction():
-            row = self.db.one(
-                "SELECT code_hash, created_by, expires_at FROM wall_pairing_codes "
-                "WHERE code_hash = ? AND used_at IS NULL",
-                (_hash(cleaned),),
-            )
-            if row is None or datetime.fromisoformat(row["expires_at"]) <= now:
-                self.db.execute(
-                    "INSERT INTO wall_pairing_misses (at) VALUES (?)", (to_utc_iso(now),)
-                )
-                return None
-            self.db.execute(
-                "UPDATE wall_pairing_codes SET used_at = ? WHERE code_hash = ?",
-                (to_utc_iso(now), row["code_hash"]),
-            )
-            self.db.execute("DELETE FROM wall_pairing_misses")
-            token = secrets.token_urlsafe(32)
-            self.db.execute(
-                "INSERT INTO wall_devices (name, token_hash, csrf_token, paired_by, paired_at, "
-                "last_seen_at) VALUES (?, ?, ?, ?, ?, ?)",
-                (
-                    name.strip()[:60] or DEFAULT_NAME,
-                    _hash(token),
-                    secrets.token_urlsafe(24),
-                    row["created_by"],
-                    to_utc_iso(now),
-                    to_utc_iso(now),
-                ),
-            )
-        return token
-
-    # ----- frames ------------------------------------------------------------------------
-
-    def device(self, token: str | None, display: str | None = None) -> WallDevice | None:
-        """The frame this cookie belongs to, marked as seen now; None when it's unknown or
-        revoked. A known `display` (F52a) is kept with it; anything else leaves it be."""
-        if not token:
-            return None
-        row = self.db.one(
-            "SELECT * FROM wall_devices WHERE token_hash = ? AND revoked_at IS NULL",
-            (_hash(token),),
-        )
-        if row is None:
-            return None
-        now = clock.now()
-        shown = display if display in DISPLAYS else row["display"]
-        self.db.execute(
-            "UPDATE wall_devices SET last_seen_at = ?, display = ? WHERE id = ?",
-            (to_utc_iso(now), shown, row["id"]),
-        )
-        return _device({**row, "last_seen_at": to_utc_iso(now), "display": shown})
-
-    def all(self) -> list[WallDevice]:
-        rows = self.db.query(
-            "SELECT * FROM wall_devices WHERE revoked_at IS NULL ORDER BY paired_at"
-        )
-        return [_device(row) for row in rows]
-
-    def set_layout(self, device_id: int, layout: str) -> bool:
-        """WL10: hold a frame to `layout` ("portrait", "landscape"), or "" to follow the
-        screen. False for an unknown layout or a frame that's gone."""
-        if layout not in LAYOUTS:
-            return False
-        return (
-            self.db.update(
-                "UPDATE wall_devices SET layout = ? WHERE id = ? AND revoked_at IS NULL",
-                (layout or None, device_id),
-            )
-            > 0
-        )
-
-    def revoke(self, device_id: int) -> bool:
-        return (
-            self.db.update(
-                "UPDATE wall_devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
-                (to_utc_iso(clock.now()), device_id),
-            )
-            > 0
-        )
-
-    @staticmethod
-    def csrf_ok(device: WallDevice, submitted: str | None) -> bool:
-        return bool(submitted) and hmac.compare_digest(device.csrf_token, submitted or "")
-
-
-def _device(row: dict) -> WallDevice:
-    return WallDevice(
-        row["id"],
-        row["name"],
-        row["csrf_token"],
-        datetime.fromisoformat(row["paired_at"]),
-        datetime.fromisoformat(row["last_seen_at"]),
-        row["display"],
-        row["layout"],
-    )
-
-
-# ----- WL4: ticking things off ------------------------------------------------------------
-
-
-class WallTaps:
-    """A tap's change, run by the trust tiers (`wall_tap`, automatic: the person's own
-    decision), as the person it was for. Payload: the item's key, who, and ticked or not."""
-
-    def __init__(self, services: Services) -> None:
-        self.services = services
-
-    async def execute(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
-        by = self.services.store.get_member(int(payload["by"]))
-        if "op" in payload:  # WL5b: a change made in a List view
-            return await self._change(payload, by)
-        key, done = str(payload["key"]), bool(payload["done"])
-        kind, _, rest = key.partition("-")
-        if kind == "task":
-            board = self.services.get(keys.taskboard)
-            if done:
-                return await board.complete(int(rest), by, ticked_on=WHERE)
-            task = await board.reopen(int(rest))
-            return f"{task.title} is open again."
-        if kind == "late":  # F65m: a last-chance chore, for the round that ended that day
-            task_id, _, day = rest.partition("-")
-            if not done:
-                return "That round is done."
-            board = self.services.get(keys.taskboard)
-            return await board.complete(
-                int(task_id), by, ticked_on=WHERE, for_day=date.fromisoformat(day)
-            )
-        if kind == "step":
-            routines = self.services.get(keys.routines)
-            item_id, _, day = rest.partition("-")
-            item = routines.item(int(item_id))
-            if item is None:
-                return "That step isn't in the routine any more."
-            if done:
-                routines.tick(item, date.fromisoformat(day))
-                return f"Ticked {item.title}."
-            routines.untick(item, date.fromisoformat(day))
-            return f"Unticked {item.title}."
-        raise ValueError(f"not something on the wall: {key}")
-
-    async def _change(self, payload: dict[str, Any], by: Member) -> str:
-        """Tomorrow, Next week, Give to, Make it a family to-do, Change the words, Add, and
-        (on the grocery list) Bought."""
-        op, text = str(payload["op"]), str(payload.get("text", "")).strip()
-        if op.startswith("list_"):
-            return self._list_change(op, payload, by, text)
-        if op == "bought":
-            groceries = self.services.get(keys.groceries)
-            groceries.finish(text, "bought")
-            return f"{text} is off the grocery list."
-        board = self.services.get(keys.taskboard)
-        if op == "add":
-            owner = payload.get("owner")
-            doer = self.services.store.get_member(int(owner)) if owner else by
-            task = await board.create(by, text, "errand", 1, assignee=doer)
-            if not owner:  # the family list
-                await board.reassign(task.id, None, shared=True)
-            return f"Added {task.title}."
-        task_id = int(payload["task"])
-        today = clock.now().astimezone(self._tz()).date()
-        if op == "tomorrow":
-            return await board.reschedule(task_id, today + timedelta(days=1))
-        if op == "nextweek":
-            return await board.reschedule(task_id, today + timedelta(days=7))
-        if op == "give":
-            to = self.services.store.get_member(int(payload["to"]))
-            task = await board.reassign(task_id, to)
-            return f"{task.title} is {to.name}'s now."
-        if op == "family":
-            task = await board.reassign(task_id, None, shared=True)
-            return f"{task.title} is on the family list now."
-        if op == "words":
-            task = await board.update(task_id, by, title=text)
-            return f"It reads {task.title} now."
-        if op == "edit":  # F65k (idea #276): its words and its day, from its page
-            return await self._edit(board, task_id, by, payload, text)
-        if op == "cancel":  # F64i: dropped on Delete (the record's kept)
-            return await board.cancel(task_id, by)
-        if op == "restore":  # F64i: its Undo
-            task = await board.restore(task_id)
-            return f"{task.title} is back."
-        if op == "skip":  # F64i: a chore dropped on Delete, "just this time"
-            return await board.skip_round(task_id, by)
-        if op == "unskip":  # its Undo: the round back on the day it was
-            return await board.reschedule(task_id, date.fromisoformat(str(payload["due"])))
-        raise ValueError(f"not a change the wall makes: {op}")
-
-    async def _edit(
-        self, board: Any, task_id: int, by: Member, payload: dict[str, Any], text: str
-    ) -> str:
-        """F65k: a new title (when it differs), and a new day ("none": no date) and time
-        ("none": no time); "" leaves either as it is."""
-        from themi.standard.tasks import KEEP
-
-        task = board.get(task_id)
-        if text and text != task.title:
-            task = await board.update(task_id, by, title=text)
-        due, at = str(payload.get("due") or ""), str(payload.get("time") or "")
-        if due or at:
-            due_on = task.due_on if not due else None if due == "none" else date.fromisoformat(due)
-            due_time: Any = KEEP if not at else None if at == "none" else time.fromisoformat(at)
-            await board.reschedule(task_id, due_on, due_time=due_time)
-        return f"Saved: {task.title}."
-
-    def _list_change(self, op: str, payload: dict[str, Any], by: Member, text: str) -> str:
-        """F59e: a household list's tick, put back or add, from its List view."""
-        lists = self.services.get(keys.lists)
-        nl = lists.get(int(payload["list"]), by)
-        if nl is None:
-            return "That list isn't there any more."
-        if op == "list_add":
-            added = lists.add(nl, [text], by)
-            buying = self.services.maybe(keys.buying)
-            if added and buying is not None and nl.purpose == THINGS_TO_BUY:
-                buying.remember(text, kind="other")  # F80d: as buying's own add keeps it
-            return f"Added {text} to {nl.name}." if added else f"{text} is on {nl.name} already."
-        item = next((i for i in nl.items if i.id == int(payload["item"])), None)
-        if item is None:
-            return "That one isn't on the list any more."
-        if op == "list_rename":  # F64g: Things to cook's Rename
-            lists.rename_item(item, text)
-            return f"It reads {text} now."
-        if op == "list_remove":  # F64g: off the list, not made
-            lists.remove(item)
-            return f"Took {item.name} off {nl.name}."
-        lists.tick(item, op == "list_tick", by)
-        if op == "list_tick":
-            return f"Ticked {item.name} off {nl.name}."
-        return f"{item.name} is back on {nl.name}."
-
-    def _tz(self) -> ZoneInfo:
-        family = self.services.store.get_family()
-        return ZoneInfo(family.timezone if family else "UTC")
 
 
 # ----- the website ---------------------------------------------------------------------
@@ -435,28 +122,15 @@ def routes(kit: Kit) -> APIRouter:
     from themi.web.kit import NotSignedIn
 
     router = APIRouter()
-    devices: WallDevices = kit.app.services.get(WallDevices)
-
-    def frame(request: Request) -> WallDevice | None:
-        return devices.device(request.cookies.get(WALL_COOKIE), request.headers.get(DISPLAY_HEADER))
+    desk = Desk(kit)
+    devices = desk.devices
+    frame, viewer, gone, posted = desk.frame, desk.viewer, desk.gone, desk.posted
+    for brought in kit.app.services.wall_parts:  # AR7: the taps on what modules bring
+        if brought.routes is not None:
+            router.include_router(brought.routes(desk))
 
     def pair_page(request: Request, status: int = 200, error: str = "") -> HTMLResponse:
         return kit.page(request, "wall/pair.html", status, error=error)
-
-    def viewer(request: Request) -> str | None:
-        """The CSRF token of whoever is looking (a paired frame, or a member signed in on
-        their phone), or None when nobody is."""
-        device = frame(request)
-        if device is not None:
-            return device.csrf_token
-        try:
-            return kit.current(request).csrf_token
-        except NotSignedIn:
-            return None
-
-    def gone() -> Response:
-        """A part asked for by a frame that's been signed out: back to pairing."""
-        return Response(status_code=401, headers={"HX-Redirect": "/wall/pair"})
 
     @router.get("/wall", response_class=HTMLResponse)
     def wall(request: Request) -> Response:
@@ -493,12 +167,11 @@ def routes(kit: Kit) -> APIRouter:
     @router.get("/wall/part/{part}", response_class=HTMLResponse)
     def wall_part(request: Request, part: str) -> Response:
         """One part of the screen, for the page's poll (WL2)."""
-        if part not in PARTS:
+        if not desk.has(part):
             return Response(status_code=404)
         if viewer(request) is None:
             return gone()
-        screen = WallView(kit.app.services).screen()
-        return kit.page(request, f"wall/_{part}.html", screen=screen)
+        return desk.draw(request, part)
 
     @router.get("/wall/alerts/mark")
     def alerts_mark(request: Request) -> Response:
@@ -508,91 +181,6 @@ def routes(kit: Kit) -> APIRouter:
             return Response(status_code=401)
         mark = WallView(kit.app.services).kitchen_mark()
         return Response(mark, media_type="text/plain", headers={"Cache-Control": "no-store"})
-
-    async def posted(request: Request) -> dict[str, str] | None:
-        """A POST's form after its CSRF check (the frame's token or a member's session's);
-        None when nobody is looking any more."""
-        csrf = viewer(request)
-        if csrf is None:
-            return None
-        form = {k: str(v) for k, v in (await request.form()).items()}
-        submitted = form.get("csrf") or request.headers.get("X-CSRF-Token") or ""
-        if not submitted or not hmac.compare_digest(csrf, submitted):
-            raise PermissionError("missing or wrong CSRF token")
-        return form
-
-    @router.post("/wall/sitter", response_class=HTMLResponse)
-    async def sitter_tap(request: Request) -> Response:
-        """VA9: the pet-sitter ticks (or unticks) an item on the away screen; nothing else
-        can be changed from it. Answers with the away screen."""
-        form = await posted(request)
-        if form is None:
-            return gone()
-        trips = kit.app.services.maybe(keys.trips)
-        if trips is not None:
-            trips.sitter_tap(form.get("item", ""))
-        screen = WallView(kit.app.services).screen()
-        return kit.page(request, "wall/_away.html", screen=screen)
-
-    @router.post("/wall/baby", response_class=HTMLResponse)
-    async def baby_tap(request: Request) -> Response:
-        """KB7: a button on the baby card logs it now (as whoever's signed in on a phone; on
-        a frame at night, as the parent on shift). Answers with the columns, or at night with
-        the night screen (`part=night`), on the phone's Today tab with the card (`part=baby`).
-        F91: `ask` (a kind) shows its question first, `back` puts the buttons back, `undo`
-        takes the last log back."""
-        form = await posted(request)
-        if form is None:
-            return gone()
-        child = form.get("child", "")
-        asking = (int(child) if child.isdigit() else 0, form.get("ask", ""))
-        baby_wall = kit.app.services.maybe(keys.baby_wall)
-        if baby_wall is not None and not asking[1] and not form.get("back"):
-            by = None
-            with contextlib.suppress(NotSignedIn):
-                by = kit.current(request).member
-            baby_wall.tap(form, by)
-        screen = WallView(kit.app.services).screen(ask_baby=asking)
-        part = form.get("part", "")
-        part = part if part in ("night", "baby") else "columns"
-        return kit.page(request, f"wall/_{part}.html", screen=screen)
-
-    @router.post("/wall/helped", response_class=HTMLResponse)
-    async def helped(request: Request) -> Response:
-        """KL4: a long press on a done Together chore: her picture on it for the day, or off
-        again. Answers with the columns."""
-        form = await posted(request)
-        if form is None:
-            return gone()
-        tiles = kit.app.services.maybe(keys.together_tiles)
-        key = form.get("key", "")
-        if tiles is not None and key.startswith("task-") and key[5:].isdigit():
-            tiles.press(int(key[5:]))
-        return kit.page(request, "wall/_columns.html", screen=WallView(kit.app.services).screen())
-
-    @router.post("/wall/little", response_class=HTMLResponse)
-    async def little_tap(request: Request) -> Response:
-        """KL3: a touch on a picture tile dims it (ticks the step) or lights it again.
-        Answers with the columns; no sound, no message, nothing at the end."""
-        form = await posted(request)
-        if form is None:
-            return gone()
-        pictures = kit.app.services.maybe(keys.little_routines)
-        if pictures is not None and form.get("item", "").isdigit():
-            pictures.tap(int(form["item"]))
-        return kit.page(request, "wall/_columns.html", screen=WallView(kit.app.services).screen())
-
-    @router.get("/wall/little/picture/{item_id:int}")
-    def little_picture(request: Request, item_id: int) -> Response:
-        """KL3: a step's photo, for the wall, only while its tile is showing."""
-        if viewer(request) is None:
-            return gone()
-        pictures = kit.app.services.maybe(keys.little_routines)
-        found = pictures.picture(item_id) if pictures is not None else None
-        if pictures is None or found is None or not pictures.tile_showing(item_id):
-            return Response(status_code=404)
-        mime, data = found
-        return Response(data, media_type=mime, headers={"Cache-Control": "private, max-age=3600"})
 
     @router.post("/wall/tap", response_class=HTMLResponse)
     async def tap(request: Request) -> Response:

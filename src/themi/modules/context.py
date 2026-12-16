@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, TypeVar
 from themi.modules.base import Module, ModuleError, PeriodicTask
 from themi.modules.loader import order
 from themi.modules.registry import Key, name_of
+from themi.modules.wall import WallPart
 from themi.modules.web import (
     AccountsSection,
     MenuEntry,
@@ -273,6 +274,13 @@ class ModuleContext:
         """CR17a: a panel on the dashboard, placed among the modules' by `order` (tasks 20,
         around the house 30, the grocery list 40), between "Waiting on you" and "Recently"."""
         self.services.dashboard_panels.append(Panel(order, template, values))
+
+    def wall(self, part: WallPart) -> None:
+        """AR7: this module's card, alerts or layer on the wall, and what a tap on it does
+        (`themi.modules.wall`). Nothing comes of it without the wall."""
+        if any(p.name == part.name for p in self.services.wall_parts):
+            raise ModuleError(f"wall part {part.name} is taken (asked by {self._who()})")
+        self.services.wall_parts.append(part)
 
     def accounts_section(
         self,

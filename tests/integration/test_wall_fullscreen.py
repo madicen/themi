@@ -11,7 +11,7 @@ import httpx
 from tests.fixtures.web import sign_in, web_client
 from tests.integration.test_wall_page import devices, paired, wall
 from tests.scenarios.harness import Scenario
-from themi_home.wall import DISPLAY_HEADER, DISPLAYS
+from themi_home.wall_devices import DISPLAY_HEADER, DISPLAYS
 
 __all__ = ["wall"]  # the fixture
 

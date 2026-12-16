@@ -14,6 +14,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR5b | A module says what its messages are | Architecture upkeep | [x] |
 | AR6a | Tasks and the outbox: ways to ask, not tables to read | Architecture upkeep | [x] |
 | AR6b | A check that modules keep to their own tables | Architecture upkeep | [x] |
+| AR7a | The wall: cards and layers from the modules | Architecture upkeep | [x] |
 
 ### AR1a · Test setup: one database template with every module's tables
 Status: [x] 2026-12-15
@@ -317,3 +318,33 @@ Notes:
 - `check_layers` holds `drawing`, `energy` and `migration` to the core's rule, and knows
   `themi_cozyla`. No breach found.
 - The whole suite: 7,089 passed.
+
+### AR7a · The wall: cards and layers from the modules
+Status: [x] 2026-12-15
+Depends on: AR5a
+Read first: the Themi Wall Plan; `wall.py`, `wall_view.py`, `wall_views.py`.
+- Found: the wall looks up 22 modules by name and knows how each one's things are drawn and
+  ticked. `wall.py`'s `routes` is one function of 1,646 lines with nearly 60 routes. The three
+  files are where most of the last month's commits went.
+- `ctx.wall(WallPart(...))`, as `ctx.dashboard_panel` does for the dashboard: a module adds
+  its card, or a layer over the whole wall, and what a tap does. The wall keeps the frame, the
+  columns, the order and who may see what.
+- The baby card, the picture routines, "she helped" and the trip's away screen.
+- The wall's frames, its taps and its side of a request leave `wall.py` for their own files.
+Energy: none.
+Tests: the wall's tests unchanged, each card with its module off; golden routes unchanged.
+Notes:
+- `themi.modules.wall`: `WallPart` (a card, a layer, who helped, and its routes) and `WallDesk`,
+  what the wall gives those routes (who's looking, the form after its CSRF check, a part drawn
+  again). `ctx.wall(...)` adds one; a name taken twice is an error.
+- Moved to their modules, each in `themi_home/web/*_wall_pages.py`: the baby card, the picture
+  routines, "she helped", the away screen. `WallScreen.baby/.little/.away` are gone: `cards`
+  and `layers` hold whatever was brought, in `order`.
+- Changed a little, unseen: with its module off, a part's address answers 404, where it used to
+  answer an empty part, and its empty `<div>` isn't on the page.
+- `wall_devices.py` (the frames), `wall_taps.py` (what a tick does) and `wall_desk.py` left
+  `wall.py`, which is down from 2,170 lines. `WallDevices.csrf_ok` and `Trips.sitter_tap` had
+  no users left and are gone.
+- Test changed: `test_wall_fullscreen.py` imports `DISPLAYS` from where it is now.
+- For Michael: with four people or more, Together becomes a strip and the cards at its top
+  (baby, picture routines) aren't drawn there. It was so before; left as it is.

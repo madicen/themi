@@ -16,7 +16,7 @@ and the family's to-dos (tasks on both lists).
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
@@ -37,6 +37,7 @@ from themi.localtime import (
     to_utc_iso,
 )
 from themi.modules.groups import HOUSE_HEADING
+from themi.modules.wall import WallCard
 from themi_google import parcel_words
 from themi_google.deliveries import Parcel
 from themi_google.food_orders import FOOD as FOOD_KIND
@@ -557,9 +558,11 @@ class WallScreen:
     alerts: tuple[WallAlert, ...] = ()  # WA1: the big countdowns, at most two
     alert_volume: float = 1.0  # WA4: half at night
     short_day: str = ""  # F73a (bug #317): "Thu 19 Nov", the phone's slim top
-    away: Any = None  # VA9: the trips module's away screen while everyone's away
-    baby: tuple[Any, ...] = ()  # KB7: the Baby module's cards, at the top of Together
-    little: tuple[Any, ...] = ()  # KL3: a routine with her, as picture tiles, in Together
+    # AR7: what modules bring (`themi.modules.wall`): the cards at the top of Together, and
+    # the layers over the whole wall. A card or layer with nothing to show now is here too
+    # (`shown` empty): its place on the page is what the next poll fills.
+    cards: tuple[WallCard, ...] = ()
+    layers: tuple[WallCard, ...] = ()
 
     @property
     def people_count(self) -> int:
@@ -609,14 +612,12 @@ class WallView:
 
     # ----- the whole screen -------------------------------------------------------------
 
-    def screen(self, ask: str = "", ask_baby: tuple[int, str] = (0, "")) -> WallScreen:
+    def screen(self, ask: str = "", asked: Mapping[str, Any] | None = None) -> WallScreen:
         """The whole screen; `ask`: the Together item whose "Who did it?" is showing;
-        `ask_baby`: the baby and the kind of log whose question is (F91)."""
+        `asked`: what a tap asked of a module's card, by its name (the baby card's question,
+        F91)."""
         now = self.now()
-        trips = self.services.maybe(keys.trips)
-        away = trips.wall_screen(clock.now()) if trips is not None else None  # VA9
-        baby_wall = self.services.maybe(keys.baby_wall)  # KB7
-        pictures = self.services.maybe(keys.little_routines)  # KL3
+        layers, quiet = self.layers()
         return WallScreen(
             now=now,
             weekday=f"{now:%A}, {now:%B} {now.day}",
@@ -634,12 +635,33 @@ class WallView:
             night=self.night(),
             look=self.look(),
             focus=wall_focus.body_double(self.services) is not None,
-            alerts=self.alerts() if away is None or away.coming_home else (),
+            alerts=() if quiet else self.alerts(),
             alert_volume=self.alert_volume(),
-            away=away,
-            baby=baby_wall.cards(asking=ask_baby) if baby_wall is not None else (),
-            little=pictures.cards() if pictures is not None else (),
+            cards=self.cards(asked or {}),
+            layers=layers,
         )
+
+    # ----- AR7: what modules bring ------------------------------------------------------
+
+    def cards(self, asked: Mapping[str, Any]) -> tuple[WallCard, ...]:
+        parts = sorted(self.services.wall_parts, key=lambda p: p.order)
+        return tuple(
+            WallCard(p.name, p.template, p.card(asked.get(p.name)), p.at_night, p.on_phone)
+            for p in parts
+            if p.card is not None
+        )
+
+    def layers(self) -> tuple[tuple[WallCard, ...], bool]:
+        """The layers, and whether one that's showing holds the alerts (the away screen)."""
+        now = clock.now()
+        found, quiet = [], False
+        for part in self.services.wall_parts:
+            if part.layer is None:
+                continue
+            layer = part.layer(now)
+            found.append(WallCard(part.name, part.template, layer.shown if layer else None))
+            quiet = quiet or (layer is not None and not layer.alerts)
+        return tuple(found), quiet
 
     # ----- WA1: the alerts -------------------------------------------------------------
 
@@ -959,7 +981,7 @@ class WallView:
                 tasks, done, self.household_day(), {m.id: m.name for m in people}
             )
             together = self._with_last_chance(together, None, late)
-            together = self._with_helpers(together)  # KL4
+            together = self._with_helped(together)  # KL4
             if ask:
                 together = _asking(together, ask)
             columns.append(replace(together, tone=place.tone))
@@ -1142,23 +1164,12 @@ class WallView:
             )
         return found
 
-    def _with_helpers(self, together: WallColumn) -> WallColumn:
-        """KL4: her picture on a done Together chore a parent long-pressed today."""
-        tiles = self.services.maybe(keys.together_tiles)
-        if tiles is None or not tiles.little_ones():
-            return together
-
-        def helped(item: WallItem) -> WallItem:
-            if not item.done or not item.key.startswith("task-"):
-                return item
-            task_id = int(item.key.removeprefix("task-"))
-            initials = tuple(h.initial for h in tiles.helpers(task_id))
-            return replace(item, helped=initials, helpable=True)
-
-        sections = tuple(
-            replace(s, items=tuple(helped(i) for i in s.items)) for s in together.sections
-        )
-        return replace(together, sections=sections)
+    def _with_helped(self, together: WallColumn) -> WallColumn:
+        """KL4: who helped with a done Together chore, as the modules say."""
+        for part in self.services.wall_parts:
+            if part.helped is not None:
+                together = _helped(together, part.helped)
+        return together
 
     # ----- F65m: the last chance ----------------------------------------------------------
 
@@ -2151,6 +2162,22 @@ def step_emoji(title: str) -> str:
     from themi.drawing.emoji import item_emoji
 
     return item_emoji(title)
+
+
+def _helped(together: WallColumn, whose: Callable[[int], tuple[str, ...] | None]) -> WallColumn:
+    """The done chores with who helped on them. A chore `whose` answers None for can't have
+    anyone put on it."""
+
+    def one(item: WallItem) -> WallItem:
+        if not item.done or not item.key.startswith("task-"):
+            return item
+        initials = whose(int(item.key.removeprefix("task-")))
+        if initials is None:
+            return item
+        return replace(item, helped=(*item.helped, *initials), helpable=True)
+
+    sections = tuple(replace(s, items=tuple(one(i) for i in s.items)) for s in together.sections)
+    return replace(together, sections=sections)
 
 
 def _asking(column: WallColumn, key: str) -> WallColumn:

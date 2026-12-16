@@ -827,8 +827,9 @@ class BabyModule(StageModule):
         ctx.periodic("baby.doses", timedelta(minutes=5), medicines.remind_due)
         from themi_home.baby_visits import BabyVisits, child_checkup
         from themi_home.baby_wall import BabyWall
+        from themi_home.web.baby_wall_pages import wall_part
 
-        ctx.provide(BabyWall(logs, shifts))  # KB7: the wall's baby card
+        ctx.wall(wall_part(ctx.provide(BabyWall(logs, shifts))))  # KB7: the wall's baby card
         from themi_home.baby_sitter import SitterLinks, sitter_card
         from themi_home.web import sitter_pages
 

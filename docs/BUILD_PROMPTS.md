@@ -49,7 +49,8 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| AR7 | The wall: cards from the modules | Architecture upkeep | [ ] |
+| AR7b | The wall: alerts and columns from the modules | Architecture upkeep | [ ] |
+| AR7c | The wall: a router per view | Architecture upkeep | [ ] |
 
 ## Tracks
 
@@ -978,19 +979,21 @@ how to find it again. Rules every AR prompt keeps:
 - Measure before and after, and write both in Notes. Compare runs made one after the other:
   another session's tests can double a time.
 
-### AR7 · The wall: cards from the modules
+### AR7b · The wall: alerts and columns from the modules
 Status: [ ]
-Depends on: AR5a
-Read first: the Themi Wall Plan; `wall.py`, `wall_view.py`, `wall_views.py`.
-- Found: the wall looks up 22 modules by name and knows how each one's things are drawn and
-  ticked. `wall.py`'s `routes` is one function of 1,646 lines with nearly 60 routes. The three
-  files are where most of the last month's commits went.
-- `ctx.wall(...)`, as `ctx.dashboard_panel` does for the dashboard: a module adds its card,
-  its alerts, its view and what a tap does. The wall keeps the frame, the columns, the order
-  and who may see what.
-- One card per commit, starting with the baby card and the trip's (both made by their module
-  already); split the prompt if it's more than a session.
-- `routes` becomes a router per view as its parts move. Other big files (`tasks.py`,
-  `travel.py`) aren't split for their size: only when a prompt is working in them.
+Depends on: AR7a
+- The alerts above the wall come from the modules that know them, each with what its own
+  taps do: the fridge door, the kitchen's timers (cooking and the oven), her reminders.
+- A school age child's column is the School module's, and so is a tick on it.
+- The Google pack may not import the home pack, so leaving and the parcels stay the wall's.
 Energy: none.
-Tests: the wall's tests unchanged, each card with its module off; golden routes unchanged.
+Tests: the wall's tests unchanged, each with its module off.
+
+### AR7c · The wall: a router per view
+Status: [ ]
+Depends on: AR7b
+- `wall.py`'s `routes` becomes a router per view, sharing the `Desk` from AR7a.
+- Other big files (`tasks.py`, `travel.py`) aren't split for their size: only when a prompt is
+  working in them.
+Energy: none.
+Tests: the wall's tests and its routes unchanged.

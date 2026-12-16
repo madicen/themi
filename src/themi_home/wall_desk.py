@@ -1,0 +1,97 @@
+"""The wall's side of a request (AR7): who's looking, a tap's form, and a part of the screen
+drawn again. The wall's own routes use it, and so do the ones modules bring
+(`themi.modules.wall.WallDesk`)."""
+
+from __future__ import annotations
+
+import contextlib
+import hmac
+from typing import TYPE_CHECKING, Any
+
+from fastapi import Request
+from fastapi.responses import HTMLResponse, Response
+
+from themi.accounts import Member
+from themi_home.wall_devices import DISPLAY_HEADER, WALL_COOKIE, WallDevice, WallDevices
+from themi_home.wall_view import WallScreen, WallView
+
+if TYPE_CHECKING:
+    from themi.core.services import Services
+    from themi.web.kit import Kit
+
+# The wall's own parts, each refreshed by itself (WA2: and the alerts).
+PARTS = ("top", "note", "today", "columns", "week", "smalls", "night", "alerts")
+
+
+class Desk:
+    def __init__(self, kit: Kit) -> None:
+        self.kit = kit
+        self.services: Services = kit.app.services
+        self.devices: WallDevices = self.services.get(WallDevices)
+
+    # ----- who's looking ------------------------------------------------------
+
+    def frame(self, request: Request) -> WallDevice | None:
+        return self.devices.device(
+            request.cookies.get(WALL_COOKIE), request.headers.get(DISPLAY_HEADER)
+        )
+
+    def member(self, request: Request) -> Member | None:
+        """Who's signed in, on a phone; None on a frame."""
+        from themi.web.kit import NotSignedIn
+
+        with contextlib.suppress(NotSignedIn):
+            return self.kit.current(request).member
+        return None
+
+    def viewer(self, request: Request) -> str | None:
+        """The CSRF token of whoever is looking (a paired frame, or a member signed in on
+        their phone), or None when nobody is."""
+        from themi.web.kit import NotSignedIn
+
+        device = self.frame(request)
+        if device is not None:
+            return device.csrf_token
+        try:
+            return self.kit.current(request).csrf_token
+        except NotSignedIn:
+            return None
+
+    def looking(self, request: Request) -> bool:
+        return self.viewer(request) is not None
+
+    def gone(self) -> Response:
+        """A part asked for by a frame that's been signed out: back to pairing."""
+        return Response(status_code=401, headers={"HX-Redirect": "/wall/pair"})
+
+    async def posted(self, request: Request) -> dict[str, str] | None:
+        """A POST's form after its CSRF check (the frame's token or a member's session's);
+        None when nobody is looking any more."""
+        csrf = self.viewer(request)
+        if csrf is None:
+            return None
+        form = {k: str(v) for k, v in (await request.form()).items()}
+        submitted = form.get("csrf") or request.headers.get("X-CSRF-Token") or ""
+        if not submitted or not hmac.compare_digest(csrf, submitted):
+            raise PermissionError("missing or wrong CSRF token")
+        return form
+
+    # ----- what's drawn -------------------------------------------------------
+
+    def view(self) -> WallView:
+        return WallView(self.services)
+
+    def screen(self, **asked: Any) -> WallScreen:
+        return self.view().screen(asked=asked)
+
+    def has(self, part: str) -> bool:
+        return part in PARTS or any(
+            p.name == part and (p.on_phone or p.layer is not None) for p in self.services.wall_parts
+        )
+
+    def draw(self, request: Request, part: str, **asked: Any) -> HTMLResponse:
+        screen = self.screen(**asked)
+        if part in PARTS:
+            return self.kit.page(request, f"wall/_{part}.html", screen=screen)
+        card = next(c for c in (*screen.cards, *screen.layers) if c.name == part)
+        return self.kit.page(request, card.template, screen=screen, card=card, part=part)

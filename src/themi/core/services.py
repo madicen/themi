@@ -30,6 +30,7 @@ from themi.modules.mirrors import Mirrors
 from themi.modules.prompt import PromptFragment, compose_system
 from themi.modules.registry import Registry
 from themi.modules.report import StartReport
+from themi.modules.wall import WallPart
 from themi.modules.web import (
     AccountsSection,
     MenuEntry,
@@ -249,6 +250,7 @@ class Services(Registry):
     # CR17a: the dashboard's panels, the Accounts page's sections, and links in "Waiting
     # on you", from modules.
     dashboard_panels: list[Panel] = field(default_factory=list)
+    wall_parts: list[WallPart] = field(default_factory=list)  # AR7: modules' cards on the wall
     # CR17b: each loaded pack's `web` folder, by its short name ("home", "google"): its
     # page templates, and its static files under /static/<name>/.
     web_folders: dict[str, Path] = field(default_factory=dict)

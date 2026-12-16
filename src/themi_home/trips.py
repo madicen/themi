@@ -334,9 +334,8 @@ class Trips:
         # VA8: the weather where they are while away: a line, "" for nothing worth saying,
         # or None when they aren't away (the home forecast is theirs)
         self.weather_lines: list[Callable[[Member, datetime], str | None]] = []
-        # VA9: the wall's away screen (None: the usual wall), and a sitter's tap on it
+        # VA9: the wall's away screen (None: the usual wall)
         self.wall_screen: Callable[[datetime], Any] = lambda now: None
-        self.sitter_tap: Callable[[str], bool] = lambda key: False
 
     def install(self) -> None:
         s = self.services
@@ -1037,6 +1036,7 @@ class TripsModule(Module):
         from themi_home.trip_supplies import TripSupplies
         from themi_home.trip_wall import TripWall
         from themi_home.web import trip_pages
+        from themi_home.web.trip_wall_pages import wall_part
 
         ctx.web(
             trip_pages.routes,
@@ -1064,6 +1064,8 @@ class TripsModule(Module):
         outside = ctx.provide(TripOutside(ctx.services, trips, ready))
         outside.install()  # VA8
         ctx.periodic("trips.calendar", timedelta(hours=1), outside.offer)
-        TripWall(ctx.services, trips, ready, supplies).install()  # VA9
+        trip_wall = TripWall(ctx.services, trips, ready, supplies)  # VA9
+        trip_wall.install()
+        ctx.wall(wall_part(trip_wall))
         ctx.command("/trip", trips.command, "The trip you're planning")
         ctx.periodic("trips.tick", timedelta(minutes=10), trips.tick)
