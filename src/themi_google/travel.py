@@ -2046,10 +2046,12 @@ class TravelHeadsUps:
         if minutes is None or event.in_group:
             return False
         now = clock.now()
-        asked = self.db.one(
-            "SELECT dedupe_key, sent_at FROM outbox WHERE member_id = ? AND kind = ? "
-            "AND status = 'sent' AND sent_at >= ? ORDER BY sent_at DESC LIMIT 1",
-            (member.id, PARKING_KIND, to_utc_iso(now - ANSWER_WITHIN)),
+        asked = self.services.outbox.last(
+            by="sent_at",
+            member_id=member.id,
+            kind=PARKING_KIND,
+            status="sent",
+            sent_since=now - ANSWER_WITHIN,
         )
         if asked is None or not str(asked["dedupe_key"] or "").startswith("parking-new-"):
             return False

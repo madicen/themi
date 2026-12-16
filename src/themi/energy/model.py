@@ -30,6 +30,7 @@ from typing import Any
 
 from themi import clock
 from themi.accounts import AccountStore, Member, TrackingInput
+from themi.channels.messages import Messages
 from themi.energy.kinds import KindTable
 from themi.energy.modifiers import Condition, Modifiers
 from themi.localtime import to_local, to_utc_iso
@@ -345,12 +346,7 @@ class EnergyModel:
         per proactive message at most.
         """
         now = at or clock.now()
-        row = self.db.one(
-            "SELECT id, sent_at FROM outbox WHERE member_id = ? AND status = 'sent' "
-            "AND priority IN ('normal', 'low') AND sent_at <= ? "
-            "ORDER BY sent_at DESC LIMIT 1",
-            (member.id, to_utc_iso(now)),
-        )
+        row = Messages(self.db).last_started(member.id, now)
         if row is None:
             return
         note = f"outbox:{row['id']}"

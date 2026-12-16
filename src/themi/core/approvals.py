@@ -200,10 +200,7 @@ class ApprovalsUI:
         ):
             member = self.store.get_member(row["member_id"])
             message_id = self.outbox.message_id(row["outbox_id"])
-            self.db.execute(  # F38c: how the card ended, for `themi feedback`
-                "UPDATE outbox SET card_outcome = COALESCE(card_outcome, ?) WHERE id = ?",
-                (action.status, row["outbox_id"]),
-            )
+            self.outbox.ended(row["outbox_id"], action.status, again=False)
             if message_id is None:
                 self.outbox.cancel(row["outbox_id"])  # never went out: no need now
             else:
@@ -300,17 +297,15 @@ class ApprovalsUI:
 
     def _declined_by_reaction(self, member_id: int, message_id: int, decision: Decision) -> None:
         if decision is Decision.DECLINE:
-            self.db.execute(
-                "UPDATE outbox SET card_outcome = ? WHERE member_id = ? "
-                "AND telegram_message_id = ?",
-                (DECLINED_BY_REACTION, member_id, message_id),
-            )
+            for row in self.outbox.find(member_id=member_id, message_id=message_id):
+                self.outbox.ended(row["id"], DECLINED_BY_REACTION)
 
     def _action_for_message(self, member_id: int, message_id: int) -> int | None:
+        meant = [row["id"] for row in self.outbox.find(message_id=message_id)]
         row = self.db.one(
-            "SELECT m.action_id FROM approval_messages m JOIN outbox o ON o.id = m.outbox_id "
-            "WHERE m.member_id = ? AND o.telegram_message_id = ? ORDER BY m.id DESC LIMIT 1",
-            (member_id, message_id),
+            "SELECT action_id FROM approval_messages WHERE member_id = ? "
+            f"AND outbox_id IN ({', '.join('?' * len(meant))}) ORDER BY id DESC LIMIT 1",
+            (member_id, *meant),
         )
         return row["action_id"] if row else None
 
@@ -337,12 +332,10 @@ class ApprovalsUI:
 
     def _asked_in(self, action_id: int, member_id: int) -> tuple[int, ...]:
         rows = self.db.query(
-            "SELECT o.telegram_message_id FROM approval_messages m JOIN outbox o "
-            "ON o.id = m.outbox_id WHERE m.action_id = ? AND m.member_id = ? "
-            "AND o.telegram_message_id IS NOT NULL",
+            "SELECT outbox_id FROM approval_messages WHERE action_id = ? AND member_id = ?",
             (action_id, member_id),
         )
-        return tuple(r["telegram_message_id"] for r in rows)
+        return self.outbox.shown_as(r["outbox_id"] for r in rows)
 
     async def on_pending_command(self, member: Member, argument: str) -> None:
         actions = self.autonomy.open_for(member)

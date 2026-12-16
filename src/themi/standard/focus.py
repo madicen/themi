@@ -50,7 +50,6 @@ from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys, listening, partner
 from themi.core.tools import ToolContext, ToolFailed, tool
-from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
 from themi.standard import priority
@@ -231,12 +230,8 @@ class Focus:
         """How many times it's been too much today, this one included."""
         today = self.summary.today(member)
         start = datetime(today.year, today.month, today.day, tzinfo=self._tz())
-        sent = self.services.store.db.scalar(
-            "SELECT COUNT(*) FROM outbox WHERE member_id = ? AND kind = 'focus' "
-            "AND created_at >= ?",
-            (member.id, to_utc_iso(start)),
-        )
-        return int(sent or 0) + 1
+        outbox = self.services.outbox
+        return outbox.count(member_id=member.id, kind="focus", written_since=start) + 1
 
     def text(self, member: Member, few: list[Task], rest: list[Task], after: str = "") -> str:
         """The few, then `after` (what became of the rest), or that the rest are kept."""

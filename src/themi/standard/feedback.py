@@ -404,11 +404,11 @@ class FeedbackChat:
             "SELECT name, arguments, result FROM reply_tools WHERE reply_id = ? ORDER BY id",
             (reply.id,),
         )
-        shaped = db.query(  # F30b: what the gentle-phrasing shield changed, before and after
-            "SELECT text, sent_text FROM outbox WHERE reply_id = ? AND sent_text IS NOT NULL "
-            "AND sent_text != text ORDER BY id",
-            (reply.id,),
-        )
+        shaped = [  # F30b: what the gentle-phrasing shield changed, before and after
+            row
+            for row in self.services.outbox.find(reply_id=reply.id)
+            if row["sent_text"] is not None and row["sent_text"] != row["text"]
+        ]
         return {
             "id": reply.id,
             "shaped": [{"before": r["text"], "after": r["sent_text"]} for r in shaped],

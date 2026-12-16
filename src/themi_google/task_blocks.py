@@ -205,13 +205,10 @@ class TaskBlocks:
 
     def _unanswered(self, task: Task, row: dict[str, Any]) -> bool:
         """The nudge that went as the block began is still waiting for an answer."""
-        return task.status == "open" and bool(
-            self.db.one(
-                "SELECT 1 FROM tasks t JOIN outbox o ON o.id = t.prompt_outbox_id "
-                "WHERE t.id = ? AND o.status = 'sent' AND o.sent_at >= ?",
-                (task.id, row["starts_at"]),
-            )
-        )
+        if task.status != "open":
+            return False
+        sent_at = self.board.last_nudge_sent_at(task.id)
+        return sent_at is not None and sent_at >= datetime.fromisoformat(row["starts_at"])
 
     def _follow(self, row: dict[str, Any], member: Member) -> dict[str, Any] | None:
         """The block as its event now stands: moved, or gone (None) once a read of the

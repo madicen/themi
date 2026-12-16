@@ -404,13 +404,16 @@ class Routines:
         """A tick made away from the check (a display, chat): the check sent for that day
         shows what's still open, unless they skipped it (bug #129)."""
         routine = self.get(item.routine_id)
-        row = self.db.one(
-            "SELECT o.telegram_message_id, c.skipped_at FROM outbox o JOIN routine_day_checks c "
-            "ON c.routine_id = ? AND c.day = ? WHERE o.member_id = ? AND o.dedupe_key = ? "
-            "AND o.status = 'sent' ORDER BY o.id DESC LIMIT 1",
-            (routine.id, day.isoformat(), routine.member_id, _check_key(routine, day)),
+        check = self.db.one(
+            "SELECT skipped_at FROM routine_day_checks WHERE routine_id = ? AND day = ?",
+            (routine.id, day.isoformat()),
         )
-        if row is None or row["telegram_message_id"] is None or row["skipped_at"]:
+        if check is None or check["skipped_at"]:
+            return
+        row = self.services.outbox.last(
+            member_id=routine.member_id, key=_check_key(routine, day), status="sent"
+        )
+        if row is None or row["telegram_message_id"] is None:
             return
         member = self.store.get_member(routine.member_id)
         still = self._still(routine, day)

@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| AR6a | Tasks and the outbox: ways to ask, not tables to read | Architecture upkeep | [ ] |
 | AR6b | A check that modules keep to their own tables | Architecture upkeep | [ ] |
 | AR7 | The wall: cards from the modules | Architecture upkeep | [ ] |
 
@@ -979,20 +978,6 @@ how to find it again. Rules every AR prompt keeps:
 - A prompt that finds a bug starts with a failing test for it.
 - Measure before and after, and write both in Notes. Compare runs made one after the other:
   another session's tests can double a time.
-
-### AR6a · Tasks and the outbox: ways to ask, not tables to read
-Status: [ ]
-Depends on: none
-- Found: 12 files besides `tasks.py` write the `tasks` table. Six have the same code: send a
-  task's nudge, then store its outbox id (feeders, litter box, vacuum, laundry, maintenance,
-  the email audit). 24 files besides `outbox.py` read the `outbox` table, often by a
-  `dedupe_key LIKE`, and two write it (`approvals.py`, `tasks.py`).
-- `TaskBoard` gets what they do: send a task's nudge, set its category, its reason and its
-  title. `Outbox` gets what they ask: is this still waiting, when did the last one like this
-  go, which message was it, change a waiting one's words.
-- Move them over, a commit per group. Where the copies differ, keep each one's behaviour.
-Energy: none.
-Tests: the new methods; the scenario tests of every module moved, unchanged.
 
 ### AR6b · A check that modules keep to their own tables
 Status: [ ]

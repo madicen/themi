@@ -92,10 +92,8 @@ class Reactions:
         value = verdict(event.reaction.added)
         if value == 0 or not member.tracks("reactions"):
             return
-        row = self.db.one(
-            "SELECT * FROM outbox WHERE member_id = ? AND telegram_message_id = ? "
-            "AND status = 'sent' ORDER BY id DESC LIMIT 1",
-            (member.id, event.reaction.message_id),
+        row = self.services.outbox.last(
+            member_id=member.id, message_id=event.reaction.message_id, status="sent"
         )
         if row is None or row["kind"] in CARDS:
             return

@@ -755,6 +755,7 @@ def _catgenie_capture(out: str) -> int:
 
 def _email_try_link(email_id: int | None, member_id: int | None) -> int:
     """F58a: the signed try-out page for an email notice (the newest the member got)."""
+    from themi.channels.messages import Messages
     from themi.settings import Settings
     from themi.web import site_base_url
     from themi_google.email_buttons import OPEN_PATH, OPEN_PURPOSE
@@ -762,17 +763,16 @@ def _email_try_link(email_id: int | None, member_id: int | None) -> int:
 
     store = _store()
     if email_id is None:
-        row = store.db.one(
-            "SELECT CAST(substr(dedupe_key, length('email-urgent:') + 1) AS INTEGER) AS id "
-            "FROM outbox WHERE dedupe_key LIKE 'email-urgent:%' "
-            + ("AND member_id = ? " if member_id is not None else "")
-            + "ORDER BY id DESC LIMIT 1",
-            (member_id,) if member_id is not None else (),
+        sent = Messages(store.db)
+        row = (
+            sent.last(about="email-urgent:")
+            if member_id is None
+            else sent.last(about="email-urgent:", member_id=member_id)
         )
-        if row is None or not row["id"]:
+        if row is None:
             print("No email notice has gone out yet.", file=sys.stderr)
             return 1
-        email_id = int(row["id"])
+        email_id = int(str(row["dedupe_key"]).split(":")[1])
     settings = Settings.load()
     base = site_base_url(settings.public_url, settings.http_host, settings.http_port)
     signature = store.cipher.sign(OPEN_PURPOSE, str(email_id))

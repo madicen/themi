@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.channels.events import InboundEvent
+from themi.channels.messages import Messages
 from themi.config import any_group_of
 from themi.core.services import Services
 from themi.core.tools import TWINS
@@ -62,11 +63,7 @@ class ReviewError(ValueError):
 def reply_for_message(db: Database, member_id: int, telegram_message_id: int) -> int | None:
     """The model reply that sent this message, card or chat (F38c), if one did. A nudge or a
     card Themi made on its own has none."""
-    row = db.one(
-        "SELECT reply_id FROM outbox WHERE member_id = ? AND telegram_message_id = ? "
-        "AND status = 'sent' ORDER BY id DESC LIMIT 1",
-        (member_id, telegram_message_id),
-    )
+    row = Messages(db).last(member_id=member_id, message_id=telegram_message_id, status="sent")
     if row is None or row["reply_id"] is None:
         return None
     return int(row["reply_id"])
@@ -216,33 +213,28 @@ class ReplyReview:
             "AND kind NOT IN ('reaction', 'edit') AND created_at <= ? ORDER BY id DESC LIMIT 1",
             (row["member_id"], row["started_at"]),
         )
-        marks = ", ".join("?" for _ in CARDS)
-        said = self.db.query(
-            f"SELECT COALESCE(sent_text, text) AS text FROM outbox WHERE reply_id = ? "
-            f"AND kind NOT IN ({marks}) ORDER BY id",
-            (reply_id, *CARDS),
-        )
+        sent = Messages(self.db).find(reply_id=reply_id)
         tools = self.db.query(
             "SELECT name FROM reply_tools WHERE reply_id = ? ORDER BY id", (reply_id,)
-        )
-        cards = self.db.query(
-            f"SELECT COALESCE(sent_text, text) AS text, card_outcome FROM outbox "
-            f"WHERE reply_id = ? AND kind IN ({marks}) ORDER BY id",
-            (reply_id, *CARDS),
         )
         return MarkedReply(
             id=reply_id,
             member=row["name"] or "someone",
             started_at=datetime.fromisoformat(row["started_at"]),
             message=message["text"] if message else "",
-            said=tuple(r["text"] for r in said),
+            said=tuple(_words(r) for r in sent if r["kind"] not in CARDS),
             tools=tuple(t["name"] for t in tools),
             groups=_names(row["groups"]),
             groups_added=_names(row["groups_added"]) or (),
             label=row["label"],
             right_tool=row["right_tool"],
-            cards=tuple((c["text"], c["card_outcome"] or "") for c in cards),
+            cards=tuple((_words(r), r["card_outcome"] or "") for r in sent if r["kind"] in CARDS),
         )
+
+
+def _words(row: dict[str, Any]) -> str:
+    """What a message said as it went."""
+    return row["text"] if row["sent_text"] is None else row["sent_text"]
 
 
 def case_stub(reply: MarkedReply, tool: str) -> dict[str, Any]:

@@ -12,6 +12,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR4 | The build prompts: finished ones out of the way | Architecture upkeep | [x] 2026-12-15 |
 | AR5a | One list of modules | Architecture upkeep | [x] 2026-12-15 |
 | AR5b | A module says what its messages are | Architecture upkeep | [x] |
+| AR6a | Tasks and the outbox: ways to ask, not tables to read | Architecture upkeep | [x] |
 
 ### AR1a · Test setup: one database template with every module's tables
 Status: [x] 2026-12-15
@@ -246,3 +247,34 @@ Notes:
   `expense_gsheet`, `calendar_twin`, `talk_actions`, `tracking`, `chores`, `todos` and the
   children's `child.cue`, `child.job_slip`, `child.jobs_season`, `child.milestone_ask`.
   Resting and burnout hold none of them today. Each is one word in its module's declaration.
+
+### AR6a · Tasks and the outbox: ways to ask, not tables to read
+Status: [x] 2026-12-15
+Depends on: none
+- Found: 12 files besides `tasks.py` write the `tasks` table. Six have the same code: send a
+  task's nudge, then store its outbox id (feeders, litter box, vacuum, laundry, maintenance,
+  the email audit). 24 files besides `outbox.py` read the `outbox` table, often by a
+  `dedupe_key LIKE`, and two write it (`approvals.py`, `tasks.py`).
+- `TaskBoard` gets what they do: send a task's nudge, set its category, its reason and its
+  title. `Outbox` gets what they ask: is this still waiting, when did the last one like this
+  go, which message was it, change a waiting one's words.
+- Move them over, a commit per group. Where the copies differ, keep each one's behaviour.
+Energy: none.
+Tests: the new methods; the scenario tests of every module moved, unchanged.
+Notes:
+- `themi.channels.messages.Messages(db)`: what the outbox can be asked (`waiting`, `asked_at`,
+  `last`, `find`, `count`, `status`, `is_waiting`, `shown_as`, `replied_since`…) and the few
+  changes that are another feature's to make (`withdraw`, `reword`, `ended`). `Outbox` is one;
+  the energy model and the command line make their own. `Outbox.settle` makes what was sent
+  stop asking. A message is found by what it's about: the start of its dedupe key.
+- `TaskBoard`: `send_nudge`, `withdraw_for`, `asked_at`, `last_nudge_sent_at`, and the quiet
+  changes (`retitle`, `set_category`, `set_reason`, `set_importance`, `set_for_both`,
+  `set_off_displays`, `from_elsewhere`, `end_snooze`, `close`, `raised_overdue`).
+  `nudges_for(task_id)` and `nudged_task(row)` are the one place that knows the key's shape.
+- Nothing outside `themi.channels` names the `outbox` table now, and nothing outside
+  `tasks.py` writes `tasks` (they were 24 and 12 files). 20 others still read `tasks`; left, as the
+  prompt says writes.
+- Kept as they were: the email audit still withdraws nothing before its nudge, and laundry's
+  sent ones are settled however old they are, where the task list looks back a limited time.
+- One text changed and nobody sees it: renaming a task rewords a waiting nudge only while it
+  still waits (a message that went between the two statements was reworded in the table).

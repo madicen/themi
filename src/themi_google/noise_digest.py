@@ -222,11 +222,7 @@ class NoiseDigest:
             return False
         if datetime.fromisoformat(row["created_at"]) > now - REBUILD_AFTER:
             return False
-        return bool(
-            self.db.one(
-                "SELECT 1 FROM outbox WHERE id = ? AND status = 'queued'", (row["outbox_id"],)
-            )
-        )
+        return self.services.outbox.is_waiting(row["outbox_id"])
 
     async def send(self, member: Member) -> bool:
         """List what's waiting, in one message. False (and nothing sent) if nothing is."""
@@ -390,10 +386,7 @@ class NoiseDigest:
         row = self._latest(member)
         if row is None or not row["outbox_id"] or row["answer"] is not None:
             return
-        queued = self.db.one(
-            "SELECT 1 FROM outbox WHERE id = ? AND status = 'queued'", (row["outbox_id"],)
-        )
-        if queued:
+        if self.services.outbox.is_waiting(row["outbox_id"]):
             await self.send(member)
 
     # ----- small things ---------------------------------------------------------------
