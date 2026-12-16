@@ -92,6 +92,21 @@ def test_prompt_facts_split_pinned_from_retrieved_and_are_stamped(
 
 def test_terms_and_similarity() -> None:
     assert terms("You keep forgetting the cat's vet is on Tuesdays!") == ["cat", "vet", "tuesdays"]
+
+
+def test_initials_are_one_word() -> None:
+    """F99: "the A.I.", the family's litter box."""
+    assert terms("Clean the A.I. box") == ["clean", "ai", "box"]
+    assert terms("the A.I is full") == ["ai", "full"]
+    assert terms("Ask Dr. B. Smith.") == ["ask", "dr", "smith"]
+
+
+@pytest.mark.parametrize("said", ["The A.I. is a litter box.", "The AI is a litter box."])
+@pytest.mark.parametrize("asked", ["check the AI", "check the A.I."])
+def test_initials_are_found_either_way(family: SeededFamily, said: str, asked: str) -> None:
+    memory = Memory(family.db)
+    saved = memory.remember(family.erin, "the boxes", said)
+    assert [f.id for f in memory.search(asked, family.erin)] == [saved.id]
     assert similarity("The vet is on Mondays.", "The vet is on Tuesdays.") < 0.6
     assert similarity("Luna's vet is on Tuesdays.", "luna vet tuesdays") == 1.0
 

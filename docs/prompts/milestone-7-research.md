@@ -314,6 +314,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F96 | Idea: the night screen is black and says little, with a last call for the evening routine | Feedback | [x] 2026-12-16 |
 | F97 | Idea: on the phone, the baby card is on the Together page, not Today | Feedback | [x] 2026-12-16 |
 | F98 | Idea: every task and routine step gets an emoji: a wider list, and a model for the rest | Feedback | [x] 2026-12-16 |
+| F99 | Idea: what the family tells Themi ("the Whoosh is a litter box") helps pick a task's emoji | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18287,3 +18288,34 @@ Notes:
 - "book" is off the list ("Book the dentist" had 📚); "books" and "read" stay.
 - Not done: a model's pick isn't sent to the Cozyla app's own chart (it needs the emoji's
   Unicode name), and there's no way to choose an emoji by hand on the website.
+
+### F99 · Idea (2026-12-16): what the family tells Themi helps pick a task's emoji
+Status: [x] 2026-12-16
+Depends on: F98, F57a
+Read first: `themi/standard/item_emoji.py`; `Memory.search` (`themi/standard/memory.py`).
+
+What Michael asked (2026-12-16), after a trial of F98 gave "Check the Whoosh" 🔍 and "Check the
+AI" 🤖: "Is that something that we could talk to Themi about and have it learn that they are
+litter boxes?"
+
+Build:
+- A title goes to the model with the facts that have one of its words (three at most), as data.
+- When those facts change (a new one, a correction, one forgotten), the title is asked about
+  again by the same job. The earlier emoji stays until then, and if the model can't answer.
+- Family facts only, never someone's own: everyone sees the wall, and an emoji could give a
+  private fact away.
+- Memory search reads initials as one word: "AI" finds "the A.I.", and the other way round.
+
+Tests: `tests/scenarios/test_item_emoji.py` (the F99 part); initials in
+`tests/unit/test_memory.py`.
+
+**Energy:** none, as F98.
+
+Data/Setup: update the Pi, then tell Themi "the Whoosh and the A.I. are our litter boxes".
+
+Notes:
+- Tried on the Pi's titles with the real models and nothing saved: the saved fact about the
+  Whoosh's drainage was enough for its three titles (🐱), and with the new fact all five
+  litter box titles were 🐈.
+- Facts don't reach a title the household list fits: "Clean the Whoosh" is 🧹.
+- The job's reading doesn't count as a fact coming up, so an idle pinned one is still unpinned.

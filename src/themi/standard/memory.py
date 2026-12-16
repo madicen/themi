@@ -128,6 +128,16 @@ def _when(value: str | None) -> datetime | None:
     return datetime.fromisoformat(value) if value else None
 
 
+INITIALS = re.compile(r"\b(?:[a-z]\.){2,}(?![a-z])|\b(?:[a-z]\.)+[a-z]\b")
+
+
+def _searched(word: str) -> str:
+    """A word for the full-text index, which splits initials: "ai" also finds "A.I." (F99)."""
+    if len(word) <= 3 and word.isalpha():
+        return f'"{word}" OR "{" ".join(word)}"'
+    return f'"{word}"'
+
+
 def keyword_text(words: str | Iterable[str]) -> str:
     """Search words as stored: lower-case, comma-separated, no repeats, at most 12."""
     parts = words.split(",") if isinstance(words, str) else list(words)
@@ -140,8 +150,10 @@ def keyword_text(words: str | Iterable[str]) -> str:
 
 
 def terms(text: str) -> list[str]:
-    """Meaningful words, for search and for comparing two statements."""
-    words = re.findall(r"[a-z0-9]+", text.lower())
+    """Meaningful words, for search and for comparing two statements. Initials are one word
+    (F99): "the A.I." is "ai"."""
+    joined = INITIALS.sub(lambda m: m[0].replace(".", ""), text.lower())
+    words = re.findall(r"[a-z0-9]+", joined)
     return [w for w in words if w not in STOPWORDS and len(w) > 1]
 
 
@@ -293,7 +305,7 @@ class Memory:
         words = terms(query)[:16]
         if not words:
             return []
-        match = " OR ".join(f'"{w}"' for w in words)
+        match = " OR ".join(_searched(w) for w in words)
         rows = self.db.query(
             "SELECT f.* FROM facts_fts JOIN facts f ON f.id = facts_fts.rowid "
             "WHERE facts_fts MATCH ? AND (f.scope = 'family' OR f.member_id = ?) "

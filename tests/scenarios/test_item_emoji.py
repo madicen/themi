@@ -116,3 +116,76 @@ async def test_lists_are_never_sent(scenario: Scenario) -> None:
     lists.add(made, ["Something private"], erin)
     assert await scenario.run_periodic("tasks.emoji") == 0
     assert asked(scenario) == []
+
+
+# ----- F99: what the family told Themi ------------------------------------------------------
+
+WHOOSH = "Top up the Whoosh's granules"
+
+
+def remember(scenario: Scenario, name: str, fact: str, scope: Any = "family") -> Any:
+    memory = scenario.app.services.get(keys.memory)
+    return memory.remember(scenario.member(name), "the house", fact, scope=scope)
+
+
+async def pick(scenario: Scenario, *emoji: str) -> int:
+    scenario.primary.queue_structured(answer(*emoji))
+    return int(str(await scenario.run_periodic("tasks.emoji")))
+
+
+async def test_a_fact_said_in_chat_changes_the_emoji(scenario: Scenario) -> None:
+    await add_task(scenario, "Husband", WHOOSH)
+    await add_task(scenario, "Husband", "Do the thing")
+    assert await pick(scenario, "✨", "🎈") == 2
+    assert "family has said" not in asked(scenario)[-1]
+
+    fact = {"subject": "litter boxes", "fact": "The Whoosh and the A.I. are our litter boxes.",
+        "about": "household", "keywords": ""}  # fmt: skip
+    scenario.primary.queue_tool_call("remember_fact", fact)
+    scenario.primary.queue_text("Got it.")
+    await scenario.say("Husband", "the Whoosh and the A.I. are our litter boxes")
+    assert await pick(scenario, "🐈") == 1  # only the one it's about
+    assert fact["fact"] in asked(scenario)[-1]
+    assert "Do the thing" not in asked(scenario)[-1]
+    assert shown(scenario, WHOOSH) == "🐈"
+    assert await scenario.run_periodic("tasks.emoji") == 0  # and then it's settled
+
+
+async def test_initials_are_matched_however_theyre_written(scenario: Scenario) -> None:
+    remember(scenario, "Husband", "The A.I. is our other litter box.")
+    await add_task(scenario, "Husband", "Check the AI - CGU7225298")
+    await pick(scenario, "🐈")
+    assert "other litter box" in asked(scenario)[-1]
+
+
+async def test_a_corrected_or_forgotten_fact_is_asked_about_again(scenario: Scenario) -> None:
+    memory = scenario.app.services.get(keys.memory)
+    saved = remember(scenario, "Husband", "The Whoosh is our litter box.")
+    await add_task(scenario, "Husband", WHOOSH)
+    assert await pick(scenario, "🐈") == 1
+    memory.pin(saved.id)  # says the same: nothing to ask
+    assert await scenario.run_periodic("tasks.emoji") == 0
+    memory.correct(saved.id, "The Whoosh is our boat.")
+    assert await pick(scenario, "⛵") == 1
+    assert shown(scenario, WHOOSH) == "⛵"
+    memory.forget(saved.id)
+    assert await pick(scenario, "✨") == 1
+    assert shown(scenario, WHOOSH) == "✨"
+
+
+async def test_someones_own_fact_is_never_used(scenario: Scenario) -> None:
+    remember(scenario, "Erin", "The Whoosh is a surprise for him.", scope="member")
+    await add_task(scenario, "Erin", WHOOSH)
+    assert await pick(scenario, "✨") == 1
+    assert "surprise" not in asked(scenario)[-1]
+
+
+async def test_one_picked_before_stays_when_the_model_declines(scenario: Scenario) -> None:
+    await add_task(scenario, "Erin", WHOOSH)
+    await pick(scenario, "✨")
+    remember(scenario, "Erin", "The Whoosh is our litter box.")
+    scenario.primary.queue_refusal(op="structured")
+    scenario.fallback.queue_refusal(op="structured")
+    await scenario.run_periodic("tasks.emoji")
+    assert shown(scenario, WHOOSH) == "✨"
+    assert await scenario.run_periodic("tasks.emoji") == 0
