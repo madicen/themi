@@ -49,7 +49,8 @@ from themi.modules import Module, ModuleContext
 from themi.scheduler import Scheduler
 from themi.standard.lists import name_key
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clean_steps, day_arg
-from themi_google.connectors.gcal import CalendarSync, event_id
+from themi_google.calendar import FollowedEvents
+from themi_google.connectors.gcal import CalendarSync
 from themi_google.events import title_matches
 from themi_home import home_groups, keys
 from themi_home.groceries import and_list
@@ -199,6 +200,7 @@ class Maintenance:
         self.services = services
         self.board = board
         self.sync = sync
+        self.events = FollowedEvents(services.store, sync, "maintenance") if sync else None
         self.jobs = jobs
         self.store = services.store
         self.db = services.store.db
@@ -614,12 +616,6 @@ class Maintenance:
 
     # ----- the family calendar ------------------------------------------------------------
 
-    def _event(self, item_id: int) -> dict[str, Any] | None:
-        return self.db.one(
-            "SELECT * FROM calendar_events WHERE source = 'maintenance' AND source_id = ?",
-            (item_id,),
-        )
-
     def _waiting(self, item_id: int) -> bool:
         rows = self.db.query(
             f"SELECT payload FROM pending_actions WHERE category = ? AND executor = ? "
@@ -630,9 +626,9 @@ class Maintenance:
 
     async def on_calendar(self, item: Item, by: Member, *, interactive: bool = False) -> None:
         """Keep its next due date on the family calendar: asked once, then kept true."""
-        if self.sync is None or self.jobs is None:
+        if self.sync is None or self.events is None or self.jobs is None:
             return
-        if self._event(item.id) is not None:
+        if self.events.get(item.id) is not None:
             self._queue(item.id)
             return
         if self._waiting(item.id):
@@ -655,44 +651,29 @@ class Maintenance:
         item_id = int(payload["item"])
         if self.get(item_id) is None:
             return "That maintenance item has been removed since."
-        family = self.store.get_family()
-        seed = family.created_at.isoformat() if family else "themi"
-        self.db.execute(
-            "INSERT INTO calendar_events (source, source_id, event_id, created_at) "
-            "VALUES ('maintenance', ?, ?, ?) ON CONFLICT (source, source_id) DO NOTHING",
-            (item_id, event_id("maintenance", item_id, seed), to_utc_iso(clock.now())),
-        )
+        assert self.events is not None
+        self.events.follow(item_id)
         self._queue(item_id)
         return "Its due dates will show on the family calendar in a few minutes."
 
     def _queue(self, item_id: int) -> None:
-        if self.jobs is not None and self._event(item_id) is not None:
+        followed = self.events.get(item_id) if self.events is not None else None
+        if self.jobs is not None and followed is not None:
             self.jobs.enqueue(JOB, {"id": item_id}, dedupe_key=f"{JOB}:{item_id}")
 
     async def run_job(self, payload: dict[str, Any]) -> str:
         """Queued job: the event shows the item's next due date, or goes with the item.
         Raises (and is retried) on errors."""
-        assert self.sync is not None
+        assert self.events is not None
         item_id = int(payload["id"])
-        row = self._event(item_id)
+        row = self.events.get(item_id)
         if row is None:
             return "not approved"
         item = self.get(item_id)
         if item is None:
-            if row["state"] != "deleted" and row["calendar_id"] and row["account_id"]:
-                await self.sync.delete(row["account_id"], row["calendar_id"], row["event_id"])
-            self._mark(row["id"], "deleted")
+            await self.events.remove(row)
             return "removed"
-        account_id, calendar_id = row["account_id"], row["calendar_id"]
-        if account_id is None or calendar_id is None:
-            target = await self.sync.target()
-            account_id, calendar_id = target.account.id, target.calendar_id
-            self.db.execute(
-                "UPDATE calendar_events SET account_id = ?, calendar_id = ? WHERE id = ?",
-                (account_id, calendar_id, row["id"]),
-            )
-        await self.sync.upsert(account_id, calendar_id, row["event_id"], self.event_body(item))
-        self._mark(row["id"], "synced")
+        await self.events.write(row, self.event_body(item))
         return "written"
 
     def event_body(self, item: Item) -> dict[str, Any]:
@@ -710,12 +691,6 @@ class Maintenance:
             "transparency": "transparent",  # a reminder, not a busy block
             "extendedProperties": {"private": {"themi": f"maintenance:{item.id}"}},
         }
-
-    def _mark(self, row_id: int, state: str) -> None:
-        self.db.execute(
-            "UPDATE calendar_events SET state = ?, synced_at = ? WHERE id = ?",
-            (state, to_utc_iso(clock.now()), row_id),
-        )
 
     def _tz(self) -> ZoneInfo:
         family = self.store.get_family()

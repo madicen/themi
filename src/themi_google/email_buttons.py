@@ -22,6 +22,7 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.localtime import to_utc_iso
 from themi_google import keys
+from themi_google.connectors.gmail.emails import Emails
 from themi_google.connectors.gmail.parse import web_link
 
 if TYPE_CHECKING:
@@ -171,7 +172,7 @@ class EmailNoticeButtons:
              str(row["subject"] or "")[:200], str(row["summary"] or "")[:300],
              str(row["category"] or ""), to_utc_iso(clock.now())),
         )  # fmt: skip
-        self.db.execute("UPDATE emails SET category = 'routine' WHERE id = ?", (row["id"],))
+        Emails(self.db).count_as(row["id"], "routine")
         await self._redraw(
             event, row, state, NOT_THIS_TEXT, use="quiet",
             undo={"what": "one", "correction": correction, "was": row["category"]},
@@ -246,9 +247,7 @@ class EmailNoticeButtons:
             self.db.execute(
                 "DELETE FROM triage_corrections WHERE id = ?", (int(undo["correction"]),)
             )
-            self.db.execute(
-                "UPDATE emails SET category = ? WHERE id = ?", (undo.get("was"), row["id"])
-            )
+            Emails(self.db).count_as(row["id"], undo.get("was"))
             line, gives_back = NOT_THIS_UNDONE_TEXT, "quiet"
         elif undo.get("what") == "task":
             board = self.services.maybe(keys.taskboard)

@@ -20,6 +20,7 @@ from datetime import timedelta
 from typing import Any
 
 from themi import clock
+from themi.accounts import AccountStore
 from themi.autonomy import ExecutionContext
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
@@ -64,6 +65,57 @@ def approval_summary(task: Task) -> str:
     return f"For the family calendar: {task.title}, {task.due_on.strftime('%a %b %-d')}"
 
 
+class FollowedEvents:
+    """The events on the family calendar that follow something of Themi's (a task, a
+    maintenance item): which there are, and writing them. `source` says whose ("task")."""
+
+    def __init__(self, store: AccountStore, sync: CalendarSync, source: str) -> None:
+        self.store = store
+        self.db = store.db
+        self.sync = sync
+        self.source = source
+
+    def get(self, source_id: int) -> dict[str, Any] | None:
+        return self.db.one(
+            "SELECT * FROM calendar_events WHERE source = ? AND source_id = ?",
+            (self.source, source_id),
+        )
+
+    def follow(self, source_id: int) -> None:
+        """It was approved: the next `write` puts it on the calendar."""
+        family = self.store.get_family()
+        seed = family.created_at.isoformat() if family else "themi"
+        self.db.execute(
+            "INSERT INTO calendar_events (source, source_id, event_id, created_at) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT (source, source_id) DO NOTHING",
+            (self.source, source_id, event_id(self.source, source_id, seed),
+             to_utc_iso(clock.now())),
+        )  # fmt: skip
+
+    async def write(self, row: dict[str, Any], body: dict[str, Any]) -> None:
+        account_id, calendar_id = row["account_id"], row["calendar_id"]
+        if account_id is None or calendar_id is None:
+            target = await self.sync.target()
+            account_id, calendar_id = target.account.id, target.calendar_id
+            self.db.execute(
+                "UPDATE calendar_events SET account_id = ?, calendar_id = ? WHERE id = ?",
+                (account_id, calendar_id, row["id"]),
+            )
+        await self.sync.upsert(account_id, calendar_id, row["event_id"], body)
+        self._mark(row["id"], "synced")
+
+    async def remove(self, row: dict[str, Any]) -> None:
+        if row["state"] != "deleted" and row["calendar_id"] and row["account_id"]:
+            await self.sync.delete(row["account_id"], row["calendar_id"], row["event_id"])
+        self._mark(row["id"], "deleted")
+
+    def _mark(self, row_id: int, state: str) -> None:
+        self.db.execute(
+            "UPDATE calendar_events SET state = ?, synced_at = ? WHERE id = ?",
+            (state, to_utc_iso(clock.now()), row_id),
+        )
+
+
 class TaskCalendar:
     def __init__(
         self, services: Services, board: TaskBoard, sync: CalendarSync, jobs: Scheduler
@@ -74,6 +126,7 @@ class TaskCalendar:
         self.jobs = jobs
         self.store = services.store
         self.db = services.store.db
+        self.events = FollowedEvents(self.store, sync, "task")
 
     def install(self) -> None:
         self.board.change_listeners.append(self.on_task_changed)
@@ -81,11 +134,6 @@ class TaskCalendar:
         self.jobs.handler(JOB)(self.run_job)
 
     # ----- following tasks ------------------------------------------------------
-
-    def _event(self, task_id: int) -> dict[str, Any] | None:
-        return self.db.one(
-            "SELECT * FROM calendar_events WHERE source = 'task' AND source_id = ?", (task_id,)
-        )
 
     def _waiting(self, task_id: int) -> bool:
         rows = self.db.query(
@@ -96,7 +144,7 @@ class TaskCalendar:
         return any(f'"task_id": {task_id}' in r["payload"] for r in rows)
 
     async def on_task_changed(self, task: Task, change: TaskChange, interactive: bool) -> None:
-        if self._event(task.id) is not None:
+        if self.events.get(task.id) is not None:
             self.queue(task.id)  # already on the calendar: keep it true
             return
         if change not in ("created", "rescheduled") or task.due_on is None:
@@ -125,13 +173,7 @@ class TaskCalendar:
 
     async def _execute(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
         task = self.board.get(int(payload["task_id"]))
-        family = self.store.get_family()
-        seed = family.created_at.isoformat() if family else "themi"
-        self.db.execute(
-            "INSERT INTO calendar_events (source, source_id, event_id, created_at) "
-            "VALUES ('task', ?, ?, ?) ON CONFLICT (source, source_id) DO NOTHING",
-            (task.id, event_id("task", task.id, seed), to_utc_iso(clock.now())),
-        )
+        self.events.follow(task.id)
         self.queue(task.id)
         return "It'll show on the family calendar in a few minutes."
 
@@ -145,30 +187,13 @@ class TaskCalendar:
     async def run_job(self, payload: dict[str, Any]) -> str:
         """Queued job: make the calendar match the task. Raises (and is retried) on errors."""
         task_id = int(payload["id"])
-        row = self._event(task_id)
+        row = self.events.get(task_id)
         if row is None:
             return "not approved"
         task = self.board.get(task_id)
         if task.status == "cancelled" or task.due_on is None:
-            if row["state"] != "deleted" and row["calendar_id"] and row["account_id"]:
-                await self.sync.delete(row["account_id"], row["calendar_id"], row["event_id"])
-            self._mark(row["id"], "deleted")
+            await self.events.remove(row)
             return "removed"
-        account_id, calendar_id = row["account_id"], row["calendar_id"]
-        if account_id is None or calendar_id is None:
-            target = await self.sync.target()
-            account_id, calendar_id = target.account.id, target.calendar_id
-            self.db.execute(
-                "UPDATE calendar_events SET account_id = ?, calendar_id = ? WHERE id = ?",
-                (account_id, calendar_id, row["id"]),
-            )
         assignee = self.store.get_member(task.assignee).name if task.assignee else None
-        await self.sync.upsert(account_id, calendar_id, row["event_id"], event_body(task, assignee))
-        self._mark(row["id"], "synced")
+        await self.events.write(row, event_body(task, assignee))
         return "written"
-
-    def _mark(self, row_id: int, state: str) -> None:
-        self.db.execute(
-            "UPDATE calendar_events SET state = ?, synced_at = ? WHERE id = ?",
-            (state, to_utc_iso(clock.now()), row_id),
-        )

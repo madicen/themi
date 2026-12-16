@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.ai.errors import AIError
 from themi.localtime import to_utc_iso
+from themi_google.connectors.gmail.emails import Emails
 from themi_google.tracking import Found, as_json, find, from_json
 
 if TYPE_CHECKING:
@@ -50,6 +51,7 @@ async def reread(triage: EmailTriage, deliveries: Deliveries, days: int = DAYS) 
     """Find new numbers in the last `days` of sorted mail; returns how many emails went
     back through triage for their parcels."""
     db = deliveries.db
+    emails = Emails(db)
     since = to_utc_iso(clock.now() - timedelta(days=days))
     rows = db.query(
         "SELECT e.*, a.member_id FROM emails e JOIN linked_accounts a ON a.id = e.account_id "
@@ -63,7 +65,7 @@ async def reread(triage: EmailTriage, deliveries: Deliveries, days: int = DAYS) 
         merged = _merged(old, new)
         if as_json(merged) == as_json(old):
             continue
-        db.execute("UPDATE emails SET tracking = ? WHERE id = ?", (as_json(merged), row["id"]))
+        emails.set_tracking(row["id"], as_json(merged))
         if {f.number for f in merged} - {f.number for f in old}:
             again.setdefault(row["member_id"], []).append(
                 {**row, "tracking": as_json(merged), "_old": row["tracking"]}
@@ -84,5 +86,5 @@ async def reread(triage: EmailTriage, deliveries: Deliveries, days: int = DAYS) 
         except AIError as exc:
             log.info("Rereading parcels for member %s waits: %s", member_id, type(exc).__name__)
             for row in member_rows:  # undo, so the next run tries these again
-                db.execute("UPDATE emails SET tracking = ? WHERE id = ?", (row["_old"], row["id"]))
+                emails.set_tracking(row["id"], row["_old"])
     return heard

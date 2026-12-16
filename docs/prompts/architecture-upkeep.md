@@ -11,12 +11,13 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR3 | Scheduler: a slow job holds up nothing else | Architecture upkeep | [x] 2026-12-15 |
 | AR4 | The build prompts: finished ones out of the way | Architecture upkeep | [x] 2026-12-15 |
 | AR5a | One list of modules | Architecture upkeep | [x] 2026-12-15 |
-| AR5b | A module says what its messages are | Architecture upkeep | [x] |
-| AR6a | Tasks and the outbox: ways to ask, not tables to read | Architecture upkeep | [x] |
-| AR6b | A check that modules keep to their own tables | Architecture upkeep | [x] |
-| AR7a | The wall: cards and layers from the modules | Architecture upkeep | [x] |
-| AR7b | The wall: alerts and columns from the modules | Architecture upkeep | [x] |
-| AR7c | The wall: a router per view | Architecture upkeep | [x] |
+| AR5b | A module says what its messages are | Architecture upkeep | [x] 2026-12-15 |
+| AR6a | Tasks and the outbox: ways to ask, not tables to read | Architecture upkeep | [x] 2026-12-15 |
+| AR6b | A check that modules keep to their own tables | Architecture upkeep | [x] 2026-12-15 |
+| AR7a | The wall: cards and layers from the modules | Architecture upkeep | [x] 2026-12-15 |
+| AR7b | The wall: alerts and columns from the modules | Architecture upkeep | [x] 2026-12-15 |
+| AR7c | The wall: a router per view | Architecture upkeep | [x] 2026-12-15 |
+| AR8a | Tables kept by their feature: emails and calendar | Architecture upkeep | [x] 2026-12-15 |
 
 From the architecture audit of 2026-12-15 (asked for by Michael): what was good enough for
 twenty modules and isn't for a hundred. No design doc: each prompt says what was found, and
@@ -401,3 +402,28 @@ Notes:
   logged by `themi_home.web.wall_note_pages` now).
 - Still big: `wall_view.py` (2,013 lines) and `wall_views.py`. What's left there is the wall's
   own drawing; a card moves out of it when a prompt next works on it.
+
+### AR8a · Tables kept by their feature: emails and calendar
+Status: [x] 2026-12-15
+Depends on: AR6b
+- Found: `tools/check_tables.py` KNOWN has 38 places where one feature changes another's table.
+  No bug is known from them; the risk is that a change to a feature misses a writer it doesn't
+  know of. Each gets a method on the feature that keeps the table, and comes off the list.
+- No generic `update(table, ...)`: a method says what happened. A second file is allowed
+  (`ALSO`, `ALSO_WITH`) only when it's the same feature, and Notes say why. Where a method does
+  more than the old SQL did, a test covers it and Notes list it.
+- `emails` (triage, the audit, the buttons, expected mail, parcels, receipts): one `Emails`.
+  `calendar_entries` and `calendar_events`: one place each. The audit's items and the sender
+  offers triage writes.
+Energy: none (no new data stream or outbox kind).
+Tests: the existing ones unchanged, a test per method; the known list is shorter by what went.
+Notes:
+- 11 of the 38 are gone (27 left). `connectors/gmail/emails.py` `Emails` (sorted, counted as,
+  tracking, amount, receipt), `connectors/gcal/entries.py` `KeptEntries` (add, change, remove),
+  `calendar.py` `FollowedEvents` (the events that follow a task or a maintenance item, which
+  had the same code twice), `EmailAudit.email_handled` and `senders.suggested`.
+- `Emails` and `KeptEntries` need only the database, so a feature can use them with Gmail or
+  the calendar off, as their SQL did.
+- The one difference: an offer of senders that was made before keeps its id, where the job's
+  own insert would have failed. `candidates` leaves those out, so it doesn't come up.
+- Tests: `tests/unit/test_kept_tables.py`; none of the existing ones changed.

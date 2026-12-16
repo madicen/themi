@@ -35,6 +35,7 @@ from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi_google import keys
+from themi_google.connectors.gmail.emails import Emails
 from themi_google.connectors.gmail.parse import web_link
 
 if TYPE_CHECKING:
@@ -167,6 +168,14 @@ class EmailAudit:
         if listed != list(account.urgent_senders):
             self.store.update_linked_account(member, account.id, urgent_senders=listed)
         await self.refresh(member)
+
+    def email_handled(self, email_id: int) -> bool:
+        """It's been dealt with in the inbox: no question about it. Whether one was waiting."""
+        return bool(
+            self.db.update(
+                "DELETE FROM email_audit_items WHERE email_id = ? AND answer IS NULL", (email_id,)
+            )
+        )
 
     def add_email(self, account: LinkedAccount, row: dict[str, Any], summary: str) -> None:
         self.db.execute(
@@ -402,14 +411,9 @@ class EmailAudit:
                 self.services.get(keys.senders).add(member, item["suggestion_id"])
             return
         if urgent:
-            self.db.execute(
-                "UPDATE emails SET category = 'urgent' WHERE id = ?", (item["email_id"],)
-            )
+            Emails(self.db).count_as(item["email_id"], "urgent")
         elif answer == "important":
-            self.db.execute(
-                "UPDATE emails SET category = 'routine' WHERE id = ? AND category = 'noise'",
-                (item["email_id"],),
-            )
+            Emails(self.db).not_noise(item["email_id"])
 
     async def _finish(self, member: Member) -> None:
         audit = self.db.one("SELECT * FROM email_audits WHERE member_id = ?", (member.id,))

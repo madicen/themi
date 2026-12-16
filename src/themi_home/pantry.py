@@ -38,6 +38,7 @@ from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.standard.currency import in_dollars
 from themi_google import food_orders
+from themi_google.connectors.gmail.emails import Emails
 from themi_google.triage import ReceiptFound
 from themi_home import home_groups, keys
 from themi_home.groceries import (
@@ -380,10 +381,7 @@ class Pantry:
             )
         except AIError as exc:
             log.info("Receipt %s waits: %s", email_id, type(exc).__name__)
-            self.db.execute(
-                "UPDATE emails SET receipt_attempts = receipt_attempts + 1 WHERE id = ?",
-                (email_id,),
-            )
+            Emails(self.db).receipt_missed(email_id)
             return False
         data = response.data
         purchased_at = datetime.fromisoformat(row["received_at"])
@@ -432,11 +430,7 @@ class Pantry:
         if data.get("kind") in ("grocery", "shopping") and buying is not None and not by_rule:
             # L2a: things to buy that it bought are ticked off, and their store learned.
             buying.bought([str(line.get("name", "")) for line in lines], vendor, member)
-        self.db.execute(
-            "UPDATE emails SET receipt_parsed_at = ?, receipt_attempts = receipt_attempts + 1 "
-            "WHERE id = ?",
-            (to_utc_iso(clock.now()), email_id),
-        )
+        Emails(self.db).receipt_read(email_id)
         return True
 
     def order_purchases(

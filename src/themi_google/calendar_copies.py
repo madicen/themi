@@ -37,6 +37,7 @@ from themi.localtime import to_utc_iso
 from themi_google import keys
 from themi_google.connectors.gcal import CalendarNotFound, event_id
 from themi_google.connectors.gcal.busy import TASK_BLOCK
+from themi_google.connectors.gcal.entries import KeptEntries
 from themi_google.events import When, event_times
 
 if TYPE_CHECKING:
@@ -267,7 +268,7 @@ class CalendarCopies:
                     row["calendar_id"], row["event_id"]
                 )
         self.db.execute("DELETE FROM calendar_copies WHERE id = ?", (row["id"],))
-        self.db.execute("DELETE FROM calendar_entries WHERE event_id = ?", (row["event_id"],))
+        KeptEntries(self.db).remove(row["event_id"])
 
     async def _remove_copies(self, rule: Rule) -> None:
         now = to_utc_iso(clock.now())

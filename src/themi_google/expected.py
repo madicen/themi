@@ -52,6 +52,7 @@ from themi.localtime import to_local, to_utc_iso
 from themi.standard.currency import Money, about, find_money
 from themi_google import keys
 from themi_google.connectors.gmail import EmailReceived, GmailSync
+from themi_google.connectors.gmail.emails import Emails
 from themi_google.email_buttons import notice_buttons
 
 if TYPE_CHECKING:
@@ -402,10 +403,9 @@ class ExpectedEmails:
             converter = self.services.maybe(keys.currency)
             day = datetime.fromisoformat(row["received_at"]).date()
             amount = await converter.to_dollars(money, day) if converter else None
-        self.db.execute(
-            "UPDATE emails SET amount_cents = ?, currency = ?, amount_original = ? WHERE id = ?",
-            (amount, money.currency if money.foreign else None,
-             money.words() if money.foreign else None, row["id"]),
+        Emails(self.db).set_amount(
+            row["id"], amount, money.currency if money.foreign else None,
+            money.words() if money.foreign else None,
         )  # fmt: skip
         return amount
 
@@ -417,10 +417,7 @@ class ExpectedEmails:
             text = f"{row['subject']}\n{row['body_text']}"
             money = paid_money(row["summary"] or "", text) or parse_money(text)
             if money is None:
-                self.db.execute(
-                    "UPDATE emails SET amount_cents = NULL, currency = NULL WHERE id = ?",
-                    (row["id"],),
-                )
+                Emails(self.db).no_amount(row["id"])
                 continue
             await self._record(row, money)
         return len(rows)

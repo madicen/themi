@@ -61,6 +61,7 @@ from themi.standard.places import Places, day_label, span_words
 from themi_google import keys
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
 from themi_google.connectors.gcal.busy import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK
+from themi_google.connectors.gcal.entries import KeptEntries
 from themi_google.connectors.google import CALENDAR_SCOPE
 from themi_google.route_stops import is_generic
 
@@ -736,12 +737,9 @@ class Events:
                 (new_title, new_location, to_utc_iso(when.starts), to_utc_iso(when.ends),
                  int(when.all_day), found.themi_id),
             )  # fmt: skip
-        self.db.execute(
-            "UPDATE calendar_entries SET title = ?, location = ?, starts_at = ?, ends_at = ?, "
-            "all_day = ? WHERE event_id = ?",
-            (new_title, new_location, to_utc_iso(when.starts), to_utc_iso(when.ends),
-             int(when.all_day), found.event_id),
-        )  # fmt: skip
+        KeptEntries(self.db).change(
+            found.event_id, new_title, new_location, when.starts, when.ends, all_day=when.all_day
+        )
         self.forget_ranges()  # F65e
 
     def _notes(self, description: str, found: Found, when: When, payload: dict[str, Any]) -> str:
@@ -782,7 +780,7 @@ class Events:
                     "UPDATE themi_events SET deleted_at = ? WHERE id = ?",
                     (to_utc_iso(clock.now()), found.themi_id),
                 )
-            self.db.execute("DELETE FROM calendar_entries WHERE event_id = ?", (found.event_id,))
+            KeptEntries(self.db).remove(found.event_id)
             await self.withdraw_changes(found.event_id, keep=ctx.action_id)
         self.forget_ranges()  # F65e
         found = self._payload_found(payload)
@@ -900,19 +898,12 @@ class Events:
         ]
         if not readers and not only_readers:
             readers = [(member.id, account_id)]
-        self.db.execute("DELETE FROM calendar_entries WHERE event_id = ?", (eid,))
-        for reader_id, reader_account in readers:
-            self.db.execute(
-                "INSERT INTO calendar_entries (member_id, account_id, calendar_id, event_id, "
-                "title, location, starts_at, ends_at, all_day, video, busy, source, fetched_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)",
-                (
-                    reader_id, reader_account, calendar_id, eid, title, location,
-                    to_utc_iso(when.starts), to_utc_iso(when.ends), int(when.all_day),
-                    int(not when.all_day and not self._marker(themi_id).startswith(TASK_BLOCK)),
-                    self._marker(themi_id), to_utc_iso(clock.now()),
-                ),
-            )  # fmt: skip
+        marker = self._marker(themi_id)
+        KeptEntries(self.db).add(
+            readers, calendar_id, eid, title, location, when.starts, when.ends,
+            all_day=when.all_day, source=marker,
+            busy=not when.all_day and not marker.startswith(TASK_BLOCK),
+        )  # fmt: skip
 
     def _payload_found(self, payload: dict[str, Any]) -> Found:
         when = When(
