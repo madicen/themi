@@ -40,6 +40,13 @@
   </div>
   {% endif %}
   <div class="drag-to-people" hidden aria-hidden="true">{% for p in view.people %}<span class="drag-to tone-{{ p.tone }}" data-to="{{ p.id }}">{{ p.name }}</span>{% endfor %}</div>
+  {#- F94, F97: modules' cards (the baby card), for the phone, which hides the column that has
+      them. A frame neither shows nor polls them here. -#}
+  {% for card in cards %}
+  <div id="wall-{{ card.name }}" hx-get="/wall/part/{{ card.name }}" hx-trigger="every 30s, wall-refresh from:body" hx-swap="innerHTML">
+    {% set part = card.name %}{% include card.template %}
+  </div>
+  {% endfor %}
   <div class="page-pair">
     <section class="page-box page-open">
       {% set n = view.family.items | length %}

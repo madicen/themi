@@ -78,7 +78,7 @@ class WallPart:
     # It's given what a tap asked of it (`WallDesk.draw`), or None.
     card: Callable[[Any], Sequence[Any]] | None = None
     at_night: bool = False  # it stays lit on the night screen
-    on_phone: bool = False  # it's on the phone's Today tab too, polled by itself
+    on_phone: bool = False  # it's on the phone's Together page too, polled by itself
     layer: Callable[[datetime], WallLayer | None] | None = None
     routes: Callable[[WallDesk], APIRouter] | None = None
     # AR7b: each is given the wall as it's being drawn (`themi_home.wall_view.WallView`: the

@@ -46,13 +46,6 @@
   <div id="wall-note" hx-get="/wall/part/note" hx-trigger="every 30s, wall-refresh from:body" hx-swap="innerHTML">
     {% include "wall/_note.html" %}
   </div>
-  {#- F94: modules' cards on the phone's Today tab (the columns, which have them, are hidden
-      there): the baby card -#}
-  {% for card in screen.cards if card.on_phone %}
-  <div id="wall-{{ card.name }}" class="tone-family" hx-get="/wall/part/{{ card.name }}" hx-trigger="every 30s, wall-refresh from:body" hx-swap="innerHTML">
-    {% set part = card.name %}{% include card.template %}
-  </div>
-  {% endfor %}
   <div id="wall-today" hx-get="/wall/part/today" hx-trigger="every 30s" hx-swap="innerHTML">
     {% include "wall/_today.html" %}
   </div>

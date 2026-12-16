@@ -1034,7 +1034,7 @@ html[data-shape^="phone"] .wall-screen > * { flex: none; }
 /* what each tab shows; the rest stays in the page (and doesn't poll, wall.js) */
 html[data-shape^="phone"] .wall-screen > .wall-columns { display: none; }
 html[data-shape^="phone"]:not([data-tab="today"]) :is(#wall-note, #wall-today, #wall-week) { display: none; }
-html[data-shape^="phone"][data-tab="today"] #wall-baby:has(.wall-baby) { display: block; }  /* F94 */
+html[data-shape^="phone"] #wall-baby:has(.wall-baby) { display: block; }  /* F97: on the Together page */
 html[data-shape^="phone"]:not([data-tab="lists"]) .wall-smalls { display: none; }
 html[data-shape^="phone"][data-tab="people"] .wall-people { display: flex; }
 /* the slim top: time and date, the weather; Today's asks on their own line under it */
@@ -1275,10 +1275,9 @@ html[data-shape="phone-wide"] .wall-asks { order: 0; flex: 0 1 auto; display: fl
 html[data-shape="phone-wide"] .wall-talk { min-height: 2.5rem; font-size: 0.8rem; padding: 0 0.75rem; }
 html[data-shape="phone-wide"][data-tab="today"] .wall-screen {
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-content: start;
-  grid-template-areas: "top top" "note week" "baby week" "today week" "today ."; }
+  grid-template-areas: "top top" "note week" "today week" "today ."; }
 html[data-shape="phone-wide"][data-tab="today"] .wall-top { grid-area: top; }
 html[data-shape="phone-wide"][data-tab="today"] #wall-note { grid-area: note; }
-html[data-shape="phone-wide"][data-tab="today"] #wall-baby { grid-area: baby; }
 html[data-shape="phone-wide"][data-tab="today"] #wall-today { grid-area: today; }
 html[data-shape="phone-wide"][data-tab="today"] #wall-week { grid-area: week; }
 html[data-shape="phone-wide"] #wall-view { position: absolute; width: 0; height: 0; }

@@ -312,6 +312,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F94 | Bug: the wall's phone layout has no baby card by day, and at night it doesn't fit | Feedback | [x] 2026-12-15 |
 | F95 | Idea: how much she had is a slider, from 1oz to 8oz | Feedback | [x] 2026-12-16 |
 | F96 | Idea: the night screen is black and says little, with a last call for the evening routine | Feedback | [x] 2026-12-16 |
+| F97 | Idea: on the phone, the baby card is on the Together page, not Today | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18223,3 +18224,27 @@ Notes:
 - An evening routine is one named so, or that starts at 5 pm or later: a morning one never is.
 - Chores left over aren't on the night screen; they're still in the columns after a touch.
 - A phone held sideways has no last call: there's no room.
+
+### F97 · Idea (2026-12-16): on the phone, the baby card is on the Together page, not Today
+Status: [x] 2026-12-16
+Depends on: F94, WL12
+Read first: F94's Notes; `wall/_view_together.html`; `wall.js`'s tabs.
+
+What Michael asked (2026-12-16): why Allie's card is on the phone's Today tab when "on the other
+wall layouts it is embedded in the Together section", then "Move it".
+
+Build:
+- On a phone the card is on People > Together, over the lists, upright and sideways. It's no
+  longer on Today. This replaces where F94 put it; the night screen's card is as it was.
+- It's still its own part (`/wall/part/baby`, `#wall-baby`), so it polls and logs in place.
+- A frame can open the same page: it neither shows nor polls the card there, as its column has it.
+
+Tests: `test_f97_*` in `tests/integration/test_wall_phone_baby_browser.py` (was F94's Today tab
+test); F94's tap and frame tests there now go through the Together page.
+
+**Energy:** none: where a card shows. No new data stream or kind.
+
+Data/Setup: update the Pi, reload the wall on the phone.
+
+Notes:
+- Logging on a phone now takes People, then Together, first; the tab remembers Together after.
