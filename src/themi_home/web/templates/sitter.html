@@ -37,9 +37,9 @@
     <div class="wall-baby-row wall-baby-buttons">
       {% for kind, word in card.buttons %}
       {% if card.asks.get(kind) %}
-      <a href="/sitter/{{ token }}?ask={{ kind }}#log" class="wall-baby-b{% if loop.first %} main{% endif %}">{{ icon(kind) }} <span>{{ word }}</span></a>
+      <a href="/sitter/{{ token }}?ask={{ kind }}#log" class="wall-baby-b">{{ icon(kind) }} <span>{{ word }}</span></a>
       {% else %}
-      <form method="post" action="/sitter/{{ token }}/log"><input type="hidden" name="kind" value="{{ kind }}"><button class="wall-baby-b{% if loop.first %} main{% endif %}">{{ icon(kind) }} <span>{{ word }}</span></button></form>
+      <form method="post" action="/sitter/{{ token }}/log"><input type="hidden" name="kind" value="{{ kind }}"><button class="wall-baby-b">{{ icon(kind) }} <span>{{ word }}</span></button></form>
       {% endif %}
       {% endfor %}
     </div>

@@ -36,7 +36,7 @@
   <div class="wall-baby-row">
     {% if part != "night" %}{{ facts }}{% endif %}
     <div class="wall-baby-buttons" role="group" aria-label="Log for {{ b.name }}">
-    {% for btn in b.buttons %}{% call baby_button(btn.label, {"child": btn.child_id, "ask": btn.kind} if btn.ask else {"child": btn.child_id, "kind": btn.kind}, part, "wall-baby-b main" if loop.first else "wall-baby-b") %}{{ icon(btn.kind) }}{% if part == "night" %} <span>{{ btn.word }}</span>{% endif %}{% endcall %}
+    {% for btn in b.buttons %}{% call baby_button(btn.label, {"child": btn.child_id, "ask": btn.kind} if btn.ask else {"child": btn.child_id, "kind": btn.kind}, part) %}{{ icon(btn.kind) }}{% if part == "night" %} <span>{{ btn.word }}</span>{% endif %}{% endcall %}
     {% endfor %}
     </div>
   </div>
