@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from themi.standard.follow_ups import FollowUps
     from themi.standard.guides import Guides
     from themi.standard.habits import HabitReserve
+    from themi.standard.item_emoji import ItemEmoji
     from themi.standard.journal import Journal
     from themi.standard.lists import Lists
     from themi.standard.memory import Memory
@@ -81,6 +82,7 @@ focus: Key[Focus] = Key("Focus")
 follow_ups: Key[FollowUps] = Key("FollowUps")
 reactions: Key[Reactions] = Key("Reactions")
 journal: Key[Journal] = Key("Journal")
+item_emoji: Key[ItemEmoji] = Key("ItemEmoji")  # F98
 talks: Key[Talks] = Key("Talks")  # CV5
 routines: Key[Routines] = Key("Routines")
 pairing: Key[Pairing] = Key("Pairing")  # MG2: paired Themis, for moving an account

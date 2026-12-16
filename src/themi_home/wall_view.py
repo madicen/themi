@@ -39,6 +39,7 @@ from themi.localtime import (
 )
 from themi.modules.groups import HOUSE_HEADING
 from themi.modules.wall import WallCard
+from themi.standard.item_emoji import emoji_for
 from themi_google import parcel_words
 from themi_google.deliveries import Parcel
 from themi_google.food_orders import FOOD as FOOD_KIND
@@ -1027,7 +1028,9 @@ class WallView:
             last = max(routines.of(member), key=lambda r: _routine_end(r, member), default=None)
             if last is not None:
                 items += [
-                    WallItem(f"step-{i.id}-{day.isoformat()}", i.title, emoji=step_emoji(i.title))
+                    WallItem(
+                        f"step-{i.id}-{day.isoformat()}", i.title, emoji=self.step_emoji(i.title)
+                    )
                     for i in routines.today_items(last, day)
                     if not routines.ticked(i, day)
                 ]
@@ -1221,12 +1224,16 @@ class WallView:
         )
 
     def emoji_of(self, task: Task) -> str:
-        """F55d (idea #245): a family-chosen icon's emoji, else the title's fit, as the tasks
-        picture (F43b), or none."""
-        from themi.drawing.emoji import item_emoji
-
+        """F55d (idea #245): a family-chosen icon's emoji, else the title's fit or the one
+        picked for it (F98), as the tasks picture (F43b), or none."""
         board = self.services.maybe(keys.taskboard)
-        return item_emoji(task.title, board.icon_of(task) if board is not None else "")
+        icon = board.icon_of(task) if board is not None else ""
+        return emoji_for(self.services, task.title, icon)
+
+    def step_emoji(self, title: str) -> str:
+        """F55d: a routine step's emoji, from its title only (F43b: the wall keeps an icon
+        per routine, not per step)."""
+        return emoji_for(self.services, title)
 
     def done_today(self, member: Member) -> int:
         board = self.services.maybe(keys.taskboard)
@@ -1267,7 +1274,7 @@ class WallView:
                 f"step-{item.id}-{day.isoformat()}",
                 item.title,
                 done=routines.ticked(item, day),
-                emoji=step_emoji(item.title),
+                emoji=self.step_emoji(item.title),
             )
             for item in routines.today_items(routine, day)
         )
@@ -1992,14 +1999,6 @@ def done_item(task: Task, sub: str = "", *, emoji: str = "") -> WallItem:
     return WallItem(
         f"task-{task.id}", task.title, sub, done=True, tappable=not task.repeats, emoji=emoji
     )
-
-
-def step_emoji(title: str) -> str:
-    """F55d: a routine step's emoji, from its title only (F43b: the wall keeps an icon per
-    routine, not per step)."""
-    from themi.drawing.emoji import item_emoji
-
-    return item_emoji(title)
 
 
 def _helped(together: WallColumn, whose: Callable[[int], tuple[str, ...] | None]) -> WallColumn:

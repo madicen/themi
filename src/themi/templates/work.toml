@@ -22,6 +22,7 @@ modules = [
     "noise_digest",
     "lists",
     "tasks",
+    "item_emoji",  # F98: for the tasks picture
     "follow_ups",
     "email_audit",
     "reminders",

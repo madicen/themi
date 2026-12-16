@@ -3,7 +3,7 @@ graphical like the chore chart. The user should be able to get both combined and
 are emoji assigned, they should be included in the picture").
 
 Cards in the chore chart's style, each with its emoji (a mirror's icon, else one picked
-from the title; `themi.drawing.emoji.item_emoji`), its title and a note under it. A
+from the title; `themi.standard.item_emoji`), its title and a note under it. A
 person's cards keep the morning list's order: overdue, today, the next few days, any time,
 each group under a small heading. Urgent-and-important ones get the chart's important edge.
 
@@ -25,10 +25,10 @@ from typing import Any
 from themi.accounts import Member
 from themi.core import keys
 from themi.core.tools import ToolFailed
-from themi.drawing.emoji import item_emoji
 from themi.drawing.svg import write_svg
 from themi.drawing.text import wrap
 from themi.standard.day_card import THEMES
+from themi.standard.item_emoji import emoji_for
 
 WIDTH = 540
 PNG_WIDTH = 1080
@@ -208,7 +208,7 @@ def _task_card(board: Any, task: Any, today: date, *, note_shared: bool = False)
     return Card(
         task.title,
         note,
-        item_emoji(task.title, board.icon_of(task)),
+        emoji_for(board.services, task.title, board.icon_of(task)),
         urgent and task.importance == "high",
     )
 
@@ -218,7 +218,7 @@ def _chore_card(board: Any, task: Any, today: date) -> Card:
     return Card(
         task.title,
         since,
-        item_emoji(task.title, board.icon_of(task)),
+        emoji_for(board.services, task.title, board.icon_of(task)),
         task.importance == "high",
     )
 

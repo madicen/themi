@@ -313,6 +313,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F95 | Idea: how much she had is a slider, from 1oz to 8oz | Feedback | [x] 2026-12-16 |
 | F96 | Idea: the night screen is black and says little, with a last call for the evening routine | Feedback | [x] 2026-12-16 |
 | F97 | Idea: on the phone, the baby card is on the Together page, not Today | Feedback | [x] 2026-12-16 |
+| F98 | Idea: every task and routine step gets an emoji: a wider list, and a model for the rest | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18248,3 +18249,41 @@ Data/Setup: update the Pi, reload the wall on the phone.
 
 Notes:
 - Logging on a phone now takes People, then Together, first; the tab remembers Together after.
+
+### F98 · Idea (2026-12-16): every task and routine step gets an emoji
+Status: [x] 2026-12-16
+Depends on: F43b, F55d
+Read first: `themi/drawing/emoji.py`; `TaskBoard.icon_of` (`themi/standard/tasks.py`);
+`WallView.emoji_of` (`themi_home/wall_view.py`); `themi/standard/journal.py` (a background call).
+
+What Michael asked (2026-12-16): "Why do so many tasks not get an assigned emoji?" The emoji came
+only from 24 groups of words, matched exactly. On the Pi, 21 of 29 open tasks had one and 99 of
+151 titles in all: the chores that come round did, one-offs mostly didn't.
+
+Build:
+- The household list knows more (food, baby things, packing, repairs, appointments...), and a
+  word fits with its other endings ("showering"). What a title is about goes before what's done
+  to it; "Weigh one 11oz package" is ⚖️, not the mail's ✉️.
+- A background job (`tasks.emoji`, every five minutes) asks the model about open tasks and
+  routine steps the list has nothing for, each person's on their own AI settings, and keeps the
+  answer by title: asked once, however the task was made.
+- Order: the family's own icon, the list, the model's, then none (or the chart's 🧹).
+- Only one real emoji the bundled font draws is shown, and never a warning, a clock or an alarm.
+- List items are never sent: a list can be private notes.
+
+Tests: `tests/unit/test_item_emoji.py`; `test_f98_*` in `tests/integration/test_wall_screen.py`.
+Scenario: `tests/scenarios/test_item_emoji.py`.
+
+**Energy:** none: what an item looks like. No new stream, switch or outbox kind.
+
+Data/Setup: update the Pi. The module's own table, `item_emoji`. Nothing to turn on.
+
+Notes:
+- The list alone gives 128 of the Pi's 151 titles one; the model is for the rest.
+- A new module, `item_emoji` ("Emoji for tasks"), in the family and work templates: turning it
+  off leaves the list. `emoji_for(services, title, icon)` is what the wall and pictures ask.
+- Calls use the "Other quick jobs" AI setting, up to 30 titles each. When no model answers, it
+  waits an hour. A title a model declines, or finds nothing for, isn't asked about again.
+- "book" is off the list ("Book the dentist" had 📚); "books" and "read" stay.
+- Not done: a model's pick isn't sent to the Cozyla app's own chart (it needs the emoji's
+  Unicode name), and there's no way to choose an emoji by hand on the website.

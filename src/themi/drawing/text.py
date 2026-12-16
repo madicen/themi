@@ -38,6 +38,15 @@ def _em(ch: str) -> float | None:
     return 1.0 if point in _emoji() else None
 
 
+def is_one_emoji(text: str) -> bool:
+    """F98: one emoji and nothing else, as the bundled emoji font has it (a family joined
+    into one picture is one)."""
+    ems = [_em(ch) for ch in text]
+    if not ems or None in ems:
+        return False
+    return 1.0 in ems and text_width(text, 1) == 1.0
+
+
 def text_width(text: str, size: float, bold: bool = False) -> float:
     """The width of `text` at `size` px in the bundled fonts (no kerning: a slight
     overestimate, which keeps fitted words inside their space). An emoji (DC12) is one em."""

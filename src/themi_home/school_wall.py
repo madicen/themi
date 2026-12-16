@@ -24,7 +24,6 @@ from themi_home.wall_view import (
     WallSection,
     WallView,
     clock_words,
-    step_emoji,
 )
 
 TONES = ("p0", "p1", "p2", "p3", "p4", "p5", "p6")
@@ -243,7 +242,7 @@ class HerWall:
                     i.title,
                     done=routines.ticked(i, today),
                     tappable=ticks,
-                    emoji=step_emoji(i.title),
+                    emoji=view.step_emoji(i.title),
                 )
                 for i in routines.today_items(routine, today)
             )

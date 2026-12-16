@@ -25,11 +25,11 @@ from themi.accounts import Member
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
-from themi.drawing.emoji import item_emoji
 from themi.drawing.svg import write_svg
 from themi.drawing.text import fit
 from themi.standard.day_card import THEMES
 from themi.standard.drawings import DrawingsPreferences
+from themi.standard.item_emoji import emoji_for
 from themi.standard.task_card import cards_svg, cards_text, task_cards
 
 WIDTH = 540
@@ -149,7 +149,7 @@ def routines_data(services: Any, member: Member, day: date | None = None) -> Lis
             Row(
                 i.title,
                 done=(when == today and routines.ticked(i, when)),
-                emoji=item_emoji(i.title),
+                emoji=emoji_for(services, i.title),
             )
             for i in items
         )

@@ -16,11 +16,11 @@ from typing import TYPE_CHECKING, Any
 from themi.accounts import Member
 from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolFailed, tool
-from themi.drawing.emoji import item_emoji
 from themi.drawing.svg import write_svg
 from themi.drawing.text import wrap
 from themi.standard.day_card import THEMES
 from themi.standard.drawings import DrawingsPreferences
+from themi.standard.item_emoji import emoji_for
 from themi_home import keys
 
 if TYPE_CHECKING:
@@ -63,7 +63,7 @@ def chart_data(queue: ChartQueue, members: list[Member], today: date) -> ChartCa
                 t.title,
                 f"since {t.due_on:%a}" if t.due_on and t.due_on < today else "",
                 t.importance == "high",
-                item_emoji(t.title, queue.board.icon_of(t)),  # F43b
+                emoji_for(queue.board.services, t.title, queue.board.icon_of(t)),  # F43b
             )
             for t in queue.chart_for(member, today)
         )

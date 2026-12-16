@@ -115,6 +115,7 @@ guides = "themi.standard.guides:GuidesModule"
 habits = "themi.standard.habits:HabitsModule"
 home_connect = "themi_home.home_modules:HomeConnectModule"
 image_generation = "themi.standard.capabilities:ImageGenerationModule"
+item_emoji = "themi.standard.item_emoji:ItemEmojiModule"
 journal = "themi.standard.journal:JournalModule"
 talks = "themi.standard.talks:TalksModule"  # CV5
 keep = "themi_home.home_modules:KeepModule"
@@ -232,6 +233,7 @@ themi = [
     "migration/schema/*.sql",  # MG2: account migration's own track
     "migration/setup/*.md",  # MG2: its setup guide
     "standard/task_parts_schema/*.sql",  # F26c: task parts' own track
+    "standard/item_emoji_schema/*.sql",  # F98: the emoji picked for a title
     "standard/slack_schema/*.sql",  # SL1: Slack's message ids
     "standard/weather_schema/*.sql",  # WX1: the stored forecast
     "drawing/assets/*",  # DC1: the drawings' font, icons and width table
