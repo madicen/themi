@@ -13,6 +13,8 @@ from urllib.parse import quote, unquote
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
+from jinja2.runtime import Context
 from markupsafe import Markup
 
 from themi.accounts import Member
@@ -96,11 +98,18 @@ class Kit:
         self.templates.env.filters["local_time"] = self.local_time
         self.templates.env.filters["clock"] = time_words
         # F87: fixed text written with "she", in the child's (or the children's) pronouns
-        self.templates.env.filters["spoken"] = spoken_filter(ctx.app.store.list_children)
+        self.spoken = spoken_filter(ctx.app.store.list_children)
+        self.templates.env.filters["spoken"] = self._spoken_now
         self.templates.env.globals["asset"] = lambda name: asset(name, self.static_folders)
         self.templates.env.globals["inline_svg"] = lambda name: inline_svg(
             name, self.static_folders
         )
+
+    @pass_context
+    def _spoken_now(self, context: Context, text: str, *who: Any, **either: bool) -> str:
+        """Taking the context is what has Jinja ask each time: a filter on fixed words alone
+        is worked out once, as the page is compiled, and a later change of pronouns missed."""
+        return self.spoken(text, *who, **either)
 
     def timezone(self) -> str:
         family = self.app.store.get_family()

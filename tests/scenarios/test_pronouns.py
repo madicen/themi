@@ -146,6 +146,18 @@ async def test_the_pages_speak_of_him_and_a_save_keeps_the_line(
     assert "She could match the socks." in (await site.get("/children/help")).text
 
 
+async def test_a_pages_fixed_words_follow_a_change_of_pronouns(
+    scenario: Scenario, site: httpx.AsyncClient, at_two: None
+) -> None:
+    """AR5a: Jinja works a filter on fixed words out once, as it compiles the page, so the
+    heading kept the first pronouns until Themi started again."""
+    sam = a_little_one(scenario, "he")
+    await sign_in(scenario, site, "Erin")
+    assert "Ways he can help" in (await site.get("/children/help")).text
+    scenario.app.store.set_child_pronouns(scenario.member("Erin"), sam.id, "she")
+    assert "Ways she can help" in (await site.get("/children/help")).text
+
+
 def test_the_children_already_here_stay_she_and_the_grown_ups_are_they() -> None:
     db = Database(":memory:")
     every = migrations.discover()

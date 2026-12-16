@@ -407,7 +407,7 @@ def routes(kit: Kit) -> APIRouter:
             )
         cls = view.known[name]
         card = view.card(name, app.services)
-        said = kit.templates.env.filters["spoken"]  # F87
+        said = kit.spoken  # F87
         text = guide(cls)
         module = view.built.get(name)
         views = field_views(kit, name, view.draft)
