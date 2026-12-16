@@ -69,6 +69,8 @@ Ordered prompts for building Themi. Work through them one at a time: say
 - Account migration (MG, prompts at the end) has its own design doc, the
   [Themi Account Migration Plan](https://claude.ai/artifact/QqXdVuedryweKLqQy7DCLP): a member's
   account moved to another Themi as a signed, encrypted bundle. The Teen plan's KN8 uses it.
+- Architecture upkeep (AR prompts, at the end) has no design doc: it's what the audit of
+  2026-12-15 found, each prompt with its own findings.
 
 ## Progress
 
@@ -868,6 +870,17 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | MG9 | Account migration: Old household only with a family link | Account migration | [x] 2026-12-14 |
 | ST1 | Settings page: every setting described once, on Settings and on its module's page | Settings page | [x] 2026-12-15 |
 | ST2 | Settings page: fewer headings | Settings page | [x] 2026-12-15 |
+| AR1a | Test setup: one database template with every module's tables | Architecture upkeep | [x] 2026-12-15 |
+| AR1b | Test setup: one Chrome per test process | Architecture upkeep | [x] 2026-12-15 |
+| AR1c | Test setup: test-changed for pages, and CI's halves | Architecture upkeep | [x] 2026-12-15 |
+| AR2 | Module loading: declared order, and a failed install taken back whole | Architecture upkeep | [ ] |
+| AR3 | Scheduler: a slow job holds up nothing else | Architecture upkeep | [ ] |
+| AR4 | The build prompts: finished ones out of the way | Architecture upkeep | [ ] |
+| AR5a | One list of modules | Architecture upkeep | [ ] |
+| AR5b | A module says what its messages are | Architecture upkeep | [ ] |
+| AR6a | Tasks and the outbox: ways to ask, not tables to read | Architecture upkeep | [ ] |
+| AR6b | A check that modules keep to their own tables | Architecture upkeep | [ ] |
+| AR7 | The wall: cards from the modules | Architecture upkeep | [ ] |
 
 ## Fixed technical choices
 
@@ -39897,3 +39910,224 @@ Notes: `ModuleGroup.heading` (a `SettingsHeading`; None: the group's own title),
 `row_heading` on a model whose row belongs elsewhere (the wall's, under Home). A household
 with few modules on can still have a heading with one row: headings are fixed, so rows don't
 move when a module is turned on or off.
+
+## Architecture upkeep
+
+From the architecture audit of 2026-12-15 (asked for by Michael): what was good enough for
+twenty modules and isn't for a hundred. No design doc: each prompt says what was found, and
+how to find it again. Rules every AR prompt keeps:
+
+- Nothing the family sees changes. Golden files change only where the prompt says so. A
+  behaviour that turns out to need a decision is listed in Notes for Michael, not changed.
+- A prompt that finds a bug starts with a failing test for it.
+- Measure before and after, and write both in Notes. Compare runs made one after the other:
+  another session's tests can double a time.
+
+### AR1a · Test setup: one database template with every module's tables
+Status: [x] 2026-12-15
+Depends on: none
+- Found: tests copy a database already migrated (`tests/fixtures/db.py`), but it had only the
+  core's tables. Since CR6 the modules have their own tracks, so every app a test built ran 27
+  tracks again, most of `build_app`'s time. Every website a test built compiled its pages
+  again too.
+- The template holds every installed module's tables (`ownership.build`). `core_db()` is the
+  core's alone.
+- Compiled page templates are kept for the test process (`tests/fixtures/web.py`).
+- With the tables always there, no test would notice code that reads the table of a module
+  that's off. So a test on `core_db()` runs every job and opens every page with no features,
+  with the standard modules only, and with the family's without connectors.
+- Coverage measures `themi_cozyla` too; it was left out when the pack was made (CR21c).
+Energy: none (no new data stream or outbox kind).
+Tests: the template is the real schema, the core's and each module's; the absent-module test,
+seen to fail on a planted breach; an ordinary fixture has no module migrations left to run.
+Notes:
+- Files run before and after, alone in one process: five website files 81-83s to 50s; seven
+  mixed files 99-115s to 73-77s (the database part only).
+- Three files that test what a module's own track brings (`test_expense_sheets`,
+  `test_task_parts_track`, `test_autonomy`) use the core's tables alone (`make_core_store`),
+  which is what they had before.
+- `template_packages()` is read once per process, in production as well: it went over every
+  installed package each time a template was loaded.
+- What's left in a website test is mostly FastAPI working out its 260 routes for each app
+  (about 0.2s). Not touched: caching it would reach into FastAPI's insides.
+
+### AR1b · Test setup: one Chrome per test process
+Status: [x] 2026-12-15
+Depends on: none
+- Found: each browser test started and stopped its own Chrome, built the website twice (once
+  to serve it, once only to sign in), and waited in steps of a tenth of a second.
+- `tests/fixtures/chrome.py` holds the harness, moved from `test_session_page_browser.py`
+  (which still offers it, as 30 files import it from there). The first page starts Chrome;
+  each page gets its own browser context (cookies, storage, window), thrown away after it.
+  `pytest_sessionfinish` stops it. One that died is started again.
+Energy: none.
+Tests: two pages share a Chrome and nothing in it; a Chrome that died is started again; a
+stopped Chrome leaves no profile. The last replaces the test that looked for each page's own
+profile, and `free_port`'s test patches it in its new place: both reached into what moved.
+Notes:
+- The fold and cook screen files, old and new in turn: 83s to 57-64s, CPU 45s to 29s.
+
+### AR1c · Test setup: test-changed for pages, and CI's halves
+Status: [x] 2026-12-15
+Depends on: AR1a
+- Found: `make test-changed` ran every test when any file that isn't Python had changed. Of
+  the last 600 commits, 74 changed `wall.css` and 73 `tools.json`.
+- While testmon runs, the page files (templates, stylesheets, scripts) each test file opens
+  are noted in `.test_reads/` (`tests/fixtures/page_reads.py`). A changed page runs the test
+  files that read it, and a changed golden file the tests that mention golden files
+  (`tools/changed_tests.py`). Anything else that isn't Python still runs everything, and so
+  does a page no test has been seen reading.
+- `.test_durations` refreshed: it was from 2026-11-08, with 3,600 of today's 6,900 tests, so
+  CI's two halves were split half by guesswork.
+Energy: none.
+Tests: what each kind of changed file runs; only files newer than the last run count; a test
+file's reads are kept and added to.
+Notes:
+- The first `make test-changed` after this is a full run, as there's no record yet.
+- Not seen: pages read by a Themi a test starts as another process (the CLI and `make dev`
+  tests). `make test-all` is still the check before a commit.
+
+### AR2 · Module loading: declared order, and a failed install taken back whole
+Status: [ ]
+Depends on: none
+Read first: `src/themi/modules/context.py`, `loader.py`; CR18b's and SP1's Notes.
+- Bug: a module that looks for another with `maybe()` while it installs, and doesn't name it
+  in `requires` or `optional`, loses the link when the other installs later, without a word.
+  A new Themi's modules load in the order they were turned on, so it happens: Pantry turned
+  on before Email triage never reads a receipt (no listener, no `pantry.receipts` job). The
+  family's own order loses nothing. Found by installing the family's modules in shuffled
+  orders and comparing every list of hooks, tools and jobs. Lost in some order:
+  - `pantry` without `email_triage` (it names `gmail`, which isn't what it looks for);
+  - `body_double` without `tasks` (its nudge button);
+  - calendar's `Events` without `email_triage` (events from emails);
+  - `children_baby` without `day_summary` (two morning blocks) and `pantry` (supplies);
+  - `trips` without `tasks` (a task's trip detail);
+  - the Cozyla to-dos without `lists` (`put_list_on_wall`).
+- Declare them. Then the shuffle is a test: a dozen fixed seeds, each compared with the
+  template's order, so the next one fails a test instead of a family.
+- Bug: a module whose install raises is "taken back" (SP1), but only from the services, tools,
+  channels, executors, mirrors and usage. What it added to the energy model (conditions, load
+  sources, inputs, kinds), to the outbox (listeners, `child_safe`), and to another module's
+  listeners (the task board's) stays, and runs. Take those back too. `ctx` hands a module
+  what it needs to register, so prefer having it record each addition with how to undo it
+  over copying more objects' insides.
+Energy: none (no new stream; a module that failed no longer feeds the model).
+Tests: the shuffle; each loss above as its own failing test first; a module that registers
+one of everything and then raises leaves nothing behind.
+
+### AR3 · Scheduler: a slow job holds up nothing else
+Status: [ ]
+Depends on: none
+Read first: `src/themi/scheduler.py`, `src/themi/storage/db.py` (`transaction`), RC3c's Notes.
+- Found: `run_due` awaits about 95 periodic jobs, then the queued ones, in turn. A job waiting
+  on Gmail or a model (60s before one call times out) holds up the outbox's flush, cooking
+  timers and body double blocks, which are queued jobs. Shown with a 3s job: the timer was 3s
+  late. A job that never returns stops all of them, and nothing says so.
+- Lanes: what people wait for (the outbox flush, timers, blocks) never waits for what talks to
+  a service or a model. Each job still runs one at a time with itself.
+- A limit on how long one periodic job may take, logged with its name when it's passed, and
+  the slowest jobs shown where the admin pages show health.
+- Jobs that interleave are new: before choosing the lanes, find every `db.transaction()` that
+  holds across an `await`, and every pair of jobs that write the same rows. Say what you
+  found in Notes.
+- `run_due()` stays the way tests tick it, and in the order it has now.
+Energy: none.
+Tests: a job that hangs doesn't delay a timer or the flush; one never overlaps itself; a
+stop waits for the job in progress, as now; scenario tests unchanged.
+
+### AR4 · The build prompts: finished ones out of the way
+Status: [ ]
+Depends on: none
+- Found: this file is 2.7 MB and 40,000 lines, nearly all of it done. 472 of the last 600
+  commits changed it, it's the likeliest conflict between two sessions, and "implement the
+  next prompt" starts by opening it.
+- `docs/BUILD_PROMPTS.md` keeps how it works, the technical choices, one line per track, and
+  the prompts not yet done. A finished track moves whole to `docs/prompts/<track>.md`, ids and
+  Notes as they were. A prompt moves when it's done, in the commit that finishes it.
+- The Progress table lists what's open; a finished prompt's line moves with it.
+- `tools/prompts.py`: next (the first that can be taken, with its dependencies' state), show
+  an id from whichever file, and a check that no id is in two places or missing. `make lint`
+  runs the check.
+- CLAUDE.md's "Implement the next prompt" says so, and its list of design docs moves to a
+  file of its own that CLAUDE.md points at: it's read in full at the start of every session.
+Energy: none.
+Tests: the tool on a small made-up set; every id in today's file is found after the move.
+
+### AR5a · One list of modules
+Status: [ ]
+Depends on: AR2
+- Found: a new module is written down in `pyproject.toml`, `family.toml`, `app.py`'s imports
+  and `family_modules()`, and `core/keys.py` twice. `family_modules()` is a second copy of the
+  family template with a test that they agree; only the tests and `make dev` use it, and what
+  the Pi runs goes through `resolve_start`.
+- Tests and `make dev` build their modules the way a real start does: the template's names,
+  each built from its settings, with the fakes as the connectors. `family_modules()` goes, and
+  `app.py` imports no pack.
+- `core/keys.py` names every pack's classes from the core. Each pack keeps its own keys (CR10
+  meant to); the core's file has the core's.
+Energy: none.
+Tests: golden files unchanged; `check_packs` drops its exemption for `themi.app`.
+
+### AR5b · A module says what its messages are
+Status: [ ]
+Depends on: AR5a
+- Found: `channels/pauses.py` lists by hand which outbox kinds each pause holds, so the core
+  names feeders, litter boxes and Safeway, and a new kind is in no list until someone
+  remembers. `google_task`, `gram_weight` and `parking_question` are in none. The kinds that
+  go at once or aren't counted are a second list, in `outbox.py`.
+- A kind is declared once, by its module, beside its energy row: which pauses hold it, whether
+  it answers something, whether it breaks through. `pauses.py` and `outbox.py` read those.
+- The holds are exactly today's. Kinds in no pause are listed in Notes for Michael to decide.
+Energy: none (the rows move with their kinds, unchanged).
+Tests: every pause holds what it held, from a list written before the change; a kind sent and
+not declared fails, as `test_energy_kinds` does now.
+
+### AR6a · Tasks and the outbox: ways to ask, not tables to read
+Status: [ ]
+Depends on: none
+- Found: 12 files besides `tasks.py` write the `tasks` table. Six have the same code: send a
+  task's nudge, then store its outbox id (feeders, litter box, vacuum, laundry, maintenance,
+  the email audit). 24 files besides `outbox.py` read the `outbox` table, often by a
+  `dedupe_key LIKE`, and two write it (`approvals.py`, `tasks.py`).
+- `TaskBoard` gets what they do: send a task's nudge, set its category, its reason and its
+  title. `Outbox` gets what they ask: is this still waiting, when did the last one like this
+  go, which message was it, change a waiting one's words.
+- Move them over, a commit per group. Where the copies differ, keep each one's behaviour.
+Energy: none.
+Tests: the new methods; the scenario tests of every module moved, unchanged.
+
+### AR6b · A check that modules keep to their own tables
+Status: [ ]
+Depends on: AR6a
+- `tools/check_tables.py`, in `make lint`: a module's code writes only its own tables and goes
+  through another's methods for the rest. The owners are there already (`Module.ownership`,
+  MG1), except that 200 of 335 tables are the core's, most of them a feature's. Say whose
+  they are beside `CORE`; moving them between tracks isn't needed.
+- What breaks the rule today is listed in the tool, and the list may only shrink (as
+  `check_layers`' `KNOWN` did).
+- A core migration that makes a feature's table fails it too: `talks` (0206) and `parcels`
+  (0178) came after CR6 said they wouldn't.
+- The same for private methods: about 135 uses of another object's `_name` in 43 files, most
+  of them `_today`, `_tz`, `_owner` and `_bump`, which are public in all but name. Rename the
+  ones others use; the check holds the rest.
+- `check_layers` learns the packages made since: `energy`, `migration`, `drawing` and
+  `themi_cozyla`.
+Energy: none.
+Tests: planted breaches are caught, as in `test_check_packs`.
+
+### AR7 · The wall: cards from the modules
+Status: [ ]
+Depends on: AR5a
+Read first: the Themi Wall Plan; `wall.py`, `wall_view.py`, `wall_views.py`.
+- Found: the wall looks up 22 modules by name and knows how each one's things are drawn and
+  ticked. `wall.py`'s `routes` is one function of 1,646 lines with nearly 60 routes. The three
+  files are where most of the last month's commits went.
+- `ctx.wall(...)`, as `ctx.dashboard_panel` does for the dashboard: a module adds its card,
+  its alerts, its view and what a tap does. The wall keeps the frame, the columns, the order
+  and who may see what.
+- One card per commit, starting with the baby card and the trip's (both made by their module
+  already); split the prompt if it's more than a session.
+- `routes` becomes a router per view as its parts move. Other big files (`tasks.py`,
+  `travel.py`) aren't split for their size: only when a prompt is working in them.
+Energy: none.
+Tests: the wall's tests unchanged, each card with its module off; golden routes unchanged.

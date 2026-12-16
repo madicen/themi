@@ -177,7 +177,11 @@ full suite once at the end:
   runs at once (another session, a background run left going) take far longer each, so
   don't start one while another is running.
 - `make test-changed` runs only the tests whose code changed since its last run
-  (pytest-testmon); a change to a migration, template or other non-Python file runs them all.
+  (pytest-testmon), and for a changed page (template, stylesheet, script) or golden file the
+  test files that read it (`tools/changed_tests.py`); a change to a migration or any other
+  non-Python file runs them all.
+- A test's database has every module's tables. Code that reads a module's table must ask
+  whether the module is there: `tests/scenarios/test_absent_modules.py` checks.
 - `PYTEST_ARGS` passes options through, e.g. `make test-py PYTEST_ARGS=--ff` (last
   failures first) or `PYTEST_ARGS='-x -k gram'`.
 
