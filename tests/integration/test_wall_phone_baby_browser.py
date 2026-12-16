@@ -1,0 +1,114 @@
+"""F94 (Michael, 2026-12-15): the baby card on the wall's phone layout, which hides the columns
+the card was drawn in: on the Today tab by day, and sized for a phone at night. In a real
+headless Chrome, upright and sideways. Skipped without Chrome."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from datetime import timedelta
+
+import pytest
+
+from tests.integration.test_session_page_browser import CHROME, page_in_chrome, until
+from tests.integration.test_wall_baby_card_browser import FONTS, MISFITS
+from tests.integration.test_wall_night import at
+from tests.integration.test_wall_phone_browser import drawn, rect, shown
+from tests.integration.test_wall_screen import screen, wall
+from tests.scenarios.harness import Scenario
+from tests.scenarios.test_baby import allie_as_a_baby, baby_logs
+from themi import clock
+
+__all__ = ["wall"]  # the fixture
+pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
+UPRIGHT, SIDEWAYS = (360, 740), (740, 360)
+
+
+def misfits(card: str, tall: int) -> str:
+    return MISFITS.replace("#wall-columns .wall-baby", card).replace(">= 130", f">= {tall}")
+
+
+def logged(s: Scenario) -> int:
+    """Allie's card at its longest, past Undo."""
+    allie = allie_as_a_baby(s)
+    logs, now = baby_logs(s), clock.now()
+    logs.log(allie.id, "feed", {"amount": "4.5oz"}, at=now - timedelta(minutes=12))
+    logs.log(allie.id, "diaper", {"diaper": "wet"}, at=now - timedelta(minutes=10))
+    logs.log(allie.id, "wake", at=now - timedelta(hours=11, minutes=45))
+    clock.advance(timedelta(minutes=11))
+    return allie.id
+
+
+@pytest.mark.parametrize("font", FONTS)
+@pytest.mark.parametrize("width, height", [UPRIGHT, SIDEWAYS])
+async def test_f94_the_card_is_on_the_phones_today_tab(
+    wall: Scenario, width: int, height: int, font: str
+) -> None:
+    at(wall, 12, 50)
+    logged(wall)
+    page = await screen(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=width, height=height) as tab:
+        await drawn(tab, page)
+        await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
+        card, today = await rect(tab, "#wall-baby .wall-baby"), await rect(tab, "#wall-today")
+        assert 0 < card["bottom"] <= today["top"]  # above the day, so it's there on opening
+        assert card["right"] <= width
+        assert await tab.value(misfits("#wall-baby .wall-baby", 130)) == ""
+        await tab.value("document.querySelector('.wall-tab[data-tab=lists]').click(); true")
+        assert not await shown(tab, "#wall-baby")
+
+
+async def test_f94_a_tap_on_the_phone_asks_and_logs_in_place(wall: Scenario) -> None:
+    child = logged(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=390, height=844) as tab:
+        await tab.value("window.location.href = '/wall'; true")  # the real page, her session
+        assert await until(
+            lambda: tab.value("!!window.htmx && !!document.querySelector('#wall-baby button')")
+        )
+        await asyncio.sleep(0.3)  # wall.js and htmx listening
+        words = "document.querySelector('#wall-baby').innerText"
+        tap = "[...document.querySelectorAll('#wall-baby button')].find(b => b.{}).click(); true"
+        await tab.value(tap.format("ariaLabel === 'Log a feed'"))
+        assert await until(lambda: tab.value(f"{words}.includes('How much?')"))
+        assert await tab.value("document.querySelector('#wall-baby [data-hold-for]') !== null")
+        await tab.value(tap.format("innerText.trim() === '4.5oz'"))
+        assert await until(lambda: tab.value(f"{words}.includes('4.5oz feed')"))
+    last = baby_logs(wall).last(child, "feed")
+    assert last is not None and last.logged_by == wall.member("Erin").id  # whose phone it is
+
+
+async def test_f94_the_frame_doesnt_show_or_fetch_the_phones_card(wall: Scenario) -> None:
+    logged(wall)
+    page = await screen(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await drawn(tab, page)
+        assert not await shown(tab, "#wall-baby")
+        assert await shown(tab, "#wall-columns .wall-baby")
+        await tab.value("window.polls = []; htmx.trigger(document.body, 'wall-refresh'); true")
+        assert await until(lambda: tab.value("window.polls.includes('wall-columns')"))
+        assert not await tab.value("window.polls.includes('wall-baby')")
+
+
+@pytest.mark.parametrize("font", FONTS)
+@pytest.mark.parametrize("width, height", [UPRIGHT, SIDEWAYS])
+async def test_f94_at_night_the_card_fits_a_phone(
+    wall: Scenario, width: int, height: int, font: str
+) -> None:
+    at(wall, 23, 33)
+    logged(wall)
+    page = await screen(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=width, height=height) as tab:
+        await drawn(tab, page)
+        await tab.value("document.body.classList.add('night'); true")
+        await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
+        card = await rect(tab, "#wall-night .wall-baby")
+        tabs = await rect(tab, ".wall-tabs")  # at the foot, or sideways a rail down the left
+        left, foot = (tabs["right"], height) if width > height else (0, tabs["top"])
+        assert card["left"] >= left and card["right"] <= width
+        assert card["top"] >= 0 and card["bottom"] <= foot
+        assert (await rect(tab, ".night-hint"))["bottom"] <= foot or width > height
+        assert await tab.value(misfits("#wall-night .wall-baby", 260)) == ""

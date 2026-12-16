@@ -61,6 +61,22 @@
 .wall-baby-night .wall-baby-undo { padding-left: 1.1rem; border-radius: 1.1rem; font-size: 1.45rem; }
 .wall-baby-night .wall-baby-undoes { min-height: 3.6rem; padding: 0 1.1rem; gap: 0.5rem; }
 
+/* F94: on the phone the night's card is the day's size, each word under its icon. */
+html[data-shape^="phone"] .wall-baby-night { gap: 0.6rem; padding: 0.8rem; border-radius: 1.1rem; }
+html[data-shape^="phone"] .wall-baby-night svg { width: 1.6rem; height: 1.6rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-top { min-height: 2.75rem; gap: 0.45rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-initial { width: 2.1rem; height: 2.1rem; border-radius: 0.7rem; font-size: 1.1rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-name { font-size: 1.3rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-since { font-size: 0.9rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-pill { gap: 0.25rem; padding: 0.3rem 0.5rem 0.3rem 0.4rem; font-size: 0.9rem; }
+html[data-shape^="phone"] .wall-baby-night :is(.wall-baby-pill, .wall-baby-back, .wall-baby-undo) svg { width: 1.15rem; height: 1.15rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-back { min-height: 2.75rem; padding: 0 0.85rem 0 0.6rem; font-size: 1rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-facts { flex-wrap: wrap; gap: 0 1.25rem; font-size: 1rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-buttons .wall-baby-b { flex-direction: column; gap: 0.1rem; min-height: 3.5rem; font-size: 0.9rem; line-height: 1.2; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-answers .wall-baby-b { min-height: 3rem; padding: 0 0.5rem; font-size: 1rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-undo { padding-left: 0.7rem; font-size: 1rem; }
+html[data-shape^="phone"] .wall-baby-night .wall-baby-undoes { min-height: 2.75rem; padding: 0 0.7rem; }
+
 /* The sitter's phone: the card, then the routine, allergies and who to call. */
 .sitter-card .wall-baby { gap: 0.75rem; margin: 0.75rem 0; padding: 0.9rem; border: 1px solid var(--line); }
 .sitter-card .wall-baby-facts { flex: none; flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; font-size: 1rem; }

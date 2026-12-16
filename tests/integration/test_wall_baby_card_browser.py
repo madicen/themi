@@ -48,12 +48,14 @@ async def test_f88_the_day_card_looks_like_a_row(wall: Scenario, font: str) -> N
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await the_wall(tab, page, "Wednesday, October 21")
         await tab.value(  # a row in the card's own column: each column has its colour
-            "document.querySelector('.wall-baby').insertAdjacentElement('afterend',"
-            " document.querySelector('.wall-entry').cloneNode(true)).id = 'row'; true"
+            "document.querySelector('#wall-columns .wall-baby').insertAdjacentElement('afterend',"
+            " document.querySelector('#wall-columns .wall-entry').cloneNode(true)).id = 'row'; true"
         )
         row = await look(tab, "#row .wall-item")
         title = await look(tab, "#row .wall-title")
-        card, name = await look(tab, ".wall-baby"), await look(tab, ".wall-baby-name")
+        card, name = [
+            await look(tab, f"#wall-columns {part}") for part in (".wall-baby", ".wall-baby-name")
+        ]
         assert (card["border"], card["back"]) == ("0px", row["back"])
         assert name["size"] == title["size"]
         await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
@@ -62,7 +64,7 @@ async def test_f88_the_day_card_looks_like_a_row(wall: Scenario, font: str) -> N
 
 # Each button at least 44px, nothing cut off or running out of the card, and the card short.
 MISFITS = """(function () {
-  var card = document.querySelector('.wall-baby'), box = card.getBoundingClientRect(), bad = [];
+  var card = document.querySelector('#wall-columns .wall-baby'), box = card.getBoundingClientRect(), bad = [];
   if (box.height >= 130) bad.push('card ' + box.height + 'px tall');
   card.querySelectorAll('button').forEach(function (b) {
     var r = b.getBoundingClientRect();
@@ -97,7 +99,7 @@ async def test_f93_two_short_rows_at_their_longest(wall: Scenario, ask: str, fon
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await the_wall(tab, page, "Wednesday, October 21")
         await tab.value(
-            f"document.querySelector('.wall-baby').outerHTML = {json.dumps(card[0])}; true"
+            f"document.querySelector('#wall-columns .wall-baby').outerHTML = {json.dumps(card[0])}; true"
         )
         await tab.value(f"document.body.style.fontFamily = {json.dumps(font)}; true")
         assert await tab.value(MISFITS) == ""

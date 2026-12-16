@@ -877,7 +877,7 @@
   // F70f: the columns' poll waits while a task is held, or its Undo or question is up
   document.addEventListener("htmx:beforeRequest", function (event) {
     var elt = event.detail && event.detail.elt;
-    if (!elt || (elt.id !== "wall-columns" && elt.id !== "wall-night")) return;
+    if (!elt || ["wall-columns", "wall-night", "wall-baby"].indexOf(elt.id) < 0) return;
     if (elt.querySelector("[data-hold-for]")) { event.preventDefault(); return; }  // F91
     if (elt.id !== "wall-columns") return;
     if (held || elt.querySelector("[data-undo-for], .wall-ask")) event.preventDefault();
@@ -954,8 +954,8 @@
   // WL12: the phone's tabs. Today, Lists and People switch in place (the bar's links reload
   // the page without the script); the address keeps the tab and whose page People shows, so
   // a refresh comes back to it. Only the shown tab's parts poll.
-  var TAB_PARTS = { today: ["top", "note", "today", "week"], lists: ["top", "smalls"], people: ["top"] };
-  var PART_TAB = { "wall-note": "today", "wall-today": "today", "wall-week": "today",
+  var TAB_PARTS = { today: ["top", "note", "baby", "today", "week"], lists: ["top", "smalls"], people: ["top"] };
+  var PART_TAB = { "wall-note": "today", "wall-baby": "today", "wall-today": "today", "wall-week": "today",
                    "wall-smalls": "lists", "wall-columns": "frame" };
   function onPhone() {
     var shape = document.documentElement.getAttribute("data-shape") || "";
@@ -1042,8 +1042,11 @@
     }
   });
   document.addEventListener("htmx:beforeRequest", function (event) {
-    if (!onPhone()) return;
     var elt = event.detail && event.detail.elt;
+    if (!onPhone()) {
+      if (elt && elt.id === "wall-baby") event.preventDefault();  // F94: a frame has it in Together
+      return;
+    }
     var trigger = event.detail && event.detail.requestConfig && event.detail.requestConfig.triggeringEvent;
     var belongs = elt && PART_TAB[elt.id];
     // a part's own poll (a timer, or wall-refresh) when it isn't on the shown tab: skipped
