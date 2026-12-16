@@ -19,6 +19,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
+from itertools import zip_longest
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from zoneinfo import ZoneInfo
 
@@ -92,6 +93,8 @@ TodayStarts = Literal[
 TodayStops = Literal[
     "3 pm", "4 pm", "5 pm", "6 pm", "7 pm", "8 pm", "9 pm", "10 pm", "11 pm", "midnight"
 ]  # fmt: skip
+LAST_CALL = 3  # F96: the night screen's steps, at most
+LAST_CALL_TICKED = timedelta(minutes=10)  # how long one ticked there still shows
 LAST_CHANCE = "Last chance"  # F65m: the strip of yesterday's leftovers, after midnight
 THEME_COLOR = {"light": "#e8ece6", "dark": "#111317"}
 MIN_BLOCK = 1.5  # % of the hours: the narrowest event drawn (a 5-minute one is still seen)
@@ -530,10 +533,16 @@ class WallSettings(HouseholdSettings):
 class NightView:
     """WL6: the dim screen from bedtime to the first morning routine."""
 
-    heading: str  # "Tomorrow, Thursday", or "This morning" after midnight
-    plan: tuple[Chip, ...]  # the day's first events and morning steps, with whose
     low: str  # "49° tonight", or ""
-    line: str  # one reassuring line
+    last_call: tuple[LastCall, ...] = ()  # F96
+
+
+@dataclass(frozen=True)
+class LastCall:
+    """F96: an evening routine's step still open at bedtime, on the night screen."""
+
+    item: WallItem
+    member: Member
 
 
 @dataclass(frozen=True)
@@ -805,48 +814,43 @@ class WallView:
     def night(self) -> NightView | None:
         if not self.is_night():
             return None
-        now = self.now()
-        after_midnight = now.time() < self.morning()
-        day = now.date() if after_midnight else now.date() + timedelta(days=1)
-        heading = "This morning" if after_midnight else f"Tomorrow, {day:%A}"
-        events = sorted(self.events(day), key=lambda e: (not e.all_day, e.start))
-        plan = [Chip(e.title, e.tone) for e in events[:TOMORROW_SHOWN]]
-        routines = self.services.maybe(keys.routines)
-        for member in self.people():
-            if routines is None:
-                break
-            first = next(iter(routines.of(member)), None)
-            if first is None:
-                continue
-            for item in routines.today_items(first, day)[:2]:
-                plan.append(
-                    Chip(
-                        f"{item.title} · {member.name}, {first.name.lower()}", self.tone_of(member)
-                    )
-                )
         weather = self.weather()
-        left = any(
-            not i.done
-            for c in self.columns()
-            for s in c.sections
-            if s.title != "To-do" and s.title != "Family to-do"
-            for i in s.items
-        )
-        line = (
-            "A few things from today will still be here in the morning. Nothing needs doing now."
-            if left
-            else "Nothing needs doing now."
-        )
-        late = sum(  # F65m: yesterday's leftovers, while the wall still holds them
-            not i.done
-            for c in self.columns()
-            for s in c.sections
-            if s.title == LAST_CHANCE
-            for i in s.items
-        )
-        if late:
-            line = f"{late} left from yesterday: tap to finish."
-        return NightView(heading, tuple(plan), f"{weather.low} tonight" if weather else "", line)
+        return NightView(f"{weather.low} tonight" if weather else "", self.last_call())
+
+    def last_call(self) -> tuple[LastCall, ...]:
+        """F96 (Michael): the evening routines' steps still open once the wall goes quiet for
+        the night, LAST_CALL at most and never a count of more; a tick is for that evening.
+        Until midnight, or with the last chance on (F65m) until its hour. One ticked here
+        stays a few minutes, so a slip can be undone."""
+        routines, day = self.services.maybe(keys.routines), self._last_call_day()
+        if routines is None or day is None or not self.is_night():
+            return ()
+        since = max(self._night_began(), self.now() - LAST_CALL_TICKED)
+        each: list[list[LastCall]] = []
+        for member in self.people():
+            evenings = [r for r in routines.of(member) if _is_evening(r)]
+            last = max(evenings, key=lambda r: _routine_end(r, member), default=None)
+            found = []
+            for step in routines.today_items(last, day) if last is not None else []:
+                at = routines.ticked_at(step, day)
+                if at is None or at >= since:
+                    key = f"step-{step.id}-{day.isoformat()}"
+                    found.append(LastCall(WallItem(key, step.title, done=at is not None), member))
+            each.append(found)
+        # a step of each person's in turn, so one long routine doesn't take every place
+        turns = [c for turn in zip_longest(*each) for c in turn if c is not None][:LAST_CALL]
+        return tuple(c for found in each for c in found if c in turns)
+
+    def _last_call_day(self) -> date | None:
+        """The evening the night screen's steps are from: today's until midnight, then
+        yesterday's while the last chance holds it."""
+        now = self.now()
+        return self.last_chance_day() if now.time() < self.morning() else now.date()
+
+    def _night_began(self) -> datetime:
+        now, bed = self.now(), self.bedtime()
+        began = datetime.combine(now.date(), bed, now.tzinfo)
+        return began if began <= now else began - timedelta(days=1)
 
     def tz(self) -> ZoneInfo:
         family = self.services.store.get_family()
@@ -1763,6 +1767,10 @@ def last_routine(routines: Routines, member: Member, now: datetime) -> Routine |
     at = now.time()
     ended = [r for r in routines.of(member) if r.starts <= at and _routine_end(r, member) <= at]
     return max(ended, key=lambda r: _routine_end(r, member), default=None)
+
+
+def _is_evening(routine: Routine) -> bool:
+    return "evening" in routine.name.lower() or routine.starts >= EVENING_STARTS
 
 
 def _routine_end(routine: Routine, member: Member) -> time:

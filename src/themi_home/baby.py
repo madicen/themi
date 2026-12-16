@@ -45,6 +45,7 @@ UNDOABLE = tuple(k for k in KINDS if k != "dose")
 UNDO_FOR = timedelta(minutes=10)  # how long the wall and the sitter card offer it
 RECENT_AMOUNTS = 3  # the picker: the last few amounts used, and a step either side
 QUESTIONS = {"feed": "How much?", "diaper": "What kind?"}  # F91, F92: on a card
+NO_AMOUNT = "No amount"
 CHAT_QUESTIONS = {"feed": "How much did she have?", "diaper": "Wet, dirty or both?"}
 # F93: a button's one word, and its picture in chat. At most eight characters in chat, so the
 # three sit on one row (`channels.buttons.SHORT_LABEL`).
@@ -195,9 +196,51 @@ def measured(amount: str) -> tuple[float, str] | None:
     return float(found[1]), "ml" if found[2].lower().startswith("ml") else "oz"
 
 
+@dataclass(frozen=True)
+class Slider:
+    """F95: how much she had, on a card: ounces by the half, from the last feed's amount."""
+
+    at: float  # where it starts
+    least: float = 1.0
+    most: float = 8.0
+    step: float = 0.5
+
+    @property
+    def marks(self) -> range:
+        return range(int(self.least), int(self.most) + 1)
+
+    def holds(self, ounces: float) -> bool:
+        return self.least <= ounces <= self.most and ounces % self.step == 0
+
+
+START_OZ = 4.0  # the slider's start when the last amounts aren't ones it can read
+
+
+def slider_from(recent: list[str]) -> Slider | None:
+    """F95: from the latest amount it can read, to the nearest half ounce on the slider.
+    None while no feed had an amount (nursing)."""
+    if not recent:
+        return None
+    value, unit = next((found for a in recent if (found := measured(a))), (START_OZ, "oz"))
+    ounces = value / 30 if unit == "ml" else value
+    whole = Slider(START_OZ)
+    nearest = round(ounces / whole.step) * whole.step
+    return Slider(min(max(nearest, whole.least), whole.most))
+
+
+def slid(ounces: str) -> str:
+    """What the slider's answer logs: '4.5' -> '4.5oz'; '' for what it can't have said."""
+    try:
+        value = float(ounces)
+    except ValueError:
+        return ""
+    return f"{value:g}oz" if Slider(START_OZ).holds(value) else ""
+
+
 def feed_amounts(recent: list[str], most: int = 5) -> list[str]:
-    """F91: the amounts to pick from, smallest first: the last few different ones (`recent`,
-    latest first), and a step up and down from the latest while there's room (`most`)."""
+    """F91: the amounts to pick from in chat, smallest first: the last few different ones
+    (`recent`, latest first), and a step up and down from the latest while there's room
+    (`most`)."""
     sizes: list[tuple[float, str]] = []
     other: list[str] = []
     for amount in recent:
@@ -366,25 +409,48 @@ class BabyLogs:
             out.append(Button(label, BUTTON, payload))
         return out
 
-    def choices(self, child_id: int, kind: str, most: int = 5) -> list[tuple[str, dict[str, str]]]:
-        """What a button asks before it logs: each answer's words and the details it logs.
-        Empty: it logs at once. `most`: amounts, at most. The question is QUESTIONS[kind]."""
+    def choices(self, child_id: int, kind: str) -> list[tuple[str, dict[str, str]]]:
+        """What a button in chat asks before it logs: each answer's words and the details it
+        logs. Empty: it logs at once. The question is CHAT_QUESTIONS[kind]."""
         if kind == "diaper":  # F92
             return [(which.capitalize(), {"diaper": which}) for which in DIAPERS]
-        amounts = self.amounts(child_id, most) if kind == "feed" else []
+        amounts = self.amounts(child_id) if kind == "feed" else []
         if not amounts:
             return []
-        return [*((a, {"amount": a}) for a in amounts), ("No amount", {})]
+        return [*((a, {"amount": a}) for a in amounts), (NO_AMOUNT, {})]
 
-    def amounts(self, child_id: int, most: int = 5) -> list[str]:
-        """F91: the amounts a feed's button offers; none while no feed had one (nursing)."""
+    def card_choices(self, child_id: int, kind: str) -> list[tuple[str, dict[str, str]]]:
+        """F95: the same on a card, where a feed's amount is a slider (`slider`)."""
+        if kind == "feed":
+            return [(NO_AMOUNT, {})] if self.slider(child_id) is not None else []
+        return self.choices(child_id, kind)
+
+    def slider(self, child_id: int) -> Slider | None:
+        return slider_from(self._recent_amounts(child_id))
+
+    def offers(self, child_id: int, kind: str, details: dict[str, str]) -> bool:
+        """Whether a card could have logged these details (a sitter's only, F91)."""
+        if any(details == found for _, found in self.choices(child_id, kind)):
+            return True
+        amount = details.get("amount", "")
+        return kind == "feed" and set(details) == {"amount"} and (
+            self.slider(child_id) is not None and slid(amount.removesuffix("oz")) == amount != ""
+        )  # fmt: skip
+
+    def amounts(self, child_id: int) -> list[str]:
+        """F91: the amounts a feed's button offers in chat; none while no feed had one
+        (nursing)."""
+        return feed_amounts(self._recent_amounts(child_id))
+
+    def _recent_amounts(self, child_id: int) -> list[str]:
+        """The last feeds' amounts, latest first."""
         rows = self.db.query(
             "SELECT * FROM child_logs WHERE child_id = ? AND kind = 'feed' "
             "ORDER BY at DESC, id DESC LIMIT 30",
             (child_id,),
         )
         found = (self.from_row(row).details.get("amount", "") for row in rows)
-        return feed_amounts([a for a in found if a and len(a) <= 20], most)
+        return [a for a in found if a and len(a) <= 20]
 
     def undoable(self, child_id: int) -> ChildLog | None:
         """F91: the log Undo takes back on a card: the last one made, for ten minutes."""

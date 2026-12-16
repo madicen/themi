@@ -62,7 +62,8 @@ async def tap(tab: Tab, which: str) -> None:
     """Taps a button on the phone's card once htmx has wired it: for a moment after a swap
     it's drawn but a tap does nothing, and a slow runner (CI's coverage) tapped it then."""
     button = f"[...document.querySelectorAll('#wall-baby button')].find(b => b.{which})"
-    assert await until(lambda: tab.value(f"!!({button} || {{}})['htmx-internal-data']"))
+    wired = f"(b => !!b && !!(b.form || b)['htmx-internal-data'])({button})"  # or its form
+    assert await until(lambda: tab.value(wired))
     await tab.value(f"{button}.click(); true")
 
 
@@ -75,8 +76,14 @@ async def test_f94_a_tap_on_the_phone_asks_and_logs_in_place(wall: Scenario) -> 
         await tap(tab, "ariaLabel === 'Log a feed'")
         assert await until(lambda: tab.value(f"{words}.includes('How much?')"))
         assert await tab.value("document.querySelector('#wall-baby [data-hold-for]') !== null")
-        await tap(tab, "innerText.trim() === '4.5oz'")
-        assert await until(lambda: tab.value(f"{words}.includes('4.5oz feed')"))
+        # F95: the slider moved, as a finger does it; the button says what it will log
+        await tab.value(
+            "var ounces = document.querySelector('#wall-baby input[name=ounces]'); ounces.value ="
+            " 5.5; ounces.dispatchEvent(new Event('input', {bubbles: true})); true"
+        )
+        assert await tab.value("ounces.style.getPropertyValue('--at')") == str(4.5 / 7)
+        await tap(tab, "innerText.trim() === 'Log 5.5oz'")
+        assert await until(lambda: tab.value(f"{words}.includes('5.5oz feed')"))
     last = baby_logs(wall).last(child, "feed")
     assert last is not None and last.logged_by == wall.member("Erin").id  # whose phone it is
 

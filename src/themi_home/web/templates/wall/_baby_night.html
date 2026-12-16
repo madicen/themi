@@ -1,0 +1,33 @@
+{#- F96: the baby on the night screen: words, no box or colour. `b`, and _baby.html's macros. -#}
+<div class="wall-baby wall-baby-night" data-child="{{ b.child_id }}">
+  {% if b.answers %}
+  <div class="baby-night-ask">
+    <p class="baby-night-how">{{ b.question }}</p>
+    {% if b.slider %}{% for btn in b.answers %}{% call baby_button(btn.label, {"child": btn.child_id, "kind": btn.kind}, part, "baby-night-word") %}{{ btn.label }}{% endcall %}{% endfor %}{% endif %}
+    {% call baby_button("Back", {"child": b.child_id, "back": "1"}, part, "baby-night-word") %}Back{% endcall %}
+  </div>
+  {% if b.slider %}{{ how_much(b, part) }}{% else %}
+  <div class="baby-night-answers" role="group" aria-label="{{ b.question }}" data-hold-for="60">
+    {% for btn in b.answers %}{% call baby_button(btn.label, {"child": btn.child_id, "kind": btn.kind, "amount": btn.amount, "diaper": btn.diaper}, part, "baby-night-pill") %}{{ btn.label }}{% endcall %}
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="baby-night-now">
+    <div class="baby-night-words">
+      <p class="baby-night-how">{{ b.name }}{% if b.state %}'s {{ b.state | lower }}, {{ b.length }}{% endif %}</p>
+      <p>{% if b.fed == "none yet" %}No feed logged yet{% else %}Fed {{ b.fed }}{% endif %}</p>
+      {% if b.on %}<p>{{ b.on }}'s on tonight</p>{% endif %}
+    </div>
+    <div class="baby-night-buttons" role="group" aria-label="Log for {{ b.name }}">
+    {% for btn in b.buttons %}{% call baby_button(btn.label, {"child": btn.child_id, "ask": btn.kind} if btn.ask else {"child": btn.child_id, "kind": btn.kind}, part, "baby-night-round") %}{{ icon(btn.kind) }}{% endcall %}
+    {% endfor %}
+    </div>
+  </div>
+  {% if b.undo %}
+  <div class="baby-night-undo"><span>{{ b.undo[2] }}{% if b.undo[2] not in ("Asleep", "Awake") %} logged{% endif %}</span>
+    {% call baby_button(b.undo[1], {"child": b.child_id, "undo": b.undo[0]}, part, "baby-night-word") %}Undo{% endcall %}
+  </div>
+  {% endif %}
+  {% endif %}
+</div><!-- /baby -->

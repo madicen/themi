@@ -1,17 +1,22 @@
+{#- WL6: the night screen. F96 (Michael): black, white words, as little as will do: nothing
+    about tomorrow. What can be touched without waking the wall is .wall-baby's and
+    .night-last's buttons (wall.js). -#}
 {% set n = screen.night %}
 <div class="wall-night-mode" data-night="{{ '1' if n else '0' }}" data-look="{{ screen.look }}" hidden></div>
 {% if n %}
 <section class="wall-night" aria-label="Night">
   <p class="night-time">{{ screen.time }}<span>{{ screen.meridiem }}</span></p>
   <p class="night-date">{{ screen.weekday }}{% if n.low %} · {{ n.low }}{% endif %}</p>
+  <p class="night-line">Nothing needs doing now.</p>
   {% for card in screen.cards if card.at_night %}{% set part = "night" %}{% include card.template %}{% endfor %}{#- KB7: what stays lit -#}
-  <h2 class="night-heading">{{ n.heading }}</h2>
-  {% if n.plan %}
-  <ul class="night-plan">{% for c in n.plan %}<li class="dot-chip tone-{{ c.tone }}">{{ c.title }}</li>{% endfor %}</ul>
-  {% else %}
-  <p class="night-line">Nothing on the calendar yet.</p>
+  {% if n.last_call %}
+  <div class="night-last">
+    <h2>Last call, only if you feel like it</h2>
+    {% for c in n.last_call %}
+    <button type="button" role="checkbox" aria-checked="{{ 'true' if c.item.done else 'false' }}" hx-post="/wall/tap" hx-vals='{{ {"key": c.item.key, "part": "night"} | tojson }}' hx-target="#wall-night" hx-swap="innerHTML"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/>{% if c.item.done %}<path d="M7.5 12.4l3 3 6-6.4"/>{% endif %}</svg> <span>{{ c.item.title }}</span> <small>{{ c.member.name }}</small></button>
+    {% endfor %}
+  </div>
   {% endif %}
-  <p class="night-line">{{ n.line }}</p>
   <p class="night-hint">Touch the screen to see everything.</p>
 </section>
 {% endif %}

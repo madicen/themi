@@ -713,8 +713,10 @@
   }
   window.addEventListener("pointerdown", function (event) {
     if (!document.body.classList.contains("night")) return;
-    // KB7: the baby card's buttons log at once, with nothing to unlock
-    if (event.target.closest && event.target.closest(".wall-baby button")) return;
+    // KB7, F95, F96: the baby's buttons and slider and the last call's steps work at once,
+    // with nothing to unlock
+    if (event.target.closest && event.target.closest(
+        ".wall-baby button, .wall-baby-amount, .night-last button")) return;
     if (asleep()) {
       if (waking) clearTimeout(waking);
       waking = setTimeout(function () { waking = null; }, 700);  // no click came: let go

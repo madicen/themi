@@ -42,6 +42,13 @@ def routes(desk: Desk) -> APIRouter:
             return desk.gone()
         view = desk.view()
         key = form.get("key", "")
+        if form.get("part") == "night":  # F96: a last call step, on the night screen
+            call = next((c for c in view.last_call() if c.item.key == key), None)
+            if call is not None:
+                await desk.tick(call.member, key, call.item)
+            response = desk.draw(request, "night")
+            response.headers["HX-Trigger"] = "wall-refresh"
+            return response
         whose = form.get("view", "").removeprefix("person/")
         if whose.isdigit():
             item = WallViews(view).find(int(whose), key)

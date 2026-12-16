@@ -218,6 +218,23 @@ async def test_f91_the_amounts_are_the_usual_ones_and_a_step_either_side(
     assert feeds("60ml", "half a bottle") == ["1oz", "60ml", "half a bottle"]
 
 
+async def test_f95_the_slider_starts_at_the_last_feed(scenario: Scenario, afternoon: None) -> None:
+    allie = allie_as_a_baby(scenario)
+    logs = baby_logs(scenario)
+
+    def starts(amount: str) -> float | None:
+        clock.advance(timedelta(minutes=1))
+        logs.log(allie.id, "feed", {"amount": amount})
+        found = logs.slider(allie.id)
+        return found.at if found else None
+
+    assert starts("") is None  # nursing: one tap, as before
+    assert starts("half a bottle") == 4  # an amount, but not one to start from
+    assert starts("4.5oz") == 4.5
+    assert starts("") == 4.5  # the last that had one
+    assert [starts(a) for a in ("3.8oz", "10oz", "0.5oz", "90ml")] == [4, 8, 1, 3]
+
+
 async def test_f91_another_amount_in_chat_and_back(scenario: Scenario, afternoon: None) -> None:
     allie = allie_as_a_baby(scenario)
     logs = baby_logs(scenario)
@@ -816,10 +833,11 @@ async def test_f91_the_sitter_picks_an_amount_and_undoes_only_their_own(
         page = (await client.get(f"/sitter/{token}")).text
         assert "Undo" not in page  # Erin's feed isn't theirs to remove
         asking = (await client.get(f"/sitter/{token}?ask=feed")).text
-        assert re.findall(r'name="amount" value="(.*?)"', asking) == ["3oz", "4oz", "5oz"]
+        assert re.search(r'name="ounces" min="1" max="8" step="0.5" value="4"', asking)  # F95
+        assert "Log 4oz" in words(asking) and "baby-slider.js" in asking
         assert "No amount" in asking and "Nap" not in words(asking) and "Back" in asking
         clock.advance(timedelta(minutes=1))
-        await client.post(f"/sitter/{token}/log", data={"kind": "feed", "amount": "5oz"})
+        await client.post(f"/sitter/{token}/log", data={"kind": "feed", "ounces": "5"})
         fed = logs.last(allie.id, "feed")
         assert fed is not None and fed.details == {"amount": "5oz"}
         page = (await client.get(f"/sitter/{token}")).text
@@ -829,9 +847,10 @@ async def test_f91_the_sitter_picks_an_amount_and_undoes_only_their_own(
         assert fed is not None and fed.details == {"amount": "4oz"}
         await client.post(f"/sitter/{token}/log", data={"undo": fed.key})  # not theirs
         assert logs.last(allie.id, "feed") is not None
-        await client.post(f"/sitter/{token}/log", data={"kind": "feed", "amount": "<b>lots</b>"})
-        fed = logs.last(allie.id, "feed")
-        assert fed is not None and fed.details == {}  # only an amount that was offered
+        for never in ({"amount": "<b>lots</b>"}, {"ounces": "80"}, {"ounces": "lots"}):
+            await client.post(f"/sitter/{token}/log", data={"kind": "feed", **never})
+            fed = logs.last(allie.id, "feed")
+            assert fed is not None and fed.details == {}  # only an amount that was offered
 
 
 async def test_f92_the_sitter_says_which_diaper(scenario: Scenario, afternoon: None) -> None:

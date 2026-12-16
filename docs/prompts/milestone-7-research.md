@@ -310,6 +310,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F92 | Idea: the diaper button asks which, and her initial can be read at night | Feedback | [x] 2026-12-15 |
 | F93 | Idea: the baby card redesigned: two short rows with icons, words at night and for the sitter | Feedback | [x] 2026-12-15 |
 | F94 | Bug: the wall's phone layout has no baby card by day, and at night it doesn't fit | Feedback | [x] 2026-12-15 |
+| F95 | Idea: how much she had is a slider, from 1oz to 8oz | Feedback | [x] 2026-12-16 |
+| F96 | Idea: the night screen is black and says little, with a last call for the evening routine | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18156,3 +18158,68 @@ Data/Setup: update the Pi, reload the wall on the phone.
 Notes:
 - As on the wall, no card by day until something is logged (F88).
 - The picture routines (KL3) are in Together's column too, so a phone doesn't show them.
+
+### F95 · Idea (2026-12-16): how much she had is a slider, from 1oz to 8oz
+Status: [x] 2026-12-16
+Depends on: F91, F93, F94
+Read first: `BabyLogs` (`themi_home/baby.py`); `wall/_baby.html`; `sitter.html`.
+
+What Michael asked (2026-12-16): the bottle "gives only 3 options for amount of feed. It
+should be a slider that ranges 1oz to 8oz (and it should default to what the last feed was)".
+Then half ounces, from a mock: https://claude.ai/artifact/1bE8RRCrkW4Jf61qPSkYUH
+
+Build:
+- On the wall, the phone's card and the sitter's page, "How much?" is a slider by the half
+  ounce. It starts at the last feed's amount. Moving it logs nothing: "Log 4.5oz" does.
+- "No amount" stays. Nursing (no recent feed with an amount) is still one tap.
+- The bottle is no longer filled in: the card's three buttons look the same.
+- Chat keeps its amounts as buttons: Telegram has no slider.
+
+Tests: `test_f95_*` in `tests/scenarios/test_baby.py`, the slider in F91's tests there and in
+`test_baby_wall.py`, and moved and logged in `tests/integration/test_wall_phone_baby_browser.py`.
+
+**Energy:** none: how an amount is picked. No new data stream or kind.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+- `baby-slider.js` fills the line and says the amount: the site's CSP refuses style attributes.
+- An amount off the slider starts at its nearest end or half ounce; one in ml at its ounces,
+  and what's then logged is in ounces; one it can't read ("half a bottle") at 4oz.
+- By day the question has no initial beside it: the column is too narrow for both.
+
+### F96 · Idea (2026-12-16): the night screen is black and says little, with a last call for the evening routine
+Status: [x] 2026-12-16
+Depends on: WL6, F65m, F94, F95
+Read first: `WallView.night` (`themi_home/wall_view.py`); `wall/_night.html`; `wall.js`'s night.
+
+What Michael asked (2026-12-16): "The night screen should be mostly black with some white
+text", Allie's card "much more minimal and themed to match", and the next day's list gone: it
+"can actually make the next day seem more daunting than it is". "Nothing needs doing now" stays.
+Then "a minimal list of the 'last call' items from the evening routine", only the routine, from
+bedtime. The mock: https://claude.ai/artifact/1bE8RRCrkW4Jf61qPSkYUH
+
+Build:
+- Black, with the time, the date and "Nothing needs doing now." No next day, no count of
+  what's left. This replaces the Wall plan's "tomorrow's plan" on the night view.
+- Her card is a few words ("Allie's asleep, 55 min", the last feed, who's on) and three
+  outlined icons, with no box or colour.
+- "Last call, only if you feel like it": the evening routines' open steps, three at most,
+  taken from each person in turn. A tap ticks one for that evening without waking the wall.
+- It goes at midnight, or at the hour of "Last chance, until" (F65m) when that's on.
+
+Tests: `test_f96_*` in `tests/integration/test_wall_night.py` and `test_baby_wall.py`;
+`tests/integration/test_wall_night_screen_browser.py` (upright, wide and a phone, both fonts).
+Changed on purpose: `baby_card_night.txt`, the night's background in `test_wall_look.py`, and the
+tests that expected tomorrow's plan and "2 left from yesterday".
+
+**Energy:** none: what the wall shows. A tick is the routine's own, as on the columns.
+
+Data/Setup: update the Pi, reload the wall. For a last call past midnight, "Last chance, until"
+on the wall's settings.
+
+Notes:
+- A step ticked there stays, dimmed, for ten minutes, so a second tap can undo a slip.
+- An evening routine is one named so, or that starts at 5 pm or later: a morning one never is.
+- Chores left over aren't on the night screen; they're still in the columns after a touch.
+- A phone held sideways has no last call: there's no room.

@@ -323,12 +323,14 @@ class Routines:
         return found
 
     def ticked(self, item: Item, day: date) -> bool:
-        return bool(
-            self.db.one(
-                "SELECT 1 FROM routine_ticks WHERE item_id = ? AND day = ?",
-                (item.id, day.isoformat()),
-            )
+        return self.ticked_at(item, day) is not None
+
+    def ticked_at(self, item: Item, day: date) -> datetime | None:
+        row = self.db.one(
+            "SELECT ticked_at FROM routine_ticks WHERE item_id = ? AND day = ?",
+            (item.id, day.isoformat()),
         )
+        return datetime.fromisoformat(row["ticked_at"]) if row else None
 
     def named_groups(self, member: Member, text: str) -> set[str]:
         """F60a (bug #260): "Check off take meds" names an item of their routines still open

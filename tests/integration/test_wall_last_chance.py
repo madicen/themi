@@ -130,14 +130,15 @@ async def test_with_the_setting_off_nothing_changes(wall: Scenario) -> None:
                for s in c.sections)  # fmt: skip
 
 
-async def test_the_night_view_says_whats_left_from_yesterday(wall: Scenario) -> None:
+async def test_the_night_view_keeps_the_routine_not_the_chore(wall: Scenario) -> None:
+    """F96: its last call is the evening's steps; it no longer counts what's left."""
     hold(wall)
     step(wall, "Erin", "Evening", "Brush teeth")
     await wednesday_chore(wall, "Erin", "Clean left bathroom")
     await move_to(wall, THU, 0, 40)
     night = WallView(wall.app.services).night()
     assert night is not None
-    assert night.line == "2 left from yesterday: tap to finish."
+    assert [c.item.title for c in night.last_call] == ["Brush teeth"]
 
 
 async def test_a_shared_chore_is_a_last_chance_on_the_together_column(wall: Scenario) -> None:
