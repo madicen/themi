@@ -387,6 +387,7 @@ class LittleModule(StageModule):
     """KL1: one to five, for the parents: the moments to bring her in."""
 
     name = "children_little"
+    actions = ("daycare",)
     stage = STAGE
     title = "Little"
     summary = (

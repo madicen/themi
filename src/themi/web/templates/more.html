@@ -1,46 +1,68 @@
 {% extends "base.html" %}
+{% from "_page.html" import find_box %}
 {% block title %}More · Themi{% endblock %}
-{% macro bar_form(action, href, text, label, kind="quiet") %}
+{% macro icon(href) %}<svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ menu_icon(href) }}"/></svg>{% endmacro %}
+{% macro bar_form(action, href, text, label) %}
 <form method="post" action="/more/bar" class="inline">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="action" value="{{ action }}">
   <input type="hidden" name="href" value="{{ href }}">
-  <button class="small {{ kind }}" aria-label="{{ label }}">{{ text }}</button>
+  <button class="small quiet" aria-label="{{ label }}">{{ text }}</button>
 </form>
 {% endmacro %}
 {% block content %}
+<script src="{{ asset('find.js') }}" defer></script>
 <h1>More</h1>
+{{ find_box("Find a page") }}
 {% for group, links in groups %}
+<section data-group>
 <h2>{{ group }}</h2>
 <nav class="menu-list" aria-label="{{ group }}">
   {% for href, label, hint in links %}
-  <div class="menu-entry">
-    <a href="{{ href }}"{% if new_tab(href) %} target="_blank" rel="noopener"{% endif %}><span class="row-main"><span class="row-title">{{ label }}</span><span class="row-meta">{{ hint }}</span></span></a>
-    {% if href in pinnable and href not in on_bar and not bar_full %}
-    {{ bar_form("pin", href, "Pin", "Pin " ~ label ~ " to the menu bar") }}
-    {% endif %}
-  </div>
+  <a class="menu-entry" href="{{ href }}"{% if new_tab(href) %} target="_blank" rel="noopener"{% endif %}>{{ icon(href) }}<span class="row-main"><span class="row-title">{{ label }}</span><span class="row-meta">{{ hint }}</span></span></a>
   {% endfor %}
 </nav>
+</section>
 {% endfor %}
 
 <h2 id="bar">Your menu bar</h2>
-<p class="muted">Up to four pages, then More. Only you see your choice.{% if bar_full %} The bar is full: unpin one to pin another.{% endif %}</p>
 <div class="rows">
+<div class="row-item">
+<details{% if bar_open %} open{% endif %}>
+  <summary><span class="row-main"><span class="row-title">Change what's on it</span><span class="row-meta">{% for href, label in bar %}{{ label }}, {% endfor %}More</span></span></summary>
+  <div class="row-body">
+  <p class="muted">Up to four pages, then More. Only you see your choice.</p>
   {% for href, label in bar %}
-  <div class="row-plain">
-    <span>{{ label }}</span>
+  <div class="bar-page">
+    {{ icon(href) }}<span class="row-title">{{ label }}</span>
     <span class="buttons">
       {% if not loop.first %}{{ bar_form("up", href, "↑", "Move " ~ label ~ " earlier") }}{% endif %}
       {% if not loop.last %}{{ bar_form("down", href, "↓", "Move " ~ label ~ " later") }}{% endif %}
-      {{ bar_form("unpin", href, "Unpin", "Take " ~ label ~ " off the menu bar") }}
+      {{ bar_form("unpin", href, "Take off", "Take " ~ label ~ " off the menu bar") }}
     </span>
   </div>
   {% else %}
-  <p class="empty muted">Only More is on the bar.</p>
+  <p class="muted">Only More is on the bar.</p>
   {% endfor %}
+  {% if bar_full %}
+  <p class="muted">The bar is full: take one off to add another.</p>
+  {% else %}
+  <form method="post" action="/more/bar" class="add-item">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="action" value="pin">
+    <select name="href" aria-label="A page to put on the menu bar">
+      {% for group, links in to_pin if links %}
+      <optgroup label="{{ group }}">{% for href, label in links %}<option value="{{ href }}">{{ label }}</option>{% endfor %}</optgroup>
+      {% endfor %}
+    </select>
+    <button>Add to the bar</button>
+  </form>
+  {% endif %}
+  {% if member.menu_bar is not none %}
+  <div class="buttons">{{ bar_form("reset", "", "Back to Home, Tasks and Lists", "Put the usual pages back on the menu bar") }}</div>
+  {% endif %}
+  </div>
+</details>
 </div>
-{% if member.menu_bar is not none %}
-<div class="buttons">{{ bar_form("reset", "", "Back to Home, Tasks and Lists", "Put the usual pages back on the menu bar") }}</div>
-{% endif %}
+</div>
 {% endblock %}

@@ -823,6 +823,7 @@ class RoutinesModule(Module):
     message_kinds = (ROUTINE_MESSAGE,)
     title = "Routines"
     group = TASKS
+    actions = ("routine_item_add",)
     summary = "Morning, evening and other routines, one step at a time."
     tool_groups = (groups.ROUTINES,)
 

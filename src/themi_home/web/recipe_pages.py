@@ -214,18 +214,8 @@ def routes(kit: Kit) -> APIRouter:
             shelf=chosen,
             q=q,
             looks=[r for r in everything if r.needs_look],
-            diet=book().diet(),
             has_cookbook=book().doc_id is not None,
             link=book().link,
-        )
-
-    @router.post("/recipes/diet")
-    async def set_diet(request: Request) -> Response:
-        _, form = await kit.checked(request)
-        diet = "vegan" if form.get("vegan") == "on" else ""
-        book().set_diet(diet)
-        return kit.redirect(
-            "/recipes", "Web recipes: vegan first." if diet else "Web recipes: any diet."
         )
 
     def scaled(recipe: Recipe, said: str) -> tuple[float, str | None]:

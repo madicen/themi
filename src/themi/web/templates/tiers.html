@@ -1,14 +1,8 @@
 {% extends "base.html" %}
+{% from "_page.html" import find_box %}
 {% from "_row.html" import row %}
 {% block title %}What Themi does alone · Themi{% endblock %}
-{% block content %}
-<h1>What Themi does {{ themi_words().on_own }}</h1>
-<p class="muted">Everything starts by asking first. Some kinds of action can become automatic;
-the rest always need a yes. Things that are your own, like your email, are automatic only
-for whoever turns them on. Shared things are the household's{% if not member.is_admin %},
-and admins change those{% endif %}.</p>
-<div class="rows">
-{% for category in categories %}
+{% macro category_row(category) %}
 {% set personal = category.scope == "member" %}
 {% set on = category.name in mine %}
 {% set automatic = (personal and on) or (not personal and category.tier == 2) %}
@@ -59,6 +53,29 @@ and admins change those{% endif %}.</p>
   {% endif %}
 {% endif %}
 {% endcall %}
-{% endfor %}
+{% endmacro %}
+{% block content %}
+<script src="{{ asset('find.js') }}" defer></script>
+<h1>What Themi does {{ themi_words().on_own }}</h1>
+<p class="muted">Everything starts by asking first. Some kinds of action can become automatic;
+the rest always need a yes. Things that are your own, like your email, are automatic only
+for whoever turns them on. Shared things are the household's{% if not member.is_admin %},
+and admins change those{% endif %}.</p>
+{{ find_box("Find something Themi does") }}
+{% for group in groups %}
+<section data-group>
+<h2>{{ group.heading.title }}</h2>
+<div class="rows">
+{% for category in group.categories %}{{ category_row(category) }}{% endfor %}
 </div>
+</section>
+{% endfor %}
+{% if off %}
+<details class="group" data-group>
+<summary>For modules that are off ({{ off | length }})</summary>
+<div class="rows">
+{% for category in off %}{{ category_row(category) }}{% endfor %}
+</div>
+</details>
+{% endif %}
 {% endblock %}

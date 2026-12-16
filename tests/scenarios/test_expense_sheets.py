@@ -3,6 +3,7 @@ starts Wednesday 21 October 2026, 9 am."""
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import httpx
@@ -223,4 +224,7 @@ async def test_a_business_book_with_expenses_income_and_mileage(
 
     await sign_in(scenario, site, "Husband")
     page = (await site.get("/spending")).text
-    assert ">Business</a>, <a" in page and ">Driving</a>" in page
+    tabs_shown = re.findall(
+        r'<a class="row-link" href="/spending/sheets/[^"]+"><span class="row-title">([^<]+)<', page
+    )
+    assert tabs_shown == ["Takeout &amp; eating out", "Business", "Driving", "Income"]

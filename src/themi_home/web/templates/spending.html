@@ -5,8 +5,11 @@
 <p class="muted">Takeout and eating out are the household's; business expenses here are only yours.
 Tell Themi in chat ("just spent $40 on DoorDash", "that lunch was for work"); takeout receipt
 emails are added on their own.</p>
-{% if takeout %}<p>{{ takeout }}</p>{% endif %}
-{% if takeout_page %}<p><a href="/takeout">Takeout favourites</a> for nights nobody has it in them to cook.</p>{% endif %}
+<nav class="filter-chips" aria-label="Which month">
+  <a class="chip" href="/spending?month={{ previous.strftime('%Y-%m') }}">← {{ previous.strftime("%B %Y") }}</a>
+  {% if next %}<a class="chip" href="/spending?month={{ next.strftime('%Y-%m') }}">{{ next.strftime("%B %Y") }} →</a>{% endif %}
+</nav>
+{% if takeout %}<p>{{ takeout }}{% if takeout_page %} <a href="/takeout">Takeout favourites</a>{% endif %}</p>{% endif %}
 
 <div class="rows">
   {% for row in rows %}
@@ -19,7 +22,6 @@ emails are added on their own.</p>
 
 <p>Your business expenses this month: {{ business_total }}.
 <a href="/spending/business.csv?month={{ month.strftime('%Y-%m') }}">Download as CSV</a></p>
-<p><a href="/spending?month={{ previous.strftime('%Y-%m') }}">← {{ previous.strftime("%B %Y") }}</a></p>
 
 {% if needs %}
 <h2>Needs filling in</h2>
@@ -35,10 +37,10 @@ emails are added on their own.</p>
 <p class="muted">Each spreadsheet holds one or more sheets. Ask Themi in chat to start one
 ("start a sheet for business travel", "add a mileage tab to the business spreadsheet").</p>
 <div class="rows">
-  {% for b in books %}
-  <p class="row-plain"><span class="row-main"><span class="row-title">{{ b.book.title }}</span>
-    <span class="row-meta">{% if b.book.member_id %}Yours{% else %}The household's{% endif %} ·
-    {% for t in b.tabs %}<a href="/spending/sheets/{{ t.id }}">{{ t.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</span></span></p>
+  {% for b in books %}{% for t in b.tabs %}
+  <a class="row-link" href="/spending/sheets/{{ t.id }}"><span class="row-title">{{ t.title }}</span>
+    <span class="row-meta">{% if b.book.member_id %}Yours{% else %}The household's{% endif %}{% if b.book.title != t.title %} · {{ b.book.title }}{% endif %}</span></a>
+  {% endfor %}
   {% else %}
   <p class="empty muted">No expense sheets yet.</p>
   {% endfor %}

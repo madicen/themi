@@ -24,10 +24,9 @@ from fastapi import APIRouter
 
 from themi.channels.kinds import MessageKind
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
-from themi.modules.groups import YOUR_DAY
+from themi.modules import Module, ModuleContext, icons
+from themi.modules.groups import ADMIN_PAGES, FAMILY_PAGES, YOUR_DAY
 from themi.modules.web import MenuEntry
-from themi.web import icons
 from themi_home import wall_talk
 from themi_home.wall_desk import Desk
 from themi_home.wall_devices import WallDevices
@@ -84,6 +83,7 @@ class WallModule(Module):
     )
     title = "Wall"
     group = YOUR_DAY
+    actions = ("wall_tap",)
     summary = (
         "A page for the frame on the wall: today's timeline, each of you and what you share, "
         "and the week ahead."
@@ -117,18 +117,19 @@ class WallModule(Module):
                 "/wall",
                 "The wall",
                 "What the frame on the wall shows, in a tab of its own",
-                "Household",
-                90,
+                60,
+                icons.WALL,
                 bar_label="Wall",
-                icon=icons.WALL,
+                heading=FAMILY_PAGES,
                 new_tab=True,
             ),
             MenuEntry(
                 "/wall/frames",
                 "Wall frames",
                 "Pair the frame on the wall, or sign one out",
-                "Admin",
-                20,
+                30,
+                icons.FRAMES,
                 admin_only=True,
+                heading=ADMIN_PAGES,
             ),
         )

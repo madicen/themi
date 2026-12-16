@@ -63,6 +63,7 @@ class SpotifyModule(Module):
     name = "spotify"
     title = "Spotify"
     group = SERVICES
+    actions = ("music",)
     summary = "Plays each person's own music from Spotify during tasks."
     cost = "Free"
     kind = "connector"
@@ -216,6 +217,7 @@ class HomeConnectModule(Module):
     name = "home_connect"
     title = "Dishwasher (Home Connect)"
     group = HOME
+    actions = ("dishwasher_done",)
     summary = "Knows when a Bosch or Siemens dishwasher runs, and offers to tick it off."
     cost = "Free"
     kind = "connector"
@@ -309,6 +311,7 @@ class RoborockModule(Module):
     message_kinds = (MessageKind("vacuum", "capacity", held_by=("vacuum", "burnout", "trip")),)
     title = "Robot vacuum (Roborock)"
     group = HOME
+    actions = ("vacuum_home", "vacuum_done")
     summary = "Says when the robot vacuum is stuck or needs emptying."
     cost = "Unofficial: may stop working"
     kind = "connector"
@@ -350,6 +353,7 @@ class TuyaModule(Module):
     message_kinds = (MessageKind("feeder", "capacity", held_by=("feeders", "burnout", "trip")),)
     title = "Pet feeders (SmartLife)"
     group = HOME
+    actions = ("pet_feed",)
     summary = "Says when a pet feeder runs low on food or gets stuck."
     cost = "Free, renewed monthly"
     kind = "connector"
@@ -389,6 +393,7 @@ class CatGenieModule(Module):
     message_kinds = (MessageKind("litter_box", "capacity", held_by=("litter", "burnout", "trip")),)
     title = "CatGenie litter box"
     group = HOME
+    actions = ("litter_box_control",)
     summary = "Says when the litter box has an error or its sani-solution runs low."
     cost = "Unofficial: may stop working"
     kind = "connector"
@@ -428,6 +433,7 @@ class SmartHQModule(Module):
     message_kinds = (MessageKind("oven", "receptivity"),)
     title = "Oven (SmartHQ)"
     group = HOME
+    actions = ("oven_heat", "oven_timer", "oven_off")
     also_in = (COOKING,)
     summary = "Reads the range's two ovens, and preheats or turns them off when asked."
     cost = "Unofficial: may stop working"

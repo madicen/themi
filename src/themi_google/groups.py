@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from themi.accounts.setting import SettingsHeading
-from themi.modules.groups import ModuleGroup
+from themi.accounts.setting import PageHeading
+from themi.modules.groups import YOU_HEADING, ModuleGroup
 
 # ST2: one heading on the Settings page (the home pack's trips are under it too)
-CALENDAR_HEADING = SettingsHeading("Email, calendar and trips", 100)
+CALENDAR_HEADING = PageHeading("Email, calendar and trips", 100)
 
 EMAIL = ModuleGroup(
     "email",
@@ -14,6 +14,7 @@ EMAIL = ModuleGroup(
     "Gmail read and sorted: what matters, what's expected, and what's noise.",
     100,
     heading=CALENDAR_HEADING,
+    pages=YOU_HEADING,
 )
 CALENDAR = ModuleGroup(
     "calendar",

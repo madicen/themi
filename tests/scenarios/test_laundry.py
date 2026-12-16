@@ -282,20 +282,26 @@ async def test_the_fresh_hours_are_the_familys(
 ) -> None:
     await sign_in(scenario, site, "Erin")
     page = await site.get("/accounts")
-    assert 'name="fresh_hours"' in page.text
+    assert 'name="thinq.laundry_fresh_hours"' in page.text  # ST4: from the model
+    form = {
+        "csrf": csrf_of(page.text),
+        "shown": "thinq.laundry_fresh_hours thinq.laundry_rinse_minutes",
+        "back": "/accounts?open=thinq#thinq",
+        "thinq.laundry_rinse_minutes": "20",
+    }
     response = await site.post(
-        "/family/laundry",
-        data={"csrf": csrf_of(page.text), "fresh_hours": "4", "rinse_minutes": "20"},
+        "/settings/household", data={**form, "thinq.laundry_fresh_hours": "4"}
     )
-    assert response.status_code == 303
-    assert "Laundry settings saved." in await flash(site, "/accounts")
+    assert response.status_code == 303 and response.headers["location"] == form["back"]
+    assert "Saved." in await flash(site, "/accounts")
     laundry = scenario.app.store.household(LaundrySettings)  # CR7c
     assert (laundry.laundry_fresh_hours, laundry.laundry_rinse_minutes) == (4.0, 20)
-    await site.post(
-        "/family/laundry",
-        data={"csrf": csrf_of(page.text), "fresh_hours": "0", "rinse_minutes": "20"},
+    refused = await site.post(
+        "/settings/household", data={**form, "thinq.laundry_fresh_hours": "0"}
     )
-    assert "Not saved: a wet load stays fresh for 1 to 48 hours." in await flash(site, "/accounts")
+    assert refused.status_code == 400
+    assert "a wet load stays fresh for 1 to 48 hours" in refused.text
+    assert scenario.app.store.household(LaundrySettings) == laundry
 
     await wash(scenario, laundry_room)
     clock.advance(timedelta(hours=4))

@@ -41,6 +41,7 @@ class CozylaTodosModule(Module):
     name = "cozyla_todos"
     title = "Cozyla to-do lists"
     group = HOME
+    actions = ("wall_list_add",)
     summary = "Keeps the Cozyla wall's to-do lists in step with Themi's tasks."
     cost = "Unofficial: may stop working"
     kind = "connector"
@@ -112,6 +113,7 @@ class CozylaChoresModule(Module):
     message_kinds = (ROUTINE_MESSAGE,)
     title = "Cozyla chores and routines"
     group = HOME
+    actions = ("wall_routine_add",)
     summary = "Keeps the Cozyla wall's chore chart and routines in step with Themi's."
     cost = "Unofficial: may stop working"
     kind = "connector"

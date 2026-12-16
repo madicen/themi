@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from themi.accounts.setting import SettingsHeading
-from themi.modules.groups import HOUSE_HEADING, YOUR_DAY_HEADING, ModuleGroup
+from themi.accounts.setting import PageHeading
+from themi.modules.groups import FAMILY_PAGES, HOUSE_HEADING, YOUR_DAY_HEADING, ModuleGroup
 from themi_google.groups import CALENDAR_HEADING
 
-KITCHEN_HEADING = SettingsHeading("Kitchen", 70)  # ST2: one heading on the Settings page
+KITCHEN_HEADING = PageHeading("Kitchen", 70)  # ST2: one heading on the Settings page
 
 BODY_DOUBLING = ModuleGroup(
     "body_doubling",
@@ -56,6 +56,7 @@ MONEY = ModuleGroup(
     90,
     starter=("spending", "takeout"),
     heading=HOUSE_HEADING,
+    pages=FAMILY_PAGES,
 )
 CHILDREN = ModuleGroup(  # KM3: a child in the household, by stage
     "children",
@@ -63,6 +64,7 @@ CHILDREN = ModuleGroup(  # KM3: a child in the household, by stage
     "Help for the grown-ups with a child, from the baby logs on, one stage at a time.",
     115,
     starter=("children",),
+    pages=FAMILY_PAGES,
 )
 TRIPS = ModuleGroup(  # VA1: vacation mode
     "trips",
@@ -71,6 +73,7 @@ TRIPS = ModuleGroup(  # VA1: vacation mode
     125,
     starter=("trips",),
     heading=CALENDAR_HEADING,
+    pages=FAMILY_PAGES,
 )
 HOME = ModuleGroup(
     "home",
@@ -79,4 +82,5 @@ HOME = ModuleGroup(
     120,
     starter=("appliances", "maintenance"),
     heading=HOUSE_HEADING,
+    pages=FAMILY_PAGES,
 )

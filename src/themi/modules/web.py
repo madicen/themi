@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
+
+from themi.accounts.setting import PageHeading
 
 if TYPE_CHECKING:
     from fastapi import APIRouter
@@ -12,21 +14,25 @@ if TYPE_CHECKING:
     from themi.accounts import Member
     from themi.web.kit import Kit
 
-# The More page's groups, in the order they're shown. "Main" is the bar's own three.
-MenuGroup = Literal["Main", "You", "Accounts", "Household", "Admin"]
-GROUP_ORDER: tuple[MenuGroup, ...] = ("You", "Accounts", "Household", "Admin")
-
 
 @dataclass(frozen=True)
 class MenuEntry:
+    """A page on the More page. ST3: like a setting, it's placed by its module: under the
+    module's group's heading (`ModuleGroup.pages_heading`), or the `heading` it names."""
+
     href: str
     label: str  # on the More page
     hint: str  # the line under it
-    group: MenuGroup
-    order: int  # place in its group, smallest first
+    order: int  # place under its heading, smallest first
+    icon: str = ""  # an inline SVG path (themi.modules.icons); every page has one
     admin_only: bool = False
     bar_label: str = ""  # a shorter name on the bar; the label when empty
-    icon: str = ""  # an inline SVG path for the bar; a plain dot when empty
+    heading: PageHeading | None = None  # None: its module's group's, filled in by ctx.web
+    main: bool = False  # on everyone's bar to begin with (Home, Tasks, Lists)
+    # ST4: other modules whose settings shape this page: their rows are linked at its foot,
+    # after its own module's
+    settings_of: tuple[str, ...] = ()
+    module: str = ""  # whose it is, filled in by ctx.web; empty: the core's
     new_tab: bool = False  # F66f: opens in a tab of its own (the wall's full-screen page)
     # MG9: who it shows to, past admin_only (None: everyone it's open to)
     shown: Callable[[Member], bool] | None = None

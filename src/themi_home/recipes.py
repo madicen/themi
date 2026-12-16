@@ -428,15 +428,6 @@ class Recipes:
         """F49h: the "Recipes to try" doc, if they've chosen one."""
         return self.settings(TO_TRY)["doc_id"]
 
-    def diet(self) -> str:
-        return str(self.settings()["diet"] or "")
-
-    def set_diet(self, diet: str) -> None:
-        self.db.execute(
-            "UPDATE recipe_books SET diet = ?, updated_at = ? WHERE id = ?",
-            (diet.strip().lower(), to_utc_iso(clock.now()), MAIN_ID),
-        )
-
     def ready(self) -> bool:
         return self.google is not None and self.config is not None
 
@@ -1283,6 +1274,7 @@ class RecipesModule(Module):
         return cls(setup.read(GoogleSettings, "google").config())
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi_home.web import recipe_pages
 
@@ -1292,8 +1284,9 @@ class RecipesModule(Module):
                 "/recipes",
                 "Recipes",
                 "The family cookbook, and cooking with Themi",
-                "Household",
-                30,
+                10,
+                icons.RECIPES,
+                settings_of=("web_recipes",),
             ),
         )
         recipes = ctx.provide(Recipes(ctx.services, ctx.services.maybe(keys.google), self.config))

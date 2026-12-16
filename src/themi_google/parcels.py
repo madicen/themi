@@ -67,6 +67,7 @@ class ParcelsModule(Module):
     message_kinds = (MessageKind("parcels", "receptivity"),)
     title = "Parcels"
     group = EMAIL
+    actions = ("parcel_remind", "parcel_problem_remind")
     summary = (
         "Follows parcels coming to the family by tracking number, from shipping emails and "
         "the carriers' own alerts, and asks UPS and USPS when it has their keys."

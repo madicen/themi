@@ -25,7 +25,7 @@ from themi.energy import EnergyModel
 from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, as_job
 from themi.modules.groups import SERVICES
 from themi.modules.prompt import PromptFragment
-from themi.modules.web import WaitingLink
+from themi.modules.web import MenuEntry, WaitingLink
 from themi.standard.currency import FRANKFURTER_METER, Converter
 from themi.standard.tasks import TaskBoard
 from themi.usage import Meter
@@ -139,6 +139,7 @@ class EmailTriageModule(Module):
     message_kinds = (EMAIL_MESSAGE, MessageKind("other", "receptivity"))
     title = "Email triage"
     group = EMAIL
+    actions = ("email_mark_read", "email_archive_noise", "email_reply", "email_keep")
     summary = "Sorts new mail into what needs someone now, what can wait, and what's noise."
     requires = ("gmail",)
     household = EmailLinkSettings  # F58a: how [Open in Gmail] opens the iPhone's Gmail app
@@ -167,6 +168,7 @@ class EmailForwardingModule(Module):
     name = "email_forwarding"
     title = "Forwarding email"
     group = EMAIL
+    actions = ("email_forward",)
     summary = "Forwards an email to someone, when asked in chat."
     requires = ("gmail",)
 
@@ -197,6 +199,7 @@ class ExpectedEmailsModule(Module):
     message_kinds = (EMAIL_MESSAGE,)
     title = "Expected emails"
     group = EMAIL
+    actions = ("email_mark_read",)
     summary = "Watches for mail that should arrive, like a bill, and says when it doesn't."
     requires = ("gmail", "email_triage")
 
@@ -222,6 +225,7 @@ class NoiseDigestModule(Module):
     message_kinds = (EMAIL_MESSAGE,)
     title = "Noise digest"
     group = EMAIL
+    actions = ("email_archive_noise",)
     summary = "Gathers emails that look like noise and offers to archive them together."
     preferences = NoisePreferences  # kept under "gmail", where they always were
     requires = ("gmail", "email_triage")
@@ -231,9 +235,19 @@ class NoiseDigestModule(Module):
         noise = ctx.provide(NoiseDigest(s, ctx.get(ApprovalsUI), ctx.get(GmailSync)))
         noise.install()
         ctx.waiting_link(noise_link(noise))  # CR17a: one link on the dashboard, not a card each
+        from themi.modules import icons
         from themi_google.web import email_pages
 
-        ctx.web(email_pages.routes)  # the noise digest's page
+        ctx.web(  # the noise digest's page
+            email_pages.routes,
+            MenuEntry(
+                "/email/noise",
+                "Emails to archive",
+                "Noise to clear out of your inbox",
+                50,
+                icons.MAIL,
+            ),
+        )
         ctx.periodic("email.noise", timedelta(minutes=5), noise.run)
 
 
@@ -276,6 +290,7 @@ class CalendarModule(Module):
     message_kinds = (MessageKind("calendar", "receptivity"),)
     title = "Google Calendar"
     group = CALENDAR
+    actions = ("calendar_write", "calendar_event", "calendar_event_change", "calendar_from_email")
     summary = "Each person's calendars, events made from chat, and the family calendar."
     kind = "connector"
     google_scopes = (ScopeNeed("the calendar", CALENDAR_SCOPES),)
@@ -348,6 +363,7 @@ class CalendarTwinsModule(Module):
     message_kinds = (MessageKind("calendar_twin", "receptivity", held_by=(*COMPANY, "burnout")),)
     title = "Duplicate events"
     group = CALENDAR
+    actions = ("calendar_twins",)
     summary = "Notices the same event on two calendars and asks about it once."
     requires = ("calendar", "calendar_busy")
 

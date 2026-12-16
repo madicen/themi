@@ -11,7 +11,7 @@ The recipe is kept as a `web` row, shown like a cookbook recipe with its link, a
 cooked, shopped for, or saved to the cookbook (RC5). Web recipes nobody cooked or saved are
 removed after 30 days (RC4b).
 
-Vegan check (the household's `diet`, vegan by default): a fixed list of words with plant
+Vegan check (the household's setting, on by default): a fixed list of words with plant
 versions excused ("vegan butter", "flax egg", "chicken seitan"), each flagged with the
 usual swap, and with the cookbook's own version where there is one ("Has fish sauce; your
 cookbook has Fish Sauce."). Never from the model. "Not vegan" in their message skips it.
@@ -25,10 +25,13 @@ import logging
 import re
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from themi import clock
 from themi.accounts import Member
+from themi.accounts.household import HouseholdSettings
+from themi.accounts.setting import setting
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
 from themi.ai.types import CallKind, ImageBlock
@@ -57,6 +60,17 @@ if TYPE_CHECKING:
     from themi.core.services import Services
 
 log = logging.getLogger(__name__)
+
+
+class WebRecipesSettings(HouseholdSettings):
+    """RC4b, ST4: what new recipes from the web should be."""
+
+    module: ClassVar[str] = "web_recipes"
+    vegan: bool = setting(True, "Look for vegan recipes, and point out what isn't")
+
+    def said(self) -> str:
+        return "Vegan first" if self.vegan else "Any diet"
+
 
 SHOWN_PAGE = 30_000  # characters of a page handed to the model
 SEARCHED = 5  # results looked at
@@ -366,8 +380,11 @@ class WebRecipes:
         assert recipe is not None
         return recipe
 
+    def vegan(self) -> bool:
+        return self.services.store.household(WebRecipesSettings).vegan
+
     def note_for(self, recipe: Recipe, said: str) -> str:
-        if self.recipes.diet() != "vegan" or NOT_VEGAN.search(said):
+        if not self.vegan() or NOT_VEGAN.search(said):
             return ""
         return vegan_note([i.text for i in recipe.ingredients], self.recipes.all())
 
@@ -391,7 +408,7 @@ class WebRecipes:
         lowered = query.lower()
         meaty = bool(flags([lowered])) and not EXCUSED.search(lowered)
         if (
-            self.recipes.diet() == "vegan"
+            self.vegan()
             and not NOT_VEGAN.search(f"{said} {query}")
             and "vegan" not in lowered
             and not meaty
@@ -543,6 +560,8 @@ class WebRecipesModule(Module):
     title = "Recipes from the web"
     group = COOKING
     summary = "Reads recipes from links and finds new ones online."
+    household = WebRecipesSettings
+    migrations = Path(__file__).parent / "web_recipes_schema"
     tool_groups = (home_groups.RECIPES,)
     requires = ("recipes",)
     optional = ("pictures",)  # CR19: reading a recipe from a picture, when it's there

@@ -23,16 +23,44 @@ MAX_CHAIN = 3
 TASK_LABELS = {
     AITask.CONVERSATION: "Conversation",
     AITask.PDA_REWRITE: "Rewording messages gently",
-    AITask.EMAIL_TRIAGE: "Email triage",
-    AITask.STRUCTURED_MISC: "Other quick jobs (meal ideas, call scripts)",
     AITask.TRANSCRIPTION: "Voice notes",
-    AITask.EMBEDDING: "Choosing which tools a message needs (an embedding model, not a chat one)",
-    AITask.RECIPES: "Recipes: reading ingredients, prep and recipe pages",
-    AITask.BODY_DOUBLE_STEPS: "Body double: steps for a guided session",
-    AITask.EXPENSE_SHEET_FIELDS: "Expense sheets: the fields a new sheet has",
-    AITask.MUSIC_MIX: "Cooking: music made from the recipe's name",
-    AITask.STEP_IMAGE: "Pictures for guided steps (Gemini or OpenAI image models)",
+    AITask.EMBEDDING: "Choosing which tools a message needs",
+    AITask.EMAIL_TRIAGE: "Email triage",
+    AITask.RECIPES: "Recipes",
+    AITask.EXPENSE_SHEET_FIELDS: "Expense sheets",
+    AITask.STRUCTURED_MISC: "Other quick jobs",
+    AITask.BODY_DOUBLE_STEPS: "Steps for a guided session",
+    AITask.STEP_IMAGE: "Pictures for guided steps",
+    AITask.MUSIC_MIX: "Music made from a recipe's name",
 }
+# What a job is, where its name doesn't say: shown once it's open
+TASK_HINTS = {
+    AITask.EMBEDDING: "This needs an embedding model, not a chat one.",
+    AITask.RECIPES: "Reading ingredients, prep and recipe pages.",
+    AITask.EXPENSE_SHEET_FIELDS: "Working out the fields a new sheet has.",
+    AITask.STRUCTURED_MISC: "Meal ideas, call scripts and the like.",
+    AITask.STEP_IMAGE: "This needs an image model, like Gemini's or OpenAI's.",
+}
+# ST4: the jobs under headings
+TASK_GROUPS = (
+    (
+        "Talking with you",
+        (AITask.CONVERSATION, AITask.PDA_REWRITE, AITask.TRANSCRIPTION, AITask.EMBEDDING),
+    ),
+    (
+        "Reading and sorting",
+        (
+            AITask.EMAIL_TRIAGE,
+            AITask.RECIPES,
+            AITask.EXPENSE_SHEET_FIELDS,
+            AITask.STRUCTURED_MISC,
+        ),
+    ),
+    (
+        "Keeping you company",
+        (AITask.BODY_DOUBLE_STEPS, AITask.STEP_IMAGE, AITask.MUSIC_MIX),
+    ),
+)
 KIND_LABELS = {
     "gemini": "Gemini",
     "anthropic": "Claude",
@@ -75,6 +103,8 @@ def routes(kit: Kit) -> APIRouter:
             "chains": chains,
             # CV8: the chat and sidecar routes are kept in the database but not shown
             "task_labels": {t: w for t, w in TASK_LABELS.items() if shown(t)},
+            "task_hints": TASK_HINTS,
+            "task_groups": TASK_GROUPS,
             "kinds": [(k, KIND_LABELS[k]) for k in ADAPTER_KINDS if not loaded or k in loaded],
             "kind_labels": KIND_LABELS,
             "image_cap": app.services.router.image_cap(member.id),  # BD4a

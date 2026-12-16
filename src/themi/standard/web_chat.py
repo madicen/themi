@@ -398,11 +398,11 @@ class WebChatModule(Module):
     website = "Anyone can talk to Themi on the Chat page (/chat)."
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi.web import icons
+        from themi.modules import icons
 
         channel = ctx.provide(WebChatChannel(ctx.services.store))
         ctx.channel(NAME, channel)
         ctx.web(
             routes,
-            MenuEntry("/chat", "Chat", "Talk with Themi here", "You", 1, icon=icons.TASKS),
+            MenuEntry("/chat", "Chat", "Talk with Themi here", 10, icons.CHAT),
         )

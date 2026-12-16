@@ -28,8 +28,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 @dataclass(frozen=True)
-class SettingsHeading:
-    """A heading on the Settings page: one group's own, or one several groups share."""
+class PageHeading:
+    """A heading on the Settings page or the More page: one group's own, or one several
+    groups share."""
 
     title: str
     order: int  # place on the page, smallest first
@@ -48,7 +49,7 @@ class SettingsModel(BaseModel):
     row_intro: ClassVar[str] = ""
     row_order: ClassVar[int] = 50
     # The heading its row is under, when that isn't its module's group's
-    row_heading: ClassVar[SettingsHeading | None] = None
+    row_heading: ClassVar[PageHeading | None] = None
 
     def said(self) -> str:
         """What's set now, in a few words, for the row while it's closed. Empty: the page

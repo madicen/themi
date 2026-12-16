@@ -80,7 +80,7 @@
   </details>
 </div>
 
-<h2>Children</h2>
+<h2 id="children">Children</h2>
 <div class="rows">
   {% for child in children %}<p><a href="/children#child-{{ child.id }}">{{ child.called }}</a> · {{ child.age_words(today) }}</p>{% endfor %}
   <details class="add">

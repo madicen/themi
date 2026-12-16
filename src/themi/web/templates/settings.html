@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+{% from "_page.html" import find_box %}
 {% from "_row.html" import row %}
 {% from "_setting_inputs.html" import setting_input %}
 {% set titles = {"mine": "My settings", "household": "Household settings", "server": "Server settings"} %}
 {% set action = {"mine": "/settings", "household": "/settings/household"} %}
 {% block title %}{{ titles[tab] }} · Themi{% endblock %}
 {% block content %}
+<script src="{{ asset('find.js') }}" defer></script>
 <script src="{{ asset('settings.js') }}" defer></script>
 <h1>{{ titles[tab] }}</h1>
 {% if member.is_admin %}
@@ -22,8 +24,7 @@ address, and its people, are on <a href="/family">Family</a>.</p>
 To turn modules on or off, go to <a href="/modules">Modules</a>.</p>
 {% endif %}
 {% if error %}<p class="error" role="alert">{{ error }} Nothing was saved yet.</p>{% endif %}
-<label class="settings-find" hidden>Find a setting <input type="search" id="settings-find" autocomplete="off"></label>
-<p class="muted" id="settings-none" hidden>Nothing here matches{% if member.is_admin %}; it may be on another tab{% endif %}.</p>
+{{ find_box("Find a setting", "; it may be on another tab" if member.is_admin else "", id="settings", param="q") }}
 
 {% if tab == "server" %}
 {% if server_rows %}

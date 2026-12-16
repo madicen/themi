@@ -296,6 +296,7 @@ class CallsModule(Module):
     message_kinds = (TASK_MESSAGE,)
     title = "Calls"
     group = TASKS
+    actions = ("vendor_call",)
     summary = "Prepares calls to companies and vendors, for a person to make."
     tool_groups = (home_groups.CALLS,)
     requires = ("tasks",)

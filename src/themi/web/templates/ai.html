@@ -10,56 +10,6 @@ nobody else (admins included) can see or change them. Keys are never shown again
 {% set labels = {} %}
 {% for b in backends %}{% set _ = labels.update({b.id: b.label}) %}{% endfor %}
 
-<h2>Where each job goes</h2>
-<div class="rows">
-{% for task, slots in chains.items() if task in task_labels %}
-{% set names = [] %}
-{% for backend_id, _model in slots %}{% if backend_id %}{% set _ = names.append(labels.get(backend_id, "a removed backend")) %}{% endif %}{% endfor %}
-{% call(part) row(task_labels[task], meta=names | join(" → ") if names else "", chips=[] if names else [("Not set", "warn")], id="job-" ~ task.value) %}
-{% if part == "body" %}
-  <form method="post" action="/ai/chains/{{ task.value }}">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    {% for backend_id, model in slots %}
-    <div class="slot">
-      <label>{{ "First choice" if loop.first else "If that fails" }}
-        <select name="backend_{{ loop.index0 }}">
-          <option value="">{{ "Choose…" if loop.first else "(none)" }}</option>
-          {% for b in backends %}
-          <option value="{{ b.id }}" {% if b.id == backend_id %}selected{% endif %}>{{ b.label }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Model (optional) <input name="model_{{ loop.index0 }}" value="{{ model }}" placeholder="backend default"></label>
-    </div>
-    {% endfor %}
-    <div class="buttons">
-      <button class="primary">Save order</button>
-      <button formaction="/ai/test/{{ task.value }}" hx-post="/ai/test/{{ task.value }}"
-              hx-target="#test-{{ task.value }}" hx-swap="innerHTML">Test the first choice</button>
-    </div>
-    <div id="test-{{ task.value }}"></div>
-  </form>
-  {% if task.value == "step_image" %}
-  <form method="post" action="/ai/image-cap">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>At most <input type="number" name="image_daily_cap" min="0" max="100" value="{{ image_cap }}" required> pictures a day</label>
-    <p class="muted">Each picture costs a few cents on Gemini or OpenAI (neither has a free tier for pictures). 0 turns them off.</p>
-    <button>Save</button>
-  </form>
-  {% endif %}
-  {% if task.value == "conversation" %}
-  <form method="post" action="/ai/picture-cap">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>Look at up to <input type="number" name="picture_daily_cap" min="0" max="500" value="{{ picture_cap }}" required> pictures you send a day</label>
-    <p class="muted">Pictures you send in chat go to the first backend here that can see them (Claude, Gemini, or one marked "Can see pictures"). 0 turns them off.</p>
-    <button>Save</button>
-  </form>
-  {% endif %}
-{% endif %}
-{% endcall %}
-{% endfor %}
-</div>
-
 <h2>My backends</h2>
 <div class="rows">
 {% for b in backends %}
@@ -121,4 +71,60 @@ nobody else (admins included) can see or change them. Keys are never shown again
     </form>
   </details>
 </div>
+
+<h2>Where each job goes</h2>
+<p class="muted">Each job goes to its first choice, and to the next when that one fails.</p>
+{% for group, tasks in task_groups %}
+<h3>{{ group }}</h3>
+<div class="rows">
+{% for task in tasks if task in task_labels %}
+{% set slots = chains[task] %}
+{% set names = [] %}
+{% for backend_id, _model in slots %}{% if backend_id %}{% set _ = names.append(labels.get(backend_id, "a removed backend")) %}{% endif %}{% endfor %}
+{% call(part) row(task_labels[task], meta=names | join(" → ") if names else "", chips=[] if names else [("Not set", "warn")], id="job-" ~ task.value) %}
+{% if part == "body" %}
+  {% if task in task_hints %}<p class="muted">{{ task_hints[task] }}</p>{% endif %}
+  <form method="post" action="/ai/chains/{{ task.value }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for backend_id, model in slots %}
+    <div class="slot">
+      <label>{{ "First choice" if loop.first else "If that fails" }}
+        <select name="backend_{{ loop.index0 }}">
+          <option value="">{{ "Choose…" if loop.first else "(none)" }}</option>
+          {% for b in backends %}
+          <option value="{{ b.id }}" {% if b.id == backend_id %}selected{% endif %}>{{ b.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Model (optional) <input name="model_{{ loop.index0 }}" value="{{ model }}" placeholder="backend default"></label>
+    </div>
+    {% endfor %}
+    <div class="buttons">
+      <button class="primary">Save order</button>
+      <button formaction="/ai/test/{{ task.value }}" hx-post="/ai/test/{{ task.value }}"
+              hx-target="#test-{{ task.value }}" hx-swap="innerHTML">Test the first choice</button>
+    </div>
+    <div id="test-{{ task.value }}"></div>
+  </form>
+  {% if task.value == "step_image" %}
+  <form method="post" action="/ai/image-cap">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>At most <input type="number" name="image_daily_cap" min="0" max="100" value="{{ image_cap }}" required> pictures a day</label>
+    <p class="muted">Each picture costs a few cents on Gemini or OpenAI (neither has a free tier for pictures). 0 turns them off.</p>
+    <button>Save</button>
+  </form>
+  {% endif %}
+  {% if task.value == "conversation" %}
+  <form method="post" action="/ai/picture-cap">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Look at up to <input type="number" name="picture_daily_cap" min="0" max="500" value="{{ picture_cap }}" required> pictures you send a day</label>
+    <p class="muted">Pictures you send in chat go to the first backend here that can see them (Claude, Gemini, or one marked "Can see pictures"). 0 turns them off.</p>
+    <button>Save</button>
+  </form>
+  {% endif %}
+{% endif %}
+{% endcall %}
+{% endfor %}
+</div>
+{% endfor %}
 {% endblock %}

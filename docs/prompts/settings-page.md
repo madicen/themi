@@ -6,6 +6,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | --- | --- | --- | --- |
 | ST1 | Settings page: every setting described once, on Settings and on its module's page | Settings page | [x] 2026-12-15 |
 | ST2 | Settings page: fewer headings | Settings page | [x] 2026-12-15 |
+| ST3 | More page: headings from the modules, every page on it | Settings page | [x] 2026-12-16 |
+| ST4 | The pages on More: grouped lists, settings drawn from their models | Settings page | [x] 2026-12-16 |
 
 On 2026-12-15 Michael asked for the Settings page to be looked at again: its sections dated
 from CR7d, and newer modules' settings were only on the Modules page. Every setting should be
@@ -61,3 +63,50 @@ Notes: `ModuleGroup.heading` (a `SettingsHeading`; None: the group's own title),
 `row_heading` on a model whose row belongs elsewhere (the wall's, under Home). A household
 with few modules on can still have a heading with one row: headings are fixed, so rows don't
 move when a module is turned on or off.
+
+### ST3 · More page: headings from the modules, every page on it
+Status: [x] 2026-12-16
+Depends on: ST2
+On 2026-12-16 Michael asked for the same for everything in the More tab.
+- A page is placed as a setting is: by its module's group (`ModuleGroup.pages_heading`), or the
+  `heading` its `MenuEntry` names. The old fixed groups (You, Accounts, Household, Admin) are
+  gone: Household had ten unrelated pages.
+- The headings: You and Themi; Kitchen; Home and family; Settings and accounts; Running Themi
+  (admins).
+- Takeout, Children (a guardian's) and Emails to archive weren't on More; they are now.
+- Each page has an icon, and there's a search. The Pin button on every row went into one
+  closed row, "Your menu bar".
+Tests: a page that's neither on More nor listed with where it's opened from fails
+(`tests/scenarios/test_more_page.py`); every entry has a heading and an icon; no heading has one
+page; the search in a real Chrome.
+Energy: none. No new data stream or outbox kind.
+Notes: `SettingsHeading` is `PageHeading` now. `MenuEntry` takes `order` and `icon` where the
+group was. `static/find.js` is the search for any page: `find_box` in `_page.html`, and a
+`data-group` on each part.
+
+### ST4 · The pages on More: grouped lists, settings drawn from their models
+Status: [x] 2026-12-16
+Depends on: ST3
+- What Themi does alone: 43 rows in one list are under the Settings headings, from a new
+  `Module.actions` (the trust-tier categories a module asks under). Those of modules that are
+  off are last, closed.
+- Usage by kind of service, the ones used this month first, with today's number on the row.
+  My AI: the backends first, then the jobs under three headings, with shorter names.
+- Rules & memory, Trips: chips to each part; search on Rules & memory, Safeway, Usage.
+- A page links the settings that shape it at its foot (`page_settings`; `settings_of` on its
+  `MenuEntry` adds other modules'). Settings shown on a page (takeout's dinner window, the
+  laundry times, trips' days and sitter hours, vegan recipes first) are drawn from the model
+  and saved by Settings (`household_part` and `setting_form`), not forms of their own.
+- "Look for vegan recipes first" was only on the Recipes page. It's a household setting now
+  (`WebRecipesSettings`), so it's on Settings and the module's page too.
+- Bug: Settings took a sitter's day that ends before it starts; only the Trips page checked.
+Tests: every category is declared by a module and no other name is; each link at a page's foot
+opens a row; a setting changed on its page changes only that one; saving goes back only to
+Themi's own pages; both migrations.
+Energy: none. No new data stream or outbox kind.
+Notes:
+- Vegan first is an admin's to change now, as household settings are; anyone could before. A
+  household that had it off keeps it off (`web_recipes_schema/0001`). `recipe_books.diet` is no
+  longer read.
+- Sitter hours saved the wrong way round go back to 8 am to 8 pm (`trips_schema/0005`).
+- `vendor_call` is a category nothing asks under yet; it's declared by Calls.

@@ -1,18 +1,13 @@
 {% extends "base.html" %}
+{% from "_page.html" import find_box %}
 {% from "_row.html" import row %}
 {% block title %}Safeway helper · Themi{% endblock %}
 {% block content %}
+<script src="{{ asset('find.js') }}" defer></script>
 <h1>Safeway helper</h1>
 <p class="muted">The Safeway helper is a Chrome extension that fills the Safeway cart from the
 grocery list when you say "fill the Safeway cart". It only adds to the cart; you check out on
 safeway.com.</p>
-
-{% if guide %}
-<details class="module-guide card"{% if not helpers %} open{% endif %}>
-  <summary>Install and connect the helper</summary>
-  {{ guide }}
-</details>
-{% endif %}
 
 {% if new_token %}
 <section class="card">
@@ -43,6 +38,15 @@ safeway.com.</p>
   </form>
 </section>
 
+{% if guide %}
+<details class="module-guide card"{% if not helpers %} open{% endif %}>
+  <summary>Install and connect the helper</summary>
+  {{ guide }}
+</details>
+{% endif %}
+
+{% if products %}{{ find_box("Find a product") }}{% endif %}
+<section data-group>
 <h2>Remembered products</h2>
 <p class="muted">What each item on the list means at Safeway, the same in everyone's
 browser. Change the search words to have the helper pick again.</p>
@@ -71,7 +75,10 @@ browser. Change the search words to have the helper pick again.</p>
   {% endfor %}
 </div>
 
+</section>
+
 {% if history %}
+<section data-group>
 <h2>What the cart buys</h2>
 <p class="muted">For each item, the product the helper adds: what someone said, else what
 your orders bring most, else what someone picked, else its own guess. Two names for one
@@ -107,5 +114,6 @@ thing can be merged.</p>
   <input type="text" name="into" placeholder="into this one" aria-label="The item to keep" maxlength="60" required>
   <button>Merge</button>
 </form>
+</section>
 {% endif %}
 {% endblock %}

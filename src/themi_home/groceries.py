@@ -327,6 +327,7 @@ class GroceriesModule(Module):
     message_kinds = (MessageKind("food", "receptivity", held_by=("trip",)),)
     title = "Grocery list"
     group = GROCERIES
+    actions = ("grocery_list_add",)
     summary = "The family's grocery list, kept from chat and shown on the website."
 
     def install(self, ctx: ModuleContext) -> None:

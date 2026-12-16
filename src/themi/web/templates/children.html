@@ -85,6 +85,8 @@
     </details>
   {% endif %}
   {% endcall %}
+  {% else %}
+  <p class="empty muted">You aren't a guardian of a child here.{% if member.is_admin %} Add one on <a href="/family#children">{{ words.family }}</a>.{% endif %}</p>
   {% endfor %}
 </div>
 {% endblock %}

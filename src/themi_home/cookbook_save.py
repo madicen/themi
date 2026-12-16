@@ -578,6 +578,7 @@ class CookbookSaveModule(Module):
     message_kinds = (RECIPES_MESSAGE,)
     title = "Save to the cookbook"
     group = COOKING
+    actions = ("cookbook_add",)
     summary = "Saves a recipe the family liked to the family cookbook."
     tool_groups = (home_groups.RECIPES,)
     requires = ("recipes",)

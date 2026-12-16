@@ -1,33 +1,9 @@
-// ST1: the Settings page, quicker to use. Everything here is an extra: without it the rows
-// are <details>, Save saves the page, and links to a row open it by themselves (?open=).
+// ST1: the Settings page, quicker to use (find.js has its search). Everything here is an
+// extra: without it the rows are <details>, Save saves the page, and links to a row open it
+// by themselves (?open=).
 (function () {
   "use strict";
   var KEY = "themi.settings.open";
-
-  function words(el) {
-    return (el.textContent || "").toLowerCase();
-  }
-
-  // A row's words: its title, what it's set to, and every label and hint inside it.
-  function filter(text) {
-    var q = text.trim().toLowerCase();
-    var found = false;
-    document.querySelectorAll("[data-group]").forEach(function (group) {
-      var all = q && words(group.querySelector("h2")).indexOf(q) !== -1;
-      var any = false;
-      group.querySelectorAll(".row-item").forEach(function (row) {
-        var hit = !q || all || words(row).indexOf(q) !== -1;
-        row.hidden = !hit;
-        any = any || hit;
-      });
-      group.hidden = !any;
-      found = found || any;
-    });
-    document.getElementById("settings-none").hidden = found;
-    document.querySelectorAll("a[data-tab]").forEach(function (tab) {
-      tab.href = tab.getAttribute("href").split("?")[0] + (q ? "?q=" + encodeURIComponent(q) : "");
-    });
-  }
 
   function openRow(id) {
     var row = id && document.getElementById(id);
@@ -101,16 +77,6 @@
     openRow(window.location.hash.slice(1));
     window.addEventListener("hashchange", function () {
       openRow(window.location.hash.slice(1));
-    });
-    var find = document.getElementById("settings-find");
-    find.parentElement.hidden = false;
-    find.value = new URLSearchParams(window.location.search).get("q") || "";
-    if (find.value) filter(find.value);
-    find.addEventListener("input", function () {
-      filter(find.value);
-    });
-    find.addEventListener("search", function () {
-      filter(find.value);
     });
   });
 })();

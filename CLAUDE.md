@@ -121,6 +121,10 @@ The repo uses jj (colocated with git). Use `jj` commands, not `git`, for history
 - A module's setting is a `setting(...)` field (`themi.accounts.setting`) on its
   `preferences` or `household` model, with its words there; Settings and the module's page
   are both drawn from it. Never write a form for one by hand.
+- A module's page is on More by its `MenuEntry` (`ctx.web`), under its group's heading, with an
+  icon; a page opened only from another is listed in `tests/scenarios/test_more_page.py`. A new
+  trust-tier category goes in its module's `actions`. A setting shown on a page is
+  `setting_form(household_part(...))` (`_page.html`).
 - The default test run makes no real network calls. Fakes live in `tests/fakes`.
 - New behaviour ships with unit tests, plus a scenario when a person would notice it.
 - Bug fixes start with a failing test.

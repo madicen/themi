@@ -210,15 +210,6 @@ def routes(kit: Kit) -> APIRouter:
         return save(session.member, anchor, f"Moved {items[at].what}.",
                     template=moved(lines, at, same[place] - at))  # fmt: skip
 
-    @router.post(f"{PAGE}/ready-days")
-    async def ready_days(request: Request) -> Response:
-        session, form = await kit.checked(request, admin=True)
-        try:
-            days = int(str(form.get("ready_days", "")))
-        except ValueError:
-            return back("jobs", "Not saved: the days are a number.")
-        return save(session.member, "jobs", "Saved.", ready_days=days)
-
     # ----- the pet-sitter checklist -----------------------------------------------------
 
     def animal_of(form: dict[str, Any]) -> str:
@@ -282,18 +273,6 @@ def routes(kit: Kit) -> APIRouter:
         )
         return save(session.member, f"animal-{name.lower()}", f"Saved the {name.lower()}.",
                     sitter_list=renamed)  # fmt: skip
-
-    @router.post(f"{PAGE}/sitter-hours")
-    async def sitter_hours(request: Request) -> Response:
-        session, form = await kit.checked(request, admin=True)
-        try:
-            start = int(str(form.get("sitter_from", "")))
-            end = int(str(form.get("sitter_until", "")))
-        except ValueError:
-            return back("sitter-hours", "Not saved: pick both times.")
-        if end <= start:
-            return back("sitter-hours", "Not saved: the day ends after it starts.")
-        return save(session.member, "sitter-hours", "Saved.", sitter_from=start, sitter_until=end)
 
     return router
 

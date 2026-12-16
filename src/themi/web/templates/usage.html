@@ -1,17 +1,22 @@
 {% extends "base.html" %}
+{% from "_page.html" import find_box %}
 {% from "_row.html" import row %}
 {% block title %}Usage · Themi{% endblock %}
 {% block content %}
+<script src="{{ asset('find.js') }}" defer></script>
 <h1>Usage</h1>
 <p class="muted">What Themi used today and this month, against each service's free-tier
 limit. Providers change their limits; when one here is wrong, set the household's own.</p>
 <div class="usage-card" role="img" aria-label="Today's and this month's use of each service">{{ card }}</div>
 
-<h2>Each service</h2>
+{{ find_box("Find a service") }}
+{% for group, meters in groups %}
+<section data-group>
+<h2>{{ group }}</h2>
 <div class="rows">
 {% for m in meters %}
 {% if m.stale %}{% set chips = [("Check this", "warn")] %}{% elif m.limit and m.limit.overridden %}{% set chips = [("Household's limit", "info")] %}{% else %}{% set chips = [] %}{% endif %}
-{% call(part) row(m.label, meta=m.group ~ " · " ~ m.limit_words, chips=chips, id="meter-" ~ m.key) %}
+{% call(part) row(m.label, meta=m.line, chips=chips, id="meter-" ~ m.key) %}
 {% if part == "body" %}
   <div id="module-{{ m.module }}"></div>
   <p>Today {{ m.today }} {{ m.unit }}, this month {{ m.month }}, the last 30 days {{ m.days }}
@@ -29,6 +34,8 @@ limit. Providers change their limits; when one here is wrong, set the household'
 {% endcall %}
 {% endfor %}
 </div>
+</section>
+{% endfor %}
 {% if jobs %}
 <h2>Slowest background jobs</h2>
 <p class="muted">Since Themi last started. Timers and messages don't wait for these, but the other

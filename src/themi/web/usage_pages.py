@@ -43,6 +43,13 @@ class MeterView:
     busiest: str
     limit: Limit | None
     stale: bool
+    used: bool  # this month
+
+    @property
+    def line(self) -> str:
+        """For its row while it's closed: what's used today, and the limit."""
+        said = f"{self.today} today" if self.used else "Not used this month"
+        return f"{said} · {self.limit_words}"
 
     @property
     def limit_words(self) -> str:
@@ -101,6 +108,7 @@ def meter_views(usage: UsageBook) -> list[MeterView]:
                 days=number(sum(days)),
                 busiest=number(max(days) if days else 0),
                 limit=limit,
+                used=bool(value(usage.month(meter.key))),
                 stale=bool(
                     limit and not limit.overridden and limit.checked
                     and stale(limit.checked, usage.day(meter.key))
@@ -108,6 +116,14 @@ def meter_views(usage: UsageBook) -> list[MeterView]:
             )
         )  # fmt: skip
     return views
+
+
+def meter_groups(views: list[MeterView]) -> list[tuple[str, list[MeterView]]]:
+    """ST4: each kind of service under a heading, the ones used this month first."""
+    under: dict[str, list[MeterView]] = {}
+    for view in views:
+        under.setdefault(view.group, []).append(view)
+    return [(name, sorted(rows, key=lambda v: not v.used)) for name, rows in under.items()]
 
 
 @dataclass(frozen=True)
@@ -170,7 +186,7 @@ def routes(kit: Kit) -> APIRouter:
             "usage.html",
             session,
             card=card,
-            meters=meter_views(usage),
+            groups=meter_groups(meter_views(usage)),
             jobs=job_views(app.scheduler),
         )
 

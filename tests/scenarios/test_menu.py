@@ -16,15 +16,42 @@ from themi.web.auth import WebAuth
 from themi.web.kit import SiteContext
 from themi.web.site import CORE_MENU, Menu
 
-# The More page before CR4, for an admin and for everyone else (copied from the old code).
-ADMIN_GROUPS = [
+# ST3: the More page, for an admin. Everyone else's has all but ADMIN_ONLY.
+GROUPS = [
     (
-        "You",
+        "You and Themi",
+        [
+            ("/week", "My week", "How Themi sees your week"),
+            ("/talks", "Talks", "What you've thought through"),  # CV7
+            ("/knowledge", "Rules & memory", "What Themi keeps to and remembers"),
+        ],
+    ),
+    (
+        "Kitchen",
+        [
+            ("/recipes", "Recipes", "The family cookbook, and cooking with Themi"),
+            ("/safeway", "Safeway", "The cart helper and remembered products"),
+            ("/takeout", "Takeout", "Favourites for nights nobody can cook"),
+        ],
+    ),
+    (
+        "Home and family",
+        [
+            ("/trips/setup", "Trips", "Getting ready, packing and the pet sitter's list"),  # VA11
+            ("/maintenance", "Maintenance", "Filters, gutters and other upkeep"),
+            ("/spending", "Spending", "Takeout and business expenses"),
+            ("/guides", "Guides", "Your own cooking charts and how-tos"),
+        ],
+    ),
+    (
+        "Settings and accounts",
         [
             ("/settings", "My settings", "Quiet hours, messages, phrasing"),
-            ("/week", "My week", "How Themi sees your week"),
             ("/ai", "My AI", "Which AI does each job"),
-            ("/talks", "Talks", "What you've thought through"),  # CV7
+            ("/accounts", "Google accounts", "Gmail, calendars and Google Tasks"),
+            ("/accounts#household", "Household connections", "Appliances, vacuum, calendar"),
+            ("/tiers", "What Themi does alone", "What asks first and what's automatic"),
+            ("/family", "Family", "The household and its people"),
             (  # MG3
                 "/migration/move",
                 "Move my account",
@@ -33,70 +60,32 @@ ADMIN_GROUPS = [
         ],
     ),
     (
-        "Accounts",
-        [
-            ("/accounts", "Google accounts", "Gmail, calendars and Google Tasks"),
-            ("/accounts#household", "Household connections", "Appliances, vacuum, calendar"),
-        ],
-    ),
-    (
-        "Household",
-        [
-            ("/family", "Family", "The household and its people"),
-            ("/knowledge", "Rules & memory", "What Themi keeps to and remembers"),
-            ("/guides", "Guides", "Your own cooking charts and how-tos"),
-            ("/recipes", "Recipes", "The family cookbook, and cooking with Themi"),
-            ("/tiers", "What Themi does alone", "What asks first and what's automatic"),
-            ("/maintenance", "Maintenance", "Filters, gutters and other upkeep"),
-            ("/spending", "Spending", "Takeout and business expenses"),
-            ("/safeway", "Safeway", "The cart helper and remembered products"),
-            ("/trips/setup", "Trips", "Getting ready, packing and the pet sitter's list"),  # VA11
-        ],
-    ),
-    (
-        "Admin",
+        "Running Themi",
         [
             # SP4: the Modules page joins the menu
             ("/modules", "Modules", "What Themi can do, and setting it up"),
             ("/admin/usage", "Usage", "What Themi used, against the free tiers"),  # UC5
-            ("/dev", "Development", "Update or restart the server"),
             (  # MG2
                 "/migration",
                 "Account migration",
                 "Pair with another Themi, and move an account to it.",
             ),
+            ("/dev", "Development", "Update or restart the server"),
         ],
     ),
 ]
+ADMIN_ONLY = {
+    "/accounts#household",
+    "/family",
+    "/modules",
+    "/admin/usage",
+    "/migration",
+    "/dev",
+}
 MEMBER_GROUPS = [
-    (
-        "You",
-        [
-            ("/settings", "My settings", "Quiet hours, messages, phrasing"),
-            ("/week", "My week", "How Themi sees your week"),
-            ("/ai", "My AI", "Which AI does each job"),
-            ("/talks", "Talks", "What you've thought through"),  # CV7
-            (  # MG3
-                "/migration/move",
-                "Move my account",
-                "Move your account to another Themi: see what goes and what stays first.",
-            ),
-        ],
-    ),
-    ("Accounts", [("/accounts", "Google accounts", "Gmail, calendars and Google Tasks")]),
-    (
-        "Household",
-        [
-            ("/knowledge", "Rules & memory", "What Themi keeps to and remembers"),
-            ("/guides", "Guides", "Your own cooking charts and how-tos"),
-            ("/recipes", "Recipes", "The family cookbook, and cooking with Themi"),
-            ("/tiers", "What Themi does alone", "What asks first and what's automatic"),
-            ("/maintenance", "Maintenance", "Filters, gutters and other upkeep"),
-            ("/spending", "Spending", "Takeout and business expenses"),
-            ("/safeway", "Safeway", "The cart helper and remembered products"),
-            ("/trips/setup", "Trips", "Getting ready, packing and the pet sitter's list"),  # VA11
-        ],
-    ),
+    (title, kept)
+    for title, links in GROUPS
+    if (kept := [x for x in links if x[0] not in ADMIN_ONLY])
 ]
 MAIN_PAGES = [
     ("/", "Home", "Today, and what's waiting on you"),
@@ -113,7 +102,6 @@ BAR_LABELS = {
     "/maintenance": "Upkeep",
     "/family": "Family",
     "/dev": "Dev",
-    "/modules": "Modules",  # SP4
 }
 
 
@@ -130,13 +118,13 @@ def menu_of(app: App) -> Menu:
 
 async def test_the_family_menu_is_as_it_was(scenario: Scenario) -> None:
     menu = menu_of(scenario.app)
-    assert menu.more_groups(Someone(True)) == ADMIN_GROUPS  # type: ignore[arg-type]
+    assert menu.more_groups(Someone(True)) == GROUPS  # type: ignore[arg-type]
     assert menu.more_groups(Someone(False)) == MEMBER_GROUPS  # type: ignore[arg-type]
     assert menu.main_pages() == MAIN_PAGES
     assert menu.default_bar() == ("/", "/tasks", "/lists")
     for href, label in BAR_LABELS.items():
         assert menu.by_href[href].bar_label == label
-    assert all(menu.by_href[h].icon for h in ("/", "/tasks", "/lists", "/safeway", "/week"))
+    assert all(entry.icon for entry in menu.entries)  # ST3: on More too
 
 
 def site(app: App) -> httpx.AsyncClient:

@@ -1568,6 +1568,7 @@ class CookingModule(Module):
     )
     title = "Cooking along"
     group = COOKING
+    actions = ("cookbook_edit",)
     summary = "Walks through a recipe: the prep first, then one step at a time."
     tool_groups = (home_groups.RECIPES,)
     requires = ("recipes", "recipe_groceries")

@@ -16,7 +16,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse, Response
 
 from themi.accounts import AccountsError, Member
-from themi.web.accounts_page import back, household_models, render
+from themi.web.accounts_page import back, render
 from themi.web.kit import Kit
 from themi_home import keys
 from themi_home.connectors.catgenie import CatGenieError
@@ -241,27 +241,6 @@ def thinq_routes(kit: Kit) -> APIRouter:
             return kit.redirect(to, "An LG appliance is the washer, the dryer, or neither.")
         device = store.set_device_appliance(session.member, device_id, appliance)
         return kit.redirect(to, f"{device.name}: {appliance or 'not used'}.")
-
-    @router.post("/family/laundry")
-    async def save_laundry(request: Request) -> Response:
-        """How long a wet load stays fresh, and how long a rewash takes (31)."""
-        session, form = await kit.checked(request, admin=True)
-        to = back("thinq")
-        try:
-            hours = float(str(form.get("fresh_hours", "")))
-            minutes = int(str(form.get("rinse_minutes", "")))
-        except ValueError:
-            return kit.redirect(to, "The fresh hours and rewash minutes are numbers.")
-        laundry = household_models(app).get("thinq")
-        if laundry is None:
-            return kit.not_set_up(to, "The washer and dryer aren't set up.", "thinq")
-        try:
-            store.save_household(
-                session.member, laundry, laundry_fresh_hours=hours, laundry_rinse_minutes=minutes
-            )
-        except AccountsError as exc:
-            return kit.redirect(to, f"Not saved: {exc}.")
-        return kit.redirect(to, "Laundry settings saved.")
 
     return router
 

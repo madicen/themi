@@ -2355,6 +2355,7 @@ class GramWeightsModule(Module):
     message_kinds = (MessageKind("gram_weight", "receptivity", held_by=(*COMPANY, "burnout")),)
     title = "Grams for recipes"
     group = COOKING
+    actions = ("gram_weight_save",)
     summary = "Shows recipes' amounts in grams, from your weights guide."
     requires = ("guides", "recipes")
     optional = ("web_search", "tasks")

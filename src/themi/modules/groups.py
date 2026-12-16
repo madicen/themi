@@ -16,7 +16,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from themi.accounts.setting import SettingsHeading
+from themi.accounts.setting import PageHeading
 from themi.modules.base import ModuleError
 
 if TYPE_CHECKING:
@@ -33,16 +33,28 @@ class ModuleGroup:
     starter: tuple[str, ...] | None = None
     folded: bool = False  # starts closed on the page
     # ST2: the Settings page's heading for it, shared with other groups; None: its own title
-    heading: SettingsHeading | None = None
+    heading: PageHeading | None = None
+    # ST3: the More page's heading for its modules' pages; None: the Settings one
+    pages: PageHeading | None = None
 
     @property
-    def settings_heading(self) -> SettingsHeading:
-        return self.heading or SettingsHeading(self.title, self.order)
+    def settings_heading(self) -> PageHeading:
+        return self.heading or PageHeading(self.title, self.order)
+
+    @property
+    def pages_heading(self) -> PageHeading:
+        return self.pages or self.settings_heading
 
 
-# ST2: headings on the Settings page that groups share. A pack's own are beside its groups.
-YOUR_DAY_HEADING = SettingsHeading("Your day", 50)
-HOUSE_HEADING = SettingsHeading("Home, money and services", 130)
+# Headings that groups share, on the Settings page (ST2) and the More page (ST3). A pack's
+# own are beside its groups.
+YOU_HEADING = PageHeading("You and Themi", 0)
+YOUR_DAY_HEADING = PageHeading("Your day", 50)
+HOUSE_HEADING = PageHeading("Home, money and services", 130)
+# The More page's alone: what the household shares, setting Themi up, and looking after it
+FAMILY_PAGES = PageHeading("Home and family", 80)
+SETUP_PAGES = PageHeading("Settings and accounts", 200)
+ADMIN_PAGES = PageHeading("Running Themi", 210)
 
 
 TALKING = ModuleGroup(
@@ -51,6 +63,7 @@ TALKING = ModuleGroup(
     "Where the family writes to Themi and gets its answers.",
     10,
     starter=("telegram", "web_chat"),
+    pages=YOU_HEADING,
 )
 AI = ModuleGroup(
     "ai",
@@ -70,6 +83,7 @@ TASKS = ModuleGroup(
     "Tasks",
     "Tasks, chores, lists and reminders, and who's doing what.",
     40,
+    pages=YOU_HEADING,
 )
 YOUR_DAY = ModuleGroup(
     "your_day",
@@ -77,6 +91,7 @@ YOUR_DAY = ModuleGroup(
     "The shape of the day: summaries, focus, breaks and check-ins.",
     50,
     heading=YOUR_DAY_HEADING,
+    pages=YOU_HEADING,
 )
 SERVICES = ModuleGroup(
     "services",
@@ -92,6 +107,7 @@ BEHIND_THE_SCENES = ModuleGroup(
     "How Themi remembers, takes commands and learns from its mistakes. Rarely changed.",
     140,
     folded=True,
+    pages=YOU_HEADING,
 )
 OTHER = ModuleGroup("other", "Other", "Modules that don't say where they belong.", 999)
 

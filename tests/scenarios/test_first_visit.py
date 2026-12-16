@@ -220,7 +220,7 @@ async def test_a_new_themis_menu_is_for_setting_it_up(tmp_path: Path) -> None:
     menu = home[home.index('<details class="menu">') :]
     assert '<a href="/modules">Modules</a>' in menu[: menu.index("</details>")]
     groups = re.findall(r"<h2>([^<]+)</h2>", more)
-    assert "Household" not in groups and "This Themi" in groups
+    assert groups == ["You and Themi", "Settings and accounts", "Running Themi"]  # ST3
     titles = re.findall(r'<span class="row-title">([^<]+)</span>', more)
     assert "People" in titles and "Family" not in titles
     assert not {"Google accounts", "Household connections"} & set(titles)

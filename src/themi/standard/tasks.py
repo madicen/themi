@@ -3224,21 +3224,23 @@ class TasksModule(Module):
     message_kinds = (TASK_MESSAGE, TASK_SUMMARY_MESSAGE)
     title = "Tasks and chores"
     group = TASKS
+    actions = ("chore_step_up",)
     summary = "The task board: tasks, chores, schedules and check-ins."
     tool_groups = (groups.SCHEDULES, groups.TASK_PICTURES)
     preferences = TasksPreferences
     optional = ("pictures",)  # F43a: the to-dos in a picture, when pictures are looked at
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules import icons
         from themi.modules.web import MenuEntry
-        from themi.web import icons, task_pages, week_pages
+        from themi.web import task_pages, week_pages
 
         ctx.prompt(*PROMPT_RULES)
         ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: its `done` signals
         ctx.dashboard_panel("dashboard/tasks.html", 20, values=task_pages.home_panel(ctx.services))
         ctx.web(
             task_pages.routes,
-            MenuEntry("/tasks", "Tasks", "Everything to do", "Main", 20, icon=icons.TASKS),
+            MenuEntry("/tasks", "Tasks", "Everything to do", 20, icons.TASKS, main=True),
         )
         ctx.web(
             week_pages.routes,
@@ -3246,10 +3248,9 @@ class TasksModule(Module):
                 "/week",
                 "My week",
                 "How Themi sees your week",
-                "You",
                 20,
+                icons.WEEK,
                 bar_label="Week",
-                icon=icons.WEEK,
             ),
         )
         board = ctx.provide(

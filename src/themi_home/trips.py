@@ -28,10 +28,10 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, Self
 from zoneinfo import ZoneInfo
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from themi import clock
 from themi.accounts import Member
@@ -137,6 +137,12 @@ class TripsSettings(HouseholdSettings):
         ge=1,
         le=24,
     )
+
+    @model_validator(mode="after")
+    def _sitter_hours(self) -> Self:
+        if self.sitter_until <= self.sitter_from:
+            raise ValueError("the sitter's day ends after it starts")
+        return self
 
     @field_validator("sitter_list")
     @classmethod
@@ -997,6 +1003,7 @@ class TripsModule(Module):
     name = "trips"
     title = "Trips"
     group = TRIPS
+    actions = ("trip_groceries_off", "trip_vacuum")
     summary = "Gets the house ready for a trip, keeps home chores quiet while you're away, "
     summary += "and welcomes you back."
     aliases = ("vacation", "vacation mode", "away", "holiday", "travel", "getting away")
@@ -1025,8 +1032,8 @@ class TripsModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules import icons
         from themi.modules.web import MenuEntry
-        from themi.web import icons
         from themi_home.trip_away import TripAway
         from themi_home.trip_food import TripFood
         from themi_home.trip_home import TripHome
@@ -1044,9 +1051,8 @@ class TripsModule(Module):
                 trip_pages.PAGE,
                 "Trips",
                 "Getting ready, packing and the pet sitter's list",
-                "Household",
-                70,
-                icon=icons.TRIPS,
+                20,
+                icons.TRIPS,
             ),
         )  # VA11
         trips = ctx.provide(Trips(ctx.services))

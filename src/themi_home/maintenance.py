@@ -845,8 +845,8 @@ class MaintenanceModule(Module):
     optional = ("calendar",)
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules import icons
         from themi.modules.web import MenuEntry
-        from themi.web import icons
         from themi_home.web import maintenance_pages
 
         ctx.web(
@@ -855,10 +855,9 @@ class MaintenanceModule(Module):
                 "/maintenance",
                 "Maintenance",
                 "Filters, gutters and other upkeep",
-                "Household",
-                50,
+                30,
+                icons.MAINTENANCE,
                 bar_label="Upkeep",
-                icon=icons.MAINTENANCE,
             ),
         )
         upkeep = ctx.provide(

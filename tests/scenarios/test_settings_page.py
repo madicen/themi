@@ -127,7 +127,10 @@ def test_every_setting_has_its_words(name: str, model: type[BaseModel]) -> None:
         assert info.title, f"{name}.{field} has no title: use themi.accounts.setting.setting"
         assert extra.get("row", next(iter(rows))) in rows, f"{name}.{field} names no such row"
         for value in extra.get("choices") or {}:
-            others = {"sitter_from": 1} if field == "sitter_until" else {}
+            # the sitter's day ends after it starts, so each with the widest other
+            others = {"sitter_until": {"sitter_from": 0}, "sitter_from": {"sitter_until": 24}}.get(
+                field, {}
+            )
             model(**{field: value, **others})  # every choice offered is one it takes
 
 
