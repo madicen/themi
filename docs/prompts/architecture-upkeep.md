@@ -16,6 +16,17 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR6b | A check that modules keep to their own tables | Architecture upkeep | [x] |
 | AR7a | The wall: cards and layers from the modules | Architecture upkeep | [x] |
 | AR7b | The wall: alerts and columns from the modules | Architecture upkeep | [x] |
+| AR7c | The wall: a router per view | Architecture upkeep | [x] |
+
+From the architecture audit of 2026-12-15 (asked for by Michael): what was good enough for
+twenty modules and isn't for a hundred. No design doc: each prompt says what was found, and
+how to find it again. Rules every AR prompt keeps:
+
+- Nothing the family sees changes. Golden files change only where the prompt says so. A
+  behaviour that turns out to need a decision is listed in Notes for Michael, not changed.
+- A prompt that finds a bug starts with a failing test for it.
+- Measure before and after, and write both in Notes. Compare runs made one after the other:
+  another session's tests can double a time.
 
 ### AR1a · Test setup: one database template with every module's tables
 Status: [x] 2026-12-15
@@ -369,3 +380,24 @@ Notes:
 - The wall no longer reads `cooking_timers` for whose timer it is: `CookingTimers.owner_of`.
 - Still the wall's own: leaving and the parcels (the Google pack may not import the home pack),
   the top note's leftovers, and a child's talk and projects in their views (KT6, KT7).
+
+### AR7c · The wall: a router per view
+Status: [x] 2026-12-15
+Depends on: AR7b
+- `wall.py`'s `routes` becomes a router per view, sharing the `Desk` from AR7a.
+- Other big files (`tasks.py`, `travel.py`) aren't split for their size: only when a prompt is
+  working in them.
+Energy: none.
+Tests: the wall's tests and its routes unchanged.
+Notes:
+- `wall.py`'s `routes` is 25 lines: it includes a router per view (`web/wall_*_pages.py`: home,
+  tasks, calendar, talk, focus, lists, notes and alerts, frames) and the modules' own. What
+  they share is on `Desk` (`wall_desk.py`: who's looking, a form, a sheet, a tick); Talk and the
+  body double share `Talkers`. `wall.py` went from 2,170 lines to about 130, and the largest of
+  the new files is 457.
+- The same 58 addresses as before (compared by script).
+- Tests changed, imports and a logger's name only: `test_wall_list_views.py`,
+  `test_wall_page.py`, `test_wall_screen.py` and `test_wall_alerts.py` (the "Wall sound" line is
+  logged by `themi_home.web.wall_note_pages` now).
+- Still big: `wall_view.py` (2,013 lines) and `wall_views.py`. What's left there is the wall's
+  own drawing; a card moves out of it when a prompt next works on it.

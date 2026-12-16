@@ -13,7 +13,9 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import Member
 from themi_home.wall_devices import DISPLAY_HEADER, WALL_COOKIE, WallDevice, WallDevices
-from themi_home.wall_view import WallScreen, WallView
+from themi_home.wall_taps import TAP, WHERE
+from themi_home.wall_view import WallItem, WallScreen, WallView
+from themi_home.wall_views import WallViews
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -21,6 +23,16 @@ if TYPE_CHECKING:
 
 # The wall's own parts, each refreshed by itself (WA2: and the alerts).
 PARTS = ("top", "note", "today", "columns", "week", "smalls", "night", "alerts")
+
+
+CLOSE_AFTER = 120  # WL5a: seconds without a touch before a view closes itself
+
+
+def refreshed(response: Response) -> Response:
+    """F66e, bug #293: a view's answer that changed a task tells the home screen's columns,
+    note and smalls to reload (`wall-refresh`), so closing the view leaves nothing stale."""
+    response.headers["HX-Trigger"] = "wall-refresh"
+    return response
 
 
 class Desk:
@@ -95,3 +107,18 @@ class Desk:
             return self.kit.page(request, f"wall/_{part}.html", screen=screen)
         card = next(c for c in (*screen.cards, *screen.layers) if c.name == part)
         return self.kit.page(request, card.template, screen=screen, card=card, part=part)
+
+    def views(self) -> WallViews:
+        return WallViews(self.view())
+
+    def sheet(self, request: Request, template: str, **values: Any) -> HTMLResponse:
+        """One of the views (WL5a), which closes itself after a while without a touch."""
+        return self.kit.page(request, f"wall/{template}", close_after=CLOSE_AFTER, **values)
+
+    # ----- what's done --------------------------------------------------------
+
+    async def tick(self, by: Member, key: str, item: WallItem) -> None:
+        """Something showing ticked, or unticked when it's done, as `by` (WL4)."""
+        summary = f"{'Untick' if item.done else 'Tick off'} {item.title} {WHERE}"
+        payload = {"key": key, "by": by.id, "done": not item.done}
+        await self.services.autonomy.stage(TAP, by, summary, payload, TAP, requested=True)

@@ -639,7 +639,7 @@ async def test_the_frame_says_whether_a_trill_played(
         await frame(kitchen, client)
         csrf = re.search(r'"X-CSRF-Token": "([^"]+)"', (await client.get("/wall")).text)
         assert csrf
-        with caplog.at_level("INFO", logger="themi_home.wall"):
+        with caplog.at_level("INFO", logger="themi_home"):
             said = await client.post(
                 "/wall/alert/sound",
                 data={"sound": "kitchen", "outcome": "NotAllowedError", "detail": "x" * 500},

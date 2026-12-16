@@ -16,7 +16,8 @@ from tests.fixtures.family import SeededFamily
 from tests.fixtures.web import sign_in, web_client
 from tests.scenarios.harness import Scenario
 from themi import clock
-from themi_home.wall import WALL_COOKIE, WallDevices, WallModule
+from themi_home.wall import WallModule
+from themi_home.wall_devices import WALL_COOKIE, WallDevices
 
 
 @pytest.fixture

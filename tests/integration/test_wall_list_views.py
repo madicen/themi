@@ -292,7 +292,7 @@ async def test_the_x_puts_an_alert_away_for_a_while(
     family: SeededFamily, fake_telegram: FakeTelegram, fake_weather: FakeWeather
 ) -> None:
     from tests.integration.test_wall_screen import with_wall
-    from themi_home.wall import QUIET_ALERT_HOURS
+    from themi_home.web.wall_note_pages import QUIET_ALERT_HOURS
 
     s = with_wall(family, fake_telegram, weather=fake_weather)
     await s.start()

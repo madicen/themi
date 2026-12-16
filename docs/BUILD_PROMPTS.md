@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| AR7c | The wall: a router per view | Architecture upkeep | [ ] |
 
 ## Tracks
 
@@ -965,24 +964,3 @@ Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
 
 Notes:
-
-## Architecture upkeep
-
-From the architecture audit of 2026-12-15 (asked for by Michael): what was good enough for
-twenty modules and isn't for a hundred. No design doc: each prompt says what was found, and
-how to find it again. Rules every AR prompt keeps:
-
-- Nothing the family sees changes. Golden files change only where the prompt says so. A
-  behaviour that turns out to need a decision is listed in Notes for Michael, not changed.
-- A prompt that finds a bug starts with a failing test for it.
-- Measure before and after, and write both in Notes. Compare runs made one after the other:
-  another session's tests can double a time.
-
-### AR7c · The wall: a router per view
-Status: [ ]
-Depends on: AR7b
-- `wall.py`'s `routes` becomes a router per view, sharing the `Desk` from AR7a.
-- Other big files (`tasks.py`, `travel.py`) aren't split for their size: only when a prompt is
-  working in them.
-Energy: none.
-Tests: the wall's tests and its routes unchanged.

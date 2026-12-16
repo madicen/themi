@@ -31,7 +31,8 @@ from themi.core import keys
 from themi.core.calendar_view import CalendarPreferences
 from themi.drawing.layout import Span, window
 from themi.standard.tasks import Task
-from themi_home.wall import WALL_COOKIE, WallDevices, WallModule
+from themi_home.wall import WallModule
+from themi_home.wall_devices import WALL_COOKIE, WallDevices
 from themi_home.wall_view import WallEvent, WallView, lay_out_today, since
 
 EVENING = timedelta(hours=10, minutes=42)  # 9:00 am to 7:42 pm
