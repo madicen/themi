@@ -873,7 +873,7 @@ Ordered prompts for building Themi. Work through them one at a time: say
 | AR1a | Test setup: one database template with every module's tables | Architecture upkeep | [x] 2026-12-15 |
 | AR1b | Test setup: one Chrome per test process | Architecture upkeep | [x] 2026-12-15 |
 | AR1c | Test setup: test-changed for pages, and CI's halves | Architecture upkeep | [x] 2026-12-15 |
-| AR2 | Module loading: declared order, and a failed install taken back whole | Architecture upkeep | [ ] |
+| AR2 | Module loading: declared order, and a failed install taken back whole | Architecture upkeep | [x] 2026-12-15 |
 | AR3 | Scheduler: a slow job holds up nothing else | Architecture upkeep | [ ] |
 | AR4 | The build prompts: finished ones out of the way | Architecture upkeep | [ ] |
 | AR5a | One list of modules | Architecture upkeep | [ ] |
@@ -39988,7 +39988,7 @@ Notes:
   tests). `make test-all` is still the check before a commit.
 
 ### AR2 · Module loading: declared order, and a failed install taken back whole
-Status: [ ]
+Status: [x] 2026-12-15
 Depends on: none
 Read first: `src/themi/modules/context.py`, `loader.py`; CR18b's and SP1's Notes.
 - Bug: a module that looks for another with `maybe()` while it installs, and doesn't name it
@@ -40014,6 +40014,18 @@ Read first: `src/themi/modules/context.py`, `loader.py`; CR18b's and SP1's Notes
 Energy: none (no new stream; a module that failed no longer feeds the model).
 Tests: the shuffle; each loss above as its own failing test first; a module that registers
 one of everything and then raises leaves nothing behind.
+Notes:
+- Each module above names the other in `optional`. `pantry` names `email_triage` instead of
+  `gmail`, which triage needs anyway. The Modules page shows these where it says what a
+  module works with, so its words there changed for these six.
+- `tests/scenarios/test_module_order.py`: the template's order against its reverse (every two
+  modules the other way round) and 11 shuffles, about 2s; and each lost link by itself.
+- The taking back copies every object a module can reach (`_Snapshot`: the services, what's
+  provided, and Themi's objects those hold) rather than having `ctx` record each addition.
+  There are about 60 places where a module adds to another's list directly, and the next one
+  would have had to remember to go through `ctx`; this way there's nothing to remember.
+- What's in a list or dict isn't followed (a module that changes an object inside one), and
+  neither are module-level globals: nothing registers that way today.
 
 ### AR3 · Scheduler: a slow job holds up nothing else
 Status: [ ]

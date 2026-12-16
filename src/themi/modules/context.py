@@ -28,6 +28,7 @@ from themi.modules.web import (
     Waiting,
     WebPages,
 )
+from themi.storage.db import Database
 from themi.storage.migrations import apply_track
 from themi.usage import Meter, Tally
 
@@ -326,30 +327,26 @@ class ModuleContext:
 
 class _Snapshot:
     """SP1: what a module's install could change, as it was before, so a failed install can
-    be taken back: every list, dict and set on the services and on the registries modules
-    add to (tools, channels, executors, mirrors), the context's jobs, and the services'
-    other attributes. Only what lives in those is taken back; a module that changed
-    something else before raising leaves that changed. Its migrations stay applied (its
-    tables are harmless without it)."""
+    be taken back. AR2: that's every list, dict, set and attribute of the context, the
+    services, what the installed modules provide (the task board's listeners), and Themi's
+    own objects any of those holds (the outbox, the energy model and its kinds, the
+    scheduler's handlers): a module registers with all of them, most by adding to a list.
+    Objects inside a list or dict aren't followed, except what's provided. Its migrations
+    stay applied (its tables are harmless without it)."""
 
     def __init__(self, ctx: ModuleContext) -> None:
-        services = ctx.services
         self._objects: list[tuple[object, dict[str, object], dict[str, object]]] = []
-        targets = [
-            ctx,
-            services,
-            services.tools,
-            services.channels,
-            services.mirrors,
-            getattr(services.autonomy, "executors", None),
-            services.usage,  # UC1: its meters
-        ]
-        for target in targets:
-            if target is None:
+        seen: set[int] = set()
+        waiting: list[object] = [ctx, ctx.services, *ctx.services._registry().values()]
+        while waiting:
+            target = waiting.pop()
+            if id(target) in seen or not _ours(target):
                 continue
+            seen.add(id(target))
             attrs = dict(vars(target))
             copies = {k: _copy(v) for k, v in attrs.items() if isinstance(v, (list, dict, set))}
             self._objects.append((target, attrs, copies))
+            waiting.extend(attrs.values())
 
     def restore(self) -> None:
         for target, attrs, copies in self._objects:
@@ -361,6 +358,16 @@ class _Snapshot:
                     _refill(value, copies[name])
                 elif now.get(name) is not value:
                     setattr(target, name, value)
+
+
+def _ours(value: object) -> bool:
+    """One of Themi's own objects with state a module can add to. The database isn't: its
+    rows aren't taken back, and its connection and lock are nobody's to restore."""
+    return (
+        type(value).__module__.split(".")[0].startswith("themi")
+        and hasattr(value, "__dict__")
+        and not isinstance(value, Database)
+    )
 
 
 def _copy(value: object) -> object:
