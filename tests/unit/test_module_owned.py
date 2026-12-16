@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from tests.fakes.modules import bare_services
 from tests.fixtures.family import SeededFamily
 from themi.modules import Module, ModuleContext
+from themi.modules.groups import OTHER
 from themi.modules.web import MenuEntry
 
 
@@ -18,7 +19,7 @@ class Shelf(Module):
         ctx.accounts_section("shelf_accounts.html", 30, household=True)
         ctx.web(
             lambda kit: APIRouter(),
-            MenuEntry("/shelf", "Shelf", "What's on it", "Household", 5),
+            MenuEntry("/shelf", "Shelf", "What's on it", 5),
         )
 
 
@@ -38,7 +39,9 @@ def test_each_registration_carries_its_module(family: SeededFamily) -> None:
     assert owned.settings[0].values is not None
     assert [a.template for a in owned.accounts] == ["shelf_accounts.html"]
     assert owned.accounts[0].household
-    assert [m.href for m in owned.menu] == ["/shelf"]
+    (entry,) = owned.menu
+    assert (entry.href, entry.module) == ("/shelf", "shelf")
+    assert entry.heading == OTHER.pages_heading  # ST3: its group's; it has none
 
 
 def test_a_module_thats_off_owns_nothing(family: SeededFamily) -> None:

@@ -18,9 +18,11 @@ from themi.accounts import AccountsError, InvalidValue, Role
 from themi.accounts.setup import pairing_instructions
 from themi.accounts.spoken import DEFAULT, PRONOUNS
 from themi.autonomy import AutonomyError
+from themi.config import available_modules
 from themi.connectors.travel import TravelError
 from themi.core import keys
 from themi.core.rules import RuleError
+from themi.web.action_rows import action_groups
 from themi.web.kit import Kit
 
 
@@ -266,8 +268,11 @@ def routes(kit: Kit) -> APIRouter:
             for c in categories
             if c.scope == "member"
         }
+        running = {m.name for m in app.modules}
+        known = {**available_modules(), **{m.name: type(m) for m in app.modules}}
+        groups, off = action_groups(categories, known.values(), running)
         return kit.with_flash(
-            request, "tiers.html", session, categories=categories, mine=mine, others=others
+            request, "tiers.html", session, groups=groups, off=off, mine=mine, others=others
         )
 
     @router.post("/tiers/{category}/{change}")

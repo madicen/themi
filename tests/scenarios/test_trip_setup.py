@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import html
 import re
+from importlib import resources
 
 import httpx
 
@@ -138,12 +139,15 @@ async def test_the_sitters_list_by_animal(scenario: Scenario, site: httpx.AsyncC
         "Cat | Brush her",
         "Fish | A pinch",
     )
-    await site.post(f"{PAGE}/sitter-hours", data={"csrf": csrf, "sitter_from": "7",
-                                                   "sitter_until": "21"})  # fmt: skip
+    hours = {"csrf": csrf, "shown": "trips.sitter_from trips.sitter_until",  # ST4: from the model
+             "back": f"{PAGE}#sitter-hours"}  # fmt: skip
+    await site.post("/settings/household", data={**hours, "trips.sitter_from": "7",
+                                                 "trips.sitter_until": "21"})  # fmt: skip
     assert (settings(scenario).sitter_from, settings(scenario).sitter_until) == (7, 21)
-    await site.post(f"{PAGE}/sitter-hours", data={"csrf": csrf, "sitter_from": "9",
-                                                   "sitter_until": "9"})  # fmt: skip
-    assert "Not saved: the day ends after it starts." in await flash(site, PAGE)
+    refused = await site.post("/settings/household", data={
+        **hours, "trips.sitter_from": "9", "trips.sitter_until": "9"})  # fmt: skip
+    assert refused.status_code == 400 and "day ends after it starts" in refused.text
+    assert (settings(scenario).sitter_from, settings(scenario).sitter_until) == (7, 21)
 
 
 async def test_only_an_admin_changes_them(scenario: Scenario, site: httpx.AsyncClient) -> None:
@@ -169,3 +173,16 @@ async def test_the_module_page_links_to_them_and_its_save_leaves_them_alone(
     after = settings(scenario)
     assert after.ready_days == 5
     assert (after.template, after.sitter_list) == (before.template, before.sitter_list)
+
+
+def test_sitter_hours_saved_the_wrong_way_round_go_back_to_the_usual(scenario: Scenario) -> None:
+    """ST4: Settings took an end before the start; the model refuses it now, so one that was
+    saved is put right before it's read."""
+    sql = (resources.files("themi_home") / "trips_schema" / "0005_sitter_hours.sql").read_text()
+    store = scenario.app.store
+    store.set_household_value("trips", "sitter_from", 10)
+    store.db.execute(sql)
+    assert settings(scenario).sitter_from == 10  # a good one is left as it is
+    store.set_household_value("trips", "sitter_from", 21)  # past the usual end
+    store.db.execute(sql)
+    assert (settings(scenario).sitter_from, settings(scenario).sitter_until) == (8, 20)

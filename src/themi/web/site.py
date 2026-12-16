@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from datetime import time
@@ -38,17 +39,19 @@ from themi.accounts.household import HouseholdSettings
 from themi.accounts.models import DAY_NAMES
 from themi.accounts.passkeys import Passkeys
 from themi.accounts.preferences import Preferences
+from themi.accounts.setting import PageHeading
 from themi.accounts.spoken import PRONOUNS
 from themi.accounts.store import MENU_BAR_MAX
 from themi.autonomy import Decision
 from themi.core import keys, pronouns
-from themi.modules import StartReport
-from themi.modules.web import GROUP_ORDER, MenuEntry
-from themi.web import icons, welcome
+from themi.modules import StartReport, icons
+from themi.modules.groups import ADMIN_PAGES, FAMILY_PAGES, OTHER, SETUP_PAGES
+from themi.modules.web import MenuEntry
+from themi.web import welcome
 from themi.web.auth import COOKIE_NAME
 from themi.web.core_rows import CORE_ROWS
 from themi.web.kit import HERE, AdminsOnly, Kit, NotSignedIn, SiteContext, static_file
-from themi.web.setting_rows import SettingsPage
+from themi.web.setting_rows import SettingsPage, linked_rows, offered
 from themi.web.welcome import SITE_LINK_CHANNELS
 
 __all__ = ["SiteContext", "install_site"]
@@ -207,6 +210,13 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
     kit.templates.env.globals["menu_bar"] = menu.bar
     kit.templates.env.globals["menu_has"] = lambda href: href in menu.by_href  # F66f
     kit.templates.env.globals["new_tab"] = menu.new_tab  # F66f
+    kit.templates.env.globals["menu_icon"] = menu.icon  # ST3
+    kit.templates.env.globals["household_part"] = lambda member, module, *names: (
+        SettingsPage(ctx.app, HouseholdSettings, member).part(module, names)
+        if member.is_admin
+        else None
+    )  # ST4
+    kit.templates.env.globals["page_settings"] = PageSettings(ctx.app, menu)  # ST4
     # F35a: Themi in the third person, as the family chose ("on her own", "she's back").
     kit.templates.env.globals["themi_words"] = lambda: pronouns.pronouns(
         pronouns.chosen(ctx.app.store)
@@ -422,7 +432,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
         return kit.redirect("/", message)
 
     @router.get("/more", response_class=HTMLResponse)
-    def more(request: Request) -> HTMLResponse:
+    def more(request: Request, opened: str = Query("", alias="open")) -> HTMLResponse:
         session = kit.current(request)
         member = session.member
         pages = menu.pinnable(member)
@@ -430,37 +440,42 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
         groups = menu.more_groups(member)
         off_bar = [(h, label, hint) for h, label, hint in menu.main_pages() if h not in on_bar]
         if off_bar:  # Home, Tasks or Lists taken off the bar: still a tap away
-            groups.insert(0, ("Main", off_bar))
+            groups.insert(0, (OFF_BAR, off_bar))
         return kit.with_flash(
             request,
             "more.html",
             session,
             groups=groups,
             bar=[(href, pages[href]) for href in on_bar],
-            on_bar=set(on_bar),
             bar_full=len(on_bar) >= MENU_BAR_MAX,
-            pinnable=set(pages),
+            # what could go on the bar, under the page's own headings
+            to_pin=[
+                (title, [(h, pages[h]) for h, _, _ in links if h in pages and h not in on_bar])
+                for title, links in groups
+            ],
+            bar_open=opened == "bar",
         )
 
     @router.post("/more/bar")
     async def change_bar(request: Request) -> Response:
-        """Pin, unpin or move a page on the signed-in member's own menu bar (F28c)."""
+        """Pin, unpin or move a page on the signed-in member's own menu bar (F28c), and back
+        to it, still open."""
         session, form = await kit.checked(request)
         member = session.member
         action, href = str(form.get("action", "")), str(form.get("href", ""))
         bar = menu.bar_pages(member)
         if action == "reset":
             app.store.set_menu_bar(member, member.id, None)
-            return kit.redirect("/more", "The bar is back to Home, Tasks and Lists.")
+            return kit.redirect(BAR, "The bar is back to Home, Tasks and Lists.")
         if action == "pin" and href not in menu.pinnable(member):
             return kit.page(request, "message.html", 400, title="Not a page", body=NOT_A_PAGE)
         if action not in ("pin", "unpin", "up", "down") or (action != "pin" and href not in bar):
-            return kit.redirect("/more")
+            return kit.redirect(BAR)
         if action == "pin":
             if href in bar:
-                return kit.redirect("/more")
+                return kit.redirect(BAR)
             if len(bar) >= MENU_BAR_MAX:
-                return kit.redirect("/more", BAR_FULL_TEXT)
+                return kit.redirect(BAR, BAR_FULL_TEXT)
             bar.append(href)
         elif action == "unpin":
             bar.remove(href)
@@ -470,7 +485,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
             if 0 <= to < len(bar):
                 bar[at], bar[to] = bar[to], bar[at]
         app.store.set_menu_bar(member, member.id, bar)
-        return kit.redirect("/more")
+        return kit.redirect(BAR)
 
     # ----- personal settings ------------------------------------------------------
 
@@ -586,7 +601,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
                 csrf=session.csrf_token,
                 **household_values(session.member, typed=form, error=str(exc)),
             )
-        return kit.redirect("/settings/household", "Saved.")
+        return kit.redirect(menu.back_to(form.get("back")) or "/settings/household", "Saved.")
 
     @router.post("/settings/busy")
     async def add_busy_time(request: Request) -> Response:
@@ -651,81 +666,83 @@ def finish_setting_up(report: StartReport) -> list[tuple[str, str]]:
 
 
 CORE_MENU = (
-    MenuEntry("/", "Home", "Today, and what's waiting on you", "Main", 10, icon=icons.HOME),
+    MenuEntry("/", "Home", "Today, and what's waiting on you", 10, icons.HOME, main=True),
     MenuEntry(
         "/settings",
         "My settings",
         "Quiet hours, messages, phrasing",
-        "You",
         10,
+        icons.SETTINGS,
         bar_label="Settings",
-        icon=icons.SETTINGS,
+        heading=SETUP_PAGES,
     ),
-    MenuEntry("/ai", "My AI", "Which AI does each job", "You", 30, bar_label="AI", icon=icons.AI),
+    MenuEntry(
+        "/ai", "My AI", "Which AI does each job", 20, icons.AI, bar_label="AI", heading=SETUP_PAGES
+    ),
     MenuEntry(
         "/accounts",
         "Google accounts",
         "Gmail, calendars and Google Tasks",
-        "Accounts",
-        10,
+        30,
+        icons.ACCOUNTS,
         bar_label="Accounts",
-        icon=icons.ACCOUNTS,
+        heading=SETUP_PAGES,
     ),
     MenuEntry(
         "/accounts#household",
         "Household connections",
         "Appliances, vacuum, calendar",
-        "Accounts",
-        20,
+        40,
+        icons.CONNECTIONS,
         admin_only=True,
-    ),
-    MenuEntry(
-        "/family",
-        "Family",
-        "The household and its people",
-        "Household",
-        5,
-        admin_only=True,
-        bar_label="Family",
-        icon=icons.FAMILY,
+        heading=SETUP_PAGES,
     ),
     MenuEntry(
         "/tiers",
         "What Themi does alone",
         "What asks first and what's automatic",
-        "Household",
-        40,
+        50,
+        icons.TIERS,
         bar_label="Tiers",
-        icon=icons.TIERS,
+        heading=SETUP_PAGES,
+    ),
+    MenuEntry(
+        "/family",
+        "Family",
+        "The household and its people",
+        60,
+        icons.FAMILY,
+        admin_only=True,
+        bar_label="Family",
+        heading=SETUP_PAGES,
     ),
     MenuEntry(  # SP4: what this Themi is made of, and setting it up
         "/modules",
         "Modules",
         "What Themi can do, and setting it up",
-        "Admin",
-        5,
+        10,
+        icons.MODULES,
         admin_only=True,
-        bar_label="Modules",
-        icon=icons.MODULES,
+        heading=ADMIN_PAGES,
     ),
     MenuEntry(  # UC5
         "/admin/usage",
         "Usage",
         "What Themi used, against the free tiers",
-        "Admin",
-        8,
+        20,
+        icons.USAGE,
         admin_only=True,
-        bar_label="Usage",
+        heading=ADMIN_PAGES,
     ),
     MenuEntry(
         "/dev",
         "Development",
         "Update or restart the server",
-        "Admin",
-        10,
+        50,
+        icons.DEV,
         admin_only=True,
         bar_label="Dev",
-        icon=icons.DEV,
+        heading=ADMIN_PAGES,
     ),
 )
 # What the core's pages call the people and the place. The family template's words; any
@@ -734,12 +751,14 @@ FAMILY_WORDS = {
     "family": "Family",
     "family_hint": "The household and its people",
     "household": "Household",
+    "pages": FAMILY_PAGES.title,  # the More page's heading for what's shared
     "name": "Family name",
 }
 PLAIN_WORDS = {
     "family": "People",
     "family_hint": "Who uses this Themi, and its name",
     "household": "This Themi",
+    "pages": "This Themi",
     "name": "Name",
 }
 
@@ -768,10 +787,46 @@ def core_menu(services: Any, names: dict[str, str]) -> list[MenuEntry]:
     return entries
 
 
+BACK = re.compile(r"(?P<path>/[a-z/]*)(?:\?open=[a-z-]+)?#[a-z-]+")
 # An admin's bar on a Themi with no main pages of its own yet (only Home): setting it up.
 SETUP_BAR = ("/modules", "/dev")
 BAR_FULL_TEXT = "The bar holds four pages, and More. Unpin one first, then pin this one."
+BAR = "/more?open=bar#bar"
+OFF_BAR = "Taken off your bar"
 NOT_A_PAGE = "Only pages from the More page can go on the bar."
+
+
+class PageSettings:
+    """ST4: the Settings rows that shape a page, linked at its foot: its own module's, then
+    those of the modules its entry names. `page_settings(path, member)` in base.html."""
+
+    def __init__(self, app: Any, menu: Menu) -> None:
+        self.app = app
+        self.menu = menu
+
+    def entry(self, path: str) -> MenuEntry | None:
+        """The page's entry, or that of the page it's under (/recipes for one recipe)."""
+        while path.count("/") > 1 and path not in self.menu.by_href:
+            path = path.rpartition("/")[0]
+        return self.menu.by_href.get(path)
+
+    def __call__(self, path: str, member: Member) -> list[tuple[str, str]]:
+        entry = self.entry(path)
+        if entry is None or not entry.module:
+            return []
+        running = {m.name: m for m in self.app.modules}
+        links: dict[str, str] = {}
+        for name in (entry.module, *entry.settings_of):
+            if (module := running.get(name)) is None:
+                continue
+            cls = type(module)
+            if cls.preferences and offered(cls.preferences, self.app.services, member):
+                for row, title in linked_rows(cls, cls.preferences, running.values(), CORE_ROWS):
+                    links[f"/settings?open={row}#{row}"] = title
+            if cls.household and member.is_admin:
+                for row, title in linked_rows(cls, cls.household, running.values()):
+                    links[f"/settings/household?open={row}#{row}"] = title
+        return list(links.items())
 
 
 class Menu:
@@ -779,13 +834,19 @@ class Menu:
     modules' (CR4)."""
 
     def __init__(self, entries: Sequence[MenuEntry], names: dict[str, str] | None = None) -> None:
-        self.group_names = {"Household": (names or FAMILY_WORDS)["household"]}
+        self.heading_names = {FAMILY_PAGES: (names or FAMILY_WORDS)["pages"]}
         hrefs = [e.href for e in entries]
         twice = sorted({h for h in hrefs if hrefs.count(h) > 1})
         if twice:
             raise ValueError(f"two menu entries for {', '.join(twice)}")
-        self.entries = sorted(entries, key=lambda e: (e.group, e.order))
+        self.entries = sorted(entries, key=lambda e: (e.order, e.label))
         self.by_href = {e.href: e for e in entries}
+
+    def back_to(self, said: object) -> str:
+        """ST4: the page a form says it was on, when it's one of Themi's (never another
+        site's); else empty."""
+        found = BACK.fullmatch(str(said or ""))
+        return found[0] if found and found["path"] in self.by_href else ""
 
     def new_tab(self, href: str) -> bool:
         """F66f: a page that opens in a tab of its own (the wall)."""
@@ -794,7 +855,7 @@ class Menu:
 
     def main_pages(self) -> list[tuple[str, str, str]]:
         """The bar's own pages (Home, Tasks, Lists for the family): the default bar."""
-        return [(e.href, e.label, e.hint) for e in self.entries if e.group == "Main"]
+        return [(e.href, e.label, e.hint) for e in self.entries if e.main]
 
     def default_bar(self, member: Member | None = None) -> tuple[str, ...]:
         """The main pages; for an admin of a Themi with none but Home, Modules and
@@ -805,20 +866,23 @@ class Menu:
         return main
 
     def more_groups(self, member: Member) -> list[tuple[str, list[tuple[str, str, str]]]]:
-        """The More page (W1): every page past the bottom bar's, grouped; empty groups
-        left out."""
-        groups = []
-        for group in GROUP_ORDER:
-            links = [
-                (e.href, e.label, e.hint)
-                for e in self.entries
-                if e.group == group
-                and (member.is_admin or not e.admin_only)
-                and (e.shown is None or e.shown(member))
-            ]
-            if links:
-                groups.append((self.group_names.get(group, group), links))
-        return groups
+        """The More page (W1): every page past the bottom bar's, under its heading (ST3:
+        its module's group's, or the one its entry names)."""
+        under: dict[PageHeading, list[tuple[str, str, str]]] = {}
+        for e in self.entries:
+            if e.main or (e.admin_only and not member.is_admin):
+                continue
+            if e.shown is None or e.shown(member):
+                heading = e.heading or OTHER.pages_heading
+                under.setdefault(heading, []).append((e.href, e.label, e.hint))
+        return [
+            (self.heading_names.get(heading, heading.title), under[heading])
+            for heading in sorted(under, key=lambda h: (h.order, h.title))
+        ]
+
+    def icon(self, href: str) -> str:
+        entry = self.by_href.get(href)
+        return (entry.icon if entry else "") or icons.OTHER
 
     def pinnable(self, member: Member) -> dict[str, str]:
         """Every page this member can open that can go on the bar: path -> label. A part of
@@ -846,7 +910,7 @@ class Menu:
                 {
                     "href": href,
                     "label": (entry.bar_label if entry else "") or pages[href],
-                    "icon": (entry.icon if entry else "") or icons.OTHER,
+                    "icon": self.icon(href),
                     "current": _is_on(href, path),
                     "dots": False,
                     "new_tab": self.new_tab(href),

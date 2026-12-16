@@ -697,6 +697,7 @@ class TalksModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi.web import talk_pages
 
@@ -714,5 +715,5 @@ class TalksModule(Module):
         ctx.periodic("talks.pause", timedelta(hours=1), talks.pause_quiet)
         ctx.web(
             talk_pages.routes,
-            MenuEntry("/talks", "Talks", "What you've thought through", "You", 40),
+            MenuEntry("/talks", "Talks", "What you've thought through", 30, icons.TALKS),
         )

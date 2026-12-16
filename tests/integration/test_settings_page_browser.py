@@ -52,3 +52,31 @@ async def test_the_settings_page_finds_opens_and_comes_back(scenario: Scenario) 
         await until_true(f"{opened} === true")  # the row they were on, though the link isn't
     saved = scenario.app.store.preferences(erin.id, BreaksPreferences)
     assert saved.break_extend_minutes == 25
+
+
+async def test_more_finds_a_page(scenario: Scenario) -> None:
+    """ST3: the same script on the More page: only what matches is drawn, and its heading."""
+    erin = scenario.member("Erin")
+    async with page_in_chrome(scenario, erin, ready="body") as tab:
+        origin = await tab.value("location.origin")
+        session = WebAuth(scenario.app.store).start_session(erin)
+        await tab.call("Network.setCookie", name=COOKIE_NAME, value=session, url=origin)
+        await tab.call("Page.navigate", url=f"{origin}/more")
+        find = "document.getElementById('page-find')"
+
+        async def ready() -> Any:
+            return await tab.value(f"{find}?.parentElement.hidden === false")
+
+        assert await until(ready)
+        drawn = (
+            "[...document.querySelectorAll('.menu-entry, [data-group] h2')]"
+            ".filter(e => e.offsetParent).map(e => e.innerText.split('\\n')[0]).join('|')"
+        )
+        search = f"{find}.value = '%s'; {find}.dispatchEvent(new Event('input'))"
+        await tab.value(search % "cookbook")
+        assert await tab.value(drawn) == "Kitchen|Recipes"
+        await tab.value(search % "nothing like it")
+        assert await tab.value(drawn) == ""
+        assert await tab.value("document.getElementById('page-none').hidden") is False
+        await tab.value(search % "")
+        assert "Home and family|" in await tab.value(drawn)

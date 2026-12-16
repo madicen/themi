@@ -303,6 +303,16 @@ class Children:
         )
 
 
+# The stages' modules, and what goes across them: their settings are linked on Children
+STAGE_MODULES = (
+    "children_baby",
+    "children_little",
+    "children_milestones",
+    "children_school",
+    "children_tween",
+)
+
+
 class StageModule(Module):
     """KM3: the shared base of the stage modules (`children_baby` first). Each sets `stage`;
     its features act only for the children whose stage it is (`Children.in_stage_now`)."""
@@ -330,10 +340,24 @@ class ChildrenModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules import icons
+        from themi.modules.web import MenuEntry
         from themi_home.web import children_pages
 
         children = ctx.provide(Children(ctx.services, ctx.has))
         children.keeps(
             "children", lambda child: ["your name and birthday", "who your grown-ups are"]
         )
-        ctx.web(children_pages.routes)
+        store = ctx.services.store
+        ctx.web(
+            children_pages.routes,
+            MenuEntry(  # the page is the core's (KM2); it's a guardian's to open
+                "/children",
+                "Children",
+                "Each child's stage, pages and guardians",
+                10,
+                icons.CHILDREN,
+                settings_of=STAGE_MODULES,
+                shown=lambda member: bool(store.children_of(member.id)),
+            ),
+        )

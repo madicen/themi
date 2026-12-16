@@ -74,7 +74,7 @@ def icon_svg() -> str:
 
 
 BADGE = "#e8613c"  # a warm orange: the cart stands out from the greens
-CART = "M3 4h3l2 11h11l2-8H7M10 20h.01M17 20h.01"  # themi.web.icons.SAFEWAY
+CART = "M3 4h3l2 11h11l2-8H7M10 20h.01M17 20h.01"  # themi.modules.icons.SAFEWAY
 
 
 def extension_svg() -> str:

@@ -1,0 +1,35 @@
+{#- ST3: what the longer pages share: finding something on the page, and its parts.
+
+  {% from "_page.html" import find_box, parts %}
+  {{ find_box("Find a page") }}       needs find.js; hidden without it
+  {{ parts([("#places", "Places")]) }}
+
+  {{ setting_form(household_part(member, "trips", "ready_days"), csrf, "/trips/setup#jobs") }}
+
+The last is a few of a module's settings on its own page, drawn from its model as Settings
+is and saved there; it comes back to the page and part given.
+
+What the box looks through is each `data-group` (a part with its heading): its rows, or the
+whole part when the heading matches.
+-#}
+{% from "_setting_inputs.html" import setting_input %}
+{% macro find_box(label, elsewhere="", id="page", param="") -%}
+<label class="find" hidden>{{ label }} <input type="search" id="{{ id }}-find" autocomplete="off" data-find="{{ param }}"></label>
+<p class="muted" id="{{ id }}-none" hidden>Nothing here matches{{ elsewhere }}.</p>
+{%- endmacro %}
+
+{% macro parts(links) -%}
+<nav class="filter-chips" aria-label="On this page">
+  {% for href, words in links %}<a class="chip" href="{{ href }}">{{ words }}</a>{% endfor %}
+</nav>
+{%- endmacro %}
+
+{% macro setting_form(part, csrf, back) -%}
+<form method="post" action="{{ part.action }}" class="settings-form setting-part">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="shown" value="{{ part.shown }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  {% for i in part.inputs %}{{ setting_input(i) }}{% endfor %}
+  <button>Save</button>
+</form>
+{%- endmacro %}

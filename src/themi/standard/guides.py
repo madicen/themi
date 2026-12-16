@@ -26,7 +26,7 @@ from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
-from themi.modules.groups import BEHIND_THE_SCENES
+from themi.modules.groups import BEHIND_THE_SCENES, FAMILY_PAGES
 from themi.standard.lists import name_key
 
 if TYPE_CHECKING:
@@ -338,11 +338,19 @@ class GuidesModule(Module):
     summary = "Keeps your own how-tos and cooking charts for later."
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi.web import guide_pages
 
         ctx.web(
             guide_pages.routes,
-            MenuEntry("/guides", "Guides", "Your own cooking charts and how-tos", "Household", 20),
+            MenuEntry(
+                "/guides",
+                "Guides",
+                "Your own cooking charts and how-tos",
+                50,
+                icons.GUIDES,
+                heading=FAMILY_PAGES,
+            ),
         )
         ctx.provide(Guides(ctx.services)).install()

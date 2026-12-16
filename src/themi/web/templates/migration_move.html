@@ -2,21 +2,19 @@
 {#- MG3: a member's own move: what goes, what stays, then the bundle. -#}
 {% block title %}Move my account · Themi{% endblock %}
 {% block content %}
-<section class="card">
-  <h1>Move my account</h1>
-  {% if refused %}<p>{{ refused }}</p>{% else %}
-  <p class="muted">Your account can move to another Themi. Here's what would go and what stays,
-  before anything leaves. Nothing moves until you make the bundle, and the bundle opens only on
-  the Themi you choose.</p>
-  {% endif %}
-</section>
+<h1>Move my account</h1>
+{% if refused %}<p>{{ refused }}</p>{% else %}
+<p class="muted">Your account can move to another Themi. Here's what would go and what stays,
+before anything leaves. Nothing moves until you make the bundle, and the bundle opens only on
+the Themi you choose.</p>
+{% endif %}
 {% if report %}
 <section class="card">
   <h2>What goes</h2>
   <form method="get" action="/migration/move">
-    <label><input type="checkbox" name="history" value="1"{% if "history" in choices %} checked{% endif %}> Bring my chats, and what Themi learned about me</label>
-    <label><input type="checkbox" name="energy" value="1"{% if "energy" in choices %} checked{% endif %}> Bring my energy history (otherwise it starts fresh)</label>
-    <label><input type="checkbox" name="link" value="1"{% if "link" in choices %} checked{% endif %}> Keep a family link: a read-only view of this household's family calendar and who's here</label>
+    <label class="check"><input type="checkbox" name="history" value="1"{% if "history" in choices %} checked{% endif %}> Bring my chats, and what Themi learned about me</label>
+    <label class="check"><input type="checkbox" name="energy" value="1"{% if "energy" in choices %} checked{% endif %}> Bring my energy history (otherwise it starts fresh)</label>
+    <label class="check"><input type="checkbox" name="link" value="1"{% if "link" in choices %} checked{% endif %}> Keep a family link: a read-only view of this household's family calendar and who's here</label>
     <button>Count again</button>
   </form>
   <ul class="move-counts">

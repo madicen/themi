@@ -20,13 +20,13 @@ from typing import Any
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.preferences import Preferences
-from themi.accounts.setting import SettingsHeading, SettingsModel, extra_of
+from themi.accounts.setting import PageHeading, SettingsModel, extra_of
 from themi.modules.base import Module
-from themi.modules.groups import group_of
+from themi.modules.groups import YOU_HEADING, group_of
 from themi.web import model_forms
 
 SHOWN = "shown"  # the form's field naming the settings it has, as "model.field" words
-YOU = SettingsHeading("You and Themi", 0)
+YOU = YOU_HEADING
 
 
 @dataclass(frozen=True)
@@ -44,7 +44,7 @@ class CoreRow:
 class Row:
     id: str
     title: str
-    heading: SettingsHeading
+    heading: PageHeading
     order: int
     meta: str = ""
     intro: str = ""
@@ -57,8 +57,17 @@ class Row:
 
 @dataclass(frozen=True)
 class RowGroup:
-    heading: SettingsHeading
+    heading: PageHeading
     rows: list[Row]
+
+
+@dataclass(frozen=True)
+class SettingsPart:
+    """ST4: a few settings shown on a page of their module's, saved where Settings saves."""
+
+    inputs: list[model_forms.Input]
+    shown: str
+    action: str
 
 
 def own_row(cls: type[Module] | Module, model: type[SettingsModel]) -> str:
@@ -69,8 +78,9 @@ def row_title(cls: type[Module] | Module, model: type[SettingsModel]) -> str:
     return model.row_title or cls.title or cls.name
 
 
-def heading_of(cls: type[Module], model: type[SettingsModel]) -> SettingsHeading:
-    return model.row_heading or group_of(cls).settings_heading
+def heading_of(cls: type[Module], model: type[SettingsModel] | None) -> PageHeading:
+    own = model.row_heading if model is not None else None
+    return own or group_of(cls).settings_heading
 
 
 def places(
@@ -183,7 +193,7 @@ class SettingsPage:
             self._from(row, module)
         if opened in rows:
             rows[opened].open = True
-        under: dict[SettingsHeading, RowGroup] = {}
+        under: dict[PageHeading, RowGroup] = {}
         for row in sorted(rows.values(), key=lambda r: (r.heading.order, r.order, r.title)):
             under.setdefault(row.heading, RowGroup(row.heading, [])).rows.append(row)
         return list(under.values())
@@ -208,6 +218,19 @@ class SettingsPage:
         return " ".join(
             f"{model.module}.{name}" for _, model, fields in self.models for name in sorted(fields)
         )
+
+    def part(self, module: str, names: Sequence[str]) -> SettingsPart | None:
+        """ST4: some of one module's settings, to change on its own page; None when they
+        aren't this member's to see."""
+        for loaded, model, fields in self.models:
+            if loaded.name == module and (wanted := [n for n in names if n in fields]):
+                now = {i.name: i for i in model_forms.inputs(model, self.current(model), fields)}
+                return SettingsPart(
+                    [replace(now[n], name=self._name(model, n)) for n in wanted],
+                    " ".join(f"{model.module}.{n}" for n in wanted),
+                    "/settings" if self.personal else "/settings/household",
+                )
+        return None
 
     # ----- saving -------------------------------------------------------------------------
 

@@ -332,7 +332,7 @@ async def test_the_family_keeps_its_words_and_its_bar(
     more = (await site.get("/more")).text
     bar = home[home.index('<nav class="tabs"') : home.index("</nav>")]
     assert 'href="/modules"' not in bar and 'href="/tasks"' in bar
-    assert "<h2>Household</h2>" in more and ">Family</span>" in more
+    assert "<h2>Home and family</h2>" in more and ">Family</span>" in more
     assert "<h1>Family</h1>" in (await site.get("/family")).text
 
 

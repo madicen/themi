@@ -162,6 +162,9 @@ class Module:
     # AR5b: the outbox kinds it sends: what their outcomes teach the energy model (EM2b),
     # the pauses that hold them, and whether quiet hours and the rest do.
     message_kinds: ClassVar[tuple[MessageKind, ...]] = ()
+    # ST4: the trust-tier categories it asks under ("calendar_write"): "What Themi does alone"
+    # lists them under its group. One nobody declares fails the tests; two modules may share one.
+    actions: ClassVar[tuple[str, ...]] = ()
     # KM4: its outbox kinds that may reach a child member once she has a channel
     child_safe_kinds: ClassVar[tuple[str, ...]] = ()
     # MG1: who owns each table its migrations make (`themi.migration.ownership`): member,

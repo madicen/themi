@@ -603,6 +603,7 @@ class ExpenseSyncModule(Module):
     kind = "connector"
     title = "Expense sheets in Google Sheets"
     group = MONEY
+    actions = ("expense_sheet_sync",)
     summary = "Copies each expense spreadsheet to Google Sheets, kept up to date."
     requires = ("spending",)
     optional = ("google",)

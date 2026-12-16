@@ -27,7 +27,7 @@ from pydantic import Field, field_validator
 from themi import clock
 from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
-from themi.accounts.setting import SettingsHeading, setting
+from themi.accounts.setting import PageHeading, setting
 from themi.localtime import (
     household_day,
     latest_rollover,
@@ -446,7 +446,7 @@ class WallSettings(HouseholdSettings):
     F85: the hours Today's card shows, and whether it ends with the day's last event."""
 
     module: ClassVar[str] = "wall"
-    row_heading: ClassVar[SettingsHeading | None] = HOUSE_HEADING  # the household's, not a day's
+    row_heading: ClassVar[PageHeading | None] = HOUSE_HEADING  # the household's, not a day's
 
     def said(self) -> str:
         quiet = time_words(time.fromisoformat(self.bedtime))

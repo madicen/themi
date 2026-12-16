@@ -211,6 +211,7 @@ class LgFridgeModule(Module):
     name = "lg_fridge"
     title = "Fridge (LG ThinQ)"
     group = FRIDGE
+    actions = ("fridge_control",)
     also_in = (HOME,)
     summary = "Reads the LG fridge: its door, what it's set to, and its filters."
     cost = "Free"

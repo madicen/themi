@@ -976,19 +976,21 @@ class ListsModule(Module):
     name = "lists"
     title = "Lists"
     group = TASKS
+    actions = ("list_add", "list_delete")
     summary = "Named lists Themi keeps, made and changed from chat."
     tool_groups = (groups.LISTS,)
     preferences = ListsPreferences
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules import icons
         from themi.modules.web import MenuEntry
-        from themi.web import icons, list_pages
+        from themi.web import list_pages
 
         ctx.prompt(*PROMPT_RULES)
         ctx.web(
             list_pages.routes,
             MenuEntry(
-                "/lists", "Lists", "Shopping and the other lists", "Main", 30, icon=icons.LISTS
+                "/lists", "Lists", "Shopping and the other lists", 30, icons.LISTS, main=True
             ),
         )
         ctx.provide(Lists(ctx.services)).install()

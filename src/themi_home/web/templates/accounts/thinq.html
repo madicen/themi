@@ -1,3 +1,4 @@
+{% from "_page.html" import setting_form %}
 {% from "_row.html" import row %}
 {# CR17a: the thinq module's row, with the laundry settings #}
 {% set thinq = household.thinq %}
@@ -26,14 +27,9 @@
   {% endfor %}
   <p class="muted">{{ "Updates arrive as they happen." if thinq.pushes else "Checked every few minutes." }}</p>
   <h3>Laundry</h3>
-  <form method="post" action="/family/laundry">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <p class="muted">A wet load left longer than this gets a rewash suggestion instead, timed
-    to finish when there's room to move it.</p>
-    <label>Fresh for <input name="fresh_hours" type="number" min="1" max="48" step="0.5" value="{{ household.settings.thinq.laundry_fresh_hours | round(1) }}"> hours</label>
-    <label>A rewash takes <input name="rinse_minutes" type="number" min="5" max="180" value="{{ household.settings.thinq.laundry_rinse_minutes }}"> minutes</label>
-    <button>Save</button>
-  </form>
+  <p class="muted">A wet load left longer than this gets a rewash suggestion instead, timed
+  to finish when there's room to move it.</p>
+  {{ setting_form(household_part(member, "thinq", "laundry_fresh_hours", "laundry_rinse_minutes"), csrf, "/accounts?open=thinq#thinq") }}
   <div class="danger-zone">
     <form method="post" action="/family/thinq/unlink">
       <input type="hidden" name="csrf" value="{{ csrf }}">

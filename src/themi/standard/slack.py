@@ -73,6 +73,7 @@ class SlackModule(Module):
     name = NAME
     title = "Slack"
     group = TALKING
+    actions = ("slack_status",)
     summary = "Each person chats with Themi in a Slack direct message."
     cost = "Free (a workspace admin may need to approve the app)"
     kind = "channel"

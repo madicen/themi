@@ -9,9 +9,9 @@ from pathlib import Path
 from themi.channels.kinds import MessageKind
 from themi.core import keys
 from themi.migration import ownership as own
-from themi.modules import ModuleContext
+from themi.modules import ModuleContext, icons
 from themi.modules.base import Module
-from themi.modules.groups import BEHIND_THE_SCENES
+from themi.modules.groups import ADMIN_PAGES, BEHIND_THE_SCENES, SETUP_PAGES
 from themi.modules.web import MenuEntry
 
 NAME = "account_migration"
@@ -81,24 +81,27 @@ class AccountMigrationModule(Module):
                 pages.PAGE,
                 "Account migration",
                 "Pair with another Themi, and move an account to it.",
-                "Admin",
-                60,
+                40,
+                icons.MOVE,
                 admin_only=True,
+                heading=ADMIN_PAGES,
             ),
             MenuEntry(
                 pages.FAMILY,
                 "Old household",
                 "The family link you kept after moving: their calendar and contacts.",
-                "You",
-                91,
+                80,
+                icons.LINK,
+                heading=SETUP_PAGES,
                 shown=lambda member: moves.links.hers(member) is not None,  # MG9
             ),
             MenuEntry(
                 pages.MOVE,
                 "Move my account",
                 "Move your account to another Themi: see what goes and what stays first.",
-                "You",
-                90,
+                70,
+                icons.MOVE,
+                heading=SETUP_PAGES,
             ),
         )
 

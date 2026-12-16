@@ -41,7 +41,7 @@ from themi.localtime import time_words, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi_home import keys
-from themi_home.groups import MONEY
+from themi_home.groups import KITCHEN_HEADING, MONEY
 from themi_home.kinds import TAKEOUT_MESSAGE
 from themi_home.spending import SpendingSettings, money
 
@@ -333,6 +333,7 @@ class TakeoutModule(Module):
     message_kinds = (TAKEOUT_MESSAGE,)
     title = "Takeout rescue"
     group = MONEY
+    actions = ("doordash_order",)
     summary = (
         "On a night when everyone is worn out and nobody has eaten, offers a saved takeout "
         "favourite within the budget; a person does the checkout."
@@ -350,6 +351,8 @@ class TakeoutModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: takeout instead
+        from themi.modules import icons
+        from themi.modules.web import MenuEntry
         from themi_home.web import takeout_pages
 
         takeout = ctx.provide(Takeout(ctx.services))
@@ -358,4 +361,14 @@ class TakeoutModule(Module):
         if approvals is not None:
             approvals.timely.add(CATEGORY)  # dinner can't wait for a good moment
         ctx.periodic("takeout.rescue", CHECK_EVERY, takeout.rescue)
-        ctx.web(takeout_pages.routes)
+        ctx.web(
+            takeout_pages.routes,
+            MenuEntry(
+                "/takeout",
+                "Takeout",
+                "Favourites for nights nobody can cook",
+                30,
+                icons.TAKEOUT,
+                heading=KITCHEN_HEADING,
+            ),
+        )

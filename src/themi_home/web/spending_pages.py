@@ -69,12 +69,14 @@ def routes(kit: Kit) -> APIRouter:
         first = month(request)
         spends = spending().month(first, business_of=session.member)
         previous = (first.replace(day=1) - date.resolution).replace(day=1)
+        following = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
         return kit.with_flash(
             request,
             "spending.html",
             session,
             month=first,
             previous=previous,
+            next=following if following <= spending().today() else None,
             rows=[
                 {
                     "on": s.spent_on,

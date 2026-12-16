@@ -11,6 +11,7 @@ from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from themi_home import keys
 from themi_home.cooking import Cooking
+from themi_home.web_recipes import WebRecipesSettings
 
 
 @pytest.fixture
@@ -104,10 +105,13 @@ async def test_only_family_members(scenario: Scenario, site: httpx.AsyncClient) 
 async def test_the_diet_setting(
     scenario: Scenario, site: httpx.AsyncClient, signed_in: str
 ) -> None:
-    await site.post("/recipes/diet", data={"csrf": signed_in})
-    assert scenario.app.services.maybe(keys.recipes).diet() == ""  # type: ignore[union-attr]
-    await site.post("/recipes/diet", data={"csrf": signed_in, "vegan": "on"})
-    assert scenario.app.services.maybe(keys.recipes).diet() == "vegan"  # type: ignore[union-attr]
+    # ST4: a household setting, shown on the page from its model
+    assert 'name="web_recipes.vegan" checked' in (await site.get("/recipes")).text
+    form = {"csrf": signed_in, "shown": "web_recipes.vegan", "back": "/recipes#web"}
+    await site.post("/settings/household", data=form)
+    assert not scenario.app.store.household(WebRecipesSettings).vegan
+    await site.post("/settings/household", data={**form, "web_recipes.vegan": "on"})
+    assert scenario.app.store.household(WebRecipesSettings).vegan
 
 
 async def test_it_is_on_the_more_page(

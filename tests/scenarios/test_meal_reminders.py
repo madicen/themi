@@ -355,8 +355,8 @@ async def test_favourites_are_kept_on_the_website(scenario: Scenario) -> None:
         assert takeout(scenario).favourites() == []
 
         settings = await site.post(
-            "/takeout/settings",
-            data={"csrf": csrf, "dinner_from": "17:30", "dinner_until": "20:00", "cap": "50"},
+            "/settings/household",  # ST4: the page's form is drawn from the model
+            data={"csrf": csrf, "shown": "takeout.dinner_from", "takeout.dinner_from": "17:30"},
         )
         assert settings.status_code == 403  # an admin's to change
 
@@ -365,9 +365,11 @@ async def test_favourites_are_kept_on_the_website(scenario: Scenario) -> None:
         page = await site.get("/takeout")
         assert "When it's offered" in page.text
         await site.post(
-            "/takeout/settings",
-            data={"csrf": csrf_of(page.text), "dinner_from": "17:30", "dinner_until": "20:00",
-                  "cap": "50"},
+            "/settings/household",
+            data={"csrf": csrf_of(page.text), "back": "/takeout#offered",
+                  "shown": "takeout.dinner_from takeout.dinner_until takeout.order_cap_cents",
+                  "takeout.dinner_from": "17:30", "takeout.dinner_until": "20:00",
+                  "takeout.order_cap_cents": "50"},
         )  # fmt: skip
         settings_now = takeout(scenario).settings()
         assert (settings_now.dinner_from, settings_now.order_cap_cents) == ("17:30", 50_00)

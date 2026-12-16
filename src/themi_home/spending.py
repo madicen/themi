@@ -450,8 +450,8 @@ class SpendingModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules import icons
         from themi.modules.web import MenuEntry
-        from themi.web import icons
         from themi_home.web import spending_pages
 
         ctx.prompt(*PROMPT_RULES)
@@ -461,9 +461,8 @@ class SpendingModule(Module):
                 "/spending",
                 "Spending",
                 "Takeout and business expenses",
-                "Household",
-                60,
-                icon=icons.SPENDING,
+                40,
+                icons.SPENDING,
             ),
         )
         expenses = ctx.provide(Expenses(ctx.services.store.db))

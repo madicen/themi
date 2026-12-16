@@ -16,7 +16,7 @@ from themi.accounts.setup import parse_money_to_cents
 from themi.web.kit import Kit
 from themi_home import keys
 from themi_home.spending import money
-from themi_home.takeout import Takeout, TakeoutSettings
+from themi_home.takeout import Takeout
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -39,7 +39,6 @@ def routes(kit: Kit) -> APIRouter:
     @router.get("/takeout", response_class=HTMLResponse)
     def takeout_page(request: Request) -> HTMLResponse:
         session = kit.current(request)
-        settings = takeout().settings()
         left = takeout().budget_left(takeout().today())
         return kit.with_flash(
             request,
@@ -49,8 +48,7 @@ def routes(kit: Kit) -> APIRouter:
                 {"f": f, "amount": f"{f.cents / 100:.2f}", "money": money(f.cents)}
                 for f in takeout().favourites()
             ],
-            settings=settings,
-            cap=f"{settings.order_cap_cents / 100:.2f}",
+            offered=takeout().settings().said(),
             left=None if left is None else money(max(left, 0)),
         )
 
@@ -62,21 +60,6 @@ def routes(kit: Kit) -> APIRouter:
         except InvalidValue as exc:
             return kit.redirect("/takeout", f"Not saved: {exc}.")
         return kit.redirect("/takeout", f"Saved {saved.name}.")
-
-    @router.post("/takeout/settings")
-    async def save_settings(request: Request) -> Response:
-        session, form = await kit.checked(request, admin=True)
-        try:
-            app.store.save_household(
-                session.member,
-                TakeoutSettings,
-                dinner_from=str(form.get("dinner_from", "")),
-                dinner_until=str(form.get("dinner_until", "")),
-                order_cap_cents=parse_money_to_cents(str(form.get("cap", ""))),
-            )
-        except InvalidValue as exc:
-            return kit.redirect("/takeout", f"Not saved: {exc}.")
-        return kit.redirect("/takeout", "Saved.")
 
     @router.post("/takeout/{favourite_id:int}")
     async def edit_favourite(request: Request, favourite_id: int) -> Response:

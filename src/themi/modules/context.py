@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
 from themi.modules.base import Module, ModuleError, PeriodicTask
+from themi.modules.groups import OTHER, group_of
 from themi.modules.loader import order
 from themi.modules.registry import Key, name_of
 from themi.modules.wall import WallPart
@@ -69,6 +70,7 @@ class ModuleContext:
         self.jobs: list[PeriodicTask] = []
         self._providers: dict[str, str] = {}  # class name -> the module that provided it
         self._current = ""  # the module installing now, for error messages
+        self._class: type[Module] | None = None
         # SP1: modules a tolerant load left out, with why (an install raised, or it needs
         # one that did)
         self.failed: dict[str, str] = {}
@@ -91,6 +93,7 @@ class ModuleContext:
                 continue
             snapshot = _Snapshot(self) if tolerant else None
             self._current = module.name
+            self._class = type(module)
             try:
                 self._install(module)
             except Exception as exc:
@@ -102,6 +105,7 @@ class ModuleContext:
                 continue
             finally:
                 self._current = ""
+                self._class = None
                 self.services.tools.installing = ""
             self.installed.append(module.name)
             self.modules.append(module)
@@ -265,7 +269,10 @@ class ModuleContext:
         self._own(SettingsSection(template, values, save))
 
     def web(self, routes: Callable[[Kit], APIRouter], *menu: MenuEntry) -> None:
-        """CR4: the module's website pages, and where they go in the menu."""
+        """CR4: the module's website pages, and where they go in the menu. ST3: an entry
+        that names no heading gets its module's group's."""
+        heading = (group_of(self._class) if self._class else OTHER).pages_heading
+        menu = tuple(replace(e, heading=e.heading or heading, module=self._current) for e in menu)
         self.services.web_pages.append(WebPages(routes, menu))
         for entry in menu:
             self._own(entry)

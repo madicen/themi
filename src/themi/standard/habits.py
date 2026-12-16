@@ -280,6 +280,7 @@ class HabitsModule(Module):
     )
     title = "Habits"
     group = TASKS
+    actions = ("habit_trial",)
     summary = "Offers small habits when there's room in the day."
 
     def install(self, ctx: ModuleContext) -> None:

@@ -515,6 +515,7 @@ class SchoolModule(StageModule):
     """KS1: five to nine: a few real jobs she chose."""
 
     name = "children_school"
+    actions = ("school_event",)
     stage = STAGE
     title = "School age"
     summary = "From five to nine: a few of the family's real jobs she chooses, to own for a season."
