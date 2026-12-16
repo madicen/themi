@@ -10,7 +10,7 @@ from typing import Self
 
 from pydantic import model_validator
 
-from themi.core.connector_settings import _https, _together
+from themi.core.connector_settings import require_https, require_together
 from themi.modules.settings import ModuleSettings, env_field
 from themi.storage.secrets import Secret
 from themi_google.connectors.google.oauth import GoogleConfig
@@ -51,7 +51,9 @@ class GoogleSettings(ModuleSettings):
 
     @model_validator(mode="after")
     def _pair(self) -> Self:
-        _together("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", self.client_id, self.client_secret)
+        require_together(
+            "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", self.client_id, self.client_secret
+        )
         return self
 
     def config(self) -> GoogleConfig | None:
@@ -140,13 +142,15 @@ class ParcelsSettings(ModuleSettings):
 
     @model_validator(mode="after")
     def _checks(self) -> Self:
-        _together("UPS_CLIENT_ID", "UPS_CLIENT_SECRET", self.ups_client_id, self.ups_client_secret)
-        _together(
+        require_together(
+            "UPS_CLIENT_ID", "UPS_CLIENT_SECRET", self.ups_client_id, self.ups_client_secret
+        )
+        require_together(
             "USPS_CONSUMER_KEY",
             "USPS_CONSUMER_SECRET",
             self.usps_consumer_key,
             self.usps_consumer_secret,
         )
-        _https("UPS_URL", self.ups_url)
-        _https("USPS_URL", self.usps_url)
+        require_https("UPS_URL", self.ups_url)
+        require_https("USPS_URL", self.usps_url)
         return self

@@ -67,7 +67,7 @@ def run_init(
 
     say("Setting up Themi for your family.")
     family_name = _ask_until_valid(ask, say, "Family name", None, _non_empty("a family name"))
-    timezone = _ask_until_valid(ask, say, "Timezone", DEFAULT_TIMEZONE, _timezone)
+    timezone = _ask_until_valid(ask, say, "Timezone", DEFAULT_TIMEZONE, checked_timezone)
     budget = _ask_until_valid(
         ask,
         say,
@@ -109,7 +109,7 @@ def _non_empty(what: str) -> Callable[[str], str]:
     return convert
 
 
-def _timezone(answer: str) -> str:
+def checked_timezone(answer: str) -> str:
     from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
     try:

@@ -126,7 +126,7 @@ class CalendarTwins:
             )
         }
         found = [
-            Events._found(r, None)
+            Events.found_of(r, None)
             for r in rows
             if not str(r["source"] or "").startswith((TASK_BLOCK, COPY))
         ]
@@ -190,7 +190,7 @@ class CalendarTwins:
             twin = self._record(member, a, b, "merged")
             outcome = await self._merge(member, twin, a, b, "")
             if outcome.action.status == "done":
-                day = f"{a.when.starts.astimezone(self.events._tz()):%a %d %b}"
+                day = f"{a.when.starts.astimezone(self.events.tz()):%a %d %b}"
                 await self.services.outbox.send(
                     member, TOLD_TEXT.format(title=a.title, day=day), priority=Priority.NORMAL,
                     kind=KIND,
@@ -214,7 +214,7 @@ class CalendarTwins:
 
     async def _ask(self, member: Member, a: Found, b: Found, apart: bool) -> None:
         twin = self._record(member, a, b, "asked")
-        tz = self.events._tz()
+        tz = self.events.tz()
         day = f"{a.when.starts.astimezone(tz):%a %d %b}"
         lines = "\n".join(
             f"- {f.title}, {_times(f.when, tz)} ({self.events.calendar_words(f, to_them=True)})"
@@ -297,7 +297,7 @@ class CalendarTwins:
             "SELECT * FROM calendar_entries WHERE member_id = ? AND event_id = ?",
             (member.id, event_id),
         )
-        return Events._found(row, None) if row is not None else None
+        return Events.found_of(row, None) if row is not None else None
 
     async def _chosen(self, member: Member, row: dict[str, Any], keep_on: str) -> str:
         a, b = self._now_found(member, row["first_id"]), self._now_found(member, row["second_id"])
@@ -338,7 +338,7 @@ class CalendarTwins:
         originals = [_from_json(payload["a"]), _from_json(payload["b"])]
         for found in originals:
             if found.event_id == keep_id:
-                await self.events._change(found, found.when, found.title, found.location, {})
+                await self.events.change_event(found, found.when, found.title, found.location, {})
                 continue
             sync = self.services.maybe(keys.calendar)
             if sync is None:
@@ -346,7 +346,7 @@ class CalendarTwins:
             body = {
                 "summary": found.title,
                 "location": found.location,
-                **_google_times(found.when, self.events._tz()),
+                **_google_times(found.when, self.events.tz()),
             }
             await sync.upsert(found.account_id, found.calendar_id, found.event_id, body)
         if (
@@ -363,7 +363,7 @@ def _times(when: When, tz: Any) -> str:
 
 
 def _google_times(when: When, tz: Any) -> dict[str, Any]:
-    from themi_google.events import _times as event_times
+    from themi_google.events import event_times as event_times
 
     return event_times(when, tz)
 

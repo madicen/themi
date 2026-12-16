@@ -94,7 +94,7 @@ class TripFood:
         names = self.perishables()
         if not names or not self.trips.done_once(trip, KEY):
             return
-        by = self.ready._by(trip)
+        by = self.ready.on_behalf_of(trip)
         await self.services.autonomy.stage(
             CATEGORY, by,
             f"Take {and_list(names)} off the grocery list while you're away",

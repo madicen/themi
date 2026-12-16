@@ -116,7 +116,7 @@ async def tap(
     cooking: Cooking, session: Session, recipe: Recipe, action: str, form: dict[str, Any]
 ) -> tuple[bool, str]:
     """A wrap-up tap: (done, what the screen says once)."""
-    member = cooking._owner(session)
+    member = cooking.owner(session)
     shown = offer(cooking, session, recipe)
     kind = shown["kind"] if shown else ""
     said = ""

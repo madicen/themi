@@ -215,7 +215,7 @@ class Dishwasher:
             task = self.board.get(row["id"])
             if not title_matches(WORDS, task.title):
                 continue
-            day = self.board._doer_today(task)
+            day = self.board.doer_today(task)
             if task.due_on is not None and task.due_on > day:
                 continue
             member = self.store.get_member(task.assignee) if task.assignee else self._admin()

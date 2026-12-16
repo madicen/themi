@@ -301,7 +301,7 @@ class CookbookSave:
             )
         }
         entry = self.entry(recipe)
-        await self._write(client, doc_id, where, lambda d: book.entry_requests(
+        await self.write_to_doc(client, doc_id, where, lambda d: book.entry_requests(
             book.insert_at(book.parse(d), section, top=which != COOKBOOK), entry))  # fmt: skip
         after = book.parse(await client.get(doc_id))
         added = next(
@@ -323,7 +323,7 @@ class CookbookSave:
         return f"Added {recipe.name} to {where}{under}." + (f" {link}" if link else "")
 
     @staticmethod
-    async def _write(
+    async def write_to_doc(
         client: Any,
         doc_id: str,
         where: str,
@@ -376,7 +376,7 @@ class CookbookSave:
                 (MAIN_ID, MAIN_ID),
             )
         }
-        await self._write(client, doc_id, "the cookbook", lambda d: book.entry_requests(
+        await self.write_to_doc(client, doc_id, "the cookbook", lambda d: book.entry_requests(
             book.insert_at(book.parse(d), section), entry))  # fmt: skip
         after = book.parse(await client.get(doc_id))
         added = next(
@@ -396,7 +396,7 @@ class CookbookSave:
 
         out = ""
         try:
-            await self._write(try_client, trying["doc_id"], DOC_NAMES[TO_TRY], deleting,
+            await self.write_to_doc(try_client, trying["doc_id"], DOC_NAMES[TO_TRY], deleting,
                               nothing="it's in both now")  # fmt: skip
         except DocsError as exc:
             out = f" It's still in {DOC_NAMES[TO_TRY]} too ({exc}): delete it there by hand."

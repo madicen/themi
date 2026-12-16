@@ -142,7 +142,7 @@ async def tap(
     note = notes.get(int(shown["note"]))
     assert note is not None
     said = await decide(notes, note, member, action)
-    cooking._bump(session)
+    cooking.bump(session)
     return True, said
 
 
@@ -150,10 +150,10 @@ async def decide(notes: CookingNotes, note: Note, member: Member, action: str) -
     """What a decision does, on the cook screen, the recipe's page (CF6) or in chat."""
     edits = notes.edits
     if action == "wrap_note_later":
-        notes._set(note, status="waiting")
+        notes.change(note, status="waiting")
         return ""
     if action == "wrap_note_ok":
-        notes._set(note, status="ok")
+        notes.change(note, status="ok")
         return ""
     if action == "wrap_note_undo":
         if note.fix_id is not None:
@@ -166,10 +166,10 @@ async def decide(notes: CookingNotes, note: Note, member: Member, action: str) -
             outcome = await edits.stage(member, note, as_note=action == "wrap_note_keep")
         except Rejected as exc:
             log.info("Note %s no longer fits its recipe (%s)", note.id, exc)
-            notes._set(note, status="waiting")
+            notes.change(note, status="waiting")
             return CHANGED_ELSEWHERE
         if outcome.action.status == "pending":
-            notes._set(note, status="staged")
+            notes.change(note, status="staged")
             return ASK_IN_CHAT
         return outcome.message
     return ""
@@ -182,15 +182,15 @@ async def fix_grams(notes: CookingNotes, note: Note, member: Member) -> str:
     weights = notes.services.maybe(GramWeights)
     grams = note.proposal.get("grams") or {}
     if weights is None or not grams:
-        notes._set(note, status="waiting")
+        notes.change(note, status="waiting")
         return ""
     asked = weights.check(float(grams["amount"]), str(grams["unit"]), float(grams["grams"]))
     if asked is not None:  # a weight that looks off: left for chat, where it can be asked
-        notes._set(note, status="waiting")
+        notes.change(note, status="waiting")
         return asked[0]
     said, _ = await weights.correct(member, str(grams["ingredient"]), float(grams["amount"]),
                                     str(grams["unit"]), float(grams["grams"]))  # fmt: skip
-    notes._set(note, status="done")
+    notes.change(note, status="done")
     return said
 
 
@@ -228,7 +228,7 @@ async def next_in_chat(cooking: Cooking, session: Session) -> bool:
     if shown is None:
         return False
     text, buttons = chat_text(shown)
-    await cooking.services.outbox.send(cooking._owner(session), text, priority=Priority.REPLY,
+    await cooking.services.outbox.send(cooking.owner(session), text, priority=Priority.REPLY,
                                        kind="cooking", buttons=buttons)  # fmt: skip
     return True
 
@@ -271,7 +271,7 @@ def page_notes(cooking: Cooking, recipe: Recipe, viewer: Member) -> list[dict[st
     for note in notes.for_recipe(recipe.id, PAGE_STATUSES):
         if note.kind in (None, "other"):
             continue
-        when = to_local(datetime.fromisoformat(note.created_at), cooking._tz())
+        when = to_local(datetime.fromisoformat(note.created_at), cooking.tz())
         out.append({
             **describe(note, recipe),
             "who": cooking.services.store.get_member(note.member_id).name,
@@ -298,7 +298,7 @@ def page_history(cooking: Cooking, recipe: Recipe) -> list[dict[str, Any]]:
             can_undo = not row["undone_at"]
         except Rejected:
             can_undo = False
-        when = to_local(datetime.fromisoformat(row["written_at"]), cooking._tz())
+        when = to_local(datetime.fromisoformat(row["written_at"]), cooking.tz())
         words = "Added a note" if all(o.op == "add_note" for o in ops) else "Changed"
         out.append({"id": row["id"], "what": row["summary"] or words, "words": words,
                     "when": f"{when:%b} {when.day}", "undone": bool(row["undone_at"]),

@@ -134,7 +134,7 @@ async def send_chart(ctx_services: Any, member: Member) -> bool:
     queue = ctx_services.maybe(keys.chart_queue)
     if queue is None:
         raise ToolFailed("The chore chart isn't set up.")
-    data = chart_data(queue, ctx_services.store.list_members(), queue._today())
+    data = chart_data(queue, ctx_services.store.list_members(), queue.today())
     drawings = ctx_services.maybe(keys.drawings)
     if drawings is not None and any(c.chores for c in data.columns):
         theme = ctx_services.store.preferences(member.id, DrawingsPreferences).picture_theme

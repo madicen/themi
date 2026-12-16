@@ -142,7 +142,7 @@ class TaskParts:
         if task.status == "snoozed":
             self.board.end_snooze(task.id)
         self.board.withdraw_prompt(task)
-        await self.board._changed(self.board.get(task.id), "split", True)
+        await self.board.changed(self.board.get(task.id), "split", True)
         return made
 
     async def _make(
@@ -217,7 +217,7 @@ class TaskParts:
                 done.append(self._step_of(parent, part, positions.get(part.id)))
         back = self.board.get(parent.id)
         await self.board.prompt(back)  # its nudge was withdrawn at the split
-        await self.board._changed(back, "edited", True)
+        await self.board.changed(back, "edited", True)
         return back, done
 
     def _step_of(self, parent: Task, part: Task, position: int | None) -> str:
@@ -249,7 +249,7 @@ class TaskParts:
             return
         if any(p.status == "done" for p in parts):
             self.board.close(parent.id)
-            await self.board._changed(self.board.get(parent.id), "done", interactive)
+            await self.board.changed(self.board.get(parent.id), "done", interactive)
         else:
             await self.board.cancel(parent.id, self._settler(task), interactive=interactive)
 

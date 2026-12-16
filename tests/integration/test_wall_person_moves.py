@@ -84,21 +84,21 @@ async def test_dropped_on_delete_it_goes_and_undo_brings_it_back(wall: Scenario)
 async def test_a_chore_dropped_on_delete_asks_first(wall: Scenario) -> None:
     sweep = await task(wall, "Erin", "Sweep", chore=True, due=None)
     board = wall.app.services.get(keys.taskboard)
-    await board.reschedule(sweep.id, wall.app.services.get(keys.taskboard)._today())
+    await board.reschedule(sweep.id, wall.app.services.get(keys.taskboard).today())
     asked = await move(wall, op="delete", task=str(sweep.id))
     assert "Sweep repeats. Stop it repeating, or just this time?" in asked
     assert board.get(sweep.id).status == "open"  # nothing yet
     said = await move(wall, op="skip", task=str(sweep.id))
     skipped = board.get(sweep.id)
     assert skipped.status == "open" and skipped.due_on is not None
-    assert skipped.due_on > board._today()  # just this time
+    assert skipped.due_on > board.today()  # just this time
     assert "Sweep skipped this time." in said
-    today = board._today().isoformat()
+    today = board.today().isoformat()
     assert f'"due": "{today}"' in said  # its Undo knows the day it was
     await move(wall, op="undo_skip", task=str(sweep.id), due=today)
-    assert board.get(sweep.id).due_on == board._today()
+    assert board.get(sweep.id).due_on == board.today()
     mop = await task(wall, "Erin", "Mop", chore=True)
-    await board.reschedule(mop.id, board._today())
+    await board.reschedule(mop.id, board.today())
     await move(wall, op="stop", task=str(mop.id))
     assert board.get(mop.id).status == "cancelled"  # stopped repeating
 

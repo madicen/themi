@@ -167,7 +167,7 @@ class Choice:
     allowed: bool  # at her age, or a parent let her
 
 
-def _words(text: str) -> set[str]:
+def word_set(text: str) -> set[str]:
     return set("".join(c if c.isalnum() else " " for c in text.casefold()).split())
 
 
@@ -427,11 +427,11 @@ class SchoolJobs:
 
     def is_hers(self, child: Child, title: str, place: str = "") -> bool:
         """An event she's going to: it names her, or holds the words of one of her events."""
-        said = _words(f"{title} {place}")
+        said = word_set(f"{title} {place}")
         if {child.name.casefold(), child.called.casefold()} & said:
             return True
         theirs = self.store.household(SchoolSettings).her_events
-        return any(_words(e) and _words(e) <= _words(title) for e in theirs)
+        return any(word_set(e) and word_set(e) <= word_set(title) for e in theirs)
 
     def done_since(self, task_id: int, since: str) -> bool:
         """A job's round ticked since the day began (by anyone)."""

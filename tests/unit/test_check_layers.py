@@ -32,6 +32,22 @@ def test_a_planted_import_is_caught(tmp_path: Path) -> None:
     assert len(problems(tmp_path, known={})) == 3
 
 
+def test_the_packages_made_since_are_core_too(tmp_path: Path) -> None:
+    """AR6b: energy, migration and drawing. Each may use itself; the rest of the core doesn't
+    use energy, and nothing in the core uses the wall's pack."""
+    plant(tmp_path, "themi/drawing/render.py", "from themi.standard.tasks import Task\n")
+    plant(tmp_path, "themi/energy/model.py", "from themi.energy.kinds import KindTable\n")
+    plant(tmp_path, "themi/migration/moves.py", "from themi.core import keys, agent\n")
+    plant(tmp_path, "themi/channels/outbox.py", "from themi.energy.model import EnergyModel\n")
+    plant(tmp_path, "themi/modules/base.py", "import themi_cozyla.cozyla_modules\n")
+    assert {(rel, module) for rel, _, module in breaches(tmp_path)} == {
+        ("themi/drawing/render.py", "themi.standard.tasks"),
+        ("themi/migration/moves.py", "themi.core.agent"),
+        ("themi/channels/outbox.py", "themi.energy.model"),
+        ("themi/modules/base.py", "themi_cozyla.cozyla_modules"),
+    }
+
+
 def test_core_parts_still_in_themi_core_are_allowed(tmp_path: Path) -> None:
     plant(tmp_path, "themi/modules/context.py", "from themi.core.services import Services\n")
     plant(tmp_path, "themi/updates.py", "from themi.core.tools import tool\n")

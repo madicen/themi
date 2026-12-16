@@ -39,7 +39,7 @@ class Registry:
 
     _provided: dict[str, object]
 
-    def _registry(self) -> dict[str, object]:
+    def registry(self) -> dict[str, object]:
         try:
             return self._provided
         except AttributeError:
@@ -53,26 +53,26 @@ class Registry:
     def provide(self, key: type | Key, obj: object) -> None:
         """File `obj` under `key`; None takes it away."""
         if obj is None:
-            self._registry().pop(name_of(key), None)
+            self.registry().pop(name_of(key), None)
         else:
-            self._registry()[name_of(key)] = obj
+            self.registry()[name_of(key)] = obj
 
     @overload
     def maybe[T](self, key: Key[T]) -> T | None: ...
     @overload
     def maybe[T](self, key: type[T]) -> T | None: ...
     def maybe(self, key: type | Key) -> object | None:
-        return self._registry().get(name_of(key))
+        return self.registry().get(name_of(key))
 
     @overload
     def get[T](self, key: Key[T]) -> T: ...
     @overload
     def get[T](self, key: type[T]) -> T: ...
     def get(self, key: type | Key) -> object:
-        found = self._registry().get(name_of(key))
+        found = self.registry().get(name_of(key))
         if found is None:
             raise ModuleError(f"nothing provides {name_of(key)}: is its module installed?")
         return found
 
     def provided(self) -> list[str]:
-        return sorted(self._registry())
+        return sorted(self.registry())

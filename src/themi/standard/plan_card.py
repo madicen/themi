@@ -171,7 +171,7 @@ async def show_step_plan(ctx: ToolContext, args: dict[str, Any]) -> str:
         task = _by_words(ctx, board, str(args.get("task") or ""))
     if task.progression is None:
         raise ToolDeclined(f"{task.title} has no step-up plan. Say so; set_task_plan makes one.")
-    data = plan_weeks(task.progression, board._today())
+    data = plan_weeks(task.progression, board.today())
     data = PlanCardData(task.title, data.unit, data.weeks, data.up_to, data.words)
     drawings = ctx.services.maybe(keys.drawings)
     if drawings is not None:
@@ -189,7 +189,7 @@ async def show_step_plan(ctx: ToolContext, args: dict[str, Any]) -> str:
         ):
             ctx.answered.append("show_step_plan")
             return "Sent the plan as a picture. Don't repeat it."
-    week = task.progression.words_on(board._today())
+    week = task.progression.words_on(board.today())
     text = f"{task.title}: {data.words}." + (f" Now: {week}." if week else "")
     await ctx.services.outbox.send(ctx.member, text, priority=Priority.REPLY, kind="plan")
     ctx.answered.append("show_step_plan")

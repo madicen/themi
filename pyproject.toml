@@ -288,3 +288,5 @@ known-first-party = ["themi", "tools", "tests"]
 include = ["src", "tests", "tools"]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
+# AR6b: what begins with `_` is its own class's, or its own file's. The tests may look inside.
+executionEnvironments = [{ root = "src", reportPrivateUsage = "error" }, { root = "." }]

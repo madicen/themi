@@ -313,7 +313,7 @@ class CookingNotes:
             return False
         if from_page:
             await self.cooking.say(session, NOTED)
-            self.cooking._bump(session)
+            self.cooking.bump(session)
         else:
             await self.services.outbox.send(member, NOTED, priority=Priority.REPLY,
                                             kind="cooking")  # fmt: skip
@@ -358,7 +358,7 @@ class CookingNotes:
         recipe = self.cooking.recipes.get(note.recipe_id)
         member = self.services.store.get_member(note.member_id)
         if recipe is None:
-            self._set(note, status="failed")
+            self.change(note, status="failed")
             return self.get(note.id) or note
         self.db.execute("UPDATE cooking_notes SET sorts = sorts + 1 WHERE id = ?", (note.id,))
         try:
@@ -422,10 +422,10 @@ class CookingNotes:
                 kind = "other"
         if kind == "note":
             words = " ".join(str(data.get("note") or note.words).split())
-            proposal = {"ops": [Op("add_note", new=(note_text(words, self._today()),)).to_json()]}
+            proposal = {"ops": [Op("add_note", new=(note_text(words, self.today()),)).to_json()]}
         if kind == "other":
             status = "reported"
-        self._set(note, kind=kind, summary=summary, proposal=json.dumps(proposal), status=status)
+        self.change(note, kind=kind, summary=summary, proposal=json.dumps(proposal), status=status)
         sorted_note = self.get(note.id) or note
         report = str(data.get("report") or "none")
         if kind in ("display", "other") or report in ("bug", "idea"):
@@ -521,11 +521,11 @@ class CookingNotes:
         links = note.proposal["links"]
         assert note.step_index is not None
         fix_id = add_fix(self.db, recipe, note.step_index, "links", links, note.id)
-        self._set(note, fix_id=fix_id, status="fixed")
+        self.change(note, fix_id=fix_id, status="fixed")
         session = self.cooking.get(note.session_id) if note.session_id else None
         if session is not None and session.ended_at is None:
             await self.cooking.say(session, fix_line(recipe, links, note.step_label))
-            self.cooking._bump(session)
+            self.cooking.bump(session)
 
     async def apply_fix(self, note: Note, recipe: Recipe) -> None:
         """CF7: a prep job or a step's timer fixed on Themi's side at once, and said."""
@@ -557,17 +557,17 @@ class CookingNotes:
                     self.cooking.save(session)
         if (timer := note.proposal.get("timer")) and note.step_index is not None:
             fix_id = add_fix(self.db, recipe, note.step_index, "timer", timer, note.id)
-            from themi_home.cooking_timers import _short
+            from themi_home.cooking_timers import minutes_text
 
             line = (
                 f"Step {note.step_label}: no {timer['said']} timer."
                 if not timer["minutes"]
-                else f"Step {note.step_label}: a {_short(timer['minutes'])} timer."
+                else f"Step {note.step_label}: a {minutes_text(timer['minutes'])} timer."
             )
-        self._set(note, fix_id=fix_id, status="fixed")
+        self.change(note, fix_id=fix_id, status="fixed")
         if session is not None and session.ended_at is None and line:
             await self.cooking.say(session, line)
-            self.cooking._bump(session)
+            self.cooking.bump(session)
 
     def report(self, note: Note, recipe: Recipe, data: dict[str, Any], kind: str) -> None:
         """A bug report (or idea) in the feedback book, with the cooking snapshot; nothing is
@@ -587,28 +587,28 @@ class CookingNotes:
             }
         }  # fmt: skip
         bug_id = feedback.book.record(note.member_id, kind, text, context)  # type: ignore[arg-type]
-        self._set(note, bug_id=bug_id)
+        self.change(note, bug_id=bug_id)
 
     def undo_fix(self, note: Note) -> None:
         """[Undo] on a display fix: the step is shown as before."""
         self.db.execute("UPDATE recipe_fixes SET undone_at = ? WHERE note_id = ?",
                         (to_utc_iso(clock.now()), note.id))  # fmt: skip
-        self._set(note, status="undone")
+        self.change(note, status="undone")
 
     def restale(self, note: Note) -> None:
         """CF4: the doc no longer has the words a change was made from: sorted once more
         against the recipe as it is now, else left as it was said."""
-        self._set(note, status="stale")
+        self.change(note, status="stale")
         if note.sorts < MAX_SORTS and self.jobs is not None:
             self.jobs.enqueue(SORT_JOB, {"note": note.id})
 
-    def _set(self, note: Note, **columns: Any) -> None:
+    def change(self, note: Note, **columns: Any) -> None:
         sets = ", ".join(f"{k} = ?" for k in columns)
         self.db.execute(f"UPDATE cooking_notes SET {sets} WHERE id = ?",
                         (*columns.values(), note.id))  # fmt: skip
 
-    def _today(self) -> Any:
-        return to_local(clock.now(), self.cooking._tz())
+    def today(self) -> Any:
+        return to_local(clock.now(), self.cooking.tz())
 
 
 def step_hash(text: str) -> str:
@@ -672,7 +672,7 @@ def timer_fixed(db: Any, recipe: Recipe, label: str, found: list[Any]) -> list[A
     from dataclasses import replace
 
     from themi_home.cooking_screen import step_index
-    from themi_home.cooking_timers import Found, _short
+    from themi_home.cooking_timers import Found, minutes_text
 
     out = list(found)
     for fix in live_fixes(db, recipe, "timer").get(step_index(label), []):
@@ -683,9 +683,9 @@ def timer_fixed(db: Any, recipe: Recipe, label: str, found: list[Any]) -> list[A
         if hit is not None and not minutes:
             out.remove(hit)
         elif hit is not None:
-            out[out.index(hit)] = replace(hit, minutes=minutes, said=_short(minutes))
+            out[out.index(hit)] = replace(hit, minutes=minutes, said=minutes_text(minutes))
         elif not said and minutes:
-            out.append(Found(minutes, _short(minutes)))
+            out.append(Found(minutes, minutes_text(minutes)))
     return out
 
 

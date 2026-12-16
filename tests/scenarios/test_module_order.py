@@ -46,7 +46,7 @@ def hooks(app: App) -> dict[str, Counter[str]]:
         "autonomy": s.autonomy,
         "energy": s.energy,
         "router": app.router,
-        **s._registry(),
+        **s.registry(),
     }
     found: dict[str, Counter[str]] = {}
     for name, obj in objects.items():

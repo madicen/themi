@@ -151,7 +151,7 @@ class Story:
 
     def links(self, viewer: Member, child: Child) -> list[StoryLink]:
         """Who has a link now."""
-        self.milestones._require(viewer, child.id)
+        self.milestones.require_parent(viewer, child.id)
         rows = self.db.query(
             "SELECT * FROM story_links WHERE child_id = ? AND revoked_at IS NULL ORDER BY id",
             (child.id,),
@@ -169,7 +169,7 @@ class Story:
         ]
 
     def revoke(self, actor: Member, child: Child, link_id: int) -> None:
-        self.milestones._require(actor, child.id)
+        self.milestones.require_parent(actor, child.id)
         self.db.execute(
             "UPDATE story_links SET revoked_at = ? WHERE id = ? AND child_id = ? "
             "AND revoked_at IS NULL",

@@ -98,7 +98,7 @@ class Calibration:
         """The band the model reads at `at`, with one input switched off (None: as it is)."""
         if input_name is not None:
             member = replace(member, tracking={**member.tracking, input_name: False})
-        value = self.model._raw(member, at)
+        value = self.model.before_states(member, at)
         states = [
             s for s in self.model.states_between(member, at, at) if s.covers(at)
         ] if member.tracks("text_notes") else []  # fmt: skip

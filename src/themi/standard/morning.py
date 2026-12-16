@@ -135,10 +135,10 @@ class MorningMessage:
         return member.reachable and self._at(member) is not None
 
     def _today(self) -> date:
-        return clock.now().astimezone(self.summary._tz()).date()
+        return clock.now().astimezone(self.summary.tz()).date()
 
     def _on(self, day: date, at: time) -> datetime:
-        return datetime(day.year, day.month, day.day, at.hour, at.minute, tzinfo=self.summary._tz())
+        return datetime(day.year, day.month, day.day, at.hour, at.minute, tzinfo=self.summary.tz())
 
     def _record(self, member: Member, day: date) -> dict[str, Any] | None:
         return self.db.one(
@@ -152,7 +152,7 @@ class MorningMessage:
         at = self._at(member)
         if at is None or not member.reachable:
             return False
-        day = now.astimezone(self.summary._tz()).date()
+        day = now.astimezone(self.summary.tz()).date()
         record = self._record(member, day)
         if record is None:
             return now < self._on(day, at) + SEND_WITHIN
@@ -192,7 +192,7 @@ class MorningMessage:
             task = self.board.get(task_id)
         except NotFound:
             return False
-        today = now.astimezone(self.summary._tz()).date()
+        today = now.astimezone(self.summary.tz()).date()
         return task.medicine or (
             task.due_on == today and (task.due_time or task.from_time) is not None
         )
@@ -353,7 +353,7 @@ class MorningMessage:
 
     async def morning(self) -> int:
         """Send each morning message that's due. Returns how many went (or were queued)."""
-        tz = self.summary._tz()
+        tz = self.summary.tz()
         now = clock.now().astimezone(tz)
         today = now.date()
         sent = 0
@@ -400,7 +400,7 @@ class MorningMessage:
     async def recap(self) -> int:
         """Noon (5 pm when a busy time covers noon): one message for what still waits from
         the morning, with its buttons. Once a day at most. Returns how many went."""
-        tz = self.summary._tz()
+        tz = self.summary.tz()
         now = clock.now().astimezone(tz)
         today = now.date()
         sent = 0
@@ -442,7 +442,7 @@ class MorningMessage:
     def _busy(self, member: Member, moment: datetime) -> bool:
         source = self.outbox.calendar_blocks
         blocks = source(member, moment, moment + timedelta(hours=6)) if source else []
-        return free_from(member, moment, str(self.summary._tz()), blocks) != moment
+        return free_from(member, moment, str(self.summary.tz()), blocks) != moment
 
     def _recapped(self, member: Member, day: date) -> None:
         self.db.execute(

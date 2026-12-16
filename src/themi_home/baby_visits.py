@@ -234,7 +234,7 @@ def growth_words(logs: BabyLogs, child: Child) -> str:
         (child.id,),
     )
     zone = logs.tz()
-    entries = [logs._from_row(r) for r in rows]
+    entries = [logs.from_row(r) for r in rows]
     if not entries:
         return f"No growth is logged for {child.called} yet."
     said = [

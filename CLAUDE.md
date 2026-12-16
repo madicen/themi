@@ -112,6 +112,9 @@ The repo uses jj (colocated with git). Use `jj` commands, not `git`, for history
   kinds and switches declared in `install(ctx)`); the energy model never reads a module's
   tables or imports a module.
 - Secrets are encrypted at rest and redacted from logs.
+- A feature's table is changed by its own files; the rest of Themi uses that feature's methods
+  (`tools/check_tables.py`: its KNOWN list only shrinks). A new table goes in the module's own
+  migrations, not the core's. What begins with `_` is its own class's or file's (pyright).
 - Every new table declares who owns its rows (`themi.migration.ownership`: the core's `CORE`,
   a module's `ownership`): member, household, shared or local. `tests/unit/test_ownership.py`
   fails a table that declares nothing.

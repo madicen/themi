@@ -79,7 +79,7 @@ def _minutes(value: float, unit: str) -> float:
     return value
 
 
-def _short(minutes: float) -> str:
+def minutes_text(minutes: float) -> str:
     if minutes < 1:
         return f"{round(minutes * 60)} sec"
     if minutes >= 60 and minutes % 60 == 0:
@@ -100,9 +100,9 @@ def durations(text: str) -> list[Found]:
         low = _minutes(float(match.group("low")), unit)
         high = _minutes(float(match.group("high")), unit) if match.group("high") else None
         if (high or low) >= LONG:
-            found.append(Found(high or low, _short(high or low), reminder=True))
+            found.append(Found(high or low, minutes_text(high or low), reminder=True))
             continue
-        said = _short(low)
+        said = minutes_text(low)
         if high is not None:
             said += f" ({match.group('low')}-{match.group('high')})"
         found.append(Found(low, said))
@@ -163,7 +163,7 @@ async def start_timer(ctx: ToolContext, args: dict[str, Any]) -> str:
     label = " ".join(str(args.get("label") or "").split()).removeprefix("the ")
     _, ends = timers.start_alone(ctx.member, minutes, label)
     named = f" for {label}" if label else ""
-    return f"Timer set: {_short(minutes)}{named}, done at {timers._clock(ends)}."
+    return f"Timer set: {minutes_text(minutes)}{named}, done at {timers.clock_text(ends)}."
 
 
 class CookingTimers:
@@ -251,7 +251,7 @@ class CookingTimers:
         """WA6: a timer from chat, with no cook session or step. Returns its id and end."""
         now = clock.now()
         ends = now + timedelta(minutes=minutes)
-        label = " ".join(label.split())[:LABEL] or f"{_short(minutes)} timer"
+        label = " ".join(label.split())[:LABEL] or f"{minutes_text(minutes)} timer"
         timer_id = self.db.execute(
             "INSERT INTO cooking_timers (session_id, member_id, recipe, step, minutes, ends_at, "
             "in_group, created_at, label) VALUES (NULL, ?, ?, '', ?, ?, 0, ?, ?)",
@@ -367,7 +367,7 @@ class CookingTimers:
             and front.id != session.id else []
         )  # fmt: skip
         said = (
-            f"Time's up: {_short(row['minutes'])} for step {row['step']} of {row['recipe']}."
+            f"Time's up: {minutes_text(row['minutes'])} for step {row['step']} of {row['recipe']}."
             if row["step"]
             else f"Time's up: {row['label'] or row['recipe']}."  # WA6: a timer from chat
         )
@@ -445,7 +445,8 @@ class CookingTimers:
             said = f"I'll say when step {step}'s time is up."
         else:
             ends = self.start(owner, session, recipe, step, minutes)
-            said = f"Timer set: {_short(minutes)} for step {step}, done at {self._clock(ends)}."
+            done_at = self.clock_text(ends)
+            said = f"Timer set: {minutes_text(minutes)} for step {step}, done at {done_at}."
         await self.services.outbox.send(owner, said, priority=Priority.REPLY, kind=KIND)
         if event.button.message_id is not None:  # a keyboard takes one tap: fresh buttons
             session.message_id = event.button.message_id
@@ -465,7 +466,9 @@ class CookingTimers:
         elif found := ADD.match(said):
             row = self.running(member)[-1]
             ends = self.add(member.id, row["id"], int(found.group(1))) or clock.now()
-            reply = f"Added {found.group(1)} min: {timer_name(row)} is done at {self._clock(ends)}."
+            reply = (
+                f"Added {found.group(1)} min: {timer_name(row)} is done at {self.clock_text(ends)}."
+            )
         else:
             return False
         session = self.cooking.current(member) if event.from_page else None
@@ -498,7 +501,7 @@ class CookingTimers:
         family = self.services.store.get_family()
         return family.timezone if family else "UTC"
 
-    def _clock(self, moment: datetime) -> str:
+    def clock_text(self, moment: datetime) -> str:
         from themi.localtime import to_local
 
         local = to_local(moment, self._tz())

@@ -13,6 +13,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR5a | One list of modules | Architecture upkeep | [x] 2026-12-15 |
 | AR5b | A module says what its messages are | Architecture upkeep | [x] |
 | AR6a | Tasks and the outbox: ways to ask, not tables to read | Architecture upkeep | [x] |
+| AR6b | A check that modules keep to their own tables | Architecture upkeep | [x] |
 
 ### AR1a · Test setup: one database template with every module's tables
 Status: [x] 2026-12-15
@@ -278,3 +279,41 @@ Notes:
   sent ones are settled however old they are, where the task list looks back a limited time.
 - One text changed and nobody sees it: renaming a task rewords a waiting nudge only while it
   still waits (a message that went between the two statements was reworded in the table).
+
+### AR6b · A check that modules keep to their own tables
+Status: [x] 2026-12-15
+Depends on: AR6a
+- `tools/check_tables.py`, in `make lint`: a module's code writes only its own tables and goes
+  through another's methods for the rest. The owners are there already (`Module.ownership`,
+  MG1), except that 200 of 335 tables are the core's, most of them a feature's. Say whose
+  they are beside `CORE`; moving them between tracks isn't needed.
+- What breaks the rule today is listed in the tool, and the list may only shrink (as
+  `check_layers`' `KNOWN` did).
+- A core migration that makes a feature's table fails it too: `talks` (0206) and `parcels`
+  (0178) came after CR6 said they wouldn't.
+- The same for private methods: about 135 uses of another object's `_name` in 43 files, most
+  of them `_today`, `_tz`, `_owner` and `_bump`, which are public in all but name. Rename the
+  ones others use; the check holds the rest.
+- `check_layers` learns the packages made since: `energy`, `migration`, `drawing` and
+  `themi_cozyla`.
+Energy: none.
+Tests: planted breaches are caught, as in `test_check_packs`.
+Notes:
+- `tools/check_tables.py`, in `make lint`: a table is changed only by its own feature's files.
+  `WRITERS`, beside `CORE`, says which those are for the core's 200; a module's own tables are
+  its own files' (those named like its class's file, and `ALSO` in the tool). Account
+  migration may touch any.
+- KNOWN has 38 (file, table) pairs, most often `devices` (5 connectors unlinking) and `emails`
+  (6 files marking what they did with one). Two a reader wouldn't guess: the wall's pack
+  changes `lists` and `list_items`, and the AI page changes `members`.
+- It also fails a read of `outbox` outside `themi.channels`, and a core migration after 0218
+  that makes a feature's table. It can't see a table whose name is put in by an f-string (two
+  places: the litter box's named codes, the tween page's privacy scopes, both their own).
+- Private names: pyright's `reportPrivateUsage`, on for `src`, does it, so there's no list to
+  keep. 150 uses of 57 names were made public with pyright's own rename, so by what they
+  refer to and not by their text: `_today`, `_tz`, `_owner`, `_bump` and the like without the
+  underscore, a few with a clearer name (`_https` is `require_https`). 7 uses are left: of
+  another object of the same class, `os._exit` and `__version__`.
+- `check_layers` holds `drawing`, `energy` and `migration` to the core's rule, and knows
+  `themi_cozyla`. No breach found.
+- The whole suite: 7,089 passed.

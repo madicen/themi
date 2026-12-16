@@ -104,7 +104,7 @@ class DaySummary:
         `viewer`: who it's for, when not `member` (their partner): `member`'s events only if
         they share them. `tasks=False` (the morning message, MM1): the calendar alone, and
         not the events Themi put there for tasks (a task's copy, a block of time for it)."""
-        tz = self._tz()
+        tz = self.tz()
         start = datetime(day.year, day.month, day.day, tzinfo=tz)
         lines: list[tuple[tuple[int, datetime], str]] = []
         events = self.events(member, day, partner=partner, viewer=viewer, tasks=tasks, scope=scope)
@@ -150,7 +150,7 @@ class DaySummary:
         `entries` (F59f): where a person's events come from, when not the kept ones (a
         range read straight from the calendar)."""
         viewer = viewer or member
-        start = datetime(day.year, day.month, day.day, tzinfo=self._tz())
+        start = datetime(day.year, day.month, day.day, tzinfo=self.tz())
         out: list[tuple[Entry, str]] = []
         reader = self.services.maybe(keys.calendars)
         if reader is None:
@@ -195,7 +195,7 @@ class DaySummary:
         their turn for the chart are left out today; on a later day they'll be up. So is one
         put off past the day's end (bug #106: the tea snoozed to tomorrow was still on)."""
         today = self.today(member)
-        tz = self._tz()
+        tz = self.tz()
         ends = datetime(day.year, day.month, day.day, tzinfo=tz) + timedelta(days=1)
         found = []
         for task in self.board.open_for(member):
@@ -236,10 +236,10 @@ class DaySummary:
     def today(self, member: Member | None = None) -> date:
         """The family's date, or the day it is for `member` (F34j: their rollover)."""
         if member is not None:
-            return member_day(member, clock.now(), self._tz())
-        return clock.now().astimezone(self._tz()).date()
+            return member_day(member, clock.now(), self.tz())
+        return clock.now().astimezone(self.tz()).date()
 
-    def _tz(self) -> ZoneInfo:
+    def tz(self) -> ZoneInfo:
         family = self.services.store.get_family()
         return ZoneInfo(family.timezone if family else "UTC")
 

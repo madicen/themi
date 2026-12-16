@@ -296,7 +296,7 @@ ReceiptListener = Callable[[ReceiptFound], Awaitable[None]]
 VerdictListener = Callable[[Member, LinkedAccount, dict[str, Any], Verdict], Awaitable[None]]
 
 
-def _sender(row: dict[str, Any]) -> str:
+def sender_of(row: dict[str, Any]) -> str:
     return (
         f"{row['from_name']} <{row['from_address']}>" if row["from_name"] else row["from_address"]
     )
@@ -352,7 +352,7 @@ def email_prompt(
         account = accounts[row["account_id"]]
         attachments = ", ".join(a["filename"] for a in json.loads(row["attachments"]))
         header = (
-            f"email_id: {row['id']}\nTo inbox: {account.address}\nFrom: {_sender(row)}\n"
+            f"email_id: {row['id']}\nTo inbox: {account.address}\nFrom: {sender_of(row)}\n"
             f"Subject: {row['subject']}\n"
             + (f"Preview: {preview}\n" if (preview := _preview(row)) else "")
             + (f"Attachments: {attachments}\n" if attachments else "")
@@ -439,7 +439,7 @@ class EmailTriage:
                 "email_archive_noise",
                 member,
                 f"Probably noise, to archive: {row['subject'] or '(no subject)'} "
-                f"(from {_sender(row)})",
+                f"(from {sender_of(row)})",
                 {"email_id": row["id"]},
                 "gmail.archive",
             )
@@ -630,7 +630,7 @@ class EmailTriage:
     async def _act(
         self, member: Member, account: LinkedAccount, row: dict[str, Any], verdict: Verdict
     ) -> None:
-        sender, subject = _sender(row), row["subject"] or "(no subject)"
+        sender, subject = sender_of(row), row["subject"] or "(no subject)"
         payload = {"email_id": row["id"]}
         stage = self.services.autonomy.stage
         audit = self.services.maybe(keys.email_audit)
@@ -826,7 +826,7 @@ async def keep_email(ctx: ToolContext, args: dict[str, Any]) -> str:
         )
     db = ctx.services.store.db
     db.execute("UPDATE emails SET category = 'urgent' WHERE id = ?", (row["id"],))
-    said: list[str] = [f"Kept as urgent: {row['subject'] or 'that email'} (from {_sender(row)})."]
+    said: list[str] = [f"Kept as urgent: {row['subject'] or 'that email'} (from {sender_of(row)})."]
     payload_key = f'%"email_id": {row["id"]}%'
     for action in db.query(
         "SELECT id FROM pending_actions WHERE category = 'email_archive_noise' "
@@ -844,7 +844,7 @@ async def keep_email(ctx: ToolContext, args: dict[str, Any]) -> str:
         outcome = await ctx.services.autonomy.stage(
             "email_keep",
             ctx.member,
-            f"Back to the inbox: {row['subject'] or 'an email'} (from {_sender(row)})",
+            f"Back to the inbox: {row['subject'] or 'an email'} (from {sender_of(row)})",
             {"email_id": row["id"]},
             "gmail.unarchive",
             interactive=True,

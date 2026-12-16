@@ -131,7 +131,7 @@ class GuidedSteps:
         return list(json.loads(session.row["steps"] or "[]"))
 
     def _save(self, session: Session, **changes: Any) -> Session:
-        return self.bd._set(session, **changes)
+        return self.bd.save(session, **changes)
 
     async def begin(self, session: Session) -> tuple[Session, str, list[Button]]:
         """A guided session's first message: step 1, or proposed steps to look at first."""
@@ -288,14 +288,14 @@ class GuidedSteps:
     def _watch(self, session: Session) -> None:
         """A job for the step just shown: the one gentle line, or the end at four hours."""
         since = datetime.fromisoformat(session.row["step_since"])
-        self.bd._hold(session, since + OPEN_ENDED)
+        self.bd.hold_nudges(session, since + OPEN_ENDED)
         at = since + STUCK_AFTER if not session.row["nudged"] else since + OPEN_ENDED
-        self.bd._schedule(session, at)
+        self.bd.schedule(session, at)
 
     async def on_job(self, session: Session) -> None:
         since = datetime.fromisoformat(session.row["step_since"] or session.row["started_at"])
         if clock.now() >= since + OPEN_ENDED - timedelta(seconds=30):
-            await self.bd._end(session, "left", quietly=True)
+            await self.bd.end_with(session, "left", quietly=True)
             return
         steps = self.steps(session)
         step = steps[min(session.row["step"], len(steps) - 1)] if steps else ""
@@ -309,7 +309,7 @@ class GuidedSteps:
             self.db.execute(
                 "UPDATE body_double_sessions SET nudged = 1 WHERE id = ?", (session.id,)
             )
-        self.bd._schedule(session, since + OPEN_ENDED)
+        self.bd.schedule(session, since + OPEN_ENDED)
 
     async def act(self, session: Session, action: str) -> tuple[str, list[Button]]:
         """A tap on the card or the proposal. Returns what to show in its place."""
@@ -375,7 +375,7 @@ class GuidedSteps:
             )
             if sent.outbox_id is not None:  # F34hb: the next part's card is this message
                 message_id = self.services.outbox.message_id(sent.outbox_id)
-                self.bd._carry_message(session, member, message_id)
+                self.bd.carry_message(session, member, message_id)
             return True
         fresh = self.bd.get(session.id)
         assert fresh is not None

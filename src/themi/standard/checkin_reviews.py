@@ -103,7 +103,7 @@ class CheckinReviews:
             return self.db.scalar("SELECT check_ins FROM habits WHERE id = ?", (ref_id,)) or 0
         return self.db.scalar("SELECT COUNT(*) FROM task_runs WHERE task_id = ?", (ref_id,))
 
-    def _row(self, check_in: CheckIn) -> dict[str, Any]:
+    def row_for(self, check_in: CheckIn) -> dict[str, Any]:
         row = self.db.one(
             "SELECT * FROM checkin_reviews WHERE kind = ? AND ref_id = ?",
             (check_in.kind, check_in.ref_id),
@@ -121,7 +121,7 @@ class CheckinReviews:
                 self._total(check_in.kind, check_in.ref_id),
             ),
         )
-        return self._row(check_in)
+        return self.row_for(check_in)
 
     # ----- asking ------------------------------------------------------------------------
 
@@ -130,7 +130,7 @@ class CheckinReviews:
         last ask. Returns how many were asked."""
         asked = 0
         for check_in in self.check_ins():
-            row = self._row(check_in)
+            row = self.row_for(check_in)
             member = self.store.get_member(check_in.member_id)
             if (
                 row["state"] != "on"
@@ -263,7 +263,7 @@ async def set_check_in_reviews(ctx: ToolContext, args: dict[str, Any]) -> str:
     if len(matches) != 1:
         names = "; ".join(c.name for c in reviews.check_ins(ctx.member.id)) or "none"
         raise ToolFailed(f"Say which check-in exactly. Theirs: {names}.")
-    row = reviews._row(matches[0])
+    row = reviews.row_for(matches[0])
     every = args["after"] if args["after"] > 0 else row["every"]
     state = "off" if args["stop_asking"] else "on"
     ctx.services.store.db.execute(

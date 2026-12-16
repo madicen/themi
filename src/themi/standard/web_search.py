@@ -178,7 +178,7 @@ class WebSearch:
             raise ToolFailed(CAP_TEXT.format(cap=cap))
         self._count(member_id, kind)
 
-    def _ready(self) -> SearchBackend:
+    def ready_backend(self) -> SearchBackend:
         if self.backend is None:
             raise ToolFailed(SETUP_TEXT)
         if self.used_today() >= self.cap:
@@ -200,12 +200,12 @@ class WebSearch:
         lead: str = "",
     ) -> str:
         await self.refresh()
-        backend = self._ready()
-        results = await self._search(backend, member_id, query, deep=False)
+        backend = self.ready_backend()
+        results = await self.search_with(backend, member_id, query, deep=False)
         named = [r for r in results if _names(r, name, place)] if name else results
         # One more, deeper, before saying it isn't there (reply 304).
         if name and not named and self.used_today() < self.cap:
-            deeper = await self._search(backend, member_id, query, deep=True)
+            deeper = await self.search_with(backend, member_id, query, deep=True)
             self._count(member_id, "search")  # a deep search costs two
             results = deeper or results
             named = [r for r in results if _names(r, name, place)]
@@ -238,7 +238,7 @@ class WebSearch:
             "settle it. read_web_page reads one of these links in full."
         )
 
-    async def _search(
+    async def search_with(
         self, backend: SearchBackend, member_id: int, query: str, *, deep: bool
     ) -> list[SearchResult]:
         try:
@@ -288,7 +288,7 @@ class WebSearch:
         if url not in self._seen.get(member_id, set()):
             raise ToolFailed("Only a link from this conversation's search results can be read.")
         await self.refresh()
-        backend = self._ready()
+        backend = self.ready_backend()
         try:
             text = await backend.read(url)
         except SearchError as exc:

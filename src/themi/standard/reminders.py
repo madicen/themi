@@ -204,7 +204,7 @@ class Reminders:
             task = self.board.get(row["id"])
             if task.due_on is None or self._moves_by_itself(task):
                 continue
-            if (self.board.round_end(task) or task.due_on) >= self.board._doer_today(task):
+            if (self.board.round_end(task) or task.due_on) >= self.board.doer_today(task):
                 continue  # an either-day round's second day is still on time
             last = row["overdue_reminded_on"]
             if last and (today - date.fromisoformat(last)).days < CADENCE[task.importance]:

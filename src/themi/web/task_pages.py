@@ -117,7 +117,7 @@ def task_rows(app: Any, member: Member, limit: int | None = None) -> dict[str, A
     board: TaskBoard = app.services.maybe(keys.taskboard)
     family = app.store.get_family()
     tz = ZoneInfo(family.timezone if family else "UTC")
-    today = board._today()
+    today = board.today()
     mine = sorted(board.open_for(member), key=lambda t: _order(t, today))
     if limit is not None:
         mine = mine[:limit]

@@ -71,16 +71,16 @@ from themi_home.wall_view import (
     WallScreen,
     WallSettings,
     WallView,
-    _for_both,
+    is_for_both,
 )
 from themi_home.wall_views import (
     WallViews,
-    _recipe,
     calendar_view,
     dish_view,
     dishes_view,
     list_view,
     note_view,
+    recipe_named,
 )
 
 if TYPE_CHECKING:
@@ -744,7 +744,7 @@ def routes(kit: Kit) -> APIRouter:
             return response
         if op in ("undo_delete", "undo_skip") and task_id:
             task = board.get(task_id)
-            if task is None or not _for_both(task):
+            if task is None or not is_for_both(task):
                 return together_page(request, view)
             by = people.get(task.assignee or 0) or next(iter(people.values()))
             outcome = await put_back(by, task, op, form)
@@ -1822,7 +1822,7 @@ def routes(kit: Kit) -> APIRouter:
         cooking = kit.app.services.maybe(keys.cooking)
         people = {m.id: m for m in WallView(kit.app.services).people()}
         cook = people.get(int(form.get("by", "0") or 0))
-        recipe = _recipe(views(), found.name) if found else None
+        recipe = recipe_named(views(), found.name) if found else None
         if found is None or cooking is None or cook is None or recipe is None:
             return HTMLResponse("")
         from themi_home.cooking import TooMany

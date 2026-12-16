@@ -25,7 +25,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.core.tools import Proposal, ToolContext, ToolFailed, staged_tool
 from themi.localtime import to_utc_iso
-from themi_google.triage import _sender, find_email
+from themi_google.triage import find_email, sender_of
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -147,7 +147,7 @@ async def forward_email(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
     shown = name if name == address else f"{name} ({address})"
     return Proposal(
         CATEGORY,
-        f'Forwarding to {shown}: "{subject}" from {_sender(row)}'
+        f'Forwarding to {shown}: "{subject}" from {sender_of(row)}'
         + (f', with "{note}"' if note else ""),
         EXECUTOR,
         {"email_id": row["id"], "to": address, "to_name": name, "note": note},

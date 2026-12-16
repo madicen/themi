@@ -11,7 +11,7 @@ from typing import Self
 
 from pydantic import model_validator
 
-from themi.core.connector_settings import _https, _together
+from themi.core.connector_settings import require_https, require_together
 from themi.modules.settings import ModuleSettings, env_field
 from themi.storage.secrets import Secret
 from themi_home.connectors.homeconnect.client import BASE_URL as HOME_CONNECT_URL
@@ -34,7 +34,9 @@ class OurGroceriesSettings(ModuleSettings):
 
     @model_validator(mode="after")
     def _pair(self) -> Self:
-        _together("OURGROCERIES_USERNAME", "OURGROCERIES_PASSWORD", self.username, self.password)
+        require_together(
+            "OURGROCERIES_USERNAME", "OURGROCERIES_PASSWORD", self.username, self.password
+        )
         return self
 
     def config(self) -> OurGroceriesConfig | None:
@@ -73,13 +75,13 @@ class HomeConnectSettings(ModuleSettings):
 
     @model_validator(mode="after")
     def _checks(self) -> Self:
-        _together(
+        require_together(
             "HOME_CONNECT_CLIENT_ID",
             "HOME_CONNECT_CLIENT_SECRET",
             self.client_id,
             self.client_secret,
         )
-        _https("HOME_CONNECT_URL", self.url)
+        require_https("HOME_CONNECT_URL", self.url)
         return self
 
     def config(self) -> HomeConnectConfig | None:
@@ -95,7 +97,7 @@ class ThinqSettings(ModuleSettings):
 
     @model_validator(mode="after")
     def _checks(self) -> Self:
-        _https("THINQ_URL", self.url)
+        require_https("THINQ_URL", self.url)
         return self
 
     def config(self) -> ThinqConfig:

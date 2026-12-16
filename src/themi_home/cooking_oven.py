@@ -259,13 +259,13 @@ async def proof(
     except ValueError:
         minutes = 0.0
     if said.ok and minutes > 0 and cooking.timers is not None:
-        from themi_home.cooking_screen import _step_label
+        from themi_home.cooking_screen import step_label
 
-        step = _step_label(session, recipe)
-        cooking.timers.start(cooking._owner(session), session, recipe, step, minutes)
-        from themi_home.cooking_timers import _short
+        step = step_label(session, recipe)
+        cooking.timers.start(cooking.owner(session), session, recipe, step, minutes)
+        from themi_home.cooking_timers import minutes_text
 
-        return Told(True, f"{said.words} And a {_short(minutes)} timer for the rise.")
+        return Told(True, f"{said.words} And a {minutes_text(minutes)} timer for the rise.")
     return said
 
 

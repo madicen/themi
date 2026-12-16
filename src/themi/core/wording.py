@@ -149,7 +149,7 @@ def _stem(word: str) -> str:
     return word[:-1] if len(word) > 3 and word.endswith("e") else word
 
 
-def _same_word(a: str, b: str) -> bool:
+def same_word(a: str, b: str) -> bool:
     """The same word, or one a form of the other ("tutoring" and "tutor", "pediatrics" and
     "pediatrician"): a shared start of five letters or more, most of the shorter word; or
     the same word under a regular ending or an irregular past ("walked", "ran") (bug #119)."""
@@ -166,7 +166,7 @@ def title_matches(words: str, title: str) -> bool:
     or take its ending (bug #20)."""
     wanted = [w for w in name_key(words).split() if w not in FILLER]
     have = name_key(title).split()
-    return bool(wanted) and all(any(_same_word(w, h) for h in have) for w in wanted)
+    return bool(wanted) and all(any(same_word(w, h) for h in have) for w in wanted)
 
 
 def _skeleton(word: str) -> str:
@@ -202,7 +202,7 @@ def names_title(said: str, title: str) -> bool:
     wanted = [w for w in name_key(title).split() if w not in FILLER]
     if not wanted:
         return False
-    missing = [w for w in wanted if not any(_same_word(w, h) for h in have)]
+    missing = [w for w in wanted if not any(same_word(w, h) for h in have)]
     if not missing:
         return True
     return len(wanted) >= 2 and len(missing) == 1 and any(_misheard(missing[0], h) for h in have)
@@ -214,7 +214,7 @@ def near_twin(words: str, title: str) -> bool:
     but one."""
     wanted = [w for w in name_key(words).split() if len(w) > 2 and w not in FILLER]
     have = [w for w in name_key(title).split() if len(w) > 2 and w not in FILLER]
-    shared = sum(any(_same_word(w, h) for h in have) for w in wanted)
+    shared = sum(any(same_word(w, h) for h in have) for w in wanted)
     return shared >= 2 and shared >= max(len(wanted), len(have)) - 1
 
 
@@ -223,7 +223,7 @@ def words_in_common(said: str, title: str) -> int:
     take endings ("contacted" and "contact")."""
     heard = name_key(said).split()
     words = {w for w in name_key(title).split() if len(w) > 2 and w not in FILLER}
-    return sum(any(_same_word(w, h) for h in heard) for w in words)
+    return sum(any(same_word(w, h) for h in heard) for w in words)
 
 
 # F68a: "I can't check the web for you myself" was false: web search is set up.

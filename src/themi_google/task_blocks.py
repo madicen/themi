@@ -301,10 +301,10 @@ async def block_time_for_task(ctx: ToolContext, args: dict[str, Any]) -> Proposa
             "They asked for a nudge at that time, not time on their calendar: use "
             "snooze_task with until (HH:MM) for an existing task."
         )
-    when = parse_when(args["date"], args["start"], args["end"], events._today(), events._tz())
+    when = parse_when(args["date"], args["start"], args["end"], events.today(), events.tz())
     proposal = Proposal(
         OWN,
-        f"Time for {titles(tasks)}: {when_words(when, events._tz())}, on your calendar",
+        f"Time for {titles(tasks)}: {when_words(when, events.tz())}, on your calendar",
         EXECUTOR,
         blocks.payload(tasks, when),
     )
@@ -336,7 +336,7 @@ async def find_time_for_task(ctx: ToolContext, args: dict[str, Any]) -> Proposal
         raise ToolFailed(f"There's no free {minutes} minutes in the next {days} days.")
     return Proposal(
         OWN,
-        f"Time for {task.title}: {when_words(when, events._tz())}, on your calendar",
+        f"Time for {task.title}: {when_words(when, events.tz())}, on your calendar",
         EXECUTOR,
         blocks.payload([task], when),
         expires=when.ends,  # a time that's past is no use (bug #64's stale card)

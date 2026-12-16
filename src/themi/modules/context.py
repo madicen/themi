@@ -347,7 +347,7 @@ class _Snapshot:
     def __init__(self, ctx: ModuleContext) -> None:
         self._objects: list[tuple[object, dict[str, object], dict[str, object]]] = []
         seen: set[int] = set()
-        waiting: list[object] = [ctx, ctx.services, *ctx.services._registry().values()]
+        waiting: list[object] = [ctx, ctx.services, *ctx.services.registry().values()]
         while waiting:
             target = waiting.pop()
             if id(target) in seen or not _ours(target):

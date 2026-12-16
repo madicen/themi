@@ -42,7 +42,7 @@ from themi.localtime import to_utc_iso
 from themi_google import parcel_words
 from themi_google.food_orders import GROCERS, SUPPORT
 from themi_home import keys
-from themi_home.cooking_timers import _short
+from themi_home.cooking_timers import minutes_text
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -260,7 +260,7 @@ def up_words(minutes: float) -> str:
     if minutes < 1:
         return f"{round(minutes * 60)} seconds are up"
     if minutes >= 60:
-        return f"{_short(minutes)} is up"
+        return f"{minutes_text(minutes)} is up"
     if minutes == 1:
         return "1 minute is up"
     return f"{minutes:g} minutes are up"

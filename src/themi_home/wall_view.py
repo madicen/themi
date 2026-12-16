@@ -882,8 +882,8 @@ class WallView:
         mine = self.order(member)
         return sorted(
             tasks,
-            key=lambda t: (0, mine[t.id], *_rank(t, today)) if t.id in mine
-            else (1, 0, *_rank(t, today)),
+            key=lambda t: (0, mine[t.id], *task_rank(t, today)) if t.id in mine
+            else (1, 0, *task_rank(t, today)),
         )  # fmt: skip
 
     def set_order(self, member: Member, task_ids: list[int]) -> None:
@@ -909,8 +909,8 @@ class WallView:
         ours = self.family_order()
         return sorted(
             tasks,
-            key=lambda t: (0, ours[t.id], *_rank(t, today)) if t.id in ours
-            else (1, 0, *_rank(t, today)),
+            key=lambda t: (0, ours[t.id], *task_rank(t, today)) if t.id in ours
+            else (1, 0, *task_rank(t, today)),
         )  # fmt: skip
 
     def set_family_order(self, task_ids: list[int]) -> None:
@@ -945,16 +945,16 @@ class WallView:
 
     def columns(self, ask: str = "") -> tuple[WallColumn, ...]:
         people = self.people()
-        tasks = self._open_tasks(people)
+        tasks = self.open_tasks(people)
         late = self.last_chance_day()
         columns = []
         for place in self.places():
             if (member := place.member) is not None:
-                done = self._done_tasks(people, self.since(member))
+                done = self.done_tasks(people, self.since(member))
                 column = self._person(member, place.tone, tasks, done, self.day_of(member))
                 columns.append(self._with_last_chance(column, member, late))
                 continue
-            done = self._done_tasks(people, self.since(None))
+            done = self.done_tasks(people, self.since(None))
             together = self._together(
                 tasks, done, self.household_day(), {m.id: m.name for m in people}
             )
@@ -1196,7 +1196,9 @@ class WallView:
                 for t in board.missed_on(day)
                 if not t.off_displays
                 and (
-                    _for_both(t) if member is None else t.assignee == member.id and not _for_both(t)
+                    is_for_both(t)
+                    if member is None
+                    else t.assignee == member.id and not is_for_both(t)
                 )
             ]
         items = [i for i in items if i.key not in showing]
@@ -1215,7 +1217,7 @@ class WallView:
                         return column, item
         return None
 
-    def _done_tasks(
+    def done_tasks(
         self, people: list[Member], start: datetime | None = None
     ) -> list[tuple[Task, int | None, datetime]]:
         """Tasks (or a chore's round) done today, each once, with who did it and when: they
@@ -1233,7 +1235,7 @@ class WallView:
                     seen.setdefault(done.task.id, (done.task, done.by, done.at))
         return list(seen.values())
 
-    def _open_tasks(self, people: list[Member]) -> list[Task]:
+    def open_tasks(self, people: list[Member]) -> list[Task]:
         board = self.services.maybe(keys.taskboard)
         if board is None:
             return []
@@ -1256,7 +1258,7 @@ class WallView:
         routine_section = self._routine(member)
         if routine_section is not None:
             sections.append(routine_section)
-        mine = [t for t in tasks if t.assignee == member.id and not _for_both(t)]
+        mine = [t for t in tasks if t.assignee == member.id and not is_for_both(t)]
         chores = self.ordered(  # F64i: in their own order, where they've set one
             (
                 t
@@ -1274,14 +1276,14 @@ class WallView:
         finished = [
             (t, at)
             for t, _, at in done
-            if t.assignee == member.id and not _for_both(t) and t.id not in shown
+            if t.assignee == member.id and not is_for_both(t) and t.id not in shown
         ]
         recent, folded = self._fold(finished)
         sections.append(
             WallSection(
                 "Chores",
-                tuple(self._task_item(t, today) for t in chores)
-                + tuple(_done_item(t, emoji=self.emoji_of(t)) for t in recent if t.repeats),
+                tuple(self.task_item(t, today) for t in chores)
+                + tuple(done_item(t, emoji=self.emoji_of(t)) for t in recent if t.repeats),
                 folded=sum(1 for t in folded if t.repeats),
                 kind="chores",
             )
@@ -1289,21 +1291,21 @@ class WallView:
         sections.append(
             WallSection(
                 "To-do",
-                tuple(self._task_item(t, today) for t in todos[:TODOS_SHOWN])
-                + tuple(_done_item(t, emoji=self.emoji_of(t)) for t in recent if not t.repeats),
+                tuple(self.task_item(t, today) for t in todos[:TODOS_SHOWN])
+                + tuple(done_item(t, emoji=self.emoji_of(t)) for t in recent if not t.repeats),
                 empty="Nothing on the list",
                 more=max(0, len(todos) - TODOS_SHOWN),
                 folded=sum(1 for t in folded if not t.repeats),
                 kind="todos",
             )
         )
-        count = self._done_today(member)
+        count = self.done_today(member)
         return WallColumn(
             key=f"m{member.id}",
             name=member.name,
             initial=member.name[:1].upper(),
             tone=tone,
-            summary=f"{count} done {self._today_word()}" if count else self._part_word(),
+            summary=f"{count} done {self.today_word()}" if count else self.part_word(),
             # F70f: an empty Chores stays, drawn only as a place to drop a held chore
             sections=tuple(s for s in sections if s.items or s.empty or s.folded or s.kind),
             member_id=member.id,
@@ -1324,19 +1326,19 @@ class WallView:
         today: date,
         names: dict[int, str],
     ) -> WallColumn:
-        both = [t for t in tasks if _for_both(t)]
+        both = [t for t in tasks if is_for_both(t)]
         either = self.family_ordered(  # F65j: the family's own order first
             (t for t in both if t.repeats and t.due_on is not None and t.due_on <= today), today
         )
         family = self.family_ordered((t for t in both if not t.repeats), today)
         shown = {t.id for t in either} | {t.id for t in family[:FAMILY_TODOS_SHOWN]}
-        ours = [(t, at) for t, _, at in done if _for_both(t) and t.id not in shown]
+        ours = [(t, at) for t, _, at in done if is_for_both(t) and t.id not in shown]
         recent, folded = self._fold(ours)
         who = {t.id: by for t, by, _ in done}
         finished = [
             (
                 t,
-                _done_item(
+                done_item(
                     t,
                     f"{names[by]} did it" if (by := who[t.id]) in names else "",
                     emoji=self.emoji_of(t),
@@ -1349,18 +1351,18 @@ class WallView:
             name="Together",
             initial="",
             tone="family",
-            summary=self._part_word(),
+            summary=self.part_word(),
             sections=(
                 WallSection(
                     "Either of you",
-                    tuple(self._task_item(t, today) for t in either)
+                    tuple(self.task_item(t, today) for t in either)
                     + tuple(item for t, item in finished if t.repeats),
                     folded=sum(1 for t in folded if t.repeats),
                     kind="chores",
                 ),
                 WallSection(
                     "Family to-do",
-                    tuple(self._task_item(t, today) for t in family[:FAMILY_TODOS_SHOWN])
+                    tuple(self.task_item(t, today) for t in family[:FAMILY_TODOS_SHOWN])
                     + tuple(item for t, item in finished if not t.repeats),
                     empty="Nothing on the list",
                     more=max(0, len(family) - FAMILY_TODOS_SHOWN),
@@ -1370,7 +1372,7 @@ class WallView:
             ),
         )
 
-    def _task_item(self, task: Task, today: date) -> WallItem:
+    def task_item(self, task: Task, today: date) -> WallItem:
         return WallItem(
             f"task-{task.id}", task.title, since(task.due_on, today), emoji=self.emoji_of(task)
         )
@@ -1383,7 +1385,7 @@ class WallView:
         board = self.services.maybe(keys.taskboard)
         return item_emoji(task.title, board.icon_of(task) if board is not None else "")
 
-    def _done_today(self, member: Member) -> int:
+    def done_today(self, member: Member) -> int:
         board = self.services.maybe(keys.taskboard)
         routines = self.services.maybe(keys.routines)
         now = self.now()
@@ -1429,11 +1431,11 @@ class WallView:
         part = routine.name.lower()
         return WallSection(heading, items, empty=f"Nothing set for this {part}")
 
-    def _part_word(self) -> str:
+    def part_word(self) -> str:
         hour = self.now().hour
         return "This morning" if hour < 12 else "This afternoon" if hour < 17 else "This evening"
 
-    def _today_word(self) -> str:
+    def today_word(self) -> str:
         return "tonight" if self.now().hour >= 17 else "today"
 
     # ----- the top: weather and the note --------------------------------------------------
@@ -1623,7 +1625,7 @@ class WallView:
         waiting = sorted(
             (
                 t
-                for t in self._open_tasks(self.people())
+                for t in self.open_tasks(self.people())
                 if t.repeats
                 and t.due_on is not None
                 and t.due_on < today
@@ -1632,7 +1634,7 @@ class WallView:
                 and not (t.assignee in people and self.held(t, people[t.assignee]))
             ),
             # either of you first: an offer suits a shared screen best
-            key=lambda t: (not _for_both(t), IMPORTANCE.get(t.importance, 1), t.due_on, t.id),
+            key=lambda t: (not is_for_both(t), IMPORTANCE.get(t.importance, 1), t.due_on, t.id),
         )
         if not waiting:
             return None
@@ -1640,7 +1642,7 @@ class WallView:
         assert task.due_on is not None
         when = "yesterday" if task.due_on == today - timedelta(days=1) else "earlier"
         names = {m.id: m.name for m in self.people()}
-        if _for_both(task):
+        if is_for_both(task):
             text = f"{task.title} is still waiting from {when}. Whoever has a moment could do it."
             whose = "either of you"
         else:
@@ -1650,7 +1652,7 @@ class WallView:
             f"{task.title} was due {when if when == 'yesterday' else f'on {task.due_on:%A}'} "
             f"and is still open ({whose})."
         )
-        return WallNote(text, why, f"task-{task.id}", task.id, _for_both(task), task.assignee)
+        return WallNote(text, why, f"task-{task.id}", task.id, is_for_both(task), task.assignee)
 
     def _quiet(self) -> set[str]:
         rows = self.services.store.db.query(
@@ -1886,11 +1888,11 @@ class WallView:
 # ----- helpers ------------------------------------------------------------------------
 
 
-def _for_both(task: Task) -> bool:
+def is_for_both(task: Task) -> bool:
     return task.shared or task.either
 
 
-def _rank(task: Task, today: date) -> tuple[int, int, date, int]:
+def task_rank(task: Task, today: date) -> tuple[int, int, date, int]:
     """The wall's order (F18d): due or overdue first, then important, then the soonest."""
     due = task.due_on or date.max
     return (0 if due <= today else 1, IMPORTANCE.get(task.importance, 1), due, task.id)
@@ -2136,7 +2138,7 @@ def _track(
     )
 
 
-def _done_item(task: Task, sub: str = "", *, emoji: str = "") -> WallItem:
+def done_item(task: Task, sub: str = "", *, emoji: str = "") -> WallItem:
     """Ticked today: struck through. A one-off can be unticked; a chore's round can't."""
     return WallItem(
         f"task-{task.id}", task.title, sub, done=True, tappable=not task.repeats, emoji=emoji

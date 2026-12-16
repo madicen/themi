@@ -402,11 +402,11 @@ class EnergyModel:
     def capacity(self, member: Member, at: datetime | None = None) -> float:
         now = at or clock.now()
         member = self.store.get_member(member.id)  # recovery speed and toggles may change
-        value = self._raw(member, now)
+        value = self.before_states(member, now)
         states = self.states_at(member, now)
         return apply_states(value, states, now, self.held(member, states))
 
-    def _raw(self, member: Member, now: datetime) -> float:
+    def before_states(self, member: Member, now: datetime) -> float:
         """Capacity before states."""
         total = combine(
             self.baseline(member, now) + self.modifiers.offset(member, now),  # EM6
@@ -530,7 +530,7 @@ class EnergyModel:
         breaks = [s for s in states if s.kind == "break"]
         if not breaks:
             return None
-        return self._raw(member, max(s.start for s in breaks))
+        return self.before_states(member, max(s.start for s in breaks))
 
     def in_state(self, member_id: int, at: datetime) -> bool:
         return in_state(self.db, member_id, at)

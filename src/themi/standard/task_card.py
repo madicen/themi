@@ -109,7 +109,7 @@ def task_cards(
     """The cards for `who`'s tasks (and chores), or None when there's nothing to draw."""
     board = services.get(keys.taskboard)
     summary = services.maybe(keys.day_summary)
-    today: date = summary.today(member) if summary is not None else board._today()
+    today: date = summary.today(member) if summary is not None else board.today()
     if who.strip().casefold() in FAMILY:
         return family_cards(services, board, today, with_chores)
     chosen = whose(services, member, who)

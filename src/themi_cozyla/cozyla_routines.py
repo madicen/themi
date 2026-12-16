@@ -130,7 +130,7 @@ class CozylaRoutines:
         and evening checks. Returns how many checks were sent."""
         if self._read_after is not None and clock.now() < self._read_after:
             return 0
-        today = self._today()
+        today = self.today()
         try:
             routines = await self.client.routines()
             members = await self.client.members()
@@ -164,7 +164,7 @@ class CozylaRoutines:
             member = next((uid for uid, mid in mapped.items() if mid == ctx.member.id), None)
         if member is None:
             return "They aren't a member on the wall, so there's no routine to add it to."
-        today = self._today()
+        today = self.today()
         phrase = str(payload.get("repeat") or "")
         once = phrase == ONCE or not phrase  # payloads from before F14b: '' was just today
         if "once" in payload:
@@ -495,7 +495,7 @@ class CozylaRoutines:
     async def _today_of(self, member: Member) -> tuple[str | None, list[RoutineRecord]]:
         """Their uid on the wall (None: not a member there) and today's routine records."""
         members = await self.client.members()
-        records = await self.client.routine_records(self._today())
+        records = await self.client.routine_records(self.today())
         uid = next(
             (
                 u
@@ -616,7 +616,7 @@ class CozylaRoutines:
         )
         return True
 
-    def _today(self) -> date:
+    def today(self) -> date:
         return clock.now().astimezone(self._tz()).date()
 
     def _tz(self) -> ZoneInfo:
@@ -678,7 +678,7 @@ async def add_to_wall_routine(ctx: ToolContext, args: dict[str, Any]) -> Proposa
     once = once and not EVERY_DAY.search(said)
     if phrase:
         try:
-            repeat = parse(phrase, ctx.services.get(keys.wall_routines)._today())
+            repeat = parse(phrase, ctx.services.get(keys.wall_routines).today())
         except RepeatError as exc:
             raise ToolFailed(str(exc)) from exc
         if not wall_can_say(repeat):
@@ -701,7 +701,7 @@ async def add_to_wall_routine(ctx: ToolContext, args: dict[str, Any]) -> Proposa
         already_there(title, part, await _titles_on(ctx, part, None))
     if not int(args.get("task_id") or 0):  # F32b: an item like one on it for that day
         part = str(args["part"])
-        on_day = ctx.services.get(keys.wall_routines)._today() if once else None
+        on_day = ctx.services.get(keys.wall_routines).today() if once else None
         like_one_there(title, part, await _titles_on(ctx, part, on_day))
     moved = _moved_task(ctx, int(args.get("task_id") or 0), title, said)
     words = [w for w in name_key(title).split() if len(w) > 2]

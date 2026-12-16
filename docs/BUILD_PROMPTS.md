@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| AR6b | A check that modules keep to their own tables | Architecture upkeep | [ ] |
 | AR7 | The wall: cards from the modules | Architecture upkeep | [ ] |
 
 ## Tracks
@@ -978,25 +977,6 @@ how to find it again. Rules every AR prompt keeps:
 - A prompt that finds a bug starts with a failing test for it.
 - Measure before and after, and write both in Notes. Compare runs made one after the other:
   another session's tests can double a time.
-
-### AR6b · A check that modules keep to their own tables
-Status: [ ]
-Depends on: AR6a
-- `tools/check_tables.py`, in `make lint`: a module's code writes only its own tables and goes
-  through another's methods for the rest. The owners are there already (`Module.ownership`,
-  MG1), except that 200 of 335 tables are the core's, most of them a feature's. Say whose
-  they are beside `CORE`; moving them between tracks isn't needed.
-- What breaks the rule today is listed in the tool, and the list may only shrink (as
-  `check_layers`' `KNOWN` did).
-- A core migration that makes a feature's table fails it too: `talks` (0206) and `parcels`
-  (0178) came after CR6 said they wouldn't.
-- The same for private methods: about 135 uses of another object's `_name` in 43 files, most
-  of them `_today`, `_tz`, `_owner` and `_bump`, which are public in all but name. Rename the
-  ones others use; the check holds the rest.
-- `check_layers` learns the packages made since: `energy`, `migration`, `drawing` and
-  `themi_cozyla`.
-Energy: none.
-Tests: planted breaches are caught, as in `test_check_packs`.
 
 ### AR7 · The wall: cards from the modules
 Status: [ ]

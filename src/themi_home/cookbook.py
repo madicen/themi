@@ -200,21 +200,21 @@ def blocks(document: dict[str, Any]) -> list[Block]:
 # ----- parsing ------------------------------------------------------------------------------
 
 
-def _clean(text: str) -> str:
+def clean_text(text: str) -> str:
     return " ".join(text.replace("\\", "").split())
 
 
-def _plain(text: str) -> str:
+def plain_text(text: str) -> str:
     """A heading's words without markdown-ish decoration: '*Masala Paste*' -> 'Masala Paste'."""
-    return _clean(text).strip("*_: ").rstrip("-\u2013\u2014 ").strip()  # F64b: "Tips -"
+    return clean_text(text).strip("*_: ").rstrip("-\u2013\u2014 ").strip()  # F64b: "Tips -"
 
 
-def _part_word(text: str) -> Part | None:
-    return PART_WORDS.get(_plain(text).lower())
+def part_named(text: str) -> Part | None:
+    return PART_WORDS.get(plain_text(text).lower())
 
 
 def _chart_rows(rows: tuple[tuple[str, ...], ...]) -> list[list[str]]:
-    kept = [[_clean(c).strip("*") for c in row] for row in rows]
+    kept = [[clean_text(c).strip("*") for c in row] for row in rows]
     return [row for row in kept if any(row)]
 
 
@@ -222,9 +222,9 @@ def _section_styles(found: list[Block], title: str) -> tuple[tuple[str, ...], tu
     """RC8c: which heading levels are sections and sub-sections. Heading 1 is a section,
     unless the only one is the doc's title: then Heading 2 is, and Heading 3 a sub-section."""
     tops = [
-        _plain(b.text)
+        plain_text(b.text)
         for b in found
-        if b.kind == "paragraph" and b.style in SECTION_STYLES and _plain(b.text)
+        if b.kind == "paragraph" and b.style in SECTION_STYLES and plain_text(b.text)
     ]
     if title:
         tops = [t for t in tops if t.lower() != title.lower()]
@@ -236,7 +236,7 @@ def _section_styles(found: list[Block], title: str) -> tuple[tuple[str, ...], tu
 
 
 def parse(document: dict[str, Any]) -> Cookbook:
-    title = _clean(str(document.get("title", "")))
+    title = clean_text(str(document.get("title", "")))
     found: list[ParsedRecipe] = []
     sections: list[tuple[str, int]] = []
     section = subsection = ""
@@ -273,7 +273,7 @@ def parse(document: dict[str, Any]) -> Cookbook:
                 recipe.notes.extend(" | ".join(r) for r in rows)
             continue
         text = block.text
-        plain = _plain(text)
+        plain = plain_text(text)
         style = block.style
         if style in section_styles:
             finish()
@@ -289,7 +289,7 @@ def parse(document: dict[str, Any]) -> Cookbook:
             continue
         if style == RECIPE_STYLE:
             finish()
-            if SEPARATOR.match(_clean(text)):  # RC8c: a divider styled as a heading
+            if SEPARATOR.match(clean_text(text)):  # RC8c: a divider styled as a heading
                 continue
             if plain:
                 key = block.heading_id or _fallback_key(section, plain, len(found))
@@ -301,7 +301,7 @@ def parse(document: dict[str, Any]) -> Cookbook:
         if SEPARATOR.match(text):
             finish()
             continue
-        word = _part_word(text) if style in (PART_STYLE, "NORMAL_TEXT", GROUP_STYLE) else None
+        word = part_named(text) if style in (PART_STYLE, "NORMAL_TEXT", GROUP_STYLE) else None
         if word is not None and len(plain.split()) == 1:
             if style != PART_STYLE:
                 _look(recipe, "headings typed as text")
@@ -334,7 +334,7 @@ def _add(recipe: ParsedRecipe, part: Part | None, text: str, group: str, step_gr
     """Put a paragraph's lines where they belong; returns the part that follows."""
     now: Part = part or "ingredients"
     for raw in text.split("\n"):
-        line = _clean(raw)
+        line = clean_text(raw)
         if not line:
             continue
         if SOURCE.match(line):
@@ -517,7 +517,7 @@ def entry_range(document: dict[str, Any], key: str, name: str = "") -> tuple[int
             for n, b in enumerate(found)
             if b.kind == "paragraph"
             and b.style == RECIPE_STYLE
-            and (b.heading_id == key or (not b.heading_id and name and _plain(b.text) == name))
+            and (b.heading_id == key or (not b.heading_id and name and plain_text(b.text) == name))
         ),
         None,
     )

@@ -97,10 +97,10 @@ class Exporter:
 
     def _ids_sql(self, table: str) -> tuple[str, tuple[Any, ...]]:
         """SQL for the ids of `table`'s rows that are hers (one `?` for her id)."""
-        where, params = self._where(table)
+        where, params = self.where_hers(table)
         return f"SELECT id FROM {table} WHERE {where}", params
 
-    def _where(self, table: str) -> tuple[str, tuple[Any, ...]]:
+    def where_hers(self, table: str) -> tuple[str, tuple[Any, ...]]:
         owned = self.registry[table][1]
         if owned.by:
             return f"{owned.by} = ?", ()
@@ -110,7 +110,7 @@ class Exporter:
         return f"{column} IN ({inner})", params
 
     def rows(self, table: str, member_id: int) -> list[dict[str, Any]]:
-        where, _ = self._where(table)
+        where, _ = self.where_hers(table)
         count = where.count("?")
         return self.db.query(f"SELECT * FROM {table} WHERE {where}", (member_id,) * count)
 

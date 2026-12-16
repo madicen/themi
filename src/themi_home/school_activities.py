@@ -28,7 +28,7 @@ from themi.channels.outbox import Priority
 from themi.connectors.travel import Place
 from themi.core.calendar_view import Entry
 from themi_home import keys
-from themi_home.school import SchoolJobs, _words
+from themi_home.school import SchoolJobs, word_set
 
 GEAR_KIND = "child.activity_gear"
 GEAR_BEFORE = timedelta(hours=2)
@@ -110,7 +110,7 @@ class Activities:
         here, once, so the leave time needs no lookup."""
         self._require(actor, child_id)
         name = " ".join(name.split())[:40]
-        if not _words(name):
+        if not word_set(name):
             raise InvalidValue("Give the activity a name, like soccer.")
         if driver_id is not None and driver_id not in {
             g.id for g in self.jobs.children.guardians(child_id)
@@ -162,8 +162,8 @@ class Activities:
     def activity_for(self, title: str) -> Activity | None:
         """Her activity this event is: its words are in the title; with two children doing
         the same one, the one the title names."""
-        said = _words(title)
-        found = [a for a in self.all() if _words(a.name) <= said]
+        said = word_set(title)
+        found = [a for a in self.all() if word_set(a.name) <= said]
         if len(found) > 1:
             named = []
             for activity in found:

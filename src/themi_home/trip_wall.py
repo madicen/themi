@@ -204,7 +204,7 @@ class TripWall:
         if board is None or not trip.live:
             return
         home = set(self.trips.animals_home(trip))
-        by = self.ready._by(trip)
+        by = self.ready.on_behalf_of(trip)
         for animal in self.trips.animals():
             name = animal.lower()
             for key, title, due in (
@@ -217,7 +217,7 @@ class TripWall:
                 )
                 if animal in home:
                     if row is not None:
-                        await self.ready._close(board, row, by)
+                        await self.ready.close_task(board, row, by)
                         self.db.execute(
                             "DELETE FROM trip_items WHERE trip_id = ? AND key = ?", (trip.id, key)
                         )

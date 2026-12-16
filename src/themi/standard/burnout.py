@@ -185,7 +185,7 @@ class Burnout:
     def _time_sensitive(self, task: Task) -> bool:
         """Due today or overdue, with a time or marked important. Never shared (the
         partner has those already)."""
-        today = self.board._today()
+        today = self.board.today()
         due = task.due_on is not None and task.due_on <= today
         return (
             due
@@ -202,7 +202,7 @@ class Burnout:
             for t in self.board.open_for(member)
             if t.status == "open" and not t.medicine and t.due_on is not None
         ]
-        far = self.board._today() + timedelta(days=10_000)
+        far = self.board.today() + timedelta(days=10_000)
         return min(tasks, key=lambda t: (t.effort, t.due_on or far, t.id), default=None)
 
     async def keep_check_in(self, member: Member, check_in: str, mode: str, words: str) -> str:

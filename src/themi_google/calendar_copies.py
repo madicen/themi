@@ -37,7 +37,7 @@ from themi.localtime import to_utc_iso
 from themi_google import keys
 from themi_google.connectors.gcal import CalendarNotFound, event_id
 from themi_google.connectors.gcal.busy import TASK_BLOCK
-from themi_google.events import When, _times
+from themi_google.events import When, event_times
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -216,7 +216,7 @@ class CalendarCopies:
             body = {
                 "summary": _title(rule.level, row, labels),
                 "location": row["location"] if rule.level == "full" else "",
-                **_times(when, tz),
+                **event_times(when, tz),
                 "transparency": "transparent",
                 "extendedProperties": {"private": {"themi": f"{COPY}{row['event_id']}"}},
             }

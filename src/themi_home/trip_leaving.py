@@ -83,7 +83,7 @@ class TripLeaving:
                 continue
             if not all(self.confirmed(trip, check) for check in item.checked_by):
                 continue
-            for row in self.ready._rows(trip, item):
+            for row in self.ready.item_rows(trip, item):
                 task = board.get(int(str(row["task_id"])))
                 if task.status in ("open", "snoozed") and task.assignee is not None:
                     owner = self.services.store.get_member(task.assignee)

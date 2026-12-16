@@ -263,7 +263,7 @@ class TripOutside:
             offered = set(self.ready.suggestions(trip))  # at packing: not again
             items = [x for x in self.weather_items(trip) if x not in have | offered]
             if items:
-                await self.ready._offer(member, nl.id, nl.name, items)
+                await self.ready.offer_for_list(member, nl.id, nl.name, items)
 
     # ----- home, while away --------------------------------------------------------------
 

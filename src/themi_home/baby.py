@@ -318,7 +318,7 @@ class BabyLogs:
         )
         return ChildLog(log_id, child_id, kind, kept, at, by and by.id, name, to_utc_iso(now))
 
-    def _from_row(self, row: dict[str, Any]) -> ChildLog:
+    def from_row(self, row: dict[str, Any]) -> ChildLog:
         details = json.loads(self.store.cipher.decrypt(row["details"]).reveal())
         return ChildLog(
             row["id"],
@@ -339,14 +339,14 @@ class BabyLogs:
             f"({', '.join('?' * len(wanted))}) AND at <= ? ORDER BY at DESC, id DESC LIMIT 1",
             (child_id, *wanted, to_utc_iso(before or clock.now())),
         )
-        return self._from_row(row) if row else None
+        return self.from_row(row) if row else None
 
     def between(self, child_id: int, start: datetime, end: datetime) -> list[ChildLog]:
         rows = self.db.query(
             "SELECT * FROM child_logs WHERE child_id = ? AND at >= ? AND at < ? ORDER BY at, id",
             (child_id, to_utc_iso(start), to_utc_iso(end)),
         )
-        return [self._from_row(r) for r in rows]
+        return [self.from_row(r) for r in rows]
 
     def asleep(self, child_id: int) -> tuple[bool, datetime] | None:
         """Whether she's down, and since when (None before any sleep or wake log)."""
@@ -383,7 +383,7 @@ class BabyLogs:
             "ORDER BY at DESC, id DESC LIMIT 30",
             (child_id,),
         )
-        found = (self._from_row(row).details.get("amount", "") for row in rows)
+        found = (self.from_row(row).details.get("amount", "") for row in rows)
         return feed_amounts([a for a in found if a and len(a) <= 20], most)
 
     def undoable(self, child_id: int) -> ChildLog | None:
@@ -395,7 +395,7 @@ class BabyLogs:
             (child_id, *TAPPABLE, to_utc_iso(clock.now() - UNDO_FOR),
              self._undone.get(child_id, "")),
         )  # fmt: skip
-        return self._from_row(row) if row else None
+        return self.from_row(row) if row else None
 
     def undo(self, child_id: int, key: str) -> ChildLog | None:
         """F91: take a log back, by its key. None when it's gone already, or a dose."""
@@ -408,7 +408,7 @@ class BabyLogs:
             return None
         self.db.execute("DELETE FROM child_logs WHERE id = ?", (row["id"],))
         self._undone[child_id] = max(made, self._undone.get(child_id, ""))
-        return self._from_row(row)
+        return self.from_row(row)
 
     def sleep_kind(self, child_id: int) -> str:
         """F89: what the one sleep button logs: a waking while she's down, else a sleep."""
