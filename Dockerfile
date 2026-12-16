@@ -1,5 +1,7 @@
 # Themi: one container running the Telegram bot, scheduler and website.
-FROM python:3.13-slim
+# The base can come from elsewhere when Docker Hub refuses (tools/smoke_container.sh).
+ARG PYTHON_IMAGE=python:3.13-slim
+FROM ${PYTHON_IMAGE}
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

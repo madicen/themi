@@ -787,6 +787,8 @@ async def test_f90_the_sitters_sleep_button_follows_her_state(
             await client.post(f"/sitter/{token}/log", data={"kind": kind})
 
         assert await buttons() == ["Feed", "Diaper", "Nap"]
+        page = (await client.get(f"/sitter/{token}")).text
+        assert page.count('class="wall-baby-b"') == 3  # none stands out
         await tap("sleep")
         assert await buttons() == ["Feed", "Diaper", "She's up"]
         clock.freeze(at_pacific(13, 16, 5))

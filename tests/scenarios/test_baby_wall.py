@@ -266,3 +266,13 @@ async def test_f93_at_night_the_buttons_have_words(wall: Scenario) -> None:
     text = card(await get_part(wall, "night"))
     assert "Awake 12 min" in text and "Feed Diaper Down" in text
     assert "On tonight" not in card(await get_part(wall, "columns"))
+
+
+async def test_no_button_on_the_card_stands_out(wall: Scenario) -> None:
+    """Michael, 2026-12-16: the bottle was filled in, as if it were on, or a feed were due."""
+    allie = an_afternoon(wall)
+    day = await get_part(wall, "columns")
+    clock.freeze(at(14, 2, 0))
+    baby_logs(wall).log(allie.id, "wake", at=at(14, 1, 48))
+    for page in (day, await get_part(wall, "night")):
+        assert re.findall(r'class="(wall-baby-b(?: [^"]*)?)"', page) == ["wall-baby-b"] * 3

@@ -1,13 +1,13 @@
 /* F93: the baby card, on the wall (KB7) and on the sitter's phone (KB9). Its colours are the
-   tone's (--tone, --tint, --item-bg, --ring) and the page's tokens: awake is --p3's amber, just
+   tone's (--tone, --tint, --item-bg) and the page's tokens: awake is --p3's amber, just
    logged --p0's green. The wall has them in wall.css; the sitter's page gets them here. */
 .sitter-card {
-  --tone: #54409a; --tint: #eae5f7; --item-bg: #ffffff; --ring: #afa2da; --on-tone: #ffffff;
+  --tone: #54409a; --tint: #eae5f7; --item-bg: #ffffff;
   --sub: #62666d; --edge: #c9ccd1; --p3: #8a5a12; --p3-tint: #f4ead9; --p0: #3f6a2c; --p0-tint: #e4eedd;
 }
 @media (prefers-color-scheme: dark) {
   .sitter-card {
-    --tone: #b9a8f0; --tint: #2d2645; --item-bg: #262523; --ring: #8a78c9; --on-tone: #111317;
+    --tone: #b9a8f0; --tint: #2d2645; --item-bg: #262523;
     --sub: #a9aeb6; --edge: #4a5059; --p3: #e0b26a; --p3-tint: #3a2e1b; --p0: #93c47d; --p0-tint: #26331f;
   }
 }
@@ -32,7 +32,6 @@
 .wall-baby-facts b { font-weight: 600; color: var(--fg); }
 .wall-baby-buttons { display: flex; gap: 0.25rem; }
 .wall-baby .wall-baby-b { display: flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border-radius: 0.95rem; background: var(--tint); color: var(--tone); font-weight: 600; }
-.wall-baby .wall-baby-b.main { background: var(--tone); color: var(--on-tone); }
 .wall-baby-answers { gap: 0.25rem; }
 .wall-baby-answers > * { flex: 1 1 auto; }
 .wall-baby-answers form .wall-baby-b { flex: 1 1 auto; }
@@ -55,7 +54,6 @@
 .wall-baby-night .wall-baby-facts { flex: none; flex-direction: row; gap: 3rem; font-size: 1.6rem; }
 .wall-baby-night .wall-baby-buttons { flex: 1 1 auto; gap: 0.6rem; }
 .wall-baby-night .wall-baby-b { flex: 1 1 0; gap: 0.7rem; min-height: 4.4rem; border-radius: 1.3rem; font-size: 1.5rem; }
-.wall-baby-night .wall-baby-b.main { background: var(--ring); }  /* dimmer than by day */
 .wall-baby-night .wall-baby-answers .wall-baby-b { font-size: 1.5rem; }
 .wall-baby-night .wall-baby-answers .wall-baby-b span { width: auto; }
 .wall-baby-night .wall-baby-undo { padding-left: 1.1rem; border-radius: 1.1rem; font-size: 1.45rem; }
