@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -11,8 +12,11 @@ import pytest
 from tests.fixtures.family import SeededFamily
 from themi import clock
 from themi.accounts import SYSTEM, InvalidValue, forget_devices
+from themi.standard.habits import KeptHabits
 from themi.standard.lists import Lists
+from themi.standard.timing import label_wrong, mark_wrong, unmark_wrong
 from themi.storage.db import Database
+from themi.storage.meta import remember, remembered
 from themi_google.calendar import FollowedEvents
 from themi_google.connectors.gcal.entries import KeptEntries
 from themi_google.connectors.gmail.emails import Emails
@@ -285,3 +289,99 @@ def test_what_a_device_said_last(family: SeededFamily, db: Database) -> None:
     (row,) = db.query("SELECT * FROM device_states")
     assert row["state"] == "docked"
     assert datetime.fromisoformat(row["seen_at"]) == AT + timedelta(minutes=5)
+
+
+# ----- AR8d: accounts, check-ins and the rest -------------------------------------------
+
+
+def test_how_the_sync_with_an_account_goes(family: SeededFamily, db: Database) -> None:
+    store, inbox = family.store, account(family, family.husband.id, "someone@example.com")
+
+    def row() -> dict[str, Any]:
+        found = db.one("SELECT * FROM linked_accounts WHERE id = ?", (inbox,))
+        assert found is not None
+        return found
+
+    later = AT + timedelta(minutes=10)
+    store.account_sync_failed(inbox, later)
+    store.account_sync_failed(inbox, later)
+    assert row()["poll_failures"] == 2 and datetime.fromisoformat(row()["poll_after"]) == later
+    assert row()["last_synced_at"] is None
+    store.account_synced(inbox, later)
+    assert row()["poll_failures"] == 0 and datetime.fromisoformat(row()["last_synced_at"]) == AT
+    store.account_synced_to(inbox, "h42")
+    store.account_tabs_learned(inbox, {"CATEGORY_SOCIAL": True, "CATEGORY_FORUMS": False})
+    assert row()["history_id"] == "h42" and row()["gmail_tabs_checked_at"]
+    assert json.loads(row()["gmail_tabs"]) == {"CATEGORY_SOCIAL": True, "CATEGORY_FORUMS": False}
+    store.account_loss_told(inbox)
+    assert row()["alerted_at"]
+    store.set_linked_account_enabled(inbox, True)  # linked again
+    assert row()["alerted_at"] is None
+
+
+def test_what_a_member_and_the_family_chose(family: SeededFamily, db: Database) -> None:
+    store, me, other = family.store, family.husband.id, family.erin.id
+    untouched = db.one("SELECT * FROM members WHERE id = ?", (other,))
+    store.set_image_cap(me, 3)
+    store.set_picture_cap(me, 7)
+    store.set_calendar_labels(me, {"focus": "Heads down"})
+    row = db.one("SELECT * FROM members WHERE id = ?", (me,))
+    assert row is not None
+    assert (row["image_daily_cap"], row["picture_daily_cap"]) == (3, 7)
+    assert json.loads(row["calendar_labels"]) == {"focus": "Heads down"}
+    store.set_calendar_labels(me, {})  # back to the usual ones
+    assert db.scalar("SELECT calendar_labels FROM members WHERE id = ?", (me,)) is None
+    assert db.one("SELECT * FROM members WHERE id = ?", (other,)) == untouched
+    inbox = account(family, me, "someone@example.com")
+    store.set_family_calendar(inbox, "Ours")
+    row = db.one("SELECT * FROM family")
+    assert row is not None
+    assert (row["calendar_account_id"], row["calendar_name"]) == (inbox, "Ours")
+
+
+def test_what_themi_remembers_about_itself(db: Database) -> None:
+    assert remembered(db, "somewhere") is None
+    remember(db, "somewhere", "1")
+    remember(db, "somewhere", "2")
+    assert remembered(db, "somewhere") == "2"
+
+
+def test_a_habit_for_burnout_only(family: SeededFamily, db: Database) -> None:
+    habits, me = KeptHabits(db), family.erin.id
+    first = habits.new_for_burnout(me, "a glass of water", "")
+    (row,) = db.query("SELECT * FROM habits")
+    assert (row["status"], row["burnout"], row["prompt"]) == ("offered", "only", row["idea"])
+    assert row["burnout_prompt"] is None
+    habits.retire(first)
+    again = habits.new_for_burnout(me, "a glass of water", "Water?")  # starts again, not twice
+    assert again == first
+    (row,) = db.query("SELECT * FROM habits")
+    assert (row["status"], row["prompt"], row["burnout_prompt"]) == ("offered", "Water?", "Water?")
+    habits.in_burnout(first, "held", "")
+    (row,) = db.query("SELECT * FROM habits")
+    assert (row["burnout"], row["burnout_prompt"]) == ("held", None)
+
+
+def test_a_reply_marked_wrong(family: SeededFamily, db: Database) -> None:
+    reply = db.execute(
+        "INSERT INTO replies (member_id, started_at) VALUES (?, ?)",
+        (family.erin.id, AT.isoformat()),
+    )
+
+    def row() -> dict[str, Any]:
+        found = db.one("SELECT * FROM replies WHERE id = ?", (reply,))
+        assert found is not None
+        return found
+
+    mark_wrong(db, reply)
+    first = row()["marked_at"]
+    clock.advance(timedelta(minutes=1))
+    mark_wrong(db, reply)  # the first time is kept
+    assert first and row()["marked_at"] == first
+    unmark_wrong(db, reply)
+    assert row()["marked_at"] is None
+    mark_wrong(db, reply)
+    label_wrong(db, reply, "model_choice", "add_task")
+    assert (row()["label"], row()["right_tool"]) == ("model_choice", "add_task")
+    unmark_wrong(db, reply)  # labelled: it stays
+    assert row()["marked_at"] and row()["labelled_at"]

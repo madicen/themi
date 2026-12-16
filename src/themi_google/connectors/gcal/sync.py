@@ -100,10 +100,7 @@ class CalendarSync:
         name = " ".join(name.split())[:100] or DEFAULT_NAME
         if account_id is not None and account_id not in {a.id for a in self.eligible_accounts()}:
             raise ValueError("the calendar can only live on an admin's linked account")
-        self.db.execute(
-            "UPDATE family SET calendar_account_id = ?, calendar_name = ? WHERE id = 1",
-            (account_id, name),
-        )
+        self.store.set_family_calendar(account_id, name)
 
     # ----- the calendar -------------------------------------------------------
 

@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| AR8d | Tables kept by their feature: accounts, check-ins and the rest | Architecture upkeep | [ ] |
 
 ## Tracks
 
@@ -965,13 +964,3 @@ Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
 
 Notes:
-
-## Architecture upkeep
-
-### AR8d · Tables kept by their feature: accounts, check-ins and the rest
-Status: [ ]
-Depends on: AR8c
-- `members`, `family`, `linked_accounts` and `meta`; `habits` and `replies`; Spotify's links and
-  the recipe books. Then KNOWN is empty, and the check needs no list. AR8a's rules.
-Energy: none.
-Tests: as AR8a.

@@ -201,9 +201,7 @@ class Music:
         except MissingScope:
             return RELINK_TEXT
         except NeedsPremium:
-            self.db.execute(
-                "UPDATE spotify_links SET premium = 0 WHERE member_id = ?", (member.id,)
-            )
+            self.links.is_free(member)
             return FREE_TEXT.format(link=item.link or item.uri) if item else NO_DEVICE_TEXT
         except LinkRevoked:
             return NOT_LINKED_TEXT

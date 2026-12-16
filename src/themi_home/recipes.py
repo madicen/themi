@@ -331,6 +331,11 @@ class Recipes:
         self.db.execute("UPDATE recipe_books SET key = ? WHERE id = ?", (f"b{book_id}", book_id))
         return self.book(f"b{book_id}")
 
+    def drop_new_book(self, which: str) -> None:
+        """A book just added whose doc couldn't be read: as if it never was. (One that was
+        read is kept, marked removed: `remove_book`.)"""
+        self.db.execute("DELETE FROM recipe_books WHERE key = ?", (which,))
+
     def rename_book(self, which: str, name: str) -> str:
         shelf = self.book(which)
         if shelf.role != SHELF:

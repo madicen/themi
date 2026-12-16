@@ -35,6 +35,7 @@ from themi.energy.outcomes import OutcomeTracker
 from themi.localtime import member_day, to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
+from themi.storage.db import Database
 
 log = logging.getLogger(__name__)
 
@@ -67,6 +68,48 @@ IDEAS: tuple[tuple[str, str], ...] = (
         "Five-minute reset of one little spot, or skip it today? Either is fine.",
     ),
 )
+
+
+class KeptHabits:
+    """AR8d: what burnout mode and the check-in reviews change about a habit. They work with
+    this module off too, so it needs only the database."""
+
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def in_burnout(self, habit_id: int, mode: str, words: str) -> None:
+        """Its place in burnout mode, and what it says then ("" for its own words)."""
+        self.db.execute(
+            "UPDATE habits SET burnout = ?, burnout_prompt = ? WHERE id = ?",
+            (mode, words or None, habit_id),
+        )
+
+    def new_for_burnout(self, member_id: int, idea: str, words: str) -> int:
+        """One that comes only in burnout mode, waiting for their yes. An idea they had
+        before (declined, retired) starts again."""
+        now = to_utc_iso(clock.now())
+        same = self.db.one(
+            "SELECT id FROM habits WHERE member_id = ? AND idea = ?", (member_id, idea)
+        )
+        if same is None:
+            return self.db.execute(
+                "INSERT INTO habits (member_id, idea, prompt, status, burnout, "
+                "burnout_prompt, offered_at) VALUES (?, ?, ?, 'offered', 'only', ?, ?)",
+                (member_id, idea, words or idea, words or None, now),
+            )
+        self.db.execute(
+            "UPDATE habits SET prompt = ?, status = 'offered', burnout = 'only', "
+            "burnout_prompt = ?, offered_at = ?, ignored_streak = 0 WHERE id = ?",
+            (words or idea, words or None, now, same["id"]),
+        )
+        return int(same["id"])
+
+    def asked_with(self, habit_id: int, action_id: int) -> None:
+        """The card its yes or no comes from."""
+        self.db.execute("UPDATE habits SET action_id = ? WHERE id = ?", (action_id, habit_id))
+
+    def retire(self, habit_id: int) -> None:
+        self.db.execute("UPDATE habits SET status = 'retired' WHERE id = ?", (habit_id,))
 
 
 class HabitReserve:

@@ -42,6 +42,7 @@ from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import BEHIND_THE_SCENES
 from themi.standard.reactions import CARDS
+from themi.standard.timing import label_wrong, mark_wrong, unmark_wrong
 from themi.storage.db import Database
 
 WRONG = "👎"
@@ -98,15 +99,9 @@ class WrongReplies:
         if reply_id is None:
             return
         if WRONG in added:
-            self.db.execute(
-                "UPDATE replies SET marked_at = ? WHERE id = ? AND marked_at IS NULL",
-                (to_utc_iso(clock.now()), reply_id),
-            )
+            mark_wrong(self.db, reply_id)
         else:  # F38c: taken back (reply 316: 👎 replaced by 👍 two seconds later)
-            self.db.execute(
-                "UPDATE replies SET marked_at = NULL WHERE id = ? AND labelled_at IS NULL",
-                (reply_id,),
-            )
+            unmark_wrong(self.db, reply_id)
 
 
 def was_sent(
@@ -185,10 +180,7 @@ class ReplyReview:
             raise ReviewError(f"Reply {reply_id} is from before the groups were recorded.")
         else:
             label = decide(tool, reply.groups, reply.groups_added)  # the groups then: all known
-        self.db.execute(
-            "UPDATE replies SET label = ?, right_tool = ?, labelled_at = ? WHERE id = ?",
-            (label, tool, to_utc_iso(clock.now()), reply_id),
-        )
+        label_wrong(self.db, reply_id, label, tool)
         labelled = self.get(reply_id)
         assert labelled is not None
         return labelled, None if tool is None else case_stub(labelled, tool)

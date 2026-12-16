@@ -33,6 +33,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import YOUR_DAY
+from themi.standard.habits import KeptHabits
 
 log = logging.getLogger(__name__)
 
@@ -212,9 +213,7 @@ class CheckinReviews:
 
     async def _stop(self, review: dict[str, Any], member: Member) -> None:
         if review["kind"] == "habit":
-            self.db.execute(
-                "UPDATE habits SET status = 'retired' WHERE id = ?", (review["ref_id"],)
-            )
+            KeptHabits(self.db).retire(int(review["ref_id"]))
             log.info("Retired habit %s: not helping, said member %s", review["ref_id"], member.id)
             return
         board = self.services.maybe(keys.taskboard)

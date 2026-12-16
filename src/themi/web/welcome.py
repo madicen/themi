@@ -16,6 +16,7 @@ from themi.accounts import Member
 from themi.accounts.claim import Claim
 from themi.accounts.passkeys import Passkeys
 from themi.modules.store import DraftStore
+from themi.storage.meta import remember, remembered
 
 DONE_KEY = "welcome_done"  # in meta: an admin said they're done with it
 KEYLESS_AI = frozenset({"ollama", "lm_studio", "openai_compat"})  # your own server: no key
@@ -113,7 +114,7 @@ def steps(app: Any, member: Member, words: dict[str, str]) -> list[Step]:
 def shown(app: Any, member: Member, step_list: list[Step]) -> bool:
     """Home is the welcome page for an admin until the steps that matter are done, or an
     admin has said they're done."""
-    if not member.is_admin or app.db.scalar("SELECT 1 FROM meta WHERE key = ?", (DONE_KEY,)):
+    if not member.is_admin or remembered(app.db, DONE_KEY):
         return False
     if Claim(app.store).claimant() is None:  # not a Themi that began with a claim
         return False
@@ -127,9 +128,7 @@ def ready(step_list: list[Step]) -> bool:
 
 
 def dismiss(app: Any) -> None:
-    app.db.execute(
-        "INSERT INTO meta (key, value) VALUES (?, '1') ON CONFLICT(key) DO NOTHING", (DONE_KEY,)
-    )
+    remember(app.db, DONE_KEY, "1")
 
 
 def _changed(config: Any) -> bool:

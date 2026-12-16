@@ -184,9 +184,7 @@ def routes(kit: Kit) -> APIRouter:
                 raise ValueError(cap)
         except ValueError:
             return kit.redirect("/ai", f"Pictures a day is a number from 0 to {MAX_IMAGE_CAP}.")
-        app.db.execute(
-            "UPDATE members SET image_daily_cap = ? WHERE id = ?", (cap, session.member.id)
-        )
+        app.store.set_image_cap(session.member.id, cap)
         return kit.redirect("/ai", f"At most {cap} pictures a day.")
 
     def picture_cap(member_id: int) -> int:
@@ -205,9 +203,7 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect(
                 "/ai", f"Pictures looked at a day is a number from 0 to {MAX_PICTURE_CAP}."
             )
-        app.db.execute(
-            "UPDATE members SET picture_daily_cap = ? WHERE id = ?", (cap, session.member.id)
-        )
+        app.store.set_picture_cap(session.member.id, cap)
         return kit.redirect("/ai", f"I'll look at up to {cap} of your pictures a day.")
 
     @router.post("/ai/chains/{task}")

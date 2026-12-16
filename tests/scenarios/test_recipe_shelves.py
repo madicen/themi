@@ -18,6 +18,7 @@ from tests.scenarios.test_recipe_ideas import CHANA_PANTRY
 from tests.scenarios.test_recipes_to_try import cook_and_finish
 from tests.scenarios.test_triage import ERIN
 from themi.ai.types import ToolResult
+from themi_google.connectors.gdocs import DocsError
 from themi_home import keys
 from themi_home.recipes import Recipe, Recipes
 
@@ -74,6 +75,30 @@ async def cheese(scenario: Scenario, linked: FakeGdocs, site: httpx.AsyncClient)
 def key(scenario: Scenario) -> str:
     (shelf,) = recipes(scenario).shelves()
     return shelf.key
+
+
+async def test_a_new_book_that_cant_be_read_isnt_kept(
+    scenario: Scenario,
+    linked: FakeGdocs,
+    site: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Google knows the doc, then won't hand over what's in it."""
+    await choose(scenario, site)
+    linked.add_doc(CHEESE_ID, "Madicen Family Cheese Recipes", CHEESE_DOC, shared_with=[ERIN])
+    client = type(recipes(scenario).client(account_id(scenario)))
+    read = client.get
+
+    async def wont(self: object, doc_id: str) -> object:
+        raise DocsError("Google wouldn't send the doc.")
+
+    monkeypatch.setattr(client, "get", wont)
+    page = await choose_cheese(scenario, site)
+    assert "Google wouldn&#39;t send the doc." in page.text
+    assert recipes(scenario).shelves() == []
+    monkeypatch.setattr(client, "get", read)
+    await choose_cheese(scenario, site)  # its name is free again
+    assert [s.name for s in recipes(scenario).shelves()] == ["Vegan cheese"]
 
 
 async def test_the_book_is_made_and_read_from_the_cookbook_page(

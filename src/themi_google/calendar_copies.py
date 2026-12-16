@@ -113,10 +113,7 @@ class CalendarCopies:
         usual = default_labels(member.name)
         kept = {k: v.strip()[:60] for k, v in labels.items() if k in KINDS and v.strip()}
         kept = {k: v for k, v in kept.items() if v != usual[k]}
-        self.db.execute(
-            "UPDATE members SET calendar_labels = ? WHERE id = ?",
-            (json.dumps(kept) if kept else None, member.id),
-        )
+        self.services.store.set_calendar_labels(member.id, kept)
 
     async def set_rule(
         self, member: Member, account_id: int, calendar_id: str, name: str, level: str

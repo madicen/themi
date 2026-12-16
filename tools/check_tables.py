@@ -16,8 +16,8 @@ It also fails when:
 - a core migration made since AR6b makes a feature's table. The module's own track is where it
   goes (CR6).
 
-KNOWN lists the breaches there were when this was written. A new one fails; so does a KNOWN
-entry that's gone, so the list can only shrink.
+KNOWN listed the 38 breaches there were when this was written; AR8 ended them, and it stays
+empty.
 
 Usage: python tools/check_tables.py [src root]   (defaults to src)
 """
@@ -72,21 +72,7 @@ CORE_PACKAGES = (
 )  # fmt: skip
 
 # (file relative to the src root, table it changes that isn't its own).
-KNOWN: frozenset[tuple[str, str]] = frozenset(
-    {
-        ("themi/channels/telegram.py", "meta"),
-        ("themi/standard/burnout.py", "habits"),
-        ("themi/standard/checkin_reviews.py", "habits"),
-        ("themi/standard/wrong_replies.py", "replies"),
-        ("themi/web/ai_pages.py", "members"),
-        ("themi/web/welcome.py", "meta"),
-        ("themi_google/calendar_copies.py", "members"),
-        ("themi_google/connectors/gcal/sync.py", "family"),
-        ("themi_google/connectors/gmail/sync.py", "linked_accounts"),
-        ("themi_home/music.py", "spotify_links"),
-        ("themi_home/web/recipe_pages.py", "recipe_books"),
-    }
-)
+KNOWN: frozenset[tuple[str, str]] = frozenset()  # none left after AR8d
 
 
 def dotted(src: Path, path: Path) -> str:

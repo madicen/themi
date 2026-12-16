@@ -113,7 +113,7 @@ def routes(kit: Kit) -> APIRouter:
             said = await book.choose(session.member, account_id, doc_id, which)
         except DocsError as exc:
             if made is not None:  # a new book that couldn't be read isn't kept
-                app.store.db.execute("DELETE FROM recipe_books WHERE id = ?", (made.id,))
+                book.drop_new_book(made.key)
             return kit.redirect(back, str(exc))
         return kit.redirect(back, said)
 

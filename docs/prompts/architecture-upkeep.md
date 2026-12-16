@@ -20,6 +20,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR8a | Tables kept by their feature: emails and calendar | Architecture upkeep | [x] 2026-12-15 |
 | AR8b | Tables kept by their feature: lists, routines and groceries | Architecture upkeep | [x] 2026-12-15 |
 | AR8c | Tables kept by their feature: devices, appliances and the oven's timer | Architecture upkeep | [x] 2026-12-15 |
+| AR8d | Tables kept by their feature: accounts, check-ins and the rest | Architecture upkeep | [x] 2026-12-15 |
 
 From the architecture audit of 2026-12-15 (asked for by Michael): what was good enough for
 twenty modules and isn't for a hundred. No design doc: each prompt says what was found, and
@@ -464,3 +465,21 @@ Notes:
   it is. It isn't `changed`, which would go back to the oven.
 - One difference: with the cooking module off, an oven timer cleared at the range no longer
   cancels the cook screen's row. Nothing shows or sends that row while the module's off.
+
+### AR8d · Tables kept by their feature: accounts, check-ins and the rest
+Status: [x] 2026-12-15
+Depends on: AR8c
+- `members`, `family`, `linked_accounts` and `meta`; `habits` and `replies`; Spotify's links and
+  the recipe books. Then KNOWN is empty, and the check needs no list. AR8a's rules.
+Energy: none.
+Tests: as AR8a.
+Notes:
+- The last eleven are gone: KNOWN is empty, a test keeps it so, and CLAUDE.md says "stays empty".
+- On `AccountStore`: the two picture caps, calendar labels, the family's calendar, and how the
+  Gmail sync is going (`account_synced`, `account_sync_failed` and the like).
+  `themi.storage.meta` has `remember` and `remembered`. `KeptHabits` in `habits.py` is for burnout
+  mode and the check-in reviews, and needs only the database, as they run with habits off.
+  `mark_wrong`, `unmark_wrong` and `label_wrong` are in `timing.py`. `SpotifyLinks.is_free`,
+  `Recipes.drop_new_book`.
+- New scenario: a new recipe book whose doc can't be read isn't kept, and its name is free again.
+- `make lint` and `make test-all` ran once, for AR8a to AR8d together.

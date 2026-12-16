@@ -417,6 +417,10 @@ class SpotifyLinks:
         self.db.execute("DELETE FROM spotify_links WHERE member_id = ?", (member.id,))
         self._access.pop(member.id, None)
 
+    def is_free(self, member: Member) -> None:
+        """Spotify just said it: the account has no Premium (any more)."""
+        self.db.execute("UPDATE spotify_links SET premium = 0 WHERE member_id = ?", (member.id,))
+
     async def with_token(self, member: Member, call: Any) -> Any:
         for attempt in range(2):
             access = await self._token(member, fresh=attempt > 0)

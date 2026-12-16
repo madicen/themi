@@ -37,8 +37,8 @@ def test_every_table_has_one_home_and_its_files_are_there() -> None:
     assert set(ALSO) <= set(available_modules())
 
 
-def test_the_known_list_only_shrinks() -> None:
-    assert len(KNOWN) <= 11  # 38 on 2026-12-15, before AR8
+def test_there_are_no_known_breaches() -> None:
+    assert not KNOWN  # 38 before AR8
 
 
 def test_a_change_to_anothers_table_is_caught(tmp_path: Path) -> None:

@@ -137,11 +137,7 @@ class GmailSync:
             self._back_off(account)
             log.exception("Syncing Gmail account %s failed unexpectedly", account.id)
             return 0
-        self.db.execute(
-            "UPDATE linked_accounts SET last_synced_at = ?, poll_after = ?, poll_failures = 0 "
-            "WHERE id = ?",
-            (to_utc_iso(clock.now()), to_utc_iso(clock.now() + POLL_EVERY), account.id),
-        )
+        self.store.account_synced(account.id, clock.now() + POLL_EVERY)
         return found
 
     def _back_off(self, account: LinkedAccount, wait: timedelta | None = None) -> None:
@@ -149,11 +145,7 @@ class GmailSync:
             "SELECT poll_failures FROM linked_accounts WHERE id = ?", (account.id,)
         )
         delay = wait if wait is not None else ERROR_BACKOFF[min(failures, len(ERROR_BACKOFF) - 1)]
-        self.db.execute(
-            "UPDATE linked_accounts SET poll_failures = poll_failures + 1, poll_after = ? "
-            "WHERE id = ?",
-            (to_utc_iso(clock.now() + max(delay, POLL_EVERY)), account.id),
-        )
+        self.store.account_sync_failed(account.id, clock.now() + max(delay, POLL_EVERY))
 
     async def _lost_access(self, account: LinkedAccount) -> None:
         self.store.set_linked_account_enabled(account.id, False)
@@ -162,10 +154,7 @@ class GmailSync:
         )
         if already:
             return
-        self.db.execute(
-            "UPDATE linked_accounts SET alerted_at = ? WHERE id = ?",
-            (to_utc_iso(clock.now()), account.id),
-        )
+        self.store.account_loss_told(account.id)
         member = self.store.get_member(account.member_id)
         await self.outbox.send(
             member,
@@ -207,7 +196,7 @@ class GmailSync:
         found = 0
         for message_id in reversed(ids[:INITIAL_SYNC_LIMIT]):  # oldest first
             found += await self._take(account, client, message_id, initial=True)
-        self._set_history(account, start)
+        self.store.account_synced_to(account.id, start)
         return found
 
     async def _incremental(self, account: LinkedAccount, history_id: str) -> int:
@@ -223,7 +212,7 @@ class GmailSync:
             page = result.next_page
             if not page:
                 break
-        self._set_history(account, latest)
+        self.store.account_synced_to(account.id, latest)
         return found
 
     # ----- which of Gmail's tabs an account shows ------------------------------------
@@ -266,10 +255,7 @@ class GmailSync:
             in_inbox, _ = await client.list_messages(query="in:inbox", label=tab)
             if in_inbox:
                 learned[tab] = True
-        self.db.execute(
-            "UPDATE linked_accounts SET gmail_tabs = ?, gmail_tabs_checked_at = ? WHERE id = ?",
-            (json.dumps(learned, sort_keys=True), to_utc_iso(clock.now()), account.id),
-        )
+        self.store.account_tabs_learned(account.id, learned)
         if any(not shown and known.get(t, True) for t, shown in learned.items()):
             log.info("Gmail account %s shows some category mail in Primary", account.id)
             for listener in self.tabs_listeners:
@@ -295,11 +281,6 @@ class GmailSync:
                 await listener(account, row["id"], how)
             except Exception:
                 log.exception("A handled-email listener failed for email %s", row["id"])
-
-    def _set_history(self, account: LinkedAccount, history_id: str) -> None:
-        self.db.execute(
-            "UPDATE linked_accounts SET history_id = ? WHERE id = ?", (history_id, account.id)
-        )
 
     async def _take(
         self, account: LinkedAccount, client: GmailClient, message_id: str, *, initial: bool
