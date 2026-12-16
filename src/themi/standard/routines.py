@@ -289,6 +289,13 @@ class Routines:
                 return found
         return None
 
+    def heard_item(self, item: Item, title: str, days: tuple[int, ...], routine: Routine) -> None:
+        """AR8b: changed where it's mirrored: its words, its days, or the routine it's in."""
+        self.db.execute(
+            "UPDATE routine_items SET title = ?, days = ?, routine_id = ? WHERE id = ?",
+            (title[:50], json.dumps(list(days)), routine.id, item.id),
+        )
+
     def remove_item(self, item: Item) -> None:
         self.db.execute("DELETE FROM routine_items WHERE id = ?", (item.id,))
 

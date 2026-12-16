@@ -18,6 +18,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | AR7b | The wall: alerts and columns from the modules | Architecture upkeep | [x] 2026-12-15 |
 | AR7c | The wall: a router per view | Architecture upkeep | [x] 2026-12-15 |
 | AR8a | Tables kept by their feature: emails and calendar | Architecture upkeep | [x] 2026-12-15 |
+| AR8b | Tables kept by their feature: lists, routines and groceries | Architecture upkeep | [x] 2026-12-15 |
 
 From the architecture audit of 2026-12-15 (asked for by Michael): what was good enough for
 twenty modules and isn't for a hundred. No design doc: each prompt says what was found, and
@@ -427,3 +428,19 @@ Notes:
 - The one difference: an offer of senders that was made before keeps its id, where the job's
   own insert would have failed. `candidates` leaves those out, so it doesn't come up.
 - Tests: `tests/unit/test_kept_tables.py`; none of the existing ones changed.
+
+### AR8b · Tables kept by their feature: lists, routines and groceries
+Status: [x] 2026-12-15
+Depends on: AR8a
+- `lists` and `list_items` (Cozyla, buying), `routine_items` and `wall_routine_once` (Cozyla's
+  routines), `grocery_list` (OurGroceries). AR8a's rules.
+Energy: none.
+Tests: as AR8a.
+Notes:
+- Six more are gone (21 left). On `Lists`, `heard_list`, `heard_item`, `heard_change` and the
+  like for what a mirror heard, and `sent`; `someday_asked` for buying. `Routines.heard_item`.
+  `CozylaRoutines.just_for`. `MirroredGroceries`, the grocery list's side of OurGroceries.
+- A mirror's changes don't go through `rename`, `tick` or `finish`: those mark a change as still
+  to send, and tidy somebody's words. Writing them as separate methods says so.
+- `routine_items` has triggers that tell the wall of a change (`0080_routines_wall.sql`). The
+  order around them is as it was: the link is cleared, then the step removed.

@@ -39,6 +39,7 @@ from themi.core.wording import (  # CR10a: moved there; still importable from he
 )
 from themi.localtime import to_utc_iso
 from themi.modules import Module, ModuleContext
+from themi.storage.db import Database
 from themi_home import keys
 from themi_home.groups import GROCERIES
 
@@ -244,6 +245,79 @@ async def show_grocery_list(ctx: ToolContext, args: dict[str, Any]) -> str:
     if waiting:
         text += f" Waiting on a yes: {', '.join(waiting)}."
     return text
+
+
+class MirroredGroceries:
+    """AR8b: the grocery list's side of being kept the same in another app (OurGroceries): what
+    was heard from there, and what's still to send (`mirror_state`, "pending" until it's sent;
+    `GroceryList.add` and `finish` set it). `remote_id` is the item's id there."""
+
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    # ----- heard from there -------------------------------------------------------------
+
+    def heard(
+        self, name: str, remote_id: str, status: str, when: datetime, pantry_item: int | None
+    ) -> None:
+        """One it has that Themi didn't: needed, or already bought."""
+        stamp = to_utc_iso(when)
+        self.db.execute(
+            "INSERT INTO grocery_list (name, status, pantry_item_id, added_at, done_at, "
+            "mirror_state, remote_id, source) VALUES (?, ?, ?, ?, ?, 'done', ?, 'ourgroceries')",
+            (name, status, pantry_item, stamp, stamp if status != "needed" else None, remote_id),
+        )
+
+    def heard_bought(self, row_id: int) -> None:
+        self.db.execute(
+            "UPDATE grocery_list SET status = 'bought', done_at = ? "
+            "WHERE id = ? AND status = 'needed'",
+            (to_utc_iso(clock.now()), row_id),
+        )
+
+    def heard_gone(self, remote_id: str) -> None:
+        """Taken off there. One changed here since stays: its change is still to send."""
+        self.db.execute(
+            "UPDATE grocery_list SET status = 'removed', done_at = ? "
+            "WHERE remote_id = ? AND status = 'needed' AND mirror_state = 'done'",
+            (to_utc_iso(clock.now()), remote_id),
+        )
+
+    def is_there(self, row_id: int, remote_id: str) -> None:
+        """Its id there, learnt."""
+        self.db.execute("UPDATE grocery_list SET remote_id = ? WHERE id = ?", (remote_id, row_id))
+
+    # ----- another list there ------------------------------------------------------------
+
+    def forget_ids(self) -> None:
+        """The ids were another list's."""
+        self.db.execute("UPDATE grocery_list SET remote_id = NULL WHERE status = 'needed'")
+
+    def send_the_rest(self) -> None:
+        """What's needed and isn't there goes there."""
+        self.db.execute(
+            "UPDATE grocery_list SET mirror_state = 'pending', mirror_attempts = 0, "
+            "mirror_after = NULL WHERE status = 'needed' AND remote_id IS NULL "
+            "AND mirror_state = 'done'"
+        )
+
+    # ----- sent ---------------------------------------------------------------------------
+
+    def sent(self, row_id: int, status: str, remote_id: str | None) -> None:
+        """It's there as it was here at `status`, unless it changed meanwhile."""
+        self.db.execute(
+            "UPDATE grocery_list SET mirror_state = 'done', mirror_error = NULL, "
+            "mirror_after = NULL, remote_id = COALESCE(?, remote_id) "
+            "WHERE id = ? AND status = ?",
+            (remote_id, row_id, status),
+        )
+
+    def not_sent(self, row_id: int, attempts: int, retry: datetime, error: str) -> None:
+        self.db.execute(
+            "UPDATE grocery_list SET mirror_attempts = ?, mirror_after = ?, mirror_error = ? "
+            "WHERE id = ?",
+            (attempts, to_utc_iso(retry), error[:300], row_id),
+        )
 
 
 class GroceriesModule(Module):

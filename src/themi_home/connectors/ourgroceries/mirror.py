@@ -40,6 +40,7 @@ from themi.core.wording import item_name
 from themi.localtime import to_utc_iso
 from themi.storage.db import Database
 from themi_home.connectors.ourgroceries.client import GroceryListClient, MirrorError, RemoteItem
+from themi_home.groceries import MirroredGroceries
 
 log = logging.getLogger(__name__)
 
@@ -76,6 +77,7 @@ class GroceryMirror:
     ) -> None:
         self.db = db
         self.client = client
+        self.groceries = MirroredGroceries(db)
         # Crossing off in the app: by default the row is just marked bought. The app passes
         # the pantry's, so the item goes back to plenty, as with the website's "Got it".
         self.bought = bought
@@ -148,7 +150,7 @@ class GroceryMirror:
         # Another list's snapshot would make a later switch back look like a pile of deletes.
         self.db.execute("DELETE FROM ourgroceries_seen WHERE list_name != ?", (list_name,))
         self.db.execute("DELETE FROM ourgroceries_sync WHERE list_name != ?", (list_name,))
-        self.db.execute("UPDATE grocery_list SET remote_id = NULL WHERE status = 'needed'")
+        self.groceries.forget_ids()
         handled: set[str] = set()
         for item in sorted(remote, key=lambda i: i.crossed_off):  # the active copy first
             name = _name(item)
@@ -166,11 +168,7 @@ class GroceryMirror:
             else:
                 self._insert(name, item, "needed", clock.now())
         # Themi's needed items that aren't on this list go onto it.
-        self.db.execute(
-            "UPDATE grocery_list SET mirror_state = 'pending', mirror_attempts = 0, "
-            "mirror_after = NULL WHERE status = 'needed' AND remote_id IS NULL "
-            "AND mirror_state = 'done'"
-        )
+        self.groceries.send_the_rest()
 
     def _pull(self, remote: list[RemoteItem], seen: dict[str, RemoteItem]) -> None:
         pending = {
@@ -194,11 +192,7 @@ class GroceryMirror:
         for gone in seen.values():
             if gone.id in current or gone.crossed_off or _key(gone.value) in pending:
                 continue
-            self.db.execute(
-                "UPDATE grocery_list SET status = 'removed', done_at = ? "
-                "WHERE remote_id = ? AND status = 'needed' AND mirror_state = 'done'",
-                (to_utc_iso(clock.now()), gone.id),
-            )
+            self.groceries.heard_gone(gone.id)
 
     def _needed(self, item: RemoteItem, name: str) -> dict[str, Any] | None:
         """Themi's needed row for this item: by its id, else by name if it has none yet."""
@@ -214,35 +208,17 @@ class GroceryMirror:
 
     def _attach(self, row: dict[str, Any], item: RemoteItem) -> None:
         if row["remote_id"] is None:
-            self.db.execute(
-                "UPDATE grocery_list SET remote_id = ? WHERE id = ?", (item.id, row["id"])
-            )
+            self.groceries.is_there(row["id"], item.id)
 
     def _insert(self, name: str, item: RemoteItem, status: str, when: datetime) -> None:
         pantry = self.db.one("SELECT id FROM pantry_items WHERE name = ?", (name,))
-        stamp = to_utc_iso(when)
-        self.db.execute(
-            "INSERT INTO grocery_list (name, status, pantry_item_id, added_at, done_at, "
-            "mirror_state, remote_id, source) VALUES (?, ?, ?, ?, ?, 'done', ?, 'ourgroceries')",
-            (
-                name,
-                status,
-                pantry["id"] if pantry else None,
-                stamp,
-                stamp if status != "needed" else None,
-                item.id,
-            ),
-        )
+        self.groceries.heard(name, item.id, status, when, pantry["id"] if pantry else None)
 
     def _bought(self, row: dict[str, Any]) -> None:
         if self.bought is not None:
             self.bought(row["name"])
             return
-        self.db.execute(
-            "UPDATE grocery_list SET status = 'bought', done_at = ? "
-            "WHERE id = ? AND status = 'needed'",
-            (to_utc_iso(clock.now()), row["id"]),
-        )
+        self.groceries.heard_bought(row["id"])
 
     # ----- what Themi changed ----------------------------------------------------------
 
@@ -281,20 +257,11 @@ class GroceryMirror:
                 self._failed(row, str(exc))
                 continue
             remote_id = item.id if row["status"] == "needed" and item is not None else None
-            self.db.execute(
-                "UPDATE grocery_list SET mirror_state = 'done', mirror_error = NULL, "
-                "mirror_after = NULL, remote_id = COALESCE(?, remote_id) "
-                "WHERE id = ? AND status = ?",
-                (remote_id, row["id"], row["status"]),  # unless it changed meanwhile
-            )
+            self.groceries.sent(row["id"], row["status"], remote_id)
             done += 1
         return done
 
     def _failed(self, row: dict[str, Any], error: str) -> None:
         attempts = row["mirror_attempts"] + 1
         retry: datetime = clock.now() + backoff(attempts)
-        self.db.execute(
-            "UPDATE grocery_list SET mirror_attempts = ?, mirror_after = ?, mirror_error = ? "
-            "WHERE id = ?",
-            (attempts, to_utc_iso(retry), error[:300], row["id"]),
-        )
+        self.groceries.not_sent(row["id"], attempts, retry, error)

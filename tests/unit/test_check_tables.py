@@ -38,7 +38,7 @@ def test_every_table_has_one_home_and_its_files_are_there() -> None:
 
 
 def test_the_known_list_only_shrinks() -> None:
-    assert len(KNOWN) <= 27  # 38 on 2026-12-15, before AR8
+    assert len(KNOWN) <= 21  # 38 on 2026-12-15, before AR8
 
 
 def test_a_change_to_anothers_table_is_caught(tmp_path: Path) -> None:

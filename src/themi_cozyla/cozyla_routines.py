@@ -179,11 +179,7 @@ class CozylaRoutines:
             where = await self._placed(made, title, part, schedule, today, order, where)
         moved = await self._moved(payload, ctx)
         if once:
-            self.db.execute(
-                "INSERT OR REPLACE INTO wall_routine_once (routine_id, member_id, day) "
-                "VALUES (?, ?, ?)",
-                (made, ctx.member.id, today.isoformat()),
-            )
+            self.just_for(made, ctx.member.id, today)
             return (
                 f"Added {title} to the {part.lower()} routine on the wall{where}, just for "
                 f"today.{moved}"
@@ -191,6 +187,14 @@ class CozylaRoutines:
         return (
             f"Added {title} to the {part.lower()} routine on the wall{where}: "
             f"{read_back(repeat)}.{moved}"
+        )
+
+    def just_for(self, routine_id: int, member_id: int, day: date) -> None:
+        """A routine of the wall's for one day: it's deleted there the day after."""
+        self.db.execute(
+            "INSERT OR REPLACE INTO wall_routine_once (routine_id, member_id, day) "
+            "VALUES (?, ?, ?)",
+            (routine_id, member_id, day.isoformat()),
         )
 
     async def _moved(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:

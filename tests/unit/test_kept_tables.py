@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from tests.fixtures.family import SeededFamily
 from themi import clock
+from themi.standard.lists import Lists
 from themi.storage.db import Database
 from themi_google.calendar import FollowedEvents
 from themi_google.connectors.gcal.entries import KeptEntries
 from themi_google.connectors.gmail.emails import Emails
 from themi_google.senders import suggested
+from themi_home.groceries import MirroredGroceries
 
 AT = datetime(2026, 12, 15, 18, 0, tzinfo=UTC)
 
@@ -133,7 +136,6 @@ class FakeSync:
         self.deleted: list[str] = []
 
     async def target(self) -> Any:
-        from types import SimpleNamespace
 
         self.asked += 1
         return SimpleNamespace(account=SimpleNamespace(id=self.account_id), calendar_id="family")
@@ -165,3 +167,70 @@ async def test_an_event_that_follows_something(family: SeededFamily, db: Databas
     assert row is not None and row["state"] == "deleted"
     await tasks.remove(row)
     assert sync.deleted == [row["event_id"]]  # gone once
+
+
+# ----- AR8b: lists, routines and groceries ------------------------------------------------
+
+
+def test_a_list_kept_the_same_on_the_wall(family: SeededFamily, db: Database) -> None:
+    lists = Lists(SimpleNamespace(store=family.store))  # type: ignore[arg-type]
+
+    def item(item_id: int) -> dict[str, Any]:
+        row = db.one("SELECT * FROM list_items WHERE id = ?", (item_id,))
+        assert row is not None
+        return row
+
+    made = lists.heard_list("Packing")
+    lists.heard_list_name(made, "Packing list")
+    shared = db.one("SELECT * FROM lists WHERE id = ?", (made,))
+    assert shared is not None and (shared["name"], shared["owner_id"]) == ("Packing list", None)
+    hats = lists.heard_item(made, "Hats", False)
+    assert (item(hats)["done"], item(hats)["done_at"], item(hats)["pending"]) == (0, None, 0)
+    lists.heard_change(hats, "Warm hats", True)
+    ticked = item(hats)["done_at"]
+    assert item(hats)["name"] == "Warm hats" and ticked
+    clock.freeze(AT + timedelta(hours=1))
+    lists.heard_change(hats, "Hats", True)
+    assert item(hats)["done_at"] == ticked  # when it was ticked stays
+    lists.heard_change(hats, "Hats", False)
+    assert item(hats)["done_at"] is None
+    db.execute("UPDATE list_items SET pending = 1")
+    lists.sent(hats)
+    assert not item(hats)["pending"]
+    db.execute("UPDATE list_items SET pending = 1")
+    lists.nothing_to_send(made)
+    assert not item(hats)["pending"]
+    lists.someday_asked(hats)
+    assert item(hats)["someday_asked_at"]
+    lists.heard_gone(hats)
+    assert not db.query("SELECT * FROM list_items")
+
+
+def test_groceries_kept_the_same_in_another_app(family: SeededFamily, db: Database) -> None:
+    there = MirroredGroceries(db)
+
+    def rows() -> dict[str, dict[str, Any]]:
+        return {r["name"]: r for r in db.query("SELECT * FROM grocery_list")}
+
+    there.heard("milk", "r1", "needed", AT, None)
+    there.heard("eggs", "r2", "bought", AT, None)
+    assert rows()["milk"]["done_at"] is None and rows()["eggs"]["done_at"]
+    assert {r["mirror_state"] for r in rows().values()} == {"done"}
+    there.forget_ids()  # another list there: what's needed goes onto it
+    there.send_the_rest()
+    assert (rows()["milk"]["remote_id"], rows()["milk"]["mirror_state"]) == (None, "pending")
+    assert (rows()["eggs"]["remote_id"], rows()["eggs"]["mirror_state"]) == ("r2", "done")
+    milk = rows()["milk"]["id"]
+    there.not_sent(milk, 1, AT, "no answer")
+    assert (rows()["milk"]["mirror_attempts"], rows()["milk"]["mirror_error"]) == (1, "no answer")
+    there.is_there(milk, "r9")
+    there.heard_gone("r9")  # changed here since: its change wins
+    assert rows()["milk"]["status"] == "needed"
+    there.sent(milk, "bought", None)  # it changed while it was being sent
+    assert rows()["milk"]["mirror_state"] == "pending"
+    there.sent(milk, "needed", None)
+    assert (rows()["milk"]["mirror_state"], rows()["milk"]["remote_id"]) == ("done", "r9")
+    there.heard_gone("r9")
+    assert rows()["milk"]["status"] == "removed"
+    there.heard_bought(milk)  # gone already
+    assert rows()["milk"]["status"] == "removed"

@@ -248,9 +248,7 @@ class ThingsToBuy:
 
     async def _nudge(self, member: Member, row: dict[str, Any], now: datetime) -> None:
         item = str(row["name"])
-        self.db.execute(
-            "UPDATE list_items SET someday_asked_at = ? WHERE id = ?", (to_utc_iso(now), row["id"])
-        )
+        self.lists.someday_asked(row["id"])
         tap = {"item": row["id"]}
         await self.services.outbox.send(
             member,
@@ -285,10 +283,7 @@ class ThingsToBuy:
                 self.lists.remove(item)
             text = DROPPED_TEXT.format(nudge=nudge)
         else:
-            self.db.execute(
-                "UPDATE list_items SET someday_asked_at = ? WHERE id = ?",
-                (to_utc_iso(clock.now()), row["id"]),
-            )
+            self.lists.someday_asked(row["id"])
             text = KEPT_TEXT.format(nudge=nudge)
         if event.message_id is not None:
             await self.services.outbox.edit(event.member, event.message_id, text)
