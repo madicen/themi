@@ -1,32 +1,28 @@
-{# CK1/CK12: the cook screen's regions. On a tablet in landscape: the header, the step strip
-   across the top, the step card on the left, and "On the stove" and "Ingredients for this
-   step" as two cards on the right. Portrait and phones stack them in that order. #}
+{# CK1/CK16: the cook screen: the header, the recipes on the go, the rail of steps, the main
+   area (the step, with the timers and this step's ingredients beside it on a tablet) and the
+   dock: Themi, what opens, and the moves. #}
 {% from "cook/_act.html" import act %}
-<div class="cook-main{% if state.strip_steps %} has-strip{% endif %}" data-drawn="{{ state.drawn }}" data-session="{{ state.id }}" data-seq="{{ state.seq }}" data-phase="{{ state.phase }}" data-chime="{{ state.chime_volume }}">
-  <header class="cook-head">
-    <div class="cook-titles">
-      <p class="cook-recipe" data-field="heading">{{ state.recipe }}</p>
-      {% if state.with_her %}<p class="cook-her">{{ state.with_her }}'s {{ "dinner" if state.her_dinner else "recipe" }} night</p>{% endif %}{# KS8 #}
-      {% if state.meta %}<p class="cook-meta">{{ state.meta }}</p>{% endif %}
+{% from "cook/_amount.html" import added %}
+{% from "shell/_parts.html" import icon, face %}
+{% set counting = state.timers or state.ovens %}
+{% set using = state.step and state.amounts.uses %}
+{% set beside = counting or using %}
+<div class="cook-main" data-drawn="{{ state.drawn }}" data-session="{{ state.id }}" data-seq="{{ state.seq }}" data-phase="{{ state.phase }}" data-chime="{{ state.chime_volume }}">
+  <header class="shell-head cook-head" data-key="head">
+    <div class="cook-names">
+    <h1 class="shell-title cook-recipe" data-field="heading">{{ state.recipe }}</h1>
+    {% if state.with_her %}<p class="shell-quiet cook-her">{{ state.with_her }}'s {{ "dinner" if state.her_dinner else "recipe" }} night</p>{% endif %}{# KS8 #}
     </div>
-    <div class="cook-tools">
-      {% if state.phase in ("gather", "prep", "cook") %}{% include "cook/_scale.html" %}{% endif %}
-      <p class="cook-soonest" data-ends="{{ state.soonest }}" aria-label="The soonest timer"></p>
-      <form class="cook-size" method="post" action="/session/cook/prefs" data-local="1" aria-label="Text size">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button name="text_size" value="down" aria-label="Smaller text">A-</button>
-        <button name="text_size" value="up" aria-label="Bigger text">A+</button>
-      </form>
-      <button type="button" class="cook-fullscreen" aria-pressed="false" hidden>Full screen</button>
-      <button type="button" class="open-in-browser">Open in browser</button>{# F40c: in Telegram only #}
-      {% if not state.ended %}{{ act(state, csrf, "stop", "Stop", cls="cook-stop") }}{% endif %}
-    </div>
+    <p class="shell-quiet wide-only cook-batch">{{ state.batch }}</p>
+    <span class="shell-space"></span>
+    {% if state.every_step %}<button type="button" class="quiet" data-key="steps" data-sheet-open="steps" aria-label="All steps">{{ icon("steps") }}<span class="wide-only">All steps</span></button>{% endif %}
+    <button type="button" class="quiet" data-key="menu" data-sheet-open="menu" aria-label="Text size, look, chime and stop">{{ icon("dots") }}</button>
   </header>
   {% if state.going %}{# F64f: the recipes on the go, a tap brings one to the front #}
-  <nav class="cook-going" aria-label="Recipes on the go">
+  <nav class="cook-going" data-key="going" aria-label="Recipes on the go">
     {% for g in state.going %}
     {% if g.front %}<p class="cook-going-chip on" aria-current="true"><span class="cook-going-name">{{ g.name }}</span> <span class="cook-going-where">{{ g.where }}</span>{% if g.ends_at %} <span class="cook-going-timer" data-ends="{{ g.ends_at }}"></span>{% endif %}</p>
-    {% else %}{#- F65g: drawn like the screen's cards: the name in the display face, where it is and its timer under it -#}
+    {% else %}
     <form method="post" action="/session/cook/{{ g.id }}/act">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="seq" value="{{ g.seq }}">
@@ -36,35 +32,57 @@
     {% endfor %}
   </nav>
   {% endif %}
-  {% if state.strip_steps %}
-  <nav class="cook-steps" aria-label="Steps">
+  {% if state.rail %}{# CK17: every stage and step; a tap goes there #}
+  <nav class="shell-rail cook-steps" data-key="rail" aria-label="Steps">
     <ol>
-    {% for st in state.strip_steps %}
-      <li class="{{ 'current' if st.current else ('done' if st.done else 'later') }}"{% if st.current %} aria-current="step"{% endif %}>
+    {% for pill in state.rail %}
+      <li data-key="{{ pill.to }}" class="{{ 'current' if pill.current else ('done' if pill.done else 'later') }}"{% if pill.current %} aria-current="step"{% endif %}>
         <form method="post" action="/session/cook/{{ state.id }}/act">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="seq" value="{{ state.seq }}">
-          <input type="hidden" name="action" value="goto">
-          <input type="hidden" name="to" value="{{ st.n }}">
-          <button class="cook-steps-go"><span class="cook-steps-n" aria-hidden="true">{{ "✓" if st.done else st.n }}</span><span class="cook-steps-title">{{ st.title }}</span>{% if st.done %}<span class="visually-hidden">, done</span>{% endif %}</button>
+          <input type="hidden" name="action" value="{{ pill.move }}">
+          <input type="hidden" name="to" value="{{ pill.to }}">
+          <button class="cook-steps-go"><span class="rail-mark" aria-hidden="true">{{ "✓" if pill.done else (pill.n or "·") }}</span><span class="cook-steps-title">{{ pill.title }}</span>{% if pill.done %}<span class="visually-hidden">, done</span>{% endif %}</button>
         </form>
       </li>
     {% endfor %}
     </ol>
   </nav>
   {% endif %}
-  <section class="cook-step cook-card" aria-label="This step">
-    {% include "cook/_step.html" %}
-    <div class="cook-moves">
+  <div class="shell-area cook-area{{ '' if beside else ' solo' }}" data-key="area" data-place="{{ state.phase }}-{{ state.step.label if state.step }}">
+    <section class="cook-step" data-key="step" aria-label="This step">
+      {% include "cook/_step.html" %}
+    </section>
+    {% if beside %}
+    <aside class="cook-side" data-key="side" aria-label="Timers and ingredients">
+      {% if counting %}<section class="cook-rail" data-key="timers" aria-label="{{ "Timers and oven" if state.ovens else "Timers" }}">
+        {% include "cook/_rail.html" %}
+      </section>{% endif %}
+      {% if using %}{% include "cook/_amounts.html" %}{% endif %}
+    </aside>
+    {% endif %}
+  </div>
+  {% if using %}<button type="button" class="narrow-only cook-uses-bar" data-key="uses-bar" data-sheet-open="uses"><strong>Ingredients</strong>{{ added(state) }}{{ icon("up") }}</button>{% endif %}
+  <footer class="shell-dock cook-dock" data-key="dock">
+    {{ face("cooking", state.scene, state.phase, "Themi: music, ask, notes") }}
+    <p class="shell-line" data-live="line" role="status">{{ state.line }}</p>
+    {% if state.notes.on and state.step %}<button type="button" class="quiet wide-only" data-key="note" data-sheet-open="note">{{ icon("pencil") }}{{ "Note" if not state.notes.count else "Note (" ~ state.notes.count ~ ")" }}</button>{% endif %}
+    {% if state.music %}<button type="button" class="quiet wide-only" data-key="music" data-sheet-open="music">{{ icon("music") }}<span data-live="music">Music</span></button>{% endif %}
+    <button type="button" class="quiet wide-only cook-chat-open" data-key="ask" data-sheet-open="ask">{{ icon("chat") }}Ask</button>
+    {% if state.view.voice and not state.ended %}<button type="button" class="cook-mic wide-only" data-key="mic" data-live="mic" data-on="1" aria-pressed="false" hidden>{{ icon("mic") }}<span class="cook-mic-label">Hold to talk</span></button>{% endif %}
+    <div class="shell-moves cook-moves" data-key="moves">
     {% for b in state.buttons %}
-      {{ act(state, csrf, b.action, b.label, cls=("primary " if loop.last else "") ~ "big", move=b.action) }}
+      {% if b.action == "back" %}
+      <form method="post" action="/session/cook/{{ state.id }}/act" data-key="back" data-move="back">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="seq" value="{{ state.seq }}">
+        <input type="hidden" name="action" value="back">
+        <button class="move-icon" aria-label="Back">{{ icon("back") }}</button>
+      </form>
+      {% else %}
+      {{ act(state, csrf, b.action, b.words or b.label, cls="primary" if loop.last else ("wide-only" if state.skip_checklist else ""), move=b.action) }}
+      {% endif %}
     {% endfor %}
     </div>
-  </section>
-  <aside class="cook-side" aria-label="Timers and ingredients">
-    <section class="cook-rail cook-card" aria-label="Timers">
-      {% include "cook/_rail.html" %}
-    </section>
-    {% if state.step %}{% include "cook/_amounts.html" %}{% endif %}
-  </aside>
+  </footer>
 </div>

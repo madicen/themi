@@ -17,6 +17,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | BD5a | Body double: built-in music | Body double | [x] 2026-11-06 |
 | BD5b | Spotify: playing their own music | Body double | [x] 2026-11-06 |
 | BD5c | Body double: music that suits the task | Body double | [x] 2026-11-06 |
+| BD6a | Body double: the page on the cook screen's shell | Body double | [x] |
+| BD6b | Body double: the guided mode's rail, step and picture | Body double | [x] |
 
 ### BD1a · Body double: sessions in chat (Silent Anchor and Sprint Partner)
 Status: [x] 2026-11-06
@@ -703,3 +705,82 @@ Notes (2026-11-06):
   item's uri. [Not now] removes the line. Never started on its own; the words never say
   how sessions went.
 - Spotify items need BD5b set up; when it isn't, a learned Spotify pick isn't offered.
+
+### BD6a · Body double: the page on the cook screen's shell
+Status: [x] 2026-12-16
+Depends on: CK16
+Read first: the Cooking Companion Plan's "The quieter screen" (the shell and its last lines); the
+mock's `Session.dc.html`; the "Rules every prompt here keeps" under Cooking companion; the Build
+Plan's "F. Body double".
+- `session.html` takes CK16's header, ••• menu, dock and sheets, from the same files. The page
+  fills the window and doesn't scroll. The scene's picture is on the left and the words on the
+  right on a tablet; a phone, or a tablet held upright, stacks them.
+- Header: what they're doing, the mode in quiet words, •••. The menu: Quiet company, Sprints,
+  Step by step (through `BodyDouble.switch`, which keeps the session's task), text size, the
+  look, [Full screen] where allowed, [Open in browser] in Telegram, [Stop here].
+- Text size and look are settings of their own on `BodyDoublePreferences`, drawn in Settings
+  from their `setting(...)` fields. They start at 100% and the device's light or dark, as now.
+- Sprints: the countdown big beside the picture, with few words. Quiet company: no big clock;
+  the elapsed time stays subtle, as the spec asks.
+- Dock: Themi's face, [Music] (the sounds, volume, and their Spotify with Shuffle, in a sheet),
+  [Chat] on a break only, and the moves. Every choice of today stays: sprint [Break], a break's
+  [Carry on], quiet [Done] and [Not finished]. One main move shows; the others are quieter beside
+  it, and [Stop here] is in the menu too.
+- A question ("That's 25 minutes. Break for 5?") shows in the main area with its answers as
+  large buttons (at least 60 px), from `question()`, and the dock offers no other move.
+- On a break, Chat opens as a sheet and the countdown stays in sight.
+- `scene.css` and the scenes are the wall's too: the wall's body double looks as it did.
+- The guided mode works in the new shell as it is until BD6b.
+Energy: none. Nothing the page shows or keeps is about capacity; the settings are how it looks.
+Tests: the two settings kept per person; every phase's choices on the page are the same as
+chat's; browser tests at the rules' sizes for quiet, a sprint, its end, a break with chat open
+and a typed line through a redraw, and 200% text on a phone; switching mode from the menu; the
+music goes on with its sheet closed; the wall's scene tests unchanged.
+
+Notes:
+- The page is `templates/session.html` with `session/_view.html` (drawn again from the new
+  `/session/view` when the state's `drawn` changes), `_company.html` (music, chat, Themi's
+  sheet: drawn once) and `_act.html`; its styles are `session.css`. `/session/prefs` keeps the
+  text size and the look.
+- What both screens may look like is in `session_look.py`. [Full screen], the rail's scroll, the
+  toast and the countdown over a sheet moved from the cook screen's files to the shell's.
+- The scene keeps the art's shape and fills its frame, Themi placed in the art's terms; a low,
+  wide frame stops growing before Themi's head is cut. `scene.css` is untouched.
+- A new mode from the menu no longer loses what comes after in a run, the routine or the read
+  playlists: `switch` carries them over. When no steps come back for Step by step, the page says so.
+- The proposal's answers are in the main area already; BD6b still has its rail, the picture's
+  place and the menu's [Done].
+
+### BD6b · Body double: the guided mode's rail, step and picture
+Status: [x] 2026-12-16
+Depends on: BD6a, CK17
+Read first: BD6a's; `body_double_guided.py`; the Notes of BD4a to BD4d.
+- The steps on CK17's rail: a short title each (`fallback_title`, no new model call), ✓ on those
+  passed. A tap goes there with a new `goto` act: it moves and ticks nothing on the task, since
+  only [Next] and [All done] do that.
+- The step: "Step 2 of 4", its words as the headline, "(optional)" where it is; for a run of
+  several tasks, the part it's in.
+- The step's picture takes the scene's place on the left when there is one, with Themi small in
+  its corner; while it's being made the scene shows. "Change the picture" is a small button on
+  the picture that opens a sheet with the words and [Redo].
+- Dock: [Back], [Skip] on an optional step, "Next: <title>", "All done" on the last. [Done],
+  which ends the whole thing early, moves to the ••• menu as "I'm done with all of it".
+- The first list ("Here's how I'd break it up:") in the main area with [Go], [Change them], [Keep these
+  steps] when there's a task, and [No steps].
+Energy: none.
+Tests: `goto` forward and back ticks nothing on the task, and a stale `seq` moves nothing; the
+picture's three states and Redo; the proposal's four choices; a run of two tasks; browser tests
+at the rules' sizes; a guided scenario finished on the page with the chat card following.
+
+Notes:
+- `goto:N` on `GuidedSteps.act` only moves; a step jumped past shows ✓ ("passed") without being
+  ticked. The chat card follows it, as any move on the page.
+- A rail title is the whole step when it fits in 24 characters, else `fallback_title`'s words.
+- While a picture is being made the scene shows with "Drawing this step…"; with none (the cap, a
+  failure) the scene stays and "Change the picture" is still there. Redo is for the step its
+  sheet was opened on.
+- The time spent stays, small, under the step: the old page showed it in step by step too.
+- After [Change them] the page only asks for their words, as before: they're typed in chat. A
+  field for them on the page would be a small follow-up.
+- On a real iPad and phone, the list in CK20's Notes goes for this page too, and: the break's
+  countdown over the chat, and the step's picture with Themi in its corner.

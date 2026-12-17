@@ -137,7 +137,7 @@ async def test_a_low_start_leans_lighter(scenario: Scenario, cooking: Cooking) -
     await tap(cooking, scenario, session_id, "skip")  # past "before anything else"
     gather = cooking.state(erin)
     assert gather["skip_checklist"] is True
-    assert [b["label"] for b in gather["buttons"]] == ["Skip the checklist", "All here"]
+    assert [b["label"] for b in gather["buttons"]] == ["Back", "Skip the checklist", "Next"]
     assert gather["strip"]["key"] == "preheat:3"  # the boil (not a must) isn't offered
     no_why(gather)
     scenario.primary.queue_structured({"jobs": []})
@@ -154,7 +154,7 @@ async def test_a_usual_start_shows_everything(scenario: Scenario, cooking: Cooki
     await tap(cooking, scenario, session_id, "skip")
     gather = cooking.state(erin)
     assert gather["skip_checklist"] is False
-    assert [b["label"] for b in gather["buttons"]] == ["All here"]
+    assert [b["label"] for b in gather["buttons"]] == ["Back", "Next"]
     assert gather["strip"]["key"] == "boil:2"  # the nearest, a must or not
     scenario.primary.queue_structured({"jobs": []})
     await tap(cooking, scenario, session_id, "next")

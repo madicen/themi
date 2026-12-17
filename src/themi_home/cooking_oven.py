@@ -98,26 +98,33 @@ def preheat_buttons(cooking: Cooking, recipe: Recipe, key: str) -> list[dict[str
     return out
 
 
-def oven_line(cooking: Cooking, session: Session) -> str:
-    """OV4: an oven this session started, as it last read."""
+def oven_lines(cooking: Cooking, session: Session) -> list[dict[str, str]]:
+    """OV4, CK18: each oven this session started that's still on, as it last read."""
     oven = control(cooking)
-    if oven is None:
-        return ""
-    for cavity in (LOWER, UPPER):
-        found = oven.oven(cavity)
-        heatup = oven.open_heatup(found) if found is not None else None
-        if found is None or heatup is None or heatup["session_id"] != session.id:
-            continue
-        last = oven.watcher.last(found)
-        if last is None or not last.on:
+    out = []
+    for cavity in started_here(cooking, session):
+        found = oven.oven(cavity) if oven is not None else None
+        last = oven.watcher.last(found) if oven is not None and found is not None else None
+        if found is None or last is None or not last.on:
             continue
         if last.state == ov.STATE_PROOF:
-            return f"{found.title} proofing at 85°F"
-        if last.preheating:
-            now = f"{last.temp_f}°F of " if last.temp_f and last.temp_f > 100 else "heating to "
-            return f"{found.title} {now}{last.set_f}°F"
-        return f"{found.title} preheated to {last.set_f}°F"
-    return ""
+            now = "proofing at 85°F"
+        elif last.preheating:
+            warm = f"{last.temp_f}°F of " if last.temp_f and last.temp_f > 100 else "heating to "
+            now = f"{warm}{last.set_f}°F"
+        else:
+            now = f"preheated to {last.set_f}°F"
+        out.append({"oven": cavity, "title": found.title, "now": now})
+    return out
+
+
+async def turn_off(cooking: Cooking, member: Member, session: Session, cavity: str) -> str:
+    """CK18: [Turn off] on an oven's line, for one this session started."""
+    oven = control(cooking)
+    found = oven.oven(cavity) if oven is not None else None
+    if oven is None or found is None or cavity not in started_here(cooking, session):
+        return ""
+    return (await oven.off(member, found)).words
 
 
 def started_here(cooking: Cooking, session: Session) -> list[str]:

@@ -25,10 +25,12 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
+from themi.accounts.preferences import Preferences
 from themi.accounts.store import InvalidValue
 from themi.web.auth import COOKIE_NAME, SESSION_TTL
 from themi.web.kit import Kit, NotSignedIn
 from themi_home import keys
+from themi_home.session_look import next_size
 
 log = logging.getLogger(__name__)
 # A tap from a phone (the Mini App, or a phone's browser): Spotify plays on that phone
@@ -168,7 +170,7 @@ def routes(kit: Kit) -> APIRouter:
         state = current_state(signed.member)
         if state.get("kind") != "cooking":
             return Response(status_code=204)
-        return page(request, "cook/_main.html", member=signed.member, csrf=signed.csrf_token,
+        return page(request, "cook/_view.html", member=signed.member, csrf=signed.csrf_token,
                     state=state)  # fmt: skip
 
     @router.post("/session/cook/chat")
@@ -189,26 +191,47 @@ def routes(kit: Kit) -> APIRouter:
     async def cook_prefs(request: Request) -> Response:
         """CK7: A- and A+ (and the theme and steps view) from the cook screen, kept as their
         preferences, as Settings keeps them."""
-        signed, form = await kit.checked(request)
-        from themi_home.cooking import TEXT_SIZES, CookingPreferences
+        from themi_home.cooking import CookingPreferences
 
+        return await keep_look(request, CookingPreferences, "cooking", ("theme", "steps_view"))
+
+    async def keep_look(
+        request: Request, model: type[Preferences], prefix: str, fields: tuple[str, ...]
+    ) -> Response:
+        """A-, A+ and the look from a session screen's menu, kept in that screen's settings."""
+        signed, form = await kit.checked(request)
         member = app.store.get_member(signed.member.id)
-        prefs = app.store.preferences(member.id, CookingPreferences)
         changes: dict[str, Any] = {}
         size = str(form.get("text_size", ""))
         if size in ("up", "down"):
-            at = min(range(len(TEXT_SIZES)),
-                     key=lambda i: abs(TEXT_SIZES[i] - prefs.cooking_text_size))  # fmt: skip
-            at = min(len(TEXT_SIZES) - 1, at + 1) if size == "up" else max(0, at - 1)
-            changes["cooking_text_size"] = TEXT_SIZES[at]
-        for field in ("theme", "steps_view"):
+            now = getattr(app.store.preferences(member.id, model), f"{prefix}_text_size")
+            changes[f"{prefix}_text_size"] = next_size(now, size)
+        for field in fields:
             if form.get(field):
-                changes[f"cooking_{field}"] = str(form[field])
+                changes[f"{prefix}_{field}"] = str(form[field])
         try:
-            app.store.save_preferences(member, member.id, CookingPreferences, **changes)
+            app.store.save_preferences(member, member.id, model, **changes)
         except InvalidValue:
             return Response(status_code=400)
         return JSONResponse(current_state(member), headers={"Cache-Control": "no-store"})
+
+    # ----- BD6a: the body double's page, on the same shell -------------------------------------
+
+    @router.get("/session/view", response_class=HTMLResponse)
+    def session_view(request: Request) -> Response:
+        """The body double page's regions, drawn again when its state changes."""
+        signed = kit.current(request)
+        state = current_state(signed.member)
+        if not state.get("active") or state.get("kind") == "cooking":
+            return Response(status_code=204)
+        return page(request, "session/_view.html", member=signed.member, csrf=signed.csrf_token,
+                    state=state)  # fmt: skip
+
+    @router.post("/session/prefs")
+    async def session_prefs(request: Request) -> Response:
+        from themi_home.body_double import BodyDoublePreferences
+
+        return await keep_look(request, BodyDoublePreferences, "body_double", ("theme",))
 
     @router.post("/session/cook/{session_id:int}/say")
     async def cook_say(request: Request, session_id: int) -> Response:
@@ -418,12 +441,15 @@ def routes(kit: Kit) -> APIRouter:
             seq = int(str(form.get("seq", "")))
         except ValueError:
             seq = -1
-        await bd.act_from_page(
-            signed.member, session_id, str(form.get("action", "")), seq,
-            str(form.get("mode", "")),
-        )  # fmt: skip
+        action, mode = str(form.get("action", "")), str(form.get("mode", ""))
+        tapped = await bd.act_from_page(signed.member, session_id, action, seq, mode)
         if request.headers.get("X-Requested-With") == "fetch":
-            return session_state(request)
+            state = current_state(signed.member, seen=True)
+            if tapped and action == "switch" and state.get("mode") not in (None, mode):
+                from themi_home.body_double_guided import NO_PROPOSAL_TEXT
+
+                state["said"] = NO_PROPOSAL_TEXT  # BD6a: no steps to show, so it's quiet
+            return JSONResponse(state, headers={"Cache-Control": "no-store"})
         return kit.redirect("/session")
 
     return router

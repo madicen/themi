@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 FIRED_SHOWN = timedelta(hours=2)  # a fired timer nobody tapped stays this long at most
-MOVES = ("next", "back", "skip", "stop", "finish", "anyway", "tomorrow")
+MOVES = ("next", "back", "skip", "stop", "finish", "anyway")
 TIMER_TAPS = ("timer_add", "timer_cancel", "timer_clear", "timers_keep", "timers_cancel")
 OVEN_OFF_TAPS = ("oven_off", "oven_leave")  # OV6: "Turn the oven off too?"
 AFTER_END = (*TIMER_TAPS, *WRAP_TAPS, *OVEN_OFF_TAPS)  # what an ended session's screen can do
@@ -45,7 +45,8 @@ OPTIONAL = re.compile(
     re.IGNORECASE,
 )  # CK7: a step that can be left out
 SCALES = (("½", "half", 0.5), ("1\u00d7", "", 1.0), ("2\u00d7", "double", 2.0))  # CK2's switcher
-HEADLINE_MAX = 90  # characters: a longer first sentence stays in the body (CK12)
+LINES = 3  # timers on the screen before "2 more"; one that ended always shows
+HEADLINE_MAX = 140  # characters (CK16: a long one is set smaller); longer, all of it is
 
 
 @dataclass(frozen=True)
@@ -140,7 +141,6 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
         "group": session.in_group,
         "line": session.line,
         "step": None,
-        "peek": "",
         "ahead": [],
         "gather": [],
         "prep": [],
@@ -155,7 +155,7 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
         },
         "skip_checklist": lighter and session.phase == "gather",
         "steps": [],
-        "strip_steps": [],
+        "rail": [],
         "next_title": "",
         "last_time": [],  # CF6: notes still waiting from an earlier cook, on this step
     }
@@ -187,7 +187,7 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
     elif session.phase == "cook" and parts:
         n = min(session.step, len(parts) - 1)
         part = parts[n]
-        titles = cooking.titles.titles(recipe)  # CK12: the step strip
+        titles = cooking.titles.titles(recipe)  # CK12
         here = step_index(part.label)
         headline, rest = split_headline(part.text)
         out["step"] = {
@@ -209,10 +209,6 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
         hers = kid_steps.for_step(recipe, here, with_her) if kid_steps is not None else ""
         if hers:  # only then: an untagged step's state is as it was
             out["step"]["kid"] = hers
-        out["strip_steps"] = [
-            {"n": i + 1, "title": title, "done": i < here, "current": i == here}
-            for i, title in enumerate(titles)
-        ]
         if prefs.cooking_steps_view == "all":
             out["steps"] = [
                 {"label": p.label, "text": p.text, "current": i == n,
@@ -223,13 +219,6 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
         from themi_home.cooking_notes_wrap import last_time
 
         out["last_time"] = last_time(cooking, session, recipe, part.text, here)
-        if n + 1 < len(parts):
-            nxt = parts[n + 1]
-            out["peek"] = f"Next, step {nxt.label}: {nxt.text}"
-            after = step_index(nxt.label)
-            out["next_title"] = (
-                titles[after] if after != here and after < len(titles) else f"step {nxt.label}"
-            )
         if cooking.timers is not None:
             from themi_home.cooking_timers import PER_STEP, step_durations
 
@@ -239,6 +228,10 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
                 if not found.reminder
             ]
             out["offers"], out["more_offers"] = offers[:PER_STEP], offers[PER_STEP:]  # F101h
+    if session.ended_at is None:  # CK17
+        out["rail"] = rail(cooking, session, recipe)
+        out["every_step"] = every_step(session, recipe)
+        out["next_title"] = next_title(session, recipe, out["rail"])
     from themi_home.cooking_ahead import look_ahead, strip
 
     out["strip"] = (
@@ -261,7 +254,7 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
         if n in oven_parts(recipe):  # F49d: a preheat, or with none, the step that bakes
             out["step_oven"] = cooking_oven.preheat_buttons(cooking, recipe, f"preheat:{n}")
     out["oven_at"] = cooking_oven.drawn_at()
-    out["oven_line"] = cooking_oven.oven_line(cooking, session)
+    out["ovens"] = cooking_oven.oven_lines(cooking, session) if session.ended_at is None else []
     out["oven_off"] = cooking_oven.off_question(cooking, session)  # OV6
     proofing = cooking_oven.proof_offer(cooking, session, recipe)  # OV7
     out["proof"] = {**proofing, "at": cooking_oven.drawn_at()} if proofing else None
@@ -269,6 +262,7 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
         for key in ("offers", "more_offers"):
             out[key] = [{**o, "oven": True} for o in out[key]]
     out["timers"] = timers(cooking, session)
+    out["timers_shown"] = max(LINES, sum(1 for t in out["timers"] if t["fired"]))  # CK18
     out["going"] = going(cooking, session, recipe)  # F64e/F64f: the recipes on the go
     out["oven_timer"] = cooking_oven.has_timer(cooking)  # F59h: any timer can be the oven's
     if out["oven_timer"]:
@@ -283,10 +277,12 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
     out["wrap"] = offer(cooking, session, recipe) if out["ended"] else None
     if out["wrap"] is not None and out["wrap"]["kind"] == "note":  # CF5: the owner decides
         out["wrap"] = {**out["wrap"], "can_decide": viewer.id == session.member_id}
-    out["soonest"] = running[0]["ends_at"] if running else ""
     out["presets"] = list(PRESETS)
     out["chime_volume"] = cooking.preferences(viewer.id).cooking_chime_volume
-    out["buttons"] = buttons(session, recipe)
+    out["buttons"] = buttons(session, recipe, back=cooking.can_go_back(session))
+    for button in out["buttons"]:  # CK16: the main move says where it goes
+        if button["action"] == "next" and out["next_title"]:
+            button["words"] = f"Next: {out['next_title']}"
     out["scene"] = pick_cooking_state(
         now=now,
         timer_running=bool(running),
@@ -298,6 +294,7 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
     out["notes"] = notes_state(cooking, session)  # CF2
     out["music"] = music(cooking, session, viewer)
     out["meta"] = meta(out)
+    out["batch"] = batch(out)
     out["drawn"] = drawn(out)
     for timer in out["timers"]:  # the count before the page's script runs: not in `drawn`
         left = seconds_left(timer["ends_at"])
@@ -307,21 +304,87 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
 
 
 def notes_state(cooking: Cooking, session: Session) -> dict[str, Any]:
-    """CF2: the [Note] sheet's chips, and how many notes this session has."""
+    """CF2: the [Note] sheet's chips, how many notes this session has, and on which lines."""
     from themi_home.cooking_notes import CHIPS, LINE_CHIPS
 
     if cooking.notes is None:
-        return {"on": False, "count": 0, "chips": [], "line_chips": []}
+        return {"on": False, "count": 0, "chips": [], "line_chips": [], "lines": []}
+    left = cooking.notes.for_session(session.id)
     return {
         "on": session.ended_at is None,
-        "count": len(cooking.notes.for_session(session.id)),
+        "count": len(left),
+        "lines": sorted({n.line for n in left if n.line is not None}),  # CK19: a lit pencil
         "chips": list(CHIPS),
         "line_chips": list(LINE_CHIPS),
     }
 
 
+def rail(cooking: Cooking, session: Session, recipe: Recipe) -> list[dict[str, Any]]:
+    """CK17: everything there is to do, in order: what comes first, Gather, Prep, then a pill
+    for each step, with where they are and the move that goes there."""
+    from themi_home.cooking import step_parts
+
+    stages = []
+    if session.ahead:
+        heat = any(a["text"].startswith("preheat") for a in session.ahead)
+        stages.append(("ready", "Preheat" if heat else "First"))
+    stages.append(("gather", "Gather"))
+    if not cooking.no_prep(session, recipe):
+        stages.append(("prep", "Prep"))
+    pills: list[dict[str, Any]] = [
+        {"n": 0, "title": title, "move": "stage", "to": stage, "current": session.phase == stage}
+        for stage, title in stages
+    ]
+    parts = step_parts(recipe)
+    here = -1
+    if session.phase == "cook" and parts:
+        here = step_index(parts[min(session.step, len(parts) - 1)].label)
+    pills += [
+        {"n": i + 1, "title": title, "move": "goto", "to": str(i + 1), "current": i == here}
+        for i, title in enumerate(cooking.titles.titles(recipe))
+    ]
+    at = next((i for i, pill in enumerate(pills) if pill["current"]), -1)
+    return [{**pill, "done": i < at} for i, pill in enumerate(pills)]
+
+
+def every_step(session: Session, recipe: Recipe) -> list[dict[str, Any]]:
+    """CK17: the All steps sheet: each step's words, its halves together."""
+    from themi_home.cooking import step_parts
+
+    parts = step_parts(recipe)
+    at = min(session.step, len(parts) - 1) if session.phase == "cook" else -1
+    steps: list[dict[str, Any]] = []
+    for i, part in enumerate(parts):
+        n = step_index(part.label) + 1
+        if not steps or steps[-1]["n"] != n:
+            steps.append({"n": n, "group": part.group, "parts": []})
+        steps[-1]["parts"].append(
+            {"label": part.label, "text": part.text, "current": i == at, "done": i < at}
+        )
+    return steps
+
+
+def next_title(session: Session, recipe: Recipe, pills: list[dict[str, Any]]) -> str:
+    """Where the main move goes: the next pill's title, or a split step's other half."""
+    from themi_home.cooking import step_parts
+
+    parts = step_parts(recipe)
+    if session.phase == "cook" and session.step + 1 < len(parts):
+        nxt = parts[session.step + 1].label
+        if step_index(nxt) == step_index(parts[session.step].label):
+            return f"step {nxt}"
+    at = next((i for i, pill in enumerate(pills) if pill["current"]), len(pills))
+    return pills[at + 1]["title"] if at + 1 < len(pills) else ""
+
+
+def batch(out: dict[str, Any]) -> str:
+    """CK16: how much is being made, beside the recipe's name: "For 4", "Double", "As written"."""
+    words = out["scale_words"] or (f"for {out['scales']['for']}" if out["scales"]["for"] else "")
+    return words[:1].upper() + words[1:] if words else "As written"
+
+
 def meta(out: dict[str, Any]) -> str:
-    """CK12: the header's quiet line: "for 4 · 6 steps · Dinner"."""
+    """CK12: a quiet line about the recipe: "for 4 · 6 steps · Dinner"."""
     batch = out["scale_words"] or (f"for {out['scales']['for']}" if out["scales"]["for"] else "")
     total = out["step_total"]
     count = f"{total} step{'' if total == 1 else 's'}" if total else ""
@@ -482,7 +545,8 @@ def timers(cooking: Cooking, session: Session) -> list[dict[str, Any]]:
     since = to_utc_iso(clock.now() - FIRED_SHOWN)
     rows = cooking.db.query(
         "SELECT * FROM cooking_timers WHERE member_id = ? AND cancelled_at IS NULL "
-        "AND cleared_at IS NULL AND (fired_at IS NULL OR fired_at > ?) ORDER BY ends_at",
+        "AND cleared_at IS NULL AND (fired_at IS NULL OR fired_at > ?) "
+        "ORDER BY fired_at IS NULL, ends_at",
         (session.member_id, since),
     )
     several = len({row["session_id"] for row in rows}) > 1
@@ -505,32 +569,22 @@ def timers(cooking: Cooking, session: Session) -> list[dict[str, Any]]:
     return out
 
 
-def buttons(session: Session, recipe: Recipe) -> list[dict[str, str]]:
-    """The moves under the step: the same choices as the chat's card."""
+def buttons(session: Session, recipe: Recipe, *, back: bool) -> list[dict[str, str]]:
+    """The moves in the dock: Back, and one main move that says where it goes (`words`)."""
     from themi_home.cooking import step_parts
 
-    if session.phase == "ready":
-        if any(a["overnight"] for a in session.ahead):
-            return [{"label": "Cook anyway", "action": "anyway"},
-                    {"label": "Remind me tomorrow", "action": "tomorrow"}]  # fmt: skip
-        return [{"label": "Done", "action": "next"}, {"label": "Skip", "action": "skip"}]
-    if session.phase == "gather":
-        if session.energy_at_start == "low":  # CK7: the checklist is optional today
-            return [{"label": "Skip the checklist", "action": "skip"},
-                    {"label": "All here", "action": "next"}]  # fmt: skip
-        return [{"label": "All here", "action": "next"}]
-    if session.phase == "prep":
-        return [{"label": "Prep done", "action": "next"}, {"label": "Skip prep", "action": "skip"}]
-    if session.phase != "cook":
+    if session.ended_at is not None or session.phase == "done":
         return []
-    parts = step_parts(recipe)
-    out = []
-    if session.step > 0:
-        out.append({"label": "Back", "action": "back"})
-    if session.step < len(parts) - 1:
-        out.append({"label": "Next", "action": "next"})
-    else:
+    out = [{"label": "Back", "action": "back"}] if back else []
+    if session.phase == "ready" and any(a["overnight"] for a in session.ahead):
+        return [{"label": "Cook anyway", "action": "anyway"},
+                {"label": "Remind me tomorrow", "action": "tomorrow"}]  # fmt: skip
+    if session.phase == "gather" and session.energy_at_start == "low":
+        out.append({"label": "Skip the checklist", "action": "skip"})  # CK7: optional today
+    if session.phase == "cook" and session.step >= len(step_parts(recipe)) - 1:
         out.append({"label": "All done", "action": "finish"})
+    else:
+        out.append({"label": "Next", "action": "next"})
     return out
 
 
@@ -624,6 +678,12 @@ async def act(
 
         said = await cooking_oven.answer_off(cooking, member, session, action == "oven_off")
         return Tapped(bool(said), said)
+    if action == "oven_stop":  # CK18: [Turn off] on an oven's line
+        from themi_home import cooking_oven
+
+        said = await cooking_oven.turn_off(cooking, member, session, str(form.get("oven", "")))
+        cooking.bump(session)
+        return Tapped(bool(said), said)
     if action == "oven_timer" and cooking.timers is not None:  # OV5: Themi's and the oven's
         from themi_home import cooking_oven
 
@@ -680,18 +740,15 @@ async def act(
     elif action in ("tick", "untick"):
         tick(session, str(form.get("list", "gather")), _int(form.get("n")), action == "tick")
         await cooking.show(session)
-    elif action == "anyway" and session.phase == "ready":
-        session.phase = "gather"
-        await cooking.show(session)
     elif action == "tomorrow" and session.phase == "ready":
         await cooking.remind_tomorrow(session)
-    elif action == "skip" and session.phase == "prep":
-        await cooking.after_prep(session)
-        await cooking.show(session)
-    elif action == "goto" and session.phase == "cook":
-        await cooking.advance(session, f"goto:{str(form.get('to', '')).strip()}")
-    elif action == "back" and session.phase != "cook":
-        return Tapped(False)  # before the steps, Back isn't a move (it would go forward)
+    elif action in ("goto", "stage"):  # CK17: a pill on the rail, or a step in All steps
+        to = str(form.get("to", "")).strip()
+        await cooking.advance(session, f"{action}:{to}")
+        if (action, to) == ("stage", "prep") and session.phase != "prep":
+            said = "Nothing to prep for this one."
+    elif action == "back" and not cooking.can_go_back(session):
+        return Tapped(False)
     elif action in ("all done", "all_done"):
         await cooking.advance(session, "finish" if session.phase == "cook" else "next")
     elif action == "timer" and cooking.timers is not None:

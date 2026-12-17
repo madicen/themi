@@ -65,7 +65,7 @@ async def test_the_state_in_every_phase(scenario: Scenario, cooking: Cooking) ->
     assert ready["ahead"] == [
         {"n": 0, "text": "soak the cashews (10 min)", "overnight": False, "done": False}
     ]
-    assert [b["label"] for b in ready["buttons"]] == ["Done", "Skip"]
+    assert [b["label"] for b in ready["buttons"]] == ["Next"]
     no_energy(ready)
 
     await cooking.advance(session, "next")
@@ -79,7 +79,7 @@ async def test_the_state_in_every_phase(scenario: Scenario, cooking: Cooking) ->
         "maybe_out": False,
         "item": "cashews",
     }  # fmt: skip  (CK6: whether the pantry has it out, and its item)
-    assert [b["label"] for b in gather["buttons"]] == ["All here"]
+    assert [b["label"] for b in gather["buttons"]] == ["Back", "Next"]
     no_energy(gather)
 
     scenario.primary.queue_structured(
@@ -90,7 +90,7 @@ async def test_the_state_in_every_phase(scenario: Scenario, cooking: Cooking) ->
     assert prep["prep"] == [
         {"n": 0, "text": "Garlic (4 cloves): peel, keep whole", "done": False}
     ]  # F45b: with the amount
-    assert [b["label"] for b in prep["buttons"]] == ["Prep done", "Skip prep"]
+    assert [b["label"] for b in prep["buttons"]] == ["Back", "Next"]
     no_energy(prep)
 
     await cooking.advance(session, "next")
@@ -103,11 +103,11 @@ async def test_the_state_in_every_phase(scenario: Scenario, cooking: Cooking) ->
         "headline": "Drain and discard water from soaked cashews.", "rest": "",
         "title": "Drain and discard",
     }  # fmt: skip
-    assert first["peek"].startswith("Next, step 2: Blend cashews and all other ingredients")
-    assert [b["label"] for b in first["buttons"]] == ["Next"]
+    assert first["every_step"][1]["parts"][0]["text"].startswith("Blend cashews and all other")
+    assert [b["label"] for b in first["buttons"]] == ["Back", "Next"]
     await cooking.advance(session, "goto:3")
     last = cooking.state(erin)
-    assert last["step"]["words"] == "Step 3 of 3" and last["peek"] == ""
+    assert last["step"]["words"] == "Step 3 of 3" and last["next_title"] == ""
     assert last["offers"] == [{"label": "Timer 10 min", "minutes": 10.0, "step": "3"}]
     assert [b["label"] for b in last["buttons"]] == ["Back", "All done"]
     no_energy(last)

@@ -1,9 +1,12 @@
 // BD3a: the body double session page. The server is the truth: every 5 seconds the page
-// asks /session/state and redraws; the timer counts in between from the server's times.
+// asks /session/state, and when what it shows has changed ("drawn"), it fetches its regions
+// again from /session/view. The timer counts in between from the server's times. BD6a: the
+// sheets and the redraw in place are shell.js's, shared with the cook screen.
 (function () {
   "use strict";
   var body = document.body;
   var POLL = 5000;
+  var shell = window.themiShell;
   // Bug 2026-11-07: Telegram's in-app browser may not keep cookies, so the page carries its
   // session in a header, and reloads itself with a fresh one-time ticket.
   // Only the session the server drew this page for: its CSRF token is that session's (an
@@ -44,7 +47,6 @@
       }, function () { location.reload(); });
   }
   var offset = 0; // server time minus this browser's time, in ms
-  var timer = null;
 
   function signIn() {
     var hash = new URLSearchParams(location.hash.slice(1));
@@ -76,93 +78,86 @@
   }
 
   function tick() {
-    var el = document.querySelector(".session-timer");
-    if (!el) return;
-    var now = Date.now() + offset;
-    if (el.dataset.timer === "down" && el.dataset.to) {
-      el.textContent = words(Date.parse(el.dataset.to) - now);
-    } else if (el.dataset.from) {
-      el.textContent = words(now - Date.parse(el.dataset.from));
-    }
+    var now = Date.now() + offset, big = "";
+    document.querySelectorAll("[data-timer]").forEach(function (el) {
+      var down = el.dataset.timer === "down";
+      el.textContent = words(down ? Date.parse(el.dataset.to) - now : now - Date.parse(el.dataset.from));
+      if (down) big = el.textContent;
+    });
+    var over = document.querySelector(".session-over");  // in sight over an open sheet
+    if (over) over.textContent = big;
+  }
+
+  function main() { return document.querySelector("#session[data-id]"); }
+
+  function view() {
+    return fetch("/session/view", { credentials: "same-origin", cache: "no-store", headers: auth() })
+      .then(function (r) {
+        if (r.status === 204) { reload(); return null; }
+        return r.ok ? r.text() : null;
+      })
+      .then(function (html) {
+        if (html === null || html === undefined) return;
+        shell.redraw(html);
+        picture();
+        shell.railInView();
+        tick();
+      }, function (e) { report("view failed: " + e); });
   }
 
   function redraw(state) {
-    var showing = document.querySelector(".session-moves");
+    var showing = main();
     if (!state.active) { if (showing) reload(); return; }  // it ended; "no session" stays put
+    if (!showing || state.kind === "cooking") { reload(); return; }
     offset = Date.parse(state.now) - Date.now();
-    var moves = document.querySelector(".session-moves");
-    if (!moves || String(state.id) !== moves.dataset.session) { reload(); return; }
-    var fields = document.querySelectorAll("[data-field]");
-    for (var i = 0; i < fields.length; i++) {
-      var f = fields[i].dataset.field;
-      if (f === "mode_name") fields[i].textContent = state.mode_name.charAt(0).toUpperCase() + state.mode_name.slice(1);
-      else if (f === "steps") fields[i].textContent = state.of ? "Step " + state.step + " of " + state.of : "";
-      else if (state[f] !== undefined) fields[i].textContent = state[f];
-    }
-    var scene = document.querySelector(".session-scene");
-    if (scene) {
-      if (scene.dataset.mode !== state.mode) { reload(); return; }
+    looks(state);
+    company(state);
+    if (state.drawn !== showing.dataset.drawn) view();
+  }
+
+  // what the server doesn't draw again: the scene, Themi's line, the break's chat
+  function company(state) {
+    document.querySelectorAll(".session-scene").forEach(function (scene) {  // and the dock's face
+      scene.dataset.mode = state.mode;
       scene.dataset.phase = state.phase;
       scene.dataset.state = state.scene;
-    }
+    });
+    document.querySelectorAll('[data-live="line"]').forEach(function (line) {
+      if (line.textContent !== state.line) line.textContent = state.line;
+    });
     drawChat(state);
-    drawPicture(state);
-    var el = document.querySelector(".session-timer");
-    if (el) {
-      el.dataset.timer = state.timer.kind;
-      el.dataset.to = state.timer.to || "";
-      el.dataset.from = state.timer.from || "";
-    }
-    if (moves.dataset.seq !== String(state.seq)) {
-      moves.dataset.seq = String(state.seq);
-      moves.textContent = "";
-      state.buttons.forEach(function (b, n) {
-        var form = document.createElement("form");
-        form.method = "post";
-        form.setAttribute("action", "/session/" + state.id + "/act");
-        [["csrf", body.dataset.csrf], ["seq", state.seq], ["action", b.action], ["mode", b.mode]]
-          .forEach(function (pair) {
-            var input = document.createElement("input");
-            input.type = "hidden"; input.name = pair[0]; input.value = pair[1];
-            form.appendChild(input);
-          });
-        var button = document.createElement("button");
-        button.className = (n === 0 ? "primary " : "") + "big";
-        button.textContent = b.label;
-        form.appendChild(button);
-        moves.appendChild(form);
-      });
-    }
-    tick();
+  }
+
+  // A- and A+ and the look, kept as their settings; the page follows the state
+  function looks(state) {
+    body.dataset.theme = state.view.theme;
+    body.dataset.textSize = String(state.view.text_size);
+    document.documentElement.dataset.textSize = String(state.view.text_size);
   }
 
   // BD4b: the step's picture, a soft placeholder while it's made, or the text alone
-  function drawPicture(state) {
+  function picture() {
     var figure = document.querySelector(".session-picture");
-    if (!figure) { if (state.picture) reload(); return; }
-    var picture = state.picture || { status: "none" };
-    figure.dataset.status = picture.status;
-    var img = figure.querySelector("img");
-    if (picture.url) {
-      if (img.dataset.url !== picture.url) {
-        img.dataset.url = picture.url;
-        fetch(picture.url, { credentials: "same-origin", headers: auth() })
-          .then(function (r) { return r.ok ? r.blob() : null; })
-          .then(function (b) { if (b) { img.src = URL.createObjectURL(b); img.hidden = false; } }, function () {});
-      }
-    } else { img.hidden = true; img.removeAttribute("src"); delete img.dataset.url; }
+    if (!figure) return;
+    var img = figure.querySelector("img"), url = figure.dataset.url;
+    if (!url) { img.hidden = true; img.removeAttribute("src"); delete img.dataset.url; return; }
+    if (img.dataset.url === url) return;
+    img.dataset.url = url;
+    fetch(url, { credentials: "same-origin", headers: auth() })
+      .then(function (r) { return r.ok ? r.blob() : null; })
+      .then(function (b) {
+        if (b && img.dataset.url === url) { img.src = URL.createObjectURL(b); img.hidden = false; }
+      }, function () {});
   }
 
-  // BD3b: chat on the page during a sprint's break
+  // BD3b: chat on the page during a sprint's break; the countdown stays over it
   function drawChat(state) {
-    var open = document.querySelector(".session-chat-open");
-    var panel = document.querySelector(".session-chat");
-    if (!open || !panel) return;
-    open.hidden = state.phase !== "break";
-    if (state.phase !== "break") { showChat(false); return; }
-    var list = panel.querySelector("ol");
+    if (state.phase !== "break" && shell.current() === "ask") shell.close();
+    var list = document.querySelector(".session-chat ol"), chat = state.chat || [];
+    if (!list || list.dataset.said === JSON.stringify(chat)) return;
+    list.dataset.said = JSON.stringify(chat);
     list.textContent = "";
-    (state.chat || []).forEach(function (line) {
+    chat.forEach(function (line) {
       var li = document.createElement("li");
       li.className = line.who;
       li.textContent = line.text;
@@ -170,14 +165,11 @@
     });
     list.scrollTop = list.scrollHeight;
   }
-
-  function showChat(on) {
-    var panel = document.querySelector(".session-chat");
-    if (!panel) return;
-    panel.hidden = !on;
-    body.classList.toggle("chatting", on);
-    if (on) { var input = panel.querySelector("input[name=text]"); if (input) input.focus(); }
-  }
+  document.addEventListener("sheetopen", function (event) {
+    var list = event.detail === "ask" && document.querySelector(".session-chat ol");
+    if (list) list.scrollTop = list.scrollHeight;
+    tick();
+  });
 
   function onChat(event) {
     var form = event.target;
@@ -205,8 +197,8 @@
     event.preventDefault();
     var data = new URLSearchParams(new FormData(form)).toString();
     form.reset();
-    var figure = document.querySelector(".session-picture");
-    if (figure) figure.dataset.status = "making";
+    shell.close();
+    shell.say("Drawing it again.");
     fetch(form.getAttribute("action"), {
       method: "POST", body: data, credentials: "same-origin",
       headers: auth({ "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "fetch" })
@@ -262,20 +254,37 @@
             function (e) { report("spotify shuffle failed: " + e); });
   });
 
-  function onSubmit(event) {
-    if (onChat(event) || onRedo(event) || onSpotify(event)) return;
+  // A-, A+ and the look, from the menu
+  function onLook(event) {
     var form = event.target;
-    if (!form.closest || !form.closest(".session-moves")) return;
+    if (!form.matches || !form.matches(".session-look")) return false;
     event.preventDefault();
-    fetch(form.getAttribute("action"), {
-      method: "POST",
-      body: new URLSearchParams(new FormData(form)).toString(),
-      headers: auth({ "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "fetch" }),
-      credentials: "same-origin"
+    var data = new URLSearchParams(new FormData(form)), tapped = event.submitter;
+    if (tapped && tapped.name) data.set(tapped.name, tapped.value);
+    send(form, data, "look");
+    return true;
+  }
+
+  function send(form, data, what) {
+    return fetch(form.getAttribute("action"), {
+      method: "POST", body: data.toString(), credentials: "same-origin",
+      headers: auth({ "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "fetch" })
     }).then(function (r) {
-      if (!r.ok) report("tap " + form.getAttribute("action").split("/").slice(-2).join("/") + " answered " + r.status);
+      if (!r.ok) report(what + " answered " + r.status);
       return r.ok ? r.json() : null;
-    }).then(function (s) { if (s) redraw(s); }, function (e) { report("tap failed: " + e); });
+    }).then(function (s) { if (s) { shell.say(s.said); redraw(s); } return s; },
+            function (e) { report(what + " failed: " + e); });
+  }
+
+  function onSubmit(event) {
+    if (onChat(event) || onRedo(event) || onSpotify(event) || onLook(event)) return;
+    var form = event.target;
+    if (!form.closest || !form.closest("#session, #session-sheets")) return;
+    event.preventDefault();
+    var mode = form.querySelector("input[name=mode]");
+    if (form.closest(".sheet")) shell.close();
+    if (mode && mode.value === "guided") shell.say("Working out the steps\u2026");
+    send(form, new URLSearchParams(new FormData(form)), "tap " + form.dataset.move);
   }
 
   // BD5a: the built-in loop; nothing plays until they tap Play (browsers insist anyway)
@@ -283,7 +292,8 @@
     var box = document.querySelector(".session-music");
     if (!box) return;
     var audio = box.querySelector("audio"), play = box.querySelector(".session-play");
-    var sound = box.querySelector("select"), volume = box.querySelector("input[type=range]");
+    var sounds = box.querySelectorAll(".session-sounds button"), volume = box.querySelector("input[type=range]");
+    function sound() { return box.querySelector('.session-sounds [aria-pressed="true"]'); }
     audio.volume = Number(volume.value) / 100;
     function save(fields) {
       fields.csrf = body.dataset.csrf;
@@ -296,8 +306,11 @@
     function shown(on) {
       play.textContent = on ? "Pause" : "Play";
       play.setAttribute("aria-pressed", on ? "true" : "false");
+      document.querySelectorAll('[data-live="music"]').forEach(function (b) {  // the dock says so
+        b.textContent = on ? sound().textContent + " on" : "Music";
+      });
       if (on && window.themiNowPlaying) {  // F49f: the lock screen's player
-        window.themiNowPlaying(box, sound.options[sound.selectedIndex].textContent, {
+        window.themiNowPlaying(box, sound().textContent, {
           play: function () { if (audio.paused) audio.play().then(function () { shown(true); }, function () {}); },
           pause: function () { audio.pause(); shown(false); }
         });
@@ -309,11 +322,14 @@
       }
       else { audio.pause(); shown(false); }
     });
-    sound.addEventListener("change", function () {
-      var playing = !audio.paused;
-      audio.src = sound.options[sound.selectedIndex].dataset.src;
-      if (playing) audio.play().then(function () {}, function () { shown(false); });
-      save(playing ? { sound: sound.value, played: "1" } : { sound: sound.value });
+    sounds.forEach(function (button) {
+      button.addEventListener("click", function () {
+        var playing = !audio.paused;
+        sounds.forEach(function (b) { b.setAttribute("aria-pressed", b === button ? "true" : "false"); });
+        audio.src = button.dataset.src;
+        if (playing) audio.play().then(function () { shown(true); }, function () { shown(false); });
+        save(playing ? { sound: button.value, played: "1" } : { sound: button.value });
+      });
     });
     volume.addEventListener("input", function () { audio.volume = Number(volume.value) / 100; });
     volume.addEventListener("change", function () { save({ volume: volume.value }); });
@@ -326,19 +342,16 @@
   }
 
   if (body.dataset.signedIn !== "1") { signIn(); return; }
-  var first = document.querySelector(".session-timer");
-  if (first && first.dataset.now) offset = Date.parse(first.dataset.now) - Date.now();
+  if (body.dataset.now) offset = Date.parse(body.dataset.now) - Date.now();
   document.addEventListener("submit", onSubmit);
-  document.addEventListener("click", function (event) {
-    var t = event.target;
-    if (t.closest && t.closest(".session-chat-open")) showChat(true);
-    if (t.closest && t.closest(".session-chat-close")) showChat(false);
-  });
   document.addEventListener("visibilitychange", function () { hold(); if (document.visibilityState === "visible") poll(); });
   hold();
   music();
   tick();
-  timer = setInterval(tick, 1000);
-  poll();  // now, for the step's picture
+  picture();
+  shell.railInView();
+  setInterval(tick, 1000);
+  poll();  // now: the page is open, so its questions stay on it (CK13)
+  window.themiSession = { poll: poll, view: view };
   setInterval(poll, POLL);
 })();

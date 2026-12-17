@@ -237,3 +237,130 @@ async def test_a_tap_works_beside_an_older_website_cookie(scenario: Scenario) ->
 def sound(scenario: Scenario) -> str:
     erin = scenario.member("Erin")
     return scenario.app.store.preferences(erin.id, BodyDoublePreferences).body_double_sound
+
+
+# ----- BD6a: the page on the cook screen's shell -----------------------------------------------
+
+CHOICES = re.compile(r'name="action" value="(\w+)"')
+
+
+def choices(html: str) -> list[str]:
+    """The moves a page offers on the session itself (the menu's are besides)."""
+    main = html[html.index('<main class="session') : html.index("</main>")]
+    return sorted(CHOICES.findall(main))
+
+
+async def test_the_page_offers_what_chat_does_in_every_phase(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    await sign_in(scenario, site, "Erin")
+    double, erin = bd(scenario), scenario.member("Erin")
+
+    async def same(*expected: str) -> None:
+        session = double.current(erin)
+        assert session is not None
+        chat = sorted(str(b.payload["action"]) for b in double.page_buttons(session))
+        assert chat == sorted(expected)
+        page = (await site.get("/session/view")).text
+        assert choices(page) == chat
+        asking = '<div class="session-answers"' in page
+        assert asking == double.asking(session)
+        dock = page[page.index('<footer class="shell-dock') : page.index("</footer>")]
+        assert ('name="action"' in dock) is not asking  # a question's answers are under it
+        assert page[: page.index("</main>")].count('class="primary"') == 1  # one main move
+
+    await double.start(erin, mode=SILENT, label="my writing")
+    await same("done", "not_finished")
+    session, _, _ = await double.start(erin, mode=SPRINT, label="the inbox")
+    await same("break", "stop")
+    await scenario.advance(minutes=25)
+    await scenario.run_jobs()
+    await same("break", "keep_going", "stop")
+    session = double.current(erin) or session
+    await double.act(session, "break")
+    await same("carry_on", "stop")
+    await scenario.advance(minutes=5)
+    await scenario.run_jobs()
+    await same("break_longer", "carry_on", "stop")
+    await double.start(erin, mode=SILENT, label="my writing", minutes=10)
+    await scenario.advance(minutes=10)
+    await scenario.run_jobs()
+    await same("done", "longer", "not_finished")
+
+
+async def test_the_pages_look_is_each_persons_own(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    csrf = await sign_in(scenario, site, "Erin")
+    erin, husband = scenario.member("Erin"), scenario.member("Husband")
+    await bd(scenario).start(erin, mode=SILENT)
+    state = (await site.get("/session/state")).json()
+    assert state["view"] == {"text_size": 100, "theme": "auto"}
+    for data in ({"text_size": "up"}, {"text_size": "up"}, {"theme": "dark"}):
+        saved = await site.post("/session/prefs", data={"csrf": csrf, **data})
+        assert saved.status_code == 200
+    assert saved.json()["view"] == {"text_size": 140, "theme": "dark"}
+    assert 'data-theme="dark" data-text-size="140"' in (await site.get("/session")).text
+    bad = await site.post("/session/prefs", data={"csrf": csrf, "theme": "neon"})
+    assert bad.status_code == 400
+    theirs = scenario.app.store.preferences(husband.id, BodyDoublePreferences)
+    assert (theirs.body_double_text_size, theirs.body_double_theme) == (100, "auto")
+    for way in ("up", "up", "up"):  # no further than the biggest
+        await site.post("/session/prefs", data={"csrf": csrf, "text_size": way})
+    assert (await site.get("/session/state")).json()["view"]["text_size"] == 200
+
+
+async def test_the_page_is_drawn_again_only_when_it_changes(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    csrf = await sign_in(scenario, site, "Erin")
+    session, _, _ = await bd(scenario).start(scenario.member("Erin"), mode=SPRINT)
+    first = (await site.get("/session/state")).json()
+    await scenario.advance(minutes=3)  # the clock, and what the chameleon does, aren't a change
+    again = (await site.get("/session/state")).json()
+    assert again["drawn"] == first["drawn"] and again["timer"]["text"] == "22:00"
+    assert f'data-drawn="{first["drawn"]}"' in (await site.get("/session/view")).text
+    await site.post(f"/session/{session.id}/act",
+                    data={"csrf": csrf, "action": "break", "seq": session.seq})  # fmt: skip
+    assert (await site.get("/session/state")).json()["drawn"] != first["drawn"]
+    await bd(scenario).stop_for_other(scenario.member("Erin"))
+    assert (await site.get("/session/view")).status_code == 204  # over: the page loads afresh
+
+
+async def test_a_new_mode_from_the_menu_keeps_the_task_and_the_run(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    """BD6a: switching is a tap away now. What comes after in a run was lost by it."""
+    csrf = await sign_in(scenario, site, "Erin")
+    erin, double = scenario.member("Erin"), bd(scenario)
+    board = scenario.app.services.get(keys.taskboard)
+    task = await board.create(erin, "Clean the kitchen", "physical", 3)
+    await board.update(task.id, erin, steps=["Clear the counter", "Sweep"])
+    session, _, _ = await double.start(
+        erin, mode=SILENT, task=task, then=[{"label": "the laundry"}]
+    )
+    state = (await site.post(
+        f"/session/{session.id}/act", headers={"X-Requested-With": "fetch"},
+        data={"csrf": csrf, "action": "switch", "mode": GUIDED, "seq": session.seq},
+    )).json()  # fmt: skip
+    assert (state["mode"], state["label"], state["of"]) == (GUIDED, "Clean the kitchen", 2)
+    assert state["part"] == "Part 1 of 2" and "said" not in state
+    now = double.current(erin)
+    assert now is not None and now.task_id == task.id
+    scenario.primary.queue_structured({"steps": [{"text": "Fold it", "optional": False}]})
+    await double.act(now, "done")
+    after = double.current(erin)
+    assert after is not None and after.label == "the laundry"
+
+
+async def test_no_steps_to_show_says_so_on_the_page(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    csrf = await sign_in(scenario, site, "Erin")
+    session, _, _ = await bd(scenario).start(scenario.member("Erin"), mode=SPRINT)
+    scenario.primary.queue_structured({"steps": []})
+    state = (await site.post(
+        f"/session/{session.id}/act", headers={"X-Requested-With": "fetch"},
+        data={"csrf": csrf, "action": "switch", "mode": GUIDED, "seq": session.seq},
+    )).json()  # fmt: skip
+    assert state["mode"] == SILENT and state["said"].startswith("I couldn't break it up")

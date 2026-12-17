@@ -109,7 +109,7 @@ async def test_the_note_sheet_on_the_screen(
     state = (await site.get("/session/state")).json()
     assert state["notes"] == {"on": True, "count": 0, "chips": [
         "Missing ingredients", "Split this step", "Wrong amount"],
-        "line_chips": ["Not used here", "Wrong amount"]}  # fmt: skip
+        "line_chips": ["Not used here", "Wrong amount"], "lines": []}  # fmt: skip
     page = (await site.get("/session/cook/view")).text
     assert "A note for after. Nothing to answer now." in page and "Save note" in page
 
@@ -123,7 +123,7 @@ async def test_the_note_sheet_on_the_screen(
     tapped = (await tap(action="note", seq=stale, chip="Split this step", label="2")).json()
     assert tapped["said"] == NOTED and tapped["notes"]["count"] == 1
     tapped = (await tap(action="line_note", seq=stale, chip="Not used here", n="3")).json()
-    assert tapped["notes"]["count"] == 2
+    assert tapped["notes"]["count"] == 2 and tapped["notes"]["lines"] == [3]  # CK19: a lit pencil
     tapped = (await tap(action="note", seq=stale, said="", label="2")).json()
     assert tapped["notes"]["count"] == 2  # an empty note isn't saved
     assert cooking.notes is not None

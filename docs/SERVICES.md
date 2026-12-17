@@ -170,6 +170,8 @@ yet sent. A load left longer than the fresh hours on the Family page (8 by defau
 rewash suggestion instead, timed to finish when that person has room.
 "/pause laundry" holds these nudges for a while.
 
+An LG fridge on the same account uses this link too: turn on the **Fridge (LG ThinQ)** module.
+
 ## The robot vacuum, through Roborock (optional)
 
 A Roborock vacuum (built for the S8 MaxV Ultra) can tell Themi when it needs a person.

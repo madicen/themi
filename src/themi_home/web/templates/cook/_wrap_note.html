@@ -14,20 +14,20 @@
   {% if w.choice == "fixed" and w.summary %}<p class="cook-card-sub">{{ w.summary }}</p>{% endif %}
   <p class="cook-line">{{ w.text }}</p>
   {% if w.can_decide %}
-  <div class="cook-moves">
+  <div class="cook-answers">
   {% if w.choice == "change" %}
-    {{ act(state, csrf, "wrap_note_change", "Change the recipe", {"note": w.note}, cls="primary big") }}
-    {{ act(state, csrf, "wrap_note_keep", "Keep as a note", {"note": w.note}, cls="big") }}
-    {{ act(state, csrf, "wrap_note_later", "Not now", {"note": w.note}, cls="big") }}
+    {{ act(state, csrf, "wrap_note_change", "Change the recipe", {"note": w.note}, cls="primary") }}
+    {{ act(state, csrf, "wrap_note_keep", "Keep as a note", {"note": w.note}, cls="") }}
+    {{ act(state, csrf, "wrap_note_later", "Not now", {"note": w.note}, cls="") }}
   {% elif w.choice == "note" %}
-    {{ act(state, csrf, "wrap_note_keep", "Keep as a note", {"note": w.note}, cls="primary big") }}
-    {{ act(state, csrf, "wrap_note_later", "Not now", {"note": w.note}, cls="big") }}
+    {{ act(state, csrf, "wrap_note_keep", "Keep as a note", {"note": w.note}, cls="primary") }}
+    {{ act(state, csrf, "wrap_note_later", "Not now", {"note": w.note}, cls="") }}
   {% elif w.choice == "fixed" %}
-    {{ act(state, csrf, "wrap_note_ok", "OK", {"note": w.note}, cls="primary big") }}
-    {{ act(state, csrf, "wrap_note_undo", "Undo", {"note": w.note}, cls="big") }}
+    {{ act(state, csrf, "wrap_note_ok", "OK", {"note": w.note}, cls="primary") }}
+    {{ act(state, csrf, "wrap_note_undo", "Undo", {"note": w.note}, cls="") }}
   {% elif w.choice == "grams" %}
-    {{ act(state, csrf, "wrap_note_grams", "Fix the weights guide", {"note": w.note}, cls="primary big") }}
-    {{ act(state, csrf, "wrap_note_later", "Not now", {"note": w.note}, cls="big") }}
+    {{ act(state, csrf, "wrap_note_grams", "Fix the weights guide", {"note": w.note}, cls="primary") }}
+    {{ act(state, csrf, "wrap_note_later", "Not now", {"note": w.note}, cls="") }}
   {% endif %}
   </div>
   {% endif %}

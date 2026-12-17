@@ -1,0 +1,87 @@
+{# CK16: the sheets that show the session: the menu, and a note on this step. #}
+{% from "cook/_act.html" import act %}
+{% from "cook/_amount.html" import amount, uses %}
+{% from "shell/_parts.html" import icon, sheet %}
+{% call sheet("menu", "This screen", "sheet-top") %}
+  <form class="sheet-row cook-size" method="post" action="/session/cook/prefs">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span class="sheet-label">Text size</span>
+    <button name="text_size" value="down" aria-label="Smaller text">A−</button>
+    <button name="text_size" value="up" aria-label="Bigger text">A+</button>
+  </form>
+  <form class="sheet-row cook-look" method="post" action="/session/cook/prefs" role="group" aria-label="Look">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for value, name in (("auto", "Auto"), ("dark", "Dark"), ("light", "Light"), ("kitchen", "Kitchen")) %}<button class="grow" name="theme" value="{{ value }}" aria-pressed="{{ 'true' if state.view.theme == value else 'false' }}"{% if value == "auto" %} aria-label="As the device"{% elif value == "kitchen" %} aria-label="Kitchen, high contrast"{% endif %}>{{ name }}</button>{% endfor %}
+  </form>
+  <form class="cook-chime" method="post" action="/session/cook/chime">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="sheet-slide">Timer chime <input type="range" name="volume" min="0" max="100" value="{{ state.chime_volume }}" aria-label="Chime volume"></label>
+  </form>
+  <button type="button" class="shell-fullscreen cook-fullscreen" data-live="full" aria-pressed="false" hidden>Full screen</button>
+  <button type="button" class="open-in-browser">Open in browser</button>{# F40c: in Telegram only #}
+  {% if not state.ended %}{{ act(state, csrf, "stop", "Stop cooking", cls="cook-stop") }}{% endif %}
+  <p class="sheet-note cook-awake" data-keep-hidden hidden>Screen stays awake while you cook</p>
+{% endcall %}
+{% if state.every_step %}
+{% call sheet("steps", "All steps", "sheet-big sheet-top") %}
+  <p class="sheet-note">{{ state.meta }}. Tap one to go there.</p>
+  <ol class="cook-every">
+  {% for st in state.every_step %}
+    {% if st.group and (loop.first or loop.previtem.group != st.group) %}<li class="cook-group">{{ st.group }}</li>{% endif %}
+    <li>{% for p in st.parts %}<form method="post" action="/session/cook/{{ state.id }}/act">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="seq" value="{{ state.seq }}">
+      <input type="hidden" name="action" value="goto">
+      <input type="hidden" name="to" value="{{ p.label }}">
+      <button class="cook-every-go{{ ' current' if p.current else (' done' if p.done else '') }}"{% if p.current %} aria-current="step"{% endif %}><span class="rail-mark">{{ p.label }}</span><span>{{ p.text }}</span></button>
+    </form>{% endfor %}</li>
+  {% endfor %}
+  </ol>
+{% endcall %}
+{% endif %}
+{% if state.step %}
+{% if state.amounts.uses %}
+{% call sheet("uses", "For this step") %}{{ uses(state, csrf) }}{% endcall %}
+{% endif %}
+{% call sheet("all", "All ingredients", "sheet-big") %}
+  {% include "cook/_scales.html" %}
+  <ul class="cook-list cook-columns cook-every-line">
+  {% for g in state.amounts.groups %}
+    {% if g.group %}<li class="cook-group">{{ g.group }}</li>{% endif %}
+    {% for a in g.lines %}<li class="cook-noted-line" data-key="line-{{ a.n }}">{{ amount(state, csrf, a) }}{% if state.notes.on %}
+      {% set noted = a.n in state.notes.lines %}<button type="button" class="quiet cook-under cook-pencil{{ ' on' if noted }}" aria-expanded="false" aria-controls="line-note-{{ a.n }}" aria-label="Note on {{ a.line }}{{ ', noted' if noted }}">{{ icon("pencil") }}</button>
+      <form class="cook-line-note" id="line-note-{{ a.n }}" method="post" action="/session/cook/{{ state.id }}/act" data-keep-hidden hidden>
+        <button class="visually-hidden" tabindex="-1" aria-hidden="true"></button>{# Return in the field saves the words, not the first chip #}
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="seq" value="{{ state.seq }}">
+        <input type="hidden" name="action" value="line_note">
+        <input type="hidden" name="n" value="{{ a.n }}">
+        <input type="hidden" name="label" value="{{ state.step.label }}" data-hold>
+        {% for c in state.notes.line_chips %}<button name="chip" value="{{ c }}">{{ c }}</button>{% endfor %}
+        <div class="sheet-say"><input type="text" name="said" maxlength="500" autocomplete="off" aria-label="Your note on {{ a.name }}" placeholder="Or a few words"><button class="primary">Save</button></div>
+      </form>{% endif %}</li>
+    {% endfor %}
+  {% endfor %}
+  </ul>
+{% endcall %}
+{% endif %}
+{% if not state.ended %}
+{% call sheet("timer", "New timer") %}
+  <form class="cook-new-timer" method="post" action="/session/cook/{{ state.id }}/act">
+    <button class="visually-hidden" tabindex="-1" aria-hidden="true"></button>{# Return in a field: the minutes typed, never the first preset #}
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="seq" value="{{ state.seq }}">
+    <input type="hidden" name="action" value="timer">
+    {% if state.step %}<input type="hidden" name="step" value="{{ state.step.label }}" data-hold>{% endif %}
+    <label class="cook-field">What's it for?<input type="text" name="label" maxlength="40" autocomplete="off" placeholder="{{ 'Step ' ~ state.step.label if state.step else 'Timer' }}"></label>
+    <div class="cook-presets">{% for m in state.presets %}<button name="minutes" value="{{ m }}" formnovalidate>{{ m }} min</button>{% endfor %}</div>
+    {% if state.oven_timer %}<label class="cook-check"><input type="checkbox" name="oven" value="1"> Oven timer too</label>{% endif %}
+    <div class="sheet-say"><label class="sheet-slide">Minutes <input type="number" name="typed" min="1" max="479" inputmode="numeric" required></label><button class="primary">Start</button></div>
+  </form>
+{% endcall %}
+{% endif %}
+{% if state.notes.on and state.step %}
+{% call sheet("note", "Note") %}
+  {% include "cook/_note.html" %}
+{% endcall %}
+{% endif %}

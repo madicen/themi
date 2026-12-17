@@ -1,0 +1,8 @@
+{# CK16: what's drawn again when the state changes: the screen, and the sheets that show the
+   session. shell.js brings each up to date in place, so an open sheet stays as it was. #}
+<main class="cook shell" id="cook" data-shell aria-live="polite">
+{% include "cook/_main.html" %}
+</main>
+<div id="cook-sheets">
+{% include "cook/_sheets.html" %}
+</div>

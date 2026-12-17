@@ -76,7 +76,7 @@
     <text class="name" x="20" y="68">Home Connect</text>
     <text class="what" x="20" y="86">The dishwasher</text>
     <text class="name" x="20" y="116">LG ThinQ</text>
-    <text class="what" x="20" y="134">The washer and dryer</text>
+    <text class="what" x="20" y="134">The washer, the dryer and the fridge</text>
     <text class="name" x="20" y="164">Roborock</text>
     <rect class="pill2" x="94" y="152" width="82" height="16" rx="8"/>
     <text class="pill2-t" x="135" y="163.5" text-anchor="middle">UNOFFICIAL</text>

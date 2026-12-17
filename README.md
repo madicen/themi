@@ -3,13 +3,13 @@
 **A household assistant that takes the admin off your plate, and knows when to ask.**
 
 Themi is a helper your family runs on its own server. Everyone chats with it in Telegram.
-In the background it keeps the calendar, the chores, the email, the groceries and the house
-in order, and it times every nudge to when each person actually has room for it. Its
-messages are suggestions, never demands.
+In the background it keeps the calendar, the chores, the email, the groceries, the children's
+days and the house in order, and it times every nudge to when each person actually has room
+for it. Its messages are suggestions, never demands.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/wall-dark.png">
-  <img alt="The wall on a landscape screen: the time, today's events on one track, Erin's, Together's and Sam's routines, chores and to-dos side by side, the week ahead and the grocery list down the right" src="docs/images/wall.png">
+  <img alt="The wall on a landscape screen: the time and weather, today's events on one track, columns for Erin, Together, Sam and eight-year-old Leo with their routines, chores and to-dos, baby Maya's card showing she's asleep, and the week ahead and the grocery list down the right" src="docs/images/wall.png">
 </picture>
 
 <p align="center">
@@ -70,12 +70,12 @@ Today, Lists and People.
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/wall-frame-dark.png">
-    <img width="35%" align="top" alt="The wall on an upright frame: the time, today's events on one track, three columns of routines, chores and to-dos, the week ahead, and the grocery list in a strip of lists" src="docs/images/wall-frame.png">
+    <img width="35%" align="top" alt="The wall on an upright frame: the time, today's events on one track, three columns of routines, chores and to-dos with the baby's card at the top of Together, the week ahead, and the grocery list in a strip of lists" src="docs/images/wall-frame.png">
   </picture>
   &nbsp;
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/wall-alert-dark.png">
-    <img width="35%" align="top" alt="An alert over the wall: almost time to go, the dentist at 3:00, a countdown of 3:59 to out the door at 2:25 with a 35-minute drive, and We're off and Quiet buttons" src="docs/images/wall-alert.png">
+    <img width="35%" align="top" alt="An alert over the wall: almost time to go, the dentist at 3:00, a countdown of 3:57 to out the door at 2:25 with a 35-minute drive, and We're off and Quiet buttons" src="docs/images/wall-alert.png">
   </picture>
   &nbsp;
   <picture>
@@ -88,10 +88,47 @@ Today, Lists and People.
   someone else or delete it, edit its words and due date, and choose which lists show.
   "Talk to Themi" and "Body double" are a tap away.
 - **Big when it matters.** A countdown to out the door that fills the screen as the time
-  gets close, kitchen timers from the cook screen, the oven or chat, and a doorstep alert
-  when a parcel's been delivered, each with its own short trill.
-- **Kind to the end of the day.** It goes dim at bedtime and shows tomorrow's plan, and
-  can keep yesterday's leftover routine as a "last chance" until the hour you choose.
+  gets close, kitchen timers from the cook screen, the oven or chat, the fridge door left
+  open, and a doorstep alert for a parcel or dinner, each with its own short trill.
+- **Kind to the end of the day.** At bedtime it goes black and says little, with a last call
+  for the evening routine, and can keep yesterday's leftovers as a "last chance" until the
+  hour you choose.
+
+## It grows up with your children
+
+A child has a place in the household without an account to manage. A parent turns on each
+stage when the child is ready for it (never a birthday), and gives or takes back what the
+child can do on their own, one thing at a time.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/child-sitter-dark.png">
+    <img width="30%" align="top" alt="The sitter card on a phone, Looking after Maya, for Mom until 11 pm: awake, last fed at 5:30 pm, buttons for a feed, a diaper and a nap, her bedtime routine, allergies, and who to call" src="docs/images/child-sitter.png">
+  </picture>
+  &nbsp;
+  <img width="30%" align="top" alt="The wall at night on a phone: black, the time, Maya's asleep, 35 minutes, when she was last fed, and three dim buttons to log a feed, a diaper or waking" src="docs/images/child-night.png">
+  &nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/child-column-dark.png">
+    <img width="30%" align="top" alt="Leo's column on the wall: the two jobs he chose, feed the birds and set the table, and his getting-ready routine" src="docs/images/child-column.png">
+  </picture>
+</p>
+
+- **Baby.** Feeds, diapers and sleep logged by a tap or a word to Themi, night shifts with a
+  morning handoff, medicine reminders that check before a second dose, questions kept for
+  the next checkup, and a sitter card that stops working when the evening's over.
+- **Little** (about one to five). Ways to join in with real chores, routines as pictures to
+  touch, leave times that count the shoes, daycare days and bags, and a short calm story for
+  a hard moment.
+- **School age** (about five to nine). One to three of the family's jobs, chosen by the
+  child, in their own column on the wall. "What needs doing?" gets an answer at the wall,
+  and school emails become events and bag lists for the parents.
+- **Tween** (about nine to thirteen). Their own lists, reminders and projects, "I'm here"
+  instead of location tracking, a dinner night, and a page where they choose who sees what.
+  Parents never see a count, or a hint, of what's "just me".
+
+Milestones and firsts are kept in your own words, with a story page to share with
+grandparents. There are no points or streaks at any age.
 
 ## Out the door on time
 
@@ -104,10 +141,13 @@ down with you.
 
 ## The house looks after itself
 
-<img align="right" width="300" alt="Themi's website on a phone: Erin's list with Done buttons, the house's status (washer finished, the robot vacuum stopped, the feeders and litter box fine) and the grocery list" src="docs/images/phone-home.png">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/phone-home-dark.png">
+  <img align="right" width="300" alt="Themi's website on a phone: Erin's list with Done buttons, the chore chart, the washer's status, and tabs for Home, Tasks, Lists and More" src="docs/images/phone-home.png">
+</picture>
 
-The washer, the dishwasher, the robot vacuum, the pet feeders and the litter box all tell
-Themi how they're doing. When one needs a person, it becomes a chore for **whoever has more
+The washer, the dishwasher, the fridge, the robot vacuum, the pet feeders and the litter box
+all tell Themi how they're doing. When one needs a person, it becomes a chore for **whoever has more
 room**, with a nudge a little later. If it sorts itself out first, nobody hears a thing.
 
 - *"The washer finished at 11:02 am. Into the dryer now, or later?"*
@@ -121,27 +161,38 @@ Parcels are followed from their shipping emails, with any carrier's tracking pag
 they're on the doorstep.
 
 Every Themi has its own website too, for each person's settings, tasks, lists and recipes.
-It works on a phone.
+It works on a phone, and its **More** page finds the rest by name.
 
 <br clear="right">
+
+## Going away
+
+Say "we're away the 10th to the 13th" and Themi gets the house ready: who does what before
+you leave, whether the cat food and litter supplies will last, what in the fridge to eat or
+freeze, and a last check that the oven's off. While you're gone it holds what can wait, and
+the wall shows when you're back, with a checklist for the pet sitter to tick.
 
 ## A cooking companion
 
 Start cooking from chat, the website or the wall, and a phone or kitchen tablet becomes the
 **cook screen**: big type you can read from the stove, one step at a time, and Themi the
-chameleon on its stool for company.
+chameleon for company.
 
-![The cook screen for lasagna on a tablet: the four steps across the top with step 3, simmer the sauce, in large type; a 15-minute timer counting down on the stove rail; this step's ingredients; and Themi the chameleon in an apron by a steaming pot, with lofi music ready to play](docs/images/cook-screen.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cook-screen-dark.png">
+  <img alt="The cook screen for lasagna on a tablet: Preheat, Gather and the four steps along the top with step 2, saute the onion, in large type; a 2-minute timer counting down; this step's two ingredients with the olive oil ticked; and along the bottom Themi's face, Note, Music, Ask, and Next: Lower the heat" src="docs/images/cook-screen.png">
+</picture>
 
 - **Before anything else**: the jobs to start first, like preheating the oven (sent to a GE
   Café range through SmartHQ) or soaking the cashews.
 - **Gather, then prep**: what it uses, then what to measure and chop, with the amounts.
-- **One step at a time**, with short titles, this step's amounts in cups *and* grams, and a
-  peek at what's next.
-- **Timers on a rail**, offered from the times in the recipe, several at once, with a
+- **One step at a time, one big Next** that says where it goes. Every stage and step is on
+  the rail along the top, so a tap goes back or ahead and your ticks and timers stay.
+- **This step's ingredients** beside it in cups *and* grams, to tick as they go in.
+- **Timers, one line each**, offered from the times in the recipe, several at once, with a
   chime.
-- **Hands full?** Ask by push-to-talk: "how much garlic?", "what can I use instead of
-  cream?"
+- **Hands full?** Ask Themi: "how much garlic?", "what can I use instead of cream?" Hold to
+  talk can be turned on.
 - **Set the mood** with built-in lofi or soft piano (or your own Spotify), picked to suit
   the dish.
 - **Scale it**: half, double, or "for 6".
@@ -159,7 +210,10 @@ new recipes from a link, a web search or a photo of a page. Ask for a recipe in 
 comes back as a card.
 
 Ingredients go onto the grocery list, which stays in step with OurGroceries and Google
-Keep ("Hey Google, add milk"), and a Chrome helper can fill the Safeway cart.
+Keep ("Hey Google, add milk"). A Chrome helper can fill the Safeway cart with the products
+your family usually buys: Themi learns them from past orders, and asks when "cereal" could be
+several things. Leftovers count too: say "half the chili's in the fridge" and Themi brings it
+up while it's still good.
 
 <br clear="right">
 
@@ -169,7 +223,8 @@ Some jobs are easier with someone beside you. Ask Themi to **body double** and i
 company until it's done:
 
 - **Step by step**: Themi breaks the job into small steps and walks you through them, with
-  a picture for each step if a picture model is set up.
+  a picture for each step if a picture model is set up. The steps run along the top, to
+  jump back or ahead.
 - **Sprint partner**: work and break blocks (25 and 5 minutes, or your own lengths).
 - **Silent anchor**: "I'm here. Going quiet until 3:40." Then nothing until it asks how it
   went.
@@ -184,7 +239,7 @@ page on your phone.
   &nbsp;
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/body-double-dark.png">
-    <img width="47%" align="top" alt="The body double page on a phone: step 3 of 9, discard the junk mail, with Themi the chameleon on a branch, a timer, Back, Next and Done, and music" src="docs/images/body-double.png">
+    <img width="47%" align="top" alt="The body double page on a phone: step 3 of 9, discard the junk mail, on a rail of steps, with Themi the chameleon on a branch while the step's picture is drawn, the time so far, Back, and Next: Find the water bill" src="docs/images/body-double.png">
   </picture>
 </p>
 
@@ -195,6 +250,8 @@ page on your phone.
   Themi always says what it did.
 - **Private by default.** It runs on your own machine. Tokens and keys are encrypted, each
   person's calendar is theirs unless they share it, and backups are encrypted too.
+- **Yours to take along.** Someone who moves out can move their account to another Themi,
+  encrypted on the way, with 30 days to change their mind.
 - **Your choice of AI.** Claude, Gemini (the free tier is plenty to start), OpenAI,
   OpenRouter, or a local model that never leaves the house. Each person can have their own.
 - **Kind when it's hard.** "Today's too much" gets a few things and spreads out the rest.

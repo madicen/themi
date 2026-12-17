@@ -103,7 +103,7 @@ async def test_go_on_the_page_moves_the_session(scenario: Scenario) -> None:
         line = "document.querySelector('.session-line') && " \
                "document.querySelector('.session-line').textContent"  # fmt: skip
         assert (await until(lambda: tab.value(line))).startswith("Here's how I'd break it up")
-        await tab.value("document.querySelector('.session-moves button').click()")
+        await tab.value("document.querySelector('.session-answers .primary').click()")
         moved = await until(lambda: tab.value(f"({line}) === 'Spray the shower' ? 'moved' : ''"))
         assert moved == "moved"
         # BD4b, bug 2026-11-07: the picture was made but never showed. The page loads it

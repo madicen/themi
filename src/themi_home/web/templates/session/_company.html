@@ -1,0 +1,44 @@
+{# BD6a: Themi's own sheet, the music (BD5a's loops, F34i's playlists) and the break's chat.
+   Drawn once with the page and kept live by session.js (not redrawn), so the music plays on
+   with its sheet closed. #}
+{% from "shell/_parts.html" import sheet %}
+<div id="session-live">
+{% call sheet("themi", "Themi") %}
+  <p class="session-said" data-live="line">{{ state.line }}</p>
+  <button type="button" data-sheet-open="music"><span data-live="music">Music</span></button>
+{% endcall %}
+{% call sheet("music", "Music") %}
+  <section class="session-music" aria-label="Music" data-room="Body double" data-artwork="{{ asset('home/icons/icon-512.png') }}" data-artwork-small="{{ asset('home/icons/icon-192.png') }}">
+    <div class="session-sounds" role="group" aria-label="Which sound">
+      {% for track in state.music.loops %}<button type="button" value="{{ track.key }}" data-src="{{ asset('home/audio/' ~ track.file) }}" aria-pressed="{{ 'true' if track.key == state.music.sound else 'false' }}">{{ track.name }}</button>{% endfor %}
+    </div>
+    <button class="session-play primary" type="button" aria-pressed="false">Play</button>
+    <label class="sheet-slide">Volume <input type="range" name="volume" min="0" max="100" value="{{ state.music.volume }}"></label>
+    <audio loop preload="none" src="{{ asset('home/audio/' ~ state.music.file) }}"></audio>
+  </section>
+  {% if state.spotify %}
+  <section class="session-spotify" aria-label="My Spotify">
+    <h3>My Spotify</h3>
+    <form method="post" action="/session/spotify">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <select name="uri" aria-label="Which playlist">
+        {% for p in state.spotify %}<option value="{{ p.uri }}" {% if p.uri == state.spotify_playing %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select>
+      <label class="session-spotify-shuffle"><input type="hidden" name="shuffle" value="off"><input type="checkbox" name="shuffle" value="on"{% if state.spotify_shuffle %} checked{% endif %}> Shuffle</label>
+      <button name="action" value="play" class="primary">Play</button>
+      <button name="action" value="pause">Pause</button>
+      <button name="action" value="next">Next</button>
+    </form>
+    <p class="session-spotify-said" role="status" aria-live="polite"></p>
+  </section>
+  {% endif %}
+{% endcall %}
+{% call sheet("ask", "Chat with Themi", "sheet-chat session-chat") %}
+  <ol>{% for line in state.chat %}<li class="{{ line.who }}">{{ line.text }}</li>{% endfor %}</ol>
+  <form method="post" action="/session/chat" class="sheet-say">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="text" name="text" autocomplete="off" aria-label="Message" data-first required>
+    <button class="primary">Send</button>
+  </form>
+{% endcall %}
+</div>

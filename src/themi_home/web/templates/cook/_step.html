@@ -1,93 +1,96 @@
 {# CK1: the step, or this phase's list, tappable to tick. #}
-{% from "cook/_act.html" import act %}
+{% from "cook/_act.html" import act, ticker %}
+{% from "shell/_parts.html" import icon %}
+{% macro new_timer() %}<button type="button" class="quiet cook-new" data-key="new-timer" data-sheet-open="timer">{{ icon("plus") }}Timer</button>{% endmacro %}
 {% if not state.step %}{% include "cook/_tip.html" %}{% endif %}
 {% if state.phase == "ready" %}
-  <h1 class="cook-title">Before anything else</h1>
+  <div class="cook-title-row"><h2 class="shell-words cook-title">Before anything else</h2>{{ new_timer() }}</div>
   <ul class="cook-list">
-  {% for a in state.ahead %}<li>{{ act(state, csrf, "untick" if a.done else "tick", ("✓ " if a.done else "") ~ a.text, {"list": "ahead", "n": a.n}, cls="cook-item", pressed=a.done) }}{% if a.oven and not a.done %}<div class="cook-strip-moves">{% for b in a.oven %}{{ act(state, csrf, "oven_heat", b.label, {"key": b.key, "oven": b.oven, "mode": b.mode, "temp": b.temp, "ahead": a.n, "at": state.oven_at}, cls="primary") }}{% endfor %}</div>{% endif %}</li>
+  {% for a in state.ahead %}<li>{{ ticker(state, csrf, "ahead", a.n, a.text[:1] | upper ~ a.text[1:], a.done) }}{% if a.oven and not a.done %}<div class="cook-strip-moves">{% for b in a.oven %}{{ act(state, csrf, "oven_heat", b.label, {"key": b.key, "oven": b.oven, "mode": b.mode, "temp": b.temp, "ahead": a.n, "at": state.oven_at}) }}{% endfor %}</div>{% endif %}</li>
   {% endfor %}
   </ul>
 {% elif state.phase == "gather" %}
-  <h1 class="cook-title">What it uses</h1>
-  {% if state.tools %}<p class="cook-tools">You'll need: {{ state.tools | join(", ") }}</p>{% endif %}
-  <ul class="cook-list">
+  <div class="cook-title-row"><h2 class="shell-words cook-title">What it uses</h2><div class="cook-title-tools">{{ new_timer() }}{% include "cook/_scale.html" %}</div></div>
+  {% if state.skip_checklist %}<div class="narrow-only">{{ act(state, csrf, "skip", "Skip the checklist") }}</div>{% endif %}{# no room for it in a phone's dock #}
+  {% if state.tools %}<p class="cook-need">You'll need: {{ state.tools | join(", ") }}</p>{% endif %}
+  <ul class="cook-list cook-columns">
   {% set ns = namespace(group="") %}
   {% for g in state.gather %}
     {% if g.group and g.group != ns.group %}{% set ns.group = g.group %}<li class="cook-group">{{ g.group }}</li>{% endif %}
-    <li>{{ act(state, csrf, "untick" if g.ticked else "tick", ("✓ " if g.ticked else "") ~ g.line, {"list": "gather", "n": g.n}, cls="cook-item", pressed=g.ticked) }}
-      {% if g.maybe_out %}<details class="cook-out" data-keep-open="out-{{ g.n }}"><summary>Might be out</summary>
-        <div class="cook-out-moves">{{ act(state, csrf, "out_groceries", "Add to groceries", {"n": g.n}) }}{{ act(state, csrf, "out_swap", "Ask for a swap", {"n": g.n}) }}</div>
-      </details>{% endif %}
+    <li class="cook-noted-line" data-key="{{ g.n }}">{{ ticker(state, csrf, "gather", g.n, g.line, g.ticked) }}
+      {% if g.maybe_out %}<button type="button" class="quiet cook-under cook-out" aria-expanded="false" aria-controls="out-{{ g.n }}" aria-label="{{ g.item }} might be out">Might be out</button>
+      <div class="cook-out-moves" id="out-{{ g.n }}" data-keep-hidden hidden>{{ act(state, csrf, "out_groceries", "Add to groceries", {"n": g.n}) }}{{ act(state, csrf, "out_swap", "Ask for a swap", {"n": g.n}) }}</div>{% endif %}
     </li>
   {% endfor %}
   </ul>
 {% elif state.phase == "prep" %}
-  <h1 class="cook-title">Prep</h1>
+  <div class="cook-title-row"><h2 class="shell-words cook-title">Prep</h2><div class="cook-title-tools">{{ new_timer() }}{% include "cook/_scale.html" %}</div></div>
   <ul class="cook-list">
-  {% for job in state.prep %}<li>{{ act(state, csrf, "untick" if job.done else "tick", ("✓ " if job.done else "") ~ job.text, {"list": "prep", "n": job.n}, cls="cook-item", pressed=job.done) }}</li>
+  {% for job in state.prep %}<li>{{ ticker(state, csrf, "prep", job.n, job.text, job.done) }}</li>
   {% endfor %}
   </ul>
 {% elif state.step %}
   <div class="cook-step-top">
-    <p class="cook-count" data-field="step">{{ state.step.words }}{% if state.step.group %} ({{ state.step.group }}){% endif %}</p>
-    {% if state.offers or state.proof %}<div class="cook-offers">
-    {% for b in state.step_oven %}{{ act(state, csrf, "oven_heat", b.label, {"key": b.key, "oven": b.oven, "mode": b.mode, "temp": b.temp, "at": state.oven_at}, cls="cook-chip primary") }}{% endfor %}
+    <div class="cook-title-row">
+      <p class="cook-count" data-field="step">{{ state.step.words }}{% if state.step.group %} · {{ state.step.group }}{% endif %}</p>
+      <div class="cook-title-tools">{{ new_timer() }}{% if not state.amounts.uses %}<button type="button" class="quiet" data-key="all" data-sheet-open="all">All ingredients</button>{% endif %}</div>
+    </div>
+    {% if state.offers or state.proof or state.step_oven %}<div class="cook-offers">
+    {% for b in state.step_oven %}{{ act(state, csrf, "oven_heat", b.label, {"key": b.key, "oven": b.oven, "mode": b.mode, "temp": b.temp, "at": state.oven_at}, cls="cook-chip") }}{% endfor %}
     {% if state.proof %}{{ act(state, csrf, "oven_proof", state.proof.label, {"minutes": state.proof.minutes, "at": state.proof.at}, cls="cook-chip") }}{% endif %}
     {% for o in state.offers %}{{ act(state, csrf, "timer", o.label, {"minutes": o.minutes, "step": o.step}, cls="cook-chip") }}{% if o.oven %}{{ act(state, csrf, "oven_timer", "Oven timer", {"minutes": o.minutes, "step": o.step}, cls="cook-chip", aria="Oven timer too, " ~ o.label) }}{% endif %}{% endfor %}
     </div>{% endif %}
-    {% if state.more_offers %}<details class="cook-more-timers" data-keep-open="timers"><summary>More timers</summary><div class="cook-offers">{% for o in state.more_offers %}{{ act(state, csrf, "timer", o.label, {"minutes": o.minutes, "step": o.step}, cls="cook-chip") }}{% if o.oven %}{{ act(state, csrf, "oven_timer", "Oven timer", {"minutes": o.minutes, "step": o.step}, cls="cook-chip", aria="Oven timer too, " ~ o.label) }}{% endif %}{% endfor %}</div></details>{% endif %}
+    {% if state.more_offers %}<details class="cook-more-timers"><summary>More timers</summary><div class="cook-offers">{% for o in state.more_offers %}{{ act(state, csrf, "timer", o.label, {"minutes": o.minutes, "step": o.step}, cls="cook-chip") }}{% if o.oven %}{{ act(state, csrf, "oven_timer", "Oven timer", {"minutes": o.minutes, "step": o.step}, cls="cook-chip", aria="Oven timer too, " ~ o.label) }}{% endif %}{% endfor %}</div></details>{% endif %}
   </div>
   {% if state.steps %}
   <ol class="cook-all-steps">
   {% for st in state.steps %}
     <li class="{{ 'current' if st.current else ('done' if st.done else '') }}"{% if st.current %} aria-current="step"{% endif %}>
       {% if st.folded %}<details class="cook-fold"><summary>(Optional) 1 more</summary><span>{{ st.label }}. {{ st.text }}</span></details>
-      {% elif st.current %}<blockquote class="cook-text">{{ st.text }}</blockquote>
+      {% elif st.current %}<blockquote class="cook-text"><p class="shell-words long">{{ st.text }}</p></blockquote>
       {% else %}<span>{{ st.label }}. {{ st.text }}</span>{% endif %}
     </li>
   {% endfor %}
   </ol>
   {% elif state.step.folded %}
-  <details class="cook-fold"><summary>(Optional) 1 more</summary><blockquote class="cook-text">{{ state.step.text }}</blockquote></details>
+  <details class="cook-fold"><summary>(Optional) 1 more</summary><blockquote class="cook-text"><p class="shell-words long">{{ state.step.text }}</p></blockquote></details>
   {% elif state.step.kid %}{# KL7: a step tagged as hers, big, with her name #}
-  <blockquote class="cook-text cook-kid"><p class="cook-headline">{{ state.step.kid }}: {{ state.step.headline }}</p>{% if state.step.rest %}<p class="cook-rest">{{ state.step.rest }}</p>{% endif %}</blockquote>
+  <blockquote class="cook-text cook-kid"><p class="cook-headline shell-words">{{ state.step.kid }}: {{ state.step.headline }}</p>{% if state.step.rest %}<p class="cook-rest">{{ state.step.rest }}</p>{% endif %}</blockquote>
   {% else %}
-  <blockquote class="cook-text"><p class="cook-headline">{{ state.step.headline }}</p>{% if state.step.rest %}<p class="cook-rest">{{ state.step.rest }}</p>{% endif %}</blockquote>
+  <blockquote class="cook-text"><p class="cook-headline shell-words{{ ' long' if state.step.headline | length > 60 }}">{{ state.step.headline }}</p>{% if state.step.rest %}<p class="cook-rest">{{ state.step.rest }}</p>{% endif %}</blockquote>
   {% endif %}
   {% if state.step.note %}<p class="cook-step-note">{{ state.step.note }}</p>{% endif %}
   {% for words in state.last_time %}<p class="cook-last-time">From last time: {{ words }}</p>{% endfor %}
   {% include "cook/_tip.html" %}
-  {% if state.peek %}<details class="cook-peek" data-keep-open="peek"><summary>Next: {{ state.next_title or "the next step" }}</summary><p>{{ state.peek }}</p></details>{% endif %}
-  {% if state.notes.on %}{% include "cook/_note.html" %}{% endif %}
 {% elif state.phase == "done" %}
-  <h1 class="cook-title">{{ "All done." if state.outcome == "finished" else "Stopped cooking." }}</h1>
+  <h2 class="shell-words cook-title">{{ "All done." if state.outcome == "finished" else "Stopped cooking." }}</h2>
   {% if state.oven_off %}
   <p class="cook-line">{{ state.oven_off }}</p>
-  <div class="cook-moves">
-    {{ act(state, csrf, "oven_off", "Turn off", cls="primary big") }}
-    {{ act(state, csrf, "oven_leave", "Leave it on", cls="big") }}
+  <div class="cook-answers">
+    {{ act(state, csrf, "oven_off", "Turn off", cls="primary") }}
+    {{ act(state, csrf, "oven_leave", "Leave it on", cls="") }}
   </div>
   {% elif state.ask_timers %}
   <p class="cook-line">There's a timer still running. Keep it going?</p>
-  <div class="cook-moves">
-    {{ act(state, csrf, "timers_keep", "Keep timers", cls="primary big") }}
-    {{ act(state, csrf, "timers_cancel", "Cancel them", cls="big") }}
+  <div class="cook-answers">
+    {{ act(state, csrf, "timers_keep", "Keep timers", cls="primary") }}
+    {{ act(state, csrf, "timers_cancel", "Cancel them", cls="") }}
   </div>
   {% elif state.wrap and state.wrap.kind == "note" %}
   {% include "cook/_wrap_note.html" %}
   {% elif state.wrap %}
   <p class="cook-line">{{ state.wrap.text }}</p>
   {% if state.wrap.kind == "save" %}
-  <div class="cook-moves">{{ act(state, csrf, "wrap_save", "Save to cookbook", cls="primary big") }}{{ act(state, csrf, "wrap_save_no", "Not now", cls="big") }}</div>
+  <div class="cook-answers">{{ act(state, csrf, "wrap_save", "Save to cookbook", cls="primary") }}{{ act(state, csrf, "wrap_save_no", "Not now", cls="") }}</div>
   {% elif state.wrap.kind == "keep" %}
-  <div class="cook-moves">{{ act(state, csrf, "wrap_keep", "Add to the cookbook", cls="primary big") }}{{ act(state, csrf, "wrap_keep_no", "Not yet", cls="big") }}</div>
+  <div class="cook-answers">{{ act(state, csrf, "wrap_keep", "Add to the cookbook", cls="primary") }}{{ act(state, csrf, "wrap_keep_no", "Not yet", cls="") }}</div>
   {% elif state.wrap.kind == "used" %}
   <div class="cook-offers">{% for c in state.wrap.chips %}{{ act(state, csrf, "wrap_used", ("✓ " if c.on else "") ~ c.name, {"name": c.name}, cls="cook-chip", pressed=c.on) }}{% endfor %}</div>
-  <div class="cook-moves">{{ act(state, csrf, "wrap_used_done", "That's all", cls="primary big") }}</div>
+  <div class="cook-answers">{{ act(state, csrf, "wrap_used_done", "That's all", cls="primary") }}</div>
   {% elif state.wrap.kind == "fridge" %}
-  <div class="cook-moves">{{ act(state, csrf, "wrap_fridge", "Yes, " ~ state.wrap.servings ~ (" serving" if state.wrap.servings == 1 else " servings"), cls="primary big") }}{{ act(state, csrf, "wrap_fridge_no", "No", cls="big") }}</div>
+  <div class="cook-answers">{{ act(state, csrf, "wrap_fridge", "Yes, " ~ state.wrap.servings ~ (" serving" if state.wrap.servings == 1 else " servings"), cls="primary") }}{{ act(state, csrf, "wrap_fridge_no", "No", cls="") }}</div>
   {% elif state.wrap.kind == "cleanup" %}
-  <div class="cook-moves">{{ act(state, csrf, "wrap_cleanup", "Yes", cls="primary big") }}{{ act(state, csrf, "wrap_cleanup_no", "Not now", cls="big") }}</div>
+  <div class="cook-answers">{{ act(state, csrf, "wrap_cleanup", "Yes", cls="primary") }}{{ act(state, csrf, "wrap_cleanup_no", "Not now", cls="") }}</div>
   {% endif %}
   {% endif %}
 {% endif %}

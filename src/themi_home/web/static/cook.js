@@ -2,11 +2,13 @@
 // /session/state, and when what it shows has changed ("drawn"), it fetches its regions again
 // from /session/cook/view. Timers count down in between from the server's ends_at.
 // The plumbing (the session header, reload with a ticket, the error report, the wake lock)
-// is the body double page's (session.js), kept the same.
+// is the body double page's (session.js), kept the same. CK16: the sheets and the redraw in
+// place are shell.js's, shared with it.
 (function () {
   "use strict";
   var body = document.body;
   var POLL = 5000;
+  var shell = window.themiShell;
   var session = body.dataset.session || "";
   if (location.search.indexOf("ticket=") !== -1) history.replaceState(null, "", "/session" + location.hash);
   var offset = body.dataset.now ? Date.parse(body.dataset.now) - Date.now() : 0;
@@ -74,9 +76,20 @@
     document.querySelectorAll(".cook-going-timer[data-ends]").forEach(function (t) {  // F64f
       t.textContent = words(Date.parse(t.dataset.ends) - now);
     });
-    var soonest = document.querySelector(".cook-soonest");
-    if (soonest) soonest.textContent = soonest.dataset.ends ? words(Date.parse(soonest.dataset.ends) - now) : "";
-    if (window.themiCook && window.themiCook.onTick) window.themiCook.onTick(now);
+    soonest();
+  }
+
+  // the soonest timer, over an open sheet (which covers the others)
+  function soonest() {
+    var pill = document.querySelector(".cook-soonest");
+    if (!pill) return;
+    var fired = document.querySelector(".cook-timer[data-fired]"), first = null;
+    document.querySelectorAll(".cook-timer[data-ends]").forEach(function (t) {
+      if (!t.dataset.fired && (!first || t.dataset.ends < first.dataset.ends)) first = t;
+    });
+    var left = first && first.querySelector(".cook-timer-left");
+    pill.textContent = fired ? "Time's up" : left ? left.textContent : "";
+    pill.classList.toggle("up", !!fired);
   }
 
   function view() {
@@ -87,18 +100,29 @@
       })
       .then(function (html) {
         if (html === null || html === undefined) return;
-        var box = document.getElementById("cook");
-        var open = {};
-        box.querySelectorAll("details[data-keep-open]").forEach(function (d) { open[d.dataset.keepOpen] = d.open; });
-        box.innerHTML = html;
-        box.querySelectorAll("details[data-keep-open]").forEach(function (d) { if (open[d.dataset.keepOpen]) d.open = true; });
-        drawer(drawerOpen);
-        stripInView();
-        fullscreenButton();
+        var place = placed();
+        shell.redraw(html);
+        if (placed() !== place) toTop();
+        drawnAgain(placed() !== place);
         alerts();
         tick();
-        if (window.themiCook && window.themiCook.onDraw) window.themiCook.onDraw();
       }, function (e) { report("view failed: " + e); });
+  }
+
+  // where the screen is: the stage, or the step. A new place starts at its top.
+  function area() { return document.querySelector(".cook-area"); }
+  function placed() { var a = area(); return a ? a.dataset.place : ""; }
+  function toTop() {
+    var a = area();
+    if (!a) return;
+    a.scrollTop = 0;
+    a.querySelectorAll(".cook-step, .cook-side").forEach(function (el) { el.scrollTop = 0; });
+  }
+  function drawnAgain(moved) {
+    if (moved) { railInView(); fold(true); } else folds();
+    document.querySelectorAll(".cook-note-open").forEach(function (b) {  // a note is on a step
+      b.hidden = !document.getElementById("sheet-note");
+    });
   }
 
   function redraw(state) {
@@ -109,7 +133,6 @@
     if (state.drawn !== shown.dataset.drawn) view();
     looks(state);
     company(state);
-    if (window.themiCook && window.themiCook.onState) window.themiCook.onState(state);
   }
 
   function poll() {
@@ -120,20 +143,41 @@
 
   // Every tap is a form posted with fetch (with the session header), then the state redrawn.
   // Each form has a hidden input named "action", which shadows form.action: read the attribute.
+  // A tick moves the session's seq on, so a tap made right after one, before the screen is drawn
+  // again, waits for it and goes with the seq it left: else the server takes it for an older
+  // screen's and drops it.
+  var ticking = Promise.resolve(), waiting = 0, left = {};
   function post(form, extra, submitter) {
     var data = new URLSearchParams(new FormData(form));
     if (submitter && submitter.name) data.set(submitter.name, submitter.value);
     if (extra) Object.keys(extra).forEach(function (k) { data.set(k, extra[k]); });
-    return fetch(form.getAttribute("action"), {
+    var tick = /^(use|tick|untick)$/.test(data.get("action"));
+    waiting++;
+    var sent = ticking.then(function () { return sendTap(form, data, tick); });
+    if (tick) ticking = sent;
+    return sent;
+  }
+  function sendTap(form, data, tick) {
+    var where = form.getAttribute("action"), seq = data.get("seq");
+    while (left[where + seq]) seq = left[where + seq];
+    data.set("seq", seq);
+    return fetch(where, {
       method: "POST", body: data.toString(), credentials: "same-origin",
       headers: auth({ "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "fetch" })
     }).then(function (r) {
+      waiting--;
       if (!r.ok) report("cook tap " + data.get("action") + " answered " + r.status);
       return r.ok ? r.json() : null;
     }).then(function (s) {
-      if (s) { say(s.said); redraw(s); if (s.open_chat) chatOpen(true); }
+      // only its own step on: anything more, and something else moved the session too
+      if (s && tick && s.seq === Number(seq) + 1) left[where + seq] = String(s.seq);
+      if (s) {
+        say(s.said);
+        if (!waiting || !tick) redraw(s);  // the last of a few quick ticks draws them all
+        if (s.open_chat) chatOpen(true);
+      }
       return s;
-    }, function (e) { report("cook tap failed: " + e); });
+    }, function (e) { waiting = Math.max(0, waiting - 1); report("cook tap failed: " + e); });
   }
 
   // CK3: a fired timer chimes and pulses the screen (slowly, never a strobe), again every
@@ -183,18 +227,15 @@
     body.dataset.textSize = String(state.view.text_size);
     document.documentElement.dataset.textSize = String(state.view.text_size);
   }
-  document.addEventListener("submit", function (event) {
-    var form = event.target;
-    if (!form.closest || !form.closest(".cook-size")) return;
-    event.preventDefault();
+  function prefs(form, submitter) {  // A-, A+ and the look, from the menu
     var data = new URLSearchParams(new FormData(form));
-    if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
+    if (submitter && submitter.name) data.set(submitter.name, submitter.value);
     fetch(form.getAttribute("action"), {
       method: "POST", body: data.toString(), credentials: "same-origin",
       headers: auth({ "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "fetch" })
     }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (s) { if (s) { looks(s); redraw(s); } }, function (e) { report("size failed: " + e); });
-  });
+      .then(function (s) { if (s) { looks(s); redraw(s); } }, function (e) { report("look failed: " + e); });
+  }
 
   // CK8: push-to-talk, only where the browser recognises speech and they've turned it on.
   // Hold to talk, or tap: one phrase a press. The words go to /session/cook/{id}/say.
@@ -203,6 +244,7 @@
     var el = document.querySelector(".cook-heard");
     if (!el) return;
     el.textContent = text ? "\u201c" + text + "\u201d" : "";
+    if (text && shell.current() !== "themi") say(el.textContent);
     clearTimeout(heardTimer);
     heardTimer = setTimeout(function () { el.textContent = ""; }, 4000);
   }
@@ -223,9 +265,10 @@
       if (s.open_chat) chatOpen(true);
     }, function (e) { report("say failed: " + e); });
   }
-  function setupVoice() {
-    var mic = document.querySelector(".cook-mic");
-    if (!mic) return;
+  function setupVoice() {  // one in the dock, one in Themi's sheet (a phone's)
+    document.querySelectorAll(".cook-mic").forEach(voice);
+  }
+  function voice(mic) {
     var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
     mic.hidden = !Rec || mic.dataset.on !== "1";
     if (mic.hidden || mic.dataset.ready) return;
@@ -248,6 +291,7 @@
       var el = document.querySelector(".cook-heard");
       if (!el) return;
       el.textContent = text;
+      if (shell.current() !== "themi") say(text);
       clearTimeout(heardTimer);
       heardTimer = setTimeout(function () { el.textContent = ""; }, 6000);
     }
@@ -312,11 +356,13 @@
 
   // CK5: the company bar, kept live from the state: the scene, Themi's line, Ask Themi
   function company(state) {
-    var scene = document.querySelector(".cook-scene");
-    if (scene && state.scene) scene.dataset.state = state.scene;
-    if (scene && state.phase) scene.dataset.phase = state.phase;  // F49f: the counter by phase
-    var line = document.querySelector('[data-live="line"]');
-    if (line && line.textContent !== state.line) line.textContent = state.line || "";
+    document.querySelectorAll(".session-scene").forEach(function (scene) {  // and the dock's face
+      if (state.scene) scene.dataset.state = state.scene;
+      if (state.phase) scene.dataset.phase = state.phase;  // F49f: the counter by phase
+    });
+    document.querySelectorAll('[data-live="line"]').forEach(function (line) {
+      if (line.textContent !== state.line) line.textContent = state.line || "";
+    });
     var list = document.querySelector(".cook-chat ol");
     var chat = state.chat || [];
     if (list && list.dataset.count !== String(chat.length)) {
@@ -332,17 +378,14 @@
     }
   }
   function chatOpen(on) {
-    var panel = document.querySelector(".cook-chat");
-    if (!panel) return;
-    panel.hidden = !on;
-    body.classList.toggle("drawer-open", on || drawerOpen);
-    if (on) { var input = panel.querySelector("input[name=text]"); if (input) input.focus(); }
+    if (on) shell.open("ask"); else if (shell.current() === "ask") shell.close();
   }
-  document.addEventListener("click", function (event) {
-    var t = event.target;
-    if (!t.closest) return;
-    if (t.closest(".cook-chat-open")) chatOpen(true);
-    else if (t.closest(".cook-chat-close")) chatOpen(false);
+  document.addEventListener("sheetopen", function (event) {
+    var here = event.detail === "steps" && document.querySelector(".cook-every-go.current");
+    if (here) here.scrollIntoView({ block: "center" });
+    var list = event.detail === "ask" && document.querySelector(".cook-chat ol");
+    if (list) list.scrollTop = list.scrollHeight;
+    soonest();
   });
   document.addEventListener("submit", function (event) {
     var form = event.target;
@@ -431,6 +474,9 @@
       box.classList.toggle("is-playing", on);
       if (on) started = true;
       if (playing) playing.textContent = on ? "Playing" : (started ? "Paused" : "Ready to play");
+      document.querySelectorAll('[data-live="music"]').forEach(function (b) {  // the dock says so
+        b.textContent = on ? sound.options[sound.selectedIndex].textContent + " on" : "Music";
+      });
     }
     function stop() {
       if (live) { live.stop(); live = null; }
@@ -581,25 +627,7 @@
     });
   }
 
-  // CK2: what a tap says once ("Now for 6."), for a few seconds
-  var saidTimer = null;
-  function say(text) {
-    var el = document.querySelector(".cook-said");
-    if (!el || !text) return;
-    el.textContent = text;
-    el.hidden = false;
-    clearTimeout(saidTimer);
-    saidTimer = setTimeout(function () { el.hidden = true; }, 4000);
-  }
-
-  // CK12: the step strip scrolls sideways on its own when the steps don't fit, keeping the
-  // current one in view (without moving the page up or down)
-  function stripInView() {
-    var strip = document.querySelector(".cook-steps");
-    var here = strip && strip.querySelector("li.current");
-    if (!here || strip.scrollWidth <= strip.clientWidth) return;
-    strip.scrollLeft = here.offsetLeft - (strip.clientWidth - here.offsetWidth) / 2;
-  }
+  var say = shell.say, railInView = shell.railInView;
 
   // CK12: an ingredient ticks the moment it's tapped; the post and the redraw follow
   function ticked(form) {
@@ -611,47 +639,78 @@
       var f = b.closest("form");
       if (f && f.querySelector("input[name=n]").value === n) b.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    var card = document.querySelector(".cook-amounts"), added = card && card.querySelector(".cook-added");
-    if (added) {
-      var lines = card.querySelectorAll(".cook-checks .cook-amount");
-      var count = card.querySelectorAll('.cook-checks .cook-amount[aria-pressed="true"]').length;
-      added.textContent = count + " of " + lines.length + " added";
+    var card = document.querySelector(".cook-amounts");
+    if (card) {
+      var lines = card.querySelectorAll(".cook-amount").length;
+      var count = card.querySelectorAll('.cook-amount[aria-pressed="true"]').length;
+      document.querySelectorAll(".cook-added").forEach(function (el) { el.textContent = count + " of " + lines + " added"; });
     }
+    folds();
   }
 
-  // CK2: the All ingredients drawer, kept open across redraws
-  var drawerOpen = false;
-  function drawer(on) {
-    drawerOpen = on;
-    var box = document.querySelector(".cook-drawer");
-    if (box) box.hidden = !on;
-    body.classList.toggle("drawer-open", on && !!box);
+  // CK19: what's been added to this step, folded away by [Hide] or when the step changes,
+  // never as it's ticked: no row moves under a finger
+  function fold(hide) {
+    document.querySelectorAll(".cook-uses li").forEach(function (li) {
+      if (hide && li.querySelector('[aria-pressed="true"]')) li.dataset.folded = "1";
+      else if (!hide) delete li.dataset.folded;
+    });
+    folds();
+  }
+  function folds() {
+    document.querySelectorAll(".cook-uses").forEach(function (box) {
+      var away = box.querySelectorAll("li[data-folded]").length;
+      var ticks = box.querySelectorAll('li:not([data-folded]) [aria-pressed="true"]').length;
+      var hide = box.querySelector('[data-fold="hide"]'), show = box.querySelector('[data-fold="show"]');
+      hide.hidden = !ticks;
+      hide.textContent = "Hide " + ticks + " added";
+      show.hidden = !away;
+      show.textContent = away + " added \u00b7 Show";
+    });
+  }
+  // what a line opens under it (the pencil, "Might be out"): one at a time
+  function under(button) {
+    var on = !!button && button.getAttribute("aria-expanded") !== "true";
+    document.querySelectorAll(".cook-under").forEach(function (b) {
+      var open = on && b === button;
+      b.setAttribute("aria-expanded", open ? "true" : "false");
+      document.getElementById(b.getAttribute("aria-controls")).hidden = !open;
+    });
   }
   document.addEventListener("click", function (event) {
     var t = event.target;
     if (!t.closest) return;
-    if (t.closest(".cook-all-open")) drawer(true);
-    else if (t.closest(".cook-drawer-close")) drawer(false);
+    var which = t.closest("[data-fold]");
+    if (which) fold(which.dataset.fold === "hide");
+    if (t.closest(".cook-under")) under(t.closest(".cook-under"));
   });
+  document.addEventListener("sheetclose", function () { under(null); });
 
   document.addEventListener("submit", function (event) {
     var form = event.target;
-    if (!form.closest || !form.closest("#cook")) return;
-    if (form.dataset.local || !form.closest("#cook")) return;  // a form handled elsewhere
+    if (!form.closest || !form.closest("#cook, #cook-sheets")) return;
     event.preventDefault();
+    if (form.matches(".cook-size, .cook-look")) { prefs(form, event.submitter); return; }
+    if (form.matches(".cook-chime")) return;
     var what = form.querySelector("input[name=action]");
     if (what && what.value === "use") ticked(form);
-    if (what && /^(line_)?note$/.test(what.value)) {  // CF2: the sheet closes once it's sent
-      var sheet = form.closest("details");
-      if (sheet) sheet.open = false;
-    }
-    post(form, null, event.submitter);
+    var sent = post(form, null, event.submitter);
+    if (what && what.value === "note") {  // CF2: the sheet closes once it's sent
+      sent.then(function (s) { if (s) { form.reset(); if (shell.current() === "note") shell.close(); } });
+    } else if (what && what.value === "line_note") {
+      sent.then(function (s) { if (s && s.ok !== false) { form.reset(); under(null); } });
+    } else if (what && /^out_/.test(what.value)) {
+      sent.then(function (s) { if (s) under(null); });
+    } else if (form.matches(".cook-new-timer")) {
+      sent.then(function (s) { if (s) { form.reset(); if (shell.current() === "timer") shell.close(); } });
+    } else if (what && /^(stop|goto)$/.test(what.value)) shell.close();
   });
 
   // Swipe left for Next (or All done), right for Back.
   var startX = null, startY = null;
   document.addEventListener("touchstart", function (e) {
-    if (e.touches.length !== 1) { startX = null; return; }
+    // not on the rail, which scrolls sideways itself, nor in a sheet
+    if (e.touches.length !== 1 || !e.target.closest || !e.target.closest(".cook-step")) { startX = null; return; }
     startX = e.touches[0].clientX; startY = e.touches[0].clientY;
   }, { passive: true });
   document.addEventListener("touchend", function (e) {
@@ -659,57 +718,19 @@
     var dx = e.changedTouches[0].clientX - startX, dy = e.changedTouches[0].clientY - startY;
     startX = null;
     if (Math.abs(dx) < 60 || Math.abs(dy) > 50) return;
-    if (document.querySelector(".cook-drawer:not([hidden])")) return;
     var form = dx < 0
       ? document.querySelector('form[data-move="next"], form[data-move="finish"]')
       : document.querySelector('form[data-move="back"]');
     if (form) post(form);
   }, { passive: true });
 
-  // CK11: [Full screen] where the browser offers it (Android Chrome, iPad Safari; not iPhone
-  // Safari), hidden in an installed app that already runs full screen. In Telegram (from
-  // 8.0) it asks Telegram instead, through CK10's bridge (miniapp.js).
-  var tg = window.themiMiniApp || null;
-  function inTelegram() { return !!(tg && tg.inTelegram); }
-  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
-  function isFull() { return inTelegram() ? tg.isFullscreen() : !!fsElement(); }
-  function canFull() {
-    if (inTelegram()) return !!tg.canFullscreen;
-    if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return false;
-    return !(window.matchMedia && window.matchMedia("(display-mode: fullscreen)").matches && !fsElement());
-  }
-  function fullscreenButton() {
-    var button = document.querySelector(".cook-fullscreen");
-    if (!button) return;
-    var on = isFull();
-    button.hidden = !canFull();
-    button.textContent = on ? "Exit full screen" : "Full screen";
-    button.setAttribute("aria-pressed", on ? "true" : "false");
-  }
-  function toggleFull() {
-    if (inTelegram()) { tg.toggleFullscreen(); return; }
-    var done = null;
-    try {
-      if (fsElement()) {
-        done = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      } else {
-        var el = document.documentElement;
-        var go = el.requestFullscreen || el.webkitRequestFullscreen;
-        if (go) done = go.call(el, { navigationUI: "hide" });
-      }
-    } catch (e) { report("full screen: " + e); }
-    if (done && done.then) done.then(function () {}, function (e) { report("full screen: " + e); });
-  }
-  document.addEventListener("click", function (event) {
-    if (event.target.closest && event.target.closest(".cook-fullscreen")) toggleFull();
-  });
+  // CK11: [Full screen] is the shell's (shell.js); the wake lock is taken again after it
   ["fullscreenchange", "webkitfullscreenchange"].forEach(function (name) {
-    document.addEventListener(name, function () { fullscreenButton(); hold(); });
+    document.addEventListener(name, function () { hold(); });
   });
-  if (tg) tg.onChange(fullscreenButton);
 
   var lock = null;
-  function awake(on) { // CK12: the footer says so, only while the lock holds
+  function awake(on) { // CK12: the menu says so, only while the lock holds
     var note = document.querySelector(".cook-awake");
     if (note) note.hidden = !on;
   }
@@ -733,13 +754,11 @@
   window.themiCook.auth = auth;
   window.themiCook.report = report;
   window.themiCook.now = function () { return Date.now() + offset; };
-  window.themiCook.drawer = drawer;
   window.themiCook.say = say;
 
   document.addEventListener("visibilitychange", function () { hold(); if (document.visibilityState === "visible") poll(); });
   hold();
-  stripInView();
-  fullscreenButton();
+  drawnAgain(true);
   setupVoice();
   music();
   moodTabs();
