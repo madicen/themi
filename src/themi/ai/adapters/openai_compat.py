@@ -174,14 +174,21 @@ class OpenAICompatProvider:
         )
 
     async def transcribe(
-        self, audio: bytes, mime_type: str, *, kind: CallKind = CallKind.INTERACTIVE
+        self,
+        audio: bytes,
+        mime_type: str,
+        *,
+        kind: CallKind = CallKind.INTERACTIVE,
+        names: Sequence[str] = (),
     ) -> Transcription:
         if not self.capabilities.audio:
             raise CapabilityError(f"{self.name}:{self.model} is configured without audio input")
         extension = mime_type.split("/")[-1].split(";")[0] or "ogg"
         result = await self._call(
             self._client.audio.transcriptions.create(
-                model=self.transcription_model, file=(f"voice.{extension}", audio, mime_type)
+                model=self.transcription_model,
+                file=(f"voice.{extension}", audio, mime_type),
+                **({"prompt": ", ".join(names) + "."} if names else {}),  # F101m: their spelling
             )
         )
         return Transcription(result.text.strip(), self.name, self.transcription_model)

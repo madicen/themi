@@ -40,6 +40,7 @@ from themi.core import keys, listening, pronouns, refusals
 from themi.core.approvals import ASK_TEXT
 from themi.core.capabilities import PICTURES, VOICE_NOTES
 from themi.core.energy_catch import catch_energy, energy_mark
+from themi.core.heard_names import as_this_household_says, names_to_hear
 from themi.core.kept_pictures import points_at_picture
 from themi.core.prompts import build_system, build_turn
 from themi.core.routing import edit_groups, recent_groups
@@ -789,11 +790,15 @@ class Agent:
         assert event.voice is not None
         client = self.services.router.client_for(member.id, AITask.TRANSCRIPTION)
         try:
-            result = await client.transcribe(event.voice.data, event.voice.mime_type)
+            result = await client.transcribe(
+                event.voice.data,
+                event.voice.mime_type,
+                names=names_to_hear(self.services, member),  # F101m
+            )
         except Exception as exc:
             log.warning("Transcription failed for member %s (%s)", member.id, type(exc).__name__)
             return None
-        text = result.text.strip()
+        text = as_this_household_says(self.services, member, result.text.strip())
         if not text:
             return None
         self.services.store.log_message(member.id, "in", text, "transcript", event.message_id)

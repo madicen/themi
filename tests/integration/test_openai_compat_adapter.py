@@ -180,9 +180,10 @@ async def test_transcription_depends_on_configuration(fake_ai: FakeAIServer) -> 
         capabilities=Capabilities(audio=True),
         transcription_model="whisper-1",
     )
-    result = await whisper.transcribe(b"OggS", "audio/ogg")
+    result = await whisper.transcribe(b"OggS", "audio/ogg", names=("Erin", "Whoosh"))
     assert result.text == "had toast" and result.model == "whisper-1"
     assert fake_ai.requests[0].path == "/v1/audio/transcriptions"
+    assert b"Erin, Whoosh." in fake_ai.requests[0].body
     assert fake_ai.requests[0].headers["authorization"] == "Bearer sk-test-openai-key-000000000000"
 
 

@@ -327,6 +327,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F101g | Bug: a step shows the ingredients it uses, from its own part of the recipe | Feedback | [x] 2026-12-16 |
 | F101h | Bug: every time in a step has its timer, and a note isn't a step | Feedback | [x] 2026-12-16 |
 | F101j | Bug: "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report | Feedback | [x] 2026-12-16 |
+| F101m | Bug: a voice message says "Erin", not "Aaron" | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18870,3 +18871,30 @@ Notes:
 - Evals (Gemini test key): `fact-whats-ours` passed every time (4 runs). `report-page-wrong` saved the report
   every time with its last wording, sometimes after a look-up, which the case now allows.
 - Update the Pi, then tell Themi the fact once more. Mark #355 reviewed.
+
+### F101m · Bug (2026-12-16): a voice message says "Erin", not "Aaron"
+Status: [x] 2026-12-16
+Depends on: F57b, F101j
+Read first: `_transcribe` (`themi/core/agent.py`), the adapters' `transcribe`.
+
+Michael, 16 Dec: "When doing audio transcription, Themi always decides that my wife Erin is Aaron." The
+transcriber is sent the sound and no names, so it writes the commonest spelling.
+
+Build: the transcriber is told the household's names (people, devices, saved places) and what they're
+taken for. A name that still comes back as one that sounds alike is written as the person's, unless the
+household has one of that name or told Themi of one.
+
+Tests: `test_heard_names.py`, and the two adapters that transcribe. Starts failing.
+
+**Energy:** none: how a voice message is read.
+
+Data/Setup: update the Pi.
+
+Notes:
+- Added and done 2026-12-16. `names_to_hear` (people and nicknames, devices, saved places; 40 at most) goes
+  with every voice message, Telegram's and the wall's, to the same AI service that gets the sound.
+- Tried on 10 made-up clips of speech, 8 of them with "Erin", on the two Gemini models the Pi uses (test
+  key): without names none of the 8 said Erin; with them all 32 tries did, and "Iran" stayed Iran.
+- The safety net (`themi.ai.name_sounds`) is a short list of first names that sound alike. Someone the
+  family knows called Aaron has to be told to Themi once ("Aaron is my coworker"), or he's written Erin.
+- The cook screen's own microphone uses the browser's speech recognition, which takes no names.

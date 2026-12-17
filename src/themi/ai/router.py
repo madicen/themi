@@ -519,12 +519,15 @@ class TaskClient:
         mime_type: str,
         *,
         kind: CallKind = CallKind.INTERACTIVE,
+        names: Sequence[str] = (),
         on_retry: OnRetry | None = None,
     ) -> Transcription:
+        """`names`: the people, places and things they may say, spelt their way (F101m)."""
+
         async def operation(provider: Provider) -> Transcription:
             if not provider.capabilities.audio:
                 raise CapabilityError(f"{provider.name} can't transcribe audio")
-            return await provider.transcribe(audio, mime_type, kind=kind)
+            return await provider.transcribe(audio, mime_type, kind=kind, names=names)
 
         return await self._router.run(self.member_id, self.task, kind, operation, on_retry)
 

@@ -183,7 +183,12 @@ class CloudflareProvider:
         raise CapabilityError("this Cloudflare backend only makes pictures")
 
     async def transcribe(
-        self, audio: bytes, mime_type: str, *, kind: CallKind = CallKind.INTERACTIVE
+        self,
+        audio: bytes,
+        mime_type: str,
+        *,
+        kind: CallKind = CallKind.INTERACTIVE,
+        names: Sequence[str] = (),
     ) -> Transcription:
         raise CapabilityError("this Cloudflare backend only makes pictures")
 

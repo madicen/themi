@@ -70,6 +70,7 @@ class RecordedRequest:
     texts: tuple[str, ...] = ()
     images: tuple[ImageBlock, ...] = ()  # F34m: pictures sent with a structured call
     references: tuple[ImageReference, ...] = ()  # BD4c: pictures an image call keeps to
+    names: tuple[str, ...] = ()  # F101m: the names a transcription is told to listen for
 
     @property
     def tool_names(self) -> list[str]:
@@ -245,9 +246,18 @@ class ScriptedProvider:
         return self.structured_with is None or self.structured_with(system) is None
 
     async def transcribe(
-        self, audio: bytes, mime_type: str, *, kind: CallKind = CallKind.INTERACTIVE
+        self,
+        audio: bytes,
+        mime_type: str,
+        *,
+        kind: CallKind = CallKind.INTERACTIVE,
+        names: Sequence[str] = (),
     ) -> Transcription:
-        self.requests.append(RecordedRequest("transcribe", kind, audio=audio, mime_type=mime_type))
+        self.requests.append(
+            RecordedRequest(
+                "transcribe", kind, audio=audio, mime_type=mime_type, names=tuple(names)
+            )
+        )
         result = self._pop("transcribe")
         assert isinstance(result, Transcription)
         return result

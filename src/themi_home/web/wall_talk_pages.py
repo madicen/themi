@@ -56,6 +56,7 @@ class Talkers:
         """KS3: a child's clip, transcribed through a guardian's AI (she has none); the words
         go no further than her answer."""
         from themi.ai.settings import AITask
+        from themi.core.heard_names import names_to_hear
 
         if not audio or len(audio) > wall_talk.MAX_AUDIO:
             return ""
@@ -64,7 +65,8 @@ class Talkers:
             return ""
         client = self.services.router.client_for(guardians[0].id, AITask.TRANSCRIPTION)
         try:
-            return (await client.transcribe(audio, mime)).text.strip()
+            names = names_to_hear(self.services, guardians[0])  # F101m
+            return (await client.transcribe(audio, mime, names=names)).text.strip()
         except Exception:  # nothing heard: the sheet says so
             return ""
 

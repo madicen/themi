@@ -3,14 +3,33 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from typing import Any
 
 from themi.ai.errors import MalformedOutputError
+from themi.ai.name_sounds import alikes
 
 TRANSCRIBE_PROMPT = (
     "Transcribe this voice note exactly as spoken. Reply with only the transcript, "
     "no commentary. If nothing intelligible is said, reply with an empty string."
 )
+
+# F101m (Michael, 2026-12-16: "Themi always decides that my wife Erin is Aaron")
+NAMES_PROMPT = (
+    "This household's names are: {names}. Names are easily misheard as more common ones that "
+    "sound alike{example}. Before you answer, check every person's name you wrote: if it sounds "
+    "like a name in the list, write the one in the list, wherever it is in the sentence. Never "
+    "add a name that isn't said."
+)
+
+
+def transcribe_prompt(names: Sequence[str] = ()) -> str:
+    if not names:
+        return TRANSCRIBE_PROMPT
+    taken = [f'"{name}" as "{alike[0]}"' for name in names if (alike := alikes(name))]
+    example = f" ({', '.join(taken)})" if taken else ""
+    hint = NAMES_PROMPT.format(names=", ".join(names), example=example)
+    return f"{TRANSCRIBE_PROMPT}\n\n{hint}"
 
 
 def transport_exceptions() -> tuple[type[BaseException], ...]:
