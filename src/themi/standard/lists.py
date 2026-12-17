@@ -634,6 +634,9 @@ async def create_list(ctx: ToolContext, args: dict[str, Any]) -> str:
     return f'Made the list "{nl.name}" ({whose}). It\'s empty.'
 
 
+ADDS = re.compile(r"\b(?:add|another|more|also)\b", re.IGNORECASE)  # "add hats under cats"
+
+
 @staged_tool(
     "add_to_list",
     "Put items on one of Themi's named lists (see Lists in the context), by the name they "
@@ -675,6 +678,13 @@ async def add_to_list(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
             raise ToolDeclined(f"Already on {nl.name}: {and_list(skipped)}. Nothing was added.")
         raise ToolFailed("There were no items to add.")
     refuse_correction(lists, ctx, names)  # F80g
+    loose = {name_key(i.name) for i in nl.open_items if i.parent_id is None}
+    moving = [n for n in names if name_key(n) in loose]
+    if parent is not None and moving and not ADDS.search(ctx.request_text):  # EV3
+        raise ToolFailed(
+            f"{and_list(moving)} is on {nl.name} already, so this would add a second one. To put "
+            f"it under {parent.name}, use move_list_item."
+        )
     refuse_spending(names, ctx.request_text, prices=nl.purpose == THINGS_TO_BUY)
     text = and_list(names)
     summary = f"{text[:1].upper()}{text[1:]} for {nl.name}"

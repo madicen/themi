@@ -136,6 +136,9 @@ TRIPS = ToolGroup(  # VA1: a trip away, and getting ready for it
         "|(?:we're|we are|i'm|i am) (?:away|going away|back home|home|back)\\b|away (?:the|from|"
         "on|until|till|next|this)|packing for|we're back|back early|extra night"
         "|another night|pet.?sitter|house.?sitter|readiness|get(?:ting)? (?:the house )?ready"
+        # EV3: "we're coming back Wednesday", "not going to Denver after all", "I'm in Denver next…"
+        "|coming (?:back|home)|not going (?:to|away|after all)|just me\\b"
+        "|(?:i'm|we're|i'll be|we'll be) in \\w+ (?:next|this|from|until|till|for)\\b"
     ),
     examples=(
         "We're away the 10th to the 13th",
@@ -248,6 +251,7 @@ MAINTENANCE = ToolGroup(
         "e (?:alarm|detector)|water heater|water softener|descal|sprinklers?|winteri["
         "sz]|chimney|septic|dryer vent|caulk|seal(?:ant|ing)? the|oil change|tyres?\\b"
         "|tires?\\b|last time we|how do (?:i|we) (?:change|clean|service)"
+        "|stop tracking"  # EV3: "we sold the mower, stop tracking its oil"
     ),
     examples=(
         "The furnace filter wants changing every three months",
@@ -280,6 +284,7 @@ SPENDING = ToolGroup(
         "spent|spend|paid|\\$\\s?\\d|expense|budget|takeout|take-out|doordash|door dash|uber "
         "eats|eating out|ate out|restaurant|receipt|cost|spreadsheet|sheet|mileage|miles|"
         "reimburs|track what"
+        "|(?:was|that's) for (?:work|business)\\b|duplicate"  # EV3: about one logged
     ),
     examples=(
         "We spent $30 on burgers",
@@ -361,6 +366,7 @@ BODY_DOUBLE = ToolGroup(
         "rk (?:alongside|with me)|stay with me while|focus session|while i (?:work|do"
         ")|quiet instead|step by step instead|always use (?:pomodoro|sprints|quiet)|\\"
         "blofi\\b|lo-fi|brown noise|play (?:some )?(?:rain|piano)"
+        "|\\badmin\\b|kind of (?:job|task)"  # EV3: what sort of job something is
     ),
     examples=(
         "Can you sit with me while I sort the paperwork?",

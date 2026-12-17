@@ -123,3 +123,17 @@ async def test_an_item_moves_under_another(scenario: Scenario) -> None:
     scenario.primary.queue_text("Moved.")
     await scenario.say("Erin", "Put go upstairs under body doubling")
     assert await show(scenario) == ["Service dog tasks\n- body doubling\n-- go upstairs"]
+
+
+async def test_putting_whats_there_under_another_isnt_a_second_one(scenario: Scenario) -> None:
+    """EV3: "Put hats under swimsuits" added another "hats", and the first one stayed."""
+    await make(scenario)
+    await add(scenario, "Add swimsuits and hats", ["swimsuits", "hats"])
+    put = {"list": "Service dog tasks", "items": ["hats"], "under": "swimsuits"}
+    scenario.primary.queue_tool_call("add_to_list", put)
+    scenario.primary.queue_text("One moment.")
+    await scenario.say("Erin", "Put hats under swimsuits")
+    assert [r["name"] for r in rows(scenario)] == ["swimsuits", "hats"]
+    assert "move_list_item" in str(scenario.primary.last_request.messages[-1])
+    await add(scenario, "Add hats under swimsuits", ["hats"], "swimsuits")  # asked to add
+    assert [r["name"] for r in rows(scenario)] == ["swimsuits", "hats", "hats"]

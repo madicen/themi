@@ -39,6 +39,7 @@ from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
+from themi.core.wording import names_title
 from themi.localtime import household_day, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, Said, icons
@@ -375,6 +376,7 @@ class Leftovers:
         s.tools.register(add_to_fridge)
         s.tools.register(fridge_update)
         s.tools.register(show_fridge)
+        s.text_group_sources.append(self.named_groups)  # EV3
         s.button_handlers[CHECK_KIND] = self.on_button
 
     # ----- FR5: one check after the best-by day ------------------------------------------
@@ -547,6 +549,11 @@ class Leftovers:
         """What's in, soonest best-by first."""
         rows = self.db.query("SELECT * FROM fridge_items WHERE status = 'in'")
         return sorted(map(_item, rows), key=soonest)
+
+    def named_groups(self, member: Member, text: str) -> set[str]:
+        """EV3: "we finished the lasagna" names what's in the fridge, so its tools come."""
+        named = any(names_title(text, item.what) for item in self.items())
+        return {home_groups.FRIDGE.name} if named else set()
 
     def in_place(self, place: Place) -> list[Item]:
         return [i for i in self.items() if self.place(i.place).id == place.id]

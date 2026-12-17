@@ -60,7 +60,7 @@ CONTACTS_GROUP = ToolGroup(
     name="contacts",
     description="a person's phone number, email address or birthday from their own contacts",
     words=(
-        r"contacts?\b|phone number|number for|(?:her|his|their) number|email address|"
+        r"contacts?\b|phone number|number for|\w+'s number|(?:her|his|their) number|email address|"
         r"birthday|\b(?:text|call|ring) (?!me\b)\w+"
     ),
     examples=(
