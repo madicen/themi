@@ -22,7 +22,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
-| F101c | Bug: the station Themi found on the way is said, and remembered when asked | Feedback | [ ] |
 | F101d | Bug: "Safeway" is the nearest Safeway, not one 2,905 km away | Feedback | [ ] |
 | F101e | Bug: leaving now with a stop, a Maps link when asked, and Themi's own address can be searched | Feedback | [ ] |
 | F101f | Bug: "How much longer on the timer?" is answered from the timers | Feedback | [ ] |
@@ -159,48 +158,6 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
-
-### F101c · Bug (2026-12-16): the station Themi found on the way is said, and remembered when asked
-Status: [ ]
-Depends on: RS5, RS6, F81d
-Read first: the Route Stops plan's "What the family sees"; `Proposal.then` and where it's used
-(`themi/core/tools.py`), `add_calendar_event` (`themi_google/events.py`), `plan_stop`,
-`next_event` and `_drive_time` (`themi_google/travel.py`).
-
-What the Pi shows (Michael's bug #351, 16 Dec: "this conversation was a complete failure"; replies
-759 to 765):
-- Michael asked for gas on the way to Safeway. At 16:35 Themi found it: `travel_plans` has the
-  Valero, 584 North Rengstorff Avenue, kept with the Safeway event. It was never said.
-- `plan_stop_for_new` returns the line ("Gas at the Valero... on the way"), and it goes in
-  `Proposal.then`. `then` is only said when the event is made at once. Here it was a card, and
-  the card, the tool's answer and "Done. On your calendar..." all leave it out.
-- "What's the address for the gas station?", four minutes later: the event's start (16:35) had
-  passed, so `drive_time` found no event and the model searched the web instead. Six answers
-  followed with a Chevron on Leong Dr, a Safeway station on Leong Dr, then "There are no Safeway
-  fuel stations in Mountain View."
-
-Build:
-- A staged proposal's `then` lines are on its card and in what's said when it's approved, for every
-  tool that sets them. The model's result has them too, in a data block where they hold outside
-  text, so it can answer about them.
-- The card for an event with a stop: "Safeway, Wed 16 Dec, 4:35-5:35 pm (at 570 N Shoreline Blvd),
-  with gas at the Valero, 584 North Rengstorff Avenue on the way".
-- A question about the stop ("what's the address for the gas station?", "where am I getting gas?",
-  "which station?") is answered from the kept stop, for an event today that started up to an
-  hour ago too. A new stop can still be asked for then ("the Chevron instead").
-- `drive_time`'s refusal for an event that has just started says so, with its kept stop, instead
-  of "No upcoming event of theirs matches".
-
-Tests: `test_route_stops.py` (scenario): the Pi's messages on the fakes: the card and the done line
-name the station; "What's the address for the gas station?" four minutes after the start gives
-that address with no web search. `test_staging.py`: `then` on a card, and said once, not twice,
-when it's done at once. Starts failing.
-
-**Energy:** none: words on a card and a lookup. No new kind.
-
-Data/Setup: update the Pi. Mark #351 reviewed once F101c to F101e are live.
-
-Notes:
 
 ### F101d · Bug (2026-12-16): "Safeway" is the nearest Safeway, not one 2,905 km away
 Status: [ ]

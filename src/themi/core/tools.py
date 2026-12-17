@@ -29,6 +29,7 @@ import jsonschema
 from themi.accounts.models import Member
 from themi.ai.types import ToolCall, ToolResult, ToolSpec
 from themi.core import naming
+from themi.core.prompts import as_data
 
 if TYPE_CHECKING:
     from themi.channels.events import Picture
@@ -138,8 +139,8 @@ class Proposal:
     requested: bool = False
     expires: datetime | None = None  # no use after then: an unanswered card lapses (#64)
     said: str | None = None  # the reply when it's done straight away (ToolContext.replies)
-    # F41d: Themi's own lines after the done line, when it's done straight away (a stop's
-    # leave times), and the words that mark the model's lines as saying them again.
+    # F41d: Themi's own lines after the done line (a stop's leave times), or on the card when
+    # it waits for a yes (F101c), and the words that mark the model's lines as saying them again.
     then: tuple[str, ...] = ()
     then_keys: tuple[str, ...] = ()
 
@@ -649,13 +650,17 @@ class ToolRegistry:
             interactive=True,  # tools run inside a conversation
             requested=proposal.requested,
             expires=proposal.expires,
+            lines=proposal.then,
         )
         action = outcome.action
         if action.status == "pending":
             ctx.staged.append(proposal.summary)
+            beside = (  # F101c (bug #351): the station found was on no card, and never said
+                "\n" + as_data("on the card too", action.lines) if action.lines else ""
+            )
             return (
                 f"Staged for approval (action {action.id}): {proposal.summary}. Nothing happens "
-                "until they say yes; don't describe it as done."
+                f"until they say yes; don't describe it as done.{beside}"
             )
         if action.status == "done":
             ctx.confirmed.append((subject, proposal.said or outcome.message))  # F81d

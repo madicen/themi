@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import IntEnum, StrEnum
@@ -100,6 +100,12 @@ class Action:
     result: str | None
     created_at: datetime
     expires_at: datetime | None = None  # no use after then: it lapses (F15b)
+    lines: str = ""  # F101c: Themi's own lines beside it (a stop found on the way)
+
+    @property
+    def card(self) -> str:
+        """What its card says: the summary, with Themi's own lines under it."""
+        return f"{self.summary}\n{self.lines}" if self.lines else self.summary
 
 
 @dataclass(frozen=True)
@@ -188,6 +194,7 @@ def _action_from_row(row: dict[str, Any]) -> Action:
         result=row["result"],
         created_at=datetime.fromisoformat(row["created_at"]),
         expires_at=datetime.fromisoformat(row["expires_at"]) if row["expires_at"] else None,
+        lines=row["card_lines"],
     )
 
 
@@ -327,6 +334,7 @@ class Autonomy:
         interactive: bool = False,
         requested: bool = False,
         expires: datetime | None = None,
+        lines: Sequence[str] = (),
     ) -> Outcome:
         """Run now (Tier 2) or wait for approval (Tier 1).
 
@@ -335,7 +343,8 @@ class Autonomy:
         `requested` says they asked for exactly this in their own words: that counts as
         their yes, but only for categories that may become automatic and aren't
         escalated. Capped categories always ask. `expires`: no use after then (an event
-        that's over), so an unanswered card lapses at that moment.
+        that's over), so an unanswered card lapses at that moment. `lines`: said on its card,
+        under the summary (F101c).
         """
         cat = self.category(category)
         if executor not in self.executors:
@@ -345,7 +354,8 @@ class Autonomy:
         now = to_utc_iso(clock.now())
         action_id = self.db.execute(
             "INSERT INTO pending_actions (category, member_id, summary, executor, payload, status,"
-            " automatic, created_at, updated_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " automatic, created_at, updated_at, expires_at, card_lines) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 category,
                 member.id,
@@ -357,6 +367,7 @@ class Autonomy:
                 now,
                 now,
                 to_utc_iso(expires) if expires else None,
+                "\n".join(lines),
             ),
         )
         self._audit(action_id, category, member.id, "staged", member, summary)

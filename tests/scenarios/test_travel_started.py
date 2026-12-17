@@ -99,7 +99,8 @@ async def test_a_short_event_under_way_isnt_found(scenario: Scenario, fantasie: 
     fantasie.add_event(ERIN, local(13), local(14), summary="ND psych in person",
                        location="Smile Dental")  # fmt: skip
     await at(scenario, 13, 15)
-    assert "No upcoming event" in await drive(scenario, event="ND psych")
+    # F101c: said as started (no leave time), rather than as no event at all
+    assert "started at 1 pm, so there's no leave time" in await drive(scenario, event="ND psych")
 
 
 async def test_the_address_of_todays_event_is_that_event(

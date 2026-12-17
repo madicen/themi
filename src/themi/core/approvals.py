@@ -150,7 +150,7 @@ class ApprovalsUI:
         template = RETRY_TEXT if action.status == "failed" else ASK_TEXT
         result = await self.outbox.send(
             member,
-            template.format(summary=action.summary),
+            template.format(summary=action.card),
             priority=priority,
             buttons=self.buttons(action),
             kind="approval",
@@ -192,7 +192,7 @@ class ApprovalsUI:
         template = RESULT_TEXT.get(action.status)
         if template is None:
             return
-        await self._edit_cards(action, template.format(summary=action.summary, message=message))
+        await self._edit_cards(action, template.format(summary=action.card, message=message))
 
     async def _edit_cards(self, action: Action, text: str) -> None:
         for row in self.db.query(
@@ -313,7 +313,11 @@ class ApprovalsUI:
         self, action_id: int, member: Member
     ) -> Callable[[ChatDecision], Awaitable[str]]:
         async def resolve(decision: ChatDecision) -> str:
-            return await self.resolve(action_id, _CHAT_DECISIONS[decision], member)
+            said = await self.resolve(action_id, _CHAT_DECISIONS[decision], member)
+            action = self.autonomy.action(action_id)
+            if decision == "yes" and action.status == "done" and said != ALREADY_TEXT:
+                return f"{said}\n{action.lines}" if action.lines else said  # F101c
+            return said
 
         return resolve
 
@@ -349,7 +353,7 @@ class ApprovalsUI:
             template = RETRY_TEXT if action.status == "failed" else ASK_TEXT
             result = await self.outbox.send(
                 member,
-                template.format(summary=action.summary),
+                template.format(summary=action.card),
                 priority=Priority.REPLY,
                 buttons=self.buttons(action),
                 kind="approval",

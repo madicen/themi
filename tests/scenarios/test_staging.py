@@ -49,6 +49,38 @@ async def test_the_model_can_only_stage_and_nothing_happens_without_a_yes(
     assert outcome.message == "Archived the promos." and executed == [{"count": 5}]
 
 
+async def test_bug_351_a_tools_own_lines_are_on_the_card_and_said_once(scenario: Scenario) -> None:
+    @scenario.app.services.autonomy.executors.register("calendar.test_add")
+    async def add(payload: dict[str, Any], ctx: ExecutionContext) -> str:
+        return "On your calendar: Safeway, 4:35 pm."
+
+    @staged_tool("add_trip", "Add a trip", {"asked": {"type": "boolean"}})
+    async def add_trip(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
+        return Proposal(
+            "calendar_event", "Safeway, 4:35 pm", "calendar.test_add", {"n": args["asked"]},
+            requested=args["asked"], then=("Gas at the Valero, 584 Elm St on the way.",),
+        )  # fmt: skip
+
+    scenario.app.services.tools.register(add_trip)
+    scenario.primary.queue_tool_call("add_trip", {"asked": False})
+    scenario.primary.queue_text("It's on a card.")
+    assert await scenario.say("Erin", "add a trip to Safeway, I need gas") == [
+        "Safeway, 4:35 pm\nGas at the Valero, 584 Elm St on the way.\nGo ahead, or not now?"
+    ]
+    result = scenario.primary.last_request.messages[-1].content[0]
+    assert isinstance(result, ToolResult)
+    assert '<data source="on the card too">' in result.content and "584 Elm St" in result.content
+    await scenario.tap("Erin", "Go ahead")
+    assert scenario.edits("Erin")[-1]["text"] == (
+        "Safeway, 4:35 pm\nGas at the Valero, 584 Elm St on the way.\n"
+        "Done. On your calendar: Safeway, 4:35 pm."
+    )
+    scenario.primary.queue_tool_call("add_trip", {"asked": True})
+    scenario.primary.queue_text("Done.")
+    (said,) = await scenario.say("Erin", "add a trip to Safeway, I need gas")
+    assert said.count("Valero") == 1 and "Go ahead" not in said
+
+
 def test_every_side_effect_tool_in_the_app_stages(scenario: Scenario) -> None:
     for spec in scenario.app.services.tools.specs():
         registered = scenario.app.services.tools.get(spec.name)

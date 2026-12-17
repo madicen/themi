@@ -309,9 +309,36 @@ async def test_heading_to_grandmas_needs_gas(
     scenario.primary.queue_text("OK.")
     replies = await scenario.say("Erin", "We're heading to Grandma's tonight, there by 7, need gas")
     assert "Go ahead" in replies[0]
+    # F101c (bug #351): the station is on the card, and still there after the yes
+    assert "\nGas at the Shell, 400 Oak St on the way: adds about" in replies[0]
     await scenario.tap("Erin", "Go ahead")
     texts = await at(scenario, 17, 55)  # 3 hours after the dentist: from home
     assert texts[-1] == (
         '"Going to Grandma\'s" at 7 pm, about 37 min with traffic plus gas at the Shell on Oak '
         "St: leave around 6:13 pm."
     )
+
+
+async def test_bug_351_the_stations_address_just_after_the_start(
+    scenario: Scenario, along: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    await ask(scenario, "We need gas on the way to the dentist", stop="gas")
+    assert "Stop on the way, kept with it: gas at Shell, 400 Oak St" in tool_result(scenario)
+    clock.advance(datetime(2026, 10, 21, 15, 4, tzinfo=PACIFIC) - clock.now())
+    await ask(scenario, "What's the address for the gas station?")
+    result = tool_result(scenario)
+    assert "Dentist started at 3 pm." in result and "gas at Shell, 400 Oak St" in result
+    replies = await ask(scenario, "The Costco instead", stop="Costco")
+    assert replies[0].startswith("Gas at the Costco Gas, 9 Elm St on the way")
+    assert "Costco Gas, 9 Elm St" in travel(scenario).stop_line(
+        scenario.member("Erin"),
+        next(e for e in hub_entries(scenario) if e.title == "Dentist"),
+    )
+
+
+async def test_an_event_that_started_with_no_stop_says_so(
+    scenario: Scenario, along: FakeGcal
+) -> None:
+    clock.advance(datetime(2026, 10, 21, 15, 4, tzinfo=PACIFIC) - clock.now())
+    await ask(scenario, "When do I leave for the dentist?")
+    assert "Dentist started at 3 pm, so there's no leave time" in tool_result(scenario)

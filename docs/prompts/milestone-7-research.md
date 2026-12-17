@@ -318,6 +318,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F100 | Bug: a task for both of them can't be dragged to one person on the wall | Feedback | [x] 2026-12-16 |
 | F101a | Bug: the cat's vaccines aren't the baby's checkup | Feedback | [x] 2026-12-16 |
 | F101b | Bug: "tomorrow at <event>, remind me to ask about..." is a reminder at that event | Feedback | [x] 2026-12-16 |
+| F101c | Bug: the station Themi found on the way is said, and remembered when asked | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18434,3 +18435,52 @@ Notes:
   day too, and is still filed.
 - The scenario is in `test_baby.py`, beside the visit it mustn't go to. The routing cases' cap goes
   from 200 to 215 for this feedback's cases (`test_router_eval.py`).
+
+### F101c · Bug (2026-12-16): the station Themi found on the way is said, and remembered when asked
+Status: [x] 2026-12-16
+Depends on: RS5, RS6, F81d
+Read first: the Route Stops plan's "What the family sees"; `Proposal.then` and where it's used
+(`themi/core/tools.py`), `add_calendar_event` (`themi_google/events.py`), `plan_stop`,
+`next_event` and `_drive_time` (`themi_google/travel.py`).
+
+What the Pi shows (Michael's bug #351, 16 Dec: "this conversation was a complete failure"; replies
+759 to 765):
+- Michael asked for gas on the way to Safeway. At 16:35 Themi found it: `travel_plans` has the
+  Valero, 584 North Rengstorff Avenue, kept with the Safeway event. It was never said.
+- `plan_stop_for_new` returns the line ("Gas at the Valero... on the way"), and it goes in
+  `Proposal.then`. `then` is only said when the event is made at once. Here it was a card, and
+  the card, the tool's answer and "Done. On your calendar..." all leave it out.
+- "What's the address for the gas station?", four minutes later: the event's start (16:35) had
+  passed, so `drive_time` found no event and the model searched the web instead. Six answers
+  followed with a Chevron on Leong Dr, a Safeway station on Leong Dr, then "There are no Safeway
+  fuel stations in Mountain View."
+
+Build:
+- A staged proposal's `then` lines are on its card and in what's said when it's approved, for every
+  tool that sets them. The model's result has them too, in a data block where they hold outside
+  text, so it can answer about them.
+- The card for an event with a stop: "Safeway, Wed 16 Dec, 4:35-5:35 pm (at 570 N Shoreline Blvd),
+  with gas at the Valero, 584 North Rengstorff Avenue on the way".
+- A question about the stop ("what's the address for the gas station?", "where am I getting gas?",
+  "which station?") is answered from the kept stop, for an event today that started up to an
+  hour ago too. A new stop can still be asked for then ("the Chevron instead").
+- `drive_time`'s refusal for an event that has just started says so, with its kept stop, instead
+  of "No upcoming event of theirs matches".
+
+Tests: `test_route_stops.py` (scenario): the Pi's messages on the fakes: the card and the done line
+name the station; "What's the address for the gas station?" four minutes after the start gives
+that address with no web search. `test_staging.py`: `then` on a card, and said once, not twice,
+when it's done at once. Starts failing.
+
+**Energy:** none: words on a card and a lookup. No new kind.
+
+Data/Setup: update the Pi. Mark #351 reviewed once F101c to F101e are live.
+
+Notes:
+- The lines go under the summary on the card as they are ("Gas at the Valero, 584 North Rengstorff
+  Avenue on the way: adds about 12 min..."), not folded into it ("with gas at..."): every tool's
+  `then` gets there the same way. `pending_actions.card_lines` (migration 0219) keeps them, so the
+  card still has them after the yes, on the website too; a yes in chat says them.
+- `drive_time` for an event that began up to an hour ago gives its kept stop, or finds another one;
+  with no stop, it says it has started. An upcoming event's answer has the stop's whole address.
+- A second card for the same thing is told apart by payload, as before: the lines aren't in it.

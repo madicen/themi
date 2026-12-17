@@ -109,6 +109,7 @@ LOOK_AHEAD_ON_REQUEST = timedelta(days=14)  # as far as calendars are read (K1)
 BACK_TO_BACK = timedelta(minutes=90)
 STOP = timedelta(minutes=15)  # F41d: a drop-off or pick-up, at the stop
 # F55a (reply 521): an arrive_by further before the start than this is a misreading.
+JUST_STARTED = timedelta(hours=1)  # F101c: still on the way to it, perhaps
 LONG_EVENT = timedelta(hours=2)  # F67b: long enough that arriving after the start is fine
 EARLIEST = timedelta(hours=4)
 NEAR = timedelta(minutes=1)  # WA1: an event still at the start its heads-up was for
@@ -857,6 +858,27 @@ class TravelHeadsUps:
 
     # ----- on request (K4b) ------------------------------------------------------------------
 
+    def just_started(self, viewer: Member, words: str) -> tuple[Member, Entry] | None:
+        """F101c: an event with these words that began in the last hour, latest first."""
+        reader = self.services.maybe(keys.calendars)
+        now = clock.now()
+        found = [
+            (owner, entry)
+            for owner in (reader.visible_to(viewer) if reader is not None else [])
+            for entry in reader.entries(owner, now - JUST_STARTED, now)
+            if not entry.all_day
+            and now - JUST_STARTED <= entry.starts_at <= now
+            and title_matches(words, entry.title)
+        ]
+        return max(found, key=lambda f: (f[1].starts_at, f[0].id == viewer.id), default=None)
+
+    def stop_line(self, owner: Member, entry: Entry) -> str:
+        """F101c: the kept stop, whole ("what's the address for the gas station?"), or ''."""
+        stop = self.kept_stop(owner, entry)
+        if stop is None:
+            return ""
+        return f"Stop on the way, kept with it: {_noun(stop.kind)} at {stop.name}, {stop.address}"
+
     def next_event(self, viewer: Member, words: str) -> tuple[Member, Entry] | None:
         """The soonest upcoming event, among those this person may see, whose title has all
         these words. F67d (reply 659): or a long one under way (`LONG_EVENT`, people come and
@@ -1117,6 +1139,8 @@ class TravelHeadsUps:
             note += "\n" + as_data(
                 "memory", f"What they told Themi about {saved.name}: {' '.join(told)}"
             )
+        if kept_stop := self.stop_line(owner, entry):
+            line += f"\n{kept_stop}"
         return as_data("calendars", line) + (
             f"\nAbout {_duration(route.minutes)} {start.words} {how}{walk.detail()}: {plan}."
             f"{heads_up}{note}"
@@ -1630,6 +1654,8 @@ class TravelHeadsUps:
         if isinstance(place, str):
             raise ToolFailed(f"{place} So a stop on the way can't be found.")
         start, _, arrive = await self._planned_start(owner, entry, home)
+        driving = timedelta(minutes=estimate(start.place, place).minutes)
+        arrive = max(arrive, clock.now() + driving)  # F101c: on the way, after its start
         name = "" if is_generic(said) else named_part(said)
         found: list[Station] = []
         reach: datetime | None = None
@@ -2377,6 +2403,8 @@ def _asks(result: str) -> str:
     "they said ('the Costco instead': 'Costco'), 'none' to take it off ('skip the gas'); '' "
     "for no change. options: true only when they ask what the choices are; Themi then lists "
     "the best stations and keeps none until they pick one (then stop: its name). "
+    "'Which station?' or 'what's the address for the gas station?' is the event alone: its "
+    "kept stop comes back with the address, so never search the web for it. "
     "An event under way (11 am to 11 pm, people come and go) is found too: pass its words and "
     "arrive_by, not its address. A stop or an arrival is kept only with an event. Never write "
     "a map link: the time-to-leave message comes with an Open in Maps button, through the stop. "
@@ -2421,6 +2449,9 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
         if words:
             found = travel.next_event(ctx.member, words)
             if found is None:
+                started = travel.just_started(ctx.member, words)
+                if started is not None:  # F101c (bug #351): asked again on the way
+                    return await _on_the_way(ctx, travel, started, args)
                 private = travel.private_partners(ctx.member)
                 hidden = (  # F73c: their leave times are still there, without the details
                     f" {' and '.join(private)} keeps calendar details private, so those events "
@@ -2452,6 +2483,29 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
     except TravelError as exc:
         raise ToolFailed(f"No drive time: {exc}.") from exc
     raise ToolFailed(WHICH_TEXT)
+
+
+async def _on_the_way(
+    ctx: ToolContext, travel: TravelHeadsUps, found: tuple[Member, Entry], args: dict[str, Any]
+) -> str:
+    """F101c: an event that has just started, as they're driving there: its kept stop, or
+    another one ("the Chevron instead"). No leave time: it's past."""
+    owner, entry = found
+    stop_words = " ".join(str(args.get("stop") or "").split())
+    if stop_words:
+        said = await travel.plan_stop(owner, entry, stop_words, options=bool(args.get("options")))
+        if said.startswith("<data"):
+            return said
+        ctx.done.append(said)
+        return f'Themi tells them itself, word for word: "{said}" Don\'t say it again.'
+    began = f"{entry.title} started at {_clock(entry.starts_at.astimezone(travel._tz()))}"
+    kept = travel.stop_line(owner, entry)
+    if not kept:
+        raise ToolFailed(
+            f"{began}, so there's no leave time, and no stop on the way is kept for it. For the "
+            "drive from here, use address instead of event."
+        )
+    return as_data("calendars", f"{began}.\n{kept}") + "\nNo leave time: it has started."
 
 
 async def _leave_times(
