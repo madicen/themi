@@ -49,6 +49,13 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
+| CK16 | Cooking companion: the shell (header, menu, dock, sheets) | Cooking companion | [ ] |
+| CK17 | Cooking companion: the step rail with its stages, and one Next | Cooking companion | [ ] |
+| CK18 | Cooking companion: one-line timers and the oven line | Cooking companion | [ ] |
+| CK19 | Cooking companion: ingredients, and the pencil for a note | Cooking companion | [ ] |
+| CK20 | Cooking companion: what the mock didn't draw | Cooking companion | [ ] |
+| BD6a | Body double: the page on the cook screen's shell | Body double | [ ] |
+| BD6b | Body double: the guided mode's rail, step and picture | Body double | [ ] |
 
 ## Tracks
 
@@ -207,6 +214,62 @@ Depends on: BD4d
   reference and picked by hand, shipped with Themi. A step's keywords pick one when the
   daily cap is reached or a picture fails, instead of text alone. If live pictures still
   disappoint after BD4d, these become the main pictures.
+
+### BD6a · Body double: the page on the cook screen's shell
+Status: [ ]
+Depends on: CK16
+Read first: the Cooking Companion Plan's "The quieter screen" (the shell and its last lines); the
+mock's `Session.dc.html`; the "Rules every prompt here keeps" under Cooking companion; the Build
+Plan's "F. Body double".
+- `session.html` takes CK16's header, ••• menu, dock and sheets, from the same files. The page
+  fills the window and doesn't scroll. The scene's picture is on the left and the words on the
+  right on a tablet; a phone, or a tablet held upright, stacks them.
+- Header: what they're doing, the mode in quiet words, •••. The menu: Quiet company, Sprints,
+  Step by step (through `BodyDouble.switch`, which keeps the session's task), text size, the
+  look, [Full screen] where allowed, [Open in browser] in Telegram, [Stop here].
+- Text size and look are settings of their own on `BodyDoublePreferences`, drawn in Settings
+  from their `setting(...)` fields. They start at 100% and the device's light or dark, as now.
+- Sprints: the countdown big beside the picture, with few words. Quiet company: no big clock;
+  the elapsed time stays subtle, as the spec asks.
+- Dock: Themi's face, [Music] (the sounds, volume, and their Spotify with Shuffle, in a sheet),
+  [Chat] on a break only, and the moves. Every choice of today stays: sprint [Break], a break's
+  [Carry on], quiet [Done] and [Not finished]. One main move shows; the others are quieter beside
+  it, and [Stop here] is in the menu too.
+- A question ("That's 25 minutes. Break for 5?") shows in the main area with its answers as
+  large buttons (at least 60 px), from `question()`, and the dock offers no other move.
+- On a break, Chat opens as a sheet and the countdown stays in sight.
+- `scene.css` and the scenes are the wall's too: the wall's body double looks as it did.
+- The guided mode works in the new shell as it is until BD6b.
+Energy: none. Nothing the page shows or keeps is about capacity; the settings are how it looks.
+Tests: the two settings kept per person; every phase's choices on the page are the same as
+chat's; browser tests at the rules' sizes for quiet, a sprint, its end, a break with chat open
+and a typed line through a redraw, and 200% text on a phone; switching mode from the menu; the
+music goes on with its sheet closed; the wall's scene tests unchanged.
+
+Notes:
+
+### BD6b · Body double: the guided mode's rail, step and picture
+Status: [ ]
+Depends on: BD6a, CK17
+Read first: BD6a's; `body_double_guided.py`; the Notes of BD4a to BD4d.
+- The steps on CK17's rail: a short title each (`fallback_title`, no new model call), ✓ on those
+  passed. A tap goes there with a new `goto` act: it moves and ticks nothing on the task, since
+  only [Next] and [All done] do that.
+- The step: "Step 2 of 4", its words as the headline, "(optional)" where it is; for a run of
+  several tasks, the part it's in.
+- The step's picture takes the scene's place on the left when there is one, with Themi small in
+  its corner; while it's being made the scene shows. "Change the picture" is a small button on
+  the picture that opens a sheet with the words and [Redo].
+- Dock: [Back], [Skip] on an optional step, "Next: <title>", "All done" on the last. [Done],
+  which ends the whole thing early, moves to the ••• menu as "I'm done with all of it".
+- The first list ("Here's how I'd break it up:") in the main area with [Go], [Change them], [Keep these
+  steps] when there's a task, and [No steps].
+Energy: none.
+Tests: `goto` forward and back ticks nothing on the task, and a stale `seq` moves nothing; the
+picture's three states and Redo; the proposal's four choices; a run of two tasks; browser tests
+at the rules' sizes; a guided scenario finished on the page with the chat card following.
+
+Notes:
 
 ## Core refactor
 
@@ -962,5 +1025,209 @@ Read first: the Account Migration Plan.
   module (MG), with a family link if she wants one. Until then she stays in the household.
 Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
+
+Notes:
+
+## Cooking companion
+
+Design source: the [Themi Cooking Companion Plan](https://claude.ai/artifact/YFoS2zvhe7NqJ89yR3Hoqw),
+section "The quieter screen (CK16 to CK20)", and the interactive mock it was approved from,
+[Themi session screens redesign](https://claude.ai/artifact/7iNscnv6RwzC2MCGsnpRT9) (read it with
+the artifact tools: `Main.dc.html` is the cook screen, `Session.dc.html` the body double; its
+boards show iPad at 1180×682 and a phone at 390×760). On 2026-12-16 Michael sent four pictures
+of the cook screen on the iPad: the important things don't fit on one screen; timers sit side
+by side instead of one line each; the chime volume and the music player always show; the step
+tabs leave out preheat and prep, don't scroll and cut their titles off; the buttons at the top
+right don't match the page; and every line of All ingredients has a "Note" link under it, so
+the list can't be read. The body double page (BD6a, BD6b) shares most of it.
+
+Michael approved two things on 2026-12-16: smaller taps (60 px for Back and the main move, 44 px
+for rows and other buttons, where the plan had 64), and one [Next] before the steps in place of
+[Done] and [Skip], so moving on no longer records whether it was done.
+
+Rules every prompt here keeps (CK16 to CK20, BD6a, BD6b):
+
+- The screen works after each prompt. A part a later prompt redraws keeps working in the new
+  shell until then, even if it looks like its old self.
+- Nothing the old screen could do goes away without the plan saying so. The mock doesn't draw
+  everything: what it leaves out is in CK20's list, and a prompt that moves one of those keeps
+  it working.
+- No framework, build step, CDN or inline style (the page's CSP). The server draws the regions,
+  `cook.js` redraws them from `/session/cook/view` and sets widths itself. The mock's code is a
+  picture to match, never copied in.
+- A redraw (the 5 s poll, a timer, a tap in chat) never closes an open sheet, moves the scroll,
+  loses typed words or takes the focus. Music keeps playing through it.
+- Nothing moves by itself under a finger: rows fold, reorder or close only on a tap or when the
+  step changes. The one exception is a timer ending, which comes first.
+- Sheets are dialogs: a name, focus kept inside and given back on closing, Escape, ✕ and a tap
+  outside. Anything that opens says so (`aria-expanded`). Reduced motion turns off slides and
+  smooth scrolling.
+- The three looks (dark, light, kitchen) and every text size (up to 200%) work in each new part.
+- The browser tests look at 1180×820, 1180×682 (an iPad with Safari's bars), 1024×768, 768×1024
+  and 390×844: the page doesn't scroll, nothing runs off the side, nothing covers the dock, and
+  taps are at least the plan's sizes. A test that holds the old layout or 64 px is changed to
+  the new words, and the commit says which and why; what it protected is still tested.
+- Look at each new screen in Chrome beside the mock before finishing, not only through tests.
+
+### CK16 · Cooking companion: the shell (header, menu, dock, sheets)
+Status: [ ]
+Depends on: CK12, CK15b
+Read first: the plan's "The quieter screen" (Shell, What this replaces), "Company" and
+"Hands-free and kitchen-proof"; the mock's `Main.dc.html`; the rules above.
+- `cook.html` and `cook/_main.html` become header, rail (today's step strip, until CK17), main
+  and dock, filling the window (`100dvh`, with CK10's safe areas). Only the main area scrolls.
+- Header: the recipe's name in the display face on one line, its scale in quiet words on a
+  tablet, and a ••• button. "With her" nights keep their line. The old row of tools
+  goes; the scale switcher moves to Gather and the All ingredients drawer (CK19 redraws it).
+  [All steps] comes with CK17.
+- The ••• menu: text size A− and A+, the look (as the device, dark, light, kitchen:
+  `/session/cook/prefs` already takes `theme`), the timer chime's volume, [Full screen] where the
+  browser allows it, [Open in browser] in Telegram, and [Stop cooking]. The wake-lock note is a
+  quiet line at its foot.
+- Dock: Themi's face (the chameleon drawn small, keeping its states), Themi's line, [Note],
+  [Music], [Ask], [Back] (an icon, named "Back" for a screen reader) and the main move. The
+  main move says where it goes: "Next: <title>", "All done" on the last step. Push-to-talk, when
+  turned on, is a button in the dock. On a phone the dock is the face, [Back] and the main move,
+  whose words may take two lines; the face opens a sheet with the line, Music, Ask, Note and
+  Hold to talk.
+- The other phases' own choices stay in the dock until CK17: [Done], [Skip], [All here],
+  [Skip the checklist], [Prep done], [Skip prep], [Cook anyway], [Remind me tomorrow].
+- One sheet component for every later prompt and for BD6a: its script and the shell's styles go
+  in files both pages load (`sheets.js` and a stylesheet of its own), not in `cook.js` and
+  `cook.css`. One open at a time; a panel by its corner on a tablet, from the bottom on a phone.
+- Into sheets: Set the mood (mixes, the recipe's own mixes, Spotify with Shuffle and [Open in
+  Spotify]), Ask Themi, and Note with its chips and words. The Music button says what's playing
+  ("Lofi on"). The audio element stays outside the sheet, so closing it doesn't stop the music.
+  The soonest timer still shows in the header on a phone while a sheet covers the timers.
+- Layout: the tablet's two columns in landscape from 760 px wide; a tablet held upright stacks
+  like the phone at the tablet's sizes; below 760 px, the phone.
+Energy: none. The low day's lighter screen (CK7) works as before, and nothing says why.
+Tests: the state carries what the menu shows; browser tests at the five sizes (the rules
+above), each sheet opens and closes three ways, gives the focus back, and survives a redraw
+with typed words; music goes on with its sheet closed and through a redraw; the looks and text
+size from the menu are kept; the biggest text on a phone; Telegram's bridge and safe areas;
+push-to-talk from the dock and from the phone's sheet.
+
+Notes:
+
+### CK17 · Cooking companion: the step rail with its stages, and one Next
+Status: [ ]
+Depends on: CK16
+Read first: the plan's "The quieter screen" (Step rail, Before anything else) and "Look-ahead";
+`Cooking.advance`, `after_prep` and `advance_more`; the rules above.
+- `Cooking.state` gains `rail`, in every phase until the end: Preheat, Gather, Prep, then one per
+  recipe step, each with its title, done, current and the move that goes there. It replaces
+  `strip_steps`. Preheat is left out when the recipe needs nothing ahead of time, Prep once
+  it's known to be empty. Titles are ensured before the steps too (today `prepare` returns
+  early unless the phase is `cook`), and the fallback titles show until they're there.
+- Moves: `goto:N` works from any phase, and a new move goes to a stage. Both go through
+  `Cooking.advance`, so the chat card follows. Going back keeps the ticks, the prep jobs already
+  worked out (no second model call), the used amounts and the timers. Jumping past Prep doesn't
+  make its jobs until someone opens it. Themi's phase lines are said the first time a stage is
+  reached going forward, never again on a jump back.
+- [Back] goes one pill to the left from anywhere (from step 1 to Prep, or Gather when there's no
+  Prep); there's none on the first pill. A step split in two (3a, 3b) still moves by halves.
+- The rail: pills as wide as their titles, never cut off, scrolling sideways on their own with
+  the current one brought to the middle. A person's own scroll is left alone until the step
+  changes.
+- [All steps] in the header: every step's whole words, the current one marked, its halves
+  together. Reading moves nothing; a tap goes there. It replaces the "Next:" peek under the
+  step. The "All steps" view setting keeps its list in the step card. A low day's "(Optional)
+  1 more" folds stay.
+- "Before anything else": each line with its tick, [Upper oven] and [Lower oven] where the oven
+  is linked, and one [Next: Gather]. `next` there marks nothing done: only a tick or a started
+  oven does, so CK4's look-ahead can offer the rest at its step. The chat card keeps [Done] and
+  [Skip]: [Done] gets its own action, and the typed or spoken "done" means it too, while "next"
+  and "skip" leave the lines as they are. An overnight need keeps [Cook anyway] and [Remind me
+  tomorrow].
+- Gather: two columns by group on a tablet, the tools line, the scale, [Next: Prep] (and [Skip
+  the checklist] first on a low day). Prep: the list, and one [Next: <step 1>]; [Skip prep]
+  goes, since both did the same.
+Energy: none. The level at the start still only folds and shortens, and is never in the state.
+Tests: unit: the rail in every phase, with nothing to preheat, no prep, and split steps; each
+jump forward and back keeps ticks, jobs and timers and calls the model once; `next` leaves
+lines to be offered later, a tick or a started oven doesn't, the chat card's [Done] marks them
+all; [Back] from every pill; a stale `seq` moves nothing. Browser: a 12-step recipe's rail
+scrolls, the current pill is in view, no title is cut. Scenarios: Biryani from the Preheat pill
+to a step and back on the page, the chat card following; "go to step 4" typed while gathering.
+
+Notes:
+
+### CK18 · Cooking companion: one-line timers and the oven line
+Status: [ ]
+Depends on: CK16
+Read first: the plan's "The quieter screen" (Timers), "Timers: always visible"; the Oven Module
+Plan's parts on the cook screen; the rules above.
+- `cook/_rail.html` becomes a stack of lines: the label, the countdown, a thin bar emptying
+  under it. Soonest first; one that ended comes before them. Three lines at most, then "2 more"
+  opens the rest; ended ones always show. No timers, no card and no space.
+- A tap on a line opens [+1 min], [+5 min], [Cancel] and, where the oven can, [Oven timer].
+  One line open at a time, kept open through a redraw. An ended line says "Time's up" in the
+  accent colour and one tap clears it. The chime, the slow pulse and their 30 s repeat stay.
+- [+ Timer] sits with the step's own offers ("Timer 10 min") on the step card, and opens a sheet:
+  a label, 1, 3, 5, 10, 15, 30, any number of minutes, and "Oven timer too" (F59h). The step's
+  offers past three stay behind "More timers".
+- The oven as one line ("Upper oven · Set to 350°F"), its words from `cooking_oven.oven_line`,
+  with [Turn off] behind a tap. A step's [Preheat] and [Proof] buttons stay on the step.
+- On a phone the lines stick to the top of the main area. With a sheet open, the soonest shows
+  in the header.
+Energy: none.
+Tests: unit: the order, the "more" count, a timer ended among four. Browser: three timers are
+three lines and less than a third of the main area on the iPad and on a phone; open, +1, +5,
+cancel and clear; the bar's width follows the clock with no inline style in the page; the open
+line survives a redraw; the oven line's [Turn off]. `test_cook_timer_rail.py`'s behaviour
+holds.
+
+Notes:
+
+### CK19 · Cooking companion: ingredients, and the pencil for a note
+Status: [ ]
+Depends on: CK16
+Read first: the plan's "The quieter screen" (Ingredients) and "Amounts"; the Cooking Feedback
+Plan's part on the note on a line; the rules above.
+- For this step: a card on the tablet with "For this step · 2 of 8 added" as its head, 44 px
+  rows, the amount and the name on one line where they fit. A ticked row is dimmed and struck
+  where it stands. [Hide] folds the ticked ones into "2 added · Show"; they fold by themselves
+  only when the step changes. The head closes the card.
+- On a phone: a bar above the dock ("Ingredients · 2 of 8 added") opening the same list as a
+  sheet. No bar for a step that uses nothing.
+- All ingredients: a sheet with ½, as written, double and "for N" at the top, the groups in two
+  columns on a tablet, one row a line. At the end of each row a small pencil (its tap at least
+  44 px, named "Note on 2 cups flour") in place of the [Note] link under it. A tap opens
+  `LINE_CHIPS` ("Not used here", "Wrong amount") and a field for that line only; saving says so
+  there, and the sheet stays open.
+- `notes_state` gains which lines have a note, so their pencil is lit. A line's note can't be
+  seen by anyone who couldn't see it before.
+- The scale still says "Now for 6." once, and works from Gather too.
+Energy: none.
+Tests: unit: the lines with notes in the state. Browser: All ingredients for a 20-line recipe
+shows one row a line with no words under it, at both sizes; a note on one line lights only its
+pencil and leaves the sheet and its scroll alone; ticking moves no row; Hide, Show and the fold
+on a new step; the phone's bar; the scale from the sheet.
+
+Notes:
+
+### CK20 · Cooking companion: what the mock didn't draw
+Status: [ ]
+Depends on: CK17, CK18, CK19
+Read first: the plan's "The quieter screen"; the Notes of CK16 to CK19; the rules above.
+- Give these the new look, one sheet or one line each, and check each still works:
+  - two recipes at once (F64e, F64f): one slim row under the header, the one in front marked, the
+    other with where it is and its soonest timer; a tap brings it to the front;
+  - "Might be out" in Gather: quiet words at the end of the row, [Add to groceries] and [Ask for
+    a swap] behind a tap;
+  - the end: the oven and timer questions, then the wrap-up's offers one at a time (save, keep,
+    "Anything used up?", leftovers, cleanup, the note to the cookbook), their buttons in the main
+    area and nothing to move to in the dock;
+  - her recipe night and a step tagged as hers (KS8, KL7, KT7), "From last time", a step's note,
+    the look-ahead tip with its oven buttons and [Later].
+- Then go through the old templates' history for anything that was lost, and remove styles,
+  template parts and state that nothing uses any more.
+- In the Notes: a short list for Michael to look at on the real iPad (Safari and the home screen
+  app, both ways up) and a phone in Telegram, since the tests only run Chrome.
+Energy: none.
+Tests: browser tests for each part above at the iPad's and a phone's size; the scenarios for two
+recipes, a swap and the wrap-up pass on the new screen; `test_session_page_assets.py` finds no
+unused rule it checks for.
 
 Notes:

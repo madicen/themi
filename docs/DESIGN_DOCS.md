@@ -14,7 +14,9 @@ sections to read first; this list is which doc goes with which prompts.
   prompts.
 - Cooking companion (the cook screen on /session): Themi Cooking Companion Plan,
   https://claude.ai/artifact/YFoS2zvhe7NqJ89yR3Hoqw. It is the design source for the CK
-  prompts.
+  prompts, and for BD6a and BD6b. How CK16 to CK20 and BD6 look is in the interactive mock,
+  Themi session screens redesign, https://claude.ai/artifact/7iNscnv6RwzC2MCGsnpRT9 (an
+  artifact, read with the artifact tools).
 - Slack (the work Themi in Slack DMs): Themi Slack Module Plan,
   https://claude.ai/artifact/JrGh1duN5kCKLmZjx4eHjB. It is the design source for the SL
   prompts.
