@@ -1088,18 +1088,20 @@ class TaskBoard:
     async def reassign(
         self, task_id: int, member: Member | None, *, shared: bool = False, nudge: bool = True
     ) -> Task:
-        """Give a one-off task to someone else, or to both of you (`shared`: on everyone's
-        list, either can do it). The nudge goes to whoever has it now (none with
-        `nudge=False`: a quiet move, F45d)."""
+        """Give a task to someone else, or to both of you (`shared`: on everyone's list,
+        either can do it). Given to one person it's theirs alone, no longer "either of you"
+        (F100). The nudge goes to whoever has it now (none with `nudge=False`: a quiet
+        move, F45d)."""
         task = self.get(task_id)
         if task.status not in ("open", "snoozed"):
             return task
         assignee = member.id if member is not None else task.assignee
-        if (assignee, shared) == (task.assignee, task.shared):
+        either = task.either and (shared or member is None)
+        if (assignee, shared, either) == (task.assignee, task.shared, task.either):
             return task
         self.db.execute(
-            "UPDATE tasks SET assignee = ?, shared = ? WHERE id = ?",
-            (assignee, int(shared), task_id),
+            "UPDATE tasks SET assignee = ?, shared = ?, either = ? WHERE id = ?",
+            (assignee, int(shared), int(either), task_id),
         )
         self.withdraw_prompt(task)
         task = self.get(task_id)

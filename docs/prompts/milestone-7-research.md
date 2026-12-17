@@ -315,6 +315,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F97 | Idea: on the phone, the baby card is on the Together page, not Today | Feedback | [x] 2026-12-16 |
 | F98 | Idea: every task and routine step gets an emoji: a wider list, and a model for the rest | Feedback | [x] 2026-12-16 |
 | F99 | Idea: what the family tells Themi ("the Whoosh is a litter box") helps pick a task's emoji | Feedback | [x] 2026-12-16 |
+| F100 | Bug: a task for both of them can't be dragged to one person on the wall | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18319,3 +18320,30 @@ Notes:
   litter box titles were 🐈.
 - Facts don't reach a title the household list fits: "Clean the Whoosh" is 🧹.
 - The job's reading doesn't count as a fact coming up, so an idle pinned one is still unpinned.
+
+### F100 · Bug (2026-12-16): a task for both of them can't be dragged to one person on the wall
+Status: [x] 2026-12-16
+Depends on: F64i, F65j, F70f
+Read first: `TaskBoard.reassign` and `make_either` (`themi/standard/tasks.py`).
+
+What Michael said (2026-12-16): "I tried dragging the task about the Honda fit to me, but Themi
+won't let me assign it."
+
+What the Pi shows: task 224 was made in chat for "both" (13 Dec), so it was `shared` and
+`either`. Dropped on Michael four times on 16 Dec, each recorded as "is Michael's now". It was
+his and not shared already, so `reassign` changed nothing, and `either` kept it in Together.
+
+Build:
+- `reassign` to one person clears `either` too: from the wall, chat or the Cozyla wall, the task
+  is theirs alone. A repeating chore stays theirs on its next rounds.
+
+Tests: `tests/integration/test_wall_together_moves.py` (made for both, dropped on each person;
+and one left as the Pi's was).
+
+**Energy:** none: whose list a task is on. No new data stream or kind.
+
+Data/Setup: update the Pi, then drag the Honda Fit task to Michael once more. No migration.
+
+Notes:
+- F65j's and F70f's tests dragged only `shared` tasks, never one made for both in chat.
+- Burnout mode, which gives tasks back, isn't affected: it never hands on a shared one.
