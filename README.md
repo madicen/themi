@@ -257,11 +257,25 @@ page on your phone.
 - **Kind when it's hard.** "Today's too much" gets a few things and spreads out the rest.
   Burnout mode holds everything and quietly passes urgent things to a partner.
 
+## Pick what it does
+
+Themi is made of about a hundred modules, and you choose which ones run. The **Modules** page
+on its website has them all, grouped by what they help with: cooking, email, children, trips,
+body doubling, devices around the house and a dozen more.
+
+- **Start from a set.** The `family` template turns on most of it, and `empty` starts with
+  almost nothing, to build up as you like.
+- **Turn on one, or a whole group.** Whatever it builds on comes on with it, and you see the
+  list first. Turning something off works the same way.
+- **Everything about a module on one page.** What it costs, what it works with, its settings,
+  who may use it, and a setup guide beside the boxes.
+- **No rush.** Changes wait until you restart Themi, and can be undone until then.
+
 ## What it connects to
 
 ![What Themi connects to: chat (Telegram, Slack, the website); Google; home devices; AI models; pets; groceries and shopping; backups; maps, weather, parcels, web search and music](docs/integrations.svg)
 
-Turn on only what your household uses. Not a family? The `work` template makes a Themi for
+Not a family? The `work` template makes a Themi for
 one person's working day, in Slack.
 
 ## Get started
