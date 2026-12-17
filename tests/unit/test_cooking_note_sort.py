@@ -16,6 +16,7 @@ from themi.ai.errors import PermanentError
 from themi_home import keys
 from themi_home.cooking import Cooking, Session
 from themi_home.cooking_links import digest
+from themi_home.cooking_notes import add_fix
 
 CHANA = [
     ("T", "Madicen Family Cookbook"),
@@ -213,7 +214,12 @@ async def test_f83e_a_bare_tap_adds_only_what_the_step_uses(
     every = [{"line": n, "item": i} for n, i in enumerate(ITEMS, start=1)]
     data = answer("display", links={"add": every, "remove": []})
     note = await note_and_sort(scenario, cooking, session, data, chip="Missing ingredients")
-    assert note.proposal == {"links": {"add": [1, 3], "remove": []}}
+    # F101g (bug #354): those lines show already, so nothing is fixed, and it's reported
+    assert note.proposal == {} and (note.kind, note.status) == ("other", "reported")
+    assert note.fix_id is None
+    add_fix(scenario.app.db, chana, 2, "links", {"add": [], "remove": [1]}, note.id)
+    note = await note_and_sort(scenario, cooking, session, data, chip="Missing ingredients")
+    assert note.proposal == {"links": {"add": [1], "remove": []}}
     data = answer("display", links={"add": [{"line": 3, "item": "paprika"}], "remove": []})
     note = await note_and_sort(scenario, cooking, session, data, said="the paprika's missing")
     assert note.proposal == {"links": {"add": [2], "remove": []}}

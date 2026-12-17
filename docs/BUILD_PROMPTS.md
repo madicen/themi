@@ -22,7 +22,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
-| F101g | Bug: a step shows the ingredients it uses, from its own part of the recipe | Feedback | [ ] |
 | F101h | Bug: every time in a step has its timer, and a note isn't a step | Feedback | [ ] |
 | F101j | Bug: "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report | Feedback | [ ] |
 | F101k | Bug: a report from the cook screen says who sent it, when, and from which version | Feedback | [ ] |
@@ -154,53 +153,6 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
-
-### F101g · Bug (2026-12-16): a step shows the ingredients it uses, from its own part of the recipe
-Status: [ ]
-Depends on: CK2, CF1, CF3, F83e
-Read first: the Cooking Companion Plan on linking steps; `themi_home/cooking_links.py`;
-`display_fix` and `_used` (`themi_home/cooking_notes.py`); `tests/unit/test_cooking_links.py`;
-`tests/evals/test_cooking_links_evals.py`.
-
-What the Pi shows (Michael's bugs #346, #347, #349 and #354, 16 Dec, all on Chocolate Cake, left
-with [Note] while cooking; `rule_links` on the recipe gives the same here):
-- Step 1 uses 3 lines and showed 13, step 4 uses none and showed 11: "cake pans" and "cake batter"
-  were read as the ingredient group "For the Cake". Step 1 also took the frosting's milk and
-  vanilla.
-- Step 2 showed the frosting's powdered sugar and second cocoa powder, and left out the sugar, the
-  boiling water and the oil. Step 5 left out the butter. Those words are on the `GENERIC` list, so
-  the rule won't link them. `gaps` doesn't ask about a step where it found something else.
-- The model had been asked, because of step 6, and `cooking_links` has its answer for all six
-  steps. It was right for every one. It's used for the gaps only, joined to the rule's lines.
-
-Build:
-- Once the model's checked links are cached for the recipe's words, they are each step's lines. The
-  rule is used until then and when the call fails. This changes the plan's "by rule first": say so
-  in Notes, and suggest the new wording in the plan.
-- Every recipe being cooked gets the one call, not only one with a gap: one a recipe until its
-  words change, at the start of the session, as now.
-- The rule, for when it stands alone:
-  - A group's name counts only in a step outside that group, and not when it describes something
-    else ("cake pans", "cake batter", "cake tin").
-  - An item on two lines is the one in the step's own group. Groups match on a word they share
-    ("For the Frosting" and "Katy's Frosting").
-  - A generic word in a step ("the sugar", "oil") is the one line of the step's own group that ends
-    in it. When two do, the step is a gap.
-- Their own fixes still come last (CF3). A fix that changes nothing on the screen isn't kept or
-  called fixed. The Pi's fix 8 added the flour to step 4: a migration undoes it.
-
-Tests: `test_cooking_links.py`: the cake's six steps by the rule alone and with the cached answer
-(steps 1, 2, 4, 5 as above), each bug's number in a test's name; the existing rule tests stand.
-The eval gets the cake, and runs the rule against the model over its recipes: report both scores
-in Notes, and keep the rule first if the model's is worse. Starts failing.
-
-**Energy:** none: what a step shows.
-
-Data/Setup: update the Pi. Mark #346, #347, #349 and #354 reviewed once live. Michael
-(2026-12-16): #354's "Missing ingredients" meant the list was wrong, not that the batter should be
-on it; and the model's links replace the word matching.
-
-Notes:
 
 ### F101h · Bug (2026-12-16): every time in a step has its timer, and a note isn't a step
 Status: [ ]

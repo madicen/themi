@@ -12,6 +12,8 @@ of scripted responses fails the test loudly rather than inventing an answer, exc
 `embed`, which falls back to `embed_with` (a text-to-vector function, such as
 `tests.fakes.embedder.TopicEmbedder`) when one is set, and `structured`, which falls back to
 `structured_with` (system text to an answer, or None to fail as before) when one is set.
+F101g: every recipe cooked asks which lines each step uses. A test that isn't about that
+scripts no answer, and gets one with no steps in it, so the rule's lines show (`_links_unasked`).
 `take(seconds)` makes the next chat call take that long on the frozen clock.
 """
 
@@ -216,6 +218,9 @@ class ScriptedProvider:
                 images=tuple(images),
             )
         )
+        if self._links_unasked(system):
+            self.requests.pop()
+            return StructuredResponse({"steps": []}, self.name, self.model, Usage(0, 0))
         if not self._queues["structured"] and self.structured_with is not None:
             data = self.structured_with(system)
             if data is not None:
@@ -223,6 +228,21 @@ class ScriptedProvider:
         result = self._pop("structured")
         assert isinstance(result, StructuredResponse)
         return result
+
+    def _links_unasked(self, system: str) -> bool:
+        """It's the step links' call, and what's next in the queue isn't an answer to it (nor
+        an error scripted for it)."""
+        from themi_home.cooking_links import LINKS_SYSTEM
+
+        if system != LINKS_SYSTEM:
+            return False
+        head = next(iter(self._queues["structured"]), None)
+        if isinstance(head, StructuredResponse):
+            steps = head.data.get("steps")
+            return not (isinstance(steps, list) and all("lines" in s for s in steps))
+        if head is not None:
+            return False
+        return self.structured_with is None or self.structured_with(system) is None
 
     async def transcribe(
         self, audio: bytes, mime_type: str, *, kind: CallKind = CallKind.INTERACTIVE

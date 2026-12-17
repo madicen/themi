@@ -324,6 +324,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F101f | Bug: "How much longer on the timer?" is answered from the timers | Feedback | [x] 2026-12-16 |
 | F101l | Bug: the alert cards fit a landscape wall, with their buttons on screen | Feedback | [x] 2026-12-16 |
 | F101i | Bug: in landscape, the wall moves down under a tucked alert | Feedback | [x] 2026-12-16 |
+| F101g | Bug: a step shows the ingredients it uses, from its own part of the recipe | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18705,3 +18706,67 @@ Notes:
 - The tests are in `test_wall_landscape_alerts_browser.py` (every kind of card, three sizes), not in
   `test_wall_alerts_tuck_browser.py`.
 - Update the Pi, then mark #345 reviewed.
+
+### F101g · Bug (2026-12-16): a step shows the ingredients it uses, from its own part of the recipe
+Status: [x] 2026-12-16
+Depends on: CK2, CF1, CF3, F83e
+Read first: the Cooking Companion Plan on linking steps; `themi_home/cooking_links.py`;
+`display_fix` and `_used` (`themi_home/cooking_notes.py`); `tests/unit/test_cooking_links.py`;
+`tests/evals/test_cooking_links_evals.py`.
+
+What the Pi shows (Michael's bugs #346, #347, #349 and #354, 16 Dec, all on Chocolate Cake, left
+with [Note] while cooking; `rule_links` on the recipe gives the same here):
+- Step 1 uses 3 lines and showed 13, step 4 uses none and showed 11: "cake pans" and "cake batter"
+  were read as the ingredient group "For the Cake". Step 1 also took the frosting's milk and
+  vanilla.
+- Step 2 showed the frosting's powdered sugar and second cocoa powder, and left out the sugar, the
+  boiling water and the oil. Step 5 left out the butter. Those words are on the `GENERIC` list, so
+  the rule won't link them. `gaps` doesn't ask about a step where it found something else.
+- The model had been asked, because of step 6, and `cooking_links` has its answer for all six
+  steps. It was right for every one. It's used for the gaps only, joined to the rule's lines.
+
+Build:
+- Once the model's checked links are cached for the recipe's words, they are each step's lines. The
+  rule is used until then and when the call fails. This changes the plan's "by rule first": say so
+  in Notes, and suggest the new wording in the plan.
+- Every recipe being cooked gets the one call, not only one with a gap: one a recipe until its
+  words change, at the start of the session, as now.
+- The rule, for when it stands alone:
+  - A group's name counts only in a step outside that group, and not when it describes something
+    else ("cake pans", "cake batter", "cake tin").
+  - An item on two lines is the one in the step's own group. Groups match on a word they share
+    ("For the Frosting" and "Katy's Frosting").
+  - A generic word in a step ("the sugar", "oil") is the one line of the step's own group that ends
+    in it. When two do, the step is a gap.
+- Their own fixes still come last (CF3). A fix that changes nothing on the screen isn't kept or
+  called fixed. The Pi's fix 8 added the flour to step 4: a migration undoes it.
+
+Tests: `test_cooking_links.py`: the cake's six steps by the rule alone and with the cached answer
+(steps 1, 2, 4, 5 as above), each bug's number in a test's name; the existing rule tests stand.
+The eval gets the cake, and runs the rule against the model over its recipes: report both scores
+in Notes, and keep the rule first if the model's is worse. Starts failing.
+
+**Energy:** none: what a step shows.
+
+Data/Setup: update the Pi. Mark #346, #347, #349 and #354 reviewed once live. Michael
+(2026-12-16): #354's "Missing ingredients" meant the list was wrong, not that the batter should be
+on it; and the model's links replace the word matching.
+
+Notes:
+- Done 2026-12-16. **Changes the plan's "by rule first"**: once the model's checked answer is kept for a
+  recipe's words it is each step's lines; the rule stands in until then and when the call fails. The new
+  wording is suggested in the Cooking Companion Plan (Michael decides there).
+- Every recipe with two or more steps gets the one call at the start of a session; a one-step recipe only
+  when it's a gap. The call now gets each line's and step's heading.
+- Eval (Gemini test key, 3 runs), on the cake and three recipes with every step's lines written out: the
+  rule has 9 of 15 steps exactly right, the model 11 to 12, so the model's come first. "No line added":
+  14 of 15 recipes (the lasagna's "allow the sauce to cook" gets the tomatoes). That check counted right
+  answers as added ("Add the spices"): those are now listed by hand in `MEANT`; the bar stays 13.
+- On the cake the rule alone misses one thing: "the vanilla" of step 6. In one run of three the model
+  put the buttermilk's three lines on step 2 ("vegan buttermilk (vinegar mixture from Step 1)").
+- A bare "Missing ingredients" tap whose lines are showing already changes nothing, and isn't called
+  fixed. `0008_guessed_lines.sql` takes back fixes that added lines the kept answer doesn't have (the
+  Pi's fix 8).
+- Tests: an unscripted links call gets an answer with no steps from `ScriptedProvider`, so tests about
+  something else needn't script it.
+- Update the Pi, then mark #346, #347, #349 and #354 reviewed.

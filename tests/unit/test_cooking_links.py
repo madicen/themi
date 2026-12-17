@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.fixtures.chocolate_cake import USES, chocolate_cake
 from tests.fixtures.cookbook import document, load
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import ALFREDO, RANCH, lines
@@ -246,9 +247,7 @@ def test_a_collective_word_is_a_gap_though_the_rule_found_something() -> None:
     assert gaps(recipe, found) == [0, 2]  # "spices", "the rest"; step 2 names everything
 
 
-async def test_model_links_are_joined_to_the_rules_for_a_gap(
-    scenario: Scenario, cooking: Cooking
-) -> None:
+async def test_the_models_links_are_the_steps_lines(scenario: Scenario, cooking: Cooking) -> None:
     alfredo = next(r for r in cooking.recipes.all() if r.name == "Alfredo Sauce")
     lines_ = [("1 onion, diced", ""), *[(t, "") for t, _ in SPICES]]
     recipe = made(lines_, ["Add the onion and spices.", "Add the onion."], recipe_id=alfredo.id)
@@ -259,7 +258,82 @@ async def test_model_links_are_joined_to_the_rules_for_a_gap(
                    {"step": 2, "lines": [{"line": 3, "item": items[2].item}]}]}
     )  # fmt: skip
     await cooking.links.ensure(scenario.member("Erin"), recipe, items)
-    assert cooking.links.links(recipe, items) == {0: [0, 1, 2, 3, 4], 1: [0]}  # step 2: no gap
+    # F101g: its answer stands as it is. It was joined to the rule's for a gap (CF1), and not
+    # used for step 2 at all.
+    assert cooking.links.links(recipe, items) == {0: [1, 2, 3, 4], 1: [2]}
+
+
+# ----- F101g: the Pi's Chocolate Cake (#346, #347, #349, #354) ----------------------------
+
+
+def cake(recipe_id: int = 0):  # type: ignore[no-untyped-def]
+    recipe = chocolate_cake(made([], [], recipe_id))
+    return recipe, [read_line(i.text) for i in recipe.ingredients]
+
+
+@pytest.mark.parametrize(("bug", "step"), [(346, 0), (347, 1), (354, 3), (349, 4)])
+def test_bugs_346_347_349_354_the_cakes_steps_by_the_rule(bug: int, step: int) -> None:
+    recipe, items = cake()
+    assert rule_links(recipe, items)[step] == USES[step], f"#{bug}"
+
+
+def test_the_rule_leaves_only_the_vanilla_out() -> None:
+    recipe, items = cake()
+    assert rule_links(recipe, items) == {**USES, 5: [13, 14]}  # "the vanilla": the model's
+
+
+async def test_bugs_346_to_354_the_cakes_steps_as_the_model_says(
+    scenario: Scenario, cooking: Cooking
+) -> None:
+    alfredo = next(r for r in cooking.recipes.all() if r.name == "Alfredo Sauce")
+    recipe, items = cake(alfredo.id)
+    scenario.primary.queue_structured(
+        mapped(*([(n + 1, items[n].item) for n in USES[s]] for s in range(6)))
+    )
+    await cooking.links.ensure(scenario.member("Erin"), recipe, items)
+    assert cooking.links.links(recipe, items) == USES
+    assert "16. 2 tsp vanilla extract [Katy's Frosting]" in scenario.primary.requests[-1].prompt
+
+
+async def test_every_recipe_with_steps_is_asked_about_once(
+    scenario: Scenario, cooking: Cooking
+) -> None:
+    alfredo = next(r for r in cooking.recipes.all() if r.name == "Alfredo Sauce")
+    items = [read_line(i.text) for i in alfredo.ingredients]
+    assert gaps(alfredo, rule_links(alfredo, items)) == []  # the rule is sure, and asked anyway
+    scenario.primary.queue_structured(mapped([(1, "cashews")], [], []))
+    await cooking.links.ensure(scenario.member("Erin"), alfredo, items)
+    assert cooking.links.links(alfredo, items) == {0: [0], 1: [], 2: []}
+
+
+async def test_bug_354_the_guessed_flour_is_taken_back(cooking: Cooking) -> None:
+    import json
+    from pathlib import Path
+
+    from themi_home import cooking as module
+    from themi_home.cooking_links import digest
+    from themi_home.cooking_notes import add_fix
+
+    recipe, items = stored(cooking, HAM)
+    db = cooking.services.store.db
+    db.execute(
+        "INSERT INTO cooking_links (recipe_id, hash, data, created_at) VALUES (?, ?, ?, '2026')",
+        (recipe.id, digest(recipe), json.dumps({"0": [0], "1": [1, 2], "2": []})),
+    )
+
+    def tapped(said: str, step: int, add: list[int]) -> None:
+        note = db.execute(
+            "INSERT INTO cooking_notes (recipe_id, member_id, chip, said, how, recipe_digest, "
+            "created_at) VALUES (?, 1, 'Missing ingredients', ?, 'tap', ?, '2026-12-16')",
+            (recipe.id, said, digest(recipe)),
+        )
+        add_fix(db, recipe, step, "links", {"add": add, "remove": []}, note)
+
+    tapped("", 2, [2])  # a bare tap: the sorter's guess, which the links' own answer hasn't
+    tapped("the miso too", 0, [1])  # they named it: it stays
+    sql = Path(module.__file__).parent / "cooking_schema" / "0008_guessed_lines.sql"
+    db.execute(sql.read_text())
+    assert cooking.links.links(recipe, items) == {0: [0, 1], 1: [1, 2], 2: []}
 
 
 # ----- F83e: the Pi's recipes (#336, #338, #340) ------------------------------------------

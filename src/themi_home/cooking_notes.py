@@ -464,8 +464,11 @@ class CookingNotes:
             remove = self._lines(recipe, links.get("remove") or [])
             if add and not note.said:  # F83e (bug #338): a bare "Missing ingredients" tap
                 add = self._used(recipe, note.step_index, add)
+            showing = self._showing(recipe, note.step_index)  # F101g: only what changes it
+            add = [n for n in add if n not in showing]
+            remove = [n for n in remove if n in showing and n not in add]
             if add or remove:
-                fix["links"] = {"add": add, "remove": [n for n in remove if n not in add]}
+                fix["links"] = {"add": add, "remove": remove}
         prep = data.get("prep") or {}
         job = " ".join(str(prep.get("job") or "").split())
         if job and job in (note.shown.get("prep") or []):  # CF7: a job that was shown
@@ -497,12 +500,16 @@ class CookingNotes:
 
     def _used(self, recipe: Recipe, step: int, add: list[int]) -> list[int]:
         """F83e: the lines to add to a step nobody named any for: those the links' own call
-        says it uses, when they aren't all shown already; else the sorter's."""
-        known = set((self.cooking.links.cached(recipe) or {}).get(step, []))
-        showing = self.cooking.links.links(recipe, self.cooking.groceries.known(recipe))
-        if known <= set(showing.get(step, [])):
+        says it uses. F101g (bug #354): never the sorter's guess over that call's answer (the
+        flour, on "bake the batter"); with no answer kept, the sorter's."""
+        cached = self.cooking.links.cached(recipe)
+        if cached is None or step not in cached:
             return add
-        return sorted(known & set(add)) or sorted(known)
+        return cached[step]
+
+    def _showing(self, recipe: Recipe, step: int) -> list[int]:
+        items = self.cooking.groceries.known(recipe)
+        return self.cooking.links.links(recipe, items).get(step, [])
 
     @staticmethod
     def _lines(recipe: Recipe, said: list[dict[str, Any]]) -> list[int]:
