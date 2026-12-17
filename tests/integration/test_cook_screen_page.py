@@ -52,7 +52,7 @@ async def test_the_page_is_the_cook_screen(
     await start(scenario, cooking, recipe="Alfredo Sauce")
     page = await site.get("/session")
     assert page.status_code == 200
-    assert 'class="session-page cook-page"' in page.text and "home/cook.js" in page.text
+    assert 'class="session-page cook-page shell-page"' in page.text and "home/cook.js" in page.text
     assert "Before anything else" in page.text and "soak the cashews (10 min)" in page.text
     assert "frame-ancestors https://web.telegram.org" in page.headers["content-security-policy"]
     state = (await site.get("/session/state")).json()

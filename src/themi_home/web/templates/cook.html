@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="cook-root" data-text-size="{{ state.view.text_size }}">
+<html lang="en" class="shell-root" data-text-size="{{ state.view.text_size }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,22 +12,24 @@
   <link rel="apple-touch-icon" href="{{ asset('home/icons/apple-touch-icon.png') }}">
   <link rel="stylesheet" href="{{ asset('themi.css') }}">
   <link rel="stylesheet" href="{{ asset('scene.css') }}">
+  <link rel="stylesheet" href="{{ asset('home/shell.css') }}">
   <link rel="stylesheet" href="{{ asset('home/cook.css') }}">
   <script src="{{ asset('home/miniapp.js') }}" defer></script>
   <script src="{{ asset('home/mix.js') }}" defer></script>
   <script src="{{ asset('home/now_playing.js') }}" defer></script>
+  <script src="{{ asset('home/shell.js') }}" defer></script>
   <script src="{{ asset('home/cook.js') }}" defer></script>
 </head>
-{# CK1: the cook screen, one full screen propped up while cooking. The regions are partials
-   under cook/, drawn again from /session/cook/view when the state changes. #}
-<body class="session-page cook-page" data-signed-in="1" data-csrf="{{ csrf }}" data-session="{{ session_token }}" data-now="{{ state.now }}" data-theme="{{ state.view.theme }}" data-text-size="{{ state.view.text_size }}">
-<main class="cook">
-<div id="cook" aria-live="polite">
-{% include "cook/_main.html" %}
-</div>
+{# CK1: the cook screen, one full screen propped up while cooking. CK16: the shell: a header,
+   the rail, the main area and the dock, with everything else in sheets. What the server draws
+   (cook/_view.html) is brought up to date from /session/cook/view when the state changes;
+   music, Ask Themi and Themi's own sheet are drawn once and kept live by cook.js. #}
+<body class="session-page cook-page shell-page" data-signed-in="1" data-csrf="{{ csrf }}" data-session="{{ session_token }}" data-now="{{ state.now }}" data-theme="{{ state.view.theme }}" data-text-size="{{ state.view.text_size }}">
+{% include "cook/_view.html" %}
 {% include "cook/_company.html" %}
-</main>
-<p class="cook-said" role="status" aria-live="polite" hidden></p>
+<p class="cook-soonest" aria-label="The soonest timer"></p>
+<p class="shell-toast cook-said" role="status" aria-live="polite" hidden></p>
+<div class="scrim" hidden></div>
 <div class="cook-pulse" aria-hidden="true"></div>
 </body>
 </html>

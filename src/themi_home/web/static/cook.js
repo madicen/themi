@@ -2,11 +2,13 @@
 // /session/state, and when what it shows has changed ("drawn"), it fetches its regions again
 // from /session/cook/view. Timers count down in between from the server's ends_at.
 // The plumbing (the session header, reload with a ticket, the error report, the wake lock)
-// is the body double page's (session.js), kept the same.
+// is the body double page's (session.js), kept the same. CK16: the sheets and the redraw in
+// place are shell.js's, shared with it.
 (function () {
   "use strict";
   var body = document.body;
   var POLL = 5000;
+  var shell = window.themiShell;
   var session = body.dataset.session || "";
   if (location.search.indexOf("ticket=") !== -1) history.replaceState(null, "", "/session" + location.hash);
   var offset = body.dataset.now ? Date.parse(body.dataset.now) - Date.now() : 0;
@@ -74,9 +76,20 @@
     document.querySelectorAll(".cook-going-timer[data-ends]").forEach(function (t) {  // F64f
       t.textContent = words(Date.parse(t.dataset.ends) - now);
     });
-    var soonest = document.querySelector(".cook-soonest");
-    if (soonest) soonest.textContent = soonest.dataset.ends ? words(Date.parse(soonest.dataset.ends) - now) : "";
-    if (window.themiCook && window.themiCook.onTick) window.themiCook.onTick(now);
+    soonest();
+  }
+
+  // the soonest timer, over an open sheet (which covers the others)
+  function soonest() {
+    var pill = document.querySelector(".cook-soonest");
+    if (!pill) return;
+    var fired = document.querySelector(".cook-timer[data-fired]"), first = null;
+    document.querySelectorAll(".cook-timer[data-ends]").forEach(function (t) {
+      if (!t.dataset.fired && (!first || t.dataset.ends < first.dataset.ends)) first = t;
+    });
+    var left = first && first.querySelector(".cook-timer-left");
+    pill.textContent = fired ? "Time's up" : left ? left.textContent : "";
+    pill.classList.toggle("up", !!fired);
   }
 
   function view() {
@@ -87,18 +100,31 @@
       })
       .then(function (html) {
         if (html === null || html === undefined) return;
-        var box = document.getElementById("cook");
-        var open = {};
-        box.querySelectorAll("details[data-keep-open]").forEach(function (d) { open[d.dataset.keepOpen] = d.open; });
-        box.innerHTML = html;
-        box.querySelectorAll("details[data-keep-open]").forEach(function (d) { if (open[d.dataset.keepOpen]) d.open = true; });
+        var place = placed();
+        shell.redraw(html);
+        if (placed() !== place) toTop();
         drawer(drawerOpen);
-        stripInView();
+        drawnAgain(placed() !== place);
         fullscreenButton();
         alerts();
         tick();
-        if (window.themiCook && window.themiCook.onDraw) window.themiCook.onDraw();
       }, function (e) { report("view failed: " + e); });
+  }
+
+  // where the screen is: the stage, or the step. A new place starts at its top.
+  function area() { return document.querySelector(".cook-area"); }
+  function placed() { var a = area(); return a ? a.dataset.place : ""; }
+  function toTop() {
+    var a = area();
+    if (!a) return;
+    a.scrollTop = 0;
+    a.querySelectorAll(".cook-step, .cook-side").forEach(function (el) { el.scrollTop = 0; });
+  }
+  function drawnAgain(moved) {
+    if (moved) railInView();
+    document.querySelectorAll(".cook-note-open").forEach(function (b) {  // a note is on a step
+      b.hidden = !document.getElementById("sheet-note");
+    });
   }
 
   function redraw(state) {
@@ -109,7 +135,6 @@
     if (state.drawn !== shown.dataset.drawn) view();
     looks(state);
     company(state);
-    if (window.themiCook && window.themiCook.onState) window.themiCook.onState(state);
   }
 
   function poll() {
@@ -183,18 +208,15 @@
     body.dataset.textSize = String(state.view.text_size);
     document.documentElement.dataset.textSize = String(state.view.text_size);
   }
-  document.addEventListener("submit", function (event) {
-    var form = event.target;
-    if (!form.closest || !form.closest(".cook-size")) return;
-    event.preventDefault();
+  function prefs(form, submitter) {  // A-, A+ and the look, from the menu
     var data = new URLSearchParams(new FormData(form));
-    if (event.submitter && event.submitter.name) data.set(event.submitter.name, event.submitter.value);
+    if (submitter && submitter.name) data.set(submitter.name, submitter.value);
     fetch(form.getAttribute("action"), {
       method: "POST", body: data.toString(), credentials: "same-origin",
       headers: auth({ "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "fetch" })
     }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (s) { if (s) { looks(s); redraw(s); } }, function (e) { report("size failed: " + e); });
-  });
+      .then(function (s) { if (s) { looks(s); redraw(s); } }, function (e) { report("look failed: " + e); });
+  }
 
   // CK8: push-to-talk, only where the browser recognises speech and they've turned it on.
   // Hold to talk, or tap: one phrase a press. The words go to /session/cook/{id}/say.
@@ -203,6 +225,7 @@
     var el = document.querySelector(".cook-heard");
     if (!el) return;
     el.textContent = text ? "\u201c" + text + "\u201d" : "";
+    if (text && shell.current() !== "themi") say(el.textContent);
     clearTimeout(heardTimer);
     heardTimer = setTimeout(function () { el.textContent = ""; }, 4000);
   }
@@ -223,9 +246,10 @@
       if (s.open_chat) chatOpen(true);
     }, function (e) { report("say failed: " + e); });
   }
-  function setupVoice() {
-    var mic = document.querySelector(".cook-mic");
-    if (!mic) return;
+  function setupVoice() {  // one in the dock, one in Themi's sheet (a phone's)
+    document.querySelectorAll(".cook-mic").forEach(voice);
+  }
+  function voice(mic) {
     var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
     mic.hidden = !Rec || mic.dataset.on !== "1";
     if (mic.hidden || mic.dataset.ready) return;
@@ -248,6 +272,7 @@
       var el = document.querySelector(".cook-heard");
       if (!el) return;
       el.textContent = text;
+      if (shell.current() !== "themi") say(text);
       clearTimeout(heardTimer);
       heardTimer = setTimeout(function () { el.textContent = ""; }, 6000);
     }
@@ -312,11 +337,13 @@
 
   // CK5: the company bar, kept live from the state: the scene, Themi's line, Ask Themi
   function company(state) {
-    var scene = document.querySelector(".cook-scene");
-    if (scene && state.scene) scene.dataset.state = state.scene;
-    if (scene && state.phase) scene.dataset.phase = state.phase;  // F49f: the counter by phase
-    var line = document.querySelector('[data-live="line"]');
-    if (line && line.textContent !== state.line) line.textContent = state.line || "";
+    document.querySelectorAll(".session-scene").forEach(function (scene) {  // and the dock's face
+      if (state.scene) scene.dataset.state = state.scene;
+      if (state.phase) scene.dataset.phase = state.phase;  // F49f: the counter by phase
+    });
+    document.querySelectorAll('[data-live="line"]').forEach(function (line) {
+      if (line.textContent !== state.line) line.textContent = state.line || "";
+    });
     var list = document.querySelector(".cook-chat ol");
     var chat = state.chat || [];
     if (list && list.dataset.count !== String(chat.length)) {
@@ -332,17 +359,12 @@
     }
   }
   function chatOpen(on) {
-    var panel = document.querySelector(".cook-chat");
-    if (!panel) return;
-    panel.hidden = !on;
-    body.classList.toggle("drawer-open", on || drawerOpen);
-    if (on) { var input = panel.querySelector("input[name=text]"); if (input) input.focus(); }
+    if (on) shell.open("ask"); else if (shell.current() === "ask") shell.close();
   }
-  document.addEventListener("click", function (event) {
-    var t = event.target;
-    if (!t.closest) return;
-    if (t.closest(".cook-chat-open")) chatOpen(true);
-    else if (t.closest(".cook-chat-close")) chatOpen(false);
+  document.addEventListener("sheetopen", function (event) {
+    var list = event.detail === "ask" && document.querySelector(".cook-chat ol");
+    if (list) list.scrollTop = list.scrollHeight;
+    soonest();
   });
   document.addEventListener("submit", function (event) {
     var form = event.target;
@@ -431,6 +453,9 @@
       box.classList.toggle("is-playing", on);
       if (on) started = true;
       if (playing) playing.textContent = on ? "Playing" : (started ? "Paused" : "Ready to play");
+      document.querySelectorAll('[data-live="music"]').forEach(function (b) {  // the dock says so
+        b.textContent = on ? sound.options[sound.selectedIndex].textContent + " on" : "Music";
+      });
     }
     function stop() {
       if (live) { live.stop(); live = null; }
@@ -592,13 +617,16 @@
     saidTimer = setTimeout(function () { el.hidden = true; }, 4000);
   }
 
-  // CK12: the step strip scrolls sideways on its own when the steps don't fit, keeping the
-  // current one in view (without moving the page up or down)
-  function stripInView() {
-    var strip = document.querySelector(".cook-steps");
-    var here = strip && strip.querySelector("li.current");
-    if (!here || strip.scrollWidth <= strip.clientWidth) return;
-    strip.scrollLeft = here.offsetLeft - (strip.clientWidth - here.offsetWidth) / 2;
+  // The rail scrolls sideways on its own when it doesn't fit, with the current one brought to
+  // the middle (never moving the page). Someone's own scroll is left alone until the next move.
+  function railInView() {
+    var rail = document.querySelector(".cook-steps");
+    var here = rail && rail.querySelector("li.current");
+    if (!here || rail.scrollWidth <= rail.clientWidth) return;
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rail.scrollTo({ left: here.offsetLeft - (rail.clientWidth - here.offsetWidth) / 2,
+                    behavior: still || !railInView.seen ? "auto" : "smooth" });
+    railInView.seen = true;
   }
 
   // CK12: an ingredient ticks the moment it's tapped; the post and the redraw follow
@@ -636,22 +664,26 @@
 
   document.addEventListener("submit", function (event) {
     var form = event.target;
-    if (!form.closest || !form.closest("#cook")) return;
-    if (form.dataset.local || !form.closest("#cook")) return;  // a form handled elsewhere
+    if (!form.closest || !form.closest("#cook, #cook-sheets")) return;
     event.preventDefault();
+    if (form.matches(".cook-size, .cook-look")) { prefs(form, event.submitter); return; }
+    if (form.matches(".cook-chime")) return;
     var what = form.querySelector("input[name=action]");
     if (what && what.value === "use") ticked(form);
-    if (what && /^(line_)?note$/.test(what.value)) {  // CF2: the sheet closes once it's sent
-      var sheet = form.closest("details");
-      if (sheet) sheet.open = false;
-    }
-    post(form, null, event.submitter);
+    var sent = post(form, null, event.submitter);
+    if (what && what.value === "note") {  // CF2: the sheet closes once it's sent
+      sent.then(function (s) { if (s) { form.reset(); if (shell.current() === "note") shell.close(); } });
+    } else if (what && what.value === "line_note") {
+      var notes = form.closest("details");
+      if (notes) notes.open = false;
+    } else if (what && what.value === "stop") shell.close();
   });
 
   // Swipe left for Next (or All done), right for Back.
   var startX = null, startY = null;
   document.addEventListener("touchstart", function (e) {
-    if (e.touches.length !== 1) { startX = null; return; }
+    // not on the rail, which scrolls sideways itself, nor in a sheet
+    if (e.touches.length !== 1 || !e.target.closest || !e.target.closest(".cook-step")) { startX = null; return; }
     startX = e.touches[0].clientX; startY = e.touches[0].clientY;
   }, { passive: true });
   document.addEventListener("touchend", function (e) {
@@ -709,7 +741,7 @@
   if (tg) tg.onChange(fullscreenButton);
 
   var lock = null;
-  function awake(on) { // CK12: the footer says so, only while the lock holds
+  function awake(on) { // CK12: the menu says so, only while the lock holds
     var note = document.querySelector(".cook-awake");
     if (note) note.hidden = !on;
   }
@@ -738,7 +770,7 @@
 
   document.addEventListener("visibilitychange", function () { hold(); if (document.visibilityState === "visible") poll(); });
   hold();
-  stripInView();
+  drawnAgain(true);
   fullscreenButton();
   setupVoice();
   music();

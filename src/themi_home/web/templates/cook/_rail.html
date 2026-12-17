@@ -55,7 +55,3 @@
   </form>
 </details>
 {% endif %}
-<form class="cook-chime" method="post" action="/session/cook/chime" data-local="1">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>Chime <input type="range" name="volume" min="0" max="100" value="{{ state.chime_volume }}" aria-label="Chime volume"></label>
-</form>

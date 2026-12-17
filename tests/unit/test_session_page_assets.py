@@ -122,7 +122,7 @@ def test_the_chameleon_has_its_own_colours_in_both_themes() -> None:
 
 
 def test_the_cook_pages_dark_theme_dresses_the_chameleon_dark() -> None:
-    cook = (STATIC / "cook.css").read_text()
-    dark = cook.split('body.cook-page[data-theme="dark"] {')[-1].split("}")[0]  # the last wins
+    shell = (STATIC / "shell.css").read_text()  # CK16: the themes are the shell's
+    dark = shell.split('body.shell-page[data-theme="dark"] {')[-1].split("}")[0]  # the last wins
     for token in CHAM_TOKENS:
         assert f"{token}:" in dark, token

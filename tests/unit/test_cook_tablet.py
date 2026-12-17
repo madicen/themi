@@ -178,7 +178,7 @@ def test_the_headline_is_the_first_sentence() -> None:
     assert split_headline("Add the mushrooms to the hot oil. Cook for 7 minutes. Stir.") == (
         "Add the mushrooms to the hot oil.", "Cook for 7 minutes. Stir.")  # fmt: skip
     assert split_headline("Serve warm.") == ("Serve warm.", "")
-    long_first = "Stir " + "and stir " * 12 + "until thick. Then serve."
+    long_first = "Stir " + "and stir " * 16 + "until thick. Then serve."
     assert split_headline(long_first) == (long_first, "")  # too long to be a headline
 
 

@@ -45,7 +45,7 @@ OPTIONAL = re.compile(
     re.IGNORECASE,
 )  # CK7: a step that can be left out
 SCALES = (("½", "half", 0.5), ("1\u00d7", "", 1.0), ("2\u00d7", "double", 2.0))  # CK2's switcher
-HEADLINE_MAX = 90  # characters: a longer first sentence stays in the body (CK12)
+HEADLINE_MAX = 140  # characters (CK16: a long one is set smaller); longer, all of it is
 
 
 @dataclass(frozen=True)
@@ -287,6 +287,9 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
     out["presets"] = list(PRESETS)
     out["chime_volume"] = cooking.preferences(viewer.id).cooking_chime_volume
     out["buttons"] = buttons(session, recipe)
+    for button in out["buttons"]:  # CK16: the main move says where it goes
+        if button["action"] == "next" and out["next_title"]:
+            button["words"] = f"Next: {out['next_title']}"
     out["scene"] = pick_cooking_state(
         now=now,
         timer_running=bool(running),
@@ -298,6 +301,7 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
     out["notes"] = notes_state(cooking, session)  # CF2
     out["music"] = music(cooking, session, viewer)
     out["meta"] = meta(out)
+    out["batch"] = batch(out)
     out["drawn"] = drawn(out)
     for timer in out["timers"]:  # the count before the page's script runs: not in `drawn`
         left = seconds_left(timer["ends_at"])
@@ -320,8 +324,14 @@ def notes_state(cooking: Cooking, session: Session) -> dict[str, Any]:
     }
 
 
+def batch(out: dict[str, Any]) -> str:
+    """CK16: how much is being made, beside the recipe's name: "For 4", "Double", "As written"."""
+    words = out["scale_words"] or (f"for {out['scales']['for']}" if out["scales"]["for"] else "")
+    return words[:1].upper() + words[1:] if words else "As written"
+
+
 def meta(out: dict[str, Any]) -> str:
-    """CK12: the header's quiet line: "for 4 · 6 steps · Dinner"."""
+    """CK12: a quiet line about the recipe: "for 4 · 6 steps · Dinner"."""
     batch = out["scale_words"] or (f"for {out['scales']['for']}" if out["scales"]["for"] else "")
     total = out["step_total"]
     count = f"{total} step{'' if total == 1 else 's'}" if total else ""

@@ -148,21 +148,36 @@ LAYOUT = (
     "  if (!r.width || !r.height) continue;"
     "  if (el.closest('[hidden], .cook-drawer, details:not([open]) > :not(summary)')) continue;"
     "  if (el.closest('.session-scene svg')) continue;"  # the art, clipped by its frame
+    "  if (el.closest('.shell-rail, .cook-going')) continue;"  # these scroll sideways themselves
     "  if (r.right > w + 1 || r.left < -1)"
     "   out.push((el.className || el.tagName) + ' ' + Math.round(r.left)"
     "            + '-' + Math.round(r.right));"
     " }"
-    " const text = parseFloat(getComputedStyle(document.querySelector('.cook-text')).fontSize);"
-    " if (text < 28) out.push('step text ' + text);"
-    " for (const b of document.querySelectorAll('.cook-moves button, .cook-timer-moves button')) {"
-    "  if (b.getBoundingClientRect().height < 64) out.push('short button ' + b.textContent);"
+    # CK16: the page itself never scrolls, the dock is always whole, and the sizes are the plan's
+    " const high = document.documentElement.scrollHeight;"
+    " if (high > window.innerHeight) out.push('page scrolls down ' + high);"
+    " const dock = document.querySelector('.shell-dock').getBoundingClientRect();"
+    " if (dock.bottom > window.innerHeight + 1 || dock.top < 0) out.push('dock ' + dock.bottom);"
+    " const area = document.querySelector('.shell-area').getBoundingClientRect();"
+    " if (area.height < 100) out.push('main area ' + area.height);"
+    " const beside = getComputedStyle(document.querySelector('.shell-area')).display === 'grid';"
+    " const text = parseFloat(getComputedStyle(document.querySelector('.cook-text .shell-words'))"
+    "   .fontSize);"
+    " if (text < (beside ? 28 : 25)) out.push('step text ' + text);"
+    " for (const b of document.querySelectorAll('.cook button, .sheet:not([hidden]) button')) {"
+    "  const r = b.getBoundingClientRect(), least = b.closest('.shell-moves') ? 60 : 44;"
+    "  if (r.height && r.height < least) out.push('short button ' + b.textContent.trim());"
     " }"
     " return out.join('; ');"
     "})()"
 )
 
 
-@pytest.mark.parametrize(("width", "height"), [(1180, 820), (1024, 768), (768, 1024), (390, 844)])
+# CK16: an 11-inch iPad, the same with Safari's bars, a smaller one both ways up, and a phone
+FIVE_SIZES = [(1180, 820), (1180, 682), (1024, 768), (768, 1024), (390, 844)]
+
+
+@pytest.mark.parametrize(("width", "height"), FIVE_SIZES)
 async def test_the_layout_fits(scenario: Scenario, width: int, height: int) -> None:
     clock.unfreeze()
     await to_step_three(scenario)
@@ -218,7 +233,7 @@ async def test_the_biggest_text_fits_a_phone(scenario: Scenario) -> None:
 
 
 SIZES = (
-    "JSON.stringify(['.cook-text', '.cook-count', '.cook-recipe', '.cook-moves button']"
+    "JSON.stringify(['.cook-text .shell-words', '.cook-count', '.cook-recipe', '.cook-moves button']"
     ".map(s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize)))"
 )
 
@@ -231,7 +246,8 @@ async def test_a_minus_and_a_plus_change_what_shows(scenario: Scenario) -> None:
 
     clock.unfreeze()
     await to_step_three(scenario)
-    async with page_in_chrome(scenario, scenario.member("Erin"), ".cook-moves") as tab:
+    async with page_in_chrome(scenario, scenario.member("Erin"), ".cook-moves",
+                              width=1180, height=820) as tab:  # fmt: skip
         start = json.loads(await tab.value(SIZES))
         await tab.value("document.querySelector('.cook-size button[value=down]').click()")
         assert await until(lambda: tab.value("document.body.dataset.textSize === '90'"))
@@ -379,7 +395,7 @@ SCENE = (
     "  scene: box(scene), cham: box(scene.querySelector('.cham')),"
     "  feet: box(scene.querySelector('.cham-foot')),"
     "  stool: box(scene.querySelector('.scene-cooking .scene-stool')),"
-    "  mood: box(document.querySelector('.cook-company-side')),"
+    "  mood: box(document.querySelector('#sheet-themi .cook-line')),"
     " });"
     "})()"
 )
@@ -396,7 +412,7 @@ async def test_themi_stays_on_the_stool(scenario: Scenario, width: int, height: 
     await to_step_three(scenario)
     async with page_in_chrome(scenario, scenario.member("Erin"), ".cook-moves",
                               width=width, height=height) as tab:  # fmt: skip
-        await tab.value("document.querySelector('.cook-company').scrollIntoView()")
+        await tab.value("window.themiShell.open('themi')")  # CK16: the scene is in her sheet
         found = json.loads(await tab.value(SCENE))
         if folder := os.environ.get("THEMI_SHOTS"):  # to look at by eye
             shot = await tab.call("Page.captureScreenshot", format="png")
@@ -410,8 +426,7 @@ async def test_themi_stays_on_the_stool(scenario: Scenario, width: int, height: 
     middle = (feet["left"] + feet["right"]) / 2
     assert stool["left"] <= middle <= stool["right"]
     assert scene["height"] <= 145
-    if width < 600:  # a phone: above the line and music, not a column beside them
-        assert scene["bottom"] <= found["mood"]["top"] + 1
+    assert scene["bottom"] <= found["mood"]["top"] + 1  # above her line
 
 
 SHOWN = (
@@ -442,7 +457,7 @@ async def test_the_counter_follows_the_phase(scenario: Scenario) -> None:
             await cooking.advance(session, "next")
         async with page_in_chrome(scenario, scenario.member("Erin"), ".cook-scene",
                                   width=1024, height=768) as tab:  # fmt: skip
-            await tab.value("document.querySelector('.cook-company').scrollIntoView()")
+            await tab.value("window.themiShell.open('themi')")
             seen[phase] = json.loads(await tab.value(SHOWN))
             if folder := os.environ.get("THEMI_SHOTS"):
                 shot = await tab.call("Page.captureScreenshot", format="png")
@@ -486,7 +501,7 @@ async def test_the_recipes_on_the_go_fit_and_a_chip_switches(
             " const name = getComputedStyle(document.querySelector('.cook-going-name'));"
             " return JSON.stringify({off: off.backgroundColor === probe(card),"
             "  on: on.backgroundColor === probe(accent),"
-            "  round: off.borderTopLeftRadius === s.getPropertyValue('--cook-round').trim(),"
+            "  round: off.borderTopLeftRadius === s.getPropertyValue('--round').trim(),"
             "  display: name.fontFamily.includes('Themi Display')}); })()"
         ))  # fmt: skip
         assert looks == {"off": True, "on": True, "round": True, "display": True}
@@ -500,3 +515,115 @@ async def test_the_recipes_on_the_go_fit_and_a_chip_switches(
             await tab.value("document.body.dataset.theme = 'auto'; true")
         await tab.value("document.querySelector('.cook-going form button').click()")
         assert await until(lambda: tab.value(f"{recipe} === 'Pancakes'"))
+
+
+# ----- CK16: the shell: everything that isn't needed all the time is in a sheet -----------
+
+OPEN_SHEET = "(document.querySelector('.sheet:not([hidden])') || {}).id || ''"
+
+
+@pytest.mark.parametrize(("width", "height"), [(1180, 682), (390, 844)])
+async def test_a_sheet_opens_and_closes_three_ways(
+    scenario: Scenario, width: int, height: int
+) -> None:
+    clock.unfreeze()
+    await to_step_three(scenario)
+    async with page_in_chrome(scenario, scenario.member("Erin"), ".cook-moves",
+                              width=width, height=height) as tab:  # fmt: skip
+        assert await tab.value(OPEN_SHEET) == ""  # music, notes, the chime: all closed
+        opener = "document.querySelector('.cook-head [data-sheet-open=menu]')"
+        escape = "document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))"
+        for close in ("document.querySelector('#sheet-menu .sheet-close').click()",
+                      "document.querySelector('.scrim').click()", escape):  # fmt: skip
+            await tab.value(f"{opener}.focus(); {opener}.click()")
+            assert await tab.value(OPEN_SHEET) == "sheet-menu"
+            assert await tab.value(f"{opener}.getAttribute('aria-expanded')") == "true"
+            assert await tab.value("document.querySelector('#cook').inert")
+            assert await tab.value("!!document.activeElement.closest('#sheet-menu')")
+            assert await tab.value(LAYOUT) == ""
+            await tab.value(close)
+            assert await tab.value(OPEN_SHEET) == ""
+            assert not await tab.value("document.querySelector('#cook').inert")
+            assert await tab.value(f"document.activeElement === {opener}")  # given back
+        # one at a time: Themi's sheet on to Ask
+        await tab.value("document.querySelector('.shell-face').click()")
+        assert await tab.value(OPEN_SHEET) == "sheet-themi"
+        await tab.value("window.themiShell.open('ask')")
+        assert await tab.value("document.querySelectorAll('.sheet:not([hidden])').length") == 1
+
+
+async def test_a_redraw_keeps_the_sheet_the_words_and_the_focus(scenario: Scenario) -> None:
+    """A poll, a timer or a tap in chat redraws the screen under an open sheet."""
+    clock.unfreeze()
+    await to_step_three(scenario)
+    cooking = scenario.app.services.maybe(keys.cooking)
+    assert cooking is not None
+    session = cooking.current(scenario.member("Erin"))
+    assert session is not None
+    async with page_in_chrome(scenario, scenario.member("Erin"), ".cook-moves") as tab:
+        said = "document.querySelector('#sheet-note input[name=said]')"
+        await tab.value("document.querySelector('.cook-dock [data-sheet-open=note]').click()")
+        await tab.value(f"{said}.focus(); {said}.value = 'more salt'")
+        await cooking.advance(session, "next")  # typed in chat
+        await tab.value("window.themiCook.poll()")
+        count = "document.querySelector('.cook-count').textContent"
+        assert await until(lambda: tab.value(f"({count}).startsWith('Step 3 of 3')"))
+        assert await tab.value(OPEN_SHEET) == "sheet-note"
+        assert await tab.value(f"{said}.value") == "more salt"
+        assert await tab.value(f"document.activeElement === {said}")
+        await tab.value("document.querySelector('.cook-note-words button').click()")
+        assert await until(lambda: tab.value(f"({OPEN_SHEET}) === ''"))  # sent: closed
+        assert await tab.value(f"{said}.value") == ""
+    row = scenario.app.db.one("SELECT * FROM cooking_notes ORDER BY id DESC")
+    assert row is not None and row["said"] == "more salt"
+    assert row["step_label"] == "2"  # the step it was opened on (CF2)
+
+
+async def test_the_look_and_the_size_from_the_menu_are_kept(scenario: Scenario) -> None:
+    from themi_home.cooking import CookingPreferences
+
+    clock.unfreeze()
+    erin = scenario.member("Erin")
+    await to_step_three(scenario)
+    async with page_in_chrome(scenario, erin, ".cook-moves") as tab:
+        await tab.value("document.querySelector('.cook-head [data-sheet-open=menu]').click()")
+        await tab.value("document.querySelector('.cook-look button[value=kitchen]').click()")
+        assert await until(lambda: tab.value("document.body.dataset.theme === 'kitchen'"))
+        pressed = "document.querySelector('.cook-look button[value=kitchen]')"
+        assert await until(lambda: tab.value(f"{pressed}.getAttribute('aria-pressed') === 'true'"))
+        assert await tab.value(OPEN_SHEET) == "sheet-menu"  # still open, to try another
+    assert scenario.app.store.preferences(erin.id, CookingPreferences).cooking_theme == "kitchen"
+
+
+async def test_music_plays_on_with_its_sheet_closed(scenario: Scenario) -> None:
+    clock.unfreeze()
+    await to_step_three(scenario)
+    async with page_in_chrome(scenario, scenario.member("Erin"), ".cook-moves",
+                              width=1180, height=682) as tab:  # fmt: skip
+        await tab.value(
+            "HTMLMediaElement.prototype.play = function () { Object.defineProperty(this,"
+            " 'paused', {value: false, configurable: true}); return Promise.resolve(); };"
+        )
+        button = "document.querySelector('.cook-dock [data-sheet-open=music]')"
+        assert await tab.value(f"{button}.textContent.trim()") == "Music"
+        await tab.value(f"{button}.click()")
+        await tab.value("document.querySelector('.session-play').click()")
+        assert await until(lambda: tab.value(f"{button}.textContent.trim() === 'Lofi on'"))
+        await tab.value("window.themiShell.close(); window.themiCook.view()")
+        await until(lambda: tab.value("false"), 0.5)
+        assert await tab.value("window.themiCook.music.playing()")
+        assert await tab.value(f"{button}.textContent.trim()") == "Lofi on"
+
+
+async def test_a_timer_ending_shows_over_a_sheet(scenario: Scenario) -> None:
+    clock.unfreeze()
+    await to_step_three(scenario)
+    async with page_in_chrome(scenario, scenario.member("Erin"), ".cook-moves") as tab:
+        await tab.value(FAKE_AUDIO)
+        await tab.value("window.themiShell.open('ask')")
+        await short_timer(scenario)
+        await fire(scenario)
+        await tab.value("window.themiCook.poll()")
+        pill = "document.querySelector('.cook-soonest').textContent"
+        assert await until(lambda: tab.value(f"({pill}) === \"Time's up\""))
+        assert await tab.value(OPEN_SHEET) == "sheet-ask"

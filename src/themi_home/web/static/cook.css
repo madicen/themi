@@ -1,110 +1,110 @@
-/* CK1: the cook screen. A tablet propped up in landscape is the main screen (1024px); a
-   phone works too. Tap targets at least 64px, step text at least 28px. Colours come from
-   the site's tokens (themi.css). */
-body.cook-page { --cook-tap: 64px; --cook-text: 2rem; overflow-x: hidden;
-  /* CK10: in Telegram's full screen its close and menu buttons float over the top; the bridge
-     (miniapp.js) sets --tg-safe-* and --tg-content-* from what Telegram says */
-  --cook-top: max(var(--space-3), env(safe-area-inset-top), calc(var(--tg-safe-top, 0px) + var(--tg-content-top, 0px)));
-  --cook-bottom: max(var(--space-3), var(--safe-bottom), calc(var(--tg-safe-bottom, 0px) + var(--tg-content-bottom, 0px)));
-  --cook-left: max(var(--space-4), env(safe-area-inset-left), calc(var(--tg-safe-left, 0px) + var(--tg-content-left, 0px)));
-  --cook-right: max(var(--space-4), env(safe-area-inset-right), calc(var(--tg-safe-right, 0px) + var(--tg-content-right, 0px))); }
-.cook { max-width: none; min-height: 100vh; min-height: 100dvh; padding: var(--cook-top) var(--cook-right) var(--cook-bottom) var(--cook-left); }
-.cook { display: flex; flex-direction: column; gap: var(--space-4); }
-#cook { flex: 1 0 auto; }
-/* CK12: the header, the step strip, then the step card and the side cards (timers, this
-   step's ingredients): side by side on a tablet in landscape, stacked otherwise */
-.cook-main { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "head" "going" "strip" "step" "side"; }
-@media (orientation: landscape) and (min-width: 700px) {
-  .cook-main { grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 1fr); grid-template-rows: auto auto auto 1fr;
-    grid-template-areas: "head head" "going going" "strip strip" "step side"; }
-}
-/* F64f: a chip per recipe on the go; a tap brings it to the front */
-/* F64f, F65g (Michael's bug #280): the recipes on the go, one card each in the screen's own
-   look (its card colours, corners and display face); the one in front lit with the accent.
-   One row that scrolls sideways on a phone rather than wrapping. */
-.cook-going { grid-area: going; display: flex; flex-wrap: nowrap; gap: var(--space-3); overflow-x: auto;
-  scrollbar-width: none; padding-bottom: var(--space-1); }
+/* CK1, CK16: the cook screen's own parts. The shell (the frame, the dock, sheets, buttons, the
+   themes and A- A+) is shell.css, which the body double page uses too. */
+
+.cook-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* F64f, F65g (bug #280): the recipes on the go, one chip each in the screen's own look; the
+   one in front lit with the accent. One row that scrolls sideways rather than wrapping. */
+.cook-going { flex: none; display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; padding: 0 var(--right) .6rem var(--left); }
 .cook-going::-webkit-scrollbar { display: none; }
-.cook-going form { margin: 0; flex: 0 0 auto; }
-.cook-page .cook-going-chip { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center;
-  gap: 2px; min-height: var(--cook-tap); margin: 0; padding: var(--space-2) var(--space-4); flex: 0 0 auto;
-  background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: var(--cook-round);
-  font: inherit; font-size: 1rem; text-align: left; cursor: pointer; white-space: nowrap; }
-.cook-page .cook-going-chip.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); cursor: default; }
-.cook-going-name { font-family: var(--cook-display); font-size: 1.25rem; line-height: 1.1; }
+.cook-going form { flex: none; }
+.cook-page .cook-going-chip { flex: none; display: inline-flex; align-items: center; gap: .6rem; min-height: var(--tap); margin: 0; padding: .1rem .9rem;
+  background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: var(--round); white-space: nowrap; }
+.cook-page .cook-going-chip.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.cook-going-name { font-family: var(--display); font-size: 1.15rem; line-height: 1.1; }
 .cook-going-where, .cook-going-timer { color: var(--muted); font-size: .95rem; font-variant-numeric: tabular-nums; }
 .cook-going-chip.on .cook-going-where, .cook-going-chip.on .cook-going-timer { color: inherit; opacity: .85; }
-.cook-go { margin-top: var(--space-2); }
-.cook-head { grid-area: head; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: baseline; }
-.cook-recipe { margin: 0; font-size: 1.15rem; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
-.cook-step { grid-area: step; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.cook-rail { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.cook-rail-title { margin: 0; }
-.cook-title { font-size: 1.5rem; margin: 0; }
-.cook-count { margin: 0; color: var(--muted); font-size: 1.15rem; }
-.cook-text { margin: 0; font-size: max(var(--cook-text), 28px); line-height: 1.4; overflow-wrap: anywhere;
-  padding: var(--space-4); background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); }
-.cook-line { margin: 0; font-size: 1.2rem; }
-.cook-peek { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
-.cook-page button { min-height: var(--cook-tap); min-width: var(--cook-tap); font-size: 1.15rem; }
-/* side by side; at big text on a phone they take a row each (bug 2026-11-08: they ran off) */
-.cook-moves { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: auto; }
-.cook-moves form { flex: 1 1 7rem; min-width: 0; }
-.cook-moves button { width: 100%; font-size: 1.35rem; overflow-wrap: anywhere; }
-.cook-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.cook-list form { margin: 0; }
-.cook-item { width: 100%; text-align: left; font-size: 1.3rem; background: var(--card); color: var(--fg);
-  border: 2px solid var(--line); overflow-wrap: anywhere; }
-.cook-item[aria-pressed="true"] { color: var(--muted); text-decoration: line-through; background: var(--soft); }
-.cook-group { color: var(--muted); font-weight: 600; margin-top: var(--space-2); }
-.cook-offers { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.cook-offers form { margin: 0; }
-.cook-chip { border-radius: 999px; padding: 0 var(--space-4); }
-.cook-timer { padding: var(--space-3); border: 2px solid var(--line); border-radius: var(--radius); background: var(--card); }
-.cook-timer-label { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
-.cook-timer-left { margin: 0; font-size: clamp(2.25rem, 6vw, 3.5rem); font-variant-numeric: tabular-nums; line-height: 1.1; }
-.cook-timer[data-fired] { border-color: var(--accent); background: var(--soft); }
-.cook-timer[data-fired] .cook-timer-left { color: var(--accent); }
 
-/* CK2: amounts for this step, the drawer with every line, the scale switcher */
-.cook-amounts h2 { margin: var(--space-2) 0; }
-.cook-amount { font-size: 1.2rem; }
-.cook-all-open { align-self: flex-start; }
-.cook-drawer { position: fixed; inset: var(--cook-top) var(--space-3) var(--space-3); z-index: 20; overflow-y: auto; background: var(--card);
-  border: 2px solid var(--line); border-radius: var(--radius); padding: var(--space-3); }
-.cook-drawer[hidden] { display: none; }
-.cook-drawer-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
-.cook-drawer-head h2 { margin: 0; }
-.cook-scale { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-.cook-scale form { margin: 0; }
-.cook-chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
-.cook-for { display: flex; gap: var(--space-2); align-items: center; }
-.cook-for input { width: 4.5rem; min-height: var(--cook-tap); font-size: 1.15rem; }
-.cook-scale-words { font-weight: 400; }
-.cook-said { position: fixed; left: 50%; bottom: var(--space-4); transform: translateX(-50%); z-index: 40;
-  margin: 0; padding: var(--space-2) var(--space-4); border-radius: var(--radius); background: var(--fg); color: var(--bg); }
-.cook-said[hidden] { display: none; }
+/* the step: a card on a tablet, the page itself on a phone */
+.cook-step { display: flex; flex-direction: column; gap: .95rem; min-width: 0; flex: none; padding: .25rem 0 .5rem; }
+.cook-step > * { flex: none; }
+.cook-side { flex: none; display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
+.cook-title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; }
+.cook-count { margin: 0; color: var(--step); font-weight: 600; font-size: 1.0625rem; }
+.cook-text { margin: 0; padding: 0; overflow-wrap: anywhere; }
+.cook-headline { margin: 0; }
+.cook-rest { margin: .9rem 0 0; font-size: 1.1875rem; line-height: 1.5; text-wrap: pretty; }
+.cook-step-note, .cook-last-time, .cook-oven-line, .cook-need { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.45; }
+.cook-line { margin: 0; font-size: 1.1875rem; line-height: 1.45; }
+.cook-offers, .cook-answers, .cook-strip-moves, .cook-out-moves, .cook-presets { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.cook-page .cook-answers button { min-height: max(var(--tap-move), 3.6rem); padding: 0 1.4rem; font-size: 1.125rem; }
+.cook-peek summary, .cook-fold summary, .cook-more-timers summary { min-height: var(--tap); display: flex; align-items: center; color: var(--muted); }
+.cook-page details { margin: 0; }
+.cook-peek p { margin: 0; color: var(--muted); }
+@media (orientation: landscape) {
+  @container shell (min-width: 47.5rem) {
+    .cook-step { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+      background: var(--card); border-radius: var(--round); padding: 1.6rem 1.85rem; }
+    .cook-rest { font-size: 1.3125rem; }
+    .cook-side { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  }
+}
+body.cook-page[data-theme="kitchen"] .cook-step { border: 2px solid var(--line); }
+body.cook-page[data-theme="kitchen"] .cook-text { font-weight: 600; }
+@container shell (max-width: 47.49rem) { body.cook-page[data-theme="kitchen"] .cook-step { border: none; } }
 
-/* CK3: the timer rail's controls, a fired timer, and the slow pulse */
-.cook-timer-moves { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
-.cook-timer-moves form { flex: 1 1 0; margin: 0; }
-.cook-timer-moves button { width: 100%; }
-.cook-timer-done { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1);
-  background: var(--accent); color: var(--accent-fg); text-align: left; padding: var(--space-3); }
-.cook-timer-done .cook-timer-label { color: inherit; }
-.cook-timer-done .cook-timer-left { color: inherit; font-size: clamp(2rem, 5vw, 3rem); }
-form.cook-timer[data-fired] { padding: 0; border: none; background: none; }
-.cook-new summary { min-height: var(--cook-tap); display: flex; align-items: center; cursor: pointer; font-weight: 600; }
-.cook-new form { display: flex; flex-direction: column; gap: var(--space-2); }
-.cook-new input { min-height: var(--cook-tap); font-size: 1.15rem; }
-.cook-presets { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.cook-chime input { width: 100%; }
-.cook-soonest { display: none; margin: 0; }
-body.drawer-open .cook-soonest:not(:empty) { display: block; position: fixed; z-index: 30; top: var(--cook-top); right: var(--cook-right);
-  padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); background: var(--fg); color: var(--bg);
-  font-size: 1.4rem; font-variant-numeric: tabular-nums; }
-.cook-stop { margin-left: auto; }
+/* lists to tick: what it uses, prep, what comes first */
+.cook-list { list-style: none; margin: 0; padding: 0; }
+.cook-list li + li { border-top: 1px solid var(--line); }
+.cook-page .cook-item { width: 100%; min-height: max(var(--tap), 2.9rem); padding: .35rem .25rem; justify-content: flex-start; text-align: left;
+  border: none; border-radius: 8px; overflow-wrap: anywhere; }
+.cook-page .cook-item[aria-pressed="true"] { background: transparent; color: var(--muted); }
+.cook-list .cook-group { padding: .6rem .25rem .25rem; color: var(--muted); font-weight: 600; border-top: none; }
+
+/* CK4: the look-ahead, a quiet tip in the step */
+.cook-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .8rem; padding: .75rem 1rem; border-radius: 14px; background: var(--card-2); }
+.cook-strip p { flex: 1 1 14rem; margin: 0; }
+.cook-tip-mark { flex: none; width: 1.4rem; height: 1.4rem; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; }
+
+/* CK7: the whole list of steps in the card, this one marked */
+.cook-all-steps { margin: 0; padding-left: 1.6rem; display: flex; flex-direction: column; gap: .6rem; overflow-wrap: anywhere; }
+.cook-all-steps li.done { color: var(--muted); }
+.cook-all-steps li.current::marker { color: var(--step); font-weight: 700; }
+
+/* timers, until CK18 makes each one line */
+.cook-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: 1rem; }
+.cook-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
+.cook-card-head h2 { font-size: 1.2rem; display: flex; align-items: center; gap: .5rem; }
+.cook-card-sub, .cook-added { margin: 0; color: var(--muted); font-size: .95rem; }
+.cook-icon { width: 1.2em; height: 1.2em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cook-rail { display: flex; flex-direction: column; gap: .6rem; }
+.cook-timers { display: grid; gap: .6rem; }
+.cook-timer { background: var(--card-2); border-radius: 14px; padding: .6rem .9rem; }
+form.cook-timer[data-fired] { padding: 0; background: none; }
+.cook-timer-label, .cook-timer-left, .cook-timer-of { margin: 0; }
+.cook-timer-left { font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cook-timer-of { color: var(--muted); font-size: .85rem; }
+.cook-timer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .6rem; }
+.cook-timer-moves { display: flex; gap: .35rem; }
+.cook-page .cook-timer-done { width: 100%; justify-content: space-between; background: var(--accent); color: var(--accent-fg); }
+.cook-bar { height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.cook-bar span { display: block; height: 100%; width: 100%; background: var(--accent); transition: width 1s linear; }
+.cook-bar span.cook-bar-now { transition: none; }  /* cook.js: a redrawn bar's first width */
+.cook-new summary { min-height: var(--tap); display: flex; align-items: center; gap: .4rem; }
+.cook-new form { display: flex; flex-direction: column; gap: .6rem; }
+
+/* CK2: amounts, until CK19 */
+.cook-page .cook-amount { gap: .75rem; }
+.cook-box { flex: none; width: 1.5rem; height: 1.5rem; border: 2px solid var(--muted); border-radius: 7px; position: relative; }
+[aria-pressed="true"] > .cook-box { background: var(--accent); border-color: var(--accent); }
+[aria-pressed="true"] > .cook-box::after { content: ""; position: absolute; left: 32%; top: 12%; width: 28%; height: 55%;
+  border: solid var(--accent-fg); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.cook-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.cook-qty { flex: 0 1 auto; max-width: 50%; color: var(--muted); text-align: right; }
+.cook-drawer { position: fixed; inset: calc(1rem + var(--safe-top)) 1rem 1rem; z-index: 20; overflow-y: auto; background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--round); padding: 1rem; }
+.cook-drawer-head { display: flex; justify-content: space-between; align-items: center; }
+.cook-scale { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding-top: .5rem; }
+.cook-scale-menu > summary { min-height: var(--tap); display: inline-flex; align-items: center; padding: 0 1rem; border: 1px solid var(--line); border-radius: 14px; color: var(--fg); }
+.cook-for { display: flex; gap: .5rem; align-items: center; }
+.cook-for input { width: 4.5rem; }
+
+/* CK3: over a sheet, the soonest timer; a fired one's slow pulse, never a strobe */
+.cook-soonest { display: none; }
+body.sheet-open .cook-soonest:not(:empty) { display: block; position: fixed; z-index: 35; top: calc(.5rem + var(--safe-top)); left: 50%; transform: translateX(-50%);
+  margin: 0; padding: .35rem 1rem; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 1.3rem; font-weight: 600;
+  font-variant-numeric: tabular-nums; pointer-events: none; }
+body.sheet-open .cook-soonest.up { background: var(--accent); color: var(--accent-fg); }
 .cook-pulse { position: fixed; inset: 0; z-index: 45; pointer-events: none; background: var(--accent); opacity: 0; }
 .cook-pulse.on { animation: cook-pulse 3s ease-in-out 2; }
 @keyframes cook-pulse { 0%, 100% { opacity: 0; } 50% { opacity: .35; } }
@@ -113,344 +113,64 @@ body.drawer-open .cook-soonest:not(:empty) { display: block; position: fixed; z-
   body.cook-alerting { box-shadow: inset 0 0 0 12px var(--accent); }
 }
 
-/* CK4: the look-ahead strip, an offer above the step */
-.cook-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--info-bg); }
-.cook-strip p { flex: 1 1 14rem; margin: 0; font-size: 1.2rem; }
-.cook-strip form { margin: 0; }
-/* OV4: an oven this session started, as it last read */
-.cook-oven-line { margin: var(--space-2) 0 0; font-size: 1.1rem; color: var(--muted, inherit); }
+/* CK5: Themi by the counter, in Themi's sheet. F49e (bugs #222, #226): the scene keeps the
+   art's own shape (360 x 200), so the backdrop is never cropped, and Themi is placed in the
+   art's terms: 130 of its 200 high, feet (y 143 of the chameleon's 150) on the stool's seat
+   (y 160, x 30-120). So the two scale together. */
+.session-scene.cook-scene .cham { height: 65%; width: 28.9%; max-height: none; left: 7.1%; bottom: 16.95%; }
 
-/* CK5: the company bar: the chameleon by the counter, Themi's line, music, Ask Themi */
-.cook-company { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: stretch; border-top: 2px solid var(--line); padding-top: var(--space-3); }
-/* the art keeps its size in px: A+ grows the words, not the chameleon */
-.cook-scene { flex: 0 0 auto; width: clamp(144px, 30%, 256px); min-height: 120px; }
-/* F49e (bugs #222, #226): the scene keeps the art's own shape (360 x 200), so the backdrop is
-   never cropped, and Themi is placed in the art's terms: 130 of its 200 high, feet (y 143 of
-   the chameleon's 150) on the stool's seat (y 160, x 30-120). So the two scale together. */
-.cook-scene { aspect-ratio: 9 / 5; min-height: 0; align-self: flex-start; }
-.cook-scene .cham { height: 65%; width: 28.9%; max-height: none; left: 7.1%; bottom: 16.95%; }
-/* a phone: the scene on its own row above Themi's line and the music, whole and short */
-@media (max-width: 599px) {  /* centred, its margins filling the row so the music wraps under */
-  .cook-scene { width: min(100%, 252px); margin-inline: max(0px, calc((100% - 252px) / 2)); }
-}
-.cook-company-side { flex: 1 1 12rem; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-.cook-company-side .cook-line { flex: 1 1 100%; }
-.cook-chat.session-chat { inset: var(--cook-top) var(--space-3) var(--space-3); }
+/* CK6: "might be out" on a gathered line */
+.cook-out summary { min-height: var(--tap); display: inline-flex; align-items: center; color: var(--warn); }
 
-/* CK6: "might be out" on a gathered line, and the wrap-up's offers */
-.cook-out summary { min-height: var(--tap); display: inline-flex; align-items: center; cursor: pointer; color: var(--warn); }
-.cook-out-moves { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.cook-out-moves form { margin: 0; }
+/* CK8: push-to-talk. F45c (bug #214): a long press talks; it never selects the label or
+   opens a callout */
+.cook-page .cook-mic[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.cook-mic, .cook-mic * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  touch-action: none; -webkit-tap-highlight-color: transparent; }
+.cook-page .cook-mic { touch-action: none; }
+.cook-heard:empty { display: none; }
 
-/* CK7: text size (A- A+, a preference), the themes, the whole list of steps, and an
-   optional step folded away on a lighter day */
-/* Bug 2026-11-08: A- and A+ scale the page's root size, so every rem on the screen (the step,
-   headings, amounts, timers, buttons) follows them, not only the step text. */
-html.cook-root[data-text-size="80"] { font-size: 80%; }
-html.cook-root[data-text-size="90"] { font-size: 90%; }
-html.cook-root[data-text-size="120"] { font-size: 120%; }
-html.cook-root[data-text-size="140"] { font-size: 140%; }
-html.cook-root[data-text-size="170"] { font-size: 170%; }
-html.cook-root[data-text-size="200"] { font-size: 200%; }
-.cook-size { display: flex; gap: var(--space-1); margin: 0; }
-.cook-fullscreen[hidden] { display: none; }
-body.cook-page[data-theme="light"] {
-  --bg: #faf8f5; --fg: #2b2a28; --muted: #6f6b66; --card: #ffffff; --line: #e5e0d8;
-  --accent: #3d6f6a; --accent-fg: #ffffff; --soft: #eef4f3; --info-bg: #e7eef8; --warn: #8a5a00; --warn-bg: #fdf0d8;
-  color-scheme: light;
-}
-body.cook-page[data-theme="dark"] {
-  --bg: #1c1b1a; --fg: #ece9e4; --muted: #a39e97; --card: #262523; --line: #3a3835;
-  --accent: #7fb3ad; --accent-fg: #1c1b1a; --soft: #24302e; --info-bg: #232c3a; --warn: #f0c878; --warn-bg: #3a3022;
-  color-scheme: dark;
-}
-/* kitchen: high contrast, readable across the room with flour on your hands */
-body.cook-page[data-theme="kitchen"] {
-  --bg: #000000; --fg: #ffffff; --muted: #e6e6e6; --card: #000000; --line: #ffffff;
-  --accent: #ffd60a; --accent-fg: #000000; --soft: #1a1a1a; --info-bg: #1a1a1a; --warn: #ffd60a; --warn-bg: #1a1a1a;
-  color-scheme: dark;
-}
-body.cook-page[data-theme="kitchen"] .cook-text, body.cook-page[data-theme="kitchen"] .cook-item,
-body.cook-page[data-theme="kitchen"] .cook-timer { border-width: 3px; }
-body.cook-page[data-theme="kitchen"] .cook-text { font-weight: 600; }
-.cook-all-steps { margin: 0; padding-left: 1.5rem; display: flex; flex-direction: column; gap: var(--space-2);
-  font-size: 1.15rem; overflow-wrap: anywhere; }
-.cook-all-steps li.done { color: var(--muted); }
-.cook-all-steps li.current::marker { color: var(--accent); font-weight: 700; }
-.cook-step-note { margin: var(--space-3) 0 0; color: var(--muted); font-size: 1.05rem; line-height: 1.5; }
-.cook-more-timers summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--muted); }
-.cook-fold summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--muted); }
-
-/* CK8: push-to-talk */
-.cook-voice { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
-.cook-mic { min-width: 9rem; min-height: 72px; font-size: 1.2rem; border-radius: 999px; }
-.cook-mic[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
-.cook-mic[hidden] { display: none; }
-/* F45c (bug #214): a long press talks; it never selects the label or opens a callout */
-.cook-mic, .cook-mic * {
-  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
-  touch-action: none; -webkit-tap-highlight-color: transparent;
-}
-.cook-heard { margin: 0; min-height: 1.5em; }
-
-/* CK12: the tablet layout (Michael's reference design of 2026-11-09). A warm palette for
-   light and dark, a serif display face for the recipe and the step, cards with soft
-   corners. The kitchen theme keeps its high contrast. */
-@font-face { font-family: "Themi Display"; src: url("fonts/dm-serif-display.woff2") format("woff2");
-  font-weight: 400; font-style: normal; font-display: swap; }  /* DM Serif Display, OFL (fonts/) */
-body.cook-page { --cook-display: "Themi Display", Georgia, "Times New Roman", serif; --cook-round: 20px; }
-body.cook-page[data-theme="light"], body.cook-page[data-theme="auto"] {
-  --bg: #f6f3ec; --fg: #23261f; --muted: #62675b; --card: #fffdf8; --card-2: #f0ede4; --line: #e0dbcf;
-  --accent: #4f6b3a; --accent-fg: #ffffff; --soft: #e8eedf; --info-bg: #eef1e6; --warn: #8a5a00; --warn-bg: #fdf0d8;
-  --step: #b85a33; --step-bg: #f6e0d3; --step-fg: #ffffff; color-scheme: light;
-}
-body.cook-page[data-theme="dark"] {
-  --bg: #1a1c19; --fg: #ecebe3; --muted: #a8ad9f; --card: #232822; --card-2: #2c322a; --line: #363d33;
-  --accent: #b9d59c; --accent-fg: #1c2814; --soft: #2f3a29; --info-bg: #2c322a; --warn: #f0c878; --warn-bg: #3a3022;
-  --step: #eba47e; --step-bg: #48322a; --step-fg: #2a1a12; color-scheme: dark;
-  /* BD3c: the chameleon's dark colours when the page is dark but the phone isn't */
-  --cham: #46b2a6; --cham-belly: #a3dcc7; --cham-stripe: #2a8a80; --cham-line: #0d2624; --cham-eye: #f4f4f0;
-}
-@media (prefers-color-scheme: dark) {
-  body.cook-page[data-theme="auto"] {
-    --bg: #1a1c19; --fg: #ecebe3; --muted: #a8ad9f; --card: #232822; --card-2: #2c322a; --line: #363d33;
-    --accent: #b9d59c; --accent-fg: #1c2814; --soft: #2f3a29; --info-bg: #2c322a; --warn: #f0c878; --warn-bg: #3a3022;
-    --step: #eba47e; --step-bg: #48322a; --step-fg: #2a1a12; color-scheme: dark;
-  }
-}
-body.cook-page[data-theme="kitchen"] { --card-2: #000000; --step: #ffd60a; --step-bg: #000000; --step-fg: #000000; --cook-round: 12px; }
-body.cook-page { background: var(--bg); color: var(--fg); }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.cook-icon { width: 1.2em; height: 1.2em; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8;
-  stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; margin-right: .5em; }
-.cook-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--cook-round); padding: var(--space-4); }
-.cook-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
-.cook-card-head h2 { margin: 0; font-size: 1.3rem; display: flex; align-items: center; color: var(--fg); }
-.cook-card-sub { margin: 0; color: var(--muted); font-size: .95rem; }
-.cook-page button { border-radius: 14px; }
-
-/* the header: the recipe in the display face, a quiet line under it, the tools on the right */
-.cook-head { justify-content: space-between; align-items: center; gap: var(--space-3); padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--line); }
-.cook-titles { min-width: 0; flex: 1 1 16rem; }
-.cook-recipe { font-family: var(--cook-display); font-weight: 400; color: var(--fg); font-size: clamp(1.75rem, 3.2vw, 2.6rem); line-height: 1.1; }
-.cook-meta { margin: var(--space-1) 0 0; color: var(--muted); font-size: 1rem; }
-.cook-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.cook-tools button, .cook-tools .cook-chip { background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 999px; }
-.cook-tools .cook-chip[aria-pressed="true"] { background: var(--soft); color: var(--fg); border-color: var(--accent); }
-.cook-stop { margin-left: 0; }
-.cook-tools form { margin: 0; }
-
-/* the step strip: a bar and a numbered title per step; done ones filled, this one lit */
-.cook-steps { grid-area: strip; overflow-x: auto; scrollbar-width: none; }
-.cook-steps::-webkit-scrollbar { display: none; }
-.cook-steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column;
-  grid-auto-columns: minmax(8.5rem, 1fr); gap: var(--space-3); }
-.cook-steps li { border-top: 4px solid var(--line); padding-top: var(--space-2); border-radius: 2px; min-width: 0; }
-.cook-steps li.done { border-top-color: var(--accent); }
-.cook-steps li.current { border-top-color: var(--step); }
-.cook-steps form { margin: 0; }
-.cook-steps-go { width: 100%; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2);
-  background: transparent; color: var(--muted); border: 1px solid transparent; text-align: left; font-size: 1rem; font-weight: 500; }
-.cook-steps li.current .cook-steps-go { background: var(--step-bg); color: var(--fg); font-weight: 600; }
-.cook-steps-n { flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: 999px; display: inline-grid; place-items: center;
-  background: var(--card-2); color: var(--muted); font-size: .95rem; font-weight: 600; }
-.cook-steps li.done .cook-steps-n { background: var(--accent); color: var(--accent-fg); }
-.cook-steps li.current .cook-steps-n { background: var(--step); color: var(--step-fg); }
-.cook-steps-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* a phone: the numbers only, wrapping, and this step's title */
-@media (max-width: 699px), (orientation: portrait) {
-  .cook-steps { overflow: visible; }
-  .cook-steps ol { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .cook-steps li { flex: 0 0 auto; }
-  .cook-steps li.current { flex: 1 1 10rem; }
-  .cook-steps li:not(.current) .cook-steps-title { display: none; }
-}
-
-/* the step card: the count as a pill, timer chips, the headline, the rest, the tip, the moves */
-.cook-step.cook-card { padding: var(--space-5, 1.75rem); gap: var(--space-4); }
-.cook-step-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
-.cook-count { display: inline-block; padding: .35rem .95rem; border-radius: 999px; background: var(--step-bg); color: var(--step);
-  font-size: .9rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.cook-offers .cook-chip { background: var(--card-2); color: var(--fg); border: 1px solid var(--line); }
-.cook-text { padding: 0; background: none; border: none; border-radius: 0; font-family: var(--cook-display);
-  font-size: max(clamp(var(--cook-text), 3.6vw, 3.4rem), 28px); line-height: 1.15; }
-.cook-headline { margin: 0; }
-.cook-rest { margin: var(--space-4) 0 0; font-family: var(--font, system-ui, sans-serif); font-size: 1.35rem; line-height: 1.55; }
-.cook-all-steps .cook-text { font-size: max(var(--cook-text), 28px); line-height: 1.3; }
-.cook-strip { background: var(--card-2); border-radius: 14px; padding: var(--space-3); align-items: flex-start; }
-.cook-strip p { font-size: 1.1rem; }
-.cook-tip-mark { flex: 0 0 auto; width: 1.4rem; height: 1.4rem; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linejoin: round; margin-top: .15rem; }
-.cook-strip-moves { display: flex; gap: var(--space-2); }
-.cook-strip-moves form { margin: 0; }
-.cook-peek summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--muted); font-size: 1.05rem; }
-.cook-peek p { margin: 0; font-size: 1.1rem; color: var(--muted); overflow-wrap: anywhere; }
-.cook-moves { border-top: 1px solid var(--line); padding-top: var(--space-4); align-items: center; }
-.cook-moves button { background: transparent; color: var(--fg); border: 1px solid var(--line); }
-.cook-moves button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
-@media (min-width: 700px) {
-  .cook-moves form[data-move="back"] { flex: 0 1 11rem; }
-  .cook-moves form[data-move="next"], .cook-moves form[data-move="finish"] { flex: 0 1 18rem; margin-left: auto; }
-}
-
-/* the side: "On the stove" and "Ingredients for this step" */
-.cook-side { grid-area: side; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.cook-rail.cook-card { position: relative; gap: var(--space-3); }
-.cook-rail-title { font-size: 1.3rem; }
-.cook-timers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr)); gap: var(--space-3); }
-.cook-timer { background: var(--card-2); border: none; border-radius: 14px; }
-.cook-timer-label { color: var(--fg); font-weight: 500; }
-.cook-timer-left { font-size: clamp(2.4rem, 4vw, 3.4rem); font-weight: 500; }
-.cook-timer-of { margin: 0 0 var(--space-2); color: var(--muted); font-size: .85rem; }
-.cook-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
-.cook-bar span { display: block; height: 100%; width: 100%; background: var(--accent); border-radius: inherit; transition: width 1s linear; }
-.cook-bar span.cook-bar-now { transition: none; }  /* cook.js: a redrawn bar's first width */
-.cook-timer-moves button { background: transparent; color: var(--fg); border: 1px solid var(--line); }
-.cook-new > summary { position: absolute; top: var(--space-3); right: var(--space-3); padding: 0 var(--space-4);
-  border-radius: 999px; background: var(--soft); color: var(--accent); list-style: none; }
-.cook-new > summary::-webkit-details-marker { display: none; }
-body.cook-page[data-theme="dark"] .cook-new > summary { color: var(--accent); }
-.cook-chime { color: var(--muted); font-size: .9rem; }
-.cook-added { margin: 0; color: var(--muted); font-size: .95rem; }
-.cook-checks { gap: 0; }
-.cook-checks li + li { border-top: 1px solid var(--line); }
-.cook-checks .cook-group { padding-top: var(--space-3); border-top: none; }
-.cook-amount { display: flex; align-items: center; gap: var(--space-3); background: transparent; border: none; padding: var(--space-1) 0;
-  font-size: 1.15rem; font-weight: 400; }
-.cook-item.cook-amount[aria-pressed="true"] { background: transparent; text-decoration: none; color: var(--muted); }
-.cook-box { flex: 0 0 auto; width: 1.6rem; height: 1.6rem; border: 2px solid var(--muted); border-radius: 6px; position: relative; }
-.cook-amount[aria-pressed="true"] .cook-box { background: var(--accent); border-color: var(--accent); }
-.cook-amount[aria-pressed="true"] .cook-box::after { content: ""; position: absolute; left: 30%; top: 12%; width: 30%; height: 55%;
-  border: solid var(--accent-fg); border-width: 0 3px 3px 0; transform: rotate(45deg); }
-.cook-name { flex: 1 1 auto; min-width: 0; text-align: left; overflow-wrap: anywhere; }
-.cook-qty { flex: 0 0 auto; max-width: 45%; color: var(--muted); text-align: right; font-size: 1rem; }
-.cook-none { padding: var(--space-2) 0; }
-.cook-all-open { background: transparent; color: var(--accent); border: none; padding: 0; font-weight: 600; }
-
-/* the company bar, slimmer, and the footer: the wake lock's note, voice, Need help? */
-.cook-company { border-top: 1px solid var(--line); }
-.cook-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.cook-awake { margin: 0; color: var(--muted); font-size: .95rem; display: flex; align-items: center; }
-.cook-awake[hidden] { display: none; }
-.cook-foot-moves { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-left: auto; }
-.cook-foot-moves button { display: inline-flex; align-items: center; background: transparent; color: var(--fg);
-  border: 1px solid var(--line); padding: 0 var(--space-4); }
-.cook-voice { flex-direction: row-reverse; align-items: center; gap: var(--space-2); }
-.cook-mic { border-radius: 14px; }
-/* CK12: the scale as a small menu in the header; the timer's buttons in one row; the sliders
-   in the accent colour */
-.cook-scale-menu { position: relative; }
-.cook-scale-menu > summary { min-height: var(--cook-tap); display: flex; align-items: center; padding: 0 var(--space-4);
-  border: 1px solid var(--line); border-radius: 999px; cursor: pointer; list-style: none; font-size: 1.05rem; }
-.cook-scale-menu > summary::-webkit-details-marker { display: none; }
-.cook-scale-menu > summary::after { content: ""; width: .5rem; height: .5rem; margin-left: var(--space-2); border: solid currentColor;
-  border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-25%); }
-.cook-scale-menu[open] > .cook-scale { position: absolute; z-index: 25; top: calc(100% + var(--space-2)); right: 0; width: max-content;
-  max-width: calc(100vw - 2 * var(--space-4)); padding: var(--space-3); background: var(--card); border: 1px solid var(--line);
-  border-radius: var(--cook-round); box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
-@media (max-width: 699px) { .cook-scale-menu[open] > .cook-scale { position: static; margin-top: var(--space-2); box-shadow: none; } }
-.cook-timer-moves { gap: var(--space-1); }
-.cook-timer-moves button { min-width: 0; padding: 0 var(--space-1); font-size: 1.05rem; }
-.cook-timer-cancel { color: var(--muted); }
-.cook-rail .cook-card-head { min-height: var(--cook-tap); align-items: center; padding-right: 6.5rem; }
-.cook-new > summary { top: var(--space-4); min-height: var(--cook-tap); display: flex; align-items: center; font-weight: 600; }
-.cook-page input[type="range"] { accent-color: var(--accent); }
-.cook-chime { margin: 0; }
-.cook-chime label { display: flex; align-items: center; gap: var(--space-3); }
-.cook-chime input[type="range"] { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; }
-.cook-rail.cook-card { gap: var(--space-2); }
-.cook-new[open] > form { margin-top: var(--space-2); }
-.cook-peek > summary::after { content: "\203A"; margin-left: var(--space-2); font-size: 1.3em; line-height: 1; }
-.cook-peek[open] > summary::after { transform: rotate(90deg); }
-/* on a tablet in landscape the step card keeps its own height and stays in view (sticky)
-   while the side cards scroll, so Back and Next are always on the screen */
-@media (orientation: landscape) and (min-width: 700px) {
-  .cook-step.cook-card { align-self: start; position: sticky; top: var(--space-3); }
-  .cook-step .cook-moves { margin-top: var(--space-2); }
-}
-
-/* CK14: "Set the mood": Themi's cooking mixes or their own Spotify playlists, on two tabs;
-   one row on a tablet (now playing, the kind, Play and Next, the volume), wrapping on a phone */
-.cook-company-side { align-items: stretch; flex-direction: column; flex-wrap: nowrap; }
-.cook-company-side .cook-line { flex: 0 0 auto; }
-.cook-mood { display: flex; flex-direction: column; gap: var(--space-3); }
-.cook-mood-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.cook-mood-head h2 { margin: 0; font-size: 1.3rem; color: var(--fg); }
-.cook-music-offer { flex: 1 1 10rem; margin: 0; font-size: 1rem; }
-.cook-mood-tabs { display: inline-flex; gap: var(--space-1); padding: var(--space-1); margin-left: auto;
-  background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
-.cook-page .cook-mood-tabs button { min-height: calc(var(--cook-tap) - 12px); padding: 0 var(--space-4); border: none; border-radius: 10px;
-  background: transparent; color: var(--muted); font-size: 1rem; font-weight: 500; }
-.cook-page .cook-mood-tabs button[aria-selected="true"] { background: var(--card-2); color: var(--fg); font-weight: 600; }
-.cook-music.session-music, .cook-spotify form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.cook-music[hidden], .cook-spotify[hidden] { display: none; }
-.cook-now { flex: 1 1 13rem; min-width: 0; display: flex; align-items: center; gap: var(--space-3); }
+/* CK14: "Set the mood": the cooking mixes or their own Spotify playlists, on two tabs */
+.cook-mood-head { display: flex; flex-direction: column; gap: .6rem; }
+.cook-music-offer { margin: 0; }
+.cook-mood-tabs { display: flex; gap: .5rem; }
+.cook-mood-tabs button { flex: 1 1 0; }
+.cook-music.session-music, .cook-spotify form { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.cook-now { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: .8rem; }
 .cook-now p { margin: 0; display: flex; flex-direction: column; min-width: 0; }
-.cook-now-mark { flex: 0 0 auto; width: 3rem; height: 3rem; padding: .7rem; border-radius: 12px; background: var(--card-2);
+.cook-now-mark { flex: none; width: 2.9rem; height: 2.9rem; padding: .65rem; border-radius: 12px; background: var(--card);
   fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
 .cook-music.is-playing .cook-now-mark path { animation: breathe 2.4s ease-in-out infinite; }
-.cook-now-name { font-size: 1.15rem; font-weight: 600; }
+.cook-now-name { font-size: 1.1rem; font-weight: 600; }
 .cook-now-sub { font-size: .95rem; }
-@media (min-width: 700px) { .cook-now-sub > span { white-space: nowrap; } }
-.cook-music.session-music select, .cook-spotify select { flex: 1 1 12rem; min-width: 0; min-height: var(--cook-tap); font-size: 1.1rem;
-  padding: 0 var(--space-3); border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
-.cook-music.session-music select { flex: 0 1 12rem; }
-.cook-music-moves { display: flex; flex-wrap: wrap; gap: var(--space-2); max-width: 100%; }
-.cook-music-moves button { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.cook-music-moves button, .cook-spotify form button { border-radius: 999px; padding: 0 var(--space-5, 1.75rem);
-  background: transparent; color: var(--fg); border: 1px solid var(--line); }
-.cook-music-moves button.primary, .cook-spotify form button.primary { background: var(--accent); color: var(--accent-fg);
-  border-color: var(--accent); font-weight: 600; }
-.cook-music .session-play { display: inline-flex; align-items: center; gap: var(--space-2); }
-.cook-music .session-play .cook-icon { margin: 0; }
+.cook-music.session-music select, .cook-spotify select { flex: 1 1 100%; width: 100%; }
+.cook-music-moves { display: flex; flex: 1 1 100%; gap: .5rem; }
+.cook-music-moves .session-play { flex: 1 1 0; }
 .cook-play-mark, .cook-pause-mark { fill: currentColor; stroke: none; }
-.cook-pause-mark, .cook-music .session-play[aria-pressed="true"] .cook-play-mark { display: none; }
-.cook-music .session-play[aria-pressed="true"] .cook-pause-mark { display: inline; }
-.cook-volume { flex: 1 1 10rem; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); font-size: .95rem; }
-.cook-volume input[type="range"] { flex: 0 0 auto; width: 100%; min-height: 2rem; margin: 0; padding: 0; }
-.cook-spotify { display: flex; flex-direction: column; gap: var(--space-2); }
-.cook-spotify-open { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-2);
-  min-height: var(--cook-tap); color: var(--accent); font-weight: 600; font-size: 1.1rem; text-decoration: none; }
-.cook-spotify-open .cook-icon { margin: 0; }
+.cook-pause-mark, .session-play[aria-pressed="true"] .cook-play-mark { display: none; }
+.session-play[aria-pressed="true"] .cook-pause-mark { display: inline; }
+.cook-page .session-play[aria-pressed="true"] { background: var(--accent); }
+.cook-volume { flex: 1 1 100%; display: flex; align-items: center; gap: .9rem; margin: 0; }
+.cook-spotify { display: flex; flex-direction: column; gap: .5rem; }
+.cook-spotify form button { flex: 1 1 auto; }
+.cook-spotify-open { align-self: flex-start; display: inline-flex; align-items: center; gap: .5rem; min-height: var(--tap);
+  color: var(--accent); font-weight: 600; text-decoration: none; }
+.cook-spotify .session-spotify-said { margin: 0; }
 .cook-spotify .session-spotify-said:empty { display: none; }
-.session-spotify-shuffle { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--cook-tap); }
-@media (max-width: 699px) {
-  .cook-mood-tabs { flex: 1 1 100%; margin-left: 0; }
-  .cook-page .cook-mood-tabs button { flex: 1 1 0; min-width: 0; padding: 0 var(--space-2); overflow-wrap: anywhere; }
-  .cook-music.session-music select { flex: 1 1 100%; }
-}
+.session-spotify-shuffle { display: inline-flex; align-items: center; gap: .5rem; min-height: var(--tap); margin: 0; }
 @media (prefers-reduced-motion: reduce) { .cook-music.is-playing .cook-now-mark path { animation: none; } }
-/* F59h (idea #259): a timer's time and its buttons on one row, wrapping under on a narrow rail */
-.cook-timer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--space-3); row-gap: var(--space-1); }
-.cook-timer-row .cook-timer-left { flex: 0 0 auto; }
-.cook-timer-row .cook-timer-moves { flex: 0 1 auto; margin-top: 0; }
-.cook-timer-row .cook-timer-moves form { flex: 0 0 auto; }
-.cook-timer-row .cook-timer-moves button { width: auto; min-width: var(--cook-tap, 48px); min-height: var(--cook-tap, 48px); padding: 0 var(--space-2); }
-.cook-timer-oven { margin-left: var(--space-1); padding: 0 var(--space-2); border-radius: 999px; background: var(--soft); color: var(--accent); font-size: .8rem; font-weight: 600; }
-.cook-check { display: flex; align-items: center; gap: var(--space-2); }
 
-/* CF2: [Note] under the step, and on each line in the drawer */
-.cook-note { margin-top: var(--space-3); }
-.cook-note summary, .cook-line-note summary { min-height: var(--cook-tap); display: inline-flex; align-items: center; cursor: pointer; color: var(--muted); }
-.cook-note summary { min-width: var(--cook-tap); padding: 0 var(--space-4); border: 1px solid var(--line); border-radius: 999px; }
-.cook-note-sheet { display: grid; gap: var(--space-3); padding-top: var(--space-3); }
-.cook-note-sheet form { margin: 0; }
-.cook-note-words { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.cook-note-words input { flex: 1 1 14rem; min-height: var(--cook-tap); font-size: 1.1rem; }
-.cook-line-note { margin: 0 0 var(--space-2); }
-.cook-note-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.cook-note-chips form { margin: 0; }
-.cook-note-chips .cook-chip { background: var(--card-2); color: var(--fg); border: 1px solid var(--line); min-height: var(--cook-tap); }
+/* CF2: a note on a line, until CK19 */
+.cook-line-note summary { min-height: var(--tap); display: inline-flex; align-items: center; color: var(--muted); }
+.cook-note-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 /* CF5: a note's change at wrap-up, before and after */
-.cook-wrap-note { display: grid; gap: var(--space-3); }
-.cook-change { display: grid; gap: var(--space-2); }
+.cook-wrap-note { display: grid; gap: .75rem; }
+.cook-change { display: grid; gap: .5rem; }
 .cook-before, .cook-after { margin: 0; overflow-wrap: anywhere; }
 .cook-before { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
-.cook-change-what { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.cook-change-what { margin: 0; font-size: .85rem; color: var(--muted); }
 .cook-after mark { background: var(--soft); color: var(--fg); border-radius: 4px; padding: 0 2px; }
-.cook-last-time { margin: var(--space-2) 0 0; color: var(--muted); font-size: 1rem; }
 
 /* KL7: a step tagged as hers, shown big with her name */
-.cook-kid .cook-headline { font-size: 1.6em; line-height: 1.25; }
+.cook-kid .cook-headline { font-size: 1.3em; line-height: 1.2; }

@@ -168,7 +168,7 @@ def routes(kit: Kit) -> APIRouter:
         state = current_state(signed.member)
         if state.get("kind") != "cooking":
             return Response(status_code=204)
-        return page(request, "cook/_main.html", member=signed.member, csrf=signed.csrf_token,
+        return page(request, "cook/_view.html", member=signed.member, csrf=signed.csrf_token,
                     state=state)  # fmt: skip
 
     @router.post("/session/cook/chat")

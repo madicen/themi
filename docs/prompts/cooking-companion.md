@@ -19,6 +19,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | CK14 | Cooking companion: set the mood | Cooking companion | [x] 2026-11-18 |
 | CK15a | Cooking companion: a mix played from its recipe | Cooking companion | [x] 2026-11-18 |
 | CK15b | Cooking companion: Themi picks the mix from the title | Cooking companion | [x] 2026-11-18 |
+| CK16 | Cooking companion: the shell (header, menu, dock, sheets) | Cooking companion | [x] |
 
 Design source: the [Themi Cooking Companion Plan](https://claude.ai/artifact/YFoS2zvhe7NqJ89yR3Hoqw).
 Read it with the Claude Docs tools, like the other plans. It is body doubling for the
@@ -775,3 +776,59 @@ for this: ElevenLabs' free plan has no music downloads or API, Google's Lyria ne
 paid key, Stability gives 25 credits (about one clip). A free route is a model run at
 home on a computer with a GPU (MusicGen, Stable Audio Open), reached over the network as
 Ollama is; check their licences for the family's use first.
+
+### CK16 · Cooking companion: the shell (header, menu, dock, sheets)
+Status: [x] 2026-12-16
+Depends on: CK12, CK15b
+Read first: the plan's "The quieter screen" (Shell, What this replaces), "Company" and
+"Hands-free and kitchen-proof"; the mock's `Main.dc.html`; the rules above.
+- `cook.html` and `cook/_main.html` become header, rail (today's step strip, until CK17), main
+  and dock, filling the window (`100dvh`, with CK10's safe areas). Only the main area scrolls.
+- Header: the recipe's name in the display face on one line, its scale in quiet words on a
+  tablet, and a ••• button. "With her" nights keep their line. The old row of tools
+  goes; the scale switcher moves to Gather and the All ingredients drawer (CK19 redraws it).
+  [All steps] comes with CK17.
+- The ••• menu: text size A− and A+, the look (as the device, dark, light, kitchen:
+  `/session/cook/prefs` already takes `theme`), the timer chime's volume, [Full screen] where the
+  browser allows it, [Open in browser] in Telegram, and [Stop cooking]. The wake-lock note is a
+  quiet line at its foot.
+- Dock: Themi's face (the chameleon drawn small, keeping its states), Themi's line, [Note],
+  [Music], [Ask], [Back] (an icon, named "Back" for a screen reader) and the main move. The
+  main move says where it goes: "Next: <title>", "All done" on the last step. Push-to-talk, when
+  turned on, is a button in the dock. On a phone the dock is the face, [Back] and the main move,
+  whose words may take two lines; the face opens a sheet with the line, Music, Ask, Note and
+  Hold to talk.
+- The other phases' own choices stay in the dock until CK17: [Done], [Skip], [All here],
+  [Skip the checklist], [Prep done], [Skip prep], [Cook anyway], [Remind me tomorrow].
+- One sheet component for every later prompt and for BD6a: its script and the shell's styles go
+  in files both pages load (`sheets.js` and a stylesheet of its own), not in `cook.js` and
+  `cook.css`. One open at a time; a panel by its corner on a tablet, from the bottom on a phone.
+- Into sheets: Set the mood (mixes, the recipe's own mixes, Spotify with Shuffle and [Open in
+  Spotify]), Ask Themi, and Note with its chips and words. The Music button says what's playing
+  ("Lofi on"). The audio element stays outside the sheet, so closing it doesn't stop the music.
+  The soonest timer still shows in the header on a phone while a sheet covers the timers.
+- Layout: the tablet's two columns in landscape from 760 px wide; a tablet held upright stacks
+  like the phone at the tablet's sizes; below 760 px, the phone.
+Energy: none. The low day's lighter screen (CK7) works as before, and nothing says why.
+Tests: the state carries what the menu shows; browser tests at the five sizes (the rules
+above), each sheet opens and closes three ways, gives the focus back, and survives a redraw
+with typed words; music goes on with its sheet closed and through a redraw; the looks and text
+size from the menu are kept; the biggest text on a phone; Telegram's bridge and safe areas;
+push-to-talk from the dock and from the phone's sheet.
+
+Notes:
+- The shared files are `shell.js` (`window.themiShell`: `open`, `close`, `current`, `redraw`),
+  `shell.css` and `templates/shell/_parts.html` (`icon`, `sheet`, `face`), not `sheets.js`: the
+  redraw is in there too. A sheet opens from `data-sheet-open="name"` and is `#sheet-name`.
+- `/session/cook/view` now returns `cook/_view.html`: `#cook` and `#cook-sheets`. The page is
+  brought up to date in place, so an open sheet, the scroll, the focus, typed words and the
+  music stay. `data-key` names a child of a list that changes, `data-live` is never redrawn,
+  `data-hold` is kept while its sheet is open, `data-keep-hidden` leaves `hidden` to the page.
+- The narrow layout goes by the page's width in rem (47.5), so the biggest text on a tablet
+  gets the phone's dock. Two columns need that width and landscape.
+- State: `batch` ("For 4") for the header, `words` on a button ("Next: Simmer the sauce").
+  `HEADLINE_MAX` is 140: a longer first sentence is set smaller before it's all body text.
+- Left for later prompts: the timers' look (CK18), the amounts card and its drawer (CK19).
+  `cook.css` says "until CK18" and "until CK19" there.
+- Themi's scene, the line and the phone's Music, Ask, Note and Hold to talk are in one sheet,
+  opened by the face.

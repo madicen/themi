@@ -1,21 +1,28 @@
-{# CK5/CK12/CK14: company in the kitchen: Themi the chameleon by the counter, Themi's line and
-   "Set the mood" (the built-in cooking mixes, or their own Spotify playlists, on two tabs),
-   then the footer: the wake lock's note, push-to-talk and [Need help?] (Ask Themi). Drawn
-   once with the page and kept live by cook.js (not redrawn with the regions), so the music
-   keeps playing. #}
-<section class="cook-company" aria-label="Themi">
-  <div class="session-scene cook-scene" data-mode="cooking" data-state="{{ state.scene }}" data-phase="{{ state.phase }}">
+{# CK5/CK14/CK16: company in the kitchen, in sheets: Themi by the counter with Themi's line and
+   what a phone's dock leaves out, "Set the mood" (the built-in cooking mixes, or their own
+   Spotify playlists, on two tabs), and Ask Themi. Drawn once with the page and kept live by
+   cook.js (not redrawn), so the music plays on with its sheet closed. #}
+{% from "shell/_parts.html" import icon, sheet %}
+<div id="cook-live">
+{% call sheet("themi", "Themi") %}
+  <div class="session-scene shell-scene cook-scene" data-mode="cooking" data-state="{{ state.scene }}" data-phase="{{ state.phase }}">
     {{ inline_svg("home/chameleon/scenes.svg") }}
     {{ inline_svg("home/chameleon/chameleon.svg") }}
   </div>
-  <div class="cook-company-side">
-    <p class="cook-line" data-live="line">{{ state.line }}</p>
-    {% if state.music %}
+  <p class="cook-line" data-live="line">{{ state.line }}</p>
+  <div class="sheet-themi narrow-only">
+    {% if state.music %}<button type="button" data-sheet-open="music"><span data-live="music">Music</span></button>{% endif %}
+    <button type="button" data-sheet-open="ask">Ask Themi</button>
+    <button type="button" data-sheet-open="note" class="cook-note-open">Note</button>
+    {% if state.view.voice %}<button type="button" class="cook-mic" data-on="1" aria-pressed="false" hidden>{{ icon("mic") }}<span class="cook-mic-label">Hold to talk</span></button>{% endif %}
+  </div>
+  {% if state.view.voice %}<p class="cook-heard sheet-note"></p>{% endif %}
+{% endcall %}
+{% if state.music %}
     {% set spotify = state.music.spotify %}
     {% set chosen = state.music.loops | selectattr("key", "equalto", state.music.sound) | first %}
-    <section class="cook-mood cook-card" aria-labelledby="cook-mood-title">
+{% call sheet("music", "Set the mood") %}
       <div class="cook-mood-head">
-        <h2 id="cook-mood-title">Set the mood</h2>
         <p class="muted cook-music-offer">{{ state.music.offer }}</p>
         {% if spotify %}
         <div class="cook-mood-tabs" role="tablist" aria-label="Which music">
@@ -59,28 +66,14 @@
         <p class="session-spotify-said" role="status" aria-live="polite"></p>
       </section>
       {% endif %}
-    </section>
-    {% endif %}
-  </div>
-</section>
-<footer class="cook-foot">
-  <p class="cook-awake" hidden><svg class="cook-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Screen stays awake while you cook</p>
-  <div class="cook-foot-moves">
-    {% if state.view.voice %}
-    <div class="cook-voice">
-      <p class="cook-heard muted" role="status" aria-live="polite"></p>
-      <button type="button" class="cook-mic" data-on="1" aria-pressed="false" hidden><svg class="cook-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="cook-mic-label">Hold to talk</span></button>
-    </div>
-    {% endif %}
-    <button type="button" class="cook-chat-open"><svg class="cook-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/></svg>Need help?</button>
-  </div>
-</footer>
-<section class="cook-chat session-chat" aria-label="Ask Themi" hidden>
+{% endcall %}
+{% endif %}
+{% call sheet("ask", "Ask Themi", "sheet-chat cook-chat") %}
   <ol>{% for line in state.chat %}<li class="{{ line.who }}">{{ line.text }}</li>{% endfor %}</ol>
-  <form method="post" action="/session/cook/chat" data-local="1">
+  <form method="post" action="/session/cook/chat" class="sheet-say">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="text" name="text" autocomplete="off" aria-label="Ask Themi" placeholder="How much garlic?" required>
+    <input type="text" name="text" autocomplete="off" aria-label="Ask Themi" placeholder="How much garlic?" data-first required>
     <button class="primary">Ask</button>
   </form>
-  <button class="link cook-chat-close" type="button">Back to the step</button>
-</section>
+{% endcall %}
+</div>

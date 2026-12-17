@@ -1,0 +1,33 @@
+{# CK16: the pieces both session screens are built from: an icon, a sheet (shell.js opens it),
+   and Themi's face for the dock. #}
+{% macro icon(name) -%}
+<svg class="icon{{ ' icon-dots' if name == 'dots' }}" viewBox="0 0 24 24" aria-hidden="true">
+{%- if name == "dots" %}<path d="M5 12h.01M12 12h.01M19 12h.01"/>
+{%- elif name == "close" %}<path d="M6 6l12 12M18 6L6 18"/>
+{%- elif name == "back" %}<path d="M15 5l-7 7 7 7"/>
+{%- elif name == "down" %}<path d="M6 9l6 6 6-6"/>
+{%- elif name == "up" %}<path d="M6 15l6-6 6 6"/>
+{%- elif name == "steps" %}<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>
+{%- elif name == "pencil" %}<path d="M4 20l1-4L16 5l3 3L8 19z"/>
+{%- elif name == "music" %}<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>
+{%- elif name == "chat" %}<path d="M4 5h16v11H10l-5 4v-4H4z"/>
+{%- elif name == "mic" %}<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>
+{%- elif name == "timer" %}<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>
+{%- elif name == "plus" %}<path d="M12 5v14M5 12h14"/>
+{%- elif name == "check" %}<path d="M5 12.5l4.5 4.5L19 7.5"/>
+{%- elif name == "screen" %}<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>
+{%- endif %}</svg>
+{%- endmacro %}
+
+{% macro sheet(name, title, cls="") -%}
+<section class="sheet{{ ' ' ~ cls if cls }}" id="sheet-{{ name }}" role="dialog" aria-modal="true" aria-labelledby="sheet-{{ name }}-title" tabindex="-1" data-keep-hidden hidden>
+  <div class="sheet-head"><h2 id="sheet-{{ name }}-title">{{ title }}</h2><button type="button" class="quiet sheet-close" aria-label="Close">{{ icon("close") }}</button></div>
+  {{ caller() }}
+</section>
+{%- endmacro %}
+
+{% macro face(mode, state, phase, label) -%}
+<button type="button" class="quiet shell-face" data-sheet-open="themi" aria-label="{{ label }}" data-live>
+  <span class="session-scene" data-mode="{{ mode }}" data-state="{{ state }}" data-phase="{{ phase }}" aria-hidden="true">{{ inline_svg("home/chameleon/chameleon.svg") }}</span>
+</button>
+{%- endmacro %}

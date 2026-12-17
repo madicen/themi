@@ -28,6 +28,7 @@
 </section>
 <div class="cook-drawer" role="dialog" aria-label="All ingredients" hidden>
   <div class="cook-drawer-head"><h2>All ingredients</h2><button type="button" class="cook-drawer-close">Close</button></div>
+  {% include "cook/_scale.html" %}
   <ul class="cook-list cook-checks">
   {% for g in state.amounts.groups %}
     {% if g.group %}<li class="cook-group">{{ g.group }}</li>{% endif %}

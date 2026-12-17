@@ -74,26 +74,19 @@ async def test_a_redrawn_timer_bar_doesnt_restart_full(scenario: Scenario) -> No
     async with page_in_chrome(scenario, erin, ".cook-moves", width=1180, height=820) as tab:
         bar = "parseFloat(document.querySelector('.cook-bar span').style.width || '100')"
         assert await until(lambda: tab.value(f"{bar} < 95"))
-        # the next poll redraws (its fingerprint no longer matches); the new bar's drawn
-        # width, a frame after it's put in, is where the timer is, not full
+        # CK16: the next poll redraws in place: the same bar, where it was, sliding on
         await tab.value(
-            """(() => {
-              const old = document.querySelector('.cook-bar span');
-              new MutationObserver((_, watch) => {
-                const span = document.querySelector('.cook-bar span');
-                if (!span || span === old) return;
-                watch.disconnect();
-                requestAnimationFrame(() => {
-                  const box = span.getBoundingClientRect().width;
-                  window.redrawnBar = box / span.parentElement.getBoundingClientRect().width;
-                });
-              }).observe(document.getElementById('cook'), {childList: true, subtree: true});
-              document.querySelector('.cook-main').dataset.drawn = 'stale';
-              return true;
-            })()"""
+            "(() => { window.bar = document.querySelector('.cook-bar span');"
+            " window.least = 100; window.was = parseFloat(window.bar.style.width);"
+            " window.draws = 0; new MutationObserver(() => { window.draws += 1; }).observe("
+            "  document.querySelector('.cook-main'), {attributes: true});"
+            " document.querySelector('.cook-main').dataset.drawn = 'stale'; return true; })()"
         )
-        assert await until(lambda: tab.value("window.redrawnBar !== undefined"))
-        assert await tab.value("window.redrawnBar") < 0.96
+        assert await until(lambda: tab.value(
+            "window.draws > 1 && document.querySelector('.cook-main').dataset.drawn !== 'stale'"
+        ))  # fmt: skip
+        assert await tab.value("document.querySelector('.cook-bar span') === window.bar")
+        assert await tab.value("parseFloat(window.bar.style.width) <= window.was")
 
 
 async def test_an_ingredient_ticks_at_once(scenario: Scenario) -> None:

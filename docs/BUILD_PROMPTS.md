@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| CK16 | Cooking companion: the shell (header, menu, dock, sheets) | Cooking companion | [ ] |
 | CK17 | Cooking companion: the step rail with its stages, and one Next | Cooking companion | [ ] |
 | CK18 | Cooking companion: one-line timers and the oven line | Cooking companion | [ ] |
 | CK19 | Cooking companion: ingredients, and the pencil for a note | Cooking companion | [ ] |
@@ -1068,47 +1067,6 @@ Rules every prompt here keeps (CK16 to CK20, BD6a, BD6b):
   taps are at least the plan's sizes. A test that holds the old layout or 64 px is changed to
   the new words, and the commit says which and why; what it protected is still tested.
 - Look at each new screen in Chrome beside the mock before finishing, not only through tests.
-
-### CK16 · Cooking companion: the shell (header, menu, dock, sheets)
-Status: [ ]
-Depends on: CK12, CK15b
-Read first: the plan's "The quieter screen" (Shell, What this replaces), "Company" and
-"Hands-free and kitchen-proof"; the mock's `Main.dc.html`; the rules above.
-- `cook.html` and `cook/_main.html` become header, rail (today's step strip, until CK17), main
-  and dock, filling the window (`100dvh`, with CK10's safe areas). Only the main area scrolls.
-- Header: the recipe's name in the display face on one line, its scale in quiet words on a
-  tablet, and a ••• button. "With her" nights keep their line. The old row of tools
-  goes; the scale switcher moves to Gather and the All ingredients drawer (CK19 redraws it).
-  [All steps] comes with CK17.
-- The ••• menu: text size A− and A+, the look (as the device, dark, light, kitchen:
-  `/session/cook/prefs` already takes `theme`), the timer chime's volume, [Full screen] where the
-  browser allows it, [Open in browser] in Telegram, and [Stop cooking]. The wake-lock note is a
-  quiet line at its foot.
-- Dock: Themi's face (the chameleon drawn small, keeping its states), Themi's line, [Note],
-  [Music], [Ask], [Back] (an icon, named "Back" for a screen reader) and the main move. The
-  main move says where it goes: "Next: <title>", "All done" on the last step. Push-to-talk, when
-  turned on, is a button in the dock. On a phone the dock is the face, [Back] and the main move,
-  whose words may take two lines; the face opens a sheet with the line, Music, Ask, Note and
-  Hold to talk.
-- The other phases' own choices stay in the dock until CK17: [Done], [Skip], [All here],
-  [Skip the checklist], [Prep done], [Skip prep], [Cook anyway], [Remind me tomorrow].
-- One sheet component for every later prompt and for BD6a: its script and the shell's styles go
-  in files both pages load (`sheets.js` and a stylesheet of its own), not in `cook.js` and
-  `cook.css`. One open at a time; a panel by its corner on a tablet, from the bottom on a phone.
-- Into sheets: Set the mood (mixes, the recipe's own mixes, Spotify with Shuffle and [Open in
-  Spotify]), Ask Themi, and Note with its chips and words. The Music button says what's playing
-  ("Lofi on"). The audio element stays outside the sheet, so closing it doesn't stop the music.
-  The soonest timer still shows in the header on a phone while a sheet covers the timers.
-- Layout: the tablet's two columns in landscape from 760 px wide; a tablet held upright stacks
-  like the phone at the tablet's sizes; below 760 px, the phone.
-Energy: none. The low day's lighter screen (CK7) works as before, and nothing says why.
-Tests: the state carries what the menu shows; browser tests at the five sizes (the rules
-above), each sheet opens and closes three ways, gives the focus back, and survives a redraw
-with typed words; music goes on with its sheet closed and through a redraw; the looks and text
-size from the menu are kept; the biggest text on a phone; Telegram's bridge and safe areas;
-push-to-talk from the dock and from the phone's sheet.
-
-Notes:
 
 ### CK17 · Cooking companion: the step rail with its stages, and one Next
 Status: [ ]
