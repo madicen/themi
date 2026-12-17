@@ -322,6 +322,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F101d | Bug: "Safeway" is the nearest Safeway, not one 2,905 km away | Feedback | [x] 2026-12-16 |
 | F101e | Bug: leaving now with a stop, a Maps link when asked, and Themi's own address can be searched | Feedback | [x] 2026-12-16 |
 | F101f | Bug: "How much longer on the timer?" is answered from the timers | Feedback | [x] 2026-12-16 |
+| F101l | Bug: the alert cards fit a landscape wall, with their buttons on screen | Feedback | [x] 2026-12-16 |
+| F101i | Bug: in landscape, the wall moves down under a tucked alert | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18638,3 +18640,68 @@ Notes:
 - A name has to be in the timer's label, recipe or step. "When does it end?" with no "timer" in it
   goes on to the model: it may be about anything.
 - `test_chat_timer.py` covers one, two and none, and the wash; the wordings are in the unit test.
+
+### F101l · Bug (2026-12-16): the alert cards can't be dismissed on the landscape wall
+Status: [x] 2026-12-16
+Depends on: WA7, WL11
+Read first: `wall.css` (the alerts and WL11's landscape rules), `test_wall_phone_alerts_browser.py`.
+
+Michael, 16 Dec, with a screenshot of a wall of about 1893 x 985: "The popup alerts on the landscape
+orientation of the wall aren't dismissable". The parcel card, drawn for portrait, was taller than the
+screen, so Got it and Not there were under its bottom edge.
+
+Build: in landscape no card is taller than what's under the clock. The doorstep's picture is beside its
+words, the big numbers are smaller, and a card that still doesn't fit scrolls with its buttons in view.
+Portrait and the phone don't change.
+
+Tests: in Chrome at 1920 x 1080, 1280 x 800 and 1893 x 985, every kind of card, and two at once: every
+button is inside the screen and is what a tap at its centre hits. Starts failing.
+
+**Energy:** none: layout only.
+
+Data/Setup: update the Pi.
+
+Notes:
+- Added and done 2026-12-16, with F101i (the same styles). Tests: `test_wall_landscape_alerts_browser.py`.
+- Until the Pi is updated: a tap on the dimmed wall beside the card tucks it into a strip, and a parcel
+  can be answered from a phone or a portrait wall.
+
+### F101i · Bug (2026-12-16): in landscape, the wall moves down under a tucked alert
+Status: [x] 2026-12-16
+Depends on: WA7, WL11
+Read first: `wall.css` (WA7's `alerts-tucked` block, WL11's landscape `.wall-screen`),
+`tests/integration/test_wall_alerts_tuck_browser.py`, `test_wall_landscape_browser.py`.
+
+What the Pi shows (Michael's bug #345, 16 Dec, 0.13.3, with a screenshot: "the banner for leaving
+soon just awkwardly hovers over the rest of the UI when trying to interact with the wall in
+landscape mode"):
+- After a tap on the wall the leave card is a strip. It lies over the foot of the clock, the
+  weather and the top of Today.
+- `body.alerts-tucked .wall-screen` gives the wall 8.75rem at the top for it. The landscape rule
+  `html[data-shape="landscape"] .wall-screen` sets `padding` later with the same weight, so it
+  wins and the wall never moves. The layer's own landscape `padding-top: 9rem` beats the strip's
+  1rem the same way. The phone has its own rule for this (F83c); landscape has none.
+
+Build:
+- Tucked in landscape, the strip is at the very top, and the clock, the weather and everything
+  under them start below it. The columns and the lists give up the height, and still scroll.
+- The strip may be shorter there than in portrait, as the height is scarce. Its words and countdown
+  stay readable from across the room.
+- The same with two alerts side by side, and with every kind of card. Nothing moves when the cards
+  are full size. Portrait and the phone don't change.
+
+Tests (`test_wall_alerts_tuck_browser.py`): at 1920 x 1080 and 1280 x 800, tucked: the strip's box
+meets none of the clock, the asks, the weather, Today or the week; a chore, a list item and Talk
+to Themi are each what a tap at their centre hits; back to full size, the wall is where it was.
+One alert and two. Starts failing.
+
+**Energy:** none: layout only.
+
+Data/Setup: update the Pi. Mark #345 reviewed once live.
+
+Notes:
+- Done 2026-12-16 with F101l. Tucked in landscape, the strip is 5.25rem high at the very top and the
+  whole wall starts under it (7rem), for one alert or two.
+- The tests are in `test_wall_landscape_alerts_browser.py` (every kind of card, three sizes), not in
+  `test_wall_alerts_tuck_browser.py`.
+- Update the Pi, then mark #345 reviewed.

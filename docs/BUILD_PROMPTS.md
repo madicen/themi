@@ -24,7 +24,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
 | F101g | Bug: a step shows the ingredients it uses, from its own part of the recipe | Feedback | [ ] |
 | F101h | Bug: every time in a step has its timer, and a note isn't a step | Feedback | [ ] |
-| F101i | Bug: in landscape, the wall moves down under a tucked alert | Feedback | [ ] |
 | F101j | Bug: "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report | Feedback | [ ] |
 | F101k | Bug: a report from the cook screen says who sent it, when, and from which version | Feedback | [ ] |
 | BD4e | Body double: ready-made pictures when live ones can't be made | Body double | proposed |
@@ -236,41 +235,6 @@ timers. Starts failing.
 **Energy:** none: a step's buttons and text.
 
 Data/Setup: update the Pi; the cookbook reads itself again. Mark #348 and #353 reviewed once live.
-
-Notes:
-
-### F101i · Bug (2026-12-16): in landscape, the wall moves down under a tucked alert
-Status: [ ]
-Depends on: WA7, WL11
-Read first: `wall.css` (WA7's `alerts-tucked` block, WL11's landscape `.wall-screen`),
-`tests/integration/test_wall_alerts_tuck_browser.py`, `test_wall_landscape_browser.py`.
-
-What the Pi shows (Michael's bug #345, 16 Dec, 0.13.3, with a screenshot: "the banner for leaving
-soon just awkwardly hovers over the rest of the UI when trying to interact with the wall in
-landscape mode"):
-- After a tap on the wall the leave card is a strip. It lies over the foot of the clock, the
-  weather and the top of Today.
-- `body.alerts-tucked .wall-screen` gives the wall 8.75rem at the top for it. The landscape rule
-  `html[data-shape="landscape"] .wall-screen` sets `padding` later with the same weight, so it
-  wins and the wall never moves. The layer's own landscape `padding-top: 9rem` beats the strip's
-  1rem the same way. The phone has its own rule for this (F83c); landscape has none.
-
-Build:
-- Tucked in landscape, the strip is at the very top, and the clock, the weather and everything
-  under them start below it. The columns and the lists give up the height, and still scroll.
-- The strip may be shorter there than in portrait, as the height is scarce. Its words and countdown
-  stay readable from across the room.
-- The same with two alerts side by side, and with every kind of card. Nothing moves when the cards
-  are full size. Portrait and the phone don't change.
-
-Tests (`test_wall_alerts_tuck_browser.py`): at 1920 x 1080 and 1280 x 800, tucked: the strip's box
-meets none of the clock, the asks, the weather, Today or the week; a chore, a list item and Talk
-to Themi are each what a tap at their centre hits; back to full size, the wall is where it was.
-One alert and two. Starts failing.
-
-**Energy:** none: layout only.
-
-Data/Setup: update the Pi. Mark #345 reviewed once live.
 
 Notes:
 
