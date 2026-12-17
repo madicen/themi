@@ -37,7 +37,9 @@ sections to read first; this list is which doc goes with which prompts.
   prompts.
 - Modules page (groups, turning groups on, every setting on a module's page): Themi Modules
   Page Rework Plan, https://claude.ai/artifact/Ja9RuEn7ce5CUnM6WQqE7W. It is the design source
-  for the MP prompts.
+  for the MP prompts. How MP8 to MP14 look is in the interactive mock, Themi Modules page as a
+  marketplace, https://claude.ai/artifact/DsRoshGr26fN644GTFDuhk (an artifact, read with the
+  artifact tools).
 - Wall (the `/wall` page on the Cozyla frame): Themi Wall Plan,
   https://claude.ai/artifact/Rrt4bF7u69oPFetsw6BW4y. It is the design source for the WL
   prompts.

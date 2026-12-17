@@ -49,6 +49,13 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
+| MP8 | Modules page: a colour for each group, an icon for each module | Modules page | [ ] |
+| MP9 | More and Settings in the group colours | Modules page | [ ] |
+| MP10 | Modules page: Yours, where it opens | Modules page | [ ] |
+| MP11 | Modules page: Browse, and a page for each group | Modules page | [ ] |
+| MP12 | Modules page: a module's page as a listing | Modules page | [ ] |
+| MP13 | Modules page: sample chats, core and Google | Modules page | [ ] |
+| MP14 | Modules page: sample chats, home; the README and pictures | Modules page | [ ] |
 
 ## Tracks
 
@@ -964,3 +971,223 @@ Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
 
 Notes:
+
+## Modules page
+
+The Modules page as a marketplace, and its colours on More and Settings. From Michael
+(2026-12-17), after the Settings and More pages were redone: "Let's do something similar to the
+Modules page. Let's try to structure it more like a marketplace." He settled the look on a mock
+the same day: it opens on Yours, sample chats stay, all 17 colours stay, and every row on
+Settings and on Yours has an icon.
+
+Design source: the [Themi Modules Page Rework Plan](https://claude.ai/artifact/Ja9RuEn7ce5CUnM6WQqE7W),
+its section "The page as a marketplace", which wins over the plan's earlier sections. The look is
+in the mock, [Themi Modules page as a marketplace](https://claude.ai/artifact/DsRoshGr26fN644GTFDuhk):
+read `project/Main.dc.html` with the artifact tools (every screen is made from the same file). Its
+script holds the icons (`GI` for groups, `MI` for modules, `CI` for the core's settings rows) and
+nine sample chats (`TALK`). Its "part way there" household is made up. What a mock draws with
+inline styles and a script, Themi does with classes, links and forms.
+
+Rules MP8 to MP14 keep, besides the ones MP1 to MP7 kept (in
+[prompts/modules-page.md](prompts/modules-page.md)):
+
+- No inline styles: the site's Content-Security-Policy refuses them. A colour is a class.
+- Nothing pushes: no "recommended", "popular" or "you're missing". What a person sees doesn't
+  depend on anything Themi has noticed about them.
+- A colour never says something on its own: the icon and the words beside it say it too.
+- Every page works at 390px wide with nothing running off the side, in light and dark. Look at
+  each in Chrome before calling it done.
+- `/modules`, `/modules/<name>`, its `#server`, `#household`, `#yours`, `#accounts`, `#roles` and
+  `#works-with`, `/modules#changes`, `?show=` and `?only_on=1` are linked from elsewhere and
+  saved by people: each still leads to the same thing.
+- A test that looked at the old layout may change; the commit says which and why.
+
+### MP8 · Modules page: a colour for each group, an icon for each module
+Status: [ ]
+Depends on: MP7
+Read first: the plan's "Colours and icons"; `themi/modules/groups.py`; `themi/modules/icons.py`;
+`themi/modules/base.py` (`Module`); `themi_home/groups.py`; `themi_google/groups.py`.
+- `ModuleGroup` gains `tint` and `icon`. `Tint` is a `Literal` of the plan's 17 colour names,
+  declared by the core; a pack's group picks one by name. `OTHER` is stone, like Services.
+- `Module.icon: ClassVar[str]`, an SVG path from `themi.modules.icons` or, for a pack's own
+  drawing, beside its groups. Every shipped module gets one. `icon_of(cls)` falls back to the
+  group's, for a module from outside.
+- Take the paths from the mock. These still share one inside their group there and need one
+  each: Taking tasks on and Passing notes; Task parts and Lists; Habits and Routines;
+  OurGroceries and Which list; Gmail and Email triage; Appliances, Dishwasher and LG ThinQ;
+  Cozyla's two.
+- `themi.css`: a `.tile` (36px; `.tile.big` 48px) and one `.tint-<name>` each, light and dark, by
+  the plan's recipe, from two variables a class. `.tint-own` is the light wash of the accent.
+- A `tile(icon, tint)` macro, in `_tile.html`, `aria-hidden` like the other icons.
+- Nothing a person sees changes yet.
+Energy: none. How a page looks; no new data stream or outbox kind.
+Tests: every shipped group has a tint and an icon, and no two share a tint (Other aside); every
+shipped module has an icon, and no two in a group share one; each tint has a rule in light and in
+dark, with the icon at least 3:1 against its tile; a module with no icon gets its group's.
+
+Notes:
+
+### MP9 · More and Settings in the group colours
+Status: [ ]
+Depends on: MP8
+Read first: the plan's "More and Settings"; `more.html`; `settings.html`; `_row.html`;
+`themi/web/setting_rows.py` (`Row`, `CoreRow`); `themi/web/core_rows.py`; `themi/modules/web.py`
+(`MenuEntry`); `Menu` in `themi/web/site.py`.
+- More: each entry's icon goes on a tile. Its tint is its module's group's; a core entry is
+  `own`, unless it names a group (`MenuEntry.group`: My AI names AI). Entries keep their own
+  icons, which the menu bar uses too, so a few differ from the mock's. The bar's stay uncoloured,
+  as do those in "Your menu bar".
+- Settings, Mine and Household: `row()` takes an optional icon and tint, and shows no gap without
+  them, so the other pages that use it don't change. A module's row has its module's icon and its
+  group's tint. With several modules on a row, it's the one whose row it is, not the first to add
+  a field to it.
+- `CoreRow` gains `icon` (the mock's `CI`), and its tint is `own`, even when a module's setting
+  joins it.
+- Settings, Server: each module's own icon and tint.
+- The search (`find.js`) still finds rows and entries.
+Energy: none. How two pages look; no new data stream or outbox kind.
+Tests: Recipes on More and The cook screen on Settings have Cooking's tint; My AI has AI's; Quiet
+hours and Family are `own`; every row on all three tabs has an icon, with every module on; a row
+on another page (Usage) is unchanged.
+
+Notes:
+
+### MP10 · Modules page: Yours, where it opens
+Status: [ ]
+Depends on: MP8
+Read first: the plan's "Yours"; `themi/web/modules_page.py` (`modules_page`, `group_sections`,
+`ATTENTION`, `SHOWS`); `modules.html`; `modules.js`; `base.html`.
+- `/modules` is Yours and `/modules/browse` is Browse, as two tabs, with search on both. The
+  route for browse goes before `/modules/{name}`, and a test keeps a module from taking the
+  name. Until MP11, Browse is today's list with its filters.
+- `base.html` gets a way for a page to be wide (68rem); the Modules pages use it, the rest stay
+  44rem.
+- Yours, in order: the start report's warnings and "Go back to the last working setup…", as now;
+  what couldn't start, or isn't in this install, with its reason; "Almost working" (needs
+  settings or an account), each with its one step as a link to the part of its page that fixes
+  it; the waiting changes (`#changes`); each group with something on; "5 more to look at"; the
+  template; changes lately.
+- A group: its tile, title and count (to its part of Browse until MP11 gives it a page), then its
+  modules in two columns, one on a phone, each a link with icon, title and summary. A chip only
+  when it isn't simply on. Past seven, the first six show and the rest are in a `<details>`
+  ("Show 7 more"), so it needs no script.
+- Search finds modules on either side, by name, summary, other words and group, as it does now.
+  The page filters as you type; Enter asks the server, which lists matches from both.
+- `?show=on` and `?only_on=1` show Yours, `?show=attention` shows Yours at what needs a step, and
+  `?show=off` and `?show=all` go to Browse.
+Energy: none. A settings page; no new data stream or outbox kind.
+Tests: a module that's on is on Yours and one that's off isn't; one that couldn't start shows why;
+one that needs an account has its step and link; a group of 13 shows six and then the rest; a
+group with nothing on isn't there; each old address; search finds one that's off; a new Themi
+with almost nothing on leads to Browse; only for admins; nothing runs off the side at 390px
+(`tests/integration`, in Chrome).
+
+Notes:
+
+### MP11 · Modules page: Browse, and a page for each group
+Status: [ ]
+Depends on: MP10
+Read first: the plan's "Browse" and "A group's page"; `themi/modules/groups.py` (`tree`, `guests`,
+`starter`); `offers` and `group_sheet` in `modules_page.py`.
+- `themi/modules/shelves.py`: which modules go on each shelf, from the manifests and what's on
+  or coming on, and nothing else.
+  - "Ready when you are": off, everything it requires on, no `needs_accounts`, no required
+    setting, not paid by use, and not in AI or Behind the scenes. At most four: each group's
+    starter modules first, in the page's order of groups, no more than two from a group.
+  - "If you have one of these": off, everything it requires on, and an account or a required
+    setting. At most four, Home and devices first. The core can't name that group, so
+    `ModuleGroup` says it (`devices=True`).
+  - A required setting is one the module can't start without. Not every field with no default is:
+    check each module that has one, and say it on the field if it can't be told.
+- Browse: the shelves, then a tile for each group (icon, title, summary, count). A shelf with
+  nothing isn't there. This replaces the long list and its filter chips.
+- `GET /modules/group/<id>` with no `to` is the group's page; with `to=on` or `to=off` it's the
+  review sheet, as now. Two tests ask for the sheet without it: they now say `to=on`.
+- The group's page: its tile, title, summary and count, "Turn on the group…" or "Turn on the
+  other 4…" and "Turn off the group…"; each module others in the group build on, then "Adds to
+  <title>" with all of its add-ons under it; "On their own"; "From other groups, useful here too".
+  An add-on of an add-on says so ("Builds on Cooking along"). An off card says what comes on with
+  it and its cost. A card's switch comes back to the card.
+- `/modules#group-<id>` was the group's place on the list: what linked there links to its page,
+  and an address someone saved still opens Modules.
+Energy: none. A settings page; no new data stream or outbox kind. The shelves read manifests,
+never anything about a person.
+Tests: the shelves as a table of cases (requirement off, account needed, paid by use, AI,
+nothing left); an empty shelf isn't shown; the words the rules above forbid aren't on the page;
+Cooking's page has the cookbook first, its add-ons under it and the oven as a guest; `to=on` and
+`to=off` still give the sheet; the switch comes back to its card; nothing runs off the side at
+390px.
+
+Notes:
+
+### MP12 · Modules page: a module's page as a listing
+Status: [ ]
+Depends on: MP11
+Read first: the plan's "A module's page" and "What stays"; `module.html`; `module_sheet.html`;
+`show_module`, `own_parts` and `page_helps` in `modules_page.py`; the pending bar in `base.html`.
+- The top: the big tile, title, badge, summary and the switch. The breadcrumb's group goes to the
+  group's page.
+- "What it's like": `Module.sample: ClassVar[tuple[Said, ...]]`, a `Said(words, me=False)` a line,
+  drawn as chat bubbles and labelled an example. Two to four lines, beside the module's `summary`.
+  Said through `| spoken` like the summary. A module without one leaves the part out.
+- The nine in the mock (`TALK`) are drafts: Cooking along, Family cookbook, Robot vacuum, Parcels,
+  Grams for recipes, Pet feeders, Recipes from the web, Weather, Leftovers. Check each against
+  what that module really says and does, and change it where it doesn't.
+- "Good to know": cost, setup and what it builds on. "More in <group>" replaces "Also in".
+- Everything on the page now stays, with its anchors: setup steps, problems, usage link, server,
+  household and personal settings, accounts, pages, roles, Works with, what Themi can do with it,
+  the guide, Test, the unsaved-changes warning. The settings come straight after the sample when
+  it's on, and after the guide's "To get it going" steps when it's off.
+- The review sheet gets a tile on each row. Its wording and its forms don't change.
+- The changes bar: on the Modules pages it's at the bottom, above the phone's menu bar, with what's
+  waiting by name (two, then "and 3 more"), Undo (the last change), Review and Restart. Other
+  pages keep the one at the top.
+Energy: none. A settings page; no new data stream or outbox kind.
+Tests: a module with a sample shows it and one without has no heading for it; each sample is two
+to four lines and has no energy score; every form on the page still saves; each anchor is there;
+the bar names what waits, and Undo takes back the last change only; one bar on a page, never two;
+nothing runs off the side at 390px.
+
+Notes:
+
+### MP13 · Modules page: sample chats, core and Google
+Status: [ ]
+Depends on: MP12
+Read first: the plan's "A module's page"; `docs/FEATURES.md`; the Conversation Mode Plan's plain
+reply style; each module's own words (its tools, messages and tests).
+- A `sample` for each module in `themi`, `themi_google` and `themi_cozyla` that someone talks
+  with or hears from. Not for one that only connects something (Google accounts, the AI
+  backends, Telegram): those go in a list in the test, each with its reason.
+- Each shows the one thing that module is for, in words Themi really uses: read the module and
+  its tests first, and show nothing it can't do. Made-up names, as the README's pictures have
+  (the repo is public). No real address, carrier number or email.
+- Themi's lines are plain and unhurried: an offer is a choice, never a nudge to do better. Nothing
+  about how tired someone is beyond words the person used first.
+Energy: none. Fixed example text; no new data stream or outbox kind.
+Tests: every module of the three packages has a sample or a listed reason, and none has both; the
+MP12 checks run over all of them.
+
+Notes: list the chats in the report, for Michael to read through.
+
+### MP14 · Modules page: sample chats, home; the README and pictures
+Status: [ ]
+Depends on: MP13
+Read first: as MP13; the Children Master Plan's "Rules every children's plan keeps";
+`tests/pictures/readme.py`; the README's "Pick what it does"; `docs/INSTALL.md`'s "Turn on what you
+want".
+- A `sample` for each `themi_home` module, by MP13's rules. The children's modules follow the
+  children's rules: nothing that compares or grades, and a child's words only where that stage has
+  a chat of their own. A child in a sample is "the kids" or a made-up name with no pronoun.
+- The README's "Pick what it does" was written before the marketplace and has no picture. Say what
+  the page is now (Yours and Browse, a sample chat on each module's page), keep it as short, and
+  add two pictures, light and dark: Browse, and a module's page (Cooking along).
+- `make pictures`: those two, and `modules-page.png` for the install guide from the new page. The
+  demo family has nearly everything on, so Browse is taken with some modules off. Look at each,
+  and at the words around it, before committing.
+- `docs/INSTALL.md`, `docs/FEATURES.md` and the module guides: what they say about the Modules page
+  matches it (the install guide says "every module by group, each with an on/off switch").
+Energy: none. Fixed example text and docs; no new data stream or outbox kind.
+Tests: MP13's check covers every shipped module; every picture the README and the guides name is
+there.
+
+Notes: list the chats in the report, for Michael to read through.
