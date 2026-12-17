@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -39,6 +40,7 @@ from themi.modules.guides import guide
 from themi.modules.planning import Change, Planner, TemplateSwitch
 from themi.modules.portal import Portal, PortalError
 from themi.modules.settings import FieldSpec, fields, value_sources
+from themi.modules.shelves import comes_with, if_you_have, ready, to_set_up
 from themi.modules.store import Draft, DraftStore, ModuleSecrets
 from themi.web import model_forms
 from themi.web.auth import Session
@@ -83,6 +85,7 @@ class Card:
     reason: str = ""  # why it isn't on, from the start report
     icon: str = icons.MODULES  # MP9: its own, in its group's colour
     tint: str = OTHER.tint
+    words: str = ""  # MP10: what a search looks through
 
     @property
     def badge_words(self) -> str:
@@ -95,15 +98,13 @@ class Card:
 
 @dataclass(frozen=True)
 class Row:
-    """MP1: a card in its group's list: indented under what it builds on, or a guest from
-    another group."""
+    """A card on Browse, on a group's page or in what a search found, with its switch."""
 
     card: Card
-    depth: int = 0
-    home: str = ""  # a guest's own group's title
-    on: bool = False  # MP6: on, or coming on at the restart (its card's switch)
-    needs: tuple[str, ...] = ()  # MP6: what it requires that's off, by title
-    cost: str = ""
+    on: bool = False  # MP6: on, or coming on at the restart
+    # MP11: for one that's off: its cost, what it asks for and what comes on with it; and
+    # what an add-on of an add-on builds on
+    facts: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -133,52 +134,53 @@ def _note(cls: type[Module]) -> str:
     return cls.cost
 
 
+def count_words(on: int, total: int) -> str:
+    """MP10: how much of a group is on."""
+    if not on:
+        return f"{total} to look at"
+    if on == total:
+        return "On" if total == 1 else f"All {on} on"
+    return f"{on} of {total} on"
+
+
+FIRST = 6  # MP10: what a group shows on Yours before "Show 7 more"
+
+
 @dataclass(frozen=True)
-class GroupSection:
+class Mine:
+    """MP10: a group on Yours: its modules that are on, the first few and the rest."""
+
     group: ModuleGroup
-    rows: list[Row]
-    on: int = 0  # MP2: its own modules on (or waiting to come on)
-    total: int = 0
-    attention: int = 0  # MP6: its own modules that need something done
+    count: str
+    first: list[Card]
+    rest: list[Card]
 
 
-def group_sections(
-    known: dict[str, type[Module]],
-    cards: dict[str, Card],
-    shown: set[str],
-    desired: set[str] | frozenset[str] = frozenset(),
-) -> list[GroupSection]:
-    """MP1: the page's groups in order, each with its modules as a tree and its guests
-    after them; a group with nothing shown is left out."""
-    titles = {n: c.title for n, c in cards.items()}
+@dataclass(frozen=True)
+class Lead:
+    """MP11: on a group's page, a module others in the group build on, and those."""
 
-    def row(n: str, depth: int, home: str = "") -> Row:
-        cls = known[n]
-        needs = tuple(titles.get(r, r) for r in cls.requires if r not in desired)
-        on = n in desired
-        return Row(cards[n], depth, home, on, () if on else needs, cls.cost)
+    row: Row
+    add_ons: list[Row]
 
+
+def in_page_order(group: ModuleGroup, known: dict[str, type[Module]]) -> list[tuple[str, int]]:
+    """A group's own modules as its page has them: each with how far down it is."""
+    return tree(members(group, known), known, {n: c.title or n for n, c in known.items()})
+
+
+def yours(
+    known: dict[str, type[Module]], cards: dict[str, Card], mine: set[str], desired: set[str]
+) -> list[Mine]:
+    """MP10: every group with something on, in the page's order."""
     out = []
     for group in known_groups(known.values()):
-        rows = [
-            row(n, depth) for n, depth in tree(members(group, known), known, titles) if n in shown
-        ]
-        rows += [
-            row(n, 0, group_of(known[n]).title)
-            for n in sorted(guests(group, known), key=lambda n: titles[n].lower())
-            if n in shown
-        ]
-        if rows:
-            own = members(group, known)
-            out.append(
-                GroupSection(
-                    group,
-                    rows,
-                    sum(n in desired for n in own),
-                    len(own),
-                    sum(cards[n].badge in ATTENTION for n in own),
-                )
-            )
+        own = in_page_order(group, known)
+        found = [cards[n] for n, _ in own if n in mine]
+        if found:
+            cut = FIRST if len(found) > FIRST + 1 else len(found)
+            count = count_words(sum(n in desired for n, _ in own), len(own))
+            out.append(Mine(group, count, found[:cut], found[cut:]))
     return out
 
 
@@ -197,14 +199,19 @@ def template_by_group(
     return out
 
 
-# MP6: the badges that need someone to do something, and where on its page that's done
-ATTENTION = {
-    "failed": "",
-    "needs_settings": "#server",
-    "needs_library": "",
-    "needs_account": "#accounts",
-}
-SHOWS = {"all": "All", "on": "On", "off": "Off", "attention": "Needs attention"}
+# MP10: the badges "Couldn't start" lists, and those "Almost working" does
+BROKEN = ("failed", "needs_library")
+ONE_STEP = ("needs_settings", "needs_account")
+
+
+def next_step(card: Card, cls: type[Module]) -> tuple[Card, str, str, str]:
+    """MP10: what gets it going: (card, what it needs, the button, where that's done)."""
+    need = cls.needs_accounts
+    if card.badge == "needs_account" and need is not None:
+        verb = need.step.split()[0]  # "Link the Roborock account.", "Set the home address."
+        return card, f"{verb} {need.what}.", need.step, f"/modules/{card.name}#accounts"
+    reason = f"{card.reason[:1].upper()}{card.reason[1:]}." if card.reason else ""
+    return card, reason or "It needs its settings.", "Fill it in", f"/modules/{card.name}#server"
 
 
 @dataclass(frozen=True)
@@ -269,6 +276,10 @@ class Overview:
             reason,
             icon_of(cls),
             group_of(cls).tint,
+            # FR1: with the module's other words for it, and its group's title
+            " ".join(
+                (name.replace("_", " "), cls.title, cls.summary, *cls.aliases, group_of(cls).title)
+            ).lower(),
         )
 
     def _changed(self, name: str) -> bool:
@@ -333,6 +344,11 @@ def field_views(kit: Kit, name: str, draft: Draft | None) -> list[FieldView]:
     return out
 
 
+def spoken_list(words: list[str]) -> str:
+    """ "a", "a and b", "a, b and c"."""
+    return " and ".join([", ".join(words[:-1]), words[-1]] if len(words) > 1 else words)
+
+
 def routes(kit: Kit) -> APIRouter:
     router = APIRouter()
     app = kit.app
@@ -349,57 +365,144 @@ def routes(kit: Kit) -> APIRouter:
     def portal() -> Portal:
         return app.services.get(Portal)
 
-    @router.get("/modules", response_class=HTMLResponse)
-    def modules_page(
-        request: Request, q: str = "", only_on: str = "", show: str = "all"
-    ) -> HTMLResponse:
-        session = kit.admin(request)
+    @dataclass(frozen=True)
+    class Shown:
+        """What every list of modules on these pages is made from."""
+
+        view: Overview
+        planner: Planner
+        desired: set[str]
+        cards: dict[str, Card]
+
+        @property
+        def counts(self) -> dict[str, int]:
+            on = len(self.desired & set(self.cards))
+            return {"on": on, "off": len(self.cards) - on}
+
+        def row(self, name: str, *also: str) -> Row:
+            known = self.view.known
+            cls = known[name]
+            if name in self.desired:
+                return Row(self.cards[name], True, also)
+            coming = [self.cards[n].title for n in comes_with(name, known, self.desired)]
+            facts = (
+                cls.cost,
+                to_set_up(cls),
+                f"Comes with {spoken_list(coming)}" if coming else "",
+            )
+            return Row(self.cards[name], False, (*also, *(f for f in facts if f)))
+
+        def found(self, q: str) -> list[Row]:
+            """MP10: what a search finds, on or off: those it names first."""
+            words = q.lower()
+            hits = [n for n, c in self.cards.items() if words in c.words]
+
+            def key(n: str) -> tuple[bool, str]:
+                title = self.cards[n].title.lower()
+                return words not in title, title
+
+            known = self.view.known
+            return [self.row(n, f"In {group_of(known[n]).title}") for n in sorted(hits, key=key)]
+
+    def shown() -> Shown:
         view = overview(kit)
-        if only_on:  # the SP4 checkbox's address, kept
-            show = "on"
-        if show not in SHOWS:
-            show = "all"
-        words = q.strip().lower()
-        cards = {name: view.card(name, app.services) for name in view.known}
         planner = portal().planner(view.draft)
-        desired = set(planner.desired())
-        shown = set(cards)
-        if words:  # MP6: a group's name matches all of it
-            matched = {g.id for g in known_groups(view.known.values()) if words in g.title.lower()}
+        cards = {name: view.card(name, app.services) for name in view.known}
+        return Shown(view, planner, set(planner.desired()), cards)
 
-            def said(n: str, c: Any) -> str:  # FR1: and the module's other words for it
-                aliases = " ".join(view.known[n].aliases)
-                return f"{c.name} {c.title} {c.summary} {aliases}".lower().replace("_", " ")
-
-            shown = {
-                n
-                for n, c in cards.items()
-                if words in said(n, c) or group_of(view.known[n]).id in matched
-            }
-        if show == "on":  # running, or about to be, or trying to
-            shown = {n for n in shown if cards[n].badge != "off"}
-        elif show == "off":
-            shown = {n for n in shown if cards[n].badge == "off"}
-        elif show == "attention":
-            shown = {n for n in shown if cards[n].badge in ATTENTION}
-        attention = sorted(
-            (c for c in cards.values() if c.badge in ATTENTION), key=lambda c: c.title.lower()
-        )
+    @router.get("/modules", response_class=HTMLResponse)
+    def modules_page(request: Request, q: str = "", show: str = "") -> Response:
+        """MP10: Yours, what's on, where the Modules page opens. The old list's `?show=` and
+        `?only_on=1` still lead to what they showed."""
+        session = kit.admin(request)
+        q = q.strip()
+        if show in ("off", "all"):
+            return kit.redirect(f"/modules/browse?q={quote(q)}" if q else "/modules/browse")
+        if show == "attention" and not q:
+            return kit.redirect("/modules#attention")
+        have = shown()
+        view, cards = have.view, have.cards
+        by_title = sorted(cards.values(), key=lambda c: c.title.lower())
+        broken = [c for c in by_title if c.badge in BROKEN]
+        steps = [next_step(c, view.known[c.name]) for c in by_title if c.badge in ONE_STEP]
+        # running, or about to be, or trying to
+        mine = {n for n, c in cards.items() if c.badge != "off"}
         return kit.with_flash(
             request,
             "modules.html",
             session,
-            groups=group_sections(view.known, cards, shown, desired),
             q=q,
-            show=show,
-            shows=SHOWS,
-            attention=[(c, f"/modules/{c.name}{ATTENTION[c.badge]}") for c in attention],
-            warnings=view.report.warnings(),
-            template=planner.template,
+            counts=have.counts,
+            found=have.found(q) if q else [],
+            warnings=view.report.warnings({c.name for c in broken} | {s[0].name for s in steps}),
+            broken=broken,
+            steps=steps,
+            groups=yours(view.known, cards, mine, have.desired),
+            template=have.planner.template,
             templates=sorted(template_packages()),
             draft=view.draft,
             audit=portal().audit.recent(),
             last_good=bool(view.report.failed()) and portal().last_good() is not None,
+        )
+
+    @router.get("/modules/browse", response_class=HTMLResponse)
+    def browse_page(request: Request, q: str = "") -> HTMLResponse:
+        """MP11: everything Themi could help with: two short shelves, then a tile a group."""
+        session = kit.admin(request)
+        q = q.strip()
+        have = shown()
+        known = have.view.known
+        tiles = []
+        for group in known_groups(known.values()):
+            own = members(group, known)
+            words = " ".join(have.cards[n].words for n in own) or group.title.lower()
+            count = count_words(sum(n in have.desired for n in own), len(own))
+            tiles.append((group, count, words))
+        return kit.with_flash(
+            request,
+            "modules_browse.html",
+            session,
+            q=q,
+            counts=have.counts,
+            found=have.found(q) if q else [],
+            ready=[have.row(n) for n in ready(known, have.desired)],
+            if_you_have=[have.row(n) for n in if_you_have(known, have.desired)],
+            tiles=tiles,
+        )
+
+    def group_page(request: Request, session: Session, group: ModuleGroup) -> HTMLResponse:
+        """MP11: a group's own page: what others in it build on, each with its add-ons, then
+        those on their own, then guests from other groups."""
+        have = shown()
+        known = have.view.known
+        own = members(group, known)
+        leads: list[Lead] = []
+        alone: list[Row] = []
+        order = in_page_order(group, known)
+        for at, (n, depth) in enumerate(order):
+            if depth:
+                over = parent_in_group(n, own, known)
+                # an add-on's add-on says so, unless "Comes with" is about to
+                said = depth > 1 and (over in have.desired or n in have.desired)
+                also = (f"Builds on {have.cards[over].title}",) if said else ()
+                leads[-1].add_ons.append(have.row(n, *also))
+            elif at + 1 < len(order) and order[at + 1][1]:
+                leads.append(Lead(have.row(n), []))
+            else:
+                alone.append(have.row(n))
+        visiting = sorted(guests(group, known), key=lambda n: have.cards[n].title.lower())
+        on = sum(n in have.desired for n in own)
+        return kit.with_flash(
+            request,
+            "module_group.html",
+            session,
+            group=group,
+            count=count_words(on, len(own)),
+            on=on,
+            off=len(own) - on,
+            leads=leads,
+            alone=alone,
+            guests=[have.row(n, f"In {group_of(known[n]).title}") for n in visiting],
         )
 
     def module_page(request: Request, name: str) -> HTMLResponse:
@@ -642,7 +745,7 @@ def routes(kit: Kit) -> APIRouter:
                 ),
                 kept=change.kept,
                 button=f"Yes, turn {'them' if len(names) > 1 else 'it'} {'on' if on else 'off'}",
-                back=f"/modules/{name}",
+                back=came_from(str(form.get("back", "")), name),
                 back_field=str(form.get("back", "")),
             )
         before = planner.draft.switches()
@@ -657,12 +760,22 @@ def routes(kit: Kit) -> APIRouter:
         titles = [known[n].title or n for n in (*names, *spare)]
         what = f"turned {'on' if on else 'off'} {', '.join(titles)}"
         portal().save(planner, session.member, what, before)
-        back = f"/modules/{name}"
-        if form.get("back") == "list":  # MP6: a card's switch goes back to its card
-            back = f"/modules#module-{name}"
-        elif str(form.get("back", "")) in known:  # MP7: from another module's page
-            back = f"/modules/{form.get('back')}#works-with"
+        back = came_from(str(form.get("back", "")), name)
         return kit.redirect(back, f"Saved: {what}. It changes when Themi restarts.")
+
+    def came_from(back: str, name: str) -> str:
+        """Where a switch goes back to, from what its form says it was on: its card (MP6), the
+        module it was turned on from (MP7), or its own page."""
+        where, _, which = back.partition(":")
+        if where == "group" and find_group(which) is not None:
+            return f"/modules/group/{which}#module-{name}"
+        if where == "find" and which:
+            return f"/modules?q={quote(which)}#module-{name}"
+        if where == "browse":
+            return "/modules/browse"  # once it's on, its shelf is without it
+        if back in available_modules():
+            return f"/modules/{back}#works-with"
+        return f"/modules/{name}"
 
     def offers(name: str, planner: Planner, change: Change) -> list[tuple[str, str]]:
         """MP3: what to offer with `name` turned on, unticked: its add-ons (the modules shown
@@ -689,11 +802,14 @@ def routes(kit: Kit) -> APIRouter:
         )
 
     @router.get("/modules/group/{group_id}", response_class=HTMLResponse)
-    def group_sheet(request: Request, group_id: str, to: str = "on") -> Response:
+    def group_sheet(request: Request, group_id: str, to: str = "") -> Response:
+        """MP11: the group's page; with `to`, the sheet for turning it on or off (MP2)."""
         session = kit.admin(request)
         group = find_group(group_id)
         if group is None:
             return kit.redirect("/modules", "There's no such group.")
+        if to not in ("on", "off"):
+            return group_page(request, session, group)
         view = overview(kit)
         known = view.known
         planner = portal().planner(view.draft)
@@ -724,7 +840,7 @@ def routes(kit: Kit) -> APIRouter:
             offered = [Offer(view.card(n, app.services), "spare", True) for n in change.spare]
         if not ticked and not (on and any(not p.fixed for p in picks)):
             words = "is on already" if on else "has nothing on"
-            return kit.redirect(f"/modules#group-{group.id}", f"{group.title} {words}.")
+            return kit.redirect(f"/modules/group/{group.id}", f"{group.title} {words}.")
         return sheet(
             request,
             session,
@@ -738,7 +854,7 @@ def routes(kit: Kit) -> APIRouter:
             offered_words="No longer needed: on only for what's going",
             kept=kept,
             button=f"Turn {'on' if on else 'off'} what's ticked",
-            back=f"/modules#group-{group.id}",
+            back=f"/modules/group/{group.id}",
         )
 
     @router.post("/modules/group/{group_id}/switch", response_class=HTMLResponse)
@@ -755,7 +871,7 @@ def routes(kit: Kit) -> APIRouter:
         names = list(change.on if on else change.off)
         spare = [n for n in change.spare if form.get(f"spare_{n}") == "1"]
         if not names and not spare:
-            return kit.redirect(f"/modules#group-{group.id}", "Nothing to change.")
+            return kit.redirect(f"/modules/group/{group.id}", "Nothing to change.")
         before = planner.draft.switches()
         planner.apply(change)
         if spare:
@@ -766,7 +882,7 @@ def routes(kit: Kit) -> APIRouter:
         what = f"turned {'on' if on else 'off'} {group.title}: {count} ({titles})"
         portal().save(planner, session.member, what, before)
         return kit.redirect(
-            f"/modules#group-{group.id}", f"Saved: {what}. It changes when Themi restarts."
+            f"/modules/group/{group.id}", f"Saved: {what}. It changes when Themi restarts."
         )
 
     def sheet(

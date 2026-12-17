@@ -13,6 +13,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | MP7 | Modules page: a module's page, quicker to use | Modules page | [x] 2026-11-19 |
 | MP8 | Modules page: a colour for each group, an icon for each module | Modules page | [x] 2026-12-17 |
 | MP9 | More and Settings in the group colours | Modules page | [x] 2026-12-17 |
+| MP10 | Modules page: Yours, where it opens | Modules page | [x] 2026-12-17 |
+| MP11 | Modules page: Browse, and a page for each group | Modules page | [x] 2026-12-17 |
 
 Design source: the [Themi Modules Page Rework Plan](https://claude.ai/artifact/Ja9RuEn7ce5CUnM6WQqE7W).
 Read it with the Claude Docs tools, like the other plans. Michael asked for it on 2026-11-19
@@ -354,3 +356,94 @@ Notes:
 - `CoreRow.icon` is required; `Card` (the Modules page's) has `icon` and `tint`, for MP10.
 - `row()` draws no tile without an icon, so Usage and the rest are as they were.
 - Looked at in Chrome: More, Mine, Household and Server, at 1000 and 390px, light and dark.
+
+### MP10 · Modules page: Yours, where it opens
+Status: [x] 2026-12-17
+Depends on: MP8
+Read first: the plan's "Yours"; `themi/web/modules_page.py` (`modules_page`, `group_sections`,
+`ATTENTION`, `SHOWS`); `modules.html`; `modules.js`; `base.html`.
+- `/modules` is Yours and `/modules/browse` is Browse, as two tabs, with search on both. The
+  route for browse goes before `/modules/{name}`, and a test keeps a module from taking the
+  name. Until MP11, Browse is today's list with its filters.
+- `base.html` gets a way for a page to be wide (68rem); the Modules pages use it, the rest stay
+  44rem.
+- Yours, in order: the start report's warnings and "Go back to the last working setup…", as now;
+  what couldn't start, or isn't in this install, with its reason; "Almost working" (needs
+  settings or an account), each with its one step as a link to the part of its page that fixes
+  it; the waiting changes (`#changes`); each group with something on; "5 more to look at"; the
+  template; changes lately.
+- A group: its tile, title and count (to its part of Browse until MP11 gives it a page), then its
+  modules in two columns, one on a phone, each a link with icon, title and summary. A chip only
+  when it isn't simply on. Past seven, the first six show and the rest are in a `<details>`
+  ("Show 7 more"), so it needs no script.
+- Search finds modules on either side, by name, summary, other words and group, as it does now.
+  The page filters as you type; Enter asks the server, which lists matches from both.
+- `?show=on` and `?only_on=1` show Yours, `?show=attention` shows Yours at what needs a step, and
+  `?show=off` and `?show=all` go to Browse.
+Energy: none. A settings page; no new data stream or outbox kind.
+Tests: a module that's on is on Yours and one that's off isn't; one that couldn't start shows why;
+one that needs an account has its step and link; a group of 13 shows six and then the rest; a
+group with nothing on isn't there; each old address; search finds one that's off; a new Themi
+with almost nothing on leads to Browse; only for admins; nothing runs off the side at 390px
+(`tests/integration`, in Chrome).
+
+Notes:
+- Built with MP11 in one commit: keeping the old list alive in between meant writing Browse twice.
+- `_modules.html` has what the pages share (`top`, `mine`, `step_row`, `module_card`,
+  `found_list`). `data-module` on each is what `modules.js` filters by (`Card.words`: name,
+  summary, other words, group).
+- `AccountNeed` gained `step` ("Link it", "Choose it", "Set it") and `asks` (what it takes).
+- A module that couldn't start is said once on the page: `StartReport.warnings(besides=...)`.
+- Yours has what's running, about to be or trying to, as the old "On" filter did. A module the
+  template asks for that's off because something it needs isn't on is on its group's page only.
+- `?show=all` goes to Browse too. `{% block main %}` on a page's template makes it wide.
+- Typing filters the page it's on; a line under the box says Enter looks through every module.
+- On a phone a long household's Yours is long: the first six of each group, as settled.
+
+### MP11 · Modules page: Browse, and a page for each group
+Status: [x] 2026-12-17
+Depends on: MP10
+Read first: the plan's "Browse" and "A group's page"; `themi/modules/groups.py` (`tree`, `guests`,
+`starter`); `offers` and `group_sheet` in `modules_page.py`.
+- `themi/modules/shelves.py`: which modules go on each shelf, from the manifests and what's on
+  or coming on, and nothing else.
+  - "Ready when you are": off, everything it requires on, no `needs_accounts`, no required
+    setting, not paid by use, and not in AI or Behind the scenes. At most four: each group's
+    starter modules first, in the page's order of groups, no more than two from a group.
+  - "If you have one of these": off, everything it requires on, and an account or a required
+    setting. At most four, Home and devices first. The core can't name that group, so
+    `ModuleGroup` says it (`devices=True`).
+  - A required setting is one the module can't start without. Not every field with no default is:
+    check each module that has one, and say it on the field if it can't be told.
+- Browse: the shelves, then a tile for each group (icon, title, summary, count). A shelf with
+  nothing isn't there. This replaces the long list and its filter chips.
+- `GET /modules/group/<id>` with no `to` is the group's page; with `to=on` or `to=off` it's the
+  review sheet, as now. Two tests ask for the sheet without it: they now say `to=on`.
+- The group's page: its tile, title, summary and count, "Turn on the group…" or "Turn on the
+  other 4…" and "Turn off the group…"; each module others in the group build on, then "Adds to
+  <title>" with all of its add-ons under it; "On their own"; "From other groups, useful here too".
+  An add-on of an add-on says so ("Builds on Cooking along"). An off card says what comes on with
+  it and its cost. A card's switch comes back to the card.
+- `/modules#group-<id>` was the group's place on the list: what linked there links to its page,
+  and an address someone saved still opens Modules.
+Energy: none. A settings page; no new data stream or outbox kind. The shelves read manifests,
+never anything about a person.
+Tests: the shelves as a table of cases (requirement off, account needed, paid by use, AI,
+nothing left); an empty shelf isn't shown; the words the rules above forbid aren't on the page;
+Cooking's page has the cookbook first, its add-ons under it and the oven as a guest; `to=on` and
+`to=off` still give the sheet; the switch comes back to its card; nothing runs off the side at
+390px.
+
+Notes:
+- `themi/modules/shelves.py`: `ready`, `if_you_have`, `to_set_up`, `comes_with`.
+- `env_field(required=...)`: by default, a field the page asks for with no value of its own.
+  Parcels' four keys, Slack's user token and the lookups a day say they aren't. A test builds
+  each module with nothing set to check it. Slack, Telegram, Travel and Web search can be built
+  without their keys, but do nothing, so they count as needing them.
+- A switch's `back` is `browse`, `group:<id>` or `find:<words>`; "Leave it as it is" on the
+  review sheet goes back there too. From a shelf it goes to Browse, where its card is gone.
+- "Turn on the other…" shows with two or more off; a last one has its own switch.
+- A card doesn't say both "Builds on" and "Comes with" for the same module.
+- Changed tests: those that read the old list now read Yours, or the group's page
+  (`test_modules_page.py`, `test_modules_groups.py`, `test_modules_editing.py`, `test_keep.py`).
+- Looked at in Chrome at 1180 and 390px, light and dark: everything on, half on, nearly nothing on.

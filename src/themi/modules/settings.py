@@ -48,12 +48,15 @@ def env_field(
     placeholder: str = "",
     choices: tuple[str, ...] = (),
     advanced: bool | None = None,
+    required: bool | None = None,
 ) -> Any:
     """A setting read from `env`. `ask`: its question (CR11's wizard asked it; now the
     Modules page's label, and a field with none is folded away there). `help`: where to
     get it.
     SP3a, for the Modules page: `label` (the question, by default), `placeholder`,
-    `choices` (a dropdown), `advanced` (folded away; by default, a field with no question)."""
+    `choices` (a dropdown), `advanced` (folded away; by default, a field with no question).
+    MP11: `required`, that the module can't start without it; by default, a field the page
+    asks for (not `advanced`) that has no value of its own."""
     extra = {
         "env": env,
         "secret": secret,
@@ -63,6 +66,7 @@ def env_field(
         "placeholder": placeholder,
         "choices": list(choices),
         "advanced": advanced,
+        "required": required,
     }
     return Field(default, json_schema_extra=extra)
 
@@ -197,6 +201,7 @@ class FieldSpec:
     placeholder: str
     advanced: bool
     default: Any
+    required: bool  # MP11: the module can't start without it
 
 
 def fields(model: type[ModuleSettings]) -> list[FieldSpec]:
@@ -207,7 +212,10 @@ def fields(model: type[ModuleSettings]) -> list[FieldSpec]:
         ask = str(extra.get("ask", ""))
         label = str(extra.get("label", "")) or _label_from(ask) or _label_from_name(name)
         choices = tuple(str(c) for c in extra.get("choices") or ())
-        advanced = extra.get("advanced")
+        said = extra.get("advanced")
+        advanced = bool(said) if said is not None else not ask
+        default = None if info.is_required() else info.default
+        required = extra.get("required")
         out.append(
             FieldSpec(
                 name=name,
@@ -218,8 +226,13 @@ def fields(model: type[ModuleSettings]) -> list[FieldSpec]:
                 secret=is_secret(info),
                 choices=choices,
                 placeholder=str(extra.get("placeholder", "")),
-                advanced=bool(advanced) if advanced is not None else not ask,
-                default=None if info.is_required() else info.default,
+                advanced=advanced,
+                default=default,
+                required=(
+                    bool(required)
+                    if required is not None
+                    else not advanced and default in (None, "")
+                ),
             )
         )
     return out

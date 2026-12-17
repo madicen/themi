@@ -56,6 +56,7 @@ class SlackSettings(ModuleSettings):
         "Themi sets your Slack status and Do Not Disturb during focus time, meetings and "
         "quiet hours. Leave it empty to skip that.",
         placeholder="xoxp-...",
+        required=False,
     )
 
 

@@ -184,7 +184,7 @@ class KeepModule(Module):
     kind = "connector"
     website = "Each person who wants it runs `themi keep link <name>` on the server."
     needs_accounts = AccountNeed(
-        "a Google Keep list, linked on the server with `themi keep link <name>`",
+        "a Google Keep list, with `themi keep link <name>` on the server",
         "/accounts",
         "each person",
         "SELECT 1 FROM keep_accounts LIMIT 1",

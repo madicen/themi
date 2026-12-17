@@ -39,7 +39,7 @@
   <p class="pending-bar" role="status">{{ pending_count }} {{ "change waits" if pending_count == 1 else "changes wait" }} for a restart.
     <a href="/modules#changes">Review</a> · <a href="/modules/restart">Restart</a></p>
   {% endif %}{% endif %}
-  <main>
+  <main{% block main %}{% endblock %}>
     {% if flash %}<p class="flash" role="status">{{ flash }}{% if flash_module and member and member.is_admin %} <a href="/modules/{{ flash_module }}">Set it up</a>{% endif %}</p>{% endif %}
     {% block content %}{% endblock %}
     {% if member and page_settings is defined %}{% set shaped = page_settings(path, member) %}{% if shaped %}

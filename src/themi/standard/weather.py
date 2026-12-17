@@ -530,7 +530,12 @@ class WeatherModule(Module):
     cost = "Free, no account"
     kind = "connector"
     needs_accounts = AccountNeed(
-        "the home address", "/family", "an admin", "SELECT 1 FROM family_home WHERE id = 1"
+        "the home address",
+        "/family",
+        "an admin",
+        "SELECT 1 FROM family_home WHERE id = 1",
+        step="Set it",
+        asks="the home address",
     )
     settings = WeatherSettings
     migrations = Path(__file__).parent / "weather_schema"

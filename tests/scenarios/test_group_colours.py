@@ -58,7 +58,7 @@ async def test_every_settings_row_has_its_modules_icon(
         rows = re.findall(r'<div class="row-item" id="([^"]+)"', page)
         assert rows, path
         for row in rows:
-            assert row_tile(page, row), f"{row} on {path}"
+            row_tile(page, row)  # fails by name when there is none
     mine = (await site.get("/settings")).text
     assert row_tile(mine, "cooking")[0] == COOKING.tint  # The cook screen
     for core in CORE_ROWS:  # Themi's own, also with a module's setting on them

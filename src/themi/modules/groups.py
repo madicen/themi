@@ -47,6 +47,7 @@ class ModuleGroup:
     pages: PageHeading | None = None
     tint: Tint = "stone"  # MP8: each shipped group has one of its own
     icon: str = icons.MODULES
+    devices: bool = False  # MP11: its modules come first on Browse's "If you have one of these"
 
     @property
     def settings_heading(self) -> PageHeading:

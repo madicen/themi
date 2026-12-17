@@ -99,5 +99,6 @@ HOME = ModuleGroup(
     heading=HOUSE_HEADING,
     pages=FAMILY_PAGES,
     tint="apricot",
+    devices=True,
     icon=icons.HOME,
 )

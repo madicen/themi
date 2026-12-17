@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ card.title }} · Modules · Themi{% endblock %}
 {% from "_setting_inputs.html" import setting_input %}
+{% block main %} class="wide"{% endblock %}
 {% macro badge(c) %}<span class="chip {{ c.badge_colour }}">{{ c.badge_words }}</span>{% endmacro %}
 {% macro related(c) %}<li><a href="/modules/{{ c.name }}">{{ c.title }}</a> {{ badge(c) }}
   {%- if c.name not in desired %}
@@ -12,7 +13,7 @@
   {%- endif %}</li>{% endmacro %}
 {% block content %}
 <script src="{{ asset('modules.js') }}" defer></script>
-<nav class="breadcrumb" aria-label="Where it is"><a href="/modules">Modules</a> › <a href="/modules#group-{{ group.id }}">{{ group.title }}</a> › {{ card.title }}</nav>
+<nav class="breadcrumb" aria-label="Where it is"><a href="/modules">Modules</a> › <a href="/modules/group/{{ group.id }}">{{ group.title }}</a> › {{ card.title }}</nav>
 <h1>{{ card.title }} {{ badge(card) }}</h1>
 <p>{{ card.summary | spoken }}</p>
 {% if cls.cost %}<p class="muted">{{ cls.cost }}</p>{% endif %}

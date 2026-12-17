@@ -385,19 +385,23 @@ async def test_f83g_after_weeks_of_failures_it_waits_an_hour_and_raises_nothing(
 async def test_f83g_a_linked_list_with_no_library_is_said_on_the_modules_page(
     scenario: Scenario, fake_keep: FakeKeep
 ) -> None:
-    from tests.scenarios.test_modules_page import admin_site, card_of
+    from tests.scenarios.test_modules_page import admin_site
     from themi.modules import LibraryMissing, StartReport
 
     report = StartReport(template="family")
     report.note("keep", "needs_library", "connector", str(LibraryMissing("gkeepapi", "keep")))
     scenario.app.services.start_report = report
     said = "A Google Keep list is linked, and isn&#39;t being read."
+
+    def why_not(page: str) -> str:
+        return page.split("Couldn't start</h2>", 1)[1].split("</section>", 1)[0]
+
     async with admin_site(scenario) as site:
-        before = card_of((await site.get("/modules")).text, "keep")
+        before = why_not((await site.get("/modules")).text)
         link(scenario, fake_keep, scenario.family.erin, ERIN)
-        after = card_of((await site.get("/modules")).text, "keep")
-    assert "Not in this install" in before and "gkeepapi" in before and said not in before
-    assert "Not in this install" in after and said in after
+        after = why_not((await site.get("/modules")).text)
+    assert "gkeepapi" in before and said not in before
+    assert said in after
 
 
 def test_f83g_linking_with_no_library_says_so_before_asking_for_a_cookie(

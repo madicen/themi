@@ -1259,6 +1259,8 @@ class RecipesModule(Module):
         "/accounts",
         "anyone",
         "SELECT 1 FROM recipe_books WHERE key = 'cookbook' AND doc_id IS NOT NULL",
+        step="Choose it",
+        asks="a Google Doc to choose",
     )
     google_scopes = (  # CR18a: only the files picked or made (RC1a)
         ScopeNeed(

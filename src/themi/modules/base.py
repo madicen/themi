@@ -76,6 +76,8 @@ class AccountNeed:
     linked_when: str = ""
     # F83g: said when one is linked and this install lacks the module's library
     already: str = ""
+    step: str = "Link it"  # MP10: the button that leads there
+    asks: str = "an account to link"  # MP11: what it takes, on a card of one that's off
 
 
 def as_job(fn: Callable[[], object]) -> Callable[[], Awaitable[object]]:

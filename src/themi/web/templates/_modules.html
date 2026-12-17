@@ -1,0 +1,70 @@
+{#- MP10: what the Modules pages share.
+
+  {{ top("yours", q, counts) }}       the title, the search and the two tabs
+  {{ mine(card) }}                    a module that's on: a link, with a chip when it isn't simply on
+  {{ step_row(card, line, action, href) }}   one that needs something, with the step
+  {{ module_card(row, csrf, back) }}  a card with its switch, which comes back to `back`
+  {{ found_list(rows, q, csrf) }}     what a search found, on or off
+
+`data-module` is what modules.js filters as you type, by the words in it.
+-#}
+{% from "_tile.html" import tile %}
+
+{% macro top(tab, q, counts) -%}
+<script src="{{ asset('modules.js') }}" defer></script>
+<h1>Modules</h1>
+<p class="muted">What Themi can help with. {{ counts.on }} on{% if counts.off %}, {{ counts.off }} more to look at{% endif %}.</p>
+<form method="get" action="{{ '/modules/browse' if tab == 'browse' else '/modules' }}" class="module-search" id="module-search" role="search">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5"/></svg>
+  <input type="search" name="q" value="{{ q }}" id="module-find" autocomplete="off" aria-label="Find a module" placeholder="Try dinner, parcels or vacuum">
+  <button class="small no-js">Find</button>
+</form>
+<p class="muted" id="module-more" role="status" hidden>Enter looks through every module, on or off.</p>
+<nav class="module-tabs" aria-label="Modules">
+  {% for key, href, words in [("yours", "/modules", "Yours"), ("browse", "/modules/browse", "Browse")] %}
+  <a class="button{% if key == tab %} primary{% endif %}" href="{{ href }}"{% if key == tab %} aria-current="page"{% endif %}>{{ words }}</a>
+  {% endfor %}
+</nav>
+{%- endmacro %}
+
+{% macro state(card) -%}
+<span class="chip {{ card.badge_colour }}">{{ card.badge_words }}</span>
+{%- endmacro %}
+
+{% macro mine(card) -%}
+<a class="menu-entry" id="module-{{ card.name }}" href="/modules/{{ card.name }}" data-module="{{ card.words | spoken }}">{{ tile(card.icon, card.tint) }}<span class="row-main"><span class="row-title">{{ card.title }}</span><span class="row-meta">{{ card.summary | spoken }}</span>{% if card.badge != "on" %}<span class="row-state">{{ state(card) }}</span>{% endif %}</span></a>
+{%- endmacro %}
+
+{% macro step_row(card, line, action, href) -%}
+<div class="row-plain" data-module="{{ card.words | spoken }}">{{ tile(card.icon, card.tint) }}<span class="row-main"><a class="row-title" href="/modules/{{ card.name }}">{{ card.title }}</a><span class="row-meta">{{ line }}</span></span>
+  <a class="button small" href="{{ href }}" aria-label="{{ action }}: {{ card.title }}">{{ action }}</a></div>
+{%- endmacro %}
+
+{% macro module_card(row, csrf, back) -%}
+{% set card = row.card %}
+<li class="card module" id="module-{{ card.name }}" data-module="{{ card.words | spoken }}">
+  {{ tile(card.icon, card.tint, "big") }}
+  <div class="row-main">
+    <a class="row-title" href="/modules/{{ card.name }}">{{ card.title }}</a>
+    <span class="row-meta">{{ card.summary | spoken }}</span>
+    {% if card.reason and card.badge in ("failed", "needs_settings", "needs_library") %}<span class="row-meta">{{ card.reason }}</span>{% endif %}
+    {% if row.facts %}<span class="module-facts">{{ row.facts | join(" · ") }}</span>{% endif %}
+  </div>
+  <div class="card-end">
+  <form method="post" action="/modules/{{ card.name }}/switch" class="card-switch">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="to" value="{{ 'off' if row.on else 'on' }}">
+    <input type="hidden" name="back" value="{{ back }}">
+    <button class="small{% if row.on %} quiet{% endif %}" aria-label="Turn {{ 'off' if row.on else 'on' }} {{ card.title }}">{{ "Turn off" if row.on else "Turn on" }}</button>
+  </form>
+  {% if card.badge != "off" %}{{ state(card) }}{% endif %}
+  </div>
+</li>
+{%- endmacro %}
+
+{% macro found_list(rows, q, csrf) -%}
+<section>
+  <h2>{% if rows %}{{ rows | length }} {{ "match" if rows | length == 1 else "matches" }} for “{{ q }}”{% else %}No module matches “{{ q }}”{% endif %}</h2>
+  <ul class="module-grid">{% for row in rows %}{{ module_card(row, csrf, "find:" ~ q) }}{% endfor %}</ul>
+</section>
+{%- endmacro %}
