@@ -33,7 +33,7 @@ from themi.channels.outbox import Priority
 from themi.core import groups, keys
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
-from themi.core.wording import and_list
+from themi.core.wording import and_list, title_matches
 from themi.localtime import member_day, to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi.modules.groups import TASKS
@@ -57,6 +57,7 @@ HEADS_UP_TEXT = (
     "Not set: the heads-up to get ready already comes at {at}, and says when to leave; no "
     "separate reminder set. If they want one as well, add_reminder with also."
 )
+EVENT_AHEAD = timedelta(days=14)  # F101b: how far off the event a reminder is for may be
 REMINDER_USEFUL_FOR = timedelta(hours=2)  # held longer (quiet hours, a pause): dropped
 _TAG = re.compile(r"^\((?:low|medium|high|optional[^)]*)\)\s*", re.IGNORECASE)
 
@@ -353,20 +354,31 @@ async def set_task_importance(ctx: ToolContext, args: dict[str, Any]) -> str:
     "(morning 09:00, afternoon 14:00, evening 18:00 when they give no hour); text: short, "
     "in their words, with the event's time if it has one ('Tutoring at 4 pm'). A reminder to "
     "leave for an event isn't needed: drive_time's heads-up says when; also: true only when "
-    "they asked for one as well.",
+    "they asked for one as well. at_event: when it's for during or at an event of theirs "
+    "('tomorrow at the clinic, remind me to ask about X and Y'): its words, with time '' for "
+    "its start and date '' for the next one; one reminder with everything in it.",
     {
         "text": {"type": "string"},
         "date": {"type": "string"},
         "time": {"type": "string"},
         "also": {"type": "boolean", "default": False},
+        "at_event": {"type": "string", "default": ""},  # F101b
     },
 )
 async def add_reminder(ctx: ToolContext, args: dict[str, Any]) -> str:
     family = ctx.services.store.get_family()
     tz = ZoneInfo(family.timezone if family else "UTC")
+    said_day, said_time = str(args["date"]).strip(), str(args["time"]).strip()
+    event = " ".join(str(args.get("at_event") or "").split())
     try:
-        day = day_arg(str(args["date"]).strip(), clock.now().astimezone(tz).date())
-        at = time.fromisoformat(str(args["time"]).strip())
+        day = (
+            day_arg(said_day, clock.now().astimezone(tz).date()) if said_day or not event else None
+        )
+        if event and not (day and said_time):  # F101b: the event's own day and start
+            begins = _event_start(ctx, event, day, tz)
+            day, said_time = begins.date(), said_time or f"{begins:%H:%M}"
+        assert day is not None
+        at = time.fromisoformat(said_time)
     except ValueError as exc:
         raise ToolFailed("Not set: dates look like 2026-11-03, and times like 14:30.") from exc
     text = " ".join(str(args["text"]).split())
@@ -402,6 +414,26 @@ async def add_reminder(ctx: ToolContext, args: dict[str, Any]) -> str:
         f'Reminder set for {when}: "{text}". It\'s a message then, not a task: nothing to '
         "tick off. Tell them the day and time."
     )
+
+
+def _event_start(ctx: ToolContext, words: str, day: date | None, tz: ZoneInfo) -> datetime:
+    """F101b (bug #343): when their own event with these words starts, on `day` or next."""
+    now = clock.now()
+    begin = datetime(day.year, day.month, day.day, tzinfo=tz) if day else now
+    end = begin + (timedelta(days=1) if day else EVENT_AHEAD)
+    reader = ctx.services.maybe(keys.calendars)
+    found = [
+        e.starts_at.astimezone(tz)
+        for e in (reader.entries(ctx.member, begin, end) if reader is not None else [])
+        if not e.all_day and e.starts_at > now and title_matches(words, e.title)
+    ]
+    if not found:
+        when = f"on {day:%a %d %b}" if day else "in the next two weeks"
+        raise ToolFailed(
+            f'Not set: no event of theirs {when} still to start matches "{words}". Ask what '
+            "time they'd like it, and send that with at_event ''."
+        )
+    return min(found)
 
 
 class RemindersModule(Module):

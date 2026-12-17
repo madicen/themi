@@ -317,6 +317,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F99 | Idea: what the family tells Themi ("the Whoosh is a litter box") helps pick a task's emoji | Feedback | [x] 2026-12-16 |
 | F100 | Bug: a task for both of them can't be dragged to one person on the wall | Feedback | [x] 2026-12-16 |
 | F101a | Bug: the cat's vaccines aren't the baby's checkup | Feedback | [x] 2026-12-16 |
+| F101b | Bug: "tomorrow at <event>, remind me to ask about..." is a reminder at that event | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18388,3 +18389,48 @@ Notes:
   other word ("Britney", "flu") leaves it out, so no list of pets is kept.
 - Questions filed for the cat's visit stop showing once this is live: no visit of hers is at that
   time any more.
+
+### F101b · Bug (2026-12-16): "tomorrow at <event>, remind me to ask about..." is a reminder at that event
+Status: [x] 2026-12-16
+Depends on: F101a, KB6
+Read first: `child_checkup` (`themi_home/baby_visits.py`), `add_reminder`
+(`themi/standard/reminders.py`), `tests/evals/routing_cases.json`.
+
+What the Pi shows (Erin's bug #343, 15 Dec 23:13: "tomorrow is Wednesday", and a thumbs down on
+reply 754):
+- Erin asked to be reminded, tomorrow at an event on Erin's own calendar at 9:30 am, to ask
+  about two things. Themi ran `child_checkup` twice and said "Added to your questions for Friday."
+- Wrong day, wrong event and wrong person: the child wasn't mentioned. The tool's "add a question
+  ('ask about her rash')" matched "ask about", and it takes any question with no check.
+- The answer hid it: the tool had said "Added to Allie's questions for...", and the reply said
+  "your questions".
+
+Build:
+- "Remind me to ask about X (and Y) at <event>" is `add_reminder` on the event's day at its start,
+  one reminder with everything in it. No time is asked for when the event has one. The person's
+  own calendar is read for it, and "tomorrow" is tomorrow's event, not the series' next other one.
+- `child_checkup` ask refuses, and names `add_reminder`, unless their message (or the one before)
+  is about the child: the name, "the baby", her pediatrician, checkup or visit. It also refuses
+  when they name a day and her visit isn't on it.
+- Its answer is said word for word (`Done`), so whose questions they are can't be lost.
+- The reminder goes to the person who asked only. It isn't on the wall, in the partner's morning
+  message or in the family's facts.
+
+Tests: scenario in `test_reminders.py`: an event every weekday at 9:30, a child's visit on Friday,
+the ask on Tuesday night: one reminder, Wednesday 9:30, both things in it, nothing in
+`child_visit_questions`, nothing said to the partner. `test_baby.py`: "ask the pediatrician about
+her rash" still files it. Routing evals for both. Use made-up topics, not the ones in the report.
+
+**Energy:** none: an ordinary reminder (`add_reminder`'s kind).
+
+Data/Setup: update the Pi. Mark #343 reviewed once live.
+
+Notes:
+- `add_reminder` has `at_event` (its words); with it, the time (and date) may be '' and come from the
+  event on the person's own calendar, on the day they said or the next within 14 days. Not called
+  `event`: `refusals.SUBJECT_ARGS` reads that, so a refused one tried again would be told as not done.
+- `child_checkup` ask ends the turn with its own line (`Done(asked=True)`).
+- The other-day refusal is only for "remind me": "she's had it since Monday, ask about it" names a
+  day too, and is still filed.
+- The scenario is in `test_baby.py`, beside the visit it mustn't go to. The routing cases' cap goes
+  from 200 to 215 for this feedback's cases (`test_router_eval.py`).

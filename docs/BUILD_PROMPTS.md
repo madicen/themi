@@ -22,7 +22,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
-| F101b | Bug: "tomorrow at <event>, remind me to ask about..." is a reminder at that event | Feedback | [ ] |
 | F101c | Bug: the station Themi found on the way is said, and remembered when asked | Feedback | [ ] |
 | F101d | Bug: "Safeway" is the nearest Safeway, not one 2,905 km away | Feedback | [ ] |
 | F101e | Bug: leaving now with a stop, a Maps link when asked, and Themi's own address can be searched | Feedback | [ ] |
@@ -160,43 +159,6 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
-
-### F101b · Bug (2026-12-16): "tomorrow at <event>, remind me to ask about..." is a reminder at that event
-Status: [ ]
-Depends on: F101a, KB6
-Read first: `child_checkup` (`themi_home/baby_visits.py`), `add_reminder`
-(`themi/standard/reminders.py`), `tests/evals/routing_cases.json`.
-
-What the Pi shows (Erin's bug #343, 15 Dec 23:13: "tomorrow is Wednesday", and a thumbs down on
-reply 754):
-- Erin asked to be reminded, tomorrow at an event on Erin's own calendar at 9:30 am, to ask
-  about two things. Themi ran `child_checkup` twice and said "Added to your questions for Friday."
-- Wrong day, wrong event and wrong person: the child wasn't mentioned. The tool's "add a question
-  ('ask about her rash')" matched "ask about", and it takes any question with no check.
-- The answer hid it: the tool had said "Added to Allie's questions for...", and the reply said
-  "your questions".
-
-Build:
-- "Remind me to ask about X (and Y) at <event>" is `add_reminder` on the event's day at its start,
-  one reminder with everything in it. No time is asked for when the event has one. The person's
-  own calendar is read for it, and "tomorrow" is tomorrow's event, not the series' next other one.
-- `child_checkup` ask refuses, and names `add_reminder`, unless their message (or the one before)
-  is about the child: the name, "the baby", her pediatrician, checkup or visit. It also refuses
-  when they name a day and her visit isn't on it.
-- Its answer is said word for word (`Done`), so whose questions they are can't be lost.
-- The reminder goes to the person who asked only. It isn't on the wall, in the partner's morning
-  message or in the family's facts.
-
-Tests: scenario in `test_reminders.py`: an event every weekday at 9:30, a child's visit on Friday,
-the ask on Tuesday night: one reminder, Wednesday 9:30, both things in it, nothing in
-`child_visit_questions`, nothing said to the partner. `test_baby.py`: "ask the pediatrician about
-her rash" still files it. Routing evals for both. Use made-up topics, not the ones in the report.
-
-**Energy:** none: an ordinary reminder (`add_reminder`'s kind).
-
-Data/Setup: update the Pi. Mark #343 reviewed once live.
-
-Notes:
 
 ### F101c · Bug (2026-12-16): the station Themi found on the way is said, and remembered when asked
 Status: [ ]

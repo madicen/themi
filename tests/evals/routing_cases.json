@@ -778,6 +778,14 @@
    ]
   },
   {
+   "id": "core-reminder-at-event",
+   "kind": "paraphrase",
+   "message": "Tomorrow at pottery, remind me to ask about the kiln times and a glaze list",
+   "tools": [
+    "add_reminder"
+   ]
+  },
+  {
    "id": "core-reminder",
    "kind": "plain",
    "message": "Remind me to text my mum at 5",

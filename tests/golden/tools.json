@@ -17,7 +17,7 @@
   },
   "add_reminder": {
     "group": "core",
-    "spec": "7bbcad13df77"
+    "spec": "9020c1106b7d"
   },
   "add_routine_item": {
     "group": "wall",
@@ -101,7 +101,7 @@
   },
   "child_checkup": {
     "group": "baby",
-    "spec": "7f6b461d7bbc"
+    "spec": "50341f3d7324"
   },
   "child_days": {
     "group": "baby",
