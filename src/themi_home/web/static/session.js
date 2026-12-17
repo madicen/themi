@@ -100,6 +100,7 @@
         if (html === null || html === undefined) return;
         shell.redraw(html);
         picture();
+        shell.railInView();
         tick();
       }, function (e) { report("view failed: " + e); });
   }
@@ -196,6 +197,7 @@
     event.preventDefault();
     var data = new URLSearchParams(new FormData(form)).toString();
     form.reset();
+    shell.close();
     shell.say("Drawing it again.");
     fetch(form.getAttribute("action"), {
       method: "POST", body: data, credentials: "same-origin",
@@ -347,6 +349,7 @@
   music();
   tick();
   picture();
+  shell.railInView();
   setInterval(tick, 1000);
   poll();  // now: the page is open, so its questions stay on it (CK13)
   window.themiSession = { poll: poll, view: view };

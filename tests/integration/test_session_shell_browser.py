@@ -5,6 +5,7 @@ without Chrome."""
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -13,8 +14,16 @@ from tests.integration.test_cook_screen_browser import FIVE_SIZES, LAYOUT
 from tests.integration.test_session_page_browser import CHROME, page_in_chrome, until
 from tests.scenarios.harness import Scenario
 from themi import clock
+from themi.core import keys as core_keys
 from themi_home import keys
-from themi_home.body_double import SILENT, SPRINT, BodyDouble, BodyDoublePreferences, Session
+from themi_home.body_double import (
+    GUIDED,
+    SILENT,
+    SPRINT,
+    BodyDouble,
+    BodyDoublePreferences,
+    Session,
+)
 
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
 SHELL = LAYOUT.replace(".cook ", ".session ").replace(
@@ -171,3 +180,82 @@ async def test_the_music_goes_on_with_its_sheet_closed(scenario: Scenario) -> No
         return scenario.app.store.preferences(erin.id, BodyDoublePreferences).body_double_sound
 
     assert kept() == "rain"
+
+
+async def steps(scenario: Scenario, number: int = 9) -> None:
+    clock.unfreeze()
+    erin = scenario.member("Erin")
+    board = scenario.app.services.get(core_keys.taskboard)
+    task = await board.create(erin, "Clear the kitchen table", "physical", 3)
+    words = ["Put all the paper in one pile", *(f"Wipe shelf number {n}" for n in range(1, number))]
+    await board.update(task.id, erin, steps=words)
+    await bd(scenario).start(erin, mode=GUIDED, task=board.get(task.id))
+
+
+@pytest.mark.parametrize(("width", "height"), FIVE_SIZES)
+async def test_step_by_step_fits_with_its_rail(scenario: Scenario, width: int, height: int) -> None:
+    await steps(scenario)
+    erin = scenario.member("Erin")
+    async with page_in_chrome(scenario, erin, width=width, height=height) as tab:
+        assert await tab.value(SHELL) == ""
+        rail = "document.querySelector('.session-steps')"
+        assert await tab.value(f"{rail}.scrollWidth > {rail}.clientWidth") is True
+        last = f"[...{rail}.querySelectorAll('button')].pop()"
+        await tab.value(f"{last}.click()")
+        assert await until(lambda: tab.value(f"{MOVES}{WORDS} === ',All done'"))
+        inside = (  # brought into sight, once it has slid there
+            f"(() => {{ const r = {last}.getBoundingClientRect();"
+            " return r.left >= 0 && r.right <= window.innerWidth; })()"
+        )
+        assert await until(lambda: tab.value(inside))
+        assert await tab.value("document.documentElement.scrollLeft + window.scrollY") == 0
+        assert await tab.value(SHELL) == ""
+        await tab.value("document.querySelector('.session-moves .move-icon').click()")
+        assert await until(lambda: tab.value(f"{MOVES}{WORDS} === ',Next: Wipe shelf number 8'"))
+        # the picture over the scene once it's drawn, Themi small in its corner
+        tall = "document.querySelector('.session-backdrop .cham').getBoundingClientRect().height"
+        before = await tab.value(tall)
+        await scenario.run_jobs()
+        await tab.value("window.themiSession.poll(); true")
+        shown = "!(document.querySelector('.session-picture img') || {hidden: true}).hidden"
+        assert await until(lambda: tab.value(shown))
+        assert await tab.value(tall) < before / 2
+        assert await tab.value(SHELL) == ""
+        await tab.value("document.querySelector('.session-change').click()")
+        box = "document.querySelector('#sheet-picture input[name=words]')"
+        await tab.value(f"{box}.value = 'from above'; true")
+        await tab.value("window.themiSession.view().then(() => true)")
+        assert await tab.value(f"{box}.value") == "from above"
+        await tab.value("document.querySelector('#sheet-picture .primary').click()")
+        assert await until(lambda: tab.value("document.querySelector('#sheet-picture').hidden"))
+    queued = "SELECT COUNT(*) FROM job_queue WHERE kind = 'body_double.redo_picture'"
+    assert await until(lambda: asyncio.sleep(0, scenario.app.db.scalar(queued)))
+
+
+async def test_step_by_step_at_the_biggest_text_on_a_phone(scenario: Scenario) -> None:
+    erin = scenario.member("Erin")
+    scenario.app.store.save_preferences(
+        erin, erin.id, BodyDoublePreferences, body_double_text_size=200
+    )
+    await steps(scenario)
+    session = bd(scenario).current(erin)
+    assert session is not None
+    await bd(scenario).act(session, "goto:4")
+    await scenario.run_jobs()
+    async with page_in_chrome(scenario, erin, width=390, height=844) as tab:
+        assert await tab.value(SHELL) == ""
+
+
+@pytest.mark.parametrize(("width", "height"), [(1024, 768), (390, 844)])
+async def test_the_steps_proposed_fit(scenario: Scenario, width: int, height: int) -> None:
+    clock.unfreeze()
+    erin = scenario.member("Erin")
+    scenario.primary.queue_structured(
+        {"steps": [{"text": f"Wipe shelf number {n}", "optional": False} for n in range(1, 13)]}
+    )
+    await bd(scenario).start(erin, mode=GUIDED, label="Fold the laundry")
+    async with page_in_chrome(scenario, erin, width=width, height=height) as tab:
+        assert await tab.value(f"{ANSWERS}{WORDS}") == "Go,Change them,No steps"
+        assert await tab.value(SHELL) == ""
+        await tab.value(f"{ANSWERS}[0].click()")
+        assert await until(lambda: tab.value("!!document.querySelector('.session-steps')"))

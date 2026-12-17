@@ -38,6 +38,7 @@ from themi.standard.tasks import clean_steps, step_depth
 from themi_home import keys
 from themi_home.body_double import KIND, OPEN_ENDED, SILENT, BodyDouble, Session
 from themi_home.body_double_scene import CHEER_FOR
+from themi_home.cooking_titles import MAX_CHARS, fallback_title
 from themi_home.groups import BODY_DOUBLING
 
 if TYPE_CHECKING:
@@ -97,6 +98,17 @@ TYPED = {
 
 def is_optional(step: str) -> bool:
     return bool(OPTIONAL.search(step))
+
+
+def plain_words(step: str) -> str:
+    """A step without its "(Optional/Bonus)": the page says that beside it."""
+    return " ".join(OPTIONAL.sub(" ", step).split())
+
+
+def step_title(step: str) -> str:
+    """Its name on the page's rail: all of it when it's short, else its first few words."""
+    words = plain_words(step)
+    return words if len(words) <= MAX_CHARS else fallback_title(words)
 
 
 def proposed_steps(data: dict[str, Any]) -> list[str]:
@@ -260,6 +272,27 @@ class GuidedSteps:
             buttons.append(button("All done", "all_done"))
         return text, buttons
 
+    def page_state(self, session: Session) -> dict[str, Any]:
+        """BD6b: what the session page shows besides the line: the rail of steps and this
+        step's words, or the list Themi proposes."""
+        steps = self.steps(session)
+        phase = session.row["phase"]
+        if phase == "proposing":
+            return {"proposal": {"intro": PROPOSE_TEXT, "steps": steps}}
+        if phase != "work" or not steps:
+            return {}
+        here = min(session.row["step"], len(steps) - 1)
+        titles = [step_title(s) or f"Step {n}" for n, s in enumerate(steps, 1)]
+        return {
+            "headline": plain_words(steps[here]) or steps[here],
+            "optional": is_optional(steps[here]),
+            "next_title": titles[here + 1] if here + 1 < len(steps) else "",
+            "rail": [
+                {"n": n, "title": title, "current": n == here + 1, "done": n <= here}
+                for n, title in enumerate(titles, start=1)
+            ],
+        }
+
     async def show(self, session: Session, *, fresh: bool = False) -> None:
         """Edit the card in place (or send it, the first time or when typed)."""
         text, buttons = self.render(session)
@@ -335,6 +368,12 @@ class GuidedSteps:
                 session, step=min(step + 1, len(steps) - 1), step_since=clock.now(),
                 cheer_until=clock.now() + CHEER_FOR,
             )  # fmt: skip
+        elif action.startswith("goto:") and session.row["phase"] == "work":
+            # BD6b: a tap on the page's rail. It only moves: nothing is ticked by it
+            wanted = action.removeprefix("goto:")
+            if not wanted.isdigit() or not 1 <= int(wanted) <= len(steps):
+                return self.render(session)
+            session = self._save(session, step=int(wanted) - 1, step_since=clock.now())
         elif action == "back":
             session = self._save(session, step=max(step - 1, 0), step_since=clock.now())
         elif action == "all_done":

@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| BD6b | Body double: the guided mode's rail, step and picture | Body double | [ ] |
 
 ## Tracks
 
@@ -208,29 +207,6 @@ Depends on: BD4d
   reference and picked by hand, shipped with Themi. A step's keywords pick one when the
   daily cap is reached or a picture fails, instead of text alone. If live pictures still
   disappoint after BD4d, these become the main pictures.
-
-### BD6b · Body double: the guided mode's rail, step and picture
-Status: [ ]
-Depends on: BD6a, CK17
-Read first: BD6a's; `body_double_guided.py`; the Notes of BD4a to BD4d.
-- The steps on CK17's rail: a short title each (`fallback_title`, no new model call), ✓ on those
-  passed. A tap goes there with a new `goto` act: it moves and ticks nothing on the task, since
-  only [Next] and [All done] do that.
-- The step: "Step 2 of 4", its words as the headline, "(optional)" where it is; for a run of
-  several tasks, the part it's in.
-- The step's picture takes the scene's place on the left when there is one, with Themi small in
-  its corner; while it's being made the scene shows. "Change the picture" is a small button on
-  the picture that opens a sheet with the words and [Redo].
-- Dock: [Back], [Skip] on an optional step, "Next: <title>", "All done" on the last. [Done],
-  which ends the whole thing early, moves to the ••• menu as "I'm done with all of it".
-- The first list ("Here's how I'd break it up:") in the main area with [Go], [Change them], [Keep these
-  steps] when there's a task, and [No steps].
-Energy: none.
-Tests: `goto` forward and back ticks nothing on the task, and a stale `seq` moves nothing; the
-picture's three states and Redo; the proposal's four choices; a run of two tasks; browser tests
-at the rules' sizes; a guided scenario finished on the page with the chat card following.
-
-Notes:
 
 ## Core refactor
 

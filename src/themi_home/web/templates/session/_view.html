@@ -11,34 +11,53 @@
     <span class="shell-space"></span>
     <button type="button" class="quiet" data-key="menu" data-sheet-open="menu" aria-label="Kind of company, text size, look and stop">{{ icon("dots") }}</button>
   </header>
+  {% if state.rail %}{# BD6b: every step; a tap goes there and ticks nothing #}
+  <nav class="shell-rail session-steps" data-key="rail" aria-label="Steps">
+    <ol>
+    {% for s in state.rail %}
+      <li data-key="{{ s.n }}" class="{{ 'current' if s.current else ('done' if s.done else 'later') }}"{% if s.current %} aria-current="step"{% endif %}>
+        <form method="post" action="/session/{{ state.id }}/act" data-move="goto">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="seq" value="{{ state.seq }}">
+          <input type="hidden" name="action" value="goto:{{ s.n }}">
+          <button><span class="rail-mark" aria-hidden="true">{{ "✓" if s.done else s.n }}</span><span>{{ s.title }}</span>{% if s.done %}<span class="visually-hidden">, passed</span>{% endif %}</button>
+        </form>
+      </li>
+    {% endfor %}
+    </ol>
+  </nav>
+  {% endif %}
   <div class="shell-area session-area" data-key="area">
     <div class="session-frame" data-key="frame" data-picture="{{ state.picture.status if state.picture else 'none' }}">
       <div class="session-scene session-backdrop" data-key="scene" data-mode="{{ state.mode }}" data-phase="{{ state.phase }}" data-state="{{ state.scene }}">
         {{ inline_svg("home/chameleon/scenes.svg") }}
         {{ inline_svg("home/chameleon/chameleon.svg") }}
       </div>
-      {% if state.picture %}<figure class="session-picture" data-key="picture" data-status="{{ state.picture.status }}" data-url="{{ state.picture.url or '' }}"><img alt="" data-live hidden></figure>{% endif %}
+      {% if state.picture %}<figure class="session-picture" data-key="picture" data-status="{{ state.picture.status }}" data-url="{{ state.picture.url or '' }}"><img alt="" data-live hidden></figure>
+      {% if state.picture.status == "making" %}<p class="session-drawing" data-key="drawing">Drawing this step…</p>
+      {% else %}<button type="button" class="session-change" data-key="change" data-sheet-open="picture" aria-label="Change the picture">{{ icon("pencil") }}<span>Change the picture</span></button>{% endif %}{% endif %}
     </div>
     <section class="session-words" data-key="words" aria-live="polite">
       {% if state.timer.kind == "down" %}<p class="session-clock" data-key="clock" data-timer="down" data-to="{{ state.timer.to }}" aria-live="off">{{ state.timer.text }}</p>{% endif %}
-      {% if state.part or state.of and not state.asking %}<p class="session-place" data-key="place">{{ [state.part, "Step " ~ state.step ~ " of " ~ state.of if state.of and not state.asking] | select | join(" · ") }}</p>{% endif %}
-      <p class="session-line shell-words{{ ' long' if state.line | length > 60 or state.timer.kind == 'down' }}" data-key="line">{{ state.line }}</p>
+      {% if state.part or state.rail %}<p class="session-place" data-key="place">{{ [state.part, "Step " ~ state.step ~ " of " ~ state.of if state.rail] | select | join(" · ") }}</p>{% endif %}
+      {% if state.proposal %}
+      <div class="session-proposal" data-key="proposal">
+        <p class="session-line shell-words long">{{ state.proposal.intro }}</p>
+        <ol>{% for s in state.proposal.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+      </div>
+      {% else %}
+      {% set words = state.headline or state.line %}
+      <p class="session-line shell-words{{ ' long' if words | length > 60 or state.timer.kind == 'down' }}" data-key="line">{{ words }}</p>
+      {% if state.optional %}<p class="muted" data-key="optional">(optional)</p>{% endif %}
+      {% endif %}
       {% if state.asking %}
       <div class="session-answers" data-key="answers">
         {% for b in state.buttons %}{{ act(state, csrf, b.action, b.label, b.mode, "primary" if loop.index0 == state.main else "") }}{% endfor %}
       </div>
-      {% elif state.timer.kind == "up" and state.mode != "guided" %}
+      {% elif state.timer.kind == "up" %}
       <p class="session-elapsed" data-key="elapsed" data-timer="up" data-from="{{ state.timer.from }}" aria-live="off">{{ state.timer.text }}</p>
       {% endif %}
       {% if state.note %}<p class="muted session-note" data-key="note">{{ state.note }}</p>{% endif %}
-      {% if state.picture %}
-      <form class="session-redo sheet-say" data-key="redo" method="post" action="/session/pictures/redo">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="step" value="0">
-        <input type="text" name="words" maxlength="300" autocomplete="off" aria-label="Change the picture" placeholder="Change the picture: “from above”">
-        <button>Redo</button>
-      </form>
-      {% endif %}
     </section>
   </div>
   <footer class="shell-dock" data-key="dock">
@@ -48,8 +67,8 @@
     <button type="button" class="quiet wide-only" data-key="music" data-sheet-open="music">{{ icon("music") }}<span data-live="music">Music</span></button>
     <div class="shell-moves session-moves" data-key="moves">
     {% if not state.asking %}
-      {% for b in state.buttons %}{% if loop.index0 != state.main %}{{ act(state, csrf, b.action, b.label, b.mode, "wide-only" if b.action == "stop" else "") }}{% endif %}{% endfor %}
-      {% for b in state.buttons %}{% if loop.index0 == state.main %}{{ act(state, csrf, b.action, b.label, b.mode, "primary") }}{% endif %}{% endfor %}
+      {% for b in state.buttons %}{% if loop.index0 != state.main and not (state.rail and b.action == "done") %}{{ act(state, csrf, b.action, b.label, b.mode, "wide-only" if b.action == "stop" else "", place="" if b.action == "back" else b.label ~ "-") }}{% endif %}{% endfor %}
+      {% for b in state.buttons %}{% if loop.index0 == state.main %}{{ act(state, csrf, b.action, b.label ~ ": " ~ state.next_title if b.action == "next" and state.next_title else b.label, b.mode, "primary") }}{% endif %}{% endfor %}
     {% endif %}
     </div>
   </footer>
@@ -74,6 +93,17 @@
   </form>
   <button type="button" class="shell-fullscreen" data-live="full" aria-pressed="false" hidden>Full screen</button>
   <button type="button" class="open-in-browser">Open in browser</button>{# F40c: in Telegram only #}
+  {% for b in state.buttons if state.rail and b.action == "done" %}{{ act(state, csrf, "done", "I'm done with all of it", place="menu-") }}{% endfor %}
   {{ act(state, csrf, "stop", "Stop here", place="menu-") }}
 {% endcall %}
+{% if state.picture %}
+{% call sheet("picture", "Change the picture") %}
+  <form class="session-redo sheet-say" method="post" action="/session/pictures/redo">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="step" value="{{ state.step }}" data-hold>
+    <input type="text" name="words" maxlength="300" autocomplete="off" aria-label="How it should look" placeholder="Show it from above" data-first required>
+    <button class="primary">Redo</button>
+  </form>
+{% endcall %}
+{% endif %}
 </div>

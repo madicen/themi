@@ -626,5 +626,5 @@ async def test_a_timer_ending_shows_over_a_sheet(scenario: Scenario) -> None:
         await fire(scenario)
         await tab.value("window.themiCook.poll()")
         pill = "document.querySelector('.cook-soonest').textContent"
-        assert await until(lambda: tab.value(f"({pill}) === \"Time's up\""))
+        assert await until(lambda: tab.value(f'({pill}) === "Time\'s up"'))
         assert await tab.value(OPEN_SHEET) == "sheet-ask"

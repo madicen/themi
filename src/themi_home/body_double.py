@@ -1059,6 +1059,7 @@ class BodyDouble:
         if session.mode == GUIDED and self.guided is not None:
             all_steps = self.guided.steps(session)
             steps = {"step": session.row["step"] + 1, "of": len(all_steps)}
+            steps |= self.guided.page_state(session)
         state = {
             "active": True,
             "view": view,

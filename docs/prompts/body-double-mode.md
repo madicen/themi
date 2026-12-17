@@ -18,6 +18,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | BD5b | Spotify: playing their own music | Body double | [x] 2026-11-06 |
 | BD5c | Body double: music that suits the task | Body double | [x] 2026-11-06 |
 | BD6a | Body double: the page on the cook screen's shell | Body double | [x] |
+| BD6b | Body double: the guided mode's rail, step and picture | Body double | [x] |
 
 ### BD1a · Body double: sessions in chat (Silent Anchor and Sprint Partner)
 Status: [x] 2026-11-06
@@ -749,3 +750,37 @@ Notes:
   playlists: `switch` carries them over. When no steps come back for Step by step, the page says so.
 - The proposal's answers are in the main area already; BD6b still has its rail, the picture's
   place and the menu's [Done].
+
+### BD6b · Body double: the guided mode's rail, step and picture
+Status: [x] 2026-12-16
+Depends on: BD6a, CK17
+Read first: BD6a's; `body_double_guided.py`; the Notes of BD4a to BD4d.
+- The steps on CK17's rail: a short title each (`fallback_title`, no new model call), ✓ on those
+  passed. A tap goes there with a new `goto` act: it moves and ticks nothing on the task, since
+  only [Next] and [All done] do that.
+- The step: "Step 2 of 4", its words as the headline, "(optional)" where it is; for a run of
+  several tasks, the part it's in.
+- The step's picture takes the scene's place on the left when there is one, with Themi small in
+  its corner; while it's being made the scene shows. "Change the picture" is a small button on
+  the picture that opens a sheet with the words and [Redo].
+- Dock: [Back], [Skip] on an optional step, "Next: <title>", "All done" on the last. [Done],
+  which ends the whole thing early, moves to the ••• menu as "I'm done with all of it".
+- The first list ("Here's how I'd break it up:") in the main area with [Go], [Change them], [Keep these
+  steps] when there's a task, and [No steps].
+Energy: none.
+Tests: `goto` forward and back ticks nothing on the task, and a stale `seq` moves nothing; the
+picture's three states and Redo; the proposal's four choices; a run of two tasks; browser tests
+at the rules' sizes; a guided scenario finished on the page with the chat card following.
+
+Notes:
+- `goto:N` on `GuidedSteps.act` only moves; a step jumped past shows ✓ ("passed") without being
+  ticked. The chat card follows it, as any move on the page.
+- A rail title is the whole step when it fits in 24 characters, else `fallback_title`'s words.
+- While a picture is being made the scene shows with "Drawing this step…"; with none (the cap, a
+  failure) the scene stays and "Change the picture" is still there. Redo is for the step its
+  sheet was opened on.
+- The time spent stays, small, under the step: the old page showed it in step by step too.
+- After [Change them] the page only asks for their words, as before: they're typed in chat. A
+  field for them on the page would be a small follow-up.
+- On a real iPad and phone, the list in CK20's Notes goes for this page too, and: the break's
+  countdown over the chat, and the step's picture with Themi in its corner.
