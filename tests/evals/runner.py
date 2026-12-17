@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
+from tests.evals.household import STEPS, set_up
 from tests.evals.pacing import PacedFactory
 from tests.evals.providers import EvalBackend
 from tests.evals.scoring import Case, Outcome, model_replies, score
@@ -51,7 +52,7 @@ def use_backend(scenario: Scenario, chosen: EvalBackend) -> None:
             ai.set_chain(member, member.id, AITask.EMBEDDING, [embedding])
 
 
-async def apply_setup(scenario: Scenario, case: Case) -> None:
+async def apply_setup(scenario: Scenario, case: Case, built: dict[str, Any] | None = None) -> None:
     member = scenario.member(case.speaker)
     services = scenario.app.services
     for step in case.setup:
@@ -99,6 +100,8 @@ async def apply_setup(scenario: Scenario, case: Case) -> None:
             uid = f"m-{case.speaker.lower()}"
             for item in step["routine"]:
                 scenario.cozyla.add_routine(uid, item["title"], item["part"])
+        elif any(key in step for key in STEPS):  # EV2
+            await set_up(scenario, step, built or {})
         else:
             raise ValueError(f"unknown setup step {step}")
 
@@ -126,15 +129,8 @@ async def _task(scenario: Scenario, member: Member, step: dict[str, Any]) -> Non
         await board.make_either(task.id)
 
 
-CALENDAR_STEPS = ("home", "place", "leg", "event")
 ERIN_ADDRESS = "erin@gmail.com"  # the address the fake Google links for Erin
 HOME_SPOT = (37.700, -122.400)
-
-
-def needs_calendar(case: Case) -> bool:
-    """F80h: a case with Erin's calendar, places and drives gets the fake Google, Calendar
-    and travel."""
-    return any(k in step for step in case.setup for k in CALENDAR_STEPS)
 
 
 async def _home(scenario: Scenario, address: str) -> None:
@@ -181,15 +177,6 @@ def _event(scenario: Scenario, event: dict[str, Any]) -> None:
         ERIN_ADDRESS, at(event["start"]), at(event["end"]), summary=event["title"],
         location=event.get("location", ""),
     )  # fmt: skip
-
-
-def needs_gmail(case: Case) -> bool:
-    return any("noise" in step for step in case.setup)
-
-
-def needs_wall(case: Case) -> bool:
-    """A case about the wall's routines gets the fake Cozyla (F18b's show_routine)."""
-    return any("routine" in step for step in case.setup)
 
 
 async def _noise(scenario: Scenario, member: Member, mails: list[dict[str, str]]) -> None:
@@ -246,9 +233,11 @@ async def run_case(
     chosen: EvalBackend,
     paced: PacedFactory | None = None,
     run: int = 1,
+    built: dict[str, Any] | None = None,
 ) -> Outcome:
     """Set up, send the message, and score the tool calls and replies. Each model call is
-    timed with the real clock (Themi's is frozen), less any wait for the per-minute pace."""
+    timed with the real clock (Themi's is frozen), less any wait for the per-minute pace.
+    `built`: the case's fakes (`household.fakes`)."""
     use_backend(scenario, chosen)
     await scenario.start()
     calls: list[tuple[str, dict[str, Any]]] = []
@@ -288,7 +277,9 @@ async def run_case(
     registry.run = recording  # type: ignore[method-assign]
     router.client_for = counting_client  # type: ignore[method-assign]
     try:
-        await apply_setup(scenario, case)
+        await apply_setup(scenario, case, built)
+        calls.clear()  # EV2: what the setup ran isn't the model's doing
+        steps.clear()
         member = scenario.member(case.speaker)
         mark = scenario.app.db.scalar("SELECT COALESCE(MAX(id), 0) FROM outbox")
         for said in case.said:  # F80h: a correction case says several things in turn

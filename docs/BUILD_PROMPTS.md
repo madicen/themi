@@ -50,7 +50,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | EV1 | Evals: what the current cases get wrong | Evals | [~] |
-| EV2 | Evals: a household with the fakes a case needs | Evals | [ ] |
 | EV3 | Evals: calendar, lists, email and tasks | Evals | [ ] |
 | EV4 | Evals: kitchen, home and music | Evals | [ ] |
 | EV5 | Evals: children, trips and talks | Evals | [ ] |
@@ -73,6 +72,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Core refactor](prompts/core-refactor.md) | CR |
 | [Day card](prompts/day-card.md) | DC |
 | [Energy model](prompts/energy-model.md) | EM |
+| [Evals](prompts/evals.md) | EV |
 | [Expense sheets](prompts/expense-sheets.md) | EX |
 | [Food deliveries](prompts/food-deliveries.md) | FD |
 | [Fridge device](prompts/fridge-device.md) | FX |
@@ -999,23 +999,6 @@ Read first: `tests/evals/README.md`; the Conversation Mode Plan's plain reply st
 Energy: none. It reads and checks what's there; no new data stream or outbox kind.
 Tests: the workflow's key and its check; a unit test or scenario for each code fix; the failing
 slices again.
-
-Notes:
-
-### EV2 · Evals: a household with the fakes a case needs
-Status: [ ]
-Depends on: EV1
-Read first: `tests/evals/runner.py`; `tests/scenarios/harness.py`; `tests/fakes/wiring.py`.
-- A case names what its household has (`with`: spotify, thinq, smarthq, home_connect, roborock,
-  tuya, catgenie, carriers, people, weather, search, gdocs, gsheets, gtasks), and
-  `test_behaviour.py` builds those fakes, replacing `needs_gmail`, `needs_wall` and
-  `needs_calendar`.
-- Setup steps for a child at a stage, a trip, a list with items, a parcel, a recipe in the
-  cookbook, spending and a maintenance job.
-- `state` reads what the new areas keep, through each feature's own methods.
-Energy: none. Test code only.
-Tests: each setup step and fake in the dry run (`tests/integration/test_eval_runner.py`), with no
-model; the existing cases' setup unchanged.
 
 Notes:
 

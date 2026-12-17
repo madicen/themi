@@ -31,6 +31,13 @@ staged approval or a task. A case checks four things:
   strictness, and nothing that looks like an energy score. Quoted `> ` lines
   are exempt.
 
+A case says what its household has in `setup` (`household.py` lists the steps): a linked
+device or account (`{"linked": "oven"}`), a child in a stage (`{"child": "baby"}`), or
+something Themi did earlier, which runs its own tool with no model
+(`{"did": ["create_list", {"name": "Packing"}]}`; arguments left out are blank). The fakes
+come from the steps; `with` adds one that only has to be there. Every step has a dry run in
+`tests/integration/test_eval_runner.py`.
+
 Cases whose `requires` tools aren't built yet are skipped.
 
 ## Output

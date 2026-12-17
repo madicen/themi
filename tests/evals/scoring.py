@@ -56,6 +56,7 @@ class Case:
     state: dict[str, Any] = field(default_factory=dict, hash=False)
     reply_each: tuple[str, ...] = ()
     rung: int | None = None
+    having: tuple[str, ...] = ()  # EV2: `with`, fakes it has beyond what its setup takes
 
     @property
     def said(self) -> tuple[str, ...]:
@@ -86,6 +87,7 @@ def load_cases(path: Path = CASES_FILE) -> list[Case]:
                 state=item.get("state", {}),
                 reply_each=tuple(item.get("reply_each", [])),
                 rung=item.get("rung"),
+                having=tuple(item.get("with", [])),
             )
         )
     return cases
