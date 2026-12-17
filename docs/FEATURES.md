@@ -7,6 +7,8 @@ pictures; this page has the detail.
 - [How Themi talks](#how-themi-talks)
 - [Your day](#your-day)
 - [The wall](#the-wall)
+- [Children](#children)
+- [Trips](#trips)
 - [Tasks, chores and routines](#tasks-chores-and-routines)
 - [Email](#email)
 - [Food: groceries, meals and cooking](#food-groceries-meals-and-cooking)
@@ -84,7 +86,8 @@ pictures; this page has the detail.
 - **Parcels**: any carrier's tracking number from shipping emails and carriers' alerts,
   checked with UPS and USPS or read from the carrier's own tracking page (plainly, or
   through Tavily within a monthly budget), on the wall and in the morning. A delivered
-  parcel raises a doorstep alert on the wall; "Not there" starts Themi's follow-up.
+  parcel raises a doorstep alert on the wall; "Not there" starts Themi's follow-up. A
+  DoorDash or Safeway delivery gets a card of its own ("Dinner's here!").
 
 ## The wall
 
@@ -99,19 +102,81 @@ code from the website.
   their initial; tap it for the day as a planner down the screen. With four or more people,
   long stretches get a rail of their own and people sit in rows.
 - **Columns** for each person and for Together: routines, chores and to-dos, as many as
-  fit, scrolling for the rest. Tick things off; hold one to reorder it, move it to someone
+  fit, scrolling for the rest, each with an emoji. A baby's card sits in Together, and a
+  school-age child can have a column too (see [Children](#children)). Tick things off; hold one to reorder it, move it to someone
   else or delete it. On a person's page, tap a task's words to change them or its due date.
 - **Lists**: the family picks which lists show, pinned ones first, each a card of items
   to tick, in a strip you flick through. Things to cook can be edited there too.
 - **Alerts** over everything when they matter: a countdown to out the door (time to get
   ready, almost time to go, time to go, running behind), kitchen timers from the cook
-  screen, the oven or chat ("set a 10-minute timer"), a bake's time left, and a doorstep
-  alert for a delivered parcel. Each has a short trill (once, half volume after bedtime);
+  screen, the oven or chat ("set a 10-minute timer"), a bake's time left, the fridge
+  door left open, and a doorstep alert for a delivered parcel or meal. Each has a short trill (once, half volume after bedtime);
   a tap tucks them into a strip while the wall is in use.
 - **Talk to Themi** with the wall's mic, and start a **body double** session there.
-- **Night**: it dims at bedtime and shows tomorrow. A "last chance" setting keeps
+- **Night**: at bedtime it goes black and says little, with a last call for the evening
+  routine; the first touch only wakes it. A "last chance" setting keeps
   yesterday's leftover routine and chores on the wall until a set hour.
 - A button in the corner goes full screen.
+
+## Children
+
+A child is in the household without a chat or a sign-in of their own. Only their guardians
+see their details, and every sentence about them uses their pronouns. A parent turns on
+each stage on the Children page when the child is ready (nothing turns on by itself on a
+birthday), and grants what the child can do alone, one thing at a time.
+
+- **Baby**
+  - Feeds, diapers, sleep, growth and medicines, logged in chat or with a tap on the wall or
+    under Themi's reply. A second tap is a fix, not a second log, and the last one can be
+    undone.
+  - The wall's card shows asleep or awake, the last feed and the last diaper. At night it
+    stays lit, small and dim.
+  - Night shifts: what can wait is held from the parent who's off, and both get a handoff in
+    the morning.
+  - Medicines as the doctor said, with reminders, and a question before a second dose that's
+    too soon. Checkups found on the calendar, with a list of questions to ask.
+  - A sitter card by link: today's log, the routine, allergies and who to call. It ends at
+    the time you say.
+  - Diapers, wipes and formula reach the grocery list before they run out.
+- **Little** (about one to five)
+  - A library of ways a small child can join a chore, by age, and at most two suggestions a
+    day to a parent about to do one.
+  - Routines as big pictures to touch on the wall, with your own photos if you like.
+  - Leave times that include getting the child ready; daycare drop-off, pick-up and bags;
+    sick days that offer to move each parent's day.
+  - Recipe steps marked as the child's on the cook screen, and calm stories for hard
+    moments.
+- **School age** (about five to nine)
+  - The child chooses one to three of the family's real chores for a season, and can tick
+    them in their own column on the wall. One that slips gets a single quiet note to a
+    parent, never to the child.
+  - "What needs doing?" and "remind me to feed the cat after school", asked at the wall.
+  - School emails become events and bag lists; practices have a driver, a carpool and a gear
+    list; and one night a week can be the child's recipe night.
+- **Tween** (about nine to thirteen)
+  - Their own lists, reminders, projects and dinner night, and a savings jar if the family
+    gives an allowance (never tied to chores).
+  - "I'm walking to Priya's, there by 4", then "I'm here". No location is tracked; a parent
+    hears only when it's well past the time.
+  - A privacy page where they choose who sees each kind of thing: just me, with parents, or
+    the family. Parents aren't told that "just me" things exist. It also lists everything
+    Themi keeps and every safety note it sent.
+- **Milestones**, from the first months on: firsts in the parents' words, the CDC's checklists,
+  a page to take to a checkup, and a story with photos to share by link or keep as a PDF.
+
+There are no points or streaks at any stage.
+
+## Trips
+
+- **Plan one by saying so** ("we're away the 10th to the 13th"), or from an all-day event on
+  the calendar. Someone can stay home.
+- **Getting ready**: the house jobs shared out before leaving, packing that follows the
+  forecast, what's in the fridge to eat or freeze, and whether the feeders and the litter
+  box will last until you're back.
+- **The leaving check**, an hour before: what's done, what's open, and whether the oven is
+  off and the fridge door shut.
+- **Away**: what can wait is held, the morning message has the weather where you are, and
+  the wall shows when you're back. A pet sitter gets a checklist there to tick.
 
 ## Tasks, chores and routines
 
@@ -149,19 +214,27 @@ code from the website.
 
 - **One grocery list**, kept in step with OurGroceries and Google Keep (so "Hey Google, add
   milk" works), with a pantry that tracks what's running low.
-- **The Safeway cart** filled from the list by a Chrome extension, remembering the products
-  you pick.
+- **The Safeway cart** filled from the list by a Chrome extension. Themi learns the family's
+  products from order emails, past purchases and what you change at checkout, picks the
+  likeliest match for something new and says so, and asks when an item is vague ("Which
+  cereal should I add?"). A delivered order ticks off the list, and what was out of stock
+  stays on it.
+- **The fridge and freezer**: what's in them to get to, with a best-by day (guessed if you
+  don't say). It comes up in the morning and in meal ideas while it's still good, and
+  leftovers from cooking or takeout can go straight in.
 - **Meal ideas** from the family cookbook, and a takeout rescue on nights that need one.
 - **The family cookbook** read from Google Docs, as one or more recipe books (one can be
   kept out of everyday suggestions, like a book of vegan cheeses). Recipes from a link, a
   web search or a photo; scaled; ingredients onto the grocery list; keepers saved to the
   cookbook; a misspelt name still found.
-- **The cook screen**: a full-screen kitchen companion on a phone or tablet: gather, prep,
-  one step at a time with this step's amounts in cups and grams, timers on a rail, push-to-talk
-  questions, look-ahead, swaps, music for the mood, and Themi the chameleon for company.
+- **The cook screen**: a full-screen kitchen companion on a phone or tablet. A rail along
+  the top has Preheat, Gather, Prep and every step, to go back or ahead without losing
+  ticks or timers, and one large Next says where it goes. Each step has its ingredients
+  beside it in cups and grams, and timers are a line each. Note, Music and Ask open over the
+  step; the menu has the text size, the look (dark, light or kitchen) and the chime.
   Up to three recipes can be on the go at once, each keeping its place and timers; a tap
   switches between them.
-- **Notes while cooking**: a Note button on each step and line ("missing ingredients",
+- **Notes while cooking**: a Note button for the step and a pencil on each ingredient ("missing ingredients",
   "split this step", "wrong amount"), or "next time, less salt" by chat or voice. Themi
   sorts them: a display fix it makes on its own side (and reports), or a change to the
   recipe. After All done, each change is shown before and after, to make in the cookbook,
@@ -178,6 +251,8 @@ a nudge a little later. If the problem sorts itself out first, nothing is sent.
   rewash suggestion if it sat too long.
 - **Dishwasher** (Home Connect): ticks the dishwasher routine when it starts, and notices
   when the household is falling behind.
+- **Fridge** (LG ThinQ): the door left open, filters due, and a word when it hasn't been
+  heard from. It can turn on express freeze or change the temperature after a yes.
 - **Robot vacuum** (Roborock): stuck, full, empty or off its dock, named by room; sent back to
   its dock once it's sorted.
 - **Pet feeders** (SmartLife / Tuya): food low or out, jams; "has the cat been fed?" and "feed
@@ -194,7 +269,8 @@ a nudge a little later. If the problem sorts itself out first, nothing is sent.
   whoever has more room.
 - **Body doubling**: Themi keeps you company through a task: a quiet anchor, a sprint
   partner, or a guided step-through with a picture for each step and music that suits the
-  task (built-in or your own Spotify).
+  task (built-in or your own Spotify). Its page looks and works like the cook screen: the
+  steps on a rail, one Next, and everything else out of the way.
 - **Calls**: a short script for calling a company or vendor, and a nudge before they close.
 - **Web search**: Themi can look things up and read a page, near home when it matters,
   including opening hours and the time anywhere.
@@ -218,6 +294,10 @@ locked. Whatever Themi did on its own is always said in its reply.
 - Emails, web pages and other outside text are treated as data, never as instructions.
 - AI calls go to the provider each person chooses, or a local model that never leaves the
   house.
+- **An account can move** to another Themi, as when someone moves out. The two are paired with
+  a one-time code, a dry run shows what goes and what stays, and the bundle is encrypted and
+  signed. The old copy is read-only for 30 days, when the move can be cancelled, and then
+  it's deleted. A read-only link to the old household's calendar can be kept.
 
 ## Not just for families
 
