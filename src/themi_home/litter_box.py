@@ -210,11 +210,32 @@ class LitterBox:
                 "VALUES (?, ?, ?, ?)",
                 (row["device_id"], day.isoformat(), row["sani_left"], row["cycles"]),
             )
+        await self._retitle()
         self.db.execute(
             "DELETE FROM litter_counts WHERE day < ?",
             ((day - timedelta(days=supplies.KEEP)).isoformat(),),
         )
         return written
+
+    async def _retitle(self) -> None:
+        """F101j (bug #355): an open chore named as the maker has the box ("Check the Whoosh -
+        SFU8011679h") takes the name it has at home."""
+        for device in self.watcher.devices():
+            if device.maker_name == device.name:
+                continue
+            for row in self.db.query(
+                "SELECT * FROM litter_problems WHERE device_id = ? AND task_id IS NOT NULL "
+                "AND closed_at IS NULL",
+                (device.id,),
+            ):
+                task = self._task(row)
+                if task is None or task.assignee is None:
+                    continue
+                if device.maker_name in task.title:
+                    title = task.title.replace(device.maker_name, device.name)
+                    await self.board.update(
+                        task.id, self.store.get_member(task.assignee), title=title
+                    )
 
     def cleaned_today(self) -> bool:
         """VA9: a box ran a clean since the day's first count (the pet-sitter's list)."""

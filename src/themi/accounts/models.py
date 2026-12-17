@@ -226,9 +226,10 @@ class Device:
     id: int
     provider: str
     external_id: str
-    name: str
+    name: str  # F101j: what it's called at home, without the maker's serial number
     appliance: str | None
     created_at: datetime
+    maker_name: str = ""  # as the maker's app has it
 
 
 @dataclass(frozen=True)

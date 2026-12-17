@@ -531,3 +531,31 @@ async def test_idea_268_its_settings_read_and_changed_from_chat(
     assert settings_words(watcher.raw(device)).startswith(
         "cleans only when started, no cleaning 10 pm to 7 am"
     )
+
+
+async def test_bug_355_a_box_is_called_what_the_family_calls_it(
+    scenario: Scenario, fake_catgenie: FakeCatGenie
+) -> None:
+    """F101j: the maker names it "Whoosh - CGR0000001h"; Themi says the Whoosh. An open chore
+    named the old way follows."""
+    fake_catgenie.add_box(BOX, f"Whoosh - {BOX}h")
+    watcher = scenario.app.services.maybe(keys.catgenie)
+    assert watcher is not None
+    await watcher.send_code(PHONE)
+    await watcher.link(scenario.member("Erin"), PHONE, CODE)
+    await scenario.run_periodic("devices.litter_box")
+    [device] = scenario.app.store.list_devices()
+    assert (device.name, device.maker_name) == ("Whoosh", f"Whoosh - {BOX}h")
+    box = scenario.app.services.maybe(keys.litter_box)
+    assert box is not None and box.which("the whoosh").id == device.id
+    box.set_granules(device.id, 1)
+    fake_catgenie.clean(BOX, clock.now())
+    await seen(scenario, fake_catgenie)
+    task_id = scenario.app.db.scalar("SELECT task_id FROM litter_problems")
+    task = box.board.get(task_id)
+    assert task.title == "Top up the Whoosh's granules"
+
+    old = f"Top up the Whoosh - {BOX}h's granules"
+    scenario.app.db.execute("UPDATE tasks SET title = ? WHERE id = ?", (old, task.id))
+    await box.snapshot()
+    assert box.board.get(task.id).title == "Top up the Whoosh's granules"

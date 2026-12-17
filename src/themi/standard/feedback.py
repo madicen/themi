@@ -486,8 +486,9 @@ class FeedbackChat:
     "log_feedback",
     "Save a bug report or an idea about Themi itself, when the person says something went "
     "wrong with Themi or suggests how Themi could work better ('that's a bug', 'it would be "
-    "nice if you...'). Not for household tasks or reminders. The recent conversation is saved "
-    "with it automatically.",
+    "nice if you...'). Not for household tasks or reminders, and not for being "
+    "told what something is or whose it is ('the Robin is our boat'): that's remember_fact. "
+    "The recent conversation is saved with it automatically.",
     {
         "kind": {"type": "string", "enum": ["bug", "idea"]},
         "summary": {
@@ -500,6 +501,11 @@ async def log_feedback(ctx: ToolContext, args: dict[str, Any]) -> str:
     chat = ctx.services.maybe(keys.feedback)
     if chat is None:
         return "Feedback isn't set up on this server."
+    if only_a_fact(ctx.request_text):  # F101j (bug #355)
+        raise ToolFailed(
+            "Not saved: their message only says what something is, which isn't about how Themi "
+            "works. Save it with remember_fact and say back what you'll remember."
+        )
     copied = _copied_report(ctx, str(args.get("summary") or ""))
     if copied is not None:  # F82e (bug #330): an old report's text, for "1 minute"
         raise ToolFailed(
@@ -512,7 +518,34 @@ async def log_feedback(ctx: ToolContext, args: dict[str, Any]) -> str:
         ctx.member, args["kind"], args["summary"], "plain words (log_feedback)", pictures=pictures
     )
     kept = " Their screenshot is saved with it; say so." if pictures else ""
-    return f"Saved as {NAMES[args['kind']].lower()} #{item_id}. Tell them it's noted.{kept}"
+    what = {"bug": "Bug report", "idea": "Idea"}[str(args["kind"])]
+    return f'Saved. Say it as it is: "{what} #{item_id} is saved."{kept}'
+
+
+# F101j (bug #355): "the Whoosh and the A.I. are our litter boxes" was saved as a bug.
+IS_A = re.compile(
+    r"^(?:(?:fyi|btw|by the way|so|oh|ok|okay|hey themi|hey|hi|remember)[,:]?\s+(?:that\s+)?)*"
+    r"(?!(?:this|that|it|these|those|there|here|what|which|who|why|how|when|where)\b)"
+    r"(?P<what>[^?!\n]{2,80}?)\s+(?:is|are)\s+"
+    r"(?:our|my|the|his|her|their|a|an|[A-Z][\w.]*['\u2019]s)\s+"
+    r"(?P<kind>[\w'\u2019 -]{2,60})[.!]?$",
+    re.IGNORECASE,
+)
+ABOUT_THEMI = re.compile(
+    r"\b(?:themi|you|your|bugs?|buggy|issues?|problems?|ideas?|features?|wrong|broken|mistakes?|"
+    r"errors?|mess|pain|missing|same|should|shouldn'?t|not|never|still|again|instead|too|"
+    r"\w+n['\u2019]t|pages?|screens?|buttons?|cards?|menus?|apps?|alerts?|messages?|notifications?|"
+    r"reminders?|timers?|displays?|walls?|dashboards?|popups?|banners?|words?|wording|texts?|"
+    r"colou?rs?|fonts?|better|nice|good|bad|annoying|confusing)\b",
+    re.IGNORECASE,
+)
+
+
+def only_a_fact(said: str) -> bool:
+    """The whole message says what something is, or whose ("the Robin is our boat"), with no
+    word of Themi, of what it shows or of anything wrong."""
+    words = " ".join(said.split())
+    return bool(IS_A.match(words)) and not ABOUT_THEMI.search(words)
 
 
 COPY_WINDOW = timedelta(days=7)

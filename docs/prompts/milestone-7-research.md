@@ -326,6 +326,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F101i | Bug: in landscape, the wall moves down under a tucked alert | Feedback | [x] 2026-12-16 |
 | F101g | Bug: a step shows the ingredients it uses, from its own part of the recipe | Feedback | [x] 2026-12-16 |
 | F101h | Bug: every time in a step has its timer, and a note isn't a step | Feedback | [x] 2026-12-16 |
+| F101j | Bug: "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18820,3 +18821,52 @@ Notes:
 - The doc reader is version 3: every book is read again at the next sync (within 15 minutes).
 - Tests: `tests/scenarios/test_cake_steps.py` and the two unit files.
 - Update the Pi, then mark #348 and #353 reviewed.
+
+### F101j · Bug (2026-12-16): "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report
+Status: [x] 2026-12-16
+Depends on: F99, CG1b
+Read first: `log_feedback` (`themi/standard/feedback.py`), `remember_fact`
+(`themi/standard/memory.py`), `_the` and the device's name (`themi_home/litter_box.py`), the CatGenie
+connector, `themi/standard/item_emoji.py`.
+
+What the Pi shows (Michael's #355, 16 Dec 17:30, the only message; Themi answered "I've noted that
+down."):
+- A plain fact about the house was saved with `log_feedback` as a bug. It isn't in memory, so F99's
+  emoji and everything else that reads facts still don't know it.
+- Themi has both as litter boxes already (devices 6 and 7), under the maker's names: "AI -
+  CGU7225298" and "Whoosh - SFU8011679h". The family sees those: the task "Check the Whoosh -
+  SFU8011679h", and the trip message's "The AI - CGU7225298: enough sani-solution until Monday."
+
+Build:
+- `log_feedback` is for something Themi did or should do. A message that only says what something
+  is, or whose it is, is refused there and sent to `remember_fact`.
+- What was saved is said as it is ("I'll remember: ..."; "Bug report #N is saved"), so the wrong
+  one shows at once.
+- A device's name loses a serial number at its end (the one the maker's own data gives), everywhere
+  it's said or shown: "the Whoosh", "the AI". Open tasks' titles follow. Two devices that would
+  then share a name keep it.
+- The emoji picker is told what kind of device a name in a title is, from the devices themselves,
+  with no fact needed: "Check the Whoosh" is a litter box's.
+
+Tests: `test_feedback.py`: the Pi's message saves a fact and no report; "the litter box page is
+wrong" still makes a report. `test_litter_box.py`: both names, a name with no serial, two alike.
+`test_item_emoji.py`: the Whoosh with no fact. A routing eval.
+
+**Energy:** none: a fact, and names.
+
+Data/Setup: update the Pi, then tell Themi the fact once more. Mark #355 reviewed now; it isn't a
+fault in anything else.
+
+Notes:
+- Done 2026-12-16. `log_feedback` refuses a whole message of the shape "X is/are our/a/Erin's Y" with no
+  word of Themi or of anything wrong, and points to `remember_fact`. /bug is as before. What it saves is
+  given to the model as words to say: "Bug report #N is saved."
+- A device's `name` is without its maker's serial (`themi.accounts.device_names`), read from the devices'
+  own ids, so nothing in the table changed; `maker_name` has the maker's. Every device, not only the
+  litter boxes. The Whoosh's has a letter after the serial ("SFU8011679h"), so up to two are allowed.
+- Open chores with the old name are renamed by the hourly litter box check.
+- The emoji picker is told "Whoosh: a litter box, at home" from the linked devices. A short name ("AI")
+  counts only as "the AI".
+- Evals (Gemini test key): `fact-whats-ours` passed every time (4 runs). `report-page-wrong` saved the report
+  every time with its last wording, sometimes after a look-up, which the case now allows.
+- Update the Pi, then tell Themi the fact once more. Mark #355 reviewed.

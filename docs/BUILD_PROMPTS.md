@@ -22,7 +22,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
-| F101j | Bug: "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report | Feedback | [ ] |
 | F101k | Bug: a report from the cook screen says who sent it, when, and from which version | Feedback | [ ] |
 | BD4e | Body double: ready-made pictures when live ones can't be made | Body double | proposed |
 | CR10b3 | Core refactor: a distribution per pack | Core refactor | deferred |
@@ -152,43 +151,6 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
-
-### F101j · Bug (2026-12-16): "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report
-Status: [ ]
-Depends on: F99, CG1b
-Read first: `log_feedback` (`themi/standard/feedback.py`), `remember_fact`
-(`themi/standard/memory.py`), `_the` and the device's name (`themi_home/litter_box.py`), the CatGenie
-connector, `themi/standard/item_emoji.py`.
-
-What the Pi shows (Michael's #355, 16 Dec 17:30, the only message; Themi answered "I've noted that
-down."):
-- A plain fact about the house was saved with `log_feedback` as a bug. It isn't in memory, so F99's
-  emoji and everything else that reads facts still don't know it.
-- Themi has both as litter boxes already (devices 6 and 7), under the maker's names: "AI -
-  CGU7225298" and "Whoosh - SFU8011679h". The family sees those: the task "Check the Whoosh -
-  SFU8011679h", and the trip message's "The AI - CGU7225298: enough sani-solution until Monday."
-
-Build:
-- `log_feedback` is for something Themi did or should do. A message that only says what something
-  is, or whose it is, is refused there and sent to `remember_fact`.
-- What was saved is said as it is ("I'll remember: ..."; "Bug report #N is saved"), so the wrong
-  one shows at once.
-- A device's name loses a serial number at its end (the one the maker's own data gives), everywhere
-  it's said or shown: "the Whoosh", "the AI". Open tasks' titles follow. Two devices that would
-  then share a name keep it.
-- The emoji picker is told what kind of device a name in a title is, from the devices themselves,
-  with no fact needed: "Check the Whoosh" is a litter box's.
-
-Tests: `test_feedback.py`: the Pi's message saves a fact and no report; "the litter box page is
-wrong" still makes a report. `test_litter_box.py`: both names, a name with no serial, two alike.
-`test_item_emoji.py`: the Whoosh with no fact. A routing eval.
-
-**Energy:** none: a fact, and names.
-
-Data/Setup: update the Pi, then tell Themi the fact once more. Mark #355 reviewed now; it isn't a
-fault in anything else.
-
-Notes:
 
 ### F101k · Bug (2026-12-16): a report from the cook screen says who sent it, when, and from which version
 Status: [ ]

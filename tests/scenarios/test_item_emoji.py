@@ -7,7 +7,7 @@ from typing import Any
 
 from tests.scenarios.harness import Scenario
 from themi import clock
-from themi.accounts import Member
+from themi.accounts import SYSTEM, Member
 from themi.core import keys
 from themi.standard.item_emoji import emoji_for
 from themi.standard.list_card import routines_data
@@ -189,3 +189,22 @@ async def test_one_picked_before_stays_when_the_model_declines(scenario: Scenari
     await scenario.run_periodic("tasks.emoji")
     assert shown(scenario, WHOOSH) == "✨"
     assert await scenario.run_periodic("tasks.emoji") == 0
+
+
+async def test_bug_355_a_devices_own_kind_goes_with_its_name(scenario: Scenario) -> None:
+    """F101j: "Check the Whoosh" with no fact: the linked devices say it's a litter box."""
+    store = scenario.app.store
+    for name, external in (("AI - CGU7225298", "CGU7225298"),
+                           ("Whoosh - SFU8011679h", "SFU8011679")):  # fmt: skip
+        store.add_device(SYSTEM, "catgenie", external, name, "litter_box")
+    for title in ("Check the Whoosh", "Read up on AI", "Look at the AI"):
+        await add_task(scenario, "Erin", title)
+    scenario.primary.queue_structured(answer("🐈", "📖", "🐈"))
+    await scenario.run_periodic("tasks.emoji")
+    [prompt] = asked(scenario)
+    assert "- Whoosh: a litter box, at home" in prompt and "CGU" not in prompt
+    assert "- AI: a litter box, at home" in prompt
+    picks = scenario.app.services.get(keys.item_emoji)
+    assert picks._devices("Read up on AI") == ()
+    assert shown(scenario, "Check the Whoosh") == "🐈"
+    assert await scenario.run_periodic("tasks.emoji") == 0  # asked once
