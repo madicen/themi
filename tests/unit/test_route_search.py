@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from tests.fakes.travel import FakeTravel
-from themi.connectors.travel import MAX_POINTS, Place, TravelError, thin
+from themi.connectors.travel import MAX_POINTS, Place, TravelError, distance_km, thin
 
 ARRIVE = datetime(2026, 10, 21, 15, tzinfo=ZoneInfo("America/Los_Angeles"))
 HOME, DENTIST, SHELL = Place(37.7, -122.4), Place(37.78, -122.42), Place(37.705, -122.405)
@@ -98,3 +98,39 @@ async def test_the_search_is_tallied(fake: FakeTravel) -> None:
     client.tally = counted.append  # type: ignore[assignment]
     await client.along_route((HOME, DENTIST), filters=FUEL, max_detour_seconds=480)
     assert counted == [200]
+
+
+# ----- F101d (bug #350): a shop's name is the nearest one to home ------------------------
+
+
+def safeways(fake: FakeTravel) -> None:
+    fake.spot("Safeway", "1 Far Ave, Oldtown", 37.80, -122.50)
+    fake.spot("Safeway Pharmacy", "2 Near Rd, Springfield", 37.701, -122.401)
+    fake.spot("Safeway", "570 Shore Blvd, Springfield", 37.71, -122.41)
+    fake.spot("Safeway", "9 Prairie Rd, Illinois", 37.7, -89.2)  # the Pi's, 2,905 km away
+
+
+@pytest.mark.parametrize("key", [True, False])
+async def test_the_nearest_of_that_name_comes_first(fake: FakeTravel, key: bool) -> None:
+    safeways(fake)
+    fake.use_tomtom = key
+    found = await fake.client().near("Safeway", HOME, 100)
+    assert [s.street for s in found] == ["570 Shore Blvd", "1 Far Ave"]
+    assert distance_km(HOME, found[0].place) < distance_km(HOME, found[1].place)
+    assert fake.calls[-1][0] == ("near" if key else "osm_near")
+
+
+async def test_a_brand_and_a_longer_name_are_found(fake: FakeTravel) -> None:
+    fake.spot("Costco Wholesale", "3 Elm St, Springfield", 37.72, -122.42, brand="Costco")
+    fake.spot("Contemporary Dental Care", "4 Elm St, Springfield", 37.72, -122.43)
+    client = fake.client()
+    assert [s.name for s in await client.near("Costco", HOME, 100)] == ["Costco Wholesale"]
+    (dental,) = await client.near("Contemporary Dental", HOME, 100)
+    assert dental.address == "4 Elm St, Springfield"
+    assert await client.near("Elm", HOME, 100) == []
+
+
+async def test_a_failed_search_near_home_says_so(fake: FakeTravel) -> None:
+    fake.fail("near", 500)
+    with pytest.raises(TravelError):
+        await fake.client().near("Safeway", HOME, 100)

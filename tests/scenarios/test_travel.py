@@ -310,6 +310,81 @@ async def test_a_vague_place_found_far_away_is_checked(
     assert "km from home, which may be a different place of that name" in result
 
 
+def safeways(fake_travel: FakeTravel) -> None:
+    fake_travel.place("Safeway", 37.7, -89.2)  # the Pi's: the map's own answer, in Illinois
+    fake_travel.spot("Safeway", "1 Far Ave, Oldtown", 37.80, -122.50)
+    near = fake_travel.spot("Safeway", "570 Shore Blvd, Springfield", 37.71, -122.41)
+    fake_travel.leg(HOME, near, 5)
+
+
+async def test_bug_350_safeway_is_the_nearest_one_to_home(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    safeways(fake_travel)
+    result = await ask(scenario, "Erin", "", "Safeway")
+    assert result.startswith("To the nearest Safeway: about 5 min from home with traffic")
+    assert "The nearest Safeway: 570 Shore Blvd, Springfield" in result
+    assert "- Safeway, 1 Far Ave, Oldtown: about 35 min" in result  # "which Safeway?"
+    assert "Never ask them which one" in result and "Illinois" not in result
+
+
+async def test_an_event_at_safeway_is_timed_to_the_nearest(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    safeways(fake_travel)
+    ready.add_event(ERIN, local(15), local(16), summary="Groceries", location="Safeway")
+    await scenario.run_periodic("calendar.busy")
+    result = await ask(scenario, "Erin", "groceries", "")
+    assert "The nearest Safeway to home: 570 Shore Blvd, Springfield" in result
+    assert "About 5 min" in result
+    await ask(scenario, "Erin", "groceries", "")
+    assert fake_travel.count("near") == 1  # kept once found
+
+
+async def test_an_event_made_at_safeway_has_its_address(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    safeways(fake_travel)
+    scenario.primary.queue_tool_call(
+        "add_calendar_event",
+        {"title": "Groceries", "date": "2026-10-21", "start": "19:00", "end": "",
+         "location": "Safeway", "calendar": "mine", "details": "", "unread": ""},
+    )  # fmt: skip
+    scenario.primary.queue_text("OK.")
+    (card,) = await scenario.say("Erin", "I'm off to Safeway at 7 tonight")
+    assert "Safeway, 570 Shore Blvd, Springfield" in card
+
+
+async def test_a_saved_place_of_that_name_wins(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    safeways(fake_travel)
+    fake_travel.place("7 Pine St, Springfield", 37.73, -122.43)
+    scenario.app.db.execute(
+        "INSERT INTO places (scope, name, address, aliases, created_at, updated_at) "
+        "VALUES ('family', 'Safeway', '7 Pine St, Springfield', '', ?, ?)",
+        ("2026-10-01T00:00:00+00:00", "2026-10-01T00:00:00+00:00"),
+    )
+    assert "To Safeway (7 Pine St, Springfield)" in await ask(scenario, "Erin", "", "Safeway")
+    assert fake_travel.count("near") == 0
+
+
+async def test_none_near_home_asks_for_the_town(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    assert "Ask which town it's in" in await ask(scenario, "Erin", "", "Wegmans")
+
+
+async def test_a_kind_of_place_isnt_searched_for(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    fake_travel.spot("School", "5 Elm St, Springfield", 37.72, -122.42)
+    ready.add_event(ERIN, local(15), local(16), summary="Concert", location="School")
+    await scenario.run_periodic("calendar.busy")
+    assert "Not sure where 'School' is" in await ask(scenario, "Erin", "concert", "")
+    assert fake_travel.count("near") == 0
+
+
 async def test_an_event_at_parents_house_times_the_drive_from_the_fact(
     scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel
 ) -> None:

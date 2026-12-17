@@ -319,6 +319,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F101a | Bug: the cat's vaccines aren't the baby's checkup | Feedback | [x] 2026-12-16 |
 | F101b | Bug: "tomorrow at <event>, remind me to ask about..." is a reminder at that event | Feedback | [x] 2026-12-16 |
 | F101c | Bug: the station Themi found on the way is said, and remembered when asked | Feedback | [x] 2026-12-16 |
+| F101d | Bug: "Safeway" is the nearest Safeway, not one 2,905 km away | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18484,3 +18485,54 @@ Notes:
 - `drive_time` for an event that began up to an hour ago gives its kept stop, or finds another one;
   with no stop, it says it has started. An upcoming event's answer has the stop's whole address.
 - A second card for the same thing is told apart by payload, as before: the lines aren't in it.
+
+### F101d · Bug (2026-12-16): "Safeway" is the nearest Safeway, not one 2,905 km away
+Status: [x] 2026-12-16
+Depends on: F29e, F57b, PW3
+Read first: `TravelClient.geocode` and `parking_near` (`themi/connectors/travel.py`), `place`,
+`_place` and `_too_far` (`themi_google/travel.py`), `_located` (`themi_google/events.py`), the
+Safeway module's chosen store, `tests/fakes/travel.py`.
+
+What the Pi shows (Michael's bug #350, 16 Dec: "why did I have to tell it to search the web?"):
+- "I need to leave to go to Safeway... which Safeway should I go to?" got "Which Safeway would you
+  like to head to?". "The one that's closest to me" got "Which Safeway address should I use?".
+  Only "Look it up on the internet" worked.
+- `geocode` looks the word up with no idea where home is, and takes the first hit: `geocodes` has
+  "safeway" in southern Illinois. `_too_far` then tells the model to check the address with them.
+- 570 N Shoreline Blvd is 5 minutes away.
+
+Build:
+- A place with no street number or town is searched near home: TomTom's search with home's position
+  and a radius (`FAR_KM`), nearest first. With no key, Nominatim bounded to the same area. An
+  address with a number or a town is looked up as now.
+- The order stays: their saved places and what they told Themi, then the family's own store where a
+  module knows it (Safeway's chosen store), then the map near home.
+- One clear nearest is used and said with its street ("the Safeway at 570 N Shoreline Blvd").
+  "Which X?" with several near gives the nearest two or three with their drive times, in a data
+  block; "the closest" picks the first. Themi never asks them for an address it can look up.
+- Nothing near home: it says so, and asks for the town.
+- `geocodes` rows for such names are kept apart from addresses, so "safeway" isn't read back from
+  Illinois. The old row is dropped when it's farther than `FAR_KM` (a migration).
+- The search is tallied (UC3) like the rest of TomTom's.
+
+Tests: `test_route_search.py`: the near-home search with and without a key, and a failure. Scenario
+in `test_travel.py`: the Pi's first message names the nearest Safeway in the first reply with no
+question; "the closest one" too; a saved place of that name wins; nothing near asks for the town.
+Starts failing.
+
+**Energy:** none: a map lookup. No new data stream or kind.
+
+Data/Setup: update the Pi. Mark #350 reviewed once live.
+
+Notes:
+- No step for the family's own Safeway: the app keeps no store address (the cart uses whichever
+  store the Safeway account is set to). A saved place called "Safeway" wins instead.
+- What counts as "that one": exactly the name (so not "Safeway Pharmacy"), else the brand, else, for
+  a name of two words or more, every word. A kind of place ("school", "library") isn't searched for.
+- `add_calendar_event` and `change_calendar_event` write the nearest one's address on the event
+  ("Safeway, 570 N Shoreline Blvd, Mountain View"), and the card shows it.
+- Migration 0220 drops every map answer for a name with no number, as 0113 did, not only the far
+  ones: the distance from home isn't known in SQL, and they're looked up again when needed.
+  They're kept as "~name", and forgotten when home moves.
+- The world clock (F66h) still asks the whole map ("Denver").
+- "Nearest" is to home, also when they leave from somewhere else.

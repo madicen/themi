@@ -45,6 +45,7 @@ from themi.channels.outbox import TRAVEL_KIND, TRAVEL_MAP_KIND, Priority
 from themi.connectors.travel import (
     Place,
     Route,
+    Spot,
     Station,
     TravelClient,
     TravelError,
@@ -109,6 +110,19 @@ LOOK_AHEAD_ON_REQUEST = timedelta(days=14)  # as far as calendars are read (K1)
 BACK_TO_BACK = timedelta(minutes=90)
 STOP = timedelta(minutes=15)  # F41d: a drop-off or pick-up, at the stop
 # F55a (reply 521): an arrive_by further before the start than this is a misreading.
+MOST_NEAR = 3  # F101d: "which Safeway?": the nearest, and two more
+# F101d: words that say someone's own place, or only a kind of place: not a name to look for
+# near home, so a lesson at "school" isn't timed to some school.
+NOT_A_NAME = re.compile(
+    r"\b(?:house|home|apartment|apt|room|place|floor|online|zoom|phone|tbd|same|here|there)\b",
+    re.IGNORECASE,
+)
+KINDS_OF_PLACE = frozenset(
+    "the a an my our her his their new local school preschool daycare nursery work office dentist "
+    "doctor doctors clinic hospital gym church temple park playground library store shop market "
+    "grocery pharmacy bank restaurant cafe coffee pool beach airport station mall zoo museum vet "
+    "salon studio theater theatre cinema center centre".split()
+)
 JUST_STARTED = timedelta(hours=1)  # F101c: still on the way to it, perhaps
 LONG_EVENT = timedelta(hours=2)  # F67b: long enough that arriving after the start is fine
 EARLIEST = timedelta(hours=4)
@@ -384,6 +398,7 @@ class TravelHeadsUps:
         place = await self.client.geocode(address) if address else None
         if place is None:
             return None
+        self.db.execute("DELETE FROM geocodes WHERE query_key LIKE '~%'")  # F101d: near home
         self.db.execute(
             "INSERT INTO family_home (id, address, lat, lon, set_at) VALUES (1, ?, ?, ?, ?) "
             "ON CONFLICT(id) DO UPDATE SET address = excluded.address, lat = excluded.lat, "
@@ -713,6 +728,9 @@ class TravelHeadsUps:
         if not self.services.store.preferences(member.id, TravelPreferences).maps_link:
             return
         origin = (start.place.lat, start.place.lon) if start is not None and start.label else None
+        near = await self.nearest(address)
+        if near is not None:  # F101d: the one the drive was timed to
+            address = f"{near.name}, {near.address}"
         link = maps_link(
             address, stop=f"{stop.name}, {stop.address}" if stop else "", origin=origin
         )
@@ -833,12 +851,10 @@ class TravelHeadsUps:
         address = self.address_for(member, entry.location)
         if found is None or not address:
             return None
-        row = self.db.one(
-            "SELECT lat, lon, found FROM geocodes WHERE query_key = ?", (name_key(address),)
-        )
-        if row is None or not row["found"]:
+        place = self._known(address)
+        if place is None:
             return None
-        home, place = found[1], Place(row["lat"], row["lon"])
+        home = found[1]
         if distance_km(home, place) < AT_HOME_KM or self._too_far(address, home, place):
             return None
         return estimate(home, place).minutes
@@ -850,10 +866,7 @@ class TravelHeadsUps:
         if drive is None:
             return None
         address = self.address_for(member, entry.location) or ""
-        row = self.db.one(
-            "SELECT lat, lon FROM geocodes WHERE query_key = ? AND found = 1", (name_key(address),)
-        )
-        place = Place(row["lat"], row["lon"]) if row else None
+        place = self._known(address)
         return drive + self.walk_in(member, entry, place).minutes
 
     # ----- on request (K4b) ------------------------------------------------------------------
@@ -1058,6 +1071,10 @@ class TravelHeadsUps:
             return as_data("calendars", line) + "\n" + own
         else:
             place = own
+        named = address or entry.location or ""
+        near = await self.nearest(self.address_for(viewer, named) or named)
+        if near is not None:  # F101d: which one it is
+            line += f"\nThe nearest {near.name} to home: {near.address}"
         kept, early = self._plan_or_place(owner, entry)
         new_early = self._early(entry, arrive_by) if arrive_by.strip() else None
         said_from = bool(start_from.strip())
@@ -1252,10 +1269,13 @@ class TravelHeadsUps:
             if known is None:
                 raise ToolFailed(NOT_SURE_TEXT.format(phrase=address))
             address = known
-        place = await self._place(address)
+        spots = await self._near(address, found[1]) if can_be_near(address) else []
+        place = spots[0].place if spots else await self._place(address)
         if place is None:
+            if can_be_near(address):  # F101d: the town is all there is to ask
+                return f"{address} wasn't found on the map near home. Ask which town it's in."
             return f"{address} wasn't found on the map. Adding the city might help."
-        if (far := self._too_far(address, found[1], place)) is not None:
+        if not spots and (far := self._too_far(address, found[1], place)) is not None:
             return far
         start: Origin | str = Origin(found[1])
         if start_from and member is not None:  # F41d: from somewhere else
@@ -1266,7 +1286,22 @@ class TravelHeadsUps:
         route = await self._route(start.place, place, clock.now())
         how = "with traffic" if route.traffic else "(a rough guess, without traffic)"
         where = address if said == address else f"{said} ({address})"
-        return f"To {where}: about {_duration(route.minutes)} {start.words} {how}, leaving now."
+        more = ""
+        if spots:  # F101d: which one, and the next nearest for "which Safeway?"
+            where = f"the nearest {address}"
+            listed = [
+                f"- {s.name}, {s.address}: about "
+                f"{_duration((await self._route(start.place, s.place, clock.now())).minutes)}"
+                for s in spots[1:MOST_NEAR]
+            ]
+            nearest = [f"The nearest {address}: {spots[0].address}"]
+            more = "\n" + as_data("places near home", "\n".join(nearest + listed))
+            more += "\nSay its street. Never ask them which one or its address." + (
+                " The others only if they asked which." if listed else ""
+            )
+        return (
+            f"To {where}: about {_duration(route.minutes)} {start.words} {how}, leaving now.{more}"
+        )
 
     # ----- where a drive starts (F41d) -----------------------------------------------------
 
@@ -1482,7 +1517,7 @@ class TravelHeadsUps:
             return None
         return (
             f"'{address}' was found on the map {round(km)} km from home, which may be a "
-            "different place of that name. Check the address with them first."
+            "different place of that name, and none was found near home. Ask which town it's in."
         )
 
     async def _route(
@@ -1503,9 +1538,71 @@ class TravelHeadsUps:
     async def place(self, location: str) -> Place | None:
         """Where a place is on the map, from `geocodes` when it was found before (F66h: the
         time somewhere else)."""
-        return await self._place(location)
+        return await self._on_the_map(location)
 
     async def _place(self, location: str) -> Place | None:
+        """F101d (bug #350): a name with no number or town ("Safeway") is the nearest one to
+        home; anything else, or with none near, is what the map says."""
+        near = await self.nearest(location)
+        return near.place if near is not None else await self._on_the_map(location)
+
+    async def nearest(self, name: str) -> Spot | None:
+        """F101d: the place of this name nearest to home, kept once found (`~` and its name in
+        `geocodes`, apart from addresses); None for an address, or when there's none near."""
+        home = self.home()
+        if home is None or not can_be_near(name):
+            return None
+        row = self.db.one("SELECT * FROM geocodes WHERE query_key = ?", (f"~{name_key(name)}",))
+        if row is not None and row["found"]:
+            return Spot(name, row["address"], Place(row["lat"], row["lon"]))
+        if row is not None and (
+            clock.now() - datetime.fromisoformat(row["fetched_at"]) < RETRY_NOT_FOUND
+        ):
+            return None
+        return next(iter(await self._near(name, home[1])), None)
+
+    async def _near(self, name: str, home: Place) -> list[Spot]:
+        """The places of this name near home, nearest first; the first one is kept."""
+        try:
+            spots = await self.client.near(name, home, FAR_KM)
+        except TravelError as exc:
+            log.info("No search near home (%s)", exc)
+            return []
+        first = spots[0] if spots else None
+        self.db.execute(
+            "INSERT INTO geocodes (query_key, lat, lon, found, fetched_at, address) "
+            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(query_key) DO UPDATE SET lat = excluded.lat, "
+            "lon = excluded.lon, found = excluded.found, fetched_at = excluded.fetched_at, "
+            "address = excluded.address",
+            (
+                f"~{name_key(name)}",
+                first.place.lat if first else None,
+                first.place.lon if first else None,
+                int(first is not None),
+                to_utc_iso(clock.now()),
+                first.address if first else "",
+            ),
+        )
+        return spots
+
+    def _known(self, location: str) -> Place | None:
+        """Where a place is, when it has been looked up already. No lookups."""
+        for key in (f"~{name_key(location)}", name_key(location)):
+            row = self.db.one(
+                "SELECT lat, lon FROM geocodes WHERE query_key = ? AND found = 1", (key,)
+            )
+            if row is not None:
+                return Place(row["lat"], row["lon"])
+        return None
+
+    async def written_out(self, member: Member, location: str) -> str:
+        """F101d: a place they named, for an event: the address Themi has for it (F29e), or
+        the nearest of that name with its address, or as they said it."""
+        known = self.address_for(member, location) or location
+        near = await self.nearest(known)
+        return f"{near.name}, {near.address}" if near is not None else known
+
+    async def _on_the_map(self, location: str) -> Place | None:
         key = name_key(location)
         row = self.db.one("SELECT * FROM geocodes WHERE query_key = ?", (key,))
         if row is not None:
@@ -2207,12 +2304,10 @@ class TravelHeadsUps:
     def parking_at(self, address: str) -> tuple[int, str] | None:
         """PW2: the (minutes, 'said' or 'estimate') kept for an address already on the map,
         for the saved places page; None when nothing is kept. No lookups."""
-        row = self.db.one(
-            "SELECT lat, lon FROM geocodes WHERE query_key = ? AND found = 1", (name_key(address),)
-        )
-        if row is None:
+        place = self._known(address)
+        if place is None:
             return None
-        known = self.walk_ins.known(Place(row["lat"], row["lon"]))
+        known = self.walk_ins.known(place)
         if known is None or known.minutes is None:
             return None
         return known.minutes, known.source
@@ -2278,6 +2373,14 @@ def _clock(moment: datetime) -> str:
 
 MAPS_URL = "https://www.google.com/maps/dir/"
 MAPS_LABEL = "Open in Maps"
+
+
+def can_be_near(name: str) -> bool:
+    """F101d: a name to look for near home: no street number and no town, and more than a
+    kind of place."""
+    if any(c.isdigit() for c in name) or "," in name or NOT_A_NAME.search(name):
+        return False
+    return bool(set(name_key(name).split()) - KINDS_OF_PLACE)
 
 
 def maps_link(
@@ -2386,7 +2489,9 @@ def _asks(result: str) -> str:
     "drive_time",
     "How long the drive takes, and when to leave: to their next event whose title has these "
     "words (event: 'pediatrics'; timed for arriving at its start, with traffic where it can), "
-    "or to an address (address; leaving now). One of the two, the other ''; but with an "
+    "or to an address or a shop's or office's name (address: 'Safeway' is the nearest one to "
+    "home; 'which Safeway?' and 'the closest one' are this too: never ask them which or for "
+    "its address; leaving now). One of the two, the other ''; but with an "
     "event, address is where the event is, only when the calendar doesn't say or they gave "
     "a different one (it wins over the event's place); never where they leave from (that's "
     "from). "

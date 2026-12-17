@@ -42,6 +42,7 @@ class FakeTravel(Snapshots):
         self.calls: list[tuple[str, dict[str, str]]] = []  # (kind, query params)
         self.stations: list[dict[str, Any]] = []  # RS2: what the along-route search finds
         self.searched: list[dict[str, Any]] = []  # RS2: each search's body (the points)
+        self.spots: list[dict[str, Any]] = []  # F101d: shops and offices near home
         self.lots: list[dict[str, Any]] = []  # PW3: TomTom's nearby search's parking
         self.osm_lots: list[dict[str, Any]] = []  # PW3: OpenStreetMap's amenity=parking
         self._failures: Counter[str] = Counter()
@@ -76,6 +77,15 @@ class FakeTravel(Snapshots):
             }
         self.stations.append(found)
         return address
+
+    def spot(self, name: str, address: str, lat: float, lon: float, *, brand: str = "") -> str:
+        """F101d: a shop or an office the search near home finds by its name, at `address`
+        (also found on the map as "<name>, <address>", which it returns)."""
+        self.place(f"{name}, {address}", lat, lon)
+        self.spots.append(
+            {"name": name, "address": address, "lat": lat, "lon": lon, "brand": brand}
+        )
+        return f"{name}, {address}"
 
     def lot(
         self, name: str, lat: float, lon: float, *, garage: bool = False, osm: bool = False,
@@ -127,11 +137,16 @@ class FakeTravel(Snapshots):
             kind, query = "along_route", ""
         elif request.url.host == "tomtom.test" and path == "/search/2/nearbySearch/.json":
             kind, query = "nearby", ""
+        elif request.url.host == "tomtom.test" and path.startswith("/search/2/search/"):
+            kind = "near"
+            query = unquote(path.removeprefix("/search/2/search/").removesuffix(".json"))
         elif request.url.host == "overpass.test":
             kind, query = "overpass", params.get("data", "")
             assert "Themi" in request.headers.get("User-Agent", "")
         elif request.url.host == "osm.test" and path == "/search":
             kind, query = "nominatim", params.get("q", "")
+            if params.get("bounded") == "1":
+                kind = "osm_near"
             assert "Themi" in request.headers.get("User-Agent", "")  # Nominatim's policy
         else:
             return httpx.Response(404)
@@ -171,6 +186,27 @@ class FakeTravel(Snapshots):
         if kind == "nearby":
             assert params.get("key") == KEY and params.get("categorySet") == "7313,7369"
             return _json({"results": self.lots[: int(params.get("limit", "10"))]})
+        if kind in ("near", "osm_near"):  # the search is loose: any word of the name will do
+            words = set(query.lower().split())
+            spots = [
+                s for s in self.spots if words & set(f"{s['name']} {s['brand']}".lower().split())
+            ]
+            if kind == "osm_near":
+                assert len(params["viewbox"].split(",")) == 4
+                return _json([
+                    {"lat": str(s["lat"]), "lon": str(s["lon"]), "name": s["name"],
+                     "display_name": f"{s['name']}, {s['address']}",
+                     "extratags": {"brand": s["brand"]} if s["brand"] else None}
+                    for s in spots
+                ])  # fmt: skip
+            assert params.get("key") == KEY and params["radius"] == "100000"
+            return _json({"results": [
+                {"position": {"lat": s["lat"], "lon": s["lon"]},
+                 "address": {"freeformAddress": s["address"]},
+                 "poi": {"name": s["name"],
+                         "brands": [{"name": s["brand"]}] if s["brand"] else []}}
+                for s in spots
+            ]})  # fmt: skip
         if kind == "overpass":
             assert "[amenity=parking]" in query and "around:800," in query
             return _json({"elements": self.osm_lots})

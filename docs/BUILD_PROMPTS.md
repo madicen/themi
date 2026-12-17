@@ -22,7 +22,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
-| F101d | Bug: "Safeway" is the nearest Safeway, not one 2,905 km away | Feedback | [ ] |
 | F101e | Bug: leaving now with a stop, a Maps link when asked, and Themi's own address can be searched | Feedback | [ ] |
 | F101f | Bug: "How much longer on the timer?" is answered from the timers | Feedback | [ ] |
 | F101g | Bug: a step shows the ingredients it uses, from its own part of the recipe | Feedback | [ ] |
@@ -158,46 +157,6 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
-
-### F101d · Bug (2026-12-16): "Safeway" is the nearest Safeway, not one 2,905 km away
-Status: [ ]
-Depends on: F29e, F57b, PW3
-Read first: `TravelClient.geocode` and `parking_near` (`themi/connectors/travel.py`), `place`,
-`_place` and `_too_far` (`themi_google/travel.py`), `_located` (`themi_google/events.py`), the
-Safeway module's chosen store, `tests/fakes/travel.py`.
-
-What the Pi shows (Michael's bug #350, 16 Dec: "why did I have to tell it to search the web?"):
-- "I need to leave to go to Safeway... which Safeway should I go to?" got "Which Safeway would you
-  like to head to?". "The one that's closest to me" got "Which Safeway address should I use?".
-  Only "Look it up on the internet" worked.
-- `geocode` looks the word up with no idea where home is, and takes the first hit: `geocodes` has
-  "safeway" in southern Illinois. `_too_far` then tells the model to check the address with them.
-- 570 N Shoreline Blvd is 5 minutes away.
-
-Build:
-- A place with no street number or town is searched near home: TomTom's search with home's position
-  and a radius (`FAR_KM`), nearest first. With no key, Nominatim bounded to the same area. An
-  address with a number or a town is looked up as now.
-- The order stays: their saved places and what they told Themi, then the family's own store where a
-  module knows it (Safeway's chosen store), then the map near home.
-- One clear nearest is used and said with its street ("the Safeway at 570 N Shoreline Blvd").
-  "Which X?" with several near gives the nearest two or three with their drive times, in a data
-  block; "the closest" picks the first. Themi never asks them for an address it can look up.
-- Nothing near home: it says so, and asks for the town.
-- `geocodes` rows for such names are kept apart from addresses, so "safeway" isn't read back from
-  Illinois. The old row is dropped when it's farther than `FAR_KM` (a migration).
-- The search is tallied (UC3) like the rest of TomTom's.
-
-Tests: `test_route_search.py`: the near-home search with and without a key, and a failure. Scenario
-in `test_travel.py`: the Pi's first message names the nearest Safeway in the first reply with no
-question; "the closest one" too; a saved place of that name wins; nothing near asks for the town.
-Starts failing.
-
-**Energy:** none: a map lookup. No new data stream or kind.
-
-Data/Setup: update the Pi. Mark #350 reviewed once live.
-
-Notes:
 
 ### F101e · Bug (2026-12-16): leaving now with a stop, a Maps link when asked, and Themi's own address can be searched
 Status: [ ]

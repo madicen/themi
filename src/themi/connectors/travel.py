@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import quote
@@ -142,6 +143,41 @@ def estimate(a: Place, b: Place) -> Route:
     return Route(math.ceil(minutes / 5) * 5, traffic=False)
 
 
+@dataclass(frozen=True)
+class Spot:
+    """F101d: a shop, office or other named place near home."""
+
+    name: str
+    address: str  # "570 N Shoreline Blvd, Mountain View, CA 94043"
+    place: Place
+    brand: str = ""
+
+    @property
+    def street(self) -> str:
+        return self.address.split(",")[0].strip()
+
+
+def _plain_words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", text.lower().replace("'", "").replace("\u2019", ""))
+
+
+def named_like(spots: list[Spot], query: str, near: Place) -> list[Spot]:
+    """F101d: the ones that are what was named, nearest first, one for each address. Those
+    with exactly that name, when there are any ("Safeway", not "Safeway Pharmacy"); else the
+    brand's ("Costco"); else, for a name of two words or more, those with all of them."""
+    want = _plain_words(query)
+    tests = (
+        lambda s: _plain_words(s.name) == want,
+        lambda s: _plain_words(s.brand) == want,
+        lambda s: len(want) > 1 and set(want) <= set(_plain_words(s.name)),
+    )
+    for test in tests:
+        fits = sorted((s for s in spots if test(s)), key=lambda s: distance_km(near, s.place))
+        if fits:
+            return list({s.address.lower(): s for s in reversed(fits)}.values())[::-1]
+    return []
+
+
 class TravelClient:
     tally: Tally = NO_TALLY  # UC3: TomTom's requests (the free geocoder isn't counted)
 
@@ -226,6 +262,43 @@ class TravelClient:
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise TravelError("TomTom's answer had no route") from exc
         return Route(math.ceil(seconds / 60), traffic=True, points=points)
+
+    async def near(self, name: str, home: Place, radius_km: float) -> list[Spot]:
+        """F101d (bug #350): the places called `name` within `radius_km` of home, nearest
+        first: TomTom's search with a key, else Nominatim kept to the same area."""
+        if self.tomtom_key is not None:
+            body = await self._get(
+                f"{self.tomtom_url}/search/2/search/{quote(name, safe='')}.json",
+                {
+                    "key": self.tomtom_key.reveal(),
+                    "lat": f"{home.lat}",
+                    "lon": f"{home.lon}",
+                    "radius": str(round(radius_km * 1000)),
+                    "limit": "20",
+                    "idxSet": "POI",
+                },
+            )
+            results = body.get("results") if isinstance(body, dict) else None
+            found = [spot for spot in map(_tomtom_spot, results or []) if spot is not None]
+        else:
+            up = radius_km / 111.0
+            across = up / max(0.1, math.cos(math.radians(home.lat)))
+            body = await self._get(
+                f"{self.nominatim_url}/search",
+                {
+                    "q": name,
+                    "format": "jsonv2",
+                    "limit": "20",
+                    "extratags": "1",
+                    "bounded": "1",
+                    "viewbox": f"{home.lon - across:.4f},{home.lat + up:.4f},"
+                    f"{home.lon + across:.4f},{home.lat - up:.4f}",
+                },
+            )
+            rows = body if isinstance(body, list) else []
+            found = [spot for spot in map(_osm_spot, rows) if spot is not None]
+        within = [s for s in found if distance_km(home, s.place) <= radius_km]
+        return named_like(within, name, home)
 
     async def along_route(
         self, points: tuple[Place, ...], *, filters: dict[str, str], query: str = "",
@@ -341,6 +414,41 @@ def _station(result: object) -> Station | None:
     ]
     address = str((result.get("address") or {}).get("freeformAddress") or "").strip()
     return Station(name, next((b for b in brands if b), ""), address, place, extra, _hours(poi))
+
+
+def _tomtom_spot(result: object) -> Spot | None:
+    """F101d: one search result with a name and an address, or None."""
+    if not isinstance(result, dict):
+        return None
+    try:
+        poi, position = result["poi"], result["position"]
+        place = Place(float(position["lat"]), float(position["lon"]))
+        name = str(poi["name"]).strip()
+    except (KeyError, TypeError, ValueError):
+        return None
+    address = str((result.get("address") or {}).get("freeformAddress") or "").strip()
+    brands = [str(b.get("name", "")) for b in poi.get("brands") or [] if isinstance(b, dict)]
+    return Spot(name, address, place, brands[0] if brands else "") if name and address else None
+
+
+def _osm_spot(row: object) -> Spot | None:
+    """F101d: one of Nominatim's, its address from the display name ("Safeway, 570, North
+    Shoreline Boulevard, Mountain View, ...")."""
+    if not isinstance(row, dict):
+        return None
+    try:
+        place = Place(float(row["lat"]), float(row["lon"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+    parts = [p.strip() for p in str(row.get("display_name") or "").split(",") if p.strip()]
+    name = str(row.get("name") or "").strip()
+    if not name or len(parts) < 2:
+        return None
+    rest = parts[1:] if parts[0] == name else parts
+    if len(rest) > 1 and re.fullmatch(r"\d+[A-Za-z]?", rest[0]):  # the number, then the street
+        rest = [f"{rest[0]} {rest[1]}", *rest[2:]]
+    brand = str((row.get("extratags") or {}).get("brand") or "")
+    return Spot(name, ", ".join(rest[:3]), place, brand)
 
 
 def _tomtom_lot(result: object) -> Lot | None:
