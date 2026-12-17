@@ -69,6 +69,15 @@ opens the management site signed in as that person.
 its log, the key page, an empty Modules page, at <http://localhost:8080>. Its data is in
 `data/fresh/` and it doesn't read `.env`. `make fresh-reset` (with it stopped) starts it over.
 
+## The README's pictures
+
+After a change to how a page looks, `make pictures` takes the README's screenshots again
+(about a minute, and it needs Chrome). It opens the real pages with a demo family, whose
+names are made up, and writes `docs/images/`. `make pictures ONLY=cook` takes only some: wall,
+sitter, cook, body, website or drawn. Look at what changed before committing: the README
+describes each picture in its `alt` text. The chat pictures and the integrations diagram are
+SVGs, edited by hand.
+
 ## Rules worth knowing
 
 - Read time only through `themi.clock` (`tools/check_clock.py` enforces it), so tests can

@@ -16,7 +16,7 @@ PYTEST_ARGS ?=
 # Override to pin a specific interpreter, e.g. make venv VENV_PYTHON=/path/to/python3.13
 VENV_PYTHON ?= python3
 
-.PHONY: golden venv install fmt lint test test-all test-py test-changed test-live evals router-eval naming-eval cov cov-run cov-report durations dev dev-reset dev-invite dev-prod fresh fresh-reset
+.PHONY: golden venv install fmt lint test test-all test-py test-changed test-live evals router-eval naming-eval cov cov-run cov-report durations pictures dev dev-reset dev-invite dev-prod fresh fresh-reset
 
 venv:
 	$(VENV_PYTHON) -m venv .venv
@@ -143,6 +143,13 @@ dev-prod:
 dev-invite:
 	$(PYTHON) -m tools.dev invite "$(NAME)"
 
+
+# The README's pictures (docs/images), taken again from a demo family in a headless Chrome.
+# Some of them: make pictures ONLY=wall (or cook, sitter, website, drawn...). Look at them, and
+# at the README's words about them, before committing.
+ONLY ?=
+pictures:
+	$(PYTEST) tests/pictures/readme.py -q -s $(if $(ONLY),-k "$(ONLY)")
 
 # CR1: write the golden files again (tests/golden); say why in the commit.
 golden:
