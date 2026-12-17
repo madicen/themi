@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from themi import clock
+from themi import __version__, clock
 from themi.accounts import Member
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
@@ -584,12 +584,18 @@ class CookingNotes:
             return
         said = " ".join(str(data.get("bug") or note.summary or note.words).split())
         text = f"Cooking: {said} ({recipe.name}, step {note.step_label}). Note: {note.words}"
+        page = note.shown.get("phase") == "page"
+        links = note.proposal.get("links") if note.kind == "display" else None
         context = {
+            "version": __version__,  # F101k
+            "via": "the recipe's page" if page else "the cook screen",
             "cooking": {
                 "recipe": recipe.name, "recipe_key": recipe.key, "book": recipe.book,
                 "step": note.step_label, "step_text": note.step_text,
                 "shown": note.shown, "note": note.words, "how": note.how,
-                "kind": note.kind, "fix": note.proposal, "session": note.session_id,
+                "kind": note.kind, "fix": note.proposal,
+                "fixed": fix_line(recipe, links, note.step_label) if links else "",
+                "session": note.session_id,
                 "links_digest": note.recipe_digest, "note_id": note.id,
             }
         }  # fmt: skip

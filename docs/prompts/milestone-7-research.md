@@ -328,6 +328,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F101h | Bug: every time in a step has its timer, and a note isn't a step | Feedback | [x] 2026-12-16 |
 | F101j | Bug: "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report | Feedback | [x] 2026-12-16 |
 | F101m | Bug: a voice message says "Erin", not "Aaron" | Feedback | [x] 2026-12-16 |
+| F101k | Bug: a report from the cook screen says who sent it, when, and from which version | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18898,3 +18899,36 @@ Notes:
 - The safety net (`themi.ai.name_sounds`) is a short list of first names that sound alike. Someone the
   family knows called Aaron has to be told to Themi once ("Aaron is my coworker"), or he's written Erin.
 - The cook screen's own microphone uses the browser's speech recognition, which takes no names.
+
+### F101k · Bug (2026-12-16): a report from the cook screen says who sent it, when, and from which version
+Status: [x] 2026-12-16
+Depends on: CF3, 25
+Read first: `_item_lines` (`themi/standard/feedback.py`), `CookingNotes.report`
+(`themi_home/cooking_notes.py`).
+
+What the Pi shows (found while reading the reports): #346 to #349, #353 and #354 print as "from
+someone," with no time and "Themi ?". `_item_lines` reads the name, time and version from the
+snapshot, and the cook screen's snapshot has only `cooking`. The report's own row has the member
+and the time.
+
+Build:
+- The name and local time come from the row when the snapshot hasn't them, so the six on the Pi
+  read right too.
+- `CookingNotes.report` adds the version, and says it came from the cook screen rather than "via
+  chat". It keeps its own snapshot: no conversation is added.
+- `themi feedback` prints what the step showed (its lines and timers) under such a report, and the
+  fix Themi made, if any. That took a database query to find.
+
+Tests: `test_feedback_book.py`: a cook-screen report with no member in its snapshot; a new one with
+its version, what was shown and its fix; a chat report as before. Starts failing.
+
+**Energy:** none: the maintainer's report.
+
+Data/Setup: none.
+
+Notes:
+- Done 2026-12-16. The name and time come from the report's row, so the six on the Pi read right too; those
+  six still say "Themi ?", as their version was never kept.
+- A new one says "the cook screen" or "the recipe's page", its version, the step's words, the ingredients
+  and timers shown, and the fix in words. An old one's fix prints as it was kept (line numbers).
+- No settings, conversation or log are added to a cook-screen report.

@@ -22,7 +22,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
-| F101k | Bug: a report from the cook screen says who sent it, when, and from which version | Feedback | [ ] |
 | BD4e | Body double: ready-made pictures when live ones can't be made | Body double | proposed |
 | CR10b3 | Core refactor: a distribution per pack | Core refactor | deferred |
 | CR13 | Gate: tutoring design | Core refactor | waiting (tutoring spec) |
@@ -151,34 +150,6 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
-
-### F101k · Bug (2026-12-16): a report from the cook screen says who sent it, when, and from which version
-Status: [ ]
-Depends on: CF3, 25
-Read first: `_item_lines` (`themi/standard/feedback.py`), `CookingNotes.report`
-(`themi_home/cooking_notes.py`).
-
-What the Pi shows (found while reading the reports): #346 to #349, #353 and #354 print as "from
-someone," with no time and "Themi ?". `_item_lines` reads the name, time and version from the
-snapshot, and the cook screen's snapshot has only `cooking`. The report's own row has the member
-and the time.
-
-Build:
-- The name and local time come from the row when the snapshot hasn't them, so the six on the Pi
-  read right too.
-- `CookingNotes.report` adds the version, and says it came from the cook screen rather than "via
-  chat". It keeps its own snapshot: no conversation is added.
-- `themi feedback` prints what the step showed (its lines and timers) under such a report, and the
-  fix Themi made, if any. That took a database query to find.
-
-Tests: `test_feedback_book.py`: a cook-screen report with no member in its snapshot; a new one with
-its version, what was shown and its fix; a chat report as before. Starts failing.
-
-**Energy:** none: the maintainer's report.
-
-Data/Setup: none.
-
-Notes:
 
 ## Body double mode
 

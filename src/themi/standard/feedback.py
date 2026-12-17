@@ -94,6 +94,8 @@ class FeedbackItem:
     context: dict[str, Any]
     status: str
     created_at: datetime
+    member_name: str = ""  # F101k: from the row, for a snapshot without them
+    local_time: str = ""
 
 
 class FeedbackBook:
@@ -162,6 +164,8 @@ class FeedbackBook:
     def items(self, include_reviewed: bool = False) -> list[FeedbackItem]:
         where = "" if include_reviewed else "WHERE status = 'new'"
         rows = self.db.query(f"SELECT * FROM feedback {where} ORDER BY created_at, id")
+        names = {r["id"]: r["name"] for r in self.db.query("SELECT id, name FROM members")}
+        timezone = str(self.db.scalar("SELECT timezone FROM family") or "UTC")
         return [
             FeedbackItem(
                 r["id"],
@@ -171,6 +175,8 @@ class FeedbackBook:
                 json.loads(r["context"]),
                 r["status"],
                 datetime.fromisoformat(r["created_at"]),
+                names.get(r["member_id"], ""),
+                local_text(datetime.fromisoformat(r["created_at"]), timezone),
             )
             for r in rows
         ]
@@ -210,16 +216,41 @@ def picture_name(item_id: int, kept: KeptFile, n: int) -> str:
     return f"report-{item_id}-{n}.{EXTENSIONS.get(kept.mime_type, 'img')}"
 
 
+def local_text(moment: datetime, timezone: str) -> str:
+    return to_local(moment, timezone).strftime("%a %d %b %Y %H:%M %Z")
+
+
+def _cooking_lines(cooking: dict[str, Any]) -> list[str]:
+    """F101k: what the step showed when a cooking note was left, and the fix Themi made."""
+    shown = cooking.get("shown") or {}
+    lines = []
+    if cooking.get("step_text"):
+        lines += ["", f"**Step {cooking.get('step', '?')}:**", f"> {cooking['step_text']}"]
+    for key, words in (("amounts", "Ingredients shown"), ("timers", "Timers shown"),
+                       ("prep", "Prep shown")):  # fmt: skip
+        if key in shown:
+            lines += ["", f"**{words}:** {'; '.join(shown[key]) or 'none'}"]
+    fix = cooking.get("fixed") or cooking.get("fix")
+    if fix and cooking.get("kind") == "display":  # any other kind's is a change still to decide
+        said = fix if isinstance(fix, str) else json.dumps(fix, ensure_ascii=False)
+        lines += ["", f"**Themi's fix:** {said}"]
+    return lines
+
+
 def _item_lines(item: FeedbackItem, pictures: int = 0) -> list[str]:
     ctx = item.context
-    who = ctx.get("member", {}).get("name", "someone")
+    cooking = ctx.get("cooking") or {}
+    when = ctx.get("local_time") or item.local_time
+    who = ctx.get("member", {}).get("name") or item.member_name or "someone"
     status = "" if item.status == "new" else f" ({item.status})"
     lines = [
-        f"## {NAMES[item.kind]} #{item.id} from {who}, {ctx.get('local_time', '')}{status}",
+        f"## {NAMES[item.kind]} #{item.id} from {who}, {when}{status}",
         "",
         *(f"> {line}" for line in item.text.splitlines() or [""]),
         "",
-        f"Sent via {ctx.get('via', 'chat')}. Themi {ctx.get('version', '?')}.",
+        f"Sent via {ctx.get('via') or ('a cooking note' if cooking else 'chat')}. "
+        f"Themi {ctx.get('version', '?')}.",
+        *(_cooking_lines(cooking) if cooking else ()),
     ]
     if pictures:  # F34o
         files = ", ".join(f"report-{item.id}-{n}.*" for n in range(1, pictures + 1))
@@ -344,9 +375,6 @@ class FeedbackChat:
         family = s.store.get_family()
         timezone = family.timezone if family else "UTC"
 
-        def local(moment: datetime) -> str:
-            return to_local(moment, timezone).strftime("%a %d %b %Y %H:%M %Z")
-
         conversation = [
             {
                 "at": to_local(m.created_at, timezone).strftime("%a %H:%M"),
@@ -360,7 +388,7 @@ class FeedbackChat:
             "version": __version__,
             "via": via,
             "captured_at": to_utc_iso(clock.now()),
-            "local_time": local(clock.now()),
+            "local_time": local_text(clock.now(), timezone),
             "member": {"id": member.id, "name": member.name, "role": member.role.value},
             "replied_to": self._replied_to(member, reply_to_message_id, timezone),
             "reply": self._reply(member, reply_to_message_id),

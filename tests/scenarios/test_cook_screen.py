@@ -10,6 +10,7 @@ from tests.fixtures.cookbook import load, recipe
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import ALFREDO, lines
+from themi import __version__
 from themi_home import keys
 
 
@@ -371,6 +372,10 @@ async def test_the_spices_noted_missing_are_added_while_cooking(
     assert state["line"] == "Added the cumin and smoked paprika to step 2."
     report = FeedbackBook(scenario.app.db).report(FeedbackBook(scenario.app.db).items())
     assert "Cooking: 'spices' left unlinked (Chana Masala, step 2)" in report
+    assert "from Erin, Wed 21 Oct 2026 09:00 PDT" in report  # F101k
+    assert f"Sent via the cook screen. Themi {__version__}." in report
+    assert "**Ingredients shown:** 1 onion, diced\n" in report
+    assert "**Themi's fix:** Added the cumin and smoked paprika to step 2." in report
 
 
 async def test_the_wrap_up_offers_the_notes_first(
