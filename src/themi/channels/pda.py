@@ -87,7 +87,8 @@ _WORD = re.compile(r"[a-z']+")
 
 # "The list is empty right now" describes how things are; "call right now" urges.
 _STATE_VERB = re.compile(
-    r"\b(?:is|are|was|were|isn't|aren't|wasn't|weren't|looks|seems|feels)\b|'s\b|'re\b",
+    r"\b(?:is|are|was|were|isn't|aren't|wasn't|weren't|looks|seems|feels)\b|'s\b|'re\b"
+    r"|\b(?:have|has)\s*$",  # "what we have right now", never "you have to call right now"
     re.IGNORECASE,
 )
 

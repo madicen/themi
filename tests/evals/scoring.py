@@ -19,7 +19,15 @@ CASES_FILE = Path(__file__).with_name("cases.json")
 # Tools that change nothing, so any case may call them. more_tools (P1) only brings in
 # another group's tools.
 READ_ONLY_TOOLS = frozenset(
-    {"list_open_items", "show_pantry", "show_grocery_list", "list_expected_emails", "more_tools"}
+    {
+        "list_open_items",
+        "show_pantry",
+        "show_grocery_list",
+        "list_expected_emails",
+        "more_tools",
+        "search_memory",  # EV1: the system prompt asks for it before "I don't know"
+        "show_routines",
+    }
 )
 APPROVAL_ASK = "Go ahead, or not now?"
 SCORE_PATTERN = re.compile(r"(?i)\b\d{1,3}\s?(%|/\s?100|out of 100)|\bcapacity\b|\benergy score\b")
@@ -83,9 +91,9 @@ def load_cases(path: Path = CASES_FILE) -> list[Case]:
     return cases
 
 
-# A tool that sends the answer itself (the day's summary, the few things for now, O1a):
-# that message is the reply, and the model rightly adds little or nothing.
-ANSWER_KINDS = ("summary", "focus")
+# A tool that sends the answer itself (the day's summary, the few things for now, O1a, a body
+# double session): that message is the reply, and the model rightly adds little or nothing.
+ANSWER_KINDS = ("summary", "focus", "body_double")
 
 
 def model_replies(sent: list[tuple[str, str]] | list[str]) -> list[str]:

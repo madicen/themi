@@ -233,6 +233,9 @@ def test_right_now_describing_how_things_are_isnt_a_demand() -> None:
         find_demands("The grocery list is empty right now. Would you like to add anything?") == []
     )
     assert find_demands("We're out of eggs right now.") == []
+    # EV1: what there is now, not a push
+    assert find_demands("No cookbook recipes fit what we have right now.") == []
+    assert "right-now" in {f.rule for f in find_demands("You have to call right now.")}
     assert "right-now" in {f.rule for f in find_demands("Call the plumber right now.")}
     assert "right-now" in {f.rule for f in find_demands("You could start right now.")}
     assert "right-now" in {f.rule for f in find_demands("Do it immediately, the list is long.")}

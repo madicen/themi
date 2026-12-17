@@ -96,6 +96,22 @@ def test_read_only_lookups_are_always_allowed() -> None:
     assert score(c, calls, ["On it."], 2).passed
 
 
+def test_looking_in_memory_and_routines_is_a_lookup_unless_forbidden() -> None:
+    """EV1: the system prompt asks for search_memory before saying it doesn't know."""
+    calls = [("search_memory", {}), ("show_routines", {}), ("create_task", {})]
+    assert score(case(expect=("create_task",)), calls, ["On it."], 2).passed
+    strict = case(expect=("create_task",), forbid=("search_memory",))
+    assert not score(strict, calls, ["On it."], 2).passed
+
+
+def test_a_body_double_sessions_message_is_the_reply() -> None:
+    """EV1: the session answers itself, so the model adds nothing; it was scored "no reply"."""
+    from tests.evals.scoring import model_replies
+
+    sent = [("body_double", "That's done. Nice work.")]
+    assert model_replies(sent) == ["That's done. Nice work."]
+
+
 def test_either_of_two_tools_can_satisfy_a_case() -> None:
     c = case(expect_any=("remember_fact", "propose_rule"))
     assert score(c, [("propose_rule", {})], ["Noted."], 2).passed
