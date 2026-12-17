@@ -21,6 +21,23 @@
   {% if not state.ended %}{{ act(state, csrf, "stop", "Stop cooking", cls="cook-stop") }}{% endif %}
   <p class="sheet-note cook-awake" data-keep-hidden hidden>Screen stays awake while you cook</p>
 {% endcall %}
+{% if state.every_step %}
+{% call sheet("steps", "All steps", "sheet-big sheet-top") %}
+  <p class="sheet-note">{{ state.meta }}. Tap one to go there.</p>
+  <ol class="cook-every">
+  {% for st in state.every_step %}
+    {% if st.group and (loop.first or loop.previtem.group != st.group) %}<li class="cook-group">{{ st.group }}</li>{% endif %}
+    <li>{% for p in st.parts %}<form method="post" action="/session/cook/{{ state.id }}/act">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="seq" value="{{ state.seq }}">
+      <input type="hidden" name="action" value="goto">
+      <input type="hidden" name="to" value="{{ p.label }}">
+      <button class="cook-every-go{{ ' current' if p.current else (' done' if p.done else '') }}"{% if p.current %} aria-current="step"{% endif %}><span class="rail-mark">{{ p.label }}</span><span>{{ p.text }}</span></button>
+    </form>{% endfor %}</li>
+  {% endfor %}
+  </ol>
+{% endcall %}
+{% endif %}
 {% if state.notes.on and state.step %}
 {% call sheet("note", "Note") %}
   {% include "cook/_note.html" %}

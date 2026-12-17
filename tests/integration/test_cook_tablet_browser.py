@@ -9,9 +9,11 @@ import json
 
 import pytest
 
+from tests.fixtures.cookbook import load, recipe
 from tests.integration.test_cook_screen_browser import short_timer, to_step_three
 from tests.integration.test_session_page_browser import CHROME, page_in_chrome, until
 from tests.scenarios.harness import Scenario
+from tests.unit.test_cook_screen import lines
 from themi import clock
 from themi_home import keys
 
@@ -23,7 +25,7 @@ async def test_a_tap_on_the_strip_jumps_to_that_step(scenario: Scenario) -> None
     await to_step_three(scenario)  # Alfredo Sauce, on step 2 of 3
     async with page_in_chrome(scenario, scenario.member("Erin"), ".cook-moves",
                               width=1180, height=820) as tab:  # fmt: skip
-        strip = "[...document.querySelectorAll('.cook-steps li')]"
+        strip = "[...document.querySelectorAll('.cook-steps li')].slice(-3)"  # past the stages
         marks = f"JSON.stringify({strip}.map(li => li.className))"
         assert json.loads(await tab.value(marks)) == ["done", "current", "later"]
         boxes = await tab.value(
@@ -271,3 +273,71 @@ async def test_the_lock_screen_shows_themi_and_the_track(scenario: Scenario) -> 
         "album": "Cooking",
         "artwork": ["icon-192.png", "icon-512.png"],
     }
+
+
+@pytest.mark.parametrize(("width", "height"), [(1180, 820), (390, 844)])
+async def test_the_rail_scrolls_with_its_titles_whole(
+    scenario: Scenario, width: int, height: int
+) -> None:
+    """CK17: the stages and every step, as wide as their titles, scrolling on their own with
+    the one they're on in view; someone's own scroll stays until the next move."""
+    clock.unfreeze()
+    steps = [f"Stir in the {n} and cook it for a while." for n in "abcdefghijkl"]
+    load(scenario.app.services, recipe("Long Stew", ["1 Cup lentils"], steps))
+    cooking = scenario.app.services.maybe(keys.cooking)
+    assert cooking is not None
+    erin = scenario.member("Erin")
+    scenario.primary.queue_structured(lines(["lentils"]))
+    (stew,) = cooking.recipes.all()
+    session = await cooking.start(erin, stew)
+    await cooking.advance(session, "goto:7")
+    rail, here = (
+        "document.querySelector('.cook-steps')",
+        "document.querySelector('.cook-steps .current')",
+    )
+    inside = (
+        f"(() => {{ const r = {rail}.getBoundingClientRect(), c = {here}.getBoundingClientRect();"
+        " return c.left >= r.left - 1 && c.right <= r.right + 1; })()"
+    )
+    async with page_in_chrome(scenario, erin, ".cook-moves", width=width, height=height) as tab:
+        assert await tab.value(f"{rail}.querySelectorAll('li').length") == 14  # Gather, Prep, 12
+        assert await tab.value(f"{rail}.scrollWidth > {rail}.clientWidth")
+        assert await tab.value("document.documentElement.scrollWidth <= innerWidth")
+        titles = "[...document.querySelectorAll('.cook-steps-title')]"
+        cut = f"{titles}.some(t => t.scrollWidth > t.clientWidth + 1)"
+        assert await tab.value(cut) is False
+        assert await until(lambda: tab.value(inside))
+        await tab.value(f"{rail}.scrollLeft = 0")
+        await tab.value("window.themiCook.view().then(() => true)")
+        assert await tab.value(f"{rail}.scrollLeft") == 0  # drawn again, not moved: left alone
+        await tab.value("document.querySelector('form[data-move=next] button').click()")
+        assert await until(lambda: tab.value(f"{here}.textContent.includes('8')"))
+        assert await until(lambda: tab.value(inside))
+        await tab.value(f"{rail}.querySelector('li[data-key=gather] button').click()")
+        assert await until(
+            lambda: tab.value(
+                "document.querySelector('.cook-title')?.textContent === 'What it uses'"
+            )
+        )
+        assert await until(lambda: tab.value(inside))
+
+
+async def test_all_steps_is_for_reading_and_a_tap_goes_there(scenario: Scenario) -> None:
+    clock.unfreeze()
+    await to_step_three(scenario)  # on step 2 of 3
+    async with page_in_chrome(scenario, scenario.member("Erin"), ".cook-moves",
+                              width=1180, height=820) as tab:  # fmt: skip
+        assert await tab.value("document.querySelector('[data-sheet-open=steps]').click(); true")
+        goes = "[...document.querySelectorAll('#sheet-steps .cook-every-go')]"
+        assert (
+            await tab.value(f"{goes}.map(b => b.getAttribute('aria-current')).join()") == ",step,"
+        )
+        assert await tab.value("document.querySelector('.sheet-close').click(); true")
+        assert await tab.value("document.querySelector('.cook-main').dataset.phase") == "cook"
+        row = scenario.app.db.one("SELECT step FROM cooking_sessions ORDER BY id DESC")
+        assert row is not None and row["step"] == 1  # reading moved nothing
+        await tab.value("window.themiShell.open('steps')")
+        await tab.value(f"{goes}[2].click()")
+        count = "document.querySelector('.cook-count').textContent"
+        assert await until(lambda: tab.value(f"({count}).startsWith('Step 3 of 3')"))
+        assert await tab.value("window.themiShell.current()") == ""

@@ -10,7 +10,8 @@
     {% if state.with_her %}<p class="shell-quiet cook-her">{{ state.with_her }}'s {{ "dinner" if state.her_dinner else "recipe" }} night</p>{% endif %}{# KS8 #}
     <p class="shell-quiet wide-only cook-batch">{{ state.batch }}</p>
     <span class="shell-space"></span>
-    <button type="button" class="quiet" data-sheet-open="menu" aria-label="Text size, look, chime and stop">{{ icon("dots") }}</button>
+    {% if state.every_step %}<button type="button" class="quiet" data-key="steps" data-sheet-open="steps" aria-label="All steps">{{ icon("steps") }}<span class="wide-only">All steps</span></button>{% endif %}
+    <button type="button" class="quiet" data-key="menu" data-sheet-open="menu" aria-label="Text size, look, chime and stop">{{ icon("dots") }}</button>
   </header>
   {% if state.going %}{# F64f: the recipes on the go, a tap brings one to the front #}
   <nav class="cook-going" data-key="going" aria-label="Recipes on the go">
@@ -26,17 +27,17 @@
     {% endfor %}
   </nav>
   {% endif %}
-  {% if state.strip_steps %}
+  {% if state.rail %}{# CK17: every stage and step; a tap goes there #}
   <nav class="shell-rail cook-steps" data-key="rail" aria-label="Steps">
     <ol>
-    {% for st in state.strip_steps %}
-      <li class="{{ 'current' if st.current else ('done' if st.done else 'later') }}"{% if st.current %} aria-current="step"{% endif %}>
+    {% for pill in state.rail %}
+      <li data-key="{{ pill.to }}" class="{{ 'current' if pill.current else ('done' if pill.done else 'later') }}"{% if pill.current %} aria-current="step"{% endif %}>
         <form method="post" action="/session/cook/{{ state.id }}/act">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="seq" value="{{ state.seq }}">
-          <input type="hidden" name="action" value="goto">
-          <input type="hidden" name="to" value="{{ st.n }}">
-          <button class="cook-steps-go"><span class="rail-mark" aria-hidden="true">{{ "✓" if st.done else st.n }}</span><span class="cook-steps-title">{{ st.title }}</span>{% if st.done %}<span class="visually-hidden">, done</span>{% endif %}</button>
+          <input type="hidden" name="action" value="{{ pill.move }}">
+          <input type="hidden" name="to" value="{{ pill.to }}">
+          <button class="cook-steps-go"><span class="rail-mark" aria-hidden="true">{{ "✓" if pill.done else (pill.n or "·") }}</span><span class="cook-steps-title">{{ pill.title }}</span>{% if pill.done %}<span class="visually-hidden">, done</span>{% endif %}</button>
         </form>
       </li>
     {% endfor %}
@@ -73,7 +74,7 @@
         <button class="move-icon" aria-label="Back">{{ icon("back") }}</button>
       </form>
       {% else %}
-      {{ act(state, csrf, b.action, b.words or b.label, cls="primary" if loop.last else "", move=b.action) }}
+      {{ act(state, csrf, b.action, b.words or b.label, cls="primary" if loop.last else ("wide-only" if state.skip_checklist else ""), move=b.action) }}
       {% endif %}
     {% endfor %}
     </div>

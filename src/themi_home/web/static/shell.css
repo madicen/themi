@@ -153,6 +153,7 @@ main.shell { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; pa
   .shell-moves form:has(.primary) { flex: 1 1 0; }
   .shell-page .shell-moves button.primary { flex: 1 1 0; padding: 0 .9rem; font-size: min(1.0625rem, 24px); }
   .shell-title { font-size: min(1.65rem, 10.5cqi); }
+  .shell-page .shell-head button { padding: 0; width: max(var(--tap), min(3rem, 13cqi)); min-width: var(--tap); }
   .sheet, .sheet-top, .sheet-big { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; max-height: 84%;
     border-radius: 22px 22px 0 0; border-width: 1px 0 0; padding-bottom: calc(1.25rem + var(--safe-foot)); }
 }

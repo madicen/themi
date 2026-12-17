@@ -8,3 +8,14 @@
   {% endfor %}<button class="{{ cls }}"{% if aria %} aria-label="{{ aria }}"{% endif %}{% if pressed is not none %} aria-pressed="{{ 'true' if pressed else 'false' }}"{% endif %}>{{ label }}</button>
 </form>
 {%- endmacro %}
+{# a line to tick: what it uses, a prep job, what comes first #}
+{% macro ticker(state, csrf, list, n, text, on) -%}
+<form method="post" action="/session/cook/{{ state.id }}/act">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="seq" value="{{ state.seq }}">
+  <input type="hidden" name="action" value="{{ 'untick' if on else 'tick' }}">
+  <input type="hidden" name="list" value="{{ list }}">
+  <input type="hidden" name="n" value="{{ n }}">
+  <button class="cook-item" aria-pressed="{{ 'true' if on else 'false' }}"><span class="cook-box" aria-hidden="true"></span><span>{{ text }}</span></button>
+</form>
+{%- endmacro %}

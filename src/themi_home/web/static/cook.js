@@ -362,6 +362,8 @@
     if (on) shell.open("ask"); else if (shell.current() === "ask") shell.close();
   }
   document.addEventListener("sheetopen", function (event) {
+    var here = event.detail === "steps" && document.querySelector(".cook-every-go.current");
+    if (here) here.scrollIntoView({ block: "center" });
     var list = event.detail === "ask" && document.querySelector(".cook-chat ol");
     if (list) list.scrollTop = list.scrollHeight;
     soonest();
@@ -676,7 +678,7 @@
     } else if (what && what.value === "line_note") {
       var notes = form.closest("details");
       if (notes) notes.open = false;
-    } else if (what && what.value === "stop") shell.close();
+    } else if (what && /^(stop|goto)$/.test(what.value)) shell.close();
   });
 
   // Swipe left for Next (or All done), right for Back.

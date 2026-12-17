@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| CK17 | Cooking companion: the step rail with its stages, and one Next | Cooking companion | [ ] |
 | CK18 | Cooking companion: one-line timers and the oven line | Cooking companion | [ ] |
 | CK19 | Cooking companion: ingredients, and the pencil for a note | Cooking companion | [ ] |
 | CK20 | Cooking companion: what the mock didn't draw | Cooking companion | [ ] |
@@ -1067,49 +1066,6 @@ Rules every prompt here keeps (CK16 to CK20, BD6a, BD6b):
   taps are at least the plan's sizes. A test that holds the old layout or 64 px is changed to
   the new words, and the commit says which and why; what it protected is still tested.
 - Look at each new screen in Chrome beside the mock before finishing, not only through tests.
-
-### CK17 · Cooking companion: the step rail with its stages, and one Next
-Status: [ ]
-Depends on: CK16
-Read first: the plan's "The quieter screen" (Step rail, Before anything else) and "Look-ahead";
-`Cooking.advance`, `after_prep` and `advance_more`; the rules above.
-- `Cooking.state` gains `rail`, in every phase until the end: Preheat, Gather, Prep, then one per
-  recipe step, each with its title, done, current and the move that goes there. It replaces
-  `strip_steps`. Preheat is left out when the recipe needs nothing ahead of time, Prep once
-  it's known to be empty. Titles are ensured before the steps too (today `prepare` returns
-  early unless the phase is `cook`), and the fallback titles show until they're there.
-- Moves: `goto:N` works from any phase, and a new move goes to a stage. Both go through
-  `Cooking.advance`, so the chat card follows. Going back keeps the ticks, the prep jobs already
-  worked out (no second model call), the used amounts and the timers. Jumping past Prep doesn't
-  make its jobs until someone opens it. Themi's phase lines are said the first time a stage is
-  reached going forward, never again on a jump back.
-- [Back] goes one pill to the left from anywhere (from step 1 to Prep, or Gather when there's no
-  Prep); there's none on the first pill. A step split in two (3a, 3b) still moves by halves.
-- The rail: pills as wide as their titles, never cut off, scrolling sideways on their own with
-  the current one brought to the middle. A person's own scroll is left alone until the step
-  changes.
-- [All steps] in the header: every step's whole words, the current one marked, its halves
-  together. Reading moves nothing; a tap goes there. It replaces the "Next:" peek under the
-  step. The "All steps" view setting keeps its list in the step card. A low day's "(Optional)
-  1 more" folds stay.
-- "Before anything else": each line with its tick, [Upper oven] and [Lower oven] where the oven
-  is linked, and one [Next: Gather]. `next` there marks nothing done: only a tick or a started
-  oven does, so CK4's look-ahead can offer the rest at its step. The chat card keeps [Done] and
-  [Skip]: [Done] gets its own action, and the typed or spoken "done" means it too, while "next"
-  and "skip" leave the lines as they are. An overnight need keeps [Cook anyway] and [Remind me
-  tomorrow].
-- Gather: two columns by group on a tablet, the tools line, the scale, [Next: Prep] (and [Skip
-  the checklist] first on a low day). Prep: the list, and one [Next: <step 1>]; [Skip prep]
-  goes, since both did the same.
-Energy: none. The level at the start still only folds and shortens, and is never in the state.
-Tests: unit: the rail in every phase, with nothing to preheat, no prep, and split steps; each
-jump forward and back keeps ticks, jobs and timers and calls the model once; `next` leaves
-lines to be offered later, a tick or a started oven doesn't, the chat card's [Done] marks them
-all; [Back] from every pill; a stale `seq` moves nothing. Browser: a 12-step recipe's rail
-scrolls, the current pill is in view, no title is cut. Scenarios: Biryani from the Preheat pill
-to a step and back on the page, the chat card following; "go to step 4" typed while gathering.
-
-Notes:
 
 ### CK18 · Cooking companion: one-line timers and the oven line
 Status: [ ]

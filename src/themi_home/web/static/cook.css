@@ -28,9 +28,8 @@
 .cook-line { margin: 0; font-size: 1.1875rem; line-height: 1.45; }
 .cook-offers, .cook-answers, .cook-strip-moves, .cook-out-moves, .cook-presets { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .cook-page .cook-answers button { min-height: max(var(--tap-move), 3.6rem); padding: 0 1.4rem; font-size: 1.125rem; }
-.cook-peek summary, .cook-fold summary, .cook-more-timers summary { min-height: var(--tap); display: flex; align-items: center; color: var(--muted); }
+.cook-fold summary, .cook-more-timers summary { min-height: var(--tap); display: flex; align-items: center; color: var(--muted); }
 .cook-page details { margin: 0; }
-.cook-peek p { margin: 0; color: var(--muted); }
 @media (orientation: landscape) {
   @container shell (min-width: 47.5rem) {
     .cook-step { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
@@ -50,6 +49,24 @@ body.cook-page[data-theme="kitchen"] .cook-text { font-weight: 600; }
   border: none; border-radius: 8px; overflow-wrap: anywhere; }
 .cook-page .cook-item[aria-pressed="true"] { background: transparent; color: var(--muted); }
 .cook-list .cook-group { padding: .6rem .25rem .25rem; color: var(--muted); font-weight: 600; border-top: none; }
+
+/* what it uses, in two columns where there's room */
+@container shell (min-width: 47.5rem) {
+  .cook-columns { columns: 2; column-gap: 2rem; }
+  .cook-columns li { break-inside: avoid; }
+  .cook-columns .cook-group { break-after: avoid; }
+}
+
+/* CK17: every step's words, in the All steps sheet */
+.cook-every { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
+.cook-every .cook-group { padding: .6rem .25rem 0; color: var(--muted); font-weight: 600; }
+.cook-every form { display: flex; }
+.cook-page .cook-every-go { flex: 1; min-width: 0; align-items: flex-start; justify-content: flex-start; gap: .85rem; padding: .7rem .85rem;
+  border-color: transparent; text-align: left; line-height: 1.45; overflow-wrap: anywhere; }
+.cook-page .cook-every-go.done { color: var(--muted); }
+.cook-page .cook-every-go.current { background: var(--step-bg); }
+.cook-every-go.current .rail-mark { background: var(--step); color: var(--step-fg); }
+.cook-every-go .rail-mark { padding: 0 .4rem; }
 
 /* CK4: the look-ahead, a quiet tip in the step */
 .cook-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .8rem; padding: .75rem 1rem; border-radius: 14px; background: var(--card-2); }

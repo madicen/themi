@@ -20,6 +20,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | CK15a | Cooking companion: a mix played from its recipe | Cooking companion | [x] 2026-11-18 |
 | CK15b | Cooking companion: Themi picks the mix from the title | Cooking companion | [x] 2026-11-18 |
 | CK16 | Cooking companion: the shell (header, menu, dock, sheets) | Cooking companion | [x] |
+| CK17 | Cooking companion: the step rail with its stages, and one Next | Cooking companion | [x] |
 
 Design source: the [Themi Cooking Companion Plan](https://claude.ai/artifact/YFoS2zvhe7NqJ89yR3Hoqw).
 Read it with the Claude Docs tools, like the other plans. It is body doubling for the
@@ -832,3 +833,59 @@ Notes:
   `cook.css` says "until CK18" and "until CK19" there.
 - Themi's scene, the line and the phone's Music, Ask, Note and Hold to talk are in one sheet,
   opened by the face.
+
+### CK17 · Cooking companion: the step rail with its stages, and one Next
+Status: [x] 2026-12-16
+Depends on: CK16
+Read first: the plan's "The quieter screen" (Step rail, Before anything else) and "Look-ahead";
+`Cooking.advance`, `after_prep` and `advance_more`; the rules above.
+- `Cooking.state` gains `rail`, in every phase until the end: Preheat, Gather, Prep, then one per
+  recipe step, each with its title, done, current and the move that goes there. It replaces
+  `strip_steps`. Preheat is left out when the recipe needs nothing ahead of time, Prep once
+  it's known to be empty. Titles are ensured before the steps too (today `prepare` returns
+  early unless the phase is `cook`), and the fallback titles show until they're there.
+- Moves: `goto:N` works from any phase, and a new move goes to a stage. Both go through
+  `Cooking.advance`, so the chat card follows. Going back keeps the ticks, the prep jobs already
+  worked out (no second model call), the used amounts and the timers. Jumping past Prep doesn't
+  make its jobs until someone opens it. Themi's phase lines are said the first time a stage is
+  reached going forward, never again on a jump back.
+- [Back] goes one pill to the left from anywhere (from step 1 to Prep, or Gather when there's no
+  Prep); there's none on the first pill. A step split in two (3a, 3b) still moves by halves.
+- The rail: pills as wide as their titles, never cut off, scrolling sideways on their own with
+  the current one brought to the middle. A person's own scroll is left alone until the step
+  changes.
+- [All steps] in the header: every step's whole words, the current one marked, its halves
+  together. Reading moves nothing; a tap goes there. It replaces the "Next:" peek under the
+  step. The "All steps" view setting keeps its list in the step card. A low day's "(Optional)
+  1 more" folds stay.
+- "Before anything else": each line with its tick, [Upper oven] and [Lower oven] where the oven
+  is linked, and one [Next: Gather]. `next` there marks nothing done: only a tick or a started
+  oven does, so CK4's look-ahead can offer the rest at its step. The chat card keeps [Done] and
+  [Skip]: [Done] gets its own action, and the typed or spoken "done" means it too, while "next"
+  and "skip" leave the lines as they are. An overnight need keeps [Cook anyway] and [Remind me
+  tomorrow].
+- Gather: two columns by group on a tablet, the tools line, the scale, [Next: Prep] (and [Skip
+  the checklist] first on a low day). Prep: the list, and one [Next: <step 1>]; [Skip prep]
+  goes, since both did the same.
+Energy: none. The level at the start still only folds and shortens, and is never in the state.
+Tests: unit: the rail in every phase, with nothing to preheat, no prep, and split steps; each
+jump forward and back keeps ticks, jobs and timers and calls the model once; `next` leaves
+lines to be offered later, a tick or a started oven doesn't, the chat card's [Done] marks them
+all; [Back] from every pill; a stale `seq` moves nothing. Browser: a 12-step recipe's rail
+scrolls, the current pill is in view, no title is cut. Scenarios: Biryani from the Preheat pill
+to a step and back on the page, the chat card following; "go to step 4" typed while gathering.
+
+Notes:
+- State: `rail` (`n` 0 for a stage, `title`, `done`, `current`, `move`, `to`), `every_step` for
+  the All steps sheet, `next_title` in every phase. `strip_steps` and `peek` are gone.
+- `Cooking.advance` takes `goto:N`, `stage:ready|gather|prep` and `back` from any phase, and
+  `done`. The page's acts are `goto` and `stage`, with `to`. The chat card's [Done], and "done"
+  or "all done" typed or said, are the action `done`; "next", "ready" and "skip" tick nothing.
+- A new column, `cooking_sessions.reached` (`cooking_schema/0009_reached.sql`): the stages been
+  to, for Themi's lines said once and for a prep that came out empty. `Cooking.no_prep` also
+  looks at the kept prep, so a recipe known to have none has no Prep pill from the start.
+- The first pill is "First" when what comes first isn't an oven (a soak, say).
+- Opening Prep when it turns out empty says "Nothing to prep for this one." and the pill goes.
+- [Skip the checklist] is above the list on a phone: its dock has no room for three moves.
+- What comes first, Gather and Prep have a box to tick, like the ingredients card.
+- The scenario uses Pancakes: the fixture's Biryani has nothing to preheat.

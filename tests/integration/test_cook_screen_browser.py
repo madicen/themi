@@ -233,7 +233,8 @@ async def test_the_biggest_text_fits_a_phone(scenario: Scenario) -> None:
 
 
 SIZES = (
-    "JSON.stringify(['.cook-text .shell-words', '.cook-count', '.cook-recipe', '.cook-moves button']"
+    "JSON.stringify(['.cook-text .shell-words', '.cook-count', '.cook-recipe',"
+    " '.cook-moves button']"
     ".map(s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize)))"
 )
 

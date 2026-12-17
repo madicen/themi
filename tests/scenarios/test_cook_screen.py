@@ -461,3 +461,36 @@ async def test_pancakes_with_some_left_go_in_the_fridge(
     found = scenario.app.services.maybe(keys.leftovers)
     assert found is not None
     assert "Pancakes (2 servings), best by Saturday" in found.listing(None, quiet_too=False)
+
+
+async def test_pancakes_from_preheat_to_a_step_and_back_on_the_page(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    """CK17: the rail's pills move the session from any phase, and the chat's card follows;
+    "go to step 4" typed while gathering does the same."""
+    load(scenario.app.services)
+    csrf = await sign_in(scenario, site, "Erin")
+    scenario.primary.queue_tool_call("start_cooking", {"recipe": "pancakes", "scale": ""})
+    scenario.primary.queue_structured(lines(PANCAKES))
+    await scenario.say("Erin", "Let's make pancakes")
+    state = (await site.get("/session/state")).json()
+    assert [p["title"] for p in state["rail"]][:3] == ["Preheat", "Gather", "Prep"]
+    assert state["rail"][0]["current"] is True
+
+    async def go(action: str, to: str) -> dict:
+        now = (await site.get("/session/state")).json()
+        response = await site.post(
+            f"/session/cook/{state['id']}/act",
+            headers={"X-Requested-With": "fetch"},
+            data={"csrf": csrf, "action": action, "to": to, "seq": str(now["seq"])},
+        )
+        return response.json()
+
+    assert (await go("goto", "2"))["step"]["words"] == "Step 2 of 5"
+    assert "step 2 of 5" in scenario.edits("Erin")[-1]["text"]
+    ready = await go("stage", "ready")
+    assert ready["phase"] == "ready" and ready["ahead"][0]["done"] is False
+    assert "Before anything else" in scenario.edits("Erin")[-1]["text"]
+    assert (await go("stage", "gather"))["phase"] == "gather"
+    await scenario.say("Erin", "go to step 4")
+    assert (await site.get("/session/state")).json()["step"]["words"] == "Step 4 of 5"

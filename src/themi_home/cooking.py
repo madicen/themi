@@ -24,7 +24,6 @@ is ever said about a session left half done.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import re
@@ -55,7 +54,7 @@ from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext
 from themi.standard.lists import name_key
 from themi_home import home_groups, keys
-from themi_home.cooking_links import UNITS, StepLinks
+from themi_home.cooking_links import UNITS, StepLinks, digest
 from themi_home.cooking_mixes import CookingMixes
 from themi_home.cooking_titles import TITLES_FIELD, TITLES_RULE, StepTitles
 from themi_home.groups import COOKING
@@ -90,6 +89,7 @@ PHASE_LINES = {
     "cook": "On to the steps. One at a time.",
 }
 DONE_LINE = "All done. Enjoy it!"
+STAGES = ("ready", "gather", "prep", "cook")  # CK17: in order; any can be jumped to
 TEXT_SIZES = (80, 90, 100, 120, 140, 170, 200)  # CK7: A- and A+ step through these
 THEMES = ("auto", "light", "dark", "kitchen")
 MAX_GATHER = 30
@@ -386,6 +386,7 @@ class Session:
     ended_at: datetime | None = None
     outcome: str | None = None
     from_page: bool = False  # F41b: started on the website; no chat card unless asked there
+    reached: list[str] = field(default_factory=list)  # CK17: the stages been to
 
 
 def _session(row: dict[str, Any]) -> Session:
@@ -415,6 +416,7 @@ def _session(row: dict[str, Any]) -> Session:
         ended_at=_when(row["ended_at"]),
         outcome=row["outcome"],
         from_page=bool(row["from_page"]),
+        reached=json.loads(row["reached"]),
     )
 
 
@@ -423,8 +425,8 @@ def _when(value: str | None) -> datetime | None:
 
 
 TYPED = {
-    "next": "next", "done": "next", "all here": "next", "got it": "next", "ready": "next",
-    "ok next": "next", "next step": "next", "prep done": "next", "all done": "next",
+    "next": "next", "done": "done", "all here": "next", "got it": "next", "ready": "next",
+    "ok next": "next", "next step": "next", "prep done": "next", "all done": "done",
     "skip": "skip", "skip it": "skip", "skip prep": "skip",
     "back": "back", "go back": "back", "previous": "back", "previous step": "back",
     "repeat": "repeat", "again": "repeat", "repeat that": "repeat", "say that again": "repeat",
@@ -653,7 +655,7 @@ class Cooking:
         self.db.execute(
             "UPDATE cooking_sessions SET phase = ?, step = ?, message_id = ?, gathered = ?, "
             "prep = ?, ahead = ?, last_tap_at = ?, seq = ?, scale = ?, scale_said = ?, used = ?, "
-            "ahead_done = ?, step_since = ? WHERE id = ?",
+            "ahead_done = ?, step_since = ?, reached = ? WHERE id = ?",
             (
                 session.phase,
                 session.step,
@@ -668,6 +670,7 @@ class Cooking:
                 json.dumps(session.used),
                 json.dumps(session.ahead_done),
                 to_utc_iso(session.step_since or now),
+                json.dumps(session.reached),
                 session.id,
             ),
         )
@@ -815,7 +818,7 @@ class Cooking:
             return (
                 f"Cooking {head}.\nBefore anything else: {jobs}.",
                 [
-                    Button("Done", "cooking", {**tap, "action": "next"}),
+                    Button("Done", "cooking", {**tap, "action": "done"}),
                     Button("Skip", "cooking", {**tap, "action": "skip"}),  # CK4: not done
                 ],
             )
@@ -1024,10 +1027,11 @@ class Cooking:
         recipe = self.recipes.get(session.recipe_id) if session is not None else None
         if session is not None and session.id not in self.playlists:
             await self._read_playlists(session)
-        if session is None or recipe is None or session.phase != "cook":
-            return  # the links are shown with the steps
-        await self.links.ensure(self.owner(session), recipe, self.groceries.known(recipe))
+        if session is None or recipe is None:
+            return
         await self.titles.ensure(self.owner(session), recipe)  # CK12: prep read before CK12
+        if session.phase == "cook":  # the links are shown with the steps
+            await self.links.ensure(self.owner(session), recipe, self.groceries.known(recipe))
 
     async def mix(self, member: Member, kind: str, *, fresh: bool = False) -> dict[str, Any] | None:
         """CK15b: a mix made for the recipe on their cook screen (`CookingMixes.make`)."""
@@ -1109,15 +1113,9 @@ class Cooking:
     async def _prep_jobs(self, member: Member, recipe: Recipe) -> list[dict[str, Any]]:
         """The knife and measuring jobs, from the cache, one model call, or the lines."""
         items = await self.groceries.ingredients(member, recipe)
-        digest = hashlib.sha256(
-            json.dumps([[i.text for i in recipe.ingredients], [s.text for s in recipe.steps]])
-            .encode()
-        ).hexdigest()[:16]  # fmt: skip
-        row = self.db.one(
-            "SELECT data FROM recipe_prep WHERE recipe_id = ? AND hash = ?", (recipe.id, digest)
-        )
-        if row is not None:
-            return list(json.loads(row["data"]))
+        kept = self._kept_prep(recipe)
+        if kept is not None:
+            return kept
         lines = [i.text for i in recipe.ingredients]
         numbered = "\n".join(f"{n}. {line}" for n, line in enumerate(lines, start=1))
         steps = "\n".join(f"- {s.text}" for s in recipe.steps)
@@ -1143,9 +1141,27 @@ class Cooking:
         self.db.execute(
             "INSERT OR REPLACE INTO recipe_prep (recipe_id, hash, data, created_at) "
             "VALUES (?, ?, ?, ?)",
-            (recipe.id, digest, json.dumps(jobs), to_utc_iso(clock.now())),
+            (recipe.id, digest(recipe), json.dumps(jobs), to_utc_iso(clock.now())),
         )
         return jobs
+
+    def _kept_prep(self, recipe: Recipe) -> list[dict[str, Any]] | None:
+        row = self.db.one(
+            "SELECT data FROM recipe_prep WHERE recipe_id = ? AND hash = ?",
+            (recipe.id, digest(recipe)),
+        )
+        return list(json.loads(row["data"])) if row is not None else None
+
+    def no_prep(self, session: Session, recipe: Recipe) -> bool:
+        """CK17: known to have nothing to prep, with no model call to find out."""
+        if session.prep:
+            return False
+        if "prep" in session.reached:
+            return True
+        from themi_home.cooking_notes import apply_prep, prep_fixes
+
+        kept = self._kept_prep(recipe)
+        return kept is not None and not apply_prep(kept, prep_fixes(self.db, recipe))
 
     async def advance(self, session: Session, action: str, *, fresh: bool = False) -> None:
         recipe = self.recipes.get(session.recipe_id)
@@ -1159,52 +1175,79 @@ class Cooking:
             await self._ask_oven_off(session, in_chat=not self.screen_open(session))
             await self.next_in_front(self.owner(session))  # F64e
             return
-        before = session.phase
-        if session.phase == "ready":
-            if action == "next":  # [Done]: the look-ahead (CK4) won't offer these again
+        before, been = session.phase, set(session.reached)
+        if action == "back":
+            await self._back(session, recipe)
+        elif action.startswith("stage:"):
+            await self._to_stage(session, recipe, action.split(":", 1)[1])
+        elif action.startswith("goto:"):
+            self._to_step(session, recipe, action.split(":", 1)[1])
+        elif session.phase == "ready":
+            if action == "done":  # the look-ahead (CK4) won't offer these again
                 session.ahead = [{**a, "done": True} for a in session.ahead]
             session.phase = "gather"
+        elif action == "anyway":
+            return  # an old card's: they're past it
         elif session.phase == "gather":
-            session.phase = "prep"
-            session.prep = await self.prep_jobs(self.owner(session), recipe)
-            if not session.prep:
-                await self.after_prep(session)
+            if not await self._open_prep(session, recipe):
+                self._first_step(session)
         elif session.phase == "prep":
-            await self.after_prep(session)
-        else:
-            await self.advance_more(session, action)
-        if self.get(session.id) is None or session.phase == "done":
-            return
-        await self.show(session, fresh=fresh)
-        if session.phase != before and session.phase in PHASE_LINES:  # CK5: a boundary
-            await self.say(session, PHASE_LINES[session.phase])
-
-    async def after_prep(self, session: Session) -> None:
-        """Prep done or skipped: on to step 1."""
-        session.phase = "cook"
-        session.step = 0
-
-    async def advance_more(self, session: Session, action: str) -> None:
-        """Moving through the steps."""
-        recipe = self.recipes.get(session.recipe_id)
-        assert recipe is not None
-        last = len(step_parts(recipe)) - 1
-        if action == "back":
-            session.step = max(0, session.step - 1)
-        elif action in ("next", "skip"):
-            if session.step >= last:
+            self._first_step(session)
+        elif action in ("next", "skip", "done", "finish"):
+            if action == "finish" or session.step >= len(step_parts(recipe)) - 1:
                 await self.finish(session)
                 return
             session.step += 1
-        elif action.startswith("goto:"):
-            wanted = action.split(":", 1)[1]
-            labels = [p.label for p in step_parts(recipe)]
-            if wanted in labels:
-                session.step = labels.index(wanted)
-            elif f"{wanted}a" in labels:
-                session.step = labels.index(f"{wanted}a")
-        elif action == "finish":
-            await self.finish(session)
+        if session.phase not in session.reached:
+            session.reached.append(session.phase)
+        await self.show(session, fresh=fresh)
+        forward = STAGES.index(session.phase) > STAGES.index(before)
+        if forward and session.phase not in been:  # CK5: a boundary, said the first time (CK17)
+            await self.say(session, PHASE_LINES[session.phase])
+
+    def _first_step(self, session: Session) -> None:
+        session.phase, session.step = "cook", 0
+
+    async def _open_prep(self, session: Session, recipe: Recipe) -> bool:
+        """CK17: the prep list, worked out the first time it's opened and kept. False when
+        there's nothing to prep (the phase stays as it was)."""
+        if not session.prep and "prep" not in session.reached:
+            session.prep = await self.prep_jobs(self.owner(session), recipe)
+            session.reached.append("prep")
+        if session.prep:
+            session.phase = "prep"
+        return bool(session.prep)
+
+    def can_go_back(self, session: Session) -> bool:
+        return session.phase in ("prep", "cook") or (
+            session.phase == "gather" and bool(session.ahead)
+        )
+
+    async def _back(self, session: Session, recipe: Recipe) -> None:
+        """One to the left on the screen's rail (CK17). What's ticked, used and timed stays."""
+        if session.phase == "cook" and session.step > 0:
+            session.step -= 1
+        elif session.phase == "cook":
+            if not await self._open_prep(session, recipe):
+                session.phase = "gather"
+        elif session.phase == "prep":
+            session.phase = "gather"
+        elif session.phase == "gather" and session.ahead:
+            session.phase = "ready"
+
+    async def _to_stage(self, session: Session, recipe: Recipe, stage: str) -> None:
+        if stage == "gather" or (stage == "ready" and session.ahead):
+            session.phase = stage
+        elif stage == "prep":
+            await self._open_prep(session, recipe)
+
+    def _to_step(self, session: Session, recipe: Recipe, wanted: str) -> None:
+        """ "Go to step 4", from anywhere. A step split in two opens at its first half."""
+        labels = [p.label for p in step_parts(recipe)]
+        for label in (wanted, f"{wanted}a"):
+            if label in labels:
+                session.phase, session.step = "cook", labels.index(label)
+                return
 
     async def finish(self, session: Session) -> None:
         recipe = self.recipes.get(session.recipe_id)
@@ -1305,14 +1348,8 @@ class Cooking:
             else:
                 session.gathered.append(n)
             await self.show(session)
-        elif action == "anyway":
-            session.phase = "gather"
-            await self.show(session)
         elif action == "tomorrow":
             await self.remind_tomorrow(session)
-        elif action == "skip" and session.phase == "prep":
-            await self.after_prep(session)
-            await self.show(session)
         else:
             await self.on_action(session, action, event)
 
@@ -1328,19 +1365,14 @@ class Cooking:
         action = self.typed(said)
         if action is None:
             return False
-        if action in ("repeat", "peek", "back") and session.phase != "cook":
-            if action != "repeat":
-                return False  # "back" or "what's next" before the steps: the model answers
-            await self.show(session, fresh=True)
-        elif action == "repeat":
+        if action == "peek" and session.phase != "cook":
+            return False  # "what's next" before the steps: the model answers
+        if action == "back" and not self.can_go_back(session):
+            return False
+        if action == "repeat":
             await self.show(session, fresh=not event.from_page)
         elif action == "peek":
             await self.peek(session, on_page=event.from_page)
-        elif action == "skip" and session.phase == "prep":
-            await self.after_prep(session)
-            await self.show(session, fresh=not event.from_page)
-        elif action == "skip" and session.phase != "cook":
-            await self.advance(session, "skip", fresh=not event.from_page)
         else:  # CK13: from the page, the chat card is edited in place, never sent again
             await self.advance(session, action, fresh=not event.from_page)
         return True

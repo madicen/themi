@@ -124,7 +124,7 @@ async def tap(cooking: Cooking, scenario: Scenario, session_id: int, action: str
 async def test_done_in_the_ready_phase_isnt_offered_again(
     scenario: Scenario, cooking: Cooking
 ) -> None:
-    await start(scenario, cooking, "next")  # [Done]: the soak and the preheat were seen to
+    await start(scenario, cooking, "done")  # [Done]: the soak and the preheat were seen to
     assert cooking.state(scenario.member("Erin"))["strip"] is None
 
 
@@ -151,7 +151,7 @@ async def test_later_comes_back_at_the_step_before(scenario: Scenario, cooking: 
 
 async def test_the_simmer_line_only_with_a_long_timer(scenario: Scenario, cooking: Cooking) -> None:
     erin = scenario.member("Erin")
-    session_id = await start(scenario, cooking, "next")
+    session_id = await start(scenario, cooking, "done")
     scenario.primary.queue_structured({"jobs": []})
     await tap(cooking, scenario, session_id, "next")
     await tap(cooking, scenario, session_id, "goto", to="3")

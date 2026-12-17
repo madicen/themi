@@ -35,6 +35,11 @@ def alfredo(cooking: Cooking) -> Recipe:
     return next(r for r in cooking.recipes.all() if r.name == "Alfredo Sauce")
 
 
+def steps(state: dict) -> list[dict]:
+    """The rail's pills for the steps, without the stages before them (CK17)."""
+    return [pill for pill in state["rail"] if pill["n"]]
+
+
 async def to_steps(scenario: Scenario, cooking: Cooking, prep: dict) -> int:
     """Alfredo Sauce through ready and gather to its steps, the prep call answered by `prep`."""
     scenario.primary.queue_structured(lines(ALFREDO))
@@ -84,17 +89,17 @@ async def test_titles_come_with_the_prep_call(scenario: Scenario, cooking: Cooki
     assert "short title for each step" in prep.system
     state = cooking.state(scenario.member("Erin"))
     third = alfredo(cooking).steps[2].text
-    assert state["strip_steps"] == [
-        {"n": 1, "title": "Drain the cashews", "done": False, "current": True},
-        {"n": 2, "title": "Blend until smooth", "done": False, "current": False},
-        {"n": 3, "title": fallback_title(third), "done": False, "current": False},  # too long
+    assert [(p["n"], p["title"], p["current"]) for p in steps(state)] == [
+        (1, "Drain the cashews", True),
+        (2, "Blend until smooth", False),
+        (3, fallback_title(third), False),  # too long
     ]
     assert state["step"]["title"] == "Drain the cashews"
     assert state["next_title"] == "Blend until smooth"
     calls = len(scenario.primary.requests)
     await cooking.titles.ensure(scenario.member("Erin"), alfredo(cooking))
     assert len(scenario.primary.requests) == calls  # kept: never asked on its own
-    assert cooking.titles.cached(alfredo(cooking)) == [s["title"] for s in state["strip_steps"]]
+    assert cooking.titles.cached(alfredo(cooking)) == [s["title"] for s in steps(state)]
 
 
 async def test_the_strip_marks_done_and_this_step(scenario: Scenario, cooking: Cooking) -> None:
@@ -102,7 +107,7 @@ async def test_the_strip_marks_done_and_this_step(scenario: Scenario, cooking: C
     session = cooking.get(session_id)
     assert session is not None
     await cooking.advance(session, "goto:3")
-    strip = cooking.state(scenario.member("Erin"))["strip_steps"]
+    strip = steps(cooking.state(scenario.member("Erin")))
     assert [(s["done"], s["current"]) for s in strip] == [
         (True, False),
         (True, False),
@@ -123,7 +128,7 @@ async def test_a_failed_prep_call_leaves_first_words(scenario: Scenario, cooking
     calls = len(scenario.primary.requests) + len(scenario.fallback.requests)
     await cooking.titles.ensure(scenario.member("Erin"), recipe)  # no prep kept: no call
     assert len(scenario.primary.requests) + len(scenario.fallback.requests) == calls
-    titles = [s["title"] for s in cooking.state(scenario.member("Erin"))["strip_steps"]]
+    titles = [s["title"] for s in steps(cooking.state(scenario.member("Erin")))]
     assert titles == [fallback_title(s.text) for s in recipe.steps]
 
 
