@@ -22,7 +22,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
-| F101a | Bug: the cat's vaccines aren't the baby's checkup | Feedback | [ ] |
 | F101b | Bug: "tomorrow at <event>, remind me to ask about..." is a reminder at that event | Feedback | [ ] |
 | F101c | Bug: the station Themi found on the way is said, and remembered when asked | Feedback | [ ] |
 | F101d | Bug: "Safeway" is the nearest Safeway, not one 2,905 km away | Feedback | [ ] |
@@ -161,41 +160,6 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
-
-### F101a · Bug (2026-12-16): the cat's vaccines aren't the baby's checkup
-Status: [ ]
-Depends on: KB6, KG4
-Read first: `BabyVisits.is_hers`, `visits`, `morning_block` and `ask` (`themi_home/baby_visits.py`),
-`themi_home/milestones_visit.py` (what it asks before a visit).
-
-What the Pi shows (found behind Erin's bug #343):
-- The family calendar has "Britney vaccines / eye cyst", Fri 18 Dec, 2 pm. Britney is a cat.
-  `VISIT_WORDS` has "vaccin", and with one baby in the family any title with such a word is hers
-  unless another baby is named. So it's Allie's next visit.
-- On 15 Dec Themi told Erin "Allie's 4-month visit is Dec 18" and asked a milestone question for it.
-- Two questions that aren't about Allie are filed under that visit (F101b), and Friday's morning
-  message would list them for both parents.
-
-Build:
-- Words only a child's visit has ("well-baby", "well-child", "pediatric", "peds") count with no
-  name, as now. The ones a pet or an adult has too ("vaccine", "shots", "immunization") count only
-  with her name, or when the title names nobody at all ("Vaccines, 2 pm").
-- A title names somebody when it has another family member's name or a pet's that Themi knows (a
-  feeder's, a fact's), or begins with a capitalised word that isn't a visit word or a common one
-  ("Britney vaccines", "Merlin's shots"). When unsure, it isn't hers.
-- `child_checkup` next says there's none on the calendar; a question asked then waits for her
-  next visit, as now.
-
-Tests: `test_baby.py`: "Britney vaccines / eye cyst" isn't hers; "Allie vaccines", "Vaccines",
-"Pediatrician" and "4-month well-baby" are; nothing in the morning message and no milestone
-question before the cat's visit. Starts failing.
-
-**Energy:** none: which calendar events are hers. No new data stream or kind.
-
-Data/Setup: update the Pi before Friday 18 Dec if possible. Either way, clear the two questions
-first: "clear the questions for Allie's visit" in chat does it.
-
-Notes:
 
 ### F101b · Bug (2026-12-16): "tomorrow at <event>, remind me to ask about..." is a reminder at that event
 Status: [ ]
@@ -431,8 +395,6 @@ Build:
     ("For the Frosting" and "Katy's Frosting").
   - A generic word in a step ("the sugar", "oil") is the one line of the step's own group that ends
     in it. When two do, the step is a gap.
-- Something made in an earlier step ("the batter", "the buttermilk") shows as one line naming it and
-  its step ("The batter, from step 2"), not its ingredients. Only when the steps say so.
 - Their own fixes still come last (CF3). A fix that changes nothing on the screen isn't kept or
   called fixed. The Pi's fix 8 added the flour to step 4: a migration undoes it.
 
@@ -443,8 +405,9 @@ in Notes, and keep the rule first if the model's is worse. Starts failing.
 
 **Energy:** none: what a step shows.
 
-Data/Setup: update the Pi. Mark #346, #347, #349 and #354 reviewed once live. Ask Michael about
-#354: "Missing ingredients" on step 4 was taken to mean the batter.
+Data/Setup: update the Pi. Mark #346, #347, #349 and #354 reviewed once live. Michael
+(2026-12-16): #354's "Missing ingredients" meant the list was wrong, not that the batter should be
+on it; and the model's links replace the word matching.
 
 Notes:
 

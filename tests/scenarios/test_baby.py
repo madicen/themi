@@ -627,6 +627,43 @@ async def test_a_visit_is_found_from_an_event(
     ]
 
 
+@pytest.mark.parametrize(
+    ("title", "hers"),
+    [
+        ("Britney vaccines / eye cyst", False),  # the cat's, on the Pi (18 Dec)
+        ("Merlin's shots", False),
+        ("Flu shot", False),  # anyone's
+        ("Allie vaccines", True),
+        ("Vaccines", True),
+        ("2-month shots, 2 pm", True),
+        ("Pediatrician", True),
+        ("4-month well-baby", True),
+    ],
+)
+async def test_a_pets_vaccines_arent_the_babys_visit(
+    scenario: Scenario, afternoon: None, title: str, hers: bool
+) -> None:
+    allie = allie_as_a_baby(scenario)
+    visits = scenario.app.services.get(BabyVisits)
+    assert visits.is_hers(allie, title, visits.logs.babies()) is hers
+
+
+async def test_nothing_is_said_of_a_pets_visit(
+    scenario: Scenario, linked: FakeGcal, afternoon: None
+) -> None:
+    allie_as_a_baby(scenario)
+    linked.add_event(ERIN, local(15, 14), local(15, 15), summary="Britney vaccines / eye cyst")
+    await scenario.run_periodic("calendar.busy")
+    assert await checkup(scenario, "Erin", "when's her next checkup?", "next") == (
+        "No visit for Allie is on the calendar. No questions yet."
+    )
+    await checkup(scenario, "Erin", "ask about her rash", "ask", "her rash")
+    block = scenario.app.services.get(BabyVisits).morning_block(
+        scenario.member("Erin"), date(2026, 12, 15)
+    )
+    assert block is None
+
+
 async def test_the_questions_list(scenario: Scenario, linked: FakeGcal, afternoon: None) -> None:
     allie_as_a_baby(scenario)
     await checkup_on_the_calendar(scenario, linked)

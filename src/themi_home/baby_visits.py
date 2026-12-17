@@ -22,9 +22,15 @@ from themi_home import keys
 from themi_home.baby import BabyLogs, what_words, which_baby
 from themi_home.baby_doses import time_words
 
-# Words that make an event one of hers by themselves...
-VISIT_WORDS = re.compile(
-    r"well[- ]?(?:baby|child)|p(?:a)?ediatric|\bpeds\b|vaccin|immuni[sz]|\bshots?\b",
+# Words that make an event one of hers by themselves (only a child has them)...
+VISIT_WORDS = re.compile(r"well[- ]?(?:baby|child)|p(?:a)?ediatric|\bpeds\b", re.IGNORECASE)
+# ...ones a pet or an adult has too (F101a: "Britney vaccines" was the cat's), which need her
+# name, or a title that names nobody: nothing in it but these and the plain words...
+SHARED_WORDS = re.compile(r"vaccin|immuni[sz]|\bshots?\b", re.IGNORECASE)
+PLAIN_WORDS = re.compile(
+    r"vaccin\w*|immuni[sz]\w*|shots?|boosters?|appointments?|appts?|visits?|clinic|doctor|dr|nurse|"
+    r"check|up|checkup|babys?|infants?|s|months?|mos?|weeks?|wks?|old|first|second|third|next|"
+    r"round|of|and|at|for|the|her|his|their|our|am|pm|noon|\d+(?:st|nd|rd|th|am|pm|mo|m|wk)?",
     re.IGNORECASE,
 )
 # ...and words that do with her name in the title ("Allie checkup", "Dr. Lee - Allie").
@@ -81,6 +87,9 @@ class BabyVisits:
         )
         if VISIT_WORDS.search(title):
             return named or (not other_named and len(babies) == 1)
+        if SHARED_WORDS.search(title):  # F101a: when unsure whose, it isn't hers
+            said = re.findall(r"\w+", title)
+            return named or (len(babies) == 1 and all(PLAIN_WORDS.fullmatch(w) for w in said))
         return named and bool(NAMED_WORDS.search(title))
 
     def visits(self, child: Child, now: datetime | None = None) -> list[Visit]:

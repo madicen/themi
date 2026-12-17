@@ -316,6 +316,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F98 | Idea: every task and routine step gets an emoji: a wider list, and a model for the rest | Feedback | [x] 2026-12-16 |
 | F99 | Idea: what the family tells Themi ("the Whoosh is a litter box") helps pick a task's emoji | Feedback | [x] 2026-12-16 |
 | F100 | Bug: a task for both of them can't be dragged to one person on the wall | Feedback | [x] 2026-12-16 |
+| F101a | Bug: the cat's vaccines aren't the baby's checkup | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18347,3 +18348,43 @@ Data/Setup: update the Pi, then drag the Honda Fit task to Michael once more. No
 Notes:
 - F65j's and F70f's tests dragged only `shared` tasks, never one made for both in chat.
 - Burnout mode, which gives tasks back, isn't affected: it never hands on a shared one.
+
+### F101a · Bug (2026-12-16): the cat's vaccines aren't the baby's checkup
+Status: [x] 2026-12-16
+Depends on: KB6, KG4
+Read first: `BabyVisits.is_hers`, `visits`, `morning_block` and `ask` (`themi_home/baby_visits.py`),
+`themi_home/milestones_visit.py` (what it asks before a visit).
+
+What the Pi shows (found behind Erin's bug #343):
+- The family calendar has "Britney vaccines / eye cyst", Fri 18 Dec, 2 pm. Britney is a cat.
+  `VISIT_WORDS` has "vaccin", and with one baby in the family any title with such a word is hers
+  unless another baby is named. So it's Allie's next visit.
+- On 15 Dec Themi told Erin "Allie's 4-month visit is Dec 18" and asked a milestone question for it.
+- Two questions that aren't about Allie are filed under that visit (F101b), and Friday's morning
+  message would list them for both parents.
+
+Build:
+- Words only a child's visit has ("well-baby", "well-child", "pediatric", "peds") count with no
+  name, as now. The ones a pet or an adult has too ("vaccine", "shots", "immunization") count only
+  with her name, or when the title names nobody at all ("Vaccines, 2 pm").
+- A title names somebody when it has another family member's name or a pet's that Themi knows (a
+  feeder's, a fact's), or begins with a capitalised word that isn't a visit word or a common one
+  ("Britney vaccines", "Merlin's shots"). When unsure, it isn't hers.
+- `child_checkup` next says there's none on the calendar; a question asked then waits for her
+  next visit, as now.
+
+Tests: `test_baby.py`: "Britney vaccines / eye cyst" isn't hers; "Allie vaccines", "Vaccines",
+"Pediatrician" and "4-month well-baby" are; nothing in the morning message and no milestone
+question before the cat's visit. Starts failing.
+
+**Energy:** none: which calendar events are hers. No new data stream or kind.
+
+Data/Setup: update the Pi before Friday 18 Dec if possible. Either way, clear the two questions
+first: "clear the questions for Allie's visit" in chat does it.
+
+Notes:
+- Simpler than the Build's "names somebody" rule: a title with one of the shared words is hers with
+  no name only when every word in it is a plain one (`PLAIN_WORDS`: "2-month shots, 2 pm"). Any
+  other word ("Britney", "flu") leaves it out, so no list of pets is kept.
+- Questions filed for the cat's visit stop showing once this is live: no visit of hers is at that
+  time any more.
