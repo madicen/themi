@@ -17,7 +17,7 @@
   },
   "add_reminder": {
     "group": "core",
-    "spec": "7bbcad13df77"
+    "spec": "9020c1106b7d"
   },
   "add_routine_item": {
     "group": "wall",
@@ -101,7 +101,7 @@
   },
   "child_checkup": {
     "group": "baby",
-    "spec": "7f6b461d7bbc"
+    "spec": "50341f3d7324"
   },
   "child_days": {
     "group": "baby",
@@ -181,7 +181,7 @@
   },
   "drive_time": {
     "group": "calendar",
-    "spec": "3ee8498d61d6"
+    "spec": "d78c6e990920"
   },
   "end_body_double": {
     "group": "body_double",
@@ -301,7 +301,7 @@
   },
   "log_feedback": {
     "group": "core",
-    "spec": "3aba8d6ce774"
+    "spec": "9c0570755962"
   },
   "log_maintenance": {
     "group": "maintenance",
@@ -362,6 +362,10 @@
   "offer_talk": {
     "group": "talks",
     "spec": "282b803106bc"
+  },
+  "open_in_maps": {
+    "group": "calendar",
+    "spec": "eff1d376cc79"
   },
   "parcel_status": {
     "group": "email",
@@ -654,6 +658,10 @@
   "show_tasks_picture": {
     "group": "wall",
     "spec": "3f51ed033751"
+  },
+  "show_timers": {
+    "group": "recipes",
+    "spec": "e4dd426f6d6f"
   },
   "show_trip": {
     "group": "trips",

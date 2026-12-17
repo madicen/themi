@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import calendar
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -104,6 +105,7 @@ NOT_NAMES = frozenset(
     "monday tuesday wednesday thursday friday saturday sunday mr mrs ms dr".split()
 )
 REMEMBERED = timedelta(minutes=30)
+PUBLIC_FOR = timedelta(hours=1)  # F101e: how long an address the web or map gave may be searched
 NEARBY_CHARS = 200
 
 
@@ -118,6 +120,7 @@ class WebSearch:
         self._paced: tuple[date, int] | None = None  # F44a: (local day, its cap)
         self._seen: dict[int, set[str]] = {}  # links each member was shown, to read
         self._texts: dict[int, list[Shown]] = {}  # results each member saw lately (F31c)
+        self._heard: dict[int, list[tuple[datetime, str]]] = {}  # F101e: from the web or the map
 
     def install(self) -> None:
         self.services.provide(keys.web_search, self)
@@ -178,6 +181,22 @@ class WebSearch:
             raise ToolFailed(CAP_TEXT.format(cap=cap))
         self._count(member_id, kind)
 
+    def heard(self, member_id: int, text: str) -> None:
+        """F101e (bug #351): what the web or the map told Themi: the numbers in it are public,
+        so a search in the next hour may have them."""
+        now = clock.now()
+        kept = [h for h in self._heard.get(member_id, []) if now - h[0] < PUBLIC_FOR]
+        self._heard[member_id] = [*kept, (now, text)] if text.strip() else kept
+
+    def public_text(self, member_id: int) -> str:
+        now = clock.now()
+        return "\n".join(t for at, t in self._heard.get(member_id, []) if now - at < PUBLIC_FOR)
+
+    def home_numbers(self) -> set[str]:
+        """The numbers in the family's address, which never go out from anywhere."""
+        address = str(self.db.scalar("SELECT address FROM family_home WHERE id = 1") or "")
+        return {found.strip() for found in DIGITS.findall(address)}
+
     def ready_backend(self) -> SearchBackend:
         if self.backend is None:
             raise ToolFailed(SETUP_TEXT)
@@ -220,6 +239,7 @@ class WebSearch:
         now = clock.now()
         shown[:] = [t for t in shown if now - t.at < REMEMBERED]
         shown.extend(Shown(now, r.title, f"{r.title}\n{r.snippet}") for r in results)
+        self.heard(member_id, "\n".join(f"{r.title}\n{r.snippet}" for r in results))
         lines = "\n\n".join(
             (NAMED.format(name=name) + "\n" if name and r in named else "")
             + f"{r.title}\n{r.url}\n{r.snippet}"
@@ -410,11 +430,14 @@ def _around(shown: list[Shown], digits: str) -> list[tuple[str, str]]:
 WEB_TOOLS = ("search_web", "read_web_page")
 
 
-def _personal(query: str, said: str) -> str | None:
-    """Something personal in the query that isn't in their message, or None."""
+def _personal(query: str, said: str, public: str = "", home: Iterable[str] = ()) -> str | None:
+    """Something personal in the query that isn't in their message, or None. `public`: what
+    the web or the map gave (F61b, F101e), whose numbers may go, but never `home`'s."""
     for pattern, what in ((EMAIL, "an email address"), (DIGITS, "a number or address")):
         for found in pattern.findall(query):
-            if found not in said:
+            if found in said:
+                continue
+            if pattern is EMAIL or found not in public or found.strip() in home:
                 return what
     return None
 
@@ -454,7 +477,10 @@ async def search_web(ctx: ToolContext, args: dict[str, Any]) -> str:
     found = " ".join(
         text for name, outcome, text in ctx.calls if name in WEB_TOOLS and outcome == "ok"
     )
-    personal = _personal(query, f"{said} {area or ''} {found}")  # the home's ZIP may go (#165)
+    public = f"{found}\n{web.public_text(ctx.member.id)}"
+    personal = _personal(  # the home's ZIP may go (#165)
+        query, f"{said} {area or ''}", public, web.home_numbers()
+    )
     if personal is not None:
         raise ToolFailed(PERSONAL_TEXT.format(what=personal))
     wanted = bool(args.get("near_home")) or bool(NEAR.search(query) or NEAR.search(said))
@@ -508,6 +534,15 @@ PROMPT_RULES = (
   new one ("Books to read"); a recommendation for someone else offers their list first.
   A fact about the world outside the household is looked up, never said from memory, and
   never "I can't check the web". No praise of the pick.""",
+    ),
+    PromptFragment(
+        "web.what-a-place-has",
+        "act",
+        226,
+        """\
+- What a place has (a gas station, its hours, parking) is said only when a page or a tool
+  says so for that very address. Otherwise say you couldn't confirm it, and don't name
+  another place as if it were found.""",
     ),
 )
 

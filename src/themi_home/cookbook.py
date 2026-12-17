@@ -16,6 +16,9 @@ so: a recipe it had to guess about is kept with a `needs_look` reason, never dro
   (Bean Dip, Ube Gelato).
 - A second "Ingredients" after ingredient lines means the steps (Biryani).
 - A recipe that is only a table is a chart (Roasted Vegetables): its rows are kept.
+- A note between steps ("*Note: ...", or "Note: ..." with the next step numbered on) goes under
+  the step before it, and the steps go on (F101h). "Notes:" and a note after the last step are
+  the recipe's.
 - Hand numbering ("1\\. ", "2) ") is taken off steps; the words are kept as written.
 
 `entry_requests` (RC5) builds the batchUpdate that adds a recipe in the doc's own style.
@@ -26,7 +29,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import asdict, dataclass, field
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Literal
 
 Kind = Literal["recipe", "chart"]
@@ -46,8 +50,15 @@ PART_WORDS: dict[str, Part] = {
     "steps": "instructions",
 }
 SEPARATOR = re.compile(r"^\s*[-_\u2014\u2013]{3,}\s*$")  # dashes, em or en dashes
-NUMBERING = re.compile(r"^\s*\d{1,2}\s*\\?[.)]\s+")
+NUMBERING = re.compile(r"^\s*(?P<n>\d{1,2})\s*\\?[.)]\s+")
 NOTE = re.compile(r"^\s*(?:recipe\s+)?(?:notes?|tips?|variations?)\s*[:\-]", re.IGNORECASE)
+# F101h (bug #353): a note set off as an aside ("*Note: the batter is thin", "(Note: ...)"), and
+# a plain one that's a line of its own, not a heading for the notes after it
+ASIDE = re.compile(
+    r"^\s*(?:[*_]+\s*\(?|\()\s*(?:recipe\s+)?(?:notes?|tips?)\s*[*_]*\s*[:\-][*_]*\s*\w",
+    re.IGNORECASE,
+)
+ONE_NOTE = re.compile(r"^\s*(?:note|tip)\s*[:\-]\s*\w", re.IGNORECASE)
 SOURCE = re.compile(r"^\s*source\s*:\s*", re.IGNORECASE)
 YIELD = re.compile(
     r"\b(?:makes|serves|yields?)\s+(?:about\s+)?(\d{1,3})\b|\b(\d{1,3})\s+servings?\b",
@@ -55,8 +66,9 @@ YIELD = re.compile(
 )
 REFERENCES = "references"
 # F64b: bumped whenever the parser reads a doc differently, so stored recipes are read again
-# once (a doc's Drive version alone wouldn't change). 2: RC8c and F64b's note headings.
-PARSER_VERSION = 2
+# once (a doc's Drive version alone wouldn't change). 2: RC8c and F64b's note headings. 3:
+# F101h's notes between steps.
+PARSER_VERSION = 3
 # RC8c: an ingredient group of things to have, not to buy ("Tools"), and step groups that are
 # notes, not steps ("Variations", "Make it a Meal")
 TOOLS = "\x00tools"  # the group a Tools heading starts (never a heading's own words)
@@ -91,6 +103,17 @@ def draft_of(section: str) -> str:
 class Line:
     text: str
     group: str = ""
+    note: str = ""  # F101h: the doc's own note under this step ("Note: Batter will be loose")
+
+
+def lines_json(lines: Iterable[Line]) -> str:
+    """Lines as they're stored: a note only where there is one."""
+    return json.dumps(
+        [
+            {"text": line.text, "group": line.group} | ({"note": line.note} if line.note else {})
+            for line in lines
+        ]
+    )
 
 
 @dataclass
@@ -117,6 +140,9 @@ class ParsedRecipe:
         for unset in ("tools", "draft"):  # RC8c: a recipe without them hashes as before
             if not data[unset]:
                 data.pop(unset)
+        for line in (*data["ingredients"], *data["steps"]):  # F101h: likewise
+            if not line["note"]:
+                line.pop("note")
         return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
 
     @property
@@ -318,6 +344,7 @@ def parse(document: dict[str, Any]) -> Cookbook:
                 recipe.notes.append(f"{plain}:")  # RC8c: variations are notes, not steps
                 part = "after"
             elif part == "after" and recipe.steps:
+                _under_step(recipe)
                 step_group, part = plain, "instructions"  # steps again after the notes
             elif part == "instructions":
                 step_group = plain
@@ -328,6 +355,32 @@ def parse(document: dict[str, Any]) -> Cookbook:
         part = _add(recipe, part, text, group, step_group)
     finish()
     return Cookbook(title, str(document.get("revisionId", "")), found, sections, end)
+
+
+def aside(line: str) -> bool:
+    """F101h: a note set off in the text ("*Note: ..."): the steps go on after it."""
+    return bool(ASIDE.match(NUMBERING.sub("", line)))
+
+
+def aside_text(line: str) -> str:
+    return clean_text(NUMBERING.sub("", line).replace("*", "")).strip("_ ")
+
+
+def goes_on(line: str, last: str) -> bool:
+    """F101h: a line after the steps' own plain note (`last`) is the next step, by its number."""
+    number = NUMBERING.match(line)
+    return bool(ONE_NOTE.match(last) and number and int(number["n"]) > 1)
+
+
+def _noted(recipe: ParsedRecipe, note: str) -> None:
+    step = recipe.steps[-1]
+    recipe.steps[-1] = replace(step, note=f"{step.note} {note}".strip())
+
+
+def _under_step(recipe: ParsedRecipe) -> None:
+    """F101h: steps follow a plain note after all, so it goes under the step before it."""
+    if recipe.steps and recipe.notes and ONE_NOTE.match(recipe.notes[-1]):
+        _noted(recipe, recipe.notes.pop())
 
 
 def _add(recipe: ParsedRecipe, part: Part | None, text: str, group: str, step_group: str) -> Part:
@@ -345,13 +398,22 @@ def _add(recipe: ParsedRecipe, part: Part | None, text: str, group: str, step_gr
             if group == TOOLS:  # RC8c
                 recipe.tools.append(line)
                 continue
-            if NOTE.match(line):
-                recipe.notes.append(line)
+            if NOTE.match(line) or aside(line):
+                recipe.notes.append(aside_text(line) if aside(line) else line)
                 continue
             if part is None:
                 _look(recipe, "no Ingredients heading")
             recipe.ingredients.append(Line(line, group))
             continue
+        if aside(line):
+            if now == "instructions" and recipe.steps:
+                _noted(recipe, aside_text(line))
+            else:
+                recipe.notes.append(aside_text(line))
+            continue
+        if now == "after" and recipe.steps and goes_on(line, next(iter(recipe.notes[-1:]), "")):
+            _under_step(recipe)
+            now = "instructions"
         if now == "after" or NOTE.match(line):
             recipe.notes.append(line)
             now = "after"
@@ -387,6 +449,9 @@ def _settle(recipe: ParsedRecipe) -> None:
     """What's missing after the last line, and the yield if it's written down."""
     if recipe.kind == "recipe":
         _ingredient_groups(recipe)
+        if recipe.steps and recipe.steps[-1].note:  # F101h: no step after it: the recipe's
+            recipe.notes.insert(0, recipe.steps[-1].note)
+            recipe.steps[-1] = replace(recipe.steps[-1], note="")
         if not recipe.ingredients:
             _look(recipe, "no ingredients found")
         if not recipe.steps:
@@ -450,6 +515,10 @@ def entry_text(
             paragraphs.append((step.group, GROUP_STYLE))
             step_group = step.group
         paragraphs.append((step.text, "NORMAL_TEXT"))
+        if step.note:  # F101h: set off, so it's read back as this step's
+            paragraphs.append(
+                (step.note if step.note[0] == "(" else f"*{step.note}", "NORMAL_TEXT")
+            )
     paragraphs.extend((note, "NORMAL_TEXT") for note in notes)
     if source:
         paragraphs.append((f"Source: {source}", "NORMAL_TEXT"))

@@ -6,10 +6,12 @@ Wednesday 21 October 2026 in Los Angeles; the dentist at 3 pm, 35 minutes from h
 from __future__ import annotations
 
 from datetime import datetime
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from tests.fakes.gcal_api import FakeGcal
+from tests.fakes.search import FakeSearch
 from tests.fakes.travel import FakeTravel
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_travel import HOME, PACIFIC, at, local, tool_result
@@ -22,6 +24,21 @@ from themi.core import keys
 from themi.core.calendar_view import Entry
 from themi_google.route_stops import KeptStop, RouteStopSettings, StopPrefs
 from themi_google.travel import TravelHeadsUps, TravelPreferences
+
+
+def query(url: str) -> dict[str, list[str]]:
+    return parse_qs(urlsplit(url).query)
+
+
+def link_buttons(scenario: Scenario) -> list[dict]:
+    return [
+        b
+        for p in scenario.telegram.calls("sendMessage")
+        for row in (p.get("reply_markup") or {}).get("inline_keyboard", [])
+        for b in row
+        if b.get("url")
+    ]
+
 
 SHELL = KeptStop("gas", "Shell", "400 Oak St, Springfield", Place(37.705, -122.405), 10)
 
@@ -309,9 +326,104 @@ async def test_heading_to_grandmas_needs_gas(
     scenario.primary.queue_text("OK.")
     replies = await scenario.say("Erin", "We're heading to Grandma's tonight, there by 7, need gas")
     assert "Go ahead" in replies[0]
+    # F101c (bug #351): the station is on the card, and still there after the yes
+    assert "\nGas at the Shell, 400 Oak St on the way: adds about" in replies[0]
     await scenario.tap("Erin", "Go ahead")
     texts = await at(scenario, 17, 55)  # 3 hours after the dentist: from home
     assert texts[-1] == (
         '"Going to Grandma\'s" at 7 pm, about 37 min with traffic plus gas at the Shell on Oak '
         "St: leave around 6:13 pm."
     )
+
+
+async def test_bug_351_the_stations_address_just_after_the_start(
+    scenario: Scenario, along: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    await ask(scenario, "We need gas on the way to the dentist", stop="gas")
+    assert "Stop on the way, kept with it: gas at Shell, 400 Oak St" in tool_result(scenario)
+    clock.advance(datetime(2026, 10, 21, 15, 4, tzinfo=PACIFIC) - clock.now())
+    await ask(scenario, "What's the address for the gas station?")
+    result = tool_result(scenario)
+    assert "Dentist started at 3 pm." in result and "gas at Shell, 400 Oak St" in result
+    replies = await ask(scenario, "The Costco instead", stop="Costco")
+    assert replies[0].startswith("Gas at the Costco Gas, 9 Elm St on the way")
+    assert "Costco Gas, 9 Elm St" in travel(scenario).stop_line(
+        scenario.member("Erin"),
+        next(e for e in hub_entries(scenario) if e.title == "Dentist"),
+    )
+
+
+async def test_an_event_that_started_with_no_stop_says_so(
+    scenario: Scenario, along: FakeGcal
+) -> None:
+    clock.advance(datetime(2026, 10, 21, 15, 4, tzinfo=PACIFIC) - clock.now())
+    await ask(scenario, "When do I leave for the dentist?")
+    assert "Dentist started at 3 pm, so there's no leave time" in tool_result(scenario)
+
+
+# ----- F101e (bug #351): leaving now, a map link, nothing on the calendar ----------------
+
+
+async def leave_now(scenario: Scenario, fake_travel: FakeTravel) -> list[str]:
+    near = fake_travel.spot("Safeway", "570 Shore Blvd, Springfield", 37.71, -122.41)
+    fake_travel.leg("Shell, 400 Oak St", near, 3)
+    scenario.primary.queue_tool_call(
+        "drive_time", {"event": "", "address": "Safeway", "from": "", "stop": "gas"}
+    )
+    return await scenario.say(
+        "Erin", "If I leave now, where should I get gas, and which Safeway should I go to?"
+    )
+
+
+async def test_bug_351_leaving_now_with_gas_on_the_way(
+    scenario: Scenario, along: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    (said,) = await leave_now(scenario, fake_travel)  # one message, and no second model round
+    assert said == (
+        "Gas at the Shell, 400 Oak St on the way: adds about 12 min (2 min out of the way, 10 "
+        "at the pump).\nTo the nearest Safeway, 570 Shore Blvd: about 7 min from home with "
+        "traffic, plus 10 at the pump, leaving now."
+    )
+    (button,) = link_buttons(scenario)
+    assert button["text"] == "Open in Maps"
+    assert query(button["url"])["destination"] == ["Safeway, 570 Shore Blvd, Springfield"]
+    assert query(button["url"])["waypoints"] == ["Shell, 400 Oak St"]
+    db = scenario.app.db
+    assert not db.query("SELECT 1 FROM travel_plans")  # nothing is kept, nothing to approve
+    assert not db.query("SELECT 1 FROM pending_actions")
+
+
+async def test_bug_351_a_map_link_for_the_drive_just_talked_about(
+    scenario: Scenario, along: FakeGcal, fake_travel: FakeTravel
+) -> None:
+    scenario.primary.queue_tool_call("open_in_maps", {"event": "", "address": ""})
+    scenario.primary.queue_text("")
+    (asked,) = await scenario.say("Erin", "Give me a Google Maps link")
+    assert asked == "Which place should the map open to?"
+    await leave_now(scenario, fake_travel)
+    scenario.primary.queue_tool_call("open_in_maps", {"event": "", "address": ""})
+    (said,) = await scenario.say("Erin", "Give me a Google Maps link")
+    assert said == "Safeway, 570 Shore Blvd, Springfield (by way of Shell, 400 Oak St)"
+    first, second = link_buttons(scenario)
+    assert first["url"] == second["url"]
+
+
+async def test_a_map_link_for_an_event_goes_through_its_stop(
+    scenario: Scenario, gas: FakeGcal
+) -> None:
+    await keep_shell(scenario)
+    scenario.primary.queue_tool_call("open_in_maps", {"event": "dentist", "address": ""})
+    await scenario.say("Erin", "Send me a map link for the dentist")
+    (button,) = link_buttons(scenario)
+    assert query(button["url"])["destination"] == ["Smile Dental"]
+    assert query(button["url"])["waypoints"] == [f"{SHELL.name}, {SHELL.address}"]
+
+
+async def test_bug_351_the_stations_address_may_be_searched_next(
+    scenario: Scenario, along: FakeGcal, fake_travel: FakeTravel, fake_search: FakeSearch
+) -> None:
+    await leave_now(scenario, fake_travel)
+    scenario.primary.queue_tool_call("search_web", {"query": "Safeway 570 Shore Blvd gas station"})
+    scenario.primary.queue_text("The page doesn't say, so I couldn't confirm it.")
+    await scenario.say("Erin", "Does that one have its own gas station?")
+    assert fake_search.count("search") >= 1

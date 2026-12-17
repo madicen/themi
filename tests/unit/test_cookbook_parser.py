@@ -248,3 +248,66 @@ def test_a_notes_line_typed_as_text_starts_notes() -> None:
     mozz = named(parse(blocks), "Liquid Mozzarella")
     assert [s.text for s in mozz.steps] == ["Blend until smooth."]
     assert mozz.notes == ["Notes:", "Can add garlic powder."]
+
+
+# ----- F101h (bug #353): a note among the steps ----------------------------------------------
+
+
+def stepped(*lines: str | tuple[str, str]) -> book.ParsedRecipe:
+    blocks: list = [("H4", "Cake"), ("H5", "Ingredients"), ("P", "1 Cup flour"),
+                    ("H5", "Instructions")]  # fmt: skip
+    blocks += [line if isinstance(line, tuple) else ("P", line) for line in lines]
+    return named(parse([*blocks, ("P", "-----")]), "Cake")
+
+
+def test_bug_353_a_note_between_steps_is_under_the_step_before_it() -> None:
+    for note, said in (
+        ("*Note: Batter will be loose.", "Note: Batter will be loose."),
+        ("**Note:** Batter will be loose.", "Note: Batter will be loose."),
+        ("(Note: Batter will be loose.)", "(Note: Batter will be loose.)"),
+    ):
+        cake = stepped("Mix.", note, "Bake for 33 minutes.", ("H6", "Frosting"), "Whip.")
+        assert cake.steps == [
+            Line("Mix.", "", said), Line("Bake for 33 minutes."), Line("Whip.", "Frosting"),
+        ], note  # fmt: skip
+        assert cake.notes == []
+
+
+def test_a_plain_note_goes_under_its_step_when_steps_follow_it() -> None:
+    numbered = stepped("1. Mix.", "Note: It's loose.", "2. Bake.", "3. Cool.")
+    assert numbered.steps == [Line("Mix.", "", "Note: It's loose."), Line("Bake."), Line("Cool.")]
+    grouped = stepped("Mix.", "Note: It's loose.", ("H6", "Frosting"), "Whip.")
+    assert grouped.steps == [Line("Mix.", "", "Note: It's loose."), Line("Whip.", "Frosting")]
+    assert numbered.notes == grouped.notes == []
+
+
+def test_notes_after_the_last_step_are_the_recipes() -> None:
+    for note in ("*Note: It keeps 3 days.", "Note: It keeps 3 days."):
+        cake = stepped("Mix.", "Bake.", note)
+        assert (cake.steps, cake.notes) == (
+            [Line("Mix."), Line("Bake.")],
+            ["Note: It keeps 3 days."],
+        )
+    # the Pi's Aquafaba: a plain note, then more about the recipe, no step
+    more = stepped("Boil.", "Note: Kombu helps.", "Stove-top: 4 hours.", "2 cups in all.")
+    assert [s.text for s in more.steps] == ["Boil."]
+    assert more.notes == ["Note: Kombu helps.", "Stove-top: 4 hours.", "2 cups in all."]
+    listed = stepped("Boil.", "Notes:", "1. Dip it.", "2. Stir it.")
+    assert [s.text for s in listed.steps] == ["Boil."]
+    assert listed.notes == ["Notes:", "1. Dip it.", "2. Stir it."]
+
+
+def test_a_steps_note_is_written_to_the_doc_as_it_is_read() -> None:
+    steps = [Line("Mix.", "", "Note: It's loose."), Line("Bake.", "", "(Note: Hot.)"), Line("Eat.")]
+    blocks = [("H1", "Cakes")] + [
+        ({"HEADING_4": "H4", "HEADING_5": "H5"}.get(style, "P"), text)
+        for text, style in book.entry_text("Cake", [Line("1 Cup flour")], steps, [], "")
+    ]
+    assert named(parse(blocks), "Cake").steps == steps
+
+
+def test_only_a_recipe_with_a_steps_note_hashes_differently() -> None:
+    plain = book.ParsedRecipe("k", "Cake", steps=[Line("Mix.")])
+    noted = book.ParsedRecipe("k", "Cake", steps=[Line("Mix.", "", "Note: Loose.")])
+    assert plain.content_hash() != noted.content_hash()
+    assert '"note"' not in book.lines_json(plain.steps)

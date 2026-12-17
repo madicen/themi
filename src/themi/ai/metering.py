@@ -158,9 +158,15 @@ class Counted:
         return await self._counted(REQUESTS, call)
 
     async def transcribe(
-        self, audio: bytes, mime_type: str, *, kind: CallKind = CallKind.INTERACTIVE
+        self,
+        audio: bytes,
+        mime_type: str,
+        *,
+        kind: CallKind = CallKind.INTERACTIVE,
+        names: Sequence[str] = (),
     ) -> Transcription:
-        return await self._counted(REQUESTS, self._provider.transcribe(audio, mime_type, kind=kind))
+        call = self._provider.transcribe(audio, mime_type, kind=kind, names=names)
+        return await self._counted(REQUESTS, call)
 
     async def embed(
         self, texts: Sequence[str], *, kind: CallKind = CallKind.INTERACTIVE

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from tests.integration.test_wall_list_views import post
 from tests.integration.test_wall_screen import column, screen, task, wall
 from tests.integration.test_wall_views import get
@@ -62,6 +64,33 @@ async def test_dropped_on_a_person_it_is_theirs_alone(wall: Scenario) -> None:
     assert "Vacuum" not in shown.split("Done today")[0].split("Family to-do")[1]
     moved = wall.app.services.get(keys.taskboard).get(vac.id)
     assert moved.assignee == husband.id and not moved.shared
+
+
+@pytest.mark.parametrize("to", ["Erin", "Husband"])
+async def test_one_for_either_of_them_dropped_on_a_person_is_theirs_alone(
+    wall: Scenario, to: str
+) -> None:
+    """F100: a task made for both is "either of you" too. Dropped on anyone, even whoever it
+    was first made for, it said "is Erin's now" and stayed in Together."""
+    car = await task(wall, "Erin", "Fix the car", both="either")
+    who = wall.member(to)
+    shown = await move(wall, op="give", task=str(car.id), to=str(who.id))
+    assert "Fix the car" not in shown.split("Done today")[0].split("Family to-do")[1]
+    moved = wall.app.services.get(keys.taskboard).get(car.id)
+    assert moved.assignee == who.id and not moved.shared and not moved.either
+
+
+async def test_one_left_half_given_can_still_be_dropped_on_its_person(wall: Scenario) -> None:
+    """F100, as the Pi had it: already Erin's and not shared, but still "either of you"."""
+    car = await task(wall, "Erin", "Fix the car", both="either")
+    board = wall.app.services.get(keys.taskboard)
+    board.set_for_both(car.id, shared=False)
+    erin = wall.member("Erin")
+    assert "Fix the car" in await page(wall)
+    await move(wall, op="give", task=str(car.id), to=str(erin.id))
+    assert not board.get(car.id).either
+    assert "Fix the car" not in await page(wall)
+    assert "Fix the car" in (await get(wall, f"/wall/view/person/{erin.id}")).text
 
 
 async def test_dropped_on_delete_it_goes_and_undo_brings_it_back(wall: Scenario) -> None:

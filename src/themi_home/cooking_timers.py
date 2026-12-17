@@ -2,7 +2,9 @@
 
 A step with a time ("cook for 10 minutes", "about 2 to 3 minutes") gets [Timer 10 min]; a
 range offers its low end and says the range ("Timer 2 min (2-3)"). "Overnight" and times of
-8 hours or more offer a reminder instead. Up to two per step.
+8 hours or more offer a reminder instead. Up to three per step, the rest under "More timers" on
+the cook screen. F101h: when to start checking goes with the time before it ("Timer 33 min
+(33-37, check at 30)"), not on a timer of its own.
 
 Each timer is a row and a scheduler job on `themi.clock`, so a restart doesn't lose it, and
 several can run at once. When one ends: "Time's up: 10 min for step 3 of Pad Thai." as an
@@ -21,7 +23,7 @@ from __future__ import annotations
 import logging
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -30,7 +32,9 @@ from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
+from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.core.wording import name_key
 from themi.localtime import next_waking_start, to_utc_iso
 from themi.modules import Module, ModuleContext
 from themi_home import keys
@@ -46,7 +50,7 @@ log = logging.getLogger(__name__)
 JOB = "cooking.timer"
 KIND = "cooking_timer"
 LONG = 8 * 60  # minutes: past this, a reminder instead of a timer
-PER_STEP = 2
+PER_STEP = 3
 LABEL = 40  # characters of a timer's own label (CK3)
 PRESETS = (1, 3, 5, 10, 15, 30)  # CK3: [+ Timer]'s minutes
 DASHES = "-\u2013\u2014"  # hyphen, en and em dash
@@ -55,8 +59,32 @@ DURATION = re.compile(
     rf"\b(?P<low>\d+(?:\.\d+)?)(?:\s*(?:[{DASHES}]|to)\s*(?P<high>\d+(?:\.\d+)?))?\s*{UNIT}\b",
     re.IGNORECASE,
 )
+# F101h (bug #348): "(start checking at 30 minutes)", "check after 5", "check it at the 30 minute
+# mark": not "check every 5 minutes", nor a temperature ("check that it's at 165 degrees")
+CHECK = re.compile(
+    rf"\b(?:start(?:ing)?\s+)?check(?:ing)?\b[^.;\d]{{0,30}}?\b(?:at|after|from|around)\s+"
+    rf"(?:about\s+|around\s+|the\s+)?(?P<low>\d+(?:\.\d+)?)(?:\s*(?:[{DASHES}]|to)\s*\d+)?"
+    rf"(?![\d.]*\d)(?!\s*(?:°|degrees?\b|[fc]\b))(?:[\s-]*{UNIT}\b)?",
+    re.IGNORECASE,
+)
+RIGHT_AFTER = re.compile(r"^[^.]{0,60}$|^\.[\s(]*$")  # in its sentence, or opening the next
+CHECKED = re.compile(r"(?: \(|, )check at [\d.]+(?: \w+)?(?=\))\)?")
 OVERNIGHT = re.compile(r"\bovernight\b", re.IGNORECASE)
-LEFT = re.compile(r"^(?:how (?:long|much time) (?:is )?left|how long (?:to go|now)|time left)$")
+# F101f (bug #352): the everyday ways of asking, and what it's about when they say ("on the
+# cake"): a name no timer has goes on to the model ("how long left on the wash").
+LEFT = re.compile(
+    r"^(?:(?:and|so|ok|okay|hey themi|themi),? )?(?:"
+    r"(?:how (?:long|much (?:longer|time|more time))|time)"
+    r"(?: (?:is|is there|do we have|have i got))?"
+    r"(?: (?:left|to go|now|remaining|still))*"
+    r"(?: (?:on|for|in|until|till|before) (?P<on>.+?)"
+    r"(?: (?:is|are|goes|go) (?:off|done|up|ready))?)?"
+    r"|when (?:does|do|will|is|are) (?P<when>.+?) (?:go off|going off|be done|be up|be ready|end|"
+    r"finish|done|up|ready|over)"
+    r")(?: left)?$"
+)
+ASKS_LEFT = re.compile(r"left|longer|to go|now|remaining|more time|timer|when")
+NO_TIMERS = "No timers are running."
 CANCEL = re.compile(r"^(?:cancel|stop) (?:the |my |all )?(?:timers?)$")
 ADD = re.compile(
     r"^(?:add|another|plus) (\d+) (?:more )?(?:minutes?|mins?)(?: to (?:the )?timer)?$"
@@ -90,29 +118,64 @@ def minutes_text(minutes: float) -> str:
     return f"{minutes:g} min"
 
 
+def _found(low_said: str, high_said: str | None, unit: str) -> Found:
+    low = _minutes(float(low_said), unit)
+    high = _minutes(float(high_said), unit) if high_said else None
+    if (high or low) >= LONG:
+        return Found(high or low, minutes_text(high or low), reminder=True)
+    said = minutes_text(low)
+    if high is not None:
+        said += f" ({low_said}-{high_said})"
+    return Found(low, said)
+
+
+def _checked(found: Found, at: float, unit: str | None, was_unit: str) -> Found:
+    """The cooking time with when to start checking it, when that's sooner than it ends."""
+    if _minutes(at, unit or was_unit) >= found.minutes:
+        return found
+    check = f"check at {at:g}"
+    if unit and _minutes(1, unit) != _minutes(1, was_unit):  # "1 hour, check after 50 minutes"
+        check += f" {minutes_text(_minutes(at, unit)).split()[-1]}"
+    said = found.said
+    said = f"{said[:-1]}, {check})" if said.endswith(")") else f"{said} ({check})"
+    return replace(found, said=said)
+
+
+def unchecked(said: str) -> str:
+    """A button's words without when to check: how it was said before F101h."""
+    return CHECKED.sub(lambda m: "" if m[0].startswith(" (") else ")", said)
+
+
 def durations(text: str) -> list[Found]:
-    """The times a step names, as timers or (for overnight and long ones) reminders."""
+    """Every time a step names, as timers or (for overnight and long ones) reminders."""
     found: list[Found] = []
     if OVERNIGHT.search(text):
         found.append(Found(0, "overnight", reminder=True))
-    for match in DURATION.finditer(text):
-        unit = match.group("unit")
-        low = _minutes(float(match.group("low")), unit)
-        high = _minutes(float(match.group("high")), unit) if match.group("high") else None
-        if (high or low) >= LONG:
-            found.append(Found(high or low, minutes_text(high or low), reminder=True))
+    checks = list(CHECK.finditer(text))
+    ended, was_unit = 0, ""  # the cooking time before this one
+    timed = False
+    for match in sorted([*DURATION.finditer(text), *checks], key=lambda m: m.start()):
+        if match.re is CHECK:
+            if timed and RIGHT_AFTER.match(text[ended : match.start()]):
+                found[-1] = _checked(found[-1], float(match["low"]), match["unit"], was_unit)
+            elif not match["unit"]:
+                continue
+            else:  # a time of its own after all
+                found.append(_found(match["low"], None, match["unit"]))
+            timed = False
             continue
-        said = minutes_text(low)
-        if high is not None:
-            said += f" ({match.group('low')}-{match.group('high')})"
-        found.append(Found(low, said))
+        if any(c.start() < match.start() < c.end() for c in checks):
+            continue  # read with its check
+        item = _found(match["low"], match["high"], match["unit"])
+        found.append(item)
+        ended, was_unit, timed = match.end(), match["unit"], not item.reminder
     seen: set[str] = set()
     unique = []
     for item in found:
         if item.said not in seen:
             seen.add(item.said)
             unique.append(item)
-    return unique[:PER_STEP]
+    return unique
 
 
 def step_durations(db: Any, recipe: Recipe, part: Any) -> list[Found]:
@@ -128,6 +191,16 @@ def default_label(recipe: Recipe, step: str) -> str:
 
     group = next((p.group for p in step_parts(recipe) if p.label == step), "")
     return f"{group}, step {step}" if group else f"Step {step}"
+
+
+# What "the timer" and "it" are about: any of them.
+ABOUT_ANY = frozenset("the a my our it that this one timer timers kitchen time".split())
+
+
+def time_left(row: dict[str, Any]) -> str:
+    ends = datetime.fromisoformat(row["ends_at"])
+    seconds = max(0, (ends - clock.now()).total_seconds())
+    return f"{math.ceil(seconds / 60)} min" if seconds >= 60 else f"{int(seconds)} sec"
 
 
 def timer_name(row: dict[str, Any]) -> str:
@@ -166,6 +239,26 @@ async def start_timer(ctx: ToolContext, args: dict[str, Any]) -> str:
     return f"Timer set: {minutes_text(minutes)}{named}, done at {timers.clock_text(ends)}."
 
 
+@tool(
+    "show_timers",
+    "The kitchen timers running now, each with its time left and when it's done, and any that "
+    "just went off: the cook screen's, the ones from chat, and the oven's own. Use it for any "
+    "question about a timer ('how much longer on the timer?', 'when does the cake's go off?', "
+    "'is there a timer on?'), and never say there is or isn't one without it.",
+    {},
+)
+async def show_timers(ctx: ToolContext, args: dict[str, Any]) -> str:
+    """F101f (bug #352): "There is no active timer", with the cake's at 3 minutes."""
+    cooking = ctx.services.maybe(keys.cooking)
+    timers = cooking.timers if cooking is not None else None
+    if timers is None:
+        raise ToolFailed("Timers aren't set up.")
+    lines = timers.lines(ctx.member)
+    if not lines:
+        return NO_TIMERS
+    return as_data("timers", "\n".join(f"- {line}" for line in lines))
+
+
 class CookingTimers:
     def __init__(self, cooking: Cooking, jobs: Scheduler) -> None:
         self.cooking = cooking
@@ -176,6 +269,7 @@ class CookingTimers:
     def install(self) -> None:
         self.jobs.handler(JOB, prompt=True)(self.run_job)
         self.services.tools.register(start_timer)  # WA6
+        self.services.tools.register(show_timers)  # F101f
         self.cooking.timers = self
         self.services.button_handlers["cooking_timer"] = self.on_button
         self.services.text_handlers.append(self.on_text)
@@ -186,7 +280,7 @@ class CookingTimers:
         out = []
         recipe = self.cooking.recipes.get(session.recipe_id)
         found_times = step_durations(self.db, recipe, part) if recipe else durations(part.text)
-        for found in found_times:
+        for found in found_times[:PER_STEP]:
             payload: dict[str, Any] = {
                 "session": session.id, "step": part.label, "minutes": found.minutes,
             }  # fmt: skip
@@ -210,6 +304,13 @@ class CookingTimers:
             "SELECT * FROM cooking_timers WHERE member_id = ? AND fired_at IS NULL "
             "AND cancelled_at IS NULL ORDER BY ends_at",
             (member.id,),
+        )
+
+    def any_running(self) -> bool:
+        return bool(
+            self.db.one(
+                "SELECT 1 FROM cooking_timers WHERE fired_at IS NULL AND cancelled_at IS NULL"
+            )
         )
 
     def start(
@@ -399,19 +500,69 @@ class CookingTimers:
             (to_utc_iso(clock.now()), member.id),
         )
 
-    def left_text(self, member: Member) -> str:
-        timers = self.running(member)
-        if not timers:
-            return "No timers running."
+    def everyones(self, member: Member) -> list[dict[str, Any]]:
+        """F101f: every timer the wall shows, theirs first: the cook timers and chat's, then
+        the oven's own, set on the range."""
+        from themi_home.cooking_screen import FIRED_SHOWN  # it imports the cook session
+
         now = clock.now()
+        rows = sorted(
+            self.shown(now, FIRED_SHOWN), key=lambda r: (r["member_id"] != member.id, r["ends_at"])
+        )
+        oven = self.services.maybe(keys.oven)
+        return rows + (oven.wall_timers(now, FIRED_SHOWN) if oven is not None else [])
+
+    def lines(self, member: Member) -> list[str]:
+        """Each as a line: "the cake (step 5 of Cake): 3 min left, done at 5:00 pm"."""
+        out = []
+        for row in self.everyones(member):
+            name = f"{row['label'] or row['recipe']}"
+            if row["step"]:
+                name += f" (step {row['step']} of {row['recipe']})"
+            if row["member_id"] not in (None, member.id):
+                name += f", {self.services.store.get_member(row['member_id']).name}'s"
+            ends = self.clock_text(datetime.fromisoformat(row["ends_at"]))
+            state = (
+                f"went off at {ends}"
+                if row["fired_at"]
+                else f"{time_left(row)} left, done at {ends}"
+            )
+            out.append(f"{name}: {state}")
+        return out
+
+    def answer_left(self, member: Member, said: str) -> str | None:
+        """F101f: the answer to "how much longer on the timer?" (lower-case, no end mark), or
+        None when it isn't asking that, or is about something no timer is for."""
+        match = LEFT.match(said)
+        if match is None or ASKS_LEFT.search(said) is None:
+            return None
+        rows = [r for r in self.everyones(member) if not r["fired_at"]]
+        about = set(name_key(match.group("on") or match.group("when") or "").split()) - ABOUT_ANY
+        if match.group("when") and not about and "timer" not in said:
+            return None  # "when does it end?" may be about anything
+        if about:
+            rows = [
+                r for r in rows
+                if about <= set(name_key(
+                    f"{r['label']} {r['recipe']} " + (f"step {r['step']}" if r["step"] else "")
+                ).split())
+            ]  # fmt: skip
+        return self._left(member, rows) if rows else None
+
+    def left_text(self, member: Member) -> str:
+        return self._left(member, [r for r in self.everyones(member) if not r["fired_at"]])
+
+    def _left(self, member: Member, timers: list[dict[str, Any]]) -> str:
+        if not timers:
+            return NO_TIMERS
         parts = []
         several = len({row["session_id"] for row in timers}) > 1  # F64e: say whose
         for row in timers:
-            seconds = max(0, (datetime.fromisoformat(row["ends_at"]) - now).total_seconds())
-            left = f"{math.ceil(seconds / 60)} min" if seconds >= 60 else f"{int(seconds)} sec"
             whose = f" of {row['recipe']}" if several and row["step"] else ""
-            parts.append(f"{left} left on {timer_name(row)}{whose}")
-        return "; ".join(parts).capitalize() + "."
+            if row["member_id"] not in (None, member.id):
+                whose += f" ({self.services.store.get_member(row['member_id']).name}'s)"
+            parts.append(f"{time_left(row)} left on {timer_name(row)}{whose}")
+        return "; ".join(parts) + "."
 
     # ----- taps and typing ------------------------------------------------------------------
 
@@ -466,10 +617,11 @@ class CookingTimers:
 
     async def on_text(self, event: InboundEvent, member: Member, text: str) -> bool:
         said = " ".join(text.lower().strip().rstrip("!?. ").split())
-        if not self.running(member):
+        left = self.answer_left(member, said)
+        if left is None and not self.running(member):
             return False
-        if LEFT.match(said):
-            reply = self.left_text(member)
+        if left is not None:
+            reply = left
         elif CANCEL.match(said):
             count = self.cancel_all(member)
             reply = "Timer cancelled." if count == 1 else f"{count} timers cancelled."

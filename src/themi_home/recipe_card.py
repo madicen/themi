@@ -136,6 +136,8 @@ def items(
             step_group = step.group
         lines = tuple(wrap(step.text, 13.5, CONTENT - 36, 8))
         out.append(Item("step", lines, n, title=fit(title, 14, CONTENT - 36, bold=True)))
+        if step.note:  # F101h
+            out.append(Item("note", tuple(wrap(step.note, 12, CONTENT, 4))))
     for note in recipe.notes:
         out.append(Item("note", tuple(wrap(note, 12, CONTENT, 4))))
     if recipe.source_text:

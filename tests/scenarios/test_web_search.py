@@ -3,10 +3,13 @@ Wednesday 21 October 2026, 9 am."""
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 
 from tests.fakes.search import FakeSearch
 from tests.scenarios.harness import Scenario
+from themi import clock
 from themi.ai.types import ToolResult
 from themi.core import keys
 from themi.standard.web_search import DAILY_CAP, WebSearch
@@ -508,3 +511,32 @@ async def test_at_the_step_limit_a_tool_asked_for_anyway_gets_an_answer_without(
     ]
     last = scenario.primary.last_request
     assert last.tools == () and "10:00 am - 6:00 pm" in last.messages[-1].text
+
+
+async def test_bug_351_an_address_found_last_turn_may_be_searched(
+    scenario: Scenario, fake_search: FakeSearch
+) -> None:
+    at_home(scenario)
+    cvs(fake_search)
+    await ask(scenario, "CVS Showers Drive hours", "When does the CVS on Showers Drive close?")
+    await ask(scenario, "CVS 555 Showers Dr pharmacy", "Does it have a pharmacy?")
+    assert fake_search.queries()[-1] == "CVS 555 Showers Dr pharmacy"
+    count = fake_search.count("search")
+    clock.advance(timedelta(minutes=61))
+    await ask(scenario, "CVS 555 Showers Dr photos", "And photos?")
+    assert "Not searched" in tool_result(scenario)
+    assert fake_search.count("search") == count
+
+
+async def test_the_home_address_and_a_calendars_never_go_out(
+    scenario: Scenario, fake_search: FakeSearch
+) -> None:
+    at_home(scenario)
+    home = str(scenario.app.db.scalar("SELECT address FROM family_home WHERE id = 1"))
+    web = scenario.app.services.get(WebSearch)
+    web.heard(scenario.member("Erin").id, f"A page that has {home} on it")
+    await ask(scenario, f"plumbers near {home}", "Find a plumber near us")
+    assert "Not searched" in tool_result(scenario)
+    await ask(scenario, "parking near 32449 Marina Ct", "Where do I park for the recital?")
+    assert "Not searched" in tool_result(scenario)  # from an event: nothing public said it
+    assert fake_search.count("search") == 0

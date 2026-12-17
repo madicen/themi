@@ -98,6 +98,7 @@ CALENDAR = ToolGroup(
         "ime for|find (?:me )?time|summary|my week|the week|week ahead|weather|forecast|"
         "rain|snow|umbrella|my day\\b|morning picture"  # F42g: show_day
         "|fit (?:it |this |that )?in|when could"  # F81c: "when could I fit in …"
+        r"|\bgas\b|directions|(?:google|apple) maps?|maps? link|link to (?:the )?map"  # F101e
         # F83f (bug #339): an errand with a clock time
         r"|(?:pick(?:ing)? up|drop(?:ping)? off|pick (?:him|her|them) up)\b[^.?!\n]*\bat \d"
     ),
@@ -129,6 +130,7 @@ CALENDAR = ToolGroup(
         "unskip_email_sender",
         "day_summary",
         "drive_time",
+        "open_in_maps",  # F101e
         "set_event_early",  # F62b
         "set_time_to_settle",  # PW1
         "set_place_parking",  # PW2

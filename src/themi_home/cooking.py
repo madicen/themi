@@ -29,7 +29,7 @@ import json
 import logging
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -312,9 +312,19 @@ class Part:
     label: str  # "2", or "2a" and "2b" for a long step split up
     text: str
     group: str = ""
+    note: str = ""  # F101h: the recipe's own note under the step, on its last part
 
 
 def step_parts(recipe: Recipe) -> list[Part]:
+    parts = _parts(recipe)
+    notes = {n: step.note for n, step in enumerate(recipe.steps, start=1) if step.note}
+    last = {p.label.rstrip("abcdefghijklmnopqrstuvwxyz"): k for k, p in enumerate(parts)}
+    for n, note in notes.items():
+        parts[last[str(n)]] = replace(parts[last[str(n)]], note=note)
+    return parts
+
+
+def _parts(recipe: Recipe) -> list[Part]:
     parts: list[Part] = []
     chosen = dict(getattr(recipe, "splits", ()))  # CF8: a note's split (a parsed one has none)
     for n, step in enumerate(recipe.steps, start=1):
@@ -869,6 +879,8 @@ class Cooking:
         last = len(recipe.steps)
         group = f" ({part.group})" if part.group else ""
         text = f"{head}: step {part.label} of {last}{group}\n> {part.text}"
+        if part.note:  # F101h
+            text += f"\n> {part.note}"
         tap = {"session": session.id}
         buttons = []
         if n > 0:
@@ -1407,7 +1419,8 @@ class Cooking:
         )
         recipe_text = "Ingredients:\n" + "\n".join(self.lines(session, recipe))
         recipe_text += "\nSteps:\n" + "\n".join(
-            f"{n}. {s.text}" for n, s in enumerate(recipe.steps, start=1)
+            f"{n}. {s.text}" + (f" ({s.note.strip('()')})" if s.note else "")  # F101h
+            for n, s in enumerate(recipe.steps, start=1)
         )
         swap = ""
         if session.wrap.get("swap"):  # CK6: a swap asked on the cook screen

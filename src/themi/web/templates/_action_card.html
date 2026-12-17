@@ -1,6 +1,7 @@
 <article class="card action" id="action-{{ action.id }}">
   <p class="summary">{{ action.summary }}</p>
-  {% if result %}
+  {% for line in action.lines.splitlines() %}<p class="muted">{{ line }}</p>
+  {% endfor %}  {% if result %}
   <p class="result">{{ result }}</p>
   {% elif action.status in ("pending", "snoozed", "failed") %}
   {% if action.status == "snoozed" %}<p class="muted">Put off until {{ action.snoozed_until | local_time }}</p>{% endif %}

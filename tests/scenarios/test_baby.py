@@ -610,6 +610,8 @@ async def checkup(scenario: Scenario, who: str, said: str, action: str, question
     scenario.primary.queue_tool_call(
         "child_checkup", {"child": "", "action": action, "question": question}
     )
+    if action == "ask":  # F101b: the tool's own line is the whole answer
+        return "\n".join(await scenario.say(who, said))
     scenario.primary.queue_text("Noted.")
     await scenario.say(who, said)
     return result(scenario)
@@ -625,6 +627,75 @@ async def test_a_visit_is_found_from_an_event(
         "Allie 4-month well-baby visit",
         "Flu shot - Allie",
     ]
+
+
+@pytest.mark.parametrize(
+    ("title", "hers"),
+    [
+        ("Britney vaccines / eye cyst", False),  # the cat's, on the Pi (18 Dec)
+        ("Merlin's shots", False),
+        ("Flu shot", False),  # anyone's
+        ("Allie vaccines", True),
+        ("Vaccines", True),
+        ("2-month shots, 2 pm", True),
+        ("Pediatrician", True),
+        ("4-month well-baby", True),
+    ],
+)
+async def test_a_pets_vaccines_arent_the_babys_visit(
+    scenario: Scenario, afternoon: None, title: str, hers: bool
+) -> None:
+    allie = allie_as_a_baby(scenario)
+    visits = scenario.app.services.get(BabyVisits)
+    assert visits.is_hers(allie, title, visits.logs.babies()) is hers
+
+
+async def test_nothing_is_said_of_a_pets_visit(
+    scenario: Scenario, linked: FakeGcal, afternoon: None
+) -> None:
+    allie_as_a_baby(scenario)
+    linked.add_event(ERIN, local(15, 14), local(15, 15), summary="Britney vaccines / eye cyst")
+    await scenario.run_periodic("calendar.busy")
+    assert await checkup(scenario, "Erin", "when's her next checkup?", "next") == (
+        "No visit for Allie is on the calendar. No questions yet."
+    )
+    await checkup(scenario, "Erin", "ask about her rash", "ask", "her rash")
+    block = scenario.app.services.get(BabyVisits).morning_block(
+        scenario.member("Erin"), date(2026, 12, 15)
+    )
+    assert block is None
+
+
+async def test_bug_343_a_thing_to_ask_at_their_own_event_isnt_for_the_babys_visit(
+    scenario: Scenario, linked: FakeGcal, afternoon: None
+) -> None:
+    allie_as_a_baby(scenario)
+    await checkup_on_the_calendar(scenario, linked)
+    for day in (14, 15, 16):
+        linked.add_event(ERIN, local(day, 9, 30), local(day, 15, 30), summary="Pottery PHP")
+    await scenario.run_periodic("calendar.busy")
+    scenario.primary.queue_tool_call(
+        "child_checkup", {"child": "Allie", "action": "ask", "question": "a glaze list"}
+    )
+    scenario.primary.queue_tool_call(
+        "add_reminder",
+        {"text": "Ask about kiln times and a glaze list", "date": "2026-12-14", "time": "",
+         "at_event": "php"},
+    )  # fmt: skip
+    scenario.primary.queue_text("Set.")
+    await scenario.say(
+        "Erin", "Tomorrow at php, remind me to ask about kiln times and getting a glaze list"
+    )
+    assert "Mon 14 Dec, 9:30 am" in result(scenario)
+    assert not scenario.app.db.query("SELECT 1 FROM child_visit_questions")
+    rows = scenario.app.db.query(
+        "SELECT member_id, text, send_after FROM outbox WHERE kind = 'reminder'"
+    )
+    assert [(r["member_id"], r["text"]) for r in rows] == [
+        (scenario.member("Erin").id, "Reminder: Ask about kiln times and a glaze list")
+    ]
+    assert datetime.fromisoformat(rows[0]["send_after"]) == datetime.fromisoformat(local(14, 9, 30))
+    assert not any("glaze" in text for text in scenario.inbox("Husband"))
 
 
 async def test_the_questions_list(scenario: Scenario, linked: FakeGcal, afternoon: None) -> None:

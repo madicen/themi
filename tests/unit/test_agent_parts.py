@@ -463,6 +463,19 @@ def test_more_tools_doesnt_count() -> None:
             "Here you go (https://maps.app.goo.gl/abc) and drive safe.",
             "Here you go and drive safe.",
         ),
+        # F101e (bug #351): the Pi's: the words stayed, with no link
+        (
+            "Here is the [Google Maps link for 889 Leong Dr](https://maps.google.com/?q=889).",
+            "",
+        ),
+        (
+            "The Valero is at 584 Elm St ([map](https://maps.google.com/?q=584+Elm)). It's open.",
+            "The Valero is at 584 Elm St. It's open.",
+        ),
+        (
+            "It's 5 minutes away. Here's the Google Maps link: https://maps.google.com/?q=889",
+            "It's 5 minutes away.",
+        ),
         ("See https://example.com/maps for more.", "See https://example.com/maps for more."),
     ],
 )

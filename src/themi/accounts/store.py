@@ -23,6 +23,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import ValidationError
 
 from themi import clock
+from themi.accounts.device_names import household_names
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.models import (
     TRACKING_INPUTS,
@@ -205,14 +206,15 @@ def _account_from_row(row: dict[str, Any]) -> LinkedAccount:
     )
 
 
-def _device_from_row(row: dict[str, Any]) -> Device:
+def _device_from_row(row: dict[str, Any], name: str) -> Device:
     return Device(
         id=row["id"],
         provider=row["provider"],
         external_id=row["external_id"],
-        name=row["name"],
+        name=name,
         appliance=row["appliance"],
         created_at=_parse_dt(row["created_at"]),
+        maker_name=row["name"],
     )
 
 
@@ -1151,13 +1153,15 @@ class AccountStore:
         return self.get_device(device_id)
 
     def get_device(self, device_id: int) -> Device:
-        row = self.db.one("SELECT * FROM devices WHERE id = ?", (device_id,))
-        if row is None:
+        found = next((d for d in self.list_devices() if d.id == device_id), None)
+        if found is None:
             raise NotFound(f"no device with id {device_id}")
-        return _device_from_row(row)
+        return found
 
     def list_devices(self) -> list[Device]:
-        return [_device_from_row(r) for r in self.db.query("SELECT * FROM devices ORDER BY id")]
+        rows = self.db.query("SELECT * FROM devices ORDER BY id")
+        names = household_names((r["id"], r["name"], r["external_id"]) for r in rows)
+        return [_device_from_row(r, names[r["id"]]) for r in rows]
 
     def set_device_appliance(self, actor: Actor, device_id: int, appliance: str | None) -> Device:
         self._require_admin(actor)

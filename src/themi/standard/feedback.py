@@ -94,6 +94,8 @@ class FeedbackItem:
     context: dict[str, Any]
     status: str
     created_at: datetime
+    member_name: str = ""  # F101k: from the row, for a snapshot without them
+    local_time: str = ""
 
 
 class FeedbackBook:
@@ -162,6 +164,8 @@ class FeedbackBook:
     def items(self, include_reviewed: bool = False) -> list[FeedbackItem]:
         where = "" if include_reviewed else "WHERE status = 'new'"
         rows = self.db.query(f"SELECT * FROM feedback {where} ORDER BY created_at, id")
+        names = {r["id"]: r["name"] for r in self.db.query("SELECT id, name FROM members")}
+        timezone = str(self.db.scalar("SELECT timezone FROM family") or "UTC")
         return [
             FeedbackItem(
                 r["id"],
@@ -171,6 +175,8 @@ class FeedbackBook:
                 json.loads(r["context"]),
                 r["status"],
                 datetime.fromisoformat(r["created_at"]),
+                names.get(r["member_id"], ""),
+                local_text(datetime.fromisoformat(r["created_at"]), timezone),
             )
             for r in rows
         ]
@@ -210,16 +216,41 @@ def picture_name(item_id: int, kept: KeptFile, n: int) -> str:
     return f"report-{item_id}-{n}.{EXTENSIONS.get(kept.mime_type, 'img')}"
 
 
+def local_text(moment: datetime, timezone: str) -> str:
+    return to_local(moment, timezone).strftime("%a %d %b %Y %H:%M %Z")
+
+
+def _cooking_lines(cooking: dict[str, Any]) -> list[str]:
+    """F101k: what the step showed when a cooking note was left, and the fix Themi made."""
+    shown = cooking.get("shown") or {}
+    lines = []
+    if cooking.get("step_text"):
+        lines += ["", f"**Step {cooking.get('step', '?')}:**", f"> {cooking['step_text']}"]
+    for key, words in (("amounts", "Ingredients shown"), ("timers", "Timers shown"),
+                       ("prep", "Prep shown")):  # fmt: skip
+        if key in shown:
+            lines += ["", f"**{words}:** {'; '.join(shown[key]) or 'none'}"]
+    fix = cooking.get("fixed") or cooking.get("fix")
+    if fix and cooking.get("kind") == "display":  # any other kind's is a change still to decide
+        said = fix if isinstance(fix, str) else json.dumps(fix, ensure_ascii=False)
+        lines += ["", f"**Themi's fix:** {said}"]
+    return lines
+
+
 def _item_lines(item: FeedbackItem, pictures: int = 0) -> list[str]:
     ctx = item.context
-    who = ctx.get("member", {}).get("name", "someone")
+    cooking = ctx.get("cooking") or {}
+    when = ctx.get("local_time") or item.local_time
+    who = ctx.get("member", {}).get("name") or item.member_name or "someone"
     status = "" if item.status == "new" else f" ({item.status})"
     lines = [
-        f"## {NAMES[item.kind]} #{item.id} from {who}, {ctx.get('local_time', '')}{status}",
+        f"## {NAMES[item.kind]} #{item.id} from {who}, {when}{status}",
         "",
         *(f"> {line}" for line in item.text.splitlines() or [""]),
         "",
-        f"Sent via {ctx.get('via', 'chat')}. Themi {ctx.get('version', '?')}.",
+        f"Sent via {ctx.get('via') or ('a cooking note' if cooking else 'chat')}. "
+        f"Themi {ctx.get('version', '?')}.",
+        *(_cooking_lines(cooking) if cooking else ()),
     ]
     if pictures:  # F34o
         files = ", ".join(f"report-{item.id}-{n}.*" for n in range(1, pictures + 1))
@@ -344,9 +375,6 @@ class FeedbackChat:
         family = s.store.get_family()
         timezone = family.timezone if family else "UTC"
 
-        def local(moment: datetime) -> str:
-            return to_local(moment, timezone).strftime("%a %d %b %Y %H:%M %Z")
-
         conversation = [
             {
                 "at": to_local(m.created_at, timezone).strftime("%a %H:%M"),
@@ -360,7 +388,7 @@ class FeedbackChat:
             "version": __version__,
             "via": via,
             "captured_at": to_utc_iso(clock.now()),
-            "local_time": local(clock.now()),
+            "local_time": local_text(clock.now(), timezone),
             "member": {"id": member.id, "name": member.name, "role": member.role.value},
             "replied_to": self._replied_to(member, reply_to_message_id, timezone),
             "reply": self._reply(member, reply_to_message_id),
@@ -486,8 +514,9 @@ class FeedbackChat:
     "log_feedback",
     "Save a bug report or an idea about Themi itself, when the person says something went "
     "wrong with Themi or suggests how Themi could work better ('that's a bug', 'it would be "
-    "nice if you...'). Not for household tasks or reminders. The recent conversation is saved "
-    "with it automatically.",
+    "nice if you...'). Not for household tasks or reminders, and not for being "
+    "told what something is or whose it is ('the Robin is our boat'): that's remember_fact. "
+    "The recent conversation is saved with it automatically.",
     {
         "kind": {"type": "string", "enum": ["bug", "idea"]},
         "summary": {
@@ -500,6 +529,11 @@ async def log_feedback(ctx: ToolContext, args: dict[str, Any]) -> str:
     chat = ctx.services.maybe(keys.feedback)
     if chat is None:
         return "Feedback isn't set up on this server."
+    if only_a_fact(ctx.request_text):  # F101j (bug #355)
+        raise ToolFailed(
+            "Not saved: their message only says what something is, which isn't about how Themi "
+            "works. Save it with remember_fact and say back what you'll remember."
+        )
     copied = _copied_report(ctx, str(args.get("summary") or ""))
     if copied is not None:  # F82e (bug #330): an old report's text, for "1 minute"
         raise ToolFailed(
@@ -512,7 +546,34 @@ async def log_feedback(ctx: ToolContext, args: dict[str, Any]) -> str:
         ctx.member, args["kind"], args["summary"], "plain words (log_feedback)", pictures=pictures
     )
     kept = " Their screenshot is saved with it; say so." if pictures else ""
-    return f"Saved as {NAMES[args['kind']].lower()} #{item_id}. Tell them it's noted.{kept}"
+    what = {"bug": "Bug report", "idea": "Idea"}[str(args["kind"])]
+    return f'Saved. Say it as it is: "{what} #{item_id} is saved."{kept}'
+
+
+# F101j (bug #355): "the Whoosh and the A.I. are our litter boxes" was saved as a bug.
+IS_A = re.compile(
+    r"^(?:(?:fyi|btw|by the way|so|oh|ok|okay|hey themi|hey|hi|remember)[,:]?\s+(?:that\s+)?)*"
+    r"(?!(?:this|that|it|these|those|there|here|what|which|who|why|how|when|where)\b)"
+    r"(?P<what>[^?!\n]{2,80}?)\s+(?:is|are)\s+"
+    r"(?:our|my|the|his|her|their|a|an|[A-Z][\w.]*['\u2019]s)\s+"
+    r"(?P<kind>[\w'\u2019 -]{2,60})[.!]?$",
+    re.IGNORECASE,
+)
+ABOUT_THEMI = re.compile(
+    r"\b(?:themi|you|your|bugs?|buggy|issues?|problems?|ideas?|features?|wrong|broken|mistakes?|"
+    r"errors?|mess|pain|missing|same|should|shouldn'?t|not|never|still|again|instead|too|"
+    r"\w+n['\u2019]t|pages?|screens?|buttons?|cards?|menus?|apps?|alerts?|messages?|notifications?|"
+    r"reminders?|timers?|displays?|dashboards?|popups?|banners?|words?|wording|texts?|"
+    r"colou?rs?|fonts?|better|nice|good|bad|annoying|confusing)\b",
+    re.IGNORECASE,
+)
+
+
+def only_a_fact(said: str) -> bool:
+    """The whole message says what something is, or whose ("the Robin is our boat"), with no
+    word of Themi, of what it shows or of anything wrong."""
+    words = " ".join(said.split())
+    return bool(IS_A.match(words)) and not ABOUT_THEMI.search(words)
 
 
 COPY_WINDOW = timedelta(days=7)

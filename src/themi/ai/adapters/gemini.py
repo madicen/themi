@@ -22,7 +22,7 @@ from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
 
-from themi.ai.adapters._common import TRANSCRIBE_PROMPT, parse_json_object, transport_exceptions
+from themi.ai.adapters._common import parse_json_object, transcribe_prompt, transport_exceptions
 from themi.ai.adapters.defaults import (
     GEMINI_DEFAULT_EMBEDDING_MODEL,
     GEMINI_DEFAULT_MODEL,
@@ -150,14 +150,19 @@ class GeminiProvider:
         )
 
     async def transcribe(
-        self, audio: bytes, mime_type: str, *, kind: CallKind = CallKind.INTERACTIVE
+        self,
+        audio: bytes,
+        mime_type: str,
+        *,
+        kind: CallKind = CallKind.INTERACTIVE,
+        names: Sequence[str] = (),
     ) -> Transcription:
         contents = [
             types.Content(
                 role="user",
                 parts=[
                     types.Part.from_bytes(data=audio, mime_type=mime_type),
-                    types.Part(text=TRANSCRIBE_PROMPT),
+                    types.Part(text=transcribe_prompt(names)),
                 ],
             )
         ]

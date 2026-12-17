@@ -149,7 +149,11 @@ async def test_structured_output(fake_ai: FakeAIServer) -> None:
 async def test_transcription_sends_inline_audio(fake_ai: FakeAIServer) -> None:
     fake_ai.queue(gemini_text("used the last olive oil\n"))
     result = await provider(fake_ai, model="gemini-3.5-flash-lite").transcribe(
-        b"OggS-fake-audio", "audio/ogg"
+        b"OggS-fake-audio", "audio/ogg", names=("Erin",)
+    )
+    assert (
+        "This household's names are: Erin"
+        in fake_ai.requests[0].json["contents"][0]["parts"][1]["text"]
     )
     assert result.text == "used the last olive oil"
     parts = fake_ai.requests[0].json["contents"][0]["parts"]

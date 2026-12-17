@@ -184,7 +184,10 @@ class Recipe:
 
 
 def _lines(raw: str) -> tuple[Line, ...]:
-    return tuple(Line(str(d.get("text", "")), str(d.get("group", ""))) for d in json.loads(raw))
+    return tuple(
+        Line(str(d.get("text", "")), str(d.get("group", "")), str(d.get("note", "")))
+        for d in json.loads(raw)
+    )
 
 
 def _ingredient_lines(raw: str) -> tuple[Line, ...]:
@@ -222,6 +225,7 @@ def recipe_from_row(row: dict[str, Any]) -> Recipe:
 
 def _words(recipe: ParsedRecipe) -> str:
     parts = [i.text for i in recipe.ingredients] + recipe.notes
+    parts += [s.note for s in recipe.steps if s.note]  # F101h
     parts += [" ".join(row) for row in recipe.chart]
     return "\n".join(parts)
 
@@ -554,8 +558,8 @@ class Recipes:
                     recipe.section,
                     recipe.subsection,
                     recipe.name,
-                    json.dumps([{"text": i.text, "group": i.group} for i in recipe.ingredients]),
-                    json.dumps([{"text": s.text, "group": s.group} for s in recipe.steps]),
+                    book.lines_json(recipe.ingredients),
+                    book.lines_json(recipe.steps),
                     json.dumps(recipe.notes),
                     recipe.source,
                     recipe.kind,
@@ -991,6 +995,8 @@ def recipe_lines(recipe: Recipe, link: str | None = None) -> tuple[str, str]:
             second.append(f"{QUOTE}{step.group}:")
             step_group = step.group
         second.append(f"{QUOTE}{n}. {step.text}")
+        if step.note:  # F101h
+            second.append(f"{QUOTE}{step.note}")
     extra = [f"{QUOTE}{note}" for note in recipe.notes]
     if recipe.source_text:
         extra.append(f"{QUOTE}Source: {recipe.source_text}")

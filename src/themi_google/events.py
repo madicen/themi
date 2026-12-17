@@ -1280,13 +1280,14 @@ def _item_found(item: dict[str, Any], account_id: int, tz: ZoneInfo) -> Found | 
     )  # fmt: skip
 
 
-def _located(ctx: ToolContext, location: str) -> str:
+async def _located(ctx: ToolContext, location: str) -> str:
     """A place they named that Themi has an address for ("my parent's house") is written
-    as that address, so drive times and heads-ups find it (F29e). Otherwise as they said."""
+    as that address, so drive times and heads-ups find it (F29e); a shop's or an office's name
+    is the nearest one, with its address (F101d). Otherwise as they said."""
     travel = ctx.services.maybe(keys.travel)
     if not location or travel is None:
         return location
-    return travel.address_for(ctx.member, location) or location
+    return await travel.written_out(ctx.member, location)
 
 
 RENAME = re.compile(r"\b(?:rename|re-?title|title|call (?:it|that|this)|name (?:it|that|this))\b")
@@ -1468,7 +1469,7 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     if str(args.get("location_from") or "").strip():  # F71b: as written on that event
         said_location = location = await _location_from(ctx, args, said_location)
     else:
-        location = _located(ctx, said_location)
+        location = await _located(ctx, said_location)
     before = " ".join(str(args.get("before") or "").split())
     if before and is_generic(f"{said_location} {title}"):  # RS5: "gas before the dentist"
         raise ToolFailed(
@@ -1756,7 +1757,7 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
     if str(args.get("location_from") or "").strip():  # F71b: as written on that event
         location = await _location_from(ctx, args, said)
     else:
-        location = _located(ctx, said)
+        location = await _located(ctx, said)
     before = " ".join(str(args.get("before") or "").split())
     stop = None
     given: tuple[When, tuple[str, ...]] | None = None

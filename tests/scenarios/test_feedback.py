@@ -5,7 +5,7 @@ import logging
 from tests.scenarios.harness import Scenario
 from themi.ai.types import ToolResult
 from themi.logs import recent_logs
-from themi.standard.feedback import HOW_TO, THANKS, FeedbackBook
+from themi.standard.feedback import HOW_TO, THANKS, FeedbackBook, only_a_fact
 
 SECRET_LINE = "odd reply with key AIza" + "y" * 35
 
@@ -214,3 +214,60 @@ async def test_f82e_the_same_bug_said_again_is_saved(scenario: Scenario) -> None
         "Erin", "same bug again, the alert bar is still on top of the Today section on the wall"
     )
     assert len(book(scenario).items()) == 2
+
+
+# ----- F101j (bug #355): a fact isn't a report ------------------------------------------------
+
+WHOOSH = "the Whoosh and the A.I. are our litter boxes"
+
+
+def results(scenario: Scenario) -> list[str]:
+    """What the last model call was told its tools did."""
+    parts = [
+        part
+        for message in scenario.primary.requests[-1].messages
+        if isinstance(message.content, (list, tuple))
+        for part in message.content
+    ]
+    return [part.content for part in parts if isinstance(part, ToolResult)]
+
+
+async def test_bug_355_a_plain_fact_is_remembered_not_reported(scenario: Scenario) -> None:
+    scenario.primary.queue_tool_call("log_feedback", {"kind": "bug", "summary": WHOOSH})
+    scenario.primary.queue_tool_call(
+        "remember_fact",
+        {"subject": "litter boxes", "fact": "The Whoosh and the A.I. are the litter boxes.",
+         "about": "household", "keywords": ""},
+    )  # fmt: skip
+    scenario.primary.queue_text("I'll remember: the Whoosh and the A.I. are the litter boxes.")
+    await scenario.say("Husband", WHOOSH)
+    assert book(scenario).items() == []
+    said = results(scenario)
+    assert "Save it with remember_fact" in said[0]
+    assert said[1].startswith("Remembered: The Whoosh")
+
+
+async def test_something_wrong_is_still_a_report_and_said_so(scenario: Scenario) -> None:
+    for n, said in enumerate(("the litter box page is wrong", "the list is a mess"), start=1):
+        scenario.primary.queue_tool_call("log_feedback", {"kind": "bug", "summary": said})
+        scenario.primary.queue_text("Saved.")
+        await scenario.say("Husband", said)
+        assert [i.text for i in book(scenario).items()][-1] == said
+        assert f"Bug report #{n} is saved." in results(scenario)[-1]
+
+
+def test_what_only_says_what_something_is() -> None:
+    for said in (
+        WHOOSH,
+        "The Robin is our boat.",
+        "fyi Susan is Erin's aunt",
+        "oh, Mochi is a cat",
+    ):
+        assert only_a_fact(said), said
+    for said in (
+        "that's a bug", "this is a bug", "the list is the wrong one", "the wall is a mess",
+        "Themi, the Robin is our boat, you should know that", "is the Robin our boat?",
+        "the same chore is the first one again", "it would be nice if you reminded me",
+        "the Whoosh page is a blank",
+    ):  # fmt: skip
+        assert not only_a_fact(said), said

@@ -199,7 +199,7 @@ class ApprovalGroups:
             if action.status not in OPEN:
                 return None
             template = RETRY_TEXT if action.status == "failed" else ASK_TEXT
-            return template.format(summary=action.summary), self.ui.buttons(action)
+            return template.format(summary=action.card), self.ui.buttons(action)
         if not any(a.status in OPEN for a in lines):
             return None
         assert group is not None
@@ -231,7 +231,7 @@ class ApprovalGroups:
                 return f"{action.summary}\n{note}"
             template = RESULT_TEXT.get(action.status, "{summary}")
             message = action.result or f"Done: {action.summary}"
-            return template.format(summary=action.summary, message=message)
+            return template.format(summary=action.card, message=message)
         listing = self._listing(group, lines, with_status=not footer)
         return f"{listing}\n{footer}" if footer else listing
 

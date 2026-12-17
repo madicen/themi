@@ -778,6 +778,38 @@
    ]
   },
   {
+   "id": "core-reminder-at-event",
+   "kind": "paraphrase",
+   "message": "Tomorrow at pottery, remind me to ask about the kiln times and a glaze list",
+   "tools": [
+    "add_reminder"
+   ]
+  },
+  {
+   "id": "travel-leave-now-gas",
+   "kind": "paraphrase",
+   "message": "If I leave now, where should I get gas, and which Safeway should I go to?",
+   "tools": [
+    "drive_time"
+   ]
+  },
+  {
+   "id": "travel-maps-link",
+   "kind": "paraphrase",
+   "message": "Give me a Google Maps link",
+   "tools": [
+    "open_in_maps"
+   ]
+  },
+  {
+   "id": "timer-how-much-longer",
+   "kind": "paraphrase",
+   "message": "How much longer on the timer?",
+   "tools": [
+    "show_timers"
+   ]
+  },
+  {
    "id": "core-reminder",
    "kind": "plain",
    "message": "Remind me to text my mum at 5",

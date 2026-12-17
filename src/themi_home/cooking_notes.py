@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from themi import clock
+from themi import __version__, clock
 from themi.accounts import Member
 from themi.ai.errors import AIError
 from themi.ai.settings import AITask
@@ -464,8 +464,11 @@ class CookingNotes:
             remove = self._lines(recipe, links.get("remove") or [])
             if add and not note.said:  # F83e (bug #338): a bare "Missing ingredients" tap
                 add = self._used(recipe, note.step_index, add)
+            showing = self._showing(recipe, note.step_index)  # F101g: only what changes it
+            add = [n for n in add if n not in showing]
+            remove = [n for n in remove if n in showing and n not in add]
             if add or remove:
-                fix["links"] = {"add": add, "remove": [n for n in remove if n not in add]}
+                fix["links"] = {"add": add, "remove": remove}
         prep = data.get("prep") or {}
         job = " ".join(str(prep.get("job") or "").split())
         if job and job in (note.shown.get("prep") or []):  # CF7: a job that was shown
@@ -497,12 +500,16 @@ class CookingNotes:
 
     def _used(self, recipe: Recipe, step: int, add: list[int]) -> list[int]:
         """F83e: the lines to add to a step nobody named any for: those the links' own call
-        says it uses, when they aren't all shown already; else the sorter's."""
-        known = set((self.cooking.links.cached(recipe) or {}).get(step, []))
-        showing = self.cooking.links.links(recipe, self.cooking.groceries.known(recipe))
-        if known <= set(showing.get(step, [])):
+        says it uses. F101g (bug #354): never the sorter's guess over that call's answer (the
+        flour, on "bake the batter"); with no answer kept, the sorter's."""
+        cached = self.cooking.links.cached(recipe)
+        if cached is None or step not in cached:
             return add
-        return sorted(known & set(add)) or sorted(known)
+        return cached[step]
+
+    def _showing(self, recipe: Recipe, step: int) -> list[int]:
+        items = self.cooking.groceries.known(recipe)
+        return self.cooking.links.links(recipe, items).get(step, [])
 
     @staticmethod
     def _lines(recipe: Recipe, said: list[dict[str, Any]]) -> list[int]:
@@ -577,12 +584,18 @@ class CookingNotes:
             return
         said = " ".join(str(data.get("bug") or note.summary or note.words).split())
         text = f"Cooking: {said} ({recipe.name}, step {note.step_label}). Note: {note.words}"
+        page = note.shown.get("phase") == "page"
+        links = note.proposal.get("links") if note.kind == "display" else None
         context = {
+            "version": __version__,  # F101k
+            "via": "the recipe's page" if page else "the cook screen",
             "cooking": {
                 "recipe": recipe.name, "recipe_key": recipe.key, "book": recipe.book,
                 "step": note.step_label, "step_text": note.step_text,
                 "shown": note.shown, "note": note.words, "how": note.how,
-                "kind": note.kind, "fix": note.proposal, "session": note.session_id,
+                "kind": note.kind, "fix": note.proposal,
+                "fixed": fix_line(recipe, links, note.step_label) if links else "",
+                "session": note.session_id,
                 "links_digest": note.recipe_digest, "note_id": note.id,
             }
         }  # fmt: skip
@@ -628,7 +641,9 @@ def add_fix(
 
 
 def live_fixes(db: Any, recipe: Recipe, kind: str) -> dict[int, list[dict[str, Any]]]:
-    """A recipe's fixes of one kind that still fit their step, oldest first, by step."""
+    """A recipe's fixes of one kind that still fit their step, oldest first, by step. F101h:
+    a step that moved takes its fixes with it, found by its words."""
+    hashes = [step_hash(step.text) for step in recipe.steps]
     out: dict[int, list[dict[str, Any]]] = {}
     for row in db.query(
         "SELECT step_index, step_hash, data FROM recipe_fixes WHERE recipe_id = ? AND kind = ? "
@@ -636,7 +651,10 @@ def live_fixes(db: Any, recipe: Recipe, kind: str) -> dict[int, list[dict[str, A
         (recipe.id, kind),
     ):
         s = int(row["step_index"])
-        if 0 <= s < len(recipe.steps) and step_hash(recipe.steps[s].text) == row["step_hash"]:
+        same = [n for n, words in enumerate(hashes) if words == row["step_hash"]]
+        if s not in same and len(same) == 1:
+            s = same[0]
+        if s in same:
             out.setdefault(s, []).append(json.loads(row["data"]))
     return out
 
@@ -672,19 +690,20 @@ def timer_fixed(db: Any, recipe: Recipe, label: str, found: list[Any]) -> list[A
     from dataclasses import replace
 
     from themi_home.cooking_screen import step_index
-    from themi_home.cooking_timers import Found, minutes_text
+    from themi_home.cooking_timers import Found, minutes_text, unchecked
 
     out = list(found)
     for fix in live_fixes(db, recipe, "timer").get(step_index(label), []):
         if fix.get("part") and fix["part"] != label:
             continue
         said, minutes = fix["said"], float(fix["minutes"])
-        hit = next((f for f in out if f.said == said), None) if said else None
+        hit = next((f for f in out if said in (f.said, unchecked(f.said))), None) if said else None
         if hit is not None and not minutes:
             out.remove(hit)
         elif hit is not None:
             out[out.index(hit)] = replace(hit, minutes=minutes, said=minutes_text(minutes))
-        elif not said and minutes:
+        elif not said and minutes and all(f.reminder or f.minutes != minutes for f in out):
+            # F101h: not one the step offers itself by now
             out.append(Found(minutes, minutes_text(minutes)))
     return out
 

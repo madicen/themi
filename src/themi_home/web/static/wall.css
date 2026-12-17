@@ -1013,8 +1013,52 @@ html:is([data-shape="landscape"], [data-shape^="phone"]) .small-rows { grid-temp
 html[data-shape="landscape"] .wall-sheet:not(.wall-page) { left: 50%; right: auto; width: 57.5rem; transform: translate(-50%, -50%); }
 html[data-shape="landscape"] .wall-night { max-width: 67.5rem; margin: 0 auto; padding: 4rem; }
 html[data-shape="landscape"] :is(.night-last, .wall-baby-night) { margin-top: 2.5rem; }
-html[data-shape="landscape"] .wall-alerts { padding-top: 9rem; }
+html[data-shape="landscape"] .wall-alerts { padding-top: 10.25rem; padding-bottom: 1.5rem; }
 html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert-list { width: 100%; max-width: 67.5rem; margin: 0 auto; }
+/* F101l (Michael, 2026-12-16): the cards were drawn for portrait, so here the doorstep's picture
+   put its buttons under the screen's edge. A card is never taller than what's under the clock:
+   its numbers are smaller, and if it still doesn't fit it scrolls, its buttons always in view.
+   The doorstep's picture is beside its words. */
+html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert { flex: 0 1 auto; min-height: 0; overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: none; gap: 1.25rem; padding: 2rem 2.75rem 0; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert::-webkit-scrollbar { display: none; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert > * { flex: none; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert > :last-child:not(.alert-buttons) { margin-bottom: 2rem; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert:not(.alert-second) > .alert-buttons { position: sticky; bottom: 0; z-index: 1;
+  padding: 0.5rem 0 2rem; background: inherit; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert.alert-second { flex: none; padding: 1.25rem 2rem; gap: 2rem; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert.alert-second > .alert-head { flex: 1 1 0; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert.alert-second > :last-child { margin-bottom: 0; }
+html[data-shape="landscape"] .alert-button { min-height: 6rem; }
+html[data-shape="landscape"] .wall-alert:not(.alert-second) .alert-count { font-size: 13rem; }
+html[data-shape="landscape"] .alert-almost:not(.alert-second) .alert-count { font-size: 16rem; }
+html[data-shape="landscape"] .alert-go:not(.alert-second) .alert-said { font-size: 11rem; }
+html[data-shape="landscape"] .alert-behind:not(.alert-second) .alert-title { font-size: 6rem; }
+html[data-shape="landscape"] .alert-behind:not(.alert-second) .alert-said { font-size: 12rem; }
+html[data-shape="landscape"] .alert-up:not(.alert-second) .alert-said { font-size: 8.5rem; }
+html[data-shape="landscape"] .alert-up:not(.alert-second) .alert-count[data-count="up"] { font-size: 6rem; }
+html[data-shape="landscape"] .alert-reminder:not(.alert-second) .alert-said { font-size: 6rem; line-height: 1.1; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert-list:has(> .alert-parcel:not(.alert-second)) { max-width: 108rem; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .alert-parcel:not(.alert-second) { display: grid; align-content: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 2.75rem; row-gap: 1rem; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .alert-parcel:not(.alert-second) > * { grid-column: 2; }
+html[data-shape="landscape"] body:not(.alerts-tucked) .alert-parcel:not(.alert-second) > .alert-scene { grid-column: 1; grid-row: 1 / span 6;
+  align-self: center; margin-bottom: 2rem; }
+html[data-shape="landscape"] .alert-parcel:not(.alert-second) .alert-title { font-size: 5.75rem; }
+html[data-shape="landscape"] .alert-parcel .alert-from { font-size: 3rem; margin-top: 0; }
+html[data-shape="landscape"] .alert-parcel:not(.alert-second) .alert-sub { font-size: 2.2rem; }
+html[data-shape="landscape"] .alert-row { padding: 0.75rem 1.25rem; }
+html[data-shape="landscape"] .alert-row-words { font-size: 1.7rem; }
+html[data-shape="landscape"] .alert-row-words strong { font-size: 2.1rem; }
+html[data-shape="landscape"] .alert-row .alert-button { min-height: 5rem; font-size: 1.9rem; padding: 0 1.5rem; }
+/* F101i (bug #345): tucked, a slimmer strip at the very top, and the whole wall under it: the
+   landscape paddings above beat WA7's, so the strip lay over the clock and Today */
+html[data-shape="landscape"] body.alerts-tucked .wall-alerts { padding-top: 0.75rem; }
+html[data-shape="landscape"] body.alerts-tucked .wall-screen { padding-top: 7rem; }
+html[data-shape="landscape"] body.alerts-tucked .wall-alert { padding: 0.35rem 1.75rem; height: 5.25rem; }
+html[data-shape="landscape"] body.alerts-tucked .wall-alert .alert-cham { width: 3rem; }
+html[data-shape="landscape"] body.alerts-tucked .wall-alert .alert-title { font-size: 1.7rem; }
+html[data-shape="landscape"] body.alerts-tucked .wall-alert .alert-count { font-size: 3.25rem; }
 html[data-shape="landscape"] .wall-stale { right: 2rem; bottom: 1rem; }
 /* the view layer's sheets are fixed: its holder takes no grid cell (an empty one would sit
    over the top bar and catch its taps) */

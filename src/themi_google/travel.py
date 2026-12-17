@@ -45,6 +45,7 @@ from themi.channels.outbox import TRAVEL_KIND, TRAVEL_MAP_KIND, Priority
 from themi.connectors.travel import (
     Place,
     Route,
+    Spot,
     Station,
     TravelClient,
     TravelError,
@@ -68,6 +69,7 @@ from themi_google.route_stops import (
     MAX_DETOUR,
     KeptStop,
     RouteStopSettings,
+    StopKind,
     StopPrefs,
     as_kept,
     brand_list,
@@ -109,6 +111,21 @@ LOOK_AHEAD_ON_REQUEST = timedelta(days=14)  # as far as calendars are read (K1)
 BACK_TO_BACK = timedelta(minutes=90)
 STOP = timedelta(minutes=15)  # F41d: a drop-off or pick-up, at the stop
 # F55a (reply 521): an arrive_by further before the start than this is a misreading.
+MOST_NEAR = 3  # F101d: "which Safeway?": the nearest, and two more
+# F101d: words that say someone's own place, or only a kind of place: not a name to look for
+# near home, so a lesson at "school" isn't timed to some school.
+NOT_A_NAME = re.compile(
+    r"\b(?:house|home|apartment|apt|room|place|floor|online|zoom|phone|tbd|same|here|there)\b",
+    re.IGNORECASE,
+)
+KINDS_OF_PLACE = frozenset(
+    "the a an my our her his their new local school preschool daycare nursery work office dentist "
+    "doctor doctors clinic hospital gym church temple park playground library store shop market "
+    "grocery pharmacy bank restaurant cafe coffee pool beach airport station mall zoo museum vet "
+    "salon studio theater theatre cinema center centre".split()
+)
+TRIP_KEPT = timedelta(hours=3)  # F101e: "give me a map link" is for a drive this recent
+JUST_STARTED = timedelta(hours=1)  # F101c: still on the way to it, perhaps
 LONG_EVENT = timedelta(hours=2)  # F67b: long enough that arriving after the start is fine
 EARLIEST = timedelta(hours=4)
 NEAR = timedelta(minutes=1)  # WA1: an event still at the start its heads-up was for
@@ -337,6 +354,7 @@ class TravelHeadsUps:
         # a stop on the way kept with it (a carpool pick-up); `with_child` names the child an
         # event is for, to tag the driving with her.
         self.drives: list[Callable[[Member, Entry], bool | None]] = []
+        self._trips: dict[int, Trip] = {}  # F101e: the last drive each was told about
         self.stops: list[Callable[[Member, Entry], KeptStop | None]] = []
         self.with_child: list[Callable[[str], str | None]] = []
 
@@ -352,6 +370,7 @@ class TravelHeadsUps:
         self.services.tools.register(drive_time)
         self.services.tools.register(set_event_early)  # F62b
         self.services.tools.register(set_time_to_settle)  # PW1
+        self.services.tools.register(open_in_maps)  # F101e
         self.services.tools.register(set_place_parking)  # PW2
         self.services.outbox.refreshers[TRAVEL_KIND] = self._as_it_stands
         self.services.outbox.refreshers[PARKING_KIND] = self._parking_as_it_stands  # F82d
@@ -383,6 +402,7 @@ class TravelHeadsUps:
         place = await self.client.geocode(address) if address else None
         if place is None:
             return None
+        self.db.execute("DELETE FROM geocodes WHERE query_key LIKE '~%'")  # F101d: near home
         self.db.execute(
             "INSERT INTO family_home (id, address, lat, lon, set_at) VALUES (1, ?, ?, ?, ?) "
             "ON CONFLICT(id) DO UPDATE SET address = excluded.address, lat = excluded.lat, "
@@ -712,6 +732,9 @@ class TravelHeadsUps:
         if not self.services.store.preferences(member.id, TravelPreferences).maps_link:
             return
         origin = (start.place.lat, start.place.lon) if start is not None and start.label else None
+        near = await self.nearest(address)
+        if near is not None:  # F101d: the one the drive was timed to
+            address = f"{near.name}, {near.address}"
         link = maps_link(
             address, stop=f"{stop.name}, {stop.address}" if stop else "", origin=origin
         )
@@ -832,12 +855,10 @@ class TravelHeadsUps:
         address = self.address_for(member, entry.location)
         if found is None or not address:
             return None
-        row = self.db.one(
-            "SELECT lat, lon, found FROM geocodes WHERE query_key = ?", (name_key(address),)
-        )
-        if row is None or not row["found"]:
+        place = self._known(address)
+        if place is None:
             return None
-        home, place = found[1], Place(row["lat"], row["lon"])
+        home = found[1]
         if distance_km(home, place) < AT_HOME_KM or self._too_far(address, home, place):
             return None
         return estimate(home, place).minutes
@@ -849,13 +870,36 @@ class TravelHeadsUps:
         if drive is None:
             return None
         address = self.address_for(member, entry.location) or ""
-        row = self.db.one(
-            "SELECT lat, lon FROM geocodes WHERE query_key = ? AND found = 1", (name_key(address),)
-        )
-        place = Place(row["lat"], row["lon"]) if row else None
+        place = self._known(address)
         return drive + self.walk_in(member, entry, place).minutes
 
     # ----- on request (K4b) ------------------------------------------------------------------
+
+    def just_started(self, viewer: Member, words: str) -> tuple[Member, Entry] | None:
+        """F101c: an event with these words that began in the last hour, latest first."""
+        reader = self.services.maybe(keys.calendars)
+        if reader is None:
+            return None
+        now = clock.now()
+        found = [
+            (owner, entry)
+            for owner in reader.visible_to(viewer)
+            for entry in reader.entries(owner, now - JUST_STARTED, now)
+            if not entry.all_day
+            and now - JUST_STARTED <= entry.starts_at <= now
+            and title_matches(words, entry.title)
+        ]
+        return max(found, key=lambda f: (f[1].starts_at, f[0].id == viewer.id), default=None)
+
+    def began(self, entry: Entry) -> str:
+        return f"{entry.title} started at {_clock(entry.starts_at.astimezone(self._tz()))}"
+
+    def stop_line(self, owner: Member, entry: Entry) -> str:
+        """F101c: the kept stop, whole ("what's the address for the gas station?"), or ''."""
+        stop = self.kept_stop(owner, entry)
+        if stop is None:
+            return ""
+        return f"Stop on the way, kept with it: {_noun(stop.kind)} at {stop.name}, {stop.address}"
 
     def next_event(self, viewer: Member, words: str) -> tuple[Member, Entry] | None:
         """The soonest upcoming event, among those this person may see, whose title has all
@@ -1036,6 +1080,10 @@ class TravelHeadsUps:
             return as_data("calendars", line) + "\n" + own
         else:
             place = own
+        named = address or entry.location or ""
+        near = await self.nearest(self.address_for(viewer, named) or named)
+        if near is not None:  # F101d: which one it is
+            line += f"\nThe nearest {near.name} to home: {near.address}"
         kept, early = self._plan_or_place(owner, entry)
         new_early = self._early(entry, arrive_by) if arrive_by.strip() else None
         said_from = bool(start_from.strip())
@@ -1117,6 +1165,10 @@ class TravelHeadsUps:
             note += "\n" + as_data(
                 "memory", f"What they told Themi about {saved.name}: {' '.join(told)}"
             )
+        if kept_stop := self.stop_line(owner, entry):
+            line += f"\n{kept_stop}"
+        to = f"{near.name}, {near.address}" if near is not None else named
+        self._trips[viewer.id] = Trip(clock.now(), to, stop)
         return as_data("calendars", line) + (
             f"\nAbout {_duration(route.minutes)} {start.words} {how}{walk.detail()}: {plan}."
             f"{heads_up}{note}"
@@ -1228,10 +1280,13 @@ class TravelHeadsUps:
             if known is None:
                 raise ToolFailed(NOT_SURE_TEXT.format(phrase=address))
             address = known
-        place = await self._place(address)
+        spots = await self._near(address, found[1]) if can_be_near(address) else []
+        place = spots[0].place if spots else await self._place(address)
         if place is None:
+            if can_be_near(address):  # F101d: the town is all there is to ask
+                return f"{address} wasn't found on the map near home. Ask which town it's in."
             return f"{address} wasn't found on the map. Adding the city might help."
-        if (far := self._too_far(address, found[1], place)) is not None:
+        if not spots and (far := self._too_far(address, found[1], place)) is not None:
             return far
         start: Origin | str = Origin(found[1])
         if start_from and member is not None:  # F41d: from somewhere else
@@ -1239,10 +1294,29 @@ class TravelHeadsUps:
             if isinstance(start, str):
                 return start
         assert isinstance(start, Origin)
+        if member is not None:  # F101e: for "give me a map link" after it
+            to = f"{spots[0].name}, {spots[0].address}" if spots else address
+            self._trips[member.id] = Trip(clock.now(), to)
+            self.heard(member, *(s.address for s in spots))
         route = await self._route(start.place, place, clock.now())
         how = "with traffic" if route.traffic else "(a rough guess, without traffic)"
         where = address if said == address else f"{said} ({address})"
-        return f"To {where}: about {_duration(route.minutes)} {start.words} {how}, leaving now."
+        more = ""
+        if spots:  # F101d: which one, and the next nearest for "which Safeway?"
+            where = f"the nearest {address}"
+            listed = [
+                f"- {s.name}, {s.address}: about "
+                f"{_duration((await self._route(start.place, s.place, clock.now())).minutes)}"
+                for s in spots[1:MOST_NEAR]
+            ]
+            nearest = [f"The nearest {address}: {spots[0].address}"]
+            more = "\n" + as_data("places near home", "\n".join(nearest + listed))
+            more += "\nSay its street. Never ask them which one or its address." + (
+                " The others only if they asked which." if listed else ""
+            )
+        return (
+            f"To {where}: about {_duration(route.minutes)} {start.words} {how}, leaving now.{more}"
+        )
 
     # ----- where a drive starts (F41d) -----------------------------------------------------
 
@@ -1458,7 +1532,7 @@ class TravelHeadsUps:
             return None
         return (
             f"'{address}' was found on the map {round(km)} km from home, which may be a "
-            "different place of that name. Check the address with them first."
+            "different place of that name, and none was found near home. Ask which town it's in."
         )
 
     async def _route(
@@ -1479,9 +1553,174 @@ class TravelHeadsUps:
     async def place(self, location: str) -> Place | None:
         """Where a place is on the map, from `geocodes` when it was found before (F66h: the
         time somewhere else)."""
-        return await self._place(location)
+        return await self._on_the_map(location)
 
     async def _place(self, location: str) -> Place | None:
+        """F101d (bug #350): a name with no number or town ("Safeway") is the nearest one to
+        home; anything else, or with none near, is what the map says."""
+        near = await self.nearest(location)
+        return near.place if near is not None else await self._on_the_map(location)
+
+    async def nearest(self, name: str) -> Spot | None:
+        """F101d: the place of this name nearest to home, kept once found (`~` and its name in
+        `geocodes`, apart from addresses); None for an address, or when there's none near."""
+        home = self.home()
+        if home is None or not can_be_near(name):
+            return None
+        row = self.db.one("SELECT * FROM geocodes WHERE query_key = ?", (f"~{name_key(name)}",))
+        if row is not None and row["found"]:
+            return Spot(name, row["address"], Place(row["lat"], row["lon"]))
+        if row is not None and (
+            clock.now() - datetime.fromisoformat(row["fetched_at"]) < RETRY_NOT_FOUND
+        ):
+            return None
+        return next(iter(await self._near(name, home[1])), None)
+
+    # ----- F101e: the last trip, and a map button for it ----------------------------------
+
+    def heard(self, member: Member, *texts: str) -> None:
+        """What the map said (a shop's or a station's address) may be searched for."""
+        web = self.services.maybe(keys.web_search)
+        if web is not None:
+            web.heard(member.id, "\n".join(texts))
+
+    def last_trip(self, member: Member) -> Trip | None:
+        trip = self._trips.get(member.id)
+        return trip if trip is not None and clock.now() - trip.at < TRIP_KEPT else None
+
+    async def _destination(self, owner: Member, entry: Entry) -> str:
+        return await self.written_out(owner, entry.location) if entry.location else ""
+
+    async def trip_to(self, member: Member, event: str, address: str) -> Trip | None:
+        """What a map button opens: an event's place (through its kept stop), a place they
+        named, or (neither) the last drive they were told about."""
+        if event:
+            found = self.next_event(member, event) or self.just_started(member, event)
+            if found is None:
+                raise ToolFailed(f'No event of theirs matches "{event}". Use address instead.')
+            owner, entry = found
+            to = await self._destination(owner, entry)
+            if not to or entry.video:
+                raise ToolFailed(f"{entry.title} has no address on the calendar. Ask for it.")
+            return Trip(clock.now(), to, self.kept_stop(owner, entry))
+        if address:
+            if self.address_for(member, address) is None:
+                raise ToolFailed(NOT_SURE_TEXT.format(phrase=address))
+            return Trip(clock.now(), await self.written_out(member, address))
+        return self.last_trip(member)
+
+    async def leave_now(
+        self, ctx: ToolContext, address: str, start_from: str, said: str, *, options: bool
+    ) -> str:
+        """F101e (bug #351): a drive now with a stop on the way, and no event: timed through
+        the station, said with an Open in Maps button. Nothing is kept."""
+        member, found = ctx.member, self.home()
+        if found is None:
+            raise TravelError("there's no home address yet (the Family page on the website)")
+        mine = self.services.store.preferences(member.id, TravelPreferences)
+        prefs = stop_prefs(
+            self.services.store.household(RouteStopSettings),
+            (mine.gas_brands_preferred, mine.gas_brands_avoided, mine.minutes_at_the_pump),
+        )
+        kind = kind_of_named(said, prefs)
+        if kind is None:
+            raise ToolFailed(
+                f'"{said}" isn\'t a kind of stop on the way (gas is). Give the drive to each '
+                "place on its own."
+            )
+        known = self.address_for(member, address)
+        if known is None:
+            raise ToolFailed(NOT_SURE_TEXT.format(phrase=address))
+        near = await self.nearest(known)
+        place = near.place if near is not None else await self._given_place(member, known, found[1])
+        if isinstance(place, str):
+            raise ToolFailed(place)
+        start: Origin | str = Origin(found[1])
+        if start_from:
+            start = await self._named_origin(member, start_from, clock.now())
+        if isinstance(start, str):
+            raise ToolFailed(start)
+        to = f"{near.name}, {near.address}" if near is not None else known
+        chosen, sure = await self._stations(
+            member, said, kind, prefs, start.place, place, clock.now(), address, options=options
+        )
+        if options and is_generic(said):
+            return stations_listed(chosen, prefs)
+        stop = as_kept(kind, chosen[0], prefs.minutes)
+        route = await self._route(start.place, place, clock.now(), stop.place)
+        self.heard(member, stop.address, near.address if near is not None else "")
+        trip = Trip(clock.now(), to, stop)
+        where = f"the nearest {near.name}, {near.street}" if near is not None else to
+        how = "with traffic" if route.traffic else "(a rough guess, without traffic)"
+        await self.send_map(
+            ctx,
+            f"{stop_sentence(kind, chosen[0], prefs, sure)}\nTo {where}: about "
+            f"{_duration(route.minutes)} {start.words} {how}, plus {stop.minutes} at the pump, "
+            "leaving now.",
+            trip,
+        )
+        return (
+            "Themi sent them this, with an Open in Maps button through the stop:\n"
+            + as_data("places near home", f"{stop.name}, {stop.address}, then {to}")
+            + "\nSay nothing more about it. Nothing is kept or on the calendar, and 'okay, "
+            "leaving now' needs no event; add one only when they ask for it on the calendar."
+        )
+
+    async def send_map(self, ctx: ToolContext, text: str, trip: Trip) -> None:
+        """A message with a button that opens the trip in Google Maps."""
+        stop = f"{trip.stop.name}, {trip.stop.address}" if trip.stop else ""
+        self._trips[ctx.member.id] = trip
+        await self.services.outbox.send(
+            ctx.member,
+            text,
+            priority=Priority.REPLY,
+            buttons=(Button(MAPS_LABEL, "maps_open", url=maps_link(trip.to, stop=stop)),),
+            link_preview=False,
+        )
+        ctx.cards.append(text)
+
+    async def _near(self, name: str, home: Place) -> list[Spot]:
+        """The places of this name near home, nearest first; the first one is kept."""
+        try:
+            spots = await self.client.near(name, home, FAR_KM)
+        except TravelError as exc:
+            log.info("No search near home (%s)", exc)
+            return []
+        first = spots[0] if spots else None
+        self.db.execute(
+            "INSERT INTO geocodes (query_key, lat, lon, found, fetched_at, address) "
+            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(query_key) DO UPDATE SET lat = excluded.lat, "
+            "lon = excluded.lon, found = excluded.found, fetched_at = excluded.fetched_at, "
+            "address = excluded.address",
+            (
+                f"~{name_key(name)}",
+                first.place.lat if first else None,
+                first.place.lon if first else None,
+                int(first is not None),
+                to_utc_iso(clock.now()),
+                first.address if first else "",
+            ),
+        )
+        return spots
+
+    def _known(self, location: str) -> Place | None:
+        """Where a place is, when it has been looked up already. No lookups."""
+        for key in (f"~{name_key(location)}", name_key(location)):
+            row = self.db.one(
+                "SELECT lat, lon FROM geocodes WHERE query_key = ? AND found = 1", (key,)
+            )
+            if row is not None:
+                return Place(row["lat"], row["lon"])
+        return None
+
+    async def written_out(self, member: Member, location: str) -> str:
+        """F101d: a place they named, for an event: the address Themi has for it (F29e), or
+        the nearest of that name with its address, or as they said it."""
+        known = self.address_for(member, location) or location
+        near = await self.nearest(known)
+        return f"{near.name}, {near.address}" if near is not None else known
+
+    async def _on_the_map(self, location: str) -> Place | None:
         key = name_key(location)
         row = self.db.one("SELECT * FROM geocodes WHERE query_key = ?", (key,))
         if row is not None:
@@ -1630,12 +1869,31 @@ class TravelHeadsUps:
         if isinstance(place, str):
             raise ToolFailed(f"{place} So a stop on the way can't be found.")
         start, _, arrive = await self._planned_start(owner, entry, home)
+        chosen, known = await self._stations(
+            owner, said, kind, prefs, start.place, place, arrive, entry.title, options=options
+        )
+        if options and is_generic(said):
+            return stations_listed(chosen, prefs)
+        self.heard(owner, chosen[0].address)
+        stop = as_kept(kind, chosen[0], prefs.minutes)
+        self.save_stop(owner, entry, stop)
+        self._trips[owner.id] = Trip(clock.now(), await self._destination(owner, entry), stop)
+        return stop_sentence(kind, chosen[0], prefs, known)
+
+    async def _stations(
+        self, owner: Member, said: str, kind: StopKind, prefs: StopPrefs, start: Place,
+        place: Place, arrive: datetime, what: str, *, options: bool = False,
+    ) -> tuple[list[Station], bool]:  # fmt: skip
+        """RS5: the stations they mean between two places, the best first, and whether they
+        were found along the way (so the minutes they add are known)."""
+        driving = timedelta(minutes=estimate(start, place).minutes)
+        arrive = max(arrive, clock.now() + driving)  # F101c: on the way, after its start
         name = "" if is_generic(said) else named_part(said)
         found: list[Station] = []
         reach: datetime | None = None
         if self.client.live_traffic:
             try:
-                route = await self.client.route(start.place, place, arrive, keep_points=True)
+                route = await self.client.route(start, place, arrive, keep_points=True)
                 reach = (arrive - timedelta(minutes=route.minutes)).astimezone(self._tz())
                 found = await self.client.along_route(
                     route.points, filters=kind.filters,
@@ -1680,32 +1938,11 @@ class TravelHeadsUps:
             if not chosen:
                 most = int(MAX_DETOUR.total_seconds() // 60)
                 raise ToolFailed(
-                    f"No {kind.noun} station within {most} min of the way to {entry.title}. "
+                    f"No {kind.noun} station within {most} min of the way to {what}. "
                     "Ask if they want extra time instead (drive_time arrive_by), or a station "
                     "they know (stop: its name). Never name one yourself. Nothing was changed."
                 )
-        if options and not name:
-            listed = "\n".join(
-                f"- {s.name}, {s.address or 'address not given'}: adds about "
-                f"{_extra(s)} min, plus {prefs.minutes} at the pump"
-                for s in chosen
-            )
-            return (
-                as_data("stations along the way", listed)
-                + "\nNothing is kept yet: give them these and ask which; then drive_time with "
-                "stop: its name."
-            )
-        stop = as_kept(kind, chosen[0], prefs.minutes)
-        self.save_stop(owner, entry, stop)
-        street = _short(stop.address) if stop.address != stop.name else ""
-        at = f"{kind.noun.capitalize()} at the {stop.name}{f', {street}' if street else ''}"
-        if not known:
-            return f"{at} on the way, {prefs.minutes} min there."
-        out = _extra(chosen[0])
-        return (
-            f"{at} on the way: adds about {out + prefs.minutes} min ({out} min out of the way, "
-            f"{prefs.minutes} at the pump)."
-        )
+        return chosen, known
 
     async def plan_stop_for_new(
         self, owner: Member, title: str, location: str, starts: datetime, ends: datetime,
@@ -2181,12 +2418,10 @@ class TravelHeadsUps:
     def parking_at(self, address: str) -> tuple[int, str] | None:
         """PW2: the (minutes, 'said' or 'estimate') kept for an address already on the map,
         for the saved places page; None when nothing is kept. No lookups."""
-        row = self.db.one(
-            "SELECT lat, lon FROM geocodes WHERE query_key = ? AND found = 1", (name_key(address),)
-        )
-        if row is None:
+        place = self._known(address)
+        if place is None:
             return None
-        known = self.walk_ins.known(Place(row["lat"], row["lon"]))
+        known = self.walk_ins.known(place)
         if known is None or known.minutes is None:
             return None
         return known.minutes, known.source
@@ -2252,6 +2487,51 @@ def _clock(moment: datetime) -> str:
 
 MAPS_URL = "https://www.google.com/maps/dir/"
 MAPS_LABEL = "Open in Maps"
+
+
+@dataclass(frozen=True)
+class Trip:
+    """F101e: a drive they were told about: where to, and the stop on the way."""
+
+    at: datetime
+    to: str
+    stop: KeptStop | None = None
+
+
+def stations_listed(stations: list[Station], prefs: StopPrefs) -> str:
+    listed = "\n".join(
+        f"- {s.name}, {s.address or 'address not given'}: adds about "
+        f"{_extra(s)} min, plus {prefs.minutes} at the pump"
+        for s in stations
+    )
+    return (
+        as_data("stations along the way", listed)
+        + "\nNothing is kept yet: give them these and ask which; then drive_time with "
+        "stop: its name."
+    )
+
+
+def stop_sentence(kind: StopKind, station: Station, prefs: StopPrefs, known: bool) -> str:
+    """ "Gas at the Shell, 400 Oak St on the way: adds about 12 min (...)."; `known`: the
+    minutes out of the way came with it."""
+    address = station.address or station.name
+    street = _short(address) if address != station.name else ""
+    at = f"{kind.noun.capitalize()} at the {station.name}{f', {street}' if street else ''}"
+    if not known:
+        return f"{at} on the way, {prefs.minutes} min there."
+    out = _extra(station)
+    return (
+        f"{at} on the way: adds about {out + prefs.minutes} min ({out} min out of the way, "
+        f"{prefs.minutes} at the pump)."
+    )
+
+
+def can_be_near(name: str) -> bool:
+    """F101d: a name to look for near home: no street number and no town, and more than a
+    kind of place."""
+    if any(c.isdigit() for c in name) or "," in name or NOT_A_NAME.search(name):
+        return False
+    return bool(set(name_key(name).split()) - KINDS_OF_PLACE)
 
 
 def maps_link(
@@ -2345,6 +2625,7 @@ SAME_PLACE = (
 )
 NOT_SURE = re.compile(r"Not sure where '(.+?)' is: ")
 ASK_WHERE_TEXT = "I don't have an address for {phrase} yet. What is it?"
+ASK_WHICH_PLACE = "Which place should the map open to?"
 ASK_WHICH_TEXT = "Which event or address do you mean?"
 
 
@@ -2360,7 +2641,9 @@ def _asks(result: str) -> str:
     "drive_time",
     "How long the drive takes, and when to leave: to their next event whose title has these "
     "words (event: 'pediatrics'; timed for arriving at its start, with traffic where it can), "
-    "or to an address (address; leaving now). One of the two, the other ''; but with an "
+    "or to an address or a shop's or office's name (address: 'Safeway' is the nearest one to "
+    "home; 'which Safeway?' and 'the closest one' are this too: never ask them which or for "
+    "its address; leaving now). One of the two, the other ''; but with an "
     "event, address is where the event is, only when the calendar doesn't say or they gave "
     "a different one (it wins over the event's place); never where they leave from (that's "
     "from). "
@@ -2372,14 +2655,18 @@ def _asks(result: str) -> str:
     "go from ('arriving at 1:30' for an 11 am to 11 pm one: 13:30; never drop it to try "
     "again), '' for the start or what they said before; "
     "it's a 24-hour clock (6:20 in the evening is 18:20); don't move the event for it. "
-    "stop (with an event): a stop on the way: 'gas' when they need gas on the way (Themi finds "
-    "the station along the drive and times it; never name one yourself), a station's name "
-    "they said ('the Costco instead': 'Costco'), 'none' to take it off ('skip the gas'); '' "
+    "stop: a stop on the way, for an event, or with an address when they're leaving now ('if I "
+    "leave now, where should I get gas?': nothing is kept or put on the calendar): 'gas' when "
+    "they need gas on the way (Themi finds the station along the drive and times it; never "
+    "name one yourself), a station's name they said ('the Costco instead': 'Costco'), "
+    "'none' to take it off ('skip the gas'); '' "
     "for no change. options: true only when they ask what the choices are; Themi then lists "
     "the best stations and keeps none until they pick one (then stop: its name). "
+    "'Which station?' or 'what's the address for the gas station?' is the event alone: its "
+    "kept stop comes back with the address, so never search the web for it. "
     "An event under way (11 am to 11 pm, people come and go) is found too: pass its words and "
-    "arrive_by, not its address. A stop or an arrival is kept only with an event. Never write "
-    "a map link: the time-to-leave message comes with an Open in Maps button, through the stop. "
+    "arrive_by, not its address. An arrival is kept only with an event. Never write a map link: "
+    "the time-to-leave message has an Open in Maps button, and open_in_maps sends one. "
     "whose: 'me' (default) for their own events; 'partner' for when the partner leaves ('when "
     "does Erin have to leave?', 'what about her appointment?'): their next event today with a "
     "place, times only when the partner keeps details private, never day_summary for this; "
@@ -2421,6 +2708,9 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
         if words:
             found = travel.next_event(ctx.member, words)
             if found is None:
+                started = travel.just_started(ctx.member, words)
+                if started is not None:  # F101c (bug #351): asked again on the way
+                    return await _on_the_way(ctx, travel, started, args)
                 private = travel.private_partners(ctx.member)
                 hidden = (  # F73c: their leave times are still there, without the details
                     f" {' and '.join(private)} keeps calendar details private, so those events "
@@ -2439,9 +2729,15 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
             at = travel.event_at(ctx.member, address)
             if isinstance(at, str):
                 raise ToolFailed(at + " Nothing was changed.")
+            if at is None and stop_words and not arrive_by:  # F101e: "if I leave now"
+                if name_key(stop_words) not in NO_STOP:
+                    return await travel.leave_now(
+                        ctx, address, start_from, stop_words, options=bool(args.get("options"))
+                    )
+                return await travel.drive_to_address(address, ctx.member, start_from)
             if at is None:
                 raise ToolFailed(
-                    "Not timed: a stop on the way and a time to be there are only kept for an "
+                    "Not timed: a time to be there (with or without a stop) is only kept for an "
                     f"event on the calendar, and none today is at {address}. Nothing was "
                     "changed: ask which event it's for, or add it with add_calendar_event "
                     "(its stop and arrive_by)."
@@ -2452,6 +2748,29 @@ async def _drive_time(ctx: ToolContext, args: dict[str, Any]) -> str:
     except TravelError as exc:
         raise ToolFailed(f"No drive time: {exc}.") from exc
     raise ToolFailed(WHICH_TEXT)
+
+
+async def _on_the_way(
+    ctx: ToolContext, travel: TravelHeadsUps, found: tuple[Member, Entry], args: dict[str, Any]
+) -> str:
+    """F101c: an event that has just started, as they're driving there: its kept stop, or
+    another one ("the Chevron instead"). No leave time: it's past."""
+    owner, entry = found
+    stop_words = " ".join(str(args.get("stop") or "").split())
+    if stop_words:
+        said = await travel.plan_stop(owner, entry, stop_words, options=bool(args.get("options")))
+        if said.startswith("<data"):
+            return said
+        ctx.done.append(said)
+        return f'Themi tells them itself, word for word: "{said}" Don\'t say it again.'
+    began = travel.began(entry)
+    kept = travel.stop_line(owner, entry)
+    if not kept:
+        raise ToolFailed(
+            f"{began}, so there's no leave time, and no stop on the way is kept for it. For the "
+            "drive from here, use address instead of event."
+        )
+    return as_data("calendars", f"{began}.\n{kept}") + "\nNo leave time: it has started."
 
 
 async def _leave_times(
@@ -2510,6 +2829,31 @@ async def _drive_to(
             "the times again."
         )
     return result
+
+
+@tool(
+    "open_in_maps",
+    "Send a button that opens Google Maps with the drive, when they ask for a map link or "
+    "directions ('give me a Google Maps link'). event: words of an event of theirs; address: a "
+    "place or address they named; both '' for the drive just talked about (through its stop). "
+    "Never write a map link yourself.",
+    {
+        "event": {"type": "string", "default": ""},
+        "address": {"type": "string", "default": ""},
+    },
+)
+async def open_in_maps(ctx: ToolContext, args: dict[str, Any]) -> str:
+    """F101e (bug #351): "Give me a Google Maps link" had no tool, so the model wrote one."""
+    travel = ctx.services.maybe(keys.travel)
+    if travel is None:
+        raise ToolFailed("Travel times aren't set up.")
+    event, address = (" ".join(str(args.get(k) or "").split()) for k in ("event", "address"))
+    trip = await travel.trip_to(ctx.member, event, address)
+    if trip is None:
+        raise ToolAsks("There's no drive they were told about lately.", ASK_WHICH_PLACE)
+    by = f" (by way of {trip.stop.name}, {_short(trip.stop.address)})" if trip.stop else ""
+    await travel.send_map(ctx, f"{trip.to}{by}", trip)
+    return "Sent, with an Open in Maps button. Say nothing more about it."
 
 
 @tool(

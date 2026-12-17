@@ -13,11 +13,12 @@ from __future__ import annotations
 import json
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
-from themi_home.cookbook import Line
+from themi_home import cookbook as book
+from themi_home.cookbook import Line, lines_json
 
 STEP_OPS = ("replace_step", "split_step", "merge_steps", "insert_step", "remove_step")
 LINE_OPS = ("replace_line", "insert_line", "remove_line")
@@ -135,7 +136,9 @@ def apply(ops: list[Op], shape: Shape) -> tuple[Shape, list[Op]]:
             case "replace_step" | "split_step":
                 at = _find(steps, o.old, "step")
                 group = steps[at].group
+                note = steps[at].note  # F101h: the doc's note stays under its words
                 steps[at : at + 1] = [Line(t, group) for t in o.new]
+                steps[at + len(o.new) - 1] = replace(steps[at + len(o.new) - 1], note=note)
                 done.append(o)
             case "merge_steps":
                 if len(o.olds) < 2:
@@ -143,7 +146,10 @@ def apply(ops: list[Op], shape: Shape) -> tuple[Shape, list[Op]]:
                 at = _find(steps, o.olds[0], "step")
                 if [clean(s.text) for s in steps[at : at + len(o.olds)]] != list(o.olds):
                     raise Rejected("the steps to merge aren't one after another")
-                steps[at : at + len(o.olds)] = [Line(first, steps[at].group)]
+                steps[at : at + len(o.olds)] = [
+                    Line(first, steps[at].group,
+                         " ".join(s.note for s in steps[at : at + len(o.olds)] if s.note))
+                ]  # fmt: skip
                 done.append(o)
             case "insert_step":
                 at = 0 if not o.after else _find(steps, o.after, "step") + 1
@@ -153,6 +159,9 @@ def apply(ops: list[Op], shape: Shape) -> tuple[Shape, list[Op]]:
             case "remove_step":
                 at = _find(steps, o.old, "step")
                 gone = steps.pop(at)
+                if gone.note and at:  # as the doc reads without that step
+                    before = steps[at - 1]
+                    steps[at - 1] = replace(before, note=f"{before.note} {gone.note}".strip())
                 done.append(Op(o.op, o.old, after=_after(steps, at), group=gone.group))
             case "replace_line":
                 at = _find(ing, o.old, "ingredient line")
@@ -220,7 +229,6 @@ class Entry:
 
 def read_entry(document: dict[str, Any], key: str, name: str) -> Entry | None:
     """An entry's paragraphs, each with its role, as the parser reads them."""
-    from themi_home import cookbook as book
     from themi_home.quantities import weight_after_unit
 
     at = book.entry_range(document, key, name)
@@ -252,9 +260,14 @@ def read_entry(document: dict[str, Any], key: str, name: str) -> Entry | None:
             group = plain if part != "instructions" else group
         elif book.SOURCE.match(book.clean_text(text)) or book.SEPARATOR.match(text):
             part = "after" if part == "instructions" else part
+        elif book.aside(book.clean_text(text)):  # F101h: a note between steps
+            role = "note"
         elif part in ("", "ingredients") and not book.NOTE.match(text):
             role = "line"
-        elif part == "instructions" and not book.NOTE.match(text):
+        elif (part == "instructions" and not book.NOTE.match(text)) or (
+            part == "after" and paras and book.goes_on(book.clean_text(text), paras[-1].raw)
+        ):
+            part = "instructions"
             role = "step"
             if found_number := re.match(r"^\s*\d{1,2}(\s*\\?[.)]\s+)", text):
                 numbering = numbering or found_number.group(1)
@@ -263,6 +276,8 @@ def read_entry(document: dict[str, Any], key: str, name: str) -> Entry | None:
         body = book.clean_text(text)
         if role == "step":
             body = clean(book.NUMBERING.sub("", body))
+        elif role == "note" and book.aside(body):
+            body = book.aside_text(body)
         elif role == "line":
             body = clean(weight_after_unit(body))
         paras.append(Para(role, body, group if role == "line" else "", block.start, nxt, text))
@@ -297,6 +312,8 @@ def edit_paras(entry: Entry, ops: list[Op]) -> list[Para]:
             case "insert_step":
                 if o.after:
                     at = _at(paras, "step", o.after) + 1
+                    while at < len(paras) and book.aside(paras[at].raw):  # F101h: past its note
+                        at += 1
                 else:
                     steps = [n for n, p in enumerate(paras) if p.role == "step"]
                     at = steps[0] if steps else len(paras)
@@ -324,8 +341,6 @@ def edit_paras(entry: Entry, ops: list[Op]) -> list[Para]:
             case "remove_line":
                 del paras[_at(paras, "line", o.old)]
             case "add_note":
-                from themi_home import cookbook as book
-
                 ends = [n for n, p in enumerate(paras) if p.original and p.role == "other"
                         and (book.SOURCE.match(p.body) or book.SEPARATOR.match(p.raw))]  # fmt: skip
                 after_steps = max([n for n, p in enumerate(paras)
@@ -469,8 +484,7 @@ class CookbookEdits:
             self.db.execute(
                 "UPDATE recipes SET ingredients = ?, steps = ?, notes = ?, updated_at = ? "
                 "WHERE id = ?",
-                (json.dumps([{"text": i.text, "group": i.group} for i in shape.ingredients]),
-                 json.dumps([{"text": s.text, "group": s.group} for s in shape.steps]),
+                (lines_json(shape.ingredients), lines_json(shape.steps),
                  json.dumps(shape.notes), _now(), recipe.id),
             )  # fmt: skip
         else:

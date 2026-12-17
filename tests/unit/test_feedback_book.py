@@ -64,5 +64,28 @@ def test_the_report_has_everything_to_work_from(family: SeededFamily) -> None:
     assert "Tool add_to_grocery_list ran" in report
 
 
+def test_a_cook_screen_report_says_who_and_when_from_its_row(
+    family: SeededFamily, frozen_clock: datetime
+) -> None:
+    """F101k: the Pi's #346 to #354 printed as "from someone", with no time."""
+    book = FeedbackBook(family.db)
+    cooking = {
+        "recipe": "Chocolate Cake", "step": "4", "step_text": "Bake the batter.", "kind": "display",
+        "shown": {"phase": "cook", "amounts": ["1 cup flour"], "timers": []},
+        "fix": {"links": {"add": [3], "remove": []}},
+    }  # fmt: skip
+    item_id = book.record(family.erin.id, "bug", "Cooking: wrong lines", {"cooking": cooking})
+    report = book.report(book.items())
+    assert f"## Bug #{item_id} from Erin, Wed 21 Oct 2026 09:00 PDT" in report
+    assert "Sent via a cooking note. Themi ?." in report
+    assert "**Step 4:**\n> Bake the batter." in report
+    assert "**Ingredients shown:** 1 cup flour" in report and "**Timers shown:** none" in report
+    assert '**Themi\'s fix:** {"links": {"add": [3], "remove": []}}' in report
+
+    later = {**cooking, "kind": "change", "fix": {"ops": [{"op": "split_step"}]}}
+    book.record(family.erin.id, "idea", "Cooking: split it", {"cooking": later})
+    assert book.report(book.items()).count("Themi's fix") == 1  # a change isn't made yet
+
+
 def test_an_empty_report(family: SeededFamily) -> None:
     assert FeedbackBook(family.db).report([]) == "No new feedback.\n"

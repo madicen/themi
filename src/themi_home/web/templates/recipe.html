@@ -47,7 +47,7 @@
 <ul class="tools">{% for tool in recipe.tools %}<li>{{ tool }}</li>{% endfor %}</ul>{% endif %}
 
 <h2>Steps</h2>
-<ol class="steps">{% for step in recipe.steps %}<li>{% if step.group %}<strong>{{ step.group }}:</strong> {% endif %}{{ step.text }}{% if note_chips %} {{ note_sheet("step", loop.index0, note_chips) }}{% endif %}{% if kid_names %}{# KL7 #}
+<ol class="steps">{% for step in recipe.steps %}<li>{% if step.group %}<strong>{{ step.group }}:</strong> {% endif %}{{ step.text }}{% if step.note %}<br><small class="muted">{{ step.note }}</small>{% endif %}{% if note_chips %} {{ note_sheet("step", loop.index0, note_chips) }}{% endif %}{% if kid_names %}{# KL7 #}
   <form method="post" action="/recipes/{{ recipe.id }}/kid" class="inline kid-step"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="{{ loop.index0 }}"><button aria-pressed="{{ 'true' if loop.index0 in kid_tagged else 'false' }}">{{ ("✓ " ~ kid_names ~ "'s step") if loop.index0 in kid_tagged else ("For " ~ kid_names) }}</button></form>{% endif %}</li>{% endfor %}</ol>
 {% for note in recipe.notes %}<p>{{ note }}</p>{% endfor %}
 {% if recipe.source_text %}<p class="muted">Source: {{ recipe.source_text }}</p>{% endif %}

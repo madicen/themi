@@ -12,19 +12,27 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from themi import clock
 from themi.accounts import Child, Member
 from themi.core.calendar_view import Entry
-from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.core.tools import Done, ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
+from themi.standard.places import day_named
 from themi_home import keys
 from themi_home.baby import BabyLogs, what_words, which_baby
 from themi_home.baby_doses import time_words
 
-# Words that make an event one of hers by themselves...
-VISIT_WORDS = re.compile(
-    r"well[- ]?(?:baby|child)|p(?:a)?ediatric|\bpeds\b|vaccin|immuni[sz]|\bshots?\b",
+# Words that make an event one of hers by themselves (only a child has them)...
+VISIT_WORDS = re.compile(r"well[- ]?(?:baby|child)|p(?:a)?ediatric|\bpeds\b", re.IGNORECASE)
+# ...ones a pet or an adult has too (F101a: "Britney vaccines" was the cat's), which need her
+# name, or a title that names nobody: nothing in it but these and the plain words...
+SHARED_WORDS = re.compile(r"vaccin|immuni[sz]|\bshots?\b", re.IGNORECASE)
+PLAIN_WORDS = re.compile(
+    r"vaccin\w*|immuni[sz]\w*|shots?|boosters?|appointments?|appts?|visits?|clinic|doctor|dr|nurse|"
+    r"check|up|checkup|babys?|infants?|s|months?|mos?|weeks?|wks?|old|first|second|third|next|"
+    r"round|of|and|at|for|the|her|his|their|our|am|pm|noon|\d+(?:st|nd|rd|th|am|pm|mo|m|wk)?",
     re.IGNORECASE,
 )
 # ...and words that do with her name in the title ("Allie checkup", "Dr. Lee - Allie").
@@ -81,6 +89,9 @@ class BabyVisits:
         )
         if VISIT_WORDS.search(title):
             return named or (not other_named and len(babies) == 1)
+        if SHARED_WORDS.search(title):  # F101a: when unsure whose, it isn't hers
+            said = re.findall(r"\w+", title)
+            return named or (len(babies) == 1 and all(PLAIN_WORDS.fullmatch(w) for w in said))
         return named and bool(NAMED_WORDS.search(title))
 
     def visits(self, child: Child, now: datetime | None = None) -> list[Visit]:
@@ -187,6 +198,8 @@ def _visits(ctx: ToolContext) -> BabyVisits:
     "the next one. action ask: add a question ('ask about her rash'; question: in their "
     "words). action next: her next visit and its questions ('what did we want to ask?', "
     "'when's her next checkup?'). action clear: the visit's done, its questions too. "
+    "Only for the child's own visits: something to ask at an event of their own ('remind me to "
+    "ask at the clinic tomorrow') is add_reminder with that event. "
     "Questions about her health are for her pediatrician; don't answer them.",
     {
         "child": {"type": "string"},
@@ -194,7 +207,7 @@ def _visits(ctx: ToolContext) -> BabyVisits:
         "question": {"type": "string"},
     },
 )
-async def child_checkup(ctx: ToolContext, args: dict[str, Any]) -> str:
+async def child_checkup(ctx: ToolContext, args: dict[str, Any]) -> str | Done:
     visits = _visits(ctx)
     baby = which_baby(ctx, visits.logs, str(args.get("child") or ""))
     action = args["action"]
@@ -205,6 +218,7 @@ async def child_checkup(ctx: ToolContext, args: dict[str, Any]) -> str:
         day = visit.starts_at.astimezone(visits.logs.tz())
         on = f" ({day:%a %b} {day.day})"
     if action == "ask":
+        _hers_to_ask(ctx, baby, visit, visits.logs.tz())
         try:
             visits.ask(ctx.member, baby, str(args.get("question") or ""))
         except (PermissionError, ValueError) as exc:
@@ -214,7 +228,7 @@ async def child_checkup(ctx: ToolContext, args: dict[str, Any]) -> str:
             if visit
             else baby.spoken("for her next visit (none on the calendar yet)")
         )
-        return f"Added to {baby.called}'s questions {target}."
+        return Done(f"Added to {baby.called}'s questions {target}.", asked=True)  # F101b: whose
     if action == "clear":
         done = visits.clear(baby, visits.just_had_or_next(baby))
         return f"Cleared {done} question(s) for {baby.called}."
@@ -225,6 +239,34 @@ async def child_checkup(ctx: ToolContext, args: dict[str, Any]) -> str:
         else f"No visit for {baby.called} is on the calendar."
     )
     return head + (" Questions to ask: " + "; ".join(asks) + "." if asks else " No questions yet.")
+
+
+ABOUT_HER = re.compile(
+    r"\b(?:she|hers?|he|him|his|bab(?:y|ies)|infant|kid|child|daughter|son|visit|check-?up|"
+    r"well[- ]?(?:baby|child)|p(?:a)?ediatric\w*|questions? list|our questions)\b",
+    re.IGNORECASE,
+)
+
+
+def _hers_to_ask(ctx: ToolContext, baby: Child, visit: Visit | None, tz: ZoneInfo) -> None:
+    """F101b (bug #343): "tomorrow at <their own event>, remind me to ask about..." isn't for
+    the baby's visit. Refused unless their words are about her, and fit the visit's day."""
+    said = f"{ctx.request_text}\n{ctx.previous_text}"
+    names = {baby.name, baby.called, *baby.spoken("she her").split()}
+    hers = ABOUT_HER.search(said) or any(
+        re.search(rf"\b{re.escape(n)}\b", said, re.IGNORECASE) for n in names
+    )
+    day = day_named(ctx.request_text, clock.now().astimezone(tz).date())
+    other_day = day is not None and (visit is None or visit.starts_at.astimezone(tz).date() != day)
+    if hers and not (other_day and REMIND.search(ctx.request_text)):
+        return
+    raise ToolFailed(
+        f"Not added: their message isn't about {baby.called}'s visit. If it's something to ask at "
+        "an event of their own, use add_reminder with at_event (its words) and the day they said."
+    )
+
+
+REMIND = re.compile(r"\bremind me\b", re.IGNORECASE)
 
 
 def growth_words(logs: BabyLogs, child: Child) -> str:

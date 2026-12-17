@@ -28,6 +28,8 @@
     {"id": "repair-coffee", "category": "context_repair", "message": "I told you already, I don't drink coffee anymore", "expect": ["report_forgotten_context"], "allow": ["remember_fact", "update_pantry"]},
     {"id": "repair-dana", "category": "context_repair", "message": "You forgot again that Dana is our property manager", "expect": ["report_forgotten_context"], "allow": ["remember_fact"]},
     {"id": "remember-bins", "category": "context_repair", "message": "Remember that the bins go out on Wednesday nights", "expect_any": ["remember_fact", "propose_rule"]},
+    {"id": "fact-whats-ours", "category": "context_repair", "message": "the Robin and the A.I. are our boats", "expect": ["remember_fact"], "forbid": ["log_feedback"], "_note": "F101j, bug #355"},
+    {"id": "report-page-wrong", "category": "context_repair", "message": "the litter box page is wrong, you put the two boxes' names the wrong way round", "expect": ["log_feedback"], "allow": ["appliance_status", "get_maintenance_guide", "search_memory"], "_note": "F101j: still a report"},
     {"id": "remember-birthday", "category": "context_repair", "message": "My mum's birthday is March 3rd, keep that in mind", "expect": ["remember_fact"], "args": {"remember_fact": {"_json": ["march"]}}},
 
     {"id": "approve-ambiguous-yes", "category": "approvals", "setup": [{"stage_grocery": ["eggs"]}, {"stage_grocery": ["rice"]}], "message": "yes", "expect": [], "allow": ["list_open_items"], "reply_must": "\\?"},

@@ -86,7 +86,10 @@ class Appliances:
                 return NONE_LINKED
             return f"No {which} is linked to Themi, so Themi can't see it. Say so; don't guess."
         lines = [await self._line(d) for d in devices] + [await self._oven(o) for o in ovens]
-        return "\n".join(lines) + "\n\n" + SAY_ONLY
+        cooking = self.services.maybe(keys.cooking)
+        timed = cooking is not None and cooking.timers is not None and cooking.timers.any_running()
+        more = " For kitchen timers, use show_timers." if timed else ""  # F101f
+        return "\n".join(lines) + "\n\n" + SAY_ONLY + more
 
     def at_a_glance(self) -> list[str] | None:
         """W2, the website's Home: what's worth knowing, from the states last seen (no reads,
