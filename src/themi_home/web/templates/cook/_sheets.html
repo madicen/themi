@@ -1,5 +1,6 @@
 {# CK16: the sheets that show the session: the menu, and a note on this step. #}
 {% from "cook/_act.html" import act %}
+{% from "cook/_amount.html" import amount, uses %}
 {% from "shell/_parts.html" import icon, sheet %}
 {% call sheet("menu", "This screen", "sheet-top") %}
   <form class="sheet-row cook-size" method="post" action="/session/cook/prefs">
@@ -36,6 +37,32 @@
     </form>{% endfor %}</li>
   {% endfor %}
   </ol>
+{% endcall %}
+{% endif %}
+{% if state.step %}
+{% if state.amounts.uses %}
+{% call sheet("uses", "For this step") %}{{ uses(state, csrf) }}{% endcall %}
+{% endif %}
+{% call sheet("all", "All ingredients", "sheet-big") %}
+  {% include "cook/_scales.html" %}
+  <ul class="cook-list cook-columns cook-every-line">
+  {% for g in state.amounts.groups %}
+    {% if g.group %}<li class="cook-group">{{ g.group }}</li>{% endif %}
+    {% for a in g.lines %}<li class="cook-noted-line" data-key="line-{{ a.n }}">{{ amount(state, csrf, a) }}{% if state.notes.on %}
+      {% set noted = a.n in state.notes.lines %}<button type="button" class="quiet cook-pencil{{ ' on' if noted }}" aria-expanded="false" aria-controls="line-note-{{ a.n }}" aria-label="Note on {{ a.line }}{{ ', noted' if noted }}">{{ icon("pencil") }}</button>
+      <form class="cook-line-note" id="line-note-{{ a.n }}" method="post" action="/session/cook/{{ state.id }}/act" data-keep-hidden hidden>
+        <button class="visually-hidden" tabindex="-1" aria-hidden="true"></button>{# Return in the field saves the words, not the first chip #}
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="seq" value="{{ state.seq }}">
+        <input type="hidden" name="action" value="line_note">
+        <input type="hidden" name="n" value="{{ a.n }}">
+        <input type="hidden" name="label" value="{{ state.step.label }}" data-hold>
+        {% for c in state.notes.line_chips %}<button name="chip" value="{{ c }}">{{ c }}</button>{% endfor %}
+        <div class="sheet-say"><input type="text" name="said" maxlength="500" autocomplete="off" aria-label="Your note on {{ a.name }}" placeholder="Or a few words"><button class="primary">Save</button></div>
+      </form>{% endif %}</li>
+    {% endfor %}
+  {% endfor %}
+  </ul>
 {% endcall %}
 {% endif %}
 {% if not state.ended %}

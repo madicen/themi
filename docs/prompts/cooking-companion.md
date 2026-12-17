@@ -22,6 +22,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | CK16 | Cooking companion: the shell (header, menu, dock, sheets) | Cooking companion | [x] |
 | CK17 | Cooking companion: the step rail with its stages, and one Next | Cooking companion | [x] |
 | CK18 | Cooking companion: one-line timers and the oven line | Cooking companion | [x] |
+| CK19 | Cooking companion: ingredients, and the pencil for a note | Cooking companion | [x] |
 
 Design source: the [Themi Cooking Companion Plan](https://claude.ai/artifact/YFoS2zvhe7NqJ89yR3Hoqw).
 Read it with the Claude Docs tools, like the other plans. It is body doubling for the
@@ -926,3 +927,39 @@ Notes:
 - [+ Timer] is beside the titles of what comes first, Gather and Prep as well as on a step: the
   old card had it everywhere. Return in the sheet's label doesn't start the first preset.
 - With nothing counting and no step, the main area is one column (`solo`).
+
+### CK19 · Cooking companion: ingredients, and the pencil for a note
+Status: [x] 2026-12-16
+Depends on: CK16
+Read first: the plan's "The quieter screen" (Ingredients) and "Amounts"; the Cooking Feedback
+Plan's part on the note on a line; the rules above.
+- For this step: a card on the tablet with "For this step · 2 of 8 added" as its head, 44 px
+  rows, the amount and the name on one line where they fit. A ticked row is dimmed and struck
+  where it stands. [Hide] folds the ticked ones into "2 added · Show"; they fold by themselves
+  only when the step changes. The head closes the card.
+- On a phone: a bar above the dock ("Ingredients · 2 of 8 added") opening the same list as a
+  sheet. No bar for a step that uses nothing.
+- All ingredients: a sheet with ½, as written, double and "for N" at the top, the groups in two
+  columns on a tablet, one row a line. At the end of each row a small pencil (its tap at least
+  44 px, named "Note on 2 cups flour") in place of the [Note] link under it. A tap opens
+  `LINE_CHIPS` ("Not used here", "Wrong amount") and a field for that line only; saving says so
+  there, and the sheet stays open.
+- `notes_state` gains which lines have a note, so their pencil is lit. A line's note can't be
+  seen by anyone who couldn't see it before.
+- The scale still says "Now for 6." once, and works from Gather too.
+Energy: none.
+Tests: unit: the lines with notes in the state. Browser: All ingredients for a 20-line recipe
+shows one row a line with no words under it, at both sizes; a note on one line lights only its
+pencil and leaves the sheet and its scroll alone; ticking moves no row; Hide, Show and the fold
+on a new step; the phone's bar; the scale from the sheet.
+
+Notes:
+- `cook/_amount.html` has the row and this step's list, used by the tablet's card
+  (`_amounts.html`), the phone's `uses` sheet and the `all` sheet (both in `_sheets.html`).
+- A folded row is the page's own (`data-folded`, kept through a redraw by `shell.js`), so a
+  second screen on the same session folds for itself. [Hide 2 added] and [2 added · Show] share
+  the line with [All ingredients], so the first tick doesn't change a phone's sheet's height.
+- The pencil opens under its own line, one at a time; a note is `line_note` with a chip or
+  words (`said`), and the state's `notes.lines` are the lines that have one this session.
+- A step that uses nothing has [All ingredients] on the step instead of a card or a bar.
+- The scale's choices are in `_scales.html`: Gather opens them from its title's button.

@@ -6,6 +6,7 @@ plays another track of the same kind. Skipped where Chrome isn't installed."""
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import pytest
 
@@ -392,3 +393,128 @@ async def test_timers_are_lines_that_open(scenario: Scenario, width: int, height
         assert await until(lambda: tab.value("window.themiShell.current() === ''"))
         assert await until(lambda: tab.value(f"{timers}.length === 3"))
     assert [t["label"] for t in cooking.state(erin)["timers"]] == ["Green beans", "Eggs", "Cakes"]
+
+
+async def at_the_stew(scenario: Scenario) -> tuple[Any, Any]:
+    """A 20-line recipe in two groups, on step 2 of 3: the first uses four lines."""
+    clock.unfreeze()
+    names = (
+        "lentils carrots celery onions potatoes thyme oregano paprika cumin garlic tomatoes "
+        "parsley basil lemons butter flour cream vinegar mustard chives"
+    ).split()
+    written = [f"{n} Cups {name}" for n, name in enumerate(names, start=1)]
+    load(
+        scenario.app.services,
+        recipe(
+            "Long Stew",
+            ["## First", *written[:10], "## Second", *written[10:]],
+            [
+                "Put the lentils, carrots, celery and onions in the pot.",
+                "Add the lentils and the potatoes.",
+                "Serve.",
+            ],
+        ),
+    )
+    cooking = scenario.app.services.maybe(keys.cooking)
+    assert cooking is not None
+    scenario.primary.queue_structured(lines(names))
+    (stew,) = cooking.recipes.all()
+    session = await cooking.start(scenario.member("Erin"), stew)
+    await cooking.advance(session, "goto:1")
+    return cooking, session
+
+
+@pytest.mark.parametrize(("width", "height"), [(1180, 820), (390, 844)])
+async def test_added_ones_fold_away_only_when_asked_or_on_a_new_step(
+    scenario: Scenario, width: int, height: int
+) -> None:
+    """CK19: ticking moves no row; [Hide] and [Show]; the phone's list is behind a bar."""
+    await at_the_stew(scenario)
+    async with page_in_chrome(
+        scenario, scenario.member("Erin"), ".cook-moves", width=width, height=height
+    ) as tab:
+        if width < 700:
+            assert await tab.value("document.querySelector('.cook-amounts').offsetHeight") == 0
+            bar = "document.querySelector('.cook-uses-bar')"
+            assert await tab.value(f"{bar}.innerText.replace(/\\s+/g, ' ').trim()") == (
+                "Ingredients 0 of 4 added"
+            )
+            await tab.value(f"{bar}.click()")
+            box = "document.querySelector('#sheet-uses .cook-uses')"
+        else:
+            assert await tab.value("document.querySelector('.cook-uses-bar').offsetHeight") == 0
+            box = "document.querySelector('.cook-amounts .cook-uses')"
+        rows = f"[...{box}.querySelectorAll('li')]"
+        tops = f"{rows}.map(r => Math.round(r.getBoundingClientRect().top)).join()"
+        before = await tab.value(tops)
+        await tab.value(f"{rows}[0].querySelector('button').click()")
+        await tab.value(f"{rows}[2].querySelector('button').click()")
+        count = "document.querySelector('.cook-main .cook-added').textContent"
+        assert await until(lambda: tab.value(f"({count}).startsWith('2 of 4')"))
+        assert await tab.value(tops) == before
+        hide, show = (f"{box}.querySelector('[data-fold={w}]')" for w in ("hide", "show"))
+        assert await tab.value(f"{hide}.textContent") == "Hide 2 added"
+        await tab.value(f"{hide}.click()")
+        seen = f"{rows}.filter(r => r.offsetHeight).length"
+        assert await tab.value(seen) == 2
+        assert await tab.value(f"{show}.textContent") == "2 added · Show"
+        await tab.value("window.themiCook.view().then(() => true)")
+        assert await tab.value(seen) == 2  # drawn again: still folded
+        await tab.value(f"{show}.click()")
+        assert await tab.value(seen) == 4
+        await tab.value("window.themiShell.close()")
+        await tab.value("document.querySelector('form[data-move=next] button').click()")
+        assert await until(lambda: tab.value(f"({count}) === '1 of 2 added'"))
+        assert await tab.value(f"{rows}.map(r => r.dataset.folded || '').join()") == "1,"
+        await tab.value("document.querySelector('form[data-move=next] button').click()")
+        # the last step uses nothing: no card, no bar, and All ingredients is still there
+        gone = "!document.querySelector('.cook-uses-bar, .cook-amounts')"
+        assert await until(lambda: tab.value(gone))
+        assert await tab.value("!!document.querySelector('.cook-step [data-sheet-open=all]')")
+
+
+@pytest.mark.parametrize(("width", "height"), [(1180, 820), (390, 844)])
+async def test_all_ingredients_can_be_read_and_noted(
+    scenario: Scenario, width: int, height: int
+) -> None:
+    """CK19: a row a line with a pencil at its end; a note on one lights only its own and
+    leaves the sheet and its scroll; the scale is at the top."""
+    cooking, session = await at_the_stew(scenario)
+    erin = scenario.member("Erin")
+    async with page_in_chrome(scenario, erin, ".cook-moves", width=width, height=height) as tab:
+        await tab.value("window.themiShell.open('all')")
+        rows = "[...document.querySelectorAll('#sheet-all .cook-noted-line')]"
+        assert await tab.value(f"{rows}.length") == 20
+        assert await tab.value(f"Math.max(...{rows}.map(r => r.offsetHeight))") <= 64
+        columns = f"new Set({rows}.map(r => Math.round(r.getBoundingClientRect().left))).size"
+        assert await tab.value(columns) == (2 if width > 700 else 1)
+        assert await tab.value(f"{rows}[2].innerText.includes('Note')") is False
+        pencils = f"{rows}.map(r => r.querySelector('.cook-pencil'))"
+        small = f"{pencils}.some(p => p.offsetWidth < 44 || p.offsetHeight < 44)"
+        assert await tab.value(small) is False
+        assert await tab.value(f"{pencils}[2].getAttribute('aria-label')") == (
+            "Note on 3 Cups celery"
+        )
+        sheet = "document.querySelector('#sheet-all')"
+        await tab.value(f"{pencils}[3].click()")
+        await tab.value(f"{pencils}[15].click(); {pencils}[15].scrollIntoView(); true")
+        opened = "[...document.querySelectorAll('.cook-line-note')].filter(f => !f.hidden).length"
+        assert await tab.value(opened) == 1
+        at = await tab.value(f"{sheet}.scrollTop")
+        form = "document.querySelector('#line-note-15')"
+        await tab.value(
+            f"{form}.elements.said.value = 'Less of this'; {form}.requestSubmit(); true"
+        )
+        lit = f"{pencils}.map((p, n) => p.classList.contains('on') ? n : '').join('')"
+        assert await until(lambda: tab.value(f"{lit} === '15'"))
+        assert await tab.value("window.themiShell.current()") == "all"
+        assert await until(lambda: tab.value(f"{opened} === 0"))
+        least = f"Math.min({at}, {sheet}.scrollHeight - {sheet}.clientHeight) - 2"
+        assert await tab.value(f"{sheet}.scrollTop >= {least}")  # closing the field is shorter
+        double = "[...document.querySelectorAll('#sheet-all .cook-scale button')][2]"
+        await tab.value(f"{double}.click()")
+        assert await until(lambda: tab.value(f"{rows}[0].innerText.includes('2 Cups')"))
+        assert await tab.value("window.themiShell.current()") == "all"
+    assert cooking.state(erin)["notes"]["lines"] == [15]
+    (note,) = cooking.notes.for_session(session.id)
+    assert (note.said, note.line) == ("Less of this", 15)

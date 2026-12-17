@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| CK19 | Cooking companion: ingredients, and the pencil for a note | Cooking companion | [ ] |
 | CK20 | Cooking companion: what the mock didn't draw | Cooking companion | [ ] |
 | BD6a | Body double: the page on the cook screen's shell | Body double | [ ] |
 | BD6b | Body double: the guided mode's rail, step and picture | Body double | [ ] |
@@ -1065,33 +1064,6 @@ Rules every prompt here keeps (CK16 to CK20, BD6a, BD6b):
   taps are at least the plan's sizes. A test that holds the old layout or 64 px is changed to
   the new words, and the commit says which and why; what it protected is still tested.
 - Look at each new screen in Chrome beside the mock before finishing, not only through tests.
-
-### CK19 · Cooking companion: ingredients, and the pencil for a note
-Status: [ ]
-Depends on: CK16
-Read first: the plan's "The quieter screen" (Ingredients) and "Amounts"; the Cooking Feedback
-Plan's part on the note on a line; the rules above.
-- For this step: a card on the tablet with "For this step · 2 of 8 added" as its head, 44 px
-  rows, the amount and the name on one line where they fit. A ticked row is dimmed and struck
-  where it stands. [Hide] folds the ticked ones into "2 added · Show"; they fold by themselves
-  only when the step changes. The head closes the card.
-- On a phone: a bar above the dock ("Ingredients · 2 of 8 added") opening the same list as a
-  sheet. No bar for a step that uses nothing.
-- All ingredients: a sheet with ½, as written, double and "for N" at the top, the groups in two
-  columns on a tablet, one row a line. At the end of each row a small pencil (its tap at least
-  44 px, named "Note on 2 cups flour") in place of the [Note] link under it. A tap opens
-  `LINE_CHIPS` ("Not used here", "Wrong amount") and a field for that line only; saving says so
-  there, and the sheet stays open.
-- `notes_state` gains which lines have a note, so their pencil is lit. A line's note can't be
-  seen by anyone who couldn't see it before.
-- The scale still says "Now for 6." once, and works from Gather too.
-Energy: none.
-Tests: unit: the lines with notes in the state. Browser: All ingredients for a 20-line recipe
-shows one row a line with no words under it, at both sizes; a note on one line lights only its
-pencil and leaves the sheet and its scroll alone; ticking moves no row; Hide, Show and the fold
-on a new step; the phone's bar; the scale from the sheet.
-
-Notes:
 
 ### CK20 · Cooking companion: what the mock didn't draw
 Status: [ ]

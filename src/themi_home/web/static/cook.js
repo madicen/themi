@@ -103,7 +103,6 @@
         var place = placed();
         shell.redraw(html);
         if (placed() !== place) toTop();
-        drawer(drawerOpen);
         drawnAgain(placed() !== place);
         fullscreenButton();
         alerts();
@@ -121,7 +120,7 @@
     a.querySelectorAll(".cook-step, .cook-side").forEach(function (el) { el.scrollTop = 0; });
   }
   function drawnAgain(moved) {
-    if (moved) railInView();
+    if (moved) { railInView(); fold(true); } else folds();
     document.querySelectorAll(".cook-note-open").forEach(function (b) {  // a note is on a step
       b.hidden = !document.getElementById("sheet-note");
     });
@@ -641,28 +640,52 @@
       var f = b.closest("form");
       if (f && f.querySelector("input[name=n]").value === n) b.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    var card = document.querySelector(".cook-amounts"), added = card && card.querySelector(".cook-added");
-    if (added) {
-      var lines = card.querySelectorAll(".cook-checks .cook-amount");
-      var count = card.querySelectorAll('.cook-checks .cook-amount[aria-pressed="true"]').length;
-      added.textContent = count + " of " + lines.length + " added";
+    var card = document.querySelector(".cook-amounts");
+    if (card) {
+      var lines = card.querySelectorAll(".cook-amount").length;
+      var count = card.querySelectorAll('.cook-amount[aria-pressed="true"]').length;
+      document.querySelectorAll(".cook-added").forEach(function (el) { el.textContent = count + " of " + lines + " added"; });
     }
+    folds();
   }
 
-  // CK2: the All ingredients drawer, kept open across redraws
-  var drawerOpen = false;
-  function drawer(on) {
-    drawerOpen = on;
-    var box = document.querySelector(".cook-drawer");
-    if (box) box.hidden = !on;
-    body.classList.toggle("drawer-open", on && !!box);
+  // CK19: what's been added to this step, folded away by [Hide] or when the step changes,
+  // never as it's ticked: no row moves under a finger
+  function fold(hide) {
+    document.querySelectorAll(".cook-uses li").forEach(function (li) {
+      if (hide && li.querySelector('[aria-pressed="true"]')) li.dataset.folded = "1";
+      else if (!hide) delete li.dataset.folded;
+    });
+    folds();
+  }
+  function folds() {
+    document.querySelectorAll(".cook-uses").forEach(function (box) {
+      var away = box.querySelectorAll("li[data-folded]").length;
+      var ticks = box.querySelectorAll('li:not([data-folded]) [aria-pressed="true"]').length;
+      var hide = box.querySelector('[data-fold="hide"]'), show = box.querySelector('[data-fold="show"]');
+      hide.hidden = !ticks;
+      hide.textContent = "Hide " + ticks + " added";
+      show.hidden = !away;
+      show.textContent = away + " added \u00b7 Show";
+    });
+  }
+  // the pencil at the end of a line: one open at a time
+  function pencil(button) {
+    var on = !!button && button.getAttribute("aria-expanded") !== "true";
+    document.querySelectorAll(".cook-pencil").forEach(function (b) {
+      var open = on && b === button;
+      b.setAttribute("aria-expanded", open ? "true" : "false");
+      document.getElementById(b.getAttribute("aria-controls")).hidden = !open;
+    });
   }
   document.addEventListener("click", function (event) {
     var t = event.target;
     if (!t.closest) return;
-    if (t.closest(".cook-all-open")) drawer(true);
-    else if (t.closest(".cook-drawer-close")) drawer(false);
+    var which = t.closest("[data-fold]");
+    if (which) fold(which.dataset.fold === "hide");
+    if (t.closest(".cook-pencil")) pencil(t.closest(".cook-pencil"));
   });
+  document.addEventListener("sheetclose", function () { pencil(null); });
 
   document.addEventListener("submit", function (event) {
     var form = event.target;
@@ -676,8 +699,7 @@
     if (what && what.value === "note") {  // CF2: the sheet closes once it's sent
       sent.then(function (s) { if (s) { form.reset(); if (shell.current() === "note") shell.close(); } });
     } else if (what && what.value === "line_note") {
-      var notes = form.closest("details");
-      if (notes) notes.open = false;
+      sent.then(function (s) { if (s && s.ok !== false) { form.reset(); pencil(null); } });
     } else if (form.matches(".cook-new-timer")) {
       sent.then(function (s) { if (s) { form.reset(); if (shell.current() === "timer") shell.close(); } });
     } else if (what && /^(stop|goto)$/.test(what.value)) shell.close();
@@ -695,7 +717,6 @@
     var dx = e.changedTouches[0].clientX - startX, dy = e.changedTouches[0].clientY - startY;
     startX = null;
     if (Math.abs(dx) < 60 || Math.abs(dy) > 50) return;
-    if (document.querySelector(".cook-drawer:not([hidden])")) return;
     var form = dx < 0
       ? document.querySelector('form[data-move="next"], form[data-move="finish"]')
       : document.querySelector('form[data-move="back"]');
@@ -769,7 +790,6 @@
   window.themiCook.auth = auth;
   window.themiCook.report = report;
   window.themiCook.now = function () { return Date.now() + offset; };
-  window.themiCook.drawer = drawer;
   window.themiCook.say = say;
 
   document.addEventListener("visibilitychange", function () { hold(); if (document.visibilityState === "visible") poll(); });

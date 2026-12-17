@@ -146,7 +146,7 @@ LAYOUT = (
     " for (const el of document.querySelectorAll('.cook *')) {"
     "  const r = el.getBoundingClientRect();"
     "  if (!r.width || !r.height) continue;"
-    "  if (el.closest('[hidden], .cook-drawer, details:not([open]) > :not(summary)')) continue;"
+    "  if (el.closest('[hidden], details:not([open]) > :not(summary)')) continue;"
     "  if (el.closest('.session-scene svg')) continue;"  # the art, clipped by its frame
     "  if (el.closest('.shell-rail, .cook-going')) continue;"  # these scroll sideways themselves
     "  if (r.right > w + 1 || r.left < -1)"
@@ -204,8 +204,8 @@ async def test_the_layout_fits(scenario: Scenario, width: int, height: int) -> N
             assert rail_box["left"] >= step_box["right"] - 1
         else:  # stacked: CK18's lines first, above the step
             assert rail_box["bottom"] <= step_box["top"] + 1
-        await tab.value("document.querySelector('.cook-all-open').click()")
-        assert await tab.value(LAYOUT) == ""  # the drawer open too
+        await tab.value("window.themiShell.open('all')")
+        assert await tab.value(LAYOUT.replace(".cook *", "#sheet-all *")) == ""
 
 
 async def test_the_biggest_text_fits_a_phone(scenario: Scenario) -> None:

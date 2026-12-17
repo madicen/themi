@@ -305,14 +305,16 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
 
 
 def notes_state(cooking: Cooking, session: Session) -> dict[str, Any]:
-    """CF2: the [Note] sheet's chips, and how many notes this session has."""
+    """CF2: the [Note] sheet's chips, how many notes this session has, and on which lines."""
     from themi_home.cooking_notes import CHIPS, LINE_CHIPS
 
     if cooking.notes is None:
-        return {"on": False, "count": 0, "chips": [], "line_chips": []}
+        return {"on": False, "count": 0, "chips": [], "line_chips": [], "lines": []}
+    left = cooking.notes.for_session(session.id)
     return {
         "on": session.ended_at is None,
-        "count": len(cooking.notes.for_session(session.id)),
+        "count": len(left),
+        "lines": sorted({n.line for n in left if n.line is not None}),  # CK19: a lit pencil
         "chips": list(CHIPS),
         "line_chips": list(LINE_CHIPS),
     }

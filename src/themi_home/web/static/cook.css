@@ -118,18 +118,38 @@ body.cook-page[data-theme="kitchen"] .cook-text { font-weight: 600; }
 .cook-card-head h2 { font-size: 1.2rem; display: flex; align-items: center; gap: .5rem; }
 .cook-card-sub, .cook-added { margin: 0; color: var(--muted); font-size: .95rem; }
 
-/* CK2: amounts, until CK19 */
+/* CK19: what this step uses, beside it on a tablet, behind a bar on a phone */
 .cook-page .cook-amount { gap: .75rem; }
 .cook-box { flex: none; width: 1.5rem; height: 1.5rem; border: 2px solid var(--muted); border-radius: 7px; position: relative; }
 [aria-pressed="true"] > .cook-box { background: var(--accent); border-color: var(--accent); }
 [aria-pressed="true"] > .cook-box::after { content: ""; position: absolute; left: 32%; top: 12%; width: 28%; height: 55%;
   border: solid var(--accent-fg); border-width: 0 3px 3px 0; transform: rotate(45deg); }
 .cook-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.cook-qty { flex: 0 1 auto; max-width: 50%; color: var(--muted); text-align: right; }
-.cook-drawer { position: fixed; inset: calc(1rem + var(--safe-top)) 1rem 1rem; z-index: 20; overflow-y: auto; background: var(--card);
-  border: 1px solid var(--line); border-radius: var(--round); padding: 1rem; }
-.cook-drawer-head { display: flex; justify-content: space-between; align-items: center; }
-.cook-scale { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding-top: .5rem; }
+.cook-amount[aria-pressed="true"] .cook-name { text-decoration: line-through; }
+.cook-qty { flex: none; max-width: 50%; color: var(--muted); text-align: right; }
+.cook-amounts > summary { min-height: var(--tap); list-style: none; cursor: pointer; flex-wrap: nowrap; }
+.cook-amounts > summary::-webkit-details-marker { display: none; }
+.cook-amounts > summary h2 { flex: 1 1 auto; }
+.cook-amounts > summary .icon, .cook-uses-bar .icon { color: var(--muted); }
+.cook-amounts[open] > summary .icon { transform: rotate(180deg); }
+.cook-uses li[data-folded] { display: none; }
+.cook-uses-foot { display: flex; flex-wrap: wrap; }
+.cook-page button.cook-all-open { margin-right: auto; color: var(--accent); font-weight: 600; }
+.cook-page .cook-uses-bar { flex: none; margin: .5rem var(--right) 0 var(--left); justify-content: flex-start; border-color: transparent; background: var(--card);
+  font-size: min(1.0625rem, 24px); }
+.cook-uses-bar .cook-added { font-size: inherit; }
+.cook-uses-bar .icon { width: min(1.5rem, 28px); }
+.cook-uses-bar strong { flex: 1; text-align: left; }
+/* every line, with a pencil at its end; what it opens is under the line */
+.cook-noted-line { display: flex; flex-wrap: wrap; align-items: center; }
+.cook-noted-line > form:first-child { flex: 1 1 0; min-width: 0; }
+.cook-page .cook-pencil { flex: none; width: max(var(--tap), 3rem); padding: 0; }
+.cook-page .cook-pencil.on { color: var(--accent); }
+.cook-pencil.on .icon { fill: var(--soft); }
+.cook-line-note { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: .5rem; padding: .25rem 0 .75rem; }
+.cook-line-note .sheet-say { flex: 1 1 100%; }
+.cook-scale { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.cook-scale-menu > .cook-scale { padding-top: .5rem; }
 .cook-scale-menu > summary { min-height: var(--tap); display: inline-flex; align-items: center; padding: 0 1rem; border: 1px solid var(--line); border-radius: 14px; color: var(--fg); }
 .cook-for { display: flex; gap: .5rem; align-items: center; }
 .cook-for input { width: 4.5rem; }
@@ -194,10 +214,6 @@ body.sheet-open .cook-soonest.up { background: var(--accent); color: var(--accen
 .cook-spotify .session-spotify-said:empty { display: none; }
 .session-spotify-shuffle { display: inline-flex; align-items: center; gap: .5rem; min-height: var(--tap); margin: 0; }
 @media (prefers-reduced-motion: reduce) { .cook-music.is-playing .cook-now-mark path { animation: none; } }
-
-/* CF2: a note on a line, until CK19 */
-.cook-line-note summary { min-height: var(--tap); display: inline-flex; align-items: center; color: var(--muted); }
-.cook-note-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 /* CF5: a note's change at wrap-up, before and after */
 .cook-wrap-note { display: grid; gap: .75rem; }

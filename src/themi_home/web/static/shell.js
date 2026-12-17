@@ -83,7 +83,7 @@
   // ----- the redraw. `data-key` names a child that keeps its place in a list that changes;
   // `data-live` is the page's own (music, the scene): never redrawn; `data-hold` keeps what
   // it had while its sheet is open (a note belongs to the step it was opened on).
-  var OURS = { style: 1, open: 1, inert: 1, "aria-expanded": 1, "aria-haspopup": 1 };
+  var OURS = { style: 1, open: 1, inert: 1, "data-folded": 1, "aria-expanded": 1, "aria-haspopup": 1 };
 
   function key(node) {
     return node.nodeType === 1 ? (node.dataset && node.dataset.key) || node.id || "" : "";
