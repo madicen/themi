@@ -35,6 +35,7 @@
     {% if state.proof %}{{ act(state, csrf, "oven_proof", state.proof.label, {"minutes": state.proof.minutes, "at": state.proof.at}, cls="cook-chip") }}{% endif %}
     {% for o in state.offers %}{{ act(state, csrf, "timer", o.label, {"minutes": o.minutes, "step": o.step}, cls="cook-chip") }}{% if o.oven %}{{ act(state, csrf, "oven_timer", "Oven timer", {"minutes": o.minutes, "step": o.step}, cls="cook-chip", aria="Oven timer too, " ~ o.label) }}{% endif %}{% endfor %}
     </div>{% endif %}
+    {% if state.more_offers %}<details class="cook-more-timers" data-keep-open="timers"><summary>More timers</summary><div class="cook-offers">{% for o in state.more_offers %}{{ act(state, csrf, "timer", o.label, {"minutes": o.minutes, "step": o.step}, cls="cook-chip") }}{% if o.oven %}{{ act(state, csrf, "oven_timer", "Oven timer", {"minutes": o.minutes, "step": o.step}, cls="cook-chip", aria="Oven timer too, " ~ o.label) }}{% endif %}{% endfor %}</div></details>{% endif %}
   </div>
   {% if state.steps %}
   <ol class="cook-all-steps">
@@ -53,6 +54,7 @@
   {% else %}
   <blockquote class="cook-text"><p class="cook-headline">{{ state.step.headline }}</p>{% if state.step.rest %}<p class="cook-rest">{{ state.step.rest }}</p>{% endif %}</blockquote>
   {% endif %}
+  {% if state.step.note %}<p class="cook-step-note">{{ state.step.note }}</p>{% endif %}
   {% for words in state.last_time %}<p class="cook-last-time">From last time: {{ words }}</p>{% endfor %}
   {% include "cook/_tip.html" %}
   {% if state.peek %}<details class="cook-peek" data-keep-open="peek"><summary>Next: {{ state.next_title or "the next step" }}</summary><p>{{ state.peek }}</p></details>{% endif %}

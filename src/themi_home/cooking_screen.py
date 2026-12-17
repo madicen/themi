@@ -146,6 +146,7 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
         "prep": [],
         "step_oven": [],  # F45f: [Preheat] on a step that is the preheat
         "offers": [],
+        "more_offers": [],  # F101h: past three, under "More timers"
         "view": {
             "text_size": prefs.cooking_text_size,
             "theme": prefs.cooking_theme,
@@ -202,6 +203,8 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
             "last": n >= len(parts) - 1,
             "folded": lighter and bool(OPTIONAL.search(part.text)),
         }
+        if part.note:  # F101h
+            out["step"]["note"] = part.note
         kid_steps = cooking.services.maybe(keys.kid_steps)  # KL7: a step tagged as hers
         hers = kid_steps.for_step(recipe, here, with_her) if kid_steps is not None else ""
         if hers:  # only then: an untagged step's state is as it was
@@ -228,13 +231,14 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
                 titles[after] if after != here and after < len(titles) else f"step {nxt.label}"
             )
         if cooking.timers is not None:
-            from themi_home.cooking_timers import step_durations
+            from themi_home.cooking_timers import PER_STEP, step_durations
 
-            out["offers"] = [
+            offers = [
                 {"label": f"Timer {found.said}", "minutes": found.minutes, "step": part.label}
                 for found in step_durations(cooking.db, recipe, part)
                 if not found.reminder
             ]
+            out["offers"], out["more_offers"] = offers[:PER_STEP], offers[PER_STEP:]  # F101h
     from themi_home.cooking_ahead import look_ahead, strip
 
     out["strip"] = (
@@ -262,7 +266,8 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
     proofing = cooking_oven.proof_offer(cooking, session, recipe)  # OV7
     out["proof"] = {**proofing, "at": cooking_oven.drawn_at()} if proofing else None
     if cooking_oven.has_timer(cooking):  # OV5: a step's timer can be the oven's too
-        out["offers"] = [{**o, "oven": True} for o in out["offers"]]
+        for key in ("offers", "more_offers"):
+            out[key] = [{**o, "oven": True} for o in out[key]]
     out["timers"] = timers(cooking, session)
     out["going"] = going(cooking, session, recipe)  # F64e/F64f: the recipes on the go
     out["oven_timer"] = cooking_oven.has_timer(cooking)  # F59h: any timer can be the oven's

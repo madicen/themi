@@ -178,6 +178,8 @@ body.cook-page[data-theme="kitchen"] .cook-text { font-weight: 600; }
   font-size: 1.15rem; overflow-wrap: anywhere; }
 .cook-all-steps li.done { color: var(--muted); }
 .cook-all-steps li.current::marker { color: var(--accent); font-weight: 700; }
+.cook-step-note { margin: var(--space-3) 0 0; color: var(--muted); font-size: 1.05rem; line-height: 1.5; }
+.cook-more-timers summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--muted); }
 .cook-fold summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--muted); }
 
 /* CK8: push-to-talk */

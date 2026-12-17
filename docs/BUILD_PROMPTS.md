@@ -22,7 +22,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
-| F101h | Bug: every time in a step has its timer, and a note isn't a step | Feedback | [ ] |
 | F101j | Bug: "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report | Feedback | [ ] |
 | F101k | Bug: a report from the cook screen says who sent it, when, and from which version | Feedback | [ ] |
 | BD4e | Body double: ready-made pictures when live ones can't be made | Body double | proposed |
@@ -153,42 +152,6 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
-
-### F101h · Bug (2026-12-16): every time in a step has its timer, and a note isn't a step
-Status: [ ]
-Depends on: RC3c, CF7, RC1a
-Read first: `durations` and `PER_STEP` (`themi_home/cooking_timers.py`), `timer_fixed`
-(`themi_home/cooking_notes.py`), `NOTE` and the step loop in `themi_home/cookbook.py`.
-
-What the Pi shows (Michael's bugs #348 and #353, 16 Dec, on Chocolate Cake):
-- Step 4: "bake... about 33 - 37 minutes (start checking at 30 minutes)... Let cool for 15 minutes".
-  It offered 33 min and 30 min. A step gets two timers, and "start checking at 30" took the
-  second, so the 15 minutes was cut.
-- Step 3 is "*Note: Batter will be loose and thin...". He looked for the baking time there. `NOTE`
-  doesn't allow the asterisk, so the cookbook's note became a step of its own with nothing to do.
-
-Build:
-- A time to start checking ("start checking at 30 minutes", "check after 10 minutes") right after a
-  cooking time is part of it, not a timer of its own. When it's earlier than the low end, the
-  button says so: "Timer 33 min (33-37, check at 30)".
-- Up to three timers a step. Past three, the rest are in the step's drawer.
-- A note among the steps ("*Note:", "**Note:", "Note:", "(Note: ...)") goes under the step before it,
-  as small text. The steps after it stay steps: a plain `NOTE` line ends them today, so that only
-  holds when no step follows.
-- A timer they added by a fix isn't shown twice once the step offers it.
-- Recipes are read again when the parser changes (the version number by `NOTE`). Fixes and links
-  kept by step number move with their step's words, or are dropped, never left on another step.
-
-Tests: `test_cooking_timers.py`: the cake's step 4; "simmer 10 minutes, check after 5"; a step with
-three separate times. `test_cookbook_parser.py`: a note between steps, one after the last, and
-"Recipe Notes:" as before. A scenario of the cake's five steps, with step 3 the baking and its
-timers. Starts failing.
-
-**Energy:** none: a step's buttons and text.
-
-Data/Setup: update the Pi; the cookbook reads itself again. Mark #348 and #353 reviewed once live.
-
-Notes:
 
 ### F101j · Bug (2026-12-16): "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report
 Status: [ ]

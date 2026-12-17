@@ -2,7 +2,9 @@
 
 A step with a time ("cook for 10 minutes", "about 2 to 3 minutes") gets [Timer 10 min]; a
 range offers its low end and says the range ("Timer 2 min (2-3)"). "Overnight" and times of
-8 hours or more offer a reminder instead. Up to two per step.
+8 hours or more offer a reminder instead. Up to three per step, the rest under "More timers" on
+the cook screen. F101h: when to start checking goes with the time before it ("Timer 33 min
+(33-37, check at 30)"), not on a timer of its own.
 
 Each timer is a row and a scheduler job on `themi.clock`, so a restart doesn't lose it, and
 several can run at once. When one ends: "Time's up: 10 min for step 3 of Pad Thai." as an
@@ -21,7 +23,7 @@ from __future__ import annotations
 import logging
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -48,7 +50,7 @@ log = logging.getLogger(__name__)
 JOB = "cooking.timer"
 KIND = "cooking_timer"
 LONG = 8 * 60  # minutes: past this, a reminder instead of a timer
-PER_STEP = 2
+PER_STEP = 3
 LABEL = 40  # characters of a timer's own label (CK3)
 PRESETS = (1, 3, 5, 10, 15, 30)  # CK3: [+ Timer]'s minutes
 DASHES = "-\u2013\u2014"  # hyphen, en and em dash
@@ -57,6 +59,16 @@ DURATION = re.compile(
     rf"\b(?P<low>\d+(?:\.\d+)?)(?:\s*(?:[{DASHES}]|to)\s*(?P<high>\d+(?:\.\d+)?))?\s*{UNIT}\b",
     re.IGNORECASE,
 )
+# F101h (bug #348): "(start checking at 30 minutes)", "check after 5", "check it at the 30 minute
+# mark": not "check every 5 minutes", nor a temperature ("check that it's at 165 degrees")
+CHECK = re.compile(
+    rf"\b(?:start(?:ing)?\s+)?check(?:ing)?\b[^.;\d]{{0,30}}?\b(?:at|after|from|around)\s+"
+    rf"(?:about\s+|around\s+|the\s+)?(?P<low>\d+(?:\.\d+)?)(?:\s*(?:[{DASHES}]|to)\s*\d+)?"
+    rf"(?![\d.]*\d)(?!\s*(?:°|degrees?\b|[fc]\b))(?:[\s-]*{UNIT}\b)?",
+    re.IGNORECASE,
+)
+RIGHT_AFTER = re.compile(r"^[^.]{0,60}$|^\.[\s(]*$")  # in its sentence, or opening the next
+CHECKED = re.compile(r"(?: \(|, )check at [\d.]+(?: \w+)?(?=\))\)?")
 OVERNIGHT = re.compile(r"\bovernight\b", re.IGNORECASE)
 # F101f (bug #352): the everyday ways of asking, and what it's about when they say ("on the
 # cake"): a name no timer has goes on to the model ("how long left on the wash").
@@ -106,29 +118,64 @@ def minutes_text(minutes: float) -> str:
     return f"{minutes:g} min"
 
 
+def _found(low_said: str, high_said: str | None, unit: str) -> Found:
+    low = _minutes(float(low_said), unit)
+    high = _minutes(float(high_said), unit) if high_said else None
+    if (high or low) >= LONG:
+        return Found(high or low, minutes_text(high or low), reminder=True)
+    said = minutes_text(low)
+    if high is not None:
+        said += f" ({low_said}-{high_said})"
+    return Found(low, said)
+
+
+def _checked(found: Found, at: float, unit: str | None, was_unit: str) -> Found:
+    """The cooking time with when to start checking it, when that's sooner than it ends."""
+    if _minutes(at, unit or was_unit) >= found.minutes:
+        return found
+    check = f"check at {at:g}"
+    if unit and _minutes(1, unit) != _minutes(1, was_unit):  # "1 hour, check after 50 minutes"
+        check += f" {minutes_text(_minutes(at, unit)).split()[-1]}"
+    said = found.said
+    said = f"{said[:-1]}, {check})" if said.endswith(")") else f"{said} ({check})"
+    return replace(found, said=said)
+
+
+def unchecked(said: str) -> str:
+    """A button's words without when to check: how it was said before F101h."""
+    return CHECKED.sub(lambda m: "" if m[0].startswith(" (") else ")", said)
+
+
 def durations(text: str) -> list[Found]:
-    """The times a step names, as timers or (for overnight and long ones) reminders."""
+    """Every time a step names, as timers or (for overnight and long ones) reminders."""
     found: list[Found] = []
     if OVERNIGHT.search(text):
         found.append(Found(0, "overnight", reminder=True))
-    for match in DURATION.finditer(text):
-        unit = match.group("unit")
-        low = _minutes(float(match.group("low")), unit)
-        high = _minutes(float(match.group("high")), unit) if match.group("high") else None
-        if (high or low) >= LONG:
-            found.append(Found(high or low, minutes_text(high or low), reminder=True))
+    checks = list(CHECK.finditer(text))
+    ended, was_unit = 0, ""  # the cooking time before this one
+    timed = False
+    for match in sorted([*DURATION.finditer(text), *checks], key=lambda m: m.start()):
+        if match.re is CHECK:
+            if timed and RIGHT_AFTER.match(text[ended : match.start()]):
+                found[-1] = _checked(found[-1], float(match["low"]), match["unit"], was_unit)
+            elif not match["unit"]:
+                continue
+            else:  # a time of its own after all
+                found.append(_found(match["low"], None, match["unit"]))
+            timed = False
             continue
-        said = minutes_text(low)
-        if high is not None:
-            said += f" ({match.group('low')}-{match.group('high')})"
-        found.append(Found(low, said))
+        if any(c.start() < match.start() < c.end() for c in checks):
+            continue  # read with its check
+        item = _found(match["low"], match["high"], match["unit"])
+        found.append(item)
+        ended, was_unit, timed = match.end(), match["unit"], not item.reminder
     seen: set[str] = set()
     unique = []
     for item in found:
         if item.said not in seen:
             seen.add(item.said)
             unique.append(item)
-    return unique[:PER_STEP]
+    return unique
 
 
 def step_durations(db: Any, recipe: Recipe, part: Any) -> list[Found]:
@@ -233,7 +280,7 @@ class CookingTimers:
         out = []
         recipe = self.cooking.recipes.get(session.recipe_id)
         found_times = step_durations(self.db, recipe, part) if recipe else durations(part.text)
-        for found in found_times:
+        for found in found_times[:PER_STEP]:
             payload: dict[str, Any] = {
                 "session": session.id, "step": part.label, "minutes": found.minutes,
             }  # fmt: skip

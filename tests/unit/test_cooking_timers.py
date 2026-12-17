@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import pytest
 
+from tests.fixtures.chocolate_cake import CHOCOLATE
 from tests.fixtures.cookbook import document
 from themi_home import cookbook as book
-from themi_home.cooking_timers import ASKS_LEFT, LEFT, Found, durations
+from themi_home.cooking_timers import ASKS_LEFT, LEFT, Found, durations, unchecked
 
 
 def test_a_plain_time() -> None:
@@ -46,6 +47,41 @@ def test_every_fixture_step() -> None:
         Found(1440, "24 hrs", reminder=True)
     ]
     assert all(len(v) <= 2 for v in found.values())
+
+
+# ----- F101h: the Pi's Chocolate Cake, step 4 ----------------------------------------------
+
+
+def test_bug_348_when_to_start_checking_goes_with_the_baking() -> None:
+    assert durations(CHOCOLATE[1][3][0]) == [
+        Found(33, "33 min (33-37, check at 30)"),
+        Found(15, "15 min"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("step", "said"),
+    [
+        ("Simmer 10 minutes, check after 5", ["10 min (check at 5)"]),
+        ("Bake 35 minutes. Start checking at 30 minutes.", ["35 min (check at 30)"]),
+        ("Roast for 1 hour, checking after 50 minutes.", ["1 hr (check at 50 min)"]),
+        ("Bake for 30 minutes, and check at 35 minutes.", ["30 min"]),  # no sooner: nothing new
+        ("Bake 20 minutes and check that it is at 165 degrees.", ["20 min"]),
+        ("Simmer 40 minutes, and check every 10 minutes.", ["40 min", "10 min"]),
+        ("Check after 10 minutes.", ["10 min"]),  # no cooking time before it: one of its own
+        ("Rest 5 minutes. Stir well and cover it, then check after 3 minutes.", ["5 min", "3 min"]),
+        ("Boil 5 minutes, rest 10 minutes, fry 3 minutes.", ["5 min", "10 min", "3 min"]),
+    ],
+)
+def test_the_times_of_a_step(step: str, said: list[str]) -> None:
+    assert [f.said for f in durations(step)] == said
+
+
+def test_a_button_without_when_to_check_is_as_it_was() -> None:
+    for said in ("33 min (33-37, check at 30)", "33 min (33-37)"):
+        assert unchecked(said) == "33 min (33-37)"
+    assert unchecked("10 min (check at 5)") == "10 min"
+    assert unchecked("1 hr (check at 50 min)") == "1 hr"
 
 
 @pytest.mark.parametrize(

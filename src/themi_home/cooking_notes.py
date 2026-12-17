@@ -635,7 +635,9 @@ def add_fix(
 
 
 def live_fixes(db: Any, recipe: Recipe, kind: str) -> dict[int, list[dict[str, Any]]]:
-    """A recipe's fixes of one kind that still fit their step, oldest first, by step."""
+    """A recipe's fixes of one kind that still fit their step, oldest first, by step. F101h:
+    a step that moved takes its fixes with it, found by its words."""
+    hashes = [step_hash(step.text) for step in recipe.steps]
     out: dict[int, list[dict[str, Any]]] = {}
     for row in db.query(
         "SELECT step_index, step_hash, data FROM recipe_fixes WHERE recipe_id = ? AND kind = ? "
@@ -643,7 +645,10 @@ def live_fixes(db: Any, recipe: Recipe, kind: str) -> dict[int, list[dict[str, A
         (recipe.id, kind),
     ):
         s = int(row["step_index"])
-        if 0 <= s < len(recipe.steps) and step_hash(recipe.steps[s].text) == row["step_hash"]:
+        same = [n for n, words in enumerate(hashes) if words == row["step_hash"]]
+        if s not in same and len(same) == 1:
+            s = same[0]
+        if s in same:
             out.setdefault(s, []).append(json.loads(row["data"]))
     return out
 
@@ -679,19 +684,20 @@ def timer_fixed(db: Any, recipe: Recipe, label: str, found: list[Any]) -> list[A
     from dataclasses import replace
 
     from themi_home.cooking_screen import step_index
-    from themi_home.cooking_timers import Found, minutes_text
+    from themi_home.cooking_timers import Found, minutes_text, unchecked
 
     out = list(found)
     for fix in live_fixes(db, recipe, "timer").get(step_index(label), []):
         if fix.get("part") and fix["part"] != label:
             continue
         said, minutes = fix["said"], float(fix["minutes"])
-        hit = next((f for f in out if f.said == said), None) if said else None
+        hit = next((f for f in out if said in (f.said, unchecked(f.said))), None) if said else None
         if hit is not None and not minutes:
             out.remove(hit)
         elif hit is not None:
             out[out.index(hit)] = replace(hit, minutes=minutes, said=minutes_text(minutes))
-        elif not said and minutes:
+        elif not said and minutes and all(f.reminder or f.minutes != minutes for f in out):
+            # F101h: not one the step offers itself by now
             out.append(Found(minutes, minutes_text(minutes)))
     return out
 
