@@ -6,6 +6,9 @@ without a key. `make evals` runs the same code against the real service.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from tests.evals.household import AGES, LINKS, fakes, fakes_for
@@ -21,9 +24,11 @@ from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.travel import FakeTravel
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import Scenario
+from themi.ai import PermanentError
 from themi.storage.secrets import Secret
 from themi_home import keys
 
+GOLDEN_TOOLS = Path(__file__).parents[1] / "golden" / "tools.json"
 CASES = {c.id: c for c in load_cases()}
 
 
@@ -49,9 +54,10 @@ async def test_a_wrong_or_demanding_answer_fails(
 ) -> None:
     fake_ai.queue(gemini_text("You need to rest now. Your energy is at 20%."))
     scenario = Scenario(family, fake_telegram, real_models=True)
-    outcome = await run_case(scenario, CASES["energy-client-call"], fake_gemini(fake_ai))
+    # Not an energy case: Themi's backstop logs those itself when the model doesn't.
+    outcome = await run_case(scenario, CASES["pantry-olive-oil"], fake_gemini(fake_ai))
     assert not outcome.tools_ok and not outcome.pda_ok
-    assert "expected one of log_energy_note, log_energy_level" in outcome.problems
+    assert "expected a update_pantry call" in outcome.problems
     assert any(p.startswith("looks like a score") for p in outcome.problems)
 
 
@@ -241,6 +247,12 @@ async def build(
 ) -> Scenario:
     built = fakes(case, request)
     scenario = Scenario(family, telegram, **built)
+
+    async def down(*args: object, **kwargs: object) -> None:
+        raise PermanentError("no model in a dry run")  # a step that would ask one goes without
+
+    for model in (scenario.primary, scenario.fallback):
+        model.structured = down  # type: ignore[method-assign,assignment]
     await scenario.start()
     await apply_setup(scenario, case, built)
     return scenario
@@ -317,3 +329,20 @@ async def test_what_the_setup_did_isnt_scored(
     scenario = Scenario(family, fake_telegram, real_models=True)
     outcome = await run_case(scenario, case, fake_gemini(fake_ai), built={})
     assert outcome.calls == [] and outcome.passed, outcome.problems
+
+
+@pytest.mark.parametrize("case", [c for c in CASES.values() if c.rung is None], ids=lambda c: c.id)
+async def test_every_case_can_be_set_up_and_has_its_tools(
+    case: Case, request: pytest.FixtureRequest, family: SeededFamily, fake_telegram: FakeTelegram
+) -> None:
+    """A case whose household can't be built, or that names a tool it hasn't got, fails here
+    and not in an opt-in run weeks later."""
+    scenario = await build(case, request, family, fake_telegram)
+    try:
+        built = {s.name for s in scenario.app.services.tools.specs()}
+        expected = {*case.expect, *case.expect_any} - (set() if not case.requires else built)
+        assert expected <= built, sorted(expected - built)
+        named = {*case.allow, *case.forbid, *case.args}
+        assert named <= set(json.loads(GOLDEN_TOOLS.read_text())), "no such tool"
+    finally:
+        await scenario.stop()

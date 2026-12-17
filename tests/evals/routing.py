@@ -25,6 +25,7 @@ from tests.evals.scoring import Case, load_cases
 from tests.fakes.groups import TOOL_GROUPS, choose_groups
 from themi.core.routing import edited_groups
 from themi.core.tools import ToolRegistry
+from themi.core.wording import names_title
 
 Router = Callable[[Sequence[str]], set[str]]
 ROUTING_FILE = Path(__file__).parent / "routing_cases.json"
@@ -49,8 +50,33 @@ class Routable:
     session: tuple[str, ...] = ()
 
 
+STAGE_OF = {"baby": "baby", "little": "little", "school": "school_age", "tween": "tween"}
+
+
+def _session(case: Case) -> tuple[str, ...]:
+    """The groups its setup has the app send, whatever the words (the app's `group_sources`
+    and `text_group_sources`; tests/scenarios/test_tool_groups.py checks the app does)."""
+    found = set()
+    for step in case.setup:
+        if "body_double" in step:
+            found.add("body_double")
+        if step.get("child") in STAGE_OF and "wren" in case.message.lower():
+            found.add(STAGE_OF[step["child"]])  # EV3: a child named
+        did, args = step.get("did", ("", {}))
+        if did == "start_talk" or "talk" in step:
+            found.add("talks")
+        if did in ("start_cooking", "start_timer"):
+            found.add("recipes")
+        if did == "add_to_fridge" and any(
+            names_title(case.message, i["what"]) for i in args["items"]
+        ):
+            found.add("fridge")
+        if did == "add_routine_item" and names_title(case.message, args["title"]):
+            found.add("wall")  # F60a
+    return tuple(sorted(found))
+
+
 def from_case(case: Case) -> Routable:
-    session = ("body_double",) if any("body_double" in s for s in case.setup) else ()
     return Routable(
         case.id,
         case.category,
@@ -58,7 +84,7 @@ def from_case(case: Case) -> Routable:
         case.expect,
         case.expect_any,
         case.requires,
-        session=session,  # F81c: its setup starts one
+        session=_session(case),  # F81c: its setup starts one
     )
 
 

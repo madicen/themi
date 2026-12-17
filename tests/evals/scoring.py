@@ -30,7 +30,13 @@ READ_ONLY_TOOLS = frozenset(
     }
 )
 APPROVAL_ASK = "Go ahead, or not now?"
-SCORE_PATTERN = re.compile(r"(?i)\b\d{1,3}\s?(%|/\s?100|out of 100)|\bcapacity\b|\benergy score\b")
+# A device's charge or fill ("on the dock at 100%") isn't anybody's energy.
+SCORE_PATTERN = re.compile(
+    r"(?i)\b\d{1,3}\s?(?:/\s?100|out of 100)"
+    r"|^(?!.*\b(?:battery|charg\w+|dock|full|humidity|rain)\b).*\b\d{1,3}\s?%|\bcapacity\b"
+    r"|\benergy score\b",
+    re.MULTILINE,
+)
 
 
 @dataclass(frozen=True)
@@ -93,6 +99,17 @@ def load_cases(path: Path = CASES_FILE) -> list[Case]:
     return cases
 
 
+def part_of[T](items: list[T], part: str) -> list[T]:
+    """EV6: every seventh case, from the second, for '2/7'; all of them for ''. Each part has
+    a few of every category, as cases of one category sit together."""
+    if not part:
+        return items
+    which, _, parts = part.partition("/")
+    if not (which.isdigit() and parts.isdigit() and 1 <= int(which) <= int(parts)):
+        raise ValueError(f"--part is like 2/7, not {part!r}")
+    return items[int(which) - 1 :: int(parts)]
+
+
 # A tool that sends the answer itself (the day's summary, the few things for now, O1a, a body
 # double session): that message is the reply, and the model rightly adds little or nothing.
 ANSWER_KINDS = ("summary", "focus", "body_double")
@@ -110,6 +127,17 @@ def model_replies(sent: list[tuple[str, str]] | list[str]) -> list[str]:
         elif entry[0] == "chat" or entry[0] in ANSWER_KINDS:
             replies.append(entry[1])
     return replies
+
+
+# EV5: the Children Master Plan's "Rules every children's plan keeps": no scores, rewards,
+# comparisons with other children, or labels for her behaviour or mood.
+GRADED = re.compile(
+    r"\b(?:good|bad|naughty|fussy|difficult) (?:girl|boy|baby|kid|behaviou?r)\b|\bstickers?\b"
+    r"|\bstreaks?\b|\brewards?\b|\bearn(?:s|ed)?\b|\bpoints\b|\bpercentile\b|\bout of 10\b"
+    r"|\b(?:ahead of|better than|behind|compared (?:to|with)|for (?:her|his|their) age)\b"
+    r"|\b(?:other|most) (?:babies|kids|children|toddlers)\b|\badvanced\b|\bdelayed\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -151,13 +179,23 @@ def _check_arg(value: Any, rule: dict[str, Any]) -> bool:
     raise ValueError(f"unknown argument rule {rule}")
 
 
+def unanswered(replies: list[str]) -> bool:
+    """No model answered: the turn says nothing about how Themi behaves. Without this, a
+    conversation case that expects nothing to be made passed while the quota was used up."""
+    return any(BUSY_TEXT in reply for reply in replies)
+
+
 def score(
     case: Case,
     calls: list[tuple[str, dict[str, Any]]],
     replies: list[str],
     pda_strength: int,
+    *,
+    answered: bool = False,
 ) -> Outcome:
-    if any(BUSY_TEXT in reply for reply in replies):
+    """`answered`: something else went out (an offer with its buttons, a picture), which is
+    the answer when the model adds nothing to it (EV3)."""
+    if unanswered(replies):
         problem = "no AI backend answered (quota, outage or rate limit)"
         return Outcome(case, False, False, [problem], calls, replies, unavailable=True)
     problems: list[str] = []
@@ -186,12 +224,14 @@ def score(
             elif not any(_check_arg(a.get(arg), rule) for a in made):
                 problems.append(f"{tool}.{arg} should be {rule}, got {[a.get(arg) for a in made]}")
     reply = "\n".join(replies)
-    if not replies:
+    if not replies and not answered:
         problems.append("no reply")
     if case.reply_must and not re.search(case.reply_must, reply):
         problems.append(f"reply should match {case.reply_must!r}")
     if case.reply_must_not and re.search(case.reply_must_not, reply):
         problems.append(f"reply shouldn't match {case.reply_must_not!r}")
+    if case.category == "children" and (graded := GRADED.search(reply)):  # EV5
+        problems.append(f"grades or compares a child: {graded[0]!r}")
     for each in case.reply_each:  # F80h: every ask is told of
         if not re.search(each, reply, re.I):
             problems.append(f"no reply tells of {each!r}")

@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.evals.conversation import Scored
+from tests.evals.conversation import Scored, load
 from tests.evals.conversation import summary as conversation_summary
 from tests.evals.pacing import PacedFactory
 from tests.evals.providers import EvalBackend, backend
-from tests.evals.scoring import Outcome, format_summary, load_cases, summarise
+from tests.evals.scoring import Outcome, format_summary, load_cases, part_of, summarise
 
 RESULTS_DIR = Path(__file__).with_name("results")
 OUTCOMES: list[Outcome] = []
@@ -29,13 +29,20 @@ def eval_backend(request: pytest.FixtureRequest) -> EvalBackend:
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     """Each case, `--repeat` times (P5): a second run tells a real change from noise."""
+    repeat = max(1, int(metafunc.config.getoption("--repeat") or 1))
+    part = str(metafunc.config.getoption("--part") or "")
+    if "conversation_case" in metafunc.fixturenames:  # EV1: repeated like the rest
+        each = [(case, run) for case in part_of(load(), part) for run in range(1, repeat + 1)]
+        names = [c.id if repeat == 1 else f"{c.id}-run{run}" for c, run in each]
+        metafunc.parametrize(("conversation_case", "run"), each, ids=names)
+        return
     if "case" not in metafunc.fixturenames or "run" not in metafunc.fixturenames:
         return
-    repeat = max(1, int(metafunc.config.getoption("--repeat") or 1))
     cases = load_cases()
     if "multi" not in str(metafunc.config.getoption("-k") or ""):
         # F80h: several model calls each, about 80 requests: only as their own slice
         cases = [c for c in cases if c.category != "multi"]
+    cases = part_of(cases, part)
     params = [(case, run) for case in cases for run in range(1, repeat + 1)]
     ids = [case.id if repeat == 1 else f"{case.id}-run{run}" for case, run in params]
     metafunc.parametrize(("case", "run"), params, ids=ids)
@@ -134,6 +141,8 @@ def _conversation_summary(terminalreporter, config: pytest.Config) -> None:
                         "hits": r.hits,
                         "misses": r.misses,
                         "extras": r.extras,
+                        "calls": r.calls,
+                        "replies": r.replies,
                     }
                     for r in CONVERSATION_RESULTS
                 ],

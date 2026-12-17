@@ -38,6 +38,9 @@ something Themi did earlier, which runs its own tool with no model
 come from the steps; `with` adds one that only has to be there. Every step has a dry run in
 `tests/integration/test_eval_runner.py`.
 
+Every tool is expected by a case, or has a reason in `tests/unit/test_eval_coverage.py`: that
+test is in the default run, so a new tool without its case fails there (EV6).
+
 Cases whose `requires` tools aren't built yet are skipped.
 
 ## Output
@@ -52,14 +55,15 @@ burn through a quota that's already used up.
 
 Free-tier quotas can be small, so each model's calls are capped per minute
 (`THEMI_EVAL_RPM`, 10 by default), and a fallback model can share the load.
-What we use, about 100 requests a full run:
+What we use, about 700 requests a full run:
 
     THEMI_EVAL_MODEL=gemini-3.5-flash-lite THEMI_EVAL_FALLBACK_MODEL=gemini-3.1-flash-lite \
       make evals
 
-That takes 10 to 15 minutes. Please don't run it often: when prompts or models
-change, and in the nightly job. One slice at a time works too:
-`make evals EVAL_ARGS='-k energy'`. The limits for a key are listed at
+That takes an hour and a half, and the free tier allows 500 requests a day for each model,
+so a whole run uses most of both models' day. The nightly job runs a seventh each morning
+(`--part 1/7` on Monday to `7/7` on Sunday), about 130 requests. By hand, run a slice:
+`make evals EVAL_ARGS='-k energy'` or `make evals EVAL_ARGS='--part 2/7'`. The limits for a key are listed at
 <https://ai.dev/rate-limit>.
 
 The plumbing has its own dry run in the default test run,

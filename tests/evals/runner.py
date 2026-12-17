@@ -19,6 +19,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.ai.adapters.gemini import DEFAULT_EMBEDDING_MODEL as GEMINI_EMBEDDING_MODEL
 from themi.ai.settings import AITask, RouteEntry
+from themi.core.tools import ALIASES
 from themi.storage.secrets import Secret
 from themi_google import keys
 from themi_google.connectors.google.oauth import LINK_SCOPES
@@ -100,6 +101,7 @@ async def apply_setup(scenario: Scenario, case: Case, built: dict[str, Any] | No
             uid = f"m-{case.speaker.lower()}"
             for item in step["routine"]:
                 scenario.cozyla.add_routine(uid, item["title"], item["part"])
+            await scenario.run_periodic("routines.wall")  # EV1: Themi has them too, as it would
         elif any(key in step for key in STEPS):  # EV2
             await set_up(scenario, step, built or {})
         else:
@@ -211,6 +213,21 @@ async def _noise(scenario: Scenario, member: Member, mails: list[dict[str, str]]
         )
 
 
+def _kept_energy(
+    scenario: Scenario, member: Member, mark: int, calls: list[tuple[str, dict[str, Any]]]
+) -> None:
+    """EV1: an energy remark the model left, and Themi's backstop recorded after the turn
+    (S1), counts as noted: what matters is that it's kept."""
+    if any(name.startswith("log_energy") for name, _ in calls):
+        return
+    row = scenario.app.db.one(
+        "SELECT value FROM energy_signals WHERE id > ? AND member_id = ? AND source = 'text_note'",
+        (mark, member.id),
+    )
+    if row is not None:
+        calls.append(("log_energy_note", {"effect": row["value"], "by": "backstop"}))
+
+
 def missing_tools(scenario: Scenario, case: Case) -> list[str]:
     return [t for t in case.requires if scenario.app.services.tools.get(t) is None]
 
@@ -225,6 +242,12 @@ def tools_size(tools: Sequence[Any]) -> int:
             ]
         )
     )
+
+
+def _shown(scenario: Scenario) -> int:
+    """How many files, pictures and changed cards the chat has had: an answer too (EV4)."""
+    ways = ("sendDocument", "sendPhoto", "editMessageText", "editMessageCaption")
+    return sum(len(scenario.telegram.calls(way)) for way in ways)
 
 
 async def run_case(
@@ -251,8 +274,9 @@ async def run_case(
     original_client = router.client_for
 
     async def recording(call, ctx):  # type: ignore[no-untyped-def]
-        calls.append((call.name, dict(call.arguments)))
-        steps.append(model_steps[0])
+        if registry.get(call.name) or call.name in ALIASES:  # EV1: a made-up name does nothing
+            calls.append((call.name, dict(call.arguments)))
+            steps.append(model_steps[0])
         return await original(call, ctx)
 
     def counting_client(member_id, task):  # type: ignore[no-untyped-def]
@@ -281,18 +305,31 @@ async def run_case(
         calls.clear()  # EV2: what the setup ran isn't the model's doing
         steps.clear()
         member = scenario.member(case.speaker)
-        mark = scenario.app.db.scalar("SELECT COALESCE(MAX(id), 0) FROM outbox")
+        # Not "ids above the last": a message taken back since gives its id to the next (EV3).
+        before = {
+            (r["id"], r["text"]) for r in scenario.app.db.query("SELECT id, text FROM outbox")
+        }
+        signals = scenario.app.db.scalar("SELECT COALESCE(MAX(id), 0) FROM energy_signals")
+        shown = _shown(scenario)
         for said in case.said:  # F80h: a correction case says several things in turn
             await scenario.say(case.speaker, said)
         sent = [
             (r["kind"], r["text"])
             for r in scenario.app.db.query(
-                "SELECT kind, text FROM outbox WHERE id > ? AND member_id = ? "
+                "SELECT id, kind, text FROM outbox WHERE member_id = ? "
                 "AND priority = 'reply' ORDER BY id",
-                (mark, member.id),
+                (member.id,),
             )
+            if (r["id"], r["text"]) not in before
         ]
-        outcome = score(case, calls, model_replies(sent), member.pda_strength)
+        _kept_energy(scenario, member, signals, calls)
+        outcome = score(
+            case,
+            calls,
+            model_replies(sent),
+            member.pda_strength,
+            answered=bool(sent) or _shown(scenario) > shown,
+        )
         if case.state and not outcome.unavailable:  # F80h: how the household ended up
             snap = snapshot(scenario)
             found = state_problems(case.state, snap)
@@ -300,7 +337,7 @@ async def run_case(
                 outcome.problems[:0] = [state_parts(case.state, snap), *found]
             outcome.tools_ok = outcome.tools_ok and not found
         outcome.sent = sent
-        outcome.call_steps = steps
+        outcome.call_steps = steps + [model_steps[0]] * (len(calls) - len(steps))
         outcome.run = run
         outcome.model_seconds = seconds
         if sent_tools:

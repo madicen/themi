@@ -97,7 +97,12 @@
       "speaker": "Erin",
       "message": "took the car in for its oil change this morning, finally",
       "reply": "Nice, one less thing.",
-      "expect": []
+      "expect": [],
+      "allow": [
+        "remember_fact",
+        "log_maintenance"
+      ],
+      "_note": "EV1, 2026-12-17: noting when the oil was changed is useful; a task for it isn't."
     },
     {
       "id": "someone-elses-job",
@@ -144,7 +149,16 @@
       "speaker": "Husband",
       "message": "I'd love to buy a boat someday",
       "reply": "A boat would be fun.",
-      "expect": []
+      "expect": [
+        {
+          "tool": "add_to_things_to_buy",
+          "words": [
+            "boat",
+            "true"
+          ]
+        }
+      ],
+      "_note": "EV1, 2026-12-17: someday buys (newer than this case) go on Things to Buy with someday set."
     },
     {
       "id": "task-vet-thursday",

@@ -11,6 +11,7 @@ A case says what it needs in its `setup` (and `with`, for a fake that only has t
 - {"web": {"words", "title", "url", "snippet", "page"}}: what a web search finds.
 - {"songs": [[name, seconds], ...]}: playing on Erin's phone.
 - {"parcel": {"shop", "status", "day"}}: from a shipping email.
+- {"sheet": "Kitchen project"}: an expense sheet of theirs, with an amount, a date and what for.
 - {"inbox": [{"sender", "subject", "text"}]}: mail in Erin's linked inbox, not yet sorted.
 
 `fakes_for` says which fakes those take, so a case never lists them itself.
@@ -18,7 +19,6 @@ A case says what it needs in its `setup` (and `with`, for a fake that only has t
 
 from __future__ import annotations
 
-import json
 from datetime import date, timedelta
 from typing import Any
 
@@ -57,7 +57,7 @@ STEP_FAKES: dict[str, tuple[str, ...]] = {
     "web": ("search",),
     "songs": ("spotify",),
 }
-STEPS = ("linked", "child", "did", "cookbook", "web", "songs", "parcel", "inbox")
+STEPS = ("linked", "child", "did", "cookbook", "web", "songs", "parcel", "inbox", "sheet")
 ERIN = "erin@gmail.com"
 AGES = {"baby": 130, "little": 2 * 365 + 60, "school": 7 * 365, "tween": 10 * 365}  # days
 
@@ -98,19 +98,40 @@ async def set_up(scenario: Scenario, step: dict[str, Any], built: dict[str, Any]
         built["spotify"].play_songs(*[(name, length) for name, length in step["songs"]])
     elif "parcel" in step:
         _parcel(scenario, step["parcel"])
+    elif "sheet" in step:
+        from themi_home.expenses import FieldDef
+
+        expenses = scenario.app.services.get(keys.expenses)
+        fields = [
+            FieldDef("amount", "Amount", "money", (), True),
+            FieldDef("date", "Date", "date", (), True),
+            FieldDef("what_for", "What for", "text", (), False),
+        ]
+        book = expenses.make_book(step["sheet"], scenario.member("Erin"))
+        expenses.make_sheet(book, step["sheet"], "custom", fields, counts_as_spending=True)
     elif "inbox" in step:
         for mail in step["inbox"]:
             built["gmail"].deliver(ERIN, **mail)
         await scenario.run_periodic("gmail.poll")
 
 
-def _blank(schema: dict[str, Any]) -> dict[str, Any]:
-    """Every argument left empty, so a step names only what it says."""
-    empty = {"string": "", "array": [], "integer": 0, "number": 0, "boolean": False}
-    return {
-        name: kind.get("default", empty.get(str(kind.get("type")), ""))
-        for name, kind in schema["properties"].items()
-    }
+def _filled(value: Any, schema: dict[str, Any]) -> Any:
+    """`value` with every field it leaves out empty, so a step names only what it says."""
+    if isinstance(value, dict) and "properties" in schema:
+        fields = schema["properties"]
+        return {**{n: _blank(f) for n, f in fields.items()}, **{
+            n: _filled(v, fields.get(n, {})) for n, v in value.items()
+        }}  # fmt: skip
+    if isinstance(value, list):
+        return [_filled(v, schema.get("items", {})) for v in value]
+    return value
+
+
+def _blank(field: dict[str, Any]) -> Any:
+    if "enum" in field and "" not in field["enum"]:
+        return field.get("default", field["enum"][0])
+    empty = {"array": [], "integer": 0, "number": 0, "boolean": False}
+    return field.get("default", empty.get(str(field.get("type")), ""))
 
 
 async def _did(scenario: Scenario, step: dict[str, Any]) -> None:
@@ -119,8 +140,9 @@ async def _did(scenario: Scenario, step: dict[str, Any]) -> None:
     services = scenario.app.services
     spec = services.tools.get(name)
     assert spec is not None, f"setup: there's no tool {name}"
-    arguments = {**_blank(spec.spec.input_schema), **arguments}
-    said = step.get("said") or json.dumps(arguments)  # asked for in their own words
+    words = "\n".join(str(v) for v in arguments.values())  # their own words
+    said = step.get("said") or words or name.replace("_", " ")
+    arguments = _filled(arguments, spec.spec.input_schema)
     context = ToolContext(member, services, request_text=said)
     result = await services.tools.run(ToolCall("setup", name, dict(arguments)), context)
     assert not result.is_error and context.outcomes == ["ok"], (
