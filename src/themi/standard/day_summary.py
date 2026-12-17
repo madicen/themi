@@ -178,7 +178,9 @@ class DaySummary:
                     else f" ({owner.name})"
                 )
                 out.append((e, whose))
-        return out
+        originals = {e.event_id for e, _ in out if e.event_id}
+        # F34f: not a copy on the family calendar as well as the event itself
+        return [(e, whose) for e, whose in out if e.copy_of not in originals]
 
     def _shared_calendars(self) -> dict[str, str]:
         """Calendars more than one person reads ("Madicen Family"), by id: their events are

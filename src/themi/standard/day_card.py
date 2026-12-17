@@ -248,7 +248,7 @@ class DayCard:
             out.append(
                 CardEvent(
                     key=f"e{i}",
-                    title=entry.title + whose,
+                    title=entry.shown + whose,
                     start=entry.starts_at.astimezone(tz),
                     end=entry.ends_at.astimezone(tz),
                     kind=kind,

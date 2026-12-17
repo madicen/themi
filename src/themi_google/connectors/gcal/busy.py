@@ -37,6 +37,7 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import AccountStore, Member
 from themi.core.calendar_view import (  # CR10b1: the shapes everyone shares
+    MAX_WORDS,
     CalendarPreferences,
     Entry,
     event_line,
@@ -160,6 +161,7 @@ class CalendarBusy:
         if held is not None and now - held[0] < LIVE_KEEP:
             return held[1]
         tz = self._tz()
+        words = self._words(member)
         rows: list[Entry] = []
         for account in self.store.linked_accounts(member.id):
             if not account.enabled or not account.allows(CALENDAR_SCOPE):
@@ -184,6 +186,7 @@ class CalendarBusy:
                                     calendar_id,
                                     e["event_id"],
                                     e["notes"],
+                                    words.get((account.id, calendar_id), ""),
                                 )
                             )
             except Exception as exc:  # what's kept still shows
@@ -305,6 +308,33 @@ class CalendarBusy:
                     (account_id, calendar_id, name[:MAX_TEXT]),
                 )
 
+    def untitled_words(self, member: Member) -> dict[str, str]:
+        """What they call the events with no title, by calendar id."""
+        return self.store.preferences(member.id, CalendarPreferences).untitled_words()
+
+    def name_untitled(self, member: Member, names: dict[str, str]) -> None:
+        """What to call the events with no title on these calendars of theirs, wherever Themi
+        shows them; blank goes back to "(no title)". Nothing is written to any calendar."""
+        kept = self.untitled_words(member)
+        for calendar_id, name in names.items():
+            kept[calendar_id] = " ".join(name.replace("|", " ").split())[:MAX_WORDS].strip()
+        lines = tuple(f"{c} | {words}" for c, words in sorted(kept.items()) if words)
+        self.store.save_preferences(member, member.id, CalendarPreferences, no_title=lines)
+        self.forget_ranges()
+
+    def _words(self, member: Member) -> dict[tuple[int, str], str]:
+        """`untitled_words` by account and calendar as the reads know it: Google's id for a
+        main calendar is its account's address, and a read may say just "primary"."""
+        words = self.untitled_words(member)
+        if not words:
+            return {}
+        found = {}
+        for account in self.store.linked_accounts(member.id):
+            found |= {(account.id, calendar): said for calendar, said in words.items()}
+            if said := words.get(account.address):
+                found[(account.id, "primary")] = said
+        return found
+
     # ----- for the rest of Themi ----------------------------------------------------------
 
     def blocks(
@@ -349,6 +379,7 @@ class CalendarBusy:
         own = {f"copy:{r['event_id']}" for r in rows}
         # F34f: a copy of their own event on the family calendar is the same event
         rows = [r for r in rows if r["source"] not in own]
+        words = self._words(member)
         return [
             Entry(
                 r["member_id"],
@@ -362,6 +393,7 @@ class CalendarBusy:
                 r["calendar_id"],
                 r["event_id"],
                 r["notes"],
+                words.get((r["account_id"], r["calendar_id"]), ""),
             )
             for r in rows
         ]
@@ -382,12 +414,15 @@ class CalendarBusy:
         today = clock.now().astimezone(tz).date()
         start = datetime(today.year, today.month, today.day, tzinfo=tz)
         end = start + timedelta(days=CONTEXT_DAYS)
+        read = [(o, e) for o in self.visible_to(viewer) for e in self.entries(o, start, end)]
+        originals = {e.event_id for _, e in read if e.event_id}
         lines, seen = [], set()
-        for owner in self.visible_to(viewer):
-            for e in self.entries(owner, start, end):
-                if not e.event_id or (e.calendar_id, e.event_id) not in seen:  # bug #43
-                    seen.add((e.calendar_id, e.event_id))
-                    lines.append(f"{owner.name} · {event_line(e, tz)}")
+        for owner, e in read:
+            if e.copy_of in originals:
+                continue  # F34f: a copy, with the event itself here too
+            if not e.event_id or (e.calendar_id, e.event_id) not in seen:  # bug #43
+                seen.add((e.calendar_id, e.event_id))
+                lines.append(f"{owner.name} · {event_line(e, tz)}")
         return as_data("calendars", "\n".join(lines)) if lines else ""
 
     def _tz(self) -> ZoneInfo:

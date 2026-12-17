@@ -267,7 +267,7 @@ def routes(kit: Kit) -> APIRouter:
             request, "calendars.html", session, account=account, options=options,
             shown=shown, family=family if family and family[0] == account.id else None,
             labels=copies.labels(session.member) if copies is not None else {},
-            copies=copies is not None,
+            copies=copies is not None, words=reader.untitled_words(session.member),
         )  # fmt: skip
 
     @router.post("/accounts/{account_id:int}/calendars/shown")
@@ -301,6 +301,23 @@ def routes(kit: Kit) -> APIRouter:
                 said.append(f"{name}: {exc}.")
         return kit.redirect(
             f"/accounts/{account.id}/calendars", " ".join(said) or "Saved the labels."
+        )
+
+    @router.post("/accounts/{account_id:int}/calendars/untitled")
+    async def name_untitled(request: Request, account_id: int) -> Response:
+        """What to call the events a calendar of theirs gives no title."""
+        session, form = await kit.checked(request)
+        account = own_account(session.member, account_id)
+        reader = app.services.maybe(keys.calendars)
+        if account is None or reader is None:
+            return kit.redirect("/accounts", "That account isn't one of yours.")
+        reader.name_untitled(
+            session.member,
+            {k.removeprefix("words_"): str(form.get(k, "")) for k in form
+             if k.startswith("words_")},
+        )  # fmt: skip
+        return kit.redirect(
+            f"/accounts/{account.id}/calendars", "Saved what to call events with no title."
         )
 
     @router.post("/accounts/{account_id:int}/calendars")
