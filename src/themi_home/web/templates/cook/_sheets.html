@@ -49,7 +49,7 @@
   {% for g in state.amounts.groups %}
     {% if g.group %}<li class="cook-group">{{ g.group }}</li>{% endif %}
     {% for a in g.lines %}<li class="cook-noted-line" data-key="line-{{ a.n }}">{{ amount(state, csrf, a) }}{% if state.notes.on %}
-      {% set noted = a.n in state.notes.lines %}<button type="button" class="quiet cook-pencil{{ ' on' if noted }}" aria-expanded="false" aria-controls="line-note-{{ a.n }}" aria-label="Note on {{ a.line }}{{ ', noted' if noted }}">{{ icon("pencil") }}</button>
+      {% set noted = a.n in state.notes.lines %}<button type="button" class="quiet cook-under cook-pencil{{ ' on' if noted }}" aria-expanded="false" aria-controls="line-note-{{ a.n }}" aria-label="Note on {{ a.line }}{{ ', noted' if noted }}">{{ icon("pencil") }}</button>
       <form class="cook-line-note" id="line-note-{{ a.n }}" method="post" action="/session/cook/{{ state.id }}/act" data-keep-hidden hidden>
         <button class="visually-hidden" tabindex="-1" aria-hidden="true"></button>{# Return in the field saves the words, not the first chip #}
         <input type="hidden" name="csrf" value="{{ csrf }}">

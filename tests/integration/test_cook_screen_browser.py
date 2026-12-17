@@ -161,7 +161,7 @@ LAYOUT = (
     " const area = document.querySelector('.shell-area').getBoundingClientRect();"
     " if (area.height < 100) out.push('main area ' + area.height);"
     " const beside = getComputedStyle(document.querySelector('.shell-area')).display === 'grid';"
-    " const text = parseFloat(getComputedStyle(document.querySelector('.cook-text .shell-words'))"
+    " const text = parseFloat(getComputedStyle(document.querySelector('.shell-words'))"
     "   .fontSize);"
     " if (text < (beside ? 28 : 25)) out.push('step text ' + text);"
     " for (const b of document.querySelectorAll('.cook button, .sheet:not([hidden]) button')) {"

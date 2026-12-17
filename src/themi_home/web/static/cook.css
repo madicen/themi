@@ -19,6 +19,9 @@
 .cook-step { display: flex; flex-direction: column; gap: .95rem; min-width: 0; flex: none; padding: .25rem 0 .5rem; }
 .cook-step > * { flex: none; }
 .cook-side { flex: none; display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
+.cook-names { flex: 0 1 auto; min-width: 0; display: flex; align-items: baseline; gap: .5rem; }
+@container shell (max-width: 47.49rem) { .cook-names { flex-direction: column; gap: 0; } .cook-names > * { max-width: 100%; } }
+.cook-step-top { display: flex; flex-direction: column; gap: .5rem; }
 .cook-title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; }
 .cook-count { margin: 0; color: var(--step); font-weight: 600; font-size: 1.0625rem; }
 .cook-text { margin: 0; padding: 0; overflow-wrap: anywhere; }
@@ -175,7 +178,8 @@ body.sheet-open .cook-soonest.up { background: var(--accent); color: var(--accen
 .session-scene.cook-scene .cham { height: 65%; width: 28.9%; max-height: none; left: 7.1%; bottom: 16.95%; }
 
 /* CK6: "might be out" on a gathered line */
-.cook-out summary { min-height: var(--tap); display: inline-flex; align-items: center; color: var(--warn); }
+.cook-page button.cook-out { flex: none; color: var(--warn); }
+.cook-out-moves { flex: 1 1 100%; padding: .25rem 0 .75rem; }
 
 /* CK8: push-to-talk. F45c (bug #214): a long press talks; it never selects the label or
    opens a callout */
@@ -223,5 +227,5 @@ body.sheet-open .cook-soonest.up { background: var(--accent); color: var(--accen
 .cook-change-what { margin: 0; font-size: .85rem; color: var(--muted); }
 .cook-after mark { background: var(--soft); color: var(--fg); border-radius: 4px; padding: 0 2px; }
 
-/* KL7: a step tagged as hers, shown big with her name */
-.cook-kid .cook-headline { font-size: 1.3em; line-height: 1.2; }
+/* KL7: a step tagged as hers, with her name, at the biggest size however long it is */
+.cook-kid { border-left: 4px solid var(--step); padding-left: 1rem; }

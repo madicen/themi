@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| CK20 | Cooking companion: what the mock didn't draw | Cooking companion | [ ] |
 | BD6a | Body double: the page on the cook screen's shell | Body double | [ ] |
 | BD6b | Body double: the guided mode's rail, step and picture | Body double | [ ] |
 
@@ -1021,71 +1020,5 @@ Read first: the Account Migration Plan.
   module (MG), with a family link if she wants one. Until then she stays in the household.
 Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
-
-Notes:
-
-## Cooking companion
-
-Design source: the [Themi Cooking Companion Plan](https://claude.ai/artifact/YFoS2zvhe7NqJ89yR3Hoqw),
-section "The quieter screen (CK16 to CK20)", and the interactive mock it was approved from,
-[Themi session screens redesign](https://claude.ai/artifact/7iNscnv6RwzC2MCGsnpRT9) (read it with
-the artifact tools: `Main.dc.html` is the cook screen, `Session.dc.html` the body double; its
-boards show iPad at 1180×682 and a phone at 390×760). On 2026-12-16 Michael sent four pictures
-of the cook screen on the iPad: the important things don't fit on one screen; timers sit side
-by side instead of one line each; the chime volume and the music player always show; the step
-tabs leave out preheat and prep, don't scroll and cut their titles off; the buttons at the top
-right don't match the page; and every line of All ingredients has a "Note" link under it, so
-the list can't be read. The body double page (BD6a, BD6b) shares most of it.
-
-Michael approved two things on 2026-12-16: smaller taps (60 px for Back and the main move, 44 px
-for rows and other buttons, where the plan had 64), and one [Next] before the steps in place of
-[Done] and [Skip], so moving on no longer records whether it was done.
-
-Rules every prompt here keeps (CK16 to CK20, BD6a, BD6b):
-
-- The screen works after each prompt. A part a later prompt redraws keeps working in the new
-  shell until then, even if it looks like its old self.
-- Nothing the old screen could do goes away without the plan saying so. The mock doesn't draw
-  everything: what it leaves out is in CK20's list, and a prompt that moves one of those keeps
-  it working.
-- No framework, build step, CDN or inline style (the page's CSP). The server draws the regions,
-  `cook.js` redraws them from `/session/cook/view` and sets widths itself. The mock's code is a
-  picture to match, never copied in.
-- A redraw (the 5 s poll, a timer, a tap in chat) never closes an open sheet, moves the scroll,
-  loses typed words or takes the focus. Music keeps playing through it.
-- Nothing moves by itself under a finger: rows fold, reorder or close only on a tap or when the
-  step changes. The one exception is a timer ending, which comes first.
-- Sheets are dialogs: a name, focus kept inside and given back on closing, Escape, ✕ and a tap
-  outside. Anything that opens says so (`aria-expanded`). Reduced motion turns off slides and
-  smooth scrolling.
-- The three looks (dark, light, kitchen) and every text size (up to 200%) work in each new part.
-- The browser tests look at 1180×820, 1180×682 (an iPad with Safari's bars), 1024×768, 768×1024
-  and 390×844: the page doesn't scroll, nothing runs off the side, nothing covers the dock, and
-  taps are at least the plan's sizes. A test that holds the old layout or 64 px is changed to
-  the new words, and the commit says which and why; what it protected is still tested.
-- Look at each new screen in Chrome beside the mock before finishing, not only through tests.
-
-### CK20 · Cooking companion: what the mock didn't draw
-Status: [ ]
-Depends on: CK17, CK18, CK19
-Read first: the plan's "The quieter screen"; the Notes of CK16 to CK19; the rules above.
-- Give these the new look, one sheet or one line each, and check each still works:
-  - two recipes at once (F64e, F64f): one slim row under the header, the one in front marked, the
-    other with where it is and its soonest timer; a tap brings it to the front;
-  - "Might be out" in Gather: quiet words at the end of the row, [Add to groceries] and [Ask for
-    a swap] behind a tap;
-  - the end: the oven and timer questions, then the wrap-up's offers one at a time (save, keep,
-    "Anything used up?", leftovers, cleanup, the note to the cookbook), their buttons in the main
-    area and nothing to move to in the dock;
-  - her recipe night and a step tagged as hers (KS8, KL7, KT7), "From last time", a step's note,
-    the look-ahead tip with its oven buttons and [Later].
-- Then go through the old templates' history for anything that was lost, and remove styles,
-  template parts and state that nothing uses any more.
-- In the Notes: a short list for Michael to look at on the real iPad (Safari and the home screen
-  app, both ways up) and a phone in Telegram, since the tests only run Chrome.
-Energy: none.
-Tests: browser tests for each part above at the iPad's and a phone's size; the scenarios for two
-recipes, a swap and the wrap-up pass on the new screen; `test_session_page_assets.py` finds no
-unused rule it checks for.
 
 Notes:

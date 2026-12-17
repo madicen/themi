@@ -6,7 +6,7 @@
 {% if state.phase == "ready" %}
   <div class="cook-title-row"><h2 class="shell-words cook-title">Before anything else</h2>{{ new_timer() }}</div>
   <ul class="cook-list">
-  {% for a in state.ahead %}<li>{{ ticker(state, csrf, "ahead", a.n, a.text[:1] | upper ~ a.text[1:], a.done) }}{% if a.oven and not a.done %}<div class="cook-strip-moves">{% for b in a.oven %}{{ act(state, csrf, "oven_heat", b.label, {"key": b.key, "oven": b.oven, "mode": b.mode, "temp": b.temp, "ahead": a.n, "at": state.oven_at}, cls="primary") }}{% endfor %}</div>{% endif %}</li>
+  {% for a in state.ahead %}<li>{{ ticker(state, csrf, "ahead", a.n, a.text[:1] | upper ~ a.text[1:], a.done) }}{% if a.oven and not a.done %}<div class="cook-strip-moves">{% for b in a.oven %}{{ act(state, csrf, "oven_heat", b.label, {"key": b.key, "oven": b.oven, "mode": b.mode, "temp": b.temp, "ahead": a.n, "at": state.oven_at}) }}{% endfor %}</div>{% endif %}</li>
   {% endfor %}
   </ul>
 {% elif state.phase == "gather" %}
@@ -17,30 +17,30 @@
   {% set ns = namespace(group="") %}
   {% for g in state.gather %}
     {% if g.group and g.group != ns.group %}{% set ns.group = g.group %}<li class="cook-group">{{ g.group }}</li>{% endif %}
-    <li>{{ ticker(state, csrf, "gather", g.n, g.line, g.ticked) }}
-      {% if g.maybe_out %}<details class="cook-out" data-keep-open="out-{{ g.n }}"><summary>Might be out</summary>
-        <div class="cook-out-moves">{{ act(state, csrf, "out_groceries", "Add to groceries", {"n": g.n}) }}{{ act(state, csrf, "out_swap", "Ask for a swap", {"n": g.n}) }}</div>
-      </details>{% endif %}
+    <li class="cook-noted-line" data-key="{{ g.n }}">{{ ticker(state, csrf, "gather", g.n, g.line, g.ticked) }}
+      {% if g.maybe_out %}<button type="button" class="quiet cook-under cook-out" aria-expanded="false" aria-controls="out-{{ g.n }}" aria-label="{{ g.item }} might be out">Might be out</button>
+      <div class="cook-out-moves" id="out-{{ g.n }}" data-keep-hidden hidden>{{ act(state, csrf, "out_groceries", "Add to groceries", {"n": g.n}) }}{{ act(state, csrf, "out_swap", "Ask for a swap", {"n": g.n}) }}</div>{% endif %}
     </li>
   {% endfor %}
   </ul>
 {% elif state.phase == "prep" %}
-  <div class="cook-title-row"><h2 class="shell-words cook-title">Prep</h2>{{ new_timer() }}</div>
+  <div class="cook-title-row"><h2 class="shell-words cook-title">Prep</h2><div class="cook-title-tools">{{ new_timer() }}{% include "cook/_scale.html" %}</div></div>
   <ul class="cook-list">
   {% for job in state.prep %}<li>{{ ticker(state, csrf, "prep", job.n, job.text, job.done) }}</li>
   {% endfor %}
   </ul>
 {% elif state.step %}
   <div class="cook-step-top">
-    <p class="cook-count" data-field="step">{{ state.step.words }}{% if state.step.group %} · {{ state.step.group }}{% endif %}</p>
-    <div class="cook-offers">
-    {% for b in state.step_oven %}{{ act(state, csrf, "oven_heat", b.label, {"key": b.key, "oven": b.oven, "mode": b.mode, "temp": b.temp, "at": state.oven_at}, cls="cook-chip primary") }}{% endfor %}
+    <div class="cook-title-row">
+      <p class="cook-count" data-field="step">{{ state.step.words }}{% if state.step.group %} · {{ state.step.group }}{% endif %}</p>
+      <div class="cook-title-tools">{{ new_timer() }}{% if not state.amounts.uses %}<button type="button" class="quiet" data-key="all" data-sheet-open="all">All ingredients</button>{% endif %}</div>
+    </div>
+    {% if state.offers or state.proof or state.step_oven %}<div class="cook-offers">
+    {% for b in state.step_oven %}{{ act(state, csrf, "oven_heat", b.label, {"key": b.key, "oven": b.oven, "mode": b.mode, "temp": b.temp, "at": state.oven_at}, cls="cook-chip") }}{% endfor %}
     {% if state.proof %}{{ act(state, csrf, "oven_proof", state.proof.label, {"minutes": state.proof.minutes, "at": state.proof.at}, cls="cook-chip") }}{% endif %}
     {% for o in state.offers %}{{ act(state, csrf, "timer", o.label, {"minutes": o.minutes, "step": o.step}, cls="cook-chip") }}{% if o.oven %}{{ act(state, csrf, "oven_timer", "Oven timer", {"minutes": o.minutes, "step": o.step}, cls="cook-chip", aria="Oven timer too, " ~ o.label) }}{% endif %}{% endfor %}
-    {{ new_timer() }}
-    {% if not state.amounts.uses %}<button type="button" class="quiet" data-key="all" data-sheet-open="all">All ingredients</button>{% endif %}
-    </div>
-    {% if state.more_offers %}<details class="cook-more-timers" data-keep-open="timers"><summary>More timers</summary><div class="cook-offers">{% for o in state.more_offers %}{{ act(state, csrf, "timer", o.label, {"minutes": o.minutes, "step": o.step}, cls="cook-chip") }}{% if o.oven %}{{ act(state, csrf, "oven_timer", "Oven timer", {"minutes": o.minutes, "step": o.step}, cls="cook-chip", aria="Oven timer too, " ~ o.label) }}{% endif %}{% endfor %}</div></details>{% endif %}
+    </div>{% endif %}
+    {% if state.more_offers %}<details class="cook-more-timers"><summary>More timers</summary><div class="cook-offers">{% for o in state.more_offers %}{{ act(state, csrf, "timer", o.label, {"minutes": o.minutes, "step": o.step}, cls="cook-chip") }}{% if o.oven %}{{ act(state, csrf, "oven_timer", "Oven timer", {"minutes": o.minutes, "step": o.step}, cls="cook-chip", aria="Oven timer too, " ~ o.label) }}{% endif %}{% endfor %}</div></details>{% endif %}
   </div>
   {% if state.steps %}
   <ol class="cook-all-steps">
@@ -55,7 +55,7 @@
   {% elif state.step.folded %}
   <details class="cook-fold"><summary>(Optional) 1 more</summary><blockquote class="cook-text"><p class="shell-words long">{{ state.step.text }}</p></blockquote></details>
   {% elif state.step.kid %}{# KL7: a step tagged as hers, big, with her name #}
-  <blockquote class="cook-text cook-kid"><p class="cook-headline shell-words{{ ' long' if state.step.headline | length > 60 }}">{{ state.step.kid }}: {{ state.step.headline }}</p>{% if state.step.rest %}<p class="cook-rest">{{ state.step.rest }}</p>{% endif %}</blockquote>
+  <blockquote class="cook-text cook-kid"><p class="cook-headline shell-words">{{ state.step.kid }}: {{ state.step.headline }}</p>{% if state.step.rest %}<p class="cook-rest">{{ state.step.rest }}</p>{% endif %}</blockquote>
   {% else %}
   <blockquote class="cook-text"><p class="cook-headline shell-words{{ ' long' if state.step.headline | length > 60 }}">{{ state.step.headline }}</p>{% if state.step.rest %}<p class="cook-rest">{{ state.step.rest }}</p>{% endif %}</blockquote>
   {% endif %}

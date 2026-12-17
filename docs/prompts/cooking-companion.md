@@ -23,6 +23,48 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | CK17 | Cooking companion: the step rail with its stages, and one Next | Cooking companion | [x] |
 | CK18 | Cooking companion: one-line timers and the oven line | Cooking companion | [x] |
 | CK19 | Cooking companion: ingredients, and the pencil for a note | Cooking companion | [x] |
+| CK20 | Cooking companion: what the mock didn't draw | Cooking companion | [x] |
+
+Design source: the [Themi Cooking Companion Plan](https://claude.ai/artifact/YFoS2zvhe7NqJ89yR3Hoqw),
+section "The quieter screen (CK16 to CK20)", and the interactive mock it was approved from,
+[Themi session screens redesign](https://claude.ai/artifact/7iNscnv6RwzC2MCGsnpRT9) (read it with
+the artifact tools: `Main.dc.html` is the cook screen, `Session.dc.html` the body double; its
+boards show iPad at 1180×682 and a phone at 390×760). On 2026-12-16 Michael sent four pictures
+of the cook screen on the iPad: the important things don't fit on one screen; timers sit side
+by side instead of one line each; the chime volume and the music player always show; the step
+tabs leave out preheat and prep, don't scroll and cut their titles off; the buttons at the top
+right don't match the page; and every line of All ingredients has a "Note" link under it, so
+the list can't be read. The body double page (BD6a, BD6b) shares most of it.
+
+Michael approved two things on 2026-12-16: smaller taps (60 px for Back and the main move, 44 px
+for rows and other buttons, where the plan had 64), and one [Next] before the steps in place of
+[Done] and [Skip], so moving on no longer records whether it was done.
+
+Rules every prompt here keeps (CK16 to CK20, BD6a, BD6b):
+
+- The screen works after each prompt. A part a later prompt redraws keeps working in the new
+  shell until then, even if it looks like its old self.
+- Nothing the old screen could do goes away without the plan saying so. The mock doesn't draw
+  everything: what it leaves out is in CK20's list, and a prompt that moves one of those keeps
+  it working.
+- No framework, build step, CDN or inline style (the page's CSP). The server draws the regions,
+  `cook.js` redraws them from `/session/cook/view` and sets widths itself. The mock's code is a
+  picture to match, never copied in.
+- A redraw (the 5 s poll, a timer, a tap in chat) never closes an open sheet, moves the scroll,
+  loses typed words or takes the focus. Music keeps playing through it.
+- Nothing moves by itself under a finger: rows fold, reorder or close only on a tap or when the
+  step changes. The one exception is a timer ending, which comes first.
+- Sheets are dialogs: a name, focus kept inside and given back on closing, Escape, ✕ and a tap
+  outside. Anything that opens says so (`aria-expanded`). Reduced motion turns off slides and
+  smooth scrolling.
+- The three looks (dark, light, kitchen) and every text size (up to 200%) work in each new part.
+- The browser tests look at 1180×820, 1180×682 (an iPad with Safari's bars), 1024×768, 768×1024
+  and 390×844: the page doesn't scroll, nothing runs off the side, nothing covers the dock, and
+  taps are at least the plan's sizes. A test that holds the old layout or 64 px is changed to
+  the new words, and the commit says which and why; what it protected is still tested.
+- Look at each new screen in Chrome beside the mock before finishing, not only through tests.
+
+
 
 Design source: the [Themi Cooking Companion Plan](https://claude.ai/artifact/YFoS2zvhe7NqJ89yR3Hoqw).
 Read it with the Claude Docs tools, like the other plans. It is body doubling for the
@@ -963,3 +1005,47 @@ Notes:
   words (`said`), and the state's `notes.lines` are the lines that have one this session.
 - A step that uses nothing has [All ingredients] on the step instead of a card or a bar.
 - The scale's choices are in `_scales.html`: Gather opens them from its title's button.
+
+### CK20 · Cooking companion: what the mock didn't draw
+Status: [x] 2026-12-16
+Depends on: CK17, CK18, CK19
+Read first: the plan's "The quieter screen"; the Notes of CK16 to CK19; the rules above.
+- Give these the new look, one sheet or one line each, and check each still works:
+  - two recipes at once (F64e, F64f): one slim row under the header, the one in front marked, the
+    other with where it is and its soonest timer; a tap brings it to the front;
+  - "Might be out" in Gather: quiet words at the end of the row, [Add to groceries] and [Ask for
+    a swap] behind a tap;
+  - the end: the oven and timer questions, then the wrap-up's offers one at a time (save, keep,
+    "Anything used up?", leftovers, cleanup, the note to the cookbook), their buttons in the main
+    area and nothing to move to in the dock;
+  - her recipe night and a step tagged as hers (KS8, KL7, KT7), "From last time", a step's note,
+    the look-ahead tip with its oven buttons and [Later].
+- Then go through the old templates' history for anything that was lost, and remove styles,
+  template parts and state that nothing uses any more.
+- In the Notes: a short list for Michael to look at on the real iPad (Safari and the home screen
+  app, both ways up) and a phone in Telegram, since the tests only run Chrome.
+Energy: none.
+Tests: browser tests for each part above at the iPad's and a phone's size; the scenarios for two
+recipes, a swap and the wrap-up pass on the new screen; `test_session_page_assets.py` finds no
+unused rule it checks for.
+
+Notes:
+- "Might be out" is words at the end of its line and opens as the pencil does (`cook-under`).
+- Back from the old screen: how much it makes can be changed during Prep too.
+- Her recipe night is under the recipe's name on a phone, so neither is cut off; a step of hers
+  is at the biggest size however long it is, with a bar beside it. The oven's buttons in a tip
+  are plain: the only filled button is the main move, or the answer to a question.
+- [+ Timer], and [All ingredients] when a step uses nothing, are on the line with the step's
+  number; the step's own offers have the line under it.
+- Gone: `soonest` from the state, `data-keep-open`, and the old styles for all of it.
+- For Michael, on the real iPad (Safari, and from the home screen; both ways up) and on a phone
+  in Telegram, since the tests run only Chrome:
+  1. the header and the dock clear the clock, the home bar and Telegram's own buttons;
+  2. the page doesn't scroll or bounce, only the step and the lists do;
+  3. opening a timer's line closes the one that was open (an iPad before iPadOS 17.2 leaves
+     both open, which is harmless);
+  4. typing a note, a timer's label or a question: the keyboard doesn't cover the field;
+  5. the rail scrolls under a finger and a swipe on the step still moves one step;
+  6. music goes on with its sheet closed, with the screen locked, and through Next;
+  7. Hold to talk, from the dock and from Themi's sheet on the phone;
+  8. the text at 140% and 200%, and the kitchen look from across the room.

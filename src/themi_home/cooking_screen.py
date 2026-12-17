@@ -277,7 +277,6 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
     out["wrap"] = offer(cooking, session, recipe) if out["ended"] else None
     if out["wrap"] is not None and out["wrap"]["kind"] == "note":  # CF5: the owner decides
         out["wrap"] = {**out["wrap"], "can_decide": viewer.id == session.member_id}
-    out["soonest"] = running[0]["ends_at"] if running else ""
     out["presets"] = list(PRESETS)
     out["chime_volume"] = cooking.preferences(viewer.id).cooking_chime_volume
     out["buttons"] = buttons(session, recipe, back=cooking.can_go_back(session))

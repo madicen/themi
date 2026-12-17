@@ -9,8 +9,10 @@
 {% set beside = counting or using %}
 <div class="cook-main" data-drawn="{{ state.drawn }}" data-session="{{ state.id }}" data-seq="{{ state.seq }}" data-phase="{{ state.phase }}" data-chime="{{ state.chime_volume }}">
   <header class="shell-head cook-head" data-key="head">
+    <div class="cook-names">
     <h1 class="shell-title cook-recipe" data-field="heading">{{ state.recipe }}</h1>
     {% if state.with_her %}<p class="shell-quiet cook-her">{{ state.with_her }}'s {{ "dinner" if state.her_dinner else "recipe" }} night</p>{% endif %}{# KS8 #}
+    </div>
     <p class="shell-quiet wide-only cook-batch">{{ state.batch }}</p>
     <span class="shell-space"></span>
     {% if state.every_step %}<button type="button" class="quiet" data-key="steps" data-sheet-open="steps" aria-label="All steps">{{ icon("steps") }}<span class="wide-only">All steps</span></button>{% endif %}

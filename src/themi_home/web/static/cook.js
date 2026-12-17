@@ -669,10 +669,10 @@
       show.textContent = away + " added \u00b7 Show";
     });
   }
-  // the pencil at the end of a line: one open at a time
-  function pencil(button) {
+  // what a line opens under it (the pencil, "Might be out"): one at a time
+  function under(button) {
     var on = !!button && button.getAttribute("aria-expanded") !== "true";
-    document.querySelectorAll(".cook-pencil").forEach(function (b) {
+    document.querySelectorAll(".cook-under").forEach(function (b) {
       var open = on && b === button;
       b.setAttribute("aria-expanded", open ? "true" : "false");
       document.getElementById(b.getAttribute("aria-controls")).hidden = !open;
@@ -683,9 +683,9 @@
     if (!t.closest) return;
     var which = t.closest("[data-fold]");
     if (which) fold(which.dataset.fold === "hide");
-    if (t.closest(".cook-pencil")) pencil(t.closest(".cook-pencil"));
+    if (t.closest(".cook-under")) under(t.closest(".cook-under"));
   });
-  document.addEventListener("sheetclose", function () { pencil(null); });
+  document.addEventListener("sheetclose", function () { under(null); });
 
   document.addEventListener("submit", function (event) {
     var form = event.target;
@@ -699,7 +699,9 @@
     if (what && what.value === "note") {  // CF2: the sheet closes once it's sent
       sent.then(function (s) { if (s) { form.reset(); if (shell.current() === "note") shell.close(); } });
     } else if (what && what.value === "line_note") {
-      sent.then(function (s) { if (s && s.ok !== false) { form.reset(); pencil(null); } });
+      sent.then(function (s) { if (s && s.ok !== false) { form.reset(); under(null); } });
+    } else if (what && /^out_/.test(what.value)) {
+      sent.then(function (s) { if (s) under(null); });
     } else if (form.matches(".cook-new-timer")) {
       sent.then(function (s) { if (s) { form.reset(); if (shell.current() === "timer") shell.close(); } });
     } else if (what && /^(stop|goto)$/.test(what.value)) shell.close();
