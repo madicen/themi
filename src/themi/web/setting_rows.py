@@ -22,7 +22,7 @@ from themi.accounts.household import HouseholdSettings
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import PageHeading, SettingsModel, extra_of
 from themi.modules.base import Module
-from themi.modules.groups import YOU_HEADING, group_of
+from themi.modules.groups import OWN_TINT, YOU_HEADING, group_of, icon_of
 from themi.web import model_forms
 
 SHOWN = "shown"  # the form's field naming the settings it has, as "model.field" words
@@ -38,6 +38,7 @@ class CoreRow:
     template: str
     order: int
     said: Callable[[Mapping[str, Any]], str]  # given the page's values
+    icon: str  # MP9: on Themi's own colour, even when a module's setting joins the row
 
 
 @dataclass
@@ -46,6 +47,8 @@ class Row:
     title: str
     heading: PageHeading
     order: int
+    icon: str  # MP9: the module's whose row it is, in its group's colour
+    tint: str
     meta: str = ""
     intro: str = ""
     template: str = ""  # a core row's body, before the modules' inputs
@@ -127,7 +130,11 @@ class SettingsPage:
             fields = offered(model, app.services, member)
             if fields:
                 self.models.append((module, model, fields))
-        self.row_ids = [c.id for c in core] + [own_row(m, model) for m, model, _ in self.models]
+        # whose each row is: a row more than one module is on is the first's that calls it its own
+        self.owners: dict[str, tuple[Module, type[Any]]] = {}
+        for module, model, _ in self.models:
+            self.owners.setdefault(own_row(module, model), (module, model))
+        self.row_ids = [*(c.id for c in core), *self.owners]
 
     def current(self, model: type[Any]) -> Any:
         if self.personal:
@@ -165,16 +172,21 @@ class SettingsPage:
         modules' sections add theirs. `typed`: a form that wasn't saved."""
         rows: dict[str, Row] = {}
         for c in self.core:
-            rows[c.id] = Row(c.id, c.title, YOU, c.order, c.said(values), template=c.template)
+            rows[c.id] = Row(
+                c.id, c.title, YOU, c.order, c.icon, OWN_TINT, c.said(values), template=c.template
+            )
         for module, model, fields in self.models:
             now = self.current(model)
             before = {i.name: i.value for i in model_forms.inputs(model, now, fields)}
             where = places(module, model, self.row_ids)
             for item in model_forms.inputs(model, now, fields, self._own(model, typed)):
-                row = rows.get(where[item.name])
+                row_id = where[item.name]
+                row = rows.get(row_id)
                 if row is None:
-                    row = rows[where[item.name]] = self._row(module, model)
-                    row.meta = now.said() or _first_said(item)
+                    owner, owners_model = self.owners[row_id]
+                    row = rows[row_id] = self._row(owner, owners_model)
+                    said = now if owners_model is model else self.current(owners_model)
+                    row.meta = said.said() or _first_said(item)
                 row.inputs.append(replace(item, name=self._name(model, item.name)))
                 self._from(row, module)
                 if item.kind != "elsewhere" and item.value != before[item.name]:
@@ -205,6 +217,8 @@ class SettingsPage:
             row_title(module, model),
             heading_of(type(module), model),
             model.row_order,
+            icon_of(type(module)),
+            group_of(type(module)).tint,
             intro=model.row_intro,
         )
 

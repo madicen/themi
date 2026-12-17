@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| MP9 | More and Settings in the group colours | Modules page | [ ] |
 | MP10 | Modules page: Yours, where it opens | Modules page | [ ] |
 | MP11 | Modules page: Browse, and a page for each group | Modules page | [ ] |
 | MP12 | Modules page: a module's page as a listing | Modules page | [ ] |
@@ -1000,31 +999,6 @@ Rules MP8 to MP14 keep, besides the ones MP1 to MP7 kept (in
   `#works-with`, `/modules#changes`, `?show=` and `?only_on=1` are linked from elsewhere and
   saved by people: each still leads to the same thing.
 - A test that looked at the old layout may change; the commit says which and why.
-
-### MP9 · More and Settings in the group colours
-Status: [ ]
-Depends on: MP8
-Read first: the plan's "More and Settings"; `more.html`; `settings.html`; `_row.html`;
-`themi/web/setting_rows.py` (`Row`, `CoreRow`); `themi/web/core_rows.py`; `themi/modules/web.py`
-(`MenuEntry`); `Menu` in `themi/web/site.py`.
-- More: each entry's icon goes on a tile. Its tint is its module's group's; a core entry is
-  `own`, unless it names a group (`MenuEntry.group`: My AI names AI). Entries keep their own
-  icons, which the menu bar uses too, so a few differ from the mock's. The bar's stay uncoloured,
-  as do those in "Your menu bar".
-- Settings, Mine and Household: `row()` takes an optional icon and tint, and shows no gap without
-  them, so the other pages that use it don't change. A module's row has its module's icon and its
-  group's tint. With several modules on a row, it's the one whose row it is, not the first to add
-  a field to it.
-- `CoreRow` gains `icon` (the mock's `CI`), and its tint is `own`, even when a module's setting
-  joins it.
-- Settings, Server: each module's own icon and tint.
-- The search (`find.js`) still finds rows and entries.
-Energy: none. How two pages look; no new data stream or outbox kind.
-Tests: Recipes on More and The cook screen on Settings have Cooking's tint; My AI has AI's; Quiet
-hours and Family are `own`; every row on all three tabs has an icon, with every module on; a row
-on another page (Usage) is unchanged.
-
-Notes:
 
 ### MP10 · Modules page: Yours, where it opens
 Status: [ ]

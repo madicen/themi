@@ -22,11 +22,13 @@ from themi import clock
 from themi.accounts import AccountsError
 from themi.config import InstanceConfig, available_modules, template_packages
 from themi.localtime import to_utc_iso
-from themi.modules import Module, StartReport
+from themi.modules import Module, StartReport, icons
 from themi.modules.groups import (
+    OTHER,
     ModuleGroup,
     group_of,
     guests,
+    icon_of,
     known_groups,
     members,
     parent_in_group,
@@ -79,6 +81,8 @@ class Card:
     kind: str
     badge: str  # a key of BADGES
     reason: str = ""  # why it isn't on, from the start report
+    icon: str = icons.MODULES  # MP9: its own, in its group's colour
+    tint: str = OTHER.tint
 
     @property
     def badge_words(self) -> str:
@@ -256,7 +260,16 @@ class Overview:
         if badge == "needs_library" and linked_already(cls, services):
             assert cls.needs_accounts is not None
             reason += f". {cls.needs_accounts.already}"
-        return Card(name, cls.title or name, cls.summary, cls.kind, badge, reason)
+        return Card(
+            name,
+            cls.title or name,
+            cls.summary,
+            cls.kind,
+            badge,
+            reason,
+            icon_of(cls),
+            group_of(cls).tint,
+        )
 
     def _changed(self, name: str) -> bool:
         draft = self.draft

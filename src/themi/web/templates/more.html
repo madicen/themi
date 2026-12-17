@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_page.html" import find_box %}
+{% from "_tile.html" import tile %}
 {% block title %}More · Themi{% endblock %}
 {% macro icon(href) %}<svg class="menu-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ menu_icon(href) }}"/></svg>{% endmacro %}
 {% macro bar_form(action, href, text, label) %}
@@ -19,7 +20,7 @@
 <h2>{{ group }}</h2>
 <nav class="menu-list" aria-label="{{ group }}">
   {% for href, label, hint in links %}
-  <a class="menu-entry" href="{{ href }}"{% if new_tab(href) %} target="_blank" rel="noopener"{% endif %}>{{ icon(href) }}<span class="row-main"><span class="row-title">{{ label }}</span><span class="row-meta">{{ hint }}</span></span></a>
+  <a class="menu-entry" href="{{ href }}"{% if new_tab(href) %} target="_blank" rel="noopener"{% endif %}>{{ tile(menu_icon(href), menu_tint(href)) }}<span class="row-main"><span class="row-title">{{ label }}</span><span class="row-meta">{{ hint }}</span></span></a>
   {% endfor %}
 </nav>
 </section>

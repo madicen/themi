@@ -12,6 +12,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | MP6 | Modules page: the list, quicker to use | Modules page | [x] 2026-11-19 |
 | MP7 | Modules page: a module's page, quicker to use | Modules page | [x] 2026-11-19 |
 | MP8 | Modules page: a colour for each group, an icon for each module | Modules page | [x] 2026-12-17 |
+| MP9 | More and Settings in the group colours | Modules page | [x] 2026-12-17 |
 
 Design source: the [Themi Modules Page Rework Plan](https://claude.ai/artifact/Ja9RuEn7ce5CUnM6WQqE7W).
 Read it with the Claude Docs tools, like the other plans. Michael asked for it on 2026-11-19
@@ -321,3 +322,35 @@ Notes:
   Conversation mode kept icons that were there already.
 - `tests/unit/test_module_looks.py` works out each tile's contrast from the stylesheet itself.
 - Nothing on a page uses `_tile.html` until MP9.
+
+### MP9 · More and Settings in the group colours
+Status: [x] 2026-12-17
+Depends on: MP8
+Read first: the plan's "More and Settings"; `more.html`; `settings.html`; `_row.html`;
+`themi/web/setting_rows.py` (`Row`, `CoreRow`); `themi/web/core_rows.py`; `themi/modules/web.py`
+(`MenuEntry`); `Menu` in `themi/web/site.py`.
+- More: each entry's icon goes on a tile. Its tint is its module's group's; a core entry is
+  `own`, unless it names a group (`MenuEntry.group`: My AI names AI). Entries keep their own
+  icons, which the menu bar uses too, so a few differ from the mock's. The bar's stay uncoloured,
+  as do those in "Your menu bar".
+- Settings, Mine and Household: `row()` takes an optional icon and tint, and shows no gap without
+  them, so the other pages that use it don't change. A module's row has its module's icon and its
+  group's tint. With several modules on a row, it's the one whose row it is, not the first to add
+  a field to it.
+- `CoreRow` gains `icon` (the mock's `CI`), and its tint is `own`, even when a module's setting
+  joins it.
+- Settings, Server: each module's own icon and tint.
+- The search (`find.js`) still finds rows and entries.
+Energy: none. How two pages look; no new data stream or outbox kind.
+Tests: Recipes on More and The cook screen on Settings have Cooking's tint; My AI has AI's; Quiet
+hours and Family are `own`; every row on all three tabs has an icon, with every module on; a row
+on another page (Usage) is unchanged.
+
+Notes:
+- `menu_tint(href)` beside `menu_icon`; `ctx.web` fills a `MenuEntry`'s `group` with its module's.
+  "Taken off your bar" on More has its pages' own colours too.
+- `SettingsPage.owners` says whose each row is. Before, a row took its title and its line from
+  whichever module put a setting on it first, which only looked right because of load order.
+- `CoreRow.icon` is required; `Card` (the Modules page's) has `icon` and `tint`, for MP10.
+- `row()` draws no tile without an icon, so Usage and the rest are as they were.
+- Looked at in Chrome: More, Mine, Household and Server, at 1000 and 390px, light and dark.

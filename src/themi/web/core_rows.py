@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from themi.localtime import time_words
+from themi.modules import icons
 from themi.web.setting_rows import CoreRow
 
 
@@ -37,14 +38,23 @@ CORE_ROWS = (
         lambda page: (
             f"{time_words(page['member'].quiet_start)}\u2013{time_words(page['member'].quiet_end)}"
         ),
+        icons.MOON,
     ),
-    CoreRow("busy", "Busy times", "settings/busy.html", 20, _busy),
+    CoreRow(
+        "busy",
+        "Busy times",
+        "settings/busy.html",
+        20,
+        _busy,
+        icons.CLOCK,
+    ),
     CoreRow(
         "limit",
         "How often Themi starts a conversation",
         "settings/limit.html",
         30,
         lambda page: f"At most {page['member'].daily_limit} a day",
+        icons.CHAT,
     ),
     CoreRow(
         "phrasing",
@@ -56,14 +66,23 @@ CORE_ROWS = (
             if page["member"].phrasing == "plain"
             else "Gentle: indirect and low-key"
         ),
+        icons.PEN,
     ),
-    CoreRow("pda", "Gentle phrasing", "settings/gentle.html", 50, _gentle),
+    CoreRow(
+        "pda",
+        "Gentle phrasing",
+        "settings/gentle.html",
+        50,
+        _gentle,
+        icons.HEART,
+    ),
     CoreRow(  # F87: the member's own
         "pronouns",
         "My pronouns",
         "settings/pronouns.html",
         60,
         lambda page: page["person_pronouns"][page["member"].pronouns],
+        icons.ACCOUNTS,
     ),
     CoreRow(  # F35a: Themi's pronouns, the family's one choice
         "themi",
@@ -71,6 +90,14 @@ CORE_ROWS = (
         "settings/themi.html",
         70,
         lambda page: page["pronoun_choices"][page["themi_pronouns"]],
+        icons.CHAT_LINES,
     ),
-    CoreRow("tracking", "What Themi notices about you", "settings/tracking.html", 80, _noticing),
+    CoreRow(
+        "tracking",
+        "What Themi notices about you",
+        "settings/tracking.html",
+        80,
+        _noticing,
+        icons.EYE,
+    ),
 )
