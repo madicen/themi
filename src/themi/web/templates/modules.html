@@ -1,26 +1,50 @@
 {% extends "base.html" %}
+{% from "_modules.html" import top, found_list, step_row, mine %}
+{% from "_row.html" import row %}
+{% from "_tile.html" import tile %}
 {% block title %}Modules · Themi{% endblock %}
+{% block main %} class="wide"{% endblock %}
 {% block content %}
-<script src="{{ asset('modules.js') }}" defer></script>
-<h1>Modules</h1>
-<p class="muted">What this Themi can do. Turn modules on or off, fill in what they need,
-and restart Themi to put changes in place. Started from the {{ template }} template.</p>
-
+{{ top("yours", q, counts) }}
+{% if q %}
+{{ found_list(found, q, csrf) }}
+{% else %}
 {% if warnings %}
 <section class="alerts">
   {% for warning in warnings %}<p class="alert">{{ warning }}</p>{% endfor %}
 </section>
 {% endif %}
 
-{% if attention %}
-<section class="card attention" id="attention">
-  <p class="summary">Needs attention</p>
-  <ul>
-    {% for c, href in attention %}
-    <li><a href="{{ href }}">{{ c.title }}</a> <span class="chip {{ c.badge_colour }}">{{ c.badge_words }}</span>{% if c.reason %} <span class="muted">{{ c.reason }}</span>{% endif %}</li>
-    {% endfor %}
-  </ul>
+{% if last_good %}
+<section class="card">
+  <p class="summary">Something couldn't start after the last restart.</p>
+  <form method="post" action="/modules/last-good" class="module-action">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button>Go back to the last working setup…</button>
+    <span class="muted">It waits as changes, so you can look before restarting.</span>
+  </form>
 </section>
+{% endif %}
+
+{% if broken or steps %}
+<div id="attention">
+{% if broken %}
+<section data-group>
+  <h2>Couldn't start</h2>
+  <div class="rows">
+    {% for c in broken %}{{ step_row(c, c.reason, "Look at it", "/modules/" ~ c.name) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if steps %}
+<section data-group>
+  <h2>Almost working</h2>
+  <div class="rows">
+    {% for c, line, action, href in steps %}{{ step_row(c, line, action, href) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
+</div>
 {% endif %}
 
 {% if draft %}
@@ -43,22 +67,46 @@ and restart Themi to put changes in place. Started from the {{ template }} templ
 </section>
 {% endif %}
 
-{% if last_good %}
-<section class="card">
-  <p class="summary">Something couldn't start after the last restart.</p>
-  <form method="post" action="/modules/last-good" class="module-action">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button>Go back to the last working setup…</button>
-    <span class="muted">It waits as changes, so you can look before restarting.</span>
-  </form>
+{% for section in groups %}
+<section class="my-group" id="group-{{ section.group.id }}" data-group>
+  <div class="group-head">
+    {{ tile(section.group.icon, section.group.tint) }}
+    <h2>{{ section.group.title }}</h2>
+    <a href="/modules/group/{{ section.group.id }}" aria-label="{{ section.group.title }}: {{ section.count }}">{{ section.count }}</a>
+  </div>
+  <div class="my-modules">
+    <nav class="menu-list" aria-label="{{ section.group.title }}">
+      {% for c in section.first %}{{ mine(c) }}{% endfor %}
+    </nav>
+    {% if section.rest %}
+    <details class="show-rest">
+      <summary>Show {{ section.rest | length }} more</summary>
+      <div class="menu-list">{% for c in section.rest %}{{ mine(c) }}{% endfor %}</div>
+    </details>
+    {% endif %}
+  </div>
+</section>
+{% endfor %}
+
+{% if counts.off %}
+<section>
+  <h2>Not on yet</h2>
+  <div class="rows">
+    <div class="row-plain">
+      <span class="row-main"><span class="row-title">{{ counts.off }} more to look at</span><span class="row-meta">Browse shows what each could help with.</span></span>
+      <a class="button small" href="/modules/browse">Browse</a>
+    </div>
+  </div>
 </section>
 {% endif %}
 
-<details class="card">
-  <summary>Template: {{ template }}</summary>
+<section>
+<h2>The whole setup</h2>
+<div class="rows">
+{% call(part) row("Started from the " ~ template ~ " template", meta="Changing it shows what would turn on and off first") %}{% if part == "body" %}
   <p class="muted">A template is a starting set of modules. Changing it turns off what the new
   one doesn't have; you'll see the list before anything changes.</p>
-  <form method="post" action="/modules/template">
+  <form method="post" action="/modules/template" class="module-action">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Template
       <select name="template">
@@ -67,68 +115,15 @@ and restart Themi to put changes in place. Started from the {{ template }} templ
     </label>
     <button>Change template…</button>
   </form>
-</details>
-
-<form method="get" action="/modules" class="module-search" id="module-search">
-  <label>Find a module <input type="search" name="q" value="{{ q }}" id="module-find" autocomplete="off"></label>
-  <input type="hidden" name="show" value="{{ show }}">
-  <button class="no-js">Show</button>
-</form>
-<nav class="filter-chips" aria-label="Show">
-  {% for key, words in shows.items() %}
-  <a class="chip{% if key == show %} selected{% endif %}" href="/modules?show={{ key }}{% if q %}&amp;q={{ q | urlencode }}{% endif %}"{% if key == show %} aria-current="true"{% endif %}>{{ words }}</a>
-  {% endfor %}
-</nav>
-
-{% for section in groups %}
-<details class="module-group" id="group-{{ section.group.id }}"{% if not section.group.folded or q or show != "all" %} open{% endif %}>
-  <summary><h2>{{ section.group.title }}</h2> <span class="muted">{{ section.on }} of {{ section.total }} on{% if section.attention %} · {{ section.attention }} {{ "needs" if section.attention == 1 else "need" }} attention{% endif %} · {{ section.group.summary }}</span></summary>
-  <div class="module-action">
-    {% if section.on < section.total %}
-    <a class="button" href="/modules/group/{{ section.group.id }}?to=on">{{ "Turn on the rest…" if section.on else "Turn on the group…" }}</a>
-    {% endif %}
-    {% if section.on %}
-    <a class="button" href="/modules/group/{{ section.group.id }}?to=off">Turn off the group…</a>
-    {% endif %}
-  </div>
-  <ul class="module-list">
-    {% for row in section.rows %}
-    {% set card = row.card %}
-    {% if row.home %}
-    <li class="card module guest">
-      <a href="/modules/{{ card.name }}"><strong>{{ card.title }}</strong></a>
-      <span class="chip {{ card.badge_colour }}">{{ card.badge_words }}</span>
-      <p class="muted">Listed under {{ row.home }}.</p>
-    </li>
-    {% else %}
-    <li class="card module" id="module-{{ card.name }}"{% if row.depth %} data-depth="{{ [row.depth, 3] | min }}"{% endif %}>
-      <a href="/modules/{{ card.name }}"><strong>{{ card.title }}</strong></a>
-      <span class="chip {{ card.badge_colour }}">{{ card.badge_words }}</span>
-      <p class="muted">{{ card.summary | spoken }}</p>
-      {% if card.reason and card.badge in ("failed", "needs_settings", "needs_library") %}<p class="muted">{{ card.reason }}</p>{% endif %}
-      {% if row.needs %}<p class="muted">Needs {{ row.needs | join(", ") }}</p>{% endif %}
-      {% if row.cost %}<p class="muted">{{ row.cost }}</p>{% endif %}
-      <form method="post" action="/modules/{{ card.name }}/switch" class="card-switch">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="to" value="{{ 'off' if row.on else 'on' }}">
-        <input type="hidden" name="back" value="list">
-        <button class="small" aria-label="Turn {{ 'off' if row.on else 'on' }} {{ card.title }}">{{ "Turn off" if row.on else "Turn on" }}</button>
-      </form>
-    </li>
-    {% endif %}
-    {% endfor %}
-  </ul>
-</details>
-{% else %}
-<p class="muted">No module matches that.</p>
-{% endfor %}
-
+{% endif %}{% endcall %}
 {% if audit %}
-<details class="group">
-  <summary>Changes lately</summary>
+{% call(part) row("Changes lately", meta="Who turned what on or off, and when") %}{% if part == "body" %}
   <ul class="activity">
-    {% for row in audit %}<li><span class="when">{{ row.at | local_time }}</span> {{ row.name or "Someone" }} {{ row.what }}</li>{% endfor %}
+    {% for change in audit %}<li><span class="when">{{ change.at | local_time }}</span> {{ change.name or "Someone" }} {{ change.what }}</li>{% endfor %}
   </ul>
-</details>
+{% endif %}{% endcall %}
+{% endif %}
+</div>
+</section>
 {% endif %}
 {% endblock %}

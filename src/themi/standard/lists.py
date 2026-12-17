@@ -30,7 +30,7 @@ from themi.core.prompts import OpenItem
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool, tool
 from themi.core.wording import and_list, asks_to_add, name_key, picture_asks_to_add, refuse_spending
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
 
@@ -976,13 +976,19 @@ class ListsModule(Module):
     name = "lists"
     title = "Lists"
     group = TASKS
+    icon = icons.LISTS
     actions = ("list_add", "list_delete")
     summary = "Named lists Themi keeps, made and changed from chat."
+    sample = (
+        Said("make a packing list: swimsuits, chargers and the good camera", me=True),
+        Said('Made the list "Packing list" and added swimsuits, chargers and the good camera.'),
+        Said("we've packed the chargers", me=True),
+        Said("Ticked off chargers."),
+    )
     tool_groups = (groups.LISTS,)
     preferences = ListsPreferences
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi.web import list_pages
 

@@ -32,7 +32,7 @@ from themi.accounts import Child, InvalidValue, Member, PermissionDenied
 from themi.accounts.household import HouseholdSettings
 from themi.core.services import Services
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi_home.groups import CHILDREN
 
 
@@ -328,6 +328,7 @@ class ChildrenModule(Module):
     name = "children"
     title = "Children"
     group = CHILDREN
+    icon = icons.CHILDREN
     summary = "Keeps each child's stage and what she may do on her own, for the stage modules."
     aliases = ("child", "children", "kids", "baby", "daughter", "son")
     household = ChildrenSettings
@@ -340,7 +341,6 @@ class ChildrenModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi_home.web import children_pages
 

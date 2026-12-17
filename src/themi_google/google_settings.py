@@ -100,18 +100,20 @@ class ParcelsSettings(ModuleSettings):
         "",
         ask="UPS client ID (blank: don't ask UPS)",
         help="developer.ups.com, an app with the Tracking product",
+        required=False,
     )
     ups_client_secret: Secret | None = env_field(
-        "UPS_CLIENT_SECRET", secret=True, ask="UPS client secret"
+        "UPS_CLIENT_SECRET", secret=True, ask="UPS client secret", required=False
     )
     usps_consumer_key: str = env_field(
         "USPS_CONSUMER_KEY",
         "",
         ask="USPS consumer key (blank: don't ask USPS)",
         help="developers.usps.com, an app with the Tracking API",
+        required=False,
     )
     usps_consumer_secret: Secret | None = env_field(
-        "USPS_CONSUMER_SECRET", secret=True, ask="USPS consumer secret"
+        "USPS_CONSUMER_SECRET", secret=True, ask="USPS consumer secret", required=False
     )
     ask_carriers: bool = env_field(
         "PARCELS_ASK_CARRIERS",

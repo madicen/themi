@@ -14,13 +14,22 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from themi.accounts.setting import PageHeading
+from themi.modules import icons
 from themi.modules.base import ModuleError
 
 if TYPE_CHECKING:
     from themi.modules.base import Module
+
+# MP8: the colours a group can have, behind its modules' icons: `.tint-<name>` in themi.css.
+# The core owns the list, so a pack's group picks one without core knowing the group.
+Tint = Literal[
+    "teal", "violet", "magenta", "emerald", "gold", "indigo", "orange", "green", "sky",
+    "olive", "blue", "coral", "rose", "apricot", "cyan", "stone", "lavender",
+]  # fmt: skip
+OWN_TINT = "own"  # Themi's own pages and settings, which belong to no module: the site's green
 
 
 @dataclass(frozen=True)
@@ -36,6 +45,9 @@ class ModuleGroup:
     heading: PageHeading | None = None
     # ST3: the More page's heading for its modules' pages; None: the Settings one
     pages: PageHeading | None = None
+    tint: Tint = "stone"  # MP8: each shipped group has one of its own
+    icon: str = icons.MODULES
+    devices: bool = False  # MP11: its modules come first on Browse's "If you have one of these"
 
     @property
     def settings_heading(self) -> PageHeading:
@@ -64,6 +76,8 @@ TALKING = ModuleGroup(
     10,
     starter=("telegram", "web_chat"),
     pages=YOU_HEADING,
+    tint="teal",
+    icon=icons.CHAT,
 )
 AI = ModuleGroup(
     "ai",
@@ -71,12 +85,16 @@ AI = ModuleGroup(
     "The AI services that answer. Themi needs at least one.",
     20,
     starter=("gemini",),
+    tint="violet",
+    icon=icons.AI,
 )
 VOICE_AND_PICTURES = ModuleGroup(
     "voice_and_pictures",
     "Voice and pictures",
     "Voice notes and pictures sent to Themi, and pictures it draws.",
     30,
+    tint="magenta",
+    icon=icons.PICTURE,
 )
 TASKS = ModuleGroup(
     "tasks",
@@ -84,6 +102,8 @@ TASKS = ModuleGroup(
     "Tasks, chores, lists and reminders, and who's doing what.",
     40,
     pages=YOU_HEADING,
+    tint="emerald",
+    icon=icons.TASKS,
 )
 YOUR_DAY = ModuleGroup(
     "your_day",
@@ -92,6 +112,8 @@ YOUR_DAY = ModuleGroup(
     50,
     heading=YOUR_DAY_HEADING,
     pages=YOU_HEADING,
+    tint="gold",
+    icon=icons.SUN,
 )
 SERVICES = ModuleGroup(
     "services",
@@ -100,6 +122,8 @@ SERVICES = ModuleGroup(
     130,
     starter=("google", "weather", "web_search"),
     heading=HOUSE_HEADING,
+    tint="stone",
+    icon=icons.CONNECTIONS,
 )
 BEHIND_THE_SCENES = ModuleGroup(
     "behind_the_scenes",
@@ -108,12 +132,19 @@ BEHIND_THE_SCENES = ModuleGroup(
     140,
     folded=True,
     pages=YOU_HEADING,
+    tint="lavender",
+    icon=icons.MAINTENANCE,
 )
 OTHER = ModuleGroup("other", "Other", "Modules that don't say where they belong.", 999)
 
 
 def group_of(cls: type[Module]) -> ModuleGroup:
     return cls.group or OTHER
+
+
+def icon_of(cls: type[Module]) -> str:
+    """MP8: a module's icon; its group's when it has none of its own."""
+    return cls.icon or group_of(cls).icon
 
 
 def known_groups(classes: Iterable[type[Module]]) -> list[ModuleGroup]:

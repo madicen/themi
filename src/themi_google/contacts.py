@@ -21,7 +21,7 @@ from themi.accounts import Member
 from themi.accounts.preferences import Preferences
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolGroup, tool
-from themi.modules import Module, ModuleContext, ModuleSetup
+from themi.modules import Module, ModuleContext, ModuleSetup, Said, icons
 from themi.modules.groups import SERVICES
 from themi_google import keys
 from themi_google.connectors.google import GoogleAccounts, ScopeNeed
@@ -202,7 +202,12 @@ class ContactsModule(Module):
     name = NAME
     title = "Contacts"
     group = SERVICES
+    icon = icons.KNOWLEDGE
     summary = "Looks up a phone number, email or birthday in your own Google contacts."
+    sample = (
+        Said("what's the number for the plumber?", me=True),
+        Said("Your contacts have Rosa's Plumbing at (555) 010-2247."),
+    )
     cost = "Free"
     kind = "connector"
     requires = ("google",)

@@ -211,5 +211,5 @@ async def test_an_admin_turns_travel_on_with_a_key_tests_it_and_sees_it_waiting(
         page = (await site.get(tested.headers["location"])).text
         listing = (await site.get("/modules")).text
     assert "Travel times worked." in page
-    card = re.search(r'id="module-travel">(.*?)</li>', listing, re.S)
+    card = re.search(r'id="module-travel"[^>]*>(.*?)</a>', listing, re.S)
     assert card and "Waiting for restart" in card.group(1)

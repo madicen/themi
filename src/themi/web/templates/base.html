@@ -35,16 +35,31 @@
     </details>
     {% endif %}
   </header>
-  {% if member and pending_changes is defined %}{% set pending_count = pending_changes(member) %}{% if pending_count %}
-  <p class="pending-bar" role="status">{{ pending_count }} {{ "change waits" if pending_count == 1 else "changes wait" }} for a restart.
+  {% set waits = pending_changes(member) if member and pending_changes is defined else None %}
+  {% set on_modules = path == "/modules" or path.startswith("/modules/") %}
+  {% if waits and not on_modules %}
+  <p class="pending-bar" role="status">{{ waits.said }}
     <a href="/modules#changes">Review</a> · <a href="/modules/restart">Restart</a></p>
-  {% endif %}{% endif %}
-  <main>
+  {% endif %}
+  <main{% block main %}{% endblock %}>
     {% if flash %}<p class="flash" role="status">{{ flash }}{% if flash_module and member and member.is_admin %} <a href="/modules/{{ flash_module }}">Set it up</a>{% endif %}</p>{% endif %}
     {% block content %}{% endblock %}
     {% if member and page_settings is defined %}{% set shaped = page_settings(path, member) %}{% if shaped %}
     <p class="muted page-settings">Settings for this page: {% for href, title in shaped %}<a href="{{ href }}">{{ title | spoken }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
     {% endif %}{% endif %}
   </main>
+  {% if waits and on_modules and path != "/modules/restart" %}
+  <div class="pending-foot" role="status">
+    <div>
+      <p><strong>{{ waits.said }}</strong> <span class="muted">{{ waits.names }}</span></p>
+      {% if waits.can_undo %}<form method="post" action="/modules/undo-last">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ path }}">
+        <button class="small quiet" aria-label="Undo the last change">Undo</button>
+      </form>{% endif %}
+      <a class="button small" href="/modules#changes">Review</a>
+      <a class="button small primary" href="/modules/restart">Restart…</a>
+    </div>
+  </div>
+  {% endif %}
 </body>
 </html>

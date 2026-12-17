@@ -34,8 +34,8 @@ def ticked(page: str, name: str) -> bool:
 async def test_the_group_sheet_ticks_the_starter_set(scenario: Scenario) -> None:
     empty(scenario)
     async with admin(scenario) as (site, _):
-        modules = (await site.get("/modules")).text
-        page = (await site.get("/modules/group/body_doubling")).text
+        modules = (await site.get("/modules/group/body_doubling")).text
+        page = (await site.get("/modules/group/body_doubling", params={"to": "on"})).text
     assert 'href="/modules/group/body_doubling?to=on">Turn on the group…' in modules
     assert "Turn on Body doubling?" in page
     assert ticked(page, "body_double") and ticked(page, "guided_steps")
@@ -46,7 +46,7 @@ async def test_the_group_sheet_ticks_the_starter_set(scenario: Scenario) -> None
 async def test_what_the_ticked_ones_need_from_other_groups_is_listed(scenario: Scenario) -> None:
     empty(scenario)
     async with admin(scenario) as (site, _):
-        page = (await site.get("/modules/group/money")).text
+        page = (await site.get("/modules/group/money", params={"to": "on"})).text
     needed = page.split("Also needed, from other groups", 1)[1].split("</section>", 1)[0]
     # takeout needs meals, which needs the pantry and the grocery list
     assert "Meal ideas" in needed and "Pantry" in needed and "Grocery list" in needed

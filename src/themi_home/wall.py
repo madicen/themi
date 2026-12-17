@@ -83,6 +83,7 @@ class WallModule(Module):
     )
     title = "Wall"
     group = YOUR_DAY
+    icon = icons.FRAMES
     actions = ("wall_tap",)
     summary = (
         "A page for the frame on the wall: today's timeline, each of you and what you share, "

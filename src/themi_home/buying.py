@@ -40,7 +40,7 @@ from themi.channels.outbox import Priority
 from themi.core import groups
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.prompt import PromptFragment
 from themi.standard.lists import (
     ADD_CATEGORY,
@@ -468,7 +468,14 @@ class BuyingModule(Module):
     )
     title = "Things to buy"
     group = GROCERIES
+    icon = icons.TAKEOUT
     summary = "Things to buy that aren't food, sorted by the store that has them."
+    sample = (
+        Said("we need light bulbs", me=True),
+        Said("Added light bulbs to Things to Buy, under the hardware store."),
+        Said("a dog bed someday too", me=True),
+        Said("Added a dog bed as a someday buy."),
+    )
     tool_groups = (groups.LISTS,)
     requires = ("lists",)
 

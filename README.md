@@ -257,11 +257,36 @@ page on your phone.
 - **Kind when it's hard.** "Today's too much" gets a few things and spreads out the rest.
   Burnout mode holds everything and quietly passes urgent things to a partner.
 
+## Pick what it does
+
+Themi is made of about a hundred modules, and you choose which ones run. The **Modules** page
+on its website works like a marketplace: **Yours** is what's on, and **Browse** is everything
+else it could help with, from cooking and email to children, trips and the devices you have.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/modules-browse-dark.png">
+    <img width="49%" align="top" alt="Browse on the Modules page: a search box, then Ready when you are, with Website chat, Drawings, Habits and Think it through, each with a coloured icon and a Turn on button, then If you have one of these" src="docs/images/modules-browse.png">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/module-cooking-dark.png">
+    <img width="49%" align="top" alt="Cooking along's own page: what it does and a Turn on button, a short sample chat about making lasagna, what it builds on, its settings, and more in Cooking" src="docs/images/module-cooking.png">
+  </picture>
+</p>
+
+- **Start from a set.** The `family` template turns on most of it, and `empty` starts with
+  almost nothing, to build up as you like.
+- **Turn on one, or a whole group.** Whatever it builds on comes on with it, and you see the
+  list first. Turning something off works the same way.
+- **See what it's like first.** A module's page has a short sample chat, what it costs and
+  what it builds on, with its settings, who may use it and a setup guide below.
+- **No rush.** Changes wait until you restart Themi, and can be undone until then.
+
 ## What it connects to
 
 ![What Themi connects to: chat (Telegram, Slack, the website); Google; home devices; AI models; pets; groceries and shopping; backups; maps, weather, parcels, web search and music](docs/integrations.svg)
 
-Turn on only what your household uses. Not a family? The `work` template makes a Themi for
+Not a family? The `work` template makes a Themi for
 one person's working day, in Slack.
 
 ## Get started

@@ -45,7 +45,7 @@ from themi.accounts.store import MENU_BAR_MAX
 from themi.autonomy import Decision
 from themi.core import keys, pronouns
 from themi.modules import StartReport, icons
-from themi.modules.groups import ADMIN_PAGES, FAMILY_PAGES, OTHER, SETUP_PAGES
+from themi.modules.groups import ADMIN_PAGES, AI, FAMILY_PAGES, OTHER, OWN_TINT, SETUP_PAGES
 from themi.modules.web import MenuEntry
 from themi.web import welcome
 from themi.web.auth import COOKIE_NAME
@@ -211,6 +211,7 @@ def install_site(web: FastAPI, ctx: SiteContext) -> None:
     kit.templates.env.globals["menu_has"] = lambda href: href in menu.by_href  # F66f
     kit.templates.env.globals["new_tab"] = menu.new_tab  # F66f
     kit.templates.env.globals["menu_icon"] = menu.icon  # ST3
+    kit.templates.env.globals["menu_tint"] = menu.tint  # MP9
     kit.templates.env.globals["household_part"] = lambda member, module, *names: (
         SettingsPage(ctx.app, HouseholdSettings, member).part(module, names)
         if member.is_admin
@@ -677,7 +678,14 @@ CORE_MENU = (
         heading=SETUP_PAGES,
     ),
     MenuEntry(
-        "/ai", "My AI", "Which AI does each job", 20, icons.AI, bar_label="AI", heading=SETUP_PAGES
+        "/ai",
+        "My AI",
+        "Which AI does each job",
+        20,
+        icons.AI,
+        bar_label="AI",
+        heading=SETUP_PAGES,
+        group=AI,
     ),
     MenuEntry(
         "/accounts",
@@ -883,6 +891,11 @@ class Menu:
     def icon(self, href: str) -> str:
         entry = self.by_href.get(href)
         return (entry.icon if entry else "") or icons.OTHER
+
+    def tint(self, href: str) -> str:
+        """MP9: the colour behind a page's icon on More: its group's, or Themi's own."""
+        entry = self.by_href.get(href)
+        return entry.group.tint if entry and entry.group else OWN_TINT
 
     def pinnable(self, member: Member) -> dict[str, str]:
         """Every page this member can open that can go on the bar: path -> label. A part of

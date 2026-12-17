@@ -28,7 +28,7 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_local, to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.standard.lists import name_key
 from themi_home import home_groups, keys
 from themi_home.cooking import ahead_of_time
@@ -221,7 +221,16 @@ class RecipeIdeasModule(Module):
     message_kinds = (RECIPES_MESSAGE,)
     title = "Cookbook meal ideas"
     group = COOKING
+    icon = icons.TALKS
     summary = "Brings the family's own recipes into meal ideas."
+    sample = (
+        Said("what could we make from the cookbook with what we have?", me=True),
+        Said(
+            "Two are nearly covered by the pantry: Black bean tacos, and Pancakes (one "
+            "thing to buy, milk)."
+        ),
+        Said("tacos", me=True),
+    )
     tool_groups = (home_groups.RECIPES,)
     requires = ("recipes", "recipe_groceries")
 

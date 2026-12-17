@@ -17,9 +17,14 @@ from themi.modules.store import Draft, DraftStore, ModuleSecrets
 
 
 def card_of(page: str, name: str) -> str:
-    match = re.search(rf'<li class="card module" id="module-{name}"[^>]*>(.*?)</li>', page, re.S)
+    """A module's card (Browse, a group's page), or its row on Yours."""
+    match = re.search(
+        rf'<(li|a) class="(?:card module|menu-entry)" id="module-{name}"[^>]*>(.*?)</\1>',
+        page,
+        re.S,
+    )
     assert match, f"no card for {name}"
-    return match.group(1)
+    return match.group(2)
 
 
 @asynccontextmanager
@@ -40,6 +45,9 @@ async def test_the_page_shows_each_module_by_group_with_its_state(scenario: Scen
     scenario.app.services.start_report = report
     async with admin_site(scenario) as site:
         page = (await site.get("/modules")).text
+        groceries = (await site.get("/modules/group/groceries")).text
+        devices = (await site.get("/modules/group/home")).text
+        services = (await site.get("/modules/group/services")).text
     # MP1: by group (what it's for), not by kind
     assert (
         page.index("<h2>Talking to Themi</h2>")
@@ -49,15 +57,18 @@ async def test_the_page_shows_each_module_by_group_with_its_state(scenario: Scen
         < page.index("<h2>Behind the scenes</h2>")
     )
     assert "<h2>Features</h2>" not in page
-    assert "On" in card_of(page, "tasks")
-    travel = card_of(page, "travel")
-    assert "Couldn&#39;t start" in travel and "TomTom turned the key down" in travel
+    assert '<span class="chip' not in card_of(page, "tasks")  # simply on: nothing to say
+    assert "Couldn&#39;t start" in card_of(page, "travel")
+    broken = page.split('id="attention"', 1)[1].split("Almost working", 1)[0]
+    assert "Travel times" in broken and "TomTom turned the key down" in broken
     assert "Needs settings" in card_of(page, "ourgroceries")
-    assert ">Off<" in card_of(page, "safeway")
-    smarthq = card_of(page, "smarthq")
+    assert 'id="module-safeway"' not in page  # off: on its group's page
+    assert "Turn on" not in page and 'id="module-safeway"' in groceries
+    smarthq = card_of(devices, "smarthq")
     assert "Not in this install" in smarthq and "the gehomesdk library isn" in smarthq
     assert "Needs settings" not in smarthq
-    assert ">Off<" in card_of(page, "spotify")  # not in this Themi at all
+    assert 'id="module-spotify"' not in page  # not in this Themi at all
+    assert 'class="chip' not in card_of(services, "spotify")
 
 
 async def test_search_and_only_whats_in_use(scenario: Scenario) -> None:
@@ -138,19 +149,19 @@ async def test_the_dashboards_warning_links_to_the_modules_page(scenario: Scenar
     assert 'href="/modules"' in home and "travel couldn&#39;t start: bad key" in home
 
 
-async def test_add_ons_are_indented_and_guests_listed_in_both_groups(scenario: Scenario) -> None:
+async def test_a_groups_page_has_add_ons_under_what_they_build_on(scenario: Scenario) -> None:
     async with admin_site(scenario) as site:
-        page = (await site.get("/modules")).text
-    cooking = page.split('id="group-cooking"', 1)[1].split("</details>", 1)[0]
-    assert cooking.index('id="module-recipes"') < cooking.index('id="module-cooking"')
-    assert 'id="module-cooking" data-depth="2"' in cooking
-    assert 'id="module-recipes" data-depth' not in cooking
+        page = (await site.get("/modules/group/cooking")).text
+        money = (await site.get("/modules/group/money")).text
+    assert page.index('id="module-recipes"') < page.index("<h2>Adds to Family cookbook</h2>")
+    adds, guests = page.split("<h2>Adds to Family cookbook</h2>", 1)[1].split(
+        "<h2>From other groups, useful here too</h2>", 1
+    )
+    assert "Builds on Recipe groceries" in card_of(adds, "cooking")  # an add-on's add-on
+    assert "Builds on" not in card_of(adds, "web_recipes")
     # the Oven lives in Home and devices and is a guest here
-    assert "Oven (SmartHQ)" in cooking and "Listed under Home and devices." in cooking
-    assert 'id="module-smarthq"' in page.split('id="group-home"', 1)[1]
-    # Behind the scenes starts folded
-    assert '<details class="module-group" id="group-behind_the_scenes">' in page
-    assert '<details class="module-group" id="group-cooking" open>' in page
+    assert "In Home and devices" in card_of(guests, "smarthq")
+    assert "Adds to Spending" in money
 
 
 def test_the_family_modules_own_what_they_added(scenario: Scenario) -> None:
@@ -181,24 +192,27 @@ async def test_needs_attention_links_to_what_fixes_it(scenario: Scenario) -> Non
     broken_report(scenario)
     async with admin_site(scenario) as site:
         page = (await site.get("/modules")).text
-    strip = page.split('id="attention"', 1)[1].split("</section>", 1)[0]
+    strip = page.split('id="attention"', 1)[1].split('class="my-group"', 1)[0]
     assert 'href="/modules/ourgroceries#server"' in strip
     assert 'href="/modules/travel"' in strip and "TomTom turned the key down" in strip
-    assert "1 needs attention" in page.split('id="group-groceries"', 1)[1].split("</summary>")[0]
+    assert "Couldn't start" in strip and "Almost working" in strip
+    assert ">Fill it in</a>" in strip
 
 
-async def test_each_filter(scenario: Scenario) -> None:
+async def test_each_filter_the_old_list_had(scenario: Scenario) -> None:
     broken_report(scenario)
     async with admin_site(scenario) as site:
         on = (await site.get("/modules", params={"show": "on"})).text
-        off = (await site.get("/modules", params={"show": "off"})).text
-        attention = (await site.get("/modules", params={"show": "attention"})).text
-        everything = (await site.get("/modules", params={"show": "bogus"})).text
+        off = await site.get("/modules", params={"show": "off"})
+        attention = await site.get("/modules", params={"show": "attention"})
+        everything = await site.get("/modules", params={"show": "all", "q": "oven"})
+        unknown = (await site.get("/modules", params={"show": "bogus"})).text
+        assert (await site.get(attention.headers["location"])).status_code == 200
     assert 'id="module-tasks"' in on and 'id="module-spotify"' not in on
-    assert 'id="module-spotify"' in off and 'id="module-tasks"' not in off
-    assert 'id="module-travel"' in attention and 'id="module-tasks"' not in attention
-    assert 'id="module-tasks"' in everything and 'id="module-spotify"' in everything
-    assert 'class="chip selected" href="/modules?show=attention"' in attention
+    assert off.headers["location"] == "/modules/browse"
+    assert attention.headers["location"] == "/modules#attention"
+    assert everything.headers["location"] == "/modules/browse?q=oven"
+    assert 'id="module-tasks"' in unknown
 
 
 async def test_searching_a_groups_name_shows_the_group(scenario: Scenario) -> None:
@@ -210,12 +224,15 @@ async def test_searching_a_groups_name_shows_the_group(scenario: Scenario) -> No
 async def test_a_cards_switch_comes_back_to_the_card(scenario: Scenario) -> None:
     async with web_client(scenario) as site:
         csrf = await sign_in(scenario, site, "Erin")
-        page = (await site.get("/modules")).text
-        assert 'aria-label="Turn off Safeway cart"' in card_of(page, "safeway")
+        page = (await site.get("/modules/group/groceries")).text
+        card = card_of(page, "safeway")
+        assert 'aria-label="Turn off Safeway cart"' in card
+        (back,) = re.findall(r'name="back" value="([^"]+)"', card)
         done = await site.post(
-            "/modules/safeway/switch", data={"csrf": csrf, "to": "off", "back": "list"}
+            "/modules/safeway/switch", data={"csrf": csrf, "to": "off", "back": back}
         )
-        assert done.status_code == 303 and done.headers["location"] == "/modules#module-safeway"
+        assert done.status_code == 303
+        assert done.headers["location"] == "/modules/group/groceries#module-safeway"
         other = (await site.get("/family")).text
     assert '<a href="/modules/restart">Restart</a>' in other  # the bar, on another admin page
 
@@ -225,8 +242,9 @@ async def test_an_off_card_says_what_it_needs(scenario: Scenario) -> None:
 
     scenario.app.services.instance_config = parse_config({"template": "empty"})
     async with admin_site(scenario) as site:
-        page = (await site.get("/modules")).text
-    assert "Needs Family cookbook, Recipe groceries" in card_of(page, "cooking")
+        page = (await site.get("/modules/group/cooking")).text
+    said = "Comes with Family cookbook and Recipe groceries"
+    assert said in card_of(page, "cooking")
 
 
 async def test_the_safeway_page_says_how_to_install_the_helper(scenario: Scenario) -> None:

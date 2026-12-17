@@ -29,7 +29,7 @@ from themi.channels.kinds import COMPANY, MessageKind
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
-from themi.modules import ModuleContext
+from themi.modules import ModuleContext, Said, icons
 from themi_home import keys
 from themi_home.baby import BabySettings
 from themi_home.children import Children, Stage, StageModule
@@ -390,9 +390,14 @@ class LittleModule(StageModule):
     actions = ("daycare",)
     stage = STAGE
     title = "Little"
+    icon = icons.BLOCKS
     summary = (
         "From one to five: the moments to bring her into the family's work, and picture "
         "routines on the wall."
+    )
+    sample = (
+        Said("Set the table at 5:30. Wren could put the napkins on the table."),
+        Said("sweet, we'll try it", me=True),
     )
     aliases = ("toddler", "little", "preschool", "help library", "bring her in")
     migrations = Path(__file__).parent / "children_little_schema"

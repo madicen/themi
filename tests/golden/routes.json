@@ -42,6 +42,7 @@
   "GET /migration/family",
   "GET /migration/move",
   "GET /modules",
+  "GET /modules/browse",
   "GET /modules/group/{group_id}",
   "GET /modules/restart",
   "GET /modules/restart/status",

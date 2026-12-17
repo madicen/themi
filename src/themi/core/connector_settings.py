@@ -50,6 +50,7 @@ class SearchSettings(ModuleSettings):
         label="Web lookups a day (blank: paced from the plan's credits)",
         placeholder="paced from the plan",
         advanced=False,
+        required=False,
     )
 
     @field_validator("daily_lookups", mode="before")

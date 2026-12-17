@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from themi.accounts.setting import PageHeading
+from themi.modules import icons
 from themi.modules.groups import YOU_HEADING, ModuleGroup
 
 # ST2: one heading on the Settings page (the home pack's trips are under it too)
@@ -15,6 +16,8 @@ EMAIL = ModuleGroup(
     100,
     heading=CALENDAR_HEADING,
     pages=YOU_HEADING,
+    tint="blue",
+    icon=icons.MAIL,
 )
 CALENDAR = ModuleGroup(
     "calendar",
@@ -30,4 +33,6 @@ CALENDAR = ModuleGroup(
         "travel",
     ),
     heading=CALENDAR_HEADING,
+    tint="coral",
+    icon=icons.WEEK,
 )

@@ -270,9 +270,17 @@ class ModuleContext:
 
     def web(self, routes: Callable[[Kit], APIRouter], *menu: MenuEntry) -> None:
         """CR4: the module's website pages, and where they go in the menu. ST3: an entry
-        that names no heading gets its module's group's."""
-        heading = (group_of(self._class) if self._class else OTHER).pages_heading
-        menu = tuple(replace(e, heading=e.heading or heading, module=self._current) for e in menu)
+        that names no heading gets its module's group's, and MP9 that group's colour."""
+        group = group_of(self._class) if self._class else OTHER
+        menu = tuple(
+            replace(
+                e,
+                heading=e.heading or group.pages_heading,
+                module=self._current,
+                group=e.group or group,
+            )
+            for e in menu
+        )
         self.services.web_pages.append(WebPages(routes, menu))
         for entry in menu:
             self._own(entry)

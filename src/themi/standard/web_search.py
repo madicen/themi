@@ -38,7 +38,7 @@ from themi.core.connector_settings import SearchSettings
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import start_of_local_day, to_utc_iso
-from themi.modules import Module, ModuleContext, ModuleSetup
+from themi.modules import Module, ModuleContext, ModuleSetup, Said, icons
 from themi.modules.groups import SERVICES
 from themi.modules.prompt import PromptFragment
 from themi.usage import Limits, Meter
@@ -554,7 +554,13 @@ class WebSearchModule(Module):
     name = "web_search"
     title = "Web search"
     group = SERVICES
+    icon = icons.MAGNIFIER
     summary = "Themi can look things up online and read a page."
+    sample = (
+        Said("is the garden center open on Sunday?", me=True),
+        Said("Yes, 9 am to 5 pm on Sundays, going by its own website."),
+        Said("great", me=True),
+    )
     cost = "Free plan is enough"
     kind = "connector"  # CR19: a search service, when one is set up
     tool_groups = (groups.WEB,)

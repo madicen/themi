@@ -36,7 +36,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import name_key
 from themi.localtime import to_local, to_utc_iso
 from themi.logs import recent_logs, redact
-from themi.modules import Module, ModuleContext, as_job
+from themi.modules import Module, ModuleContext, Said, as_job, icons
 from themi.modules.groups import BEHIND_THE_SCENES
 from themi.standard.checkin_reviews import CheckinReviewsPreferences
 from themi.standard.day_summary import DaySummaryPreferences
@@ -610,7 +610,12 @@ class FeedbackModule(Module):
     name = "feedback"
     title = "Feedback"
     group = BEHIND_THE_SCENES
+    icon = icons.PEN
     summary = "Bug reports and ideas sent from chat with /bug and /idea."
+    sample = (
+        Said("/idea a weekly summary on Sundays", me=True),
+        Said("Love it. Idea #12 is saved, along with our last few messages for context."),
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         feedback = ctx.provide(FeedbackChat(ctx.services))

@@ -19,7 +19,7 @@ from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.standard.tasks import TaskBoard
 
@@ -138,7 +138,17 @@ class TakingModule(Module):
     )
     title = "Taking tasks on"
     group = TASKS
+    icon = icons.PERSON_TICK
     summary = "Lets someone take a task on from another person or the chart."
+    sample = (
+        Said("what could I take off Sam's plate?", me=True),
+        Said(
+            "Sam's open tasks you could take: book the vet, and return the library "
+            "books. Tap one to take it."
+        ),
+        Said("the dry cleaning", me=True),
+        Said("The dry cleaning is yours now. Thanks for taking it."),
+    )
     requires = ("tasks",)
 
     def install(self, ctx: ModuleContext) -> None:

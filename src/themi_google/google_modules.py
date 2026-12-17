@@ -22,7 +22,7 @@ from themi.core import groups
 from themi.core.approvals import ApprovalsUI, NotEver
 from themi.core.calendar_view import CalendarPreferences
 from themi.energy import EnergyModel
-from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, as_job
+from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, Said, as_job, icons
 from themi.modules.groups import SERVICES
 from themi.modules.prompt import PromptFragment
 from themi.modules.web import MenuEntry, WaitingLink
@@ -75,6 +75,7 @@ class GoogleModule(Module):
     name = "google"
     title = "Google accounts"
     group = SERVICES
+    icon = icons.ACCOUNTS
     summary = "Lets each person link their Google account, for Gmail, Calendar and the rest."
     cost = "Free"
     kind = "connector"
@@ -118,6 +119,7 @@ class GmailModule(Module):
     message_kinds = (EMAIL_MESSAGE,)
     title = "Gmail"
     group = EMAIL
+    icon = icons.MAIL
     summary = "Reads each linked Gmail account every minute, for the email features."
     kind = "connector"
     google_scopes = (ScopeNeed("Gmail", (GMAIL_SCOPE,)),)
@@ -139,8 +141,17 @@ class EmailTriageModule(Module):
     message_kinds = (EMAIL_MESSAGE, MessageKind("other", "receptivity"))
     title = "Email triage"
     group = EMAIL
+    icon = icons.FUNNEL
     actions = ("email_mark_read", "email_archive_noise", "email_reply", "email_keep")
     summary = "Sorts new mail into what needs someone now, what can wait, and what's noise."
+    sample = (
+        Said(
+            "An email that looks time-sensitive arrived from the school office: early "
+            "pickup on Friday, at 12:30."
+        ),
+        Said("make it a task", me=True),
+        Said('Added "Early pickup", due Friday.'),
+    )
     requires = ("gmail",)
     household = EmailLinkSettings  # F58a: how [Open in Gmail] opens the iPhone's Gmail app
 
@@ -168,8 +179,14 @@ class EmailForwardingModule(Module):
     name = "email_forwarding"
     title = "Forwarding email"
     group = EMAIL
+    icon = icons.MOVE
     actions = ("email_forward",)
     summary = "Forwards an email to someone, when asked in chat."
+    sample = (
+        Said("send the recital email to Sam", me=True),
+        Said('Forwarding to Sam: "Spring recital times" from the music school. Shall I send it?'),
+        Said("yes", me=True),
+    )
     requires = ("gmail",)
 
     def install(self, ctx: ModuleContext) -> None:
@@ -182,7 +199,12 @@ class UrgentSendersModule(Module):
     name = "urgent_senders"
     title = "Urgent senders"
     group = EMAIL
+    icon = icons.BELL
     summary = "Senders whose mail always counts as time-sensitive."
+    sample = (
+        Said("mail from the school is always urgent", me=True),
+        Said("Added: mail from the school always counts as time-sensitive now."),
+    )
     requires = ("gmail",)
 
     def install(self, ctx: ModuleContext) -> None:
@@ -199,8 +221,17 @@ class ExpectedEmailsModule(Module):
     message_kinds = (EMAIL_MESSAGE,)
     title = "Expected emails"
     group = EMAIL
+    icon = icons.CLOCK
     actions = ("email_mark_read",)
     summary = "Watches for mail that should arrive, like a bill, and says when it doesn't."
+    sample = (
+        Said("tell me if the water bill doesn't come", me=True),
+        Said("I'll watch for it each month."),
+        Said(
+            "The water bill hasn't shown up yet. It usually comes every month; the last "
+            "one arrived October 3."
+        ),
+    )
     requires = ("gmail", "email_triage")
 
     def __init__(self, rates: RateSource | None = None) -> None:
@@ -225,8 +256,14 @@ class NoiseDigestModule(Module):
     message_kinds = (EMAIL_MESSAGE,)
     title = "Noise digest"
     group = EMAIL
+    icon = icons.LISTS
     actions = ("email_archive_noise",)
     summary = "Gathers emails that look like noise and offers to archive them together."
+    sample = (
+        Said("6 emails look like noise. Archive them all?"),
+        Said("yes, but keep the garden one", me=True),
+        Said("Archived 5. The garden one is still in your inbox."),
+    )
     preferences = NoisePreferences  # kept under "gmail", where they always were
     requires = ("gmail", "email_triage")
 
@@ -235,7 +272,6 @@ class NoiseDigestModule(Module):
         noise = ctx.provide(NoiseDigest(s, ctx.get(ApprovalsUI), ctx.get(GmailSync)))
         noise.install()
         ctx.waiting_link(noise_link(noise))  # CR17a: one link on the dashboard, not a card each
-        from themi.modules import icons
         from themi_google.web import email_pages
 
         ctx.web(  # the noise digest's page
@@ -290,8 +326,15 @@ class CalendarModule(Module):
     message_kinds = (MessageKind("calendar", "receptivity"),)
     title = "Google Calendar"
     group = CALENDAR
+    icon = icons.WEEK
     actions = ("calendar_write", "calendar_event", "calendar_event_change", "calendar_from_email")
     summary = "Each person's calendars, events made from chat, and the family calendar."
+    sample = (
+        Said("put piano on Thursdays at 4", me=True),
+        Said("Piano, Thursdays at 4 pm, on your calendar. Is that right?"),
+        Said("yes", me=True),
+        Said("Piano is on your calendar."),
+    )
     kind = "connector"
     google_scopes = (ScopeNeed("the calendar", CALENDAR_SCOPES),)
     tool_groups = (groups.CALENDAR,)
@@ -341,6 +384,7 @@ class CalendarBusyModule(Module):
     name = "calendar_busy"
     title = "Busy times"
     group = CALENDAR
+    icon = icons.CALENDAR_BUSY
     summary = "Reads calendars every 15 minutes so Themi doesn't nudge people while they're busy."
     requires = ("calendar",)
 
@@ -363,8 +407,17 @@ class CalendarTwinsModule(Module):
     message_kinds = (MessageKind("calendar_twin", "receptivity", held_by=(*COMPANY, "burnout")),)
     title = "Duplicate events"
     group = CALENDAR
+    icon = icons.MOVE
     actions = ("calendar_twins",)
     summary = "Notices the same event on two calendars and asks about it once."
+    sample = (
+        Said(
+            'These look like the same thing, on Friday: "Book club" and "Book club at '
+            'ours". Merge them into one?'
+        ),
+        Said("yes", me=True),
+        Said("Movie night is one event now. Undo is here for a day."),
+    )
     requires = ("calendar", "calendar_busy")
 
     def install(self, ctx: ModuleContext) -> None:
@@ -377,6 +430,7 @@ class CalendarCopiesModule(Module):
     name = "calendar_copies"
     title = "Calendar copies"
     group = CALENDAR
+    icon = icons.COPIES
     summary = "Shows a calendar on the family calendar, with as much detail as its owner chooses."
     requires = ("calendar", "calendar_busy")
 
@@ -391,7 +445,13 @@ class TaskBlocksModule(Module):
     message_kinds = (TASK_MESSAGE,)
     title = "Time for tasks"
     group = CALENDAR
+    icon = icons.CLOCK
     summary = "Holds time on the calendar for a task."
+    sample = (
+        Said("make time Saturday for the bathroom", me=True),
+        Said("Time for the bathroom: Saturday from 10 to 11 am, on your calendar. Is that right?"),
+        Said("yes", me=True),
+    )
     requires = ("calendar",)
     optional = ("calendar_busy",)  # windows outside busy times, when it's there
 

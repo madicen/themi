@@ -40,7 +40,7 @@ from themi.channels.outbox import OutboxResult, Priority
 from themi.core.prompts import OpenItem
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import in_quiet_hours, start_of_local_day, to_local, to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
 from themi.standard.tasks import clock_words
@@ -754,7 +754,13 @@ class LiaisonModule(Module):
     )
     title = "Passing notes"
     group = TASKS
+    icon = icons.MOVE
     summary = "Passes a note from one partner to the other, at a good moment."
+    sample = (
+        Said("tell Sam I'll be late, it's not urgent", me=True),
+        Said("I'll pass that on to Sam at a good moment today, by 6 pm at the latest."),
+        Said("Passed on to Sam."),
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.prompt(*PROMPT_RULES)

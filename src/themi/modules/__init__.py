@@ -26,6 +26,7 @@ from themi.modules.base import (
     ModuleKind,
     ModuleSetup,
     PeriodicTask,
+    Said,
     as_job,
 )
 from themi.modules.context import ModuleContext
@@ -44,6 +45,7 @@ __all__ = [
     "ModuleState",
     "ModuleStatus",
     "PeriodicTask",
+    "Said",
     "StartReport",
     "as_job",
     "load",

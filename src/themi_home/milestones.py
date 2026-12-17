@@ -28,7 +28,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi_home import keys
 from themi_home.children import Children
 from themi_home.groups import CHILDREN
@@ -467,7 +467,14 @@ class MilestonesModule(Module):
     name = "children_milestones"
     title = "Milestones"
     group = CHILDREN
+    icon = icons.HEART
     summary = "Her milestones and firsts, kept in your words, for you and her pediatrician."
+    sample = (
+        Said("Wren took a first step at Grandma's!", me=True),
+        Said('Kept for Wren, today: "Wren took a first step at Grandma\'s!"'),
+        Said("when was the first laugh?", me=True),
+        Said('March 4: "Laughed at the dog for a whole minute".'),
+    )
     aliases = ("milestones", "firsts", "baby book")
     requires = ("children",)
     migrations = Path(__file__).parent / "children_milestones_schema"

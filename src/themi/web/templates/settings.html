@@ -32,7 +32,7 @@ To turn modules on or off, go to <a href="/modules">Modules</a>.</p>
 <h2>Modules that are on</h2>
 <div class="rows">
   {% for r in server_rows %}
-  {% call(part) row(r.card.title, meta=r.card.reason if r.card.badge != "on" else "", chips=[(r.card.badge_words, r.card.badge_colour)], open=r.open, id=r.card.name) %}{% if part == "body" %}
+  {% call(part) row(r.card.title, meta=r.card.reason if r.card.badge != "on" else "", chips=[(r.card.badge_words, r.card.badge_colour)], open=r.open, id=r.card.name, icon=r.card.icon, tint=r.card.tint) %}{% if part == "body" %}
     {% for problem in r.problems %}<p class="alert" role="alert">{{ problem }}</p>{% endfor %}
     {% with name = r.card.name, back = "settings", fields = r.fields, advanced = r.advanced, has_check = r.has_check, last_test = r.last_test %}{% include "_server_form.html" %}{% endwith %}
     <p class="muted"><a href="/modules/{{ r.card.name }}">How to set it up, and what it works with</a></p>
@@ -52,7 +52,7 @@ To turn modules on or off, go to <a href="/modules">Modules</a>.</p>
   <h2>{{ section.heading.title }}</h2>
   <div class="rows">
   {% for r in section.rows %}
-  {% call(part) row(r.title | spoken, meta=r.meta | spoken, open=r.open, id=r.id) %}{% if part == "body" %}
+  {% call(part) row(r.title | spoken, meta=r.meta | spoken, open=r.open, id=r.id, icon=r.icon, tint=r.tint) %}{% if part == "body" %}
     {% if r.intro %}<p class="muted">{{ r.intro | spoken }}</p>{% endif %}
     {% if r.template %}{% include r.template %}{% endif %}
     {% for i in r.inputs %}{{ setting_input(i) }}{% endfor %}

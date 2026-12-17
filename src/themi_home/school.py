@@ -31,7 +31,7 @@ from themi.channels.outbox import Priority
 from themi.core.services import Services
 from themi.core.tools import ToolGroup
 from themi.migration import ownership as own
-from themi.modules import ModuleContext
+from themi.modules import ModuleContext, Said, icons
 from themi.standard.tasks import Task, TaskBoard
 from themi_home import keys
 from themi_home.children import Children, Stage, StageModule
@@ -518,7 +518,14 @@ class SchoolModule(StageModule):
     actions = ("school_event",)
     stage = STAGE
     title = "School age"
+    icon = icons.BACKPACK
     summary = "From five to nine: a few of the family's real jobs she chooses, to own for a season."
+    sample = (
+        Said("what needs doing?", me=True),
+        Said("Two things are ready now: cat food and the plants. Any of them, or none."),
+        Said("the cat food", me=True),
+        Said("Cat food is in your column for today."),
+    )
     aliases = ("school age", "school", "kid jobs", "her jobs", "chores for kids")
     requires = ("children", "children_little")  # the help library
     # KS6: installed after them, to hear school mail; KS7: and travel, for her activities

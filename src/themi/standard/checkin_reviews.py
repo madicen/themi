@@ -31,7 +31,7 @@ from themi.core import groups, keys
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard.habits import KeptHabits
 
@@ -282,7 +282,13 @@ class CheckinReviewsModule(Module):
     )
     title = "Check-in reviews"
     group = YOUR_DAY
+    icon = icons.CHAT_TICK
     summary = "Asks now and then whether a regular check-in is still helping."
+    sample = (
+        Said('Check-in review: is "stretch break" helping?'),
+        Said("yes, it is", me=True),
+        Said("Good to hear. I'll ask again in a while."),
+    )
     tool_groups = (groups.SCHEDULES,)
     preferences = CheckinReviewsPreferences
 

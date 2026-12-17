@@ -23,6 +23,7 @@ class AccountMigrationModule(Module):
     name = NAME
     title = "Account migration"
     group = BEHIND_THE_SCENES
+    icon = icons.MOVE
     summary = (
         "Move someone's account to another Themi: what's theirs goes, what the household "
         "owns stays."

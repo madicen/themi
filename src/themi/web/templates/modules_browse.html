@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_modules.html" import top, found_list, module_card %}
+{% from "_tile.html" import tile %}
+{% block title %}Browse · Modules · Themi{% endblock %}
+{% block main %} class="wide"{% endblock %}
+{% macro shelf(title, words, rows) %}
+<section data-group>
+  <h2>{{ title }}</h2>
+  <p class="muted">{{ words }}</p>
+  <ul class="module-grid">{% for row in rows %}{{ module_card(row, csrf, "browse") }}{% endfor %}</ul>
+</section>
+{% endmacro %}
+{% block content %}
+{{ top("browse", q, counts) }}
+{% if q %}
+{{ found_list(found, q, csrf) }}
+{% else %}
+{% if ready %}{{ shelf("Ready when you are", "These work with what's already on. No accounts, nothing to fill in.", ready) }}{% endif %}
+{% if if_you_have %}{{ shelf("If you have one of these", "Themi can work with them, after a short setup.", if_you_have) }}{% endif %}
+<section data-group>
+  <h2>Everything, by what it helps with</h2>
+  <nav class="group-tiles" aria-label="Groups">
+    {% for group, count, words in tiles %}
+    <a class="card group-tile" id="group-{{ group.id }}" href="/modules/group/{{ group.id }}" data-module="{{ words | spoken }}">
+      {{ tile(group.icon, group.tint, "big") }}
+      <span class="row-main"><span class="row-title">{{ group.title }}</span><span class="row-meta">{{ group.summary }}</span><span class="module-facts">{{ count }}</span></span>
+    </a>
+    {% endfor %}
+  </nav>
+</section>
+{% endif %}
+{% endblock %}

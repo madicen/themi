@@ -34,7 +34,7 @@ from themi.channels.outbox import Priority
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.standard.lists import name_key
 from themi_home import home_groups, keys
 from themi_home.groceries import CATEGORY, EXECUTOR, and_list, item_name, list_summary
@@ -698,7 +698,13 @@ class RecipeGroceriesModule(Module):
     message_kinds = (RECIPES_MESSAGE,)
     title = "Recipe groceries"
     group = COOKING
+    icon = icons.LISTS
     summary = "Puts a recipe's ingredients on the grocery list."
+    sample = (
+        Said("get what we need for the chana masala", me=True),
+        Said("Here's the list. Tap an item to add it or leave it off."),
+        Said("Added to the grocery list: chickpeas, ginger and tomatoes."),
+    )
     tool_groups = (home_groups.RECIPES,)
     requires = ("recipes",)
 

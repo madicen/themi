@@ -30,7 +30,7 @@ from themi.core.prompts import OpenItem, as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.standard.tasks import Task, TaskBoard, TaskChange
 from themi_home import home_groups, keys
@@ -296,8 +296,15 @@ class CallsModule(Module):
     message_kinds = (TASK_MESSAGE,)
     title = "Calls"
     group = TASKS
+    icon = icons.PHONE_CALL
     actions = ("vendor_call",)
     summary = "Prepares calls to companies and vendors, for a person to make."
+    sample = (
+        Said("someone needs to call the plumber about the kitchen tap", me=True),
+        Said("The call's on Sam's list, with a short script to go with it."),
+        Said("Thanks for making that call. How did it go with the plumber? A few words is plenty."),
+        Said("coming Tuesday at 9", me=True),
+    )
     tool_groups = (home_groups.CALLS,)
     requires = ("tasks",)
 

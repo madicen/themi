@@ -34,7 +34,7 @@ from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import member_day, to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.standard.lists import name_key
 from themi.standard.tasks import NotFound, Task, TaskBoard, clock_words
@@ -516,7 +516,13 @@ class BusinessHoursModule(Module):
     message_kinds = (TASK_MESSAGE, MessageKind("closing", "capacity_half"))
     title = "Opening hours"
     group = TASKS
+    icon = icons.CLOCK
     summary = "Plans errands for when the place they need is open."
+    sample = (
+        Said("The dentist closes at 5 pm today. Call now, or later?"),
+        Said("later", me=True),
+        Said("Later, then: after 5 pm, voicemail's fine."),
+    )
     requires = ("tasks",)
 
     def install(self, ctx: ModuleContext) -> None:

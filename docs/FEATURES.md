@@ -1,7 +1,8 @@
 # What Themi does
 
 A tour of Themi by area. Every area is a module (or a few) that can be turned on or off from
-the Modules page, so a household runs only what it uses. The [README](../README.md) has the
+the Modules page, so a household runs only what it uses. Each module's page there has a short
+sample chat, to see what it's like first. The [README](../README.md) has the
 pictures; this page has the detail.
 
 - [How Themi talks](#how-themi-talks)

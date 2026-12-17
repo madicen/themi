@@ -38,7 +38,7 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.standard.lists import name_key
 from themi_google.connectors.gdocs import DocsConflict, DocsError
 from themi_home import cookbook as book
@@ -578,8 +578,15 @@ class CookbookSaveModule(Module):
     message_kinds = (RECIPES_MESSAGE,)
     title = "Save to the cookbook"
     group = COOKING
+    icon = icons.HEART
     actions = ("cookbook_add",)
     summary = "Saves a recipe the family liked to the family cookbook."
+    sample = (
+        Said("we liked that soup, add it to the cookbook", me=True),
+        Said("Which part of the cookbook should Lentil soup go in?"),
+        Said("soups", me=True),
+        Said("Added Lentil soup to the cookbook under Soups."),
+    )
     tool_groups = (home_groups.RECIPES,)
     requires = ("recipes",)
 

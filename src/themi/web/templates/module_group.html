@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_modules.html" import module_card %}
+{% from "_tile.html" import tile %}
+{% block title %}{{ group.title }} · Modules · Themi{% endblock %}
+{% block main %} class="wide"{% endblock %}
+{% set back = "group:" ~ group.id %}
+{% macro cards(rows) %}<ul class="module-grid">{% for row in rows %}{{ module_card(row, csrf, back) }}{% endfor %}</ul>{% endmacro %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Where it is"><a href="/modules">Modules</a> › <a href="/modules/browse">Browse</a> › {{ group.title }}</nav>
+<header class="listing-head">
+  {{ tile(group.icon, group.tint, "huge") }}
+  <div class="row-main">
+    <h1>{{ group.title }}</h1>
+    <p class="muted">{{ group.summary }}</p>
+    <p class="module-facts">{{ count }}</p>
+  </div>
+  <div class="buttons">
+    {% if not on %}<a class="button primary" href="/modules/group/{{ group.id }}?to=on">Turn on the group…</a>
+    {% elif off > 1 %}<a class="button primary" href="/modules/group/{{ group.id }}?to=on">Turn on the other {{ off }}…</a>{% endif %}
+    {% if on %}<a class="button" href="/modules/group/{{ group.id }}?to=off">Turn off the group…</a>{% endif %}
+  </div>
+</header>
+{% for lead in leads %}
+<section>
+  <ul class="module-grid lead">{{ module_card(lead.row, csrf, back) }}</ul>
+  <h2>Adds to {{ lead.row.card.title }}</h2>
+  {{ cards(lead.add_ons) }}
+</section>
+{% endfor %}
+{% if alone %}
+<section>
+  <h2>{{ "On their own" if leads else "In this group" }}</h2>
+  {{ cards(alone) }}
+</section>
+{% endif %}
+{% if guests %}
+<section>
+  <h2>From other groups, useful here too</h2>
+  {{ cards(guests) }}
+</section>
+{% endif %}
+{% endblock %}

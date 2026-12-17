@@ -38,7 +38,7 @@ from themi.core.wording import (  # CR10a: moved there; still importable from he
     refuse_spending,
 )
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.storage.db import Database
 from themi_home import keys
 from themi_home.groups import GROCERIES
@@ -327,8 +327,15 @@ class GroceriesModule(Module):
     message_kinds = (MessageKind("food", "receptivity", held_by=("trip",)),)
     title = "Grocery list"
     group = GROCERIES
+    icon = icons.SAFEWAY
     actions = ("grocery_list_add",)
     summary = "The family's grocery list, kept from chat and shown on the website."
+    sample = (
+        Said("we're nearly out of coffee", me=True),
+        Said("Added coffee to the grocery list."),
+        Said("what else is on there?", me=True),
+        Said("Coffee, olive oil and bananas."),
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi_home.web import grocery_pages  # CR10a: adding from the Lists page

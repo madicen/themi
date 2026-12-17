@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from fastapi import APIRouter
 
     from themi.accounts import Member
+    from themi.modules.groups import ModuleGroup
     from themi.web.kit import Kit
 
 
@@ -33,6 +34,9 @@ class MenuEntry:
     # after its own module's
     settings_of: tuple[str, ...] = ()
     module: str = ""  # whose it is, filled in by ctx.web; empty: the core's
+    # MP9: whose colour its icon is in; None: its module's group's, filled in by ctx.web, or
+    # Themi's own for a core page that names none
+    group: ModuleGroup | None = None
     new_tab: bool = False  # F66f: opens in a tab of its own (the wall's full-screen page)
     # MG9: who it shows to, past admin_only (None: everyone it's open to)
     shown: Callable[[Member], bool] | None = None

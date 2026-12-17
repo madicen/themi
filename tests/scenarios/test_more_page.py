@@ -35,6 +35,7 @@ ELSEWHERE = {
     "/children/routines": "/children",
     "/children/stories": "/children",
     "/spending/business.csv": "/spending",
+    "/modules/browse": "/modules",
     "/modules/restart": "/modules",
     "/modules/restart/status": "/modules/restart",
     "/session": "a session's own link, in chat",

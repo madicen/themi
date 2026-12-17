@@ -27,7 +27,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import ModuleContext
+from themi.modules import ModuleContext, Said, icons
 from themi_home import keys
 from themi_home.children import Children, StageModule
 
@@ -830,8 +830,15 @@ class BabyModule(StageModule):
     name = "children_baby"
     stage = "baby"
     title = "Baby"
+    icon = icons.BOTTLE
     summary = (
         "Quick logs for the first year: feeds, sleep, diapers and doses, and when she last ate."
+    )
+    sample = (
+        Said("fed 4oz", me=True),
+        Said("Logged: 4oz at 2:10 pm."),
+        Said("when was the last nap?", me=True),
+        Said("Down at 12:30 pm and up at 1:45 pm."),
     )
     aliases = ("baby", "infant", "newborn", "feeds", "diapers")
     migrations = Path(__file__).parent / "children_baby_schema"

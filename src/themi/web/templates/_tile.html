@@ -1,0 +1,8 @@
+{#- MP8: an icon on its tile, in its module's group's colour ("own": Themi's own).
+
+  {% from "_tile.html" import tile %}
+  {{ tile(icon, "orange") }}    {{ tile(icon, "own", "big") }}
+-#}
+{% macro tile(icon, tint="own", size="") -%}
+<span class="tile tint-{{ tint }}{% if size %} {{ size }}{% endif %}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="{{ icon }}"/></svg></span>
+{%- endmacro %}

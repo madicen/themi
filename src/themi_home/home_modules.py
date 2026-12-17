@@ -23,7 +23,9 @@ from themi.modules import (
     Module,
     ModuleContext,
     ModuleSetup,
+    Said,
     as_job,
+    icons,
 )
 from themi.modules.groups import SERVICES
 from themi.standard.tasks import TaskBoard
@@ -63,8 +65,15 @@ class SpotifyModule(Module):
     name = "spotify"
     title = "Spotify"
     group = SERVICES
+    icon = icons.MUSIC
     actions = ("music",)
     summary = "Plays each person's own music from Spotify during tasks."
+    sample = (
+        Said("play my cooking playlist", me=True),
+        Said("Playing Cooking on the kitchen speaker."),
+        Said("stop after this song", me=True),
+        Said("OK, I'll stop after this one."),
+    )
     cost = "Free"
     kind = "connector"
     website = "Each person who wants it links Spotify on Accounts (/accounts)."
@@ -133,6 +142,7 @@ class OurGroceriesModule(Module):
     name = "ourgroceries"
     title = "OurGroceries"
     group = GROCERIES
+    icon = icons.LISTS
     summary = "Shows the grocery list in the OurGroceries app too, kept in step both ways."
     cost = "Unofficial: may stop working"
     kind = "connector"
@@ -175,12 +185,13 @@ class KeepModule(Module):
     name = "keep"
     title = "Google Keep shopping list"
     group = GROCERIES
+    icon = icons.MICROPHONE
     summary = "Groceries said to a Google speaker come into the grocery list."
     cost = "Unofficial: may stop working"
     kind = "connector"
     website = "Each person who wants it runs `themi keep link <name>` on the server."
     needs_accounts = AccountNeed(
-        "a Google Keep list, linked on the server with `themi keep link <name>`",
+        "a Google Keep list, with `themi keep link <name>` on the server",
         "/accounts",
         "each person",
         "SELECT 1 FROM keep_accounts LIMIT 1",
@@ -217,8 +228,14 @@ class HomeConnectModule(Module):
     name = "home_connect"
     title = "Dishwasher (Home Connect)"
     group = HOME
+    icon = icons.DISHWASHER
     actions = ("dishwasher_done",)
     summary = "Knows when a Bosch or Siemens dishwasher runs, and offers to tick it off."
+    sample = (
+        Said('The dishwasher started at 8:40 pm. Check off "Run the dishwasher"?'),
+        Said("yes", me=True),
+        Said("Checked off Run the dishwasher."),
+    )
     cost = "Free"
     kind = "connector"
     website = "An admin links Home Connect on Accounts (/accounts)."
@@ -262,7 +279,12 @@ class ThinqModule(Module):
     message_kinds = (MessageKind("laundry", "capacity", held_by=("laundry", "burnout", "trip")),)
     title = "LG ThinQ"
     group = HOME
+    icon = icons.SHIRT
     summary = "The LG washer, dryer and fridge."
+    sample = (
+        Said("The washer finished at 11:20 am. Into the dryer now, or later?"),
+        Said("moved it", me=True),
+    )
     cost = "Free"
     kind = "connector"
     website = "An admin adds the ThinQ token on Accounts (/accounts)."
@@ -311,8 +333,14 @@ class RoborockModule(Module):
     message_kinds = (MessageKind("vacuum", "capacity", held_by=("vacuum", "burnout", "trip")),)
     title = "Robot vacuum (Roborock)"
     group = HOME
+    icon = icons.VACUUM
     actions = ("vacuum_home", "vacuum_done")
     summary = "Says when the robot vacuum is stuck or needs emptying."
+    sample = (
+        Said("The vacuum's stuck in the living room. Free it and pop it back on the dock?"),
+        Said("fixed it", me=True),
+        Said("Cleared the vacuum's alert."),
+    )
     cost = "Unofficial: may stop working"
     kind = "connector"
     website = "An admin signs in to Roborock on Accounts (/accounts)."
@@ -353,8 +381,14 @@ class TuyaModule(Module):
     message_kinds = (MessageKind("feeder", "capacity", held_by=("feeders", "burnout", "trip")),)
     title = "Pet feeders (SmartLife)"
     group = HOME
+    icon = icons.BOWL
     actions = ("pet_feed",)
     summary = "Says when a pet feeder runs low on food or gets stuck."
+    sample = (
+        Said("has the cat been fed?", me=True),
+        Said("Yes, the feeder ran at 7:00 this morning."),
+        Said("The cat feeder is running low on food. Top it up when you can?"),
+    )
     cost = "Free, renewed monthly"
     kind = "connector"
     website = "An admin links the feeders on Accounts (/accounts)."
@@ -393,8 +427,15 @@ class CatGenieModule(Module):
     message_kinds = (MessageKind("litter_box", "capacity", held_by=("litter", "burnout", "trip")),)
     title = "CatGenie litter box"
     group = HOME
+    icon = icons.CAT
     actions = ("litter_box_control",)
     summary = "Says when the litter box has an error or its sani-solution runs low."
+    sample = (
+        Said(
+            "The litter box is running low on sani-solution. Swap in a new cartridge when you can?"
+        ),
+        Said("done, put a new one in", me=True),
+    )
     cost = "Unofficial: may stop working"
     kind = "connector"
     website = "An admin links the litter box on Accounts (/accounts)."
@@ -433,9 +474,15 @@ class SmartHQModule(Module):
     message_kinds = (MessageKind("oven", "receptivity"),)
     title = "Oven (SmartHQ)"
     group = HOME
+    icon = icons.OVEN
     actions = ("oven_heat", "oven_timer", "oven_off")
     also_in = (COOKING,)
     summary = "Reads the range's two ovens, and preheats or turns them off when asked."
+    sample = (
+        Said("preheat the lower oven to 400", me=True),
+        Said("The lower oven is preheating to 400°F."),
+        Said("The lower oven's preheated to 400°F."),
+    )
     cost = "Unofficial: may stop working"
     kind = "connector"
     website = "An admin signs in to SmartHQ on Accounts (/accounts)."

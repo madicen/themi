@@ -27,10 +27,10 @@ async def test_breadcrumb_and_the_groups_others(scenario: Scenario) -> None:
     async with admin(scenario) as (site, _):
         page = (await site.get("/modules/cooking_timers")).text
     crumb = page.split('class="breadcrumb"', 1)[1].split("</nav>", 1)[0]
-    assert 'href="/modules#group-cooking">Cooking</a>' in crumb and "Cooking timers" in crumb
-    others = page.split('class="module-neighbours card"', 1)[1].split("</nav>", 1)[0]
-    assert 'href="/modules/recipes"' in others and 'aria-current="page">Cooking timers' in others
-    assert 'data-depth="3"' in others
+    assert 'href="/modules/group/cooking">Cooking</a>' in crumb and "Cooking timers" in crumb
+    others = page.split("More in Cooking</h2>", 1)[1].split("</nav>", 1)[0]
+    assert 'href="/modules/recipes"' in others and 'href="/modules/cooking_timers"' not in others
+    assert 'class="tile tint-' in others and 'href="/modules/group/cooking">All ' in others
 
 
 async def test_the_checklist_ticks_from_state(scenario: Scenario) -> None:

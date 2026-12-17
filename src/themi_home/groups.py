@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from themi.accounts.setting import PageHeading
+from themi.modules import icons
 from themi.modules.groups import FAMILY_PAGES, HOUSE_HEADING, YOUR_DAY_HEADING, ModuleGroup
 from themi_google.groups import CALENDAR_HEADING
 
@@ -15,6 +16,8 @@ BODY_DOUBLING = ModuleGroup(
     60,
     starter=("body_double", "guided_steps", "mode_chooser", "music_offers"),
     heading=YOUR_DAY_HEADING,
+    tint="indigo",
+    icon=icons.FAMILY,
 )
 COOKING = ModuleGroup(
     "cooking",
@@ -32,6 +35,8 @@ COOKING = ModuleGroup(
         "gram_weights",
     ),
     heading=KITCHEN_HEADING,
+    tint="orange",
+    icon=icons.COOKING,
 )
 GROCERIES = ModuleGroup(
     "groceries",
@@ -40,6 +45,8 @@ GROCERIES = ModuleGroup(
     80,
     starter=("groceries", "pantry", "which_list", "buying", "meals"),
     heading=KITCHEN_HEADING,
+    tint="green",
+    icon=icons.SAFEWAY,
 )
 FRIDGE = ModuleGroup(  # FR1: shown because Leftovers is in it
     "fridge",
@@ -48,6 +55,8 @@ FRIDGE = ModuleGroup(  # FR1: shown because Leftovers is in it
     85,
     starter=("leftovers",),
     heading=KITCHEN_HEADING,
+    tint="sky",
+    icon=icons.FRIDGE,
 )
 MONEY = ModuleGroup(
     "money",
@@ -57,6 +66,8 @@ MONEY = ModuleGroup(
     starter=("spending", "takeout"),
     heading=HOUSE_HEADING,
     pages=FAMILY_PAGES,
+    tint="olive",
+    icon=icons.SPENDING,
 )
 CHILDREN = ModuleGroup(  # KM3: a child in the household, by stage
     "children",
@@ -65,6 +76,8 @@ CHILDREN = ModuleGroup(  # KM3: a child in the household, by stage
     115,
     starter=("children",),
     pages=FAMILY_PAGES,
+    tint="rose",
+    icon=icons.CHILDREN,
 )
 TRIPS = ModuleGroup(  # VA1: vacation mode
     "trips",
@@ -74,6 +87,8 @@ TRIPS = ModuleGroup(  # VA1: vacation mode
     starter=("trips",),
     heading=CALENDAR_HEADING,
     pages=FAMILY_PAGES,
+    tint="cyan",
+    icon=icons.TRIPS,
 )
 HOME = ModuleGroup(
     "home",
@@ -83,4 +98,7 @@ HOME = ModuleGroup(
     starter=("appliances", "maintenance"),
     heading=HOUSE_HEADING,
     pages=FAMILY_PAGES,
+    tint="apricot",
+    devices=True,
+    icon=icons.HOME,
 )

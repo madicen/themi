@@ -23,7 +23,7 @@ from themi.core import groups, keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.drawing.render import Renderer
 from themi.drawing.svg import write_svg
-from themi.modules import Module
+from themi.modules import Module, Said, icons
 from themi.modules.groups import VOICE_AND_PICTURES
 
 if TYPE_CHECKING:
@@ -241,7 +241,12 @@ class DrawingsModule(Module):
     )
     title = "Drawings"
     group = VOICE_AND_PICTURES
+    icon = icons.PEN
     summary = "A picture of the day with the morning message, drawn from the calendar and weather."
+    sample = (
+        Said("show me my week", me=True),
+        Said("Here's your week as a picture: each day's events, and the weather."),
+    )
     cost = "Free, no account"
     preferences = DrawingsPreferences
     # show_week (DC6), show_weather (DC8), show_day (F42g); show_step_plan (DC11); the

@@ -13,6 +13,7 @@ report says which, in plain words, for the Modules page, the dashboard and
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
@@ -58,13 +59,16 @@ class StartReport:
     def has_ai(self) -> bool:
         return any(s.kind == "ai" and s.state == "on" for s in self.modules.values())
 
-    def warnings(self) -> list[str]:
-        """What an admin should hear about: no AI provider, and each module that failed."""
+    def warnings(self, besides: Collection[str] = ()) -> list[str]:
+        """What an admin should hear about: no AI provider, and each module that failed.
+        `besides`: modules said elsewhere on the same page (MP10)."""
         out = []
         if not self.has_ai():
             choices = ", ".join(self.ai_choices) or "an AI provider module"
             out.append(f"Themi has no AI provider yet, so it can't answer. Add one of {choices}.")
         for status in self.modules.values():
+            if status.name in besides:
+                continue
             if status.state == "failed":
                 out.append(f"{status.name} couldn't start: {status.reason}")
             elif status.warn:
