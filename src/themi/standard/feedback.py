@@ -563,7 +563,7 @@ ABOUT_THEMI = re.compile(
     r"\b(?:themi|you|your|bugs?|buggy|issues?|problems?|ideas?|features?|wrong|broken|mistakes?|"
     r"errors?|mess|pain|missing|same|should|shouldn'?t|not|never|still|again|instead|too|"
     r"\w+n['\u2019]t|pages?|screens?|buttons?|cards?|menus?|apps?|alerts?|messages?|notifications?|"
-    r"reminders?|timers?|displays?|walls?|dashboards?|popups?|banners?|words?|wording|texts?|"
+    r"reminders?|timers?|displays?|dashboards?|popups?|banners?|words?|wording|texts?|"
     r"colou?rs?|fonts?|better|nice|good|bad|annoying|confusing)\b",
     re.IGNORECASE,
 )

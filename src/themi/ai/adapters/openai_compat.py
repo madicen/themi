@@ -188,7 +188,7 @@ class OpenAICompatProvider:
             self._client.audio.transcriptions.create(
                 model=self.transcription_model,
                 file=(f"voice.{extension}", audio, mime_type),
-                **({"prompt": ", ".join(names) + "."} if names else {}),  # F101m: their spelling
+                prompt=", ".join(names) + "." if names else openai.omit,  # F101m: their spelling
             )
         )
         return Transcription(result.text.strip(), self.name, self.transcription_model)
