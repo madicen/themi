@@ -22,6 +22,17 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
+| F101a | Bug: the cat's vaccines aren't the baby's checkup | Feedback | [ ] |
+| F101b | Bug: "tomorrow at <event>, remind me to ask about..." is a reminder at that event | Feedback | [ ] |
+| F101c | Bug: the station Themi found on the way is said, and remembered when asked | Feedback | [ ] |
+| F101d | Bug: "Safeway" is the nearest Safeway, not one 2,905 km away | Feedback | [ ] |
+| F101e | Bug: leaving now with a stop, a Maps link when asked, and Themi's own address can be searched | Feedback | [ ] |
+| F101f | Bug: "How much longer on the timer?" is answered from the timers | Feedback | [ ] |
+| F101g | Bug: a step shows the ingredients it uses, from its own part of the recipe | Feedback | [ ] |
+| F101h | Bug: every time in a step has its timer, and a note isn't a step | Feedback | [ ] |
+| F101i | Bug: in landscape, the wall moves down under a tucked alert | Feedback | [ ] |
+| F101j | Bug: "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report | Feedback | [ ] |
+| F101k | Bug: a report from the cook screen says who sent it, when, and from which version | Feedback | [ ] |
 | BD4e | Body double: ready-made pictures when live ones can't be made | Body double | proposed |
 | CR10b3 | Core refactor: a distribution per pack | Core refactor | deferred |
 | CR13 | Gate: tutoring design | Core refactor | waiting (tutoring spec) |
@@ -150,6 +161,428 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
+
+### F101a · Bug (2026-12-16): the cat's vaccines aren't the baby's checkup
+Status: [ ]
+Depends on: KB6, KG4
+Read first: `BabyVisits.is_hers`, `visits`, `morning_block` and `ask` (`themi_home/baby_visits.py`),
+`themi_home/milestones_visit.py` (what it asks before a visit).
+
+What the Pi shows (found behind Erin's bug #343):
+- The family calendar has "Britney vaccines / eye cyst", Fri 18 Dec, 2 pm. Britney is a cat.
+  `VISIT_WORDS` has "vaccin", and with one baby in the family any title with such a word is hers
+  unless another baby is named. So it's Allie's next visit.
+- On 15 Dec Themi told Erin "Allie's 4-month visit is Dec 18" and asked a milestone question for it.
+- Two questions that aren't about Allie are filed under that visit (F101b), and Friday's morning
+  message would list them for both parents.
+
+Build:
+- Words only a child's visit has ("well-baby", "well-child", "pediatric", "peds") count with no
+  name, as now. The ones a pet or an adult has too ("vaccine", "shots", "immunization") count only
+  with her name, or when the title names nobody at all ("Vaccines, 2 pm").
+- A title names somebody when it has another family member's name or a pet's that Themi knows (a
+  feeder's, a fact's), or begins with a capitalised word that isn't a visit word or a common one
+  ("Britney vaccines", "Merlin's shots"). When unsure, it isn't hers.
+- `child_checkup` next says there's none on the calendar; a question asked then waits for her
+  next visit, as now.
+
+Tests: `test_baby.py`: "Britney vaccines / eye cyst" isn't hers; "Allie vaccines", "Vaccines",
+"Pediatrician" and "4-month well-baby" are; nothing in the morning message and no milestone
+question before the cat's visit. Starts failing.
+
+**Energy:** none: which calendar events are hers. No new data stream or kind.
+
+Data/Setup: update the Pi before Friday 18 Dec if possible. Either way, clear the two questions
+first: "clear the questions for Allie's visit" in chat does it.
+
+Notes:
+
+### F101b · Bug (2026-12-16): "tomorrow at <event>, remind me to ask about..." is a reminder at that event
+Status: [ ]
+Depends on: F101a, KB6
+Read first: `child_checkup` (`themi_home/baby_visits.py`), `add_reminder`
+(`themi/standard/reminders.py`), `tests/evals/routing_cases.json`.
+
+What the Pi shows (Erin's bug #343, 15 Dec 23:13: "tomorrow is Wednesday", and a thumbs down on
+reply 754):
+- Erin asked to be reminded, tomorrow at an event on Erin's own calendar at 9:30 am, to ask
+  about two things. Themi ran `child_checkup` twice and said "Added to your questions for Friday."
+- Wrong day, wrong event and wrong person: the child wasn't mentioned. The tool's "add a question
+  ('ask about her rash')" matched "ask about", and it takes any question with no check.
+- The answer hid it: the tool had said "Added to Allie's questions for...", and the reply said
+  "your questions".
+
+Build:
+- "Remind me to ask about X (and Y) at <event>" is `add_reminder` on the event's day at its start,
+  one reminder with everything in it. No time is asked for when the event has one. The person's
+  own calendar is read for it, and "tomorrow" is tomorrow's event, not the series' next other one.
+- `child_checkup` ask refuses, and names `add_reminder`, unless their message (or the one before)
+  is about the child: the name, "the baby", her pediatrician, checkup or visit. It also refuses
+  when they name a day and her visit isn't on it.
+- Its answer is said word for word (`Done`), so whose questions they are can't be lost.
+- The reminder goes to the person who asked only. It isn't on the wall, in the partner's morning
+  message or in the family's facts.
+
+Tests: scenario in `test_reminders.py`: an event every weekday at 9:30, a child's visit on Friday,
+the ask on Tuesday night: one reminder, Wednesday 9:30, both things in it, nothing in
+`child_visit_questions`, nothing said to the partner. `test_baby.py`: "ask the pediatrician about
+her rash" still files it. Routing evals for both. Use made-up topics, not the ones in the report.
+
+**Energy:** none: an ordinary reminder (`add_reminder`'s kind).
+
+Data/Setup: update the Pi. Mark #343 reviewed once live.
+
+Notes:
+
+### F101c · Bug (2026-12-16): the station Themi found on the way is said, and remembered when asked
+Status: [ ]
+Depends on: RS5, RS6, F81d
+Read first: the Route Stops plan's "What the family sees"; `Proposal.then` and where it's used
+(`themi/core/tools.py`), `add_calendar_event` (`themi_google/events.py`), `plan_stop`,
+`next_event` and `_drive_time` (`themi_google/travel.py`).
+
+What the Pi shows (Michael's bug #351, 16 Dec: "this conversation was a complete failure"; replies
+759 to 765):
+- Michael asked for gas on the way to Safeway. At 16:35 Themi found it: `travel_plans` has the
+  Valero, 584 North Rengstorff Avenue, kept with the Safeway event. It was never said.
+- `plan_stop_for_new` returns the line ("Gas at the Valero... on the way"), and it goes in
+  `Proposal.then`. `then` is only said when the event is made at once. Here it was a card, and
+  the card, the tool's answer and "Done. On your calendar..." all leave it out.
+- "What's the address for the gas station?", four minutes later: the event's start (16:35) had
+  passed, so `drive_time` found no event and the model searched the web instead. Six answers
+  followed with a Chevron on Leong Dr, a Safeway station on Leong Dr, then "There are no Safeway
+  fuel stations in Mountain View."
+
+Build:
+- A staged proposal's `then` lines are on its card and in what's said when it's approved, for every
+  tool that sets them. The model's result has them too, in a data block where they hold outside
+  text, so it can answer about them.
+- The card for an event with a stop: "Safeway, Wed 16 Dec, 4:35-5:35 pm (at 570 N Shoreline Blvd),
+  with gas at the Valero, 584 North Rengstorff Avenue on the way".
+- A question about the stop ("what's the address for the gas station?", "where am I getting gas?",
+  "which station?") is answered from the kept stop, for an event today that started up to an
+  hour ago too. A new stop can still be asked for then ("the Chevron instead").
+- `drive_time`'s refusal for an event that has just started says so, with its kept stop, instead
+  of "No upcoming event of theirs matches".
+
+Tests: `test_route_stops.py` (scenario): the Pi's messages on the fakes: the card and the done line
+name the station; "What's the address for the gas station?" four minutes after the start gives
+that address with no web search. `test_staging.py`: `then` on a card, and said once, not twice,
+when it's done at once. Starts failing.
+
+**Energy:** none: words on a card and a lookup. No new kind.
+
+Data/Setup: update the Pi. Mark #351 reviewed once F101c to F101e are live.
+
+Notes:
+
+### F101d · Bug (2026-12-16): "Safeway" is the nearest Safeway, not one 2,905 km away
+Status: [ ]
+Depends on: F29e, F57b, PW3
+Read first: `TravelClient.geocode` and `parking_near` (`themi/connectors/travel.py`), `place`,
+`_place` and `_too_far` (`themi_google/travel.py`), `_located` (`themi_google/events.py`), the
+Safeway module's chosen store, `tests/fakes/travel.py`.
+
+What the Pi shows (Michael's bug #350, 16 Dec: "why did I have to tell it to search the web?"):
+- "I need to leave to go to Safeway... which Safeway should I go to?" got "Which Safeway would you
+  like to head to?". "The one that's closest to me" got "Which Safeway address should I use?".
+  Only "Look it up on the internet" worked.
+- `geocode` looks the word up with no idea where home is, and takes the first hit: `geocodes` has
+  "safeway" in southern Illinois. `_too_far` then tells the model to check the address with them.
+- 570 N Shoreline Blvd is 5 minutes away.
+
+Build:
+- A place with no street number or town is searched near home: TomTom's search with home's position
+  and a radius (`FAR_KM`), nearest first. With no key, Nominatim bounded to the same area. An
+  address with a number or a town is looked up as now.
+- The order stays: their saved places and what they told Themi, then the family's own store where a
+  module knows it (Safeway's chosen store), then the map near home.
+- One clear nearest is used and said with its street ("the Safeway at 570 N Shoreline Blvd").
+  "Which X?" with several near gives the nearest two or three with their drive times, in a data
+  block; "the closest" picks the first. Themi never asks them for an address it can look up.
+- Nothing near home: it says so, and asks for the town.
+- `geocodes` rows for such names are kept apart from addresses, so "safeway" isn't read back from
+  Illinois. The old row is dropped when it's farther than `FAR_KM` (a migration).
+- The search is tallied (UC3) like the rest of TomTom's.
+
+Tests: `test_route_search.py`: the near-home search with and without a key, and a failure. Scenario
+in `test_travel.py`: the Pi's first message names the nearest Safeway in the first reply with no
+question; "the closest one" too; a saved place of that name wins; nothing near asks for the town.
+Starts failing.
+
+**Energy:** none: a map lookup. No new data stream or kind.
+
+Data/Setup: update the Pi. Mark #350 reviewed once live.
+
+Notes:
+
+### F101e · Bug (2026-12-16): leaving now with a stop, a Maps link when asked, and Themi's own address can be searched
+Status: [ ]
+Depends on: F101c, F101d
+Read first: the Route Stops plan's open question 5; `_drive_time` and `maps_link`
+(`themi_google/travel.py`), `_no_map_links` (`themi/core/agent.py`), `_personal` and `search_web`
+(`themi/standard/web_search.py`).
+
+What the Pi shows (Michael's bugs #350 and #351, replies 756 to 766):
+- "If I leave now, where should I get gas, and which Safeway should I go to?" is a question with no
+  event. `drive_time` refuses a stop without one, so nothing was answered.
+- "Give me a Google Maps link" got "Here is the [Google Maps link for 889 Leong Dr]": the model
+  wrote a link, `_no_map_links` took it out, and the words stayed. There's no tool for one.
+- `search_web` refused six searches for "a number or address they didn't say in this message".
+  The number was from Themi's own reply a moment before. The guard allows what the web gave this
+  turn, not what Themi said in the last few.
+- 570 N Shoreline was said to have a gas station, then not to. Neither came from a page that
+  said so.
+
+Build:
+- `drive_time` with an address and a stop and no event, leaving now: the same along-route search,
+  timed through the station from home. It answers with the station, its address, the minutes and an
+  Open in Maps button through the stop. Nothing is kept. A trip later ("at 5", "tomorrow") is an
+  event with a card, as the plan's question 5 decided.
+- After that answer, "okay, leaving now" adds no event. "Put it on my calendar" does.
+- A map link they ask for is Themi's own: a button built from the last place or trip it named (a
+  kept stop, a drive, an event's place). With none, it asks which place.
+- `_no_map_links` never leaves the words around a link it took out. A line that was only
+  introducing one goes whole.
+- `_personal` lets through a number or address that's in Themi's own replies to this person in the
+  last hour, when that reply had it from the web, the map or a place they can see. The family's
+  home address, and anything from memory, an email or a calendar, is still refused.
+- The web rules: a feature of a place (a gas station, its hours) is said only when the page says so
+  for that address. Otherwise Themi says it couldn't confirm it.
+
+Tests: scenario `test_route_stops.py`: the Pi's first message, answered in one reply with the
+station, the store and a button, nothing on the calendar; "Give me a Google Maps link" after it.
+`test_web_search.py`: an address Themi found last turn may be searched; the home address, one from
+an email and one from an event may not. `test_agent_parts.py`: the Pi's line with a dropped link. A
+routing eval for each message.
+
+**Energy:** none: answers to a question. No new data stream or kind.
+
+Data/Setup: update the Pi. If Michael would rather have an event even when leaving now, change the
+first point. Mark #351 reviewed once live.
+
+Notes:
+
+### F101f · Bug (2026-12-16): "How much longer on the timer?" is answered from the timers
+Status: [ ]
+Depends on: RC3c, WA6, F73b
+Read first: `CookingTimers.on_text`, `left_text`, `LEFT` (`themi_home/cooking_timers.py`),
+`appliance_status` (`themi_home/appliances.py`), `wall_timers` (`themi_home/oven.py`),
+`cooking_voice.py`, the recipes tool group (`themi_home/home_groups.py`).
+
+What the Pi shows (Michael's bug #352, 16 Dec 16:57: "yes there is"):
+- At 16:56 Michael asked "How much longer on the timer?" and Themi said "There is no active timer."
+  Timer 49 (33 min, the cake) was running, with 3 minutes left.
+- `LEFT` is matched against the whole message and knows only "how long left", "how much time is
+  left", "how long to go" and "time left". The question went to the model.
+- The model has `start_timer` but nothing that reads timers. It ran `appliance_status`, which lists
+  the oven's timer only, and made the rest up.
+
+Build:
+- A `show_timers` tool with `start_timer`: each running timer's name, time left and end, and one
+  that's just gone off; the cook timers, the chat's, and the oven's own set on the range. With
+  none: "No timers are running." Its description: use it for any question about a timer, and
+  never say there is or isn't one without it.
+- It says the asker's timers first. The wall shows everyone's kitchen timers, so the partner's are
+  said too, with whose they are.
+- `LEFT` takes the everyday ways: "how much longer (on the timer)", "how long (is) left on the
+  timer/cake", "how much time is left on it", "when does the timer go off". One that names
+  something no timer matches ("how long left on the wash") goes on to the model, as now.
+- `appliance_status`'s answer ends with "For kitchen timers, use show_timers." when one runs.
+
+Tests: `test_cooking_timers.py`: each wording, with one timer, two, none, and the wash. Scenario in
+`test_chat_timer.py`: the Pi's question with the cake's timer at 3 minutes. A routing eval.
+Starts failing.
+
+**Energy:** none: reading a timer. No new kind.
+
+Data/Setup: update the Pi. Mark #352 reviewed once live.
+
+Notes:
+
+### F101g · Bug (2026-12-16): a step shows the ingredients it uses, from its own part of the recipe
+Status: [ ]
+Depends on: CK2, CF1, CF3, F83e
+Read first: the Cooking Companion Plan on linking steps; `themi_home/cooking_links.py`;
+`display_fix` and `_used` (`themi_home/cooking_notes.py`); `tests/unit/test_cooking_links.py`;
+`tests/evals/test_cooking_links_evals.py`.
+
+What the Pi shows (Michael's bugs #346, #347, #349 and #354, 16 Dec, all on Chocolate Cake, left
+with [Note] while cooking; `rule_links` on the recipe gives the same here):
+- Step 1 uses 3 lines and showed 13, step 4 uses none and showed 11: "cake pans" and "cake batter"
+  were read as the ingredient group "For the Cake". Step 1 also took the frosting's milk and
+  vanilla.
+- Step 2 showed the frosting's powdered sugar and second cocoa powder, and left out the sugar, the
+  boiling water and the oil. Step 5 left out the butter. Those words are on the `GENERIC` list, so
+  the rule won't link them. `gaps` doesn't ask about a step where it found something else.
+- The model had been asked, because of step 6, and `cooking_links` has its answer for all six
+  steps. It was right for every one. It's used for the gaps only, joined to the rule's lines.
+
+Build:
+- Once the model's checked links are cached for the recipe's words, they are each step's lines. The
+  rule is used until then and when the call fails. This changes the plan's "by rule first": say so
+  in Notes, and suggest the new wording in the plan.
+- Every recipe being cooked gets the one call, not only one with a gap: one a recipe until its
+  words change, at the start of the session, as now.
+- The rule, for when it stands alone:
+  - A group's name counts only in a step outside that group, and not when it describes something
+    else ("cake pans", "cake batter", "cake tin").
+  - An item on two lines is the one in the step's own group. Groups match on a word they share
+    ("For the Frosting" and "Katy's Frosting").
+  - A generic word in a step ("the sugar", "oil") is the one line of the step's own group that ends
+    in it. When two do, the step is a gap.
+- Something made in an earlier step ("the batter", "the buttermilk") shows as one line naming it and
+  its step ("The batter, from step 2"), not its ingredients. Only when the steps say so.
+- Their own fixes still come last (CF3). A fix that changes nothing on the screen isn't kept or
+  called fixed. The Pi's fix 8 added the flour to step 4: a migration undoes it.
+
+Tests: `test_cooking_links.py`: the cake's six steps by the rule alone and with the cached answer
+(steps 1, 2, 4, 5 as above), each bug's number in a test's name; the existing rule tests stand.
+The eval gets the cake, and runs the rule against the model over its recipes: report both scores
+in Notes, and keep the rule first if the model's is worse. Starts failing.
+
+**Energy:** none: what a step shows.
+
+Data/Setup: update the Pi. Mark #346, #347, #349 and #354 reviewed once live. Ask Michael about
+#354: "Missing ingredients" on step 4 was taken to mean the batter.
+
+Notes:
+
+### F101h · Bug (2026-12-16): every time in a step has its timer, and a note isn't a step
+Status: [ ]
+Depends on: RC3c, CF7, RC1a
+Read first: `durations` and `PER_STEP` (`themi_home/cooking_timers.py`), `timer_fixed`
+(`themi_home/cooking_notes.py`), `NOTE` and the step loop in `themi_home/cookbook.py`.
+
+What the Pi shows (Michael's bugs #348 and #353, 16 Dec, on Chocolate Cake):
+- Step 4: "bake... about 33 - 37 minutes (start checking at 30 minutes)... Let cool for 15 minutes".
+  It offered 33 min and 30 min. A step gets two timers, and "start checking at 30" took the
+  second, so the 15 minutes was cut.
+- Step 3 is "*Note: Batter will be loose and thin...". He looked for the baking time there. `NOTE`
+  doesn't allow the asterisk, so the cookbook's note became a step of its own with nothing to do.
+
+Build:
+- A time to start checking ("start checking at 30 minutes", "check after 10 minutes") right after a
+  cooking time is part of it, not a timer of its own. When it's earlier than the low end, the
+  button says so: "Timer 33 min (33-37, check at 30)".
+- Up to three timers a step. Past three, the rest are in the step's drawer.
+- A note among the steps ("*Note:", "**Note:", "Note:", "(Note: ...)") goes under the step before it,
+  as small text. The steps after it stay steps: a plain `NOTE` line ends them today, so that only
+  holds when no step follows.
+- A timer they added by a fix isn't shown twice once the step offers it.
+- Recipes are read again when the parser changes (the version number by `NOTE`). Fixes and links
+  kept by step number move with their step's words, or are dropped, never left on another step.
+
+Tests: `test_cooking_timers.py`: the cake's step 4; "simmer 10 minutes, check after 5"; a step with
+three separate times. `test_cookbook_parser.py`: a note between steps, one after the last, and
+"Recipe Notes:" as before. A scenario of the cake's five steps, with step 3 the baking and its
+timers. Starts failing.
+
+**Energy:** none: a step's buttons and text.
+
+Data/Setup: update the Pi; the cookbook reads itself again. Mark #348 and #353 reviewed once live.
+
+Notes:
+
+### F101i · Bug (2026-12-16): in landscape, the wall moves down under a tucked alert
+Status: [ ]
+Depends on: WA7, WL11
+Read first: `wall.css` (WA7's `alerts-tucked` block, WL11's landscape `.wall-screen`),
+`tests/integration/test_wall_alerts_tuck_browser.py`, `test_wall_landscape_browser.py`.
+
+What the Pi shows (Michael's bug #345, 16 Dec, 0.13.3, with a screenshot: "the banner for leaving
+soon just awkwardly hovers over the rest of the UI when trying to interact with the wall in
+landscape mode"):
+- After a tap on the wall the leave card is a strip. It lies over the foot of the clock, the
+  weather and the top of Today.
+- `body.alerts-tucked .wall-screen` gives the wall 8.75rem at the top for it. The landscape rule
+  `html[data-shape="landscape"] .wall-screen` sets `padding` later with the same weight, so it
+  wins and the wall never moves. The layer's own landscape `padding-top: 9rem` beats the strip's
+  1rem the same way. The phone has its own rule for this (F83c); landscape has none.
+
+Build:
+- Tucked in landscape, the strip is at the very top, and the clock, the weather and everything
+  under them start below it. The columns and the lists give up the height, and still scroll.
+- The strip may be shorter there than in portrait, as the height is scarce. Its words and countdown
+  stay readable from across the room.
+- The same with two alerts side by side, and with every kind of card. Nothing moves when the cards
+  are full size. Portrait and the phone don't change.
+
+Tests (`test_wall_alerts_tuck_browser.py`): at 1920 x 1080 and 1280 x 800, tucked: the strip's box
+meets none of the clock, the asks, the weather, Today or the week; a chore, a list item and Talk
+to Themi are each what a tap at their centre hits; back to full size, the wall is where it was.
+One alert and two. Starts failing.
+
+**Energy:** none: layout only.
+
+Data/Setup: update the Pi. Mark #345 reviewed once live.
+
+Notes:
+
+### F101j · Bug (2026-12-16): "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report
+Status: [ ]
+Depends on: F99, CG1b
+Read first: `log_feedback` (`themi/standard/feedback.py`), `remember_fact`
+(`themi/standard/memory.py`), `_the` and the device's name (`themi_home/litter_box.py`), the CatGenie
+connector, `themi/standard/item_emoji.py`.
+
+What the Pi shows (Michael's #355, 16 Dec 17:30, the only message; Themi answered "I've noted that
+down."):
+- A plain fact about the house was saved with `log_feedback` as a bug. It isn't in memory, so F99's
+  emoji and everything else that reads facts still don't know it.
+- Themi has both as litter boxes already (devices 6 and 7), under the maker's names: "AI -
+  CGU7225298" and "Whoosh - SFU8011679h". The family sees those: the task "Check the Whoosh -
+  SFU8011679h", and the trip message's "The AI - CGU7225298: enough sani-solution until Monday."
+
+Build:
+- `log_feedback` is for something Themi did or should do. A message that only says what something
+  is, or whose it is, is refused there and sent to `remember_fact`.
+- What was saved is said as it is ("I'll remember: ..."; "Bug report #N is saved"), so the wrong
+  one shows at once.
+- A device's name loses a serial number at its end (the one the maker's own data gives), everywhere
+  it's said or shown: "the Whoosh", "the AI". Open tasks' titles follow. Two devices that would
+  then share a name keep it.
+- The emoji picker is told what kind of device a name in a title is, from the devices themselves,
+  with no fact needed: "Check the Whoosh" is a litter box's.
+
+Tests: `test_feedback.py`: the Pi's message saves a fact and no report; "the litter box page is
+wrong" still makes a report. `test_litter_box.py`: both names, a name with no serial, two alike.
+`test_item_emoji.py`: the Whoosh with no fact. A routing eval.
+
+**Energy:** none: a fact, and names.
+
+Data/Setup: update the Pi, then tell Themi the fact once more. Mark #355 reviewed now; it isn't a
+fault in anything else.
+
+Notes:
+
+### F101k · Bug (2026-12-16): a report from the cook screen says who sent it, when, and from which version
+Status: [ ]
+Depends on: CF3, 25
+Read first: `_item_lines` (`themi/standard/feedback.py`), `CookingNotes.report`
+(`themi_home/cooking_notes.py`).
+
+What the Pi shows (found while reading the reports): #346 to #349, #353 and #354 print as "from
+someone," with no time and "Themi ?". `_item_lines` reads the name, time and version from the
+snapshot, and the cook screen's snapshot has only `cooking`. The report's own row has the member
+and the time.
+
+Build:
+- The name and local time come from the row when the snapshot hasn't them, so the six on the Pi
+  read right too.
+- `CookingNotes.report` adds the version, and says it came from the cook screen rather than "via
+  chat". It keeps its own snapshot: no conversation is added.
+- `themi feedback` prints what the step showed (its lines and timers) under such a report, and the
+  fix Themi made, if any. That took a database query to find.
+
+Tests: `test_feedback_book.py`: a cook-screen report with no member in its snapshot; a new one with
+its version, what was shown and its fix; a chat report as before. Starts failing.
+
+**Energy:** none: the maintainer's report.
+
+Data/Setup: none.
+
+Notes:
 
 ## Body double mode
 
