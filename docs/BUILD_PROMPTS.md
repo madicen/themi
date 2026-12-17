@@ -22,7 +22,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
-| F101e | Bug: leaving now with a stop, a Maps link when asked, and Themi's own address can be searched | Feedback | [ ] |
 | F101f | Bug: "How much longer on the timer?" is answered from the timers | Feedback | [ ] |
 | F101g | Bug: a step shows the ingredients it uses, from its own part of the recipe | Feedback | [ ] |
 | F101h | Bug: every time in a step has its timer, and a note isn't a step | Feedback | [ ] |
@@ -157,53 +156,6 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
-
-### F101e · Bug (2026-12-16): leaving now with a stop, a Maps link when asked, and Themi's own address can be searched
-Status: [ ]
-Depends on: F101c, F101d
-Read first: the Route Stops plan's open question 5; `_drive_time` and `maps_link`
-(`themi_google/travel.py`), `_no_map_links` (`themi/core/agent.py`), `_personal` and `search_web`
-(`themi/standard/web_search.py`).
-
-What the Pi shows (Michael's bugs #350 and #351, replies 756 to 766):
-- "If I leave now, where should I get gas, and which Safeway should I go to?" is a question with no
-  event. `drive_time` refuses a stop without one, so nothing was answered.
-- "Give me a Google Maps link" got "Here is the [Google Maps link for 889 Leong Dr]": the model
-  wrote a link, `_no_map_links` took it out, and the words stayed. There's no tool for one.
-- `search_web` refused six searches for "a number or address they didn't say in this message".
-  The number was from Themi's own reply a moment before. The guard allows what the web gave this
-  turn, not what Themi said in the last few.
-- 570 N Shoreline was said to have a gas station, then not to. Neither came from a page that
-  said so.
-
-Build:
-- `drive_time` with an address and a stop and no event, leaving now: the same along-route search,
-  timed through the station from home. It answers with the station, its address, the minutes and an
-  Open in Maps button through the stop. Nothing is kept. A trip later ("at 5", "tomorrow") is an
-  event with a card, as the plan's question 5 decided.
-- After that answer, "okay, leaving now" adds no event. "Put it on my calendar" does.
-- A map link they ask for is Themi's own: a button built from the last place or trip it named (a
-  kept stop, a drive, an event's place). With none, it asks which place.
-- `_no_map_links` never leaves the words around a link it took out. A line that was only
-  introducing one goes whole.
-- `_personal` lets through a number or address that's in Themi's own replies to this person in the
-  last hour, when that reply had it from the web, the map or a place they can see. The family's
-  home address, and anything from memory, an email or a calendar, is still refused.
-- The web rules: a feature of a place (a gas station, its hours) is said only when the page says so
-  for that address. Otherwise Themi says it couldn't confirm it.
-
-Tests: scenario `test_route_stops.py`: the Pi's first message, answered in one reply with the
-station, the store and a button, nothing on the calendar; "Give me a Google Maps link" after it.
-`test_web_search.py`: an address Themi found last turn may be searched; the home address, one from
-an email and one from an event may not. `test_agent_parts.py`: the Pi's line with a dropped link. A
-routing eval for each message.
-
-**Energy:** none: answers to a question. No new data stream or kind.
-
-Data/Setup: update the Pi. If Michael would rather have an event even when leaving now, change the
-first point. Mark #351 reviewed once live.
-
-Notes:
 
 ### F101f · Bug (2026-12-16): "How much longer on the timer?" is answered from the timers
 Status: [ ]

@@ -113,12 +113,13 @@ async def test_the_address_of_todays_event_is_that_event(
     assert scenario.app.db.scalar(PLAN) == -150
 
 
-async def test_an_address_with_a_stop_and_no_event_says_what_isnt_kept(
+async def test_an_address_with_an_arrival_and_no_event_says_what_isnt_kept(
     scenario: Scenario, fantasie: FakeGcal, fake_travel: FakeTravel
 ) -> None:
     fake_travel.place("9 Pine St, Springfield", 37.72, -122.42)
     await at(scenario, 12, 15)
-    result = await drive(scenario, address="9 Pine St, Springfield", stop="gas")
+    result = await drive(scenario, address="9 Pine St, Springfield", stop="gas",
+                         arrive_by="17:00")  # fmt: skip
     assert "only kept for an event" in result
     assert "leaving now" not in result
     assert scenario.app.db.scalar("SELECT COUNT(*) FROM travel_plans") == 0

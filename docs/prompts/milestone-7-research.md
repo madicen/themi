@@ -320,6 +320,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F101b | Bug: "tomorrow at <event>, remind me to ask about..." is a reminder at that event | Feedback | [x] 2026-12-16 |
 | F101c | Bug: the station Themi found on the way is said, and remembered when asked | Feedback | [x] 2026-12-16 |
 | F101d | Bug: "Safeway" is the nearest Safeway, not one 2,905 km away | Feedback | [x] 2026-12-16 |
+| F101e | Bug: leaving now with a stop, a Maps link when asked, and Themi's own address can be searched | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18536,3 +18537,60 @@ Notes:
   They're kept as "~name", and forgotten when home moves.
 - The world clock (F66h) still asks the whole map ("Denver").
 - "Nearest" is to home, also when they leave from somewhere else.
+
+### F101e · Bug (2026-12-16): leaving now with a stop, a Maps link when asked, and Themi's own address can be searched
+Status: [x] 2026-12-16
+Depends on: F101c, F101d
+Read first: the Route Stops plan's open question 5; `_drive_time` and `maps_link`
+(`themi_google/travel.py`), `_no_map_links` (`themi/core/agent.py`), `_personal` and `search_web`
+(`themi/standard/web_search.py`).
+
+What the Pi shows (Michael's bugs #350 and #351, replies 756 to 766):
+- "If I leave now, where should I get gas, and which Safeway should I go to?" is a question with no
+  event. `drive_time` refuses a stop without one, so nothing was answered.
+- "Give me a Google Maps link" got "Here is the [Google Maps link for 889 Leong Dr]": the model
+  wrote a link, `_no_map_links` took it out, and the words stayed. There's no tool for one.
+- `search_web` refused six searches for "a number or address they didn't say in this message".
+  The number was from Themi's own reply a moment before. The guard allows what the web gave this
+  turn, not what Themi said in the last few.
+- 570 N Shoreline was said to have a gas station, then not to. Neither came from a page that
+  said so.
+
+Build:
+- `drive_time` with an address and a stop and no event, leaving now: the same along-route search,
+  timed through the station from home. It answers with the station, its address, the minutes and an
+  Open in Maps button through the stop. Nothing is kept. A trip later ("at 5", "tomorrow") is an
+  event with a card, as the plan's question 5 decided.
+- After that answer, "okay, leaving now" adds no event. "Put it on my calendar" does.
+- A map link they ask for is Themi's own: a button built from the last place or trip it named (a
+  kept stop, a drive, an event's place). With none, it asks which place.
+- `_no_map_links` never leaves the words around a link it took out. A line that was only
+  introducing one goes whole.
+- `_personal` lets through a number or address that's in Themi's own replies to this person in the
+  last hour, when that reply had it from the web, the map or a place they can see. The family's
+  home address, and anything from memory, an email or a calendar, is still refused.
+- The web rules: a feature of a place (a gas station, its hours) is said only when the page says so
+  for that address. Otherwise Themi says it couldn't confirm it.
+
+Tests: scenario `test_route_stops.py`: the Pi's first message, answered in one reply with the
+station, the store and a button, nothing on the calendar; "Give me a Google Maps link" after it.
+`test_web_search.py`: an address Themi found last turn may be searched; the home address, one from
+an email and one from an event may not. `test_agent_parts.py`: the Pi's line with a dropped link. A
+routing eval for each message.
+
+**Energy:** none: answers to a question. No new data stream or kind.
+
+Data/Setup: update the Pi. If Michael would rather have an event even when leaving now, change the
+first point. Mark #351 reviewed once live.
+
+Notes:
+- Leaving now with a stop is one message with the button on it, and ends the turn. The button comes
+  with it whatever the "maps link" setting says: that setting is for the time-to-leave message.
+- New tool `open_in_maps` (calendar group): an event, a place, or the last drive they were told
+  about within 3 hours. That's kept in memory, so after a restart it asks which place.
+- `search_web` takes a number the web or the map gave this person in the last hour, whether or not
+  the reply said it. Narrower than the Build in one way: a saved place's address is still refused,
+  since it can be a relative's home. The family's own street number is refused even when a page has it.
+- A reply that was only a map link asks "Which place should the map open to?".
+- `test_an_address_with_a_stop_and_no_event...` now gives an arrival time: that's what still needs
+  an event.

@@ -786,6 +786,22 @@
    ]
   },
   {
+   "id": "travel-leave-now-gas",
+   "kind": "paraphrase",
+   "message": "If I leave now, where should I get gas, and which Safeway should I go to?",
+   "tools": [
+    "drive_time"
+   ]
+  },
+  {
+   "id": "travel-maps-link",
+   "kind": "paraphrase",
+   "message": "Give me a Google Maps link",
+   "tools": [
+    "open_in_maps"
+   ]
+  },
+  {
    "id": "core-reminder",
    "kind": "plain",
    "message": "Remind me to text my mum at 5",

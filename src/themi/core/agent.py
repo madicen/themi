@@ -415,12 +415,24 @@ MAP_LINK = re.compile(
     r"maps\.app\.goo\.gl|maps\.apple\.com)\S*",
     re.IGNORECASE,
 )
-LINK_LEAD = re.compile(r"\s*(?:\b(?:or|here|directions|maps?|link)\b\W*)*$", re.IGNORECASE)
+# F101e (bug #351): "[Google Maps link for 889 Leong Dr](...)": its words go with the link.
+LABELLED = re.compile(r"\[[^\]]*\]\s*" + MAP_LINK.pattern, re.IGNORECASE)
+LINK_WORDS = re.compile(r"\b(?:links?|directions|maps?)\b", re.IGNORECASE)
+LINK_LEAD = re.compile(
+    r"(?:\W|\b(?:or|here|here's|is|are|it|this|the|a|your|you|go|for|to)\b)*", re.I
+)
+NO_MAP_TEXT = "Which place should the map open to?"
+
+
+def _stop_after(link: re.Match[str]) -> str:
+    """The sentence's own full stop, which a link at its end takes with it."""
+    last = link.group(0)[-1]
+    return last if last in ".!?" else ""
 
 
 def _no_map_links(reply: str) -> str:
-    """The reply without the map links the model wrote; a line left with nothing else on
-    it ("Or: ") goes too."""
+    """The reply without the map links the model wrote. A sentence that was only there for
+    the link ("Or: ", "Here is the Google Maps link for...") goes with it."""
     if not MAP_LINK.search(reply):
         return reply
     log.info("dropped a map link the model wrote")
@@ -429,9 +441,18 @@ def _no_map_links(reply: str) -> str:
         if not MAP_LINK.search(line):
             lines.append(line)
             continue
-        left = re.sub(r" {2,}", " ", MAP_LINK.sub("", line)).rstrip(" )>")
-        if LINK_LEAD.sub("", left).strip(" :-\u2014"):
-            lines.append(left.rstrip(" :"))
+        kept = []
+        for sentence in _SENTENCE.split(line):
+            if MAP_LINK.search(sentence):
+                left = MAP_LINK.sub(_stop_after, LABELLED.sub(_stop_after, sentence))
+                left = re.sub(r"\s*[(\[<]\s*[)\]>]*", " ", left) if left != sentence else left
+                left = re.sub(r"\s+([.,;!?])", r"\1", re.sub(r" {2,}", " ", left)).rstrip(" )>")
+                if LINK_WORDS.search(left) or LINK_LEAD.fullmatch(left):
+                    continue
+                sentence = left.rstrip(" :")
+            kept.append(sentence)
+        if kept:
+            lines.append(" ".join(kept))
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
@@ -1085,7 +1106,9 @@ class Agent:
                     reply = _by_name(_without_done(reply) if ctx.done else reply, self._task_title)
                     reply = self._whole_truth(self._titles_quoted(reply, ctx), ctx)
                     reply = listening.trimmed(reply, text)  # F22e: no "Anything else?"
-                    reply = _no_map_links(reply)
+                    linked, reply = reply, _no_map_links(reply)
+                    if linked and not reply and not (ctx.outcomes or ctx.done):
+                        reply = NO_MAP_TEXT  # F101e: the link was all it had
                     web = services.maybe(keys.web_search)
                     if web is not None and web.backend is not None:  # F68a, CV1
                         reply = offer_lookup(reply)

@@ -181,7 +181,7 @@
   },
   "drive_time": {
     "group": "calendar",
-    "spec": "153dbaed3711"
+    "spec": "d78c6e990920"
   },
   "end_body_double": {
     "group": "body_double",
@@ -362,6 +362,10 @@
   "offer_talk": {
     "group": "talks",
     "spec": "282b803106bc"
+  },
+  "open_in_maps": {
+    "group": "calendar",
+    "spec": "eff1d376cc79"
   },
   "parcel_status": {
     "group": "email",
