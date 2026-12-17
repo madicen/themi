@@ -395,6 +395,7 @@ main.wide section > h2 + .muted { margin: calc(-1 * var(--space-1)) 0 var(--spac
 .tile.huge { width: 72px; height: 72px; border-radius: 19px; }
 .tile.huge svg { width: 38px; height: 38px; }
 @media (max-width: 30rem) {
+  .listing-head { align-items: flex-start; }
   .module { flex-wrap: wrap; }
   .module > .row-main { flex: 1 1 calc(100% - 48px - var(--space-3)); }
   .module > .card-end { flex-direction: row; align-items: center; margin-left: calc(48px + var(--space-3)); }
@@ -408,19 +409,44 @@ main.wide section > h2 + .muted { margin: calc(-1 * var(--space-1)) 0 var(--spac
 .inline-switch { display: inline; margin-left: var(--space-1); }
 .works-tree .below { margin-left: 1.5rem; }
 .works-tree .this { margin: var(--space-1) 0 var(--space-1) 0.75rem; }
-.module-neighbours ul { list-style: none; padding: 0; }
-.module-neighbours li[data-depth="1"] { margin-left: 1rem; }
-.module-neighbours li[data-depth="2"] { margin-left: 2rem; }
-.module-neighbours li[data-depth="3"] { margin-left: 3rem; }
+.module-neighbours .menu-entry { border-bottom: 1px solid var(--line); }
+.module-neighbours .menu-entry:last-child { border-bottom: none; }
+.module-neighbours .menu-entry.all { color: var(--accent); font-weight: 600; justify-content: space-between; min-height: 48px; }
+/* MP12: a module's page: what it's like, then everything it can be set to */
+.sample { display: flex; flex-direction: column; gap: var(--space-2); }
+.bubble { margin: 0; max-width: 88%; align-self: flex-start; padding: .6rem .9rem; border-radius: 14px;
+  background: var(--bg); border: 1px solid var(--line); white-space: pre-line; overflow-wrap: anywhere; }
+.bubble.me { align-self: flex-end; background: var(--info-bg); border-color: transparent; }
+.sample-note { margin: var(--space-1) 0 0; font-size: .85rem; color: var(--muted); }
+.to-go { margin: var(--space-2) 0; padding-left: 1.4rem; }
+.facts { padding: 0; }
+.facts > div { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.facts > div:last-child { border-bottom: none; }
+.facts dt { font-size: .85rem; color: var(--muted); }
+.facts dd { margin: 0; }
+/* MP12: on the Modules pages, the changes waiting are at the foot, over the phone's bar */
+.pending-foot { position: fixed; left: 0; right: 0; bottom: calc(var(--bar) + var(--safe-bottom)); z-index: 6;
+  background: var(--card); border-top: 1px solid var(--line); }
+.pending-foot > div { max-width: 68rem; margin: 0 auto; padding: var(--space-2) var(--space-4); display: flex; flex-wrap: wrap;
+  align-items: center; gap: var(--space-1) var(--space-2); }
+.pending-foot p { flex: 1 1 14rem; margin: 0; }
+.pending-foot form { margin: 0; }
+@media (max-width: 30rem) { .pending-foot p { flex-basis: 100%; } }
+body:has(.pending-foot) main { padding-bottom: 8rem; }
+@media (min-width: 900px) { .pending-foot { bottom: 0; } body:has(.pending-foot) main { padding-bottom: 5rem; } }
 .module-guide > summary { cursor: pointer; font-weight: 600; }
 .template-compare { width: 100%; border-collapse: collapse; margin: var(--space-2) 0; }
 .template-compare th, .template-compare td { text-align: left; vertical-align: top; padding: var(--space-1); border-bottom: 1px solid var(--line); }
 .js .module-search .no-js { display: none; }
 .sheet-list { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
+.sheet-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-height: var(--tap); }
+.sheet-list label.check { align-items: center; padding: 0; }
 .module-sheet fieldset { border: 0; padding: 0; margin: var(--space-3) 0; }
 .module-sheet legend { font-weight: 600; margin-bottom: var(--space-1); }
-.module-detail { display: grid; gap: var(--space-3); }
-@media (min-width: 52rem) { .module-detail { grid-template-columns: 1fr 1fr; align-items: start; } }
+.module-detail { display: grid; gap: var(--space-3) var(--space-5); grid-template-columns: minmax(0, 1fr); }
+.module-detail h2 { color: var(--fg); font-size: 1.2rem; }
+@media (min-width: 52rem) { .module-detail { grid-template-columns: minmax(0, 5fr) minmax(0, 2fr); align-items: start; }
+  .module-detail section:first-child > h2 { margin-top: 0; } }
 .settings-list dt { font-weight: 600; margin-top: var(--space-2); }
 .settings-list dd { margin: 0; }
 .module-guide h2:first-child { margin-top: 0; }

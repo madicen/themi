@@ -23,6 +23,7 @@ from themi.modules import (
     Module,
     ModuleContext,
     ModuleSetup,
+    Said,
     as_job,
     icons,
 )
@@ -320,6 +321,11 @@ class RoborockModule(Module):
     icon = icons.VACUUM
     actions = ("vacuum_home", "vacuum_done")
     summary = "Says when the robot vacuum is stuck or needs emptying."
+    sample = (
+        Said("The vacuum's stuck in the living room. Free it and pop it back on the dock?"),
+        Said("fixed it", me=True),
+        Said("Cleared the vacuum's alert."),
+    )
     cost = "Unofficial: may stop working"
     kind = "connector"
     website = "An admin signs in to Roborock on Accounts (/accounts)."
@@ -363,6 +369,11 @@ class TuyaModule(Module):
     icon = icons.BOWL
     actions = ("pet_feed",)
     summary = "Says when a pet feeder runs low on food or gets stuck."
+    sample = (
+        Said("has the cat been fed?", me=True),
+        Said("Yes, the feeder ran at 7:00 this morning."),
+        Said("The cat feeder is running low on food. Top it up when you can?"),
+    )
     cost = "Free, renewed monthly"
     kind = "connector"
     website = "An admin links the feeders on Accounts (/accounts)."

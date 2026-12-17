@@ -37,6 +37,7 @@ async def test_the_pages_fit_a_phone_and_filter_as_you_type(scenario: Scenario) 
             "/modules/browse",
             "/modules/group/cooking",
             "/modules/cooking",
+            "/modules/travel",
             "/modules/group/home?to=off",
             "/modules",
         ):

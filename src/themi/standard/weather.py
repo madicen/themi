@@ -44,7 +44,7 @@ from themi.connectors.weather import (
 )
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, icons
+from themi.modules import Module, Said, icons
 from themi.modules.base import AccountNeed, ModuleSetup
 from themi.modules.groups import SERVICES
 from themi.modules.settings import ModuleSettings, env_field
@@ -527,6 +527,10 @@ class WeatherModule(Module):
     group = SERVICES
     icon = icons.CLOUD
     summary = "A line in the morning message when the day's weather is worth knowing."
+    sample = (
+        Said("Good morning, Erin. Rain likely from about 3 pm, high 58°F."),
+        Said("thanks, boots by the door then", me=True),
+    )
     cost = "Free, no account"
     kind = "connector"
     needs_accounts = AccountNeed(

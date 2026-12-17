@@ -2,6 +2,7 @@
 {% block title %}{{ card.title }} · Modules · Themi{% endblock %}
 {% from "_setting_inputs.html" import setting_input %}
 {% block main %} class="wide"{% endblock %}
+{% from "_tile.html" import tile %}
 {% macro badge(c) %}<span class="chip {{ c.badge_colour }}">{{ c.badge_words }}</span>{% endmacro %}
 {% macro related(c) %}<li><a href="/modules/{{ c.name }}">{{ c.title }}</a> {{ badge(c) }}
   {%- if c.name not in desired %}
@@ -11,13 +12,35 @@
     <button class="small" aria-label="Turn on {{ c.title }}">Turn on</button>
   </form>
   {%- endif %}</li>{% endmacro %}
+{% macro guide_part() %}
+  {% if guide %}
+  <details class="module-guide card" open>
+    <summary>How to set it up</summary>
+    {{ guide }}
+  </details>
+  {% endif %}
+{% endmacro %}
 {% block content %}
 <script src="{{ asset('modules.js') }}" defer></script>
 <nav class="breadcrumb" aria-label="Where it is"><a href="/modules">Modules</a> › <a href="/modules/group/{{ group.id }}">{{ group.title }}</a> › {{ card.title }}</nav>
-<h1>{{ card.title }} {{ badge(card) }}</h1>
-<p>{{ card.summary | spoken }}</p>
-{% if cls.cost %}<p class="muted">{{ cls.cost }}</p>{% endif %}
-{% if metered %}<p><a href="/admin/usage#module-{{ card.name }}">What it used, against its free tier</a></p>{% endif %}
+<header class="listing-head">
+  {{ tile(card.icon, card.tint, "huge") }}
+  <div class="row-main">
+    <h1>{{ card.title }}</h1>
+    <p>{{ card.summary | spoken }}</p>
+  </div>
+  <form method="post" action="/modules/{{ card.name }}/switch" class="module-action">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ badge(card) }}
+    {% if in_list %}
+    <input type="hidden" name="to" value="off">
+    <button>Turn off</button>
+    {% else %}
+    <input type="hidden" name="to" value="on">
+    <button class="primary">Turn on</button>
+    {% endif %}
+  </form>
+</header>
 {% if card.reason and card.badge != "on" %}<p class="alert">{{ card.reason }}</p>{% endif %}
 
 {% if steps %}
@@ -28,17 +51,26 @@
 {% endif %}
 
 <div class="module-detail">
-  <section class="module-settings">
-    <form method="post" action="/modules/{{ card.name }}/switch" class="module-action">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      {% if in_list %}
-      <input type="hidden" name="to" value="off">
-      <button>Turn off</button>
-      {% else %}
-      <input type="hidden" name="to" value="on">
-      <button class="primary">Turn on</button>
-      {% endif %}
-    </form>
+  <div class="module-settings">
+    {% if cls.sample %}
+    <section aria-labelledby="like">
+      <h2 id="like">What it's like</h2>
+      <div class="card sample" role="group" aria-label="An example chat">
+        {% for said in cls.sample %}<p class="bubble{% if said.me %} me{% endif %}"><span class="visually-hidden">{{ "You" if said.me else "Themi" }}: </span>{{ said.words | spoken }}</p>{% endfor %}
+        <p class="sample-note">An example, not a real chat.</p>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if not in_list %}
+    {% if to_go %}
+    <section>
+      <h2>To get it going</h2>
+      <ol class="to-go">{% for words in to_go %}<li>{{ words }}</li>{% endfor %}</ol>
+    </section>
+    {% endif %}
+    {{ guide_part() }}
+    {% endif %}
 
     {% if problems %}
     <section class="alerts" role="alert">
@@ -108,6 +140,8 @@
     </form>
     {% endif %}
 
+    {% if in_list %}{{ guide_part() }}{% endif %}
+
     <h2 id="works-with">Works with</h2>
     <div class="works-tree">
     {% if requires %}
@@ -134,20 +168,29 @@
     <h2>What Themi can do with it</h2>
     <ul>{% for g in groups %}<li>{{ g | capitalize }}</li>{% endfor %}</ul>
     {% endif %}
-  </section>
+  </div>
 
-  {% if guide %}
-  <details class="module-guide card" open>
-    <summary>How to set it up</summary>
-    {{ guide }}
-  </details>
-  {% endif %}
-
-  {% if neighbours | length > 1 %}
-  <nav class="module-neighbours card" aria-label="Also in {{ group.title }}">
-    <p class="summary">Also in {{ group.title }}</p>
-    <ul>{% for c, depth in neighbours %}<li{% if depth %} data-depth="{{ [depth, 3] | min }}"{% endif %}>{% if c.name == card.name %}<strong aria-current="page">{{ c.title }}</strong>{% else %}<a href="/modules/{{ c.name }}">{{ c.title }}</a>{% endif %} {{ badge(c) }}</li>{% endfor %}</ul>
-  </nav>
-  {% endif %}
+  <aside class="module-aside">
+    <section>
+      <h2>Good to know</h2>
+      <dl class="rows facts">
+        {% if cls.cost %}<div><dt>Cost</dt><dd>{{ cls.cost }}</dd></div>{% endif %}
+        <div><dt>To set up</dt><dd>{{ takes or "Nothing to fill in first" }}</dd></div>
+        {% if requires %}<div><dt>Builds on</dt><dd>{% for c in requires %}<a href="/modules/{{ c.name }}">{{ c.title }}</a>{% if not loop.last %}{{ " and " if loop.index == loop.length - 1 else ", " }}{% endif %}{% endfor %}</dd></div>{% endif %}
+        {% if metered %}<div><dt>Used lately</dt><dd><a href="/admin/usage#module-{{ card.name }}">What it used, against its free tier</a></dd></div>{% endif %}
+      </dl>
+    </section>
+    {% if neighbours %}
+    <section>
+      <h2>More in {{ group.title }}</h2>
+      <nav class="rows module-neighbours" aria-label="More in {{ group.title }}">
+        {% for c in neighbours[:6] %}
+        <a class="menu-entry" href="/modules/{{ c.name }}">{{ tile(c.icon, c.tint) }}<span class="row-main"><span class="row-title">{{ c.title }}</span><span class="row-meta">{{ "Not on" if c.badge == "off" else c.badge_words }}</span></span></a>
+        {% endfor %}
+        {% if neighbours | length > 6 %}<a class="menu-entry all" href="/modules/group/{{ group.id }}">All {{ neighbours | length + 1 }} in {{ group.title }}</a>{% endif %}
+      </nav>
+    </section>
+    {% endif %}
+  </aside>
 </div>
 {% endblock %}

@@ -41,7 +41,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.localtime import household_day, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi_home import home_groups, keys
 from themi_home.groups import FRIDGE
 
@@ -946,6 +946,12 @@ class LeftoversModule(Module):
     group = FRIDGE
     icon = icons.PARCEL
     summary = "Keeps a list of food in the fridge to get to, and the day each is best by."
+    sample = (
+        Said("there's half a lasagna in the fridge", me=True),
+        Said("Noted. I'll call it best by Sunday, if that sounds right."),
+        Said("The lasagna's past Sunday. Still there?"),
+        Said("we ate it", me=True),
+    )
     aliases = (
         "fridge",
         "refrigerator",

@@ -80,6 +80,14 @@ class AccountNeed:
     asks: str = "an account to link"  # MP11: what it takes, on a card of one that's off
 
 
+@dataclass(frozen=True)
+class Said:
+    """MP12: a line of a module's sample chat: Themi's, or (`me`) the person's."""
+
+    words: str
+    me: bool = False
+
+
 def as_job(fn: Callable[[], object]) -> Callable[[], Awaitable[object]]:
     """Wrap a quick synchronous job so the scheduler can await it."""
 
@@ -150,6 +158,9 @@ class Module:
     # ("Free plan is enough"). Its guide is `setup/<name>.md` in its package (`guide`).
     title: ClassVar[str] = ""
     summary: ClassVar[str] = ""
+    # MP12: "What it's like" on its page: two to four lines, as someone and Themi would really
+    # say them. Only what works today, with made-up names; none for a module nobody talks with.
+    sample: ClassVar[tuple[Said, ...]] = ()
     # FR1: other words for it, which the Modules page search finds it by ("refrigerator")
     aliases: ClassVar[tuple[str, ...]] = ()
     needs_accounts: ClassVar[AccountNeed | None] = None

@@ -9,6 +9,7 @@ website, whether anyone has.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -40,7 +41,7 @@ from themi.modules.guides import guide
 from themi.modules.planning import Change, Planner, TemplateSwitch
 from themi.modules.portal import Portal, PortalError
 from themi.modules.settings import FieldSpec, fields, value_sources
-from themi.modules.shelves import comes_with, if_you_have, ready, to_set_up
+from themi.modules.shelves import comes_with, if_you_have, needs_settings, ready, to_set_up
 from themi.modules.store import Draft, DraftStore, ModuleSecrets
 from themi.web import model_forms
 from themi.web.auth import Session
@@ -56,6 +57,10 @@ SIGN_IN_AGAIN = (
     "For that, sign in again first: it's been a while since you did. Sign out, then use "
     "a new link (send /site to Themi), or sign in with Google."
 )
+
+
+# The pages of these a form can come back to
+MODULES_PAGE = re.compile(r"/modules(/browse|/group/[a-z0-9_]+|/[a-z0-9_]+)?")
 
 
 def recently_signed_in(session: Session) -> bool:
@@ -344,6 +349,33 @@ def field_views(kit: Kit, name: str, draft: Draft | None) -> list[FieldView]:
     return out
 
 
+@dataclass(frozen=True)
+class Waiting:
+    """MP12: what the bar for changes waiting says."""
+
+    said: str
+    names: str  # what waits, by name: two, then how many more
+    can_undo: bool
+
+
+def waiting(draft: Draft) -> Waiting:
+    known = available_modules()
+    names = [f"the {draft.template} template"] if draft.template else []
+    names += [
+        (known[n].title or n) if n in known else n
+        for n in dict.fromkeys((*draft.modules, *draft.sections, *draft.secrets))
+    ]
+    names += [f"what the {role} role may use" for role in draft.roles]
+    few = names if len(names) <= 3 else [*names[:2], f"{len(names) - 2} more"]
+    said = spoken_list(few)
+    count = draft.count()
+    return Waiting(
+        f"{count} {'change waits' if count == 1 else 'changes wait'} for a restart.",
+        f"{said[:1].upper()}{said[1:]}",
+        draft.can_undo_last(),
+    )
+
+
 def spoken_list(words: list[str]) -> str:
     """ "a", "a and b", "a, b and c"."""
     return " and ".join([", ".join(words[:-1]), words[-1]] if len(words) > 1 else words)
@@ -353,12 +385,12 @@ def routes(kit: Kit) -> APIRouter:
     router = APIRouter()
     app = kit.app
 
-    def pending(member: Any) -> int:
+    def pending(member: Any) -> Waiting | None:
         """SP5: the bar on every admin page while changes wait for a restart."""
         if member is None or not member.is_admin:
-            return 0
+            return None
         draft = DraftStore(app.db).get()
-        return draft.count() if draft else 0
+        return waiting(draft) if draft and draft.count() else None
 
     kit.templates.env.globals["pending_changes"] = pending
 
@@ -603,9 +635,9 @@ def routes(kit: Kit) -> APIRouter:
         name = cls.name
         known = view.known
         group = group_of(cls)
-        own = members(group, known)
-        titles = {n: (known[n].title or n) for n in known}
-        neighbours = [(view.card(n, app.services), depth) for n, depth in tree(own, known, titles)]
+        neighbours = [
+            view.card(n, app.services) for n, _ in in_page_order(group, known) if n != name
+        ]
         has_check = cls.check is not Module.check
         last = portal().last_test(card.title) if has_check else None
         desired = set(portal().planner(view.draft).desired())
@@ -622,8 +654,15 @@ def routes(kit: Kit) -> APIRouter:
         )
         if need is not None:
             steps.append((f"{need.what[:1].upper()}{need.what[1:]} linked", linked is True))
+        to_go = []  # MP12: for one that's off, before it's turned on
+        if needs_settings(cls):
+            to_go.append("Fill in its settings, below.")
+        if need is not None:
+            to_go.append(f"{need.step.split()[0]} {need.what}, once it's on.")
         return {
             "group": group,
+            "takes": to_set_up(cls),
+            "to_go": to_go,
             "neighbours": neighbours,
             "has_check": has_check,
             "last_test": last,
@@ -912,11 +951,14 @@ def routes(kit: Kit) -> APIRouter:
 
     @router.post("/modules/undo-last", response_class=HTMLResponse)
     async def undo_last(request: Request) -> Response:
-        session, _ = await kit.checked(request, admin=True)
+        session, form = await kit.checked(request, admin=True)
+        where = str(form.get("back", ""))  # MP12: the bar is on every Modules page
+        if not MODULES_PAGE.fullmatch(where):
+            where = "/modules"
         what = portal().undo_last(session.member)
         if what is None:
-            return kit.redirect("/modules", "There's no switch to undo.")
-        return kit.redirect("/modules", f"Undone: {what}.")
+            return kit.redirect(where, "There's no switch to undo.")
+        return kit.redirect(where, f"Undone: {what}.")
 
     @router.post("/modules/template", response_class=HTMLResponse)
     async def template(request: Request) -> Response:

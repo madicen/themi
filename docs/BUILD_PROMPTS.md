@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| MP12 | Modules page: a module's page as a listing | Modules page | [ ] |
 | MP13 | Modules page: sample chats, core and Google | Modules page | [ ] |
 | MP14 | Modules page: sample chats, home; the README and pictures | Modules page | [ ] |
 
@@ -997,36 +996,6 @@ Rules MP8 to MP14 keep, besides the ones MP1 to MP7 kept (in
   `#works-with`, `/modules#changes`, `?show=` and `?only_on=1` are linked from elsewhere and
   saved by people: each still leads to the same thing.
 - A test that looked at the old layout may change; the commit says which and why.
-
-### MP12 · Modules page: a module's page as a listing
-Status: [ ]
-Depends on: MP11
-Read first: the plan's "A module's page" and "What stays"; `module.html`; `module_sheet.html`;
-`show_module`, `own_parts` and `page_helps` in `modules_page.py`; the pending bar in `base.html`.
-- The top: the big tile, title, badge, summary and the switch. The breadcrumb's group goes to the
-  group's page.
-- "What it's like": `Module.sample: ClassVar[tuple[Said, ...]]`, a `Said(words, me=False)` a line,
-  drawn as chat bubbles and labelled an example. Two to four lines, beside the module's `summary`.
-  Said through `| spoken` like the summary. A module without one leaves the part out.
-- The nine in the mock (`TALK`) are drafts: Cooking along, Family cookbook, Robot vacuum, Parcels,
-  Grams for recipes, Pet feeders, Recipes from the web, Weather, Leftovers. Check each against
-  what that module really says and does, and change it where it doesn't.
-- "Good to know": cost, setup and what it builds on. "More in <group>" replaces "Also in".
-- Everything on the page now stays, with its anchors: setup steps, problems, usage link, server,
-  household and personal settings, accounts, pages, roles, Works with, what Themi can do with it,
-  the guide, Test, the unsaved-changes warning. The settings come straight after the sample when
-  it's on, and after the guide's "To get it going" steps when it's off.
-- The review sheet gets a tile on each row. Its wording and its forms don't change.
-- The changes bar: on the Modules pages it's at the bottom, above the phone's menu bar, with what's
-  waiting by name (two, then "and 3 more"), Undo (the last change), Review and Restart. Other
-  pages keep the one at the top.
-Energy: none. A settings page; no new data stream or outbox kind.
-Tests: a module with a sample shows it and one without has no heading for it; each sample is two
-to four lines and has no energy score; every form on the page still saves; each anchor is there;
-the bar names what waits, and Undo takes back the last change only; one bar on a page, never two;
-nothing runs off the side at 390px.
-
-Notes:
 
 ### MP13 · Modules page: sample chats, core and Google
 Status: [ ]

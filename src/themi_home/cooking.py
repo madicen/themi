@@ -51,7 +51,7 @@ from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE, hour_of_week
 from themi.localtime import to_local, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.standard.lists import name_key
 from themi_home import home_groups, keys
 from themi_home.cooking_links import UNITS, StepLinks, digest
@@ -1609,6 +1609,12 @@ class CookingModule(Module):
     icon = icons.COOKING
     actions = ("cookbook_edit",)
     summary = "Walks through a recipe: the prep first, then one step at a time."
+    sample = (
+        Said("let's make the lasagna", me=True),
+        Said("Cooking Lasagna. Before anything else: preheat the oven to 375°F."),
+        Said("ok, what's first?", me=True),
+        Said("Gathering first. Tap each one as it's out."),
+    )
     tool_groups = (home_groups.RECIPES,)
     requires = ("recipes", "recipe_groceries")
     preferences = CookingPreferences

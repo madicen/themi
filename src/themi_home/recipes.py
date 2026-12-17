@@ -32,7 +32,7 @@ from themi.channels.outbox import Priority
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, icons
+from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, Said, icons
 from themi.standard.lists import name_key
 from themi_google.connectors.gdocs import DOC_MIME, DocsClient, DocsError
 from themi_google.connectors.google import (
@@ -1253,6 +1253,11 @@ class RecipesModule(Module):
     group = COOKING
     icon = icons.KNOWLEDGE
     summary = "Reads the family's recipes from their Google Doc cookbook."
+    sample = (
+        Said("how much flour is in the pancakes?", me=True),
+        Said("2 cups, in the family cookbook's recipe. Want the whole card?"),
+        Said("yes please", me=True),
+    )
     website = "Once Google is linked, pick the family cookbook on Accounts (/accounts)."
     needs_accounts = AccountNeed(
         "the family cookbook, picked from a linked Google account",

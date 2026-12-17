@@ -45,7 +45,7 @@ from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.matching import Assignment
 from themi.localtime import start_of_local_day, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.standard.guides import Guide, GuideNotes, Guides
 from themi_home import home_groups, keys
 from themi_home.groups import COOKING
@@ -2358,6 +2358,11 @@ class GramWeightsModule(Module):
     icon = icons.SCALES
     actions = ("gram_weight_save",)
     summary = "Shows recipes' amounts in grams, from your weights guide."
+    sample = (
+        Said("how much flour is in the banana bread?", me=True),
+        Said("2 cups (240 g), from the cookbook and your weights guide."),
+        Said("Found grams for almond flour online and added them to your weights guide."),
+    )
     requires = ("guides", "recipes")
     optional = ("web_search", "tasks")
     tool_groups = (home_groups.RECIPES,)
