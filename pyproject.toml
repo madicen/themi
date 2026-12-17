@@ -57,6 +57,7 @@ dev = [
     "fonttools>=4.50",  # DC1: tools/dev/font_widths.py, the drawings' width table
     "numpy>=2.1",  # F48a: tools/compose_loops.py writes the built-in lofi and soft piano
     "scipy>=1.14",
+    "pillow>=10.1",  # make pictures: the README's screenshots, cropped and in fewer colours
 ]
 
 [project.scripts]

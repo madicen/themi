@@ -75,7 +75,7 @@ Today, Lists and People.
   &nbsp;
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/wall-alert-dark.png">
-    <img width="35%" align="top" alt="An alert over the wall: almost time to go, the dentist at 3:00, a countdown of 3:57 to out the door at 2:25 with a 35-minute drive, and We're off and Quiet buttons" src="docs/images/wall-alert.png">
+    <img width="35%" align="top" alt="An alert over the wall: almost time to go, the dentist at 3:00, a countdown of 3:55 to out the door at 2:25 with a 35-minute drive, and We're off and Quiet buttons" src="docs/images/wall-alert.png">
   </picture>
   &nbsp;
   <picture>
