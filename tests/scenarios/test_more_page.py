@@ -40,6 +40,7 @@ ELSEWHERE = {
     "/session": "a session's own link, in chat",
     "/session/cook/view": "/session",
     "/session/state": "/session",
+    "/session/view": "/session",
     "/session/manifest.webmanifest": "/session",
     "/recipes/kitchen": "an old address, which leads to /session",
     "/recipes/kitchen/state": "an old address, which leads to /session",

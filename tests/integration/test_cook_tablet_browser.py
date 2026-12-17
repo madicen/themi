@@ -417,7 +417,7 @@ async def at_the_stew(scenario: Scenario) -> tuple[Any, Any]:
     )
     cooking = scenario.app.services.maybe(keys.cooking)
     assert cooking is not None
-    scenario.primary.queue_structured(lines(names))
+    scenario.primary.queue_structured(lines([str(n) for n in names]))
     (stew,) = cooking.recipes.all()
     session = await cooking.start(scenario.member("Erin"), stew)
     await cooking.advance(session, "goto:1")
