@@ -139,8 +139,8 @@ body.cook-page[data-theme="kitchen"] .cook-text { font-weight: 600; }
 .cook-uses-foot { display: flex; flex-wrap: wrap; }
 .cook-page button.cook-all-open { margin-right: auto; color: var(--accent); font-weight: 600; }
 .cook-page .cook-uses-bar { flex: none; margin: .5rem var(--right) 0 var(--left); justify-content: flex-start; border-color: transparent; background: var(--card);
-  font-size: min(1.0625rem, 24px); }
-.cook-uses-bar .cook-added { font-size: inherit; }
+  padding: .4rem min(1rem, 16px); gap: min(.6rem, 10px); line-height: 1.25; font-size: min(1.0625rem, 24px); }
+.cook-uses-bar .cook-added { font-size: inherit; flex: 0 1 auto; min-width: 0; text-align: right; }
 .cook-uses-bar .icon { width: min(1.5rem, 28px); }
 .cook-uses-bar strong { flex: 1; text-align: left; }
 /* every line, with a pencil at its end; what it opens is under the line */

@@ -5,6 +5,7 @@ plays another track of the same kind. Skipped where Chrome isn't installed."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 
@@ -518,3 +519,45 @@ async def test_all_ingredients_can_be_read_and_noted(
     assert cooking.state(erin)["notes"]["lines"] == [15]
     (note,) = cooking.notes.for_session(session.id)
     assert (note.said, note.line) == ("Less of this", 15)
+
+
+# A slow connection: each tap takes a while to reach the server.
+SLOW = """(() => { const real = window.fetch;
+  window.fetch = (url, how) => String(url).endsWith('/act')
+    ? new Promise(done => setTimeout(done, 250)).then(() => real(url, how)) : real(url, how);
+})()"""
+
+
+async def test_quick_ticks_and_a_move_after_them_all_count(scenario: Scenario) -> None:
+    """PR #189's CI: a tick moved the session's `seq` on, so a second tick (or Next) tapped
+    before the screen was drawn again came "from an older screen" and was lost."""
+    cooking, session = await at_the_stew(scenario)
+    erin = scenario.member("Erin")
+    async with page_in_chrome(
+        scenario, erin, ".cook-moves", width=1180, height=820, before=SLOW
+    ) as tab:
+        rows = "document.querySelectorAll('.cook-amounts .cook-uses li button')"
+        await tab.value(
+            f"{rows}[0].click(); {rows}[2].click();"
+            " document.querySelector('form[data-move=next] button').click(); true"
+        )
+
+        def now() -> tuple[int, int]:
+            fresh = cooking.get(session.id)
+            assert fresh is not None
+            return len(fresh.used), fresh.step
+
+        assert await until(lambda: asyncio.sleep(0, now() == (2, 1))), now()
+
+        here = cooking.get(session.id)
+        assert here is not None
+        await cooking.advance(here, "stage:gather")
+        await tab.value("window.themiCook.poll(); true")
+        items = "document.querySelectorAll('.cook-step .cook-item')"
+        assert await until(lambda: tab.value(f"{items}.length > 3"))
+        await tab.value(f"{items}[0].click(); {items}[1].click(); {items}[2].click(); true")
+        assert await until(
+            lambda: tab.value(f"[...{items}].filter(b => b.ariaPressed === 'true').length === 3")
+        )
+    fresh = cooking.get(session.id)
+    assert fresh is not None and sorted(fresh.gathered) == [0, 1, 2]

@@ -143,20 +143,41 @@
 
   // Every tap is a form posted with fetch (with the session header), then the state redrawn.
   // Each form has a hidden input named "action", which shadows form.action: read the attribute.
+  // A tick moves the session's seq on, so a tap made right after one, before the screen is drawn
+  // again, waits for it and goes with the seq it left: else the server takes it for an older
+  // screen's and drops it.
+  var ticking = Promise.resolve(), waiting = 0, left = {};
   function post(form, extra, submitter) {
     var data = new URLSearchParams(new FormData(form));
     if (submitter && submitter.name) data.set(submitter.name, submitter.value);
     if (extra) Object.keys(extra).forEach(function (k) { data.set(k, extra[k]); });
-    return fetch(form.getAttribute("action"), {
+    var tick = /^(use|tick|untick)$/.test(data.get("action"));
+    waiting++;
+    var sent = ticking.then(function () { return sendTap(form, data, tick); });
+    if (tick) ticking = sent;
+    return sent;
+  }
+  function sendTap(form, data, tick) {
+    var where = form.getAttribute("action"), seq = data.get("seq");
+    while (left[where + seq]) seq = left[where + seq];
+    data.set("seq", seq);
+    return fetch(where, {
       method: "POST", body: data.toString(), credentials: "same-origin",
       headers: auth({ "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "fetch" })
     }).then(function (r) {
+      waiting--;
       if (!r.ok) report("cook tap " + data.get("action") + " answered " + r.status);
       return r.ok ? r.json() : null;
     }).then(function (s) {
-      if (s) { say(s.said); redraw(s); if (s.open_chat) chatOpen(true); }
+      // only its own step on: anything more, and something else moved the session too
+      if (s && tick && s.seq === Number(seq) + 1) left[where + seq] = String(s.seq);
+      if (s) {
+        say(s.said);
+        if (!waiting || !tick) redraw(s);  // the last of a few quick ticks draws them all
+        if (s.open_chat) chatOpen(true);
+      }
       return s;
-    }, function (e) { report("cook tap failed: " + e); });
+    }, function (e) { waiting = Math.max(0, waiting - 1); report("cook tap failed: " + e); });
   }
 
   // CK3: a fired timer chimes and pulses the screen (slowly, never a strobe), again every
