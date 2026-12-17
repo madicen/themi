@@ -35,7 +35,7 @@ from themi.core.prompts import as_data
 from themi.core.services import Services
 from themi.core.tools import ToolContext, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.standard.currency import in_dollars
 from themi_google import food_orders
 from themi_google.connectors.gmail.emails import Emails
@@ -605,6 +605,12 @@ class PantryModule(Module):
     group = GROCERIES
     icon = icons.SHELVES
     summary = "Keeps track of what's in the pantry and what's running low."
+    sample = (
+        Said("used the last of the olive oil", me=True),
+        Said("Olive oil is marked out. Want it on the grocery list?"),
+        Said("yes", me=True),
+        Said("Added olive oil to the grocery list."),
+    )
     tool_groups = (home_groups.PANTRY,)
     household = PantrySettings
     requires = ("groceries",)

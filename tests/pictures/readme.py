@@ -41,6 +41,7 @@ from tests.scenarios.test_triage import ERIN, link
 from tests.unit.test_cook_screen import lines
 from themi import clock
 from themi.accounts import Child
+from themi.config import load_template, parse_config
 from themi.core import keys as core_keys
 from themi.drawing.render import to_png
 from themi_home import keys
@@ -384,7 +385,7 @@ async def test_body_double(scenario: Scenario) -> None:
 async def test_website(
     house: Scenario, fake_gcal: FakeGcal, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Home on a phone, from the list down, and the Modules page."""
+    """Home on a phone, from the list down."""
     await wednesday(house, fake_gcal, at(10, 5), baby=False)
     around = ["Washer: finished at 9:42 am", "Robbie: stopped with a problem",
               "Cat Feeder: plenty of food (64% left)"]  # fmt: skip
@@ -398,8 +399,34 @@ async def test_website(
             " 'On your list').scrollIntoView(); window.scrollBy(0, -92); true"
         )
         await both(tab, "phone-home", (390, 844, 2), 600)
+
+
+# Off in these pictures, so Browse has something to offer: the demo family runs nearly all of it.
+NOT_YET = (
+    "talks", "habits", "drawings", "cooking", "cooking_timers", "recipe_ideas", "gram_weights",
+    "cookbook_save", "web_recipes", "recipe_groceries", "leftovers", "step_pictures",
+    "music_offers", "spotify", "roborock", "catgenie", "tuya", "smarthq", "takeout",
+    "expense_sync", "children_milestones", "children_tween", "trips", "noise_digest",
+    "calendar_twins", "contacts", "safeway", "ourgroceries", "keep", "lg_fridge",
+)  # fmt: skip
+
+
+async def test_modules(house: Scenario) -> None:
+    """The Modules page: Yours for the install guide; Browse and Cooking along's own page for
+    the README."""
+    services = house.app.services
+    family = load_template("family").modules
+    for name in NOT_YET:
+        services.start_report.modules.pop(name, None)
+    services.instance_config = parse_config({"modules": [f"-{n}" for n in NOT_YET if n in family]})
+    clock.resume()
+    async with page_in_chrome(house, house.member("Erin"), "body", width=1000, height=780) as tab:
         await go(tab, "/modules")
         save("modules-page", await shot(tab, 1000, 780, 1.4), 1400)
+        await go(tab, "/modules/browse")
+        await both(tab, "modules-browse", (1000, 780, 1.4), 1400)
+        await go(tab, "/modules/cooking")
+        await both(tab, "module-cooking", (1000, 780, 1.4), 1400)
 
 
 @pytest.mark.parametrize(

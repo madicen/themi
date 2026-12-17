@@ -17,6 +17,37 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | MP11 | Modules page: Browse, and a page for each group | Modules page | [x] 2026-12-17 |
 | MP12 | Modules page: a module's page as a listing | Modules page | [x] 2026-12-17 |
 | MP13 | Modules page: sample chats, core and Google | Modules page | [x] 2026-12-17 |
+| MP14 | Modules page: sample chats, home; the README and pictures | Modules page | [x] 2026-12-17 |
+
+The Modules page as a marketplace, and its colours on More and Settings. From Michael
+(2026-12-17), after the Settings and More pages were redone: "Let's do something similar to the
+Modules page. Let's try to structure it more like a marketplace." He settled the look on a mock
+the same day: it opens on Yours, sample chats stay, all 17 colours stay, and every row on
+Settings and on Yours has an icon.
+
+Design source: the [Themi Modules Page Rework Plan](https://claude.ai/artifact/Ja9RuEn7ce5CUnM6WQqE7W),
+its section "The page as a marketplace", which wins over the plan's earlier sections. The look is
+in the mock, [Themi Modules page as a marketplace](https://claude.ai/artifact/DsRoshGr26fN644GTFDuhk):
+read `project/Main.dc.html` with the artifact tools (every screen is made from the same file). Its
+script holds the icons (`GI` for groups, `MI` for modules, `CI` for the core's settings rows) and
+nine sample chats (`TALK`). Its "part way there" household is made up. What a mock draws with
+inline styles and a script, Themi does with classes, links and forms.
+
+Rules MP8 to MP14 keep, besides the ones MP1 to MP7 kept (in
+[prompts/modules-page.md](prompts/modules-page.md)):
+
+- No inline styles: the site's Content-Security-Policy refuses them. A colour is a class.
+- Nothing pushes: no "recommended", "popular" or "you're missing". What a person sees doesn't
+  depend on anything Themi has noticed about them.
+- A colour never says something on its own: the icon and the words beside it say it too.
+- Every page works at 390px wide with nothing running off the side, in light and dark. Look at
+  each in Chrome before calling it done.
+- `/modules`, `/modules/<name>`, its `#server`, `#household`, `#yours`, `#accounts`, `#roles` and
+  `#works-with`, `/modules#changes`, `?show=` and `?only_on=1` are linked from elsewhere and
+  saved by people: each still leads to the same thing.
+- A test that looked at the old layout may change; the commit says which and why.
+
+
 
 Design source: the [Themi Modules Page Rework Plan](https://claude.ai/artifact/Ja9RuEn7ce5CUnM6WQqE7W).
 Read it with the Claude Docs tools, like the other plans. Michael asked for it on 2026-11-19
@@ -517,3 +548,35 @@ Notes:
 - Most of Themi's lines are the modules' own message texts; where the model writes the reply
   (journal, web search, contacts, lists), the line says only what its tool can tell.
 - `themi.standard.tasks` has a `Said` of its own, so a sample's line is `SampleLine` there.
+
+### MP14 · Modules page: sample chats, home; the README and pictures
+Status: [x] 2026-12-17
+Depends on: MP13
+Read first: as MP13; the Children Master Plan's "Rules every children's plan keeps";
+`tests/pictures/readme.py`; the README's "Pick what it does"; `docs/INSTALL.md`'s "Turn on what you
+want".
+- A `sample` for each `themi_home` module, by MP13's rules. The children's modules follow the
+  children's rules: nothing that compares or grades, and a child's words only where that stage has
+  a chat of their own. A child in a sample is "the kids" or a made-up name with no pronoun.
+- The README's "Pick what it does" was written before the marketplace and has no picture. Say what
+  the page is now (Yours and Browse, a sample chat on each module's page), keep it as short, and
+  add two pictures, light and dark: Browse, and a module's page (Cooking along).
+- `make pictures`: those two, and `modules-page.png` for the install guide from the new page. The
+  demo family has nearly everything on, so Browse is taken with some modules off. Look at each,
+  and at the words around it, before committing.
+- `docs/INSTALL.md`, `docs/FEATURES.md` and the module guides: what they say about the Modules page
+  matches it (the install guide says "every module by group, each with an on/off switch").
+Energy: none. Fixed example text and docs; no new data stream or outbox kind.
+Tests: MP13's check covers every shipped module; every picture the README and the guides name is
+there.
+
+Notes:
+- 35 samples here: 80 in all, and 23 modules with none, each with its reason in `WITHOUT`
+  (`tests/unit/test_module_samples.py`). The wall and the stages' own module (`children`) are
+  among them.
+- The children's: Wren, a made-up name with no pronoun, or none; a child's own words only in
+  School age and Tween, which have the wall chat. A test keeps points, streaks and "behind" out.
+- `make pictures ONLY=modules` takes `modules-page.png`, `modules-browse*.png` and
+  `module-cooking*.png`, with about 30 modules off.
+- `tests/unit/test_docs_pictures.py`: every picture the docs name is there, and none is unused.
+- The module guides say nothing about how the Modules page is laid out, so none changed.

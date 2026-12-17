@@ -50,7 +50,7 @@ from themi.channels.outbox import Priority
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.standard.lists import name_key
 from themi_home import home_groups, keys
 from themi_home.buying import same_store
@@ -995,6 +995,14 @@ class SafewayModule(Module):
     icon = icons.SHOP
     actions = ("safeway_cart",)
     summary = "Fills the Safeway cart from the grocery list, with the helper extension."
+    sample = (
+        Said("fill the Safeway cart", me=True),
+        Said(
+            "I'll have the Safeway helper fill the cart next time Safeway is open in "
+            "Chrome. Which cereal should I add?"
+        ),
+        Said("the oat one", me=True),
+    )
     tool_groups = (home_groups.PANTRY,)
     requires = ("groceries",)
     migrations = Path(__file__).parent / "safeway_schema"  # SG1

@@ -35,7 +35,7 @@ from themi.accounts.setup import parse_money_to_cents
 from themi.channels.kinds import MessageKind
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.prompt import PromptFragment
 from themi_google.connectors.gmail.parse import web_link
 from themi_home import home_groups, keys
@@ -434,6 +434,12 @@ class SpendingModule(Module):
     group = MONEY
     icon = icons.SPENDING
     summary = "Keeps track of takeout, eating out and business expenses."
+    sample = (
+        Said("just spent $42 on takeout", me=True),
+        Said("Logged: $42.00 on takeout, today."),
+        Said("how much this month?", me=True),
+        Said("Takeout this month: $96.50 of the $200.00 budget."),
+    )
     tool_groups = (home_groups.SPENDING,)
     household = SpendingSettings
     preferences = SpendingPreferences  # EX2b: when Themi asks about expense sheets

@@ -49,14 +49,30 @@ WITHOUT = {
     "reactions": "learns from a tap; it says nothing back",
     "wrong_replies": "keeps a reply for review; it says nothing back",
     "account_migration": "done on its own page, step by step",
+    "children": "the stages' settings; the stage modules do the talking",
+    "wall": "a page to look at",
+    "keep": "groceries said to a speaker come in quietly",
+    "ourgroceries": "keeps the list in step with the app",
 }
 
 
 def test_every_module_has_a_sample_or_a_reason_not_to() -> None:
     shipped = available_modules()
-    packages = ("themi", "themi_google", "themi_cozyla")  # MP14: themi_home
-    asked = {n for n, cls in shipped.items() if cls.__module__.split(".")[0] in packages}
-    assert asked - set(WITH) - set(WITHOUT) == set(), "a sample, or a reason in WITHOUT"
+    assert set(shipped) - set(WITH) - set(WITHOUT) == set(), "a sample, or a reason in WITHOUT"
     assert set(WITH) & set(WITHOUT) == set()
     assert set(WITHOUT) <= set(shipped)
     assert all(WITHOUT.values())
+
+
+def test_a_childs_sample_compares_and_grades_nothing() -> None:
+    """The Children Master Plan's rules: no points, streaks, praise for scoring or catching up."""
+    grading = (
+        r"\b(?:points?|streaks?|stars?|rewards?|behind|ahead|better|best|late|should|percent)\b|%"
+    )
+    children = [
+        cls for cls in WITH.values() if cls.group is not None and cls.group.id == "children"
+    ]
+    assert len(children) == 5
+    for cls in children:
+        for said in cls.sample:
+            assert not re.search(grading, said.words, re.I), said.words

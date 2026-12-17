@@ -42,20 +42,23 @@ read again.
 
 ## 3. Turn on what you want
 
-![The Modules page: what needs attention, then every module by group, each with an on/off switch](images/modules-page.png)
+![The Modules page, open on Yours: a search box, what's almost working with its next step, then what's on by group, each with its icon](images/modules-page.png)
 
-The **Modules** page is where Themi is set up. Modules are grouped by what they're for
-(talking to Themi, AI, voice and pictures, tasks, your day, services), and a whole group
-can be turned on at once. Each module's page has its settings, who may use it, a **Test**
-button, and its setup guide beside the boxes.
+The **Modules** page is where Themi is set up. **Yours** has what's on, with anything that
+still needs a step from you at the top. **Browse** has the rest, starting with what would work
+right away. Modules are grouped by what they're for (talking to Themi, AI, tasks, your day,
+cooking, email), and a whole group can be turned on from its own page. Each module's page has
+a sample chat, its settings, who may use it, its setup guide, and a **Test** button where
+there's something to test.
 
 Start with these two:
 
 1. **Telegram**: paste the bot token from @BotFather.
 2. **An AI provider**: paste the Gemini key (or another provider's).
 
-Press **Restart** on the same page to put changes in place. Add more modules whenever you
-like; [SERVICES.md](SERVICES.md) has the longer setup notes for Google and each device.
+Changes wait in a bar at the bottom of the page: press **Restart** there to put them in
+place. Add more modules whenever you like; [SERVICES.md](SERVICES.md) has the longer setup
+notes for Google and each device.
 
 ## 4. Invite the family
 

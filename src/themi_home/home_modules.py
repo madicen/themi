@@ -68,6 +68,12 @@ class SpotifyModule(Module):
     icon = icons.MUSIC
     actions = ("music",)
     summary = "Plays each person's own music from Spotify during tasks."
+    sample = (
+        Said("play my cooking playlist", me=True),
+        Said("Playing Cooking on the kitchen speaker."),
+        Said("stop after this song", me=True),
+        Said("OK, I'll stop after this one."),
+    )
     cost = "Free"
     kind = "connector"
     website = "Each person who wants it links Spotify on Accounts (/accounts)."
@@ -225,6 +231,11 @@ class HomeConnectModule(Module):
     icon = icons.DISHWASHER
     actions = ("dishwasher_done",)
     summary = "Knows when a Bosch or Siemens dishwasher runs, and offers to tick it off."
+    sample = (
+        Said('The dishwasher started at 8:40 pm. Check off "Run the dishwasher"?'),
+        Said("yes", me=True),
+        Said("Checked off Run the dishwasher."),
+    )
     cost = "Free"
     kind = "connector"
     website = "An admin links Home Connect on Accounts (/accounts)."
@@ -270,6 +281,10 @@ class ThinqModule(Module):
     group = HOME
     icon = icons.SHIRT
     summary = "The LG washer, dryer and fridge."
+    sample = (
+        Said("The washer finished at 11:20 am. Into the dryer now, or later?"),
+        Said("moved it", me=True),
+    )
     cost = "Free"
     kind = "connector"
     website = "An admin adds the ThinQ token on Accounts (/accounts)."
@@ -415,6 +430,12 @@ class CatGenieModule(Module):
     icon = icons.CAT
     actions = ("litter_box_control",)
     summary = "Says when the litter box has an error or its sani-solution runs low."
+    sample = (
+        Said(
+            "The litter box is running low on sani-solution. Swap in a new cartridge when you can?"
+        ),
+        Said("done, put a new one in", me=True),
+    )
     cost = "Unofficial: may stop working"
     kind = "connector"
     website = "An admin links the litter box on Accounts (/accounts)."
@@ -457,6 +478,11 @@ class SmartHQModule(Module):
     actions = ("oven_heat", "oven_timer", "oven_off")
     also_in = (COOKING,)
     summary = "Reads the range's two ovens, and preheats or turns them off when asked."
+    sample = (
+        Said("preheat the lower oven to 400", me=True),
+        Said("The lower oven is preheating to 400°F."),
+        Said("The lower oven's preheated to 400°F."),
+    )
     cost = "Unofficial: may stop working"
     kind = "connector"
     website = "An admin signs in to SmartHQ on Accounts (/accounts)."

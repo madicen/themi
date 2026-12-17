@@ -46,7 +46,7 @@ from themi.channels.outbox import BODY_DOUBLE_KIND, Priority
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE
 from themi.localtime import start_of_local_day, to_local, to_utc_iso
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.standard import praise
 from themi.standard.lists import name_key
 from themi.standard.tasks import NotFound, Task
@@ -1417,6 +1417,12 @@ class BodyDoubleModule(Module):
     group = BODY_DOUBLING
     icon = icons.FAMILY
     summary = "Keeps someone company through a task, in timed blocks."
+    sample = (
+        Said("keep me company while I do the dishes", me=True),
+        Said("I'm here. Going quiet until you say you're done."),
+        Said("done", me=True),
+        Said("That's done. Nice to have that one behind you."),
+    )
     tool_groups = (home_groups.BODY_DOUBLE,)
     preferences = BodyDoublePreferences
     optional = ("tasks",)  # a task's nudge gets its button

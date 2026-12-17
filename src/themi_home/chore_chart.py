@@ -43,7 +43,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.standard.repeat import fixed_days
 from themi.standard.tasks import Task, TaskBoard, nudged_task
@@ -582,6 +582,13 @@ class ChoreChartModule(Module):
     group = TASKS
     icon = icons.WEEK
     summary = "The family's chore chart: who does what, and how many each day."
+    sample = (
+        Said("just one chore at a time on my chart", me=True),
+        Said(
+            "Your chart shows one chore at a time from now on. The rest wait their "
+            "turn, with no nudges."
+        ),
+    )
     preferences = ChartPreferences  # stored under "cozyla_chores", where they always were
     requires = ("tasks",)
     migrations = Path(__file__).parent / "chore_chart_schema"
