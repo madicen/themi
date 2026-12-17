@@ -22,7 +22,7 @@ from themi import clock
 from themi.accounts import Device
 from themi.core.services import Services
 from themi.core.tools import ToolContext, tool
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.prompt import PromptFragment
 from themi.standard.tasks import clock_words
 from themi_home import home_groups, keys
@@ -421,6 +421,7 @@ class AppliancesModule(Module):
     name = "appliances"
     title = "Appliances"
     group = HOME
+    icon = icons.WASHER
     summary = "Answers how the washer, dryer, dishwasher and other appliances are doing."
     tool_groups = (home_groups.DEVICES,)
 

@@ -51,7 +51,7 @@ from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE, hour_of_week
 from themi.localtime import to_local, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.standard.lists import name_key
 from themi_home import home_groups, keys
 from themi_home.cooking_links import UNITS, StepLinks, digest
@@ -1606,6 +1606,7 @@ class CookingModule(Module):
     )
     title = "Cooking along"
     group = COOKING
+    icon = icons.COOKING
     actions = ("cookbook_edit",)
     summary = "Walks through a recipe: the prep first, then one step at a time."
     tool_groups = (home_groups.RECIPES,)

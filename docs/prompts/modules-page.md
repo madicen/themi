@@ -11,6 +11,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | MP5 | Modules page: every setting on the module's page | Modules page | [x] 2026-11-19 |
 | MP6 | Modules page: the list, quicker to use | Modules page | [x] 2026-11-19 |
 | MP7 | Modules page: a module's page, quicker to use | Modules page | [x] 2026-11-19 |
+| MP8 | Modules page: a colour for each group, an icon for each module | Modules page | [x] 2026-12-17 |
 
 Design source: the [Themi Modules Page Rework Plan](https://claude.ai/artifact/Ja9RuEn7ce5CUnM6WQqE7W).
 Read it with the Claude Docs tools, like the other plans. Michael asked for it on 2026-11-19
@@ -287,3 +288,36 @@ Notes:
   section should point at the Modules Page Rework Plan. This session couldn't open that
   doc, so it isn't done.
 - Not looked at in a browser, only through the page tests.
+
+### MP8 · Modules page: a colour for each group, an icon for each module
+Status: [x] 2026-12-17
+Depends on: MP7
+Read first: the plan's "Colours and icons"; `themi/modules/groups.py`; `themi/modules/icons.py`;
+`themi/modules/base.py` (`Module`); `themi_home/groups.py`; `themi_google/groups.py`.
+- `ModuleGroup` gains `tint` and `icon`. `Tint` is a `Literal` of the plan's 17 colour names,
+  declared by the core; a pack's group picks one by name. `OTHER` is stone, like Services.
+- `Module.icon: ClassVar[str]`, an SVG path from `themi.modules.icons` or, for a pack's own
+  drawing, beside its groups. Every shipped module gets one. `icon_of(cls)` falls back to the
+  group's, for a module from outside.
+- Take the paths from the mock. These still share one inside their group there and need one
+  each: Taking tasks on and Passing notes; Task parts and Lists; Habits and Routines;
+  OurGroceries and Which list; Gmail and Email triage; Appliances, Dishwasher and LG ThinQ;
+  Cozyla's two.
+- `themi.css`: a `.tile` (36px; `.tile.big` 48px) and one `.tint-<name>` each, light and dark, by
+  the plan's recipe, from two variables a class. `.tint-own` is the light wash of the accent.
+- A `tile(icon, tint)` macro, in `_tile.html`, `aria-hidden` like the other icons.
+- Nothing a person sees changes yet.
+Energy: none. How a page looks; no new data stream or outbox kind.
+Tests: every shipped group has a tint and an icon, and no two share a tint (Other aside); every
+shipped module has an icon, and no two in a group share one; each tint has a rule in light and in
+dark, with the icon at least 3:1 against its tile; a module with no icon gets its group's.
+
+Notes:
+- `Tint`, `ModuleGroup.tint` and `.icon`, `icon_of(cls)` in `themi/modules/groups.py`; `Module.icon`
+  in `base.py`; the drawings in `themi/modules/icons.py`, named for their shape, since packs share
+  them. `OWN_TINT` is "own".
+- A module says `icon = icons.X` after its `group =`; the children's stages after their title.
+- The modules that shared an icon in their group each have their own now. Guides and
+  Conversation mode kept icons that were there already.
+- `tests/unit/test_module_looks.py` works out each tile's contrast from the stylesheet itself.
+- Nothing on a page uses `_tile.html` until MP9.

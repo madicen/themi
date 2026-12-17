@@ -15,7 +15,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, ModuleSetup
+from themi.modules import Module, ModuleContext, ModuleSetup, icons
 from themi.modules.base import ModuleError
 from themi.modules.groups import TALKING
 from themi.modules.settings import ModuleSettings, env_field
@@ -73,6 +73,7 @@ class SlackModule(Module):
     name = NAME
     title = "Slack"
     group = TALKING
+    icon = icons.HASH
     actions = ("slack_status",)
     summary = "Each person chats with Themi in a Slack direct message."
     cost = "Free (a workspace admin may need to approve the app)"

@@ -28,7 +28,7 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_local, to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.standard.lists import name_key
 from themi_home import home_groups, keys
 from themi_home.cooking import ahead_of_time
@@ -221,6 +221,7 @@ class RecipeIdeasModule(Module):
     message_kinds = (RECIPES_MESSAGE,)
     title = "Cookbook meal ideas"
     group = COOKING
+    icon = icons.TALKS
     summary = "Brings the family's own recipes into meal ideas."
     tool_groups = (home_groups.RECIPES,)
     requires = ("recipes", "recipe_groceries")

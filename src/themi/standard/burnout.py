@@ -40,7 +40,7 @@ from themi.core import keys, partner
 from themi.core.tools import SETTINGS, ToolContext, ToolDeclined, ToolFailed, tool
 from themi.core.wording import words_in_common
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard.habits import CATEGORY as HABIT_CATEGORY
 from themi.standard.habits import EXECUTOR as HABIT_EXECUTOR
@@ -348,6 +348,7 @@ class BurnoutModule(Module):
     name = "burnout"
     title = "Burnout watch"
     group = YOUR_DAY
+    icon = icons.HEART
     summary = "Notices when someone is running low and offers to hand their tasks over."
     tool_groups = (SETTINGS,)
     requires = ("tasks",)

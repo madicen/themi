@@ -32,7 +32,7 @@ from themi.accounts import Member, NotFound
 from themi.core import groups, keys
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import TASKS
 from themi.standard.tasks import Task, TaskBoard, TaskChange, top_steps
 
@@ -371,6 +371,7 @@ class TaskPartsModule(Module):
     name = "task_parts"
     title = "Task parts"
     group = TASKS
+    icon = icons.BRANCHES
     summary = "Splits a task's steps into tasks of their own, to share or spread out."
     requires = ("tasks",)
     migrations = Path(__file__).parent / "task_parts_schema"

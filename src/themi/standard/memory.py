@@ -39,7 +39,7 @@ from themi.core import keys
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import member_day, to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import BEHIND_THE_SCENES
 from themi.modules.prompt import PromptFragment
 from themi.standard.places import Places, day_named, read_hours
@@ -625,11 +625,11 @@ class MemoryModule(Module):
     name = "memory"
     title = "Memory"
     group = BEHIND_THE_SCENES
+    icon = icons.TALKS
     summary = "Remembers what it's told and brings it up when it matters."
 
     def install(self, ctx: ModuleContext) -> None:
         from themi.core.rules import Rulebook  # at install: importing it at the top is a cycle
-        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi.web import knowledge_pages
 

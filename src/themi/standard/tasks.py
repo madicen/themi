@@ -41,7 +41,7 @@ from themi.energy import EnergyModel
 from themi.energy.matching import Assignment, Matcher, not_set_aside
 from themi.energy.model import DONE_OVERDUE, DONE_PER_EFFORT, THINGS_DONE
 from themi.localtime import household_day, member_day, to_local, to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
 from themi.standard import praise
@@ -3226,6 +3226,7 @@ class TasksModule(Module):
     message_kinds = (TASK_MESSAGE, TASK_SUMMARY_MESSAGE)
     title = "Tasks and chores"
     group = TASKS
+    icon = icons.TASKS
     actions = ("chore_step_up",)
     summary = "The task board: tasks, chores, schedules and check-ins."
     tool_groups = (groups.SCHEDULES, groups.TASK_PICTURES)
@@ -3233,7 +3234,6 @@ class TasksModule(Module):
     optional = ("pictures",)  # F43a: the to-dos in a picture, when pictures are looked at
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi.web import task_pages, week_pages
 

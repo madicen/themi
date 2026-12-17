@@ -32,7 +32,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import member_day, to_utc_iso
 from themi.logs import redact
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard.memory import terms
 
@@ -248,6 +248,7 @@ class JournalModule(Module):
     name = "journal"
     title = "Journal"
     group = YOUR_DAY
+    icon = icons.KNOWLEDGE
     summary = "Themi keeps a short journal of each day."
 
     def install(self, ctx: ModuleContext) -> None:

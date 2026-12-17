@@ -33,7 +33,7 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.channels.step_card import StepCard
 from themi.core.prompts import PHRASING_WORDS, as_data
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.standard.tasks import clean_steps, step_depth
 from themi_home import keys
 from themi_home.body_double import KIND, OPEN_ENDED, SILENT, BodyDouble, Session
@@ -434,6 +434,7 @@ class GuidedStepsModule(Module):
     name = "guided_steps"
     title = "Guided steps"
     group = BODY_DOUBLING
+    icon = icons.LISTS
     summary = "Steps through a task one small step at a time during a body double session."
     requires = ("body_double",)
 

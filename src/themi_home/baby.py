@@ -27,7 +27,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import ModuleContext
+from themi.modules import ModuleContext, icons
 from themi_home import keys
 from themi_home.children import Children, StageModule
 
@@ -830,6 +830,7 @@ class BabyModule(StageModule):
     name = "children_baby"
     stage = "baby"
     title = "Baby"
+    icon = icons.BOTTLE
     summary = (
         "Quick logs for the first year: feeds, sleep, diapers and doses, and when she last ate."
     )

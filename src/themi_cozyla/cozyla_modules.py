@@ -11,7 +11,7 @@ from themi.channels.kinds import ROUTINE_MESSAGE
 from themi.core import groups
 from themi.energy.model import THINGS_DONE
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext, ModuleSetup
+from themi.modules import Module, ModuleContext, ModuleSetup, icons
 from themi.modules.prompt import PromptFragment
 from themi.standard.routines import Routines
 from themi.standard.tasks import TaskBoard
@@ -41,6 +41,7 @@ class CozylaTodosModule(Module):
     name = "cozyla_todos"
     title = "Cozyla to-do lists"
     group = HOME
+    icon = icons.FRAME_TICK
     actions = ("wall_list_add",)
     summary = "Keeps the Cozyla wall's to-do lists in step with Themi's tasks."
     cost = "Unofficial: may stop working"
@@ -113,6 +114,7 @@ class CozylaChoresModule(Module):
     message_kinds = (ROUTINE_MESSAGE,)
     title = "Cozyla chores and routines"
     group = HOME
+    icon = icons.FRAMES
     actions = ("wall_routine_add",)
     summary = "Keeps the Cozyla wall's chore chart and routines in step with Themi's."
     cost = "Unofficial: may stop working"

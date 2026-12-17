@@ -22,7 +22,7 @@ from themi.core import groups
 from themi.core.approvals import ApprovalsUI, NotEver
 from themi.core.calendar_view import CalendarPreferences
 from themi.energy import EnergyModel
-from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, as_job
+from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, as_job, icons
 from themi.modules.groups import SERVICES
 from themi.modules.prompt import PromptFragment
 from themi.modules.web import MenuEntry, WaitingLink
@@ -75,6 +75,7 @@ class GoogleModule(Module):
     name = "google"
     title = "Google accounts"
     group = SERVICES
+    icon = icons.ACCOUNTS
     summary = "Lets each person link their Google account, for Gmail, Calendar and the rest."
     cost = "Free"
     kind = "connector"
@@ -118,6 +119,7 @@ class GmailModule(Module):
     message_kinds = (EMAIL_MESSAGE,)
     title = "Gmail"
     group = EMAIL
+    icon = icons.MAIL
     summary = "Reads each linked Gmail account every minute, for the email features."
     kind = "connector"
     google_scopes = (ScopeNeed("Gmail", (GMAIL_SCOPE,)),)
@@ -139,6 +141,7 @@ class EmailTriageModule(Module):
     message_kinds = (EMAIL_MESSAGE, MessageKind("other", "receptivity"))
     title = "Email triage"
     group = EMAIL
+    icon = icons.FUNNEL
     actions = ("email_mark_read", "email_archive_noise", "email_reply", "email_keep")
     summary = "Sorts new mail into what needs someone now, what can wait, and what's noise."
     requires = ("gmail",)
@@ -168,6 +171,7 @@ class EmailForwardingModule(Module):
     name = "email_forwarding"
     title = "Forwarding email"
     group = EMAIL
+    icon = icons.MOVE
     actions = ("email_forward",)
     summary = "Forwards an email to someone, when asked in chat."
     requires = ("gmail",)
@@ -182,6 +186,7 @@ class UrgentSendersModule(Module):
     name = "urgent_senders"
     title = "Urgent senders"
     group = EMAIL
+    icon = icons.BELL
     summary = "Senders whose mail always counts as time-sensitive."
     requires = ("gmail",)
 
@@ -199,6 +204,7 @@ class ExpectedEmailsModule(Module):
     message_kinds = (EMAIL_MESSAGE,)
     title = "Expected emails"
     group = EMAIL
+    icon = icons.CLOCK
     actions = ("email_mark_read",)
     summary = "Watches for mail that should arrive, like a bill, and says when it doesn't."
     requires = ("gmail", "email_triage")
@@ -225,6 +231,7 @@ class NoiseDigestModule(Module):
     message_kinds = (EMAIL_MESSAGE,)
     title = "Noise digest"
     group = EMAIL
+    icon = icons.LISTS
     actions = ("email_archive_noise",)
     summary = "Gathers emails that look like noise and offers to archive them together."
     preferences = NoisePreferences  # kept under "gmail", where they always were
@@ -235,7 +242,6 @@ class NoiseDigestModule(Module):
         noise = ctx.provide(NoiseDigest(s, ctx.get(ApprovalsUI), ctx.get(GmailSync)))
         noise.install()
         ctx.waiting_link(noise_link(noise))  # CR17a: one link on the dashboard, not a card each
-        from themi.modules import icons
         from themi_google.web import email_pages
 
         ctx.web(  # the noise digest's page
@@ -290,6 +296,7 @@ class CalendarModule(Module):
     message_kinds = (MessageKind("calendar", "receptivity"),)
     title = "Google Calendar"
     group = CALENDAR
+    icon = icons.WEEK
     actions = ("calendar_write", "calendar_event", "calendar_event_change", "calendar_from_email")
     summary = "Each person's calendars, events made from chat, and the family calendar."
     kind = "connector"
@@ -341,6 +348,7 @@ class CalendarBusyModule(Module):
     name = "calendar_busy"
     title = "Busy times"
     group = CALENDAR
+    icon = icons.CALENDAR_BUSY
     summary = "Reads calendars every 15 minutes so Themi doesn't nudge people while they're busy."
     requires = ("calendar",)
 
@@ -363,6 +371,7 @@ class CalendarTwinsModule(Module):
     message_kinds = (MessageKind("calendar_twin", "receptivity", held_by=(*COMPANY, "burnout")),)
     title = "Duplicate events"
     group = CALENDAR
+    icon = icons.MOVE
     actions = ("calendar_twins",)
     summary = "Notices the same event on two calendars and asks about it once."
     requires = ("calendar", "calendar_busy")
@@ -377,6 +386,7 @@ class CalendarCopiesModule(Module):
     name = "calendar_copies"
     title = "Calendar copies"
     group = CALENDAR
+    icon = icons.COPIES
     summary = "Shows a calendar on the family calendar, with as much detail as its owner chooses."
     requires = ("calendar", "calendar_busy")
 
@@ -391,6 +401,7 @@ class TaskBlocksModule(Module):
     message_kinds = (TASK_MESSAGE,)
     title = "Time for tasks"
     group = CALENDAR
+    icon = icons.CLOCK
     summary = "Holds time on the calendar for a task."
     requires = ("calendar",)
     optional = ("calendar_busy",)  # windows outside busy times, when it's there

@@ -41,7 +41,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.localtime import household_day, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi_home import home_groups, keys
 from themi_home.groups import FRIDGE
 
@@ -944,6 +944,7 @@ class LeftoversModule(Module):
     name = "leftovers"
     title = "Leftovers"
     group = FRIDGE
+    icon = icons.PARCEL
     summary = "Keeps a list of food in the fridge to get to, and the day each is best by."
     aliases = (
         "fridge",

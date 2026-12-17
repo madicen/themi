@@ -35,7 +35,7 @@ from themi.accounts.setup import parse_money_to_cents
 from themi.channels.kinds import MessageKind
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.prompt import PromptFragment
 from themi_google.connectors.gmail.parse import web_link
 from themi_home import home_groups, keys
@@ -432,6 +432,7 @@ class SpendingModule(Module):
     message_kinds = (TAKEOUT_MESSAGE, MessageKind("business", "receptivity"))
     title = "Spending"
     group = MONEY
+    icon = icons.SPENDING
     summary = "Keeps track of takeout, eating out and business expenses."
     tool_groups = (home_groups.SPENDING,)
     household = SpendingSettings
@@ -450,7 +451,6 @@ class SpendingModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi_home.web import spending_pages
 

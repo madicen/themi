@@ -45,7 +45,7 @@ from themi.energy.matching import Assignment
 from themi.energy.model import SOURCE_INPUT
 from themi.energy.windows import RECEPTIVE, Projection
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.scheduler import Scheduler
 from themi.standard.lists import name_key
 from themi.standard.tasks import Task, TaskBoard, TaskChange, clean_steps, day_arg
@@ -839,13 +839,13 @@ class MaintenanceModule(Module):
     )
     title = "Home maintenance"
     group = HOME
+    icon = icons.MAINTENANCE
     summary = "Offers upkeep like filters and gutters when it comes due."
     tool_groups = (home_groups.MAINTENANCE,)
     requires = ("tasks",)
     optional = ("calendar",)
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi_home.web import maintenance_pages
 

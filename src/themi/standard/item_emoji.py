@@ -40,7 +40,7 @@ from themi.core.prompts import as_data
 from themi.drawing.emoji import chosen_emoji, fit, item_emoji, one_emoji
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module
+from themi.modules import Module, icons
 from themi.modules.groups import TASKS
 
 if TYPE_CHECKING:
@@ -244,6 +244,7 @@ class ItemEmojiModule(Module):
     name = "item_emoji"
     title = "Emoji for tasks"
     group = TASKS
+    icon = icons.HEART
     summary = "Picks an emoji for each task and routine step, from what it's about."
     migrations = Path(__file__).parent / "item_emoji_schema"
     ownership = own.tables({"item_emoji": own.local()})  # worked out again anywhere

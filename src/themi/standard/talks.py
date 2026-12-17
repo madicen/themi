@@ -35,7 +35,7 @@ from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import ToolContext, ToolFailed, ToolGroup, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import YOUR_DAY
 from themi.modules.prompt import PromptFragment
 
@@ -685,6 +685,7 @@ class TalksModule(Module):
     name = "talks"
     title = "Think it through"
     group = YOUR_DAY
+    icon = icons.TALKS
     summary = "Talk a problem through: options, a pick, next steps, and a record kept."
     tool_groups = (TALKS,)
     # Energy (CV5-CV7): replies she asked for teach nothing; one sent to the partner is read
@@ -697,7 +698,6 @@ class TalksModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi.web import talk_pages
 

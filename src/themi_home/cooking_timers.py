@@ -36,7 +36,7 @@ from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import name_key
 from themi.localtime import next_waking_start, to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi_home import keys
 from themi_home.groups import COOKING
 
@@ -680,6 +680,7 @@ class CookingTimersModule(Module):
     message_kinds = (MessageKind("cooking_timer", "receptivity"),)
     title = "Cooking timers"
     group = COOKING
+    icon = icons.CLOCK
     summary = "Sets the timers a recipe's steps call for."
     requires = ("cooking",)
 

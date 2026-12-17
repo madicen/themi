@@ -50,7 +50,7 @@ from themi.channels.outbox import Priority
 from themi.core.tools import Proposal, ToolContext, ToolDeclined, ToolFailed, staged_tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.standard.lists import name_key
 from themi_home import home_groups, keys
 from themi_home.buying import same_store
@@ -992,6 +992,7 @@ class SafewayModule(Module):
     message_kinds = (MessageKind("safeway", "receptivity", held_by=("burnout", "trip")),)
     title = "Safeway cart"
     group = GROCERIES
+    icon = icons.SHOP
     actions = ("safeway_cart",)
     summary = "Fills the Safeway cart from the grocery list, with the helper extension."
     tool_groups = (home_groups.PANTRY,)
@@ -1009,7 +1010,6 @@ class SafewayModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi_home.groceries import (
             GroceryList,  # at install: at the top it would be an import cycle

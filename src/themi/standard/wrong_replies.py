@@ -39,7 +39,7 @@ from themi.config import any_group_of
 from themi.core.services import Services
 from themi.core.tools import TWINS
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import BEHIND_THE_SCENES
 from themi.standard.reactions import CARDS
 from themi.standard.timing import label_wrong, mark_wrong, unmark_wrong
@@ -76,6 +76,7 @@ class WrongRepliesModule(Module):
     name = "wrong_replies"
     title = "Wrong replies"
     group = BEHIND_THE_SCENES
+    icon = icons.BACK
     summary = "A reply marked wrong with a reaction is kept for review."
 
     def install(self, ctx: ModuleContext) -> None:

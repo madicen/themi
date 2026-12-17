@@ -33,7 +33,7 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind, ImageReference
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi_home import home_groups, keys
 from themi_home.groups import BODY_DOUBLING
 
@@ -340,6 +340,7 @@ class StepPicturesModule(Module):
     name = "step_pictures"
     title = "Step pictures"
     group = BODY_DOUBLING
+    icon = icons.PICTURE
     summary = "Makes a picture for each step of a guided task."
     tool_groups = (home_groups.BODY_DOUBLE,)
     requires = ("body_double", "guided_steps", "image_generation")  # CR19

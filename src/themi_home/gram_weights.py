@@ -45,7 +45,7 @@ from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.matching import Assignment
 from themi.localtime import start_of_local_day, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.standard.guides import Guide, GuideNotes, Guides
 from themi_home import home_groups, keys
 from themi_home.groups import COOKING
@@ -2355,6 +2355,7 @@ class GramWeightsModule(Module):
     message_kinds = (MessageKind("gram_weight", "receptivity", held_by=(*COMPANY, "burnout")),)
     title = "Grams for recipes"
     group = COOKING
+    icon = icons.SCALES
     actions = ("gram_weight_save",)
     summary = "Shows recipes' amounts in grams, from your weights guide."
     requires = ("guides", "recipes")

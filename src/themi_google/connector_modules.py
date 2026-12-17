@@ -13,7 +13,7 @@ from themi.channels.kinds import COMPANY, TASK_MESSAGE, TRAVEL_MESSAGE, MessageK
 from themi.connectors.travel import TravelClient
 from themi.core import groups
 from themi.core.agent import Agent
-from themi.modules import Module, ModuleContext, ModuleSetup
+from themi.modules import Module, ModuleContext, ModuleSetup, icons
 from themi.modules.prompt import PromptFragment
 from themi.standard.tasks import TaskBoard
 from themi.usage import Limits, Meter
@@ -35,6 +35,7 @@ class EmailAuditModule(Module):
     message_kinds = (MessageKind("email_audit", "receptivity", held_by=("burnout",)), TASK_MESSAGE)
     title = "Email audit"
     group = EMAIL
+    icon = icons.MAGNIFIER
     summary = "Goes through an inbox with someone, sender by sender, to decide what matters."
     tool_groups = (google_groups.EMAIL,)
     requires = ("tasks", "gmail")
@@ -50,6 +51,7 @@ class GoogleTasksModule(Module):
     message_kinds = (MessageKind("google_task", "capacity"),)
     title = "Google Tasks"
     group = CALENDAR
+    icon = icons.TICK_BOX
     summary = "Tasks added to Google Tasks, like by voice on a speaker, come into Themi."
     kind = "connector"
     requires = ("google", "tasks")
@@ -113,6 +115,7 @@ class TravelModule(Module):
     )
     title = "Travel times"
     group = CALENDAR
+    icon = icons.CAR
     summary = "Works out travel time to events and says when it's time to get ready."
     cost = "Free plan is enough"
     kind = "connector"

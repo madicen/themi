@@ -166,6 +166,52 @@ label > input[type=number], label > input[type=time] { display: inline-block; ma
 .group-by { align-items: center; margin-bottom: var(--space-3); }
 .group-by button.chip { border: 0; cursor: pointer; min-height: 32px; font: inherit; font-size: .78rem; font-weight: 600; }
 
+/* MP8: an icon on a small tile in its module's group's colour (themi.modules.groups.Tint).
+   `own`: Themi's own pages and settings. Headings, rows and buttons are never coloured. */
+.tile { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px;
+  background: var(--tile); color: var(--tile-icon); }
+.tile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; }
+.tile.big { width: 48px; height: 48px; border-radius: 13px; }
+.tile.big svg { width: 26px; height: 26px; }
+.tint-own { --tile: color-mix(in srgb, var(--accent) 13%, var(--card)); --tile-icon: var(--accent); }
+.tint-teal { --tile: oklch(.93 .04 195); --tile-icon: oklch(.42 .075 195); }
+.tint-violet { --tile: oklch(.93 .04 290); --tile-icon: oklch(.42 .075 290); }
+.tint-magenta { --tile: oklch(.93 .04 330); --tile-icon: oklch(.42 .075 330); }
+.tint-emerald { --tile: oklch(.93 .04 160); --tile-icon: oklch(.42 .075 160); }
+.tint-gold { --tile: oklch(.93 .04 80); --tile-icon: oklch(.42 .075 80); }
+.tint-indigo { --tile: oklch(.93 .04 265); --tile-icon: oklch(.42 .075 265); }
+.tint-orange { --tile: oklch(.93 .04 45); --tile-icon: oklch(.42 .075 45); }
+.tint-green { --tile: oklch(.93 .04 135); --tile-icon: oklch(.42 .075 135); }
+.tint-sky { --tile: oklch(.93 .04 225); --tile-icon: oklch(.42 .075 225); }
+.tint-olive { --tile: oklch(.93 .04 110); --tile-icon: oklch(.42 .075 110); }
+.tint-blue { --tile: oklch(.93 .04 250); --tile-icon: oklch(.42 .075 250); }
+.tint-coral { --tile: oklch(.93 .04 25); --tile-icon: oklch(.42 .075 25); }
+.tint-rose { --tile: oklch(.93 .04 350); --tile-icon: oklch(.42 .075 350); }
+.tint-apricot { --tile: oklch(.93 .04 60); --tile-icon: oklch(.42 .075 60); }
+.tint-cyan { --tile: oklch(.93 .04 210); --tile-icon: oklch(.42 .075 210); }
+.tint-lavender { --tile: oklch(.93 .04 280); --tile-icon: oklch(.42 .075 280); }
+.tint-stone { --tile: oklch(.93 .008 80); --tile-icon: oklch(.42 .015 80); }
+@media (prefers-color-scheme: dark) {
+  .tint-teal { --tile: oklch(.33 .04 195); --tile-icon: oklch(.84 .07 195); }
+  .tint-violet { --tile: oklch(.33 .04 290); --tile-icon: oklch(.84 .07 290); }
+  .tint-magenta { --tile: oklch(.33 .04 330); --tile-icon: oklch(.84 .07 330); }
+  .tint-emerald { --tile: oklch(.33 .04 160); --tile-icon: oklch(.84 .07 160); }
+  .tint-gold { --tile: oklch(.33 .04 80); --tile-icon: oklch(.84 .07 80); }
+  .tint-indigo { --tile: oklch(.33 .04 265); --tile-icon: oklch(.84 .07 265); }
+  .tint-orange { --tile: oklch(.33 .04 45); --tile-icon: oklch(.84 .07 45); }
+  .tint-green { --tile: oklch(.33 .04 135); --tile-icon: oklch(.84 .07 135); }
+  .tint-sky { --tile: oklch(.33 .04 225); --tile-icon: oklch(.84 .07 225); }
+  .tint-olive { --tile: oklch(.33 .04 110); --tile-icon: oklch(.84 .07 110); }
+  .tint-blue { --tile: oklch(.33 .04 250); --tile-icon: oklch(.84 .07 250); }
+  .tint-coral { --tile: oklch(.33 .04 25); --tile-icon: oklch(.84 .07 25); }
+  .tint-rose { --tile: oklch(.33 .04 350); --tile-icon: oklch(.84 .07 350); }
+  .tint-apricot { --tile: oklch(.33 .04 60); --tile-icon: oklch(.84 .07 60); }
+  .tint-cyan { --tile: oklch(.33 .04 210); --tile-icon: oklch(.84 .07 210); }
+  .tint-lavender { --tile: oklch(.33 .04 280); --tile-icon: oklch(.84 .07 280); }
+  .tint-stone { --tile: oklch(.33 .008 80); --tile-icon: oklch(.84 .015 80); }
+}
+
 /* The More page: links under their headings (ST3), two across where there's room. */
 .menu-list { background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
   display: grid; gap: 1px; }

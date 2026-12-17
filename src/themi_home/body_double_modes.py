@@ -33,7 +33,7 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi_home import home_groups, keys
 from themi_home.body_double import GUIDED, MODE_WORDS, MODES, SILENT, SPRINT, BodyDouble
 from themi_home.groups import BODY_DOUBLING
@@ -388,6 +388,7 @@ class ModeChooserModule(Module):
     name = "mode_chooser"
     title = "Session modes"
     group = BODY_DOUBLING
+    icon = icons.SETTINGS
     summary = "Picks a body double session's style and learns what works."
     tool_groups = (home_groups.BODY_DOUBLE,)
     requires = ("body_double",)

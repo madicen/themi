@@ -33,7 +33,7 @@ from themi.accounts import AccountStore, Member
 from themi.channels.events import Button, ButtonPress, InboundEvent, InboundHandler, Reaction
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import TALKING
 from themi.modules.web import MenuEntry
 
@@ -387,6 +387,7 @@ class WebChatModule(Module):
     name = NAME
     title = "Website chat"
     group = TALKING
+    icon = icons.GLOBE
     summary = "Anyone in the family can chat with Themi on its website."
     kind = "channel"
     migrations = Path(__file__).parent / "web_chat_schema"
@@ -398,7 +399,6 @@ class WebChatModule(Module):
     website = "Anyone can talk to Themi on the Chat page (/chat)."
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi.modules import icons
 
         channel = ctx.provide(WebChatChannel(ctx.services.store))
         ctx.channel(NAME, channel)

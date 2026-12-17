@@ -50,7 +50,7 @@ from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core import keys, listening, partner
 from themi.core.tools import ToolContext, ToolFailed, tool
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard import priority
 from themi.standard.repeat import next_occurrences
@@ -471,6 +471,7 @@ class FocusModule(Module):
     message_kinds = (MessageKind("focus", "capacity_half", held_by=("burnout",)),)
     title = "Focus"
     group = YOUR_DAY
+    icon = icons.TARGET
     summary = "A few things to do now, when everything feels like too much."
     preferences = FocusPreferences
     requires = ("tasks", "day_summary")

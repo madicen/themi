@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| MP8 | Modules page: a colour for each group, an icon for each module | Modules page | [ ] |
 | MP9 | More and Settings in the group colours | Modules page | [ ] |
 | MP10 | Modules page: Yours, where it opens | Modules page | [ ] |
 | MP11 | Modules page: Browse, and a page for each group | Modules page | [ ] |
@@ -1001,31 +1000,6 @@ Rules MP8 to MP14 keep, besides the ones MP1 to MP7 kept (in
   `#works-with`, `/modules#changes`, `?show=` and `?only_on=1` are linked from elsewhere and
   saved by people: each still leads to the same thing.
 - A test that looked at the old layout may change; the commit says which and why.
-
-### MP8 · Modules page: a colour for each group, an icon for each module
-Status: [ ]
-Depends on: MP7
-Read first: the plan's "Colours and icons"; `themi/modules/groups.py`; `themi/modules/icons.py`;
-`themi/modules/base.py` (`Module`); `themi_home/groups.py`; `themi_google/groups.py`.
-- `ModuleGroup` gains `tint` and `icon`. `Tint` is a `Literal` of the plan's 17 colour names,
-  declared by the core; a pack's group picks one by name. `OTHER` is stone, like Services.
-- `Module.icon: ClassVar[str]`, an SVG path from `themi.modules.icons` or, for a pack's own
-  drawing, beside its groups. Every shipped module gets one. `icon_of(cls)` falls back to the
-  group's, for a module from outside.
-- Take the paths from the mock. These still share one inside their group there and need one
-  each: Taking tasks on and Passing notes; Task parts and Lists; Habits and Routines;
-  OurGroceries and Which list; Gmail and Email triage; Appliances, Dishwasher and LG ThinQ;
-  Cozyla's two.
-- `themi.css`: a `.tile` (36px; `.tile.big` 48px) and one `.tint-<name>` each, light and dark, by
-  the plan's recipe, from two variables a class. `.tint-own` is the light wash of the accent.
-- A `tile(icon, tint)` macro, in `_tile.html`, `aria-hidden` like the other icons.
-- Nothing a person sees changes yet.
-Energy: none. How a page looks; no new data stream or outbox kind.
-Tests: every shipped group has a tint and an icon, and no two share a tint (Other aside); every
-shipped module has an icon, and no two in a group share one; each tint has a rule in light and in
-dark, with the icon at least 3:1 against its tile; a module with no icon gets its group's.
-
-Notes:
 
 ### MP9 · More and Settings in the group colours
 Status: [ ]

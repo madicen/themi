@@ -33,7 +33,7 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard.lists import name_key
 
@@ -461,6 +461,7 @@ class ConversationModeModule(Module):
     name = "conversation_mode"
     title = "Conversation mode"
     group = YOUR_DAY
+    icon = icons.CHAT
     summary = "Plain replies: Themi does it or answers it, and what's said in passing counts."
     preferences = ConversationPreferences
 

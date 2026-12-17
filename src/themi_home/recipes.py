@@ -32,7 +32,7 @@ from themi.channels.outbox import Priority
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup
+from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, icons
 from themi.standard.lists import name_key
 from themi_google.connectors.gdocs import DOC_MIME, DocsClient, DocsError
 from themi_google.connectors.google import (
@@ -1251,6 +1251,7 @@ class RecipesModule(Module):
     message_kinds = (RECIPES_MESSAGE, MessageKind("recipe_card", "receptivity"))
     title = "Family cookbook"
     group = COOKING
+    icon = icons.KNOWLEDGE
     summary = "Reads the family's recipes from their Google Doc cookbook."
     website = "Once Google is linked, pick the family cookbook on Accounts (/accounts)."
     needs_accounts = AccountNeed(
@@ -1280,7 +1281,6 @@ class RecipesModule(Module):
         return cls(setup.read(GoogleSettings, "google").config())
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi_home.web import recipe_pages
 

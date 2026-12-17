@@ -39,7 +39,7 @@ from themi.core.approvals import ApprovalsUI
 from themi.energy.model import THINGS_DONE
 from themi.localtime import time_words, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi_home import keys
 from themi_home.groups import KITCHEN_HEADING, MONEY
 from themi_home.kinds import TAKEOUT_MESSAGE
@@ -333,6 +333,7 @@ class TakeoutModule(Module):
     message_kinds = (TAKEOUT_MESSAGE,)
     title = "Takeout rescue"
     group = MONEY
+    icon = icons.TAKEOUT
     actions = ("doordash_order",)
     summary = (
         "On a night when everyone is worn out and nobody has eaten, offers a saved takeout "
@@ -351,7 +352,6 @@ class TakeoutModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: takeout instead
-        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi_home.web import takeout_pages
 

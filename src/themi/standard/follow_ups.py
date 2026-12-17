@@ -22,7 +22,7 @@ from themi.core import keys, naming
 from themi.core.prompts import OpenItem
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
 from themi.standard.memory import terms
@@ -229,6 +229,7 @@ class FollowUpsModule(Module):
     name = "follow_ups"
     title = "Follow-ups"
     group = TASKS
+    icon = icons.HOURGLASS
     summary = "Follows up on things someone is waiting to hear back about."
     requires = ("tasks",)
 

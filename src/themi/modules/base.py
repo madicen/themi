@@ -141,6 +141,8 @@ class Module:
     # as a guest. None: "Other". Its kind still says how it plugs in.
     group: ClassVar[ModuleGroup | None] = None
     also_in: ClassVar[tuple[ModuleGroup, ...]] = ()
+    # MP8: an SVG path (themi.modules.icons), shown on its group's colour. Empty: the group's.
+    icon: ClassVar[str] = ""
     # SP3a: for the Modules page. A plain name ("Email triage"), one sentence on what it
     # does for the family, what someone links on the website first, and a word on cost
     # ("Free plan is enough"). Its guide is `setup/<name>.md` in its package (`guide`).

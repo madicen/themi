@@ -44,7 +44,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.localtime import household_day, time_words, to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi_home import home_groups, keys
 from themi_home.groups import TRIPS
 from themi_home.leftovers import day_from
@@ -1003,6 +1003,7 @@ class TripsModule(Module):
     name = "trips"
     title = "Trips"
     group = TRIPS
+    icon = icons.TRIPS
     actions = ("trip_groceries_off", "trip_vacuum")
     summary = "Gets the house ready for a trip, keeps home chores quiet while you're away, "
     summary += "and welcomes you back."
@@ -1032,7 +1033,6 @@ class TripsModule(Module):
     )
 
     def install(self, ctx: ModuleContext) -> None:
-        from themi.modules import icons
         from themi.modules.web import MenuEntry
         from themi_home.trip_away import TripAway
         from themi_home.trip_food import TripFood

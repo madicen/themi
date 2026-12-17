@@ -43,7 +43,7 @@ from themi.channels.outbox import Priority
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup
+from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, icons
 from themi_google.connectors.google import DRIVE_FILE_SCOPE, GoogleConfig, ScopeNeed
 from themi_google.connectors.gsheets import (
     Cell,
@@ -603,6 +603,7 @@ class ExpenseSyncModule(Module):
     kind = "connector"
     title = "Expense sheets in Google Sheets"
     group = MONEY
+    icon = icons.SHEET
     actions = ("expense_sheet_sync",)
     summary = "Copies each expense spreadsheet to Google Sheets, kept up to date."
     requires = ("spending",)

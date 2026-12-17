@@ -28,7 +28,7 @@ from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import SETTINGS, ToolContext, tool
 from themi.localtime import to_local
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import BEHIND_THE_SCENES
 from themi.web.auth import WebAuth
 
@@ -258,6 +258,7 @@ class CommandsModule(Module):
     message_kinds = (MessageKind("tracking", "neither"),)
     title = "Chat commands"
     group = BEHIND_THE_SCENES
+    icon = icons.PROMPT
     summary = "Themi's own commands, like /help and /pause."
     tool_groups = (SETTINGS,)
 

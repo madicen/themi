@@ -23,7 +23,7 @@ from themi.core import groups, keys
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.drawing.render import Renderer
 from themi.drawing.svg import write_svg
-from themi.modules import Module
+from themi.modules import Module, icons
 from themi.modules.groups import VOICE_AND_PICTURES
 
 if TYPE_CHECKING:
@@ -241,6 +241,7 @@ class DrawingsModule(Module):
     )
     title = "Drawings"
     group = VOICE_AND_PICTURES
+    icon = icons.PEN
     summary = "A picture of the day with the morning message, drawn from the calendar and weather."
     cost = "Free, no account"
     preferences = DrawingsPreferences

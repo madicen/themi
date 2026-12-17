@@ -31,7 +31,7 @@ from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import SETTINGS, ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import YOUR_DAY
 
 if TYPE_CHECKING:
@@ -81,6 +81,7 @@ class BreaksModule(Module):
     message_kinds = (MessageKind("break", "receptivity"),)
     title = "Breaks"
     group = YOUR_DAY
+    icon = icons.MOON
     summary = "A rest mode: Themi goes quiet for a while, then checks in gently."
     tool_groups = (SETTINGS,)
     preferences = BreaksPreferences

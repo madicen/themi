@@ -14,7 +14,7 @@ from typing import Any
 
 from themi.accounts import Member
 from themi.core.tools import ToolContext, ToolFailed, tool
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi_home import keys
 from themi_home.groups import BODY_DOUBLING
 from themi_home.music_mix import BUILT_IN, COMPOSED, Mix
@@ -315,6 +315,7 @@ class MusicOffersModule(Module):
     name = "music_offers"
     title = "Music for tasks"
     group = BODY_DOUBLING
+    icon = icons.MUSIC
     summary = "Offers music that suits the task during a body double session."
     requires = ("body_double",)
 

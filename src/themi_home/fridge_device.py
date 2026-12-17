@@ -28,7 +28,7 @@ from themi.channels.kinds import MessageKind
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi_home import keys
 from themi_home.connectors.thinq import ThinqError, ThinqWatcher
 from themi_home.connectors.thinq.fridge import KIND, FridgeReading, fields, push_fields
@@ -211,6 +211,7 @@ class LgFridgeModule(Module):
     name = "lg_fridge"
     title = "Fridge (LG ThinQ)"
     group = FRIDGE
+    icon = icons.FRIDGE
     actions = ("fridge_control",)
     also_in = (HOME,)
     summary = "Reads the LG fridge: its door, what it's set to, and its filters."

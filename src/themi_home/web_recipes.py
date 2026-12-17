@@ -42,7 +42,7 @@ from themi.core.kept_pictures import MOST_TOGETHER
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, as_job
+from themi.modules import Module, ModuleContext, as_job, icons
 from themi_home import home_groups, keys
 from themi_home.connectors.recipe_page import (
     Blocked,
@@ -559,6 +559,7 @@ class WebRecipesModule(Module):
     message_kinds = (RECIPES_MESSAGE,)
     title = "Recipes from the web"
     group = COOKING
+    icon = icons.GLOBE
     summary = "Reads recipes from links and finds new ones online."
     household = WebRecipesSettings
     migrations = Path(__file__).parent / "web_recipes_schema"

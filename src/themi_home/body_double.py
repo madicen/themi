@@ -46,7 +46,7 @@ from themi.channels.outbox import BODY_DOUBLE_KIND, Priority
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.energy.model import THINGS_DONE
 from themi.localtime import start_of_local_day, to_local, to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.standard import praise
 from themi.standard.lists import name_key
 from themi.standard.tasks import NotFound, Task
@@ -1415,6 +1415,7 @@ class BodyDoubleModule(Module):
     message_kinds = (MessageKind("body_double", "capacity", timing="answer"),)
     title = "Body double"
     group = BODY_DOUBLING
+    icon = icons.FAMILY
     summary = "Keeps someone company through a task, in timed blocks."
     tool_groups = (home_groups.BODY_DOUBLE,)
     preferences = BodyDoublePreferences

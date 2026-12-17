@@ -56,7 +56,7 @@ from themi.core.wording import (
 )
 from themi.energy.model import THINGS_DONE
 from themi.localtime import member_day, to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import TASKS
 from themi.standard import praise
 from themi.standard.lists import name_key
@@ -825,6 +825,7 @@ class RoutinesModule(Module):
     message_kinds = (ROUTINE_MESSAGE,)
     title = "Routines"
     group = TASKS
+    icon = icons.LOOP
     actions = ("routine_item_add",)
     summary = "Morning, evening and other routines, one step at a time."
     tool_groups = (groups.ROUTINES,)

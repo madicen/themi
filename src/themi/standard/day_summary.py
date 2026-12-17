@@ -37,7 +37,7 @@ from themi.core.partner import named
 from themi.core.prompts import as_data
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import member_day, time_words
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard.tasks import Task, TaskBoard
 
@@ -329,6 +329,7 @@ class DaySummaryModule(Module):
     )
     title = "Day summary"
     group = YOUR_DAY
+    icon = icons.SUN
     summary = "What's on someone's day, and a summary each morning."
     tool_groups = (groups.CALENDAR,)
     preferences = DaySummaryPreferences

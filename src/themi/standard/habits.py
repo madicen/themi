@@ -33,7 +33,7 @@ from themi.core import keys
 from themi.core.services import Services
 from themi.energy.outcomes import OutcomeTracker
 from themi.localtime import member_day, to_utc_iso
-from themi.modules import Module, ModuleContext
+from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import TASKS
 from themi.storage.db import Database
 
@@ -280,6 +280,7 @@ class HabitsModule(Module):
     )
     title = "Habits"
     group = TASKS
+    icon = icons.SPROUT
     actions = ("habit_trial",)
     summary = "Offers small habits when there's room in the day."
 
