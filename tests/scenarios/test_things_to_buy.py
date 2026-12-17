@@ -212,3 +212,31 @@ async def test_money_spent_isnt_something_to_buy(scenario: Scenario) -> None:
     assert "money spent, not something to buy" in tool_result(scenario)
     assert on_it(scenario) == []
     assert not scenario.app.db.query("SELECT 1 FROM pending_actions")
+
+
+async def test_a_job_to_do_isnt_a_thing_to_buy(scenario: Scenario) -> None:
+    """EV1: "I should really clean the garage someday" offered "Clean the garage" to buy."""
+    await say(
+        scenario,
+        "I should really clean the garage someday",
+        "add_to_things_to_buy",
+        {"items": [{"name": "Clean the garage", "store": "", "someday": True}]},
+    )
+    assert on_it(scenario) == []
+    assert "isn't a thing to buy" in tool_result(scenario)
+    assert not scenario.app.db.query("SELECT 1 FROM pending_actions")
+
+
+async def test_a_name_that_starts_like_a_job_is_still_bought(scenario: Scenario) -> None:
+    await say(
+        scenario,
+        "Add wash cloths and paint for the fence to things to buy",
+        "add_to_things_to_buy",
+        {
+            "items": [
+                {"name": "wash cloths", "store": ""},
+                {"name": "paint for the fence", "store": ""},
+            ]
+        },
+    )
+    assert [name for name, _ in on_it(scenario)] == ["wash cloths", "paint for the fence"]

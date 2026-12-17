@@ -52,13 +52,20 @@ def _rule(name: str, level: int, pattern: str) -> _Rule:
     return _Rule(name, level, re.compile(pattern, re.IGNORECASE))
 
 
+# "Call them at once" urges; "everything piles up at once" is all of it together (EV1).
+AT_ONCE = r"(?<!all )(?<!up )(?<!everything )at once"
+
 PHRASE_RULES = [
     _rule(
         "you-need-to", 0, r"\byou(?:'ll| will)? (?:really |just |still )?(?:need|have|must) to\b"
     ),
     _rule("you-must", 0, r"\byou(?:'d| really| just)? must\b"),
     _rule("youve-got-to", 0, r"\byou(?:'ve| have)? got to\b|\byou gotta\b"),
-    _rule("right-now", 0, r"\b(?:right now|immediately|asap|right away|straight away|at once)\b"),
+    _rule(
+        "right-now",
+        0,
+        rf"\b(?:right now|immediately|asap|right away|straight away|{AT_ONCE})\b",
+    ),
     _rule("dont-forget", 1, r"\b(?:don'?t|do not) forget\b"),
     _rule("remember-to", 1, r"\bremember to\b"),
     _rule("make-sure", 1, r"\bmake sure\b"),
@@ -88,7 +95,8 @@ _WORD = re.compile(r"[a-z']+")
 # "The list is empty right now" describes how things are; "call right now" urges.
 _STATE_VERB = re.compile(
     r"\b(?:is|are|was|were|isn't|aren't|wasn't|weren't|looks|seems|feels)\b|'s\b|'re\b"
-    r"|\b(?:have|has)\s*$",  # "what we have right now", never "you have to call right now"
+    r"|\b(?:have|has)\s*$"  # "what we have right now", never "you have to call right now"
+    r"|\b(?:doesn't|does not|didn't)\b",  # "the pantry doesn't cover any right now"
     re.IGNORECASE,
 )
 
@@ -166,7 +174,7 @@ _SOFTENERS: list[tuple[re.Pattern[str], str]] = [
         (r"\byou(?:'d| really| just)? must\b", "you might"),
         (r"\byou(?:'ve| have)? got to\b|\byou gotta\b", "you could"),
         (
-            r"\b(?:right now|immediately|asap|right away|straight away|at once)\b",
+            rf"\b(?:right now|immediately|asap|right away|straight away|{AT_ONCE})\b",
             "whenever it suits",
         ),
         (r"\b(?:don'?t|do not) forget to\b", "whenever it suits, you could"),

@@ -1222,9 +1222,9 @@ async def _answer(
     "Find a recipe in the family's cookbook, Recipes to try or another recipe book, and "
     "send it, as written: query is what they "
     "asked for (a dish 'the alfredo sauce', an ingredient 'something with chickpeas', a "
-    "kind 'a dessert', or a chart row 'roasting broccoli'); section is a cookbook section "
-    "they named ('Desserts') or ''; book is a separate recipe book they named ('the cheese "
-    "book') or ''. One clear match is sent whole; several go as buttons.",
+    "kind 'a dessert', or a chart row 'roasting broccoli' for how long to cook it); section is "
+    "a cookbook section they named ('Desserts') or ''; book is a separate recipe book they "
+    "named ('the cheese book') or ''. One clear match is sent whole; several go as buttons.",
     {"query": {"type": "string"}, "section": {"type": "string"}, "book": {"type": "string"}},
 )
 async def find_recipe(ctx: ToolContext, args: dict[str, Any]) -> str:

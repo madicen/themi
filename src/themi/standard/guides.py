@@ -317,9 +317,12 @@ async def save_guide(ctx: ToolContext, args: dict[str, Any]) -> str:
 async def look_up_guide(ctx: ToolContext, args: dict[str, Any]) -> str:
     found = _guides(ctx).find(ctx.member, str(args["topic"]))
     if found is None:
+        # EV1: "how long do I roast carrots?" stopped here, with the chart in the cookbook.
+        cookbook = ctx.services.tools.get("find_recipe") is not None
         raise ToolDeclined(
-            f'No guide of theirs mentions "{args["topic"]}". Say so; don\'t answer from memory '
-            "as if it were their guide."
+            f'No guide of theirs mentions "{args["topic"]}". '
+            + ("For a dish or a cooking time, look with find_recipe before saying so. " * cookbook)
+            + "Say so; don't answer from memory as if it were their guide."
         )
     guide, part = found
     return (

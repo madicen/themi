@@ -272,3 +272,34 @@ async def test_holding_back_needs_a_chore_to_hold(scenario: Scenario) -> None:
         assert "due_before_task" in str(exc)
     else:
         raise AssertionError("a hold without a chore to hold was saved")
+
+
+async def test_chores_linked_backwards_are_refused(scenario: Scenario) -> None:
+    """EV1: the model gave the kitchen's id as the chore done first, so decluttering waited
+    for cleaning, the opposite of what was asked."""
+    erin, michael = scenario.member("Erin"), scenario.member("Husband")
+    kitchen = await board(scenario).create(erin, "Clean kitchen", "physical", 2, assignee=erin)
+    declutter = await board(scenario).create(
+        michael, "Declutter the kitchen", "physical", 1, assignee=michael, nudge=False
+    )
+    for message in (MESSAGE, NEXT_TIME):
+        scenario.primary.queue_tool_call(
+            "set_task_schedule",
+            {
+                "task_id": kitchen.id,
+                "repeat": "",
+                "at_least_every_days": 0,
+                "escalate_after_days": 0,
+                "escalate_to": "owner",
+                "missed": "roll",
+                "due_before_task": declutter.id,
+                "either": False,
+                "holds_back": True,
+                "once": False,
+            },
+        )
+        scenario.primary.queue_text("One moment.")
+        await scenario.say("Husband", message)
+        said = str(last_tool_result(scenario).content)
+        assert f"task_id {declutter.id} and due_before_task {kitchen.id}" in said
+        assert board(scenario).get(kitchen.id).due_before_task is None

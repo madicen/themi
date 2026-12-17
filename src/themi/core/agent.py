@@ -1159,9 +1159,8 @@ class Agent:
                     log.warning("Agent repeated a refused call for member %s", member.id)
                     finishing = True
                     continue
-                if (ctx.asked or ctx.cards) and len(ctx.asked) + len(ctx.cards) == len(
-                    ctx.outcomes
-                ):
+                said = len(ctx.asked) + len(ctx.cards)
+                if said and said == _counted_calls(ctx.calls):  # EV1: a retry isn't counted
                     # P2b: all done as they asked, and said: the next round's words would
                     # be dropped (bug #118), so it isn't made (a list add took 2.5 s more).
                     # F29c, F29d: a message a tool sent with its buttons is said already.

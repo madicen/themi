@@ -327,6 +327,14 @@ def _buying(ctx: ToolContext) -> ThingsToBuy:
     return buying
 
 
+# EV1: "clean the garage someday" is a job, not something a shop sells.
+A_JOB = re.compile(
+    r"^(?:clean|tidy|wash|fix|repair|paint|organi[sz]e|declutter|sort|clear|empty|call|book|mow|"
+    r"vacuum|sweep|mop)\s+(?:out\s+|up\s+)?(?:the|my|our|his|her|their)\b",
+    re.IGNORECASE,
+)
+
+
 @staged_tool(
     "add_to_things_to_buy",
     "Put things to buy that aren't food (body wash, light bulbs, batteries, a charger) on the "
@@ -361,6 +369,11 @@ async def add_to_things_to_buy(ctx: ToolContext, args: dict[str, Any]) -> Propos
         name = " ".join(str(raw.get("name", "")).split())[:100]
         if not name:
             continue
+        if A_JOB.match(name):
+            raise ToolFailed(
+                f'"{name}" is something to do, so it isn\'t a thing to buy. Nothing was added. '
+                "Said as a someday wish, it's nothing to record either: just chat about it."
+            )
         if name_key(name) in there or any(name_key(e["name"]) == name_key(name) for e in entries):
             skipped.append(name)
             continue
