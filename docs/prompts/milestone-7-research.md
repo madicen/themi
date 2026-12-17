@@ -321,6 +321,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F101c | Bug: the station Themi found on the way is said, and remembered when asked | Feedback | [x] 2026-12-16 |
 | F101d | Bug: "Safeway" is the nearest Safeway, not one 2,905 km away | Feedback | [x] 2026-12-16 |
 | F101e | Bug: leaving now with a stop, a Maps link when asked, and Themi's own address can be searched | Feedback | [x] 2026-12-16 |
+| F101f | Bug: "How much longer on the timer?" is answered from the timers | Feedback | [x] 2026-12-16 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18594,3 +18595,46 @@ Notes:
 - A reply that was only a map link asks "Which place should the map open to?".
 - `test_an_address_with_a_stop_and_no_event...` now gives an arrival time: that's what still needs
   an event.
+
+### F101f · Bug (2026-12-16): "How much longer on the timer?" is answered from the timers
+Status: [x] 2026-12-16
+Depends on: RC3c, WA6, F73b
+Read first: `CookingTimers.on_text`, `left_text`, `LEFT` (`themi_home/cooking_timers.py`),
+`appliance_status` (`themi_home/appliances.py`), `wall_timers` (`themi_home/oven.py`),
+`cooking_voice.py`, the recipes tool group (`themi_home/home_groups.py`).
+
+What the Pi shows (Michael's bug #352, 16 Dec 16:57: "yes there is"):
+- At 16:56 Michael asked "How much longer on the timer?" and Themi said "There is no active timer."
+  Timer 49 (33 min, the cake) was running, with 3 minutes left.
+- `LEFT` is matched against the whole message and knows only "how long left", "how much time is
+  left", "how long to go" and "time left". The question went to the model.
+- The model has `start_timer` but nothing that reads timers. It ran `appliance_status`, which lists
+  the oven's timer only, and made the rest up.
+
+Build:
+- A `show_timers` tool with `start_timer`: each running timer's name, time left and end, and one
+  that's just gone off; the cook timers, the chat's, and the oven's own set on the range. With
+  none: "No timers are running." Its description: use it for any question about a timer, and
+  never say there is or isn't one without it.
+- It says the asker's timers first. The wall shows everyone's kitchen timers, so the partner's are
+  said too, with whose they are.
+- `LEFT` takes the everyday ways: "how much longer (on the timer)", "how long (is) left on the
+  timer/cake", "how much time is left on it", "when does the timer go off". One that names
+  something no timer matches ("how long left on the wash") goes on to the model, as now.
+- `appliance_status`'s answer ends with "For kitchen timers, use show_timers." when one runs.
+
+Tests: `test_cooking_timers.py`: each wording, with one timer, two, none, and the wash. Scenario in
+`test_chat_timer.py`: the Pi's question with the cake's timer at 3 minutes. A routing eval.
+Starts failing.
+
+**Energy:** none: reading a timer. No new kind.
+
+Data/Setup: update the Pi. Mark #352 reviewed once live.
+
+Notes:
+- "How much longer on the timer?" is answered straight from the timers, with no model; `show_timers`
+  (recipes group, which "timer" brings in) is for the ways `LEFT` doesn't know. Both read one list,
+  `CookingTimers.everyones`: theirs first, then the others' with whose, then the oven's own.
+- A name has to be in the timer's label, recipe or step. "When does it end?" with no "timer" in it
+  goes on to the model: it may be about anything.
+- `test_chat_timer.py` covers one, two and none, and the wash; the wordings are in the unit test.

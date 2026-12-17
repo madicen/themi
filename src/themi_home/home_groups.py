@@ -33,6 +33,7 @@ RECIPES = ToolGroup(
         "Pull up a soup from the recipes",
         "Send me a picture of the lasagna recipe to print",
         "Start a 6 minute timer",  # WA6
+        "When does the kitchen timer go off?",  # F101f
     ),
     tools=(
         "find_recipe",
@@ -55,6 +56,7 @@ RECIPES = ToolGroup(
         "cookbook_recipes_we_can_make",
         "recipe_card",  # DC10
         "start_timer",  # WA6
+        "show_timers",  # F101f
     ),
     order=40,
 )

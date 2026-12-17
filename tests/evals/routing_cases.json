@@ -802,6 +802,14 @@
    ]
   },
   {
+   "id": "timer-how-much-longer",
+   "kind": "paraphrase",
+   "message": "How much longer on the timer?",
+   "tools": [
+    "show_timers"
+   ]
+  },
+  {
    "id": "core-reminder",
    "kind": "plain",
    "message": "Remind me to text my mum at 5",

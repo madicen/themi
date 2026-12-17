@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import pytest
+
 from tests.fixtures.cookbook import document
 from themi_home import cookbook as book
-from themi_home.cooking_timers import Found, durations
+from themi_home.cooking_timers import ASKS_LEFT, LEFT, Found, durations
 
 
 def test_a_plain_time() -> None:
@@ -44,3 +46,34 @@ def test_every_fixture_step() -> None:
         Found(1440, "24 hrs", reminder=True)
     ]
     assert all(len(v) <= 2 for v in found.values())
+
+
+@pytest.mark.parametrize(
+    ("said", "about"),
+    [
+        ("how much longer on the timer", "the timer"),  # bug #352
+        ("how much longer", None),
+        ("how long left", None),
+        ("how long is left on the timer", "the timer"),
+        ("how long left on the cake", "the cake"),
+        ("how much time is left on it", "it"),
+        ("how much time left", None),
+        ("time left", None),
+        ("how long to go", None),
+        ("how much longer until the cake is done", "the cake"),
+        ("when does the timer go off", "the timer"),
+        ("when will the cake be done", "the cake"),
+    ],
+)
+def test_the_everyday_ways_to_ask_what_is_left(said: str, about: str | None) -> None:
+    match = LEFT.match(said)
+    assert match is not None and ASKS_LEFT.search(said)
+    assert (match.group("on") or match.group("when")) == about
+
+
+@pytest.mark.parametrize(
+    "said", ["how long do i roast carrots for", "how long is the drive", "time for bed", "when"]
+)
+def test_other_questions_arent_about_a_timer(said: str) -> None:
+    match = LEFT.match(said)
+    assert match is None or not ASKS_LEFT.search(said) or match.group("on")

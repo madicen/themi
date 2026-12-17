@@ -65,10 +65,7 @@ async def say(cooking: Cooking, member: Member, session: Session, heard: str) ->
     timers = cooking.timers
     said = ""
     if timers is not None:
-        from themi_home.cooking_timers import LEFT
-
-        if LEFT.match(phrase) and timers.running(cooking.owner(session)):
-            said = timers.left_text(cooking.owner(session))
+        said = timers.answer_left(cooking.owner(session), phrase) or ""
     if await cooking.on_text(event, member, phrase):
         return Heard(words, said)
     if timers is not None and await timers.on_text(event, member, phrase):

@@ -18,7 +18,7 @@ from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.core.tools import ToolContext, ToolFailed
 from themi_home import keys
-from themi_home.cooking_timers import start_timer
+from themi_home.cooking_timers import show_timers, start_timer
 from themi_home.wall_view import WallView
 
 
@@ -106,3 +106,44 @@ async def test_on_the_wall_with_a_clock_and_got_it(wall: Scenario) -> None:
         )  # fmt: skip
     assert "wall-alert" not in done.text
     assert rows(wall)[0]["cleared_at"] is not None
+
+
+async def test_bug_352_how_much_longer_on_the_timer(scenario: Scenario) -> None:
+    erin, husband = scenario.member("Erin"), scenario.member("Husband")
+    cooking = scenario.app.services.maybe(keys.cooking)
+    assert cooking is not None and cooking.timers is not None
+    cooking.timers.start_alone(erin, 33, "cake")
+    clock.advance(timedelta(minutes=30))
+    asked = "How much longer on the timer?"
+    assert (await scenario.say("Erin", asked))[-1] == "3 min left on the cake."
+    cooking.timers.start_alone(husband, 10, "pasta")
+    assert (await scenario.say("Erin", "How long left on the cake?"))[-1].startswith("3 min left")
+    both = (await scenario.say("Erin", asked))[-1]
+    assert both.startswith("3 min left") and both.endswith("10 min left on the pasta (Husband's).")
+    assert scenario.primary.requests == []  # answered from the timers, no model
+
+
+async def test_the_wash_isnt_a_timer(scenario: Scenario) -> None:
+    cooking = scenario.app.services.maybe(keys.cooking)
+    assert cooking is not None and cooking.timers is not None
+    cooking.timers.start_alone(scenario.member("Erin"), 33, "cake")
+    scenario.primary.queue_text("The washer isn't linked.")
+    await scenario.say("Erin", "How long left on the wash?")
+    assert len(scenario.primary.requests) == 1
+
+
+async def test_the_tool_lists_everyones_timers(scenario: Scenario) -> None:
+    erin, husband = scenario.member("Erin"), scenario.member("Husband")
+    ctx = ToolContext(member=erin, services=scenario.app.services)
+    assert await show_timers.handler(ctx, {}) == "No timers are running."
+    cooking = scenario.app.services.maybe(keys.cooking)
+    assert cooking is not None and cooking.timers is not None
+    cooking.timers.start_alone(husband, 5, "pasta")
+    cooking.timers.start_alone(erin, 33, "cake")
+    said = await show_timers.handler(ctx, {})
+    assert said.splitlines()[1:3] == [
+        "- cake: 33 min left, done at 9:33 am", "- pasta, Husband's: 5 min left, done at 9:05 am",
+    ]  # fmt: skip
+    clock.advance(timedelta(minutes=5))
+    await scenario.run_jobs()
+    assert "pasta, Husband's: went off at 9:05 am" in await show_timers.handler(ctx, {})
