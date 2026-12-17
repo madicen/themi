@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Any
 from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
+from themi.core.calendar_view import COPY
 from themi.localtime import to_utc_iso
 from themi_google import keys
 from themi_google.connectors.gcal import CalendarNotFound, event_id
@@ -47,7 +48,6 @@ log = logging.getLogger(__name__)
 
 CATEGORY = "calendar_write"  # the family calendar's category (26)
 SHOW = "calendar.show_on_family"
-COPY = "copy:"
 LEVELS = ("full", "title", "label", "busy")
 LEVEL_WORDS = {"full": "full details", "title": "titles only", "label": "labels",
                "busy": "busy only"}  # fmt: skip

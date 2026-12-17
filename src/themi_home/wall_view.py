@@ -243,7 +243,8 @@ class WallNote:
 @dataclass(frozen=True)
 class WallEvent:
     """One event as the wall shows it: its row ("m3", or "family"), its colour's class, and
-    its title ("Busy" for someone who keeps their calendar's details to themselves)."""
+    its title ("Busy", or their own words for it, for someone who keeps their calendar's
+    details to themselves: `private`)."""
 
     row: str
     tone: str
@@ -258,6 +259,7 @@ class WallEvent:
     place: str = ""  # "" unless its details are shown
     video: bool = False
     notes: str = ""  # WL7: its notes, "" unless its details are shown (the Event view only)
+    private: bool = False  # its details aren't shown
 
     @property
     def ref(self) -> str:
@@ -1531,9 +1533,11 @@ class WallView:
     def events(self, day: date, entries: Any = None) -> list[WallEvent]:
         """A day's events, each once: a person's own in their row, the family calendar's in
         Family's. Titles only from someone who shares their calendar's details with their
-        partner (K1's "partner"); anyone else's events are "Busy". Themi's copies of tasks
-        are left out: those are tasks, not plans. `entries` (F59f): where each person's
-        events come from, when not the kept ones (`range_events`)."""
+        partner (K1's "partner"); anyone else's events are "Busy", or what they chose to
+        call them. Themi's copies of tasks are left out: those are tasks, not plans; so is a
+        copy on the family calendar of an event that's here itself (F34f).
+        `entries` (F59f): where each person's events come from, when not the kept ones
+        (`range_events`)."""
         from themi.core.calendar_view import CalendarPreferences
 
         summary = self.services.maybe(keys.day_summary)
@@ -1541,6 +1545,7 @@ class WallView:
             return []
         tz = self.tz()
         out: list[WallEvent] = []
+        copies: dict[int, str] = {}  # place in `out`: the event it's a copy of
         seen: set[tuple[str, str]] = set()
         for member in self.people():
             prefs = self.services.store.preferences(member.id, CalendarPreferences)
@@ -1553,11 +1558,13 @@ class WallView:
                 seen.add((entry.calendar_id, entry.event_id))
                 family = bool(whose)  # " (on the Madicen Family calendar)"
                 shown = family or shares
+                if entry.copy_of:
+                    copies[len(out)] = entry.copy_of
                 out.append(
                     WallEvent(
                         row="family" if family else f"m{member.id}",
                         tone=self.together_tone() if family else self.tone_of(member),
-                        title=entry.title if shown else "Busy",
+                        title=entry.shown if shown else prefs.private_as,
                         start=entry.starts_at.astimezone(tz),
                         end=entry.ends_at.astimezone(tz),
                         all_day=entry.all_day,
@@ -1567,9 +1574,17 @@ class WallView:
                         place=entry.location if shown and not entry.video else "",
                         video=entry.video,
                         notes=entry.notes if shown else "",
+                        private=not shown,
                     )
                 )
-        return out
+        originals = {e.event_id for e in out if e.event_id}
+        # What its owner has the family calendar say of a private event is for everyone
+        said = {of: out[n].title for n, of in copies.items()}
+        return [
+            replace(e, title=said[e.event_id]) if e.private and e.event_id in said else e
+            for n, e in enumerate(out)
+            if copies.get(n) not in originals
+        ]
 
     async def range_events(self, first: date, last: date) -> dict[date, list[WallEvent]]:
         """F59f (idea #258): each day's events from `first` to `last` (the calendars turned

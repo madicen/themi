@@ -15,6 +15,10 @@ from pydantic import field_validator
 
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
+from themi.core.wording import untitled
+
+COPY = "copy:"  # F34f: the source of a copy Themi keeps of an event on another calendar
+MAX_WORDS = 60
 
 
 @dataclass(frozen=True)
@@ -31,6 +35,19 @@ class Entry:
     event_id: str = ""  # with calendar_id: the same event, read through two accounts
     notes: str = ""  # WL7: its description as plain text, for the wall; the model sees it only
     # in a delimited data block, when a place is started from the event (F71e)
+    words: str = ""  # what its owner calls that calendar's events that have no title
+
+    @property
+    def shown(self) -> str:
+        """Its title as people see it. `title` stays what the calendar gave, so an event
+        with none is still told apart from the others (`untitled`)."""
+        return self.words if self.words and untitled(self.title) else self.title
+
+    @property
+    def copy_of(self) -> str:
+        """The event this is Themi's copy of (F34f), or ""."""
+        source = str(self.source or "")
+        return source.removeprefix(COPY) if source.startswith(COPY) else ""
 
 
 def _clock(moment: datetime) -> str:
@@ -47,7 +64,7 @@ def event_line(entry: Entry, tz: ZoneInfo) -> str:
         if first[-2:] == _clock(ends)[-2:]:  # "10-11 am", not "10 am-11 am"
             first = first[:-3]
         when = f"{begins:%a %d %b}, {first}-{_clock(ends)}"
-    text = f"{when}: {entry.title}"
+    text = f"{when}: {entry.shown}"
     if entry.video:
         text += " (video call)"
     elif entry.location:
@@ -75,6 +92,18 @@ class CalendarPreferences(Preferences):
         "Who sees what's on my calendars",
         choices={"me": "Just me", "partner": "Me and my partner"},
     )
+    private_as: str = setting(
+        "Busy",
+        "Show my private events on the wall as",
+        "Used while only you see what's on your calendars. Empty goes back to Busy.",
+    )
+    no_title: tuple[str, ...] = setting(  # "calendar id | words"
+        (),
+        "Names for events with no title",
+        "For a calendar that hides its titles from Themi. Open an account, then Calendars "
+        "Themi reads.",
+        edited_on="/accounts#google",
+    )
     calendar_twins: str = setting(  # F34e
         "ask",
         "The same event on two of my calendars",
@@ -94,6 +123,16 @@ class CalendarPreferences(Preferences):
         if self.calendar_details == "me":
             return "Only I see what's on them"
         return "My partner sees them too"
+
+    def untitled_words(self) -> dict[str, str]:
+        """What to call the events with no title, by calendar."""
+        pairs = (line.rpartition(" | ") for line in self.no_title)
+        return {calendar: words for calendar, _, words in pairs if calendar and words}
+
+    @field_validator("private_as")
+    @classmethod
+    def _private_as(cls, value: str) -> str:
+        return " ".join(value.split())[:MAX_WORDS].strip() or "Busy"
 
     @field_validator("calendar_details")
     @classmethod

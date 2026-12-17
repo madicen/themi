@@ -55,7 +55,7 @@ class HerWall:
         kids = self.tones(view)
         if not kids:
             return []
-        events = [e for e in view.events(view.household_day()) if e.title != "Busy"]
+        events = [e for e in view.events(view.household_day()) if not e.private]
         return [
             WallColumn(
                 key=f"c{child.id}",

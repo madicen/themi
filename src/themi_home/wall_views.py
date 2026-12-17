@@ -113,7 +113,7 @@ class ScheduleRow:
     """WL9d: one of today's events on a person's page."""
 
     when: str  # "All day", "10-11 am", "6:30-8:30 pm", with an en dash
-    title: str  # "Busy" when their calendar's details aren't shared
+    title: str  # "Busy", or their words for it, when their details aren't shared
     past: bool = False
     now: bool = False
 
@@ -213,7 +213,7 @@ class WallViews:
             when=_when(found, self.view.now()),
             status=_status(found, self.view.now()),
             place=found.place,
-            video=found.video and found.title != "Busy",
+            video=found.video and not found.private,
             leave_by=self._leave_by(found, member_id),
             send_to=send_to,
             ref=found.ref,

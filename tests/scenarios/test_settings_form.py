@@ -38,7 +38,7 @@ ADDED = {
     "track_talks": "CV7",
     "track_child_night": "KB3", "track_child_shift": "KB3",
     "track_child_sick_day": "KL6",
-    "pronouns": "F87",
+    "pronouns": "F87", "private_as": "calendar words",
     "shown": "ST1", "task_grouping": "ST1", "maps_link": "ST1", "gas_brands_preferred": "ST1",
     "gas_brands_avoided": "ST1", "minutes_at_the_pump": "ST1",
     "fridge_in_morning": "ST1", "fridge_alerts": "ST1",

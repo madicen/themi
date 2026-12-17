@@ -32,7 +32,7 @@ from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.core.calendar_view import CalendarPreferences
+from themi.core.calendar_view import COPY, CalendarPreferences
 from themi.core.wording import untitled
 from themi.localtime import to_utc_iso
 from themi.standard.lists import name_key
@@ -50,7 +50,6 @@ UNMERGE = "calendar.unmerge_events"
 KIND = "calendar_twin"
 LOOK_AHEAD = timedelta(days=14)
 UNDO_FOR = timedelta(days=1)
-COPY = "copy:"  # F34f: a copy Themi keeps of an event on another calendar
 
 # Words that make a title an appointment: two of these at the same time are one visit.
 APPOINTMENT = re.compile(

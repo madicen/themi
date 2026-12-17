@@ -16,9 +16,21 @@ never its description or who's invited. Who else sees them is on
   </fieldset>
   <button class="primary">Save</button>
 </form>
+<h2>Events with no title</h2>
+<p class="muted">Some calendars, often a work one, hide their titles from Themi, so their events
+show as "(no title)". Choose what to show instead on the wall, the day card and your day
+summaries. It only changes what Themi shows: nothing is added to the family calendar or
+changed in Google. Leave it empty for "(no title)".</p>
+<form method="post" action="/accounts/{{ account.id }}/calendars/untitled" class="card settings">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for id, name, on in options %}{% if on %}
+  <label>{{ name }} <input type="text" name="words_{{ id }}" maxlength="60" value="{{ words.get(id, "") }}" placeholder="(no title)"></label>
+  {% endif %}{% endfor %}
+  <button class="primary">Save</button>
+</form>
 {% if copies %}
 <h2>Shown on the family calendar</h2>
-<p class="muted">Themi can keep a copy of a calendar's events on the family calendar, with
+<p class="muted">Themi can add a copy of each of a calendar's events to the family calendar, with
 as much of each as you choose. Copies show as free time, and never carry an event's
 description or who's invited. A label is picked from each event here: a meeting with other
 people, a focus or hold block, or anything else.</p>
@@ -38,7 +50,7 @@ people, a focus or hold block, or anything else.</p>
   <input type="hidden" name="name_{{ id }}" value="{{ name }}">
   {% endif %}{% endfor %}
   <fieldset>
-    <legend>The labels</legend>
+    <legend>The labels, for those copies only</legend>
     <label>A meeting <input type="text" name="label_meeting" maxlength="60" value="{{ labels.meeting }}"></label>
     <label>A focus or hold block <input type="text" name="label_focus" maxlength="60" value="{{ labels.focus }}"></label>
     <label>Anything else <input type="text" name="label_other" maxlength="60" value="{{ labels.other }}"></label>
