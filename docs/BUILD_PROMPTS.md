@@ -49,6 +49,12 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
+| EV1 | Evals: what the current cases get wrong | Evals | [~] |
+| EV2 | Evals: a household with the fakes a case needs | Evals | [ ] |
+| EV3 | Evals: calendar, lists, email and tasks | Evals | [ ] |
+| EV4 | Evals: kitchen, home and music | Evals | [ ] |
+| EV5 | Evals: children, trips and talks | Evals | [ ] |
+| EV6 | Evals: every tool has a case or a reason | Evals | [ ] |
 
 ## Tracks
 
@@ -962,5 +968,103 @@ Read first: the Account Migration Plan.
   module (MG), with a family link if she wants one. Until then she stays in the household.
 Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
+
+Notes:
+
+## Evals
+
+Whether a real model does the right thing with what people say. On 2026-12-17, 47 of 205 tools
+were expected by name in a real-model case; baby, little, school age, tween, milestones, trips,
+talks, spending, music, devices, maintenance, contacts and web search had none. The last full
+run was 2026-11-29 (95 of 118), and the weekly job had skipped every case since 1 November.
+No plan of its own: `tests/evals/README.md` says how the evals work.
+
+Rules every EV prompt keeps:
+- A failure is judged before anything changes: Themi is wrong (fix the prompt, tool description
+  or code), the case is too narrow (a person would be happy with what happened), or it's noise
+  (`--repeat 3` passes some runs). Notes say which, for each.
+- A case is never loosened only to pass. A widened one has a `_note` with the date and why.
+- A fix to a prompt or tool description is checked on its own slice, then on the slices near it.
+- What counts as a good answer for a new area is Michael's and Erin's call: the new cases are
+  listed for them, in plain words, when the prompt is done.
+- Free-tier quota: run slices while working, and the full set once at the end.
+
+### EV1 · Evals: what the current cases get wrong
+Status: [~] 2026-12-17
+Depends on: nothing
+Read first: `tests/evals/README.md`; the Conversation Mode Plan's plain reply style.
+- The weekly job runs with the key the evals read, and fails when no case ran.
+- Run the single-request and conversation cases, repeat the failures, judge each one, and fix
+  what Themi gets wrong.
+Energy: none. It reads and checks what's there; no new data stream or outbox kind.
+Tests: the workflow's key and its check; a unit test or scenario for each code fix; the failing
+slices again.
+
+Notes:
+
+### EV2 · Evals: a household with the fakes a case needs
+Status: [ ]
+Depends on: EV1
+Read first: `tests/evals/runner.py`; `tests/scenarios/harness.py`; `tests/fakes/wiring.py`.
+- A case names what its household has (`with`: spotify, thinq, smarthq, home_connect, roborock,
+  tuya, catgenie, carriers, people, weather, search, gdocs, gsheets, gtasks), and
+  `test_behaviour.py` builds those fakes, replacing `needs_gmail`, `needs_wall` and
+  `needs_calendar`.
+- Setup steps for a child at a stage, a trip, a list with items, a parcel, a recipe in the
+  cookbook, spending and a maintenance job.
+- `state` reads what the new areas keep, through each feature's own methods.
+Energy: none. Test code only.
+Tests: each setup step and fake in the dry run (`tests/integration/test_eval_runner.py`), with no
+model; the existing cases' setup unchanged.
+
+Notes:
+
+### EV3 · Evals: calendar, lists, email and tasks
+Status: [ ]
+Depends on: EV2
+Read first: each module's `sample`; the calendar, lists, email, schedules and core tool groups.
+- Two cases or more for each tool a person asks for in these groups: one plain, one the way they
+  really say it (their reports and `replies` on the Pi, reworded: the repo is public, so no real
+  names, addresses or health details). One "not this" case where two tools are easily mixed up.
+- Fix what fails, as EV1 does.
+Energy: none. Any case with an energy remark checks what is already recorded.
+Tests: the new slices; `make router-eval`.
+
+Notes:
+
+### EV4 · Evals: kitchen, home and music
+Status: [ ]
+Depends on: EV2
+Read first: each module's `sample`; the recipes, pantry, fridge, spending, devices, maintenance,
+music, body_double, wall and web tool groups.
+- As EV3, for these groups. A device is only ever a fake, and a control is checked as staged, not
+  done, until Go ahead.
+Energy: none. As EV3.
+Tests: the new slices; `make router-eval`.
+
+Notes:
+
+### EV5 · Evals: children, trips and talks
+Status: [ ]
+Depends on: EV2
+Read first: the Children Master Plan's "Rules every children's plan keeps"; the Vacation Plan; the
+Conversation Mode Plan's talks; each module's `sample`.
+- As EV3, for baby, little, school_age, tween, milestones, trips, talks and contacts. Replies
+  about a child are also checked against the children's rules: no grading, no comparing.
+Energy: none. A case checks that `child_sick_day` records only what its switch allows.
+Tests: the new slices; `make router-eval`.
+
+Notes:
+
+### EV6 · Evals: every tool has a case or a reason
+Status: [ ]
+Depends on: EV3, EV4, EV5
+Read first: `tests/unit/test_module_samples.py`, which does the same for samples.
+- A test in the default run: each tool in `tests/golden/tools.json` is expected by a real-model
+  case, or is in a list with its reason. A new tool with neither fails it.
+- CLAUDE.md says a new tool ships with its eval case.
+- A full run, saved as the baseline, with its pass rate by category in Notes.
+Energy: none.
+Tests: the guard itself; a made-up tool fails it.
 
 Notes:

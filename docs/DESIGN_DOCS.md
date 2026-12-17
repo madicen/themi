@@ -117,5 +117,5 @@ sections to read first; this list is which doc goes with which prompts.
   child moving out, KN8): Themi Account Migration Plan,
   https://claude.ai/artifact/QqXdVuedryweKLqQy7DCLP. It is the design source for the MG
   prompts.
-- Architecture upkeep (the AR prompts) and the Settings page (ST) have none: each prompt says
-  what was found and what to do.
+- Architecture upkeep (the AR prompts), the Settings page (ST) and the evals (EV) have none: each
+  prompt says what was found and what to do.
