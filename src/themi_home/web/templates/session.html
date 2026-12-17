@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="en">
+{% set view = state.view if state and state.view else {"text_size": 100, "theme": "auto"} %}
+<html lang="en" class="shell-root" data-text-size="{{ view.text_size }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,94 +13,42 @@
   <link rel="apple-touch-icon" href="{{ asset('home/icons/apple-touch-icon.png') }}">
   <link rel="stylesheet" href="{{ asset('themi.css') }}">
   <link rel="stylesheet" href="{{ asset('scene.css') }}">
+  <link rel="stylesheet" href="{{ asset('home/shell.css') }}">
+  <link rel="stylesheet" href="{{ asset('home/session.css') }}">
   <script src="{{ asset('home/miniapp.js') }}" defer></script>
   <script src="{{ asset('home/now_playing.js') }}" defer></script>
+  <script src="{{ asset('home/shell.js') }}" defer></script>
   <script src="{{ asset('home/session.js') }}" defer></script>
 </head>
-<body class="session-page" data-signed-in="{{ '1' if member else '0' }}" data-csrf="{{ csrf }}" data-session="{{ session_token }}">
-<main id="session" class="session" aria-live="polite"{% if state and state.active %} data-mode="{{ state.mode }}"{% endif %}>
+{# BD3a: the body double's page. BD6a: on the cook screen's shell: a header, the main area and
+   the dock, with everything else in sheets. What the server draws (session/_view.html) is
+   brought up to date from /session/view when the state changes; the music, the break's chat
+   and Themi's own sheet are drawn once and kept live by session.js. #}
+<body class="session-page shell-page" data-signed-in="{{ '1' if member else '0' }}" data-csrf="{{ csrf }}" data-session="{{ session_token }}" data-theme="{{ view.theme }}" data-text-size="{{ view.text_size }}"{% if state and state.active %} data-now="{{ state.now }}"{% endif %}>
 {% if not member %}
-  <p class="session-label" id="signing-in">Opening your session…</p>
+<main id="session" class="session shell">
+  <div class="session-still">
+  <p class="shell-words long" id="signing-in">Opening your session…</p>
   <div id="sign-in-help" hidden>
     <p>Open this from the [Open] button in Telegram.</p>
     <p class="muted">On a tablet or another browser: send /site to Themi for a sign-in link, or <a href="/signed-out">sign in</a>, then come back to this page. Add it to the home screen to keep it full screen.</p>
   </div>
-{% elif not state.active %}
-  <p class="session-mode">No session going on</p>
-  <p class="muted">Say "sit with me while I…" to Themi in chat, or /bodydouble, and it opens here.</p>
-{% else %}
-  <p class="session-mode" data-field="mode_name">{{ state.mode_name | capitalize }}</p>
-  <h1 class="session-label" data-field="label">{{ state.label }}</h1>
-  <div class="session-scene" data-mode="{{ state.mode }}" data-phase="{{ state.phase }}" data-state="{{ state.scene }}">
-    {{ inline_svg("home/chameleon/scenes.svg") }}
-    {{ inline_svg("home/chameleon/chameleon.svg") }}
-    <p class="session-timer" data-timer="{{ state.timer.kind }}" data-to="{{ state.timer.to or '' }}" data-from="{{ state.timer.from or '' }}" data-now="{{ state.now }}">{{ state.timer.text }}</p>
   </div>
-  {% if state.part %}<p class="muted" data-field="part">{{ state.part }}</p>{% endif %}
-  {% if state.of %}<p class="muted" data-field="steps">Step {{ state.step }} of {{ state.of }}</p>{% endif %}
-  {% if state.picture %}
-  <figure class="session-picture" data-status="{{ state.picture.status }}">
-    <img alt="" hidden>
-    <span class="session-picture-wait" aria-hidden="true"></span>
-  </figure>
-  {% endif %}
-  <p class="session-line" data-field="line">{{ state.line }}</p>
-  <p class="muted session-note" data-field="note">{{ state.note or "" }}</p>
-  {% if state.picture %}
-  <form class="session-redo" method="post" action="/session/pictures/redo">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="step" value="0">
-    <input type="text" name="words" maxlength="300" autocomplete="off" aria-label="Change the picture" placeholder="Change the picture: “from above”">
-    <button>Redo</button>
-  </form>
-  {% endif %}
-  <div class="session-moves" data-session="{{ state.id }}" data-seq="{{ state.seq }}">
-  {% for b in state.buttons %}
-    <form method="post" action="/session/{{ state.id }}/act">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="seq" value="{{ state.seq }}">
-      <input type="hidden" name="action" value="{{ b.action }}">
-      <input type="hidden" name="mode" value="{{ b.mode }}">
-      <button class="{% if loop.first %}primary {% endif %}big">{{ b.label }}</button>
-    </form>
-  {% endfor %}
-  </div>
-  <section class="session-music" aria-label="Music" data-room="Body double" data-artwork="{{ asset('home/icons/icon-512.png') }}" data-artwork-small="{{ asset('home/icons/icon-192.png') }}">
-    <button class="session-play" type="button" aria-pressed="false">Play</button>
-    <select name="sound" aria-label="Which sound">
-      {% for track in state.music.loops %}<option value="{{ track.key }}" data-src="{{ asset('home/audio/' ~ track.file) }}" {% if track.key == state.music.sound %}selected{% endif %}>{{ track.name }}</option>{% endfor %}
-    </select>
-    <input type="range" name="volume" min="0" max="100" value="{{ state.music.volume }}" aria-label="Volume">
-    <audio loop preload="none" src="{{ asset('home/audio/' ~ state.music.file) }}"></audio>
-  </section>
-  {% if state.spotify %}
-  <section class="session-spotify" aria-label="My Spotify">
-    <h2>My Spotify</h2>
-    <form method="post" action="/session/spotify">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <select name="uri" aria-label="Which playlist">
-        {% for p in state.spotify %}<option value="{{ p.uri }}" {% if p.uri == state.spotify_playing %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
-      </select>
-      <label class="session-spotify-shuffle"><input type="hidden" name="shuffle" value="off"><input type="checkbox" name="shuffle" value="on"{% if state.spotify_shuffle %} checked{% endif %}> Shuffle</label>
-      <button name="action" value="play" class="primary">Play</button>
-      <button name="action" value="pause">Pause</button>
-      <button name="action" value="next">Next</button>
-    </form>
-    <p class="session-spotify-said" role="status" aria-live="polite"></p>
-  </section>
-  {% endif %}
-  <button class="session-chat-open" type="button" {% if state.phase != "break" %}hidden{% endif %}>Chat</button>
-  <section class="session-chat" aria-label="Chat with Themi" hidden>
-    <ol>{% for line in state.chat %}<li class="{{ line.who }}">{{ line.text }}</li>{% endfor %}</ol>
-    <form method="post" action="/session/chat">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="text" name="text" autocomplete="off" aria-label="Message" required>
-      <button class="primary">Send</button>
-    </form>
-    <button class="link session-chat-close" type="button">Back to the timer</button>
-  </section>
-{% endif %}
 </main>
-{% if member %}<p class="session-elsewhere"><button type="button" class="open-in-browser">Open in browser</button></p>{# F40c: in Telegram only #}{% endif %}
+{% elif not state.active %}
+<main id="session" class="session shell">
+  <div class="session-still">
+  <h1 class="shell-words">No session going on</h1>
+  <p class="muted">Say "sit with me while I…" to Themi in chat, or /bodydouble, and it opens here.</p>
+  <button type="button" class="open-in-browser">Open in browser</button>{# F40c: in Telegram only #}
+  </div>
+</main>
+{% else %}
+{% include "session/_view.html" %}
+{% include "session/_company.html" %}
+<p class="shell-over session-over" aria-label="What's left of this one"></p>
+<p class="shell-toast" role="status" aria-live="polite" hidden></p>
+<div class="scrim" hidden></div>
+{% endif %}
 </body>
 </html>

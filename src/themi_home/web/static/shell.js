@@ -154,6 +154,72 @@
     }
   }
 
+  // ----- CK11: [Full screen] where the browser offers it (Android Chrome, iPad Safari; not
+  // iPhone Safari), hidden in an installed app that already runs full screen. In Telegram
+  // (from 8.0) it asks Telegram instead, through CK10's bridge (miniapp.js).
+  var tg = window.themiMiniApp || null;
+  function inTelegram() { return !!(tg && tg.inTelegram); }
+  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function isFull() { return inTelegram() ? tg.isFullscreen() : !!fsElement(); }
+  function canFull() {
+    if (inTelegram()) return !!tg.canFullscreen;
+    if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return false;
+    return !(window.matchMedia && window.matchMedia("(display-mode: fullscreen)").matches && !fsElement());
+  }
+  function fullscreenButton() {
+    var button = document.querySelector(".shell-fullscreen");
+    if (!button) return;
+    var on = isFull();
+    button.hidden = !canFull();
+    button.textContent = on ? "Exit full screen" : "Full screen";
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  function toggleFull() {
+    if (inTelegram()) { tg.toggleFullscreen(); return; }
+    var done = null;
+    if (fsElement()) {
+      done = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      var el = document.documentElement;
+      var go = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (go) done = go.call(el, { navigationUI: "hide" });
+    }
+    if (done && done.then) done.then(function () {}, function () { fullscreenButton(); });
+  }
+  document.addEventListener("click", function (event) {
+    if (event.target.closest && event.target.closest(".shell-fullscreen")) toggleFull();
+  });
+  ["fullscreenchange", "webkitfullscreenchange"].forEach(function (name) {
+    document.addEventListener(name, fullscreenButton);
+  });
+  if (tg) tg.onChange(fullscreenButton);
+
+  // a row of steps scrolls sideways on its own when it doesn't fit, with the current one
+  // brought to the middle (never moving the page); someone's own scroll is left until the next
+  // move
+  function railInView() {
+    var rail = document.querySelector(".shell-rail");
+    var here = rail && rail.querySelector("li.current");
+    if (!here || rail.scrollWidth <= rail.clientWidth) return;
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rail.scrollTo({ left: here.offsetLeft - (rail.clientWidth - here.offsetWidth) / 2,
+                    behavior: still || !railInView.seen ? "auto" : "smooth" });
+    railInView.seen = true;
+  }
+
+  // what a tap says once ("Now for 6."), for a few seconds
+  var saidTimer = null;
+  function say(text) {
+    var el = document.querySelector(".shell-toast");
+    if (!el || !text) return;
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(saidTimer);
+    saidTimer = setTimeout(function () { el.hidden = true; }, 4000);
+  }
+
   mark();
-  window.themiShell = { open: open, close: close, current: function () { return current; }, redraw: redraw };
+  fullscreenButton();
+  window.themiShell = { open: open, close: close, current: function () { return current; }, redraw: redraw,
+                        railInView: railInView, say: say };
 })();

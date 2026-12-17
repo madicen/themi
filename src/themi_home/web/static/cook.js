@@ -104,7 +104,6 @@
         shell.redraw(html);
         if (placed() !== place) toTop();
         drawnAgain(placed() !== place);
-        fullscreenButton();
         alerts();
         tick();
       }, function (e) { report("view failed: " + e); });
@@ -607,28 +606,7 @@
     });
   }
 
-  // CK2: what a tap says once ("Now for 6."), for a few seconds
-  var saidTimer = null;
-  function say(text) {
-    var el = document.querySelector(".cook-said");
-    if (!el || !text) return;
-    el.textContent = text;
-    el.hidden = false;
-    clearTimeout(saidTimer);
-    saidTimer = setTimeout(function () { el.hidden = true; }, 4000);
-  }
-
-  // The rail scrolls sideways on its own when it doesn't fit, with the current one brought to
-  // the middle (never moving the page). Someone's own scroll is left alone until the next move.
-  function railInView() {
-    var rail = document.querySelector(".cook-steps");
-    var here = rail && rail.querySelector("li.current");
-    if (!here || rail.scrollWidth <= rail.clientWidth) return;
-    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    rail.scrollTo({ left: here.offsetLeft - (rail.clientWidth - here.offsetWidth) / 2,
-                    behavior: still || !railInView.seen ? "auto" : "smooth" });
-    railInView.seen = true;
-  }
+  var say = shell.say, railInView = shell.railInView;
 
   // CK12: an ingredient ticks the moment it's tapped; the post and the redraw follow
   function ticked(form) {
@@ -725,47 +703,10 @@
     if (form) post(form);
   }, { passive: true });
 
-  // CK11: [Full screen] where the browser offers it (Android Chrome, iPad Safari; not iPhone
-  // Safari), hidden in an installed app that already runs full screen. In Telegram (from
-  // 8.0) it asks Telegram instead, through CK10's bridge (miniapp.js).
-  var tg = window.themiMiniApp || null;
-  function inTelegram() { return !!(tg && tg.inTelegram); }
-  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
-  function isFull() { return inTelegram() ? tg.isFullscreen() : !!fsElement(); }
-  function canFull() {
-    if (inTelegram()) return !!tg.canFullscreen;
-    if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return false;
-    return !(window.matchMedia && window.matchMedia("(display-mode: fullscreen)").matches && !fsElement());
-  }
-  function fullscreenButton() {
-    var button = document.querySelector(".cook-fullscreen");
-    if (!button) return;
-    var on = isFull();
-    button.hidden = !canFull();
-    button.textContent = on ? "Exit full screen" : "Full screen";
-    button.setAttribute("aria-pressed", on ? "true" : "false");
-  }
-  function toggleFull() {
-    if (inTelegram()) { tg.toggleFullscreen(); return; }
-    var done = null;
-    try {
-      if (fsElement()) {
-        done = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      } else {
-        var el = document.documentElement;
-        var go = el.requestFullscreen || el.webkitRequestFullscreen;
-        if (go) done = go.call(el, { navigationUI: "hide" });
-      }
-    } catch (e) { report("full screen: " + e); }
-    if (done && done.then) done.then(function () {}, function (e) { report("full screen: " + e); });
-  }
-  document.addEventListener("click", function (event) {
-    if (event.target.closest && event.target.closest(".cook-fullscreen")) toggleFull();
-  });
+  // CK11: [Full screen] is the shell's (shell.js); the wake lock is taken again after it
   ["fullscreenchange", "webkitfullscreenchange"].forEach(function (name) {
-    document.addEventListener(name, function () { fullscreenButton(); hold(); });
+    document.addEventListener(name, function () { hold(); });
   });
-  if (tg) tg.onChange(fullscreenButton);
 
   var lock = null;
   function awake(on) { // CK12: the menu says so, only while the lock holds
@@ -797,7 +738,6 @@
   document.addEventListener("visibilitychange", function () { hold(); if (document.visibilityState === "visible") poll(); });
   hold();
   drawnAgain(true);
-  fullscreenButton();
   setupVoice();
   music();
   moodTabs();

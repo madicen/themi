@@ -1,0 +1,80 @@
+/* BD6a: the body double's page, on the shell it shares with the cook screen (shell.css). The
+   picture on the left and the words on the right; a phone or a tablet held upright stacks
+   them. The scenes and Themi are scene.css's, as on the wall; here they fill a frame. */
+.session-still { margin: auto; padding: 1.5rem var(--right) 1.5rem var(--left); max-width: 40rem; display: grid; gap: .75rem; }
+
+.session-names { flex: 0 1 auto; min-width: 0; display: flex; flex-wrap: nowrap; align-items: baseline; gap: .75rem; }
+.session-area { gap: 1rem; }
+.session-frame { container-type: size; position: relative; flex: 1 1 8rem; min-height: 8rem; max-height: max(19rem, 50cqi); overflow: hidden;
+  border-radius: var(--round); background: var(--soft); }
+/* the art keeps its own shape (360 x 200) and covers the frame from its foot, so Themi and
+   what's around stay together whatever the frame's shape. Placed in the art's terms. In a low,
+   wide frame it stops growing before Themi's head is cut off, and the floor goes on. */
+.session-scene.session-backdrop { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: block; overflow: visible;
+  width: min(max(100cqw, 180cqh), 210cqh); aspect-ratio: 9 / 5; min-height: 0; padding: 0; border-radius: 0; }
+.session-backdrop[data-mode="silent"]::before, .session-backdrop[data-mode="sprint"]::before { content: ""; position: absolute;
+  inset: auto -100cqw 0; height: 20%; background: var(--line); }
+.session-backdrop[data-mode="sprint"]::before { height: 16%; }
+.session-scene.session-backdrop[data-mode] .cham { height: 65%; width: 28.9%; max-height: none; left: 23.3%; bottom: 16.9%; }
+.session-scene.session-backdrop[data-mode="sprint"] .cham { bottom: 13.5%; }
+.session-scene.session-backdrop[data-mode="guided"] .cham { left: 21%; bottom: 12%; }
+
+.session-words { flex: none; min-width: 0; display: flex; flex-direction: column; gap: .9rem; padding: .25rem 0; }
+.session-words > * { margin: 0; }
+.session-words .session-line { white-space: pre-line; font-size: max(1.75rem, 25px); line-height: 1.2; }
+.session-words .session-line.long { font-size: max(1.5625rem, 25px); line-height: 1.3; }
+.session-clock { font-size: min(clamp(4.5rem, 10cqi, 8.25rem), 23cqi); line-height: 1; font-weight: 600; letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums; }
+.session-place { color: var(--step); font-weight: 600; }
+/* quiet company: only how long it's been, small, with the scene's slow breath beside it */
+.session-elapsed { color: var(--muted); font-variant-numeric: tabular-nums; }
+.session-elapsed::after { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-left: .6rem; border-radius: 50%;
+  background: var(--accent); vertical-align: middle; animation: breathe 6s ease-in-out infinite; }
+.session-answers { display: flex; flex-direction: column; gap: .6rem; }
+.shell-page .session-answers button { width: 100%; min-height: max(64px, 3.75rem); font-size: 1.125rem; }
+
+/* BD4b: the step's picture over the scene, once it's there */
+.session-picture { position: absolute; inset: 0; margin: 0; background: var(--soft); }
+.session-picture:not(:has(img:not([hidden]))) { display: none; }
+.session-picture img { width: 100%; height: 100%; object-fit: contain; }
+
+.session-modes { display: flex; flex-direction: column; gap: .5rem; }
+.shell-page .session-modes button { width: 100%; }
+.session-said { margin: 0; font-size: 1.125rem; white-space: pre-line; }
+
+/* BD5a: the sounds; F34i: their Spotify */
+.session-music { display: flex; flex-direction: column; gap: .85rem; }
+.session-sounds { display: flex; flex-wrap: wrap; gap: .5rem; }
+.session-sounds button { flex: 1 1 8rem; }
+.shell-page .session-play.primary[aria-pressed="true"] { background: var(--accent); }
+.session-spotify { display: flex; flex-direction: column; gap: .5rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+.session-spotify h3 { font-size: 1.05rem; }
+.session-spotify form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.session-spotify select { flex: 1 1 100%; }
+.session-spotify form button { flex: 1 1 auto; }
+.session-spotify-shuffle { flex: 1 1 100%; display: inline-flex; align-items: center; gap: .5rem; min-height: var(--tap); margin: 0; }
+.session-spotify-said { margin: 0; }
+.session-spotify-said:empty { display: none; }
+
+@container shell (max-width: 47.49rem) {
+  .session-names { flex-direction: column; gap: 0; }
+  .session-names > * { max-width: 100%; }
+  .shell-dock > .shell-space { display: none; }
+  .session-mode { font-size: min(.95rem, 24px); line-height: 1.25; }
+  .shell-page .session-moves button, .shell-page .session-moves button.primary { flex: 1 1 auto; overflow-wrap: normal; min-width: min-content; }
+  .shell-page .session-moves form { min-width: min-content; }
+  .shell-page .session-moves button:not(.primary) { padding: 0 min(.9rem, 16px); font-size: min(1.0625rem, 24px); }
+  .shell-page .session-chat-open { font-size: min(1.0625rem, 24px); }
+}
+/* very big words on a phone: the bubble alone says Chat */
+@container shell (max-width: 18rem) { .session-chat-open span { display: none; } }
+@media (orientation: landscape) {
+  @container shell (min-width: 47.5rem) {
+    .shell-area.session-area { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.5rem; }
+    .session-frame { max-height: none; min-height: 0; }
+    .session-words { padding: 0; overflow-y: auto; scrollbar-width: none; justify-content: safe center; }
+    .session-words .session-line { font-size: max(clamp(2rem, 3.4cqi, 3.25rem), 28px); line-height: 1.15; }
+    .session-words .session-line.long { font-size: max(clamp(1.65rem, 2.3cqi, 2.1rem), 28px); line-height: 1.3; }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .session-elapsed::after { animation: none; } }

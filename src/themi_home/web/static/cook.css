@@ -158,10 +158,6 @@ body.cook-page[data-theme="kitchen"] .cook-text { font-weight: 600; }
 .cook-for input { width: 4.5rem; }
 
 /* CK3: over a sheet, the soonest timer; a fired one's slow pulse, never a strobe */
-.cook-soonest { display: none; }
-body.sheet-open .cook-soonest:not(:empty) { display: block; position: fixed; z-index: 35; top: calc(.5rem + var(--safe-top)); left: 50%; transform: translateX(-50%);
-  margin: 0; padding: .35rem 1rem; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 1.3rem; font-weight: 600;
-  font-variant-numeric: tabular-nums; pointer-events: none; }
 body.sheet-open .cook-soonest.up { background: var(--accent); color: var(--accent-fg); }
 .cook-pulse { position: fixed; inset: 0; z-index: 45; pointer-events: none; background: var(--accent); opacity: 0; }
 .cook-pulse.on { animation: cook-pulse 3s ease-in-out 2; }

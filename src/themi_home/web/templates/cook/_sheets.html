@@ -17,7 +17,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label class="sheet-slide">Timer chime <input type="range" name="volume" min="0" max="100" value="{{ state.chime_volume }}" aria-label="Chime volume"></label>
   </form>
-  <button type="button" class="cook-fullscreen" data-live="full" aria-pressed="false" hidden>Full screen</button>
+  <button type="button" class="shell-fullscreen cook-fullscreen" data-live="full" aria-pressed="false" hidden>Full screen</button>
   <button type="button" class="open-in-browser">Open in browser</button>{# F40c: in Telegram only #}
   {% if not state.ended %}{{ act(state, csrf, "stop", "Stop cooking", cls="cook-stop") }}{% endif %}
   <p class="sheet-note cook-awake" data-keep-hidden hidden>Screen stays awake while you cook</p>

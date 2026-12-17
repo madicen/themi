@@ -145,6 +145,11 @@ main.shell { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; pa
 .shell-scene { aspect-ratio: 9 / 5; width: min(100%, 252px); align-self: center; min-height: 0; flex: none; }
 .shell-toast { position: fixed; left: 50%; bottom: calc(6.2rem + var(--safe-foot)); transform: translateX(-50%); z-index: 40; margin: 0;
   width: max-content; max-width: calc(100% - 2rem); padding: .5rem 1rem; border-radius: 14px; background: var(--fg); color: var(--bg); }
+/* a countdown kept in sight over an open sheet */
+.shell-over { display: none; }
+body.sheet-open .shell-over:not(:empty) { display: block; position: fixed; z-index: 35; top: calc(.5rem + var(--safe-top)); left: 50%; transform: translateX(-50%);
+  margin: 0; padding: .35rem 1rem; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 1.3rem; font-weight: 600;
+  font-variant-numeric: tabular-nums; pointer-events: none; }
 
 /* a narrow screen (a phone, or big words on a tablet): the dock is Themi, Back and the main
    move; what left it is in Themi's sheet */

@@ -1,0 +1,12 @@
+{# BD6a: one of the session's moves, as chat's buttons have it: a form session.js posts. #}
+{% from "shell/_parts.html" import icon %}
+{% macro act(state, csrf, action, label, mode="", cls="", place="") -%}
+<form method="post" action="/session/{{ state.id }}/act" data-key="{{ place }}{{ action }}{{ mode }}" data-move="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="seq" value="{{ state.seq }}">
+  <input type="hidden" name="action" value="{{ action }}">
+  <input type="hidden" name="mode" value="{{ mode }}">
+  {% if action == "back" %}<button class="move-icon" aria-label="Back">{{ icon("back") }}</button>
+  {% else %}<button{% if cls %} class="{{ cls }}"{% endif %}>{{ label }}</button>{% endif %}
+</form>
+{%- endmacro %}

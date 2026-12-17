@@ -387,7 +387,7 @@ async def test_break_chat_on_the_page_reaches_telegram_too(
     assert (state["phase"], state["scene"]) == ("break", "cheering")  # a block done
     await scenario.advance(minutes=1)
     assert (await site.get("/session/state")).json()["scene"] == "dozing"
-    assert 'class="session-chat-open"' in (await site.get("/session")).text
+    assert 'data-sheet-open="ask"' in (await site.get("/session")).text
 
     scenario.primary.queue_text("Leftover soup, then the pasta tomorrow.")
     after = await site.post("/session/chat", headers={"X-Requested-With": "fetch"},

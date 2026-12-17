@@ -25,6 +25,7 @@ energy, scores or how past sessions went.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -52,6 +53,12 @@ from themi.standard.tasks import NotFound, Task
 from themi_home import home_groups, keys
 from themi_home.body_double_scene import CHEER_FOR, pick_state
 from themi_home.groups import BODY_DOUBLING
+from themi_home.session_look import (
+    TEXT_SIZE_CHOICES,
+    THEME_CHOICES,
+    checked_size,
+    checked_theme,
+)
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -203,6 +210,9 @@ def parse_command(argument: str) -> tuple[str, int]:
     return MODE_WORDS[said], minutes
 
 
+# BD6a: kept live by the page, so a change in them draws nothing again
+UNDRAWN = ("now", "scene", "chat", "music", "timer")
+
 # What else a start says or offers (BD2's offer, BD3a's [Open], BD5c's music):
 # (session, text, buttons) -> (text, buttons).
 StartDecorator = Callable[[Session, str, list[Button]], Awaitable[tuple[str, list[Button]]]]
@@ -232,6 +242,10 @@ class BodyDoublePreferences(Preferences):
         },
     )
     body_double_volume: int = setting(50, "Its volume", low=0, high=100, widget="range")
+    body_double_text_size: int = setting(  # BD6a: A- and A+ step through these
+        100, "Text size on the session page", choices=TEXT_SIZE_CHOICES
+    )
+    body_double_theme: str = setting("auto", "Its look", choices=THEME_CHOICES)  # BD6a
 
     def said(self) -> str:
         return f"{self.sprint_work_minutes} on, {self.sprint_break_minutes} off"
@@ -249,6 +263,16 @@ class BodyDoublePreferences(Preferences):
         if not 1 <= value <= 30:
             raise ValueError("a sprint's break is between 1 and 30 minutes")
         return value
+
+    @field_validator("body_double_text_size")
+    @classmethod
+    def _size(cls, value: int) -> int:
+        return checked_size(value)
+
+    @field_validator("body_double_theme")
+    @classmethod
+    def _theme(cls, value: str) -> str:
+        return checked_theme(value)
 
     @field_validator("body_double_sound")
     @classmethod
@@ -946,7 +970,7 @@ class BodyDouble:
 
     async def switch(self, member: Member, mode: str) -> tuple[Session, str, list[Button]]:
         """A new mode for the session going on: the old row ends as `switched`, the new one
-        keeps its start time (and its task)."""
+        keeps its start time and its task, the routine, and what comes after in a run."""
         old = self.current(member)
         if old is None:
             raise ValueError("there's no session going on")
@@ -959,9 +983,11 @@ class BodyDouble:
         session_id = self.db.execute(
             "INSERT INTO body_double_sessions (member_id, task_id, label, category, mode, "
             "started_at, planned_minutes, work_minutes, break_minutes, blocks_done, "
-            "hour_of_week, energy_level, phase, pause_id, switched_from) "
+            "hour_of_week, energy_level, routine_id, queue, part, parts, playlists, "
+            "phase, pause_id, switched_from) "
             "SELECT member_id, task_id, label, category, ?, started_at, planned_minutes, "
-            "work_minutes, break_minutes, blocks_done, hour_of_week, energy_level, 'work', ?, id "
+            "work_minutes, break_minutes, blocks_done, hour_of_week, energy_level, "
+            "routine_id, queue, part, parts, playlists, 'work', ?, id "
             "FROM body_double_sessions WHERE id = ?",
             (mode, pause.id, old.id),
         )
@@ -1019,8 +1045,10 @@ class BodyDouble:
 
         now = clock.now()
         session = self.current(member)
+        prefs = self.store.preferences(member.id, BodyDoublePreferences)
+        view = {"text_size": prefs.body_double_text_size, "theme": prefs.body_double_theme}
         if session is None:
-            return {"active": False, "now": to_utc_iso(now)}
+            return {"active": False, "now": to_utc_iso(now), "view": view}
         if session.mode == SPRINT and session.phase in ("work", "break"):
             ends = session.phase_ends_at or now
             timer = {"kind": "down", "to": to_utc_iso(ends), "text": _span(ends - now)}
@@ -1031,8 +1059,16 @@ class BodyDouble:
         if session.mode == GUIDED and self.guided is not None:
             all_steps = self.guided.steps(session)
             steps = {"step": session.row["step"] + 1, "of": len(all_steps)}
-        return {
+        state = {
             "active": True,
+            "view": view,
+            "modes": [
+                {"mode": m, "name": MODE_NAMES[m], "on": m == session.mode}
+                for m in MODES
+                if m != GUIDED or self.guided is not None
+            ],
+            "asking": self.asking(session),
+            "main": self.main_move(session),
             "scene": self.scene(session),
             "chat": self.page_chat(session) if session.phase == "break" else [],
             "id": session.id,
@@ -1059,6 +1095,23 @@ class BodyDouble:
                 for b in self.page_buttons(session)
             ],
         }  # fmt: skip
+        # BD6a: what the page drew, so it's drawn again only when that changes. The clock, the
+        # scene, chat and music are kept live by the page itself.
+        shown = {k: v for k, v in state.items() if k not in UNDRAWN}
+        shown["timer"] = {k: v for k, v in timer.items() if k != "text"}
+        state["drawn"] = hashlib.sha256(json.dumps(shown, sort_keys=True).encode()).hexdigest()[:16]
+        return state
+
+    def asking(self, session: Session) -> bool:
+        """BD6a: the page shows this as a question, its answers under it: the end of a block,
+        or the steps Themi proposes."""
+        return session.phase == "asking" or (session.mode == GUIDED and session.phase != "work")
+
+    def main_move(self, session: Session) -> int:
+        """Which of `page_buttons` is the one to go on with; the others are quieter."""
+        buttons = self.page_buttons(session)
+        on = [n for n, b in enumerate(buttons) if b.payload.get("action") in ("next", "all_done")]
+        return on[-1] if on else 0
 
     def note_music(self, member: Member, music: str, name: str) -> None:
         """What's playing in the session going on ("builtin:rain", a Spotify uri), for

@@ -1,0 +1,79 @@
+{# BD6a: what's drawn again when the state changes: the page, and its menu. shell.js brings
+   each up to date in place, so an open sheet and the picture stay as they were. #}
+{% from "session/_act.html" import act %}
+{% from "shell/_parts.html" import icon, face, sheet %}
+<main class="session shell" id="session" data-shell data-id="{{ state.id }}" data-drawn="{{ state.drawn }}">
+  <header class="shell-head" data-key="head">
+    <div class="session-names">
+      <h1 class="shell-title session-label">{{ state.label }}</h1>
+      <p class="shell-quiet session-mode">{{ state.mode_name | capitalize }}</p>
+    </div>
+    <span class="shell-space"></span>
+    <button type="button" class="quiet" data-key="menu" data-sheet-open="menu" aria-label="Kind of company, text size, look and stop">{{ icon("dots") }}</button>
+  </header>
+  <div class="shell-area session-area" data-key="area">
+    <div class="session-frame" data-key="frame" data-picture="{{ state.picture.status if state.picture else 'none' }}">
+      <div class="session-scene session-backdrop" data-key="scene" data-mode="{{ state.mode }}" data-phase="{{ state.phase }}" data-state="{{ state.scene }}">
+        {{ inline_svg("home/chameleon/scenes.svg") }}
+        {{ inline_svg("home/chameleon/chameleon.svg") }}
+      </div>
+      {% if state.picture %}<figure class="session-picture" data-key="picture" data-status="{{ state.picture.status }}" data-url="{{ state.picture.url or '' }}"><img alt="" data-live hidden></figure>{% endif %}
+    </div>
+    <section class="session-words" data-key="words" aria-live="polite">
+      {% if state.timer.kind == "down" %}<p class="session-clock" data-key="clock" data-timer="down" data-to="{{ state.timer.to }}" aria-live="off">{{ state.timer.text }}</p>{% endif %}
+      {% if state.part or state.of and not state.asking %}<p class="session-place" data-key="place">{{ [state.part, "Step " ~ state.step ~ " of " ~ state.of if state.of and not state.asking] | select | join(" · ") }}</p>{% endif %}
+      <p class="session-line shell-words{{ ' long' if state.line | length > 60 or state.timer.kind == 'down' }}" data-key="line">{{ state.line }}</p>
+      {% if state.asking %}
+      <div class="session-answers" data-key="answers">
+        {% for b in state.buttons %}{{ act(state, csrf, b.action, b.label, b.mode, "primary" if loop.index0 == state.main else "") }}{% endfor %}
+      </div>
+      {% elif state.timer.kind == "up" and state.mode != "guided" %}
+      <p class="session-elapsed" data-key="elapsed" data-timer="up" data-from="{{ state.timer.from }}" aria-live="off">{{ state.timer.text }}</p>
+      {% endif %}
+      {% if state.note %}<p class="muted session-note" data-key="note">{{ state.note }}</p>{% endif %}
+      {% if state.picture %}
+      <form class="session-redo sheet-say" data-key="redo" method="post" action="/session/pictures/redo">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="step" value="0">
+        <input type="text" name="words" maxlength="300" autocomplete="off" aria-label="Change the picture" placeholder="Change the picture: “from above”">
+        <button>Redo</button>
+      </form>
+      {% endif %}
+    </section>
+  </div>
+  <footer class="shell-dock" data-key="dock">
+    {{ face(state.mode, state.scene, state.phase, "Themi: what I said, and music") }}
+    <span class="shell-space"></span>
+    {% if state.phase == "break" %}<button type="button" class="quiet session-chat-open" data-key="chat" data-sheet-open="ask" aria-label="Chat">{{ icon("chat") }}<span>Chat</span></button>{% endif %}
+    <button type="button" class="quiet wide-only" data-key="music" data-sheet-open="music">{{ icon("music") }}<span data-live="music">Music</span></button>
+    <div class="shell-moves session-moves" data-key="moves">
+    {% if not state.asking %}
+      {% for b in state.buttons %}{% if loop.index0 != state.main %}{{ act(state, csrf, b.action, b.label, b.mode, "wide-only" if b.action == "stop" else "") }}{% endif %}{% endfor %}
+      {% for b in state.buttons %}{% if loop.index0 == state.main %}{{ act(state, csrf, b.action, b.label, b.mode, "primary") }}{% endif %}{% endfor %}
+    {% endif %}
+    </div>
+  </footer>
+</main>
+<div id="session-sheets">
+{% call sheet("menu", "This session", "sheet-top") %}
+  <div class="session-modes" role="group" aria-label="Kind of company">
+  {% for m in state.modes %}
+    {% if m.on %}<button type="button" aria-pressed="true" data-key="on-{{ m.mode }}">{{ m.name | capitalize }}</button>
+    {% else %}{{ act(state, csrf, "switch", m.name | capitalize, m.mode) }}{% endif %}
+  {% endfor %}
+  </div>
+  <form class="sheet-row session-look" method="post" action="/session/prefs">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span class="sheet-label">Text size</span>
+    <button name="text_size" value="down" aria-label="Smaller text">A−</button>
+    <button name="text_size" value="up" aria-label="Bigger text">A+</button>
+  </form>
+  <form class="sheet-row session-look" method="post" action="/session/prefs" role="group" aria-label="Look">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for value, name in (("auto", "Auto"), ("dark", "Dark"), ("light", "Light"), ("kitchen", "Kitchen")) %}<button class="grow" name="theme" value="{{ value }}" aria-pressed="{{ 'true' if state.view.theme == value else 'false' }}"{% if value == "auto" %} aria-label="As the device"{% elif value == "kitchen" %} aria-label="Kitchen, high contrast"{% endif %}>{{ name }}</button>{% endfor %}
+  </form>
+  <button type="button" class="shell-fullscreen" data-live="full" aria-pressed="false" hidden>Full screen</button>
+  <button type="button" class="open-in-browser">Open in browser</button>{# F40c: in Telegram only #}
+  {{ act(state, csrf, "stop", "Stop here", place="menu-") }}
+{% endcall %}
+</div>

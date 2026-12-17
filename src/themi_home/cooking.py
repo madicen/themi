@@ -62,6 +62,12 @@ from themi_home.kinds import RECIPES_MESSAGE
 from themi_home.quantities import AMOUNT, BRACKET, NeedsYield, batch_after, scale_for, scale_line
 from themi_home.recipe_groceries import Ingredient, resolve
 from themi_home.recipes import Recipe, Recipes, search, stem
+from themi_home.session_look import (
+    TEXT_SIZE_CHOICES,
+    THEME_CHOICES,
+    checked_size,
+    checked_theme,
+)
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -90,8 +96,6 @@ PHASE_LINES = {
 }
 DONE_LINE = "All done. Enjoy it!"
 STAGES = ("ready", "gather", "prep", "cook")  # CK17: in order; any can be jumped to
-TEXT_SIZES = (80, 90, 100, 120, 140, 170, 200)  # CK7: A- and A+ step through these
-THEMES = ("auto", "light", "dark", "kitchen")
 MAX_GATHER = 30
 MAX_PREP = 12
 LABEL = 28
@@ -444,17 +448,10 @@ class CookingPreferences(Preferences):
     row_title: ClassVar[str] = "The cook screen"
     row_intro: ClassVar[str] = "Open it from [Open in kitchen view] on a recipe's card in chat."
     cooking_text_size: int = setting(  # CK7: A- and A+ step through these
-        100, "Text size", choices={size: f"{size}%" for size in TEXT_SIZES}
+        100, "Text size", choices=TEXT_SIZE_CHOICES
     )
     cooking_theme: str = setting(  # CK7
-        "auto",
-        "Theme",
-        choices={
-            "auto": "As the device",
-            "light": "Light",
-            "dark": "Dark",
-            "kitchen": "Kitchen (high contrast)",
-        },
+        "auto", "Theme", choices=THEME_CHOICES
     )
     cooking_steps_view: str = setting(  # CK7
         "one",
@@ -489,16 +486,12 @@ class CookingPreferences(Preferences):
     @field_validator("cooking_text_size")
     @classmethod
     def _size(cls, value: int) -> int:
-        if not TEXT_SIZES[0] <= value <= TEXT_SIZES[-1]:
-            raise ValueError("the cook screen's text size is between 80% and 200%")
-        return value
+        return checked_size(value)
 
     @field_validator("cooking_theme")
     @classmethod
     def _theme(cls, value: str) -> str:
-        if value not in THEMES:
-            raise ValueError("the cook screen's themes are light, dark and kitchen")
-        return value
+        return checked_theme(value)
 
     @field_validator("cooking_steps_view")
     @classmethod
