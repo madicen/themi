@@ -24,9 +24,9 @@
 .cook-text { margin: 0; padding: 0; overflow-wrap: anywhere; }
 .cook-headline { margin: 0; }
 .cook-rest { margin: .9rem 0 0; font-size: 1.1875rem; line-height: 1.5; text-wrap: pretty; }
-.cook-step-note, .cook-last-time, .cook-oven-line, .cook-need { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.45; }
+.cook-step-note, .cook-last-time, .cook-need { margin: 0; color: var(--muted); font-size: 1.0625rem; line-height: 1.45; }
 .cook-line { margin: 0; font-size: 1.1875rem; line-height: 1.45; }
-.cook-offers, .cook-answers, .cook-strip-moves, .cook-out-moves, .cook-presets { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.cook-offers, .cook-answers, .cook-strip-moves, .cook-out-moves { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .cook-page .cook-answers button { min-height: max(var(--tap-move), 3.6rem); padding: 0 1.4rem; font-size: 1.125rem; }
 .cook-fold summary, .cook-more-timers summary { min-height: var(--tap); display: flex; align-items: center; color: var(--muted); }
 .cook-page details { margin: 0; }
@@ -78,27 +78,45 @@ body.cook-page[data-theme="kitchen"] .cook-text { font-weight: 600; }
 .cook-all-steps li.done { color: var(--muted); }
 .cook-all-steps li.current::marker { color: var(--step); font-weight: 700; }
 
-/* timers, until CK18 makes each one line */
+/* CK18: what's counting, a line each; a tap opens its choices */
+.cook-rail { flex: none; display: flex; flex-direction: column; gap: .4rem; }
+.cook-page .cook-timer-line { position: relative; width: 100%; min-height: max(var(--tap), 3rem); display: flex; align-items: center; justify-content: flex-start;
+  gap: .75rem; padding: 0 1rem; border: 0; border-radius: 14px; background: var(--card); color: var(--fg); text-align: left; overflow: hidden;
+  cursor: pointer; list-style: none; }
+.cook-timer-line::-webkit-details-marker { display: none; }
+.cook-timer-label { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cook-timer-left { flex: none; font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cook-oven-now, .cook-timer-oven { flex: 0 1 auto; color: var(--muted); }
+.cook-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
+.cook-bar span { display: block; height: 100%; width: 100%; background: var(--accent); transition: width 1s linear; }
+.cook-bar span.cook-bar-now { transition: none; }  /* cook.js: a redrawn bar's first width */
+.cook-page .cook-timer-done { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.cook-fired { display: flex; gap: .4rem; }
+.cook-fired .cook-timer { flex: 1 1 0; min-width: 0; }
+.cook-timer-moves { display: flex; flex-wrap: wrap; gap: .4rem; padding-top: .4rem; }
+.cook-timer-moves form { flex: 1 1 auto; display: flex; }
+.cook-timer-moves button { flex: 1; padding: 0 .5rem; }
+.cook-more-lines > summary { min-height: var(--tap); display: flex; align-items: center; justify-content: center; color: var(--muted); cursor: pointer; list-style: none; }
+.cook-more-lines > summary::-webkit-details-marker { display: none; }
+.cook-more-lines > .cook-timer { margin-bottom: .4rem; }
+.cook-more-lines[open] .cook-more-count, .cook-more-lines:not([open]) .cook-more-fewer { display: none; }
+.cook-page button.cook-new { color: var(--accent); }
+.cook-title-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.cook-new-timer { display: flex; flex-direction: column; gap: .85rem; }
+.cook-field { display: flex; flex-direction: column; gap: .35rem; margin: 0; color: var(--muted); }
+.cook-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.cook-page .cook-presets button { min-height: max(var(--tap-move), 3.4rem); padding: 0; }
+.cook-new-timer .sheet-slide { flex: 1; min-width: 0; }
+.cook-new-timer .sheet-slide input { flex: 1; width: 100%; }
+.cook-check { display: inline-flex; align-items: center; gap: .6rem; min-height: var(--tap); margin: 0; }
+/* stacked, the lines stay at the top while the step scrolls under them */
+@media (orientation: portrait) { .cook-side { display: contents; } .cook-rail { order: -1; position: sticky; top: 0; z-index: 2; background: var(--bg); padding-bottom: .4rem; } }
+@container shell (max-width: 47.49rem) { .cook-side { display: contents; } .cook-rail { order: -1; position: sticky; top: 0; z-index: 2; background: var(--bg); padding-bottom: .4rem; } }
+
 .cook-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); padding: 1rem; }
 .cook-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
 .cook-card-head h2 { font-size: 1.2rem; display: flex; align-items: center; gap: .5rem; }
 .cook-card-sub, .cook-added { margin: 0; color: var(--muted); font-size: .95rem; }
-.cook-icon { width: 1.2em; height: 1.2em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.cook-rail { display: flex; flex-direction: column; gap: .6rem; }
-.cook-timers { display: grid; gap: .6rem; }
-.cook-timer { background: var(--card-2); border-radius: 14px; padding: .6rem .9rem; }
-form.cook-timer[data-fired] { padding: 0; background: none; }
-.cook-timer-label, .cook-timer-left, .cook-timer-of { margin: 0; }
-.cook-timer-left { font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.cook-timer-of { color: var(--muted); font-size: .85rem; }
-.cook-timer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .6rem; }
-.cook-timer-moves { display: flex; gap: .35rem; }
-.cook-page .cook-timer-done { width: 100%; justify-content: space-between; background: var(--accent); color: var(--accent-fg); }
-.cook-bar { height: 4px; border-radius: 999px; background: var(--line); overflow: hidden; }
-.cook-bar span { display: block; height: 100%; width: 100%; background: var(--accent); transition: width 1s linear; }
-.cook-bar span.cook-bar-now { transition: none; }  /* cook.js: a redrawn bar's first width */
-.cook-new summary { min-height: var(--tap); display: flex; align-items: center; gap: .4rem; }
-.cook-new form { display: flex; flex-direction: column; gap: .6rem; }
 
 /* CK2: amounts, until CK19 */
 .cook-page .cook-amount { gap: .75rem; }

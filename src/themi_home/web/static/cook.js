@@ -678,6 +678,8 @@
     } else if (what && what.value === "line_note") {
       var notes = form.closest("details");
       if (notes) notes.open = false;
+    } else if (form.matches(".cook-new-timer")) {
+      sent.then(function (s) { if (s) { form.reset(); if (shell.current() === "timer") shell.close(); } });
     } else if (what && /^(stop|goto)$/.test(what.value)) shell.close();
   });
 

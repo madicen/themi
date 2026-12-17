@@ -192,18 +192,18 @@ async def test_someone_elses_or_a_finished_timer_isnt_sent(
     assert oven_timer(kitchen) in (0, None)
 
 
-async def test_the_time_and_its_buttons_share_a_row(
+async def test_a_timers_line_opens_its_buttons(
     scenario: Scenario, site: httpx.AsyncClient, kitchen: FakeSmartHQ
 ) -> None:
     screen = await at_step_5(scenario, site)
     await screen.act("timer", minutes=15)
     page = (await site.get("/session/cook/view")).text
-    row = re.search(r'<div class="cook-timer-row">(.*?)</div>\s*</div>\s*<p class="cook-timer-of">',
-                    page, re.S)  # fmt: skip
-    assert row is not None
-    assert 'class="cook-timer-left"' in row[1]
-    assert row[1].count('value="timer_add"') == 2 and 'value="timer_cancel"' in row[1]
-    assert 'value="oven_timer"' in row[1]
+    line = re.search(r'<details class="cook-timer".*?</details>', page, re.S)  # CK18
+    assert line is not None
+    shown, behind = line[0].split("</summary>")
+    assert 'class="cook-timer-left"' in shown and "<button" not in shown
+    assert behind.count('value="timer_add"') == 2 and 'value="timer_cancel"' in behind
+    assert 'value="oven_timer"' in behind
 
 
 async def test_without_the_oven_theres_no_oven_button(
@@ -212,7 +212,7 @@ async def test_without_the_oven_theres_no_oven_button(
     screen = await at_step_5(scenario, site)
     await screen.act("timer", minutes=15)
     page = (await site.get("/session/cook/view")).text
-    assert 'class="cook-timer-row"' in page  # the timer is there
+    assert 'class="cook-timer-moves"' in page  # the timer is there
     assert 'value="oven_timer"' not in page and "Oven timer too" not in page
 
 

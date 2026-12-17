@@ -65,16 +65,33 @@ async def test_preheat_from_the_look_ahead(alfredo: Screen, kitchen: FakeSmartHQ
     )  # fmt: skip
     assert shown["said"] == "The lower oven is preheating to 400°F."
     assert shown["strip"] is None  # the offer's done
-    assert shown["oven_line"] == "Lower oven heating to 400°F"
+    assert shown["ovens"][0]["now"] == "heating to 400°F"
     clock.advance(timedelta(minutes=8))
     await alfredo.scenario.run_periodic("devices.oven")
-    assert (await alfredo.state())["oven_line"] == "Lower oven 270°F of 400°F"
+    assert (await alfredo.state())["ovens"][0]["now"] == "270°F of 400°F"
     clock.advance(timedelta(minutes=8))
     await alfredo.scenario.run_periodic("devices.oven")
-    assert (await alfredo.state())["oven_line"] == "Lower oven preheated to 400°F"
+    assert (await alfredo.state())["ovens"][0]["now"] == "preheated to 400°F"
     trail = alfredo.scenario.app.services.autonomy.audit_trail(category="oven_heat")
     assert [t["event"] for t in trail] == ["staged", "approved", "executed"]  # the tap's yes
     assert alfredo.scenario.inbox("Erin")[-1] != "Waiting on your yes"  # no second card
+
+
+async def test_an_ovens_line_turns_it_off(alfredo: Screen, kitchen: FakeSmartHQ) -> None:
+    """CK18: [Turn off] behind a tap on the line, and the ending still asks next time."""
+    kitchen.remote_enable()
+    state = await alfredo.state()
+    button = state["strip"]["oven"][0]
+    await alfredo.act(
+        "oven_heat", oven=button["oven"], mode=button["mode"], temp=button["temp"],
+        key=button["key"], at=state["strip"]["at"],
+    )  # fmt: skip
+    page = (await alfredo.site.get("/session/cook/view")).text
+    assert 'value="oven_stop"' in page and 'aria-label="Turn off the lower oven"' in page
+    assert (await alfredo.act("oven_stop", oven="upper"))["ovens"] != []  # not one it started
+    shown = await alfredo.act("oven_stop", oven=button["oven"])
+    assert "off" in shown["said"] and shown["ovens"] == []
+    assert "cook-rail" not in (await alfredo.site.get("/session/cook/view")).text
 
 
 async def test_remote_enable_off_says_what_to_press(alfredo: Screen, kitchen: FakeSmartHQ) -> None:
@@ -117,7 +134,7 @@ async def test_no_oven_linked_no_preheat_button(
     await scenario.say("Erin", "Let's make the alfredo sauce")
     await scenario.tap("Erin", "Skip")
     state = (await site.get("/session/state")).json()
-    assert "oven" not in state["strip"] and state["oven_line"] == ""
+    assert "oven" not in state["strip"] and state["ovens"] == []
 
 
 # ----- OV6: Stop or Finish asks about the oven -------------------------------------------
@@ -228,7 +245,7 @@ async def test_proof_in_the_upper_oven_with_a_timer(
     assert kitchen.state(UPPER) == ov.STATE_PROOF
     assert [t["label"] for t in shown["timers"]] == ["Step 2"]
     assert shown["proof"] is None  # the oven's on now
-    assert shown["oven_line"] == "Upper oven proofing at 85°F"
+    assert shown["ovens"][0]["now"] == "proofing at 85°F"
 
 
 async def test_no_proof_while_the_upper_oven_is_hot(

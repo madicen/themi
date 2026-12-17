@@ -1,14 +1,16 @@
 {# CK1: the step, or this phase's list, tappable to tick. #}
 {% from "cook/_act.html" import act, ticker %}
+{% from "shell/_parts.html" import icon %}
+{% macro new_timer() %}<button type="button" class="quiet cook-new" data-key="new-timer" data-sheet-open="timer">{{ icon("plus") }}Timer</button>{% endmacro %}
 {% if not state.step %}{% include "cook/_tip.html" %}{% endif %}
 {% if state.phase == "ready" %}
-  <h2 class="shell-words cook-title">Before anything else</h2>
+  <div class="cook-title-row"><h2 class="shell-words cook-title">Before anything else</h2>{{ new_timer() }}</div>
   <ul class="cook-list">
   {% for a in state.ahead %}<li>{{ ticker(state, csrf, "ahead", a.n, a.text[:1] | upper ~ a.text[1:], a.done) }}{% if a.oven and not a.done %}<div class="cook-strip-moves">{% for b in a.oven %}{{ act(state, csrf, "oven_heat", b.label, {"key": b.key, "oven": b.oven, "mode": b.mode, "temp": b.temp, "ahead": a.n, "at": state.oven_at}, cls="primary") }}{% endfor %}</div>{% endif %}</li>
   {% endfor %}
   </ul>
 {% elif state.phase == "gather" %}
-  <div class="cook-title-row"><h2 class="shell-words cook-title">What it uses</h2>{% include "cook/_scale.html" %}</div>
+  <div class="cook-title-row"><h2 class="shell-words cook-title">What it uses</h2><div class="cook-title-tools">{{ new_timer() }}{% include "cook/_scale.html" %}</div></div>
   {% if state.skip_checklist %}<div class="narrow-only">{{ act(state, csrf, "skip", "Skip the checklist") }}</div>{% endif %}{# no room for it in a phone's dock #}
   {% if state.tools %}<p class="cook-need">You'll need: {{ state.tools | join(", ") }}</p>{% endif %}
   <ul class="cook-list cook-columns">
@@ -23,7 +25,7 @@
   {% endfor %}
   </ul>
 {% elif state.phase == "prep" %}
-  <h2 class="shell-words cook-title">Prep</h2>
+  <div class="cook-title-row"><h2 class="shell-words cook-title">Prep</h2>{{ new_timer() }}</div>
   <ul class="cook-list">
   {% for job in state.prep %}<li>{{ ticker(state, csrf, "prep", job.n, job.text, job.done) }}</li>
   {% endfor %}
@@ -31,11 +33,12 @@
 {% elif state.step %}
   <div class="cook-step-top">
     <p class="cook-count" data-field="step">{{ state.step.words }}{% if state.step.group %} · {{ state.step.group }}{% endif %}</p>
-    {% if state.offers or state.proof %}<div class="cook-offers">
+    <div class="cook-offers">
     {% for b in state.step_oven %}{{ act(state, csrf, "oven_heat", b.label, {"key": b.key, "oven": b.oven, "mode": b.mode, "temp": b.temp, "at": state.oven_at}, cls="cook-chip primary") }}{% endfor %}
     {% if state.proof %}{{ act(state, csrf, "oven_proof", state.proof.label, {"minutes": state.proof.minutes, "at": state.proof.at}, cls="cook-chip") }}{% endif %}
     {% for o in state.offers %}{{ act(state, csrf, "timer", o.label, {"minutes": o.minutes, "step": o.step}, cls="cook-chip") }}{% if o.oven %}{{ act(state, csrf, "oven_timer", "Oven timer", {"minutes": o.minutes, "step": o.step}, cls="cook-chip", aria="Oven timer too, " ~ o.label) }}{% endif %}{% endfor %}
-    </div>{% endif %}
+    {{ new_timer() }}
+    </div>
     {% if state.more_offers %}<details class="cook-more-timers" data-keep-open="timers"><summary>More timers</summary><div class="cook-offers">{% for o in state.more_offers %}{{ act(state, csrf, "timer", o.label, {"minutes": o.minutes, "step": o.step}, cls="cook-chip") }}{% if o.oven %}{{ act(state, csrf, "oven_timer", "Oven timer", {"minutes": o.minutes, "step": o.step}, cls="cook-chip", aria="Oven timer too, " ~ o.label) }}{% endif %}{% endfor %}</div></details>{% endif %}
   </div>
   {% if state.steps %}

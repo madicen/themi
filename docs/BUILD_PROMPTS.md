@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| CK18 | Cooking companion: one-line timers and the oven line | Cooking companion | [ ] |
 | CK19 | Cooking companion: ingredients, and the pencil for a note | Cooking companion | [ ] |
 | CK20 | Cooking companion: what the mock didn't draw | Cooking companion | [ ] |
 | BD6a | Body double: the page on the cook screen's shell | Body double | [ ] |
@@ -1066,33 +1065,6 @@ Rules every prompt here keeps (CK16 to CK20, BD6a, BD6b):
   taps are at least the plan's sizes. A test that holds the old layout or 64 px is changed to
   the new words, and the commit says which and why; what it protected is still tested.
 - Look at each new screen in Chrome beside the mock before finishing, not only through tests.
-
-### CK18 · Cooking companion: one-line timers and the oven line
-Status: [ ]
-Depends on: CK16
-Read first: the plan's "The quieter screen" (Timers), "Timers: always visible"; the Oven Module
-Plan's parts on the cook screen; the rules above.
-- `cook/_rail.html` becomes a stack of lines: the label, the countdown, a thin bar emptying
-  under it. Soonest first; one that ended comes before them. Three lines at most, then "2 more"
-  opens the rest; ended ones always show. No timers, no card and no space.
-- A tap on a line opens [+1 min], [+5 min], [Cancel] and, where the oven can, [Oven timer].
-  One line open at a time, kept open through a redraw. An ended line says "Time's up" in the
-  accent colour and one tap clears it. The chime, the slow pulse and their 30 s repeat stay.
-- [+ Timer] sits with the step's own offers ("Timer 10 min") on the step card, and opens a sheet:
-  a label, 1, 3, 5, 10, 15, 30, any number of minutes, and "Oven timer too" (F59h). The step's
-  offers past three stay behind "More timers".
-- The oven as one line ("Upper oven · Set to 350°F"), its words from `cooking_oven.oven_line`,
-  with [Turn off] behind a tap. A step's [Preheat] and [Proof] buttons stay on the step.
-- On a phone the lines stick to the top of the main area. With a sheet open, the soonest shows
-  in the header.
-Energy: none.
-Tests: unit: the order, the "more" count, a timer ended among four. Browser: three timers are
-three lines and less than a third of the main area on the iPad and on a phone; open, +1, +5,
-cancel and clear; the bar's width follows the clock with no inline style in the page; the open
-line survives a redraw; the oven line's [Turn off]. `test_cook_timer_rail.py`'s behaviour
-holds.
-
-Notes:
 
 ### CK19 · Cooking companion: ingredients, and the pencil for a note
 Status: [ ]

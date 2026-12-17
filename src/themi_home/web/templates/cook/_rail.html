@@ -1,57 +1,40 @@
-{# CK1/CK3/CK12: "On the stove": every timer, counted down in the browser from the server's
-   ends_at, with how long it was set for and a bar that empties as it counts (it tracks the
-   food, not the cook). [+1] [+5] [Cancel] on each. A fired one turns accent and says
-   "Time's up"; tapping it stops the chime and the pulse. [+ Add] starts one: presets or a
-   number, labelled as the step unless they type a label. #}
+{# CK3/CK18: what's counting, a line each: its name, the time left (counted in the browser from
+   the server's ends_at) and a bar that empties (it tracks the food, not the cook). A tap opens
+   its choices; one that ended says "Time's up" and a tap clears it, the chime and the pulse.
+   Then the ovens this session started. #}
 {% from "cook/_act.html" import act %}
-<div class="cook-card-head">
-  <h2 class="cook-rail-title"><svg class="cook-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>On the stove</h2>
+{% macro line(t) %}
+{% if t.fired %}
+<div class="cook-fired" data-key="fired-{{ t.id }}">
+<form method="post" action="/session/cook/{{ state.id }}/act" class="cook-timer" data-timer="{{ t.id }}" data-ends="{{ t.ends_at }}" data-fired="1">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="seq" value="{{ state.seq }}">
+  <input type="hidden" name="action" value="timer_clear">
+  <input type="hidden" name="timer" value="{{ t.id }}">
+  <button class="cook-timer-line cook-timer-done"><span class="cook-timer-label">{{ t.label }}</span> <span class="cook-timer-left">Time's up</span></button>
+</form>
+{% if t.go %}{{ act({"id": t.go.id, "seq": t.go.seq}, csrf, "front", "Go to " ~ t.go.name, cls="cook-go") }}{% endif %}{# F64f: its recipe is set aside #}
 </div>
-<div class="cook-timers">
-{% for t in state.timers %}
-  {% if t.fired %}
-  <form method="post" action="/session/cook/{{ state.id }}/act" class="cook-timer" data-timer="{{ t.id }}" data-ends="{{ t.ends_at }}" data-fired="1">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="seq" value="{{ state.seq }}">
-    <input type="hidden" name="action" value="timer_clear">
-    <input type="hidden" name="timer" value="{{ t.id }}">
-    <button class="cook-timer-done"><span class="cook-timer-label">{{ t.label }}</span> <span class="cook-timer-left">Time's up</span></button>
-  </form>
-  {% if t.go %}{{ act({"id": t.go.id, "seq": t.go.seq}, csrf, "front", "Go to " ~ t.go.name, cls="cook-go") }}{% endif %}{# F64f: its recipe is set aside #}
-  {% else %}
-  <div class="cook-timer" data-timer="{{ t.id }}" data-ends="{{ t.ends_at }}" data-seconds="{{ t.seconds }}">
-    <p class="cook-timer-label">{{ t.label }}{% if t.oven %} <span class="cook-timer-oven" title="The oven's timer follows this one">Oven</span>{% endif %}</p>
-    {#- F59h (idea #259): the time and its buttons on one row -#}
-    <div class="cook-timer-row">
-      <p class="cook-timer-left">{{ t.text }}</p>
-      <div class="cook-timer-moves">
-        {{ act(state, csrf, "timer_add", "+1", {"timer": t.id, "minutes": 1}) }}
-        {{ act(state, csrf, "timer_add", "+5", {"timer": t.id, "minutes": 5}) }}
-        {% if state.oven_timer and not t.oven %}{{ act(state, csrf, "oven_timer", "Oven", {"timer": t.id}, cls="cook-timer-to-oven", aria="The oven's timer too, " ~ t.label) }}{% endif %}
-        {{ act(state, csrf, "timer_cancel", "✕", {"timer": t.id}, cls="cook-timer-cancel", aria="Cancel " ~ t.label) }}
-      </div>
-    </div>
-    <p class="cook-timer-of">of {{ t.of }} · remaining</p>
-    <div class="cook-bar" aria-hidden="true"><span></span></div>
-  </div>
-  {% endif %}
 {% else %}
-  <p class="cook-card-sub cook-no-timers">No timers running.</p>
-{% endfor %}
-</div>
-{% if not state.ended %}
-<details class="cook-new" data-keep-open="new-timer">
-  <summary><span aria-hidden="true">+</span> Add<span class="visually-hidden"> a timer</span></summary>
-  <form method="post" action="/session/cook/{{ state.id }}/act">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="seq" value="{{ state.seq }}">
-    <input type="hidden" name="action" value="timer">
-    {% if state.step %}<input type="hidden" name="step" value="{{ state.step.label }}">{% endif %}
-    <div class="cook-presets">{% for m in state.presets %}<button name="minutes" value="{{ m }}" class="cook-chip">{{ m }} min</button>{% endfor %}</div>
-    <label>Minutes <input type="number" name="typed" min="1" max="479" inputmode="numeric"></label>
-    <label>Label <input type="text" name="label" maxlength="40" autocomplete="off" placeholder="{{ 'Step ' ~ state.step.label if state.step else 'Timer' }}"></label>
-    {% if state.oven_timer %}<label class="cook-check"><input type="checkbox" name="oven" value="1"> Oven timer too</label>{% endif %}
-    <button class="primary">Start</button>
-  </form>
+<details class="cook-timer" name="cook-line" data-key="timer-{{ t.id }}" data-timer="{{ t.id }}" data-ends="{{ t.ends_at }}" data-seconds="{{ t.seconds }}">
+  <summary class="cook-timer-line"><span class="cook-timer-label">{{ t.label }}</span>{% if t.oven %}<span class="cook-timer-oven" title="The oven's timer follows this one">Oven</span>{% endif %} <span class="cook-timer-left" title="of {{ t.of }}">{{ t.text }}</span><span class="cook-bar" aria-hidden="true"><span></span></span></summary>
+  <div class="cook-timer-moves">
+    {{ act(state, csrf, "timer_add", "+1 min", {"timer": t.id, "minutes": 1}) }}
+    {{ act(state, csrf, "timer_add", "+5 min", {"timer": t.id, "minutes": 5}) }}
+    {% if state.oven_timer and not t.oven %}{{ act(state, csrf, "oven_timer", "Oven timer", {"timer": t.id}, aria="The oven's timer too, " ~ t.label) }}{% endif %}
+    {{ act(state, csrf, "timer_cancel", "Cancel", {"timer": t.id}, aria="Cancel " ~ t.label) }}
+  </div>
 </details>
 {% endif %}
+{% endmacro %}
+{% for t in state.timers[:state.timers_shown] %}{{ line(t) }}{% endfor %}
+{% if state.timers[state.timers_shown:] %}<details class="cook-more-lines" data-key="more">
+  <summary><span class="cook-more-count">{{ state.timers | length - state.timers_shown }} more</span><span class="cook-more-fewer">Show fewer</span></summary>
+  {% for t in state.timers[state.timers_shown:] %}{{ line(t) }}{% endfor %}
+</details>{% endif %}
+{% for o in state.ovens %}
+<details class="cook-oven" name="cook-line" data-key="oven-{{ o.oven }}">
+  <summary class="cook-timer-line"><span class="cook-timer-label">{{ o.title }}</span> <span class="cook-oven-now">{{ o.now }}</span></summary>
+  <div class="cook-timer-moves">{{ act(state, csrf, "oven_stop", "Turn off", {"oven": o.oven}, aria="Turn off the " ~ o.title | lower) }}</div>
+</details>
+{% endfor %}

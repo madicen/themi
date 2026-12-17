@@ -38,6 +38,21 @@
   </ol>
 {% endcall %}
 {% endif %}
+{% if not state.ended %}
+{% call sheet("timer", "New timer") %}
+  <form class="cook-new-timer" method="post" action="/session/cook/{{ state.id }}/act">
+    <button class="visually-hidden" tabindex="-1" aria-hidden="true"></button>{# Return in a field: the minutes typed, never the first preset #}
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="seq" value="{{ state.seq }}">
+    <input type="hidden" name="action" value="timer">
+    {% if state.step %}<input type="hidden" name="step" value="{{ state.step.label }}" data-hold>{% endif %}
+    <label class="cook-field">What's it for?<input type="text" name="label" maxlength="40" autocomplete="off" placeholder="{{ 'Step ' ~ state.step.label if state.step else 'Timer' }}"></label>
+    <div class="cook-presets">{% for m in state.presets %}<button name="minutes" value="{{ m }}" formnovalidate>{{ m }} min</button>{% endfor %}</div>
+    {% if state.oven_timer %}<label class="cook-check"><input type="checkbox" name="oven" value="1"> Oven timer too</label>{% endif %}
+    <div class="sheet-say"><label class="sheet-slide">Minutes <input type="number" name="typed" min="1" max="479" inputmode="numeric" required></label><button class="primary">Start</button></div>
+  </form>
+{% endcall %}
+{% endif %}
 {% if state.notes.on and state.step %}
 {% call sheet("note", "Note") %}
   {% include "cook/_note.html" %}

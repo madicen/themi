@@ -3,7 +3,8 @@
    dock: Themi, what opens, and the moves. #}
 {% from "cook/_act.html" import act %}
 {% from "shell/_parts.html" import icon, face %}
-{% set beside = state.timers or not state.ended %}
+{% set counting = state.timers or state.ovens %}
+{% set beside = counting or state.step %}
 <div class="cook-main" data-drawn="{{ state.drawn }}" data-session="{{ state.id }}" data-seq="{{ state.seq }}" data-phase="{{ state.phase }}" data-chime="{{ state.chime_volume }}">
   <header class="shell-head cook-head" data-key="head">
     <h1 class="shell-title cook-recipe" data-field="heading">{{ state.recipe }}</h1>
@@ -50,9 +51,9 @@
     </section>
     {% if beside %}
     <aside class="cook-side" data-key="side" aria-label="Timers and ingredients">
-      <section class="cook-rail cook-card" data-key="timers" aria-label="Timers">
+      {% if counting %}<section class="cook-rail" data-key="timers" aria-label="{{ "Timers and oven" if state.ovens else "Timers" }}">
         {% include "cook/_rail.html" %}
-      </section>
+      </section>{% endif %}
       {% if state.step %}{% include "cook/_amounts.html" %}{% endif %}
     </aside>
     {% endif %}

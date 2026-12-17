@@ -202,8 +202,8 @@ async def test_the_layout_fits(scenario: Scenario, width: int, height: int) -> N
         step_box, rail_box = json.loads(step), json.loads(rail)
         if width > height:  # landscape: the rail beside the step
             assert rail_box["left"] >= step_box["right"] - 1
-        else:  # portrait: stacked
-            assert rail_box["top"] >= step_box["bottom"] - 1
+        else:  # stacked: CK18's lines first, above the step
+            assert rail_box["bottom"] <= step_box["top"] + 1
         await tab.value("document.querySelector('.cook-all-open').click()")
         assert await tab.value(LAYOUT) == ""  # the drawer open too
 

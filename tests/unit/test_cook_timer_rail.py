@@ -154,3 +154,39 @@ async def test_the_chime_volume_is_kept(
     assert cooking.state(erin)["chime_volume"] == 35
     bad = await site.post("/session/cook/chime", data={"csrf": csrf, "volume": "150"})
     assert bad.status_code == 400
+
+
+async def test_three_lines_then_how_many_more(
+    scenario: Scenario, site: httpx.AsyncClient, cooking: Cooking
+) -> None:
+    """CK18: the soonest first, one that ended before them, and never hidden."""
+    await sign_in(scenario, site, "Erin")
+    session_id = await at_step_three(scenario, cooking)
+    for minutes, label in ((30, "Cakes"), (4, "Beans"), (1, "Eggs"), (15, "Rice"), (50, "Stock")):
+        await tap(cooking, scenario, session_id, "timer", minutes=str(minutes), label=label)
+    await scenario.advance(minutes=1)
+    await scenario.run_jobs()
+    state = cooking.state(scenario.member("Erin"))
+    assert [t["label"] for t in state["timers"]] == ["Eggs", "Beans", "Rice", "Cakes", "Stock"]
+    assert [t["fired"] for t in state["timers"]] == [True, False, False, False, False]
+    assert state["timers_shown"] == 3
+    page = (await site.get("/session/cook/view")).text
+    before, after = page.split('class="cook-more-lines"')
+    assert "2 more" in after and "Cakes" in after and "Cakes" not in before
+    for _ in range(2):  # four ended at once: all four show
+        await scenario.advance(minutes=14)
+        await scenario.run_jobs()
+    await scenario.advance(minutes=1)
+    await scenario.run_jobs()
+    state = cooking.state(scenario.member("Erin"))
+    assert (sum(t["fired"] for t in state["timers"]), state["timers_shown"]) == (4, 4)
+
+
+async def test_no_timers_take_no_room(
+    scenario: Scenario, site: httpx.AsyncClient, cooking: Cooking
+) -> None:
+    await sign_in(scenario, site, "Erin")
+    await at_step_three(scenario, cooking)
+    page = (await site.get("/session/cook/view")).text
+    assert "cook-rail" not in page and "No timers" not in page
+    assert 'data-sheet-open="timer"' in page and 'id="sheet-timer"' in page

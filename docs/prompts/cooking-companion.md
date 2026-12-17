@@ -21,6 +21,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | CK15b | Cooking companion: Themi picks the mix from the title | Cooking companion | [x] 2026-11-18 |
 | CK16 | Cooking companion: the shell (header, menu, dock, sheets) | Cooking companion | [x] |
 | CK17 | Cooking companion: the step rail with its stages, and one Next | Cooking companion | [x] |
+| CK18 | Cooking companion: one-line timers and the oven line | Cooking companion | [x] |
 
 Design source: the [Themi Cooking Companion Plan](https://claude.ai/artifact/YFoS2zvhe7NqJ89yR3Hoqw).
 Read it with the Claude Docs tools, like the other plans. It is body doubling for the
@@ -889,3 +890,39 @@ Notes:
 - [Skip the checklist] is above the list on a phone: its dock has no room for three moves.
 - What comes first, Gather and Prep have a box to tick, like the ingredients card.
 - The scenario uses Pancakes: the fixture's Biryani has nothing to preheat.
+
+### CK18 · Cooking companion: one-line timers and the oven line
+Status: [x] 2026-12-16
+Depends on: CK16
+Read first: the plan's "The quieter screen" (Timers), "Timers: always visible"; the Oven Module
+Plan's parts on the cook screen; the rules above.
+- `cook/_rail.html` becomes a stack of lines: the label, the countdown, a thin bar emptying
+  under it. Soonest first; one that ended comes before them. Three lines at most, then "2 more"
+  opens the rest; ended ones always show. No timers, no card and no space.
+- A tap on a line opens [+1 min], [+5 min], [Cancel] and, where the oven can, [Oven timer].
+  One line open at a time, kept open through a redraw. An ended line says "Time's up" in the
+  accent colour and one tap clears it. The chime, the slow pulse and their 30 s repeat stay.
+- [+ Timer] sits with the step's own offers ("Timer 10 min") on the step card, and opens a sheet:
+  a label, 1, 3, 5, 10, 15, 30, any number of minutes, and "Oven timer too" (F59h). The step's
+  offers past three stay behind "More timers".
+- The oven as one line ("Upper oven · Set to 350°F"), its words from `cooking_oven.oven_line`,
+  with [Turn off] behind a tap. A step's [Preheat] and [Proof] buttons stay on the step.
+- On a phone the lines stick to the top of the main area. With a sheet open, the soonest shows
+  in the header.
+Energy: none.
+Tests: unit: the order, the "more" count, a timer ended among four. Browser: three timers are
+three lines and less than a third of the main area on the iPad and on a phone; open, +1, +5,
+cancel and clear; the bar's width follows the clock with no inline style in the page; the open
+line survives a redraw; the oven line's [Turn off]. `test_cook_timer_rail.py`'s behaviour
+holds.
+
+Notes:
+- `cook/_rail.html` is a line each: a `<details name="cook-line">`, so one opens at a time and
+  stays open through a redraw; one that ended is the same line as a button. State:
+  `timers_shown` (three, or every one that ended) splits off "2 more".
+- `oven_line` is now `cooking_oven.oven_lines` and the state's `ovens`: one for each oven the
+  session started, with a new act, `oven_stop`, for [Turn off]. It isn't the ending's question,
+  which still asks when an oven is on at the end.
+- [+ Timer] is beside the titles of what comes first, Gather and Prep as well as on a step: the
+  old card had it everywhere. Return in the sheet's label doesn't start the first preset.
+- With nothing counting and no step, the main area is one column (`solo`).

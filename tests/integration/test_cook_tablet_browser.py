@@ -53,9 +53,7 @@ async def test_a_timers_bar_empties_as_it_counts(scenario: Scenario) -> None:
     cooking.timers.start(erin, session, recipe, "2", 0.1)  # six seconds
     async with page_in_chrome(scenario, erin, ".cook-moves", width=1180, height=820) as tab:
         bar = "parseFloat(document.querySelector('.cook-bar span').style.width || '100')"
-        assert await tab.value("document.querySelector('.cook-timer-of').textContent") == (
-            "of 0:06 · remaining"
-        )
+        assert await tab.value("document.querySelector('.cook-timer-left').title") == "of 0:06"
         first = await until(lambda: tab.value(f"{bar} < 100 ? {bar} : 0"))
         assert first, "the bar never moved"
         assert await until(lambda: tab.value(f"{bar} < {first} - 10"))
@@ -341,3 +339,56 @@ async def test_all_steps_is_for_reading_and_a_tap_goes_there(scenario: Scenario)
         count = "document.querySelector('.cook-count').textContent"
         assert await until(lambda: tab.value(f"({count}).startsWith('Step 3 of 3')"))
         assert await tab.value("window.themiShell.current()") == ""
+
+
+@pytest.mark.parametrize(("width", "height"), [(1180, 820), (390, 844)])
+async def test_timers_are_lines_that_open(scenario: Scenario, width: int, height: int) -> None:
+    """CK18: three timers are three lines in less than a third of the main area; a tap opens
+    one's buttons, one at a time, and it stays open when the screen is drawn again."""
+    clock.unfreeze()
+    await to_step_three(scenario)
+    cooking = scenario.app.services.maybe(keys.cooking)
+    assert cooking is not None and cooking.timers is not None
+    erin = scenario.member("Erin")
+    session = cooking.current(erin)
+    assert session is not None
+    alfredo = cooking.recipes.get(session.recipe_id)
+    assert alfredo is not None
+    for label, minutes in (("Cakes", 33), ("Rice", 15), ("Green beans", 4)):
+        cooking.timers.begin(erin, session, alfredo, "2", minutes, label)
+    timers = "[...document.querySelectorAll('.cook-timer')]"
+    async with page_in_chrome(scenario, erin, ".cook-moves", width=width, height=height) as tab:
+        high = "(s => document.querySelector(s).getBoundingClientRect().height)"
+        assert await tab.value(f"{timers}.length") == 3
+        assert await tab.value(f"{high}('.cook-rail') < {high}('.cook-area') / 3")
+        assert (
+            await tab.value(f"new Set({timers}.map(t => t.getBoundingClientRect().left)).size") == 1
+        )
+        name = "t => t.querySelector('.cook-timer-label').textContent"
+        opened = f"{timers}.filter(t => t.open).map({name}).join()"
+        await tab.value(f"{timers}[0].querySelector('summary').click()")
+        await tab.value(f"{timers}[1].querySelector('summary').click()")
+        assert await until(lambda: tab.value(f"{opened} === 'Rice'"))
+        before = cooking.state(erin)["timers"][1]["ends_at"]
+        for button in (1, 2):  # +1 min, +5 min
+            add = f".cook-timer-moves form:nth-child({button}) button"
+            await tab.value(f"{timers}[1].querySelector('{add}').click()")
+            left = "parseInt(" + timers + "[1].querySelector('.cook-timer-left').textContent)"
+            assert await until(lambda: tab.value(f"{left} >= {15 if button == 1 else 20}"))  # noqa: B023
+        assert cooking.state(erin)["timers"][1]["ends_at"] > before
+        assert await tab.value(opened) == "Rice"  # drawn again twice, still open
+        await tab.value(f"{timers}[1].querySelector('[aria-label=\"Cancel Rice\"]').click()")
+        assert await until(lambda: tab.value(f"{timers}.length === 2"))
+        # a new one from the sheet: Return in the label doesn't start the first preset
+        await tab.value("document.querySelector('.cook-new').click()")
+        form = "document.querySelector('.cook-new-timer')"
+        await tab.value(f"{form}.elements.label.value = 'Eggs'; {form}.requestSubmit(); true")
+        assert await tab.value("window.themiShell.current()") == "timer"
+        assert await tab.value(
+            "document.querySelector('#sheet-timer').scrollWidth"
+            " <= document.querySelector('#sheet-timer').clientWidth"
+        )
+        await tab.value(f"{form}.querySelector('.cook-presets button:nth-child(4)').click()")
+        assert await until(lambda: tab.value("window.themiShell.current() === ''"))
+        assert await until(lambda: tab.value(f"{timers}.length === 3"))
+    assert [t["label"] for t in cooking.state(erin)["timers"]] == ["Green beans", "Eggs", "Cakes"]

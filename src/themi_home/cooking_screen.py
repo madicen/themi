@@ -45,6 +45,7 @@ OPTIONAL = re.compile(
     re.IGNORECASE,
 )  # CK7: a step that can be left out
 SCALES = (("½", "half", 0.5), ("1\u00d7", "", 1.0), ("2\u00d7", "double", 2.0))  # CK2's switcher
+LINES = 3  # timers on the screen before "2 more"; one that ended always shows
 HEADLINE_MAX = 140  # characters (CK16: a long one is set smaller); longer, all of it is
 
 
@@ -253,7 +254,7 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
         if n in oven_parts(recipe):  # F49d: a preheat, or with none, the step that bakes
             out["step_oven"] = cooking_oven.preheat_buttons(cooking, recipe, f"preheat:{n}")
     out["oven_at"] = cooking_oven.drawn_at()
-    out["oven_line"] = cooking_oven.oven_line(cooking, session)
+    out["ovens"] = cooking_oven.oven_lines(cooking, session) if session.ended_at is None else []
     out["oven_off"] = cooking_oven.off_question(cooking, session)  # OV6
     proofing = cooking_oven.proof_offer(cooking, session, recipe)  # OV7
     out["proof"] = {**proofing, "at": cooking_oven.drawn_at()} if proofing else None
@@ -261,6 +262,7 @@ def draw(cooking: Cooking, session: Session, recipe: Recipe, viewer: Member) -> 
         for key in ("offers", "more_offers"):
             out[key] = [{**o, "oven": True} for o in out[key]]
     out["timers"] = timers(cooking, session)
+    out["timers_shown"] = max(LINES, sum(1 for t in out["timers"] if t["fired"]))  # CK18
     out["going"] = going(cooking, session, recipe)  # F64e/F64f: the recipes on the go
     out["oven_timer"] = cooking_oven.has_timer(cooking)  # F59h: any timer can be the oven's
     if out["oven_timer"]:
@@ -542,7 +544,8 @@ def timers(cooking: Cooking, session: Session) -> list[dict[str, Any]]:
     since = to_utc_iso(clock.now() - FIRED_SHOWN)
     rows = cooking.db.query(
         "SELECT * FROM cooking_timers WHERE member_id = ? AND cancelled_at IS NULL "
-        "AND cleared_at IS NULL AND (fired_at IS NULL OR fired_at > ?) ORDER BY ends_at",
+        "AND cleared_at IS NULL AND (fired_at IS NULL OR fired_at > ?) "
+        "ORDER BY fired_at IS NULL, ends_at",
         (session.member_id, since),
     )
     several = len({row["session_id"] for row in rows}) > 1
@@ -673,6 +676,12 @@ async def act(
         from themi_home import cooking_oven
 
         said = await cooking_oven.answer_off(cooking, member, session, action == "oven_off")
+        return Tapped(bool(said), said)
+    if action == "oven_stop":  # CK18: [Turn off] on an oven's line
+        from themi_home import cooking_oven
+
+        said = await cooking_oven.turn_off(cooking, member, session, str(form.get("oven", "")))
+        cooking.bump(session)
         return Tapped(bool(said), said)
     if action == "oven_timer" and cooking.timers is not None:  # OV5: Themi's and the oven's
         from themi_home import cooking_oven
