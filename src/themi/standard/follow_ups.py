@@ -22,7 +22,7 @@ from themi.core import keys, naming
 from themi.core.prompts import OpenItem
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
 from themi.standard.memory import terms
@@ -231,6 +231,10 @@ class FollowUpsModule(Module):
     group = TASKS
     icon = icons.HOURGLASS
     summary = "Follows up on things someone is waiting to hear back about."
+    sample = (
+        Said("right after I clean the bird cage, remind me to refill the water", me=True),
+        Said('"Refill the water" comes up as soon as "Clean the bird cage" is done.'),
+    )
     requires = ("tasks",)
 
     def install(self, ctx: ModuleContext) -> None:

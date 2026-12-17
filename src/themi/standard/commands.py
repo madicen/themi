@@ -28,7 +28,7 @@ from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import SETTINGS, ToolContext, tool
 from themi.localtime import to_local
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import BEHIND_THE_SCENES
 from themi.web.auth import WebAuth
 
@@ -260,6 +260,12 @@ class CommandsModule(Module):
     group = BEHIND_THE_SCENES
     icon = icons.PROMPT
     summary = "Themi's own commands, like /help and /pause."
+    sample = (
+        Said("/pause laundry 3 hours", me=True),
+        Said("Okay, holding laundry until 5 pm. /resume brings them back sooner."),
+        Said("/resume", me=True),
+        Said("Back to normal. Anything that was held will come through."),
+    )
     tool_groups = (SETTINGS,)
 
     def install(self, ctx: ModuleContext) -> None:

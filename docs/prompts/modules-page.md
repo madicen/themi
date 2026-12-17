@@ -16,6 +16,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | MP10 | Modules page: Yours, where it opens | Modules page | [x] 2026-12-17 |
 | MP11 | Modules page: Browse, and a page for each group | Modules page | [x] 2026-12-17 |
 | MP12 | Modules page: a module's page as a listing | Modules page | [x] 2026-12-17 |
+| MP13 | Modules page: sample chats, core and Google | Modules page | [x] 2026-12-17 |
 
 Design source: the [Themi Modules Page Rework Plan](https://claude.ai/artifact/Ja9RuEn7ce5CUnM6WQqE7W).
 Read it with the Claude Docs tools, like the other plans. Michael asked for it on 2026-11-19
@@ -491,3 +492,28 @@ Notes:
   pages keep the one at the top. Undo goes back to the page it was pressed on.
 - `test_breadcrumb_and_the_groups_others` changed: "Also in" is "More in Cooking", which leaves
   out the module itself.
+
+### MP13 · Modules page: sample chats, core and Google
+Status: [x] 2026-12-17
+Depends on: MP12
+Read first: the plan's "A module's page"; `docs/FEATURES.md`; the Conversation Mode Plan's plain
+reply style; each module's own words (its tools, messages and tests).
+- A `sample` for each module in `themi`, `themi_google` and `themi_cozyla` that someone talks
+  with or hears from. Not for one that only connects something (Google accounts, the AI
+  backends, Telegram): those go in a list in the test, each with its reason.
+- Each shows the one thing that module is for, in words Themi really uses: read the module and
+  its tests first, and show nothing it can't do. Made-up names, as the README's pictures have
+  (the repo is public). No real address, carrier number or email.
+- Themi's lines are plain and unhurried: an offer is a choice, never a nudge to do better. Nothing
+  about how tired someone is beyond words the person used first.
+Energy: none. Fixed example text; no new data stream or outbox kind.
+Tests: every module of the three packages has a sample or a listed reason, and none has both; the
+MP12 checks run over all of them.
+
+Notes:
+- 36 samples here, 45 with MP12's. 19 modules have none, each with its reason in `WITHOUT`
+  (`tests/unit/test_module_samples.py`): AI backends, chats, account links and the ones that work
+  quietly (emoji, reactions, busy times, calendar copies, the Cozyla wall).
+- Most of Themi's lines are the modules' own message texts; where the model writes the reply
+  (journal, web search, contacts, lists), the line says only what its tool can tell.
+- `themi.standard.tasks` has a `Said` of its own, so a sample's line is `SampleLine` there.

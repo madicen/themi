@@ -56,7 +56,7 @@ from themi.core.wording import (
 )
 from themi.energy.model import THINGS_DONE
 from themi.localtime import member_day, to_utc_iso
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.standard import praise
 from themi.standard.lists import name_key
@@ -828,6 +828,12 @@ class RoutinesModule(Module):
     icon = icons.LOOP
     actions = ("routine_item_add",)
     summary = "Morning, evening and other routines, one step at a time."
+    sample = (
+        Said("add vitamins to my morning routine", me=True),
+        Said("Added vitamins to your Morning routine."),
+        Said("Morning routine, still open: vitamins. Done already?"),
+        Said("yep", me=True),
+    )
     tool_groups = (groups.ROUTINES,)
 
     def install(self, ctx: ModuleContext) -> None:

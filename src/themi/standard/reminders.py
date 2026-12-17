@@ -35,7 +35,7 @@ from themi.core.services import Services
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list, title_matches
 from themi.localtime import member_day, to_utc_iso
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.standard.tasks import IMPORTANCE, Task, TaskBoard, clock_words, day_arg, top_steps
 
@@ -448,6 +448,11 @@ class RemindersModule(Module):
     group = TASKS
     icon = icons.BELL
     summary = "Reminders at the end of the day and for overdue tasks."
+    sample = (
+        Said("remind me at 7 to call Grandma", me=True),
+        Said('Reminder set for 7 pm today: "call Grandma".'),
+        Said("Reminder: call Grandma"),
+    )
     tool_groups = (groups.SCHEDULES,)
     requires = ("tasks",)
 

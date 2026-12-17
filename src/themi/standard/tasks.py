@@ -42,6 +42,7 @@ from themi.energy.matching import Assignment, Matcher, not_set_aside
 from themi.energy.model import DONE_OVERDUE, DONE_PER_EFFORT, THINGS_DONE
 from themi.localtime import household_day, member_day, to_local, to_utc_iso
 from themi.modules import Module, ModuleContext, icons
+from themi.modules import Said as SampleLine
 from themi.modules.groups import TASKS
 from themi.modules.prompt import PromptFragment
 from themi.standard import praise
@@ -3229,6 +3230,12 @@ class TasksModule(Module):
     icon = icons.TASKS
     actions = ("chore_step_up",)
     summary = "The task board: tasks, chores, schedules and check-ins."
+    sample = (
+        SampleLine("at some point we need to spray the roses", me=True),
+        SampleLine('Added "Spray the roses", with no date. Want one?'),
+        SampleLine("Saturday", me=True),
+        SampleLine("Spray the roses is now due Saturday."),
+    )
     tool_groups = (groups.SCHEDULES, groups.TASK_PICTURES)
     preferences = TasksPreferences
     optional = ("pictures",)  # F43a: the to-dos in a picture, when pictures are looked at

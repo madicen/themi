@@ -26,3 +26,37 @@ def test_a_sample_is_short_and_reads_as_themi_does(name: str, cls: type[Module])
         assert not re.search(r"\b(?:she|her|hers|he|him|his)\b", words, re.I), words
     everything = " ".join(said.words for said in cls.sample)
     assert not re.search(r"@|https?://|\b1Z\w{8,}|\b\d{10,}\b", everything)  # the repo's public
+
+
+# No sample, and why: nobody talks with these or hears from them by themselves.
+WITHOUT = {
+    "claude": "an AI backend",
+    "cloudflare": "an AI backend, for pictures",
+    "gemini": "an AI backend",
+    "openai_compatible": "an AI backend",
+    "telegram": "where people talk with Themi, not something it says",
+    "slack": "where people talk with Themi, not something it says",
+    "web_chat": "where people talk with Themi, not something it says",
+    "google": "links accounts, for other modules",
+    "gmail": "reads mail, for the email modules",
+    "google_tasks": "tasks said to a speaker come in quietly",
+    "calendar_busy": "holds messages back; it has none",
+    "calendar_copies": "copies events quietly",
+    "cozyla_chores": "keeps the Cozyla wall in step",
+    "cozyla_todos": "keeps the Cozyla wall in step",
+    "image_generation": "draws for other modules (step pictures)",
+    "item_emoji": "an emoji beside a task, not a message",
+    "reactions": "learns from a tap; it says nothing back",
+    "wrong_replies": "keeps a reply for review; it says nothing back",
+    "account_migration": "done on its own page, step by step",
+}
+
+
+def test_every_module_has_a_sample_or_a_reason_not_to() -> None:
+    shipped = available_modules()
+    packages = ("themi", "themi_google", "themi_cozyla")  # MP14: themi_home
+    asked = {n for n, cls in shipped.items() if cls.__module__.split(".")[0] in packages}
+    assert asked - set(WITH) - set(WITHOUT) == set(), "a sample, or a reason in WITHOUT"
+    assert set(WITH) & set(WITHOUT) == set()
+    assert set(WITHOUT) <= set(shipped)
+    assert all(WITHOUT.values())

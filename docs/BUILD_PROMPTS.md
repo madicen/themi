@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| MP13 | Modules page: sample chats, core and Google | Modules page | [ ] |
 | MP14 | Modules page: sample chats, home; the README and pictures | Modules page | [ ] |
 
 ## Tracks
@@ -996,25 +995,6 @@ Rules MP8 to MP14 keep, besides the ones MP1 to MP7 kept (in
   `#works-with`, `/modules#changes`, `?show=` and `?only_on=1` are linked from elsewhere and
   saved by people: each still leads to the same thing.
 - A test that looked at the old layout may change; the commit says which and why.
-
-### MP13 · Modules page: sample chats, core and Google
-Status: [ ]
-Depends on: MP12
-Read first: the plan's "A module's page"; `docs/FEATURES.md`; the Conversation Mode Plan's plain
-reply style; each module's own words (its tools, messages and tests).
-- A `sample` for each module in `themi`, `themi_google` and `themi_cozyla` that someone talks
-  with or hears from. Not for one that only connects something (Google accounts, the AI
-  backends, Telegram): those go in a list in the test, each with its reason.
-- Each shows the one thing that module is for, in words Themi really uses: read the module and
-  its tests first, and show nothing it can't do. Made-up names, as the README's pictures have
-  (the repo is public). No real address, carrier number or email.
-- Themi's lines are plain and unhurried: an offer is a choice, never a nudge to do better. Nothing
-  about how tired someone is beyond words the person used first.
-Energy: none. Fixed example text; no new data stream or outbox kind.
-Tests: every module of the three packages has a sample or a listed reason, and none has both; the
-MP12 checks run over all of them.
-
-Notes: list the chats in the report, for Michael to read through.
 
 ### MP14 · Modules page: sample chats, home; the README and pictures
 Status: [ ]

@@ -33,7 +33,7 @@ from themi.core import keys
 from themi.core.services import Services
 from themi.energy.outcomes import OutcomeTracker
 from themi.localtime import member_day, to_utc_iso
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import TASKS
 from themi.storage.db import Database
 
@@ -283,6 +283,11 @@ class HabitsModule(Module):
     icon = icons.SPROUT
     actions = ("habit_trial",)
     summary = "Offers small habits when there's room in the day."
+    sample = (
+        Said("Something you could try for yourself: a few minutes outside"),
+        Said("sure, let's try it", me=True),
+        Said("A few minutes of fresh air could be nice today, whenever it fits."),
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         habits = ctx.provide(HabitReserve(ctx.services))

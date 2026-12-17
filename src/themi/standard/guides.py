@@ -25,7 +25,7 @@ from themi.core import keys
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import BEHIND_THE_SCENES, FAMILY_PAGES
 from themi.standard.lists import name_key
 
@@ -337,6 +337,12 @@ class GuidesModule(Module):
     group = BEHIND_THE_SCENES
     icon = icons.GUIDES
     summary = "Keeps your own how-tos and cooking charts for later."
+    sample = (
+        Said("save this as our rice cooker chart", me=True),
+        Said('Saved "Rice cooker chart". Ask me anything in it.'),
+        Said("how much water for brown rice?", me=True),
+        Said("Your chart says 2 cups of water for each cup of rice."),
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         from themi.modules.web import MenuEntry

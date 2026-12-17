@@ -31,7 +31,7 @@ from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.core.tools import SETTINGS, ToolContext, ToolDeclined, ToolFailed, tool
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
 
 if TYPE_CHECKING:
@@ -83,6 +83,11 @@ class BreaksModule(Module):
     group = YOUR_DAY
     icon = icons.MOON
     summary = "A rest mode: Themi goes quiet for a while, then checks in gently."
+    sample = (
+        Said("I'm taking a break for half an hour", me=True),
+        Said("Enjoy the break. No task nudges or check-ins until 3:30 pm; I'll check in then."),
+        Said("Break's up. Ready to carry on, or a little longer?"),
+    )
     tool_groups = (SETTINGS,)
     preferences = BreaksPreferences
 

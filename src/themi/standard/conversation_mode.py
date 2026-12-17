@@ -33,7 +33,7 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard.lists import name_key
 
@@ -463,6 +463,11 @@ class ConversationModeModule(Module):
     group = YOUR_DAY
     icon = icons.CHAT
     summary = "Plain replies: Themi does it or answers it, and what's said in passing counts."
+    sample = (
+        Said("we're out of dish soap and I'm heading out", me=True),
+        Said("Added dish soap to Things to Buy."),
+        Said("thanks", me=True),
+    )
     preferences = ConversationPreferences
 
     def install(self, ctx: ModuleContext) -> None:

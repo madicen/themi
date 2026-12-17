@@ -40,7 +40,7 @@ from themi.core import keys, partner
 from themi.core.tools import SETTINGS, ToolContext, ToolDeclined, ToolFailed, tool
 from themi.core.wording import words_in_common
 from themi.localtime import to_utc_iso
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard.habits import CATEGORY as HABIT_CATEGORY
 from themi.standard.habits import EXECUTOR as HABIT_EXECUTOR
@@ -350,6 +350,12 @@ class BurnoutModule(Module):
     group = YOUR_DAY
     icon = icons.HEART
     summary = "Notices when someone is running low and offers to hand their tasks over."
+    sample = (
+        Said("I'm burnt out, can you hold everything?", me=True),
+        Said("Burnout mode is on. I've got everything. Rest is the only thing on today."),
+        Said("burnout mode off", me=True),
+        Said("Burnout mode is off. Things will come back gently, a few at a time."),
+    )
     tool_groups = (SETTINGS,)
     requires = ("tasks",)
 
