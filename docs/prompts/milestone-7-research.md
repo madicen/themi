@@ -18759,7 +18759,7 @@ on it; and the model's links replace the word matching.
 Notes:
 - Done 2026-12-16. **Changes the plan's "by rule first"**: once the model's checked answer is kept for a
   recipe's words it is each step's lines; the rule stands in until then and when the call fails. The new
-  wording is suggested in the Cooking Companion Plan (Michael decides there).
+  wording is in the Cooking Companion Plan (accepted 2026-12-16).
 - Every recipe with two or more steps gets the one call at the start of a session; a one-step recipe only
   when it's a gap. The call now gets each line's and step's heading.
 - Eval (Gemini test key, 3 runs), on the cake and three recipes with every step's lines written out: the
