@@ -1,4 +1,4 @@
-"""The weekly evals run with the key the evals read, and a run with no results isn't green.
+"""The scheduled evals run with the key the evals read, and a run with no results isn't green.
 
 From 1 November to 13 December 2026 every weekly run skipped all its cases (the job passed
 GEMINI_API_KEY, the evals read GEMINI_TEST_API_KEY) and still showed as passed.
@@ -26,3 +26,11 @@ def test_a_run_that_saved_no_results_fails() -> None:
     check = job.split("- name: Something ran", 1)[1].split("- name:", 1)[0]
     assert "tests/evals/results" in check and "exit 1" in check
     assert "continue-on-error" not in check
+
+
+def test_each_morning_runs_a_seventh_of_the_cases() -> None:
+    """EV6: about 290 cases take some 700 requests; the free tier allows 500 a day a model."""
+    job = _evals_job()
+    assert "--part $(date +%u)/7" in job  # %u: Monday is 1, Sunday 7
+    assert "github.event.schedule == '47 10 * * *'" in job
+    assert 'cron: "47 10 * * *"' in WORKFLOW.read_text()
