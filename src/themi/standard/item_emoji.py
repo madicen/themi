@@ -141,7 +141,10 @@ class ItemEmoji:
         were settled."""
         settled = 0
         for member in self.store.list_members():
-            if clock.now() < self._not_before.get(member.id, clock.now()):
+            # Only after a failure: a default of clock.now() is read after the left side,
+            # a moment later on a real clock, so nobody was ever asked about.
+            wait = self._not_before.get(member.id)
+            if wait is not None and clock.now() < wait:
                 continue
             waiting = self._waiting(member)[:MOST_AT_ONCE]
             if waiting:
