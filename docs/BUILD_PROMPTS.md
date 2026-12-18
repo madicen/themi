@@ -1003,7 +1003,9 @@ Notes:
 - The eval household's linked calendar now has Erin reading the family calendar, as both
   parents do on the Pi: multi-allie-exchange's pharmacy stop couldn't be timed from "Pick up
   Allie" before, because nobody read the calendar it went on.
-- Open question for Michael: multi-allie-exchange still fails on 3.1, which made up 1:15 pm for
-  the pharmacy when no time was said. `test_an_errand_timed_well_before_goes_on` says a time the
-  model sends well before the event is kept, so that wasn't changed.
+- multi-allie-exchange: 3.1 made up 1:15 pm for the pharmacy when no time was said. Michael,
+  17 Dec: refuse a made-up time. An errand somewhere, tied by "before that" (`JUST_BEFORE`), with
+  a time not in their words (`time_said`) is now sent back to be timed from the drives;
+  `test_an_errand_timed_well_before_goes_on` now says its time, and "on the way" or "before we
+  go" keep the model's time (they can be about another stop).
 - Left: the full run for the baseline, after the quota resets at midnight Pacific.

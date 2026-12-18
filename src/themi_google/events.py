@@ -171,6 +171,11 @@ BEFORE_CUE = re.compile(
     r"just before|on (the|our|my) way( to| there)?|beforehand|ahead of)\b",
     re.I,
 )
+# What ties this errand to the event just after it ("before that"); "on the way" and
+# "before we go" can be about another stop or plan, so a time the model sends then is kept.
+JUST_BEFORE = re.compile(
+    r"\b(?:before (?:that|then|it)|right before|just before|beforehand)\b", re.I
+)
 STAY = re.compile(
     r"\b(?:takes?|take|taking|for|spend|need|needs)\s+(?:about\s+|around\s+|roughly\s+|"
     r"maybe\s+)?(\d{1,3})\s*(?:min|mins|minutes)\b",
@@ -206,6 +211,33 @@ def said_start(text: str) -> tuple[time, ...]:
     if hour > 12:
         return (time(hour, minute),)
     return (time(hour % 12, minute), time(hour % 12 + 12, minute))
+
+
+CLOCK = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?(?![\d:])", re.I)
+
+
+def time_said(texts: list[str], start: str) -> bool:
+    """Is this HH:MM a time in their words ("at 1:15", "1:15pm", "2 pm"; 2 can be 2 or 14)?
+    A number with no colon or am/pm counts only after "at"."""
+    try:
+        wanted = _time(start)
+    except ToolFailed:
+        return True  # not a time: the other checks say so
+    for text in texts:
+        for found in CLOCK.finditer(text or ""):
+            hour, minute, part = int(found[1]), int(found[2] or 0), (found[3] or "").lower()
+            if found[2] is None and not part and not AT_TIME.match(text, max(found.start() - 3, 0)):
+                continue
+            if hour > 23 or minute > 59:
+                continue
+            hours = (
+                {hour % 12} if part.startswith("a")
+                else {hour % 12 + 12} if part.startswith("p")
+                else {hour} if hour > 12 else {hour % 12, hour % 12 + 12}
+            )  # fmt: skip
+            if wanted.minute == minute and wanted.hour in hours:
+                return True
+    return False
 
 
 def start_is_said(text: str, start: str, end: str) -> None:
@@ -1477,7 +1509,14 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
             f"'{before}' and stop 'gas' (or its kind): Themi finds it along the way. "
             "Nothing was added."
         )
-    if not before and not start.strip() and not end.strip() and not from_picture(ctx):
+    said_texts = [ctx.request_text, ctx.previous_text]
+    made_up = (  # EV (Michael, 2026-12-17): a time nobody said, for an errand "before that"
+        bool(start.strip())
+        and bool(said_location)
+        and any(JUST_BEFORE.search(t or "") for t in said_texts)
+        and not time_said(said_texts, start)
+    )
+    if not before and (made_up or not (start.strip() or end.strip())) and not from_picture(ctx):
         tied = tied_event(
             [ctx.request_text, ctx.previous_text], title, _timed_that_day(ctx, events, args)
         )
