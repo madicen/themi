@@ -11,6 +11,9 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | EV5 | Evals: children, trips and talks | Evals | [x] |
 | EV6 | Evals: every tool has a case or a reason | Evals | [x] 2026-12-18 |
 | EV7 | Evals: the four cases that keep failing | Evals | [x] 2026-12-18 |
+| EV8 | Evals: each case's record across runs | Evals | [x] 2026-12-18 |
+| EV9 | Evals: the right one of two near tools | Evals | [x] 2026-12-18 |
+| EV10 | Evals: calls nobody asked for | Evals | [x] 2026-12-18 |
 
 ### EV2 · Evals: a household with the fakes a case needs
 Status: [x] 2026-12-17
@@ -212,3 +215,95 @@ Notes:
   now isn't a failure (`test_a_forbidden_call_themi_turned_down_isnt_a_failure`): the runner
   records `refused` and `answers` (what each call told the model, cut short) in the results,
   and `rescore.py` reads them. 3 of 3.
+
+### EV8 · Evals: each case's record across runs
+Status: [x] 2026-12-18
+Depends on: EV7
+The EV6 baseline was judged by reading every saved run by hand: 16 of its 21 failures had
+passed before, and four failed about half the time. That should be one command.
+- `python -m tests.evals.history` reads `tests/evals/results/*.json` and lists, for each case,
+  its runs and passes, its last few results (`PPFP`), and the problems it failed with most.
+  `--failing` lists only cases under 80% over their last ten runs, worst first; `--case ID`
+  shows each run's calls, refusals, answers and replies.
+- Runs with an older case (its `message` or checks changed since) count apart, so a fixed
+  case starts afresh: the results keep a short hash of each case.
+- `tests/evals/README.md` says how a failure is judged with it (the EV rules), and the
+  nightly job's summary ends with the `--failing` list.
+Energy: none.
+Tests: unit tests on made-up result files: the counts, the hash split, the threshold.
+
+Notes:
+- `tests/evals/history.py` (`test_eval_history.py`); `--since YYYYMMDD` too, as runs saved
+  before the hash count as today's version of their case: on 18 Dec, 84 cases were under 80%
+  over all saved runs, most from before their fixes.
+- The nightly job writes its own run's `--failing` list to the job summary. Its results dir
+  is new each night, so the record across nights is the uploaded artifacts.
+
+### EV9 · Evals: the right one of two near tools
+Status: [x] 2026-12-18
+Depends on: EV8
+In the EV6 baseline, the model took the near twin of the right tool in these (each passed
+before, so judge with `--repeat 3` and EV8's record first). For each that fails again, a
+deterministic guard where the words settle it (as EV1 did for reminders), else the two
+descriptions, and the twin note (P6 `twins_text`) when both are offered:
+- set-themi-pronouns: "You can go by she" set the speaker's own pronouns (set_pronouns), not
+  Themi's. "you can go by", "call yourself" is Themi's.
+- fridge-ate-lasagna: "We finished the lasagna" added lasagna to the fridge again
+  (add_to_fridge) instead of fridge_update eaten. Finished, ate, used up is never an add.
+- pantry-bread-expiry: "The bread on the counter is good till Friday" went in the fridge with
+  place "counter". The counter is the pantry's.
+- list-under: "Put chargers under hats" added an item called "chargers under hats".
+- cook-timer-left: "How long's left on the eggs?" opened the fridge tools and said nothing was
+  noted for eggs, with a timer for the eggs running.
+- sheet-add-paint: add_expense and then make_expense_sheet for a sheet that's there.
+- twin-food-dish-soap and task-call-pge: judge first; the grocery list for dish soap and a task
+  for "can someone call PG&E" may be fine (then the case is widened, with a `_note`).
+Energy: none.
+Tests: a failing test for each guard or description change; each case 3 of 3.
+
+Notes:
+- Judged first, 16 cases 3 times each (test key, 3.1 falling back to 3.5, the code before
+  these changes): 42 of 46 (two more ran out of quota). Every EV9 case passed 3 of 3, so the baseline's misses
+  were noise. Each was a real failure all the same, so where the words settle it there's now
+  a guard, each from a failing test:
+  - set_pronouns refuses words about Themi ("you can go by she", "yourself", "you're a she";
+    `pronouns.ABOUT_THEMI`): set_themi_pronouns. "Can you use she for me?" still sets theirs.
+  - add_to_fridge refuses an item they say is finished that's on the list already
+    (fridge_update), and a place outside the fridge (counter, pantry, shelf...) that isn't one
+    of the household's places (update_pantry) (`leftovers.GONE`, `OUTSIDE`).
+  - add_to_list refuses "X under Y" as one item when X and Y are both on the list
+    (`lists.ONE_UNDER`): move_list_item.
+- No change: cook-timer-left (a running timer brings the timer tools, by design, F101f, and
+  `test_a_running_timer_brings_the_timers` keeps the words alone from it), sheet-add-paint,
+  twin-food-dish-soap, task-call-pge: 3 of 3.
+
+### EV10 · Evals: calls nobody asked for
+Status: [x] 2026-12-18
+Depends on: EV8
+Calls that did something, or showed something, the message didn't ask for:
+- pantry-safeway: "Can you fill the Safeway cart?" said yes to the waiting "Oat milk for the
+  grocery list" approval for them, then filled an empty cart. answer_waiting_item is only for
+  an item their own message answers: refuse one whose words aren't in it. The case's setup
+  also leaves the oat milk waiting on a yes, so fix the setup to put it on the list.
+- list-someday-decided: "I'm going to get the Furhaven dog bed after all" answered a waiting
+  item instead of set_someday. Judge which a person would want.
+- talk-morning: "Good morning!" showed the day picture (show_day). A greeting is a greeting,
+  unless they've asked for the morning picture in chat.
+- recipe-not-a-task: "I am cooking tonight" listed the cookbook's recipes and offered meals in
+  two replies. One reply, at most one offer.
+- email-school-levels: inbox_setup and a web search for "school" after set_sender_levels found
+  no sender; the reply then promised "right away". With no sender, say so and ask for the
+  address, nothing else.
+Energy: none.
+Tests: a failing test for each fix; each case 3 of 3.
+
+Notes:
+- In the same judging run, pantry-safeway, list-someday-decided, talk-morning and
+  recipe-not-a-task passed 3 of 3: noise, nothing changed for them but show_day.
+  answer_waiting_item already refuses an answer their message doesn't say (`_SAID`), so the
+  baseline's two were refused tries.
+- show_day refuses a message that doesn't ask to see anything ("Good morning!";
+  `list_card.ASKS_TO_SEE`), from `test_a_greeting_isnt_asking_for_the_day_card`.
+- email-school-levels: the case's inbox had no mail from a school, so no sender could be
+  found; it has one now (`_note`). With none found, set_sender_levels now says to ask them for
+  the address, never to look it up on the web. 3 of 3 (family key, 3.1 only).
