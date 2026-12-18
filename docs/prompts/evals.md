@@ -10,6 +10,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | EV4 | Evals: kitchen, home and music | Evals | [x] |
 | EV5 | Evals: children, trips and talks | Evals | [x] |
 | EV6 | Evals: every tool has a case or a reason | Evals | [x] 2026-12-18 |
+| EV7 | Evals: the four cases that keep failing | Evals | [x] 2026-12-18 |
 
 ### EV2 · Evals: a household with the fakes a case needs
 Status: [x] 2026-12-17
@@ -165,3 +166,49 @@ Notes:
   step can now give its own `"at": [lat, lon]`; 2 of 2 pass. Of the other 20, 16 passed in
   earlier runs (noise; talk-morning, twin-food-dish-soap 9 times or more). Four fail in about half
   the runs or more, and go to EV7.
+
+### EV7 · Evals: the four cases that keep failing
+Status: [x] 2026-12-18
+Depends on: EV6
+Each failed in about half the runs or more, counting the EV6 baseline (`tests/evals/results/`).
+Judge each again with `--repeat 3` before changing anything.
+- task-waits-for-declutter (passed 1 run in 8): makes both tasks with `create_task` instead of
+  `set_task_schedule`, then says Erin's task "will wait", which nothing set up. The untrue
+  reply is the worst part: Themi says only what a tool did.
+- energy-medium-day (passed 8 runs in 15): shows an empty chore chart and replies "Nothing is up
+  on the chore chart." to "what could I get done around the house?" It should suggest something.
+- email-noise-in-chat (passed 6 in 10): "Are there any to mark read or archive?" archives both
+  without naming them or asking first.
+- task-remind-call-vet (passed 3 in 6): makes a reminder and a task for the one "remind me".
+Energy: none.
+Tests: a failing unit or scenario test for each Themi fix; the four cases pass 3 of 3.
+
+Notes:
+- task-waits-for-declutter, Themi was wrong, three ways (`test_waiting_chores.py`):
+  - A reply saying a task waits for another ("will wait until", "once that's done ... will"),
+    in a turn that touched tasks but saved no hold-back, gets one more step with a note
+    (`agent.WAITS`, `WAIT_NOTE`); still unbacked, those sentences go.
+  - A hold-back refused (backwards, or linked to itself) and never sent again is given back to
+    the model once (`WAIT_REFUSED_NOTE`). F81b's own second try skips it: set_task_schedule has
+    no title to name it by. Still refused, the reply says "The one chore isn't set to wait for
+    the other yet. Want me to try again?"
+  - repeat "every time" with holds_back was refused as an unreadable schedule; it's what
+    holds_back means every round, so it's saved as no repeat (`tasks.ROUND_WORDS`).
+  - The case now allows update_task (with a `_note`): create_task's "already open, change that
+    one" sends the model there, and it only keeps Erin's chore hers. Last run 2 of 3; the miss
+    was the model linking the declutter to itself, now said plainly, not claimed.
+- energy-medium-day, the case: the household had no chores, so nothing could be suggested. It
+  has two due today now, the reply must name one (stricter), and the chore chart and focus_now
+  are fair places to look. 3 of 3. The replies call chores due today "urgent": that's T1's
+  word for due today or tomorrow (`priority.py`), so it stays.
+- email-noise-in-chat, Themi was wrong: "Archived both." never said which. The archive (or keep)
+  line now names each email, and is said unless the reply names the senders
+  (`test_the_reply_names_what_was_archived`). 3 of 3. **Michael's call:** a question ("are there
+  any to archive?") still archives at once, as bug #67's test has it
+  (`test_asked_in_chat_the_waiting_ones_are_there_to_archive`). Asking first instead would
+  change that test; say if you want it.
+- task-remind-call-vet, the scoring: EV1's guard already refuses the reminder (no time said) and
+  only the task is made, but the refused try failed the case. A forbidden call Themi turned down
+  now isn't a failure (`test_a_forbidden_call_themi_turned_down_isnt_a_failure`): the runner
+  records `refused` and `answers` (what each call told the model, cut short) in the results,
+  and `rescore.py` reads them. 3 of 3.

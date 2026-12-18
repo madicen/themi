@@ -440,6 +440,7 @@ async def archive_noise_emails(ctx: ToolContext, args: dict[str, Any]) -> str:
             "open items, or all of them."
         )
     ids = [a.id for a in actions]
+    which = "; ".join(noise.line(a) for a in actions)  # EV7: "Both have been archived": which?
     if args["answer"] == "keep":
         kept = await noise.keep(ctx.member, ids)
         said = f"Kept {kept} in the inbox."
@@ -448,6 +449,9 @@ async def archive_noise_emails(ctx: ToolContext, args: dict[str, Any]) -> str:
         said = ARCHIVED_TEXT.format(count=done) + (
             FAILED_TEXT.format(count=failed) if failed else ""
         )
+    first, rest = said.split(".", 1)  # our own "Archived 2." or "Kept 1 in the inbox."
+    senders = " ".join(line.split(": ", 1)[0] for line in which.split("; "))
+    ctx.made.append((senders, f"{first}: {which}.{rest}"))  # said unless the reply names them
     await noise.refresh(ctx.member)
     left = len(noise.waiting(ctx.member))
     return said + (f" {left} still waiting." if left else " None left waiting.")

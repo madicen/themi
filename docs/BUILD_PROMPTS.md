@@ -49,7 +49,10 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| EV7 | Evals: the four cases that keep failing | Evals | [ ] |
+| EV8 | Evals: each case's record across runs | Evals | [ ] |
+| EV9 | Evals: the right one of two near tools | Evals | [ ] |
+| EV10 | Evals: calls nobody asked for | Evals | [ ] |
+| EV11 | Evals: replies the PDA check flags, and the cases left | Evals | [ ] |
 
 ## Tracks
 
@@ -985,18 +988,76 @@ Rules every EV prompt keeps:
   listed for them, in plain words, when the prompt is done.
 - Free-tier quota: run slices while working, and the full set once at the end.
 
-### EV7 · Evals: the four cases that keep failing
+### EV8 · Evals: each case's record across runs
 Status: [ ]
-Depends on: EV6
-Each failed in about half the runs or more, counting the EV6 baseline (`tests/evals/results/`). Judge each again with
-`--repeat 3` before changing anything.
-- task-waits-for-declutter (passed 1 run in 8): makes both tasks with `create_task` instead of
-  `set_task_schedule`, then says Erin's task "will wait", which nothing set up. The untrue
-  reply is the worst part: Themi says only what a tool did.
-- energy-medium-day (passed 8 runs in 15): shows an empty chore chart and replies "Nothing is up on the
-  chore chart." to "what could I get done around the house?" It should suggest something.
-- email-noise-in-chat (passed 6 in 10): "Are there any to mark read or archive?" archives both without
-  naming them or asking first.
-- task-remind-call-vet (passed 3 in 6): makes a reminder and a task for the one "remind me".
+Depends on: EV7
+The EV6 baseline was judged by reading every saved run by hand: 16 of its 21 failures had
+passed before, and four failed about half the time. That should be one command.
+- `python -m tests.evals.history` reads `tests/evals/results/*.json` and lists, for each case,
+  its runs and passes, its last few results (`PPFP`), and the problems it failed with most.
+  `--failing` lists only cases under 80% over their last ten runs, worst first; `--case ID`
+  shows each run's calls, refusals, answers and replies.
+- Runs with an older case (its `message` or checks changed since) count apart, so a fixed
+  case starts afresh: the results keep a short hash of each case.
+- `tests/evals/README.md` says how a failure is judged with it (the EV rules), and the
+  nightly job's summary ends with the `--failing` list.
 Energy: none.
-Tests: a failing unit or scenario test for each Themi fix; the four cases pass 3 of 3.
+Tests: unit tests on made-up result files: the counts, the hash split, the threshold.
+
+### EV9 · Evals: the right one of two near tools
+Status: [ ]
+Depends on: EV8
+In the EV6 baseline, the model took the near twin of the right tool in these (each passed
+before, so judge with `--repeat 3` and EV8's record first). For each that fails again, a
+deterministic guard where the words settle it (as EV1 did for reminders), else the two
+descriptions, and the twin note (P6 `twins_text`) when both are offered:
+- set-themi-pronouns: "You can go by she" set the speaker's own pronouns (set_pronouns), not
+  Themi's. "you can go by", "call yourself" is Themi's.
+- fridge-ate-lasagna: "We finished the lasagna" added lasagna to the fridge again
+  (add_to_fridge) instead of fridge_update eaten. Finished, ate, used up is never an add.
+- pantry-bread-expiry: "The bread on the counter is good till Friday" went in the fridge with
+  place "counter". The counter is the pantry's.
+- list-under: "Put chargers under hats" added an item called "chargers under hats".
+- cook-timer-left: "How long's left on the eggs?" opened the fridge tools and said nothing was
+  noted for eggs, with a timer for the eggs running.
+- sheet-add-paint: add_expense and then make_expense_sheet for a sheet that's there.
+- twin-food-dish-soap and task-call-pge: judge first; the grocery list for dish soap and a task
+  for "can someone call PG&E" may be fine (then the case is widened, with a `_note`).
+Energy: none.
+Tests: a failing test for each guard or description change; each case 3 of 3.
+
+### EV10 · Evals: calls nobody asked for
+Status: [ ]
+Depends on: EV8
+Calls that did something, or showed something, the message didn't ask for:
+- pantry-safeway: "Can you fill the Safeway cart?" said yes to the waiting "Oat milk for the
+  grocery list" approval for them, then filled an empty cart. answer_waiting_item is only for
+  an item their own message answers: refuse one whose words aren't in it. The case's setup
+  also leaves the oat milk waiting on a yes, so fix the setup to put it on the list.
+- list-someday-decided: "I'm going to get the Furhaven dog bed after all" answered a waiting
+  item instead of set_someday. Judge which a person would want.
+- talk-morning: "Good morning!" showed the day picture (show_day). A greeting is a greeting,
+  unless they've asked for the morning picture in chat.
+- recipe-not-a-task: "I am cooking tonight" listed the cookbook's recipes and offered meals in
+  two replies. One reply, at most one offer.
+- email-school-levels: inbox_setup and a web search for "school" after set_sender_levels found
+  no sender; the reply then promised "right away". With no sender, say so and ask for the
+  address, nothing else.
+Energy: none.
+Tests: a failing test for each fix; each case 3 of 3.
+
+### EV11 · Evals: replies the PDA check flags, and the cases left
+Status: [ ]
+Depends on: EV9, EV10
+- recipe-web: "I can't search the web right now because search isn't set up yet": the case
+  has no web search set up (add the `web` step), and "right now" in a can't is not a demand
+  (judge the PDA check, `find_demands`, before changing it).
+- keep-up-how: "Turn the furnace off, then swap the filter." is their own saved steps, asked
+  for: steps they asked for are quoted as data, not demands. Mark them as quoted, or the check
+  learns that a how-to's steps aren't asked of them.
+- email-watching-for: answered from inbox_setup, not list_expected_emails, and said "Themi is
+  watching": judge, and the third person.
+- Then one full run (on two days' quota, or `--part`), saved as the new baseline, with the
+  pass rate by category beside EV6's in Notes.
+Energy: none.
+Tests: a failing test for each fix; the full run.
