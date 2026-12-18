@@ -70,6 +70,27 @@ The plumbing has its own dry run in the default test run,
 `tests/integration/test_eval_runner.py`. It uses the real Gemini adapter
 against a fake Gemini over HTTP.
 
+## Judging a failure (EV8)
+
+One failure says little: the model varies. Before changing anything, look at the case's record
+across every saved run:
+
+```sh
+.venv/bin/python -m tests.evals.history --failing        # under 80% over their last 10 runs
+.venv/bin/python -m tests.evals.history --case list-under  # each run: calls, answers, replies
+.venv/bin/python -m tests.evals.history --since 20261218   # only runs saved from that day
+```
+
+Each saved case keeps a short hash of what it checks (`case_hash`; its `_note` doesn't count),
+so a case changed since counts its old runs apart and starts afresh. Each call keeps whether
+Themi refused it and what it answered the model, cut short (EV7). Then, as the EV rules say:
+Themi is wrong (a failing test, then the fix), the case is too narrow (a person would be happy:
+widen it with a dated `_note`), or it's noise (it passes most runs: leave it). A forbidden call
+Themi refused did nothing, and doesn't fail a case.
+
+The nightly job's summary ends with the list for its own run (its results are uploaded, so
+the record across nights is the downloaded artifacts in `results/`).
+
 ## Comparing two setups (P5)
 
 One run can't tell a real change from noise. To compare, repeat each case and

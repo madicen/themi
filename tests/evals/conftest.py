@@ -88,6 +88,7 @@ def pytest_terminal_summary(terminalreporter, exitstatus: int, config: pytest.Co
                     {
                         "id": o.case.id,
                         "category": o.case.category,
+                        "case_hash": o.case.digest,
                         "passed": o.passed,
                         "problems": o.problems,
                         "calls": o.calls,

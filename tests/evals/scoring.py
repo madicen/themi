@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import statistics
@@ -63,11 +64,18 @@ class Case:
     reply_each: tuple[str, ...] = ()
     rung: int | None = None
     having: tuple[str, ...] = ()  # EV2: `with`, fakes it has beyond what its setup takes
+    digest: str = ""  # EV8: a short hash of what the case checks, so a changed case starts afresh
 
     @property
     def said(self) -> tuple[str, ...]:
         """What the speaker says, turn by turn."""
         return self.turns or (self.message,)
+
+
+def case_digest(item: dict[str, Any]) -> str:
+    """EV8: 8 hex digits of the case as it checks things; its notes (`_note`) don't count."""
+    kept = {k: v for k, v in item.items() if not k.startswith("_")}
+    return hashlib.sha1(json.dumps(kept, sort_keys=True).encode()).hexdigest()[:8]
 
 
 def load_cases(path: Path = CASES_FILE) -> list[Case]:
@@ -94,6 +102,7 @@ def load_cases(path: Path = CASES_FILE) -> list[Case]:
                 reply_each=tuple(item.get("reply_each", [])),
                 rung=item.get("rung"),
                 having=tuple(item.get("with", [])),
+                digest=case_digest(item),
             )
         )
     return cases
