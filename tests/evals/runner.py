@@ -153,11 +153,13 @@ async def _home(scenario: Scenario, address: str) -> None:
 
 
 def _place(scenario: Scenario, step: dict[str, Any]) -> None:
-    """A place on the fake map, a little way from home, and its drive from home."""
+    """A place on the fake map, a little way from home or at its own "at": [lat, lon], and its
+    drive from home."""
     travel = scenario.travel
     assert travel is not None, "a place needs the fake travel"
     n = len(travel.places)
-    travel.place(str(step["place"]), HOME_SPOT[0] + 0.02 * (n + 1), HOME_SPOT[1] - 0.01 * (n + 1))
+    lat, lon = step.get("at") or (HOME_SPOT[0] + 0.02 * (n + 1), HOME_SPOT[1] - 0.01 * (n + 1))
+    travel.place(str(step["place"]), float(lat), float(lon))
     home = scenario.app.db.one("SELECT address FROM family_home WHERE id = 1")
     if "from_home" in step and home is not None:
         travel.leg(str(home["address"]), str(step["place"]), int(step["from_home"]))

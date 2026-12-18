@@ -9,6 +9,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | EV3 | Evals: calendar, lists, email and tasks | Evals | [x] |
 | EV4 | Evals: kitchen, home and music | Evals | [x] |
 | EV5 | Evals: children, trips and talks | Evals | [x] |
+| EV6 | Evals: every tool has a case or a reason | Evals | [x] 2026-12-18 |
 
 ### EV2 · Evals: a household with the fakes a case needs
 Status: [x] 2026-12-17
@@ -129,3 +130,38 @@ Notes:
   "I'll make sure to…" was taken for a demand (what Themi promises itself isn't one).
 - Case faults: set-burnout-keep-water made a task, but a check-in is a habit from the reserve, so
   there was nothing to keep (new setup step `check_in`).
+
+### EV6 · Evals: every tool has a case or a reason
+Status: [x] 2026-12-18
+Depends on: EV3, EV4, EV5
+Read first: `tests/unit/test_module_samples.py`, which does the same for samples.
+- A test in the default run: each tool in `tests/golden/tools.json` is expected by a real-model
+  case, or is in a list with its reason. A new tool with neither fails it.
+- CLAUDE.md says a new tool ships with its eval case.
+- A full run, saved as the baseline, with its pass rate by category in Notes.
+Energy: none.
+Tests: the guard itself; a made-up tool fails it.
+
+Notes:
+- `tests/unit/test_eval_coverage.py`: 194 of 205 tools have a case, 11 have a reason.
+- A whole run is now about 290 cases and 700 requests, more than a day's quota for one model. So
+  the scheduled job runs a seventh each morning (`--part 1/7` on Monday), not all on Sunday.
+- The eval household's linked calendar now has Erin reading the family calendar, as both
+  parents do on the Pi: multi-allie-exchange's pharmacy stop couldn't be timed from "Pick up
+  Allie" before, because nobody read the calendar it went on.
+- multi-allie-exchange: 3.1 made up 1:15 pm for the pharmacy when no time was said. Michael,
+  17 Dec: refuse a made-up time. An errand somewhere, tied by "before that" (`JUST_BEFORE`), with
+  a time not in their words (`time_said`) is now sent back to be timed from the drives;
+  `test_an_errand_timed_well_before_goes_on` now says its time, and "on the way" or "before we
+  go" keep the model's time (they can be about another stop).
+- Baseline, 18 Dec, test key, one run of everything (`gemini-groups-20261218-0921.json`): 270
+  of 291 (92.8%), PDA-safe replies 99.0%. Every case passed in approvals, body_double, calendar,
+  children, context_repair, devices, energy, focus, memory, music, relays, rules, schedules,
+  talks, trips, wall and web. The rest: email 11/14, energy_notes 6/7, fridge 1/2, lists 9/11,
+  maintenance 3/4, pantry 10/12, recipes 20/23, settings 9/11, small_talk 5/6, spending 10/11,
+  tasks 27/30, twins 23/24.
+- Judged: set-time-in-tokyo was the case. Tokyo is found on the map (only Japan is in the
+  tables) and the household had no map place, so Themi rightly asked which country. A place
+  step can now give its own `"at": [lat, lon]`; 2 of 2 pass. Of the other 20, 16 passed in
+  earlier runs (noise; talk-morning, twin-food-dish-soap 9 times or more). Four fail in about half
+  the runs or more, and go to EV7.

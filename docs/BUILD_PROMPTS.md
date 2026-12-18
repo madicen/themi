@@ -49,7 +49,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| EV6 | Evals: every tool has a case or a reason | Evals | [~] |
+| EV7 | Evals: the four cases that keep failing | Evals | [ ] |
 
 ## Tracks
 
@@ -985,27 +985,18 @@ Rules every EV prompt keeps:
   listed for them, in plain words, when the prompt is done.
 - Free-tier quota: run slices while working, and the full set once at the end.
 
-### EV6 · Evals: every tool has a case or a reason
-Status: [~] 2026-12-17
-Depends on: EV3, EV4, EV5
-Read first: `tests/unit/test_module_samples.py`, which does the same for samples.
-- A test in the default run: each tool in `tests/golden/tools.json` is expected by a real-model
-  case, or is in a list with its reason. A new tool with neither fails it.
-- CLAUDE.md says a new tool ships with its eval case.
-- A full run, saved as the baseline, with its pass rate by category in Notes.
+### EV7 · Evals: the four cases that keep failing
+Status: [ ]
+Depends on: EV6
+Each failed in about half the runs or more, counting the EV6 baseline (`tests/evals/results/`). Judge each again with
+`--repeat 3` before changing anything.
+- task-waits-for-declutter (passed 1 run in 8): makes both tasks with `create_task` instead of
+  `set_task_schedule`, then says Erin's task "will wait", which nothing set up. The untrue
+  reply is the worst part: Themi says only what a tool did.
+- energy-medium-day (passed 8 runs in 15): shows an empty chore chart and replies "Nothing is up on the
+  chore chart." to "what could I get done around the house?" It should suggest something.
+- email-noise-in-chat (passed 6 in 10): "Are there any to mark read or archive?" archives both without
+  naming them or asking first.
+- task-remind-call-vet (passed 3 in 6): makes a reminder and a task for the one "remind me".
 Energy: none.
-Tests: the guard itself; a made-up tool fails it.
-
-Notes:
-- `tests/unit/test_eval_coverage.py`: 194 of 205 tools have a case, 11 have a reason.
-- A whole run is now about 290 cases and 700 requests, more than a day's quota for one model. So
-  the scheduled job runs a seventh each morning (`--part 1/7` on Monday), not all on Sunday.
-- The eval household's linked calendar now has Erin reading the family calendar, as both
-  parents do on the Pi: multi-allie-exchange's pharmacy stop couldn't be timed from "Pick up
-  Allie" before, because nobody read the calendar it went on.
-- multi-allie-exchange: 3.1 made up 1:15 pm for the pharmacy when no time was said. Michael,
-  17 Dec: refuse a made-up time. An errand somewhere, tied by "before that" (`JUST_BEFORE`), with
-  a time not in their words (`time_said`) is now sent back to be timed from the drives;
-  `test_an_errand_timed_well_before_goes_on` now says its time, and "on the way" or "before we
-  go" keep the model's time (they can be about another stop).
-- Left: the full run for the baseline, after the quota resets at midnight Pacific.
+Tests: a failing unit or scenario test for each Themi fix; the four cases pass 3 of 3.

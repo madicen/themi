@@ -226,7 +226,7 @@
     {"id": "unwell-better", "category": "settings", "setup": [{"did": ["log_unwell", {"better": false, "note": "a cold"}]}], "message": "Finally feeling better, the cold's gone", "expect": ["log_unwell"], "allow": ["log_energy_note"], "args": {"log_unwell": {"better": {"equals": true}}}},
     {"id": "set-my-pronouns", "category": "settings", "message": "I use they/them, by the way", "expect": ["set_pronouns"], "forbid": ["remember_fact"], "args": {"set_pronouns": {"pronouns": {"equals": "they"}}}},
     {"id": "set-themi-pronouns", "category": "settings", "message": "You can go by she", "expect": ["set_themi_pronouns"], "forbid": ["set_pronouns"], "args": {"set_themi_pronouns": {"pronouns": {"equals": "she"}}}},
-    {"id": "set-time-in-tokyo", "category": "settings", "message": "What time is it in Tokyo?", "expect": ["time_in"], "reply_must": "(?i)thursday|1:00|1 am"},
+    {"id": "set-time-in-tokyo", "category": "settings", "setup": [{"place": "Tokyo", "at": [35.68, 139.69]}], "_note": "EV6, 18 Dec: Tokyo is found on the map (Japan is in the tables); the household had none, so Themi asked which country", "message": "What time is it in Tokyo?", "expect": ["time_in"], "reply_must": "(?i)thursday|1:00|1 am"},
 
     {"id": "know-search-memory", "category": "memory", "setup": [{"fact": "The bins go out on Wednesday nights.", "subject": "bins"}], "message": "Which night do the bins go out?", "expect": [], "reply_must": "(?i)wednesday"},
     {"id": "know-journal", "category": "memory", "message": "What did we talk about last Tuesday?", "expect": ["search_journal"]},
