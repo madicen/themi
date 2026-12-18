@@ -206,10 +206,10 @@ Notes:
   word for due today or tomorrow (`priority.py`), so it stays.
 - email-noise-in-chat, Themi was wrong: "Archived both." never said which. The archive (or keep)
   line now names each email, and is said unless the reply names the senders
-  (`test_the_reply_names_what_was_archived`). 3 of 3. **Michael's call:** a question ("are there
-  any to archive?") still archives at once, as bug #67's test has it
-  (`test_asked_in_chat_the_waiting_ones_are_there_to_archive`). Asking first instead would
-  change that test; say if you want it.
+  (`test_the_reply_names_what_was_archived`). 3 of 3. **Michael, 18 Dec: ask first.** A question about them ("are there any to archive?",
+  `noise_digest.ASKS_WHICH`) archives nothing: the model is given the list to name and asks;
+  "yes" or "archive them" then archives (`TOLD_TO`). Bug #67's test now asks, then archives
+  on "Yes, archive them"; the eval case checks nothing was archived. 3 of 3 (family key, 3.1).
 - task-remind-call-vet, the scoring: EV1's guard already refuses the reminder (no time said) and
   only the task is made, but the refused try failed the case. A forbidden call Themi turned down
   now isn't a failure (`test_a_forbidden_call_themi_turned_down_isnt_a_failure`): the runner

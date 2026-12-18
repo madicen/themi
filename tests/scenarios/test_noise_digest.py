@@ -216,14 +216,22 @@ async def test_asked_in_chat_the_waiting_ones_are_there_to_archive(
     scenario.app.store.update_settings(SYSTEM, scenario.member("Erin").id, daily_limit=0)
     await noise(scenario, inbox, SALE, NEWS, DICE)
     await at(scenario, 18)  # held by the daily limit
+    # Michael, 18 Dec (EV7): a question about them asks first; nothing goes until they say.
     scenario.primary.queue_tool_call("archive_noise_emails", {"answer": "archive", "which": []})
-    scenario.primary.queue_text("Archived all three.")
+    scenario.primary.queue_text("Three look like noise: Shop, Backerfeed and Dice. Archive them?")
     await scenario.say("Erin", "Are there any messages to mark read or archive?")
     first = scenario.primary.requests[-2]
     turn = first.messages[0].text
     assert "Emails that look like noise, 3 waiting for a yes to archive" in turn
     assert '<data source="their inbox">\n- Shop: 20% off\n- Backerfeed: Hobby knife\n' in turn
     assert "archive_noise_emails" in [t.name for t in first.tools]
+    said = str(scenario.primary.last_request.messages[-1])
+    assert "Nothing was archived" in said and "Shop: 20% off" in said
+    assert statuses(scenario) == ["pending", "pending", "pending"]
+    assert inbox.calls_to("modify") == 0
+    scenario.primary.queue_tool_call("archive_noise_emails", {"answer": "archive", "which": []})
+    scenario.primary.queue_text("Done.")
+    await scenario.say("Erin", "Yes, archive them")
     assert statuses(scenario) == ["done", "done", "done"]
     assert inbox.calls_to("modify") == 3
     held = scenario.app.db.query("SELECT 1 FROM outbox WHERE kind = 'email' AND status = 'queued'")
@@ -235,7 +243,7 @@ async def test_the_reply_names_what_was_archived(scenario: Scenario, inbox: Fake
     await noise(scenario, inbox, SALE, NEWS)
     scenario.primary.queue_tool_call("archive_noise_emails", {"answer": "archive", "which": []})
     scenario.primary.queue_text("Done. Both have been archived.")
-    sent = "\n".join(await scenario.say("Erin", "Are there any messages to mark read or archive?"))
+    sent = "\n".join(await scenario.say("Erin", "Archive the noise emails"))
     assert "Shop" in sent and "Backerfeed" in sent
     assert statuses(scenario) == ["done", "done"]
 
