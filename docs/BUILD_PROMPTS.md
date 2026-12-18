@@ -49,10 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| EV1 | Evals: what the current cases get wrong | Evals | [~] |
-| EV3 | Evals: calendar, lists, email and tasks | Evals | [~] |
-| EV4 | Evals: kitchen, home and music | Evals | [~] |
-| EV5 | Evals: children, trips and talks | Evals | [~] |
 | EV6 | Evals: every tool has a case or a reason | Evals | [~] |
 
 ## Tracks
@@ -989,86 +985,6 @@ Rules every EV prompt keeps:
   listed for them, in plain words, when the prompt is done.
 - Free-tier quota: run slices while working, and the full set once at the end.
 
-### EV1 · Evals: what the current cases get wrong
-Status: [~] 2026-12-17
-Depends on: nothing
-Read first: `tests/evals/README.md`; the Conversation Mode Plan's plain reply style.
-- The weekly job runs with the key the evals read, and fails when no case ran.
-- Run the single-request and conversation cases, repeat the failures, judge each one, and fix
-  what Themi gets wrong.
-Energy: none. It reads and checks what's there; no new data stream or outbox kind.
-Tests: the workflow's key and its check; a unit test or scenario for each code fix; the failing
-slices again.
-
-Notes:
-- The weekly job had skipped every case since 1 November: it passed a key the evals don't read.
-  It needs the repository secret `GEMINI_TEST_API_KEY` (Michael), and fails until it's there.
-- First full run, 17 Dec: 103/123 single requests, 31/41 conversation turns. Scorer faults, not
-  Themi's: seven body double replies, look-ups counted as actions, energy kept by the backstop.
-- Themi's faults, each with its test: "Done." after an offer; burnout mode for one hard day; a
-  reminder at a time nobody gave; someday wishes, hypotheticals, spam and jokes acted on; chores
-  offered as things to buy; two chores linked backwards; a cooking time looked up in the guides
-  and not the cookbook; "all at once" and "piles up at once" taken for demands.
-- Golden files changed on purpose: the passing-remarks rule, and the descriptions of
-  `start_burnout` and `find_recipe`.
-- Left: the last fixes (someday-garage, task-waits-for-declutter, recipe-chart,
-  listen-before-fixing) have unit tests or scenarios, but haven't been rerun on a model.
-
-### EV3 · Evals: calendar, lists, email and tasks
-Status: [~] 2026-12-17
-Depends on: EV2
-Read first: each module's `sample`; the calendar, lists, email, schedules and core tool groups.
-- A case for each tool a person asks for in these groups and no case had, said the way they
-  really say it (their reports and `replies` on the Pi, reworded: the repo is public, so no real
-  names, addresses or health details). One "not this" case where two tools are easily mixed up.
-- Fix what fails, as EV1 does.
-Energy: none. Any case with an energy remark checks what is already recorded.
-Tests: the new slices; `make router-eval`.
-
-Notes:
-- 75 cases, about one for each tool no case had, not two (the prompt said two): the free tier
-  allows 500 requests a day for each model. First run 57/74, on gemini-3.1-flash-lite, the
-  fallback: 3.5's quota for the day was gone.
-- The router's word lists missed 32 of the new messages (91%); 360/360 now. A child's name, a
-  recipe or timer on the go, and what's in the fridge now bring their tools. The school words
-  had one child's nickname written in; any child's name works now.
-- Themi's faults, each with its test: "Good job." for a task that isn't needed any more; "put
-  hats under swimsuits" adding a second "hats"; "even when I'm burnt out" kept as a hard day.
-- Left: the cases that failed, run again.
-
-### EV4 · Evals: kitchen, home and music
-Status: [~] 2026-12-17
-Depends on: EV2
-Read first: each module's `sample`; the recipes, pantry, fridge, spending, devices, maintenance,
-music, body_double, wall and web tool groups.
-- As EV3, for these groups. A device is only ever a fake, and a control is checked as staged, not
-  done, until Go ahead.
-Energy: none. As EV3.
-Tests: the new slices; `make router-eval`.
-
-Notes:
-- 57 cases, and 5 more for expense sheets. First run 57/62, on gemini-3.1-flash-lite. None of the
-  five was Themi's fault: a card or a file wasn't counted as the answer, a robot's "100%" read as
-  an energy score, one case was too strict, and "note: ..." is kept in code with no model.
-- Left: those five, run again.
-
-### EV5 · Evals: children, trips and talks
-Status: [~] 2026-12-17
-Depends on: EV2
-Read first: the Children Master Plan's "Rules every children's plan keeps"; the Vacation Plan; the
-Conversation Mode Plan's talks; each module's `sample`.
-- As EV3, for baby, little, school_age, tween, milestones, trips, talks and contacts. Replies
-  about a child are also checked against the children's rules: no grading, no comparing.
-Energy: none. A case checks that `child_sick_day` records only what its switch allows.
-Tests: the new slices; `make router-eval`.
-
-Notes:
-- 30 cases. First run 23 of the 24 that a model answered (gemini-3.1-flash-lite); six, five of
-  them talks, met the day's quota.
-- A reply about a child that grades, rewards or compares fails, whatever else it does right
-  (`GRADED` in `tests/evals/scoring.py`, from the Children Master Plan's rules).
-- Left: the six with no answer, and baby-medicine-course ("Remember to check with your doctor").
-
 ### EV6 · Evals: every tool has a case or a reason
 Status: [~] 2026-12-17
 Depends on: EV3, EV4, EV5
@@ -1084,4 +1000,10 @@ Notes:
 - `tests/unit/test_eval_coverage.py`: 194 of 205 tools have a case, 11 have a reason.
 - A whole run is now about 290 cases and 700 requests, more than a day's quota for one model. So
   the scheduled job runs a seventh each morning (`--part 1/7` on Monday), not all on Sunday.
+- The eval household's linked calendar now has Erin reading the family calendar, as both
+  parents do on the Pi: multi-allie-exchange's pharmacy stop couldn't be timed from "Pick up
+  Allie" before, because nobody read the calendar it went on.
+- Open question for Michael: multi-allie-exchange still fails on 3.1, which made up 1:15 pm for
+  the pharmacy when no time was said. `test_an_errand_timed_well_before_goes_on` says a time the
+  model sends well before the event is kept, so that wasn't changed.
 - Left: the full run for the baseline, after the quota resets at midnight Pacific.
