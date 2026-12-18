@@ -92,6 +92,8 @@ def pytest_terminal_summary(terminalreporter, exitstatus: int, config: pytest.Co
                         "problems": o.problems,
                         "calls": o.calls,
                         "call_steps": o.call_steps,
+                        "refused": o.refused,
+                        "answers": o.answers,
                         "replies": o.replies,
                         "sent": o.sent,
                         "run": o.run,

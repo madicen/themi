@@ -156,6 +156,8 @@ class Outcome:
     model_seconds: list[float] = field(default_factory=list)  # each model call, not pacing
     tools_sent: int = 0  # with the first conversation call
     tools_chars: int = 0  # the same tools' schemas, as characters
+    refused: list[bool] = field(default_factory=list)  # EV7: each call, turned down by Themi
+    answers: list[str] = field(default_factory=list)  # EV7: what each call answered, cut short
 
     @property
     def passed(self) -> bool:
@@ -192,9 +194,11 @@ def score(
     pda_strength: int,
     *,
     answered: bool = False,
+    refused: Sequence[bool] = (),
 ) -> Outcome:
     """`answered`: something else went out (an offer with its buttons, a picture), which is
-    the answer when the model adds nothing to it (EV3)."""
+    the answer when the model adds nothing to it (EV3). `refused`: for each call, whether
+    Themi turned it down; a forbidden call it turned down did nothing (EV7)."""
     if unanswered(replies):
         problem = "no AI backend answered (quota, outage or rate limit)"
         return Outcome(case, False, False, [problem], calls, replies, unavailable=True)
@@ -206,7 +210,9 @@ def score(
     if case.expect_any and not any(n in names for n in case.expect_any):
         problems.append(f"expected one of {', '.join(case.expect_any)}")
     permitted = {*case.expect, *case.expect_any, *case.allow, *READ_ONLY_TOOLS}
-    for name in names:
+    for i, name in enumerate(names):
+        if name in case.forbid and i < len(refused) and refused[i]:
+            continue  # EV7: Themi's own guard said no, and nothing happened
         if name in case.forbid:
             problems.append(f"called {name}, which this case forbids")
         elif name not in permitted and not case.state:  # F80h: the state says, not the route

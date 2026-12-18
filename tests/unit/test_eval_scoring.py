@@ -283,3 +283,13 @@ def test_a_robots_charge_isnt_a_score() -> None:
 def test_a_turn_no_model_answered_is_told_apart() -> None:
     assert unanswered(["Got it.", BUSY_TEXT])
     assert not unanswered(["It's a busy day."])
+
+
+def test_a_forbidden_call_themi_turned_down_isnt_a_failure() -> None:
+    """EV7: "Remind me to call the vet tomorrow": add_reminder was refused (no time said) and
+    the task was made, which is what the family sees; the refused try still failed the case."""
+    strict = case(expect=("create_task",), forbid=("add_reminder",))
+    calls = [("add_reminder", {}), ("create_task", {})]
+    assert score(strict, calls, ["On your list."], 2, refused=[True, False]).passed
+    assert not score(strict, calls, ["On your list."], 2, refused=[False, False]).passed
+    assert not score(strict, calls, ["On your list."], 2).passed

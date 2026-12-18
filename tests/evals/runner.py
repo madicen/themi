@@ -267,6 +267,8 @@ async def run_case(
     use_backend(scenario, chosen)
     await scenario.start()
     calls: list[tuple[str, dict[str, Any]]] = []
+    refused: list[bool] = []  # EV7: for each call, whether Themi turned it down
+    answers: list[str] = []  # EV7: what each call told the model, cut short, for judging
     steps: list[int] = []
     model_steps = [0]
     seconds: list[float] = []
@@ -277,10 +279,14 @@ async def run_case(
     original_client = router.client_for
 
     async def recording(call, ctx):  # type: ignore[no-untyped-def]
-        if registry.get(call.name) or call.name in ALIASES:  # EV1: a made-up name does nothing
-            calls.append((call.name, dict(call.arguments)))
-            steps.append(model_steps[0])
-        return await original(call, ctx)
+        if not (registry.get(call.name) or call.name in ALIASES):  # EV1: a made-up name
+            return await original(call, ctx)  # does nothing
+        calls.append((call.name, dict(call.arguments)))
+        steps.append(model_steps[0])
+        result = await original(call, ctx)
+        refused.append(bool(result.is_error))
+        answers.append(str(result.content)[:400])
+        return result
 
     def counting_client(member_id, task):  # type: ignore[no-untyped-def]
         client = original_client(member_id, task)
@@ -306,6 +312,8 @@ async def run_case(
     try:
         await apply_setup(scenario, case, built)
         calls.clear()  # EV2: what the setup ran isn't the model's doing
+        refused.clear()
+        answers.clear()
         steps.clear()
         member = scenario.member(case.speaker)
         # Not "ids above the last": a message taken back since gives its id to the next (EV3).
@@ -332,6 +340,7 @@ async def run_case(
             model_replies(sent),
             member.pda_strength,
             answered=bool(sent) or _shown(scenario) > shown,
+            refused=refused,
         )
         if case.state and not outcome.unavailable:  # F80h: how the household ended up
             snap = snapshot(scenario)
@@ -340,6 +349,8 @@ async def run_case(
                 outcome.problems[:0] = [state_parts(case.state, snap), *found]
             outcome.tools_ok = outcome.tools_ok and not found
         outcome.sent = sent
+        outcome.refused = refused
+        outcome.answers = answers
         outcome.call_steps = steps + [model_steps[0]] * (len(calls) - len(steps))
         outcome.run = run
         outcome.model_seconds = seconds
