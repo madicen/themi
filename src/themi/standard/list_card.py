@@ -17,6 +17,7 @@ Each is sent as a picture when drawings work, and in words when they don't.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
@@ -24,7 +25,7 @@ from typing import Any
 from themi.accounts import Member
 from themi.channels.outbox import Priority
 from themi.core import keys
-from themi.core.tools import ToolContext, ToolFailed, tool
+from themi.core.tools import ToolContext, ToolDeclined, ToolFailed, tool
 from themi.drawing.svg import write_svg
 from themi.drawing.text import fit
 from themi.standard.day_card import THEMES
@@ -258,6 +259,10 @@ async def show_routines_picture(ctx: ToolContext, args: dict[str, Any]) -> str:
     return "Sent their routines as a picture." if pictured else "Sent their routines, in words."
 
 
+# EV10: "Good morning!" isn't asking to see the day
+ASKS_TO_SEE = re.compile(r"\b(?:pictures?|pics?|image|card|show|see|look|my day|today|day)\b", re.I)
+
+
 @tool(
     "show_day",
     "Sends them a picture of today: the morning picture (the day card), with today's events "
@@ -267,6 +272,8 @@ async def show_routines_picture(ctx: ToolContext, args: dict[str, Any]) -> str:
 )
 async def show_day(ctx: ToolContext, args: dict[str, Any]) -> str:
     drawings = ctx.services.maybe(keys.drawings)
+    if ctx.request_text.strip() and not ASKS_TO_SEE.search(ctx.request_text):
+        raise ToolDeclined("Not sent: they didn't ask to see their day. Answer what they said.")
     if drawings is None:
         raise ToolFailed("Pictures aren't set up.")
     card = drawings.day_card

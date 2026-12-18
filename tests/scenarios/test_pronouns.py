@@ -171,3 +171,22 @@ def test_the_children_already_here_stay_she_and_the_grown_ups_are_they() -> None
     migrations.apply(db, every)
     rows = db.query("SELECT name, pronouns FROM members ORDER BY id")
     assert [(r["name"], r["pronouns"]) for r in rows] == [("Erin", "they"), ("Alex", "she")]
+
+
+@pytest.mark.parametrize(
+    "said", ["You can go by she", "Call yourself he", "you're a she, by the way"]
+)
+async def test_words_about_themi_dont_change_their_own(scenario: Scenario, said: str) -> None:
+    """EV9: "You can go by she" set Erin's own pronouns; it was about Themi."""
+    scenario.primary.queue_tool_call("set_pronouns", {"who": "", "pronouns": "she"})
+    scenario.primary.queue_text("Done.")
+    await scenario.say("Erin", said)
+    assert scenario.member("Erin").pronouns == "they"
+    assert "set_themi_pronouns" in str(scenario.primary.last_request.messages[-1])
+
+
+async def test_my_own_with_you_in_it_still_sets_mine(scenario: Scenario) -> None:
+    scenario.primary.queue_tool_call("set_pronouns", {"who": "", "pronouns": "she"})
+    scenario.primary.queue_text("Done.")
+    await scenario.say("Erin", "Can you use she for me?")
+    assert scenario.member("Erin").pronouns == "she"

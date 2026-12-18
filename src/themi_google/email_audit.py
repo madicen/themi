@@ -543,7 +543,9 @@ async def set_sender_levels(ctx: ToolContext, args: dict[str, Any]) -> str:
     row = find_email(ctx, str(args["sender"]))
     if row is None:
         raise ToolFailed(
-            f"No email from the last month in their linked inboxes is from {args['sender']!r}."
+            f"No email from the last month in their linked inboxes is from {args['sender']!r}. "
+            "Ask them for the address it comes from (or a word in it); it isn't looked up on "
+            "the web or anywhere else."  # EV10
         )
     account = ctx.services.store.get_linked_account(row["account_id"])
     urgency = URGENCY_KEYS.index(args["urgency"])

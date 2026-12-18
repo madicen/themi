@@ -679,6 +679,13 @@ async def add_to_list(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
         raise ToolFailed("There were no items to add.")
     refuse_correction(lists, ctx, names)  # F80g
     loose = {name_key(i.name) for i in nl.open_items if i.parent_id is None}
+    for name in names:  # EV9: "chargers under hats", both on the list already
+        two = ONE_UNDER.match(name)
+        if two and {name_key(two[1]), name_key(two[2])} <= loose:
+            raise ToolFailed(
+                f"{two[1]} and {two[2]} are both on {nl.name}, so this would add an item called "
+                f'"{name}". To put {two[1]} under {two[2]}, use move_list_item.'
+            )
     moving = [n for n in names if name_key(n) in loose]
     if parent is not None and moving and not ADDS.search(ctx.request_text):  # EV3
         raise ToolFailed(
@@ -706,6 +713,9 @@ async def add_to_list(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
         )
     ) or picture_asks_to_add(ctx, names)
     return replace(proposal, requested=asked)
+
+
+ONE_UNDER = re.compile(r"^(.+?)\s+(?:under|below|beneath|inside)\s+(.+)$", re.IGNORECASE)
 
 
 def _opens_with(lists: Lists, member: Member, nl: NamedList, request_text: str) -> bool:

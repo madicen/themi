@@ -108,3 +108,9 @@ async def test_tasks_then_routines_after_the_chores_are_their_own_pictures(
         args = {"day": "today"} if "routines" in tool else MINE
         assert tool in await ask(scenario, "Husband", said, tool, args), (tool, said)
     assert captions(scenario, "Husband") == ["Your tasks.", "Your routines."]
+
+
+async def test_a_greeting_isnt_asking_for_the_day_card(scenario: Scenario) -> None:
+    """EV10: "Good morning!" was answered with the day's picture."""
+    await ask(scenario, "Erin", "Good morning!", "show_day", {})
+    assert captions(scenario, "Erin") == []

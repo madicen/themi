@@ -13,6 +13,7 @@ system prompt that lists them, and `set_pronouns`, for the speaker or a child of
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
@@ -130,6 +131,14 @@ def people_line(store: AccountStore, member: Member) -> str:
     )
 
 
+# EV9: "You can go by she" is about Themi, not the speaker
+ABOUT_THEMI = re.compile(
+    r"\byou (?:can |could |should )?go by\b|\byourself\b"
+    r"|\byou(?:'re| are) (?:a )?(?:she|he|they|it)\b",
+    re.IGNORECASE,
+)
+
+
 @tool(
     "set_pronouns",
     "Change the pronouns Themi uses for the person asking ('I use they/them', 'call me he'), "
@@ -142,6 +151,8 @@ def people_line(store: AccountStore, member: Member) -> str:
 )
 async def set_pronouns(ctx: ToolContext, args: dict[str, Any]) -> str:
     store, member = ctx.services.store, ctx.member
+    if ABOUT_THEMI.search(ctx.request_text) and not str(args.get("who") or "").strip():
+        raise ToolFailed("Not changed: that's about Themi itself, so it's set_themi_pronouns.")
     choice = str(args["pronouns"]).strip().lower()
     if choice not in PRONOUNS:
         raise ToolFailed("Which: she, he or they?")
