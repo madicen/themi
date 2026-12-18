@@ -230,6 +230,16 @@ async def test_asked_in_chat_the_waiting_ones_are_there_to_archive(
     assert held == []  # the held message, with nothing left, is taken back
 
 
+async def test_the_reply_names_what_was_archived(scenario: Scenario, inbox: FakeGmail) -> None:
+    # EV7: "Done. Both have been archived." didn't say which two went.
+    await noise(scenario, inbox, SALE, NEWS)
+    scenario.primary.queue_tool_call("archive_noise_emails", {"answer": "archive", "which": []})
+    scenario.primary.queue_text("Done. Both have been archived.")
+    sent = "\n".join(await scenario.say("Erin", "Are there any messages to mark read or archive?"))
+    assert "Shop" in sent and "Backerfeed" in sent
+    assert statuses(scenario) == ["done", "done"]
+
+
 async def test_some_archived_and_some_kept_from_chat(scenario: Scenario, inbox: FakeGmail) -> None:
     await noise(scenario, inbox, SALE, NEWS, DICE)
     scenario.primary.queue_tool_calls(

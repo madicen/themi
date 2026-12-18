@@ -2653,6 +2653,8 @@ EVERY_ROUND = re.compile(
 
 
 # "…, first send me a task to declutter the kitchen": what follows names the chore done first.
+# EV7: "every time" as a hold-back's repeat is holds_back's every round, not a schedule
+ROUND_WORDS = re.compile(r"(?:every|each|any) ?time|whenever|always", re.IGNORECASE)
 DONE_FIRST = re.compile(r"\bfirst\b,?\s+(?!then\b|and\b)([^.;!?\n]{4,120})", re.IGNORECASE)
 
 
@@ -2710,6 +2712,8 @@ def _right_way_round(board: TaskBoard, first: int, then: int, request: str) -> N
 async def set_task_schedule(ctx: ToolContext, args: dict[str, Any]) -> str:
     board = _board(ctx)
     phrase = args["repeat"].strip()
+    if args["holds_back"] and args["due_before_task"] and ROUND_WORDS.fullmatch(phrase):
+        phrase = ""
     try:
         if args["holds_back"] and args["due_before_task"]:
             _right_way_round(board, args["task_id"], args["due_before_task"], ctx.request_text)

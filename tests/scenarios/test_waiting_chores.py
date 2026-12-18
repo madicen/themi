@@ -13,6 +13,7 @@ from themi import clock
 from themi.ai.types import ToolResult
 from themi.channels.pda import MAX_STRENGTH, find_demands
 from themi.core import keys
+from themi.core.agent import WAIT_NOT_SET_TEXT
 from themi.standard.repeat import parse
 from themi.standard.tasks import Task, TaskBoard
 from themi_home.chore_chart import ChartPreferences
@@ -303,3 +304,152 @@ async def test_chores_linked_backwards_are_refused(scenario: Scenario) -> None:
         said = str(last_tool_result(scenario).content)
         assert f"task_id {declutter.id} and due_before_task {kitchen.id}" in said
         assert board(scenario).get(kitchen.id).due_before_task is None
+
+
+async def test_a_wait_no_tool_set_up_isnt_said(scenario: Scenario) -> None:
+    """EV7: the model made the declutter task, never linked it, and said "Erin's kitchen
+    cleaning task will wait until that's done". It's asked once to set it up or not say so."""
+    erin = scenario.member("Erin")
+    kitchen = await board(scenario).create(erin, "Clean kitchen", "physical", 2, assignee=erin)
+    scenario.primary.queue_tool_call(
+        "create_task",
+        {
+            "title": "Declutter the kitchen",
+            "kind": "physical",
+            "effort": 2,
+            "due_date": "",
+            "assign_to": "me",
+            "steps": [],
+            "check_in": False,
+            "importance": "normal",
+            "due_time": "",
+            "from_time": "",
+        },
+    )
+    scenario.primary.queue_text(
+        "The declutter task is on your list, and Erin's kitchen cleaning task will wait until "
+        "that's done."
+    )
+    scenario.primary.queue_text("The declutter task is on your list.")
+    replies = await scenario.say("Husband", MESSAGE)
+    asked = str(scenario.primary.last_request.messages[-1])
+    assert "nothing set that up" in asked
+    assert not any("will wait" in r for r in replies)
+    assert board(scenario).get(kitchen.id).due_before_task is None
+
+
+def link(task_id: int, waits: int) -> dict:
+    return {
+        "task_id": task_id,
+        "repeat": "",
+        "at_least_every_days": 0,
+        "escalate_after_days": 0,
+        "escalate_to": "owner",
+        "missed": "roll",
+        "due_before_task": waits,
+        "either": False,
+        "holds_back": True,
+        "once": False,
+    }
+
+
+async def test_a_wait_refused_backwards_is_sent_again(scenario: Scenario) -> None:
+    """EV7: refused as backwards, the model never sent it the right way round, and said only
+    that both tasks were set up. It's given the refusal once more."""
+    erin, michael = scenario.member("Erin"), scenario.member("Husband")
+    kitchen = await board(scenario).create(erin, "Clean kitchen", "physical", 2, assignee=erin)
+    await board(scenario).set_schedule(
+        kitchen.id, erin, repeat=parse("every Wednesday", scenario.today())
+    )
+    declutter = await board(scenario).create(
+        michael, "Declutter the kitchen", "physical", 1, assignee=michael, nudge=False
+    )
+    scenario.primary.queue_tool_call("set_task_schedule", link(kitchen.id, declutter.id))
+    scenario.primary.queue_text("I've set up the declutter task for you.")
+    scenario.primary.queue_tool_call("set_task_schedule", link(declutter.id, kitchen.id))
+    scenario.primary.queue_text("All set.")
+    await scenario.say("Husband", MESSAGE)
+    asked = [str(m) for r in scenario.primary.requests for m in r.messages]
+    assert any("wasn't saved" in m for m in asked)
+    assert board(scenario).get(declutter.id).due_before_task == kitchen.id
+
+
+async def test_every_time_as_the_repeat_is_the_hold_back_not_a_schedule(
+    scenario: Scenario,
+) -> None:
+    """EV7: holds_back with repeat 'every time' was refused ("I couldn't read 'every time' as
+    a schedule"); it's what holds_back means every round, so it's saved as that."""
+    erin, michael = scenario.member("Erin"), scenario.member("Husband")
+    kitchen = await board(scenario).create(erin, "Clean kitchen", "physical", 2, assignee=erin)
+    await board(scenario).set_schedule(
+        kitchen.id, erin, repeat=parse("every Wednesday", scenario.today())
+    )
+    declutter = await board(scenario).create(
+        michael, "Declutter the kitchen", "physical", 1, assignee=michael, nudge=False
+    )
+    scenario.primary.queue_tool_call(
+        "set_task_schedule", {**link(declutter.id, kitchen.id), "repeat": "every time"}
+    )
+    scenario.primary.queue_text("All set.")
+    await scenario.say("Husband", MESSAGE)
+    assert not last_tool_result(scenario).is_error
+    saved = board(scenario).get(declutter.id)
+    assert saved.due_before_task == kitchen.id and saved.repeat is None
+
+
+async def test_once_its_done_shes_told_isnt_said_unless_it_was_set_up(
+    scenario: Scenario,
+) -> None:
+    """EV7: "Once you mark that done, the Clean the kitchen task will be ready for Erin", with
+    nothing set to wait."""
+    erin = scenario.member("Erin")
+    await board(scenario).create(erin, "Clean kitchen", "physical", 2, assignee=erin)
+    scenario.primary.queue_tool_call(
+        "create_task",
+        {
+            "title": "Declutter the kitchen",
+            "kind": "physical",
+            "effort": 2,
+            "due_date": "",
+            "assign_to": "me",
+            "steps": [],
+            "check_in": False,
+            "importance": "normal",
+            "due_time": "",
+            "from_time": "",
+        },
+    )
+    scenario.primary.queue_text(
+        'Once you mark that done, the "Clean the kitchen" task will be ready for Erin.'
+    )
+    scenario.primary.queue_text("The declutter task is on your list.")
+    replies = await scenario.say("Husband", MESSAGE)
+    assert "nothing set that up" in str(scenario.primary.last_request.messages[-1])
+    assert not any("ready for Erin" in r for r in replies)
+
+
+async def test_a_wait_still_refused_says_it_isnt_set_up(scenario: Scenario) -> None:
+    """EV7: the declutter task made, then linked to itself twice, the reply lost its claim
+    and said only "Nothing's been done with that yet"."""
+    erin = scenario.member("Erin")
+    await board(scenario).create(erin, "Clean kitchen", "physical", 2, assignee=erin)
+    scenario.primary.queue_tool_call(
+        "create_task",
+        {
+            "title": "Declutter the kitchen",
+            "kind": "physical",
+            "effort": 2,
+            "due_date": "",
+            "assign_to": "me",
+            "steps": [],
+            "check_in": False,
+            "importance": "normal",
+            "due_time": "",
+            "from_time": "",
+        },
+    )
+    for _ in range(2):
+        scenario.primary.queue_tool_call("set_task_schedule", link(2, 2))
+        scenario.primary.queue_text("Clean the kitchen will wait until the decluttering is done.")
+    replies = await scenario.say("Husband", MESSAGE)
+    assert WAIT_NOT_SET_TEXT in replies[-1] and "will wait" not in replies[-1]
