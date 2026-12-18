@@ -12,6 +12,7 @@ from tests.fakes.gmail_api import FakeGmail
 from tests.fakes.google_oauth import FakeGoogle
 from tests.fixtures.web import flash, sign_in
 from tests.scenarios.harness import Scenario
+from tests.scenarios.test_anchored_chores import last_tool_result
 from tests.scenarios.test_triage import ERIN, arrive, inbox, link, verdict
 from themi.accounts import PermissionDenied
 from themi.autonomy import Tier
@@ -265,6 +266,22 @@ async def test_expected_emails_in_chat(scenario: Scenario, inbox: FakeGmail) -> 
     scenario.primary.queue_tool_call("forget_expected_email", {"name": "The PG&E confirmation"})
     scenario.primary.queue_text("Done.")
     await scenario.say("Erin", "never mind the PG&E one")
+    assert expected_emails(scenario).for_member(scenario.member("Erin")) == []
+
+
+async def test_a_sender_with_no_mail_is_a_failure_and_nothing_is_watched(
+    scenario: Scenario, inbox: FakeGmail
+) -> None:
+    """EV: "No mail from 'pge'" went back as if it had worked, so the turn thought it had."""
+    scenario.primary.queue_tool_call(
+        "expect_email",
+        {"name": "PG&E bill", "sender": "pge", "subject": "", "cadence_days": 30,
+         "grace_days": 3, "inbox": ""},
+    )  # fmt: skip
+    scenario.primary.queue_text("What's their address?")
+    await scenario.say("Erin", "tell me if the PG&E bill doesn't come")
+    result = last_tool_result(scenario)
+    assert result.is_error and "No mail from 'pge'" in result.content
     assert expected_emails(scenario).for_member(scenario.member("Erin")) == []
 
 

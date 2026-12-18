@@ -54,6 +54,10 @@ def _rule(name: str, level: int, pattern: str) -> _Rule:
 
 # "Call them at once" urges; "everything piles up at once" is all of it together (EV1).
 AT_ONCE = r"(?<!all )(?<!up )(?<!everything )at once"
+# "I'll make sure to…" is Themi's promise; "make sure to…" is an order (EV).
+NOT_PROMISED = "".join(
+    rf"(?<!{who}{will} )" for who in ("i", "we") for will in ("'ll", "\u2019ll", " will")
+)
 
 PHRASE_RULES = [
     _rule(
@@ -67,8 +71,8 @@ PHRASE_RULES = [
         rf"\b(?:right now|immediately|asap|right away|straight away|{AT_ONCE})\b",
     ),
     _rule("dont-forget", 1, r"\b(?:don'?t|do not) forget\b"),
-    _rule("remember-to", 1, r"\bremember to\b"),
-    _rule("make-sure", 1, r"\bmake sure\b"),
+    _rule("remember-to", 1, rf"{NOT_PROMISED}\bremember to\b"),
+    _rule("make-sure", 1, rf"{NOT_PROMISED}\bmake sure\b"),
     _rule("you-should", 1, r"\byou(?:'d| really| still)? should\b|\byou(?:'d| had) better\b"),
     _rule(
         "pressure-verb",
@@ -179,9 +183,9 @@ _SOFTENERS: list[tuple[re.Pattern[str], str]] = [
         ),
         (r"\b(?:don'?t|do not) forget to\b", "whenever it suits, you could"),
         (r"\b(?:don'?t|do not) forget\b", "in case it's handy, there's"),
-        (r"\bremember to\b", "if it's useful, you could"),
-        (r"\bmake sure (?:to|that you)\b", "it might help to"),
-        (r"\bmake sure\b", "it might help if"),
+        (rf"{NOT_PROMISED}\bremember to\b", "if it's useful, you could"),
+        (rf"{NOT_PROMISED}\bmake sure (?:to|that you)\b", "it might help to"),
+        (rf"{NOT_PROMISED}\bmake sure\b", "it might help if"),
         (r"\byou(?:'d| really| still)? should\b|\byou(?:'d| had) better\b", "you could"),
         (r"\bmust\b", "could"),
         (r"\bhave to\b", "could"),

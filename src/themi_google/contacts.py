@@ -170,6 +170,12 @@ def contact_lines(contacts: list[Contact]) -> str:
     return "\n".join(lines)
 
 
+# Words in "Rosa the plumber" or "my dentist Dr Lee" that name nobody on their own.
+NOT_A_NAME_WORD = frozenset(
+    "the a an my our his her their from at of and for dr dr. mr mrs ms".split()
+)
+
+
 @tool(
     "look_up_contact",
     "Look someone up in the asking person's own Google contacts, by name ('Julie', 'Dr. "
@@ -186,6 +192,13 @@ async def look_up_contact(ctx: ToolContext, args: dict[str, Any]) -> str:
     found = await contacts.search(ctx.member, query)
     if isinstance(found, str):
         return found
+    if not found and len(query.split()) > 1:  # "Rosa the plumber": Google wants every word
+        for word in query.split():
+            if word.lower().strip(".,'") in NOT_A_NAME_WORD:
+                continue
+            more = await contacts.search(ctx.member, word)
+            if isinstance(more, list):
+                found += [c for c in more if c not in found]
     if not found:
         return NONE_TEXT.format(query=query, name=ctx.member.name)
     many = (

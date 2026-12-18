@@ -1455,7 +1455,7 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     if not title:
         raise ToolFailed("An event needs a title.")
     unread = " ".join(str(args.get("unread") or "").split())
-    if unread:  # F34n: asked, not guessed
+    if unread and from_picture(ctx):  # F34n: asked, not guessed; EV: only with a picture
         raise ToolFailed(UNREAD_TEXT.format(what=unread[:100]))
     if args["calendar"] == "mine":
         events.own_account(ctx.member)  # fails early, with what to do, if there's none

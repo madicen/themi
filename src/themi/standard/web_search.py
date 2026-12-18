@@ -458,7 +458,9 @@ def _web(ctx: ToolContext) -> WebSearch:
     "home's city and ZIP are added for you, so don't ask which city first. A place they "
     "name wins. name: the business or person being looked for, in their words "
     "('Contemporary Dental'), or ''. The results come back as data with links: answer from "
-    "them and name the source.",
+    "them and name the source. Someone they know by name ('Rosa the plumber') is "
+    "looked up in their own contacts first, when they have them, and a sender's email address "
+    "comes from their mail, never the web.",
     {
         "query": {"type": "string"},
         "near_home": {"type": "boolean", "default": False},

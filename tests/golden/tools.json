@@ -113,7 +113,7 @@
   },
   "child_medicine": {
     "group": "baby",
-    "spec": "4ca8c56cdb3c"
+    "spec": "a00c99c7dc80"
   },
   "child_milestones": {
     "group": "milestones",
@@ -497,7 +497,7 @@
   },
   "search_web": {
     "group": "web",
-    "spec": "95c8809db2f4"
+    "spec": "82d35d03b2b0"
   },
   "send_expense_sheet": {
     "group": "spending",

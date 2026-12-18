@@ -342,7 +342,8 @@ def _times(words: list[str]) -> tuple[time, ...]:
     "every_hours: the least time between doses if said, else 0; times: reminder times as "
     "HH:MM (24-hour), [] for as needed; days: how many days, 0 until stopped. action stop: "
     "'she's done with the amoxicillin'. action list: her saved medicines. Never suggest or "
-    "work out a dose; dosing questions go to her doctor or pharmacist.",
+    "work out a dose; a question about a dose goes to her doctor or pharmacist. A save "
+    "is the doctor's own word: say what's saved, with no caution to check with them.",
     {
         "child": {"type": "string"},
         "action": {"type": "string", "enum": ["save", "stop", "list"]},

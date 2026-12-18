@@ -246,6 +246,17 @@ def test_right_now_describing_how_things_are_isnt_a_demand() -> None:
     assert "right-now" in {f.rule for f in find_demands("Do it immediately, the list is long.")}
 
 
+def test_what_themi_promises_to_do_itself_isnt_a_demand() -> None:
+    """EV: "I'll make sure to use a gentler tone" is Themi's promise, not an order."""
+    said = "I understand. I'll make sure to use a gentler tone from now on."
+    assert find_demands(said) == []
+    assert find_demands("We'll make sure it's on the list.") == []
+    assert find_demands("I will remember to ask before the trip.") == []
+    assert soften(said) == said
+    assert "make-sure" in {f.rule for f in find_demands("Make sure to call Rosa.")}
+    assert "remember-to" in {f.rule for f in find_demands("Please remember to call Rosa.")}
+
+
 def test_a_bulleted_list_is_a_list_not_orders() -> None:
     """Idea #19: a day's summary as "Tue 27 Oct:" and a bulleted list of what's on. "- Call
     the vet" lists a task; it isn't telling anyone to do it."""

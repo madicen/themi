@@ -425,3 +425,18 @@ def test_f81g_a_card_is_never_said_as_done() -> None:
     assert _cards_not_done(reply, [card]) == f"{card}: that's waiting for a yes on the card above."
     assert _cards_not_done("Allie is at 2.", [card]) == "Allie is at 2."
     assert _cards_not_done(reply, []) == reply
+
+
+async def test_with_no_picture_unread_is_never_a_question_about_one(
+    scenario: Scenario, allie: FakeGcal
+) -> None:
+    """EV: the model left a stray "}" in unread; Themi asked what "the picture" didn't show,
+    with no picture sent."""
+    scenario.primary.queue_tool_call(
+        "add_calendar_event", ativan(start="13:30", end="13:45", unread="}")
+    )
+    scenario.primary.queue_text("Added.")
+    await scenario.say("Erin", "Pick up ativan at the pharmacy at 1:30 today, for 15 minutes")
+    said = tool_result(scenario)
+    assert "picture" not in said, said
+    assert "Staged for approval" in said and "Pick up ativan, Wed 21 Oct, 1:30-1:45 pm" in said
