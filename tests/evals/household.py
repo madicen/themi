@@ -13,6 +13,7 @@ A case says what it needs in its `setup` (and `with`, for a fake that only has t
 - {"parcel": {"shop", "status", "day"}}: from a shipping email.
 - {"sheet": "Kitchen project"}: an expense sheet of theirs, with an amount, a date and what for.
 - {"inbox": [{"sender", "subject", "text"}]}: mail in Erin's linked inbox, not yet sorted.
+- {"check_in": "water"}: Erin said yes to the daily check-in from her reserve with that word.
 
 `fakes_for` says which fakes those take, so a case never lists them itself.
 """
@@ -57,7 +58,18 @@ STEP_FAKES: dict[str, tuple[str, ...]] = {
     "web": ("search",),
     "songs": ("spotify",),
 }
-STEPS = ("linked", "child", "did", "cookbook", "web", "songs", "parcel", "inbox", "sheet")
+STEPS = (
+    "linked",
+    "child",
+    "did",
+    "cookbook",
+    "web",
+    "songs",
+    "parcel",
+    "inbox",
+    "sheet",
+    "check_in",
+)
 ERIN = "erin@gmail.com"
 AGES = {"baby": 130, "little": 2 * 365 + 60, "school": 7 * 365, "tween": 10 * 365}  # days
 
@@ -109,6 +121,16 @@ async def set_up(scenario: Scenario, step: dict[str, Any], built: dict[str, Any]
         ]
         book = expenses.make_book(step["sheet"], scenario.member("Erin"))
         expenses.make_sheet(book, step["sheet"], "custom", fields, counts_as_spending=True)
+    elif "check_in" in step:
+        from themi.standard.habits import HabitReserve
+
+        erin = scenario.member("Erin")
+        HabitReserve(scenario.app.services).seed(erin)
+        said = scenario.app.db.update(
+            "UPDATE habits SET status = 'active' WHERE member_id = ? AND idea LIKE ?",
+            (erin.id, f"%{step['check_in']}%"),
+        )
+        assert said, f"setup: no check-in with {step['check_in']!r} in the reserve"
     elif "inbox" in step:
         for mail in step["inbox"]:
             built["gmail"].deliver(ERIN, **mail)
@@ -236,6 +258,19 @@ async def _google(scenario: Scenario, what: str, built: dict[str, Any]) -> None:
         )
     async with web_client(scenario) as site:
         await link(scenario, site, built["google"], "Erin", ERIN)
+    if what == "calendar":
+        await read_family_calendar(scenario)
     if what == "gmail":
         await scenario.tap("Erin", "Watch it")
         await scenario.run_periodic("gmail.poll")
+
+
+async def read_family_calendar(scenario: Scenario) -> None:
+    """Erin reads the family calendar along with her own, as both parents do on the Pi: an
+    event Themi puts there is then one a stop can be timed from (EV)."""
+    from themi.core import keys as core_keys
+
+    target = await scenario.app.services.get(google_keys.calendar).target()
+    scenario.app.services.get(core_keys.calendars).choose(
+        target.account.id, [("primary", "primary"), (target.calendar_id, "Family")]
+    )

@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from tests.evals.household import STEPS, set_up
+from tests.evals.household import STEPS, read_family_calendar, set_up
 from tests.evals.pacing import PacedFactory
 from tests.evals.providers import EvalBackend
 from tests.evals.scoring import Case, Outcome, model_replies, score
@@ -149,6 +149,7 @@ async def _home(scenario: Scenario, address: str) -> None:
         assert (await site.get(f"{callback.path}?{callback.query}")).status_code == 200
         csrf = await sign_in(scenario, site, "Erin")
         await site.post("/family/home", data={"csrf": csrf, "address": address})
+    await read_family_calendar(scenario)
 
 
 def _place(scenario: Scenario, step: dict[str, Any]) -> None:
