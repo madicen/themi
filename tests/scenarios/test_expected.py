@@ -404,7 +404,8 @@ async def test_a_foreign_amount_is_converted_before_its_compared(
     fake_rates.set("HKD", 0.1285)
     fake_rates.set("EUR", 1.165)
     automatic(scenario)
-    await pledges(scenario, inbox, "$179.00", "$65.00", "$100.00", "$139.50")
+    # F103f: steady enough to compare (the bug's own had a $65.00 among them)
+    await pledges(scenario, inbox, "$179.00", "$95.00", "$100.00", "$139.50")
     mark = outbox_mark(scenario)
     await pledges(scenario, inbox, "HK$ 816.00")
     assert not [t for t in queued_since(scenario, mark) if "well above" in t]
@@ -449,3 +450,41 @@ async def test_amounts_read_as_dollars_that_were_foreign_are_read_again(
     db.execute("UPDATE emails SET currency = 'recheck' WHERE id = 2")  # US$ in a summary
     await scenario.run_periodic("email.amounts_recheck")
     assert stored(scenario) == [(10486, "HKD", "HK$816.00"), (6500, None, None)]
+
+
+def shop(amount: str) -> dict[str, Any]:
+    return {
+        "sender": "The Corner Shop <orders@shop.example>",
+        "subject": "Your order",
+        "text": f"Thanks for your order. Order total: {amount}.",
+    }
+
+
+async def orders(scenario: Scenario, inbox: FakeGmail, *amounts: str) -> list[str]:
+    for amount in amounts:
+        await sort(scenario, await arrive(scenario, inbox, shop(amount)))
+    await scenario.app.outbox.flush()
+    rows = scenario.app.db.query("SELECT text FROM outbox WHERE text LIKE '%well above%'")
+    return [r["text"] for r in rows]
+
+
+async def test_f103f_a_shop_whose_totals_vary_never_alerts(
+    scenario: Scenario, inbox: FakeGmail
+) -> None:
+    """Bug #357: every ordinary larger order was "unusual"."""
+    varied = ("$7.65", "$24.10", "$15.00", "$71.33", "$12.40", "$140.00")
+    assert await orders(scenario, inbox, *varied) == []
+    amounts = scenario.app.db.query("SELECT amount_cents FROM emails ORDER BY id")
+    assert [r["amount_cents"] for r in amounts] == [765, 2410, 1500, 7133, 1240, 14000]  # kept
+
+
+async def test_f103f_a_steady_bill_that_doubles_alerts_and_0_isnt_counted(
+    scenario: Scenario, inbox: FakeGmail
+) -> None:
+    steady = ("$100.00", "$0.00", "$102.00", "$0.00", "$0.00", "$98.00")
+    assert await orders(scenario, inbox, *steady) == []
+    assert len(await orders(scenario, inbox, "$210.00")) == 1
+
+
+async def test_f103f_two_earlier_amounts_arent_enough(scenario: Scenario, inbox: FakeGmail) -> None:
+    assert await orders(scenario, inbox, "$0.00", "$100.00", "$102.00", "$450.00") == []
