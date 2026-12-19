@@ -251,10 +251,31 @@ async def test_an_errand_timed_beside_its_event_is_refused(
 
 
 async def test_an_errand_timed_well_before_goes_on(scenario: Scenario, allie: FakeGcal) -> None:
+    """A time they said, well before the event, is theirs (EV, Michael 2026-12-17: one the
+    model made up isn't; see the next test)."""
     scenario.primary.queue_tool_call("add_calendar_event", ativan(start="13:00", end="13:30"))
     scenario.primary.queue_text("Done.")
-    await scenario.say("Erin", "Put on my calendar: " + FIRST)
+    await scenario.say("Erin", "Put on my calendar: " + FIRST + " at 1")
     assert on_primary(allie)["Pick up ativan"]["start"]["dateTime"] == local(13)
+
+
+async def test_a_made_up_time_for_a_tied_errand_is_refused(
+    scenario: Scenario, allie: FakeGcal
+) -> None:
+    """EV (multi-allie-exchange): "Before that, we should pick up ativan" with no time, and
+    the model sent 1:15 pm; it went on at a time nobody said. Michael, 2026-12-17: refuse it,
+    so Themi times it from the drives."""
+    scenario.primary.queue_tool_call("add_calendar_event", ativan(start="13:15", end="13:30"))
+    scenario.primary.queue_text("When?")
+    await scenario.say("Erin", "Put on my calendar: " + FIRST)
+    assert f'They said it comes before {ALLIE}: send before = "{ALLIE}"' in tool_result(scenario)
+    assert "Pick up ativan" not in on_primary(allie)
+    scenario.primary.queue_tool_call("add_calendar_event", ativan(start="13:15", end="13:30"))
+    scenario.primary.queue_text("Done.")
+    await scenario.say(
+        "Erin", "Put on my calendar: pick up ativan at the pharmacy at 1:15 before that"
+    )
+    assert on_primary(allie)["Pick up ativan"]["start"]["dateTime"] == local(13, 15)
 
 
 async def put_ativan_on(scenario: Scenario) -> None:
@@ -425,3 +446,18 @@ def test_f81g_a_card_is_never_said_as_done() -> None:
     assert _cards_not_done(reply, [card]) == f"{card}: that's waiting for a yes on the card above."
     assert _cards_not_done("Allie is at 2.", [card]) == "Allie is at 2."
     assert _cards_not_done(reply, []) == reply
+
+
+async def test_with_no_picture_unread_is_never_a_question_about_one(
+    scenario: Scenario, allie: FakeGcal
+) -> None:
+    """EV: the model left a stray "}" in unread; Themi asked what "the picture" didn't show,
+    with no picture sent."""
+    scenario.primary.queue_tool_call(
+        "add_calendar_event", ativan(start="13:30", end="13:45", unread="}")
+    )
+    scenario.primary.queue_text("Added.")
+    await scenario.say("Erin", "Pick up ativan at the pharmacy at 1:30 today, for 15 minutes")
+    said = tool_result(scenario)
+    assert "picture" not in said, said
+    assert "Staged for approval" in said and "Pick up ativan, Wed 21 Oct, 1:30-1:45 pm" in said

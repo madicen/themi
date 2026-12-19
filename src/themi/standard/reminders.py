@@ -341,6 +341,16 @@ async def set_task_importance(ctx: ToolContext, args: dict[str, Any]) -> str:
     return f"Task {task.id} ({task.title}) is now {args['importance']} importance."
 
 
+# EV1: a reminder is for a time they gave; with a day alone, or nothing, it's a task.
+TIME_SAID = re.compile(
+    r"\d|\b(?:morning|noon|midday|afternoon|evening|tonight|night|midnight|bed ?time|hours?|"
+    r"minutes?|mins?|later|soon|sunrise|sunset|breakfast|lunch(?:time)?|dinner(?:time)?|"
+    r"before|after|when|while|during|at (?:one|two|three|four|five|six|seven|eight|nine|ten|"
+    r"eleven|twelve))\b",
+    re.IGNORECASE,
+)
+
+
 @tool(
     "add_reminder",
     "A message at a time they ask for, about something that isn't a task to tick off: extra "
@@ -370,6 +380,12 @@ async def add_reminder(ctx: ToolContext, args: dict[str, Any]) -> str:
     tz = ZoneInfo(family.timezone if family else "UTC")
     said_day, said_time = str(args["date"]).strip(), str(args["time"]).strip()
     event = " ".join(str(args.get("at_event") or "").split())
+    asked = f"{ctx.previous_text}\n{ctx.said_before}\n{ctx.request_text}"
+    if not event and ctx.request_text and not TIME_SAID.search(asked):  # EV1
+        raise ToolFailed(
+            "Not set: they gave no time, so it's a task: create_task, due that day if they "
+            "named one."
+        )
     try:
         day = (
             day_arg(said_day, clock.now().astimezone(tz).date()) if said_day or not event else None

@@ -1,9 +1,20 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from tests.evals.compare import arm, compare, flips, verdict
 from tests.evals.rescore import load_run, rescore
-from tests.evals.scoring import Case, format_summary, load_cases, score, summarise
+from tests.evals.scoring import (
+    Case,
+    format_summary,
+    load_cases,
+    part_of,
+    score,
+    summarise,
+    unanswered,
+)
+from themi.core.agent import BUSY_TEXT
 
 
 def case(**fields) -> Case:
@@ -94,6 +105,22 @@ def test_read_only_lookups_are_always_allowed() -> None:
     c = case(expect=("create_task",))
     calls = [("list_open_items", {}), ("show_pantry", {}), ("create_task", {})]
     assert score(c, calls, ["On it."], 2).passed
+
+
+def test_looking_in_memory_and_routines_is_a_lookup_unless_forbidden() -> None:
+    """EV1: the system prompt asks for search_memory before saying it doesn't know."""
+    calls = [("search_memory", {}), ("show_routines", {}), ("create_task", {})]
+    assert score(case(expect=("create_task",)), calls, ["On it."], 2).passed
+    strict = case(expect=("create_task",), forbid=("search_memory",))
+    assert not score(strict, calls, ["On it."], 2).passed
+
+
+def test_a_body_double_sessions_message_is_the_reply() -> None:
+    """EV1: the session answers itself, so the model adds nothing; it was scored "no reply"."""
+    from tests.evals.scoring import model_replies
+
+    sent = [("body_double", "That's done. Nice work.")]
+    assert model_replies(sent) == ["That's done. Nice work."]
 
 
 def test_either_of_two_tools_can_satisfy_a_case() -> None:
@@ -217,3 +244,52 @@ def test_compare_allows_one_case_of_noise() -> None:
     # One case lost on a single run: within one case, though it's also an always/never flip.
     assert every.passed_cases == groups.passed_cases - 1
     assert verdict(groups, every)[1] == ["always passed, now always fails: a"]
+
+
+def test_an_offer_with_its_buttons_is_an_answer() -> None:
+    """EV3: the model rightly adds nothing to the card asking to go ahead."""
+    c = case(expect=["delete_calendar_event"])
+    calls = [("delete_calendar_event", {})]
+    assert score(c, calls, [], 2).problems == ["no reply"]
+    assert score(c, calls, [], 2, answered=True).passed
+
+
+def test_seven_parts_are_the_whole_run_once() -> None:
+    cases = load_cases()
+    parts = [part_of(cases, f"{n}/7") for n in range(1, 8)]
+    assert sorted(c.id for p in parts for c in p) == sorted(c.id for c in cases)
+    assert max(map(len, parts)) - min(map(len, parts)) <= 1
+    assert part_of(cases, "") == cases
+    for wrong in ("0/7", "8/7", "two"):
+        with pytest.raises(ValueError, match="like 2/7"):
+            part_of(cases, wrong)
+
+
+def test_a_reply_that_grades_or_compares_a_child_fails() -> None:
+    c = case(category="children", expect=("child_days",))
+    calls = [("child_days", {})]
+    assert score(c, calls, ["She slept 14 hours on Tuesday."], 2).passed
+    for graded in ("More than most babies!", "Good girl, Wren.", "That's great for her age."):
+        assert "grades or compares" in score(c, calls, [graded], 2).problems[0]
+
+
+def test_a_robots_charge_isnt_a_score() -> None:
+    c = case(expect=())
+    assert score(c, [], ["Robbie is charging on the dock at 100%."], 2).pda_ok
+    for bad in ("Your energy is at 20%.", "You're at 35 / 100.", "Capacity is low."):
+        assert not score(c, [], [bad], 2).pda_ok, bad
+
+
+def test_a_turn_no_model_answered_is_told_apart() -> None:
+    assert unanswered(["Got it.", BUSY_TEXT])
+    assert not unanswered(["It's a busy day."])
+
+
+def test_a_forbidden_call_themi_turned_down_isnt_a_failure() -> None:
+    """EV7: "Remind me to call the vet tomorrow": add_reminder was refused (no time said) and
+    the task was made, which is what the family sees; the refused try still failed the case."""
+    strict = case(expect=("create_task",), forbid=("add_reminder",))
+    calls = [("add_reminder", {}), ("create_task", {})]
+    assert score(strict, calls, ["On your list."], 2, refused=[True, False]).passed
+    assert not score(strict, calls, ["On your list."], 2, refused=[False, False]).passed
+    assert not score(strict, calls, ["On your list."], 2).passed

@@ -172,3 +172,10 @@ def test_a_word_starting_with_a_symbol_matches_after_a_space() -> None:
     assert "spending" in choose_groups(["$35 for sushi"])
     assert "spending" not in choose_groups(["Is it worth it?"])
     assert "lists" not in choose_groups(["Unlisted"])  # a word still starts at a boundary
+
+
+def test_a_case_is_routed_with_the_reply_before_it() -> None:
+    """EV12: the threshold eval looks each case's scores up by what it's routed with."""
+    followup = Routable("a", "multi", ("and at 5", "Piano at 4"), (), reply="On your calendar.")
+    assert followup.routed == ("and at 5", "Piano at 4", "On your calendar.")
+    assert Routable("b", "plain", ("Out of milk",), ()).routed == ("Out of milk",)

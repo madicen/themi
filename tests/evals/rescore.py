@@ -37,7 +37,14 @@ def load_run(path: Path) -> tuple[dict[str, Any], list[Outcome]]:
         sent = item.get("sent") or item["replies"]
         replies = model_replies([tuple(s) for s in sent] if item.get("sent") else sent)
         calls = [(name, args) for name, args in item["calls"]]
-        outcome = score(case, calls, replies, strength[case.speaker])
+        outcome = score(
+            case,
+            calls,
+            replies,
+            strength[case.speaker],
+            answered=bool(item.get("sent")),
+            refused=item.get("refused", []),
+        )
         outcome.run = item.get("run", 1)
         outcome.model_seconds = item.get("model_seconds", [])
         outcome.tools_sent = item.get("tools_sent", 0)

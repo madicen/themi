@@ -14,7 +14,10 @@ EMAIL = ToolGroup(
         "e-?mail|inbox|gmail|sender|expect|bill|statement|confirmation|unsubscribe|au"
         "dit|time.sensitive|archive|noise|junk|spam|mark(?:ed)? (?:as )?read|forward|p"
         "arcel|package|deliver|shipp|tracking|my order"
-        "|(?:never|ever|isn'?t|not) urgent"  # F81c: a sender that's never urgent
+        "|(?:never|ever|isn'?t|not|medium|low|high) urgen(?:t|cy)"
+        # F81c: a sender that's never urgent; EV3: "mail from the school", "did the box come yet?"
+        "|\\bmail from|eye out for|(?:come|arrived?|here|shown up) yet"
+        "|has (?:the|my|our) .{1,30} (?:come|arrived)"
     ),
     examples=(
         "Is there anything in my inbox I should see?",

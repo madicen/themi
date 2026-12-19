@@ -97,6 +97,14 @@ async def test_away_the_24th_to_the_27th_both_going_the_house_empty(scenario: Sc
     assert "Nobody's home while you're away" in said
 
 
+async def test_back_wednesday_instead_is_the_wednesday_after_they_leave(scenario: Scenario) -> None:
+    """EV: on the harness's Wednesday, "back Wednesday instead" for a Saturday trip is the 28th."""
+    await planned(scenario, "We're away the 24th to the 27th", leaves="the 24th", back="the 27th")
+    said = await updated(scenario, "We're coming back Wednesday instead", back="Wednesday")
+    assert the_trip(scenario).back_on == date(2026, 10, 28)
+    assert "Wednesday 28 Oct" in said
+
+
 async def test_bug_3_a_pet_sitter_and_only_the_cats_when_the_trip_is_planned(
     scenario: Scenario,
 ) -> None:

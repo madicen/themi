@@ -46,7 +46,7 @@ SCHOOL = ToolGroup(
     name="school_age",
     description="what's on a school-age or tween child's day: her events, jobs and reminders",
     words=(
-        "(?:allie|her|his|their|the kids?'?s?)'?s? day|what'?s (?:she|he|they) got|"
+        "(?:her|his|their|the kids?'?s?)'?s? day|what'?s (?:she|he|they) got|"
         "what does (?:she|he|they) have|(?:her|his|their) (?:jobs today|reminders)"
     ),
     examples=(

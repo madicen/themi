@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
+from tests.evals.household import STEPS, read_family_calendar, set_up
 from tests.evals.pacing import PacedFactory
 from tests.evals.providers import EvalBackend
 from tests.evals.scoring import Case, Outcome, model_replies, score
@@ -18,6 +19,7 @@ from themi import clock
 from themi.accounts import Member
 from themi.ai.adapters.gemini import DEFAULT_EMBEDDING_MODEL as GEMINI_EMBEDDING_MODEL
 from themi.ai.settings import AITask, RouteEntry
+from themi.core.tools import ALIASES
 from themi.storage.secrets import Secret
 from themi_google import keys
 from themi_google.connectors.google.oauth import LINK_SCOPES
@@ -51,7 +53,7 @@ def use_backend(scenario: Scenario, chosen: EvalBackend) -> None:
             ai.set_chain(member, member.id, AITask.EMBEDDING, [embedding])
 
 
-async def apply_setup(scenario: Scenario, case: Case) -> None:
+async def apply_setup(scenario: Scenario, case: Case, built: dict[str, Any] | None = None) -> None:
     member = scenario.member(case.speaker)
     services = scenario.app.services
     for step in case.setup:
@@ -99,6 +101,9 @@ async def apply_setup(scenario: Scenario, case: Case) -> None:
             uid = f"m-{case.speaker.lower()}"
             for item in step["routine"]:
                 scenario.cozyla.add_routine(uid, item["title"], item["part"])
+            await scenario.run_periodic("routines.wall")  # EV1: Themi has them too, as it would
+        elif any(key in step for key in STEPS):  # EV2
+            await set_up(scenario, step, built or {})
         else:
             raise ValueError(f"unknown setup step {step}")
 
@@ -126,15 +131,8 @@ async def _task(scenario: Scenario, member: Member, step: dict[str, Any]) -> Non
         await board.make_either(task.id)
 
 
-CALENDAR_STEPS = ("home", "place", "leg", "event")
 ERIN_ADDRESS = "erin@gmail.com"  # the address the fake Google links for Erin
 HOME_SPOT = (37.700, -122.400)
-
-
-def needs_calendar(case: Case) -> bool:
-    """F80h: a case with Erin's calendar, places and drives gets the fake Google, Calendar
-    and travel."""
-    return any(k in step for step in case.setup for k in CALENDAR_STEPS)
 
 
 async def _home(scenario: Scenario, address: str) -> None:
@@ -151,14 +149,17 @@ async def _home(scenario: Scenario, address: str) -> None:
         assert (await site.get(f"{callback.path}?{callback.query}")).status_code == 200
         csrf = await sign_in(scenario, site, "Erin")
         await site.post("/family/home", data={"csrf": csrf, "address": address})
+    await read_family_calendar(scenario)
 
 
 def _place(scenario: Scenario, step: dict[str, Any]) -> None:
-    """A place on the fake map, a little way from home, and its drive from home."""
+    """A place on the fake map, a little way from home or at its own "at": [lat, lon], and its
+    drive from home."""
     travel = scenario.travel
     assert travel is not None, "a place needs the fake travel"
     n = len(travel.places)
-    travel.place(str(step["place"]), HOME_SPOT[0] + 0.02 * (n + 1), HOME_SPOT[1] - 0.01 * (n + 1))
+    lat, lon = step.get("at") or (HOME_SPOT[0] + 0.02 * (n + 1), HOME_SPOT[1] - 0.01 * (n + 1))
+    travel.place(str(step["place"]), float(lat), float(lon))
     home = scenario.app.db.one("SELECT address FROM family_home WHERE id = 1")
     if "from_home" in step and home is not None:
         travel.leg(str(home["address"]), str(step["place"]), int(step["from_home"]))
@@ -181,15 +182,6 @@ def _event(scenario: Scenario, event: dict[str, Any]) -> None:
         ERIN_ADDRESS, at(event["start"]), at(event["end"]), summary=event["title"],
         location=event.get("location", ""),
     )  # fmt: skip
-
-
-def needs_gmail(case: Case) -> bool:
-    return any("noise" in step for step in case.setup)
-
-
-def needs_wall(case: Case) -> bool:
-    """A case about the wall's routines gets the fake Cozyla (F18b's show_routine)."""
-    return any("routine" in step for step in case.setup)
 
 
 async def _noise(scenario: Scenario, member: Member, mails: list[dict[str, str]]) -> None:
@@ -224,6 +216,21 @@ async def _noise(scenario: Scenario, member: Member, mails: list[dict[str, str]]
         )
 
 
+def _kept_energy(
+    scenario: Scenario, member: Member, mark: int, calls: list[tuple[str, dict[str, Any]]]
+) -> None:
+    """EV1: an energy remark the model left, and Themi's backstop recorded after the turn
+    (S1), counts as noted: what matters is that it's kept."""
+    if any(name.startswith("log_energy") for name, _ in calls):
+        return
+    row = scenario.app.db.one(
+        "SELECT value FROM energy_signals WHERE id > ? AND member_id = ? AND source = 'text_note'",
+        (mark, member.id),
+    )
+    if row is not None:
+        calls.append(("log_energy_note", {"effect": row["value"], "by": "backstop"}))
+
+
 def missing_tools(scenario: Scenario, case: Case) -> list[str]:
     return [t for t in case.requires if scenario.app.services.tools.get(t) is None]
 
@@ -240,18 +247,28 @@ def tools_size(tools: Sequence[Any]) -> int:
     )
 
 
+def _shown(scenario: Scenario) -> int:
+    """How many files, pictures and changed cards the chat has had: an answer too (EV4)."""
+    ways = ("sendDocument", "sendPhoto", "editMessageText", "editMessageCaption")
+    return sum(len(scenario.telegram.calls(way)) for way in ways)
+
+
 async def run_case(
     scenario: Scenario,
     case: Case,
     chosen: EvalBackend,
     paced: PacedFactory | None = None,
     run: int = 1,
+    built: dict[str, Any] | None = None,
 ) -> Outcome:
     """Set up, send the message, and score the tool calls and replies. Each model call is
-    timed with the real clock (Themi's is frozen), less any wait for the per-minute pace."""
+    timed with the real clock (Themi's is frozen), less any wait for the per-minute pace.
+    `built`: the case's fakes (`household.fakes`)."""
     use_backend(scenario, chosen)
     await scenario.start()
     calls: list[tuple[str, dict[str, Any]]] = []
+    refused: list[bool] = []  # EV7: for each call, whether Themi turned it down
+    answers: list[str] = []  # EV7: what each call told the model, cut short, for judging
     steps: list[int] = []
     model_steps = [0]
     seconds: list[float] = []
@@ -262,9 +279,14 @@ async def run_case(
     original_client = router.client_for
 
     async def recording(call, ctx):  # type: ignore[no-untyped-def]
+        if not (registry.get(call.name) or call.name in ALIASES):  # EV1: a made-up name
+            return await original(call, ctx)  # does nothing
         calls.append((call.name, dict(call.arguments)))
         steps.append(model_steps[0])
-        return await original(call, ctx)
+        result = await original(call, ctx)
+        refused.append(bool(result.is_error))
+        answers.append(str(result.content)[:400])
+        return result
 
     def counting_client(member_id, task):  # type: ignore[no-untyped-def]
         client = original_client(member_id, task)
@@ -288,20 +310,38 @@ async def run_case(
     registry.run = recording  # type: ignore[method-assign]
     router.client_for = counting_client  # type: ignore[method-assign]
     try:
-        await apply_setup(scenario, case)
+        await apply_setup(scenario, case, built)
+        calls.clear()  # EV2: what the setup ran isn't the model's doing
+        refused.clear()
+        answers.clear()
+        steps.clear()
         member = scenario.member(case.speaker)
-        mark = scenario.app.db.scalar("SELECT COALESCE(MAX(id), 0) FROM outbox")
+        # Not "ids above the last": a message taken back since gives its id to the next (EV3).
+        before = {
+            (r["id"], r["text"]) for r in scenario.app.db.query("SELECT id, text FROM outbox")
+        }
+        signals = scenario.app.db.scalar("SELECT COALESCE(MAX(id), 0) FROM energy_signals")
+        shown = _shown(scenario)
         for said in case.said:  # F80h: a correction case says several things in turn
             await scenario.say(case.speaker, said)
         sent = [
             (r["kind"], r["text"])
             for r in scenario.app.db.query(
-                "SELECT kind, text FROM outbox WHERE id > ? AND member_id = ? "
+                "SELECT id, kind, text FROM outbox WHERE member_id = ? "
                 "AND priority = 'reply' ORDER BY id",
-                (mark, member.id),
+                (member.id,),
             )
+            if (r["id"], r["text"]) not in before
         ]
-        outcome = score(case, calls, model_replies(sent), member.pda_strength)
+        _kept_energy(scenario, member, signals, calls)
+        outcome = score(
+            case,
+            calls,
+            model_replies(sent),
+            member.pda_strength,
+            answered=bool(sent) or _shown(scenario) > shown,
+            refused=refused,
+        )
         if case.state and not outcome.unavailable:  # F80h: how the household ended up
             snap = snapshot(scenario)
             found = state_problems(case.state, snap)
@@ -309,7 +349,9 @@ async def run_case(
                 outcome.problems[:0] = [state_parts(case.state, snap), *found]
             outcome.tools_ok = outcome.tools_ok and not found
         outcome.sent = sent
-        outcome.call_steps = steps
+        outcome.refused = refused
+        outcome.answers = answers
+        outcome.call_steps = steps + [model_steps[0]] * (len(calls) - len(steps))
         outcome.run = run
         outcome.model_seconds = seconds
         if sent_tools:

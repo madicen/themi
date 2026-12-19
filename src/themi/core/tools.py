@@ -93,6 +93,9 @@ class ToolContext:
     # Messages a tool sent them itself, with its own buttons (a held note's "Send now",
     # F29c; an approval card, F29d): that call's answer, so no model words follow it.
     cards: list[str] = field(default_factory=list)
+    # EV12: proposals shown this turn that do nothing until they tap: (the tool, the line that
+    # says so), for a reply that says it's done.
+    offered: list[tuple[str, str]] = field(default_factory=list)
     # Approval cards staged this turn (F29d): when every call only staged one, the cards
     # are the answer, and the model's words go only if they ask something of their own.
     staged: list[str] = field(default_factory=list)
@@ -264,6 +267,7 @@ SETTINGS = ToolGroup(  # CR8b: the core's own group; the breaks and burnout modu
         # F81c: pausing and breaks in everyday words
         "|don'?t send|hold (?:the|my|off|all)|lie down|\\bnap\\b|back on\\b|leave me be"
         "|give me an? (?:hour|minute|few)"
+        "|\\bsofter|\\bblunt|\\bharsh|\\bbossy"  # EV3: how Themi put something
     ),
     examples=(
         "I'm going to rest for twenty minutes",

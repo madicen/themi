@@ -113,7 +113,7 @@
   },
   "child_medicine": {
     "group": "baby",
-    "spec": "4ca8c56cdb3c"
+    "spec": "a00c99c7dc80"
   },
   "child_milestones": {
     "group": "milestones",
@@ -213,7 +213,7 @@
   },
   "find_recipe": {
     "group": "recipes",
-    "spec": "5972b54dbf12"
+    "spec": "91be9064363c"
   },
   "find_time_for_task": {
     "group": "calendar",
@@ -497,7 +497,7 @@
   },
   "search_web": {
     "group": "web",
-    "spec": "95c8809db2f4"
+    "spec": "82d35d03b2b0"
   },
   "send_expense_sheet": {
     "group": "spending",
@@ -593,7 +593,7 @@
   },
   "set_task_schedule": {
     "group": "schedules",
-    "spec": "ae223ff614a9"
+    "spec": "ab59749e7880"
   },
   "set_themi_pronouns": {
     "group": "core",
@@ -709,7 +709,7 @@
   },
   "start_burnout": {
     "group": "core",
-    "spec": "7c2817ad6803"
+    "spec": "6cd0c72327ba"
   },
   "start_cooking": {
     "group": "recipes",

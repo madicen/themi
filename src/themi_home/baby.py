@@ -777,10 +777,10 @@ BABY = ToolGroup(  # KB1
     name="baby",
     description="the baby's log: feeds, sleep, diapers, doses, growth; when she last ate",
     words=(
-        "\\bbaby\\b|\\bfed\\b|\\bfeed(?:s|ing)?\\b|bottle|nursed|nursing|breast|\\boz\\b|"
+        "\\bbaby\\b|\\bfed\\b|\\bfeed(?:s|ing)?\\b|bottle|nursed|nursing|breast|\\boz\\b|\\d\\s?oz\\b|"
         "diaper|nappy|\\bpoop|\\bwet\\b|\\bnap\\b|down for|she'?s up|he'?s up|woke|asleep|"
         "last (?:ate|eat|fed|feed|dose|diaper)|which side|left side|right side|tylenol|"
-        "motrin|\\bdose\\b|weigh|\\blength\\b|how did (?:she|he) sleep|"
+        "motrin|\\bdose\\b|weigh|\\blength\\b|how (?:did|has) (?:she|he) (?:sleep|slept)|"
         # KB3: night shifts
         "on tonight|on tomorrow|who'?s on|alternate nights|alternating|night shift|"
         # KB5: her medicines

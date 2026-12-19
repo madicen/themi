@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
 from zoneinfo import ZoneInfo
@@ -406,6 +407,17 @@ class NoiseDigest:
         return ZoneInfo(family.timezone if family else "UTC")
 
 
+# Michael, 18 Dec (EV7): "Are there any messages to archive?" asks which; it doesn't say to
+ASKS_WHICH = re.compile(
+    r"^\W*(?:are there|is there|any(?:thing)?|what|which|how many|do (?:i|we) have)\b", re.I
+)
+TOLD_TO = re.compile(
+    r"\b(?:archive|clear|get rid of|bin|delete) (?:them|those|these|it|all|everything|the)\b"
+    r"|\b(?:yes|go ahead|please do)\b",
+    re.IGNORECASE,
+)
+
+
 @tool(
     "archive_noise_emails",
     "Answer the emails that look like noise (in the open items) from chat: archive them in "
@@ -439,7 +451,15 @@ async def archive_noise_emails(ctx: ToolContext, args: dict[str, Any]) -> str:
             "None of the emails waiting to be archived match that. Say which ones from the "
             "open items, or all of them."
         )
+    said = ctx.request_text  # Michael, 18 Dec (EV7): a question asks first
+    if args["answer"] == "archive" and ASKS_WHICH.search(said) and not TOLD_TO.search(said):
+        listed = "; ".join(noise.line(a) for a in actions)
+        raise ToolDeclined(
+            f"Nothing was archived: they asked which are waiting. Name them ({listed}) and "
+            "ask whether to archive them; archive only once they say so."
+        )
     ids = [a.id for a in actions]
+    which = "; ".join(noise.line(a) for a in actions)  # EV7: "Both have been archived": which?
     if args["answer"] == "keep":
         kept = await noise.keep(ctx.member, ids)
         said = f"Kept {kept} in the inbox."
@@ -448,6 +468,9 @@ async def archive_noise_emails(ctx: ToolContext, args: dict[str, Any]) -> str:
         said = ARCHIVED_TEXT.format(count=done) + (
             FAILED_TEXT.format(count=failed) if failed else ""
         )
+    first, rest = said.split(".", 1)  # our own "Archived 2." or "Kept 1 in the inbox."
+    senders = " ".join(line.split(": ", 1)[0] for line in which.split("; "))
+    ctx.made.append((senders, f"{first}: {which}.{rest}"))  # said unless the reply names them
     await noise.refresh(ctx.member)
     left = len(noise.waiting(ctx.member))
     return said + (f" {left} still waiting." if left else " None left waiting.")

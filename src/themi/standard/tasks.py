@@ -91,6 +91,15 @@ SAYS_DONE = re.compile(  # ...unless it says so too ("done, what's next?", "can 
     r"\b(?:mark|tick|check (?:it |that )?off|cross (?:it |that )?off|log|note)\b",
     re.IGNORECASE,
 )
+# EV3: "we don't need to return the books, they renewed them" takes it off, with no "Good job."
+NOT_NEEDED = re.compile(
+    r"\b(?:don['\u2019]?t|doesn['\u2019]?t|no longer) need\b|\bno need to\b"
+    r"|\bnot needed (?:any ?more|after all)\b",
+    re.IGNORECASE,
+)
+DID_ANYWAY = re.compile(
+    r"\balready\b|\b(?:i|we) did\b|\bdid (?:it|that)\b|\b(?:i|we)['\u2019]ve\b", re.IGNORECASE
+)
 # "no" to "Walk dog... Done already?" marked eight other tasks done (#97).
 NOT_DONE = frozenset(
     {"no", "n", "nope", "nah", "not yet", "not done", "not today", "no not yet", "nope not yet"}
@@ -2643,6 +2652,26 @@ EVERY_ROUND = re.compile(
 )
 
 
+# "…, first send me a task to declutter the kitchen": what follows names the chore done first.
+# EV7: "every time" as a hold-back's repeat is holds_back's every round, not a schedule
+ROUND_WORDS = re.compile(r"(?:every|each|any) ?time|whenever|always", re.IGNORECASE)
+DONE_FIRST = re.compile(r"\bfirst\b,?\s+(?!then\b|and\b)([^.;!?\n]{4,120})", re.IGNORECASE)
+
+
+def _right_way_round(board: TaskBoard, first: int, then: int, request: str) -> None:
+    """EV1: the chore done first holds the other back. The model linked them backwards, so
+    decluttering waited for cleaning; a "first ..." that names the other one is refused."""
+    said = DONE_FIRST.search(request)
+    if said is None:
+        return
+    this, other = board.get(first), board.get(then)
+    if words_in_common(said[1], other.title) > words_in_common(said[1], this.title):
+        raise ToolFailed(
+            f"That's backwards: {other.title} is the one done first, so it's the one to "
+            f"schedule: task_id {other.id} and due_before_task {this.id}."
+        )
+
+
 @tool(
     "set_task_schedule",
     "Make a chore repeat, change its schedule, or stop it. repeat is a short phrase in plain "
@@ -2654,7 +2683,8 @@ EVERY_ROUND = re.compile(
     "one is due the day before ('cardboard before garbage day'), else 0; repeat can then be "
     "empty. holds_back: true when that other chore waits until this one is done ('any time "
     "Erin has the kitchen, first Michael declutters it; once that's done she can clean it'): "
-    "this chore is the first one, for the person who does it first. It holds back every "
+    "task_id is the one done first (the decluttering), due_before_task the one that waits. "
+    "It holds back every "
     "round ('any time', 'whenever'), or with once true only the next ('next time'); "
     "else both false. at_least_every_days: overdue after that many days (0 for none). "
     "escalate_after_days: past that, escalate (0 for none); escalate_to 'both' when they want "
@@ -2682,7 +2712,11 @@ EVERY_ROUND = re.compile(
 async def set_task_schedule(ctx: ToolContext, args: dict[str, Any]) -> str:
     board = _board(ctx)
     phrase = args["repeat"].strip()
+    if args["holds_back"] and args["due_before_task"] and ROUND_WORDS.fullmatch(phrase):
+        phrase = ""
     try:
+        if args["holds_back"] and args["due_before_task"]:
+            _right_way_round(board, args["task_id"], args["due_before_task"], ctx.request_text)
         await _check_meant(ctx, board.get(args["task_id"]), "Not changed")
         repeat = parse(phrase, board.today()) if phrase else None
         task = await board.set_schedule(
@@ -2782,6 +2816,11 @@ async def complete_task(ctx: ToolContext, args: dict[str, Any]) -> str | DoneLin
         raise ToolFailed(  # #92: "Didn't I just clean the bird cage?" marked it done
             "Not marked done: they asked a question, not said it's done. Answer it (when it "
             "was last done is in its details); mark it done only when they say it is."
+        )
+    if NOT_NEEDED.search(text) and not DID_ANYWAY.search(text) and not SAYS_DONE.search(text):
+        raise ToolFailed(
+            "Not marked done: they said it isn't needed, not that it's done. If they mean this "
+            "task, take it off the list with cancel_task."
         )
     await _check_meant(ctx, task, "Not marked done", must_name=True)
     board = _board(ctx)
@@ -3180,8 +3219,11 @@ PROMPT_RULES = (
   out or urgent ("Juneau is basically out of food" with "Refill Juneau's feeder" open),
   it's reschedule_task to today and set_task_importance high. Never a task for
   venting about a feeling ("the garage is such a mess, ugh"), a wish about the world ("I
-  wish the dishes did themselves"), a hypothetical, a "someday" dream, or something
-  already done. Something they say they need or would like to buy goes on Things to Buy.""",
+  wish the dishes did themselves"), a hypothetical, a "someday" dream ("I should really
+  clean the garage someday"), or something already done ("took the car in for its oil change,
+  finally"). A hypothetical ("if we ever move we'd have to repaint") isn't a fact to keep
+  either, and spam or a joke they show you is nothing to act on: no task, fact or rule.
+  Something they say they need or would like to buy goes on Things to Buy.""",
     ),
     PromptFragment(
         "tasks.say-who-has-a",

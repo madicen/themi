@@ -31,6 +31,16 @@ staged approval or a task. A case checks four things:
   strictness, and nothing that looks like an energy score. Quoted `> ` lines
   are exempt.
 
+A case says what its household has in `setup` (`household.py` lists the steps): a linked
+device or account (`{"linked": "oven"}`), a child in a stage (`{"child": "baby"}`), or
+something Themi did earlier, which runs its own tool with no model
+(`{"did": ["create_list", {"name": "Packing"}]}`; arguments left out are blank). The fakes
+come from the steps; `with` adds one that only has to be there. Every step has a dry run in
+`tests/integration/test_eval_runner.py`.
+
+Every tool is expected by a case, or has a reason in `tests/unit/test_eval_coverage.py`: that
+test is in the default run, so a new tool without its case fails there (EV6).
+
 Cases whose `requires` tools aren't built yet are skipped.
 
 ## Output
@@ -45,19 +55,41 @@ burn through a quota that's already used up.
 
 Free-tier quotas can be small, so each model's calls are capped per minute
 (`THEMI_EVAL_RPM`, 10 by default), and a fallback model can share the load.
-What we use, about 100 requests a full run:
+What we use, about 700 requests a full run:
 
     THEMI_EVAL_MODEL=gemini-3.5-flash-lite THEMI_EVAL_FALLBACK_MODEL=gemini-3.1-flash-lite \
       make evals
 
-That takes 10 to 15 minutes. Please don't run it often: when prompts or models
-change, and in the nightly job. One slice at a time works too:
-`make evals EVAL_ARGS='-k energy'`. The limits for a key are listed at
+That takes an hour and a half, and the free tier allows 500 requests a day for each model,
+so a whole run uses most of both models' day. The nightly job runs a seventh each morning
+(`--part 1/7` on Monday to `7/7` on Sunday), about 130 requests. By hand, run a slice:
+`make evals EVAL_ARGS='-k energy'` or `make evals EVAL_ARGS='--part 2/7'`. The limits for a key are listed at
 <https://ai.dev/rate-limit>.
 
 The plumbing has its own dry run in the default test run,
 `tests/integration/test_eval_runner.py`. It uses the real Gemini adapter
 against a fake Gemini over HTTP.
+
+## Judging a failure (EV8)
+
+One failure says little: the model varies. Before changing anything, look at the case's record
+across every saved run:
+
+```sh
+.venv/bin/python -m tests.evals.history --failing        # under 80% over their last 10 runs
+.venv/bin/python -m tests.evals.history --case list-under  # each run: calls, answers, replies
+.venv/bin/python -m tests.evals.history --since 20261218   # only runs saved from that day
+```
+
+Each saved case keeps a short hash of what it checks (`case_hash`; its `_note` doesn't count),
+so a case changed since counts its old runs apart and starts afresh. Each call keeps whether
+Themi refused it and what it answered the model, cut short (EV7). Then, as the EV rules say:
+Themi is wrong (a failing test, then the fix), the case is too narrow (a person would be happy:
+widen it with a dated `_note`), or it's noise (it passes most runs: leave it). A forbidden call
+Themi refused did nothing, and doesn't fail a case.
+
+The nightly job's summary ends with the list for its own run (its results are uploaded, so
+the record across nights is the downloaded artifacts in `results/`).
 
 ## Comparing two setups (P5)
 

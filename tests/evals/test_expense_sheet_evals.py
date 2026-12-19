@@ -33,17 +33,24 @@ from themi_home import keys
 from themi_home.expense_matching import quoted
 from themi_home.expenses import FieldDef
 
-# (the request, its mode, whether it counts as spending, words some field label must have)
+# (the request, its mode, whether it counts as spending, words some field label must have:
+# any of those with a | between). EV12, 2026-12-19: another word for the same field is as good
+# ("Child name" for which kid, "Attendees" for who came, "Recipient" for who it's for).
 REQUESTS: list[tuple[str, str, bool, tuple[str, ...]]] = [
     ("start a sheet for business travel", "business", True, ("purpose",)),
     ("track what we spend on the kitchen project", "custom", True, ()),
-    ("a sheet for the kids' school costs, with which kid", "personal", True, ("kid",)),
+    ("a sheet for the kids' school costs, with which kid", "personal", True, ("kid|child",)),
     ("keep track of my mileage for work", "business", False, ("mile",)),
-    ("track the dog's vet bills and what each visit was for", "personal", True, ("vet", "for")),
-    ("a sheet for client lunches with who came", "business", True, ("who",)),
+    (
+        "track the dog's vet bills and what each visit was for",
+        "personal",
+        True,
+        ("vet", "for|reason|purpose"),
+    ),
+    ("a sheet for client lunches with who came", "business", True, ("who|attendee|guest",)),
     ("track our holiday spending, by person", "personal", True, ("person",)),
     ("log the freelance income I get, by client", "business", False, ("client",)),
-    ("track gifts we buy this year and who they're for", "personal", True, ("for",)),
+    ("track gifts we buy this year and who they're for", "personal", True, ("for|recipient",)),
     ("a budget sheet for the garden makeover, with the store", "custom", True, ("store",)),
 ]
 NEEDED = 8
@@ -66,7 +73,7 @@ def problems(data: dict, mode: str, spending: bool, words: tuple[str, ...]) -> l
     if sheet["counts_as_spending"] != spending:
         found.append(f"counts as spending: {sheet['counts_as_spending']}")
     for word in words:
-        if not any(word in label for label in labels):
+        if not any(w in label for w in word.split("|") for label in labels):
             found.append(f"no field with {word!r}: {labels}")
     return found
 

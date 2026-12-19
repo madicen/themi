@@ -30,6 +30,8 @@ SCHEDULES = ToolGroup(
         "|step.?up|(?:run|running|walk|push.?ups?)'?s?\\W+(?:plan|summary|progress|picture)"
         "|picture of (?:\\w+'s |my |her |his )?(?:run|walk)"
         "|matters?\\b|bump (?:it |this |that )?up"  # F81c: "this one really matters"
+        # EV3: "the transfer can slide", "that one's a medicine"
+        "|can (?:slide|wait)|big deal|no rush|medicines?\\b|medication|prescription"
     ),
     examples=(
         "Make this chore repeat every Monday",
@@ -98,6 +100,8 @@ CALENDAR = ToolGroup(
         "ime for|find (?:me )?time|summary|my week|the week|week ahead|weather|forecast|"
         "rain|snow|umbrella|my day\\b|morning picture"  # F42g: show_day
         "|fit (?:it |this |that )?in|when could"  # F81c: "when could I fit in …"
+        # EV3: "I like to be early for recitals", "it takes 10 minutes to park"
+        "|\\bearly\\b|\\bpark(?:ing)?\\b|settle in|get (?:somewhere|there)"
         r"|\bgas\b|directions|(?:google|apple) maps?|maps? link|link to (?:the )?map"  # F101e
         # F83f (bug #339): an errand with a clock time
         r"|(?:pick(?:ing)? up|drop(?:ping)? off|pick (?:him|her|them) up)\b[^.?!\n]*\bat \d"
@@ -157,6 +161,7 @@ WEB = ToolGroup(
         r"|at|on (?:mon|tue|wed|thu|fri|sat|sun)\w*)"
         r"|(?:store|shop|business|closing|pharmacy|holiday) hours"
         r"|hours (?:for|of|today|tonight|tomorrow|on)"
+        r"|(?-i:\w+ by [A-Z]\w+ [A-Z]\w+)"  # EV3: just a book's title and author
     ),
     examples=(
         "Can you look up whether Dr. Scheinbach is still practicing?",
@@ -187,7 +192,7 @@ USAGE = ToolGroup(  # UC4: admins only (the tool is offered in an admin's conver
     description="how much Themi has used against the free-tier limits",
     words=(
         "usage|quota|free tier|rate limit|how much (?:have we|did we|has themi)"
-        "|(?:spent|spend|spending) on (?:ai|gemini|claude)|near (?:the|our) limit"
+        "|(?:spent|spend|spending) on (?:ai|gemini|claude)|near (?:the|our) (?:\\w+ )?limit"
     ),
     examples=(
         "How are we doing on usage this month?",
@@ -212,6 +217,7 @@ LISTS = ToolGroup(
         "list|packing|ideas|tick|cross|check off|clear|things to cook|store|amazon|ta"
         "rget|costco|home depot"
         "|somewhere to keep|a place to (?:keep|put)|keep track of"  # F81c
+        "|\\bpacked\\b"  # EV3: "we've packed the chargers"
     ),
     examples=(
         "Make a list for the camping trip",

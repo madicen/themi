@@ -91,6 +91,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--repeat", type=int, default=1, help="for --run-evals: run each case this many times"
     )
     parser.addoption(
+        "--part",
+        default="",
+        help="for --run-evals: '2/7' runs the second of seven parts of the cases, so a whole "
+        "run fits the free tier's daily quota (EV6)",
+    )
+    parser.addoption(
         "--routing",
         default="groups",
         choices=("groups", "all", "embeddings"),

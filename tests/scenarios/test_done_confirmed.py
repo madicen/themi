@@ -57,3 +57,22 @@ async def test_whats_done_is_confirmed_with_a_warm_word(scenario: Scenario) -> N
     (sent,) = [p for p in scenario.telegram.calls("sendMessage") if p["text"] == reply]
     assert not sent.get("reply_markup")  # no choice to tap, so nothing runs it again
     assert not [r for r in scenario.primary.requests if r.op == "structured"]  # no rewrite
+
+
+async def test_what_isnt_needed_any_more_isnt_praised_as_done(scenario: Scenario) -> None:
+    """EV3: "We don't need to return the library books, they renewed them" was "Marked done
+    ... Good job." A task nobody needs comes off the list instead."""
+    board = scenario.app.services.get(keys.taskboard)
+    erin = scenario.member("Erin")
+    books = await board.create(erin, "Return the library books", "errand", 1, nudge=False)
+    scenario.primary.queue_tool_call("complete_task", {"task_id": books.id})
+    scenario.primary.queue_text("One moment.")
+    said = "We don't need to return the library books, they renewed them"
+    replies = await scenario.say("Erin", said)
+    assert board.get(books.id).status == "open"
+    assert not any("Marked done" in r for r in replies)
+    assert "cancel_task" in str(scenario.primary.last_request.messages[-1])
+
+    scenario.primary.queue_tool_call("complete_task", {"task_id": books.id})
+    await scenario.say("Erin", "No need to return the library books, I already did")
+    assert board.get(books.id).status == "done"

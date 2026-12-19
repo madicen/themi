@@ -437,3 +437,31 @@ async def test_a_bad_interval_on_the_website_says_so(
 
 def _assignee(scenario: Scenario) -> int:
     return scenario.app.db.scalar("SELECT assignee FROM tasks ORDER BY id DESC LIMIT 1")
+
+
+async def test_how_to_sends_their_own_steps_as_theirs(scenario: Scenario) -> None:
+    """EV11: "How do I change the furnace filter?" got "Turn the furnace off, then swap the
+    filter." in Themi's own words: their saved steps, said as a demand."""
+    from themi.channels.pda import MAX_STRENGTH, find_demands, split_quotes
+
+    scenario.primary.queue_tool_call(
+        "set_maintenance",
+        {
+            "name": "Change the furnace filter",
+            "interval_days": 90,
+            "active_months": ["All year"],
+            "steps": FILTER_STEPS,
+            "last_done": "",
+            "owner": "me",
+            "new_name": "",
+        },
+    )
+    scenario.primary.queue_text("Added it.")
+    await scenario.say("Erin", "Put changing the furnace filter on the maintenance list")
+    scenario.primary.queue_tool_call("get_maintenance_guide", {"name": "the furnace thing"})
+    scenario.primary.queue_tool_call("get_maintenance_guide", {"name": "furnace filter"})
+    scenario.primary.queue_text("Turn off the furnace, then swap the filter.")
+    sent = "\n".join(await scenario.say("Erin", "How do I change the furnace filter?"))
+    assert "> 1. Turn the furnace off" in sent
+    own, _ = split_quotes(sent)
+    assert find_demands(own, MAX_STRENGTH) == []

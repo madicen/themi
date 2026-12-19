@@ -78,6 +78,7 @@ async def test_a_personal_guide_isnt_the_partners(scenario: Scenario) -> None:
     scenario.primary.queue_text("I don't have a guide for that.")
     await scenario.say("Husband", "How long for quinoa?")
     assert "No guide of theirs mentions" in tool_result(scenario)
+    assert "find_recipe" in tool_result(scenario)  # EV1: a cooking chart is in the cookbook
 
 
 async def test_the_guides_page(scenario: Scenario, site: httpx.AsyncClient) -> None:

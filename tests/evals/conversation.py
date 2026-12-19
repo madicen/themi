@@ -53,6 +53,8 @@ class Scored:
     hits: list[str] = field(default_factory=list)  # expected and made
     misses: list[str] = field(default_factory=list)  # expected, not made
     extras: list[str] = field(default_factory=list)  # made, not expected
+    calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)  # EV1: to judge it by
+    replies: list[str] = field(default_factory=list)
 
     @property
     def passed(self) -> bool:

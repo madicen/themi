@@ -1680,6 +1680,9 @@
    "message": "Is anything on Allie's day before dinner?",
    "tools": [
     "child_today"
+   ],
+   "session": [
+    "school_age"
    ]
   },
   {

@@ -586,3 +586,20 @@ async def test_cooked_the_lasagna_then_two_servings_going_in_the_fridge(
     )
     lasagna = only(scenario, "lasagna")
     assert (lasagna.servings, lasagna.source, lasagna.best_by) == (2, "cooking", date(2026, 10, 24))
+
+
+async def test_finished_isnt_noted_again(scenario: Scenario) -> None:
+    """EV9: "We finished the lasagna" added the lasagna to the fridge a second time."""
+    await noted(scenario, "There's lasagna left over", entry("lasagna"))
+    said = await noted(scenario, "We finished the lasagna", entry("lasagna", guessed=True))
+    assert "fridge_update" in said
+    assert [i.what for i in leftovers(scenario).items()] == ["lasagna"]
+
+
+async def test_the_counter_isnt_a_fridge(scenario: Scenario) -> None:
+    """EV9: "The bread on the counter is good till Friday" went on the fridge list."""
+    said = await noted(
+        scenario, "The bread on the counter is good till Friday", entry("bread", place="counter")
+    )
+    assert "update_pantry" in said
+    assert leftovers(scenario).items() == []

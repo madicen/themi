@@ -327,3 +327,20 @@ async def test_a_reminder_inside_a_busy_time_goes_at_its_time(scenario: Scenario
     await scenario.say("Husband", "remind me to call 650-723-5001 at 10 tomorrow")
     assert not await scenario.advance(hours=12, minutes=24)  # Thu 9:59 am
     assert await scenario.advance(minutes=1) == ["Reminder: Call 650-723-5001"]
+
+
+async def test_a_job_with_no_time_is_a_task_not_a_reminder(scenario: Scenario) -> None:
+    """EV1: "Remind me to call the vet tomorrow" became a message at a made-up 9 am, with
+    nothing to tick off."""
+    args = {"text": "Call the vet", "date": "2026-10-22", "time": "09:00", "also": False}
+    scenario.primary.queue_tool_call("add_reminder", args)
+    scenario.primary.queue_text("I'll make it a task.")
+    await scenario.say("Erin", "Remind me to call the vet tomorrow")
+    result = str(scenario.primary.last_request.messages[-1].content)
+    assert "create_task" in result and "no time" in result
+    assert not texts(scenario, "Reminder: Call the vet")
+
+    scenario.primary.queue_tool_call("add_reminder", args)
+    scenario.primary.queue_text("Set for 9.")
+    await scenario.say("Erin", "Remind me to call the vet tomorrow morning")
+    assert len(texts(scenario, "Reminder: Call the vet")) == 1

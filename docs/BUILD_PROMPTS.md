@@ -67,6 +67,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Core refactor](prompts/core-refactor.md) | CR |
 | [Day card](prompts/day-card.md) | DC |
 | [Energy model](prompts/energy-model.md) | EM |
+| [Evals](prompts/evals.md) | EV |
 | [Expense sheets](prompts/expense-sheets.md) | EX |
 | [Food deliveries](prompts/food-deliveries.md) | FD |
 | [Fridge device](prompts/fridge-device.md) | FX |

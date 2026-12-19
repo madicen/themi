@@ -97,10 +97,45 @@ CLAIMS_DONE = re.compile(
 )
 
 
-def _honest(reply: str, waiting: list[str], outcomes: list[str]) -> str:
+# EV12 (cal-piano): "Piano is on your calendar for Thursdays at 16:00." after seven refused
+# tries. It says what's there too, so it's a claim only when all the turn did was try.
+ON_CALENDAR = re.compile(
+    r"\b(?:is|are)\s+(?:now\s+|all\s+)?on\s+(?:your|the|our|her|his|their)\s+"
+    r"(?:family\s+)?calendar\b",
+    re.IGNORECASE,
+)
+_OWNS_UP = re.compile(
+    r"\?|\b(?:couldn't|could not|can't|cannot|didn't|did not|wasn't|unable|what is|what's)\b",
+    re.IGNORECASE,
+)
+
+
+def _tried(calls: Sequence[tuple[str, str, str]]) -> list[str]:
+    """This turn's outcomes, without more_tools: it only offers tools (EV12)."""
+    return [outcome for name, outcome, _ in calls if name != "more_tools"]
+
+
+def _all_refused(calls: Sequence[tuple[str, str, str]]) -> bool:
+    """EV12: the turn tried a change, every call failed, and none because it's there already."""
+    tried = [call for call in calls if call[0] != "more_tools"]
+    return (
+        any(not LOOKUP.match(name) for name, _, _ in tried)
+        and all(outcome == "failed" for _, outcome, _ in tried)
+        and not any("already" in content.lower() for _, _, content in tried)
+    )
+
+
+def _honest(
+    reply: str,
+    waiting: list[str],
+    outcomes: list[str],
+    calls: Sequence[tuple[str, str, str]] = (),
+) -> str:
     """The model sometimes says "Added X" when X is only waiting on a yes (prompt 28's evals,
     feedback bug #3), or claims success when every tool call failed (bug #5). Such replies
     are replaced: the approval card speaks for itself, and a failure is said plainly."""
+    if ON_CALENDAR.search(reply) and not _OWNS_UP.search(reply) and _all_refused(calls):
+        return FAILED_TEXT
     if not CLAIMS_DONE.search(reply):
         return reply
     if outcomes and "ok" not in outcomes:
@@ -108,6 +143,19 @@ def _honest(reply: str, waiting: list[str], outcomes: list[str]) -> str:
     if waiting:
         return "\n".join(WAITING_TEXT.format(summary=summary) for summary in waiting)
     return reply
+
+
+def _only_offered(reply: str, ctx: ToolContext) -> str:
+    """EV12 (sheet-add-paint): "Added to the new kitchen project sheet." when the turn only
+    showed them a proposal to tap: the proposal's own line is said instead."""
+    if not ctx.offered or not CLAIMS_DONE.search(reply):
+        return reply
+    offering = {name for name, _ in ctx.offered}
+    did = any(
+        outcome == "ok" and name not in offering and not LOOKUP.match(name)
+        for name, outcome, _ in ctx.calls
+    )
+    return reply if did else ctx.offered[-1][1]
 
 
 # F81g (F80h's third run): a card staged this turn, and a reply that says its subject is set
@@ -180,6 +228,26 @@ UNBACKED_NOTE = (
     "saying anything was done.)"
 )
 UNBACKED_TEXT = "Nothing's been done with that yet. Want me to?"
+# EV7: "Erin's kitchen cleaning task will wait until that's done", when no chore was set to
+# wait: only set_task_schedule's holds_back does that.
+WAITS = re.compile(
+    r"\b(?:wait(?:s|ing)?|held back|holds? (?:it |them )?back|won't (?:come up|be assigned|go "
+    r"to))\b[^.!?\n]{0,80}\b(?:until|till|once|after)\b"
+    # "Once you mark that done, the Clean the kitchen task will be ready for Erin"
+    r"|\b(?:once|after|when)\b[^.!?\n]{0,40}\b(?:done|finished|complete)\b[^.!?\n]{0,80}"
+    r"\b(?:will|can|then)\b",
+    re.IGNORECASE,
+)
+WAIT_NOTE = (
+    "(Themi's note: you said a task waits for another, but nothing set that up this turn. If "
+    "they asked for it, call set_task_schedule now with holds_back true: task_id the one done "
+    "first, due_before_task the one that waits. Otherwise don't say it waits.)"
+)
+WAIT_NOT_SET_TEXT = "The one chore isn't set to wait for the other yet. Want me to try again?"
+WAIT_REFUSED_NOTE = (
+    "(Themi's note: the task meant to wait wasn't saved: set_task_schedule was refused ({why}). "
+    "Call it again as that says, now.)"
+)
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 # Only Themi's own claims ("I've added…", "Added X.", "I've got that noted"): "King sheets
 # are on the list" answering a question says what's there, not what was done.
@@ -221,6 +289,35 @@ def _drop_claims(reply: str, plain: bool = False) -> str:
             lines.append(" ".join(kept))
     log.info("A reply lost a claim no tool made: %s", redact(reply))
     return "\n".join(lines).strip() or UNBACKED_TEXT
+
+
+def _wait_left(reply: str, ctx: ToolContext) -> str | None:
+    """EV7: the note for a turn that touched tasks but held none back, when the reply says a
+    task waits for another, or a hold-back was refused and never sent again; else None."""
+    tasks = [
+        (name, outcome, content, args)
+        for (name, outcome, content), args in zip(ctx.calls, ctx.arguments, strict=False)
+        if name in ("create_task", "set_task_schedule", "update_task")
+    ]
+    holds = [
+        (o, c)
+        for name, o, c, args in tasks
+        if name == "set_task_schedule" and args.get("holds_back")
+    ]
+    if any(o == "ok" for o, _ in holds) or not tasks:
+        return None
+    refused = next((c for o, c in holds if o == "failed"), None)
+    if refused is not None:
+        return WAIT_REFUSED_NOTE.format(why=refused)
+    return WAIT_NOTE if WAITS.search(reply) else None
+
+
+def _drop_waits(reply: str, refused: bool) -> str:
+    """EV7: the reply without its waits; a refused one is said not to be set up."""
+    kept = " ".join(s for s in _SENTENCE.split(reply.strip()) if not WAITS.search(s)).strip()
+    if refused:
+        return f"{kept}\n{WAIT_NOT_SET_TEXT}" if kept else WAIT_NOT_SET_TEXT
+    return kept or UNBACKED_TEXT
 
 
 def _kept_nothing(reply: str, ctx: ToolContext) -> bool:
@@ -1015,6 +1112,7 @@ class Agent:
         used_tools = False
         acked = False  # F45e: one more step after a bare "Got it." over look-ups alone
         claimed = False  # CV1: one more step after a claim no tool made
+        waited = False  # EV7: one more step after a wait nothing set up
         filler = False  # CV4: one more step after a reply that only sympathises
         looked = False  # F60a: one more step after "couldn't find" with nothing looked in
         fixing = False  # F81b: one more step to send again what was refused
@@ -1092,6 +1190,13 @@ class Agent:
                             messages.append(Message.user(UNBACKED_NOTE))
                             continue
                         reply = _drop_claims(reply, bool(plain))
+                    if (note := _wait_left(reply, ctx)) is not None:  # EV7
+                        if not waited and not finishing:
+                            waited = True
+                            messages.append(response.message)
+                            messages.append(Message.user(note))
+                            continue
+                        reply = _drop_waits(reply, note is not WAIT_NOTE)
                     if (
                         not looked and not finishing and _looked_nowhere(reply, ctx)
                     ):  # F60a (reply 555)
@@ -1126,7 +1231,8 @@ class Agent:
                         and not _asks_its_own(reply)
                     ):  # F29d (#157): every call made a card, and the cards say it
                         return _done_first(ctx.done, "")
-                    reply = _honest(reply, waiting, ctx.outcomes)
+                    reply = _only_offered(reply, ctx)
+                    reply = _honest(reply, waiting, _tried(ctx.calls), ctx.calls)
                     reply = _cards_not_done(reply, ctx.staged)  # F81g
                     reply = self._not_updated(reply, ctx)
                     reply = _not_again(reply, ctx) or (
@@ -1159,9 +1265,8 @@ class Agent:
                     log.warning("Agent repeated a refused call for member %s", member.id)
                     finishing = True
                     continue
-                if (ctx.asked or ctx.cards) and len(ctx.asked) + len(ctx.cards) == len(
-                    ctx.outcomes
-                ):
+                said = len(ctx.asked) + len(ctx.cards)
+                if said and said == _counted_calls(ctx.calls):  # EV1: a retry isn't counted
                     # P2b: all done as they asked, and said: the next round's words would
                     # be dropped (bug #118), so it isn't made (a list add took 2.5 s more).
                     # F29c, F29d: a message a tool sent with its buttons is said already.

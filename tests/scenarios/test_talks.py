@@ -232,3 +232,14 @@ async def test_the_talks_page_shows_only_her_own(
     await sign_in(scenario, site, "Erin")
     page = (await site.get("/talks")).text
     assert "the pacifiers" in page and "his secret project" not in page
+
+
+async def test_an_offer_made_again_properly_says_nothing_more(scenario: Scenario) -> None:
+    """EV1: the first call's arguments were wrong and the second's right; "Done." followed
+    the offer."""
+    scenario.primary.queue_tool_call("offer_talk", {"topic": "laundry", "options": ["a"]})
+    scenario.primary.queue_tool_call("more_tools", {"groups": ["talks"]})
+    scenario.primary.queue_tool_call("offer_talk", {"topic": "laundry on weekends"})
+    scenario.primary.queue_text("")
+    replies = await scenario.say("Erin", "How could we keep laundry to the weekends?")
+    assert replies == ["Want to think it through: laundry on weekends?"]

@@ -91,3 +91,30 @@ async def test_the_same_refusal_twice_stops_with_no_extra_round(
     scenario.primary.queue_text("I couldn't plan that stop.")
     await scenario.say("Erin", "Drop Allie at the in-laws tomorrow at 10, Costco on the way")
     assert not any(NOTE in r.messages[-1].text for r in scenario.primary.requests)
+
+
+PIANO = "Piano is on your calendar for Thursdays at 16:00."
+
+
+async def test_on_your_calendar_isnt_said_when_every_try_was_refused(
+    scenario: Scenario, ready: FakeGcal
+) -> None:
+    """EV12 (cal-piano): the model sent "16:00,stop:" as the time, again and again."""
+    for start in ("16:00,", "16:00,stop:"):
+        scenario.primary.queue_tool_call("add_calendar_event", event("Piano", start))
+    scenario.primary.queue_text(PIANO)
+    scenario.primary.queue_text(PIANO)  # after the refusal's note, if it gets one
+    replies = await scenario.say("Erin", "Put piano on Thursdays at 4")
+    assert "Piano" not in on_primary(ready)
+    assert replies[-1] == FAILED_TEXT
+
+
+async def test_whats_already_there_is_still_said(scenario: Scenario, ready: FakeGcal) -> None:
+    scenario.primary.queue_tool_call("add_calendar_event", event("Piano", "16:00"))
+    scenario.primary.queue_text("Piano is on your calendar for Thursday at 4.")
+    await scenario.say("Erin", "Put piano on Thursday at 4")
+    scenario.primary.queue_tool_call("add_calendar_event", event("Piano", "17:00"))
+    scenario.primary.queue_text("Piano is on your calendar for Thursday at 4 already.")
+    scenario.primary.queue_text("Piano is on your calendar for Thursday at 4 already.")
+    replies = await scenario.say("Erin", "Put piano on Thursday at 5")
+    assert FAILED_TEXT not in " ".join(replies)

@@ -214,3 +214,17 @@ async def test_a_burnout_only_check_in_waits_for_a_yes_and_comes_only_then(
 async def test_a_new_everyday_check_in_isnt_made_here(scenario: Scenario) -> None:
     await keep(scenario, "stretching", "keep")
     assert "only a burnout-only one" in tool_result(scenario)
+
+
+async def test_a_hard_day_alone_never_turns_it_on(scenario: Scenario) -> None:
+    """EV1: "Work was brutal today, I've got nothing left" put the whole house on hold."""
+    scenario.primary.queue_tool_call("start_burnout", {})
+    scenario.primary.queue_text("Rough one. Want burnout mode on, so I hold everything?")
+    await scenario.say("Erin", "Work was brutal today, I've got nothing left")
+    burnout = scenario.app.services.get(keys.burnout)
+    assert burnout.current(scenario.member("Erin")) is None
+    # yes to Themi's own offer is asking for it
+    scenario.primary.queue_tool_call("start_burnout", {})
+    scenario.primary.queue_text("Rest well.")
+    (reply,) = await scenario.say("Erin", "yes please")
+    assert reply in STARTED_TEXTS

@@ -72,6 +72,7 @@ PROPOSE_TEXT = "Here's the sheet:"
 PROPOSE_BOOK_TEXT = "Here's the spreadsheet:"
 CHANGE_TEXT = "How would you change it? Tell me in your own words."
 DROPPED_TEXT = "Left as it was; nothing was made."
+PROPOSED_TEXT = "The sheet above is only a proposal so far: nothing's been made or added yet."
 NO_PROPOSAL_TEXT = "I couldn't work out the fields just now, so nothing was made."
 CHECKED_TEXT = "Checked: {what}."
 
@@ -674,6 +675,7 @@ async def make_expense_sheet(ctx: ToolContext, args: dict[str, Any]) -> str:
     if proposal is None:
         raise ToolFailed(NO_PROPOSAL_TEXT + " Say so; they can ask again in a bit.")
     ctx.cards.append(f"expense sheet proposal {proposal}")
+    ctx.offered.append(("make_expense_sheet", PROPOSED_TEXT))
     return "Shown them the proposed sheet with [Make it] and [Change it]. Nothing is made yet."
 
 
@@ -763,7 +765,8 @@ async def add_expense(ctx: ToolContext, args: dict[str, Any]) -> str:
             if f is None:
                 raise InvalidValue(
                     f"{sheet.title} has no {name} field (its fields: "
-                    f"{', '.join(x.label for x in fields)})"
+                    f"{', '.join(x.label for x in fields)}). Put it under those, and "
+                    "don't make a new sheet or tab for it"
                 )
             value = parse_value(f, str(item.get("value") or ""), sheets.today())
             if value is None:

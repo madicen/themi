@@ -47,7 +47,7 @@ from themi.accounts.store import SystemActor
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.services import Services
-from themi.core.tools import ToolContext, tool
+from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.localtime import to_local, to_utc_iso
 from themi.standard.currency import Money, about, find_money
 from themi_google import keys
@@ -596,11 +596,13 @@ async def expect_email(ctx: ToolContext, args: dict[str, Any]) -> str:
     if expected_emails is None:
         return "Email isn't set up on this server."
     account = _account_for(ctx, str(args.get("inbox") or ""))
-    if isinstance(account, str):
-        return account
+    if isinstance(account, str):  # EV: a no is a failure, so the turn knows nothing's watched
+        raise ToolFailed(account)
     sender = _sender_from(ctx, account, str(args["sender"]))
     if sender is None:
-        return f"No mail from {args['sender']!r} found in {account.address}; ask for their address."
+        raise ToolFailed(
+            f"No mail from {args['sender']!r} found in {account.address}; ask for their address."
+        )
     try:
         expected = expected_emails.add(
             ctx.member,
@@ -612,7 +614,7 @@ async def expect_email(ctx: ToolContext, args: dict[str, Any]) -> str:
             grace_days=int(args["grace_days"]),
         )
     except AccountsError as exc:
-        return f"Not saved: {exc}"
+        raise ToolFailed(f"Not saved: {exc}") from exc
     return "Watching for " + _describe(expected, account.address) + "."
 
 

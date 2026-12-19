@@ -19,6 +19,7 @@ guardians' (KM2), which the account store keeps.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -80,6 +81,15 @@ class ChildrenSettings(HouseholdSettings):
         description="From School age, a child's wall column is visible to her brothers and "
         "sisters.",
     )
+
+
+# EV3: the tool groups each stage's everyday questions use (a tween has her school jobs too)
+STAGE_GROUPS: dict[str, set[str]] = {
+    "baby": {"baby"},
+    "little": {"little"},
+    "school": {"school_age"},
+    "tween": {"tween", "school_age"},
+}
 
 
 @dataclass(frozen=True)
@@ -203,6 +213,17 @@ class Children:
     def in_stage_now(self, stage_id: str) -> list[Child]:
         """The children whose stage is `stage_id` (the Baby module's babies)."""
         return [c for c in self.children() if self.in_stage(c.id, stage_id)]
+
+    def named_groups(self, member: Member, text: str) -> set[str]:
+        """EV3: a child named in a message brings her stage's tools ("what's Wren got on
+        today?"), whatever its other words call for."""
+        found: set[str] = set()
+        for child in self.children():
+            names = "|".join(re.escape(n) for n in (child.name, child.nickname) if n)
+            on = self.stage(child.id)
+            if on is not None and re.search(rf"\b(?:{names})\b", text, re.IGNORECASE):
+                found |= STAGE_GROUPS.get(on.stage.id, set())
+        return found
 
     def stage_history(self, child_id: int) -> list[StageOn]:
         rows = self.db.query(
@@ -348,6 +369,7 @@ class ChildrenModule(Module):
         children.keeps(
             "children", lambda child: ["your name and birthday", "who your grown-ups are"]
         )
+        ctx.services.text_group_sources.append(children.named_groups)  # EV3
         store = ctx.services.store
         ctx.web(
             children_pages.routes,

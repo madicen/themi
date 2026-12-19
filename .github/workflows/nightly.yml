@@ -1,12 +1,12 @@
 name: Nightly
 
-# The tests on Python 3.12 and the live smoke tests nightly; AI behaviour evals weekly
-# (they use up free-tier quota), or by hand. Test-account secrets live in the repository's settings,
+# The tests on Python 3.12 and the live smoke tests nightly; AI behaviour evals a seventh
+# each morning (a whole run is more than the free tier's daily quota), or all by hand. Test-account secrets live in the repository's settings,
 # never the family's real accounts.
 on:
   schedule:
     - cron: "17 10 * * *"   # 3.12 and live tests: 10:17 UTC, early morning in California
-    - cron: "47 10 * * 0"   # evals: Sundays
+    - cron: "47 10 * * *"   # evals: one of the week's seven parts, Monday the first
   workflow_dispatch:
     inputs:
       provider:
@@ -54,7 +54,7 @@ jobs:
         run: make test-live PYTHON=python
 
   evals:
-    if: github.event_name != 'schedule' || github.event.schedule == '47 10 * * 0'
+    if: github.event_name != 'schedule' || github.event.schedule == '47 10 * * *'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,13 +66,29 @@ jobs:
         run: make install PYTHON=python
       - name: AI behaviour evals
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_TEST_API_KEY: ${{ secrets.GEMINI_TEST_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           THEMI_EVAL_MODEL: gemini-3.5-flash-lite
           THEMI_EVAL_FALLBACK_MODEL: gemini-3.1-flash-lite
         # A low pass rate is information, not a broken build: the results are uploaded.
         continue-on-error: true
-        run: make evals PYTHON=python PROVIDER=${{ inputs.provider || 'gemini' }}
+        run: |
+          part=""
+          if [ "${{ github.event_name }}" = schedule ]; then part="--part $(date +%u)/7"; fi
+          make evals PYTHON=python PROVIDER=${{ inputs.provider || 'gemini' }} EVAL_ARGS="$part"
+      # Without a key every case skips, which pytest calls a pass: a run with no results fails.
+      - name: Something ran
+        run: |
+          if ! ls tests/evals/results/*.json >/dev/null 2>&1; then
+            echo "::error::No eval case ran. Is the GEMINI_TEST_API_KEY secret set?"
+            exit 1
+          fi
+      - name: Cases under 80%
+        if: always()
+        run: |
+          if ls tests/evals/results/*.json >/dev/null 2>&1; then
+            { echo '```'; python -m tests.evals.history --failing; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v4
