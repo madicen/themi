@@ -1,7 +1,8 @@
 """A small Google Calendar REST client (API v3) over `httpx`.
 
 Only what Themi needs: the calendar list (to find the "Themi" calendar), making
-a calendar, and writing, updating and deleting events by id. Like the Gmail
+a calendar, writing, updating and deleting events by id, and (MV1) moving an event to
+another calendar and listing a repeating event's instances. Like the Gmail
 client, a 401 drops the cached access token and retries once.
 """
 
@@ -74,13 +75,64 @@ class CalendarClient:
     async def update_event(self, calendar_id: str, event_id: str, event: dict[str, Any]) -> None:
         await self._request("PUT", f"{_events(calendar_id)}/{event_id}", json=event)
 
-    async def insert_event(self, calendar_id: str, event: dict[str, Any]) -> None:
-        await self._request("POST", _events(calendar_id), json=event)
+    async def insert_event(
+        self, calendar_id: str, event: dict[str, Any], *, send_updates: str = ""
+    ) -> dict[str, Any]:
+        """The event as Google stored it (its id among the rest). `send_updates` (MV1):
+        "all" tells its guests, "none" doesn't; "" leaves it to Google."""
+        params = {"sendUpdates": send_updates} if send_updates else {}
+        return await self._request("POST", _events(calendar_id), json=event, params=params)
 
-    async def delete_event(self, calendar_id: str, event_id: str) -> None:
-        """Gone already (404, or 410 for deleted) counts as done."""
+    async def delete_event(
+        self, calendar_id: str, event_id: str, *, send_updates: str = ""
+    ) -> None:
+        """Gone already (404, or 410 for deleted) counts as done. Deleting one instance of a
+        repeating event cancels just that one."""
+        params = {"sendUpdates": send_updates} if send_updates else {}
         with contextlib.suppress(CalendarNotFound):
-            await self._request("DELETE", f"{_events(calendar_id)}/{event_id}")
+            await self._request("DELETE", f"{_events(calendar_id)}/{event_id}", params=params)
+
+    async def move_event(
+        self, calendar_id: str, event_id: str, destination: str, *, send_updates: str = "none"
+    ) -> dict[str, Any]:
+        """MV1: an event (or a whole series) to another calendar of the same account. It keeps
+        its id, its guests and its changed instances."""
+        return await self._request(
+            "POST",
+            f"{_events(calendar_id)}/{event_id}/move",
+            params={"destination": destination, "sendUpdates": send_updates},
+        )
+
+    async def instances(
+        self,
+        calendar_id: str,
+        event_id: str,
+        *,
+        time_min: str = "",
+        time_max: str = "",
+        show_deleted: bool = False,
+    ) -> list[dict[str, Any]]:
+        """MV1: a repeating event's instances, in [time_min, time_max) when given; cancelled
+        ones too with `show_deleted`."""
+        items: list[dict[str, Any]] = []
+        page: str | None = None
+        while True:
+            params: dict[str, str] = {}
+            if time_min:
+                params["timeMin"] = time_min
+            if time_max:
+                params["timeMax"] = time_max
+            if show_deleted:
+                params["showDeleted"] = "true"
+            if page:
+                params["pageToken"] = page
+            body = await self._request(
+                "GET", f"{_events(calendar_id)}/{event_id}/instances", params=params
+            )
+            items.extend(body.get("items", []))
+            page = body.get("nextPageToken")
+            if not page:
+                return items
 
     async def list_events(
         self, calendar_id: str, time_min: str, time_max: str

@@ -184,10 +184,12 @@ class DaySummary:
 
     def _shared_calendars(self) -> dict[str, str]:
         """Calendars more than one person reads ("Madicen Family"), by id: their events are
-        the household's, named by the calendar rather than a person."""
+        the household's, named by the calendar rather than a person. "primary" is each
+        account's own, whoever else's is called that too (MV2)."""
         rows = self.db.query(
             "SELECT c.calendar_id, MIN(c.name) AS name FROM member_calendars c "
-            "JOIN linked_accounts a ON a.id = c.account_id GROUP BY c.calendar_id "
+            "JOIN linked_accounts a ON a.id = c.account_id WHERE c.calendar_id != 'primary' "
+            "GROUP BY c.calendar_id "
             "HAVING COUNT(DISTINCT a.member_id) > 1"
         )
         return {r["calendar_id"]: r["name"] for r in rows}

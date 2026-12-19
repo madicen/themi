@@ -595,6 +595,30 @@ body.night:not(.awake) { background: var(--night-bg); }
 .sheet-notes h3 { margin: 0 0 0.4rem; font-size: 1rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .sheet-notes p { margin: 0.2rem 0; font-size: 1.25rem; overflow-wrap: anywhere; }
 
+/* MV2: Move to another calendar. The picker's rows, the card's "Moved to ..." line with Undo,
+   and the box saying why one can't move. */
+.sheet-move-open { display: inline-flex; align-items: center; gap: 0.8rem; }
+.sheet-move-open svg { width: 1.8rem; height: 1.8rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sheet-moves { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+.sheet-move {
+  width: 100%; min-height: 6.6rem; display: flex; align-items: center; gap: 1.4rem; padding: 1rem 1.8rem;
+  border-radius: 1.8rem; border: 0.15rem solid var(--edge); background: var(--field); color: var(--fg);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.sheet-move.here { background: var(--tint, var(--soft)); border-color: var(--tone, var(--edge)); cursor: default; }
+.sheet-move-dot { flex: none; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--tone, var(--muted)); }
+.sheet-move-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.sheet-move-name { font-size: 1.8rem; font-weight: 700; }
+.sheet-move.here .sheet-move-name { color: var(--tone, var(--fg)); }
+.sheet-move-line { font-size: 1.3rem; color: var(--muted); }
+.sheet-move-tick { flex: none; width: 2.2rem; height: 2.2rem; fill: none; stroke: var(--tone, var(--fg)); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sheet-moved { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; background: var(--tint, var(--soft)); border-radius: 1.5rem; padding: 0.8rem 0.8rem 0.8rem 1.6rem; }
+.sheet-moved p { font-size: 1.45rem; font-weight: 700; color: var(--tone, var(--fg)); }
+.sheet-moved .sheet-button { flex: none; background: var(--card); }
+.sheet-why { background: var(--soft); border-radius: 1.25rem; padding: 1.1rem 1.4rem; }
+.sheet-why h3 { margin: 0 0 0.3rem; font-size: 1rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.sheet-why p { font-size: 1.4rem; color: var(--quiet); }
+
 /* WL9d: a person's day and Together as whole pages over the wall */
 .wall-sheet.wall-page {
   inset: 0; transform: none; max-height: none; border-radius: 0; background: var(--bg);
@@ -623,7 +647,8 @@ body.night:not(.awake) { background: var(--night-bg); }
 .page-schedule, .page-box { background: var(--card); border-radius: 2rem; padding: 1.75rem 1.6rem; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
 .page-schedule h3, .page-box h3 { margin: 0; font-size: 1.75rem; font-weight: 700; }
 .page-count { font-size: 1.2rem; color: var(--muted); margin-top: -0.4rem; }
-.page-ev { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.4rem 0 0.4rem 1.2rem; border-left: 0.2rem solid var(--line); }
+.page-ev { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.4rem 0 0.4rem 1.2rem; border: 0; border-left: 0.2rem solid var(--line);
+  width: 100%; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }  /* MV3: a tap opens its card */
 .page-ev.now { border-left-color: var(--tone); }
 .page-ev.past { opacity: 0.55; }
 .page-when { font-size: 1.1rem; font-weight: 600; color: var(--tone); }
@@ -1330,6 +1355,25 @@ html[data-shape="phone-wide"][data-tab="people"] .wall-people { position: fixed;
 html[data-shape="phone-wide"][data-tab="people"] .wall-sheet.wall-page { top: 3.6rem; bottom: 0; left: 4.75rem; }
 html[data-shape="phone-wide"] .wall-sheet.wall-page :is(.page-cols, .page-pair, .sheet-sections) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html[data-shape="phone-wide"] .wall-sheet:not(.wall-page) { left: 4.75rem; }
+/* MV3: Move to another calendar on the landscape frame and the phone. Landscape: more than
+   four calendars go two to a line, so the card fits 1080 high. The phone: the whole-screen
+   card, 44 px rows one to a line, upright and sideways. */
+html[data-shape="landscape"] .sheet-moves.many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-shape="landscape"] .sheet-moves.many .sheet-move { padding: 0.9rem 1.3rem; gap: 1rem; }
+html[data-shape="landscape"] .sheet-moves.many .sheet-move-name { font-size: 1.6rem; }
+html[data-shape^="phone"] .sheet-moves, html[data-shape^="phone"] .sheet-moves.many { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+html[data-shape^="phone"] .sheet-move { min-height: 2.75rem; padding: 0.55rem 0.9rem; gap: 0.75rem; border-radius: 0.9rem; border-width: 0.1rem; }
+html[data-shape^="phone"] .sheet-move-dot { width: 0.9rem; height: 0.9rem; }
+html[data-shape^="phone"] .sheet-move-name { font-size: 1rem; }
+html[data-shape^="phone"] .sheet-move-line { font-size: 0.85rem; }
+html[data-shape^="phone"] .sheet-move-tick { width: 1.3rem; height: 1.3rem; }
+html[data-shape^="phone"] .sheet-move-open svg { width: 1.2rem; height: 1.2rem; }
+html[data-shape^="phone"] .sheet-moved { border-radius: 0.9rem; padding: 0.5rem 0.5rem 0.5rem 0.9rem; }
+html[data-shape^="phone"] .sheet-moved p { font-size: 1rem; }
+html[data-shape^="phone"] .sheet-moved .sheet-button { min-height: 2.75rem; }
+html[data-shape^="phone"] .sheet-why { border-radius: 0.9rem; padding: 0.75rem 0.9rem; }
+html[data-shape^="phone"] .sheet-why h3 { font-size: 0.75rem; }
+html[data-shape^="phone"] .sheet-why p { font-size: 1rem; }
 
 /* VA9: everyone's away: the away screen covers the wall; the pet-sitter's checklist by day */
 .wall-away { position: fixed; inset: 0; z-index: 40; background: var(--bg); color: var(--fg); box-sizing: border-box; padding: 5rem 5rem 4rem; display: flex; flex-direction: column; gap: 1.75rem; overflow: auto; }

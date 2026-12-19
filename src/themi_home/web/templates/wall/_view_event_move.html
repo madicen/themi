@@ -1,0 +1,49 @@
+{#- MV2: which calendar an event should be on (the Move Events Plan's "What the family sees"):
+    a row per calendar Themi can write to, the one it's on ticked; for a repeating event,
+    which ones; or why it can't move after all. -#}
+{% from "wall/_sheet.html" import sheet, head with context %}
+{% set keep = ("&back=" ~ (back | urlencode)) if back else "" %}
+{% call sheet(view.title, tone=view.tone) %}
+{% if view.step == "which" %}
+{{ head("Move to " ~ view.to_name, view.title, "This one repeats. Which ones should move?") }}
+<ul class="sheet-moves">
+  <li><button type="button" class="sheet-move" hx-post="/wall/view/event/move?{{ view.ref }}{{ keep }}" hx-vals='{{ {"to": view.to, "part": "this"} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">
+    <span class="sheet-move-words"><span class="sheet-move-name">Just this one</span><span class="sheet-move-line">The other {{ view.others }} stay on {{ view.from_name }}</span></span>
+  </button></li>
+  <li><button type="button" class="sheet-move" hx-post="/wall/view/event/move?{{ view.ref }}{{ keep }}" hx-vals='{{ {"to": view.to, "part": "following"} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">
+    <span class="sheet-move-words"><span class="sheet-move-name">This one and every one after</span><span class="sheet-move-line">Earlier ones stay where they are</span></span>
+  </button></li>
+</ul>
+<div class="sheet-actions">
+  <button type="button" class="sheet-button" hx-get="/wall/view/event/move?{{ view.ref }}{{ keep }}" hx-target="#wall-view" hx-swap="innerHTML">Pick another calendar</button>
+</div>
+{% elif view.step == "why" %}
+{{ head("Move to another calendar", view.title) }}
+<div class="sheet-why"><h3>Moving</h3><p>{{ view.why }}</p></div>
+<div class="sheet-actions">
+  <button type="button" class="sheet-button" hx-get="/wall/view/event?{{ view.ref }}{{ keep }}" hx-target="#wall-view" hx-swap="innerHTML">Back to the event</button>
+</div>
+{% else %}
+{{ head("Move to another calendar", view.title, "Which calendar should it be on? Its time, place and guests stay the same.") }}
+<ul class="sheet-moves{% if view.rows | length > 4 %} many{% endif %}">
+  {% for row in view.rows %}
+  <li>
+    {% if row.here %}
+    <button type="button" class="sheet-move here tone-{{ row.tone }}" disabled aria-current="true">
+    {% elif view.repeating %}
+    <button type="button" class="sheet-move tone-{{ row.tone }}" hx-get="/wall/view/event/move?{{ view.ref }}{{ keep }}&amp;to={{ row.key | urlencode }}" hx-target="#wall-view" hx-swap="innerHTML">
+    {% else %}
+    <button type="button" class="sheet-move tone-{{ row.tone }}" hx-post="/wall/view/event/move?{{ view.ref }}{{ keep }}" hx-vals='{{ {"to": row.key, "part": "one"} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">
+    {% endif %}
+      <span class="sheet-move-dot" aria-hidden="true"></span>
+      <span class="sheet-move-words"><span class="sheet-move-name">{{ row.name }}</span><span class="sheet-move-line">{{ row.line }}</span></span>
+      {% if row.here %}<svg class="sheet-move-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{% endif %}
+    </button>
+  </li>
+  {% endfor %}
+</ul>
+<div class="sheet-actions">
+  <button type="button" class="sheet-button" hx-get="/wall/view/event?{{ view.ref }}{{ keep }}" hx-target="#wall-view" hx-swap="innerHTML">Keep it where it is</button>
+</div>
+{% endif %}
+{% endcall %}

@@ -208,3 +208,13 @@ async def test_bug_355_a_devices_own_kind_goes_with_its_name(scenario: Scenario)
     assert picks._devices("Read up on AI") == ()
     assert shown(scenario, "Check the Whoosh") == "🐈"
     assert await scenario.run_periodic("tasks.emoji") == 0  # asked once
+
+
+async def test_its_asked_on_a_clock_that_ticks(scenario: Scenario) -> None:
+    """On the Pi the clock moves between two readings: a member nothing failed for isn't
+    taken as waiting out a failure (no title there had ever been asked about)."""
+    await add_task(scenario, "Erin", LINE_ART)
+    scenario.primary.queue_structured(answer("🎨"))
+    clock.resume()
+    assert await scenario.run_periodic("tasks.emoji") == 1
+    assert shown(scenario, LINE_ART) == "🎨"

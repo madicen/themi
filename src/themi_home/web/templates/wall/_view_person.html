@@ -41,7 +41,8 @@
       {% set n = person.schedule | length %}
       {% if n %}<p class="page-count">{{ n }} thing{{ "" if n == 1 else "s" }} today</p>{% endif %}
       {% for r in person.schedule %}
-      <div class="page-ev{% if r.past %} past{% endif %}{% if r.now %} now{% endif %}"><span class="page-when">{{ r.when }}</span><span class="page-what">{{ r.title }}</span></div>
+      {#- MV3: a tap opens the event's card, whose Back comes here -#}
+      <button type="button" class="page-ev{% if r.past %} past{% endif %}{% if r.now %} now{% endif %}" hx-get="/wall/view/event?{{ r.ref }}&amp;back={{ here | urlencode }}" hx-target="#wall-view" hx-swap="innerHTML"><span class="page-when">{{ r.when }}</span><span class="page-what">{{ r.title }}</span></button>
       {% else %}
       <p class="wall-empty">Nothing on the calendar today</p>
       {% endfor %}
