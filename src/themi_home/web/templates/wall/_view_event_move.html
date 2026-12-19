@@ -24,7 +24,9 @@
   <button type="button" class="sheet-button" hx-get="/wall/view/event?{{ view.ref }}{{ keep }}" hx-target="#wall-view" hx-swap="innerHTML">Back to the event</button>
 </div>
 {% else %}
-{{ head("Move to another calendar", view.title, "Which calendar should it be on? Its time, place and guests stay the same.") }}
+{% set lead = "Which calendar should it be on? Its time, place and guests stay the same." %}
+{#- F102a: a Gmail event moves as a copy, which Gmail won't keep up to date -#}
+{{ head("Move to another calendar", view.title, (lead ~ " " ~ view.gmail_line) if view.gmail else lead) }}
 <ul class="sheet-moves{% if view.rows | length > 4 %} many{% endif %}">
   {% for row in view.rows %}
   <li>

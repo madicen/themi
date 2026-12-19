@@ -6,12 +6,15 @@ from __future__ import annotations
 
 from datetime import date, time, timedelta
 
+import pytest
+
 from tests.fakes.cozyla import FakeCozyla
 from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.core import keys
 from themi.standard.repeat import parse
 from themi.standard.routines import Routines
+from themi_home import keys as home_keys
 
 WED = date(2026, 10, 21)
 
@@ -118,6 +121,7 @@ async def test_removed_in_themi_removed_on_the_wall(
     routines(scenario).remove(evening)  # a whole routine, with its items
     await sync(scenario)
     assert walk not in fake_cozyla.routines and pills not in fake_cozyla.routines
+    assert items(scenario, "Erin", "Morning") == []  # F103e: nor back in Themi until the next
 
 
 async def test_ticks_go_both_ways(scenario: Scenario, fake_cozyla: FakeCozyla) -> None:
@@ -245,3 +249,88 @@ async def test_a_tick_that_didnt_reach_the_wall_is_sent_next_sync(
     assert (pills, WED.isoformat()) in fake_cozyla.routine_ticks
     item = routines(scenario).find_item(scenario.member("Erin"), "take meds")
     assert item is not None and routines(scenario).ticked(item, WED)
+
+
+# ----- F103e (bug #361): a task moved to a later routine ------------------------------------
+
+REFILL = "Refill the water tank"
+
+
+async def move_refill(scenario: Scenario, part: str = "Evening") -> tuple[int, list[str]]:
+    """Erin's task, moved to a routine of hers in chat: its id, and what she was told."""
+    board = scenario.app.services.get(keys.taskboard)
+    erin = scenario.member("Erin")
+    task = await board.create(erin, REFILL, "physical", 1, nudge=False, assignee=erin)
+    scenario.primary.queue_tool_call(
+        "add_to_wall_routine",
+        {"title": REFILL, "part": part, "repeat": "today", "position": "end", "task_id": task.id},
+    )
+    scenario.primary.queue_text("")
+    said = await scenario.say("Erin", f"Move refill the water tank to my {part.lower()} routine")
+    return task.id, said
+
+
+async def test_a_moved_task_is_on_themis_routine_before_any_sync(
+    scenario: Scenario, fake_cozyla: FakeCozyla
+) -> None:
+    await sync(scenario)
+    task_id, said = await move_refill(scenario)
+    evening = routines(scenario).find(scenario.member("Erin"), "Evening")
+    assert evening is not None
+    (item,) = routines(scenario).items(evening)
+    assert (item.title, item.only_on) == (REFILL, WED)
+    assert scenario.app.services.get(keys.taskboard).get(task_id).status == "cancelled"
+    assert (
+        "is on your evening routine, just for today, and the wall shows it from 5 pm."
+        in " ".join(said)
+    )
+    await sync(scenario)
+    await sync(scenario)
+    assert items(scenario, "Erin", "Evening") == [(REFILL, ())]
+    assert [r["routineTitle"] for r in fake_cozyla.routines.values()] == [REFILL]
+
+
+async def test_one_on_now_isnt_said_to_show_later(
+    scenario: Scenario, fake_cozyla: FakeCozyla
+) -> None:
+    await sync(scenario)
+    _, said = await move_refill(scenario, "Morning")  # it's 9 am
+    assert "shows it from" not in " ".join(said)
+    assert items(scenario, "Erin", "Morning") == [(REFILL, ())]
+
+
+async def test_the_frame_down_the_item_is_made_and_sent_later(
+    scenario: Scenario, fake_cozyla: FakeCozyla
+) -> None:
+    await sync(scenario)
+    await scenario.run_periodic("cozyla.routines")  # the frame's members are known
+    fake_cozyla.fail("createRoutine")
+    task_id, said = await move_refill(scenario)
+    assert items(scenario, "Erin", "Evening") == [(REFILL, ())]
+    assert fake_cozyla.routines == {}
+    assert "isn't answering" in " ".join(said)
+    assert scenario.app.services.get(keys.taskboard).get(task_id).status == "cancelled"
+    await sync(scenario)
+    assert [r["routineTitle"] for r in fake_cozyla.routines.values()] == [REFILL]
+    await sync(scenario)
+    assert items(scenario, "Erin", "Evening") == [(REFILL, ())]
+
+
+async def test_an_item_linked_while_a_sync_is_reading_isnt_taken_for_deleted(
+    scenario: Scenario, fake_cozyla: FakeCozyla, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await sync(scenario)
+    client = scenario.app.services.get(home_keys.wall_routines).client
+    real = client.routine_records
+    moved = False
+
+    async def records(day: date) -> object:
+        nonlocal moved
+        if not moved:  # the sync has read the routines, and the add comes in now
+            moved = True
+            await move_refill(scenario)
+        return await real(day)
+
+    monkeypatch.setattr(client, "routine_records", records)
+    await sync(scenario)
+    assert items(scenario, "Erin", "Evening") == [(REFILL, ())]

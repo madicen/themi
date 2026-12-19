@@ -689,9 +689,10 @@ class ToolRegistry:
         return f"Tried but it failed (action {action.id}); it can be retried: {outcome.message}"
 
 
-# F41c: changes whose done line Themi says itself. Others (a list add: "Milk's on the
+# F41c: changes whose done line Themi says itself (F103e: a routine's, with when the wall
+# shows it). Others (a list add: "Milk's on the
 # grocery list.") are said well enough in the model's own words.
-SAID_ALWAYS = ("calendar.",)
+SAID_ALWAYS = ("calendar.", "cozyla.add_routine")
 
 
 def done_subject(message: str) -> str:

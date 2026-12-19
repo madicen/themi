@@ -5,7 +5,7 @@ waits for her quiet hours to end and goes at 8."""
 from __future__ import annotations
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 import pytest
 
@@ -14,9 +14,14 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_day_summary import PACIFIC, board, linked
 from tests.scenarios.test_triage import ERIN
 from themi import clock
+from themi.accounts import SYSTEM, BusyTime
+from themi.channels.events import Button
 from themi.channels.outbox import Priority
+from themi.core import keys
+from themi.localtime import to_utc_iso
+from themi.standard.burnout import ANYWAY_BUTTON, HELD_TEXT, Burnout
 from themi.standard.day_summary import DaySummaryPreferences
-from themi.standard.morning import RECAP_TEXT
+from themi.standard.morning import KIND, LABELS, RECAP_TEXT
 
 __all__ = ["linked"]
 
@@ -38,6 +43,10 @@ def edited_buttons(scenario: Scenario) -> list[str]:
     if isinstance(markup, str):
         markup = json.loads(markup)
     return [b["text"] for row in markup["inline_keyboard"] for b in row]
+
+
+def burnout(scenario: Scenario) -> Burnout:
+    return scenario.app.services.get(keys.burnout)
 
 
 def counted(scenario: Scenario) -> int:
@@ -226,3 +235,108 @@ async def test_just_one_thing_goes_on_to_a_task_with_no_day(
     assert scenario.edits("Erin")[-1]["text"] == (
         "For now, just this:\n- Unjam the vacuum\nThat's all of them for now."
     )
+
+
+async def test_a_work_block_over_the_morning_doesnt_hold_it(
+    scenario: Scenario, linked: FakeGcal, before: int
+) -> None:
+    """F103a (Michael's bug #360): a private block from 7 to noon, then a 9 to 5 busy time,
+    kept the 8:45 message until 5 pm."""
+    erin = scenario.member("Erin")
+    scenario.app.store.update_settings(
+        SYSTEM, erin.id, busy_times=[BusyTime((0, 1, 2, 3, 4), time(9), time(17))]
+    )
+    scenario.app.store.save_preferences(
+        erin, erin.id, DaySummaryPreferences, morning_summary="08:45"
+    )
+    to(at(6))
+    linked.add_event(ERIN, at(7).isoformat(), at(12).isoformat(), visibility="private")
+    await scenario.run_periodic("calendar.busy")
+    await board(scenario).create(erin, "Post the letter", "errand", 1, THU, assignee=erin)
+    to(at(8, 50))
+    await scenario.run_periodic("calendar.morning")
+    assert len(scenario.inbox("Erin")) == before + 1
+    assert scenario.inbox("Erin")[-1].startswith("Morning, Erin.")
+
+
+async def test_one_that_cant_go_for_three_hours_is_dropped(
+    scenario: Scenario, linked: FakeGcal, before: int
+) -> None:
+    """F103a: a morning message at 5 pm is worse than none. What it held goes on."""
+    await overnight(scenario, linked)
+    erin = scenario.member("Erin")
+    scenario.app.outbox.pauses.pause(erin, "everything", at(11, 30))
+    to(at(11, 35))
+    await scenario.advance(minutes=1)
+    await scenario.run_periodic("calendar.morning")
+    await scenario.advance(minutes=1)
+    sent = scenario.inbox("Erin")[before:]
+    assert not [t for t in sent if t.startswith("Morning, Erin")]
+    assert "New mail from the bank." in sent or "Dinner idea: tacos?" in sent
+    to(at(17))
+    assert await scenario.run_periodic("calendar.morning_recap") == 0
+
+
+async def test_the_recap_is_never_right_after_the_message(
+    scenario: Scenario, linked: FakeGcal
+) -> None:
+    erin = scenario.member("Erin")
+    await overnight(scenario, linked)
+    await scenario.advance(minutes=45)
+    scenario.app.db.execute(
+        "UPDATE outbox SET sent_at = ? WHERE kind = 'morning' AND member_id = ?",
+        (to_utc_iso(at(11)), erin.id),
+    )
+    to(at(12, 30))
+    assert await scenario.run_periodic("calendar.morning_recap") == 0
+    to(at(13))
+    assert await scenario.run_periodic("calendar.morning_recap") == 1
+
+
+# ----- burnout mode (F103b, bug #360) -------------------------------------------------------
+
+ASKING = {"Today's tasks", "Email", "Everything else", "Just one thing"}
+
+
+async def test_burnout_mode_takes_the_task_buttons_off_todays_message(
+    scenario: Scenario, linked: FakeGcal
+) -> None:
+    await overnight(scenario, linked)
+    await scenario.advance(minutes=45)
+    await scenario.tap("Erin", "Today's tasks")
+    await burnout(scenario).start(scenario.member("Erin"))
+    texts = [e["text"] for e in scenario.edits("Erin")]
+    assert MORNING in texts and texts[-1] == HELD_TEXT  # the list names no task now
+    assert edited_buttons(scenario) == []
+
+
+@pytest.mark.parametrize("label", sorted(ASKING))
+async def test_a_tap_in_burnout_mode_says_its_looked_after(
+    scenario: Scenario, linked: FakeGcal, label: str
+) -> None:
+    await overnight(scenario, linked)
+    await scenario.advance(minutes=45)
+    erin = scenario.member("Erin")
+    action = {v: k for k, v in LABELS.items()}[label]
+    await burnout(scenario).start(erin)
+    button = Button(label, KIND, {"action": action, "day": THU.isoformat()})
+    await scenario.app.outbox.send(  # one whose buttons couldn't be taken off
+        erin, "An older one.", priority=Priority.REPLY, buttons=[button]
+    )
+    assert await scenario.tap("Erin", label) == [HELD_TEXT]
+    assert scenario.last_buttons("Erin") == [ANYWAY_BUTTON]
+    (shown,) = await scenario.tap("Erin", ANYWAY_BUTTON)
+    assert shown != HELD_TEXT
+
+
+async def test_the_morning_in_burnout_mode_asks_nothing(
+    scenario: Scenario, linked: FakeGcal
+) -> None:
+    await burnout(scenario).start(scenario.member("Erin"))
+    await overnight(scenario, linked)
+    sent = await scenario.advance(minutes=45)
+    assert MORNING in sent
+    row = scenario.app.outbox.last(kind="morning")
+    assert row is not None and not any(label in row["buttons"] for label in ASKING)
+    to(at(12))
+    assert await scenario.run_periodic("calendar.morning_recap") == 0

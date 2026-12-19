@@ -14,7 +14,7 @@
 </section>
 {% endmacro %}
 {% call page(person.name ~ "'s day", person.tone) %}
-<div class="tone-{{ person.tone }} sheet-person" data-moves="{{ here }}/move">
+<div class="tone-{{ person.tone }} sheet-person" data-moves="{{ here }}/move" data-reload="{{ here }}{% if person.opened %}?open={{ person.opened }}{% endif %}">
   <header class="page-title"><p class="page-date">{{ person.day }}</p><h2 class="sheet-title">{{ person.name }}'s day</h2></header>
   <section class="page-banner"><p class="page-headline">{{ person.headline }}</p><p>{{ person.listed }}</p></section>
   {% if said %}<p class="sheet-done" role="status">{{ said }}</p>{% endif %}
@@ -62,9 +62,9 @@
       <button type="button" class="page-fold" aria-expanded="false" hx-get="{{ here }}?open={{ r.id }}" hx-target="#wall-view" hx-swap="innerHTML"><span>{{ r.title }} · {{ r.summary }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       {% endif %}
       {% endfor %}
-      {% set open_chores = person.chores.items | rejectattr("done") | list | length %}
+      {% set open_chores = person.chores.items | rejectattr("done") | rejectattr("undo") | list | length %}
       {{ box(person.chores, "page-chores", (open_chores ~ " open") if open_chores else "", drag="chores") }}
-      {% set open_todos = person.todos.items | rejectattr("done") | list | length %}
+      {% set open_todos = person.todos.items | rejectattr("done") | rejectattr("undo") | list | length %}
       {{ box(person.todos, "page-todo", (open_todos ~ " open") if open_todos else "", "Work through these at your own pace." if open_todos else "", drag="todos") }}
     </div>
   </div>

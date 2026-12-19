@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from themi.standard.journal import Journal
     from themi.standard.lists import Lists
     from themi.standard.memory import Memory
+    from themi.standard.morning import MorningMessage
     from themi.standard.reactions import Reactions
     from themi.standard.routines import Routines
     from themi.standard.taking import Taking
@@ -66,6 +67,7 @@ taskboard: Key[TaskBoard] = Key("TaskBoard")
 task_parts: Key[TaskParts] = Key("TaskParts")  # F26c
 habits: Key[HabitReserve] = Key("HabitReserve")
 day_summary: Key[DaySummary] = Key("DaySummary")
+morning: Key[MorningMessage] = Key("MorningMessage")
 currency: Key[Converter] = Key("Converter")  # F50b: foreign amounts in dollars
 feedback: Key[FeedbackChat] = Key("FeedbackChat")
 lists: Key[Lists] = Key("Lists")

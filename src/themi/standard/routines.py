@@ -61,6 +61,7 @@ from themi.modules.groups import TASKS
 from themi.standard import praise
 from themi.standard.lists import name_key
 from themi.standard.praise import TasksPreferences
+from themi.storage.digest import digest
 
 log = logging.getLogger(__name__)
 
@@ -242,6 +243,18 @@ class Routines:
         return _routine(row)
 
     # ----- items ------------------------------------------------------------------------
+
+    def mark(self) -> str:
+        """F103e: changes whenever a routine, a step or a tick does (one short digest)."""
+        rows = [
+            self.db.query("SELECT id, member_id, name, starts, ends FROM routines ORDER BY id"),
+            self.db.query(
+                "SELECT id, routine_id, title, days, only_on, position FROM routine_items "
+                "ORDER BY id"
+            ),
+            self.db.query("SELECT COUNT(*) AS n, MAX(ticked_at) AS last FROM routine_ticks"),
+        ]
+        return digest(rows)
 
     def item(self, item_id: int) -> Item | None:
         row = self.db.one("SELECT * FROM routine_items WHERE id = ?", (item_id,))

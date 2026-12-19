@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import secrets
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -87,6 +87,35 @@ class Tap:
     payload: dict[str, Any]
     message_id: int | None
     anyone: bool
+
+
+@dataclass(frozen=True)
+class OpenCard:
+    """A message whose buttons wait for an answer: each button's token and label, in order."""
+
+    message_id: int
+    choices: tuple[tuple[str, str], ...]
+
+
+def open_card(
+    db: Database, member_id: int, kinds: Collection[str], since: datetime
+) -> OpenCard | None:
+    """F103g: the last message of these kinds sent to them since then with its buttons still
+    unused, or None."""
+    marks = ", ".join("?" * len(kinds))
+    last = db.one(
+        "SELECT group_id, message_id FROM callback_tokens WHERE member_id = ? "
+        f"AND kind IN ({marks}) AND message_id IS NOT NULL AND used_at IS NULL AND anyone = 0 "
+        "AND created_at >= ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+        (member_id, *kinds, since.isoformat()),
+    )
+    if last is None:
+        return None
+    rows = db.query(
+        "SELECT token, label FROM callback_tokens WHERE group_id = ? ORDER BY rowid",
+        (last["group_id"],),
+    )
+    return OpenCard(last["message_id"], tuple((r["token"], r["label"]) for r in rows))
 
 
 def claim(db: Database, token: str, member: Member) -> Tap | Literal["not yours", "handled"]:

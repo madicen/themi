@@ -14,6 +14,8 @@
     <span class="wall-words"><span class="wall-title">{{ i.title }}</span>{% if i.sub %}<span class="wall-sub">{{ i.sub }}</span>{% endif %}</span>
     {% for initial in i.helped %}<span class="wall-avatar wall-helped" title="Helped">{{ initial }}</span>{% endfor %}
   {% if i.tappable %}</button>{% else %}</div>{% endif %}
+  {#- F103e: a task moved to a later routine: where it went, for an hour -#}
+  {% if i.undo %}<button type="button" class="wall-put-back" hx-post="/wall/columns/move" hx-vals='{{ {"op": "undo_moved", "task": i.undo} | tojson }}' hx-target="#wall-columns" hx-swap="innerHTML" aria-label="Undo: {{ i.title }}">Undo</button>{% endif %}
   {% if i.asking %}
   <div class="wall-who" role="group" aria-label="Who did it?">
     <span>Who did it?</span>

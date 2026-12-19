@@ -64,6 +64,7 @@ if TYPE_CHECKING:
     from themi.drawing.layout import Timeline
     from themi.standard.routines import Routine, Routines
     from themi.standard.tasks import Task
+    from themi_cozyla.cozyla_routines import MovedTask
 
 # F60f (bug #265): the most to-dos a column is sent. The frame shows what fits and counts the
 # rest into "+N more" (wall-fit.js, F58c); the old 3 (and 5) left half a column empty.
@@ -123,6 +124,8 @@ class WallItem:
     # press may add hers (a child in the Little stage)
     helped: tuple[str, ...] = ()
     helpable: bool = False
+    # F103e: a task moved to a later routine, saying where: its id, for the line's Undo
+    undo: str = ""
 
 
 @dataclass(frozen=True)
@@ -1140,6 +1143,7 @@ class WallView:
             WallSection(
                 "To-do",
                 tuple(self.task_item(t, today) for t in todos[:TODOS_SHOWN])
+                + self.moved_items(member)
                 + tuple(done_item(t, emoji=self.emoji_of(t)) for t in recent if not t.repeats),
                 empty="Nothing on the list",
                 more=max(0, len(todos) - TODOS_SHOWN),
@@ -1211,6 +1215,7 @@ class WallView:
                 WallSection(
                     "Family to-do",
                     tuple(self.task_item(t, today) for t in family[:FAMILY_TODOS_SHOWN])
+                    + self.moved_items(None)
                     + tuple(item for t, item in finished if not t.repeats),
                     empty="Nothing on the list",
                     more=max(0, len(family) - FAMILY_TODOS_SHOWN),
@@ -1219,6 +1224,35 @@ class WallView:
                 ),
             ),
         )
+
+    def moved_items(self, member: Member | None) -> tuple[WallItem, ...]:
+        """F103e (bug #361): in the place of a task just moved to a later routine, where it
+        went, for an hour: theirs, or the family's (None)."""
+        routines = self.services.maybe(keys.wall_routines)
+        if routines is None:
+            return ()
+        return tuple(
+            WallItem(
+                f"moved-{m.task.id}",
+                m.task.title,
+                _moved_to(m, m.task.assignee),
+                tappable=False,
+                emoji=self.emoji_of(m.task),
+                undo=str(m.task.id),
+            )
+            for m in routines.moved_lately()
+            if (
+                is_for_both(m.task)
+                if member is None
+                else m.task.assignee == member.id and not is_for_both(m.task)
+            )
+        )
+
+    def day_mark(self) -> str:
+        """F103e: changes when a task or a routine does, so an open wall can ask for it every
+        few seconds and draw itself again only then."""
+        kept = (self.services.maybe(keys.taskboard), self.services.maybe(keys.routines))
+        return "-".join(k.mark() for k in kept if k is not None)
 
     def task_item(self, task: Task, today: date) -> WallItem:
         return WallItem(
@@ -2007,6 +2041,14 @@ def _track(
         blocks=tuple(blocks),
         lanes=max((b.lane + 1 for b in blocks), default=1),
     )
+
+
+def _moved_to(moved: MovedTask, whose: int | None) -> str:
+    """Where a moved task went: "this evening", or whose routine when it isn't theirs."""
+    part = moved.part.lower()
+    if whose != moved.member.id:
+        return f"{moved.member.name}'s {part} routine"
+    return f"this {part}" if moved.today else f"{part} routine"
 
 
 def done_item(task: Task, sub: str = "", *, emoji: str = "") -> WallItem:

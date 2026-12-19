@@ -40,6 +40,7 @@ from themi.core.tools import (
     PICTURE_LOG,
     Done,
     Proposal,
+    ToolAsks,
     ToolContext,
     ToolDeclined,
     ToolFailed,
@@ -58,7 +59,7 @@ from themi.core.wording import (  # CR10b1: the matching helpers live there
 )
 from themi.localtime import to_utc_iso
 from themi.standard.places import Places, day_label, span_words
-from themi_google import keys
+from themi_google import before_which, keys
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
 from themi_google.connectors.gcal.busy import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK
 from themi_google.connectors.gcal.entries import KeptEntries
@@ -395,6 +396,8 @@ class Events:
             s.autonomy.executors.register(name)(executor)
         s.autonomy.executors.register(DELETE)(self._execute_delete)
         s.autonomy.executors.register(MERGE)(self._execute_merge)
+        s.button_handlers[before_which.KIND] = lambda event: before_which.on_button(s, event)
+        s.choice_cards.add(before_which.KIND)  # F103d, F103g
         for t in (add_calendar_event, change_calendar_event, delete_calendar_event,
                   merge_calendar_events, unskip_email_sender):  # fmt: skip
             s.tools.register(t)
@@ -1445,7 +1448,8 @@ def _not_for_tasks(ctx: ToolContext) -> None:
     "(the year, the start time), and details keeps a ticket's booking or confirmation "
     "number as written. A stop on the way to another event with no time said ('drop the "
     "kid at my in-laws before the appointment'): before has that event's words and start "
-    "and end stay '', so Themi times it from the drives; never make a time up. Gas or a "
+    "and end stay '', so Themi times it from the drives; never make a time up, and never ask "
+    "which appointment or when it is: Themi finds it, or asks on a card. Gas or a "
     "kind of stop with no station named isn't an event: that's drive_time stop. A trip with "
     "no event yet that needs one on the way ('heading to Grandma's, need gas'): this, with "
     "the trip as the event (the start when they want to be there) and stop: 'gas'.",
@@ -1526,6 +1530,14 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
             f"'{before}' and stop 'gas' (or its kind): Themi finds it along the way. "
             "Nothing was added."
         )
+    if before and not (start.strip() or end.strip()):  # F103d: "before my appointment"
+        named = await before_which.which(ctx, args, before, title, events.tz())
+        if named is None:
+            raise ToolDeclined(
+                "Asked them which event it comes before, on a card with buttons; nothing is "
+                "added yet."
+            )
+        before = named
     said_texts = [ctx.request_text, ctx.previous_text]
     made_up = (  # EV (Michael, 2026-12-17): a time nobody said, for an errand "before that"
         bool(start.strip())
@@ -1613,6 +1625,7 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
 async def _stop(ctx: ToolContext, before: str, address: str, said: str) -> Stop:
     """F41d (bug #199): the stop's time, worked back from the event it comes before."""
     from themi_google.travel import Stop as Planned
+    from themi_google.travel import Unplaced
 
     travel = ctx.services.maybe(keys.travel)
     if travel is None or not address:
@@ -1626,6 +1639,12 @@ async def _stop(ctx: ToolContext, before: str, address: str, said: str) -> Stop:
         if stay
         else travel.stop_before(ctx.member, before, address, said)
     )
+    if isinstance(planned, Unplaced):  # F103d: its address is what's missing, not a time
+        raise ToolAsks(
+            f"{planned.title} has no place the map knows, so the stop can't be timed from it. "
+            f"Ask them where {planned.title} is, not what time; don't make one up.",
+            f"Where's {planned.title}? With its address I can time the stop.",
+        )
     if not isinstance(planned, Planned):
         raise ToolFailed(f"{planned} Ask them what time, and don't make one up.")
     return planned

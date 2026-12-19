@@ -461,6 +461,12 @@ span.pl-rails { white-space: normal; line-height: 1.15; }  /* one or two rails: 
 .wall-entry { display: flex; flex-direction: column; }
 button.wall-item { width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 button.wall-item:focus-visible { outline: 0.2rem solid var(--focus); outline-offset: 0.15rem; }
+/* F103e: the Undo on a moved task's line, beside its words */
+.wall-entry:has(> .wall-put-back) { flex-direction: row; align-items: center; gap: 0.5rem; }
+.wall-entry > .wall-put-back {
+  flex: none; margin-left: auto; min-height: 2.75rem; padding: 0 1rem; border-radius: 1.4rem; border: 0.12rem solid var(--edge);
+  background: var(--field); color: var(--fg); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer;
+}
 .wall-who { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; padding: 0.4rem 0.4rem 0.6rem 3.6rem; }
 .wall-who span { width: 100%; font-size: 1.05rem; color: var(--quiet); }
 .wall-who button {
@@ -743,6 +749,7 @@ body.wall-holding .wall-col-body { -webkit-mask-image: none; mask-image: none; }
 .talk-line { align-self: flex-start; max-width: 85%; padding: 0.7rem 1rem; border-radius: 1.1rem; background: var(--soft); font-size: 1.25rem; white-space: pre-line; }
 .talk-line.mine { align-self: flex-end; background: var(--field); border: 0.12rem solid var(--edge); }
 .talk-line .wall-sub { display: block; margin-top: 0.3rem; }
+.talk-choices { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.7rem; }  /* F103g */
 .talk-line.talk-working { color: var(--muted); font-style: italic; }  /* F80c */
 .talk-mic { display: inline-flex; align-items: center; gap: 0.4rem; }
 /* F60d (idea #264): listening is red with a stop square and a pulsing dot; working spins */

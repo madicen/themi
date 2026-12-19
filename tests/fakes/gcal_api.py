@@ -352,6 +352,8 @@ class FakeGcal(Snapshots):
             return _error(400 if _get_event(source, eid) else 404, "Bad Request")
         if eid in target.events:
             return _error(409, "The requested identifier already exists.")
+        if source.events[eid].get("eventType", "default") != "default":  # Google's rule (F102a)
+            return _error(400, "This event can't be moved.", reason="eventTypeRestriction")
         target.events[eid] = source.events.pop(eid)
         if eid in source.exceptions:
             target.exceptions[eid] = source.exceptions.pop(eid)
@@ -374,8 +376,11 @@ class FakeGcal(Snapshots):
         self.sent_updates.append((endpoint, request.query_params.get("sendUpdates", "")))
 
 
-def _error(status: int, message: str) -> JSONResponse:
-    return JSONResponse({"error": {"code": status, "message": message}}, status_code=status)
+def _error(status: int, message: str, *, reason: str = "") -> JSONResponse:
+    body: dict[str, Any] = {"code": status, "message": message}
+    if reason:  # as Google gives it: errors[0].reason
+        body["errors"] = [{"domain": "calendar", "reason": reason, "message": message}]
+    return JSONResponse({"error": body}, status_code=status)
 
 
 @pytest.fixture(scope="session")

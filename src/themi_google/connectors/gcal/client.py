@@ -187,5 +187,20 @@ def _result(response: httpx.Response) -> dict[str, Any]:
         raise CalendarNotFound(response.request.url.path)
     if status == 409:
         raise CalendarConflict(response.request.url.path)
-    log.info("Google Calendar returned HTTP %s for %s", status, response.request.url.path)
+    reason = _reason(response)
+    log.info(
+        "Google Calendar returned HTTP %s%s for %s",
+        status, f" ({reason})" if reason else "", response.request.url.path,
+    )  # fmt: skip
     raise CalendarError(f"Google Calendar returned HTTP {status}")
+
+
+def _reason(response: httpx.Response) -> str:
+    """Google's reason code for a refusal (`errors[0].reason`, "eventTypeRestriction"), letters
+    only: never its message, which can quote the event (F102a)."""
+    try:
+        errors = response.json().get("error", {}).get("errors") or []
+        reason = str(errors[0].get("reason", "")) if errors else ""
+    except (ValueError, AttributeError, TypeError):
+        return ""
+    return reason[:40] if reason.isalpha() else ""

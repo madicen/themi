@@ -402,8 +402,8 @@ class WallViews:
             day=f"{now:%A}, {now:%B} {now.day}",
             headline=f"{count} done {self.view.today_word()}" if count else self.view.part_word(),
             listed=_listed(
-                sum(1 for i in chores.items if not i.done),
-                sum(1 for i in todos.items if not i.done),
+                sum(1 for i in chores.items if not i.done and not i.undo),
+                sum(1 for i in todos.items if not i.done and not i.undo),
             ),
             schedule=schedule,
             breathe="" if ahead else f"Nothing else {self.view.part_word().lower()}",
@@ -490,7 +490,11 @@ class WallViews:
             headline=view.part_word(),
             line=f"{open_count} open · {len(done)} done",
             either=WallSection("Either of you", items(either), empty="Nothing due"),
-            family=WallSection("Family to-do", items(family), empty="Nothing on the list"),
+            family=WallSection(
+                "Family to-do",
+                (*items(family), *view.moved_items(None)),
+                empty="Nothing on the list",
+            ),
             done=done,
             people=tuple(WallPerson(m.id, m.name, view.tone_of(m)) for m in people),
         )
@@ -538,6 +542,7 @@ class WallViews:
             WallSection(
                 "To-do",
                 tuple(self.view.task_item(t, today) for t in todos)
+                + self.view.moved_items(member)
                 + tuple(
                     done_item(t, emoji=self.view.emoji_of(t)) for t in finished if not t.repeats
                 ),

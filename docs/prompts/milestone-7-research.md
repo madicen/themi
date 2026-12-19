@@ -329,6 +329,14 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F101j | Bug: "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report | Feedback | [x] 2026-12-16 |
 | F101m | Bug: a voice message says "Erin", not "Aaron" | Feedback | [x] 2026-12-16 |
 | F101k | Bug: a report from the cook screen says who sent it, when, and from which version | Feedback | [x] 2026-12-16 |
+| F102a | Bug: a flight Gmail added won't move to another calendar | Feedback | [x] 2026-12-19 |
+| F103a | Bug: the morning message comes at its time, past a calendar block | Feedback | [x] 2026-12-19 |
+| F103b | Bug: in burnout mode the morning message has no task buttons, and an old one asks nothing | Feedback | [x] 2026-12-19 |
+| F103c | Bug: an event with a place and a video link has its place | Feedback | [x] 2026-12-19 |
+| F103d | Bug: "before my appointment" is one message: the event is found, or picked on a card | Feedback | [x] 2026-12-19 |
+| F103g | Bug: the which-list card can be answered in words, and from the wall | Feedback | [x] 2026-12-19 |
+| F103e | Bug: a task moved to a later routine is there at once, and Themi says when it shows | Feedback | [x] 2026-12-19 |
+| F103f | Bug: an amount is only unusual from a sender whose amounts are steady | Feedback | [x] 2026-12-19 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18932,3 +18940,368 @@ Notes:
 - A new one says "the cook screen" or "the recipe's page", its version, the step's words, the ingredients
   and timers shown, and the fix in words. An old one's fix prints as it was kept (line numbers).
 - No settings, conversation or log are added to a cook-screen report.
+
+### F102a · Bug (2026-12-19): a flight Gmail added won't move to another calendar
+Status: [x] 2026-12-19
+Depends on: MV4
+Read first: the Move Events Plan's "How a move works"; `calendar_moves.py` (`_move_one`,
+`details`), `wall_moves.py` (`picker`), the fake's `_move`; Google's `events.move` ("only default
+events can be moved").
+
+What the Pi shows: on 19 Dec Michael's "Flight to Denver (UA 5755)", which Gmail added from a
+booking email, was moved from the wall three times (07:58 to 07:59) and each time the card said
+"Google didn't take that move, so it's still on Michael (Personal)." The log has
+`HTTP 400 for /calendar/v3/calendars/.../events/<id>/move` and nothing more: Themi keeps no
+reason. Google moves only events of type `default`; `fromGmail`, `birthday`, `focusTime`,
+`outOfOffice` and `workingLocation` can't be moved, and Themi doesn't read the type.
+
+Build (Michael, 19 Dec: copy and delete for Gmail's, "can't move" for the rest):
+- `Details.kind`, Google's `eventType` ("default" when there's none).
+- A `fromGmail` event moves as a copy and a delete even within one account, the way a move to
+  another account does: the copy first, the original deleted once Google has it, the copy
+  taken out again if that fails. The copy is an ordinary event (the type isn't carried).
+- The picker says what that costs, after its lead: "Gmail added this one, so it moves as a copy,
+  and Gmail won't update the copy if the booking changes."
+- The other kinds get the why step, not the picker: "Google adds birthdays from contacts, so
+  this one stays where it is." / "Google keeps focus time (out-of-office time, a working
+  location) on <name>'s own calendar, so it stays there."
+- A refusal Google gives a reason for logs the reason code (`errors[0].reason`, letters only):
+  never the message, which can quote the event.
+
+Tests: `test_calendar_moves.py` (a Gmail event moves by copy and delete, within one account;
+a failed delete takes the copy out; a birthday can't), `test_wall_moves.py` (the picker's
+Gmail line; the why step for focus time), the client's reason in the log. The fake's move
+refuses an event that isn't `default` with Google's 400. Starts failing.
+
+Energy: none (no new data stream or outbox kind; the move's note is MV4's).
+
+Notes:
+- Wording (approved by Michael 2026-12-19): the Gmail line and the four "stays where it is" lines above.
+- Undo puts the copy back on the calendar it left; it stays an ordinary event, so Gmail's updates
+  aren't regained.
+- The Pi's log had no reason for the 400s, so the cause is from the card's own words and Google's
+  documented rule. The fake's reason code, "eventTypeRestriction", is a guess at Google's.
+- Tried on real Gmail events 2026-12-19 (Michael's two flights on 22 Dec), by a one-off script on the
+  Pi with Themi's own client and the same steps, since 0.13.11 hasn't this fix: Google said
+  `fromGmail` for both, took the copies (as `default`) on the family calendar, and deleted the originals.
+  The card itself hasn't been tried live. The copies keep Gmail's `visibility: private`.
+- Still to see: whether Gmail adds a booking back when a later email about it comes.
+
+### F103a · Bug (2026-12-19): the morning message comes at its time, past a calendar block
+Status: [x] 2026-12-19
+Depends on: MM2
+Read first: `Outbox._earliest` (`past_busy`, `overdue`), `MorningMessage.morning` and `recap`
+(`themi/standard/morning.py`), `laundry.py`'s use of `past_busy`.
+
+What the Pi shows (Michael's bug #360, 18 Dec 17:39: "why are morning messages coming through now?"):
+- Michael's morning message is set for 8:45. On Friday 18 Dec it was made at 8:50 and queued until
+  17:00, and the recap ("A few things from this morning are still here") came at 17:02.
+- Michael's work calendar had a private block from 7 am to noon that day. `_earliest` moves a
+  message out of a calendar block even when its deadline has passed; the block ran into the next
+  ones and then the 9 to 5 busy time, so 5 pm was the first free moment.
+- Every other morning since 25 Nov went within five minutes of 8:45: nothing covered that time.
+- While it waited, the tray held everything else, so the task nudge and the vacuum's alert came
+  at 17:00 with it.
+
+Build:
+- The morning message goes at the time the person chose, past calendar blocks and busy times
+  (`past_busy`). Quiet hours and pauses hold it as now.
+- If it still can't go within `SEND_WITHIN` of its time (Themi was down, a pause), it isn't sent
+  late: it's dropped, the tray is let go to the usual flow, and there's no recap.
+- The recap keeps its own rule (noon, or 5 pm when busy at noon), and never comes within two hours
+  of the morning message.
+
+Tests: `test_morning_message.py`: a private block from 7 to noon, then 9 to 5 busy: the message goes
+at 8:45 and the recap at 5 pm; quiet hours past the chosen time still hold it; one that can't go for
+three hours is dropped, its tray let go, with no recap. Starts failing.
+
+**Energy:** none: when an existing kind goes (`morning`). No new data stream or kind.
+
+Data/Setup: update the Pi. #360 is reviewed once this and F103b are live.
+
+Notes:
+- The morning message's expiry is now `SEND_WITHIN` past its time (or past the quiet hours it falls
+  in), not midnight. The five-minute job lets its tray go once it's gone.
+
+### F103b · Bug (2026-12-19): in burnout mode the morning message has no task buttons
+Status: [x] 2026-12-19
+Depends on: F22d, MM2, F103a
+Read first: `themi/standard/burnout.py` (the module's docstring, `start`, `lightest`),
+`MorningMessage.offers`, `buttons`, `on_button`, `recap`; `Focus.on_button`.
+
+What the Pi shows (#360: "And task related things during burnout?!"):
+- Burnout mode went on at 17:37. At 17:38 a tap on "Today's tasks", on the morning message from 17:00,
+  sent a list of four overdue tasks. At 17:39 "Too much today" on that list sent three tasks "for now".
+- A tap is answered as a reply, and replies aren't held by the burnout pause. Nothing in `offers`,
+  `on_button` or `focus` asks whether burnout mode is on.
+- On Saturday 19 Dec, with burnout mode still on, the 8:47 morning message had "Today's tasks",
+  "Email" and "Just one thing" again.
+
+Build:
+- While burnout mode is on, the morning message is the greeting, the calendar and its blocks, with
+  only "Everyone's calendar" as a button, and there's no recap.
+- Starting burnout mode takes the task, email, "Everything else" and "Just one thing" buttons off
+  today's morning message and recap if they've been sent, and the buttons off today's morning list.
+- A tap that gets through anyway (the edit failed, an older message) is answered with one line and
+  a way past it, never a list: "Burnout mode's on, so all of this is being looked after."
+  [Show me anyway]. That button does what the first tap asked. (Wording approved by Michael,
+  2026-12-19.)
+- What they ask for in words still comes, as F22d has it.
+- When burnout mode ends, what was held comes back as it does now.
+
+Tests: `test_burnout.py`: the morning message before and during; starting it edits the sent one; a tap
+on each button (tasks, email, other, one thing, too much today) gives the line and no task title;
+Show me anyway gives the list; no recap. Starts failing.
+
+**Energy:** nothing new: it reads burnout mode, the person's own state, through `keys.burnout`. A tap
+on Show me anyway teaches nothing. No new kind.
+
+Data/Setup: update the Pi. Mark #360 reviewed once live.
+
+Notes:
+- Starting burnout mode edits today's messages: the morning message and recap lose their buttons, and
+  a task list or "For now" message is replaced by the "looked after" line, so it names no task.
+- While it's on nothing new goes in the morning tray (its buttons couldn't bring it back): each kind
+  goes or waits as burnout mode has it. What was in the tray already comes back when it ends.
+- The line and button are `burnout.held_answer`, for any other button that would answer with a list.
+
+### F103c · Bug (2026-12-19): an event with a place and a video link has its place
+Status: [x] 2026-12-19
+Depends on: K4
+Read first: `busy.py` (`"video"`, `VIDEO`), `event_line` (`themi/core/calendar_view.py`), every
+`entry.video` in `themi_google/travel.py`, `day_card.py`, `wall_view.py`, `trip_outside.py`,
+`tween_trips.py`, `slack_status.py`.
+
+What the Pi shows (Michael's bug #359, 17 Dec 13:46: "an address must have been added later, but
+Themi never pulled it in"):
+- The address was there. `calendar_entries` has "Sentinels Hang Out!", 2 to 7 pm, with a street
+  address, and `video = 1`. The stop before it was timed to that address at 13:09.
+- `video` is true for any event with a `hangoutLink` or `conferenceData`, and Google can add a Meet
+  link by itself when an event has guests. This one has two.
+- A video event is treated as having no place: the wall's card and "From the wall" message left the
+  address out, the context said "(video call)", and no leave heads-up came for a drive of over half
+  an hour (`travel_headsups` has none for it).
+- It's the only one of the Pi's 7 video events with a place, so nothing else there changes.
+
+Build:
+- An event is a video call when it has a link and no real place: the location is empty, or is
+  itself a link or a video service's name (`VIDEO`). With a place, it's an ordinary event.
+- Settle it where the calendar is read, so every reader follows; the next read corrects the rows.
+- The link isn't lost: Slack's "In a meeting" still counts the event, by its guests or the link.
+- A room name at work ("Room 4B") isn't a drive: a place that isn't found on the map gets no
+  heads-up, as now.
+
+Tests: the calendar reader's unit tests (a Meet link with an address, with none, with "Zoom", with a
+zoom.us link, with a room name); `test_travel.py`: the heads-up comes for one with both; the wall's
+event card and its message have the place. Starts failing.
+
+**Energy:** a corrected reading of an existing stream (calendar events): an outing that was read as
+a call now counts as one. No new stream, switch or kind.
+
+Data/Setup: update the Pi; the next calendar read sets it right. Mark #359 reviewed once live.
+
+Notes:
+- A place that only names a service ("Zoom", "Teams meeting", "online") is a call too, link or not.
+- `test_nothing_for_calls_all_day_things_or_home` had a Meet link with a place as a call, which is the
+  bug; its call now has "Google Meet" as its place.
+- Slack's "In a meeting" reads guests or a call, so an event with a place, a link and no guests no
+  longer counts as one.
+
+### F103d · Bug (2026-12-19): "before my appointment" is one message: found, or picked on a card
+Status: [x] 2026-12-19
+Depends on: F41d, F17b, F103c
+Read first: `_stop` and `find` (`themi_google/events.py`), `stop_before` and `next_event`
+(`themi_google/travel.py`), `title_matches` and `FILLER` (`themi/core/wording.py`),
+`themi_home/which_list.py` (the card to copy).
+
+What the Pi shows (Michael's bug #358, 17 Dec 13:14: "That should have been one message, not three"):
+- 13:07, "I have to drop Allie off at the in-law's before my appointment". The model took it as
+  before Friday's vaccine visit. That had no address, so the tool said to ask what time.
+  The 2 pm event that same day was never considered. (reply 775)
+- 13:08, "Figure it out based on traffic": four tries at `change_calendar_event`, then
+  `add_calendar_event` with before "Sentinels Hang Out! (video call)". That's the context's own
+  line, and it matched nothing, as "video call" isn't in the title. Themi asked what time the
+  appointment was. 40 seconds. (reply 776)
+- 13:09, after "It's the sentinels appointment", it worked. 48 seconds. (reply 777)
+- The card then said "Leave home now to reach" the in-laws "by 1:08 pm (15 min there)", at 1:09 pm:
+  a time already gone, put on the calendar as 1:08 to 1:23.
+
+Build:
+- `before` may be their own words. When those name no event ("my appointment", "that"), the tool looks
+  at their own events with a title still to start today, then tomorrow. One today is the one. Private
+  blocks, all-day events and ones already begun aren't candidates.
+- More than one: a card, "Before which one?", with a button for each (title and time, at most three,
+  soonest first) and [Not now]. A tap finishes the add with everything else they said, as asked for.
+  Answered in words instead ("the Sentinels one"), it does the same.
+- An event named in the context's words matches: "(video call)", "(at ...)" and the time are dropped
+  before matching, in `find`, `next_event` and `event_like`.
+- Found but with no place for it: the question names the event and asks for its address, not a time
+  ("Where's the vaccine visit? Then I can time it.").
+- Too late to fit: when leaving now gets them to the stop after the time worked out, the stop starts
+  when they'd get there, and the card says so: "Leave home now: there about 1:24 pm, and about
+  15 min late for Sentinels Hang Out!". Never a time that's gone.
+
+Tests: scenario in `test_event_early.py`: the first message, one event today and one tomorrow: one
+card, no question; two today: the buttons, and a tap stages it; the context's words match; an event
+with no place asks for the address; too late says so. Use made-up titles. An eval case for the first
+message. Starts failing.
+
+**Energy:** none: how an event is found. The card is a reply, under the calendar's existing kind;
+if it needs a kind of its own, that's `receptivity`, as `which_list` is.
+
+Data/Setup: update the Pi. Mark #358 reviewed once live.
+
+Notes:
+- The new tests are in `tests/scenarios/test_before_which.py`, not `test_event_early.py`.
+- The finding is in `themi_google/before_which.py`. Their own words that name no event look at what's
+  still to start today, then tomorrow; one is the one, more get the card (at most three, soonest first).
+- The stop still goes through the trust tiers, so an approval card may follow the pick.
+- "(video call)", "(at ...)" and a leading time are dropped in `title_matches`, so every place that
+  matches a title gets it.
+- No place: "Where's the vet visit? With its address I can time the stop."
+- Eval case `dropoff-before-my-appointment`; not run against the real model here.
+- To do: update the Pi, then mark #358 reviewed.
+
+### F103g · Bug (2026-12-19): the which-list card can be answered in words, and from the wall
+Status: [x] 2026-12-19
+Depends on: F17b, F59g
+Read first: `themi_home/which_list.py`, `themi_home/wall_talk.py` (`lines`, `TalkLine`),
+`Agent._fast_path` and where "Done." is made (`themi/core/agent.py`), `test_which_list.py`.
+
+What the Pi shows (Erin's bug #356, 16 Dec 22:05: "should have worked first try"):
+- Said to the wall: "laundry soap". Themi asked "Laundry soap: which list?" with buttons for Grocery
+  list and Things to Buy, then added "Done." though nothing had been done. (reply 770)
+- The wall's talk sheet shows lines of text only, and the buttons are in Telegram. So Erin typed the
+  answer on the wall: "Things to buy".
+- That went to the model as a new message, which read the list back. (reply 771)
+- The third try, the whole sentence, worked. (reply 772)
+
+Build:
+- While the last thing Themi asked them is a which-list card from the last 10 minutes, a message that
+  is only one of its choices ("things to buy", "groceries", "the first one", "not now") is the tap:
+  the same `put`, the card edited the same way, no model call. Anything else goes to the model, with
+  a line in the context saying what was asked.
+- The talk sheet shows a waiting card's buttons under its line, and a tap there does what Telegram's
+  does, as that person. Approval cards stay in Telegram, as F59g has it.
+- Asking on a card is the whole answer: no "Done." after it. `test_which_list.py`'s first test
+  expects `["Paper towels: which list?", "Done."]`; it changes to the question alone.
+- F103d's event card uses the same two ways to answer.
+
+Tests: `test_which_list.py`: the list's name in words adds it and edits the card; "not now"; an
+unrelated message goes to the model; a card from an hour ago isn't answered; no "Done.". The wall:
+the sheet has the buttons, and a tap adds it. Starts failing.
+
+**Energy:** none: another way to answer an existing card. No new kind.
+
+Data/Setup: update the Pi. Mark #356 reviewed once live.
+
+Notes:
+- The answer in words is `themi/core/choice_cards.py`: a module adds its button kind to
+  `services.choice_cards`, and a message that only names a button of the last card (10 minutes) is the
+  tap. F103d's event card uses it too.
+- Nothing was added to the context for other messages: the card is already in the conversation the
+  model reads.
+- The talk sheet shows a waiting card's buttons under its line; approval cards stay in Telegram.
+- `test_which_list.py`'s first test now expects the question alone, as the prompt says.
+- To do: update the Pi, then mark #356 reviewed.
+
+### F103e · Bug (2026-12-19): a task moved to a later routine is there at once, and Themi says when
+Status: [x] 2026-12-19
+Depends on: R1a, F14b
+Read first: `_execute_add`, `_moved` and `just_for` (`themi_cozyla/cozyla_routines.py`), `_pull`,
+`_push` and `_linked` (`themi_cozyla/routines_wall.py`), `WallView._routine`
+(`themi_home/wall_view.py`).
+
+What the Pi shows (Michael's bug #361, 19 Dec 8:25: "it looks like the task just fully vanished"):
+- It hadn't been lost. Action 1996, at 8:23, put "Refill the vacuum's clean water" on the evening
+  routine for the day and closed task 242. `routine_items` has it, for 19 Dec, at the end of the
+  evening.
+- But Themi's own copy was made at 8:27. The tool adds it to the Cozyla frame and leaves Themi's
+  routines to the mirror, which runs every five minutes. At 8:25 it was in neither the tasks nor the
+  routines.
+- And the wall shows only the routine that's on now. In the morning nothing there says an evening
+  step exists, so even after 8:27 it looked gone.
+- Themi's reply was "Done, I've put that on your evening routine for tonight", with no word of when
+  the wall would show it.
+- Michael, 19 Dec: "I went into the person view and opened the section for the evening routine and it
+  wasn't there until much later. Let's see if we can do a quick refresh when stuff like that happens."
+  So the person view was looked at, and the page didn't catch up by itself.
+
+Build:
+- The add makes Themi's routine item and its link to the wall's record in the same step, before the
+  task is closed. The mirror finds the link and adds nothing. If the frame can't be reached, the
+  item is still made, pending, and the mirror sends it.
+- The open wall, the person view included, refreshes within seconds of a change made in chat to a
+  routine or a task, not at its next slow refresh.
+- A step for a later part of the day is said with when it shows: "It's on your evening routine, and
+  the wall shows it from 5 pm." Told word for word (`Done`).
+- On the wall, a task that has just moved to a later routine leaves a line in its place for the rest
+  of the hour: "Refill the vacuum's clean water: this evening". With Undo, if the wall's other moves
+  have it.
+
+Tests: `test_routines_wall.py`: after the add and before any sync, Themi has the item, once and only for
+today; after a sync there's still one; the frame down, it's made and sent later; the task closes only
+once the item is there. The wall's line, at 8:25 and after an hour. Starts failing.
+
+**Energy:** none: the same routine item, sooner. No new data stream or kind.
+
+Data/Setup: update the Pi. Mark #361 reviewed once live.
+
+Notes:
+- `_execute_add` makes Themi's item and its link (`RoutinesWall.made`) right after the Cozyla frame's,
+  before the task is closed. If the frame doesn't answer, the item is made and the next sync sends it;
+  the reply says so. In that case a place asked for ("after the pills") is lost: it goes at the end.
+- A sync already reading the wall when the link is made doesn't take the new item for a deleted one.
+- Found on the way: a step removed in Themi came back there at the next sync, until the one after.
+  Fixed (`_pull` skips what's waiting to be deleted).
+- The done line of `add_to_wall_routine` is now said word for word, by Themi: "... is on your evening
+  routine, just for today, and the wall shows it from 5 pm."
+- The line in the task's place ("this evening", or "Sam's evening routine" when it went to someone
+  else's) is on the column, the person's page and Together, with Undo. It's kept in memory for the hour,
+  so a restart drops it.
+- The quick refresh: the wall already asked for the kitchen's mark every 3 seconds; the answer now has a
+  mark of the tasks and routines (`X-Day-Mark`). When it changes, the wall and an open person's page or
+  Together are drawn again. It waits while something is held, being edited or has its Undo up. The
+  wall's own taps don't set it off.
+- Tests: `test_routines_wall.py`, `tests/integration/test_wall_moved_steps.py`.
+- To do: update the Pi, reopen the wall on each frame and phone (an open one keeps the old script), then
+  mark #361 reviewed.
+
+### F103f · Bug (2026-12-19): an amount is only unusual from a sender whose amounts are steady
+Status: [x] 2026-12-19
+Depends on: F50b, F50c
+Read first: `ExpectedEmails.on_triaged` (`themi_google/expected.py`).
+
+What the Pi shows (Michael's bug #357, 17 Dec 8:57: the alert "needs to be smarter about stores like
+Amazon where we routinely expect the amount to change"):
+- 17 of these alerts since 29 Oct: 8 from Amazon, 6 from Kickstarter, and one each from PayPal, SoFi
+  and Schwab. Three came at once on the morning of the report.
+- The rule is above 1.5 times the median of the sender's last 6, and $20 more. Amazon's orders run
+  from $7.65 to $71.33, so any ordinary larger order trips it. $0.00 counts as an amount and
+  pulls the median down.
+- SoFi's amounts are 400000, 22500, 12500 and 400000 cents: different bills through one address.
+- Baselane (always $4,135) and AutoParts.com (always $347.07) are what the rule is for.
+
+Build:
+- A sender is compared only when its earlier amounts are steady: with 3 or more, the largest at
+  most twice the smallest. Otherwise its amounts vary, and none is unusual.
+- Amounts of $0 aren't counted, as earlier ones or as the new one.
+- Steady senders keep today's rule.
+- Replayed over the Pi's recorded amounts on 19 Dec: no alert for any Amazon, Kickstarter, PayPal or
+  SoFi email, and still one for Schwab's $33,475 after amounts of $25 to $38.
+- The amount is still recorded either way: other features read it.
+
+Tests: `test_expected.py`: a shop with varied totals never alerts; a steady bill that doubles does; $0
+isn't counted; two earlier amounts aren't enough. Starts failing.
+
+**Energy:** none: fewer messages of an existing kind (`email`).
+
+Data/Setup: update the Pi. Alerts already queued under the old rule still go: drop the unsent ones for
+senders whose amounts vary when it goes live. Mark #357 reviewed once live.
+
+Notes:
+- As written: `AMOUNT_STEADY = 2`, and $0 is left out of the earlier amounts.
+- `test_a_foreign_amount_is_converted_before_its_compared` had a $65.00 among its earlier pledges, which
+  is now too varied to compare; it's $95.00 there. What it checks is the same.
+- Alerts already queued under the old rule aren't dropped by the code: that's done by hand on the Pi.
+- To do: update the Pi, drop the unsent alerts for senders whose amounts vary, then mark #357 reviewed.

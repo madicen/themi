@@ -6,6 +6,8 @@ the answer shows in the sheet and in Telegram. The scenario starts Wednesday 21 
 from __future__ import annotations
 
 import asyncio
+import html
+import json
 import re
 from datetime import timedelta
 from typing import Any
@@ -183,3 +185,30 @@ async def test_bug_327_a_second_line_waits_its_turn(wall: Scenario) -> None:
     assert seen == ["add oat milk to groceries", "and eggs"]
     turns = [r.messages[0].text for r in wall.primary.requests if r.messages]
     assert any(t.endswith("and eggs") for t in turns)
+
+
+async def test_a_which_list_card_is_answered_on_the_sheet(wall: Scenario) -> None:
+    """F103g (Erin's bug #356): asked on the wall, the buttons were only in Telegram."""
+    erin = wall.member("Erin")
+    wall.primary.queue_tool_call(
+        "ask_which_list", {"item": "laundry soap", "lists": ["Things to Buy", "grocery list"]}
+    )
+    await post(wall, "/wall/talk", member=str(erin.id), text="laundry soap")
+    await wall.app.services.get(Answering).settle()
+    await wall.app.outbox.flush()
+    lines = (await get(wall, f"/wall/talk/lines?member={erin.id}")).text
+    assert "Laundry soap: which list?" in lines and "Done." not in lines
+    token = next(
+        html.unescape(v)
+        for v, name in re.findall(r"hx-vals='([^']*)'[^>]*>([^<]*)</button>", lines)
+        if name == "Things to Buy"
+    )
+    other = wall.member("Husband")  # someone else's sheet can't answer it
+    assert "which list?" not in (await get(wall, f"/wall/talk/lines?member={other.id}")).text
+    tap = json.loads(token)["tap"]
+    await post(wall, "/wall/talk", member=str(other.id), tap=tap)
+    assert wall.app.db.query("SELECT 1 FROM list_items WHERE name = 'laundry soap'") == []
+    sheet = (await post(wall, "/wall/talk", member=str(erin.id), tap=tap)).text
+    assert len(wall.app.db.query("SELECT 1 FROM list_items WHERE name = 'laundry soap'")) == 1
+    assert "Added laundry soap to Things to Buy." in sheet
+    assert "talk-choices" not in sheet  # answered: no buttons left

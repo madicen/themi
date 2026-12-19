@@ -209,6 +209,9 @@ class Services(Registry):
     # sani-solution), each a callable returning `themi_home.supplies.Supply`s.
     supply_sources: list[Callable[[], list[Any]]] = field(default_factory=list)
     button_handlers: dict[str, EventHandler] = field(default_factory=dict)
+    # F103g: the button kinds whose card asks "which one?": answered by naming a button too,
+    # and from the wall's talk sheet (`themi.core.choice_cards`).
+    choice_cards: set[str] = field(default_factory=set)
     reaction_handlers: list[EventHandler] = field(default_factory=list)
     commands: dict[str, CommandHandler] = field(default_factory=dict)
     event_commands: dict[str, EventCommandHandler] = field(default_factory=dict)

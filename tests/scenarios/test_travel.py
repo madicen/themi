@@ -90,7 +90,7 @@ async def test_the_heads_up_isnt_held_to_the_leave_time(
 async def test_nothing_for_calls_all_day_things_or_home(
     scenario: Scenario, ready: FakeGcal
 ) -> None:
-    ready.add_event(ERIN, local(15), local(16), summary="1:1", location="Smile Dental",
+    ready.add_event(ERIN, local(15), local(16), summary="1:1", location="Google Meet",
                     hangoutLink="https://meet.google.com/x")  # fmt: skip
     ready.add_event(
         ERIN, "2026-10-21", "2026-10-22", all_day=True, summary="Trip", location="Smile Dental"
@@ -98,6 +98,17 @@ async def test_nothing_for_calls_all_day_things_or_home(
     ready.add_event(ERIN, local(15), local(16), summary="Coffee", location="Next door")
     ready.add_event(ERIN, local(15), local(16), summary="Focus time")
     assert await at(scenario, 14, 30) == []
+
+
+async def test_a_place_with_a_video_link_is_still_a_drive(
+    scenario: Scenario, ready: FakeGcal
+) -> None:
+    """F103c (Michael's bug #359): Google adds a Meet link to an event with guests, and the
+    event's address was left out everywhere."""
+    ready.add_event(ERIN, local(15), local(16), summary="Game day", location="Smile Dental",
+                    hangoutLink="https://meet.google.com/x")  # fmt: skip
+    await at(scenario, 14, 10)
+    assert any(t.startswith('"Game day" at 3 pm') for t in scenario.inbox("Erin"))
 
 
 async def test_without_a_key_its_a_rough_guess(

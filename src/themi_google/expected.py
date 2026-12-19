@@ -12,8 +12,8 @@ cadence and some grace days, on one linked inbox.
     - an unknown sender inside a trusted pattern: mail that matches an
       expected email, from an address in its domain never seen for it;
     - an unusually large amount in a confirmation, against that sender's
-      earlier confirmations (amounts are parsed from the text, not taken from
-      the model).
+      earlier confirmations, when those are steady (a bill's, not a shop's).
+      Amounts are parsed from the text, not taken from the model.
 - Escalating only changes an automatic (Tier 2) category: it asks first again
   until someone taps [Resume automatic] (admins) or resumes it on the website.
 
@@ -63,6 +63,7 @@ log = logging.getLogger(__name__)
 DEFAULT_CATEGORY = "email_mark_read"
 AMOUNT_HISTORY = 6  # earlier confirmations compared against
 AMOUNT_MIN_HISTORY = 3
+AMOUNT_STEADY = 2  # F103f: compared only when the largest of them is at most 2x the smallest
 AMOUNT_FACTOR = 1.5  # unusual: above 1.5x the usual amount...
 AMOUNT_MIN_JUMP_CENTS = 2000  # ...and at least $20 more
 RECHECK = "recheck"  # F50b: an amount stored as dollars that looks foreign, to read again
@@ -369,7 +370,7 @@ class ExpectedEmails:
             r["amount_cents"]
             for r in self.db.query(
                 "SELECT amount_cents FROM emails WHERE account_id = ? AND from_address = ? "
-                "AND category = 'confirmation' AND amount_cents IS NOT NULL AND id != ? "
+                "AND category = 'confirmation' AND amount_cents > 0 AND id != ? "
                 "AND (currency IS NULL OR currency != ?) "
                 "ORDER BY received_at DESC LIMIT ?",
                 (account.id, row["from_address"], row["id"], RECHECK, AMOUNT_HISTORY),
@@ -377,6 +378,8 @@ class ExpectedEmails:
         ]
         if len(earlier) < AMOUNT_MIN_HISTORY:
             return
+        if max(earlier) > min(earlier) * AMOUNT_STEADY:
+            return  # F103f (bug #357): a shop's totals vary, so none of them is unusual
         usual = int(statistics.median(earlier))
         if amount <= max(usual * AMOUNT_FACTOR, usual + AMOUNT_MIN_JUMP_CENTS):
             return

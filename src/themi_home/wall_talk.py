@@ -7,7 +7,8 @@ Themi, CK5), so it does everything a Telegram message does: the same agent, trus
 outbox. A said one goes in as a voice note, which the agent transcribes as it does Telegram's
 (through `router.transcribe`) and logs as what was heard. The answers go to Telegram as usual,
 and the sheet shows the last few lines of that person's exchange today, from the message log.
-Approval cards are answered in Telegram; the sheet says the card went there.
+Approval cards are answered in Telegram; the sheet says the card went there. A card that asks
+which one (F103g: "Laundry soap: which list?") has its buttons here too.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from typing import TYPE_CHECKING
 
 from themi import clock
 from themi.channels.events import InboundEvent, VoiceNote
+from themi.core import choice_cards
 from themi.localtime import member_day, member_day_start
 
 if TYPE_CHECKING:
@@ -43,6 +45,7 @@ class TalkLine:
     mine: bool  # what they said (or Themi heard), else Themi's
     text: str
     card: bool = False  # an approval card: answered in Telegram
+    choices: tuple[tuple[str, str], ...] = ()  # F103g: (token, label) while it waits
 
 
 class Talking:
@@ -113,10 +116,14 @@ def lines(services: Services, member: Member, tz: ZoneInfo) -> tuple[TalkLine, .
         for m in services.store.recent_messages(member.id, LINES_SHOWN * 3)
         if m.created_at >= since and m.text.strip()
     ]
+    asked = choice_cards.waiting(services, member)
     out = []
     for m in found[-LINES_SHOWN:]:
         text = m.text if len(m.text) <= LINE_SHOWN else m.text[: LINE_SHOWN - 1].rstrip() + "…"
-        out.append(TalkLine(m.direction == "in", text, card=m.kind == "approval"))
+        mine = m.direction == "in"
+        here = not mine and asked is not None and m.telegram_message_id == asked.message_id
+        choices = asked.choices if asked is not None and here else ()
+        out.append(TalkLine(mine, text, card=m.kind == "approval", choices=choices))
     return tuple(out)
 
 

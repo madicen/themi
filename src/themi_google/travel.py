@@ -182,6 +182,13 @@ class Stop:
 
 
 @dataclass(frozen=True)
+class Unplaced:
+    """F103d: the event a stop comes before has no place the map knows."""
+
+    title: str
+
+
+@dataclass(frozen=True)
 class WalkIn:
     """PW1: the minutes between parking and being there, taken off the leave time after the
     drive: the place's parking and walk in, and the person's time to arrive and settle in."""
@@ -1431,7 +1438,7 @@ class TravelHeadsUps:
 
     async def stop_before(
         self, member: Member, words: str, address: str, said: str, stay: timedelta = STOP
-    ) -> Stop | str:
+    ) -> Stop | Unplaced | str:
         """F41d: a stop at `address` on the way to their next event matching `words`,
         worked back from it: leave the stop in time to drive there, `stay` at the stop (15
         minutes unless they said; F80e), leave home in time to drive to the stop, and
@@ -1447,8 +1454,10 @@ class TravelHeadsUps:
         target = self.address_for(member, entry.location) if entry.location else None
         there = await self._place(target) if target else None
         stop = await self._place(address)
-        if there is None or stop is None:
-            what = entry.title if there is None else said or address
+        if there is None:
+            return Unplaced(entry.title)
+        if stop is None:
+            what = said or address
             return f"{what}'s place wasn't found on the map, so the stop can't be timed."
         tz = self._tz()
         onward = await self._route(stop, there, entry.starts_at)
@@ -1465,6 +1474,9 @@ class TravelHeadsUps:
         )
         now = clock.now()
         name = _the(said) if said and not any(c.isdigit() for c in said) else _short(address)
+        soonest = now + timedelta(minutes=inward.minutes)
+        if soonest > arrive:  # F103d: "reach it by 1:08", said at 1:09 and 15 minutes away
+            return self._too_late(entry, name, soonest, stay, onward.minutes + walk.minutes)
         home_part = (
             "Leave home now"
             if leave_home <= now
@@ -1484,6 +1496,26 @@ class TravelHeadsUps:
         keys_said = (_key(_clock(leave_home.astimezone(tz))),
                      _key(_clock(leave_stop.astimezone(tz))))  # fmt: skip
         return Stop(arrive, leave_stop, (line,), keys_said)
+
+    def _too_late(
+        self, entry: Entry, name: str, soonest: datetime, stay: timedelta, onward: int
+    ) -> Stop:
+        """F103d: there's no leaving in time any more: the stop is when they'd get there, and
+        how late that makes them for the event is said."""
+        tz = self._tz()
+        arrive = soonest.replace(second=0, microsecond=0)
+        if arrive < soonest:
+            arrive += timedelta(minutes=1)
+        leave = arrive + stay
+        late = int((leave + timedelta(minutes=onward) - entry.starts_at).total_seconds() // 60)
+        there = _clock(arrive.astimezone(tz))
+        line = (
+            f"Leave home now: at {name} about {there} ({int(stay.total_seconds() // 60)} min "
+            f"there), then {entry.title}"
+            + (f", about {late} min late." if late > 0 else f" just in time for "
+               f"{_clock(entry.starts_at.astimezone(tz))}.")
+        )  # fmt: skip
+        return Stop(arrive, leave, (line,), (_key(there),))
 
     def private_partners(self, viewer: Member) -> list[str]:
         """The others whose event details this person can't see (K1's setting)."""
