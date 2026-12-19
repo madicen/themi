@@ -49,7 +49,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| EV11 | Evals: replies the PDA check flags, and the cases left | Evals | [~] |
+| EV12 | Evals: "it's on your calendar" when every try was refused | Evals | [ ] |
 
 ## Tracks
 
@@ -986,32 +986,19 @@ Rules every EV prompt keeps:
   listed for them, in plain words, when the prompt is done.
 - Free-tier quota: run slices while working, and the full set once at the end.
 
-### EV11 · Evals: replies the PDA check flags, and the cases left
-Status: [~] 2026-12-18
-Depends on: EV9, EV10
-- recipe-web: "I can't search the web right now because search isn't set up yet": the case
-  has no web search set up (add the `web` step), and "right now" in a can't is not a demand
-  (judge the PDA check, `find_demands`, before changing it).
-- keep-up-how: "Turn the furnace off, then swap the filter." is their own saved steps, asked
-  for: steps they asked for are quoted as data, not demands. Mark them as quoted, or the check
-  learns that a how-to's steps aren't asked of them.
-- email-watching-for: answered from inbox_setup, not list_expected_emails, and said "Themi is
-  watching": judge, and the third person.
-- Then one full run (on two days' quota, or `--part`), saved as the new baseline, with the
-  pass rate by category beside EV6's in Notes.
+### EV12 · Evals: "it's on your calendar" when every try was refused
+Status: [ ]
+Depends on: EV11
+- cal-piano: all seven add_calendar_event calls were refused (the model sent "16:00,stop:" as the
+  time), and the reply was "Piano is on your calendar for Thursdays at 16:00." `_honest`
+  replaces a claim like that when nothing went through, but `CLAIMS_DONE` doesn't know "is on
+  your calendar" (`SAID_SET` does, for staged cards). A question answered from a failed look-up
+  ("Piano is on your calendar at 4") isn't such a claim: only a turn that tried a change.
+- sheet-add-paint: add_expense was refused (no paint field), a new tab was proposed with [Make it],
+  and the reply was "Added to the new kitchen project sheet." Nothing was made yet.
+- The three side tests that failed in EV11's part 1 (test_cooking_links, test_expense_sheet_fields,
+  test_thresholds): run each, and judge.
+- Two eval runs that end in the same minute write the same results file: the later one wins.
+  Give each its own name.
 Energy: none.
-Tests: a failing test for each fix; the full run.
-
-Notes:
-- keep-up-how, Themi was wrong: their saved steps went out in Themi's voice ("Turn off the
-  furnace..."). For a how-to, get_maintenance_guide now sends the steps itself, quoted as
-  theirs ("Your steps for furnace filter:" then "> 1. ..."), as a done line, and a line of the
-  reply that says a step again is dropped. 3 of 3 (family key, 3.1 only).
-- recipe-web, the case: no web search in the household, so "search isn't set up" was true.
-  It has a search result now. 3 of 3. The PDA check stays as it is.
-- email-watching-for, the case: inbox_setup lists the expected emails too, so either tool
-  passes, and the reply must still name the PG&E bill. "Themi is watching", in the third
-  person, was one run's wording; not changed.
-- **Left:** the full run for the new baseline. The test key's day ran out in the judging run
-  (500 a day for each model; a full run is about 700), so it's after midnight Pacific: two
-  days with `--part`, or 3.5 and 3.1 together on the test key.
+Tests: a failing test for each; cal-piano and sheet-add-paint with `--repeat 3`.

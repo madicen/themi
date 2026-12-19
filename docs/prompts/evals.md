@@ -14,6 +14,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | EV8 | Evals: each case's record across runs | Evals | [x] 2026-12-18 |
 | EV9 | Evals: the right one of two near tools | Evals | [x] 2026-12-18 |
 | EV10 | Evals: calls nobody asked for | Evals | [x] 2026-12-18 |
+| EV11 | Evals: replies the PDA check flags, and the cases left | Evals | [x] 2026-12-19 |
 
 ### EV2 · Evals: a household with the fakes a case needs
 Status: [x] 2026-12-17
@@ -307,3 +308,52 @@ Notes:
 - email-school-levels: the case's inbox had no mail from a school, so no sender could be
   found; it has one now (`_note`). With none found, set_sender_levels now says to ask them for
   the address, never to look it up on the web. 3 of 3 (family key, 3.1 only).
+
+### EV11 · Evals: replies the PDA check flags, and the cases left
+Status: [x] 2026-12-19
+Depends on: EV9, EV10
+- recipe-web: "I can't search the web right now because search isn't set up yet": the case
+  has no web search set up (add the `web` step), and "right now" in a can't is not a demand
+  (judge the PDA check, `find_demands`, before changing it).
+- keep-up-how: "Turn the furnace off, then swap the filter." is their own saved steps, asked
+  for: steps they asked for are quoted as data, not demands. Mark them as quoted, or the check
+  learns that a how-to's steps aren't asked of them.
+- email-watching-for: answered from inbox_setup, not list_expected_emails, and said "Themi is
+  watching": judge, and the third person.
+- Then one full run (on two days' quota, or `--part`), saved as the new baseline, with the
+  pass rate by category beside EV6's in Notes.
+Energy: none.
+Tests: a failing test for each fix; the full run.
+
+Notes:
+- keep-up-how, Themi was wrong: their saved steps went out in Themi's voice ("Turn off the
+  furnace..."). For a how-to, get_maintenance_guide now sends the steps itself, quoted as
+  theirs ("Your steps for furnace filter:" then "> 1. ..."), as a done line, and a line of the
+  reply that says a step again is dropped. 3 of 3 (family key, 3.1 only).
+- recipe-web, the case: no web search in the household, so "search isn't set up" was true.
+  It has a search result now. 3 of 3. The PDA check stays as it is.
+- email-watching-for, the case: inbox_setup lists the expected emails too, so either tool
+  passes, and the reply must still name the PG&E bill. "Themi is watching", in the third
+  person, was one run's wording; not changed.
+- New baseline, 19 Dec, one run of everything at fe22f846, in seven parts: 275 of 291 (94.5%;
+  EV6: 270, 92.8%), PDA-safe replies 98.6% (EV6: 99.0%). The conversation cases: 39 of 41 (EV6:
+  38). One run each, so a case or two either way is noise.
+- By category, where either run missed some (EV6, then now): calendar 17/17, 16/17; devices
+  8/8, 7/8; email 11/14, 12/14; energy_notes 6/7, 7/7; focus 7/7, 6/7; fridge 1/2, 2/2; lists
+  9/11, 10/11; maintenance 3/4, 4/4; pantry 10/12, 12/12; recipes 20/23, 21/23; rules 5/5, 4/5;
+  schedules 8/8, 7/8; settings 9/11, 11/11; small_talk 5/6, 6/6; spending 10/11, 10/11; talks
+  7/7, 5/7; tasks 27/30, 28/30; twins 23/24, 23/24. Every case passed in the rest.
+- Models: parts 1 to 3 on 3.1-flash-lite with 3.5 as the fallback, parts 4 to 6 on 3.5 only
+  (3.1's day was used up), both on the test key; part 7 on the family key, 3.1 only (Michael's
+  say-so). Results: `gemini-groups-20261219-*.json`. Part 3's was overwritten by a run that ended
+  in the same minute, so its numbers come from its log, and `tests.evals.history` lacks them.
+- The 16 failures. Themi was wrong in two, which go to EV12: cal-piano and sheet-add-paint.
+  The wording check, four: sched-step-up-run ("Plan saved", a noun), email-setup ("a message at
+  once"), recipe-save ("Please send the link") and talk-wants-options ("To make sure I
+  understand"); left as they are, the check isn't loosened. The other ten are one run's choice
+  of tool or words: email-urgent-senders (searched for the addresses, refused, then asked),
+  talk-detail, rule-no-work-messages, task-call-pge, dev-litter-quiet, twin-food-dish-soap,
+  list-someday-decided, cook-timer-left, focus-about-the-partner and task-waits-for-declutter
+  (the weakest: 6 of 21 saved runs, most from before EV7).
+- Not judged: three of the side tests that part 1 also ran failed (recipe links, expense sheet
+  fields, the router thresholds). EV6's baseline left them out; they're in EV12.
