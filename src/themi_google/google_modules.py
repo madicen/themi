@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import timedelta
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 from themi.accounts import Member
@@ -22,6 +23,7 @@ from themi.core import groups
 from themi.core.approvals import ApprovalsUI, NotEver
 from themi.core.calendar_view import CalendarPreferences
 from themi.energy import EnergyModel
+from themi.migration import ownership as own
 from themi.modules import AccountNeed, Module, ModuleContext, ModuleSetup, Said, as_job, icons
 from themi.modules.groups import SERVICES
 from themi.modules.prompt import PromptFragment
@@ -32,6 +34,8 @@ from themi.usage import Meter
 from themi_google import email_forward, google_groups, parcel_reread, parcel_words
 from themi_google.calendar import TaskCalendar
 from themi_google.calendar_copies import CalendarCopies
+from themi_google.calendar_moves import CATEGORY as MOVE_CATEGORY
+from themi_google.calendar_moves import CalendarMoves
 from themi_google.calendar_twins import CalendarTwins
 from themi_google.connectors.gcal import CalendarSync
 from themi_google.connectors.gcal.busy import CalendarBusy
@@ -436,6 +440,24 @@ class CalendarCopiesModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.provide(CalendarCopies(ctx.services)).install()
+
+
+class CalendarMovesModule(Module):
+    """MV1: an event moved to another calendar from its card on the wall (the Move Events
+    Plan): every calendar Themi can write to, with Undo."""
+
+    name = "calendar_moves"
+    title = "Move events"
+    group = CALENDAR
+    icon = icons.CALENDAR_MOVE
+    actions = (MOVE_CATEGORY,)
+    summary = "Moves an event to another calendar from its card on the wall, with Undo."
+    requires = ("calendar", "calendar_busy")
+    migrations = Path(__file__).parent / "calendar_moves_schema"
+    ownership = own.tables({"calendar_moves": own.HOUSEHOLD})  # MG1
+
+    def install(self, ctx: ModuleContext) -> None:
+        ctx.provide(CalendarMoves(ctx.services)).install()
 
 
 class TaskBlocksModule(Module):

@@ -1,0 +1,652 @@
+"""MV1: an event moved to another calendar, from its card on the wall (the Move Events Plan).
+
+Every calendar Themi can write to is offered (Michael, 2026-12-18): each chosen calendar
+whose accessRole is owner or writer, through every enabled account in the household, and
+the family calendar. Its time, place, notes and guests stay as they are.
+
+How it moves (the plan's "How a move works"):
+- within one Google account, Google's own move: the event keeps its id, invites and
+  changed instances;
+- to another account, a copy and a delete: the copy goes in first, and the original is
+  deleted only once Google has it, so a failure never loses the event (a failed delete takes
+  the copy back out). Guests are told (`sendUpdates=all`) only then;
+- a repeating event: "this" (just this one) is a one-off copy and this instance cancelled;
+  "following" (this one and every one after) moves the whole series when it's the first
+  instance, else ends the series the day before and starts a new one from here. Instances
+  cancelled or changed one by one go across as EXDATEs and one-off events.
+
+What can't move is `why_not`'s: Themi's copies (F34f), events Themi keeps in step with
+something else, invites someone else sent, a private event on a frame, a calendar Themi can
+only read.
+
+A move is staged under `calendar_move`; a tap is the person's own yes (requested), so it runs
+at once. `calendar_moves` keeps ids, calendars, the part moved and old recurrence rules, for
+Undo and the audit: never titles, notes or guests. Undo runs the move in reverse, reading
+the event from Google again.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
+
+from themi import clock
+from themi.accounts import Member
+from themi.autonomy import ExecutionContext
+from themi.core.calendar_view import COPY
+from themi.localtime import to_utc_iso
+from themi_google import keys
+from themi_google.connectors.gcal import CalendarError, CalendarNotFound
+from themi_google.connectors.gcal.busy import CAN_WRITE
+
+if TYPE_CHECKING:
+    from themi.core.services import Services
+
+log = logging.getLogger(__name__)
+
+CATEGORY = "calendar_move"
+EXECUTOR = "calendar_move"
+UNDO_FOR = timedelta(minutes=2)  # the wall card's close (WL5a's CLOSE_AFTER)
+THEMI_MADE = "event:"  # K3: an event Themi made from chat, which may move
+PARTS = ("one", "this", "following")
+# What a copy carries (the rest is Google's own, or the old organiser's)
+CARRIED = (
+    "summary", "description", "location", "start", "end", "recurrence", "reminders",
+    "colorId", "transparency", "visibility", "guestsCanModify", "guestsCanInviteOthers",
+    "guestsCanSeeOtherGuests", "source",
+)  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Where:
+    """A calendar an event can go to, and the account it's written through."""
+
+    calendar_id: str  # as the account reads it ("primary" for its own)
+    account_id: int  # written through
+    member_id: int  # whose account
+    address: str  # that account's address
+    name: str  # as Google names it ("primary" for someone's own)
+    family: bool  # the family calendar Themi writes to (prompt 26)
+    same_account: bool  # Google's own move, from where the event is now
+    here: bool  # where it is now
+
+    @property
+    def key(self) -> str:
+        """Which calendar it is, whoever reads it: someone's primary one is their address."""
+        return calendar_key(self.calendar_id, self.address)
+
+
+def calendar_key(calendar_id: str, address: str) -> str:
+    return address.lower() if calendar_id == "primary" and address else calendar_id
+
+
+@dataclass(frozen=True)
+class Moved:
+    """One move, as `calendar_moves` keeps it."""
+
+    id: int
+    at: datetime
+    part: str
+    from_account: int
+    from_calendar: str
+    from_event: str
+    to_account: int
+    to_calendar: str
+    to_event: str
+    by_member: int
+    from_wall: str
+    undone: bool
+
+
+class CalendarMoves:
+    def __init__(self, services: Services) -> None:
+        self.services = services
+        self.db = services.store.db
+
+    def install(self) -> None:
+        self.services.provide(keys.calendar_moves, self)
+        self.services.autonomy.executors.register(EXECUTOR)(self._execute)
+
+    # ----- what can move, and where ------------------------------------------------------
+
+    def why_not(
+        self,
+        member_id: int,
+        calendar_id: str,
+        event_id: str,
+        source: str | None,
+        *,
+        private: bool = False,
+        by: Member | None = None,
+    ) -> str:
+        """Why an event can't move, as a word for the page to say ("copy", "kept",
+        "private", "read_only"), or "" when it can. `private`: its details aren't shown on
+        the wall; `by`: who's signed in, on a phone (None on a frame). The invite check
+        needs Google: `invite`."""
+        if source and source.startswith(COPY):
+            return "copy"
+        if source and not source.startswith(THEMI_MADE):
+            return "kept"
+        if private and (by is None or by.id != member_id):
+            return "private"
+        account = self._reader_account(member_id, calendar_id, event_id)
+        if account is None or self._source_account(account, calendar_id) is None:
+            return "read_only"
+        return ""
+
+    async def invite(self, member_id: int, calendar_id: str, event_id: str) -> bool:
+        """Whether it's an invite someone else sent (Google's `organizer.self` false), so only
+        they can move it."""
+        event = await self._event(member_id, calendar_id, event_id)
+        organizer = event.get("organizer") or {}
+        return bool(organizer) and not organizer.get("self", False)
+
+    async def guests(self, member_id: int, calendar_id: str, event_id: str) -> int:
+        event = await self._event(member_id, calendar_id, event_id)
+        return _guest_count(event)
+
+    def where_to(self, member_id: int, calendar_id: str, event_id: str) -> list[Where]:
+        """Every calendar Themi can write to, once each, the one it's on now included
+        (`here`). A calendar the event's own account can write to is written through it, so
+        it's Google's own move."""
+        reader = self.services.maybe(keys.calendars)
+        if reader is None or not hasattr(reader, "writable"):
+            return []
+        own = self._reader_account(member_id, calendar_id, event_id)
+        source = self._source_account(own, calendar_id) if own is not None else None
+        family = self._family_ids()
+        addresses = self._addresses()
+        here = calendar_key(calendar_id, addresses.get(own or 0, ""))
+        best: dict[str, Any] = {}
+        for w in reader.writable():
+            key = calendar_key(w.calendar_id, addresses.get(w.account_id, ""))
+            if key in best and best[key].account_id == source:
+                continue
+            if key not in best or w.account_id == source:
+                best[key] = w
+        return [
+            Where(
+                calendar_id=w.calendar_id,
+                account_id=w.account_id,
+                member_id=w.member_id,
+                address=addresses.get(w.account_id, ""),
+                name=w.name,
+                family=w.calendar_id in family,
+                same_account=w.account_id == source,
+                here=key == here,
+            )
+            for key, w in best.items()
+        ]
+
+    def _addresses(self) -> dict[int, str]:
+        return {
+            a.id: a.address
+            for m in self.services.store.list_members()
+            for a in self.services.store.linked_accounts(m.id)
+        }
+
+    # ----- moving --------------------------------------------------------------------------
+
+    async def move(
+        self,
+        member_id: int,
+        calendar_id: str,
+        event_id: str,
+        to: str,
+        part: str,
+        by: Member,
+        *,
+        title: str = "the event",
+        from_wall: str = "",
+    ) -> Moved | None:
+        """Stage the move as `by`, requested: it runs at once. `to`: a `Where.key`. The move,
+        or None when Google didn't take it (nothing changed)."""
+        where = next(
+            (w for w in self.where_to(member_id, calendar_id, event_id)
+             if w.key == to and not w.here),
+            None,
+        )  # fmt: skip
+        if where is None or part not in PARTS:
+            return None
+        payload = {
+            "op": "move", "member_id": member_id, "calendar_id": calendar_id,
+            "event_id": event_id, "to_calendar": where.calendar_id, "to_account": where.account_id,
+            "part": part, "from_wall": from_wall,
+        }  # fmt: skip
+        summary = f"Move {title} to another calendar"
+        outcome = await self.services.autonomy.stage(
+            CATEGORY, by, summary, payload, EXECUTOR, interactive=True, requested=True
+        )
+        return self._by_action(outcome.action.id)
+
+    async def undo(self, move_id: int, by: Member, *, from_wall: str = "") -> Moved | None:
+        """Put a move back, while its Undo lasts: the move put back, or None when it can't
+        be (too late, undone already, or Google didn't take it)."""
+        moved = self.get(move_id)
+        if moved is None or moved.undone or clock.now() - moved.at > UNDO_FOR:
+            return None
+        payload = {"op": "undo", "move_id": move_id, "from_wall": from_wall}
+        outcome = await self.services.autonomy.stage(
+            CATEGORY, by, "Put an event back on its calendar", payload, EXECUTOR,
+            interactive=True, requested=True,
+        )  # fmt: skip
+        if outcome.action.status != "done":
+            return None
+        back = self.get(move_id)
+        return back if back is not None and back.undone else None
+
+    def get(self, move_id: int) -> Moved | None:
+        row = self.db.one("SELECT * FROM calendar_moves WHERE id = ?", (move_id,))
+        return _moved(row) if row is not None else None
+
+    def _by_action(self, action_id: int) -> Moved | None:
+        row = self.db.one("SELECT * FROM calendar_moves WHERE action_id = ?", (action_id,))
+        return _moved(row) if row is not None else None
+
+    async def _execute(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
+        """The executor. Google refusing isn't a failure to try again: the person is told at
+        once, and nothing changed (no `calendar_moves` row)."""
+        try:
+            if payload["op"] == "undo":
+                return await self._undo(int(payload["move_id"]), ctx)
+            return await self._move(payload, ctx)
+        except CalendarError as exc:
+            log.info("A calendar move didn't go through (%s: %s)", type(exc).__name__, exc)
+            return "Google didn't take that, so nothing moved."
+
+    async def _move(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
+        if self._by_action(ctx.action_id) is not None:  # a retry: done already
+            return "Moved."
+        member_id, from_cal, eid = (
+            int(payload["member_id"]),
+            str(payload["calendar_id"]),
+            str(payload["event_id"]),
+        )
+        reader_account = self._reader_account(member_id, from_cal, eid)
+        source = (
+            self._source_account(reader_account, from_cal) if reader_account is not None else None
+        )
+        if source is None:
+            raise CalendarError("the event's calendar can't be written to")
+        to_account, to_cal, part = (
+            int(payload["to_account"]),
+            str(payload["to_calendar"]),
+            str(payload["part"]),
+        )
+        src, dst = self._client(source), self._client(to_account)
+        event = await src.get_event(from_cal, eid)
+        series_id = str(event.get("recurringEventId") or "")
+        if not series_id and part != "one":
+            part = "one"
+        if series_id and part == "one":
+            part = "this"
+        old_rules: list[str] = []
+        carried: list[str] = []
+        if part == "one":
+            new_id = await self._move_one(src, dst, source, to_account, from_cal, to_cal, event)
+        elif part == "this":
+            body = _copy(event, instance=True)
+            made = await dst.insert_event(to_cal, body, send_updates=_updates(event, False))
+            new_id = str(made["id"])
+            try:
+                await src.delete_event(from_cal, eid, send_updates="none")
+            except CalendarError:
+                await dst.delete_event(to_cal, new_id, send_updates="none")
+                raise
+        else:
+            new_id, old_rules, carried = await self._move_following(
+                src, dst, source, to_account, from_cal, to_cal, event
+            )
+        events = self.services.maybe(keys.events)
+        mark = _mark(event)
+        if events is not None and mark.startswith(THEMI_MADE) and part == "one":
+            events.moved(eid, to_account, to_cal, new_id)
+        self.db.execute(
+            "INSERT INTO calendar_moves (action_id, at, by_member, from_wall, part, from_account, "
+            "from_calendar, from_event, to_account, to_calendar, to_event, old_rules, carried) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                ctx.action_id, to_utc_iso(clock.now()), ctx.member.id,
+                str(payload.get("from_wall") or ""), part, source, from_cal, eid, to_account,
+                to_cal, new_id, json.dumps(old_rules) if old_rules else "",
+                json.dumps(carried) if carried else "",
+            ),
+        )  # fmt: skip
+        await self._read_again()
+        return "Moved."
+
+    async def _move_one(
+        self, src: Any, dst: Any, source: int, to_account: int, from_cal: str, to_cal: str,
+        event: dict[str, Any],
+    ) -> str:  # fmt: skip
+        """One event, or a whole series, from its first instance's master: Google's move
+        within an account, else copy then delete."""
+        eid = str(event["id"])
+        if source == to_account:
+            await src.move_event(from_cal, eid, to_cal, send_updates="none")
+            return eid
+        body = _copy(event)
+        updates = _updates(event, True)
+        made = await dst.insert_event(to_cal, body, send_updates=updates)
+        new_id = str(made["id"])
+        try:
+            await src.delete_event(from_cal, eid, send_updates=updates)
+        except CalendarError:
+            await dst.delete_event(to_cal, new_id, send_updates="none")
+            raise
+        return new_id
+
+    async def _move_following(
+        self, src: Any, dst: Any, source: int, to_account: int, from_cal: str, to_cal: str,
+        event: dict[str, Any],
+    ) -> tuple[str, list[str], list[str]]:  # fmt: skip
+        """This instance and every one after. Returns the id this instance has now, the
+        series' old rules (when it was cut short, for Undo) and the one-offs made."""
+        series_id = str(event["recurringEventId"])
+        stamp = str(event["id"]).rsplit("_", 1)[1]
+        master = await src.get_event(from_cal, series_id)
+        original = event.get("originalStartTime") or event["start"]
+        first = _start_of(master["start"]) == _start_of(original)
+        if first and source == to_account:
+            await src.move_event(from_cal, series_id, to_cal, send_updates="none")
+            return str(event["id"]), [], []
+        since = _start_of(original) if not first else None
+        gone, changed = await self._exceptions(src, from_cal, master, since)
+        rules = list(master.get("recurrence") or [])
+        old_rules = rules if not first else []
+        new_rules, cut = rules, rules
+        if not first:
+            before = (
+                await src.instances(
+                    from_cal, series_id, time_max=_rfc(original, self._tz()), show_deleted=True
+                )
+                if _rule_part(rules, "COUNT")
+                else []
+            )
+            new_rules = _from_here(rules, len(before))
+            cut = _until_before(rules, original, len(before))
+        body = _copy(master)
+        if not first:
+            length = _start_of(master["end"]) - _start_of(master["start"])
+            body["start"] = _at(master["start"], original, timedelta(0))
+            body["end"] = _at(master["end"], original, length)
+        left_out = [*gone, *(c.get("originalStartTime") or c["start"] for c in changed)]
+        body["recurrence"] = new_rules + _exdates(left_out)
+        updates = _updates(master, source != to_account)
+        made = await dst.insert_event(to_cal, body, send_updates=updates)
+        new_series = str(made["id"])
+        carried: list[str] = []
+        try:
+            for one in changed:
+                got = await dst.insert_event(to_cal, _copy(one, instance=True), send_updates="none")
+                carried.append(str(got["id"]))
+            if first:
+                await src.delete_event(from_cal, series_id, send_updates=updates)
+            else:
+                await src.update_event(from_cal, series_id, {**master, "recurrence": cut})
+        except CalendarError:
+            for made_id in (new_series, *carried):
+                await dst.delete_event(to_cal, made_id, send_updates="none")
+            raise
+        here = next(
+            (new for new, one in zip(carried, changed, strict=True)
+             if _start_of(one.get("originalStartTime") or one["start"]) == _start_of(original)),
+            f"{new_series}_{stamp}",
+        )  # fmt: skip
+        return here, old_rules, [new_series, *carried]
+
+    async def _exceptions(
+        self, client: Any, calendar_id: str, master: dict[str, Any], since: datetime | None
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """A series' instances (from `since`) cancelled, and changed, one by one."""
+        items = await client.instances(
+            calendar_id, str(master["id"]),
+            time_min=to_utc_iso(since) if since is not None else "", show_deleted=True,
+        )  # fmt: skip
+        gone: list[dict[str, Any]] = []
+        changed: list[dict[str, Any]] = []
+        for one in items:
+            original = one.get("originalStartTime") or one["start"]
+            if one.get("status") == "cancelled":
+                gone.append(original)
+            elif _start_of(one["start"]) != _start_of(original) or any(
+                one.get(k) != master.get(k) for k in ("summary", "location", "description")
+            ):
+                changed.append(one)
+        return gone, changed
+
+    async def _undo(self, move_id: int, ctx: ExecutionContext) -> str:
+        moved = self.get(move_id)
+        if moved is None or moved.undone:
+            return "Put back."
+        row = self.db.one("SELECT old_rules, carried FROM calendar_moves WHERE id = ?", (move_id,))
+        old_rules = json.loads(row["old_rules"]) if row and row["old_rules"] else []
+        carried = json.loads(row["carried"]) if row and row["carried"] else []
+        src, dst = self._client(moved.from_account), self._client(moved.to_account)
+        back_event = moved.from_event
+        if moved.part == "this":
+            event = await src.get_event(moved.from_calendar, moved.from_event)
+            await src.update_event(
+                moved.from_calendar, moved.from_event, {**event, "status": "confirmed"}
+            )
+            await dst.delete_event(moved.to_calendar, moved.to_event, send_updates="none")
+        elif old_rules:  # a series cut short: its old rules back, the new one gone
+            series_id = moved.from_event.rsplit("_", 1)[0]
+            master = await src.get_event(moved.from_calendar, series_id)
+            restored = {**master, "recurrence": old_rules}
+            await src.update_event(moved.from_calendar, series_id, restored)
+            for made in carried:
+                await dst.delete_event(moved.to_calendar, made, send_updates=_updates(master, True))
+        elif moved.part == "following" and carried:  # a whole series copied across
+            series = await dst.get_event(moved.to_calendar, carried[0])
+            new_id = await self._back(moved, dst, src, series)
+            for made in carried[1:]:
+                await dst.delete_event(moved.to_calendar, made, send_updates="none")
+            stamp = moved.from_event.rsplit("_", 1)[-1]
+            back_event = f"{new_id}_{stamp}" if "_" in moved.from_event else new_id
+        else:  # one event, or a series Google moved
+            target = (
+                moved.to_event.rsplit("_", 1)[0] if moved.part == "following" else moved.to_event
+            )
+            event = await dst.get_event(moved.to_calendar, target)
+            new_id = await self._back(moved, dst, src, event)
+            if moved.part == "one":
+                back_event = new_id
+                events = self.services.maybe(keys.events)
+                if events is not None:
+                    events.moved(moved.to_event, moved.from_account, moved.from_calendar, new_id)
+        self.db.execute(
+            "UPDATE calendar_moves SET undone_at = ?, back_event = ? WHERE id = ?",
+            (to_utc_iso(clock.now()), back_event, move_id),
+        )
+        await self._read_again()
+        return "Put back."
+
+    async def _back(self, moved: Moved, dst: Any, src: Any, event: dict[str, Any]) -> str:
+        """An event (or a series) moved back where it came from: its id there now."""
+        return await self._move_one(
+            dst, src, moved.to_account, moved.from_account, moved.to_calendar,
+            moved.from_calendar, event,
+        )  # fmt: skip
+
+    # ----- plumbing --------------------------------------------------------------------------
+
+    async def _event(self, member_id: int, calendar_id: str, event_id: str) -> dict[str, Any]:
+        account = self._reader_account(member_id, calendar_id, event_id)
+        if account is None:
+            raise CalendarNotFound(event_id)
+        return await self._client(account).get_event(calendar_id, event_id)
+
+    def _reader_account(self, member_id: int, calendar_id: str, event_id: str) -> int | None:
+        reader = self.services.maybe(keys.calendars)
+        if reader is None or not hasattr(reader, "account_of"):
+            return None
+        return reader.account_of(member_id, calendar_id, event_id)
+
+    def _source_account(self, account_id: int, calendar_id: str) -> int | None:
+        """The account to change the event's calendar through: the one it was read through
+        when that can write to it, else another that can (a shared calendar)."""
+        reader = self.services.maybe(keys.calendars)
+        if reader is None:
+            return None
+        if reader.access(account_id, calendar_id) in CAN_WRITE:
+            return account_id
+        return next((w.account_id for w in reader.writable() if w.calendar_id == calendar_id), None)
+
+    def _family_ids(self) -> set[str]:
+        events = self.services.maybe(keys.events)
+        return events.family_calendars() if events is not None else set()
+
+    def _client(self, account_id: int) -> Any:
+        sync = self.services.maybe(keys.calendar)
+        if sync is None:
+            raise CalendarError("Google isn't set up")
+        return sync.client(account_id)
+
+    async def _read_again(self) -> None:
+        """What's kept follows at once: the calendars read again (copies and twins too)."""
+        reader = self.services.maybe(keys.calendars)
+        if reader is not None and hasattr(reader, "refresh"):
+            await reader.refresh()
+
+    def _tz(self) -> ZoneInfo:
+        family = self.services.store.get_family()
+        return ZoneInfo(family.timezone if family else "UTC")
+
+
+def _moved(row: Any) -> Moved:
+    return Moved(
+        id=int(row["id"]),
+        at=datetime.fromisoformat(row["at"]),
+        part=str(row["part"]),
+        from_account=int(row["from_account"]),
+        from_calendar=str(row["from_calendar"]),
+        from_event=str(row["back_event"] or row["from_event"]),
+        to_account=int(row["to_account"]),
+        to_calendar=str(row["to_calendar"]),
+        to_event=str(row["to_event"]),
+        by_member=int(row["by_member"]),
+        from_wall=str(row["from_wall"]),
+        undone=row["undone_at"] is not None,
+    )
+
+
+def _guest_count(event: dict[str, Any]) -> int:
+    return sum(1 for a in event.get("attendees", []) if not a.get("self") and not a.get("resource"))
+
+
+def _updates(event: dict[str, Any], across: bool) -> str:
+    """Guests are told only when the event changes hands (another account)."""
+    return "all" if across and _guest_count(event) else "none"
+
+
+def _copy(event: dict[str, Any], *, instance: bool = False) -> dict[str, Any]:
+    """What goes on the new calendar: the event's own fields and guests, without its id,
+    iCalUID or Themi's markers (except K3's, which follows the event)."""
+    body = {k: event[k] for k in CARRIED if k in event}
+    if instance:
+        body.pop("recurrence", None)
+    guests = [
+        {"email": a["email"], **({"optional": True} if a.get("optional") else {})}
+        for a in event.get("attendees", [])
+        if a.get("email") and not a.get("self")
+    ]
+    if guests:
+        body["attendees"] = guests
+    mark = _mark(event)
+    if mark.startswith(THEMI_MADE):
+        body["extendedProperties"] = {"private": {"themi": mark}}
+    return body
+
+
+def _mark(event: dict[str, Any]) -> str:
+    """What Themi wrote on the event ("event:12", "copy:...", "task:3"), or ""."""
+    return str(((event.get("extendedProperties") or {}).get("private") or {}).get("themi") or "")
+
+
+def _start_of(value: dict[str, Any]) -> datetime:
+    if "dateTime" in value:
+        return datetime.fromisoformat(str(value["dateTime"]).replace("Z", "+00:00"))
+    day = date.fromisoformat(str(value["date"]))
+    return datetime(day.year, day.month, day.day, tzinfo=ZoneInfo("UTC"))
+
+
+def _rfc(value: dict[str, Any], tz: ZoneInfo) -> str:
+    if "dateTime" in value:
+        return to_utc_iso(_start_of(value))
+    day = date.fromisoformat(str(value["date"]))
+    return to_utc_iso(datetime(day.year, day.month, day.day, tzinfo=tz))
+
+
+def _at(template: dict[str, Any], original: dict[str, Any], plus: timedelta) -> dict[str, Any]:
+    """A start or end like the master's (its time zone kept), at the instance's start."""
+    if "date" in original:
+        day = date.fromisoformat(str(original["date"])) + plus
+        return {k: v for k, v in template.items() if k != "dateTime"} | {"date": day.isoformat()}
+    moment = _start_of(original) + plus
+    return {k: v for k, v in template.items() if k != "date"} | {"dateTime": moment.isoformat()}
+
+
+def _rule_part(rules: list[str], name: str) -> str:
+    for line in rules:
+        if line.startswith("RRULE:"):
+            for part in line[6:].split(";"):
+                key, _, value = part.partition("=")
+                if key == name:
+                    return value
+    return ""
+
+
+def _with_rule(rules: list[str], drop: tuple[str, ...], add: dict[str, str]) -> list[str]:
+    out: list[str] = []
+    for line in rules:
+        if line.startswith("RRULE:"):
+            parts = [p for p in line[6:].split(";") if p.partition("=")[0] not in drop]
+            parts += [f"{k}={v}" for k, v in add.items()]
+            line = "RRULE:" + ";".join(parts)
+        out.append(line)
+    return out
+
+
+def _from_here(rules: list[str], before: int) -> list[str]:
+    """The new series' rules, from the instance moved: a COUNT less what came before."""
+    count = _rule_part(rules, "COUNT")
+    if count:
+        return _with_rule(rules, ("COUNT",), {"COUNT": str(max(1, int(count) - before))})
+    return rules
+
+
+def _until_before(rules: list[str], original: dict[str, Any], before: int) -> list[str]:
+    """The old series' rules, ending just before the instance moved."""
+    if _rule_part(rules, "COUNT"):
+        return _with_rule(rules, ("COUNT",), {"COUNT": str(max(1, before))})
+    if "date" in original:
+        last = date.fromisoformat(str(original["date"])) - timedelta(days=1)
+        until = last.strftime("%Y%m%d")
+    else:
+        until = (
+            (_start_of(original) - timedelta(seconds=1))
+            .astimezone(ZoneInfo("UTC"))
+            .strftime("%Y%m%dT%H%M%SZ")
+        )
+    return _with_rule(rules, ("UNTIL", "COUNT"), {"UNTIL": until})
+
+
+DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _exdates(starts: list[dict[str, Any]]) -> list[str]:
+    """EXDATE lines for instances that don't come across as they were."""
+    lines: list[str] = []
+    for value in starts:
+        if "date" in value and DATE_ONLY.match(str(value["date"])):
+            lines.append(f"EXDATE;VALUE=DATE:{str(value['date']).replace('-', '')}")
+        else:
+            at = _start_of(value).astimezone(ZoneInfo("UTC")).strftime("%Y%m%dT%H%M%SZ")
+            lines.append(f"EXDATE:{at}")
+    return lines

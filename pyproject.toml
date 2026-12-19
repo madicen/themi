@@ -74,6 +74,7 @@ buying = "themi_home.buying:BuyingModule"
 calendar = "themi_google.google_modules:CalendarModule"
 calendar_busy = "themi_google.google_modules:CalendarBusyModule"
 calendar_copies = "themi_google.google_modules:CalendarCopiesModule"
+calendar_moves = "themi_google.google_modules:CalendarMovesModule"
 calendar_twins = "themi_google.google_modules:CalendarTwinsModule"
 children = "themi_home.children:ChildrenModule"  # KM3
 children_baby = "themi_home.baby:BabyModule"  # KB1

@@ -28,6 +28,7 @@ CALENDAR = ModuleGroup(
         "calendar",
         "calendar_busy",
         "calendar_copies",
+        "calendar_moves",
         "calendar_twins",
         "task_blocks",
         "travel",
