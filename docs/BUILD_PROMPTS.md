@@ -49,9 +49,9 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| MV2 | Move events: the card on the portrait frame | Move events | [ ] |
-| MV3 | Move events: landscape and the phone | Move events | [ ] |
-| MV4 | Move events: the owner's note | Move events | [ ] |
+| MV2 | Move events: the card on the portrait frame | Move events | [~] |
+| MV3 | Move events: landscape and the phone | Move events | [~] |
+| MV4 | Move events: the owner's note | Move events | [~] |
 
 ## Tracks
 
@@ -992,7 +992,7 @@ Rules every MV prompt keeps (the plan's "Rules every MV prompt keeps"):
 - Every sentence the family reads is checked with Michael before a prompt is marked done.
 
 ### MV2 · Move events: the card on the portrait frame
-Status: [ ]
+Status: [~] 2026-12-18 (built and green; waiting for Michael to approve the wording)
 Depends on: MV1, WL5a
 Read first: the plan's "What the family sees"; the mock; `wall/_view_event.html`,
 `wall/_sheet.html`, `wall_calendar_pages.py`, `wall_views.py` (`event`, `EventView`).
@@ -1014,9 +1014,30 @@ a scenario: the cake pickup moves from Michael's calendar to the family calendar
 the Family row.
 
 Notes:
+- `wall_moves.py` (themi_home) is the card's side: whether Move shows and the why-not words,
+  the picker's rows, the repeating question, what "Moved to ..." says. The routes are in
+  `wall_calendar_pages.py` (GET and POST `/wall/view/event/move`, POST `/wall/view/event/undo`).
+- On a frame the move is staged as the person whose calendar it leaves, `from_wall` the frame's
+  name ("wall" for a frame with none, so a frame is always told from a phone).
+- The timeline and the week strip listen for `wall-refresh` (`HX-Trigger` on the move's and
+  Undo's answer).
+- Fixed on the way: the fake Google calls every account's own calendar "primary", so two adults
+  who both chose theirs looked like one shared calendar (`_shared_calendars` in day_summary and
+  `WallCalendars.known` now leave "primary" out; Google itself gives addresses). `FakeGcal.share`
+  lets two accounts read one calendar, as a real family calendar is.
+- Tests: `tests/integration/test_wall_moves.py`, `test_wall_moves_browser.py` (1080 × 1920).
+- The full run found MV1's gaps: the schema folder in package data, `calendar_moves` in
+  `test_module_lists.py`, and `handlers.json` gaining the `calendar_move` executor (expected).
+- Wording to approve: the picker's lead "Which calendar should it be on? Its time, place and
+  guests stay the same.", its row lines, "Keep it where it is", the repeating question, "Moved
+  to ...", "This one moved to X. The other Ys stay on Z.", "Moved to X, this one and every one
+  after.", "Back on X.", "That can't be undone now, so it stays here.", "Google didn't take that
+  move, so it's still on X.", and the why-not box (title "Moving"; for something Themi keeps in
+  step that isn't a task: "Themi keeps this in step with something else it looks after, so it
+  stays where it is.").
 
 ### MV3 · Move events: landscape and the phone
-Status: [ ]
+Status: [~] 2026-12-18 (built and green; waiting for Michael to approve the wording)
 Depends on: MV2, WL12
 Read first: the plan's "What the family sees" (Layouts) and the private row of "Calendars and
 what can't move"; WL10 to WL12's Notes; `wall.css`'s landscape and phone rules.
@@ -1033,9 +1054,19 @@ calendars, repeating question, Moved with Undo); turning the phone keeps the pic
 private event on a frame and on each person's phone.
 
 Notes:
+- Landscape: `.sheet-moves.many` (more than four rows) is two to a line; the phone's rows are
+  44 px, one to a line, upright and sideways (`wall.css`, after the phone-wide sheet rule).
+- A person's day (People tab, and the frame's person page) had its schedule as plain lines:
+  each is now a button that opens the event's card, and the card's Back says "Back to Erin's
+  day" and goes there (`back=` on the address, kept by the picker's and Undo's buttons; only a
+  person's page is taken).
+- The private-event rule and the signed-in mover were MV1 and MV2's; MV3 tests them on phones.
+- The page tests use three calendars for "a few" (the test household has Erin's, Husband's and
+  the family's) and six for "many".
+- Wording to approve: "Back to <name>'s day".
 
 ### MV4 · Move events: the owner's note
-Status: [ ]
+Status: [~] 2026-12-18 (built and green; waiting for Michael to approve the wording)
 Depends on: MV3
 Read first: the plan's "Trust, the audit and the owner's note" and "Energy".
 - When a move takes an event off someone's own calendar or puts one on it and they didn't
@@ -1053,3 +1084,14 @@ sends nothing; two moves send one; the kinds test still passes; a scenario of a 
 the frame with the note arriving after 2 minutes.
 
 Notes:
+- `CalendarMoves.notes(move_id)` decides; the queued job `calendar_moves.note` runs it when
+  Undo ends. A later move of the event within a move's window says it instead (the chain from
+  where it started to where it ended); back where it started, or undone, says nothing.
+- Who's told: the owner of the calendar it left and of the one it joined, unless that's the
+  family calendar (Themi's, or one more than one person reads), and not someone who moved it
+  from their own phone. Low priority, kind `calendar`.
+- The title is read from Google for the note (never kept); "An event" if Google doesn't answer.
+- The Wall Plan's Event view line now has the exception.
+- Wording to approve: "<title> moved from your calendar to the family calendar, from the
+  Kitchen frame." (also "from the wall" for an unnamed frame, "from Erin's phone", "Erin's Work
+  calendar", "your calendar").
