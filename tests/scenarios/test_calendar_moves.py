@@ -3,6 +3,7 @@ The clock starts Wednesday 21 October 2026, 9 am; the events are the next Tuesda
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import httpx
@@ -13,8 +14,9 @@ from tests.fakes.google_oauth import FakeGoogle
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_calendar_events import local
 from tests.scenarios.test_triage import ERIN, link
+from themi import clock
 from themi_google import keys
-from themi_google.calendar_moves import CalendarMoves
+from themi_google.calendar_moves import UNDO_FOR, CalendarMoves
 
 MICHAEL = "husband@gmail.com"  # the seeded family's second adult
 GUESTS = [{"email": ERIN, "self": True}, {"email": "coach@example.com"}]
@@ -301,3 +303,120 @@ def _week(n: int, *, end: bool = False) -> str:
     start = datetime(2026, 10, 27, 17, 30, tzinfo=ZoneInfo("America/Los_Angeles"))
     at = start + timedelta(weeks=n) + (timedelta(minutes=45) if end else timedelta(0))
     return at.isoformat()
+
+
+# ----- MV4: the owner's note -------------------------------------------------------------
+
+
+def notes(house: House) -> list[tuple[str, str, str]]:
+    """What's waiting in the outbox from moves: (to whom, priority, words)."""
+    names = {m.id: m.name for m in house.scenario.app.store.list_members()}
+    return [
+        (names[int(r["member_id"])], str(r["priority"]), str(r["text"]))
+        for r in house.scenario.app.db.query(
+            "SELECT member_id, priority, text FROM outbox WHERE kind = 'calendar' ORDER BY id"
+        )
+    ]
+
+
+async def when_undo_ends(house: House) -> list[tuple[str, str, str]]:
+    clock.advance(UNDO_FOR + timedelta(seconds=1))
+    await house.scenario.run_jobs()
+    return notes(house)
+
+
+async def swim(house: House, address: str = ERIN) -> str:
+    swim = house.fake.add_event(address, local(17, 30, day=27), local(18, 15, day=27),
+                                summary="Swim lessons")  # fmt: skip
+    await house.read()
+    return swim
+
+
+async def test_from_a_frame_the_owner_hears_once_undo_ends(house: House) -> None:
+    lessons = await swim(house)
+    erin = house.erin()
+    await house.moves.move(erin.id, "primary", lessons, house.family, "one", erin,
+                           from_wall="Kitchen")  # fmt: skip
+    assert notes(house) == []  # not while Undo is there
+    assert await when_undo_ends(house) == [
+        ("Erin", "low", "Swim lessons moved from your calendar to the family calendar, "
+                        "from the Kitchen frame.")
+    ]  # fmt: skip
+
+
+async def test_from_a_phone_the_one_who_moved_it_isnt_told_but_the_other_is(
+    house: House,
+) -> None:
+    lessons = await swim(house)
+    erin, husband = house.erin(), house.scenario.member("Husband")
+    await house.moves.move(erin.id, "primary", lessons, MICHAEL, "one", erin)  # Erin's phone
+    assert await when_undo_ends(house) == [
+        ("Husband", "low", "Swim lessons moved from Erin's calendar to your calendar, "
+                           "from Erin's phone.")
+    ]  # fmt: skip
+    moved = house.scenario.app.db.one("SELECT to_event FROM calendar_moves")
+    assert moved is not None
+    await house.read()
+    await house.moves.move(husband.id, "primary", str(moved["to_event"]), ERIN, "one", husband)
+    assert (await when_undo_ends(house))[1:] == [
+        ("Erin", "low", "Swim lessons moved from Husband's calendar to your calendar, "
+                        "from Husband's phone.")
+    ]  # fmt: skip
+
+
+async def test_nobody_is_told_for_the_family_calendar(house: House) -> None:
+    picnic = house.fake.add_event(ERIN, local(12, day=27), local(14, day=27), summary="Picnic",
+                                  calendar=house.family)  # fmt: skip
+    await house.read()
+    erin = house.erin()
+    moved = await house.moves.move(erin.id, house.family, picnic, ERIN, "one", erin,
+                                   from_wall="Kitchen")  # fmt: skip
+    assert moved is not None
+    assert await when_undo_ends(house) == [
+        ("Erin", "low", "Picnic moved from the family calendar to your calendar, "
+                        "from the Kitchen frame.")
+    ]  # fmt: skip  # Erin's own calendar it joined: her; the family's: nobody
+    await house.read()
+    await house.moves.move(erin.id, "primary", picnic, house.family, "one", erin)
+    assert len(await when_undo_ends(house)) == 1  # from her phone, to the family's: none
+
+
+async def test_an_undone_move_sends_nothing(house: House) -> None:
+    lessons = await swim(house)
+    erin = house.erin()
+    moved = await house.moves.move(erin.id, "primary", lessons, house.family, "one", erin,
+                                   from_wall="Kitchen")  # fmt: skip
+    assert moved is not None
+    assert await house.moves.undo(moved.id, erin, from_wall="Kitchen") is not None
+    assert await when_undo_ends(house) == []
+
+
+async def test_two_moves_in_the_window_send_one_note_or_none(house: House) -> None:
+    lessons = await swim(house)
+    erin = house.erin()
+    await house.moves.move(erin.id, "primary", lessons, house.family, "one", erin,
+                           from_wall="Kitchen")  # fmt: skip
+    clock.advance(timedelta(minutes=1))
+    await house.read()
+    await house.moves.move(erin.id, house.family, lessons, MICHAEL, "one", erin,
+                           from_wall="Kitchen")  # fmt: skip
+    clock.advance(timedelta(minutes=2))
+    await house.scenario.run_jobs()
+    assert notes(house) == [  # from where it started to where it ended
+        ("Erin", "low", "Swim lessons moved from your calendar to Husband's calendar, "
+                        "from the Kitchen frame."),
+        ("Husband", "low", "Swim lessons moved from Erin's calendar to your calendar, "
+                           "from the Kitchen frame."),
+    ]  # fmt: skip
+
+
+async def test_moved_and_moved_back_in_the_window_sends_none(house: House) -> None:
+    lessons = await swim(house)
+    erin = house.erin()
+    await house.moves.move(erin.id, "primary", lessons, house.family, "one", erin,
+                           from_wall="Kitchen")  # fmt: skip
+    clock.advance(timedelta(minutes=1))
+    await house.read()
+    await house.moves.move(erin.id, house.family, lessons, ERIN, "one", erin,
+                           from_wall="Kitchen")  # fmt: skip
+    assert await when_undo_ends(house) == []

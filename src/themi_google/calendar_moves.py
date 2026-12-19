@@ -23,6 +23,12 @@ A move is staged under `calendar_move`; a tap is the person's own yes (requested
 at once. `calendar_moves` keeps ids, calendars, the part moved and old recurrence rules, for
 Undo and the audit: never titles, notes or guests. Undo runs the move in reverse, reading
 the event from Google again.
+
+MV4, the owner's note: when Undo ends (a queued job, `NOTE_JOB`), whoever's own calendar the
+event left or joined, and who didn't move it, is told in one line (the Calendar module's
+`calendar` kind, low priority). Moves of one event made in each other's Undo window make one
+note, from where it started to where it ended: none if it's back, or if it was undone. The
+family calendar is everyone's, so nobody is told for it.
 """
 
 from __future__ import annotations
@@ -38,6 +44,7 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member
 from themi.autonomy import ExecutionContext
+from themi.channels.outbox import Priority
 from themi.core.calendar_view import COPY
 from themi.localtime import to_utc_iso
 from themi_google import keys
@@ -46,12 +53,15 @@ from themi_google.connectors.gcal.busy import CAN_WRITE
 
 if TYPE_CHECKING:
     from themi.core.services import Services
+    from themi.scheduler import Scheduler
 
 log = logging.getLogger(__name__)
 
 CATEGORY = "calendar_move"
 EXECUTOR = "calendar_move"
 UNDO_FOR = timedelta(minutes=2)  # the wall card's close (WL5a's CLOSE_AFTER)
+NOTE_JOB = "calendar_moves.note"  # MV4: the owner's note, once Undo ends
+NOTE_KIND = "calendar"  # the Calendar module's kind (receptivity): no new one
 THEMI_MADE = "event:"  # K3: an event Themi made from chat, which may move
 PARTS = ("one", "this", "following")
 # What a copy carries (the rest is Google's own, or the old organiser's)
@@ -86,6 +96,15 @@ def calendar_key(calendar_id: str, address: str) -> str:
 
 
 @dataclass(frozen=True)
+class Details:
+    """MV2: what the picker needs from Google, in one read of the event (and its series)."""
+
+    invite: bool  # someone else sent it: only they can move it
+    guests: int
+    repeats: str  # "" (a one-off), "DAILY", "WEEKLY" or another of RRULE's FREQ
+
+
+@dataclass(frozen=True)
 class Moved:
     """One move, as `calendar_moves` keeps it."""
 
@@ -104,13 +123,16 @@ class Moved:
 
 
 class CalendarMoves:
-    def __init__(self, services: Services) -> None:
+    def __init__(self, services: Services, jobs: Scheduler | None = None) -> None:
         self.services = services
         self.db = services.store.db
+        self.jobs = jobs
 
     def install(self) -> None:
         self.services.provide(keys.calendar_moves, self)
         self.services.autonomy.executors.register(EXECUTOR)(self._execute)
+        if self.jobs is not None:
+            self.jobs.handler(NOTE_JOB)(self._note_job)
 
     # ----- what can move, and where ------------------------------------------------------
 
@@ -145,6 +167,27 @@ class CalendarMoves:
         event = await self._event(member_id, calendar_id, event_id)
         organizer = event.get("organizer") or {}
         return bool(organizer) and not organizer.get("self", False)
+
+    async def details(self, member_id: int, calendar_id: str, event_id: str) -> Details:
+        event = await self._event(member_id, calendar_id, event_id)
+        organizer = event.get("organizer") or {}
+        repeats = ""
+        series = str(event.get("recurringEventId") or "")
+        rules = list(event.get("recurrence") or [])
+        if series and not rules:
+            account = self._reader_account(member_id, calendar_id, event_id)
+            try:
+                master = await self._client(account or 0).get_event(calendar_id, series)
+                rules = list(master.get("recurrence") or [])
+            except CalendarError:
+                rules = ["RRULE:FREQ=OTHER"]
+        if series or rules:
+            repeats = _rule_part(rules, "FREQ") or "OTHER"
+        return Details(
+            invite=bool(organizer) and not organizer.get("self", False),
+            guests=_guest_count(event),
+            repeats=repeats,
+        )
 
     async def guests(self, member_id: int, calendar_id: str, event_id: str) -> int:
         event = await self._event(member_id, calendar_id, event_id)
@@ -306,7 +349,7 @@ class CalendarMoves:
         mark = _mark(event)
         if events is not None and mark.startswith(THEMI_MADE) and part == "one":
             events.moved(eid, to_account, to_cal, new_id)
-        self.db.execute(
+        move_id = self.db.execute(
             "INSERT INTO calendar_moves (action_id, at, by_member, from_wall, part, from_account, "
             "from_calendar, from_event, to_account, to_calendar, to_event, old_rules, carried) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -317,6 +360,8 @@ class CalendarMoves:
                 json.dumps(carried) if carried else "",
             ),
         )  # fmt: skip
+        if self.jobs is not None:  # MV4: the owner's note, once Undo ends
+            self.jobs.enqueue(NOTE_JOB, {"move": move_id}, run_after=clock.now() + UNDO_FOR)
         await self._read_again()
         return "Moved."
 
@@ -487,6 +532,140 @@ class CalendarMoves:
         if reader is None or not hasattr(reader, "account_of"):
             return None
         return reader.account_of(member_id, calendar_id, event_id)
+
+    # ----- MV4: the owner's note --------------------------------------------------------
+
+    async def _note_job(self, payload: dict[str, Any]) -> None:
+        for member, text in await self.notes(int(payload["move"])):
+            await self.services.outbox.send(
+                member, text, priority=Priority.LOW, kind=NOTE_KIND,
+                dedupe_key=f"{NOTE_JOB}:{payload['move']}:{member.id}",
+            )  # fmt: skip
+
+    async def notes(self, move_id: int) -> list[tuple[Member, str]]:
+        """Who to tell of a move once its Undo has ended, and what: nobody when it was
+        undone, when a later move of the event in its window says it instead, or when the
+        event is back where it started."""
+        last = self.db.one("SELECT * FROM calendar_moves WHERE id = ?", (move_id,))
+        if last is None or last["undone_at"]:
+            return []
+        if self._next(last) is not None:
+            return []  # the later move's note says where it ended
+        chain = [last]
+        while (before := self._before(chain[0])) is not None:
+            chain.insert(0, before)
+        start = chain[0]
+        left = self._owner(int(start["from_account"]), str(start["from_calendar"]))
+        joined = self._owner(int(last["to_account"]), str(last["to_calendar"]))
+        if self._same(start, last):
+            return []
+        on_phones = {int(m["by_member"]) for m in chain if not m["from_wall"]}
+        told = [m for m in dict.fromkeys(o for o in (left, joined) if o is not None)
+                if m.id not in on_phones]  # fmt: skip
+        if not told:
+            return []
+        title = await self._title(last)
+        how = self._how(last)
+        return [
+            (m, f"{title} moved from {self._called(start, 'from', m)} to "
+                f"{self._called(last, 'to', m)}, {how}.")
+            for m in told
+        ]  # fmt: skip
+
+    def _next(self, move: Any) -> Any:
+        """A move of the event from where `move` put it, within `move`'s Undo window."""
+        until = to_utc_iso(datetime.fromisoformat(move["at"]) + UNDO_FOR)
+        return self.db.one(
+            "SELECT * FROM calendar_moves WHERE undone_at IS NULL AND id > ? "
+            "AND from_calendar = ? AND from_event = ? AND at <= ? ORDER BY id LIMIT 1",
+            (move["id"], move["to_calendar"], move["to_event"], until),
+        )
+
+    def _before(self, move: Any) -> Any:
+        """The move that put the event where `move` took it from, when `move` came within
+        its Undo window (so its own note waited for this one)."""
+        found = self.db.one(
+            "SELECT * FROM calendar_moves WHERE undone_at IS NULL AND id < ? "
+            "AND to_calendar = ? AND to_event = ? ORDER BY id DESC LIMIT 1",
+            (move["id"], move["from_calendar"], move["from_event"]),
+        )
+        if found is None:
+            return None
+        ends = datetime.fromisoformat(found["at"]) + UNDO_FOR
+        return found if datetime.fromisoformat(move["at"]) <= ends else None
+
+    def _same(self, start: Any, last: Any) -> bool:
+        """Back on the calendar it started on ("primary" is each account's own)."""
+        if start["from_calendar"] != last["to_calendar"]:
+            return False
+        if start["from_calendar"] != "primary":
+            return True
+        return self._account_member(int(start["from_account"])) == self._account_member(
+            int(last["to_account"])
+        )
+
+    def _account_member(self, account_id: int) -> int | None:
+        found = self.db.scalar("SELECT member_id FROM linked_accounts WHERE id = ?", (account_id,))
+        return int(found) if found is not None else None
+
+    def _family(self, calendar_id: str) -> bool:
+        """The family calendar Themi writes to, or one more than one person reads: everyone's."""
+        if calendar_id in self._family_ids():
+            return True
+        if calendar_id == "primary":
+            return False
+        readers = self.db.scalar(
+            "SELECT COUNT(DISTINCT a.member_id) FROM member_calendars c "
+            "JOIN linked_accounts a ON a.id = c.account_id WHERE c.calendar_id = ?",
+            (calendar_id,),
+        )
+        return int(readers or 0) > 1
+
+    def _owner(self, account_id: int, calendar_id: str) -> Member | None:
+        """Whose own calendar it is: the account's member; None for the family's."""
+        if self._family(calendar_id):
+            return None
+        member_id = self._account_member(account_id)
+        return self.services.store.get_member(member_id) if member_id is not None else None
+
+    def _called(self, move: Any, side: str, to: Member) -> str:
+        """A calendar as the note names it for `to`: "your calendar", "Erin's Work
+        calendar", "the family calendar"."""
+        account, calendar_id = int(move[f"{side}_account"]), str(move[f"{side}_calendar"])
+        owner = self._owner(account, calendar_id)
+        if owner is None:
+            return "the family calendar"
+        name = self.db.scalar(
+            "SELECT name FROM member_calendars WHERE account_id = ? AND calendar_id = ?",
+            (account, calendar_id),
+        )
+        address = self.db.scalar("SELECT address FROM linked_accounts WHERE id = ?", (account,))
+        own = calendar_id == "primary" or not name or str(name).lower() in (
+            "primary", str(address or "").lower(), calendar_id.lower()
+        )  # fmt: skip
+        whose = "your" if owner.id == to.id else f"{owner.name}'s"
+        return f"{whose} calendar" if own else f"{whose} {name} calendar"
+
+    def _how(self, move: Any) -> str:
+        """Where it was moved from: "from the kitchen frame", "from Erin's phone"."""
+        frame = " ".join(str(move["from_wall"] or "").split())
+        if frame:
+            if frame.lower() in ("wall", "the wall"):
+                return "from the wall"
+            named = frame if frame.lower().endswith("frame") else f"{frame} frame"
+            return f"from the {named.removeprefix('the ')}"
+        return f"from {self.services.store.get_member(int(move['by_member'])).name}'s phone"
+
+    async def _title(self, move: Any) -> str:
+        """The event's title, read from Google (it's never kept); "An event" without one."""
+        try:
+            event = await self._client(int(move["to_account"])).get_event(
+                str(move["to_calendar"]), str(move["to_event"])
+            )
+        except CalendarError as exc:
+            log.info("Couldn't read a moved event for its note (%s)", type(exc).__name__)
+            return "An event"
+        return " ".join(str(event.get("summary") or "").split()) or "An event"
 
     def _source_account(self, account_id: int, calendar_id: str) -> int | None:
         """The account to change the event's calendar through: the one it was read through

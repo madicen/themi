@@ -457,7 +457,7 @@ class CalendarMovesModule(Module):
     ownership = own.tables({"calendar_moves": own.HOUSEHOLD})  # MG1
 
     def install(self, ctx: ModuleContext) -> None:
-        ctx.provide(CalendarMoves(ctx.services)).install()
+        ctx.provide(CalendarMoves(ctx.services, ctx.scheduler)).install()
 
 
 class TaskBlocksModule(Module):
