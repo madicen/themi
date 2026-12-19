@@ -11,7 +11,9 @@ import httpx
 from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_spending import tool_result
+from themi.ai.types import ToolResult
 from themi_home import keys
+from themi_home.expense_sheets import PROPOSED_TEXT
 from themi_home.expenses import Expenses
 
 
@@ -228,3 +230,36 @@ async def test_a_business_book_with_expenses_income_and_mileage(
         r'<a class="row-link" href="/spending/sheets/[^"]+"><span class="row-title">([^<]+)<', page
     )
     assert tabs_shown == ["Takeout &amp; eating out", "Business", "Driving", "Income"]
+
+
+async def test_a_proposed_tab_isnt_said_to_be_added(scenario: Scenario) -> None:
+    """EV12 (sheet-add-paint): the sheet has no paint field, so a tab was proposed, and the
+    reply was "Added to the new kitchen project sheet."."""
+    proposal = {
+        "book_title": "Kitchen project", "shared": True,
+        "sheets": [{"title": "Kitchen project", "mode": "custom", "counts_as_spending": True,
+                    "keywords": ["kitchen"],
+                    "fields": [field("Amount", "money", True), field("Date", "date", True),
+                               field("What for")]}],
+    }  # fmt: skip
+    await make(scenario, "Erin", "Track what we spend on the kitchen project", proposal)
+    await scenario.tap("Erin", "Make it")
+    said = "About $40 on paint for the kitchen project"
+    paint = {"sheet": "Kitchen project", "values": [value("paint", "about $40", True)]}
+    scenario.primary.queue_tool_call("add_expense", paint)
+    scenario.primary.queue_tool_call(
+        "make_expense_sheet", {"request": "paint about $40", "book": "Kitchen project"}
+    )
+    scenario.primary.queue_structured(proposal)
+    scenario.primary.queue_text("Added to the new kitchen project sheet.")
+    replies = await scenario.say("Erin", said)
+    assert not any("Added to the new" in r for r in replies)
+    assert replies[-1] == PROPOSED_TEXT
+    refused = next(
+        block.content
+        for request in scenario.primary.requests
+        for message in request.messages
+        for block in message.content
+        if isinstance(block, ToolResult) and "has no paint field" in block.content
+    )
+    assert "What for" in refused and "don't make a new sheet" in refused

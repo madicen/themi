@@ -97,10 +97,45 @@ CLAIMS_DONE = re.compile(
 )
 
 
-def _honest(reply: str, waiting: list[str], outcomes: list[str]) -> str:
+# EV12 (cal-piano): "Piano is on your calendar for Thursdays at 16:00." after seven refused
+# tries. It says what's there too, so it's a claim only when all the turn did was try.
+ON_CALENDAR = re.compile(
+    r"\b(?:is|are)\s+(?:now\s+|all\s+)?on\s+(?:your|the|our|her|his|their)\s+"
+    r"(?:family\s+)?calendar\b",
+    re.IGNORECASE,
+)
+_OWNS_UP = re.compile(
+    r"\?|\b(?:couldn't|could not|can't|cannot|didn't|did not|wasn't|unable|what is|what's)\b",
+    re.IGNORECASE,
+)
+
+
+def _tried(calls: Sequence[tuple[str, str, str]]) -> list[str]:
+    """This turn's outcomes, without more_tools: it only offers tools (EV12)."""
+    return [outcome for name, outcome, _ in calls if name != "more_tools"]
+
+
+def _all_refused(calls: Sequence[tuple[str, str, str]]) -> bool:
+    """EV12: the turn tried a change, every call failed, and none because it's there already."""
+    tried = [call for call in calls if call[0] != "more_tools"]
+    return (
+        any(not LOOKUP.match(name) for name, _, _ in tried)
+        and all(outcome == "failed" for _, outcome, _ in tried)
+        and not any("already" in content.lower() for _, _, content in tried)
+    )
+
+
+def _honest(
+    reply: str,
+    waiting: list[str],
+    outcomes: list[str],
+    calls: Sequence[tuple[str, str, str]] = (),
+) -> str:
     """The model sometimes says "Added X" when X is only waiting on a yes (prompt 28's evals,
     feedback bug #3), or claims success when every tool call failed (bug #5). Such replies
     are replaced: the approval card speaks for itself, and a failure is said plainly."""
+    if ON_CALENDAR.search(reply) and not _OWNS_UP.search(reply) and _all_refused(calls):
+        return FAILED_TEXT
     if not CLAIMS_DONE.search(reply):
         return reply
     if outcomes and "ok" not in outcomes:
@@ -108,6 +143,19 @@ def _honest(reply: str, waiting: list[str], outcomes: list[str]) -> str:
     if waiting:
         return "\n".join(WAITING_TEXT.format(summary=summary) for summary in waiting)
     return reply
+
+
+def _only_offered(reply: str, ctx: ToolContext) -> str:
+    """EV12 (sheet-add-paint): "Added to the new kitchen project sheet." when the turn only
+    showed them a proposal to tap: the proposal's own line is said instead."""
+    if not ctx.offered or not CLAIMS_DONE.search(reply):
+        return reply
+    offering = {name for name, _ in ctx.offered}
+    did = any(
+        outcome == "ok" and name not in offering and not LOOKUP.match(name)
+        for name, outcome, _ in ctx.calls
+    )
+    return reply if did else ctx.offered[-1][1]
 
 
 # F81g (F80h's third run): a card staged this turn, and a reply that says its subject is set
@@ -1183,7 +1231,8 @@ class Agent:
                         and not _asks_its_own(reply)
                     ):  # F29d (#157): every call made a card, and the cards say it
                         return _done_first(ctx.done, "")
-                    reply = _honest(reply, waiting, ctx.outcomes)
+                    reply = _only_offered(reply, ctx)
+                    reply = _honest(reply, waiting, _tried(ctx.calls), ctx.calls)
                     reply = _cards_not_done(reply, ctx.staged)  # F81g
                     reply = self._not_updated(reply, ctx)
                     reply = _not_again(reply, ctx) or (

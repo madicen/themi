@@ -483,3 +483,37 @@ def test_no_map_links(reply: str, kept: str) -> None:
     from themi.core.agent import _no_map_links
 
     assert _no_map_links(reply) == kept
+
+
+REFUSED = ("add_calendar_event", "failed", "'16:00,' isn't a time.")
+
+
+@pytest.mark.parametrize(
+    ("reply", "calls", "replaced"),
+    [
+        ("Piano is on your calendar for Thursdays at 16:00.", [REFUSED], True),
+        ("Piano is now on the family calendar.", [REFUSED], True),
+        # more_tools only offers tools: nothing went through
+        ("Piano is on your calendar.", [("more_tools", "ok", "Tools added"), REFUSED], True),
+        ("Added Piano.", [("more_tools", "ok", "Tools added"), REFUSED], True),
+        # a look-up that failed isn't a change they asked for
+        ("Piano is on your calendar at 4.", [("show_calendar", "failed", "No day given")], False),
+        ("Piano is on your calendar at 4.", [], False),
+        # there before: true, and why it was refused
+        (
+            "Piano is on your calendar at 4.",
+            [("add_calendar_event", "failed", "Piano is already on your calendar (4 pm).")],
+            False,
+        ),
+        ("Piano is on your calendar at 4.", [REFUSED, ("day_summary", "ok", "4 pm Piano")], False),
+        ("I couldn't add it. Dentist is on your calendar then.", [REFUSED], False),
+        ("Dentist is on your calendar at 4. Which time for piano?", [REFUSED], False),
+        ("What's on your calendar stays as it was.", [REFUSED], False),
+    ],
+)
+def test_on_your_calendar_is_a_claim_when_every_try_was_refused(
+    reply: str, calls: list[tuple[str, str, str]], replaced: bool
+) -> None:
+    """EV12 (cal-piano)."""
+    said = agent_module._honest(reply, [], agent_module._tried(calls), calls)
+    assert said == (agent_module.FAILED_TEXT if replaced else reply)
