@@ -16,6 +16,10 @@ burnout words of their own if they like, and they can add ones that come only th
 water, grounding, rest). `set_burnout_check_in` sets that; a new one still waits for their
 yes, as any new check-in does (`habit_trial` is capped).
 
+Themi's own messages follow it too (F103b, Michael's bug #360): the morning message has no
+task or email buttons, the day's earlier ones lose theirs, and a tap that gets through is
+told it's looked after, with [Show me anyway].
+
 It lasts until they turn it off ("I'm out of burnout mode", /burnout off). Only they can
 turn it on: a partner asking is told so (F22a's case).
 
@@ -36,6 +40,7 @@ from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
+from themi.channels.events import Button
 from themi.channels.outbox import Priority
 from themi.core import keys, partner
 from themi.core.tools import SETTINGS, ToolContext, ToolDeclined, ToolFailed, tool
@@ -69,6 +74,9 @@ NOT_ON_TEXT = "Burnout mode isn't on."
 LIGHTEST_TEXT = "If you'd like one thing: {title}. Nothing at all is fine too."
 NOTHING_TEXT = "There's nothing that needs you. Resting is the thing."
 HANDED_TEXT = "{name}'s running on empty, so this one's come to you for now."
+# F103b (bug #360): a tap on a task button from before it was on. A list would be a demand.
+HELD_TEXT = "Burnout mode's on, so all of this is being looked after."
+ANYWAY_BUTTON = "Show me anyway"
 KEEP_TEXT = {
     "keep": "In burnout mode, {idea} still comes{words}.",
     "only": "{idea} now comes only in burnout mode{words}.",
@@ -84,6 +92,29 @@ SIGNAL = (
     "for one, a single one, from what they've said worked before. One step per message. "
     "To end it, they say so (end_burnout)"
 )
+
+
+def resting(services: Services, member: Member) -> bool:
+    """Whether they're in burnout mode now; False without the module."""
+    burnout = services.maybe(keys.burnout)
+    return burnout is not None and burnout.current(member) is not None
+
+
+async def held_answer(
+    services: Services, member: Member, kind: str, payload: dict[str, Any]
+) -> bool:
+    """F103b: a tap on a task button while they're in burnout mode is answered with one line
+    and a way past it, whose button carries the same payload. False when the tap goes ahead:
+    burnout mode is off, or this is the way past."""
+    if payload.get("anyway") or not resting(services, member):
+        return False
+    await services.outbox.send(
+        member,
+        HELD_TEXT,
+        priority=Priority.REPLY,
+        buttons=[Button(ANYWAY_BUTTON, kind, {**payload, "anyway": True})],
+    )
+    return True
 
 
 class Burnout:
@@ -128,6 +159,9 @@ class Burnout:
         self.services.energy.state(member, "burnout", True, reason="burnout mode")  # EM2a
         log.info("Burnout mode on for member %s", member.id)
         await self.hand_over()
+        morning = self.services.maybe(keys.morning)
+        if morning is not None:
+            await morning.rest(member)
         return random.choice(STARTED_TEXTS)
 
     async def end(self, member: Member) -> str:

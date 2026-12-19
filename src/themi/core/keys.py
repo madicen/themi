@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from themi.standard.conversation_mode import ConversationMode
     from themi.standard.currency import Converter
     from themi.standard.day_summary import DaySummary
+    from themi.standard.morning import MorningMessage
     from themi.standard.drawings import Drawings
     from themi.standard.feedback import FeedbackChat
     from themi.standard.focus import Focus
@@ -66,6 +67,7 @@ taskboard: Key[TaskBoard] = Key("TaskBoard")
 task_parts: Key[TaskParts] = Key("TaskParts")  # F26c
 habits: Key[HabitReserve] = Key("HabitReserve")
 day_summary: Key[DaySummary] = Key("DaySummary")
+morning: Key[MorningMessage] = Key("MorningMessage")
 currency: Key[Converter] = Key("Converter")  # F50b: foreign amounts in dollars
 feedback: Key[FeedbackChat] = Key("FeedbackChat")
 lists: Key[Lists] = Key("Lists")

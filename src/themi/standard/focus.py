@@ -53,6 +53,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard import priority
+from themi.standard.burnout import held_answer
 from themi.standard.repeat import next_occurrences
 from themi.standard.tasks import Task, TaskBoard, clock_words
 
@@ -291,6 +292,8 @@ class Focus:
         assert event.button is not None
         member = self.services.store.get_member(event.member.id)
         payload = event.button.payload
+        if await held_answer(self.services, member, "focus", payload):  # F103b
+            return
         action, among = payload.get("action"), payload.get("list")
         if action == "else":
             await self._something_else(member, event.button.message_id, payload)

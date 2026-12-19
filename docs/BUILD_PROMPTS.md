@@ -22,9 +22,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
-| F103a | Bug: the morning message comes at its time, past a calendar block | Feedback | [ ] |
-| F103b | Bug: in burnout mode the morning message has no task buttons, and an old one asks nothing | Feedback | [ ] |
-| F103c | Bug: an event with a place and a video link has its place | Feedback | [ ] |
 | F103d | Bug: "before my appointment" is one message: the event is found, or picked on a card | Feedback | [ ] |
 | F103e | Bug: a task moved to a later routine is there at once, and Themi says when it shows | Feedback | [ ] |
 | F103f | Bug: an amount is only unusual from a sender whose amounts are steady | Feedback | [ ] |
@@ -160,108 +157,6 @@ sign-in has failed for a day, estimate cleans from the lifetime cycle count's us
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
 
-### F103a · Bug (2026-12-19): the morning message comes at its time, past a calendar block
-Status: [ ]
-Depends on: MM2
-Read first: `Outbox._earliest` (`past_busy`, `overdue`), `MorningMessage.morning` and `recap`
-(`themi/standard/morning.py`), `laundry.py`'s use of `past_busy`.
-
-What the Pi shows (Michael's bug #360, 18 Dec 17:39: "why are morning messages coming through now?"):
-- Michael's morning message is set for 8:45. On Friday 18 Dec it was made at 8:50 and queued until
-  17:00, and the recap ("A few things from this morning are still here") came at 17:02.
-- Michael's work calendar had a private block from 7 am to noon that day. `_earliest` moves a
-  message out of a calendar block even when its deadline has passed; the block ran into the next
-  ones and then the 9 to 5 busy time, so 5 pm was the first free moment.
-- Every other morning since 25 Nov went within five minutes of 8:45: nothing covered that time.
-- While it waited, the tray held everything else, so the task nudge and the vacuum's alert came
-  at 17:00 with it.
-
-Build:
-- The morning message goes at the time the person chose, past calendar blocks and busy times
-  (`past_busy`). Quiet hours and pauses hold it as now.
-- If it still can't go within `SEND_WITHIN` of its time (Themi was down, a pause), it isn't sent
-  late: it's dropped, the tray is let go to the usual flow, and there's no recap.
-- The recap keeps its own rule (noon, or 5 pm when busy at noon), and never comes within two hours
-  of the morning message.
-
-Tests: `test_morning_message.py`: a private block from 7 to noon, then 9 to 5 busy: the message goes
-at 8:45 and the recap at 5 pm; quiet hours past the chosen time still hold it; one that can't go for
-three hours is dropped, its tray let go, with no recap. Starts failing.
-
-**Energy:** none: when an existing kind goes (`morning`). No new data stream or kind.
-
-Data/Setup: update the Pi. #360 is reviewed once this and F103b are live.
-
-### F103b · Bug (2026-12-19): in burnout mode the morning message has no task buttons
-Status: [ ]
-Depends on: F22d, MM2, F103a
-Read first: `themi/standard/burnout.py` (the module's docstring, `start`, `lightest`),
-`MorningMessage.offers`, `buttons`, `on_button`, `recap`; `Focus.on_button`.
-
-What the Pi shows (#360: "And task related things during burnout?!"):
-- Burnout mode went on at 17:37. At 17:38 a tap on "Today's tasks", on the morning message from 17:00,
-  sent a list of four overdue tasks. At 17:39 "Too much today" on that list sent three tasks "for now".
-- A tap is answered as a reply, and replies aren't held by the burnout pause. Nothing in `offers`,
-  `on_button` or `focus` asks whether burnout mode is on.
-- On Saturday 19 Dec, with burnout mode still on, the 8:47 morning message had "Today's tasks",
-  "Email" and "Just one thing" again.
-
-Build:
-- While burnout mode is on, the morning message is the greeting, the calendar and its blocks, with
-  only "Everyone's calendar" as a button, and there's no recap.
-- Starting burnout mode takes the task, email, "Everything else" and "Just one thing" buttons off
-  today's morning message and recap if they've been sent, and the buttons off today's morning list.
-- A tap that gets through anyway (the edit failed, an older message) is answered with one line and
-  a way past it, never a list: "Burnout mode's on, so all of this is being looked after."
-  [Show me anyway]. That button does what the first tap asked. The wording is for Michael to
-  approve before it's live.
-- What they ask for in words still comes, as F22d has it.
-- When burnout mode ends, what was held comes back as it does now.
-
-Tests: `test_burnout.py`: the morning message before and during; starting it edits the sent one; a tap
-on each button (tasks, email, other, one thing, too much today) gives the line and no task title;
-Show me anyway gives the list; no recap. Starts failing.
-
-**Energy:** nothing new: it reads burnout mode, the person's own state, through `keys.burnout`. A tap
-on Show me anyway teaches nothing. No new kind.
-
-Data/Setup: update the Pi. Mark #360 reviewed once live.
-
-### F103c · Bug (2026-12-19): an event with a place and a video link has its place
-Status: [ ]
-Depends on: K4
-Read first: `busy.py` (`"video"`, `VIDEO`), `event_line` (`themi/core/calendar_view.py`), every
-`entry.video` in `themi_google/travel.py`, `day_card.py`, `wall_view.py`, `trip_outside.py`,
-`tween_trips.py`, `slack_status.py`.
-
-What the Pi shows (Michael's bug #359, 17 Dec 13:46: "an address must have been added later, but
-Themi never pulled it in"):
-- The address was there. `calendar_entries` has "Sentinels Hang Out!", 2 to 7 pm, with a street
-  address, and `video = 1`. The stop before it was timed to that address at 13:09.
-- `video` is true for any event with a `hangoutLink` or `conferenceData`, and Google can add a Meet
-  link by itself when an event has guests. This one has two.
-- A video event is treated as having no place: the wall's card and "From the wall" message left the
-  address out, the context said "(video call)", and no leave heads-up came for a drive of over half
-  an hour (`travel_headsups` has none for it).
-- It's the only one of the Pi's 7 video events with a place, so nothing else there changes.
-
-Build:
-- An event is a video call when it has a link and no real place: the location is empty, or is
-  itself a link or a video service's name (`VIDEO`). With a place, it's an ordinary event.
-- Settle it where the calendar is read, so every reader follows; the next read corrects the rows.
-- The link isn't lost: Slack's "In a meeting" still counts the event, by its guests or the link.
-- A room name at work ("Room 4B") isn't a drive: a place that isn't found on the map gets no
-  heads-up, as now.
-
-Tests: the calendar reader's unit tests (a Meet link with an address, with none, with "Zoom", with a
-zoom.us link, with a room name); `test_travel.py`: the heads-up comes for one with both; the wall's
-event card and its message have the place. Starts failing.
-
-**Energy:** a corrected reading of an existing stream (calendar events): an outing that was read as
-a call now counts as one. No new stream, switch or kind.
-
-Data/Setup: update the Pi; the next calendar read sets it right. Mark #359 reviewed once live.
-
 ### F103d · Bug (2026-12-19): "before my appointment" is one message: found, or picked on a card
 Status: [ ]
 Depends on: F41d, F17b, F103c
@@ -324,11 +219,16 @@ What the Pi shows (Michael's bug #361, 19 Dec 8:25: "it looks like the task just
   step exists, so even after 8:27 it looked gone.
 - Themi's reply was "Done, I've put that on your evening routine for tonight", with no word of when
   the wall would show it.
+- Michael, 19 Dec: "I went into the person view and opened the section for the evening routine and it
+  wasn't there until much later. Let's see if we can do a quick refresh when stuff like that happens."
+  So the person view was looked at, and the page didn't catch up by itself.
 
 Build:
 - The add makes Themi's routine item and its link to the wall's record in the same step, before the
   task is closed. The mirror finds the link and adds nothing. If the frame can't be reached, the
   item is still made, pending, and the mirror sends it.
+- The open wall, the person view included, refreshes within seconds of a change made in chat to a
+  routine or a task, not at its next slow refresh.
 - A step for a later part of the day is said with when it shows: "It's on your evening routine, and
   the wall shows it from 5 pm." Told word for word (`Done`).
 - On the wall, a task that has just moved to a later routine leaves a line in its place for the rest

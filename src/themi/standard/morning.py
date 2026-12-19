@@ -16,8 +16,10 @@ and today's calendar events, a weather line only when the day's weather is worth
   partner has events of their own that day, an [Everyone's calendar] button comes first
   and sends them (as far as the partner shares details); the day card draws the same.
 - It's one proactive message and counts once toward the daily limit. Its time is its
-  deadline, so the daily limit and good windows don't hold it (bug #57's rule); quiet hours
-  and a pause still do. It's built again as it goes, so it's true when it's read.
+  deadline, so the daily limit and good windows don't hold it (bug #57's rule), nor does a
+  busy time or a calendar event (F103a: a private block kept it until 5 pm); quiet hours
+  and a pause still do. It's built again as it goes, so it's true when it's read. It's
+  dropped, with no recap, once it's `SEND_WITHIN` past when it could have gone.
 - The morning tray (MM2): from the start of the day until the morning message goes, the
   outbox holds proactive `normal` and `low` messages in a tray instead of sending them:
   task nudges in "tasks", email (approval cards from email, the email audit, inbox notes)
@@ -33,6 +35,8 @@ and today's calendar events, a weather line only when the day's weather is worth
 - Nothing tapped by noon: one message, with the same buttons for what still waits (or at
   5 pm when a busy time covers noon). It counts once; there's no other push. What's still in
   a tray after that waits for tomorrow's morning message.
+- In burnout mode (F103b) it's the greeting, the calendar and its blocks, with only
+  Everyone's calendar as a button, and there's no recap.
 - The weather line is a statement, never advice, and is rebuilt with the message. A
   noteworthy line alone is reason enough to send the message. PT6a: so is a line about
   their own parcels due that day or with a problem, after the weather.
@@ -52,7 +56,8 @@ from themi.accounts import Member, NotFound
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys
-from themi.localtime import free_from, to_utc_iso
+from themi.localtime import free_from, quiet_hours_end, to_utc_iso
+from themi.standard.burnout import HELD_TEXT, held_answer, resting
 from themi.standard.day_summary import DaySummary, DaySummaryPreferences
 from themi.standard.drawings import DAY_CARD, DrawingsPreferences
 from themi.standard.tasks import TaskBoard, nudged_task
@@ -66,6 +71,7 @@ SEND_WITHIN = timedelta(hours=3)  # a morning missed by more than this (Themi wa
 TIMELY = timedelta(minutes=5)  # a deadline this close to when it was made: meant to go at once
 RECAP_AT = time(12)
 RECAP_BUSY_AT = time(17)  # when a busy time covers noon
+RECAP_AFTER = timedelta(hours=2)  # F103a: never sooner than this after the message itself
 
 KIND = "morning"
 RECAP_KIND = "morning_recap"
@@ -121,7 +127,9 @@ class MorningMessage:
         self.blocks: list[Callable[[Member, date], str | None]] = []
 
     def install(self) -> None:
+        self.services.provide(keys.morning, self)
         self.outbox.tray = self
+        self.outbox.past_busy.add(KIND)  # F103a (bug #360): they chose its time
         self.outbox.refreshers[KIND] = self._refresh
         self.outbox.captions[DAY_CARD] = self._caption  # F49g
         self.services.button_handlers[KIND] = self.on_button
@@ -166,6 +174,8 @@ class MorningMessage:
         kind = row["kind"]
         if kind in NEVER_TRAYED or not self.holding(member, now):
             return None
+        if resting(self.services, member):
+            return None  # F103b: its message has no button to bring this back
         if (
             row["deadline"]
             and datetime.fromisoformat(row["deadline"])
@@ -314,8 +324,11 @@ class MorningMessage:
         return bool(self.summary.items(member, day, partner=True, tasks=False))
 
     def offers(self, member: Member, day: date, tapped: set[str] | None = None) -> list[str]:
-        """The buttons with something behind them, in their order, less those tapped."""
+        """The buttons with something behind them, in their order, less those tapped. In
+        burnout mode none that ask anything (F103b)."""
         tapped = tapped or set()
+        if resting(self.services, member):
+            return [EVERYONE] if self._theirs(member, day) and EVERYONE not in tapped else []
         trays = {r["tray"] for r in self.outbox.trayed(member.id)}
         due = bool(self.summary.due(member, day))
         shown = {
@@ -363,7 +376,11 @@ class MorningMessage:
                 self.outbox.untray(member.id)  # turned off with things held: the usual flow
                 continue
             due_at = self._on(today, at)
-            if now < due_at or self._record(member, today) is not None:
+            record = self._record(member, today)
+            if record is not None:
+                self._let_go(member, today, record)
+                continue
+            if now < due_at:
                 continue
             self.db.execute(
                 "INSERT INTO morning_summaries (member_id, day) VALUES (?, ?)",
@@ -387,7 +404,7 @@ class MorningMessage:
                 buttons=self.buttons(offers, today),
                 dedupe_key=f"morning-{member.id}-{today.isoformat()}",
                 deadline=due_at,  # the time they chose: the daily limit doesn't hold it (#57)
-                expires=datetime(today.year, today.month, today.day, tzinfo=tz) + timedelta(days=1),
+                expires=self._too_late(member, due_at),
                 picture=self.picture(member),
             )
             self.db.execute(
@@ -396,6 +413,40 @@ class MorningMessage:
             )
             sent += 1
         return sent
+
+    def _too_late(self, member: Member, due_at: datetime) -> datetime:
+        """F103a: when the message is no use any more: `SEND_WITHIN` past its time, or past
+        the quiet hours it's in, and never past its own day."""
+        could_go = quiet_hours_end(member, due_at, str(self.summary.tz()))
+        day = due_at.date()
+        return min(could_go + SEND_WITHIN, self._on(day + timedelta(days=1), time()))
+
+    def _let_go(self, member: Member, day: date, record: dict[str, Any]) -> None:
+        """F103a: today's message was dropped (too late, or nothing left to say): what it held
+        goes back to the usual flow, and there's no recap."""
+        if record["outbox_id"] is None or record["recap_at"]:
+            return
+        if self.outbox.status(record["outbox_id"]) is None:
+            self.outbox.untray(member.id)
+            self._recapped(member, day)
+
+    async def rest(self, member: Member) -> None:
+        """F103b: burnout mode has just started: what went today stops asking. The morning
+        message and its recap lose their task buttons; a list of tasks says it's held."""
+        today = self._today()
+        start = self._on(today, time())
+        rows = [
+            row
+            for kind in (KIND, RECAP_KIND, "task_summary", "focus")
+            for row in self.outbox.find(member_id=member.id, kind=kind, status="sent")
+            if row["sent_at"] >= to_utc_iso(start) and row["telegram_message_id"] is not None
+        ]
+        for row in rows:
+            number = row["telegram_message_id"]
+            if row["kind"] in (KIND, RECAP_KIND):
+                await self._edit(member, number, self.offers(member, today), today)
+            elif row["buttons"] != "[]":
+                await self.outbox.edit(member, number, HELD_TEXT)
 
     async def recap(self) -> int:
         """Noon (5 pm when a busy time covers noon): one message for what still waits from
@@ -412,7 +463,10 @@ class MorningMessage:
                 continue
             status = self.outbox.status(record["outbox_id"])
             noon = self._on(today, RECAP_AT)
-            if status != "sent" or now < noon:
+            if status != "sent" or now < noon or resting(self.services, member):
+                continue
+            went = self.outbox.sent_at(record["outbox_id"])
+            if went is not None and now < went + RECAP_AFTER:
                 continue
             if not self.outbox.trayed(member.id):
                 self._recapped(member, today)  # all looked at: nothing to come back to
@@ -458,6 +512,10 @@ class MorningMessage:
         action = str(event.button.payload.get("action"))
         day = date.fromisoformat(str(event.button.payload.get("day")))
         today = self._today()
+        if action != EVERYONE and await held_answer(
+            self.services, member, KIND, event.button.payload
+        ):
+            return
         if day != today:
             await self.outbox.send(member, STALE_TEXT.format(day=day), priority=Priority.REPLY)
             await self._edit(member, event.button.message_id, [], day)

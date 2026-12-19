@@ -5,7 +5,7 @@ person chose (the primary one if they haven't) are read for the next two weeks, 
 the week before from its start (F19a, bug #105: "what happened yesterday?" had no
 events, and the morning's were gone from today).
 What's kept, per event: its title, place, start and end, whether it's all day and
-whether it's a video call, and which of Themi's own events it is. Never attendees.
+whether it's a video call (a link and no real place, F103c), and which of Themi's own events it is. Never attendees.
 Since WL7 its description is kept too, as plain text cut to `MAX_NOTES`, for the
 wall's Event view; it never reaches the model (`context` and `event_line` leave it
 out), since what others write into an invitation is the riskiest text there is.
@@ -55,6 +55,12 @@ LOOK_AHEAD = timedelta(days=14)
 LOOK_BACK = timedelta(days=7)  # from midnight: today's earlier events, and the week before
 CONTEXT_DAYS = 2  # today and tomorrow, for the model
 LIVE_KEEP = timedelta(minutes=5)  # F59f: a range read for the wall's calendar, kept this long
+# F103c: a "place" that only says the event is a call.
+CALL_NAME = re.compile(
+    r"(?:(?:on|via)\s+)?(?:zoom|google\s+meet|(?:microsoft|ms)\s+teams|teams|skype|webex|"
+    r"facetime|online|virtual)(?:\s+(?:meeting|call|video\s+call))?\W*",
+    re.I,
+)
 TASK_BLOCK = "task-block:"  # K5: time Themi blocked for a task; never busy
 MAX_TEXT = 200
 MAX_NOTES = 600  # WL7: an event's notes, kept for the wall (which shortens them again)
@@ -78,6 +84,14 @@ def _whole_days(begins: datetime, ends: datetime, tz: ZoneInfo) -> bool:
     time, and said as all day."""
     first, last = begins.astimezone(tz), ends.astimezone(tz)
     return first.time() == last.time() == time(0) and last.date() > first.date()
+
+
+def _is_call(event: dict[str, Any], location: str) -> bool:
+    """Whether it's a video call. F103c (bug #359): Google adds a Meet link by itself to an
+    event with guests, so one with a real place is somewhere to go, link or not."""
+    if VIDEO.search(location) or CALL_NAME.fullmatch(location):
+        return True
+    return not location and bool(event.get("hangoutLink") or event.get("conferenceData"))
 
 
 def _notes(description: str) -> str:
@@ -108,9 +122,7 @@ def _entry(event: dict[str, Any], tz: ZoneInfo) -> dict[str, Any] | None:
         "starts_at": begins[0],
         "ends_at": ends[0],
         "all_day": all_day,
-        "video": bool(
-            event.get("hangoutLink") or event.get("conferenceData") or VIDEO.search(location)
-        ),
+        "video": _is_call(event, location),
         "busy": not all_day
         and event.get("transparency") != "transparent"
         and not str(source or "").startswith(TASK_BLOCK),
