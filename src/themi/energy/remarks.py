@@ -50,16 +50,26 @@ class Remark:
     at: int = 0  # where in the message
 
 
+# EV3: "even when I'm burnt out", "if I'm sick": how they might feel sometime, not now
+_SOMETIME = re.compile(r"\b(?:when(?:ever)?|if|unless|in case|once)\s+$", re.IGNORECASE)
+
+
+def _now(pattern: re.Pattern[str], text: str) -> re.Match[str] | None:
+    """The first match that's about now."""
+    found = pattern.finditer(text)
+    return next((m for m in found if not _SOMETIME.search(text[: m.start()])), None)
+
+
 def energy_remark(text: str) -> Remark | None:
     """The clearest energy remark in `text`, if there is one."""
-    if m := _UNWELL.search(text):
+    if m := _now(_UNWELL, text):
         return Remark("sick", -1.0, m.group(0), m.start())
-    if m := _BETTER.search(text):
+    if m := _now(_BETTER, text):
         return Remark("better", 0.0, m.group(0), m.start())
     if m := _DAY_LEVEL.search(text):
         return Remark("day_level", _LEVELS[m.group(1).lower()], m.group(0), m.start())
-    if m := _DRAIN.search(text):
+    if m := _now(_DRAIN, text):
         return Remark("text_note", -2.0, m.group(0), m.start())
-    if m := _BOOST.search(text):
+    if m := _now(_BOOST, text):
         return Remark("text_note", 2.0, m.group(0), m.start())
     return None

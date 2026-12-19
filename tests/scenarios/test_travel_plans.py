@@ -188,7 +188,7 @@ async def remind(scenario: Scenario, text: str, also: bool = False) -> str:
         args["also"] = True
     scenario.primary.queue_tool_call("add_reminder", args)
     scenario.primary.queue_text("OK.")
-    await scenario.say("Erin", "Remind me to leave")
+    await scenario.say("Erin", "Remind me to leave at 12:30")
     return tool_result(scenario)
 
 

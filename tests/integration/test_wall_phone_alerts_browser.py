@@ -143,11 +143,19 @@ async def test_bug_341_every_cards_buttons_can_be_tapped(
                 assert not wide, f"{name} at {width} x {height} is cut off at the side"
             # a parcel's own button is a scroll away at most
             await show(leaving, tab, monkeypatch, [cards["parcel"]])
-            await tab.value(
-                "[...document.querySelectorAll('.alert-row .alert-button')].pop()"
-                ".scrollIntoView({block: 'center'}); true"
-            )
-            assert (await hits(tab, ".alert-row .alert-button"))[-1]["hit"]
+            found: list[dict[str, Any]] = []
+
+            async def last_is_hit(found: list[dict[str, Any]] = found) -> bool:
+                # scrolled and looked at again until it's so: a busy machine can still be
+                # laying the card out (PR 192's run)
+                await tab.value(
+                    "[...document.querySelectorAll('.alert-row .alert-button')].pop()"
+                    ".scrollIntoView({block: 'center'}); true"
+                )
+                found[:] = await hits(tab, ".alert-row .alert-button")
+                return bool(found[-1]["hit"])
+
+            assert await until(last_is_hit), f"parcel at {width} x {height}: {found}"
 
 
 @pytest.mark.parametrize(("width", "height"), [(393, 760), (844, 390)])

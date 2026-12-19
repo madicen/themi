@@ -127,4 +127,6 @@ The repo uses jj (colocated with git). Use `jj` commands, not `git`, for history
   `setting_form(household_part(...))` (`_page.html`).
 - The default test run makes no real network calls. Fakes live in `tests/fakes`.
 - New behaviour ships with unit tests, plus a scenario when a person would notice it.
+- A new tool ships with its eval case (`tests/evals/cases.json`, its household in `setup`), or
+  a reason in `tests/unit/test_eval_coverage.py`, which fails without either.
 - Bug fixes start with a failing test.

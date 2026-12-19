@@ -3,11 +3,18 @@ when the model finds it needs one."""
 
 from __future__ import annotations
 
+from datetime import date
+
 from tests.fakes.groups import GROUPS, TOOL_GROUPS
 from tests.fakes.telegram_api import FakeTelegram
+from tests.fixtures.cookbook import load
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import Scenario
+from tests.scenarios.test_cooking import ALFREDO, items, show_alfredo
+from tests.scenarios.test_leftovers import entry, noted
+from themi.core import keys
 from themi.standard.timing import Reply, router_numbers, week_of_replies
+from themi_home.cooking_timers import CookingTimers
 
 
 def sent(scenario: Scenario, index: int = -1) -> set[str]:
@@ -128,3 +135,51 @@ async def test_every_tool_routing_sends_all_but_more_tools(
         assert reply.groups == tuple(sorted(loaded)) and reply.tools_sent == len(everything) - 1
     finally:
         await scenario.stop()
+
+
+# ----- EV3: what's going on at home brings its tools, not only the words ---------------
+
+
+async def tools_for(scenario: Scenario, message: str) -> set[str]:
+    scenario.primary.queue_text("Okay.")
+    await scenario.say("Erin", message)
+    return sent(scenario)
+
+
+async def test_a_childs_name_brings_her_stages_tools(scenario: Scenario) -> None:
+    """The school words had one family's nickname in them: any other child's did nothing."""
+    assert "child_today" not in await tools_for(scenario, "Wren would like that")
+    store, children = scenario.app.store, scenario.app.services.get(keys.children)
+    erin = scenario.member("Erin")
+    child = store.create_child(erin, "Lauren", date(2019, 5, 2), nickname="Wren", pronouns="she")
+    assert "child_today" not in await tools_for(scenario, "Wren would like that")  # no stage yet
+    children.turn_on(erin, child.id, "school")
+    assert "child_today" in await tools_for(scenario, "What's Wren got on today?")
+    assert "child_today" in await tools_for(scenario, "Is it Lauren's turn?")
+
+
+async def test_a_running_timer_brings_the_timers(scenario: Scenario) -> None:
+    question = "How long's left on the eggs?"
+    assert "show_timers" not in await tools_for(scenario, question)
+    scenario.app.services.get(CookingTimers).start_alone(scenario.member("Erin"), 6, "eggs")
+    assert "show_timers" in await tools_for(scenario, question)
+
+
+async def test_an_open_recipe_brings_the_cooking_tools(scenario: Scenario) -> None:
+    load(scenario.app.services)
+    note = "Note for next time: less salt in this"
+    assert "cooking_note" not in await tools_for(scenario, note)
+    await show_alfredo(scenario)
+    scenario.primary.queue_structured(items(ALFREDO))
+    await scenario.tap("Erin", "Cook this")
+    for _ in range(5):  # so the recipe isn't one of the last few messages
+        await tools_for(scenario, "Good morning")
+    assert "cooking_note" in await tools_for(scenario, note)
+
+
+async def test_whats_in_the_fridge_brings_its_tools_by_name(scenario: Scenario) -> None:
+    assert "fridge_update" not in await tools_for(scenario, "We finished the risotto")
+    await noted(scenario, "There's leftover risotto in the fridge", entry("risotto"))
+    for _ in range(5):  # so the fridge isn't one of the last few messages
+        await tools_for(scenario, "Good morning")
+    assert "fridge_update" in await tools_for(scenario, "We finished the risotto")

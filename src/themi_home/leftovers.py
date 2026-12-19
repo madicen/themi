@@ -39,6 +39,7 @@ from themi.channels.kinds import MessageKind
 from themi.channels.outbox import Priority
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
+from themi.core.wording import names_title
 from themi.localtime import household_day, to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, Said, icons
@@ -375,6 +376,7 @@ class Leftovers:
         s.tools.register(add_to_fridge)
         s.tools.register(fridge_update)
         s.tools.register(show_fridge)
+        s.text_group_sources.append(self.named_groups)  # EV3
         s.button_handlers[CHECK_KIND] = self.on_button
 
     # ----- FR5: one check after the best-by day ------------------------------------------
@@ -547,6 +549,11 @@ class Leftovers:
         """What's in, soonest best-by first."""
         rows = self.db.query("SELECT * FROM fridge_items WHERE status = 'in'")
         return sorted(map(_item, rows), key=soonest)
+
+    def named_groups(self, member: Member, text: str) -> set[str]:
+        """EV3: "we finished the lasagna" names what's in the fridge, so its tools come."""
+        named = any(names_title(text, item.what) for item in self.items())
+        return {home_groups.FRIDGE.name} if named else set()
 
     def in_place(self, place: Place) -> list[Item]:
         return [i for i in self.items() if self.place(i.place).id == place.id]
@@ -803,10 +810,37 @@ def _place(leftovers: Leftovers, said: str) -> Place:
         ) from exc
 
 
+# EV9: "We finished the lasagna", "the bread on the counter": not things to note in a fridge
+GONE = re.compile(
+    r"\b(?:finished|ate|eaten|used up|polished off|threw (?:it |them )?out|tossed|"
+    r"(?:is|are|it's) gone)\b",
+    re.IGNORECASE,
+)
+OUTSIDE = re.compile(r"\b(?:counter|pantry|shelf|cupboard|cabinet|bread ?box|fruit bowl)\b", re.I)
+
+
+def _not_for_the_fridge(ctx: ToolContext, leftovers: Leftovers, items: list[dict]) -> None:
+    said = ctx.request_text
+    for entry in items:
+        what = str(entry.get("what") or "")
+        if GONE.search(said) and what and leftovers.find(what):
+            raise ToolFailed(
+                f"Not saved: they said the {what} is finished, and it's on the fridge list "
+                "already: fridge_update with action eaten (or tossed)."
+            )
+        where = OUTSIDE.search(f"{entry.get('place') or ''} {said}")
+        if where and where[0].lower() not in " ".join(p.name.lower() for p in leftovers.places()):
+            raise ToolFailed(
+                f"Not saved: the {where[0].lower()} isn't a fridge or freezer. Food kept outside "
+                "them, with its use-by day, is update_pantry's."
+            )
+
+
 @tool("add_to_fridge", ADD_DESCRIPTION, {"items": {"type": "array", "items": ITEM_SCHEMA}})
 async def add_to_fridge(ctx: ToolContext, args: dict[str, Any]) -> str:
     leftovers = _leftovers(ctx)
     today = leftovers.today()
+    _not_for_the_fridge(ctx, leftovers, list(args["items"]))
     lines = []
     places = [_place(leftovers, str(e.get("place") or "")) for e in args["items"]]  # all or none
     for entry, place in zip(args["items"], places, strict=True):

@@ -102,3 +102,17 @@ async def test_what_urgent_means_is_said_as_it_is(scenario: Scenario, inbox: Fak
     scenario.primary.queue_text("Here's what they mean.")
     await scenario.say("Erin", "What's the difference between urgent and normal emails?")
     assert tool_result(scenario).endswith(LEVELS_TEXT)
+
+
+async def test_a_sender_with_no_mail_is_asked_for_not_looked_up(
+    scenario: Scenario, inbox: FakeGmail
+) -> None:
+    """EV10: no mail from "school", so the model looked in the inbox setup and on the web."""
+    await sort(scenario, inbox, "urgent", urgent_kind="family")
+    scenario.primary.queue_tool_call(
+        "set_sender_levels", {"sender": "school", "urgency": "time_sensitive", "importance": "very"}
+    )
+    scenario.primary.queue_text("Which address does the school write from?")
+    await scenario.say("Erin", "Mail from the school should be medium urgency")
+    said = tool_result(scenario)
+    assert "ask them" in said.lower() and "web" in said

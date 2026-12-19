@@ -441,7 +441,7 @@ MILESTONES = ToolGroup(  # KG1
     description="her milestones and firsts: keeping them, and reading them back",
     words=(
         "\\bfirst (?:time|word|steps?|tooth|laugh|smile)|rolled over|roll(?:ing)? over|"
-        "sat up|sitting up|crawl|walk(?:ed|ing)?\\b|milestone|her firsts|first laughed|"
+        "sat up|sitting up|crawl|walk(?:ed|ing)?\\b|milestone|\\bfirsts\\b|first laughed|"
         "laughed|smiled|babbl|said (?:mama|dada)|pulled (?:her|him)self|stood|grabbed"
     ),
     examples=(

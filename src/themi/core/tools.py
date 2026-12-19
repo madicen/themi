@@ -264,6 +264,7 @@ SETTINGS = ToolGroup(  # CR8b: the core's own group; the breaks and burnout modu
         # F81c: pausing and breaks in everyday words
         "|don'?t send|hold (?:the|my|off|all)|lie down|\\bnap\\b|back on\\b|leave me be"
         "|give me an? (?:hour|minute|few)"
+        "|\\bsofter|\\bblunt|\\bharsh|\\bbossy"  # EV3: how Themi put something
     ),
     examples=(
         "I'm going to rest for twenty minutes",

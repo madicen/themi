@@ -37,7 +37,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import name_key
 from themi.localtime import next_waking_start, to_utc_iso
 from themi.modules import Module, ModuleContext, Said, icons
-from themi_home import keys
+from themi_home import home_groups, keys
 from themi_home.groups import COOKING
 
 if TYPE_CHECKING:
@@ -273,6 +273,9 @@ class CookingTimers:
         self.cooking.timers = self
         self.services.button_handlers["cooking_timer"] = self.on_button
         self.services.text_handlers.append(self.on_text)
+        self.services.group_sources.append(  # EV3: "how long's left on the eggs?"
+            lambda m: {home_groups.RECIPES.name} if self.running(m) else set()
+        )
 
     # ----- buttons on a step ----------------------------------------------------------------
 

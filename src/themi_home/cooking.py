@@ -535,6 +535,8 @@ class Cooking:
         s.button_handlers["cooking"] = self.on_button
         s.recipe_buttons["cook"] = self.on_cook_button
         s.text_handlers.append(self.on_text)
+        # EV3: while they cook, "note for next time" and "back to the alfredo" find their tools
+        s.group_sources.append(lambda m: {home_groups.RECIPES.name} if self.current(m) else set())
         s.open_item_sources.append(self.open_items)
         for t in (start_cooking, stop_cooking, switch_recipe):
             s.tools.register(t)

@@ -49,6 +49,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
+| EV12 | Evals: "it's on your calendar" when every try was refused | Evals | [ ] |
 
 ## Tracks
 
@@ -67,6 +68,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Core refactor](prompts/core-refactor.md) | CR |
 | [Day card](prompts/day-card.md) | DC |
 | [Energy model](prompts/energy-model.md) | EM |
+| [Evals](prompts/evals.md) | EV |
 | [Expense sheets](prompts/expense-sheets.md) | EX |
 | [Food deliveries](prompts/food-deliveries.md) | FD |
 | [Fridge device](prompts/fridge-device.md) | FX |
@@ -965,3 +967,38 @@ Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
 
 Notes:
+
+## Evals
+
+Whether a real model does the right thing with what people say. On 2026-12-17, 47 of 205 tools
+were expected by name in a real-model case; baby, little, school age, tween, milestones, trips,
+talks, spending, music, devices, maintenance, contacts and web search had none. The last full
+run was 2026-11-29 (95 of 118), and the weekly job had skipped every case since 1 November.
+No plan of its own: `tests/evals/README.md` says how the evals work.
+
+Rules every EV prompt keeps:
+- A failure is judged before anything changes: Themi is wrong (fix the prompt, tool description
+  or code), the case is too narrow (a person would be happy with what happened), or it's noise
+  (`--repeat 3` passes some runs). Notes say which, for each.
+- A case is never loosened only to pass. A widened one has a `_note` with the date and why.
+- A fix to a prompt or tool description is checked on its own slice, then on the slices near it.
+- What counts as a good answer for a new area is Michael's and Erin's call: the new cases are
+  listed for them, in plain words, when the prompt is done.
+- Free-tier quota: run slices while working, and the full set once at the end.
+
+### EV12 · Evals: "it's on your calendar" when every try was refused
+Status: [ ]
+Depends on: EV11
+- cal-piano: all seven add_calendar_event calls were refused (the model sent "16:00,stop:" as the
+  time), and the reply was "Piano is on your calendar for Thursdays at 16:00." `_honest`
+  replaces a claim like that when nothing went through, but `CLAIMS_DONE` doesn't know "is on
+  your calendar" (`SAID_SET` does, for staged cards). A question answered from a failed look-up
+  ("Piano is on your calendar at 4") isn't such a claim: only a turn that tried a change.
+- sheet-add-paint: add_expense was refused (no paint field), a new tab was proposed with [Make it],
+  and the reply was "Added to the new kitchen project sheet." Nothing was made yet.
+- The three side tests that failed in EV11's part 1 (test_cooking_links, test_expense_sheet_fields,
+  test_thresholds): run each, and judge.
+- Two eval runs that end in the same minute write the same results file: the later one wins.
+  Give each its own name.
+Energy: none.
+Tests: a failing test for each; cal-piano and sheet-add-paint with `--repeat 3`.

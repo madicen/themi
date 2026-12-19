@@ -66,6 +66,15 @@ async def test_two_matches_are_both_named_and_none_says_so(
     assert "No contact matches 'Zed'" in said
 
 
+async def test_rosa_the_plumber_finds_rosa_by_her_name(
+    scenario: Scenario, erins_contacts: FakePeople
+) -> None:
+    """EV: the whole of "Rosa the plumber" matches nobody; her first name does."""
+    erins_contacts.add(ERIN, "Rosa Diaz Plumbing", phones=["+1 555 010 2247"])
+    said = await look_up(scenario, "Erin", "What's Rosa the plumber's number?", "Rosa the plumber")
+    assert "Rosa Diaz Plumbing; phone +1 555 010 2247" in said
+
+
 async def test_a_member_who_hasnt_turned_it_on_is_told_how(
     scenario: Scenario, erins_contacts: FakePeople, fake_google: FakeGoogle, site: httpx.AsyncClient
 ) -> None:

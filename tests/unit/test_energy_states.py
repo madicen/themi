@@ -171,3 +171,15 @@ def test_not_unwell(text: str) -> None:
 
 def test_without_the_model_a_state_does_nothing(family: SeededFamily) -> None:
     NoEnergyReadYet().state(family.erin, "burnout", True)  # a module works without the model
+
+
+def test_how_they_might_feel_sometime_isnt_how_they_feel() -> None:
+    """EV3: "keep the water check-in even when I'm burnt out" was kept as a hard day."""
+    for text in (
+        "Keep the water check-in even when I'm burnt out",
+        "If I'm sick, hold the chores",
+        "Whenever I'm exhausted, send less",
+    ):
+        assert energy_remark(text) is None, text
+    both = energy_remark("When I'm exhausted send less. Today I'm drained")
+    assert both is not None and both.words == "I'm drained"

@@ -16,10 +16,11 @@ import json
 import pytest
 
 from tests.evals.conftest import CONVERSATION_RESULTS
-from tests.evals.conversation import SidecarCase, load, score
+from tests.evals.conversation import SidecarCase, score
 from tests.evals.pacing import PacedFactory
 from tests.evals.providers import EvalBackend
 from tests.evals.runner import use_backend
+from tests.evals.scoring import unanswered
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fixtures.family import SeededFamily
 from tests.scenarios.harness import Scenario
@@ -27,8 +28,10 @@ from tests.scenarios.test_triage import ERIN, link
 from themi.core import keys
 from themi.core.agent import LOOKUP
 
-CASES = load()
-REFUSED = ("Not created", "Not changed", "There's no", "That task isn't", "No ")
+GIVE_UP_AFTER = 3
+UNANSWERED: list[str] = []  # in a row, so a used-up quota isn't asked again and again
+
+REFUSED = ("Not ", "There's no", "That task isn't", "No ")
 
 
 def went_through(scenario: Scenario) -> list[tuple[str, dict]]:
@@ -42,15 +45,17 @@ def went_through(scenario: Scenario) -> list[tuple[str, dict]]:
     ]
 
 
-@pytest.mark.parametrize("conversation_case", CASES, ids=[c.id for c in CASES])
 async def test_conversation_case(
     conversation_case: SidecarCase,
+    run: int,  # --repeat
     family: SeededFamily,
     fake_telegram: FakeTelegram,
     eval_backend: EvalBackend,
     eval_factory: PacedFactory,
     request: pytest.FixtureRequest,
 ) -> None:
+    if len(UNANSWERED) >= GIVE_UP_AFTER:
+        pytest.skip(f"the last {GIVE_UP_AFTER} cases got no AI answer (quota used up?)")
     case = conversation_case
     google = request.getfixturevalue("fake_google") if case.requires_calendar else None
     gcal = request.getfixturevalue("fake_gcal") if case.requires_calendar else None
@@ -72,12 +77,17 @@ async def test_conversation_case(
         for title in case.tasks:
             ids[title] = (await board.create(member, title, "call", 1, assignee=member)).id
         await scenario.say(case.speaker, "/chat on")
-        await scenario.say(case.speaker, case.message)
+        replies = await scenario.say(case.speaker, case.message)
         scored = score(case, went_through(scenario), ids)
+        scored.calls, scored.replies = went_through(scenario), replies
     finally:
         await scenario.stop()
         if eval_backend.pace:
             await asyncio.sleep(eval_backend.pace)  # opt-in evals only: free-tier rate limits
+    if unanswered(replies):
+        UNANSWERED.append(case.id)
+        pytest.skip("no AI backend answered (quota, outage or rate limit)")
+    UNANSWERED.clear()
     CONVERSATION_RESULTS.append(scored)
     problems = [f"missed {m}" for m in scored.misses] + [f"made {e}" for e in scored.extras]
     assert scored.passed, "; ".join(problems)

@@ -949,6 +949,9 @@ async def trip_update(ctx: ToolContext, args: dict[str, Any]) -> str:
     if leaves := _day(trips, str(args.get("leaves") or ""), "the day they leave"):
         changes["leaves_on"] = leaves
     if back := _day(trips, str(args.get("back") or ""), "the day back"):
+        leaves_on = changes.get("leaves_on", trip.leaves_on)
+        if back < leaves_on:  # "back Wednesday instead": the Wednesday after they leave
+            back = trip_day(str(args["back"]), leaves_on) or back
         changes["back_on"] = back
     if leave_at := _time(str(args.get("leave_at") or ""), "the time they leave"):
         changes["leave_at"] = leave_at

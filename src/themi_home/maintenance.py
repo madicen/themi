@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -39,6 +40,7 @@ from themi.accounts import Member
 from themi.autonomy import ExecutionContext
 from themi.channels.events import Button
 from themi.channels.kinds import MessageKind
+from themi.channels.pda import QUOTE_PREFIX
 from themi.core.services import Services
 from themi.core.tools import Done, ToolContext, ToolFailed, in_their_words, tool
 from themi.energy.matching import Assignment
@@ -792,6 +794,9 @@ async def remove_maintenance(ctx: ToolContext, args: dict[str, Any]) -> Done:
     return Done(said, asked=in_their_words(ctx, item.name))  # F33a
 
 
+HOW_TO = re.compile(r"\bhow (?:do|does|did|to|can|should)\b|\bsteps?\b|\bwalk me\b", re.I)
+
+
 @tool(
     "get_maintenance_guide",
     "Read a maintenance item's step-by-step guide, when it's next due, and the notes from "
@@ -807,7 +812,17 @@ async def get_maintenance_guide(ctx: ToolContext, args: dict[str, Any]) -> str:
         if not items:
             return "No maintenance items yet; set_maintenance adds one."
         return "\n".join(f"- {maintenance.describe(i)}" for i in items)
-    return maintenance.guide_words(_found(ctx, said))
+    item = _found(ctx, said)
+    words = maintenance.guide_words(item)
+    if item.guide and HOW_TO.search(ctx.request_text):  # EV11: their steps, quoted as theirs
+        steps = "\n".join(f"{QUOTE_PREFIX}{n}. {step}" for n, step in enumerate(item.guide, 1))
+        ctx.done.append(f"Your steps for {item.name.lower()}:\n{steps}")
+        ctx.done_keys.extend(item.guide)  # a line of the reply that says a step again goes
+        return (
+            f"{words}\n\nThe steps went to them already, as saved. Don't say them again; a "
+            "short line at most, such as a note from a past run that helps."
+        )
+    return words
 
 
 @tool(

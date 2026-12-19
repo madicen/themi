@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import logging
 import random
+import re
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -248,6 +249,14 @@ class Burnout:
         await self.services.outbox.send(member, text, priority=Priority.REPLY)
 
 
+# EV1: what turns it on is asking for it, or yes to Themi's own offer (its last message).
+ASKS_FOR_IT = re.compile(
+    r"\bburn(?:t|ed|ing)?[\s-]*out\b|\b(?:hold|pause|stop) (?:it all|everything|all of it)\b"
+    r"|\beverything (?:held|on hold|paused|off)\b",
+    re.IGNORECASE,
+)
+
+
 def _burnout(ctx: ToolContext) -> Burnout:
     burnout = ctx.services.maybe(keys.burnout)
     if burnout is None:
@@ -258,10 +267,11 @@ def _burnout(ctx: ToolContext) -> Burnout:
 @tool(
     "start_burnout",
     "Turn on burnout mode when they ask for it, or say they're burnt out and want "
-    "everything held ('put me in burnout mode'): every task nudge and check-in is held "
-    "with no end date, time-sensitive tasks go to their partner, and they get a short "
-    "message with nothing to do. Only for the person speaking: someone can't turn it on "
-    "for their partner. It's sent as it is: add nothing.",
+    "everything held ('put me in burnout mode'), never for a hard day or tiredness alone "
+    "('work was brutal, I've got nothing left' is log_energy_note): every task nudge and "
+    "check-in is held with no end date, time-sensitive tasks go to their partner, and they "
+    "get a short message with nothing to do. Only for the person speaking: someone can't "
+    "turn it on for their partner. It's sent as it is: add nothing.",
     {},
 )
 async def start_burnout(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -273,6 +283,11 @@ async def start_burnout(ctx: ToolContext, args: dict[str, Any]) -> str:
             f"Not turned on: only {name} can put themselves in burnout mode. Say so kindly, "
             f"and that {name} can say 'burnout mode' to Themi any time; offer to take some "
             "of their things on meanwhile (update_task assign_to: me, for a one-off)."
+        )
+    if not ASKS_FOR_IT.search(f"{ctx.request_text}\n{ctx.said_before}"):  # EV1
+        raise ToolFailed(
+            "Not turned on: they didn't ask for burnout mode or say they're burnt out. A hard "
+            "day is log_energy_note; you can offer burnout mode, and turn it on if they say yes."
         )
     text = await _burnout(ctx).start(ctx.member)
     ctx.replies.append(text)  # the reply, word for word: no demands added after it

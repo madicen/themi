@@ -233,9 +233,28 @@ def test_right_now_describing_how_things_are_isnt_a_demand() -> None:
         find_demands("The grocery list is empty right now. Would you like to add anything?") == []
     )
     assert find_demands("We're out of eggs right now.") == []
+    # EV1: what there is now, not a push
+    assert find_demands("The pantry doesn't quite cover any recipes right now.") == []
+    assert find_demands("That is a lot to carry all at once.") == []
+    assert find_demands("It's a lot when everything piles up at once.") == []
+    assert soften("You need to rest; things piled up at once.").endswith("piled up at once.")
+    assert "right-now" in {f.rule for f in find_demands("Call them at once.")}
+    assert find_demands("No cookbook recipes fit what we have right now.") == []
+    assert "right-now" in {f.rule for f in find_demands("You have to call right now.")}
     assert "right-now" in {f.rule for f in find_demands("Call the plumber right now.")}
     assert "right-now" in {f.rule for f in find_demands("You could start right now.")}
     assert "right-now" in {f.rule for f in find_demands("Do it immediately, the list is long.")}
+
+
+def test_what_themi_promises_to_do_itself_isnt_a_demand() -> None:
+    """EV: "I'll make sure to use a gentler tone" is Themi's promise, not an order."""
+    said = "I understand. I'll make sure to use a gentler tone from now on."
+    assert find_demands(said) == []
+    assert find_demands("We'll make sure it's on the list.") == []
+    assert find_demands("I will remember to ask before the trip.") == []
+    assert soften(said) == said
+    assert "make-sure" in {f.rule for f in find_demands("Make sure to call Rosa.")}
+    assert "remember-to" in {f.rule for f in find_demands("Please remember to call Rosa.")}
 
 
 def test_a_bulleted_list_is_a_list_not_orders() -> None:
