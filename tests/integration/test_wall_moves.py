@@ -321,6 +321,53 @@ async def test_after_a_move_to_the_family_calendar_both_can_have_it(
     assert "Send to Husband's phone" in moved.replace("&#39;", "'")
 
 
+# ----- F104a: further ahead than what's kept ---------------------------------------------
+
+
+async def far_card(f: Frame, title: str, day: str = "2026-11-17") -> str:
+    """The Event view's address of an event on the calendar screen's `day`."""
+    await f.s.run_periodic("calendar.busy")
+    page = (await f.get(f"/wall/calendar?day={day}")).text
+    for found in re.finditer(r'hx-get="(/wall/view/event\?[^"]+)"', page):
+        if title in page:
+            return found[1].replace("&amp;", "&")
+    raise AssertionError(f"no card for {title}")
+
+
+def far(hour: int) -> str:
+    return local(hour).replace("2026-10-21", "2026-11-17").replace("-07:00", "-08:00")
+
+
+async def test_an_event_weeks_ahead_opens_moves_and_comes_back(
+    wall_frame: Frame, fake_gcal: FakeGcal
+) -> None:
+    s = wall_frame.s
+    trip = fake_gcal.add_event(ERIN, far(15), far(16), summary="Dentist for all")
+    address = await far_card(wall_frame, "Dentist for all")
+    card = words((await wall_frame.get(address)).text)
+    assert "Dentist for all" in card and "Move to another calendar" in card
+    picker = (await wall_frame.get(moving(address))).text
+    moved = await wall_frame.post(moving(address), **vals(picker, "The family calendar"))
+    assert "Moved to the family calendar." in words(moved.text)
+    assert "Send to Husband's phone" in words(moved.text).replace("&#39;", "'")  # its new place
+    assert fake_gcal.find(ERIN, trip)[0] == s.family_calendar  # type: ignore[attr-defined,index]
+    undo = re.search(UNDO, moved.text)
+    assert undo
+    back = await wall_frame.post(undo[1].replace("&amp;", "&"), move=undo[2])
+    assert "Back on Erin&#39;s calendar." in words(back.text)
+    assert fake_gcal.find(ERIN, trip)[0] == "primary"  # type: ignore[index]
+
+
+async def test_a_copy_weeks_ahead_still_says_why_it_stays(
+    wall_frame: Frame, fake_gcal: FakeGcal
+) -> None:
+    fake_gcal.add_event(ERIN, far(15), far(16), summary="Recital",
+                        extendedProperties={"private": {"themi": "copy:gone"}})  # fmt: skip
+    card = words((await wall_frame.get(await far_card(wall_frame, "Recital"))).text)
+    assert "Themi copied this" in card
+    assert "Move to another calendar" not in card
+
+
 # ----- MV3: on a phone ---------------------------------------------------------------------
 
 

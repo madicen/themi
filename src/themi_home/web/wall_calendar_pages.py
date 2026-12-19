@@ -33,12 +33,12 @@ def routes(desk: Desk) -> APIRouter:
     services = desk.services
 
     @router.get("/wall/view/event", response_class=HTMLResponse)
-    def event_view(
+    async def event_view(
         request: Request, day: str = "", m: int = 0, c: str = "", e: str = ""
     ) -> Response:
         if desk.viewer(request) is None:
             return desk.gone()
-        found = desk.views().event(_day(day), m, c, e, desk.member(request))
+        found = await desk.views().event(_day(day), m, c, e, desk.member(request))
         if found is None:
             return HTMLResponse("")
         return desk.sheet(request, "_view_event.html", event=found, **back(request))
@@ -73,7 +73,7 @@ def routes(desk: Desk) -> APIRouter:
         if desk.viewer(request) is None:
             return desk.gone()
         views = desk.views()
-        found = views.wall_event(*named(request))
+        found = await views.wall_event(*named(request))
         if found is None:
             return HTMLResponse("")
         member = desk.member(request)
@@ -89,7 +89,7 @@ def routes(desk: Desk) -> APIRouter:
         if form is None:
             return desk.gone()
         views = desk.views()
-        found = views.wall_event(*named(request))
+        found = await views.wall_event(*named(request))
         if found is None:
             return HTMLResponse("")
         member, frame = desk.member(request), desk.frame(request)
@@ -99,7 +99,7 @@ def routes(desk: Desk) -> APIRouter:
         moved, said, _ = await moves.move(
             found, form.get("to", ""), form.get("part", ""), by, where
         )
-        now = moves.find(moved.to_event, found.start.date()) if moved is not None else None
+        now = await moves.find(moved.to_event, found.start.date()) if moved is not None else None
         card = views.event_view(now or found, member)
         if moved is not None:
             card = replace(card, moved=said, undo=moved.id)
@@ -118,14 +118,14 @@ def routes(desk: Desk) -> APIRouter:
             return desk.gone()
         views = desk.views()
         day, m, c, e = named(request)
-        found = views.wall_event(day, m, c, e)
+        found = await views.wall_event(day, m, c, e)
         member, frame = desk.member(request), desk.frame(request)
         by = member or services.store.get_member(found.member_id if found else m)
         where = (frame.name or "wall") if frame is not None and member is None else ""
         moves = WallMoves(views)
         move_id = form.get("move", "")
         undone = await moves.undo(int(move_id), by, where) if move_id.isdigit() else None
-        again = moves.find(undone.from_event, day) if undone is not None else None
+        again = await moves.find(undone.from_event, day) if undone is not None else None
         if again is not None:
             card = replace(views.event_view(again, member),
                            moved=f"Back on {phrase(moves.calendar_name(again))}.")  # fmt: skip
@@ -147,7 +147,7 @@ def routes(desk: Desk) -> APIRouter:
         query = request.query_params  # the event, as its view's address names it
         day = _day(query.get("day", ""))
         m = int(query["m"]) if query.get("m", "").isdigit() else 0
-        found = views.event(day, m, query.get("c", ""), query.get("e", ""))
+        found = await views.event(day, m, query.get("c", ""), query.get("e", ""))
         to = next(
             (p for p, _ in (found.send_to if found else ()) if str(p) == form.get("to")), None
         )
