@@ -329,6 +329,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F101j | Bug: "the Whoosh and the A.I. are our litter boxes" is remembered, not a bug report | Feedback | [x] 2026-12-16 |
 | F101m | Bug: a voice message says "Erin", not "Aaron" | Feedback | [x] 2026-12-16 |
 | F101k | Bug: a report from the cook screen says who sent it, when, and from which version | Feedback | [x] 2026-12-16 |
+| F102a | Bug: a flight Gmail added won't move to another calendar | Feedback | [x] 2026-12-19 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -18932,3 +18933,47 @@ Notes:
 - A new one says "the cook screen" or "the recipe's page", its version, the step's words, the ingredients
   and timers shown, and the fix in words. An old one's fix prints as it was kept (line numbers).
 - No settings, conversation or log are added to a cook-screen report.
+
+### F102a · Bug (2026-12-19): a flight Gmail added won't move to another calendar
+Status: [x] 2026-12-19
+Depends on: MV4
+Read first: the Move Events Plan's "How a move works"; `calendar_moves.py` (`_move_one`,
+`details`), `wall_moves.py` (`picker`), the fake's `_move`; Google's `events.move` ("only default
+events can be moved").
+
+What the Pi shows: on 19 Dec Michael's "Flight to Denver (UA 5755)", which Gmail added from a
+booking email, was moved from the wall three times (07:58 to 07:59) and each time the card said
+"Google didn't take that move, so it's still on Michael (Personal)." The log has
+`HTTP 400 for /calendar/v3/calendars/.../events/<id>/move` and nothing more: Themi keeps no
+reason. Google moves only events of type `default`; `fromGmail`, `birthday`, `focusTime`,
+`outOfOffice` and `workingLocation` can't be moved, and Themi doesn't read the type.
+
+Build (Michael, 19 Dec: copy and delete for Gmail's, "can't move" for the rest):
+- `Details.kind`, Google's `eventType` ("default" when there's none).
+- A `fromGmail` event moves as a copy and a delete even within one account, the way a move to
+  another account does: the copy first, the original deleted once Google has it, the copy
+  taken out again if that fails. The copy is an ordinary event (the type isn't carried).
+- The picker says what that costs, after its lead: "Gmail added this one, so it moves as a copy,
+  and Gmail won't update the copy if the booking changes."
+- The other kinds get the why step, not the picker: "Google adds birthdays from contacts, so
+  this one stays where it is." / "Google keeps focus time (out-of-office time, a working
+  location) on <name>'s own calendar, so it stays there."
+- A refusal Google gives a reason for logs the reason code (`errors[0].reason`, letters only):
+  never the message, which can quote the event.
+
+Tests: `test_calendar_moves.py` (a Gmail event moves by copy and delete, within one account;
+a failed delete takes the copy out; a birthday can't), `test_wall_moves.py` (the picker's
+Gmail line; the why step for focus time), the client's reason in the log. The fake's move
+refuses an event that isn't `default` with Google's 400. Starts failing.
+
+Energy: none (no new data stream or outbox kind; the move's note is MV4's).
+
+Notes:
+- Wording (approved by Michael 2026-12-19): the Gmail line and the four "stays where it is" lines above.
+- Undo puts the copy back on the calendar it left; it stays an ordinary event, so Gmail's updates
+  aren't regained.
+- The Pi's log had no reason for the 400s, so the cause is from the card's own words and Google's
+  documented rule. The fake's reason code, "eventTypeRestriction", is a guess at Google's.
+- Not tried on a real Gmail event yet: whether Google lets Themi delete one (if not, the copy is
+  taken out and the card says Google didn't take it), and whether Gmail adds the booking back when
+  a later email comes. Check both with the Denver flight once live.

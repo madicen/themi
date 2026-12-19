@@ -227,6 +227,47 @@ async def test_an_invite_someone_else_sent_says_so_in_the_picker(
     assert "Back to the event" in picker
 
 
+async def test_a_gmail_event_says_it_moves_as_a_copy(  # F102a
+    wall_frame: Frame, fake_gcal: FakeGcal
+) -> None:
+    flight = fake_gcal.add_event(ERIN, local(17, 15), local(18, 45), summary="Flight to Denver",
+                                 eventType="fromGmail")  # fmt: skip
+    address = await card_of(wall_frame, "Flight to Denver")
+    picker = (await wall_frame.get(moving(address))).text
+    shown = words(picker)
+    assert ("Gmail added this one, so it moves as a copy, and Gmail won't update the copy if "
+            "the booking changes.") in shown.replace("&#39;", "'")  # fmt: skip
+    moved = await wall_frame.post(moving(address), **vals(picker, "The family calendar"))
+    assert "Moved to the family calendar." in words(moved.text)
+    assert fake_gcal.find(ERIN, flight) is None
+    family = wall_frame.s.family_calendar  # type: ignore[attr-defined]
+    assert [e["summary"] for e in fake_gcal.live(ERIN, family)] == ["Flight to Denver"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "said"),
+    [
+        ("birthday", "Google adds birthdays from contacts, so this one stays where it is."),
+        ("focusTime", "Google keeps focus time on Erin's own calendar, so it stays there."),
+        (
+            "outOfOffice",
+            "Google keeps out-of-office time on Erin's own calendar, so it stays there.",
+        ),
+        (
+            "workingLocation",
+            "Google keeps a working location on Erin's own calendar, so it stays there.",
+        ),
+    ],
+)
+async def test_what_google_wont_move_says_why_in_the_picker(  # F102a
+    wall_frame: Frame, fake_gcal: FakeGcal, kind: str, said: str
+) -> None:
+    fake_gcal.add_event(ERIN, local(13), local(14), summary="Special", eventType=kind)
+    picker = words((await wall_frame.get(moving(await card_of(wall_frame, "Special")))).text)
+    assert said in picker.replace("&#39;", "'")
+    assert "Back to the event" in picker
+
+
 async def test_a_private_event_on_the_frame_says_where_to_move_it_from(
     wall_frame: Frame, fake_gcal: FakeGcal
 ) -> None:

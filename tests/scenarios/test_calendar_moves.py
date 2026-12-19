@@ -420,3 +420,56 @@ async def test_moved_and_moved_back_in_the_window_sends_none(house: House) -> No
     await house.moves.move(erin.id, house.family, lessons, ERIN, "one", erin,
                            from_wall="Kitchen")  # fmt: skip
     assert await when_undo_ends(house) == []
+
+
+# ----- F102a: what Google won't move -------------------------------------------------------
+
+
+async def test_a_gmail_event_moves_as_a_copy_and_a_delete_within_one_account(
+    house: House,
+) -> None:
+    flight = house.fake.add_event(ERIN, local(17, 15, day=27), local(18, 45, day=27),
+                                  summary="Flight to Denver", location="Grand Junction GJT",
+                                  eventType="fromGmail")  # fmt: skip
+    await house.read()
+    erin = house.erin()
+    details = await house.moves.details(erin.id, "primary", flight)
+    assert details.kind == "fromGmail"
+    moved = await house.moves.move(erin.id, "primary", flight, house.family, "one", erin)
+    assert moved is not None
+    assert house.fake.calls_to("move") == 0  # Google refuses to move these
+    (copy,) = house.on(ERIN, "family")
+    assert (copy["summary"], copy["location"]) == ("Flight to Denver", "Grand Junction GJT")
+    assert copy.get("eventType", "default") == "default"
+    assert house.where(flight) is None  # the original is gone
+    back = await house.moves.undo(moved.id, erin)
+    assert back is not None
+    assert house.on(ERIN, "family") == []
+    assert [e["summary"] for e in house.on(ERIN)] == ["Flight to Denver"]
+
+
+async def test_a_gmail_event_whose_delete_is_refused_stays_only_where_it_was(
+    house: House,
+) -> None:
+    flight = house.fake.add_event(ERIN, local(17, day=27), local(18, day=27),
+                                  summary="Flight", eventType="fromGmail")  # fmt: skip
+    await house.read()
+    erin = house.erin()
+    house.fake.fail("delete", 500)
+    moved = await house.moves.move(erin.id, "primary", flight, house.family, "one", erin)
+    assert moved is None
+    assert house.where(flight) == "erin:primary"
+    assert house.on(ERIN, "family") == []
+
+
+async def test_googles_refusal_logs_its_reason_code(
+    house: House, caplog: pytest.LogCaptureFixture
+) -> None:
+    flight = house.fake.add_event(ERIN, local(17, day=27), local(18, day=27),
+                                  summary="Flight", eventType="focusTime")  # fmt: skip
+    await house.read()
+    client = house.moves._client(house.account("Erin"))  # pyright: ignore[reportPrivateUsage]
+    with caplog.at_level("INFO"), pytest.raises(Exception, match="HTTP 400"):
+        await client.move_event("primary", flight, house.family, send_updates="none")
+    assert "eventTypeRestriction" in caplog.text
+    assert "Flight" not in caplog.text

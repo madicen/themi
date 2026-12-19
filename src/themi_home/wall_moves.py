@@ -28,6 +28,16 @@ if TYPE_CHECKING:
 
 FAMILY_NAME = "The family calendar"
 EVERY = {"WEEKLY": "", "DAILY": "days"}  # WEEKLY: the event's weekday, said as "Fridays"
+# F102a: the kinds Google won't move (birthdays aside), as said
+SPECIAL = {
+    "focusTime": "focus time",
+    "outOfOffice": "out-of-office time",
+    "workingLocation": "a working location",
+}
+GMAIL = (
+    "Gmail added this one, so it moves as a copy, and Gmail won't update the copy if the "
+    "booking changes."
+)
 
 
 @dataclass(frozen=True)
@@ -52,6 +62,11 @@ class MovePicker:
     from_name: str = ""
     others: str = ""  # "Fridays": the other instances, in "The other Fridays stay on ..."
     repeating: bool = False
+    gmail: bool = False  # F102a: it moves as a copy, which Gmail won't update
+
+    @property
+    def gmail_line(self) -> str:
+        return GMAIL if self.gmail else ""
 
 
 class WallMoves:
@@ -133,6 +148,10 @@ class WallMoves:
         if details.invite:
             why = "Someone else sent this invite, so only they can move it."
             return MovePicker(title, tone, ref, "why", why=why)
+        special = self._special(event, details.kind)
+        if special:
+            return MovePicker(title, tone, ref, "why", why=special)
+        gmail = details.kind == "fromGmail"
         wheres = moves.where_to(event.member_id, event.calendar_id, event.event_id)
         rows = tuple(self._row(w, details.guests) for w in wheres)
         here = next((r for r in rows if r.here), None)
@@ -142,10 +161,23 @@ class WallMoves:
         target = next((r for r in rows if r.key == to and not r.here), None)
         if repeating and target is not None:
             return MovePicker(title, tone, ref, "which", to=target.key, to_name=phrase(target.name),
-                              from_name=from_name, others=others, repeating=True)  # fmt: skip
+                              from_name=from_name, others=others, repeating=True,
+                              gmail=gmail)  # fmt: skip
         here_first = sorted(rows, key=lambda r: (not r.here, r.name != FAMILY_NAME, r.name))
         return MovePicker(title, tone, ref, "pick", tuple(here_first), from_name=from_name,
-                          others=others, repeating=repeating)  # fmt: skip
+                          others=others, repeating=repeating, gmail=gmail)  # fmt: skip
+
+    def _special(self, event: WallEvent, kind: str) -> str:
+        """F102a: why an event of a kind Google won't move stays, or "" for one it can."""
+        if kind == "birthday":
+            return "Google adds birthdays from contacts, so this one stays where it is."
+        what = SPECIAL.get(kind)
+        if what is None:
+            return ""
+        names = {m.id: m.name for m in self.views.view.people()}
+        owner = names.get(event.member_id, "")
+        whose = f"{owner}'s own calendar" if owner else "its own calendar"
+        return f"Google keeps {what} on {whose}, so it stays there."
 
     def _row(self, where: Where, guests: int) -> MoveRow:
         view = self.views.view

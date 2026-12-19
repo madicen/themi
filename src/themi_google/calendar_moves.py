@@ -15,6 +15,10 @@ How it moves (the plan's "How a move works"):
   instance, else ends the series the day before and starts a new one from here. Instances
   cancelled or changed one by one go across as EXDATEs and one-off events.
 
+Google moves only events of type `default` (F102a): one Gmail added (`fromGmail`) moves as a
+copy and a delete even within an account, and loses Gmail's updates; a birthday, focus time,
+out-of-office time or a working location stays where it is.
+
 What can't move is `why_not`'s: Themi's copies (F34f), events Themi keeps in step with
 something else, invites someone else sent, a private event on a frame, a calendar Themi can
 only read.
@@ -102,6 +106,7 @@ class Details:
     invite: bool  # someone else sent it: only they can move it
     guests: int
     repeats: str  # "" (a one-off), "DAILY", "WEEKLY" or another of RRULE's FREQ
+    kind: str = "default"  # Google's eventType: "fromGmail" moves as a copy (F102a)
 
 
 @dataclass(frozen=True)
@@ -187,6 +192,7 @@ class CalendarMoves:
             invite=bool(organizer) and not organizer.get("self", False),
             guests=_guest_count(event),
             repeats=repeats,
+            kind=str(event.get("eventType") or "default"),
         )
 
     async def guests(self, member_id: int, calendar_id: str, event_id: str) -> int:
@@ -370,9 +376,10 @@ class CalendarMoves:
         event: dict[str, Any],
     ) -> str:  # fmt: skip
         """One event, or a whole series, from its first instance's master: Google's move
-        within an account, else copy then delete."""
+        within an account, else copy then delete. Google moves only `default` events: a
+        Gmail one is copied and deleted within an account too (F102a)."""
         eid = str(event["id"])
-        if source == to_account:
+        if source == to_account and event.get("eventType", "default") == "default":
             await src.move_event(from_cal, eid, to_cal, send_updates="none")
             return eid
         body = _copy(event)
