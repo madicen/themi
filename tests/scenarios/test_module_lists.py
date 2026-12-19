@@ -48,6 +48,7 @@ CONNECTOR_MODULES = {
     "calendar_busy": {"calendar.busy"},
     "calendar_twins": set(),
     "calendar_copies": set(),
+    "calendar_moves": set(),  # MV1: its note is a queued job, not a periodic one
     "task_blocks": {"blocks.tick"},
     "google_tasks": {"google_tasks.inbox"},
     "contacts": set(),  # F66g: no jobs of its own
@@ -67,7 +68,8 @@ CONNECTOR_MODULES = {
 # Leaving one out leaves out what requires it.
 GMAIL_FEATURES = {"email_triage", "email_forwarding", "urgent_senders", "expected_emails",
                   "noise_digest"}  # fmt: skip
-CALENDAR_FEATURES = {"calendar_busy", "calendar_twins", "calendar_copies", "task_blocks"}
+CALENDAR_FEATURES = {"calendar_busy", "calendar_twins", "calendar_copies", "calendar_moves",
+                     "task_blocks"}  # fmt: skip
 NEEDS = {
     "google": {"gmail", "email_audit", "calendar", "google_tasks", "contacts"}
     | GMAIL_FEATURES
@@ -75,7 +77,7 @@ NEEDS = {
     "gmail": {"email_audit"} | GMAIL_FEATURES,
     "email_triage": {"expected_emails", "noise_digest"},
     "calendar": CALENDAR_FEATURES,
-    "calendar_busy": {"calendar_twins", "calendar_copies"},
+    "calendar_busy": {"calendar_twins", "calendar_copies", "calendar_moves"},
     "thinq": {"lg_fridge"},  # FX1: the fridge rides ThinQ's link
 }
 
