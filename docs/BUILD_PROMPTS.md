@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| MV1 | Move events: the move itself | Move events | [ ] |
 | MV2 | Move events: the card on the portrait frame | Move events | [ ] |
 | MV3 | Move events: landscape and the phone | Move events | [ ] |
 | MV4 | Move events: the owner's note | Move events | [ ] |
@@ -85,6 +84,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Milestone 7: Research](prompts/milestone-7-research.md) | R, GT, GK, T, F, V, D, W, SW |
 | [Modules page](prompts/modules-page.md) | MP |
 | [Morning message](prompts/morning-message.md) | MM |
+| [Move events](prompts/move-events.md) | MV |
 | [Oven](prompts/oven.md) | OV |
 | [Package tracking](prompts/package-tracking.md) | PT |
 | [Parcel lookup](prompts/parcel-lookup.md) | PD |
@@ -990,36 +990,6 @@ Rules every MV prompt keeps (the plan's "Rules every MV prompt keeps"):
 - The Undo window and the note's wait run on `themi.clock`; tests advance it.
 - The fake Google Calendar learns what each prompt needs; no network.
 - Every sentence the family reads is checked with Michael before a prompt is marked done.
-
-### MV1 · Move events: the move itself
-Status: [ ]
-Depends on: K3, F34f, F55f, AR8a
-Read first: the plan's "Calendars and what can't move", "How a move works" and "Trust, the
-audit and the owner's note"; `themi_google/events.py` (`Events`, `change_event`, `_write`,
-`themi_events`), `calendar_copies.py` (`COPY`), `connectors/gcal/client.py`, `entries.py`
-(`KeptEntries`), `busy.py` (what fills `member_calendars`).
-- `member_calendars` gains the calendar's `accessRole`, recorded at each read; "can write" is
-  owner or writer.
-- `CalendarClient`: `move_event(calendar_id, event_id, destination, send_updates)`,
-  `instances(...)`, and `send_updates` on insert and delete. The fake learns them, plus
-  `organizer.self`, `accessRole` and a refusal on a named call.
-- `CalendarMoves` (Google Calendar module, behind a services key):
-  - `where_to(event)`: every writable calendar in the household, named as F55f's `label` says.
-  - `why_not(event, member | None)`: the plan's table of events that can't move.
-  - `move(event, to, part, by, from_wall)`: each row of "How a move works", copy before delete.
-    Updates `KeptEntries` and any `themi_events` row, and writes a `calendar_moves` row.
-  - `undo(move_id)`: the move in reverse, reading the event from Google again.
-- Category `calendar_move` ("Move an event to another calendar", per member, up to Tier 2),
-  in the module's `actions` and its own migration. `calendar_moves` in that migration too,
-  ownership household. The module has no schema folder yet: make its first one.
-Energy: none (the plan's Energy: moving an event says nothing about energy; its load is read
-where it sits by EM5's calendar input).
-Tests: each row of the plan's move table, same account and across accounts; guests and
-`sendUpdates`; a refused delete leaves the event only where it was; each why-not case; a
-read-only calendar isn't offered; Undo of each case, including a split series getting its rule
-back; `calendar_moves` holds no title; absent module.
-
-Notes:
 
 ### MV2 · Move events: the card on the portrait frame
 Status: [ ]
