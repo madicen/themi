@@ -5,7 +5,8 @@ person chose (the primary one if they haven't) are read for the next two weeks, 
 the week before from its start (F19a, bug #105: "what happened yesterday?" had no
 events, and the morning's were gone from today).
 What's kept, per event: its title, place, start and end, whether it's all day and
-whether it's a video call (a link and no real place, F103c), and which of Themi's own events it is. Never attendees.
+whether it's a video call (a link and no real place, F103c), and which of Themi's own
+events it is. Never attendees.
 Since WL7 its description is kept too, as plain text cut to `MAX_NOTES`, for the
 wall's Event view; it never reaches the model (`context` and `event_line` leave it
 out), since what others write into an invitation is the riskiest text there is.

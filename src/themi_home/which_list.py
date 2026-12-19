@@ -7,8 +7,9 @@ words: one card, a button per likely list (at most three) and [Not now].
     Paper towels: which list?
     [Grocery list] [Things to Buy] [Not now]
 
-A tap is their answer in their own words, so the add is staged as asked for (the trust
-tiers still decide whether it needs a yes), and the card is edited to say what happened.
+A tap, or the list's name said back (F103g), is their answer in their own words,
+so the add is staged as asked for (the trust tiers still decide whether it needs a yes),
+and the card is edited to say what happened.
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ class WhichList:
 
     def install(self) -> None:
         self.services.button_handlers[KIND] = self.on_button
+        self.services.choice_cards.add(KIND)  # F103g: "things to buy" is the tap, too
         self.services.tools.register(ask_which_list)
         self.services.provide(keys.which_list, self)
 
@@ -166,6 +168,7 @@ async def ask_which_list(ctx: ToolContext, args: dict[str, Any]) -> str:
             "That's only one list: add it there with its own tool, no need to ask which."
         )
     await which.ask(ctx.member, item, targets[:MAX_LISTS])
+    ctx.cards.append(QUESTION_TEXT.format(item=_capital(item)))  # F103g: no "Done." after it
     names = ", ".join(label for _, label in targets[:MAX_LISTS])
     return f"Asked which list ({names}, or not now) on a card with buttons; nothing is added yet."
 

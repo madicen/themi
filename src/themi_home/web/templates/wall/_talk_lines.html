@@ -3,7 +3,8 @@
 {% if lines %}
 <ol class="talk-lines">
   {% for l in lines %}
-  <li class="talk-line{% if l.mine %} mine{% endif %}">{{ l.text }}{% if l.card %}<span class="wall-sub">I've sent {{ member.name }} the card in Telegram.</span>{% endif %}</li>
+  <li class="talk-line{% if l.mine %} mine{% endif %}">{{ l.text }}{% if l.card %}<span class="wall-sub">I've sent {{ member.name }} the card in Telegram.</span>{% endif %}{% if l.choices %}
+    <span class="talk-choices">{% for token, label in l.choices %}<button type="button" class="sheet-button" hx-post="/wall/talk" hx-vals='{{ {"member": member.id, "tap": token} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">{{ label }}</button>{% endfor %}</span>{% endif %}</li>
   {% endfor %}
   {% if working %}<li class="talk-line talk-working">Working it out…</li>{% endif %}
 </ol>

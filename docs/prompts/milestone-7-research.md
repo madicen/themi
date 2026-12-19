@@ -333,6 +333,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F103a | Bug: the morning message comes at its time, past a calendar block | Feedback | [x] 2026-12-19 |
 | F103b | Bug: in burnout mode the morning message has no task buttons, and an old one asks nothing | Feedback | [x] 2026-12-19 |
 | F103c | Bug: an event with a place and a video link has its place | Feedback | [x] 2026-12-19 |
+| F103d | Bug: "before my appointment" is one message: the event is found, or picked on a card | Feedback | [x] 2026-12-19 |
+| F103g | Bug: the which-list card can be answered in words, and from the wall | Feedback | [x] 2026-12-19 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -19102,3 +19104,101 @@ Notes:
   bug; its call now has "Google Meet" as its place.
 - Slack's "In a meeting" reads guests or a call, so an event with a place, a link and no guests no
   longer counts as one.
+
+### F103d · Bug (2026-12-19): "before my appointment" is one message: found, or picked on a card
+Status: [x] 2026-12-19
+Depends on: F41d, F17b, F103c
+Read first: `_stop` and `find` (`themi_google/events.py`), `stop_before` and `next_event`
+(`themi_google/travel.py`), `title_matches` and `FILLER` (`themi/core/wording.py`),
+`themi_home/which_list.py` (the card to copy).
+
+What the Pi shows (Michael's bug #358, 17 Dec 13:14: "That should have been one message, not three"):
+- 13:07, "I have to drop Allie off at the in-law's before my appointment". The model took it as
+  before Friday's vaccine visit. That had no address, so the tool said to ask what time.
+  The 2 pm event that same day was never considered. (reply 775)
+- 13:08, "Figure it out based on traffic": four tries at `change_calendar_event`, then
+  `add_calendar_event` with before "Sentinels Hang Out! (video call)". That's the context's own
+  line, and it matched nothing, as "video call" isn't in the title. Themi asked what time the
+  appointment was. 40 seconds. (reply 776)
+- 13:09, after "It's the sentinels appointment", it worked. 48 seconds. (reply 777)
+- The card then said "Leave home now to reach" the in-laws "by 1:08 pm (15 min there)", at 1:09 pm:
+  a time already gone, put on the calendar as 1:08 to 1:23.
+
+Build:
+- `before` may be their own words. When those name no event ("my appointment", "that"), the tool looks
+  at their own events with a title still to start today, then tomorrow. One today is the one. Private
+  blocks, all-day events and ones already begun aren't candidates.
+- More than one: a card, "Before which one?", with a button for each (title and time, at most three,
+  soonest first) and [Not now]. A tap finishes the add with everything else they said, as asked for.
+  Answered in words instead ("the Sentinels one"), it does the same.
+- An event named in the context's words matches: "(video call)", "(at ...)" and the time are dropped
+  before matching, in `find`, `next_event` and `event_like`.
+- Found but with no place for it: the question names the event and asks for its address, not a time
+  ("Where's the vaccine visit? Then I can time it.").
+- Too late to fit: when leaving now gets them to the stop after the time worked out, the stop starts
+  when they'd get there, and the card says so: "Leave home now: there about 1:24 pm, and about
+  15 min late for Sentinels Hang Out!". Never a time that's gone.
+
+Tests: scenario in `test_event_early.py`: the first message, one event today and one tomorrow: one
+card, no question; two today: the buttons, and a tap stages it; the context's words match; an event
+with no place asks for the address; too late says so. Use made-up titles. An eval case for the first
+message. Starts failing.
+
+**Energy:** none: how an event is found. The card is a reply, under the calendar's existing kind;
+if it needs a kind of its own, that's `receptivity`, as `which_list` is.
+
+Data/Setup: update the Pi. Mark #358 reviewed once live.
+
+Notes:
+- The new tests are in `tests/scenarios/test_before_which.py`, not `test_event_early.py`.
+- The finding is in `themi_google/before_which.py`. Their own words that name no event look at what's
+  still to start today, then tomorrow; one is the one, more get the card (at most three, soonest first).
+- The stop still goes through the trust tiers, so an approval card may follow the pick.
+- "(video call)", "(at ...)" and a leading time are dropped in `title_matches`, so every place that
+  matches a title gets it.
+- No place: "Where's the vet visit? With its address I can time the stop."
+- Eval case `dropoff-before-my-appointment`; not run against the real model here.
+- To do: update the Pi, then mark #358 reviewed.
+
+### F103g · Bug (2026-12-19): the which-list card can be answered in words, and from the wall
+Status: [x] 2026-12-19
+Depends on: F17b, F59g
+Read first: `themi_home/which_list.py`, `themi_home/wall_talk.py` (`lines`, `TalkLine`),
+`Agent._fast_path` and where "Done." is made (`themi/core/agent.py`), `test_which_list.py`.
+
+What the Pi shows (Erin's bug #356, 16 Dec 22:05: "should have worked first try"):
+- Said to the wall: "laundry soap". Themi asked "Laundry soap: which list?" with buttons for Grocery
+  list and Things to Buy, then added "Done." though nothing had been done. (reply 770)
+- The wall's talk sheet shows lines of text only, and the buttons are in Telegram. So Erin typed the
+  answer on the wall: "Things to buy".
+- That went to the model as a new message, which read the list back. (reply 771)
+- The third try, the whole sentence, worked. (reply 772)
+
+Build:
+- While the last thing Themi asked them is a which-list card from the last 10 minutes, a message that
+  is only one of its choices ("things to buy", "groceries", "the first one", "not now") is the tap:
+  the same `put`, the card edited the same way, no model call. Anything else goes to the model, with
+  a line in the context saying what was asked.
+- The talk sheet shows a waiting card's buttons under its line, and a tap there does what Telegram's
+  does, as that person. Approval cards stay in Telegram, as F59g has it.
+- Asking on a card is the whole answer: no "Done." after it. `test_which_list.py`'s first test
+  expects `["Paper towels: which list?", "Done."]`; it changes to the question alone.
+- F103d's event card uses the same two ways to answer.
+
+Tests: `test_which_list.py`: the list's name in words adds it and edits the card; "not now"; an
+unrelated message goes to the model; a card from an hour ago isn't answered; no "Done.". The wall:
+the sheet has the buttons, and a tap adds it. Starts failing.
+
+**Energy:** none: another way to answer an existing card. No new kind.
+
+Data/Setup: update the Pi. Mark #356 reviewed once live.
+
+Notes:
+- The answer in words is `themi/core/choice_cards.py`: a module adds its button kind to
+  `services.choice_cards`, and a message that only names a button of the last card (10 minutes) is the
+  tap. F103d's event card uses it too.
+- Nothing was added to the context for other messages: the card is already in the conversation the
+  model reads.
+- The talk sheet shows a waiting card's buttons under its line; approval cards stay in Telegram.
+- `test_which_list.py`'s first test now expects the question alone, as the prompt says.
+- To do: update the Pi, then mark #356 reviewed.

@@ -36,7 +36,7 @@ from themi.ai.types import PDF, ChatResponse, ImageBlock, Message, TextBlock
 from themi.channels.events import InboundEvent, Picture
 from themi.channels.family_group import group_replies
 from themi.channels.outbox import OutboxResult, Priority
-from themi.core import keys, listening, pronouns, refusals
+from themi.core import choice_cards, keys, listening, pronouns, refusals
 from themi.core.approvals import ASK_TEXT
 from themi.core.capabilities import PICTURES, VOICE_NOTES
 from themi.core.energy_catch import catch_energy, energy_mark
@@ -789,6 +789,11 @@ class Agent:
                 return
         for take in () if picture else self.services.text_handlers:  # RC3a: "next" cooking
             if await take(event, member, text):
+                return
+        if not picture and not event.in_group:  # F103g: the card's answer, in words
+            tap = choice_cards.answer(self.services, member, text)
+            if tap is not None and tap.button is not None:
+                await self.services.button_handlers[tap.button.kind](tap)
                 return
         self.services.calibrator.observe_text(member, text)
         self.services.energy.observe_inbound(member)

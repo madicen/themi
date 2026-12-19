@@ -163,7 +163,23 @@ def same_word(a: str, b: str) -> bool:
 
 def title_matches(words: str, title: str) -> bool:
     """Every word they used (bar fillers like "the" or "appointment") is in the title, give
-    or take its ending (bug #20)."""
+    or take its ending (bug #20). Words copied from the calendar's line in the context
+    match too (F103d): "Game day (video call)", "2-7 pm: Game day"."""
+    return _title_matches(words, title) or _title_matches(_bare_title(words), title)
+
+
+# What `event_line` puts around a title.
+_LINE_START = re.compile(
+    r"^[^:]*?\d{1,2}(?::\d{2})?(?:\s*-\s*\d{1,2}(?::\d{2})?)?\s*[ap]m:\s*", re.I
+)
+_LINE_END = re.compile(r"\s*\((?:video call|at [^()]*)\)\s*$", re.I)
+
+
+def _bare_title(words: str) -> str:
+    return _LINE_END.sub("", _LINE_START.sub("", words))
+
+
+def _title_matches(words: str, title: str) -> bool:
     wanted = [w for w in name_key(words).split() if w not in FILLER]
     have = name_key(title).split()
     return bool(wanted) and all(any(same_word(w, h) for h in have) for w in wanted)

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import Member
+from themi.core import choice_cards
 from themi_home import keys, wall_talk
 from themi_home.wall_desk import Desk
 
@@ -193,6 +194,14 @@ def routes(desk: Desk, talkers: Talkers) -> APIRouter:
         if child is not None:  # KS3: answered here, within her grants; never the agent
             talkers.school_talk().answer(child, str(form.get("text", ""))[: wall_talk.MAX_TEXT])
             await talkers.school_talk().settle()  # KT7: what the answer staged
+            return talk_sheet(request, token, member.id)
+        if form.get("tap"):  # F103g: a button of the card that's waiting, on the sheet
+            card = choice_cards.waiting(services, member)
+            here = card is not None and any(form["tap"] == t for t, _ in card.choices)
+            tap = (
+                choice_cards.press(services, member, form["tap"], from_page=True) if here else None
+            )
+            await talkers.hand_over(tap)
             return talk_sheet(request, token, member.id)
         event = wall_talk.typed(services, member, form.get("text", ""))
         if event is not None:  # F80c: answered in the background; the poll brings it

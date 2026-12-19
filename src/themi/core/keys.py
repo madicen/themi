@@ -26,7 +26,6 @@ if TYPE_CHECKING:
     from themi.standard.conversation_mode import ConversationMode
     from themi.standard.currency import Converter
     from themi.standard.day_summary import DaySummary
-    from themi.standard.morning import MorningMessage
     from themi.standard.drawings import Drawings
     from themi.standard.feedback import FeedbackChat
     from themi.standard.focus import Focus
@@ -37,6 +36,7 @@ if TYPE_CHECKING:
     from themi.standard.journal import Journal
     from themi.standard.lists import Lists
     from themi.standard.memory import Memory
+    from themi.standard.morning import MorningMessage
     from themi.standard.reactions import Reactions
     from themi.standard.routines import Routines
     from themi.standard.taking import Taking
