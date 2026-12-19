@@ -60,11 +60,13 @@ def routes(desk: Desk) -> APIRouter:
     @router.get("/wall/alerts/mark")
     def alerts_mark(request: Request) -> Response:
         """F84: the kitchen's timers in a few letters, asked for every 3 seconds: the page
-        asks for the alerts when it changes. The whole screen is too much to draw so often."""
+        asks for the alerts when it changes. The whole screen is too much to draw so often.
+        F103e: and, in a header, a mark of the tasks and routines, for the rest of the page."""
         if desk.viewer(request) is None:
             return Response(status_code=401)
-        mark = desk.view().kitchen_mark()
-        return Response(mark, media_type="text/plain", headers={"Cache-Control": "no-store"})
+        view = desk.view()
+        headers = {"Cache-Control": "no-store", "X-Day-Mark": view.day_mark()}
+        return Response(view.kitchen_mark(), media_type="text/plain", headers=headers)
 
     @router.post("/wall/week/calendar", response_class=HTMLResponse)
     async def week_calendar(request: Request) -> Response:

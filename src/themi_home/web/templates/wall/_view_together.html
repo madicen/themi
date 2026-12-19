@@ -19,7 +19,7 @@
 {% endcall %}
 {% endmacro %}
 {% call page("Together", view.tone) %}
-<div class="tone-{{ view.tone }} sheet-together" data-moves="{{ here }}/move">
+<div class="tone-{{ view.tone }} sheet-together" data-moves="{{ here }}/move" data-reload="{{ here }}">
   <header class="page-title"><p class="page-date">{{ view.day }}</p><h2 class="sheet-title">Together</h2><p class="sheet-lead">Things either of you could pick up.</p></header>
   <section class="page-banner"><p class="page-headline">{{ view.headline }}</p><p>{{ view.line }}</p></section>
   {% if said %}<p class="sheet-done" role="status">{{ said }}</p>{% endif %}

@@ -46,6 +46,7 @@
     <span class="wall-emoji" aria-hidden="true">{{ i.emoji }}</span>{% endif %}
     <span class="wall-words"><span class="wall-title">{{ i.title }}</span>{% if i.sub %}<span class="wall-sub">{{ i.sub }}</span>{% endif %}</span>
   {% if i.tappable %}</button>{% else %}</div>{% endif %}
+  {% if i.undo %}<button type="button" class="wall-put-back" hx-post="/wall/view/{{ vals.view }}/move" hx-vals='{{ {"op": "undo_moved", "task": i.undo} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML" aria-label="Undo: {{ i.title }}">Undo</button>{% endif %}
   {{ caller() if caller }}
 </li>
 {% endmacro %}

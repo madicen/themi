@@ -335,6 +335,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F103c | Bug: an event with a place and a video link has its place | Feedback | [x] 2026-12-19 |
 | F103d | Bug: "before my appointment" is one message: the event is found, or picked on a card | Feedback | [x] 2026-12-19 |
 | F103g | Bug: the which-list card can be answered in words, and from the wall | Feedback | [x] 2026-12-19 |
+| F103e | Bug: a task moved to a later routine is there at once, and Themi says when it shows | Feedback | [x] 2026-12-19 |
+| F103f | Bug: an amount is only unusual from a sender whose amounts are steady | Feedback | [x] 2026-12-19 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -19202,3 +19204,104 @@ Notes:
 - The talk sheet shows a waiting card's buttons under its line; approval cards stay in Telegram.
 - `test_which_list.py`'s first test now expects the question alone, as the prompt says.
 - To do: update the Pi, then mark #356 reviewed.
+
+### F103e · Bug (2026-12-19): a task moved to a later routine is there at once, and Themi says when
+Status: [x] 2026-12-19
+Depends on: R1a, F14b
+Read first: `_execute_add`, `_moved` and `just_for` (`themi_cozyla/cozyla_routines.py`), `_pull`,
+`_push` and `_linked` (`themi_cozyla/routines_wall.py`), `WallView._routine`
+(`themi_home/wall_view.py`).
+
+What the Pi shows (Michael's bug #361, 19 Dec 8:25: "it looks like the task just fully vanished"):
+- It hadn't been lost. Action 1996, at 8:23, put "Refill the vacuum's clean water" on the evening
+  routine for the day and closed task 242. `routine_items` has it, for 19 Dec, at the end of the
+  evening.
+- But Themi's own copy was made at 8:27. The tool adds it to the Cozyla frame and leaves Themi's
+  routines to the mirror, which runs every five minutes. At 8:25 it was in neither the tasks nor the
+  routines.
+- And the wall shows only the routine that's on now. In the morning nothing there says an evening
+  step exists, so even after 8:27 it looked gone.
+- Themi's reply was "Done, I've put that on your evening routine for tonight", with no word of when
+  the wall would show it.
+- Michael, 19 Dec: "I went into the person view and opened the section for the evening routine and it
+  wasn't there until much later. Let's see if we can do a quick refresh when stuff like that happens."
+  So the person view was looked at, and the page didn't catch up by itself.
+
+Build:
+- The add makes Themi's routine item and its link to the wall's record in the same step, before the
+  task is closed. The mirror finds the link and adds nothing. If the frame can't be reached, the
+  item is still made, pending, and the mirror sends it.
+- The open wall, the person view included, refreshes within seconds of a change made in chat to a
+  routine or a task, not at its next slow refresh.
+- A step for a later part of the day is said with when it shows: "It's on your evening routine, and
+  the wall shows it from 5 pm." Told word for word (`Done`).
+- On the wall, a task that has just moved to a later routine leaves a line in its place for the rest
+  of the hour: "Refill the vacuum's clean water: this evening". With Undo, if the wall's other moves
+  have it.
+
+Tests: `test_routines_wall.py`: after the add and before any sync, Themi has the item, once and only for
+today; after a sync there's still one; the frame down, it's made and sent later; the task closes only
+once the item is there. The wall's line, at 8:25 and after an hour. Starts failing.
+
+**Energy:** none: the same routine item, sooner. No new data stream or kind.
+
+Data/Setup: update the Pi. Mark #361 reviewed once live.
+
+Notes:
+- `_execute_add` makes Themi's item and its link (`RoutinesWall.made`) right after the Cozyla frame's,
+  before the task is closed. If the frame doesn't answer, the item is made and the next sync sends it;
+  the reply says so. In that case a place asked for ("after the pills") is lost: it goes at the end.
+- A sync already reading the wall when the link is made doesn't take the new item for a deleted one.
+- Found on the way: a step removed in Themi came back there at the next sync, until the one after.
+  Fixed (`_pull` skips what's waiting to be deleted).
+- The done line of `add_to_wall_routine` is now said word for word, by Themi: "... is on your evening
+  routine, just for today, and the wall shows it from 5 pm."
+- The line in the task's place ("this evening", or "Sam's evening routine" when it went to someone
+  else's) is on the column, the person's page and Together, with Undo. It's kept in memory for the hour,
+  so a restart drops it.
+- The quick refresh: the wall already asked for the kitchen's mark every 3 seconds; the answer now has a
+  mark of the tasks and routines (`X-Day-Mark`). When it changes, the wall and an open person's page or
+  Together are drawn again. It waits while something is held, being edited or has its Undo up. The
+  wall's own taps don't set it off.
+- Tests: `test_routines_wall.py`, `tests/integration/test_wall_moved_steps.py`.
+- To do: update the Pi, reopen the wall on each frame and phone (an open one keeps the old script), then
+  mark #361 reviewed.
+
+### F103f · Bug (2026-12-19): an amount is only unusual from a sender whose amounts are steady
+Status: [x] 2026-12-19
+Depends on: F50b, F50c
+Read first: `ExpectedEmails.on_triaged` (`themi_google/expected.py`).
+
+What the Pi shows (Michael's bug #357, 17 Dec 8:57: the alert "needs to be smarter about stores like
+Amazon where we routinely expect the amount to change"):
+- 17 of these alerts since 29 Oct: 8 from Amazon, 6 from Kickstarter, and one each from PayPal, SoFi
+  and Schwab. Three came at once on the morning of the report.
+- The rule is above 1.5 times the median of the sender's last 6, and $20 more. Amazon's orders run
+  from $7.65 to $71.33, so any ordinary larger order trips it. $0.00 counts as an amount and
+  pulls the median down.
+- SoFi's amounts are 400000, 22500, 12500 and 400000 cents: different bills through one address.
+- Baselane (always $4,135) and AutoParts.com (always $347.07) are what the rule is for.
+
+Build:
+- A sender is compared only when its earlier amounts are steady: with 3 or more, the largest at
+  most twice the smallest. Otherwise its amounts vary, and none is unusual.
+- Amounts of $0 aren't counted, as earlier ones or as the new one.
+- Steady senders keep today's rule.
+- Replayed over the Pi's recorded amounts on 19 Dec: no alert for any Amazon, Kickstarter, PayPal or
+  SoFi email, and still one for Schwab's $33,475 after amounts of $25 to $38.
+- The amount is still recorded either way: other features read it.
+
+Tests: `test_expected.py`: a shop with varied totals never alerts; a steady bill that doubles does; $0
+isn't counted; two earlier amounts aren't enough. Starts failing.
+
+**Energy:** none: fewer messages of an existing kind (`email`).
+
+Data/Setup: update the Pi. Alerts already queued under the old rule still go: drop the unsent ones for
+senders whose amounts vary when it goes live. Mark #357 reviewed once live.
+
+Notes:
+- As written: `AMOUNT_STEADY = 2`, and $0 is left out of the earlier amounts.
+- `test_a_foreign_amount_is_converted_before_its_compared` had a $65.00 among its earlier pledges, which
+  is now too varied to compare; it's $95.00 there. What it checks is the same.
+- Alerts already queued under the old rule aren't dropped by the code: that's done by hand on the Pi.
+- To do: update the Pi, drop the unsent alerts for senders whose amounts vary, then mark #357 reviewed.

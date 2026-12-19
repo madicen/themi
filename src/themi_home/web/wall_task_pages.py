@@ -17,6 +17,9 @@ from themi_home.wall_taps import TAP, WHERE
 from themi_home.wall_view import WallView, is_for_both
 from themi_home.wall_views import WallViews
 
+# The Undos of a task taken off a page: no longer on it
+UNDOS = ("undo_delete", "undo_skip", "undo_moved")
+
 
 def _day(value: str) -> date:
     """A day from a view's address; today's date for nonsense (the view then shows nothing
@@ -143,8 +146,10 @@ def routes(desk: Desk) -> APIRouter:
 
     async def put_back(by: Member, task: Any, op: str, form: dict[str, str]) -> Any:
         """The Undo of `take_off`: "undo_delete" restores it, "undo_skip" puts the round back
-        on its day."""
+        on its day, "undo_moved" (F103e) takes it off the routine it went to."""
         payload: dict[str, Any] = {"by": by.id, "op": "restore", "task": task.id}
+        if op == "undo_moved":
+            payload["op"] = "unmove"
         if op == "undo_skip":
             payload.update(op="unskip", due=form.get("due", ""))
         return await services.autonomy.stage(
@@ -180,7 +185,7 @@ def routes(desk: Desk) -> APIRouter:
             response = together_page(request, view, said=outcome.message, undo=undo)
             response.headers["HX-Trigger"] = "wall-refresh"
             return response
-        if op in ("undo_delete", "undo_skip") and task_id:
+        if op in UNDOS and task_id:
             task = board.get(task_id)
             if task is None or not is_for_both(task):
                 return together_page(request, view)
@@ -254,7 +259,7 @@ def routes(desk: Desk) -> APIRouter:
         op, raw = form.get("op", "move") or "move", form.get("task", "")
         task_id = int(raw) if raw.isdigit() else 0
         first = next(iter(people.values()))
-        if op in ("undo_delete", "undo_skip") and task_id:
+        if op in UNDOS and task_id:
             task = board.get(task_id)
             if task is None:
                 return columns(request, view)
@@ -403,7 +408,7 @@ def routes(desk: Desk) -> APIRouter:
         if op in ("edit", "undo_edit") and task_id in [i for ids in here.values() for i in ids]:
             outcome, undo = await save_edit(view, member, form, task_id)  # F65k
             return refreshed(person_view(request, view, member_id, said=outcome.message, undo=undo))
-        if op in ("undo_delete", "undo_skip") and task_id:  # its Undo: no longer on the page
+        if op in UNDOS and task_id:  # its Undo: no longer on the page
             task = board.get(task_id)
             if task is None or task.assignee != member_id:
                 return person_view(request, view, member_id)

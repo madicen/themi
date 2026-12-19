@@ -100,6 +100,8 @@ class WallTaps:
         if op == "restore":  # F64i: its Undo
             task = await board.restore(task_id)
             return f"{task.title} is back."
+        if op == "unmove":  # F103e: a task moved to a later routine, its line's Undo
+            return await self.services.get(keys.wall_routines).move_back(task_id)
         if op == "skip":  # F64i: a chore dropped on Delete, "just this time"
             return await board.skip_round(task_id, by)
         if op == "unskip":  # its Undo: the round back on the day it was

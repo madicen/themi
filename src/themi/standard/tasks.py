@@ -58,6 +58,7 @@ from themi.standard.repeat import (
     round_end,
 )
 from themi.standard.sun import sunset
+from themi.storage.digest import digest
 
 log = logging.getLogger(__name__)
 
@@ -472,6 +473,22 @@ class TaskBoard:
     def icon_of(self, task: Task) -> str:
         """A mirror's icon for this task, or "" (F43b)."""
         return next((icon for source in self.icon_sources if (icon := source(task))), "")
+
+    def mark(self) -> str:
+        """F103e: changes whenever a task the family would see does: an open one's words, day,
+        time or person, or one done or closed (one short digest)."""
+        rows = [
+            self.db.query(
+                "SELECT id, title, assignee, shared, either, status, due_on, due_time, from_time, "
+                "snoozed_until, repeat, importance, off_displays FROM tasks "
+                "WHERE status IN ('open', 'snoozed') ORDER BY id"
+            ),
+            self.db.query(
+                "SELECT status, COUNT(*) AS n, MAX(completed_at) AS last FROM tasks "
+                "WHERE status NOT IN ('open', 'snoozed') GROUP BY status ORDER BY status"
+            ),
+        ]
+        return digest(rows)
 
     def open_for(self, member: Member) -> list[Task]:
         rows = self.db.query(  # shared (escalated to both) chores come first, for everyone

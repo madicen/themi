@@ -461,6 +461,12 @@ span.pl-rails { white-space: normal; line-height: 1.15; }  /* one or two rails: 
 .wall-entry { display: flex; flex-direction: column; }
 button.wall-item { width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 button.wall-item:focus-visible { outline: 0.2rem solid var(--focus); outline-offset: 0.15rem; }
+/* F103e: the Undo on a moved task's line, beside its words */
+.wall-entry:has(> .wall-put-back) { flex-direction: row; align-items: center; gap: 0.5rem; }
+.wall-entry > .wall-put-back {
+  flex: none; margin-left: auto; min-height: 2.75rem; padding: 0 1rem; border-radius: 1.4rem; border: 0.12rem solid var(--edge);
+  background: var(--field); color: var(--fg); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer;
+}
 .wall-who { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; padding: 0.4rem 0.4rem 0.6rem 3.6rem; }
 .wall-who span { width: 100%; font-size: 1.05rem; color: var(--quiet); }
 .wall-who button {

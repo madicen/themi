@@ -28,9 +28,9 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from themi import clock
@@ -59,6 +59,7 @@ from themi.standard.routines import (  # CR10a: the routines' own; the wall's bu
     SKIPPED_TEXT,
     already_there,
     asked_to_remove,
+    clock_text,
 )
 from themi.standard.tasks import Task, TaskBoard
 from themi_cozyla import keys
@@ -76,7 +77,15 @@ from themi_cozyla.cozyla_todos import backoff, member_map
 from themi_google.events import title_matches
 from themi_home.groceries import and_list
 
+if TYPE_CHECKING:
+    from themi.standard.routines import Item
+    from themi.standard.routines import Routine as ThemiRoutine
+    from themi_cozyla.routines_wall import RoutinesWall
+
 log = logging.getLogger(__name__)
+
+MOVED_FOR = timedelta(hours=1)  # F103e: how long a moved task's place says where it went
+FRAME_DOWN_TEXT = " The Cozyla frame isn't answering, so it goes on there once it does."
 
 MORNING_CHECK = time(12)
 MORNING_CHECK_ENDS = time(17)  # the wall's evening: a morning check after it is no use (#96)
@@ -103,6 +112,18 @@ def part_of_day(at: time | None) -> str:
     return "Afternoon" if at < time(17) else "Evening"
 
 
+@dataclass(frozen=True)
+class MovedTask:
+    """F103e: a task that's now a step of a routine the wall shows later."""
+
+    task: Task
+    item_id: int
+    member: Member  # whose routine
+    part: str  # "Evening"
+    today: bool  # it's on today's
+    at: datetime
+
+
 class CozylaRoutines:
     def __init__(self, services: Services, board: TaskBoard, client: CozylaClient) -> None:
         self.services = services
@@ -117,6 +138,9 @@ class CozylaRoutines:
         # R1b: Themi checks the routines (they're Themi's, shown on the wall), so the wall's
         # own checks stop.
         self.checks_by_themi = False
+        self.mirror: RoutinesWall | None = None  # it sets this itself, once installed
+        # F103e: tasks moved to a later routine. A line for an hour, so it isn't kept.
+        self._moves: dict[int, MovedTask] = {}
 
     def install(self) -> None:
         self.services.button_handlers["routine"] = self.on_button
@@ -157,13 +181,6 @@ class CozylaRoutines:
     # ----- items added to a routine (bug #22) ----------------------------------------------
 
     async def _execute_add(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
-        member = self._to_cozyla.get(ctx.member.id)
-        if member is None:
-            members = await self.client.members()
-            mapped = member_map(members, self.store.list_members())
-            member = next((uid for uid, mid in mapped.items() if mid == ctx.member.id), None)
-        if member is None:
-            return "They aren't a member on the wall, so there's no routine to add it to."
         today = self.today()
         phrase = str(payload.get("repeat") or "")
         once = phrase == ONCE or not phrase  # payloads from before F14b: '' was just today
@@ -172,22 +189,83 @@ class CozylaRoutines:
         repeat = parse("every day" if once or not phrase else phrase, today)
         title, part = str(payload["title"])[:50], str(payload["part"])
         position = str(payload.get("position") or "end")
-        order, where = await self._order(member, part, position)
         schedule = to_wall(repeat, today)
-        made = await self.client.create_routine(member, title, part, schedule, order)
-        if order is not None:
-            where = await self._placed(made, title, part, schedule, today, order, where)
-        moved = await self._moved(payload, ctx)
-        if once:
-            self.just_for(made, ctx.member.id, today)
+        where, down, order, made = "", "", None, None
+        try:
+            member = await self._wall_member(ctx.member)
+            if member is None:
+                return "They aren't a member on the wall, so there's no routine to add it to."
+            order, where = await self._order(member, part, position)
+            made = await self.client.create_routine(member, title, part, schedule, order)
+        except CozylaError as exc:
+            if self.mirror is None:
+                raise
+            log.warning("A routine item waits for the wall: %s", exc)
+            where, down = "", FRAME_DOWN_TEXT  # F103e: Themi has it, and the next sync sends it
+        # F103e (bug #361): on Themi's routine before the task is closed, so it's never in
+        # neither. The mirror finds the link and adds nothing.
+        item = routine = None
+        if self.mirror is not None:
+            item, routine = self.mirror.made(
+                ctx.member, title, part, schedule, only_on=today if once else None, wall_id=made
+            )
+        if made is not None:
+            if once:
+                self.just_for(made, ctx.member.id, today)
+            if order is not None:
+                where = await self._placed(made, title, part, schedule, today, order, where)
+        later = self._later(item, routine)
+        moved = await self._moved(payload, ctx, item, part, later)
+        when = "just for today" if once else read_back(repeat)
+        if later and routine is not None and item is not None and item.applies(today):
             return (
-                f"Added {title} to the {part.lower()} routine on the wall{where}, just for "
-                f"today.{moved}"
+                f"{title} is on your {part.lower()} routine{where}, {when}, and the wall shows "
+                f"it from {clock_text(routine.starts)}.{down}{moved}"
             )
         return (
-            f"Added {title} to the {part.lower()} routine on the wall{where}: "
-            f"{read_back(repeat)}.{moved}"
+            f"Added {title} to the {part.lower()} routine on the wall{where}"
+            f"{', ' if once else ': '}{when}.{down}{moved}"
         )
+
+    async def _wall_member(self, member: Member) -> str | None:
+        """Their id on the wall."""
+        known = self._to_cozyla.get(member.id)
+        if known is not None:
+            return known
+        mapped = member_map(await self.client.members(), self.store.list_members())
+        return next((uid for uid, mid in mapped.items() if mid == member.id), None)
+
+    def _later(self, item: Item | None, routine: ThemiRoutine | None) -> bool:
+        """Whether the wall doesn't show this item yet: its routine starts later today, or it
+        isn't for today."""
+        if item is None or routine is None:
+            return False
+        family = self.store.get_family()
+        now = clock.now().astimezone(ZoneInfo(family.timezone if family else "UTC"))
+        return routine.starts > now.time() or not item.applies(self.today())
+
+    def moved_lately(self) -> list[MovedTask]:
+        """F103e: tasks moved to a later routine in the last hour, while the step's still
+        there and the wall doesn't show it, for the line in the task's place."""
+        out = []
+        for task_id, moved in list(self._moves.items()):
+            item = self.mirror.routines.item(moved.item_id) if self.mirror else None
+            if item is None or self.mirror is None or clock.now() - moved.at >= MOVED_FOR:
+                del self._moves[task_id]
+            elif self._later(item, self.mirror.routines.get(item.routine_id)):
+                out.append(moved)
+        return out
+
+    async def move_back(self, task_id: int) -> str:
+        """The line's Undo: the task is open again, and the step off the routine."""
+        moved = self._moves.pop(task_id, None)
+        if moved is None or self.mirror is None:
+            return "That can't be undone now."
+        item = self.mirror.routines.item(moved.item_id)
+        task = await self.board.restore(task_id)
+        if item is not None:
+            self.mirror.routines.remove_item(item)
+        return f"{task.title} is back."
 
     def just_for(self, routine_id: int, member_id: int, day: date) -> None:
         """A routine of the wall's for one day: it's deleted there the day after."""
@@ -197,7 +275,10 @@ class CozylaRoutines:
             (routine_id, member_id, day.isoformat()),
         )
 
-    async def _moved(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
+    async def _moved(
+        self, payload: dict[str, Any], ctx: ExecutionContext, item: Item | None, part: str,
+        later: bool,
+    ) -> str:  # fmt: skip
         """The task the item takes the place of is closed: it's only the routine item now,
         ticked on the wall like any other (bug #133)."""
         task_id = int(payload.get("task_id") or 0)
@@ -208,6 +289,10 @@ class CozylaRoutines:
             return ""
         whose = self.board.whose_list(task)
         await self.board.cancel(task_id, ctx.member)
+        if later and item is not None:
+            self._moves[task_id] = MovedTask(
+                task, item.id, ctx.member, part, item.applies(self.today()), clock.now()
+            )
         return f" The task is closed and off {whose}: it's this item now."
 
     async def _order(self, member: str, part: str, position: str) -> tuple[float | None, str]:

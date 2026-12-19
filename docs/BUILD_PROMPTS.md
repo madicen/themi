@@ -22,8 +22,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | 36b | CatGenie fallback: schedule estimates and a check-in task | 7 Research | waiting (Michael's call) |
-| F103e | Bug: a task moved to a later routine is there at once, and Themi says when it shows | Feedback | [ ] |
-| F103f | Bug: an amount is only unusual from a sender whose amounts are steady | Feedback | [ ] |
 | BD4e | Body double: ready-made pictures when live ones can't be made | Body double | proposed |
 | CR10b3 | Core refactor: a distribution per pack | Core refactor | deferred |
 | CR13 | Gate: tutoring design | Core refactor | waiting (tutoring spec) |
@@ -154,80 +152,6 @@ only if CatGenie breaks, or drop it. If built: while the CatGenie module is off 
 sign-in has failed for a day, estimate cleans from the lifetime cycle count's usual pace
 and offer a weekly "quick look at the litter box" check-in (solution, granules, any error
 light), as a household chore. `docs/research/catgenie.md` has the proposal.
-
-### F103e · Bug (2026-12-19): a task moved to a later routine is there at once, and Themi says when
-Status: [ ]
-Depends on: R1a, F14b
-Read first: `_execute_add`, `_moved` and `just_for` (`themi_cozyla/cozyla_routines.py`), `_pull`,
-`_push` and `_linked` (`themi_cozyla/routines_wall.py`), `WallView._routine`
-(`themi_home/wall_view.py`).
-
-What the Pi shows (Michael's bug #361, 19 Dec 8:25: "it looks like the task just fully vanished"):
-- It hadn't been lost. Action 1996, at 8:23, put "Refill the vacuum's clean water" on the evening
-  routine for the day and closed task 242. `routine_items` has it, for 19 Dec, at the end of the
-  evening.
-- But Themi's own copy was made at 8:27. The tool adds it to the Cozyla frame and leaves Themi's
-  routines to the mirror, which runs every five minutes. At 8:25 it was in neither the tasks nor the
-  routines.
-- And the wall shows only the routine that's on now. In the morning nothing there says an evening
-  step exists, so even after 8:27 it looked gone.
-- Themi's reply was "Done, I've put that on your evening routine for tonight", with no word of when
-  the wall would show it.
-- Michael, 19 Dec: "I went into the person view and opened the section for the evening routine and it
-  wasn't there until much later. Let's see if we can do a quick refresh when stuff like that happens."
-  So the person view was looked at, and the page didn't catch up by itself.
-
-Build:
-- The add makes Themi's routine item and its link to the wall's record in the same step, before the
-  task is closed. The mirror finds the link and adds nothing. If the frame can't be reached, the
-  item is still made, pending, and the mirror sends it.
-- The open wall, the person view included, refreshes within seconds of a change made in chat to a
-  routine or a task, not at its next slow refresh.
-- A step for a later part of the day is said with when it shows: "It's on your evening routine, and
-  the wall shows it from 5 pm." Told word for word (`Done`).
-- On the wall, a task that has just moved to a later routine leaves a line in its place for the rest
-  of the hour: "Refill the vacuum's clean water: this evening". With Undo, if the wall's other moves
-  have it.
-
-Tests: `test_routines_wall.py`: after the add and before any sync, Themi has the item, once and only for
-today; after a sync there's still one; the frame down, it's made and sent later; the task closes only
-once the item is there. The wall's line, at 8:25 and after an hour. Starts failing.
-
-**Energy:** none: the same routine item, sooner. No new data stream or kind.
-
-Data/Setup: update the Pi. Mark #361 reviewed once live.
-
-### F103f · Bug (2026-12-19): an amount is only unusual from a sender whose amounts are steady
-Status: [ ]
-Depends on: F50b, F50c
-Read first: `ExpectedEmails.on_triaged` (`themi_google/expected.py`).
-
-What the Pi shows (Michael's bug #357, 17 Dec 8:57: the alert "needs to be smarter about stores like
-Amazon where we routinely expect the amount to change"):
-- 17 of these alerts since 29 Oct: 8 from Amazon, 6 from Kickstarter, and one each from PayPal, SoFi
-  and Schwab. Three came at once on the morning of the report.
-- The rule is above 1.5 times the median of the sender's last 6, and $20 more. Amazon's orders run
-  from $7.65 to $71.33, so any ordinary larger order trips it. $0.00 counts as an amount and
-  pulls the median down.
-- SoFi's amounts are 400000, 22500, 12500 and 400000 cents: different bills through one address.
-- Baselane (always $4,135) and AutoParts.com (always $347.07) are what the rule is for.
-
-Build:
-- A sender is compared only when its earlier amounts are steady: with 3 or more, the largest at
-  most twice the smallest. Otherwise its amounts vary, and none is unusual.
-- Amounts of $0 aren't counted, as earlier ones or as the new one.
-- Steady senders keep today's rule.
-- Replayed over the Pi's recorded amounts on 19 Dec: no alert for any Amazon, Kickstarter, PayPal or
-  SoFi email, and still one for Schwab's $33,475 after amounts of $25 to $38.
-- The amount is still recorded either way: other features read it.
-
-Tests: `test_expected.py`: a shop with varied totals never alerts; a steady bill that doubles does; $0
-isn't counted; two earlier amounts aren't enough. Starts failing.
-
-**Energy:** none: fewer messages of an existing kind (`email`).
-
-Data/Setup: update the Pi. Alerts already queued under the old rule still go: drop the unsent ones for
-senders whose amounts vary when it goes live. Mark #357 reviewed once live.
 
 ## Body double mode
 

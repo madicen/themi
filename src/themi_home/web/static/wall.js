@@ -349,11 +349,40 @@
 
   // F84: a timer set, moved or stopped on the oven or the cook screen shows here within a few
   // seconds: a short mark of the kitchen's timers is asked for, and the alerts when it changes.
-  var kitchenMark = null, marking = false;
+  // F103e (bug #361): with it comes a mark of the tasks and routines. One changed in chat is on
+  // the open wall, and on the person's page over it, within seconds. The wall's own taps draw
+  // their answer themselves, so the mark after one is only kept (that also leaves its Undo up).
+  var kitchenMark = null, marking = false, dayMark = null, ownChanges = 0;
+  document.addEventListener("htmx:afterRequest", function (event) {
+    var sent = event.detail && event.detail.requestConfig;
+    if (!sent || !sent.verb || sent.verb === "get") return;
+    if (/^\/wall\/talk/.test(sent.path || "")) return;  // asked for in words, like any chat
+    ownChanges += 1;
+    dayMark = null;
+  });
+  function midChange() {  // something a fresh page would take away: it waits for the next mark
+    return !!(held || document.querySelector(
+      "#wall-columns [data-undo-for], #wall-columns .wall-who, #wall-columns .wall-ask, " +
+      "#wall-view [data-undo-for], #wall-view .wall-who, #wall-view .sheet-ask, #wall-view .wall-edit"));
+  }
+  function dayChanged(mark, asked) {
+    if (!mark || asked !== ownChanges || !window.htmx) return;
+    if (dayMark !== null && mark !== dayMark) {
+      if (midChange()) return;
+      window.htmx.trigger(document.body, "wall-refresh");
+      var page = document.querySelector("#wall-view [data-reload]");
+      if (page) {
+        window.htmx.ajax("GET", page.getAttribute("data-reload"), { target: "#wall-view", swap: "innerHTML" });
+      }
+    }
+    dayMark = mark;
+  }
   function askMark() {
     if (marking || document.hidden || !document.getElementById("wall-alerts")) return;
     marking = true;
+    var asked = ownChanges;
     fetch("/wall/alerts/mark").then(function (reply) {
+      if (reply.ok && reply.headers) dayChanged(reply.headers.get("X-Day-Mark"), asked);
       return reply.ok ? reply.text() : null;
     }).then(function (mark) {
       marking = false;

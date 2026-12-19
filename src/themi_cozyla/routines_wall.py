@@ -102,6 +102,7 @@ class RoutinesWall:
 
     def install(self) -> None:
         self.wall.checks_by_themi = True  # Themi's routines are checked by R1a now
+        self.wall.mirror = self
         self.routines.tick_listeners.append(self.on_tick)
 
     async def on_tick(self, item: Item, day: date) -> None:
@@ -123,6 +124,13 @@ class RoutinesWall:
         if self._wait_until is not None and clock.now() < self._wait_until:
             return 0
         today = self.routines.today()
+        # One linked while this reads the wall (F103e) isn't in what it read: not deleted there
+        linked = {
+            r["wall_id"]
+            for r in self.db.query(
+                "SELECT wall_id FROM routine_item_links WHERE wall_id IS NOT NULL"
+            )
+        }
         try:
             members = await self.client.members()
             on_wall = await self.client.routines()
@@ -132,7 +140,7 @@ class RoutinesWall:
                 r["routine_id"] for r in self.db.query("SELECT routine_id FROM cozyla_routines")
             }
             mine = {r.id: r for r in on_wall if r.id not in checkins and r.member in to_member}
-            self._pull(mine, to_member, today)
+            self._pull(mine, to_member, linked)
             sent = await self._push(mine, {m: u for u, m in to_member.items()}, today)
             await self._ticks(records, today)
         except CozylaError as exc:
@@ -145,8 +153,14 @@ class RoutinesWall:
 
     # ----- the wall's changes -------------------------------------------------------------
 
-    def _pull(self, on_wall: dict[int, Routine], to_member: dict[str, int], today: date) -> None:
+    def _pull(
+        self, on_wall: dict[int, Routine], to_member: dict[str, int], linked: set[int]
+    ) -> None:
+        # Removed in Themi, and still there until the push: not one made on the wall
+        going = {r["wall_id"] for r in self.db.query("SELECT wall_id FROM routine_wall_deletes")}
         for wall_routine in on_wall.values():
+            if wall_routine.id in going:
+                continue
             link = self.db.one(
                 "SELECT * FROM routine_item_links WHERE wall_id = ?", (wall_routine.id,)
             )
@@ -181,7 +195,7 @@ class RoutinesWall:
             "AND l.state = 'done'"
         )
         for row in gone:
-            if row["wall_id"] in on_wall:
+            if row["wall_id"] in on_wall or row["wall_id"] not in linked:
                 continue
             # Deleted on the wall: deleted here, without telling the wall again.
             self.db.execute(
@@ -191,6 +205,19 @@ class RoutinesWall:
             if gone_item is not None:
                 self.routines.remove_item(gone_item)
             self.db.execute("DELETE FROM routine_wall_seen WHERE wall_id = ?", (row["wall_id"],))
+
+    def made(
+        self, member: Member, title: str, part: str, schedule: WallSchedule, *,
+        only_on: date | None, wall_id: int | None,
+    ) -> tuple[Item, ThemiRoutine]:  # fmt: skip
+        """F103e (bug #361): an item just added to the wall's routine is on Themi's now, not at
+        the next sync. With no `wall_id` (the frame didn't answer) the next sync sends it."""
+        days = days_from(schedule)
+        routine = self._routine_for(member, part)
+        item = self.routines.add_item(routine, title, days, only_on)
+        if wall_id is not None:
+            self._linked(item.id, wall_id, Seen(item.title, part, days))
+        return item, routine
 
     def _routine_for(self, member: Member, part: str) -> ThemiRoutine:
         """The person's first routine starting in that part of the day; if none does, one
