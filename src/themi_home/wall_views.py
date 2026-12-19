@@ -4,7 +4,7 @@ The Themi Wall Plan's "Tapping things". One view at a time, one level deep:
 
 - Event: whose calendar, the time, how long until it starts or how long is left, where (only
   when its details are shown at all: WL3's Busy rule holds), when to leave (the travel
-  lead-in's rough drive), and Send to <person>'s phone.
+  lead-in's rough drive), Send to <person>'s phone, and (MV2) Move to another calendar.
 - Day: a day of the week ahead as its own timeline, what's due, its weather.
 - Weather: the rest of today, hour by hour.
 - Person: someone's whole day: their events, every routine with its steps, their chores and
@@ -69,6 +69,10 @@ class EventView:
     sent: str = ""  # "Sent to Erin's phone."
     notes: str = ""  # WL7: the event's notes, shortened; "" for a Busy event
     tone: str = ""  # WL9a: its row's colour, for the card
+    can_move: bool = False  # MV2: Move to another calendar is offered
+    why_not: str = ""  # MV2: why it can't move, when that's worth saying
+    moved: str = ""  # MV2: "Moved to the family calendar.", after a move or Undo
+    undo: int = 0  # MV2: the move Undo puts back, while the card is open
 
 
 @dataclass(frozen=True)
@@ -116,6 +120,7 @@ class ScheduleRow:
     title: str  # "Busy", or their words for it, when their details aren't shared
     past: bool = False
     now: bool = False
+    ref: str = ""  # MV3: its Event view's address, which a tap opens
 
 
 @dataclass(frozen=True)
@@ -186,8 +191,22 @@ class WallViews:
 
     # ----- Event ------------------------------------------------------------------------
 
-    def event(self, day: date, member_id: int, calendar_id: str, event_id: str) -> EventView | None:
-        found = next(
+    def event(
+        self,
+        day: date,
+        member_id: int,
+        calendar_id: str,
+        event_id: str,
+        by: Member | None = None,
+    ) -> EventView | None:
+        """`by`: who's signed in, on a phone (None on a frame): MV2's Move asks."""
+        found = self.wall_event(day, member_id, calendar_id, event_id)
+        return self.event_view(found, by) if found is not None else None
+
+    def wall_event(
+        self, day: date, member_id: int, calendar_id: str, event_id: str
+    ) -> WallEvent | None:
+        return next(
             (
                 e
                 for e in self.view.events(day)
@@ -197,8 +216,11 @@ class WallViews:
             ),
             None,
         )
-        if found is None:
-            return None
+
+    def event_view(self, found: WallEvent, by: Member | None = None) -> EventView:
+        from themi_home.wall_moves import WallMoves
+
+        member_id = found.member_id
         people = self.view.people()
         names = {m.id: m.name for m in people}
         family = found.row == "family"
@@ -207,6 +229,7 @@ class WallViews:
             if family
             else ((member_id, names.get(member_id, "")),)
         )
+        can_move, why_not = WallMoves(self).offered(found, by)
         return EventView(
             whose="the family calendar" if family else f"{names.get(member_id, '')}'s calendar",
             title=found.title,
@@ -219,6 +242,8 @@ class WallViews:
             ref=found.ref,
             notes=shorten(found.notes),
             tone=found.tone,
+            can_move=can_move,
+            why_not=why_not,
         )
 
     def _leave_by(self, event: WallEvent, member_id: int) -> str:
@@ -232,6 +257,11 @@ class WallViews:
         if not minutes:
             return ""
         return f"Leave around {_clock(event.start - timedelta(minutes=minutes))}"
+
+    def entry(self, event: WallEvent) -> Entry | None:
+        """The calendar's own record of an event on the wall (its source, what it's a copy
+        of), or None."""
+        return self._entry(event)
 
     def _entry(self, event: WallEvent) -> Entry | None:
         reader = self.services.maybe(keys.calendars)
@@ -531,7 +561,7 @@ def _schedule_row(event: WallEvent, now: datetime) -> ScheduleRow:
 
     when = "All day" if event.all_day else span_words(event.start, event.end)
     live = not event.all_day and event.start <= now < event.end
-    return ScheduleRow(when, event.title, past=event.end <= now, now=live)
+    return ScheduleRow(when, event.title, past=event.end <= now, now=live, ref=event.ref)
 
 
 def _listed(chores: int, todos: int) -> str:

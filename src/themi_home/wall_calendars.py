@@ -76,7 +76,7 @@ class WallCalendars:
             calendar_id = str(row["calendar_id"])
             if calendar_id in out or int(row["member_id"]) not in names:
                 continue
-            if len(readers[calendar_id]) > 1:
+            if len(readers[calendar_id]) > 1 and calendar_id != "primary":  # each its own
                 out[calendar_id] = KnownCalendar(calendar_id, str(row["name"]), None)
                 continue
             member_id = int(row["member_id"])

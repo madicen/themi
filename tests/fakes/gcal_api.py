@@ -103,6 +103,15 @@ class FakeGcal(Snapshots):
         self._box(address)[cal_id] = _Calendar(cal_id, summary, "UTC", access_role)
         return cal_id
 
+    def share(
+        self, owner: str, calendar_id: str, address: str, access_role: str = "writer"
+    ) -> None:
+        """Another account reads (and, as a writer, changes) one of `owner`'s calendars: the
+        same calendar, under that account's own role. MV2: a family calendar both adults
+        read."""
+        shared = self._box(owner)[calendar_id]  # its events are the same dicts
+        self._box(address)[calendar_id] = replace(shared, access_role=access_role)
+
     def calendar(self, address: str, summary: str) -> _Calendar | None:
         return next((c for c in self._box(address).values() if c.summary == summary), None)
 
