@@ -18974,6 +18974,8 @@ Notes:
   aren't regained.
 - The Pi's log had no reason for the 400s, so the cause is from the card's own words and Google's
   documented rule. The fake's reason code, "eventTypeRestriction", is a guess at Google's.
-- Not tried on a real Gmail event yet: whether Google lets Themi delete one (if not, the copy is
-  taken out and the card says Google didn't take it), and whether Gmail adds the booking back when
-  a later email comes. Check both with the Denver flight once live.
+- Tried on real Gmail events 2026-12-19 (Michael's two flights on 22 Dec), by a one-off script on the
+  Pi with Themi's own client and the same steps, since 0.13.11 hasn't this fix: Google said
+  `fromGmail` for both, took the copies (as `default`) on the family calendar, and deleted the originals.
+  The card itself hasn't been tried live. The copies keep Gmail's `visibility: private`.
+- Still to see: whether Gmail adds a booking back when a later email about it comes.
