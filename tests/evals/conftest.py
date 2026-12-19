@@ -10,6 +10,7 @@ import pytest
 
 from tests.evals.conversation import Scored, load
 from tests.evals.conversation import summary as conversation_summary
+from tests.evals.history import results_path
 from tests.evals.pacing import PacedFactory
 from tests.evals.providers import EvalBackend, backend
 from tests.evals.scoring import Outcome, format_summary, load_cases, part_of, summarise
@@ -76,8 +77,7 @@ def pytest_terminal_summary(terminalreporter, exitstatus: int, config: pytest.Co
             terminalreporter.write_line(f"  {outcome.case.id}{run}: {'; '.join(outcome.problems)}")
     RESULTS_DIR.mkdir(exist_ok=True)
     # The real date: this names a results file, it isn't app logic.
-    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M")
-    path = RESULTS_DIR / f"{provider}-{routing}-{stamp}.json"
+    path = results_path(RESULTS_DIR, f"{provider}-{routing}", datetime.now(UTC))
     path.write_text(
         json.dumps(
             {
@@ -131,8 +131,8 @@ def _conversation_summary(terminalreporter, config: pytest.Config) -> None:
                 f"  {r.case.id}: missed {r.misses or 'nothing'}, made {r.extras or 'nothing'}"
             )
     RESULTS_DIR.mkdir(exist_ok=True)
-    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M")  # names a file; not app logic
-    (RESULTS_DIR / f"conversation-{provider}-{stamp}.json").write_text(
+    path = results_path(RESULTS_DIR, f"conversation-{provider}", datetime.now(UTC))
+    path.write_text(
         json.dumps(
             {
                 "provider": provider,

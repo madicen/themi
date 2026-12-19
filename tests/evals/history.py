@@ -17,7 +17,9 @@ import json
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
+from string import ascii_lowercase
 from typing import Any
 
 from tests.evals.scoring import load_cases
@@ -50,6 +52,14 @@ class Record:
 
     def problems(self, n: int = 3) -> list[tuple[str, int]]:
         return Counter(p for r in self.runs for p in r.get("problems", [])).most_common(n)
+
+
+def results_path(folder: Path, name: str, now: datetime) -> Path:
+    """Where a run is saved: `<name>-<stamp>.json`, or with a letter after the stamp when a
+    run that ended in the same minute has it (EV12)."""
+    stamp = f"{now:%Y%m%d-%H%M}"
+    taken = (folder / f"{name}-{stamp}{more}.json" for more in ("", *ascii_lowercase))
+    return next(path for path in taken if not path.exists())
 
 
 def records(

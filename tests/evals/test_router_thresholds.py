@@ -82,9 +82,9 @@ async def test_thresholds(
     embedder = CachedGemini(gemini, cache)
     router = EmbeddingRouter(embedder, cache, GROUP_EXAMPLES)
     cases: list[Routable] = [*map(from_case, load_cases()), *load_routing_cases()]
-    every = [p for c in cases for p in pieces(c.texts)]
+    every = [p for c in cases for p in pieces(c.routed)]
     await embedder.embed(0, every)  # all the cases' texts, in a few requests
-    scores = {c.texts: await router.scores(0, c.texts) for c in cases}
+    scores = {c.routed: await router.scores(0, c.routed) for c in cases}
     registry = scenario.app.services.tools
 
     def by_meaning(threshold: float) -> dict[tuple[str, ...], set[str]]:

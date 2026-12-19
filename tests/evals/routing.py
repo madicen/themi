@@ -49,6 +49,11 @@ class Routable:
     after: tuple[str, ...] = ()
     session: tuple[str, ...] = ()
 
+    @property
+    def routed(self) -> tuple[str, ...]:
+        """What the router is given: the texts, then Themi's reply before (if any)."""
+        return (*self.texts, self.reply) if self.reply else self.texts
+
 
 STAGE_OF = {"baby": "baby", "little": "little", "school": "school_age", "tween": "tween"}
 
@@ -129,9 +134,8 @@ class Totals:
 
 def route_case(case: Case | Routable, router: Router, registry: ToolRegistry) -> Routed:
     case = from_case(case) if isinstance(case, Case) else case
-    texts = (*case.texts, case.reply) if case.reply else case.texts
     groups = frozenset(
-        router(texts)
+        router(case.routed)
         | edited_groups(case.after, lambda name: TOOL_GROUPS.get(name, "core"))
         | set(case.session)
     )
