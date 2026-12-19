@@ -867,6 +867,23 @@ class Events:
             body["description"] = description
         await sync.upsert(account_id, calendar_id, eid, body)
 
+    def moved(
+        self, event_id: str, account_id: int, calendar_id: str, new_event_id: str
+    ) -> int | None:
+        """MV1: an event Themi made, moved to another calendar: its record follows. Returns
+        its id in `themi_events`, or None when Themi didn't make it."""
+        themi_id = self.db.scalar(
+            "SELECT id FROM themi_events WHERE event_id = ? AND deleted_at IS NULL", (event_id,)
+        )
+        if themi_id is None:
+            return None
+        self.db.execute(
+            "UPDATE themi_events SET account_id = ?, calendar_id = ?, event_id = ? WHERE id = ?",
+            (account_id, calendar_id, new_event_id, themi_id),
+        )
+        self.forget_ranges()
+        return int(themi_id)
+
     def _marker(self, themi_id: int) -> str:
         """What the event carries: "task-block:<task>" for time blocked for a task (K5: never
         busy time), else "event:<id>"."""

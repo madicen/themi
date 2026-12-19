@@ -29,6 +29,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from html import unescape
 from typing import Any
@@ -124,6 +125,17 @@ def _entry(event: dict[str, Any], tz: ZoneInfo) -> dict[str, Any] | None:
 
 
 HEAVY_DAY = timedelta(hours=4)  # EM6: a heavy day, for the energy model's modifiers
+CAN_WRITE = ("owner", "writer")  # MV1: Google's accessRole for a calendar Themi can write to
+
+
+@dataclass(frozen=True)
+class Writable:
+    """MV1: a calendar Themi can write to, through one linked account."""
+
+    account_id: int
+    member_id: int  # whose account it's written through
+    calendar_id: str
+    name: str  # as Google names it ("primary" for someone's own)
 
 
 class CalendarBusy:
@@ -225,6 +237,7 @@ class CalendarBusy:
                     continue
                 client = self.sync.client(account.id)
                 found: list[tuple[str, dict[str, Any]]] = []
+                await self._learn_access(account.id, client)
                 try:
                     for calendar_id, _ in self.calendars(account.id):
                         events = await client.list_events(
@@ -289,6 +302,90 @@ class CalendarBusy:
                     )  # fmt: skip
 
     # ----- which calendars ----------------------------------------------------------------
+
+    async def _learn_access(self, account_id: int, client: Any) -> None:
+        """MV1: whether Themi can write to each chosen calendar, from the calendar list, once
+        (a calendar chosen since has none yet)."""
+        unknown = self.db.scalar(
+            "SELECT 1 FROM member_calendars WHERE account_id = ? AND access_role = ''",
+            (account_id,),
+        )
+        if unknown is None:
+            return
+        try:
+            listed = await client.calendars()
+        except Exception as exc:  # next read tries again
+            log.info("Couldn't list calendars for account %s (%s)", account_id,
+                     type(exc).__name__)  # fmt: skip
+            return
+        for c in listed:
+            ids = {str(c["id"])} | ({"primary"} if c.get("primary") else set())
+            for calendar_id in ids:
+                self.db.execute(
+                    "UPDATE member_calendars SET access_role = ? "
+                    "WHERE account_id = ? AND calendar_id = ?",
+                    (str(c.get("accessRole") or "reader"), account_id, calendar_id),
+                )
+
+    def access(self, account_id: int, calendar_id: str) -> str:
+        """MV1: Google's accessRole for one of the calendars read through an account: its
+        primary one and the family calendar Themi writes to are "owner"; '' when not known."""
+        row = self.db.one(
+            "SELECT access_role FROM member_calendars WHERE account_id = ? AND calendar_id = ?",
+            (account_id, calendar_id),
+        )
+        if row is not None and row["access_role"]:
+            return str(row["access_role"])
+        family = self.db.scalar(
+            "SELECT 1 FROM calendars WHERE account_id = ? AND calendar_id = ?",
+            (account_id, calendar_id),
+        )
+        if family is not None or (row is None and calendar_id == "primary"):
+            return "owner"
+        return ""
+
+    def writable(self) -> list[Writable]:
+        """MV1: every calendar Themi can write to, through each enabled account of everyone
+        whose calendar it reads, and the family calendar. One calendar reached through two
+        accounts is listed twice: a move picks the account."""
+        out: list[Writable] = []
+        for member in self.store.list_members():
+            if not member.tracks("calendar"):
+                continue
+            for account in self.store.linked_accounts(member.id):
+                if not account.enabled or not account.allows(CALENDAR_SCOPE):
+                    continue
+                for calendar_id, name in self.calendars(account.id):
+                    if self.access(account.id, calendar_id) in CAN_WRITE:
+                        out.append(Writable(account.id, member.id, calendar_id, name))
+        seen = {(w.account_id, w.calendar_id) for w in out}
+        for row in self.db.query(
+            "SELECT c.account_id, c.calendar_id, c.name, a.member_id FROM calendars c "
+            "JOIN linked_accounts a ON a.id = c.account_id"
+        ):
+            if (row["account_id"], row["calendar_id"]) not in seen:
+                out.append(Writable(int(row["account_id"]), int(row["member_id"]),
+                                    str(row["calendar_id"]), str(row["name"])))  # fmt: skip
+        return out
+
+    def account_of(self, member_id: int, calendar_id: str, event_id: str) -> int | None:
+        """MV1: the account an event of someone's was read through; for one further out than
+        what's kept (F59f's month), their account that reads its calendar."""
+        found = self.db.scalar(
+            "SELECT account_id FROM calendar_entries "
+            "WHERE member_id = ? AND calendar_id = ? AND event_id = ?",
+            (member_id, calendar_id, event_id),
+        )
+        if found is not None:
+            return int(found)
+        for account in self.store.linked_accounts(member_id):
+            if (
+                account.enabled
+                and account.allows(CALENDAR_SCOPE)
+                and calendar_id in {c for c, _ in self.calendars(account.id)}
+            ):
+                return account.id
+        return None
 
     def calendars(self, account_id: int) -> list[tuple[str, str]]:
         """(id, name) of the calendars read for an account: the chosen ones, else primary."""

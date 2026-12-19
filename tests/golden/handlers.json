@@ -122,6 +122,7 @@
     "calendar.show_on_family",
     "calendar.unmerge_events",
     "calendar.write_task",
+    "calendar_move",
     "cookbook.add",
     "cookbook.edit",
     "cozyla.add_routine",

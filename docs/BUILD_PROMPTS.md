@@ -81,6 +81,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Milestone 7: Research](prompts/milestone-7-research.md) | R, GT, GK, T, F, V, D, W, SW |
 | [Modules page](prompts/modules-page.md) | MP |
 | [Morning message](prompts/morning-message.md) | MM |
+| [Move events](prompts/move-events.md) | MV |
 | [Oven](prompts/oven.md) | OV |
 | [Package tracking](prompts/package-tracking.md) | PT |
 | [Parcel lookup](prompts/parcel-lookup.md) | PD |

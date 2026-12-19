@@ -72,6 +72,7 @@ modules = [
     "calendar_busy",  # CR18b: the calendar's features
     "calendar_twins",
     "calendar_copies",
+    "calendar_moves",  # MV1: moving an event from its card on the wall
     "task_blocks",
     "web_search",
     "web_recipes",
