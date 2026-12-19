@@ -117,5 +117,10 @@ sections to read first; this list is which doc goes with which prompts.
   child moving out, KN8): Themi Account Migration Plan,
   https://claude.ai/artifact/QqXdVuedryweKLqQy7DCLP. It is the design source for the MG
   prompts.
+- Move events (moving an event to another calendar from its card on the wall, on a frame or
+  a phone): Themi Move Events Plan, https://claude.ai/artifact/79xwtp5WRHGB3gtX87wfUm. It is
+  the design source for the MV prompts. How it looks is in the interactive mock, Wall: move an
+  event to another calendar, https://claude.ai/artifact/NYAv5eXrZhxnUtBRJkQeu9 (an artifact,
+  read with the artifact tools).
 - Architecture upkeep (the AR prompts) and the Settings page (ST) have none: each prompt says
   what was found and what to do.

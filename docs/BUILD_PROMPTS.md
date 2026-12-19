@@ -49,6 +49,10 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
+| MV1 | Move events: the move itself | Move events | [ ] |
+| MV2 | Move events: the card on the portrait frame | Move events | [ ] |
+| MV3 | Move events: landscape and the phone | Move events | [ ] |
+| MV4 | Move events: the owner's note | Move events | [ ] |
 
 ## Tracks
 
@@ -962,5 +966,120 @@ Read first: the Account Migration Plan.
   module (MG), with a family link if she wants one. Until then she stays in the household.
 Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
+
+Notes:
+
+## Move events
+
+Design source: the [Themi Move Events Plan](https://claude.ai/artifact/79xwtp5WRHGB3gtX87wfUm).
+Read it with the Claude Docs tools, like the other plans. How it looks is in the mock,
+[Wall: move an event to another calendar](https://claude.ai/artifact/NYAv5eXrZhxnUtBRJkQeu9) (an
+artifact, read with the artifact tools); where the mock and the plan differ, the plan wins.
+Michael asked (2026-12-18) to move an event to another calendar from its card on the wall,
+on the frame in portrait and landscape and on a phone. It is the one exception to the Wall
+Plan's "Events are not edited from the wall". The prefix is MV.
+Rules every MV prompt keeps (the plan's "Rules every MV prompt keeps"):
+
+- Every move and every Undo is staged through `themi.autonomy.stage` under `calendar_move`,
+  requested; every Google call goes through the calendar client.
+- The copy goes in before the original is deleted; a failed delete takes the copy back out.
+- `calendar_moves` keeps ids, calendars, the part moved and old recurrence rules, never titles,
+  notes or guests.
+- The move's table and category are the Google Calendar module's own (its own migrations, its
+  `ownership`, its `actions`). The wall asks the module's service and shows no Move without it.
+- The Undo window and the note's wait run on `themi.clock`; tests advance it.
+- The fake Google Calendar learns what each prompt needs; no network.
+- Every sentence the family reads is checked with Michael before a prompt is marked done.
+
+### MV1 · Move events: the move itself
+Status: [ ]
+Depends on: K3, F34f, F55f, AR8a
+Read first: the plan's "Calendars and what can't move", "How a move works" and "Trust, the
+audit and the owner's note"; `themi_google/events.py` (`Events`, `change_event`, `_write`,
+`themi_events`), `calendar_copies.py` (`COPY`), `connectors/gcal/client.py`, `entries.py`
+(`KeptEntries`), `busy.py` (what fills `member_calendars`).
+- `member_calendars` gains the calendar's `accessRole`, recorded at each read; "can write" is
+  owner or writer.
+- `CalendarClient`: `move_event(calendar_id, event_id, destination, send_updates)`,
+  `instances(...)`, and `send_updates` on insert and delete. The fake learns them, plus
+  `organizer.self`, `accessRole` and a refusal on a named call.
+- `CalendarMoves` (Google Calendar module, behind a services key):
+  - `where_to(event)`: every writable calendar in the household, named as F55f's `label` says.
+  - `why_not(event, member | None)`: the plan's table of events that can't move.
+  - `move(event, to, part, by, from_wall)`: each row of "How a move works", copy before delete.
+    Updates `KeptEntries` and any `themi_events` row, and writes a `calendar_moves` row.
+  - `undo(move_id)`: the move in reverse, reading the event from Google again.
+- Category `calendar_move` ("Move an event to another calendar", per member, up to Tier 2),
+  in the module's `actions` and its own migration. `calendar_moves` in that migration too,
+  ownership household. The module has no schema folder yet: make its first one.
+Energy: none (the plan's Energy: moving an event says nothing about energy; its load is read
+where it sits by EM5's calendar input).
+Tests: each row of the plan's move table, same account and across accounts; guests and
+`sendUpdates`; a refused delete leaves the event only where it was; each why-not case; a
+read-only calendar isn't offered; Undo of each case, including a split series getting its rule
+back; `calendar_moves` holds no title; absent module.
+
+Notes:
+
+### MV2 · Move events: the card on the portrait frame
+Status: [ ]
+Depends on: MV1, WL5a
+Read first: the plan's "What the family sees"; the mock; `wall/_view_event.html`,
+`wall/_sheet.html`, `wall_calendar_pages.py`, `wall_views.py` (`event`, `EventView`).
+- Move to another calendar on the Event view, beside Send to <person>'s phone; the "Events are
+  changed from your phones" line goes. No Move and a why-not box when `why_not` says so.
+- The picker (`/wall/view/event/move`, GET): a row per calendar, with Here now, the row line,
+  Not shown on the wall and Guests get a new invite. Keep it where it is.
+- A repeating event asks Just this one / This one and every one after, then Pick another
+  calendar.
+- The POST stages the move (on a frame, as the person whose calendar it leaves, `from_wall` and
+  the frame's name) and returns the card in the new calendar's tone with "Moved to ..." and
+  Undo. Undo is offered while the card is open (`CLOSE_AFTER`). The timeline and the week strip
+  redraw at once (an htmx trigger, not the next poll). Google refusing says so plainly.
+- Send to <person>'s phone follows the new calendar.
+Energy: none (as MV1).
+Tests: page tests at 1080 × 1920 for the card, the picker, the repeating question, Moved with
+Undo, Undo, the why-not box and a refusal; CSRF on both POSTs; staged once, as the right person;
+a scenario: the cake pickup moves from Michael's calendar to the family calendar and shows in
+the Family row.
+
+Notes:
+
+### MV3 · Move events: landscape and the phone
+Status: [ ]
+Depends on: MV2, WL12
+Read first: the plan's "What the family sees" (Layouts) and the private row of "Calendars and
+what can't move"; WL10 to WL12's Notes; `wall.css`'s landscape and phone rules.
+- The picker and the repeating question in the landscape card: rows two to a line when more
+  than four calendars are offered, so it fits 1080 high without scrolling.
+- Phone, upright and sideways: the full-screen card, 44 px rows, one to a line; the same card
+  from Today and from a person's day on the People tab.
+- On a phone the move is staged as the member signed in. A private event can be moved there
+  only by the person whose calendar it's on; on a frame it says it can be moved from their
+  phone.
+Energy: none (as MV1).
+Tests: page tests at 1920 × 1080, 390 × 844 and 844 × 390 (card, picker with two and with six
+calendars, repeating question, Moved with Undo); turning the phone keeps the picker open; the
+private event on a frame and on each person's phone.
+
+Notes:
+
+### MV4 · Move events: the owner's note
+Status: [ ]
+Depends on: MV3
+Read first: the plan's "Trust, the audit and the owner's note" and "Energy".
+- When a move takes an event off someone's own calendar or puts one on it and they didn't
+  make it, one line through the outbox ("Swim lessons moved from your calendar to the family
+  calendar, from the kitchen frame."), kind `calendar` (the module's existing kind, row
+  receptivity), low priority.
+- The note is a scheduler job for when Undo ends. An undone move sends nothing; several moves
+  of one event in the window send one note, from where it started to where it ended, or none.
+- The Wall Plan's Event view line gets the exception (with the Claude Docs tools: "Events are
+  not edited from the wall, except to move one to another calendar (Move Events Plan)").
+Energy: no new kind; the note is the `calendar` kind's (receptivity), as the plan's Energy
+says.
+Tests: who gets the note from a frame and from a phone; none for the family calendar; undone
+sends nothing; two moves send one; the kinds test still passes; a scenario of a whole move from
+the frame with the note arriving after 2 minutes.
 
 Notes:
