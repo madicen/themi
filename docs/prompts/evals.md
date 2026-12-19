@@ -15,6 +15,23 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | EV9 | Evals: the right one of two near tools | Evals | [x] 2026-12-18 |
 | EV10 | Evals: calls nobody asked for | Evals | [x] 2026-12-18 |
 | EV11 | Evals: replies the PDA check flags, and the cases left | Evals | [x] 2026-12-19 |
+| EV12 | Evals: "it's on your calendar" when every try was refused | Evals | [x] 2026-12-19 |
+
+Whether a real model does the right thing with what people say. On 2026-12-17, 47 of 205 tools
+were expected by name in a real-model case; baby, little, school age, tween, milestones, trips,
+talks, spending, music, devices, maintenance, contacts and web search had none. The last full
+run was 2026-11-29 (95 of 118), and the weekly job had skipped every case since 1 November.
+No plan of its own: `tests/evals/README.md` says how the evals work.
+
+Rules every EV prompt keeps:
+- A failure is judged before anything changes: Themi is wrong (fix the prompt, tool description
+  or code), the case is too narrow (a person would be happy with what happened), or it's noise
+  (`--repeat 3` passes some runs). Notes say which, for each.
+- A case is never loosened only to pass. A widened one has a `_note` with the date and why.
+- A fix to a prompt or tool description is checked on its own slice, then on the slices near it.
+- What counts as a good answer for a new area is Michael's and Erin's call: the new cases are
+  listed for them, in plain words, when the prompt is done.
+- Free-tier quota: run slices while working, and the full set once at the end.
 
 ### EV2 · Evals: a household with the fakes a case needs
 Status: [x] 2026-12-17
@@ -357,3 +374,41 @@ Notes:
   (the weakest: 6 of 21 saved runs, most from before EV7).
 - Not judged: three of the side tests that part 1 also ran failed (recipe links, expense sheet
   fields, the router thresholds). EV6's baseline left them out; they're in EV12.
+
+### EV12 · Evals: "it's on your calendar" when every try was refused
+Status: [x] 2026-12-19
+Depends on: EV11
+- cal-piano: all seven add_calendar_event calls were refused (the model sent "16:00,stop:" as the
+  time), and the reply was "Piano is on your calendar for Thursdays at 16:00." `_honest`
+  replaces a claim like that when nothing went through, but `CLAIMS_DONE` doesn't know "is on
+  your calendar" (`SAID_SET` does, for staged cards). A question answered from a failed look-up
+  ("Piano is on your calendar at 4") isn't such a claim: only a turn that tried a change.
+- sheet-add-paint: add_expense was refused (no paint field), a new tab was proposed with [Make it],
+  and the reply was "Added to the new kitchen project sheet." Nothing was made yet.
+- The three side tests that failed in EV11's part 1 (test_cooking_links, test_expense_sheet_fields,
+  test_thresholds): run each, and judge.
+- Two eval runs that end in the same minute write the same results file: the later one wins.
+  Give each its own name.
+Energy: none.
+Tests: a failing test for each; cal-piano and sheet-add-paint with `--repeat 3`.
+
+Notes:
+- cal-piano, Themi was wrong: "is on your calendar" (`ON_CALENDAR`) is a claim when the turn tried
+  a change, every call failed, and no refusal said it's there already; the reply is then
+  `FAILED_TEXT`. more_tools no longer counts as something that went through (`_tried`). Three
+  runs: two added Piano; the third was garbled again ("16:00,stop:") and said "That didn't go
+  through, so nothing has changed yet.", so the case still fails then, rightly. The garbled
+  times stay refused, not tidied up: the same calls had other fields wrong too (a location of
+  "Piano"). 3.1-flash-lite did this in two of these four runs, EV11's included.
+- sheet-add-paint, Themi was wrong twice. The refusal named the sheet's fields but not what to
+  do: it now says to put it under those, and not to make a new sheet or tab. And a proposal
+  that waits for a tap (`ToolContext.offered`) is said to be one when the reply claims it's done
+  (`PROPOSED_TEXT`). 3 of 3.
+- test_thresholds, the test: it looked scores up without Themi's reply before, which routing
+  has used since F81c (`Routable.routed` now). Passes: the word lists send the tools for 365 of 365.
+- test_expense_sheet_fields, too narrow: 5 of 10, four for another word for the same field ("Child
+  name", "Reason", "Attendees", "Recipient"). Those words count now, so that run is 9 of 10. The
+  miss is real and left: the freelance income sheet came out custom, not business.
+- test_cooking_links: 15 of 15 clean this time, nothing changed; EV11's failure was one run.
+- A results file gets a letter after its time when a run ending in the same minute has it.
+- The model runs used the family key, 3.1 only (Michael's say-so).
