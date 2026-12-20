@@ -3,7 +3,7 @@
     a time, its name a picker of months; a day opens it. The week ahead's calendar chips
     (F55f) here too. -#}
 {% from "wall/_sheet.html" import page with context %}
-{% from "wall/_timeline.html" import agenda, planner %}
+{% from "wall/_timeline.html" import agenda, all_day, planner %}
 {% set state = {"day": view.day.day.isoformat()} if view.mode == "day" else {"month": view.month} %}
 {% call page("Calendar", tone=view.tone) %}
 <div class="cal" data-swipe>
@@ -34,11 +34,12 @@
   {% endif %}
   {% if view.mode == "day" %}
   {% set d = view.day %}
+  {% set here = "/wall/calendar?day=" ~ d.day.isoformat() %}
   <div class="cal-dayplan">{# F64h (idea #272): the day down the screen, its boxes under it #}
   <div class="wall-day">
-    {% if d.line.all_day %}<div class="wall-chips"><span class="wall-label">All day</span>{% for c in d.line.all_day %}<span class="pill tone-{{ c.tone }}">{{ c.title }}</span>{% endfor %}</div>{% endif %}
-    {{ planner(d.line) }}
-    {{ agenda(d.line, empty="Nothing on the calendar") }}{# F78b: the phone draws this instead #}
+    {{ all_day(d.line, here) }}
+    {{ planner(d.line, here) }}
+    {{ agenda(d.line, empty="Nothing on the calendar", back=here) }}{# F78b: the phone draws this instead #}
   </div>
   <div class="sheet-pair">
     <section class="sheet-box">

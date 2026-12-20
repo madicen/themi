@@ -41,7 +41,6 @@ from themi_home.wall_view import (
 
 if TYPE_CHECKING:
     from themi.accounts import Member
-    from themi.core.calendar_view import Entry
 
 DAYS_AHEAD = 13  # the Day view goes from today to two weeks out
 NOTES_SHOWN = 280  # WL7: an event's notes, shortened for the Event view
@@ -191,7 +190,7 @@ class WallViews:
 
     # ----- Event ------------------------------------------------------------------------
 
-    def event(
+    async def event(
         self,
         day: date,
         member_id: int,
@@ -200,16 +199,18 @@ class WallViews:
         by: Member | None = None,
     ) -> EventView | None:
         """`by`: who's signed in, on a phone (None on a frame): MV2's Move asks."""
-        found = self.wall_event(day, member_id, calendar_id, event_id)
+        found = await self.wall_event(day, member_id, calendar_id, event_id)
         return self.event_view(found, by) if found is not None else None
 
-    def wall_event(
+    async def wall_event(
         self, day: date, member_id: int, calendar_id: str, event_id: str
     ) -> WallEvent | None:
+        """F104a: read as the calendar screen reads it, so one further out than what's kept
+        opens too."""
         return next(
             (
                 e
-                for e in self.view.events(day)
+                for e in (await self.view.range_events(day, day))[day]
                 if e.member_id == member_id
                 and e.calendar_id == calendar_id
                 and e.event_id == event_id
@@ -250,33 +251,13 @@ class WallViews:
         travel = self.services.maybe(keys.travel)
         if travel is None or not event.place or event.start <= self.view.now():
             return ""
-        entry = self._entry(event)
+        entry = event.entry
         if entry is None:
             return ""
         minutes = travel.rough_lead(self.services.store.get_member(member_id), entry)  # PW1
         if not minutes:
             return ""
         return f"Leave around {_clock(event.start - timedelta(minutes=minutes))}"
-
-    def entry(self, event: WallEvent) -> Entry | None:
-        """The calendar's own record of an event on the wall (its source, what it's a copy
-        of), or None."""
-        return self._entry(event)
-
-    def _entry(self, event: WallEvent) -> Entry | None:
-        reader = self.services.maybe(keys.calendars)
-        if reader is None:
-            return None
-        member = self.services.store.get_member(event.member_id)
-        start = event.start.replace(hour=0, minute=0, second=0, microsecond=0)
-        return next(
-            (
-                e
-                for e in reader.entries(member, start, start + timedelta(days=1))
-                if e.calendar_id == event.calendar_id and e.event_id == event.event_id
-            ),
-            None,
-        )
 
     async def send_event(self, view: EventView, event_day: date, to: Member) -> str:
         """The event on their phone, through the outbox (WL5a's Send to my phone)."""

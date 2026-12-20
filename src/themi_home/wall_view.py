@@ -60,6 +60,7 @@ from themi_home.wall_columns import TOGETHER, TOGETHER_TONE, Place, WallColumns,
 from themi_home.wall_lists import CardRow, WallLists
 
 if TYPE_CHECKING:
+    from themi.core.calendar_view import Entry
     from themi.core.services import Services
     from themi.drawing.layout import Timeline
     from themi.standard.routines import Routine, Routines
@@ -263,6 +264,9 @@ class WallEvent:
     video: bool = False
     notes: str = ""  # WL7: its notes, "" unless its details are shown (the Event view only)
     private: bool = False  # its details aren't shown
+    # F104a: the calendar's own record of it (its source, what it's a copy of). Its title is
+    # there even when `private`: never for a page
+    entry: Entry | None = field(default=None, repr=False, compare=False)
 
     @property
     def ref(self) -> str:
@@ -361,6 +365,7 @@ class Tick:
 class Chip:
     title: str
     tone: str
+    ref: str = ""  # F104b: the Event view's query string, for an all-day event's
 
 
 @dataclass(frozen=True)
@@ -1609,6 +1614,7 @@ class WallView:
                         video=entry.video,
                         notes=entry.notes if shown else "",
                         private=not shown,
+                        entry=entry,
                     )
                 )
         originals = {e.event_id for e in out if e.event_id}
@@ -1915,7 +1921,7 @@ def lay_out_today(
         end=end,
         ticks=tuple(Tick(t.label, round(t.y, 2)) for t in line.ticks()),
         rows=tuple(placed),
-        all_day=tuple(Chip(e.title, e.tone) for e in events if e.all_day),
+        all_day=tuple(Chip(e.title, e.tone, e.ref) for e in events if e.all_day),
         now=round(line.y(now), 2),
         tomorrow=tuple(
             Chip(e.title, e.tone)

@@ -3,12 +3,15 @@
     close it (wall.js). `tone` colours its kicker and Back button; `foot` is its summary
     lines ("2 items to pick up", "Shared with ..."). -#}
 {% macro sheet(label, tone="", foot=()) %}
-<div class="wall-backdrop" data-close></div>
+{#- F104b: a card opened from a page goes back there however it's closed (the 2-minute close
+    still goes to the wall) -#}
+{% set leave %}{% if back %}hx-get="{{ back }}" hx-target="#wall-view" hx-swap="innerHTML"{% else %}data-close{% endif %}{% endset %}
+<div class="wall-backdrop" {{ leave }}></div>
 <section class="wall-sheet{% if tone %} tone-{{ tone }}{% endif %}" role="dialog" aria-label="{{ label }}" data-close-after="{{ close_after }}">
-  <button type="button" class="sheet-x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <button type="button" class="sheet-x" {{ leave }} aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   {{ caller() }}
   {% if foot %}<div class="sheet-foot">{% for line in foot %}<p>{{ line }}</p>{% endfor %}</div>{% endif %}
-  {#- MV3: a card opened from a person's day goes back to it -#}
+  {#- MV3: a card opened from a person's day, or a day's calendar (F104b), goes back to it -#}
   {% if back %}<button type="button" class="sheet-back" hx-get="{{ back }}" hx-target="#wall-view" hx-swap="innerHTML">{{ back_label }}</button>
   {% else %}<button type="button" class="sheet-back" data-close>Back to the wall</button>{% endif %}
 </section>

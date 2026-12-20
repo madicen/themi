@@ -1,10 +1,10 @@
-{% from "wall/_timeline.html" import agenda, timeline, track %}
+{% from "wall/_timeline.html" import agenda, all_day, timeline, track %}
 {% set t = screen.today %}
 {% if t %}
-<section class="wall-card wall-today" aria-label="Today" hx-get="/wall/calendar" hx-trigger="click[!event.target.closest('.tl-block, .agenda-item')]" hx-target="#wall-view" hx-swap="innerHTML" data-start="{{ (t.track or t).start.isoformat() }}" data-end="{{ (t.track or t).end.isoformat() }}">
+<section class="wall-card wall-today" aria-label="Today" hx-get="/wall/calendar" hx-trigger="click[!event.target.closest('.tl-block, .agenda-item, .pill')]" hx-target="#wall-view" hx-swap="innerHTML" data-start="{{ (t.track or t).start.isoformat() }}" data-end="{{ (t.track or t).end.isoformat() }}">
   <div class="wall-card-head">
     <h2>Today</h2>
-    {% if t.all_day %}<div class="wall-chips"><span class="wall-label">All day</span>{% for c in t.all_day %}<span class="pill tone-{{ c.tone }}">{{ c.title }}</span>{% endfor %}</div>{% endif %}
+    {{ all_day(t) }}
   </div>
   {% if t.track %}{{ track(t) }}{% else %}{{ timeline(t) }}{% endif %}
   {{ agenda(t) }}

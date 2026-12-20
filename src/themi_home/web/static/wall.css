@@ -349,6 +349,7 @@ html:not([data-shape="landscape"]):not([data-shape^="phone"]) .lists-bar {
 .wall-chips { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .wall-label { font-size: 0.9rem; letter-spacing: 0.06em; }
 .pill { font-size: 1.05rem; padding: 0.3rem 0.9rem; border-radius: 999px; background: var(--tint); color: var(--tone); font-weight: 600; }
+button.pill { border: 0; font-family: inherit; line-height: inherit; cursor: pointer; } /* F104b */
 .tl { --name-w: 5.6rem; position: relative; }
 .tl-ticks { position: relative; height: 1.6rem; margin-left: var(--name-w); }
 .tl-tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 0.95rem; color: var(--sub); white-space: nowrap; }

@@ -335,6 +335,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F103c | Bug: an event with a place and a video link has its place | Feedback | [x] 2026-12-19 |
 | F103d | Bug: "before my appointment" is one message: the event is found, or picked on a card | Feedback | [x] 2026-12-19 |
 | F103g | Bug: the which-list card can be answered in words, and from the wall | Feedback | [x] 2026-12-19 |
+| F104a | Bug: an event more than two weeks ahead opens, and moves, from the wall's calendar | Feedback | [x] 2026-12-19 |
+| F104b | Feedback: all-day events open from the wall, and a card goes back to the day it was opened from | Feedback | [x] 2026-12-19 |
 | F103e | Bug: a task moved to a later routine is there at once, and Themi says when it shows | Feedback | [x] 2026-12-19 |
 | F103f | Bug: an amount is only unusual from a sender whose amounts are steady | Feedback | [x] 2026-12-19 |
 
@@ -19305,3 +19307,60 @@ Notes:
   is now too varied to compare; it's $95.00 there. What it checks is the same.
 - Alerts already queued under the old rule aren't dropped by the code: that's done by hand on the Pi.
 - To do: update the Pi, drop the unsent alerts for senders whose amounts vary, then mark #357 reviewed.
+
+### F104a · Bug (2026-12-19): an event more than two weeks ahead opens, and moves, from the wall's calendar
+Status: [x] 2026-12-19
+Depends on: F59f, MV2
+Read first: `WallView.range_events`, `WallViews.wall_event`, `WallMoves`.
+
+What the Pi shows (Michael, told directly, 19 Dec): events picked on the wall's calendar on 5 January, to
+move to the family calendar, went back to the main screen instead of opening. The Pi keeps events
+from last week to two weeks ahead (the last one on 1 January). The calendar screen reads later days from
+Google (F59f), but the event's card looked only among the kept ones, found nothing, and an empty
+answer closes the page. No move was recorded.
+
+Build:
+- The card, the picker, the move, Undo and Send find the event with `range_events`, as the calendar
+  screen does (held for five minutes, so a tap there is usually no new read).
+- An event on the wall carries the calendar's own record of it (`WallEvent.entry`), so a far one that's
+  Themi's copy or kept in step still says why it stays, and "Leave around" works for it.
+
+Tests: `test_wall_moves.py`: an event four weeks ahead opens, moves and comes back with Undo; a copy
+that far ahead says why it stays. Starts failing.
+
+**Energy:** none (no new data stream or outbox kind).
+
+Data/Setup: update the Pi.
+
+Notes:
+- The same was true of days more than a week back: those open too now.
+- To do: update the Pi, then open and move one of the 5 January events from the frame.
+
+### F104b · Feedback (2026-12-19): all-day events open from the wall, and a card goes back to the day it was opened from
+Status: [x] 2026-12-19
+Depends on: F104a, MV3
+Read first: `wall/_timeline.html`, `wall/_sheet.html`, `back` in `wall_calendar_pages.py`.
+
+What's asked (Michael, 19 Dec, after F104a): an all-day event on the calendar screen can't be tapped, so it
+can't be moved from there; and closing an event goes to the wall, not the day, which is a nuisance when
+moving several.
+
+Build:
+- All-day events are buttons that open the event's card, on the calendar screen, the Day view and the
+  home screen's Today.
+- A card opened from the calendar screen's day or the Day view says "Back to Tuesday, January 5", and goes
+  there, also after a move, Undo or Send. It's MV3's `back`, which now takes a day.
+- The X and a tap on the dimmed screen go the same way as that button. The two-minute close still goes
+  to the wall.
+
+Tests: `test_wall_moves.py`: an all-day event opens, moves and goes back to its day; from Today and the Day
+view; a timed one, after Send too; a made-up day goes to the wall. Starts failing.
+
+**Energy:** none (no new data stream or outbox kind).
+
+Data/Setup: update the Pi.
+
+Notes:
+- The X and the dimmed screen now also go back to a person's day, for a card opened from there (MV3 had only
+  the button).
+- To do: update the Pi, and reopen the wall on each frame and phone.

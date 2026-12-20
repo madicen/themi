@@ -15,6 +15,7 @@ it's read from, with the frame's name for the audit.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from themi_home import keys
@@ -86,7 +87,7 @@ class WallMoves:
         moves = self.moves
         if moves is None or not event.event_id:
             return False, ""
-        entry = self.views.entry(event)
+        entry = event.entry
         source = entry.source if entry is not None else None
         why = moves.why_not(event.member_id, event.calendar_id, event.event_id, source,
                             private=event.private, by=by)  # fmt: skip
@@ -257,9 +258,10 @@ class WallMoves:
             return None
         return await moves.undo(move_id, by, from_wall=frame)
 
-    def find(self, event_id: str, day: Any) -> WallEvent | None:
+    async def find(self, event_id: str, day: date) -> WallEvent | None:
         """An event on the wall by its id, whoever reads it (after a move, its new place)."""
-        return next((e for e in self.views.view.events(day) if e.event_id == event_id), None)
+        found = (await self.views.view.range_events(day, day))[day]
+        return next((e for e in found if e.event_id == event_id), None)
 
 
 def phrase(name: str) -> str:
