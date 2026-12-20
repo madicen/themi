@@ -584,18 +584,32 @@ body.night:not(.awake) { background: var(--night-bg); }
 .wall-night { height: 100vh; height: 100dvh; overflow: hidden; box-sizing: border-box; padding: 7.5rem 6rem; color: var(--night-fg); display: flex; flex-direction: column; }
 .night-time { font-size: 11rem; font-weight: 300; letter-spacing: -0.03em; line-height: 1; }
 .night-time span { font-size: 2.75rem; letter-spacing: 0; margin-left: 0.9rem; color: var(--night-soft); }
-.wall-night > .night-date { margin-top: 1.5rem; font-size: 2.1rem; color: var(--night-soft); }
-.wall-night > .night-line { margin-top: 1.1rem; font-size: 2.1rem; line-height: 1.4; }
+.wall-night .night-date { margin-top: 1.5rem; font-size: 2.1rem; color: var(--night-soft); }
+.wall-night .night-line { margin-top: 1.1rem; font-size: 2.1rem; line-height: 1.4; }
 /* F96: the evening's steps still open, to tick without waking the wall */
-.night-last { margin-top: 4.5rem; }
-.night-last h2 { margin: 0 0 0.75rem; font-size: 1.65rem; font-weight: 400; color: var(--night-faint); }
-.night-last button { display: flex; align-items: center; gap: 1.5rem; width: 100%; min-height: 4.75rem; margin: 0; padding: 0; border: 0; background: transparent; color: var(--night-fg); font: inherit; font-size: 2rem; text-align: left; cursor: pointer; }
+/* F105: a column a person, three to a row at most here; a wide frame has them all in one row
+   and a phone in one list. A row is as tall as its longest list while there's room, and a list
+   that's still too long scrolls under its name. */
+.night-top { flex: none; }
+.night-cards { margin-top: 3.5rem; border: solid var(--night-edge); border-width: 1.5px 0; }  /* a line above and below her */
+.wall-night .night-name { flex: none; margin: 0; padding-bottom: 0.6rem; border-bottom: 1.5px solid var(--night-edge); font-size: 1.85rem; font-weight: 400; line-height: 1.3; color: var(--night-soft); overflow-wrap: anywhere; }
+.night-last { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; margin-top: 3.75rem; }
+.night-last h2 { flex: none; margin: 0 0 1.1rem; font-size: 1.65rem; font-weight: 400; color: var(--night-faint); }
+.night-people { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, auto); align-content: start; gap: 2.25rem 2.5rem; }
+.night-people[data-people="1"] { grid-template-columns: minmax(0, 1fr); }
+.night-people:is([data-people="2"], [data-people="4"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.night-person { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.night-steps { min-height: 0; padding-top: 0.25rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.night-scroll::-webkit-scrollbar { display: none; }
+.night-scroll.more-below { -webkit-mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 4.5rem), transparent); mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 4.5rem), transparent); }
+.night-scroll.more-above { -webkit-mask-image: linear-gradient(to top, var(--fg) calc(100% - 4.5rem), transparent); mask-image: linear-gradient(to top, var(--fg) calc(100% - 4.5rem), transparent); }
+.night-scroll.more-above.more-below { -webkit-mask-image: linear-gradient(to bottom, transparent, var(--fg) 4.5rem, var(--fg) calc(100% - 4.5rem), transparent); mask-image: linear-gradient(to bottom, transparent, var(--fg) 4.5rem, var(--fg) calc(100% - 4.5rem), transparent); }
+.night-last button { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 4.25rem; margin: 0; padding: 0.4rem 0; border: 0; background: transparent; color: var(--night-fg); font: inherit; font-size: 1.75rem; line-height: 1.2; text-align: left; cursor: pointer; }
 .night-last button[aria-checked="true"] { color: var(--night-faint); }
-.night-last svg { flex: none; width: 2.4rem; height: 2.4rem; fill: none; stroke: var(--night-faint); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.night-last svg { flex: none; width: 2.1rem; height: 2.1rem; fill: none; stroke: var(--night-faint); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
 .night-last path { stroke: var(--night-fg); stroke-width: 1.8; }
-.night-last button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.night-last small { flex: none; font-size: 1.65rem; color: var(--night-faint); }
-.wall-night > .night-hint { margin-top: auto; font-size: 1.3rem; color: var(--night-faint); }
+.night-last button > span { min-width: 0; overflow-wrap: anywhere; }
+.wall-night > .night-hint { flex: none; margin-top: auto; padding-top: 1.25rem; font-size: 1.3rem; color: var(--night-faint); }
 
 /* WL7: an event's notes in its view */
 .sheet-notes { background: var(--soft); border-radius: 1.25rem; padding: 1.1rem 1.4rem; margin-top: 1rem; }
@@ -1044,8 +1058,11 @@ html:is([data-shape="landscape"], [data-shape^="phone"]) :is(.flow-tag, .flow-sh
 html:is([data-shape="landscape"], [data-shape^="phone"]) .small-rows { grid-template-columns: minmax(0, 1fr); }
 /* views open centred, no wider than the portrait frame; whole pages use the width */
 html[data-shape="landscape"] .wall-sheet:not(.wall-page) { left: 50%; right: auto; width: 57.5rem; transform: translate(-50%, -50%); }
-html[data-shape="landscape"] .wall-night { max-width: 67.5rem; margin: 0 auto; padding: 4rem; }
-html[data-shape="landscape"] :is(.night-last, .wall-baby-night) { margin-top: 2.5rem; }
+html[data-shape="landscape"] .wall-night { padding: 4rem 6rem; }
+html[data-shape="landscape"] .night-top { display: flex; align-items: center; justify-content: space-between; gap: 4rem; }
+html[data-shape="landscape"] .night-cards { flex: 0 1 52.5rem; min-width: 0; margin-top: 0; }
+html[data-shape="landscape"] .night-last { margin-top: 2.5rem; }
+html[data-shape="landscape"] .night-people { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 25rem); grid-template-rows: minmax(0, auto); justify-content: start; }
 html[data-shape="landscape"] .wall-alerts { padding-top: 10.25rem; padding-bottom: 1.5rem; }
 html[data-shape="landscape"] body:not(.alerts-tucked) .wall-alert-list { width: 100%; max-width: 67.5rem; margin: 0 auto; }
 /* F101l (Michael, 2026-12-16): the cards were drawn for portrait, so here the doorstep's picture
@@ -1329,11 +1346,15 @@ html[data-shape^="phone"] .night-time span { font-size: 1.5rem; }
 html[data-shape^="phone"] .night-date { margin-top: 0.6rem; font-size: 1.1rem; }
 /* F94: the night's words at a phone's size, clear of the tab bar (or sideways, the rail) */
 html[data-shape^="phone"] .night-line { margin-top: 0.4rem; font-size: 1.1rem; }
+html[data-shape^="phone"] .night-cards { margin-top: 1rem; }
+html[data-shape^="phone"] .wall-night .night-name { padding-bottom: 0.25rem; border-bottom-width: 1px; font-size: 1rem; }
 html[data-shape^="phone"] .night-last { margin-top: 1.25rem; }
+html[data-shape^="phone"] .night-people { display: block; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+html[data-shape^="phone"] .night-person { padding-top: 0.6rem; }
+html[data-shape^="phone"] .night-steps { overflow: visible; }
 html[data-shape^="phone"] .night-last h2 { margin-bottom: 0.25rem; font-size: 1rem; }
 html[data-shape^="phone"] .night-last button { gap: 0.75rem; min-height: 2.75rem; font-size: 1.15rem; }
 html[data-shape^="phone"] .night-last svg { width: 1.5rem; height: 1.5rem; }
-html[data-shape^="phone"] .night-last small { font-size: 0.95rem; }
 html[data-shape="phone-wide"] .night-last { display: none; }  /* no room sideways */
 html[data-shape^="phone"] .night-hint { font-size: 0.9rem; }
 html[data-shape="phone"] .wall-night { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }

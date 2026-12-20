@@ -62,7 +62,8 @@
 
 /* F96 (Michael): on the night screen she's a few white words and three outlined icons, with no
    box or colour, in the night's own tokens (wall.css). */
-.wall-baby-night { --tone: var(--night-fg); --item-bg: var(--night-bg); --sub: var(--night-faint); gap: 0; margin: 4.5rem 0 0; padding: 0; border-radius: 0; background: transparent; color: var(--night-soft); font-size: 1.75rem; line-height: 1.4; }
+.wall-baby-night { --tone: var(--night-fg); --item-bg: var(--night-bg); --sub: var(--night-faint); gap: 0; margin: 0; padding: 1.75rem 0; border-radius: 0; background: transparent; color: var(--night-soft); font-size: 1.75rem; line-height: 1.4; }
+.wall-baby-night + .wall-baby-night { border-top: 1.5px solid var(--night-edge); }
 .wall-baby-night p { margin: 0; }
 .wall-baby-night .baby-night-how { color: var(--night-fg); font-size: 2.5rem; line-height: 1.3; }
 .wall-baby-night svg { width: 2.25rem; height: 2.25rem; stroke-width: 1.5; }
@@ -84,7 +85,7 @@
 .wall-baby-night .wall-baby-log { width: 13rem; min-height: 5.25rem; border: 1.5px solid var(--night-faint); border-radius: 2.7rem; background: transparent; color: var(--night-fg); font-size: 1.85rem; font-weight: 400; }
 
 /* F94: on a phone, the same at a phone's size, the icons under the words. */
-html[data-shape^="phone"] .wall-baby-night { margin-top: 1rem; font-size: 1.05rem; }
+html[data-shape^="phone"] .wall-baby-night { padding: 0.75rem 0; font-size: 1.05rem; }
 html[data-shape^="phone"] .wall-baby-night .baby-night-how { font-size: 1.4rem; }
 html[data-shape^="phone"] .wall-baby-night svg { width: 1.6rem; height: 1.6rem; }
 html[data-shape^="phone"] .wall-baby-night button { font-size: 1rem; }

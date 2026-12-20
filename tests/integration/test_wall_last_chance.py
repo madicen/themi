@@ -6,7 +6,7 @@ at midnight."""
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 import pytest
 from pydantic import ValidationError
@@ -139,6 +139,22 @@ async def test_the_night_view_keeps_the_routine_not_the_chore(wall: Scenario) ->
     night = WallView(wall.app.services).night()
     assert night is not None
     assert [c.item.title for c in night.last_call] == ["Brush teeth"]
+
+
+async def test_f106_every_evening_routine_is_a_last_chance(wall: Scenario) -> None:
+    """The night screen shows them all (F105); the columns it wakes to kept only the last."""
+    hold(wall)
+    evenings = wall.app.services.get(keys.routines)
+    evenings.set(wall.member("Erin"), "Wind-down", time(21), time(22))
+    step(wall, "Erin", "Morning", "Walk dog")  # not an evening's
+    step(wall, "Erin", "Evening", "Brush teeth")
+    step(wall, "Erin", "Wind-down", "Read")
+    await move_to(wall, THU, 0, 40)
+    assert last_chance(wall, "Erin") == ["Brush teeth", "Read"]
+    assert [c.item.title for c in WallView(wall.app.services).last_call()] == [
+        "Brush teeth",
+        "Read",
+    ]
 
 
 async def test_a_shared_chore_is_a_last_chance_on_the_together_column(wall: Scenario) -> None:

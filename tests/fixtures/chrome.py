@@ -75,6 +75,17 @@ class Tab:
             if message.get("id") == self.n:
                 return message
 
+    async def tap(self, x: float, y: float) -> None:
+        """A quick press and release, sent together: waiting for the press's answer first let
+        a busy machine make the tap a hold (the wall's is 0.45 s)."""
+        at = {"x": x, "y": y, "button": "left", "clickCount": 1}
+        self.n += 1
+        press = {"type": "mousePressed", "buttons": 1, **at}
+        await self.ws.send(
+            json.dumps({"id": self.n, "method": "Input.dispatchMouseEvent", "params": press})
+        )
+        await self.call("Input.dispatchMouseEvent", type="mouseReleased", buttons=0, **at)
+
     async def value(self, expression: str) -> Any:
         answer = await self.call("Runtime.evaluate", expression=expression)
         return answer["result"]["result"].get("value")

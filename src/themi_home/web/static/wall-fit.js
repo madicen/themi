@@ -18,7 +18,12 @@
     return scrollTop + clientHeight < scrollHeight - SLACK;
   }
 
+  // F105: the night screen's lists scroll too, and fade at their top once scrolled
+  var SCROLLS = ".wall-col-body, .night-scroll";
   function fade(body) {
+    if (body.classList.contains("night-scroll")) {
+      body.classList.toggle("more-above", body.scrollTop > SLACK);
+    }
     body.classList.toggle("more-below", moreBelow(body.scrollTop, body.clientHeight, body.scrollHeight));
   }
 
@@ -58,7 +63,7 @@
   function fitWall(doc) {
     doc = doc || document;
     fitTop(doc);
-    doc.querySelectorAll(".wall-col-body").forEach(function (body) {
+    doc.querySelectorAll(SCROLLS).forEach(function (body) {
       watch(body);
       fade(body);
     });
@@ -68,7 +73,7 @@
   if (root.document) {
     root.document.addEventListener("scroll", function (event) {
       var body = event.target;
-      if (body && body.classList && body.classList.contains("wall-col-body")) fade(body);
+      if (body && body.matches && body.matches(SCROLLS)) fade(body);
     }, true);
   }
 

@@ -647,11 +647,26 @@
   var scrolled = null;
   // F71a: so does a re-render of the same whole page over the wall (a tick, a move)
   var pageScroll = null;
+  // F105: and the night's lists, which go back to their top once left alone for a minute
+  var nightScroll = {}, nightRest = null;
+  document.addEventListener("scroll", function (event) {
+    if (!event.target.matches || !event.target.matches(".night-scroll")) return;
+    clearTimeout(nightRest);
+    nightRest = setTimeout(function () {
+      document.querySelectorAll(".night-scroll").forEach(function (list) { list.scrollTop = 0; });
+    }, 60000);
+  }, true);
   document.addEventListener("htmx:beforeSwap", function (event) {
     var target = (event.detail && event.detail.target) || event.target;
     if (target && target.id === "wall-view") {
       var open = target.querySelector(".wall-page");
       pageScroll = open ? [open.getAttribute("aria-label"), open.scrollTop] : null;
+    }
+    if (target && target.id === "wall-night") {
+      nightScroll = {};
+      target.querySelectorAll(".night-scroll").forEach(function (list) {
+        nightScroll[list.dataset.keep] = list.scrollTop;
+      });
     }
     if (!target || target.id !== "wall-columns") return;
     scrolled = {};
@@ -665,6 +680,11 @@
       var page = target.querySelector(".wall-page");
       if (page && page.getAttribute("aria-label") === pageScroll[0]) page.scrollTop = pageScroll[1];
       pageScroll = null;
+    }
+    if (target.id === "wall-night") {
+      target.querySelectorAll(".night-scroll").forEach(function (list) {
+        list.scrollTop = nightScroll[list.dataset.keep] || 0;
+      });
     }
     if (!scrolled || target.id !== "wall-columns") return;
     Object.keys(scrolled).forEach(function (id) {
@@ -745,7 +765,8 @@
     // KB7, F95, F96: the baby's buttons and slider and the last call's steps work at once,
     // with nothing to unlock
     if (event.target.closest && event.target.closest(
-        ".wall-baby button, .wall-baby-amount, .night-last button")) return;
+        ".wall-baby button, .wall-baby-amount, .night-last button, " +
+        ".night-scroll:is(.more-below, .more-above)")) return;  // F105: a scroll, not a wake
     if (asleep()) {
       if (waking) clearTimeout(waking);
       waking = setTimeout(function () { waking = null; }, 700);  // no click came: let go

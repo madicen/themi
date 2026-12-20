@@ -35,10 +35,11 @@ async def open_page(s: Scenario, tab: Tab, path: str) -> None:
         " window.sent.push([m, u, o.values]); } };"
         f"document.getElementById('wall-view').innerHTML = {json.dumps(sheet)};"
         f"var s = document.createElement('script'); s.src = {json.dumps(script.group(1))};"
+        "s.onload = function () { window.wallLoaded = true; };"
         "document.head.appendChild(s); true"
     )
     assert await until(lambda: tab.value(f"!!document.querySelector({json.dumps(PAGE)})"))
-    await asyncio.sleep(0.3)  # wall.js listening
+    assert await until(lambda: tab.value("window.wallLoaded === true"))  # wall.js listening
 
 
 async def layout(tab: Tab, items: str) -> dict[str, float]:
