@@ -13,3 +13,42 @@ main.wide section > h2 .muted { font-weight: 400; margin-left: var(--space-1); }
     padding: 4px var(--space-4); }
   .one-row .chip { flex: none; }
 }
+/* RC10: a recipe: what it uses beside its steps where there's room */
+.recipe-body { display: grid; gap: var(--space-5) 2.5rem; grid-template-columns: minmax(0, 1fr); }
+.recipe-body section > h3 { font-size: 1.05rem; margin: var(--space-5) 0 var(--space-1); }
+.part-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 50px; }
+.part-head h2 { margin: 0; color: var(--fg); font-size: 1.2rem; }
+.amount { display: flex; border: 1px solid var(--line); border-radius: 999px; background: var(--card); padding: 2px; }
+.amount button { width: 46px; padding: 0; border: 0; background: none; }
+.amount button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.makes { display: flex; align-items: center; gap: var(--space-2); }
+.makes label { margin: 0; }
+.ingredients, .steps { list-style: none; padding: 0; margin: var(--space-2) 0; }
+.ingredients > li, .steps > li { position: relative; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.ingredients > li:last-child, .steps > li:last-child { border-bottom: none; }
+.ingredients h3, .steps h3 { margin: 0; padding: var(--space-3) var(--space-4) 0; font-size: .9rem; color: var(--muted); }
+.ingredients .line { padding: .65rem var(--space-4); }
+.steps .line { display: flex; gap: var(--space-3); padding: 1.05rem var(--space-4); }
+.steps .n { flex: none; width: 1.5rem; font-weight: 700; color: var(--accent); }
+.steps .line > div { min-width: 0; }
+.tools { margin: 0; }
+.chart { width: 100%; border-collapse: collapse; }
+.chart th, .chart td { text-align: left; vertical-align: top; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.chart th { color: var(--muted); font-size: .9rem; }
+.chart tr:last-child td { border-bottom: none; }
+.card.table-wrap { padding: 0; }
+.recipe-moves { display: flex; gap: var(--space-2); }
+.recipe-moves form { margin: 0; }
+@media (max-width: 899px) {  /* as wide as the menu bar at the foot, and over it */
+  .recipe-moves { position: fixed; z-index: 6; left: 0; right: 0; bottom: calc(var(--bar) + var(--safe-bottom));
+    padding: var(--space-2) var(--space-4); background: var(--card); border-top: 1px solid var(--line); }
+  .recipe-moves form { flex: 1 1 auto; }
+  .recipe-moves button { width: 100%; padding: .55rem .5rem; }
+  .recipe-page { padding-bottom: 5rem; }
+}
+@media (min-width: 800px) {
+  .recipe-body { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); align-items: start; }
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .recipe-uses { position: sticky; top: 64px; max-height: calc(100vh - 72px); overflow-y: auto; }
+}

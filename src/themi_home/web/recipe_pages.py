@@ -16,6 +16,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import LinkedAccount, Member
+from themi.modules import icons
 from themi.web.kit import Kit
 from themi_google.connectors.gdocs import DocsError, doc_id_from
 from themi_google.connectors.google import DRIVE_FILE_SCOPE
@@ -238,6 +239,16 @@ def routes(kit: Kit) -> APIRouter:
         except ValueError:
             return 1.0, "That isn't an amount to scale by."
 
+    def cook_words(said: str, factor: float) -> str:
+        """RC10: "Cook this", with how much of it when it isn't as written."""
+        if factor == 1:
+            return "Cook this"
+        label = next((label for label, value in SCALES if value and value == said), None)
+        after = batch_after(said, factor)
+        if label is None and after.startswith("for "):
+            return f"Cook this {after}"
+        return f"Cook this, {label or after}"
+
     # CK1: RC6's kitchen view is retired; the cook screen on /session took its place.
     @router.get("/recipes/kitchen")
     @router.get("/recipes/kitchen/state")
@@ -269,14 +280,20 @@ def routes(kit: Kit) -> APIRouter:
         factor, problem = scaled(recipe, scale)
         show = viewer_lines(app.services, session.member.id)  # GW2: "With grams"
         lines = [show(scale_line(i.text, factor).line) for i in recipe.ingredients]
-        groups = [i.group for i in recipe.ingredients]
         return kit.with_flash(
             request,
             "recipe.html",
             session,
             recipe=recipe,
-            lines=list(zip(groups, lines, strict=True)),
+            **recipe_books.whereabouts(book(), recipe),
+            lines=recipe_books.lines_of(recipe, lines),
+            steps=recipe_books.steps_of(recipe),
+            icon=icons.COOKING,
             scale=scale if not problem else "",
+            makes=round(recipe.makes * factor) if recipe.makes else None,
+            cook_words=cook_words(scale, factor),
+            can_shop=app.services.maybe(keys.recipe_groceries) is not None,
+            can_cook=app.services.maybe(keys.cooking) is not None,
             batch=batch_after(scale, factor) if factor != 1 else "",  # F64c
             scales=SCALES,
             notes=[SCALED_TEXT] + ([BAKING_TEXT] if is_baking(recipe) else [])

@@ -1,5 +1,8 @@
 {% extends "base.html" %}
+{% from "_tile.html" import tile %}
 {% block title %}{{ recipe.name }} · Themi{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('home/recipes.css') }}">{% endblock %}
+{% block main %} class="wide{% if not chart %} recipe-page{% endif %}"{% endblock %}
 {% block content %}
 {# CF9: [Note] on a step or a line: a chip alone saves, words are optional. #}
 {% macro note_sheet(what, n, chips) -%}
@@ -15,40 +18,71 @@
   </form>
 </details>
 {%- endmacro %}
-<p><a href="/recipes">← Recipes</a></p>
-<h1>{{ recipe.name }}</h1>
-{% if kid_recipe %}<p class="muted">{{ kid_recipe }}'s recipe</p>{% endif %}{# KS8 #}
-<p class="muted">{% if recipe.source == "web" %}From {{ recipe.source_text or "the web" }}{% else %}{{ recipe.section }}{% if recipe.subsection %} · {{ recipe.subsection }}{% endif %}{% endif %}{% if link %} · <a href="{{ link }}" rel="noopener">{% if recipe.source == "web" %}the page{% else %}in the doc{% endif %}</a>{% endif %}{% if not recipe.is_chart %} · <a href="/recipes/{{ recipe.id }}/card.png" download="{{ recipe.name }}.png">a picture to keep</a>{% endif %}</p>
+<nav class="breadcrumb" aria-label="Where it is"><a href="/recipes">Recipes</a> › {% if place %}<a href="{{ place.href }}">{{ place.name }}</a> › {% if section %}<a href="{{ place.href }}?section={{ section | urlencode }}">{{ section }}</a> › {% endif %}{% endif %}{{ recipe.name }}</nav>
+<header class="listing-head">
+  {{ tile(icon, place.tint if place else "coral", "huge") }}
+  <div class="row-main">
+    <h1>{{ recipe.name }}</h1>
+    {% if kid_recipe %}<p class="muted">{{ kid_recipe }}'s recipe</p>{% endif %}{# KS8 #}
+    <p class="muted">{{ size }}{% if link %} · <a href="{{ link }}" rel="noopener">{% if recipe.source == "web" %}The page{% else %}In the doc{% endif %}</a>{% endif %}{% if not chart %} · <a href="/recipes/{{ recipe.id }}/card.png" download="{{ recipe.name }}.png">Save as a picture</a>{% endif %}</p>
+  </div>
+  {% if not chart and (can_shop or can_cook) %}
+  <div class="recipe-moves">
+    {% if can_shop %}<form method="post" action="/recipes/{{ recipe.id }}/groceries">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="scale" value="{{ scale }}">
+      <button>Add to grocery list</button>
+    </form>{% endif %}
+    {% if can_cook %}<form method="post" action="/recipes/{{ recipe.id }}/cook">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="scale" value="{{ scale }}">
+      <button class="primary">{{ cook_words }}</button>
+    </form>{% endif %}
+  </div>
+  {% endif %}
+</header>
 
 {% if chart %}
-<div class="table-wrap"><table class="chart">
-  <thead><tr>{% for cell in chart[0] %}<th>{{ cell }}</th>{% endfor %}</tr></thead>
+<div class="card table-wrap"><table class="chart">
+  <thead><tr>{% for cell in chart[0] %}<th scope="col">{{ cell }}</th>{% endfor %}</tr></thead>
   <tbody>{% for row in chart[1:] %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
 </table></div>
+{% for note in recipe.notes %}<p>{{ note }}</p>{% endfor %}
 {% else %}
-<form method="get" action="/recipes/{{ recipe.id }}" class="scale">
-  <span>Amount:</span>
-  {% for label, value in scales %}<button name="scale" value="{{ value }}"{% if value == scale %} class="primary"{% endif %}>{{ label }}</button>{% endfor %}
-  <label>for <input name="scale" class="short" inputmode="numeric" placeholder="6" pattern="(for )?[0-9]+"></label>
-</form>
 {% if problem %}<p class="alert">{{ problem }}</p>{% endif %}
-{% if batch %}<p><strong>{{ batch | capitalize }}</strong></p>{% endif %}
+<div class="recipe-body">
+<section class="recipe-uses">
+  <div class="part-head">
+    <h2>Ingredients</h2>
+    <form method="get" action="/recipes/{{ recipe.id }}" class="amount" role="group" aria-label="Amount">
+      {% for label, value in scales %}<button name="scale" value="{{ value }}" aria-pressed="{{ 'true' if value == scale else 'false' }}">{{ label }}</button>{% endfor %}
+    </form>
+  </div>
+  {% if makes %}
+  <form method="get" action="/recipes/{{ recipe.id }}" class="makes">
+    <label>Makes <input type="number" name="scale" min="1" max="999" value="{{ makes }}" required></label> <button class="small">Set</button>
+  </form>
+  {% endif %}
+  <ul class="rows ingredients">
+    {% for line in lines %}
+    <li>{% if line.group %}<h3>{{ line.group }}</h3>{% endif %}
+      <div class="line">{% if line.amount %}<strong>{{ line.amount }}</strong> {% endif %}{{ line.rest }}</div>{% if line_chips %}{{ note_sheet("line", loop.index0, line_chips) }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if batch %}<p class="muted">{{ batch | capitalize }}. {{ notes | join(" ") }}</p>{% endif %}
+  {% if recipe.tools %}<h3>You'll need</h3>
+  <p class="tools">{{ recipe.tools | join(", ") }}</p>{% endif %}
+</section>
 
-<h2>Ingredients</h2>
-<ul class="ingredients">
-{% set ns = namespace(group="") %}
-{% for group, line in lines %}
-  {% if group and group != ns.group %}<li class="group">{{ group }}</li>{% set ns.group = group %}{% endif %}
-  <li>{{ line }}{% if line_chips %} {{ note_sheet("line", loop.index0, line_chips) }}{% endif %}</li>
-{% endfor %}
-</ul>
-{% for note in notes %}<p class="muted">{{ note }}</p>{% endfor %}
-{% if recipe.tools %}<h2>You'll need</h2>
-<ul class="tools">{% for tool in recipe.tools %}<li>{{ tool }}</li>{% endfor %}</ul>{% endif %}
-
-<h2>Steps</h2>
-<ol class="steps">{% for step in recipe.steps %}<li>{% if step.group %}<strong>{{ step.group }}:</strong> {% endif %}{{ step.text }}{% if step.note %}<br><small class="muted">{{ step.note }}</small>{% endif %}{% if note_chips %} {{ note_sheet("step", loop.index0, note_chips) }}{% endif %}{% if kid_names %}{# KL7 #}
-  <form method="post" action="/recipes/{{ recipe.id }}/kid" class="inline kid-step"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="{{ loop.index0 }}"><button aria-pressed="{{ 'true' if loop.index0 in kid_tagged else 'false' }}">{{ ("✓ " ~ kid_names ~ "'s step") if loop.index0 in kid_tagged else ("For " ~ kid_names) }}</button></form>{% endif %}</li>{% endfor %}</ol>
+<section class="recipe-steps">
+  <div class="part-head"><h2>Steps</h2></div>
+  <ol class="rows steps">
+    {% for step in steps %}
+    <li>{% if step.group %}<h3>{{ step.group }}</h3>{% endif %}
+      <div class="line"><span class="n" aria-hidden="true">{{ loop.index }}</span>
+        <div>{{ step.text }}{% if step.note %}<br><small class="muted">{{ step.note }}</small>{% endif %}</div></div>
+      {% if note_chips %}{{ note_sheet("step", loop.index0, note_chips) }}{% endif %}{% if kid_names %}{# KL7 #}
+      <form method="post" action="/recipes/{{ recipe.id }}/kid" class="inline kid-step"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="step" value="{{ loop.index0 }}"><button aria-pressed="{{ 'true' if loop.index0 in kid_tagged else 'false' }}">{{ ("✓ " ~ kid_names ~ "'s step") if loop.index0 in kid_tagged else ("For " ~ kid_names) }}</button></form>{% endif %}</li>
+    {% endfor %}
+  </ol>
 {% for note in recipe.notes %}<p>{{ note }}</p>{% endfor %}
 {% if recipe.source_text %}<p class="muted">Source: {{ recipe.source_text }}</p>{% endif %}
 
@@ -90,16 +124,7 @@
 </ul>
 {% endif %}
 {% endif %}
-
-<div class="actions">
-  <form method="post" action="/recipes/{{ recipe.id }}/groceries">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="scale" value="{{ scale }}">
-    <button>Add to grocery list</button>
-  </form>
-  <form method="post" action="/recipes/{{ recipe.id }}/cook">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="scale" value="{{ scale }}">
-    <button class="primary">Cook in the kitchen view</button>
-  </form>
+</section>
 </div>
 {% endif %}
 {% endblock %}

@@ -60,6 +60,30 @@ async def test_the_book_pages_fit_a_phone(scenario: Scenario) -> None:
             await site.go(path)
             assert await site.tab.value(OFF_THE_SIDE) == "", path
         await site.go(f"{book}?section=Desserts")
-        assert await site.tab.value("document.documentElement.scrollWidth") == 390
+        assert await site.tab.value("document.documentElement.scrollWidth <= innerWidth")
         row = "document.querySelector('.one-row')"  # it scrolls by itself, on one line
         assert await site.tab.value(f"{row}.offsetHeight") < 60
+
+
+async def test_a_recipe_on_a_phone_and_wide(scenario: Scenario) -> None:
+    """RC10: on a phone, Cook this is over the menu bar wherever the page is scrolled to;
+    with room, the ingredients are beside the steps."""
+    load(scenario.app.services)
+    names = ("Pancakes", "Roasted Vegetables", "Weights of Common Ingredients")
+    ids = [scenario.app.db.scalar("SELECT id FROM recipes WHERE name = ?", (n,)) for n in names]
+    top = "document.querySelector('{}').getBoundingClientRect().{}"
+    async with in_chrome(scenario) as site:
+        await site.size(390, 844)
+        for n in ids:
+            await site.go(f"/recipes/{n}?scale=double")
+            assert await site.tab.value("document.documentElement.scrollWidth <= innerWidth")
+        await site.go(f"/recipes/{ids[0]}")
+        bar = await site.tab.value(top.format(".tabs", "top"))
+        assert abs(await site.tab.value(top.format(".recipe-moves", "bottom")) - bar) <= 1
+        await site.tab.value("window.scrollTo(0, document.body.scrollHeight)")
+        moves = await site.tab.value(top.format(".recipe-moves", "top"))
+        assert await site.tab.value(top.format(".recipe-steps", "bottom")) <= moves
+        await site.size(1200, 800)
+        assert await site.tab.value(
+            f"{top.format('.recipe-uses', 'right')} <= {top.format('.recipe-steps', 'left')}"
+        )

@@ -81,3 +81,8 @@ async def site(scenario: Scenario) -> AsyncIterator[httpx.AsyncClient]:
     """A website client for the scenario app, signed out."""
     async with web_client(scenario) as client:
         yield client
+
+
+def unbold(page: str) -> str:
+    """A page's words without the bold (RC10: a recipe's amounts are)."""
+    return page.replace("<strong>", "").replace("</strong>", "")

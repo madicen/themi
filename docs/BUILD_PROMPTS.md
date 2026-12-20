@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| RC10 | Recipes page: a recipe, easier to cook and shop from | Recipes | [ ] |
 | RC11 | Recipes page: notes under their own step | Recipes | [ ] |
 | RC12 | Recipes page: the README, the guides and a picture | Recipes | [ ] |
 
@@ -985,28 +984,6 @@ Agreed with Michael while it was drawn:
 - A note is written right under its step or line, behind a pencil, as on the cook screen.
 - A note kept for good stays in sight under its step.
 - "Allie's step" is behind the same pencil. A step that's hers says so; the rest say nothing.
-
-### RC10 · Recipes page: a recipe, easier to cook and shop from
-Status: [ ]
-Depends on: RC9
-Read first: the mock's recipe boards, wide and phone; `recipe_page` in `recipe_pages.py`;
-`recipe.html`; `split_amount` in `recipe_card.py`; `.savebar` in `themi.css`.
-- The breadcrumb goes back to its section and book. The top: its book's tile, the name, how many
-  ingredients and steps, the doc's (or page's) link and "Save as a picture".
-- Add to grocery list and Cook this are at the top on a wide screen, and over the menu bar on a
-  phone, always in reach. Cook this says the amount when it isn't as written ("Cook this, 2×").
-  Each is left out when its module isn't on.
-- Ingredients and steps side by side where there's room, the ingredients staying in sight.
-- The amount (½, 1×, 2×, 3×) is beside Ingredients. "Serves" with a number is there only when the
-  recipe says how many it makes. Amounts are bold. What scaling means is said under them.
-- Step and ingredient groups are small headings. You'll need is one line.
-- A chart is a table, without any of the cooking parts.
-- What a recipe page says now stays: whose recipe it is (KS8), its notes and source, "for 6" in
-  the address, and the note about pans and times.
-Energy: none. A page over what's kept; no new data stream or outbox kind.
-Tests: a wide and a phone page; each scale, and Serves only with a known yield; the scale goes
-with Cook this and the grocery list; a web recipe's link; a chart; a module that's off; nothing
-runs off the side at 390px.
 
 ### RC11 · Recipes page: notes under their own step
 Status: [ ]

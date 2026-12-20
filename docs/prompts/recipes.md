@@ -20,6 +20,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | RC8b | Recipes: a recipe book of its own (vegan cheese), out of the way | Recipes | [x] 2026-11-25 |
 | RC8c | Recipes: reading the cheese doc as it's laid out | Recipes | [x] 2026-11-25 |
 | RC9 | Recipes page: cookbooks, then sections, then recipes | Recipes | [x] 2026-12-19 |
+| RC10 | Recipes page: a recipe, easier to cook and shop from | Recipes | [x] 2026-12-19 |
 
 From Michael's request (2026-11-06): go through the family's recipes, put what a recipe needs
 on the grocery list, have Themi walk through the prep and then the steps, find recipes on the
@@ -931,3 +932,33 @@ Notes:
 - Three tests asserted the one long list and now assert the new pages: `/recipes` with its
   sections as chips (RC6), a shelf's chip (RC8b) and the "To try" heading (F49h).
 - Need a look is on each book's page, not the first page, as in the mock.
+
+### RC10 · Recipes page: a recipe, easier to cook and shop from
+Status: [x] 2026-12-19
+Depends on: RC9
+Read first: the mock's recipe boards, wide and phone; `recipe_page` in `recipe_pages.py`;
+`recipe.html`; `split_amount` in `recipe_card.py`; `.savebar` in `themi.css`.
+- The breadcrumb goes back to its section and book. The top: its book's tile, the name, how many
+  ingredients and steps, the doc's (or page's) link and "Save as a picture".
+- Add to grocery list and Cook this are at the top on a wide screen, and over the menu bar on a
+  phone, always in reach. Cook this says the amount when it isn't as written ("Cook this, 2×").
+  Each is left out when its module isn't on.
+- Ingredients and steps side by side where there's room, the ingredients staying in sight.
+- The amount (½, 1×, 2×, 3×) is beside Ingredients. "Makes" with a number is there only when the
+  recipe says how many it makes. Amounts are bold. What scaling means is said under them.
+- Step and ingredient groups are small headings. You'll need is one line.
+- A chart is a table, without any of the cooking parts.
+- What a recipe page says now stays: whose recipe it is (KS8), its notes and source, "for 6" in
+  the address, and the note about pans and times.
+Energy: none. A page over what's kept; no new data stream or outbox kind.
+Tests: a wide and a phone page; each scale, and Makes only with a known yield; the scale goes
+with Cook this and the grocery list; a web recipe's link; a chart; a module that's off; nothing
+runs off the side at 390px.
+
+Notes:
+- "Makes" rather than the mock's "Serves": the number read from a recipe may be cookies.
+- Amounts are bold, so `test_a_recipe_scaled` and `test_the_recipe_page_with_grams` read the page
+  through `unbold` (`tests/fixtures/web.py`); what they assert hasn't changed.
+- The Cook button was "Cook in the kitchen view"; it and the grocery list are left out when their
+  module isn't on (they led to "isn't in the cookbook any more").
+- The page's lists are built in `recipe_books.py` (`lines_of`, `steps_of`, `whereabouts`).

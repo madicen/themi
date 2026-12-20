@@ -286,9 +286,6 @@ ul.items details.more[open] { flex-basis: 100%; order: 2; padding: 0 var(--space
 .row-link .row-meta { display: block; }
 .rows > .row-link { padding: var(--space-2) var(--space-4); min-height: 56px; }
 .rows > .row-link:last-child { border-bottom: none; }
-.scale { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-.scale input.short { width: 4rem; }
-.ingredients li.group { list-style: none; font-weight: 600; margin-top: var(--space-2); }
 .table-wrap { overflow-x: auto; max-width: 100%; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 .kitchen-step { font-size: 1.6rem; line-height: 1.45; overflow-wrap: anywhere; }

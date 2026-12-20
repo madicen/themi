@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from themi.modules import icons
+from themi_home.recipe_card import split_amount
 from themi_home.recipes import (
     MAIN,
     TRYING,
@@ -112,6 +113,40 @@ def _book(book: RecipeBook, everything: list[Recipe]) -> Place:
     doc = f"https://docs.google.com/document/d/{book.doc_id}/edit" if book.doc_id else None
     mine = tuple(r for r in everything if place_of(r) == book.key)
     return Place(book.key, name, about, tint, icon, mine, doc)
+
+
+def whereabouts(kept: Recipes, recipe: Recipe) -> dict[str, Any]:
+    """RC10: the place a recipe is in, and its section when that has a page of its own."""
+    place = next((p for p in places(kept) if p.key == place_of(recipe)), None)
+    section = recipe.section if place is not None and recipe.section in place.sections else ""
+    return {"place": place, "section": section, "size": size(recipe)}
+
+
+def lines_of(recipe: Recipe, shown: list[str]) -> list[dict[str, str]]:
+    """RC10: the ingredient lines as they're shown, each with its amount apart (drawn bold)
+    and its group's name where a group starts."""
+    out: list[dict[str, str]] = []
+    last = ""
+    for line, text in zip(recipe.ingredients, shown, strict=True):
+        amount, rest = split_amount(text)
+        if amount and rest.startswith("+ "):  # "1 Tbsp + 1 tsp baking powder"
+            more, after = split_amount(rest.removeprefix("+ "))
+            amount, rest = (f"{amount} + {more}", after) if more else (amount, rest)
+        head = line.group if line.group != last else ""
+        out.append({"group": head, "amount": amount, "rest": rest, "text": text})
+        last = line.group
+    return out
+
+
+def steps_of(recipe: Recipe) -> list[dict[str, str]]:
+    """RC10: the steps, each with its group's name where a group starts."""
+    out: list[dict[str, str]] = []
+    last = ""
+    for step in recipe.steps:
+        head = step.group if step.group != last else ""
+        out.append({"group": head, "text": step.text, "note": step.note})
+        last = step.group
+    return out
 
 
 def in_section(place: Place, section: str) -> list[Recipe]:
