@@ -10,12 +10,13 @@ scripts, so it gets its own, wider Content-Security-Policy.
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import LinkedAccount, Member
+from themi.modules import icons
 from themi.web.kit import Kit
 from themi_google.connectors.gdocs import DocsError, doc_id_from
 from themi_google.connectors.google import DRIVE_FILE_SCOPE
@@ -24,7 +25,8 @@ from themi_home.gram_weights import viewer_lines
 from themi_home.quantities import NeedsYield, batch_after, scale_for, scale_line
 from themi_home.recipe_card import card_png
 from themi_home.recipe_groceries import BAKING_TEXT, SCALED_TEXT, is_baking
-from themi_home.recipes import COOKBOOK, TO_TRY, Recipe, Recipes, search
+from themi_home.recipes import COOKBOOK, TO_TRY, Recipe, Recipes
+from themi_home.web import recipe_books
 
 NEW_BOOK = "new"  # RC8b: the select's "A new recipe book…"
 
@@ -42,6 +44,11 @@ def _origin(url: str) -> str:
     """The scheme and host the browser's Google sign-in sees ("https://themi.example")."""
     parts = urlsplit(url)
     return f"{parts.scheme}://{parts.netloc}" if parts.scheme and parts.netloc else ""
+
+
+def _book_address(key: str, section: str = "", q: str = "") -> str:
+    asked = urlencode({k: v for k, v in (("section", section), ("q", q)) if v})
+    return recipe_books.BOOKS + quote(key, safe="") + (f"?{asked}" if asked else "")
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -181,41 +188,51 @@ def routes(kit: Kit) -> APIRouter:
         assert found is not None
         return found
 
+    def waiting(member: Member) -> recipe_books.Waiting:
+        """RC11: the notes from cooking that are theirs to decide."""
+        from themi_home.cooking_notes_wrap import waiting_for
+
+        cooking = app.services.maybe(keys.cooking)
+        return waiting_for(cooking, member) if cooking is not None else {}
+
     @router.get("/recipes", response_class=HTMLResponse)
     def recipes_page(
         request: Request,
         q: str = Query(""),
         section: str = Query(""),
         shelf: str = Query("", alias="book"),
-    ) -> HTMLResponse:
+    ) -> Response:
+        """RC9: the cookbooks, each a card that opens to its sections."""
         session = kit.current(request)
-        everything = book().all(include_charts=True)
-        shelves = book().shelves()  # RC8b: each book of its own is a chip, listed apart
-        chosen = next((b for b in shelves if b.key == shelf), None)
-        if chosen is not None:
-            everything = [r for r in everything if r.book == chosen.key]
-            section = ""
-        else:
-            everything = [r for r in everything if not r.on_shelf]
-        if q.strip():
-            shown = [m.recipe for m in search(everything, q, section=section)]
-        else:
-            shown = [r for r in everything if not section or r.section == section]
-        sections = list(dict.fromkeys(r.section for r in everything if r.section and not r.to_try))
+        if shelf or section:  # RC6's and RC8b's addresses, from before the books had pages
+            return kit.redirect(_book_address(shelf or COOKBOOK, section, q))
         return kit.with_flash(
             request,
             "recipes.html",
             session,
-            recipes=[r for r in shown if not r.to_try],
-            to_try=[r for r in shown if r.to_try],  # F49h: under their own heading
-            sections=[] if chosen else sections,
-            section=section,
-            shelves=shelves,
-            shelf=chosen,
             q=q,
-            looks=[r for r in everything if r.needs_look],
             has_cookbook=book().doc_id is not None,
+            **recipe_books.first_page(book(), q, waiting(session.member)),
+        )
+
+    @router.get("/recipes/book/{key}", response_class=HTMLResponse)
+    def book_page(
+        request: Request, key: str, section: str = Query(""), q: str = Query("")
+    ) -> Response:
+        """RC9: a book's sections, or the recipes in one of them."""
+        session = kit.current(request)
+        place = next((p for p in recipe_books.places(book()) if p.key == key), None)
+        if place is None:
+            return kit.redirect("/recipes", "That recipe book isn't here any more.")
+        if section not in place.sections:  # renamed in the doc since: the book's own page
+            section = ""
+        return kit.with_flash(
+            request,
+            "recipe_book.html",
+            session,
+            q=q,
             link=book().link,
+            **recipe_books.book_page(place, section, q, waiting(session.member)),
         )
 
     def scaled(recipe: Recipe, said: str) -> tuple[float, str | None]:
@@ -228,6 +245,16 @@ def routes(kit: Kit) -> APIRouter:
             )
         except ValueError:
             return 1.0, "That isn't an amount to scale by."
+
+    def cook_words(said: str, factor: float) -> str:
+        """RC10: "Cook this", with how much of it when it isn't as written."""
+        if factor == 1:
+            return "Cook this"
+        label = next((label for label, value in SCALES if value and value == said), None)
+        after = batch_after(said, factor)
+        if label is None and after.startswith("for "):
+            return f"Cook this {after}"
+        return f"Cook this, {label or after}"
 
     # CK1: RC6's kitchen view is retired; the cook screen on /session took its place.
     @router.get("/recipes/kitchen")
@@ -260,14 +287,20 @@ def routes(kit: Kit) -> APIRouter:
         factor, problem = scaled(recipe, scale)
         show = viewer_lines(app.services, session.member.id)  # GW2: "With grams"
         lines = [show(scale_line(i.text, factor).line) for i in recipe.ingredients]
-        groups = [i.group for i in recipe.ingredients]
         return kit.with_flash(
             request,
             "recipe.html",
             session,
             recipe=recipe,
-            lines=list(zip(groups, lines, strict=True)),
+            **recipe_books.whereabouts(book(), recipe),
+            lines=recipe_books.lines_of(recipe, lines),
+            steps=recipe_books.steps_of(recipe),
+            icon=icons.COOKING,
             scale=scale if not problem else "",
+            makes=round(recipe.makes * factor) if recipe.makes else None,
+            cook_words=cook_words(scale, factor),
+            can_shop=app.services.maybe(keys.recipe_groceries) is not None,
+            can_cook=app.services.maybe(keys.cooking) is not None,
             batch=batch_after(scale, factor) if factor != 1 else "",  # F64c
             scales=SCALES,
             notes=[SCALED_TEXT] + ([BAKING_TEXT] if is_baking(recipe) else [])
@@ -296,15 +329,34 @@ def routes(kit: Kit) -> APIRouter:
 
         cooking = app.services.maybe(keys.cooking)
         if cooking is None or cooking.notes is None or recipe.is_chart:
-            return {"cook_notes": [], "cook_changes": [], "note_chips": [], "line_chips": []}
-        return {"cook_notes": wrap.page_notes(cooking, recipe, member),
-                "cook_changes": wrap.page_history(cooking, recipe),
-                "note_chips": list(CHIPS), "line_chips": list(LINE_CHIPS)}  # fmt: skip
+            return {"noted": {}, "loose": [], "undecided": 0, "cook_changes": [],
+                    "note_chips": [], "line_chips": [], "recipe_notes": recipe.notes}  # fmt: skip
+        # RC11: each under its own step or line; the rest after the steps
+        noted: dict[str, list[dict[str, Any]]] = {}
+        for note in wrap.page_notes(cooking, recipe, member):
+            noted.setdefault(recipe_books.anchor(note["at"]), []).append(note)
+        loose = noted.pop("cook-notes", [])
+        placed = [n for notes in noted.values() for n in notes]
+        return {
+            "noted": noted,
+            "loose": [n for n in loose if not n["kept"]],  # kept: with the recipe's notes
+            "undecided": len(wrap.waiting_for(cooking, member).get(recipe.id, ())),
+            "cook_changes": wrap.page_history(cooking, recipe),
+            "note_chips": list(CHIPS),
+            "line_chips": list(LINE_CHIPS),
+            "recipe_notes": [t for t in recipe.notes if t not in {n["kept"] for n in placed}],
+        }
+
+    def back(recipe_id: int, form: Any, at: str = "") -> str:
+        """RC11: the recipe's page, at the amount it showed, at the step they were on."""
+        return recipe_books.recipe_address(recipe_id, str(form.get("scale", "")), at)
 
     @router.post("/recipes/{recipe_id:int}/note")
     async def page_note(request: Request, recipe_id: int) -> Response:
         """CF9: a note on a step or an ingredient line, from the recipe's page. Sorted while
         the page reloads: a display fix applies at once, a change or a note is offered."""
+        from themi_home import cooking_notes_wrap as wrap
+
         signed, form = await kit.checked(request)
         cooking = app.services.maybe(keys.cooking)
         recipe = book().get(recipe_id)
@@ -321,12 +373,14 @@ def routes(kit: Kit) -> APIRouter:
             chip=str(form.get("chip", "")), said=str(form.get("said", "")),
         )  # fmt: skip
         if note is None:
-            return kit.redirect(f"/recipes/{recipe_id}", "There was nothing to note.")
+            return kit.redirect(back(recipe_id, form), "There was nothing to note.")
         note = await cooking.notes.sort(note)
-        said = {"fixed": "Noted, and fixed on Themi's side.",
-                "reported": "Noted for the developer, thanks."}.get(
-                    note.status, "Noted. It's under Notes from cooking.")  # fmt: skip
-        return kit.redirect(f"/recipes/{recipe_id}#cook-notes", said)
+        at = recipe_books.anchor(wrap.place_of(note, recipe))
+        said = {
+            "fixed": "Noted, and fixed on Themi's side.",
+            "reported": "Noted for the developer, thanks.",
+        }.get(note.status, "Noted.")
+        return kit.redirect(back(recipe_id, form, at), said)
 
     @router.post("/recipes/{recipe_id:int}/notes/{note_id:int}")
     async def decide_note(request: Request, recipe_id: int, note_id: int) -> Response:
@@ -344,16 +398,19 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect(f"/recipes/{recipe_id}", "That note isn't here any more.")
         member = app.store.get_member(signed.member.id)
         if member.id != wrap.decider(cooking, note) or note.status not in wrap.PAGE_STATUSES:
-            return kit.redirect(f"/recipes/{recipe_id}")
+            return kit.redirect(back(recipe_id, form))
+        recipe = book().get(recipe_id)
+        at = recipe_books.anchor(wrap.place_of(note, recipe)) if recipe is not None else ""
         said = await wrap.decide(notes, note, member, action)
-        return kit.redirect(f"/recipes/{recipe_id}", said or "Kept for later.")
+        done = "OK." if action == "wrap_note_ok" else "It's here for whenever."
+        return kit.redirect(back(recipe_id, form, at), said or done)
 
     @router.post("/recipes/{recipe_id:int}/changes/{edit_id:int}/undo")
     async def undo_change(request: Request, recipe_id: int, edit_id: int) -> Response:
         """CF6: [Undo] on a change made from a note, while the doc has Themi's words."""
         from themi_home.cookbook_edit import Rejected
 
-        signed, _ = await kit.checked(request)
+        signed, form = await kit.checked(request)
         cooking = app.services.maybe(keys.cooking)
         edits = cooking.notes.edits if cooking is not None and cooking.notes else None
         row = app.store.db.one("SELECT recipe_id FROM cookbook_edits WHERE id = ?", (edit_id,))
@@ -363,7 +420,7 @@ def routes(kit: Kit) -> APIRouter:
             outcome = await edits.stage_undo(app.store.get_member(signed.member.id), edit_id)
         except Rejected:
             return kit.redirect(f"/recipes/{recipe_id}", "That change is undone already.")
-        return kit.redirect(f"/recipes/{recipe_id}", outcome.message)
+        return kit.redirect(back(recipe_id, form, "changes"), outcome.message)
 
     @router.post("/recipes/{recipe_id:int}/groceries")
     async def to_groceries(request: Request, recipe_id: int) -> Response:
@@ -378,9 +435,7 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect(f"/recipes/{recipe_id}", problem)
         member = app.store.get_member(signed.member.id)
         await groceries.send(member, await groceries.build(member, [recipe], factor, said))
-        return kit.redirect(
-            f"/recipes/{recipe_id}?scale={said}", "The grocery card is in your Telegram chat."
-        )
+        return kit.redirect(back(recipe_id, form), "The grocery card is in your Telegram chat.")
 
     @router.post("/recipes/{recipe_id:int}/cook")
     async def cook(request: Request, recipe_id: int) -> Response:

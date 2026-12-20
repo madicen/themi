@@ -209,13 +209,23 @@ vegan cheeses can stay out of the everyday ones). Themi reads them, adds to them
 new recipes from a link, a web search or a photo of a page. Ask for a recipe in chat and it
 comes back as a card.
 
+On the website, each cookbook opens to its sections and their recipes, and one search looks
+through them all. A recipe's page has its steps beside what they use, at half, double or triple,
+with a pencil on every line for a note. The note stays right there, with the change Themi
+suggests.
+
+<br clear="right">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/recipe-page-dark.png">
+  <img alt="The website's page for pancakes: its ingredients on the left with the amounts in bold and buttons for half, double and triple; its five steps on the right, each with a pencil; and under step 4 a note, browned too fast, lower heat, with the step before and after and Change the recipe, Keep as a note and Not now" src="docs/images/recipe-page.png">
+</picture>
+
 Ingredients go onto the grocery list, which stays in step with OurGroceries and Google
 Keep ("Hey Google, add milk"). A Chrome helper can fill the Safeway cart with the products
 your family usually buys: Themi learns them from past orders, and asks when "cereal" could be
 several things. Leftovers count too: say "half the chili's in the fridge" and Themi brings it
 up while it's still good.
-
-<br clear="right">
 
 ## Company for the hard bits
 

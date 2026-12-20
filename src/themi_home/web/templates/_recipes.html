@@ -1,0 +1,36 @@
+{#- RC9: what the Recipes pages share.
+
+  {% from "_recipes.html" import recipe_search, recipe_groups, to_decide %}
+  {{ recipe_search("/recipes", "Find a recipe in any book", q) }}
+  {{ recipe_groups(groups, q) }}
+-#}
+{% macro recipe_search(action, label, q, section="", hint="") -%}
+<form method="get" action="{{ action }}" class="module-search" role="search">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5"/></svg>
+  {% if section %}<input type="hidden" name="section" value="{{ section }}">{% endif %}
+  <input type="search" name="q" value="{{ q }}" autocomplete="off" aria-label="{{ label }}" placeholder="{{ hint or label }}">
+  <button class="small">Find</button>
+</form>
+{%- endmacro %}
+
+{# RC11: the notes from cooking that are theirs to decide #}
+{% macro to_decide(n) -%}
+{% if n %}<span class="chip warn">{{ n }} note{{ "" if n == 1 else "s" }} to decide</span>{% endif %}
+{%- endmacro %}
+
+{% macro recipe_groups(groups, q="") -%}
+{% for group in groups %}
+<section>
+  {% if group.title %}<h2>{{ group.title }} <span class="muted">{{ group.rows | length }}</span></h2>{% endif %}
+  <div class="menu-list">
+    {% for row in group.rows %}
+    <a class="menu-entry" href="/recipes/{{ row.recipe.id }}">
+      <span class="row-main"><span class="row-title">{{ row.recipe.name }}</span><span class="row-meta">{{ row.meta }}</span></span>{{ to_decide(row.waiting) }}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+{% if q %}<p class="muted">Nothing matches "{{ q }}".</p>{% endif %}
+{% endfor %}
+{%- endmacro %}

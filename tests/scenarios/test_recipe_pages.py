@@ -3,11 +3,13 @@ starts Wednesday 21 October 2026, 9 am."""
 
 from __future__ import annotations
 
+import re
+
 import httpx
 import pytest
 
 from tests.fixtures.cookbook import load
-from tests.fixtures.web import sign_in
+from tests.fixtures.web import sign_in, unbold
 from tests.scenarios.harness import Scenario
 from themi_home import keys
 from themi_home.cooking import Cooking
@@ -24,27 +26,65 @@ def recipe_id(scenario: Scenario, name: str) -> int:
     return int(scenario.app.db.scalar("SELECT id FROM recipes WHERE name = ?", (name,)))
 
 
-async def test_the_list_search_and_sections(
-    scenario: Scenario, site: httpx.AsyncClient, signed_in: str
-) -> None:
-    page = await site.get("/recipes")
-    assert page.status_code == 200
-    assert "Alfredo Sauce" in page.text and "Roasted Vegetables" in page.text
-    assert "Need a look" in page.text and "two Ingredients headings" in page.text
-    found = await site.get("/recipes", params={"q": "chickpeas"})
-    assert "Chana Masala" in found.text and "Alfredo Sauce" not in found.text
-    desserts = await site.get("/recipes", params={"section": "Desserts"})
-    assert "Ube Gelato" in desserts.text and "Pancakes" not in desserts.text
-
-
 async def test_a_recipe_scaled(scenario: Scenario, site: httpx.AsyncClient, signed_in: str) -> None:
     pancakes = recipe_id(scenario, "Pancakes")
     page = await site.get(f"/recipes/{pancakes}", params={"scale": "double"})
-    assert "3 Cups (360 grams) white whole wheat flour" in page.text
+    assert "3 Cups (360 grams) white whole wheat flour" in unbold(page.text)
     assert "Doubled" in page.text
     assert "Pan size and times may need changing." in page.text
     asked = await site.get(f"/recipes/{pancakes}", params={"scale": "for 6"})
     assert "doesn&#39;t say how many it makes" in asked.text
+
+
+async def test_a_recipes_page(scenario: Scenario, site: httpx.AsyncClient, signed_in: str) -> None:
+    """RC10: where it is, how much there is to it, its amounts bold, and the way to cook it."""
+    page = (await site.get(f"/recipes/{recipe_id(scenario, 'Alfredo Sauce')}")).text
+    assert '<a href="/recipes/book/cookbook?section=Ingredients">Ingredients</a> \u203a ' in page
+    assert "9 ingredients · 3 steps" in page and ">In the doc</a>" in page
+    assert "<strong>2</strong> garlic cloves, peeled and left whole" in page
+    assert ">Cook this</button>" in page and ">Add to grocery list</button>" in page
+    assert 'value="" aria-pressed="true">1\u00d7</button>' in page
+    assert "Makes <input" not in page  # the recipe doesn't say
+
+
+async def test_the_amount_goes_with_the_buttons(
+    scenario: Scenario, site: httpx.AsyncClient, signed_in: str
+) -> None:
+    pancakes = recipe_id(scenario, "Pancakes")
+    page = (await site.get(f"/recipes/{pancakes}", params={"scale": "double"})).text
+    assert ">Cook this, 2\u00d7</button>" in page
+    assert "<strong>2 Tbsp + 2 tsp</strong> baking powder" in page
+    buttons = page.split('<div class="recipe-moves">')[1].split("</header>")[0]
+    assert buttons.count('type="hidden" name="scale" value="double"') == 2
+    scenario.app.db.execute("UPDATE recipes SET yield_count = 4 WHERE id = ?", (pancakes,))
+    page = (await site.get(f"/recipes/{pancakes}", params={"scale": "6"})).text
+    assert re.search(r'Makes <input[^>]* value="6"', page) and ">Cook this for 6</button>" in page
+    assert "<strong>2¼ Cups (270 grams)</strong> white whole wheat flour" in page
+    page = (await site.get(f"/recipes/{pancakes}", params={"scale": "half"})).text
+    assert re.search(r'Makes <input[^>]* value="2"', page) and ">Cook this, ½</button>" in page
+
+
+async def test_a_charts_page_is_its_table(
+    scenario: Scenario, site: httpx.AsyncClient, signed_in: str
+) -> None:
+    page = (await site.get(f"/recipes/{recipe_id(scenario, 'Roasted Vegetables')}")).text
+    assert '<table class="chart">' in page and '<th scope="col">' in page
+    for left_out in ("Cook this", "Add to grocery list", "Save as a picture", "aria-pressed"):
+        assert left_out not in page
+
+
+async def test_without_the_cooking_modules_theres_nothing_to_press(
+    scenario: Scenario, site: httpx.AsyncClient, signed_in: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = scenario.app.services
+    there = type(services).maybe
+    off = (keys.cooking, keys.recipe_groceries)
+    monkeypatch.setattr(
+        type(services), "maybe", lambda self, key: None if key in off else there(self, key)
+    )
+    page = (await site.get(f"/recipes/{recipe_id(scenario, 'Pancakes')}")).text
+    assert "Flip" in page or "flour" in page
+    assert "Cook this" not in page and "Add to grocery list" not in page
 
 
 async def test_add_to_grocery_list_sends_the_card(

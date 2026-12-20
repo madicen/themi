@@ -635,12 +635,14 @@ async def test_a_parent_tags_a_step_as_hers(
     csrf = await sign_in(scenario, site, "Erin")
     (rice,) = scenario.app.services.get(keys.recipes).all()
     page = (await site.get(f"/recipes/{rice.id}")).text
-    assert page.count("For Allie") == len(rice.steps)
+    assert unescape(page).count("Make it Allie's step") == len(rice.steps)  # RC11: by the pencil
     sent = await site.post(f"/recipes/{rice.id}/kid", data={"csrf": csrf, "step": "1"})
     assert sent.status_code == 303
     page = await flash(site, f"/recipes/{rice.id}")
     assert "Marked as Allie&#39;s step." in page or "Marked as Allie's step." in unescape(page)
-    assert "✓ Allie&#39;s step" in page or "✓ Allie's step" in unescape(page)
+    assert '<span class="chip">Allie\'s step</span>' in unescape(page)
+    assert unescape(page).count("Not Allie's step") == 1
+    assert sent.headers["location"].endswith("#step-2")
     kid_steps = scenario.app.services.get(keys.kid_steps)
     assert kid_steps.tagged(rice) == {1}
     await site.post(f"/recipes/{rice.id}/kid", data={"csrf": csrf, "step": "1"})

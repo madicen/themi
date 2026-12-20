@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_recipes.html" import recipe_search, recipe_groups, to_decide %}
+{% from "_tile.html" import tile %}
+{% block title %}{{ section or place.name }} · Recipes · Themi{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('home/recipes.css') }}">{% endblock %}
+{% block main %} class="wide"{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Where it is"><a href="/recipes">Recipes</a> › {% if section %}<a href="{{ place.href }}">{{ place.name }}</a> › {{ section }}{% else %}{{ place.name }}{% endif %}</nav>
+{% if section %}
+<h1>{{ section }}</h1>
+<p class="muted under-title">{{ count }}</p>
+{% else %}
+<header class="listing-head">
+  {{ tile(place.icon, place.tint, "huge") }}
+  <div class="row-main">
+    <h1>{{ place.name }}</h1>
+    <p class="muted">{{ count }}{% if place.doc %} · <a href="{{ place.doc }}" rel="noopener">Open the doc</a>{% endif %}</p>
+  </div>
+</header>
+{% endif %}
+{{ recipe_search(place.href, ("Find in " ~ section) if section else "Find in this book", q, section) }}
+{% if siblings %}
+<nav class="filter-chips one-row" aria-label="Sections">
+  {% for name in siblings %}<a class="chip{% if name == section %} selected{% endif %}" href="{{ place.href }}?section={{ name | urlencode }}"{% if name == section %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% if sections %}
+<section>
+  <h2>Sections</h2>
+  <div class="menu-list">
+    {% for name, meta, waiting in sections %}
+    <a class="menu-entry" href="{{ place.href }}?section={{ name | urlencode }}">
+      <span class="row-main"><span class="row-title">{{ name }}</span><span class="row-meta">{{ meta }}</span></span>{{ to_decide(waiting) }}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{{ recipe_groups(groups, q) }}
+{% if looks %}
+<section>
+  <h2>Need a look</h2>
+  <p class="muted">Themi had to guess about their layout. Fixing them in the doc is enough: Themi reads it again.</p>
+  <ul class="rows looks">
+    {% for recipe in looks %}
+    <li><span class="row-main"><span class="row-title">{{ recipe.name }}</span><span class="row-meta">{{ recipe.needs_look }}</span></span>
+      {% if link(recipe) %}<a href="{{ link(recipe) }}" rel="noopener" aria-label="Open {{ recipe.name }} in the doc">Open the doc</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

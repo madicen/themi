@@ -106,13 +106,14 @@ async def test_two_matches_say_which_docs(scenario: Scenario, both: FakeGdocs) -
     assert scenario.last_buttons("Erin")[:2] == ["Pancakes", "Pancakes (to try)"]
 
 
-async def test_the_recipes_page_has_them_under_their_own_heading(
+async def test_the_recipes_page_has_them_in_a_place_of_their_own(
     scenario: Scenario, both: FakeGdocs, site: httpx.AsyncClient
 ) -> None:
+    """RC9: a card of its own, where F49h had a heading."""
     page = (await site.get("/recipes")).text
-    heading = page.index("<h2>To try</h2>")
-    assert page.index("Snowy Earthquake Cookie") > heading
-    assert page.index("Alfredo Sauce") < heading
+    assert "Recipes to try" in page and "Not in the cookbook yet" in page
+    assert "Snowy Earthquake Cookie" in (await site.get("/recipes/book/to_try")).text
+    assert "Snowy Earthquake Cookie" not in (await site.get("/recipes/book/cookbook")).text
 
 
 async def test_the_same_doc_cant_be_both(

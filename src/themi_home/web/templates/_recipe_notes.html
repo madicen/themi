@@ -1,0 +1,66 @@
+{#- RC11: notes on a recipe's page, under the step or line they're about.
+
+  {{ pencil(ctx, "step", n, "step 3", chips, noted) }}    n is 0-based; `ctx` is
+  {{ cook_note(ctx, note) }}                              {"recipe", "csrf", "scale"}
+
+A pencil is a <details>, so it opens without a script; they share a name, so the browser
+keeps one open at a time.
+-#}
+{% macro hidden(ctx) -%}
+<input type="hidden" name="csrf" value="{{ ctx.csrf }}"><input type="hidden" name="scale" value="{{ ctx.scale }}">
+{%- endmacro %}
+
+{% macro pencil(ctx, what, n, label, chips, noted, kids="", hers=False) -%}
+<details class="note-sheet" name="note">
+  <summary class="pencil{% if noted %} has{% endif %}" aria-label="Note on {{ label }}{% if noted %}, noted{% endif %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></summary>
+  <div class="note-panel">
+    {% if chips %}
+    <form method="post" action="/recipes/{{ ctx.recipe.id }}/note" class="note-chips">
+      {{ hidden(ctx) }}<input type="hidden" name="{{ what }}" value="{{ n }}">
+      {% for c in chips %}<button class="small" name="chip" value="{{ c }}">{{ c }}</button>{% endfor %}
+    </form>
+    <form method="post" action="/recipes/{{ ctx.recipe.id }}/note" class="note-words">
+      {{ hidden(ctx) }}<input type="hidden" name="{{ what }}" value="{{ n }}">
+      <input name="said" maxlength="500" aria-label="Your note on {{ label }}" placeholder="Or a few words" required>
+      <button class="primary">Save</button>
+    </form>
+    {% endif %}
+    {% if kids %}{# KL7 #}
+    <form method="post" action="/recipes/{{ ctx.recipe.id }}/kid">
+      {{ hidden(ctx) }}<input type="hidden" name="step" value="{{ n }}">
+      <button class="link">{{ ("Not " if hers else "Make it ") ~ kids ~ "'s step" }}</button>
+    </form>
+    {% endif %}
+  </div>
+</details>
+{%- endmacro %}
+
+{% macro asked(ctx, n) -%}
+{% for c in n.changes or [] %}
+  {% for b in c.before %}<p class="muted"><small>{{ c.what }} was</small><br><s>{{ b }}</s></p>{% endfor %}
+  {% for a in c.after %}<p><small class="muted">{{ "Now" if c.before else c.what }}</small><br>{% for seg in a %}{% if seg.new %}<mark>{{ seg.text }}</mark>{% else %}{{ seg.text }}{% endif %} {% endfor %}</p>{% endfor %}
+{% endfor %}
+{% if n.can_decide or n.choice == "fixed" %}<p>{{ n.text }}</p>{% endif %}
+{% if n.can_decide %}
+<div class="actions">
+  {% set moves = {"change": [("wrap_note_change", "Change the recipe", True), ("wrap_note_keep", "Keep as a note", False), ("wrap_note_later", "Not now", False)],
+                  "note": [("wrap_note_keep", "Keep as a note", True), ("wrap_note_later", "Not now", False)],
+                  "fixed": [("wrap_note_ok", "OK", True), ("wrap_note_undo", "Undo", False)],
+                  "grams": [("wrap_note_grams", "Fix the weights guide", True), ("wrap_note_later", "Not now", False)]} %}
+  {% for action, label, main in moves[n.choice] if not (n.later and action == "wrap_note_later") %}
+  <form method="post" action="/recipes/{{ ctx.recipe.id }}/notes/{{ n.note }}">
+    {{ hidden(ctx) }}<input type="hidden" name="action" value="{{ action }}">
+    <button class="small{% if main %} primary{% endif %}">{{ label }}</button>
+  </form>
+  {% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro cook_note(ctx, n, step="") -%}
+<div class="cook-note" id="note-{{ n.note }}">
+  <p class="muted">{{ n.who }}, {{ n.when }}{% if step and step[:1].isdigit() %}, step {{ step }}{% endif %}: &ldquo;{{ n.said }}&rdquo;{% if n.kept %} Kept with the recipe.{% endif %}</p>
+  {% if n.later and n.can_decide %}<details class="decide"><summary>Decide now</summary>{{ asked(ctx, n) }}</details>
+  {% elif not n.kept %}{{ asked(ctx, n) }}{% endif %}
+</div>
+{%- endmacro %}

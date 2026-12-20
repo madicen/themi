@@ -1,0 +1,86 @@
+/* The Recipes pages: the cookbooks, a book, a section (RC9) and a recipe. Over themi.css. */
+.under-title { margin: calc(-1 * var(--space-3)) 0 var(--space-3); }
+main.wide section > h2 .muted { font-weight: 400; margin-left: var(--space-1); }
+.book-cards { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
+.looks { list-style: none; padding: 0; }
+.looks li { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line); }
+.looks li:last-child { border-bottom: none; }
+.looks a { flex: none; display: inline-flex; align-items: center; min-height: var(--tap); }
+/* a book's other sections: one row to scroll on a phone, so the recipes aren't pushed down */
+@media (max-width: 899px) {
+  .one-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: var(--space-2) calc(-1 * var(--space-4));
+    padding: 4px var(--space-4); }
+  .one-row .chip { flex: none; }
+}
+/* RC10: a recipe: what it uses beside its steps where there's room */
+.recipe-body { display: grid; gap: var(--space-5) 2.5rem; grid-template-columns: minmax(0, 1fr); }
+.recipe-body section > h3 { font-size: 1.05rem; margin: var(--space-5) 0 var(--space-1); }
+.part-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 50px; }
+.part-head h2 { margin: 0; color: var(--fg); font-size: 1.2rem; }
+.amount { display: flex; border: 1px solid var(--line); border-radius: 999px; background: var(--card); padding: 2px; }
+.amount button { width: 46px; padding: 0; border: 0; background: none; }
+.amount button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.makes { display: flex; align-items: center; gap: var(--space-2); }
+.makes label { margin: 0; }
+.ingredients, .steps { list-style: none; padding: 0; margin: var(--space-2) 0; }
+.ingredients > li, .steps > li { position: relative; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.ingredients > li:last-child, .steps > li:last-child { border-bottom: none; }
+.ingredients h3, .steps h3 { margin: 0; padding: var(--space-3) var(--space-4) 0; font-size: .9rem; color: var(--muted); }
+.ingredients .line { padding: .65rem var(--space-4); }
+.steps .line { display: flex; gap: var(--space-3); padding: 1.05rem var(--space-4); }
+.steps .n { flex: none; width: 1.5rem; font-weight: 700; color: var(--accent); }
+.steps .line > div { min-width: 0; }
+.tools { margin: 0; }
+.chart { width: 100%; border-collapse: collapse; }
+.chart th, .chart td { text-align: left; vertical-align: top; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.chart th { color: var(--muted); font-size: .9rem; }
+.chart tr:last-child td { border-bottom: none; }
+.card.table-wrap { padding: 0; }
+.recipe-moves { display: flex; gap: var(--space-2); }
+.recipe-moves form { margin: 0; }
+@media (max-width: 899px) {  /* as wide as the menu bar at the foot, and over it */
+  .recipe-moves { position: fixed; z-index: 6; left: 0; right: 0; bottom: calc(var(--bar) + var(--safe-bottom));
+    padding: var(--space-2) var(--space-4); background: var(--card); border-top: 1px solid var(--line); }
+  .recipe-moves form { flex: 1 1 auto; }
+  .recipe-moves button { width: 100%; padding: .55rem .5rem; }
+  .recipe-page { padding-bottom: 5rem; }
+}
+@media (min-width: 800px) {
+  .recipe-body { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); align-items: start; }
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .recipe-uses { position: sticky; top: 68px; max-height: calc(100vh - 76px); overflow-y: auto; }
+}
+/* RC11: a pencil at the end of each line and step; the note is written and kept right under it */
+.recipe-page > .flash { position: sticky; top: 68px; z-index: 5; border: 1px solid var(--line); }
+.ingredients > li, .steps > li, .cook-note, #cook-notes, #changes { scroll-margin-top: 9rem; }
+.ingredients .line, .steps .line { padding-right: 3.5rem; }
+.note-sheet { margin: 0; }
+.pencil { position: absolute; top: 2px; right: 4px; list-style: none; display: grid; place-items: center;
+  width: var(--tap); height: var(--tap); border-radius: 999px; color: var(--muted); }
+.pencil::-webkit-details-marker { display: none; }
+.pencil svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pencil.has { color: var(--warn); }
+.pencil.has svg { fill: var(--warn-bg); }
+.pencil:hover, .note-sheet[open] > .pencil { background: var(--soft); color: var(--accent); }
+.steps .pencil { top: .55rem; }
+li:has(> h3) .pencil { top: 2rem; }
+.steps li:has(> h3) .pencil { top: 2.5rem; }
+.note-panel { display: grid; gap: var(--space-2); padding: 0 var(--space-4) var(--space-3); }
+.note-panel form { margin: 0; }
+.note-chips, .note-words { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.note-words { flex-wrap: nowrap; }
+.note-words input:not([type=hidden]) { flex: 1; min-width: 0; }
+.note-panel button.link { min-height: var(--tap); font-weight: 600; }
+.cook-note { margin: 0 var(--space-4) var(--space-3); padding: var(--space-2) var(--space-3); border-radius: 10px;
+  background: var(--bg); border: 1px solid var(--line); }
+.cook-note p { margin: var(--space-1) 0; }
+.cook-note mark { background: var(--good-bg); color: var(--good); border-radius: 4px; padding: 0 3px; font-weight: 600; }
+.cook-note .actions { margin: var(--space-2) 0 var(--space-1); }
+.cook-note .actions form { margin: 0; }
+.decide { margin: 0; }
+.decide > summary { display: flex; align-items: center; min-height: var(--tap); }
+.recipe-steps > .cook-note { margin: var(--space-2) 0; }
+.recipe-steps li .chip { margin-top: var(--space-1); }
+@media (min-width: 800px) { .steps .note-panel { padding-left: 3.25rem; } .steps .cook-note { margin-left: 3.25rem; } }

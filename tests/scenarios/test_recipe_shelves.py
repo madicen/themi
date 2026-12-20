@@ -267,15 +267,33 @@ async def test_no_keeper_offer_after_cooking_one(scenario: Scenario, cheese: Fak
     assert wrap is None or wrap["kind"] != "keep"
 
 
-async def test_the_recipes_page_lists_it_under_its_own_chip(
+async def test_the_recipes_page_has_a_card_for_it(
     scenario: Scenario, cheese: FakeGdocs, site: httpx.AsyncClient
 ) -> None:
+    """RC9: a card of its own, where RC8b had a chip."""
     main = (await site.get("/recipes")).text
-    assert "Alfredo Sauce" in main and "Colibrie" not in main
-    assert f'href="/recipes?book={key(scenario)}"' in main
-    shelf = (await site.get(f"/recipes?book={key(scenario)}")).text
-    assert "<h2>Vegan cheese</h2>" in shelf
-    assert "Colibrie" in shelf and "Alfredo Sauce" not in shelf
+    assert f'href="/recipes/book/{key(scenario)}"' in main and "Colibrie" not in main
+    shelf = (await site.get(f"/recipes/book/{key(scenario)}")).text
+    assert "<h1>Vegan cheese</h1>" in shelf and "Cheeses" in shelf
+    cheeses = (await site.get(f"/recipes/book/{key(scenario)}?section=Cheeses")).text
+    assert "Colibrie" in cheeses and "Alfredo Sauce" not in cheeses
+
+
+async def test_a_search_from_the_first_page_finds_it_under_its_book(
+    scenario: Scenario, cheese: FakeGdocs, site: httpx.AsyncClient
+) -> None:
+    """RC9 (Michael, 2026-12-19): the page's search looks in every book. Chat's is as RC8b
+    left it."""
+    page = (await site.get("/recipes", params={"q": "colibrie"})).text
+    assert page.index("<h2>Vegan cheese") < page.index("Colibrie</span>")
+    assert "Madicen Family Cookbook" not in page
+
+
+async def test_its_old_address_goes_to_its_page(
+    scenario: Scenario, cheese: FakeGdocs, site: httpx.AsyncClient
+) -> None:
+    old = await site.get(f"/recipes?book={key(scenario)}")
+    assert old.headers["location"] == f"/recipes/book/{key(scenario)}"
 
 
 async def test_its_switches_name_and_stopping_reading_it(

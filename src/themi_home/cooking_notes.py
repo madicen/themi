@@ -161,6 +161,17 @@ class CookingNotes:
             args.extend(statuses)
         return [note_from_row(r) for r in self.db.query(sql + " ORDER BY id", tuple(args))]
 
+    def undecided(self) -> list[Note]:
+        """RC11: every recipe's notes nobody was asked about yet, oldest first."""
+        rows = self.db.query("SELECT * FROM cooking_notes WHERE status = 'open' ORDER BY id")
+        return [n for n in map(note_from_row, rows) if n.kind not in (None, "other")]
+
+    def kept_as(self, note: Note) -> str:
+        """RC11: how the recipe says a kept note ("Note: Less salt (cooked Nov 27)")."""
+        row = self.db.one("SELECT ops FROM cookbook_edits WHERE id = ?", (note.edit_id,))
+        new = [t for op in json.loads(row["ops"]) for t in op.get("new") or []] if row else []
+        return str(new[0]) if new else ""
+
     # ----- leaving one --------------------------------------------------------------------
 
     def where(

@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from tests.fixtures.cookbook import load
-from tests.fixtures.web import sign_in
+from tests.fixtures.web import sign_in, unbold
 from tests.fixtures.weights_guide import WEIGHTS_GUIDE
 from tests.scenarios.harness import Scenario
 from tests.unit.test_cook_screen import ALFREDO, lines
@@ -75,13 +75,13 @@ async def test_the_recipe_page_with_grams(scenario: Scenario, site: httpx.AsyncC
     weights_guide(scenario)
     pancakes = recipe(scenario, "Pancakes")
     await sign_in(scenario, site, "Erin")
-    page = (await site.get(f"/recipes/{pancakes.id}")).text
+    page = unbold((await site.get(f"/recipes/{pancakes.id}")).text)
     assert "1 tsp cinnamon" in page and "(120 g) all-purpose flour" not in page
     with_grams(scenario)
-    page = (await site.get(f"/recipes/{pancakes.id}")).text
+    page = unbold((await site.get(f"/recipes/{pancakes.id}")).text)
     assert "1 Cup (120 g) all-purpose flour" in page  # the recipe's own weight
     assert "1 Tbsp + 1 tsp (20 g) baking powder" in page
-    doubled = (await site.get(f"/recipes/{pancakes.id}?scale=double")).text
+    doubled = unbold((await site.get(f"/recipes/{pancakes.id}?scale=double")).text)
     assert "2 Cups (240 g) all-purpose flour" in doubled
 
 
