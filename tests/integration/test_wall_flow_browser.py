@@ -147,8 +147,7 @@ async def test_a_tap_on_a_side_card_brings_it_to_the_middle_and_ticks_nothing(
             ".querySelector('.flow-bring').getBoundingClientRect())"
         ))  # fmt: skip
         x, y = min(box["right"], 1070) - 40, box["top"] + box["height"] / 2
-        await mouse(tab, "mousePressed", x, y)
-        await mouse(tab, "mouseReleased", x, y)
+        await tab.tap(x, y)
         await asyncio.sleep(0.6)
         assert await middle(tab) == key(wall, "Hardware store")
         reached = json.loads(await tab.value("JSON.stringify(window.reached)"))

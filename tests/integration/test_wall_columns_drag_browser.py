@@ -33,10 +33,11 @@ async def home(s: Scenario, tab: Tab) -> None:
         "window.sent = []; window.htmx = { ajax: function (m, u, o) {"
         " window.sent.push([m, u, o.target, o.values]); } };"
         f"var s = document.createElement('script'); s.src = {json.dumps(script.group(1))};"
+        "s.onload = function () { window.wallLoaded = true; };"
         "document.head.appendChild(s); true"
     )
     assert await until(lambda: tab.value("!!document.querySelector('#wall-columns [data-drag]')"))
-    await asyncio.sleep(0.3)  # wall.js listening
+    assert await until(lambda: tab.value("window.wallLoaded === true"))  # wall.js listening
 
 
 async def hold(tab: Tab, x: float, y: float) -> None:
@@ -165,7 +166,6 @@ async def test_a_quick_move_isnt_a_hold_and_a_tap_still_ticks(wall: Scenario) ->
         await mouse(tab, "mouseReleased", x, y - 60)
         assert await tab.value("document.querySelector('.wall-drop-delete').hidden")
         assert json.loads(await tab.value(SENT)) == []
-        await mouse(tab, "mousePressed", x, y)
-        await mouse(tab, "mouseReleased", x, y)
+        await tab.tap(x, y)
         assert await tab.value("window.ticks") == 1  # a tap ticks (htmx's own)
         assert json.loads(await tab.value(SENT)) == []  # and opens no editor (F65k is pages only)

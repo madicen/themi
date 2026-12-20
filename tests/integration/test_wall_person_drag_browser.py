@@ -33,10 +33,11 @@ async def person_page(s: Scenario, tab: Tab) -> None:
         " window.sent.push([m, u, o.values]); } };"
         f"document.getElementById('wall-view').innerHTML = {json.dumps(sheet)};"
         f"var s = document.createElement('script'); s.src = {json.dumps(script.group(1))};"
+        "s.onload = function () { window.wallLoaded = true; };"
         "document.head.appendChild(s); true"
     )
     assert await until(lambda: tab.value("!!document.querySelector('#wall-view [data-drag]')"))
-    await asyncio.sleep(0.3)  # wall.js listening
+    assert await until(lambda: tab.value("window.wallLoaded === true"))  # wall.js listening
 
 
 async def centre(tab: Tab, selector: str) -> tuple[float, float]:
@@ -88,8 +89,7 @@ async def test_a_quick_tap_is_still_a_tick(wall: Scenario) -> None:
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await person_page(wall, tab)
         x, y = await centre(tab, f'#wall-view [data-task="{vet.id}"]')
-        await mouse(tab, "mousePressed", x, y)
-        await mouse(tab, "mouseReleased", x, y)
+        await tab.tap(x, y)
         assert await tab.value("document.querySelector('#wall-view .drag-to-people').hidden")
         assert await tab.value("JSON.stringify(window.sent)") == "[]"  # no drag
 

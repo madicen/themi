@@ -34,10 +34,11 @@ async def together_page(s: Scenario, tab: Tab) -> None:
         " window.sent.push([m, u, o.values]); } };"
         f"document.getElementById('wall-view').innerHTML = {json.dumps(sheet)};"
         f"var s = document.createElement('script'); s.src = {json.dumps(script.group(1))};"
+        "s.onload = function () { window.wallLoaded = true; };"
         "document.head.appendChild(s); true"
     )
     assert await until(lambda: tab.value("!!document.querySelector('#wall-view [data-drag]')"))
-    await asyncio.sleep(0.3)  # wall.js listening
+    assert await until(lambda: tab.value("window.wallLoaded === true"))  # wall.js listening
 
 
 async def test_bug_275_a_family_to_do_is_dragged_higher_up(wall: Scenario) -> None:
@@ -69,12 +70,11 @@ async def test_f65k_a_tap_on_the_words_unfolds_it_and_the_ring_still_ticks(
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
         await together_page(wall, tab)
         wx, wy = await centre(tab, f'#wall-view [data-task="{vac.id}"] .wall-title')
-        await mouse(tab, "mousePressed", wx, wy)
-        await mouse(tab, "mouseReleased", wx, wy)
+        await tab.tap(wx, wy)
+        assert await until(lambda: tab.value("window.sent.length > 0"))
         sent = json.loads(await tab.value("JSON.stringify(window.sent)"))
         assert sent == [["GET", f"/wall/view/together?edit={vac.id}", None]]
         await tab.value("window.sent = []; true")
         rx, ry = await centre(tab, f'#wall-view [data-task="{vac.id}"] .ring')
-        await mouse(tab, "mousePressed", rx, ry)
-        await mouse(tab, "mouseReleased", rx, ry)
+        await tab.tap(rx, ry)
         assert await tab.value("JSON.stringify(window.sent)") == "[]"  # htmx's own tick

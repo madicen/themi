@@ -15,7 +15,7 @@ import pytest
 
 from tests.integration.test_session_page_browser import CHROME, Tab, page_in_chrome, until
 from tests.integration.test_wall_alerts import kitchen
-from tests.integration.test_wall_person_drag_browser import centre, mouse
+from tests.integration.test_wall_person_drag_browser import centre
 from tests.integration.test_wall_screen import screen, task
 from tests.integration.test_wall_top_browser import the_wall
 from tests.scenarios.harness import Scenario
@@ -51,8 +51,7 @@ async def wall_with_a_timer(s: Scenario, tab: Tab) -> None:
 
 
 async def tap(tab: Tab, x: float, y: float) -> None:
-    await mouse(tab, "mousePressed", x, y)
-    await mouse(tab, "mouseReleased", x, y)
+    await tab.tap(x, y)
 
 
 async def test_a_tap_on_the_wall_tucks_the_alerts_and_ticks_nothing(kitchen: Scenario) -> None:
