@@ -1,4 +1,4 @@
-"""F95, F96 (Michael, 2026-12-16): the night screen in a real headless Chrome, with the baby's
+"""F95, F96, F105 (Michael): the night screen in a real headless Chrome, with the baby's
 card and the last call, upright, on a wide frame and on a phone: nothing cut off or over
 anything else, and its buttons work without waking the wall. Skipped without Chrome."""
 
@@ -17,6 +17,8 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_baby import shifts
 from tests.scenarios.test_baby_wall import post_tap
 from themi import clock
+from themi.accounts import SYSTEM, Role
+from themi.core import keys
 
 __all__ = ["wall"]  # the fixture
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
@@ -98,3 +100,72 @@ async def test_its_buttons_dont_wake_the_wall_and_the_rest_of_it_does(wall: Scen
         assert not await pressed(".night-last button")
         assert not await pressed(".baby-night-round")
         assert await pressed(".night-time")
+
+
+LAID_OUT = """(function () {
+  var people = [...document.querySelectorAll('.night-person')].map(function (p) {
+    return p.getBoundingClientRect();
+  });
+  var rows = [...new Set(people.map(function (r) { return Math.round(r.top); }))];
+  var foot = document.querySelector('.night-hint').getBoundingClientRect().top;
+  var lists = [...document.querySelectorAll('.night-scroll')].filter(function (l) {
+    return l.scrollHeight > l.clientHeight + 4;
+  });
+  return JSON.stringify({
+    rows: rows.map(function (y) {
+      return people.filter(function (r) { return Math.round(r.top) === y; }).length;
+    }),
+    over: document.querySelector('.night-people').getBoundingClientRect().bottom > foot,
+    scrolls: lists.length,
+    faded: lists.filter(function (l) { return l.classList.contains('more-below'); }).length
+  });
+})()"""
+
+
+@pytest.mark.parametrize(
+    "width, height, rows", [(1080, 1920, [3, 3]), (1920, 1080, [6]), (360, 740, [1] * 6)]
+)
+async def test_f105_six_people_and_a_very_long_routine(
+    wall: Scenario, width: int, height: int, rows: list[int]
+) -> None:
+    """A row of three upright, one row on a wide frame, one list on a phone. Only what's too
+    long scrolls: it fades, scrolling it doesn't wake the wall, and a refresh keeps its place."""
+    routines = wall.app.services.get(keys.routines)
+    for name in ("Ellie", "Sam", "Grace", "Theo"):
+        member = wall.app.store.create_member(SYSTEM, name, Role.MEMBER)
+        evening = routines.find(member, "Evening")
+        assert evening is not None
+        routines.add_item(evening, "Put the tablet on its charger")
+    for n in range(15):
+        step(wall, "Erin", "Evening", f"Fill water bottle {n}")
+    step(wall, "Husband", "Evening", "Brush teeth")
+    at(wall, 23, 33)
+    logged(wall)
+    page = await screen(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=width, height=height) as tab:
+        await drawn(tab, page)
+        await tab.value("document.body.classList.add('night'); true")
+        assert await until(
+            lambda: tab.value("!!document.querySelector('.night-scroll.more-below')")
+        )
+        laid = json.loads(await tab.value(LAID_OUT))
+        assert laid == {"rows": rows, "over": False, "scrolls": 1, "faded": 1}
+        assert await tab.value(MISFITS) == ""
+        await tab.value(
+            "window.list = document.querySelector('.more-below'); list.scrollTop = 90; 1"
+        )
+        assert await until(lambda: tab.value("list.classList.contains('more-above')"))
+        await tab.value(
+            "list.dispatchEvent(new PointerEvent('pointerdown',"
+            "{bubbles: true, cancelable: true})); 1"
+        )
+        assert not await tab.value("document.body.classList.contains('awake')")
+        await tab.value(
+            "(function () { var night = document.querySelector('#wall-night');"
+            "var told = function (name) { night.dispatchEvent(new CustomEvent(name,"
+            "{bubbles: true, detail: {target: night}})); };"
+            "told('htmx:beforeSwap'); night.innerHTML = night.innerHTML; told('htmx:afterSwap');"
+            "return true; })()"
+        )
+        assert await tab.value("document.querySelector('.night-scroll.more-above').scrollTop") == 90

@@ -114,8 +114,8 @@ code from the website.
   door left open, and a doorstep alert for a delivered parcel or meal. Each has a short trill (once, half volume after bedtime);
   a tap tucks them into a strip while the wall is in use.
 - **Talk to Themi** with the wall's mic, and start a **body double** session there.
-- **Night**: at bedtime it goes black and says little, with a last call for the evening
-  routine; the first touch only wakes it. A "last chance" setting keeps
+- **Night**: at bedtime it goes black and says little, with a last call: what's
+  left of each person's evening routines. The first touch only wakes it. A "last chance" setting keeps
   yesterday's leftover routine and chores on the wall until a set hour.
 - A button in the corner goes full screen.
 

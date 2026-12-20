@@ -337,6 +337,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F103g | Bug: the which-list card can be answered in words, and from the wall | Feedback | [x] 2026-12-19 |
 | F104a | Bug: an event more than two weeks ahead opens, and moves, from the wall's calendar | Feedback | [x] 2026-12-19 |
 | F104b | Feedback: all-day events open from the wall, and a card goes back to the day it was opened from | Feedback | [x] 2026-12-19 |
+| F105 | Feedback: the night's last call shows every evening step, in a column a person | Feedback | [x] 2026-12-20 |
 | F103e | Bug: a task moved to a later routine is there at once, and Themi says when it shows | Feedback | [x] 2026-12-19 |
 | F103f | Bug: an amount is only unusual from a sender whose amounts are steady | Feedback | [x] 2026-12-19 |
 
@@ -19364,3 +19365,37 @@ Notes:
 - The X and the dimmed screen now also go back to a person's day, for a card opened from there (MV3 had only
   the button).
 - To do: update the Pi, and reopen the wall on each frame and phone.
+
+### F105 · Feedback (2026-12-20): the night's last call shows every evening step, in a column a person
+Status: [x] 2026-12-20
+Depends on: F96
+Read first: `WallView.last_call` (`themi_home/wall_view.py`); `wall/_night.html`; `wall-fit.js`; `wall.js`'s night.
+
+What Michael asked (20 Dec): the last call only ever showed three steps (F96's "three at most"). "Remove
+the cap and split into columns by person. Maybe allow the list to scroll if the routine is a silly large
+number of items." Then, of the mock: "Every evening routine should appear", a line above and below
+the baby's card to set it apart, its words as they were, and the heading is only "Last call".
+The mock: https://claude.ai/artifact/C9dXfB7F77YXZLM8iKkVxD
+
+Build:
+- Every open step of every evening routine, under its person's name with a line below it. Someone with
+  nothing left has no column.
+- Upright: three people to a row at most (four are two and two). Wide: one row, with the baby's card beside
+  the clock. Phone: one list, by person.
+- What's too long scrolls and fades at its edge, with no count: a person's own list on a frame, the whole
+  list on a phone. Scrolling doesn't wake the wall, a refresh keeps its place, and a minute left alone takes
+  it back to the top. A long step's name wraps.
+- The baby's card has a line above and below it. Nothing in it changes.
+- The heading is "Last call".
+
+Tests: `test_f105_*` in `tests/integration/test_wall_night.py` and `test_wall_night_screen_browser.py` (six
+people, upright, wide and a phone).
+Changed on purpose: `test_f96_three_at_most_shared_between_people` is now F105's test of every step.
+
+**Energy:** none: what the wall shows. A tick is the routine's own, as on the columns.
+
+Data/Setup: update the Pi, reload the wall.
+
+Notes:
+- Kept from F96: a ticked step stays, dimmed, for ten minutes; a phone held sideways has no last call.
+- The README's night picture was taken again.

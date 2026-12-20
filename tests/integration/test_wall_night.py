@@ -4,7 +4,7 @@ evening routine ends at 20:30."""
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import time, timedelta
 
 import httpx
 
@@ -66,7 +66,7 @@ async def test_after_bedtime_the_night_view_says_little(wall: Scenario) -> None:
     assert 'class="wall night"' in page and 'data-night="1"' in page
     assert night_words(page) == (
         "11:33 PM Wednesday, October 21 Nothing needs doing now. "
-        "Last call, only if you feel like it Take meds Husband "
+        "Last call Husband Take meds "
         "Touch the screen to see everything."
     )
     assert "Walk dog" not in words(column(page, f"m{wall.member('Erin').id}"))
@@ -106,13 +106,30 @@ async def test_f96_the_last_call_is_the_evenings_open_steps_from_bedtime(wall: S
     assert last_call(wall) == []
 
 
-async def test_f96_three_at_most_shared_between_people(wall: Scenario) -> None:
+async def test_f105_every_open_step_is_there_under_its_persons_name(wall: Scenario) -> None:
+    """Michael, 2026-12-20: F96 showed three at most, however many there were."""
     for title in ("Dishes", "Lunches", "Teeth", "Read"):
         step(wall, "Erin", "Evening", title)
     step(wall, "Husband", "Evening", "Take meds")
     at(wall, 23, 33)
-    assert last_call(wall) == ["Dishes", "Lunches", "Take meds"]
-    assert "more" not in night_words(await screen(wall))
+    assert last_call(wall) == ["Dishes", "Lunches", "Teeth", "Read", "Take meds"]
+    page = await screen(wall)
+    assert "Last call Erin Dishes Lunches Teeth Read Husband Take meds Touch" in night_words(page)
+    assert 'class="night-people night-scroll" data-people="2"' in page
+
+
+async def test_f105_every_evening_routine_is_there_and_no_one_with_nothing_left(
+    wall: Scenario,
+) -> None:
+    step(wall, "Erin", "Evening", "Dishes")
+    evenings = wall.app.services.get(keys.routines)
+    evenings.set(wall.member("Erin"), "Wind-down", time(21), time(22))
+    step(wall, "Erin", "Wind-down", "Read")
+    step(wall, "Husband", "Morning", "Walk dog")  # not an evening's: he has no column
+    at(wall, 23, 33)
+    assert last_call(wall) == ["Dishes", "Read"]
+    night = night_words(await screen(wall))
+    assert "Last call Erin" in night and night.count("Erin") == 1 and "Husband" not in night
 
 
 async def test_f96_a_tap_ticks_the_evenings_step_and_a_second_unticks_it(wall: Scenario) -> None:

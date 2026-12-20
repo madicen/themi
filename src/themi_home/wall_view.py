@@ -19,7 +19,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
-from itertools import zip_longest
+from itertools import groupby
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from zoneinfo import ZoneInfo
 
@@ -96,8 +96,7 @@ TodayStarts = Literal[
 TodayStops = Literal[
     "3 pm", "4 pm", "5 pm", "6 pm", "7 pm", "8 pm", "9 pm", "10 pm", "11 pm", "midnight"
 ]  # fmt: skip
-LAST_CALL = 3  # F96: the night screen's steps, at most
-LAST_CALL_TICKED = timedelta(minutes=10)  # how long one ticked there still shows
+LAST_CALL_TICKED = timedelta(minutes=10)  # F96: how long one ticked at night still shows
 LAST_CHANCE = "Last chance"  # F65m: the strip of yesterday's leftovers, after midnight
 THEME_COLOR = {"light": "#e8ece6", "dark": "#111317"}
 MIN_BLOCK = 1.5  # % of the hours: the narrowest event drawn (a 5-minute one is still seen)
@@ -547,6 +546,13 @@ class NightView:
     low: str  # "49° tonight", or ""
     last_call: tuple[LastCall, ...] = ()  # F96
 
+    def by_person(self) -> list[tuple[Member, list[WallItem]]]:
+        """F105: the last call as its columns; no one with nothing left is there."""
+        return [
+            (calls[0].member, [c.item for c in calls])
+            for calls in (list(g) for _, g in groupby(self.last_call, lambda c: c.member.id))
+        ]
+
 
 @dataclass(frozen=True)
 class LastCall:
@@ -830,27 +836,22 @@ class WallView:
 
     def last_call(self) -> tuple[LastCall, ...]:
         """F96 (Michael): the evening routines' steps still open once the wall goes quiet for
-        the night, LAST_CALL at most and never a count of more; a tick is for that evening.
+        the night, all of them (F105), person by person; a tick is for that evening.
         Until midnight, or with the last chance on (F65m) until its hour. One ticked here
         stays a few minutes, so a slip can be undone."""
         routines, day = self.services.maybe(keys.routines), self._last_call_day()
         if routines is None or day is None or not self.is_night():
             return ()
         since = max(self._night_began(), self.now() - LAST_CALL_TICKED)
-        each: list[list[LastCall]] = []
+        found: list[LastCall] = []
         for member in self.people():
             evenings = [r for r in routines.of(member) if _is_evening(r)]
-            last = max(evenings, key=lambda r: _routine_end(r, member), default=None)
-            found = []
-            for step in routines.today_items(last, day) if last is not None else []:
+            for step in (s for r in evenings for s in routines.today_items(r, day)):
                 at = routines.ticked_at(step, day)
                 if at is None or at >= since:
                     key = f"step-{step.id}-{day.isoformat()}"
                     found.append(LastCall(WallItem(key, step.title, done=at is not None), member))
-            each.append(found)
-        # a step of each person's in turn, so one long routine doesn't take every place
-        turns = [c for turn in zip_longest(*each) for c in turn if c is not None][:LAST_CALL]
-        return tuple(c for found in each for c in found if c in turns)
+        return tuple(found)
 
     def _last_call_day(self) -> date | None:
         """The evening the night screen's steps are from: today's until midnight, then
