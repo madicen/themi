@@ -260,24 +260,77 @@ PAGE_STATUSES = ("open", "fixed", "waiting", "stale")
 LAST_TIME = ("open", "waiting")
 
 
-def page_notes(cooking: Cooking, recipe: Recipe, viewer: Member) -> list[dict[str, Any]]:
-    """The notes still to decide, oldest first, each with its buttons for whoever decides."""
-    from themi.localtime import to_local
+def place_of(note: Note, recipe: Recipe) -> tuple[str, int] | None:
+    """RC11: the ingredient line or step of the recipe's page a note goes under: by its words
+    while the recipe still has them, else by its place (as "From last time" does). None when
+    it was left before the steps, or its step is gone."""
+    if note.line is not None:
+        here = _where(str(note.shown.get("line_text", "")), note.line,
+                      [i.text for i in recipe.ingredients])  # fmt: skip
+        return None if here is None else ("line", here)
+    if note.step_index is None:
+        return None
+    here = _where(note.step_text, note.step_index, [s.text for s in recipe.steps])
+    return None if here is None else ("step", here)
 
+
+def _where(words: str, place: int, texts: list[str]) -> int | None:
+    if place < len(texts) and words in texts[place]:
+        return place
+    moved = [n for n, text in enumerate(texts) if words and words in text]
+    return moved[0] if moved else (place if place < len(texts) else None)
+
+
+def page_notes(cooking: Cooking, recipe: Recipe, viewer: Member) -> list[dict[str, Any]]:
+    """The notes still to decide, oldest first, each with its buttons for whoever decides;
+    and those kept for good, while the recipe still has them (RC11). Each says where it goes
+    (`at`), and whether it's put off with [Not now] (`later`)."""
     notes = cooking.notes
     if notes is None:
         return []
     out = []
-    for note in notes.for_recipe(recipe.id, PAGE_STATUSES):
+    for note in notes.for_recipe(recipe.id, (*PAGE_STATUSES, "kept")):
         if note.kind in (None, "other"):
             continue
-        when = to_local(datetime.fromisoformat(note.created_at), cooking.tz())
+        kept = notes.kept_as(note) if note.status == "kept" else ""
+        if note.status == "kept" and kept not in recipe.notes:
+            continue  # taken out of the doc since
+        shown = describe(note, recipe)
+        if shown["choice"] == "note" and _as_said(note, shown):
+            shown["changes"] = []  # their own words, which are right there
         out.append({
-            **describe(note, recipe),
-            "who": cooking.services.store.get_member(note.member_id).name,
-            "when": f"{when:%b} {when.day}",
-            "can_decide": viewer.id == decider(cooking, note),
+            **shown,
+            **_left_by(cooking, note),
+            "can_decide": not kept and viewer.id == decider(cooking, note),
+            "at": place_of(note, recipe),
+            "later": note.status == "waiting",
+            "kept": kept,
         })  # fmt: skip
+    return out
+
+
+def _as_said(note: Note, shown: dict[str, Any]) -> bool:
+    """Whether the note to keep is what they said, and nothing else."""
+    words = " ".join(seg["text"] for c in shown["changes"] for a in c["after"] for seg in a)
+    return note.words.rstrip(".").lower() in words.lower()
+
+
+def _left_by(cooking: Cooking, note: Note) -> dict[str, str]:
+    from themi.localtime import to_local
+
+    when = to_local(datetime.fromisoformat(note.created_at), cooking.tz())
+    return {"who": cooking.services.store.get_member(note.member_id).name,
+            "when": f"{when:%b} {when.day}"}  # fmt: skip
+
+
+def waiting_for(cooking: Cooking, viewer: Member) -> dict[int, list[dict[str, Any]]]:
+    """RC11: the notes `viewer` decides and wasn't asked about yet, by recipe. Not those put
+    off with [Not now]: they're on the recipe's page for whenever."""
+    out: dict[int, list[dict[str, Any]]] = {}
+    for note in cooking.notes.undecided() if cooking.notes is not None else []:
+        if viewer.id == decider(cooking, note):
+            left = {**_left_by(cooking, note), "said": note.words, "id": note.id}
+            out.setdefault(note.recipe_id, []).append(left)
     return out
 
 

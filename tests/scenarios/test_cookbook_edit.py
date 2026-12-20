@@ -13,6 +13,7 @@ import pytest
 
 from tests.fakes.gdocs_api import FakeGdocs
 from tests.fixtures.cookbook import COOKBOOK_ID
+from tests.fixtures.web import sign_in
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_cookbook import choose
 from tests.scenarios.test_cookbook import linked as linked  # a fixture
@@ -279,3 +280,26 @@ async def test_a_web_recipe_changes_in_themis_copy(scenario: Scenario) -> None:
     await approve(scenario, note)
     again = cooking(scenario).recipes.get(alfredo.id)
     assert again is not None and again.steps[2].text == "Simmer 10 minutes."
+
+
+async def test_a_kept_note_stays_under_its_step_until_the_doc_drops_it(
+    scenario: Scenario, ready: FakeGdocs, site: httpx.AsyncClient
+) -> None:
+    """RC11: the page shows it under its step while the doc, as read again, has its words."""
+    alfredo = named(scenario, "Alfredo Sauce")
+    words = "Note: Less salt next time (cooked Oct 21)"
+    note = a_note(scenario, alfredo, [{"op": "add_note", "new": [words]}], kind="note")
+    scenario.app.db.execute(
+        "UPDATE cooking_notes SET step_index = 1, step_text = ?, step_label = '2' WHERE id = ?",
+        (alfredo.steps[1].text, note.id),
+    )
+    await approve(scenario, note)
+    await sign_in(scenario, site, "Erin")
+    page = (await site.get(f"/recipes/{alfredo.id}")).text
+    step = page.split('<li id="step-2">')[1].split("</li>")[0]
+    assert "Kept with the recipe." in step and words not in page
+    again = cooking(scenario).recipes.get(alfredo.id)
+    assert again is not None
+    left = json.dumps([t for t in again.notes if t != words])  # as if taken out by hand
+    scenario.app.db.execute("UPDATE recipes SET notes = ? WHERE id = ?", (left, alfredo.id))
+    assert "Kept with the recipe." not in (await site.get(f"/recipes/{alfredo.id}")).text

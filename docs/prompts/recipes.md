@@ -21,6 +21,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | RC8c | Recipes: reading the cheese doc as it's laid out | Recipes | [x] 2026-11-25 |
 | RC9 | Recipes page: cookbooks, then sections, then recipes | Recipes | [x] 2026-12-19 |
 | RC10 | Recipes page: a recipe, easier to cook and shop from | Recipes | [x] 2026-12-19 |
+| RC11 | Recipes page: notes under their own step | Recipes | [x] 2026-12-19 |
 
 From Michael's request (2026-11-06): go through the family's recipes, put what a recipe needs
 on the grocery list, have Themi walk through the prep and then the steps, find recipes on the
@@ -962,3 +963,43 @@ Notes:
 - The Cook button was "Cook in the kitchen view"; it and the grocery list are left out when their
   module isn't on (they led to "isn't in the cookbook any more").
 - The page's lists are built in `recipe_books.py` (`lines_of`, `steps_of`, `whereabouts`).
+
+### RC11 · Recipes page: notes under their own step
+Status: [x] 2026-12-19
+Depends on: RC10
+Read first: the mock's phone note board and its note states; `cooking_notes_wrap.py`
+(`page_notes`, `last_time`, `decide`); `add_on_page` in `cooking_notes.py`; the cook screen's
+pencil (`cook/_sheets.html`, CK's "Note and Ask open over the step").
+- A pencil ends every ingredient line and step, and opens the quick choices and a box for words
+  right under it. One is open at a time. It works without a script.
+- The notes are under their own step or line: who, when, their words; a change with what was and
+  what would be marked; and the buttons for whoever decides. A note goes by its step's words, or
+  by its place when those have changed (as "From last time" does). One with nowhere to go
+  (gathering, prep, a step that's gone) is under the steps, as "Notes from cooking".
+- [Not now] folds the question away: the note stays, with "Decide now" to open it again.
+- A kept note stays under its step, without buttons, while the recipe has it. It isn't said a
+  second time with the recipe's notes at the end.
+- "2 notes to decide" by Steps. The same chip is on a section and a recipe's row, and the first
+  page lists them by recipe. Only notes that person decides, never asked about, count: not one put
+  off with [Not now].
+- "Make it Allie's step" is in the step's pencil; a step that's hers has a small "Allie's step".
+- Saving, deciding, tagging and undoing come back to that step, at the same amount, with what
+  happened said in sight.
+- "Changed from notes" stays under the steps, with Undo.
+Energy: none. Notes already kept (CF), shown elsewhere; no new data stream or outbox kind.
+Tests: a pencil on each line and step, none for a chart; each kind of note in its place, and its
+taps; a kept note stays, and goes when undone; a step reworded, and one taken out; Not now; who
+may decide; the chips and the first page's list; the kid's step; the way back keeps the amount; in
+Chrome, one open at a time, and the phone's width.
+
+Notes:
+- The notes' place is `cooking_notes_wrap.place_of`; who is asked is `waiting_for`. `_recipe_notes.html`
+  has the pencil and the note.
+- A pencil is a `<details name="note">`: the browser keeps one open at a time, with no script.
+  A browser from before 2024 leaves more than one open.
+- A kept note is shown while the recipe has its words, so one taken out of the doc by hand goes.
+- The first page's list, and the count, are only the viewer's own to decide; a partner still sees
+  the note under its step, without the question.
+- Saving a note says "Noted." (was "It's under Notes from cooking."): it's right there.
+- Tests changed on purpose: `test_recipe_page_notes.py` looks for notes at their step, and
+  `test_little.py` for "Make it Allie's step" and the chip.

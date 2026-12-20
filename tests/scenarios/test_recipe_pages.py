@@ -54,7 +54,8 @@ async def test_the_amount_goes_with_the_buttons(
     page = (await site.get(f"/recipes/{pancakes}", params={"scale": "double"})).text
     assert ">Cook this, 2\u00d7</button>" in page
     assert "<strong>2 Tbsp + 2 tsp</strong> baking powder" in page
-    assert page.count('type="hidden" name="scale" value="double"') == 2
+    buttons = page.split('<div class="recipe-moves">')[1].split("</header>")[0]
+    assert buttons.count('type="hidden" name="scale" value="double"') == 2
     scenario.app.db.execute("UPDATE recipes SET yield_count = 4 WHERE id = ?", (pancakes,))
     page = (await site.get(f"/recipes/{pancakes}", params={"scale": "6"})).text
     assert re.search(r'Makes <input[^>]* value="6"', page) and ">Cook this for 6</button>" in page

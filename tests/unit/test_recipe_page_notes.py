@@ -4,6 +4,8 @@ starts Wednesday 21 October 2026, 9 am."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import httpx
 
 from tests.fixtures.web import csrf_of, sign_in
@@ -12,9 +14,15 @@ from tests.unit.test_cook_wrap_notes import LINKS, SPLIT, STEP_3, finished, tap
 from tests.unit.test_cook_wrap_notes import web_recipe as web_recipe  # a fixture
 from tests.unit.test_cooking_note_sort import answer, at_step
 from tests.unit.test_cooking_note_sort import cooking as cooking  # a fixture
+from themi_home.cookbook import Line, lines_json
 from themi_home.cooking import Cooking
 
 NOTE = answer("note", note="less salt next time")
+
+
+def at_the_step(page: str, n: int, what: str = "step") -> str:
+    """A step's (or line's) part of the page: its words, its pencil and its notes."""
+    return page.split(f'<li id="{what}-{n}">', 1)[1].split("</li>", 1)[0]
 
 
 async def left_for_later(scenario: Scenario, cooking: Cooking) -> int:
@@ -34,8 +42,9 @@ async def test_waiting_notes_on_the_recipe_page(
     recipe_id = await left_for_later(scenario, cooking)
     await sign_in(scenario, site, "Erin")
     page = (await site.get(f"/recipes/{recipe_id}")).text
-    assert "Notes from cooking" in page
-    assert "Erin, Oct 21, step 3: &ldquo;Split this step&rdquo;" in page
+    step = at_the_step(page, 3)  # RC11: under their own step, where a list at the foot was
+    assert "Erin, Oct 21: &ldquo;Split this step&rdquo;" in step
+    assert "&ldquo;next time less salt&rdquo;" in step and "Notes from cooking" not in page
     assert f"<s>{STEP_3}</s>" in page and "<mark>" in page
     assert page.count(">Change the recipe</button>") == 1
     assert page.count(">Keep as a note</button>") == 2
@@ -104,14 +113,15 @@ async def test_a_note_on_the_page_is_offered_right_there(
     recipe_id = chana_id(cooking)
     await sign_in(scenario, site, "Erin")
     page = (await site.get(f"/recipes/{recipe_id}")).text
-    assert page.count('<details class="note-sheet">') == 4 + 3  # each line, each step
+    assert page.count('<details class="note-sheet" name="note">') == 4 + 3  # each line, each step
     scenario.primary.queue_structured(SPLIT)
     saved = await site.post(
         f"/recipes/{recipe_id}/note",
         data={"csrf": csrf_of(page), "step": "2", "chip": "Split this step"},
     )
     page = (await site.get(saved.headers["location"])).text
-    assert "Noted. It" in page and "s under Notes from cooking." in page
+    assert saved.headers["location"].endswith("#step-3") and "Noted." in page
+    assert "Split this step&rdquo;" in at_the_step(page, 3)
     assert ">Change the recipe</button>" in page
     (note,) = cooking.notes.for_recipe(recipe_id)  # type: ignore[union-attr]
     assert (note.how, note.session_id, note.step_label, note.status) == ("page", None, "3", "open")
@@ -149,3 +159,111 @@ async def test_an_empty_page_note_isnt_saved(
     for data in ({"step": "1"}, {"chip": "Wrong amount"}, {"step": "40", "said": "x"}):
         await site.post(f"/recipes/{recipe_id}/note", data={"csrf": csrf_of(page), **data})
     assert cooking.notes.for_recipe(recipe_id) == []  # type: ignore[union-attr]
+
+
+# ----- RC11: each note under its own step or line ------------------------------------------
+
+
+async def left_on(scenario: Scenario, cooking: Cooking, name: str = "Erin", **where: Any) -> int:
+    """A note left on the recipe's page, sorted as one to keep. Returns its id."""
+    assert cooking.notes is not None
+    chana = cooking.recipes.get(chana_id(cooking))
+    assert chana is not None
+    note = cooking.notes.add_on_page(chana, scenario.member(name), **where)
+    assert note is not None
+    scenario.primary.queue_structured(NOTE)
+    await scenario.run_jobs()
+    return note.id
+
+
+async def test_a_note_on_a_line_is_under_that_line(
+    scenario: Scenario, cooking: Cooking, site: httpx.AsyncClient
+) -> None:
+    await left_on(scenario, cooking, line=1, said="a little more cumin")
+    await sign_in(scenario, site, "Erin")
+    page = (await site.get(f"/recipes/{chana_id(cooking)}")).text
+    assert "a little more cumin" in at_the_step(page, 2, "line")
+    assert 'aria-label="Note on 1 tsp cumin, noted"' in page
+    assert 'aria-label="Note on 1 onion, diced"' in page
+
+
+async def test_a_kept_note_stays_under_its_step(
+    scenario: Scenario, cooking: Cooking, site: httpx.AsyncClient
+) -> None:
+    note = await left_on(scenario, cooking, step=1, said="less salt next time")
+    recipe_id = chana_id(cooking)
+    csrf = await sign_in(scenario, site, "Erin")
+    kept = await site.post(
+        f"/recipes/{recipe_id}/notes/{note}",
+        data={"csrf": csrf, "action": "wrap_note_keep", "scale": "double"},
+    )
+    assert kept.headers["location"] == f"/recipes/{recipe_id}?scale=double#step-2"
+    page = (await site.get(kept.headers["location"])).text
+    step = at_the_step(page, 2)
+    assert "less salt next time&rdquo; Kept with the recipe." in step
+    assert "Keep as a note" not in page and "Less salt next time (cooked" not in page
+    (change,) = scenario.app.db.query("SELECT id FROM cookbook_edits")
+    undone = await site.post(
+        f"/recipes/{recipe_id}/changes/{change['id']}/undo", data={"csrf": csrf}
+    )
+    page = (await site.get(undone.headers["location"])).text
+    assert "less salt next time&rdquo;" not in page
+
+
+async def test_not_now_folds_the_question_away(
+    scenario: Scenario, cooking: Cooking, site: httpx.AsyncClient
+) -> None:
+    note = await left_on(scenario, cooking, step=0, said="less salt next time")
+    recipe_id = chana_id(cooking)
+    csrf = await sign_in(scenario, site, "Erin")
+    assert "1 note to decide" in (await site.get(f"/recipes/{recipe_id}")).text
+    put_off = await site.post(
+        f"/recipes/{recipe_id}/notes/{note}", data={"csrf": csrf, "action": "wrap_note_later"}
+    )
+    page = (await site.get(put_off.headers["location"])).text
+    step = at_the_step(page, 1)
+    assert "less salt next time" in step and "<summary>Decide now</summary>" in step
+    assert "Not now" not in step and "Keep as a note" in step
+    assert "to decide" not in page
+
+
+async def test_a_note_whose_step_changed(
+    scenario: Scenario, cooking: Cooking, site: httpx.AsyncClient
+) -> None:
+    """By its words wherever they are now, else by its place, else after the steps."""
+    await left_on(scenario, cooking, step=2, said="stir it more")
+    recipe_id = chana_id(cooking)
+    await sign_in(scenario, site, "Erin")
+
+    async def page_with(*steps: str) -> str:
+        scenario.app.db.execute(
+            "UPDATE recipes SET steps = ? WHERE id = ?",
+            (lines_json([Line(s) for s in steps]), recipe_id),
+        )
+        return (await site.get(f"/recipes/{recipe_id}")).text
+
+    assert "stir it more" in at_the_step(await page_with(STEP_3, "Serve."), 1)
+    assert "stir it more" in at_the_step(await page_with("Fry.", "Stir.", "Simmer."), 3)
+    page = await page_with("Cook it all.")
+    assert "stir it more" not in at_the_step(page, 1)
+    assert "stir it more" in page.split("Notes from cooking</h3>")[1]
+
+
+async def test_the_lists_say_whose_notes_wait(
+    scenario: Scenario, cooking: Cooking, site: httpx.AsyncClient
+) -> None:
+    note = await left_on(scenario, cooking, step=0, said="less salt next time")
+    await left_on(scenario, cooking, step=1, said="more onion")
+    scenario.app.db.execute("UPDATE recipes SET section = 'Sides' WHERE source = 'doc'")
+    recipe_id = chana_id(cooking)
+    await sign_in(scenario, site, "Erin")
+    first = (await site.get("/recipes")).text
+    assert "Notes to decide" in first and f'href="/recipes/{recipe_id}#note-{note}"' in first
+    assert "Erin, Oct 21: &ldquo;less salt next time&rdquo; and 1 more" in first
+    assert "2 notes to decide" in (await site.get("/recipes/book/web")).text
+    assert "2 notes to decide" in (await site.get("/recipes", params={"q": "chana"})).text
+    await sign_in(scenario, site, "Husband")  # not his to decide, so nothing waits for him
+    assert "to decide" not in (await site.get("/recipes")).text
+    page = (await site.get(f"/recipes/{recipe_id}")).text
+    assert "less salt next time" in page and "to decide" not in page
+    assert "Keep this as a note" not in page

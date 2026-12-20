@@ -13,6 +13,18 @@
 {{ recipe_groups(groups, q) }}
 <p><a href="/recipes">All the cookbooks</a></p>
 {% else %}
+{% if decide %}
+<section>
+  <h2>Notes to decide</h2>
+  <div class="menu-list">
+    {% for recipe, notes in decide %}
+    <a class="menu-entry" href="/recipes/{{ recipe.id }}#note-{{ notes[0].id }}">
+      <span class="row-main"><span class="row-title">{{ recipe.name }}</span><span class="row-meta">{{ notes[0].who }}, {{ notes[0].when }}: &ldquo;{{ notes[0].said }}&rdquo;{% if notes | length > 1 %} and {{ notes | length - 1 }} more{% endif %}</span></span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 <section aria-labelledby="books">
   <h2 id="books">Your cookbooks</h2>
   {% if not has_cookbook %}<p class="muted">No cookbook doc yet: choose it under a Google account on <a href="/accounts">Accounts</a>.</p>{% endif %}

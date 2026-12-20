@@ -188,6 +188,13 @@ def routes(kit: Kit) -> APIRouter:
         assert found is not None
         return found
 
+    def waiting(member: Member) -> recipe_books.Waiting:
+        """RC11: the notes from cooking that are theirs to decide."""
+        from themi_home.cooking_notes_wrap import waiting_for
+
+        cooking = app.services.maybe(keys.cooking)
+        return waiting_for(cooking, member) if cooking is not None else {}
+
     @router.get("/recipes", response_class=HTMLResponse)
     def recipes_page(
         request: Request,
@@ -205,7 +212,7 @@ def routes(kit: Kit) -> APIRouter:
             session,
             q=q,
             has_cookbook=book().doc_id is not None,
-            **recipe_books.first_page(book(), q),
+            **recipe_books.first_page(book(), q, waiting(session.member)),
         )
 
     @router.get("/recipes/book/{key}", response_class=HTMLResponse)
@@ -225,7 +232,7 @@ def routes(kit: Kit) -> APIRouter:
             session,
             q=q,
             link=book().link,
-            **recipe_books.book_page(place, section, q),
+            **recipe_books.book_page(place, section, q, waiting(session.member)),
         )
 
     def scaled(recipe: Recipe, said: str) -> tuple[float, str | None]:
@@ -322,15 +329,34 @@ def routes(kit: Kit) -> APIRouter:
 
         cooking = app.services.maybe(keys.cooking)
         if cooking is None or cooking.notes is None or recipe.is_chart:
-            return {"cook_notes": [], "cook_changes": [], "note_chips": [], "line_chips": []}
-        return {"cook_notes": wrap.page_notes(cooking, recipe, member),
-                "cook_changes": wrap.page_history(cooking, recipe),
-                "note_chips": list(CHIPS), "line_chips": list(LINE_CHIPS)}  # fmt: skip
+            return {"noted": {}, "loose": [], "undecided": 0, "cook_changes": [],
+                    "note_chips": [], "line_chips": [], "recipe_notes": recipe.notes}  # fmt: skip
+        # RC11: each under its own step or line; the rest after the steps
+        noted: dict[str, list[dict[str, Any]]] = {}
+        for note in wrap.page_notes(cooking, recipe, member):
+            noted.setdefault(recipe_books.anchor(note["at"]), []).append(note)
+        loose = noted.pop("cook-notes", [])
+        placed = [n for notes in noted.values() for n in notes]
+        return {
+            "noted": noted,
+            "loose": [n for n in loose if not n["kept"]],  # kept: with the recipe's notes
+            "undecided": len(wrap.waiting_for(cooking, member).get(recipe.id, ())),
+            "cook_changes": wrap.page_history(cooking, recipe),
+            "note_chips": list(CHIPS),
+            "line_chips": list(LINE_CHIPS),
+            "recipe_notes": [t for t in recipe.notes if t not in {n["kept"] for n in placed}],
+        }
+
+    def back(recipe_id: int, form: Any, at: str = "") -> str:
+        """RC11: the recipe's page, at the amount it showed, at the step they were on."""
+        return recipe_books.recipe_address(recipe_id, str(form.get("scale", "")), at)
 
     @router.post("/recipes/{recipe_id:int}/note")
     async def page_note(request: Request, recipe_id: int) -> Response:
         """CF9: a note on a step or an ingredient line, from the recipe's page. Sorted while
         the page reloads: a display fix applies at once, a change or a note is offered."""
+        from themi_home import cooking_notes_wrap as wrap
+
         signed, form = await kit.checked(request)
         cooking = app.services.maybe(keys.cooking)
         recipe = book().get(recipe_id)
@@ -347,12 +373,14 @@ def routes(kit: Kit) -> APIRouter:
             chip=str(form.get("chip", "")), said=str(form.get("said", "")),
         )  # fmt: skip
         if note is None:
-            return kit.redirect(f"/recipes/{recipe_id}", "There was nothing to note.")
+            return kit.redirect(back(recipe_id, form), "There was nothing to note.")
         note = await cooking.notes.sort(note)
-        said = {"fixed": "Noted, and fixed on Themi's side.",
-                "reported": "Noted for the developer, thanks."}.get(
-                    note.status, "Noted. It's under Notes from cooking.")  # fmt: skip
-        return kit.redirect(f"/recipes/{recipe_id}#cook-notes", said)
+        at = recipe_books.anchor(wrap.place_of(note, recipe))
+        said = {
+            "fixed": "Noted, and fixed on Themi's side.",
+            "reported": "Noted for the developer, thanks.",
+        }.get(note.status, "Noted.")
+        return kit.redirect(back(recipe_id, form, at), said)
 
     @router.post("/recipes/{recipe_id:int}/notes/{note_id:int}")
     async def decide_note(request: Request, recipe_id: int, note_id: int) -> Response:
@@ -370,16 +398,19 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect(f"/recipes/{recipe_id}", "That note isn't here any more.")
         member = app.store.get_member(signed.member.id)
         if member.id != wrap.decider(cooking, note) or note.status not in wrap.PAGE_STATUSES:
-            return kit.redirect(f"/recipes/{recipe_id}")
+            return kit.redirect(back(recipe_id, form))
+        recipe = book().get(recipe_id)
+        at = recipe_books.anchor(wrap.place_of(note, recipe)) if recipe is not None else ""
         said = await wrap.decide(notes, note, member, action)
-        return kit.redirect(f"/recipes/{recipe_id}", said or "Kept for later.")
+        done = "OK." if action == "wrap_note_ok" else "It's here for whenever."
+        return kit.redirect(back(recipe_id, form, at), said or done)
 
     @router.post("/recipes/{recipe_id:int}/changes/{edit_id:int}/undo")
     async def undo_change(request: Request, recipe_id: int, edit_id: int) -> Response:
         """CF6: [Undo] on a change made from a note, while the doc has Themi's words."""
         from themi_home.cookbook_edit import Rejected
 
-        signed, _ = await kit.checked(request)
+        signed, form = await kit.checked(request)
         cooking = app.services.maybe(keys.cooking)
         edits = cooking.notes.edits if cooking is not None and cooking.notes else None
         row = app.store.db.one("SELECT recipe_id FROM cookbook_edits WHERE id = ?", (edit_id,))
@@ -389,7 +420,7 @@ def routes(kit: Kit) -> APIRouter:
             outcome = await edits.stage_undo(app.store.get_member(signed.member.id), edit_id)
         except Rejected:
             return kit.redirect(f"/recipes/{recipe_id}", "That change is undone already.")
-        return kit.redirect(f"/recipes/{recipe_id}", outcome.message)
+        return kit.redirect(back(recipe_id, form, "changes"), outcome.message)
 
     @router.post("/recipes/{recipe_id:int}/groceries")
     async def to_groceries(request: Request, recipe_id: int) -> Response:
@@ -404,9 +435,7 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect(f"/recipes/{recipe_id}", problem)
         member = app.store.get_member(signed.member.id)
         await groceries.send(member, await groceries.build(member, [recipe], factor, said))
-        return kit.redirect(
-            f"/recipes/{recipe_id}?scale={said}", "The grocery card is in your Telegram chat."
-        )
+        return kit.redirect(back(recipe_id, form), "The grocery card is in your Telegram chat.")
 
     @router.post("/recipes/{recipe_id:int}/cook")
     async def cook(request: Request, recipe_id: int) -> Response:

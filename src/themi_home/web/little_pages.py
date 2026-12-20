@@ -15,6 +15,7 @@ from themi_home import keys
 from themi_home.little import HelpLibrary, age_words, months_from_words
 from themi_home.little_cues import Stopped
 from themi_home.little_daycare import DAY_NAMES
+from themi_home.web.recipe_books import recipe_address
 
 PAGE = "/children/help"
 ROUTINES = "/children/routines"  # KL3
@@ -149,7 +150,9 @@ def routes(kit: Kit) -> APIRouter:
         session, form = await kit.checked(request)
         page = f"/recipes/{recipe_id}"
         try:
-            hers = kid_steps.toggle(session.member, recipe, int(form.get("step", -1)))
+            step = int(form.get("step", -1))
+            page = recipe_address(recipe_id, str(form.get("scale", "")), f"step-{step + 1}")
+            hers = kid_steps.toggle(session.member, recipe, step)
         except (ValueError, PermissionError) as exc:
             return kit.redirect(page, str(exc))
         who = kid_steps.names()

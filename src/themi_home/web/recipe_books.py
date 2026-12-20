@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlencode
 
 from themi.modules import icons
 from themi_home.recipe_card import split_amount
@@ -58,12 +59,27 @@ class Place:
 class Row:
     recipe: Recipe
     meta: str
+    waiting: int = 0  # RC11: its notes to decide
 
 
 @dataclass(frozen=True)
 class Group:
     title: str
     rows: list[Row]
+
+
+Waiting = dict[int, list[dict[str, Any]]]  # RC11: a recipe's notes to decide, by its id
+
+
+def recipe_address(recipe_id: int, scale: str = "", at: str = "") -> str:
+    """RC11: a recipe's page at that amount, and at a part of it ("step-3")."""
+    asked = f"?{urlencode({'scale': scale})}" if scale else ""
+    return f"/recipes/{recipe_id}{asked}" + (f"#{at}" if at else "")
+
+
+def anchor(at: tuple[str, int] | None) -> str:
+    """Where on the page a note is: "step-3", "line-1", or with those that have no step."""
+    return f"{at[0]}-{at[1] + 1}" if at is not None else "cook-notes"
 
 
 def plural(n: int, word: str) -> str:
@@ -160,15 +176,21 @@ def section_meta(recipes: list[Recipe]) -> str:
     return f"{tally(recipes)}: {names}{more}"
 
 
-def grouped(recipes: Iterable[Recipe], by: Callable[[Recipe], str]) -> list[Group]:
+def grouped(
+    recipes: Iterable[Recipe], by: Callable[[Recipe], str], waiting: Waiting
+) -> list[Group]:
     """Recipes under the heading `by` gives each, in the order they come."""
     groups: dict[str, list[Row]] = {}
     for recipe in recipes:
-        groups.setdefault(by(recipe), []).append(Row(recipe, size(recipe)))
+        groups.setdefault(by(recipe), []).append(
+            Row(recipe, size(recipe), len(waiting.get(recipe.id, ())))
+        )
     return [Group(title, rows) for title, rows in groups.items()]
 
 
-def found(recipes: Iterable[Recipe], said: str, by: Callable[[Recipe], str]) -> list[Group]:
+def found(
+    recipes: Iterable[Recipe], said: str, by: Callable[[Recipe], str], waiting: Waiting
+) -> list[Group]:
     """What a search finds, best first, under the same headings. One found by what's in it
     and not by its name says which line that is."""
     words = set(wanted_words(said))
@@ -176,7 +198,9 @@ def found(recipes: Iterable[Recipe], said: str, by: Callable[[Recipe], str]) -> 
     for match in search(list(recipes), said):
         line = "" if match.name_hits else _line_with(match.recipe, words)
         meta = f"Has {line}" if line else size(match.recipe)
-        groups.setdefault(by(match.recipe), []).append(Row(match.recipe, meta))
+        groups.setdefault(by(match.recipe), []).append(
+            Row(match.recipe, meta, len(waiting.get(match.recipe.id, ())))
+        )
     return [Group(title, rows) for title, rows in groups.items()]
 
 
@@ -187,7 +211,7 @@ def _line_with(recipe: Recipe, words: set[str]) -> str:
     return ""
 
 
-def first_page(kept: Recipes, q: str) -> dict[str, Any]:
+def first_page(kept: Recipes, q: str, waiting: Waiting) -> dict[str, Any]:
     """The cookbooks, or what a search through every one of them finds."""
     shown = places(kept)
     names = {p.key: p.name for p in shown}
@@ -197,12 +221,13 @@ def first_page(kept: Recipes, q: str) -> dict[str, Any]:
         total += f" in {len(shown)} places"
     return {
         "places": shown,
+        "decide": [(r, waiting[r.id]) for r in everything if r.id in waiting],
         "total": total,
-        "groups": found(everything, q, lambda r: names[place_of(r)]) if q.strip() else [],
+        "groups": found(everything, q, lambda r: names[place_of(r)], waiting) if q.strip() else [],
     }
 
 
-def book_page(place: Place, section: str, q: str) -> dict[str, Any]:
+def book_page(place: Place, section: str, q: str, waiting: Waiting) -> dict[str, Any]:
     """A book's sections, or the recipes of one of them (or of a book without sections)."""
     inside = in_section(place, section) if section else list(place.recipes)
     sections = [] if section else place.sections
@@ -216,9 +241,17 @@ def book_page(place: Place, section: str, q: str) -> dict[str, Any]:
     }
     if q.strip():
         by = (lambda r: r.section) if sections else (lambda r: r.subsection)
-        return {**out, "groups": found(inside, q, by), "looks": []}
+        return {**out, "groups": found(inside, q, by, waiting), "looks": []}
     if sections:
-        listed = [(name, section_meta(in_section(place, name))) for name in sections]
+        listed = []
+        for name in sections:
+            mine = in_section(place, name)
+            notes = sum(len(waiting.get(r.id, ())) for r in mine)
+            listed.append((name, section_meta(mine), notes))
         loose = [r for r in inside if not r.section]
-        return {**out, "sections": listed, "groups": grouped(loose, lambda r: "Not in a section")}
-    return {**out, "groups": grouped(inside, lambda r: r.subsection)}
+        return {
+            **out,
+            "sections": listed,
+            "groups": grouped(loose, lambda r: "Not in a section", waiting),
+        }
+    return {**out, "groups": grouped(inside, lambda r: r.subsection, waiting)}

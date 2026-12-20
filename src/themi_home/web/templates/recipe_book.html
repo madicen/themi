@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_recipes.html" import recipe_search, recipe_groups %}
+{% from "_recipes.html" import recipe_search, recipe_groups, to_decide %}
 {% from "_tile.html" import tile %}
 {% block title %}{{ section or place.name }} · Recipes · Themi{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ asset('home/recipes.css') }}">{% endblock %}
@@ -28,9 +28,9 @@
 <section>
   <h2>Sections</h2>
   <div class="menu-list">
-    {% for name, meta in sections %}
+    {% for name, meta, waiting in sections %}
     <a class="menu-entry" href="{{ place.href }}?section={{ name | urlencode }}">
-      <span class="row-main"><span class="row-title">{{ name }}</span><span class="row-meta">{{ meta }}</span></span>
+      <span class="row-main"><span class="row-title">{{ name }}</span><span class="row-meta">{{ meta }}</span></span>{{ to_decide(waiting) }}
     </a>
     {% endfor %}
   </div>
