@@ -19,6 +19,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | RC8a | Recipes: recipe books, not two fixed docs (no visible change) | Recipes | [x] 2026-11-25 |
 | RC8b | Recipes: a recipe book of its own (vegan cheese), out of the way | Recipes | [x] 2026-11-25 |
 | RC8c | Recipes: reading the cheese doc as it's laid out | Recipes | [x] 2026-11-25 |
+| RC9 | Recipes page: cookbooks, then sections, then recipes | Recipes | [x] 2026-12-19 |
 
 From Michael's request (2026-11-06): go through the family's recipes, put what a recipe needs
 on the grocery list, have Themi walk through the prep and then the steps, find recipes on the
@@ -895,3 +896,38 @@ Notes:
 - **Setup:** update the Pi (migrations 0187, 0188) and restart, then pick "Madicen Family
   Cheese Recipes" on the cookbook page under Accounts as "A new recipe book…" named "Vegan
   cheese". No doc changes are needed.
+
+### RC9 · Recipes page: cookbooks, then sections, then recipes
+Status: [x] 2026-12-19
+Depends on: RC8b
+Read first: the mock's cookbooks, book and section boards; `recipes_page` in `recipe_pages.py`;
+`recipes.html`; `Recipes.books`, `sections_of`, `link` and `search` in `recipes.py`;
+`module_group.html` and the MP10 to MP12 styles in `themi.css`.
+- `/recipes`: how much there is in all, a search, then a card for each place: the cookbook (by its
+  doc's title), each book of its own, Recipes to try, and From the web (recipes kept from a page,
+  not in any doc). A card has its tile, what it is, and its counts of recipes, charts and
+  sections. A place with no doc and no recipes has no card. "Recipes from the web" (the setting)
+  stays here as `#web`, and a link to Accounts adds a book.
+- `/recipes/book/{key}` (`web` for From the web): breadcrumb, tile, name, counts and the doc's
+  link; its sections, two across, each with its count and first two recipes; then Need a look,
+  for that book. Recipes in no section are listed under the sections. A book with one section or
+  none shows its recipes straight away.
+- `/recipes/book/{key}?section=`: the other sections as buttons (one row that scrolls on a phone),
+  and the recipes by sub-section with a count on each heading. A row says "9 ingredients ·
+  3 steps", or "Chart".
+- The search looks in what's open (every book, a book, a section) and groups what it finds by
+  book, section or sub-section. A recipe found by an ingredient shows that line.
+- Old addresses (`/recipes?section=`, `/recipes?book=`) go to the new pages.
+- A pack's own stylesheet (`home/recipes.css`), on these pages only.
+Energy: none. Pages over recipes already kept; no new data stream or outbox kind.
+Tests: each level's lists and counts; a web recipe is under From the web, not the cookbook; a
+book with one section; recipes in no section; search at each level, a shelf's recipe found from
+the first page under its book's name, and the line that matched; old addresses; no cookbook yet;
+someone signed out; nothing runs off the side at 390px.
+
+Notes:
+- `recipe_books.py` (the pages' lists) is new; `recipe_pages.py` keeps the routes. The look is in
+  `home/recipes.css`, the first stylesheet of the pack's own for the plain site.
+- Three tests asserted the one long list and now assert the new pages: `/recipes` with its
+  sections as chips (RC6), a shelf's chip (RC8b) and the "To try" heading (F49h).
+- Need a look is on each book's page, not the first page, as in the mock.

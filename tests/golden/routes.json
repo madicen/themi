@@ -52,6 +52,7 @@
   "GET /open/email/{email_id:int}/try",
   "GET /passkeys",
   "GET /recipes",
+  "GET /recipes/book/{key}",
   "GET /recipes/kitchen",
   "GET /recipes/kitchen/state",
   "GET /recipes/{recipe_id:int}",

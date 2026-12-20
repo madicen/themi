@@ -1,0 +1,189 @@
+"""RC9: what the Recipes pages list: the cookbooks, a book's sections, a section's recipes,
+and what a search finds at each of them. Read from Themi's copy of the docs; nothing here
+changes anything."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from typing import Any
+
+from themi.modules import icons
+from themi_home.recipes import (
+    MAIN,
+    TRYING,
+    Recipe,
+    RecipeBook,
+    Recipes,
+    name_key,
+    search,
+    stem,
+    wanted_words,
+)
+
+WEB = "web"  # the place for recipes kept from a page, which are in no doc
+BOOKS = "/recipes/book/"
+
+
+@dataclass(frozen=True)
+class Place:
+    """One card on the first page: a recipe book, or the recipes found on the web."""
+
+    key: str
+    name: str
+    about: str
+    tint: str
+    icon: str
+    recipes: tuple[Recipe, ...]
+    doc: str | None = None  # its doc's address
+
+    @property
+    def sections(self) -> list[str]:
+        """Its sections in the doc's order, when it has more than one to choose from."""
+        named = list(dict.fromkeys(r.section for r in self.recipes if r.section))
+        return named if len(named) > 1 else []
+
+    @property
+    def href(self) -> str:
+        return BOOKS + self.key
+
+    @property
+    def count(self) -> str:
+        said = tally(self.recipes)
+        return f"{said} in {plural(len(self.sections), 'section')}" if self.sections else said
+
+
+@dataclass(frozen=True)
+class Row:
+    recipe: Recipe
+    meta: str
+
+
+@dataclass(frozen=True)
+class Group:
+    title: str
+    rows: list[Row]
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def tally(recipes: Iterable[Recipe]) -> str:
+    """ "11 recipes and 3 charts"."""
+    kinds = [r.is_chart for r in recipes]
+    counts = [(kinds.count(False), "recipe"), (kinds.count(True), "chart")]
+    return " and ".join(plural(n, word) for n, word in counts if n) or "No recipes yet"
+
+
+def size(recipe: Recipe) -> str:
+    """ "9 ingredients · 3 steps"."""
+    if recipe.is_chart:
+        return "Chart"
+    parts = [(len(recipe.ingredients), "ingredient"), (len(recipe.steps), "step")]
+    return " · ".join(plural(n, word) for n, word in parts if n)
+
+
+def place_of(recipe: Recipe) -> str:
+    """The key of the place a recipe is listed under."""
+    return WEB if recipe.source == "web" else recipe.book
+
+
+def places(kept: Recipes) -> list[Place]:
+    """Every place with a doc or a recipe, the cookbook first and the web last."""
+    everything = kept.all(include_charts=True)
+    found = [_book(b, everything) for b in kept.books()]
+    web = tuple(r for r in everything if place_of(r) == WEB)
+    found.append(
+        Place(WEB, "From the web", "Found online, and not saved to a book", "sky", icons.GLOBE, web)
+    )
+    return [p for p in found if p.doc or p.recipes]
+
+
+def _book(book: RecipeBook, everything: list[Recipe]) -> Place:
+    name, about, tint, icon = {
+        MAIN: (book.title or "The cookbook", "The family's own recipes", "coral", icons.KNOWLEDGE),
+        TRYING: (book.name, "Not in the cookbook yet", "violet", icons.HEART),
+    }.get(
+        book.role,
+        (book.name, "A recipe book of its own, kept apart from the cookbook", "gold",
+         icons.KNOWLEDGE),
+    )  # fmt: skip
+    doc = f"https://docs.google.com/document/d/{book.doc_id}/edit" if book.doc_id else None
+    mine = tuple(r for r in everything if place_of(r) == book.key)
+    return Place(book.key, name, about, tint, icon, mine, doc)
+
+
+def in_section(place: Place, section: str) -> list[Recipe]:
+    return [r for r in place.recipes if r.section == section]
+
+
+def section_meta(recipes: list[Recipe]) -> str:
+    """ "5 recipes: Alfredo Sauce, Bechamel Sauce and 3 more"."""
+    names = ", ".join(r.name for r in recipes[:2])
+    more = f" and {len(recipes) - 2} more" if len(recipes) > 2 else ""
+    return f"{tally(recipes)}: {names}{more}"
+
+
+def grouped(recipes: Iterable[Recipe], by: Callable[[Recipe], str]) -> list[Group]:
+    """Recipes under the heading `by` gives each, in the order they come."""
+    groups: dict[str, list[Row]] = {}
+    for recipe in recipes:
+        groups.setdefault(by(recipe), []).append(Row(recipe, size(recipe)))
+    return [Group(title, rows) for title, rows in groups.items()]
+
+
+def found(recipes: Iterable[Recipe], said: str, by: Callable[[Recipe], str]) -> list[Group]:
+    """What a search finds, best first, under the same headings. One found by what's in it
+    and not by its name says which line that is."""
+    words = set(wanted_words(said))
+    groups: dict[str, list[Row]] = {}
+    for match in search(list(recipes), said):
+        line = "" if match.name_hits else _line_with(match.recipe, words)
+        meta = f"Has {line}" if line else size(match.recipe)
+        groups.setdefault(by(match.recipe), []).append(Row(match.recipe, meta))
+    return [Group(title, rows) for title, rows in groups.items()]
+
+
+def _line_with(recipe: Recipe, words: set[str]) -> str:
+    for line in recipe.ingredients:
+        if words & {stem(w) for w in name_key(line.text).split()}:
+            return line.text
+    return ""
+
+
+def first_page(kept: Recipes, q: str) -> dict[str, Any]:
+    """The cookbooks, or what a search through every one of them finds."""
+    shown = places(kept)
+    names = {p.key: p.name for p in shown}
+    everything = [r for p in shown for r in p.recipes]
+    total = tally(everything)
+    if len(shown) > 1:
+        total += f" in {len(shown)} places"
+    return {
+        "places": shown,
+        "total": total,
+        "groups": found(everything, q, lambda r: names[place_of(r)]) if q.strip() else [],
+    }
+
+
+def book_page(place: Place, section: str, q: str) -> dict[str, Any]:
+    """A book's sections, or the recipes of one of them (or of a book without sections)."""
+    inside = in_section(place, section) if section else list(place.recipes)
+    sections = [] if section else place.sections
+    out: dict[str, Any] = {
+        "place": place,
+        "section": section,
+        "siblings": place.sections if section else [],
+        "count": f"{tally(inside)} in {place.name}" if section else place.count,
+        "sections": [],
+        "looks": [] if section else [r for r in inside if r.needs_look],
+    }
+    if q.strip():
+        by = (lambda r: r.section) if sections else (lambda r: r.subsection)
+        return {**out, "groups": found(inside, q, by), "looks": []}
+    if sections:
+        listed = [(name, section_meta(in_section(place, name))) for name in sections]
+        loose = [r for r in inside if not r.section]
+        return {**out, "sections": listed, "groups": grouped(loose, lambda r: "Not in a section")}
+    return {**out, "groups": grouped(inside, lambda r: r.subsection)}

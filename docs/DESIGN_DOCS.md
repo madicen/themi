@@ -123,7 +123,7 @@ sections to read first; this list is which doc goes with which prompts.
   event to another calendar, https://claude.ai/artifact/NYAv5eXrZhxnUtBRJkQeu9 (an artifact,
   read with the artifact tools).
 - Recipes pages on the website (RC9 to RC12): how they look and what they do is in the interactive
-  mock, Recipes pages, redesigned, https://claude.ai/artifact/6d6Sw4etjCGCA7aKArbAMh (an artifact,
+  mock, Themi Recipes page redesign, https://claude.ai/artifact/6d6Sw4etjCGCA7aKArbAMh (an artifact,
   read with the artifact tools).
 - Architecture upkeep (the AR prompts), the Settings page (ST) and the evals (EV) have none: each
   prompt says what was found and what to do.

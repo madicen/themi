@@ -1,56 +1,38 @@
 {% extends "base.html" %}
 {% from "_page.html" import setting_form %}
+{% from "_recipes.html" import recipe_search, recipe_groups %}
+{% from "_tile.html" import tile %}
 {% block title %}Recipes · Themi{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('home/recipes.css') }}">{% endblock %}
+{% block main %} class="wide"{% endblock %}
 {% block content %}
 <h1>Recipes</h1>
-{% if not has_cookbook %}<p class="muted">No cookbook doc yet: choose it under a Google account on <a href="/accounts">Accounts</a>.</p>{% endif %}
-<form method="get" action="/recipes" class="add-item">
-  <input type="search" name="q" value="{{ q }}" placeholder="Chickpeas, pancakes, a dessert" aria-label="Find a recipe">
-  {% if section %}<input type="hidden" name="section" value="{{ section }}">{% endif %}
-  <button>Search</button>
-</form>
-{% if sections or shelves %}
-<nav class="filter-chips" aria-label="Which recipes">
-  <a class="chip{% if not section and not shelf %} selected{% endif %}" href="/recipes{% if q %}?q={{ q | urlencode }}{% endif %}">All</a>
-  {% for s in sections %}<a class="chip{% if s == section %} selected{% endif %}" href="/recipes?section={{ s | urlencode }}{% if q %}&q={{ q | urlencode }}{% endif %}">{{ s }}</a>{% endfor %}
-  {% for b in shelves %}<a class="chip{% if shelf and shelf.key == b.key %} selected{% endif %}" href="/recipes?book={{ b.key | urlencode }}{% if q %}&q={{ q | urlencode }}{% endif %}">{{ b.name }}</a>{% endfor %}
-</nav>
-{% endif %}
-{% if shelf %}<h2>{{ shelf.name }}</h2>
-<p class="muted">A recipe book of its own, kept apart from the cookbook.</p>{% endif %}
-<div class="rows">
-{% for recipe in recipes %}
-  <a class="row-link" href="/recipes/{{ recipe.id }}">
-    <span class="row-title">{{ recipe.name }}</span>
-    <span class="row-meta">{{ recipe.section or recipe.source_text or "From the web" }}{% if recipe.is_chart %} · chart{% endif %}{% if recipe.source == "web" %} · from the web{% endif %}</span>
-  </a>
+<p class="muted under-title">{{ total }}</p>
+{{ recipe_search("/recipes", "Find a recipe in any book", q) }}
+{% if q %}
+{{ recipe_groups(groups, q) }}
+<p><a href="/recipes">All the cookbooks</a></p>
 {% else %}
-  <p class="empty muted">{% if q %}Nothing matches "{{ q }}".{% else %}No recipes yet.{% endif %}</p>
-{% endfor %}
-</div>
-
-{% if to_try %}
-<h2>To try</h2>
-<p class="muted">From the Recipes to try doc: not in the cookbook (yet).</p>
-<div class="rows">
-{% for recipe in to_try %}
-  <a class="row-link" href="/recipes/{{ recipe.id }}">
-    <span class="row-title">{{ recipe.name }}</span>
-    <span class="row-meta">To try{% if recipe.section %} · {{ recipe.section }}{% endif %}</span>
-  </a>
-{% endfor %}
-</div>
-{% endif %}
-
-{% if looks %}
-<h2>Need a look</h2>
-<p class="muted">Themi read these, but had to guess about their layout. Fixing them in the doc is enough: Themi reads it again.</p>
-<ul>{% for recipe in looks %}<li>{% if link(recipe) %}<a href="{{ link(recipe) }}" rel="noopener">{{ recipe.name }}</a>{% else %}{{ recipe.name }}{% endif %}: {{ recipe.needs_look }}</li>{% endfor %}</ul>
-{% endif %}
+<section aria-labelledby="books">
+  <h2 id="books">Your cookbooks</h2>
+  {% if not has_cookbook %}<p class="muted">No cookbook doc yet: choose it under a Google account on <a href="/accounts">Accounts</a>.</p>{% endif %}
+  <div class="book-cards">
+    {% for place in places %}
+    <a class="card group-tile" href="{{ place.href }}">
+      {{ tile(place.icon, place.tint, "big") }}
+      <span class="row-main"><span class="row-title">{{ place.name }}</span><span class="row-meta">{{ place.about }}</span><span class="row-meta">{{ place.count }}</span></span>
+    </a>
+    {% endfor %}
+  </div>
+  {% if has_cookbook %}<p><a href="/accounts">Add a recipe book, under Accounts</a></p>{% endif %}
+</section>
 
 {% set web = household_part(member, "web_recipes", "vegan") %}
 {% if web %}
-<h2 id="web">Recipes from the web</h2>
-{{ setting_form(web, csrf, "/recipes#web") }}
+<section>
+  <h2 id="web">Recipes from the web</h2>
+  {{ setting_form(web, csrf, "/recipes#web") }}
+</section>
+{% endif %}
 {% endif %}
 {% endblock %}

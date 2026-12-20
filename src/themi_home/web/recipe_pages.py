@@ -10,7 +10,7 @@ scripts, so it gets its own, wider Content-Security-Policy.
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
@@ -24,7 +24,8 @@ from themi_home.gram_weights import viewer_lines
 from themi_home.quantities import NeedsYield, batch_after, scale_for, scale_line
 from themi_home.recipe_card import card_png
 from themi_home.recipe_groceries import BAKING_TEXT, SCALED_TEXT, is_baking
-from themi_home.recipes import COOKBOOK, TO_TRY, Recipe, Recipes, search
+from themi_home.recipes import COOKBOOK, TO_TRY, Recipe, Recipes
+from themi_home.web import recipe_books
 
 NEW_BOOK = "new"  # RC8b: the select's "A new recipe book…"
 
@@ -42,6 +43,11 @@ def _origin(url: str) -> str:
     """The scheme and host the browser's Google sign-in sees ("https://themi.example")."""
     parts = urlsplit(url)
     return f"{parts.scheme}://{parts.netloc}" if parts.scheme and parts.netloc else ""
+
+
+def _book_address(key: str, section: str = "", q: str = "") -> str:
+    asked = urlencode({k: v for k, v in (("section", section), ("q", q)) if v})
+    return recipe_books.BOOKS + quote(key, safe="") + (f"?{asked}" if asked else "")
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -187,35 +193,38 @@ def routes(kit: Kit) -> APIRouter:
         q: str = Query(""),
         section: str = Query(""),
         shelf: str = Query("", alias="book"),
-    ) -> HTMLResponse:
+    ) -> Response:
+        """RC9: the cookbooks, each a card that opens to its sections."""
         session = kit.current(request)
-        everything = book().all(include_charts=True)
-        shelves = book().shelves()  # RC8b: each book of its own is a chip, listed apart
-        chosen = next((b for b in shelves if b.key == shelf), None)
-        if chosen is not None:
-            everything = [r for r in everything if r.book == chosen.key]
-            section = ""
-        else:
-            everything = [r for r in everything if not r.on_shelf]
-        if q.strip():
-            shown = [m.recipe for m in search(everything, q, section=section)]
-        else:
-            shown = [r for r in everything if not section or r.section == section]
-        sections = list(dict.fromkeys(r.section for r in everything if r.section and not r.to_try))
+        if shelf or section:  # RC6's and RC8b's addresses, from before the books had pages
+            return kit.redirect(_book_address(shelf or COOKBOOK, section, q))
         return kit.with_flash(
             request,
             "recipes.html",
             session,
-            recipes=[r for r in shown if not r.to_try],
-            to_try=[r for r in shown if r.to_try],  # F49h: under their own heading
-            sections=[] if chosen else sections,
-            section=section,
-            shelves=shelves,
-            shelf=chosen,
             q=q,
-            looks=[r for r in everything if r.needs_look],
             has_cookbook=book().doc_id is not None,
+            **recipe_books.first_page(book(), q),
+        )
+
+    @router.get("/recipes/book/{key}", response_class=HTMLResponse)
+    def book_page(
+        request: Request, key: str, section: str = Query(""), q: str = Query("")
+    ) -> Response:
+        """RC9: a book's sections, or the recipes in one of them."""
+        session = kit.current(request)
+        place = next((p for p in recipe_books.places(book()) if p.key == key), None)
+        if place is None:
+            return kit.redirect("/recipes", "That recipe book isn't here any more.")
+        if section not in place.sections:  # renamed in the doc since: the book's own page
+            section = ""
+        return kit.with_flash(
+            request,
+            "recipe_book.html",
+            session,
+            q=q,
             link=book().link,
+            **recipe_books.book_page(place, section, q),
         )
 
     def scaled(recipe: Recipe, said: str) -> tuple[float, str | None]:

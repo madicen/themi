@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| RC9 | Recipes page: cookbooks, then sections, then recipes | Recipes | [ ] |
 | RC10 | Recipes page: a recipe, easier to cook and shop from | Recipes | [ ] |
 | RC11 | Recipes page: notes under their own step | Recipes | [ ] |
 | RC12 | Recipes page: the README, the guides and a picture | Recipes | [ ] |
@@ -974,7 +973,7 @@ Notes:
 ## Recipes
 
 The Recipes pages, redesigned in Michael's interactive mock (2026-12-19, with what he asked for
-while it was drawn). The mock is the design source for RC9 to RC12: Recipes pages, redesigned,
+while it was drawn). The mock is the design source for RC9 to RC12: Themi Recipes page redesign,
 https://claude.ai/artifact/6d6Sw4etjCGCA7aKArbAMh (an artifact, read with the artifact tools;
 its boards: the cookbooks, a book's sections, a section's recipes, a recipe, and each on a phone).
 
@@ -986,34 +985,6 @@ Agreed with Michael while it was drawn:
 - A note is written right under its step or line, behind a pencil, as on the cook screen.
 - A note kept for good stays in sight under its step.
 - "Allie's step" is behind the same pencil. A step that's hers says so; the rest say nothing.
-
-### RC9 · Recipes page: cookbooks, then sections, then recipes
-Status: [ ]
-Depends on: RC8b
-Read first: the mock's cookbooks, book and section boards; `recipes_page` in `recipe_pages.py`;
-`recipes.html`; `Recipes.books`, `sections_of`, `link` and `search` in `recipes.py`;
-`module_group.html` and the MP10 to MP12 styles in `themi.css`.
-- `/recipes`: how much there is in all, a search, then a card for each place: the cookbook (by its
-  doc's title), each book of its own, Recipes to try, and From the web (recipes kept from a page,
-  not in any doc). A card has its tile, what it is, and its counts of recipes, charts and
-  sections. A place with no doc and no recipes has no card. "Recipes from the web" (the setting)
-  stays here as `#web`, and a link to Accounts adds a book.
-- `/recipes/book/{key}` (`web` for From the web): breadcrumb, tile, name, counts and the doc's
-  link; its sections, two across, each with its count and first two recipes; then Need a look,
-  for that book. Recipes in no section are listed under the sections. A book with one section or
-  none shows its recipes straight away.
-- `/recipes/book/{key}?section=`: the other sections as buttons (one row that scrolls on a phone),
-  and the recipes by sub-section with a count on each heading. A row says "9 ingredients ·
-  3 steps", or "Chart".
-- The search looks in what's open (every book, a book, a section) and groups what it finds by
-  book, section or sub-section. A recipe found by an ingredient shows that line.
-- Old addresses (`/recipes?section=`, `/recipes?book=`) go to the new pages.
-- A pack's own stylesheet (`home/recipes.css`), on these pages only.
-Energy: none. Pages over recipes already kept; no new data stream or outbox kind.
-Tests: each level's lists and counts; a web recipe is under From the web, not the cookbook; a
-book with one section; recipes in no section; search at each level, a shelf's recipe found from
-the first page under its book's name, and the line that matched; old addresses; no cookbook yet;
-someone signed out; nothing runs off the side at 390px.
 
 ### RC10 · Recipes page: a recipe, easier to cook and shop from
 Status: [ ]

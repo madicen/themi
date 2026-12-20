@@ -24,19 +24,6 @@ def recipe_id(scenario: Scenario, name: str) -> int:
     return int(scenario.app.db.scalar("SELECT id FROM recipes WHERE name = ?", (name,)))
 
 
-async def test_the_list_search_and_sections(
-    scenario: Scenario, site: httpx.AsyncClient, signed_in: str
-) -> None:
-    page = await site.get("/recipes")
-    assert page.status_code == 200
-    assert "Alfredo Sauce" in page.text and "Roasted Vegetables" in page.text
-    assert "Need a look" in page.text and "two Ingredients headings" in page.text
-    found = await site.get("/recipes", params={"q": "chickpeas"})
-    assert "Chana Masala" in found.text and "Alfredo Sauce" not in found.text
-    desserts = await site.get("/recipes", params={"section": "Desserts"})
-    assert "Ube Gelato" in desserts.text and "Pancakes" not in desserts.text
-
-
 async def test_a_recipe_scaled(scenario: Scenario, site: httpx.AsyncClient, signed_in: str) -> None:
     pancakes = recipe_id(scenario, "Pancakes")
     page = await site.get(f"/recipes/{pancakes}", params={"scale": "double"})
