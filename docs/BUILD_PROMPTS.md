@@ -49,6 +49,10 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
+| RC9 | Recipes page: cookbooks, then sections, then recipes | Recipes | [ ] |
+| RC10 | Recipes page: a recipe, easier to cook and shop from | Recipes | [ ] |
+| RC11 | Recipes page: notes under their own step | Recipes | [ ] |
+| RC12 | Recipes page: the README, the guides and a picture | Recipes | [ ] |
 
 ## Tracks
 
@@ -966,3 +970,109 @@ Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
 
 Notes:
+
+## Recipes
+
+The Recipes pages, redesigned in Michael's interactive mock (2026-12-19, with what he asked for
+while it was drawn). The mock is the design source for RC9 to RC12: Recipes pages, redesigned,
+https://claude.ai/artifact/6d6Sw4etjCGCA7aKArbAMh (an artifact, read with the artifact tools;
+its boards: the cookbooks, a book's sections, a section's recipes, a recipe, and each on a phone).
+
+Agreed with Michael while it was drawn:
+- The first page shows the cookbooks. A book opens to its sections, a section to its recipes.
+- Searching from the first page looks in every book, Vegan cheese too, with what it finds under
+  each book's name. (RC8b kept a shelf's recipes off the old page's list; they're still kept out
+  of meal ideas and chat as RC8b says.)
+- A note is written right under its step or line, behind a pencil, as on the cook screen.
+- A note kept for good stays in sight under its step.
+- "Allie's step" is behind the same pencil. A step that's hers says so; the rest say nothing.
+
+### RC9 · Recipes page: cookbooks, then sections, then recipes
+Status: [ ]
+Depends on: RC8b
+Read first: the mock's cookbooks, book and section boards; `recipes_page` in `recipe_pages.py`;
+`recipes.html`; `Recipes.books`, `sections_of`, `link` and `search` in `recipes.py`;
+`module_group.html` and the MP10 to MP12 styles in `themi.css`.
+- `/recipes`: how much there is in all, a search, then a card for each place: the cookbook (by its
+  doc's title), each book of its own, Recipes to try, and From the web (recipes kept from a page,
+  not in any doc). A card has its tile, what it is, and its counts of recipes, charts and
+  sections. A place with no doc and no recipes has no card. "Recipes from the web" (the setting)
+  stays here as `#web`, and a link to Accounts adds a book.
+- `/recipes/book/{key}` (`web` for From the web): breadcrumb, tile, name, counts and the doc's
+  link; its sections, two across, each with its count and first two recipes; then Need a look,
+  for that book. Recipes in no section are listed under the sections. A book with one section or
+  none shows its recipes straight away.
+- `/recipes/book/{key}?section=`: the other sections as buttons (one row that scrolls on a phone),
+  and the recipes by sub-section with a count on each heading. A row says "9 ingredients ·
+  3 steps", or "Chart".
+- The search looks in what's open (every book, a book, a section) and groups what it finds by
+  book, section or sub-section. A recipe found by an ingredient shows that line.
+- Old addresses (`/recipes?section=`, `/recipes?book=`) go to the new pages.
+- A pack's own stylesheet (`home/recipes.css`), on these pages only.
+Energy: none. Pages over recipes already kept; no new data stream or outbox kind.
+Tests: each level's lists and counts; a web recipe is under From the web, not the cookbook; a
+book with one section; recipes in no section; search at each level, a shelf's recipe found from
+the first page under its book's name, and the line that matched; old addresses; no cookbook yet;
+someone signed out; nothing runs off the side at 390px.
+
+### RC10 · Recipes page: a recipe, easier to cook and shop from
+Status: [ ]
+Depends on: RC9
+Read first: the mock's recipe boards, wide and phone; `recipe_page` in `recipe_pages.py`;
+`recipe.html`; `split_amount` in `recipe_card.py`; `.savebar` in `themi.css`.
+- The breadcrumb goes back to its section and book. The top: its book's tile, the name, how many
+  ingredients and steps, the doc's (or page's) link and "Save as a picture".
+- Add to grocery list and Cook this are at the top on a wide screen, and over the menu bar on a
+  phone, always in reach. Cook this says the amount when it isn't as written ("Cook this, 2×").
+  Each is left out when its module isn't on.
+- Ingredients and steps side by side where there's room, the ingredients staying in sight.
+- The amount (½, 1×, 2×, 3×) is beside Ingredients. "Serves" with a number is there only when the
+  recipe says how many it makes. Amounts are bold. What scaling means is said under them.
+- Step and ingredient groups are small headings. You'll need is one line.
+- A chart is a table, without any of the cooking parts.
+- What a recipe page says now stays: whose recipe it is (KS8), its notes and source, "for 6" in
+  the address, and the note about pans and times.
+Energy: none. A page over what's kept; no new data stream or outbox kind.
+Tests: a wide and a phone page; each scale, and Serves only with a known yield; the scale goes
+with Cook this and the grocery list; a web recipe's link; a chart; a module that's off; nothing
+runs off the side at 390px.
+
+### RC11 · Recipes page: notes under their own step
+Status: [ ]
+Depends on: RC10
+Read first: the mock's phone note board and its note states; `cooking_notes_wrap.py`
+(`page_notes`, `last_time`, `decide`); `add_on_page` in `cooking_notes.py`; the cook screen's
+pencil (`cook/_sheets.html`, CK's "Note and Ask open over the step").
+- A pencil ends every ingredient line and step, and opens the quick choices and a box for words
+  right under it. One is open at a time. It works without a script.
+- The notes are under their own step or line: who, when, their words; a change with what was and
+  what would be marked; and the buttons for whoever decides. A note goes by its step's words, or
+  by its place when those have changed (as "From last time" does). One with nowhere to go
+  (gathering, prep, a step that's gone) is under the steps, as "Notes from cooking".
+- [Not now] folds the question away: the note stays, with "Decide now" to open it again.
+- A kept note stays under its step, without buttons, while the recipe has it. It isn't said a
+  second time with the recipe's notes at the end.
+- "2 notes to decide" by Steps. The same chip is on a section and a recipe's row, and the first
+  page lists them by recipe. Only notes that person decides, never asked about, count: not one put
+  off with [Not now].
+- "Make it Allie's step" is in the step's pencil; a step that's hers has a small "Allie's step".
+- Saving, deciding, tagging and undoing come back to that step, at the same amount, with what
+  happened said in sight.
+- "Changed from notes" stays under the steps, with Undo.
+Energy: none. Notes already kept (CF), shown elsewhere; no new data stream or outbox kind.
+Tests: a pencil on each line and step, none for a chart; each kind of note in its place, and its
+taps; a kept note stays, and goes when undone; a step reworded, and one taken out; Not now; who
+may decide; the chips and the first page's list; the kid's step; the way back keeps the amount; in
+Chrome, one open at a time, and the phone's width.
+
+### RC12 · Recipes page: the README, the guides and a picture
+Status: [ ]
+Depends on: RC11
+Read first: the README's "A cooking companion"; `docs/FEATURES.md`'s kitchen part;
+`setup/children_little.md`; `tests/pictures/readme.py`.
+- `docs/FEATURES.md`, the README and the module guides say what the pages are now.
+- A picture of a recipe's page for the README, light and dark, from the demo family
+  (`make pictures ONLY=recipes`). Look at it before committing.
+- Look at each page in a browser, wide and phone, light and dark, against the mock.
+Energy: none. Docs.
+Tests: the docs' pictures check.
