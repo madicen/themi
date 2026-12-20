@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| RC12 | Recipes page: the README, the guides and a picture | Recipes | [ ] |
 
 ## Tracks
 
@@ -967,31 +966,3 @@ Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
 
 Notes:
-
-## Recipes
-
-The Recipes pages, redesigned in Michael's interactive mock (2026-12-19, with what he asked for
-while it was drawn). The mock is the design source for RC9 to RC12: Themi Recipes page redesign,
-https://claude.ai/artifact/6d6Sw4etjCGCA7aKArbAMh (an artifact, read with the artifact tools;
-its boards: the cookbooks, a book's sections, a section's recipes, a recipe, and each on a phone).
-
-Agreed with Michael while it was drawn:
-- The first page shows the cookbooks. A book opens to its sections, a section to its recipes.
-- Searching from the first page looks in every book, Vegan cheese too, with what it finds under
-  each book's name. (RC8b kept a shelf's recipes off the old page's list; they're still kept out
-  of meal ideas and chat as RC8b says.)
-- A note is written right under its step or line, behind a pencil, as on the cook screen.
-- A note kept for good stays in sight under its step.
-- "Allie's step" is behind the same pencil. A step that's hers says so; the rest say nothing.
-
-### RC12 · Recipes page: the README, the guides and a picture
-Status: [ ]
-Depends on: RC11
-Read first: the README's "A cooking companion"; `docs/FEATURES.md`'s kitchen part;
-`setup/children_little.md`; `tests/pictures/readme.py`.
-- `docs/FEATURES.md`, the README and the module guides say what the pages are now.
-- A picture of a recipe's page for the README, light and dark, from the demo family
-  (`make pictures ONLY=recipes`). Look at it before committing.
-- Look at each page in a browser, wide and phone, light and dark, against the mock.
-Energy: none. Docs.
-Tests: the docs' pictures check.

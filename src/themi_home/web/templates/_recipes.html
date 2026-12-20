@@ -4,11 +4,11 @@
   {{ recipe_search("/recipes", "Find a recipe in any book", q) }}
   {{ recipe_groups(groups, q) }}
 -#}
-{% macro recipe_search(action, label, q, section="") -%}
+{% macro recipe_search(action, label, q, section="", hint="") -%}
 <form method="get" action="{{ action }}" class="module-search" role="search">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5"/></svg>
   {% if section %}<input type="hidden" name="section" value="{{ section }}">{% endif %}
-  <input type="search" name="q" value="{{ q }}" autocomplete="off" aria-label="{{ label }}" placeholder="{{ label }}">
+  <input type="search" name="q" value="{{ q }}" autocomplete="off" aria-label="{{ label }}" placeholder="{{ hint or label }}">
   <button class="small">Find</button>
 </form>
 {%- endmacro %}

@@ -239,7 +239,12 @@ There are no points or streaks at any stage.
   "split this step", "wrong amount"), or "next time, less salt" by chat or voice. Themi
   sorts them: a display fix it makes on its own side (and reports), or a change to the
   recipe. After All done, each change is shown before and after, to make in the cookbook,
-  keep as a note, or leave for later. A recipe's page shows "From last time".
+  keep as a note, or leave for later. The next time it's cooked, the step says what's waiting.
+- **Recipes on the website**: the cookbooks, each with its sections and their recipes, and a
+  search through all of them. A recipe's page has the amounts (½, 2×, 3×, or how many it
+  makes), Cook this and Add to grocery list always in reach, and a pencil on every ingredient
+  and step. Notes stay under the step they're about, with what Themi suggests; ones kept for
+  good stay there too.
 - **The oven**: the recipe's preheat, proof and timers sent to a GE Café range through
   SmartHQ, and off when you're done.
 

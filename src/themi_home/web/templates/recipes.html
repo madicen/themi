@@ -8,7 +8,7 @@
 {% block content %}
 <h1>Recipes</h1>
 <p class="muted under-title">{{ total }}</p>
-{{ recipe_search("/recipes", "Find a recipe in any book", q) }}
+{{ recipe_search("/recipes", "Find a recipe in any book", q, hint="Find a recipe") }}
 {% if q %}
 {{ recipe_groups(groups, q) }}
 <p><a href="/recipes">All the cookbooks</a></p>

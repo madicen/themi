@@ -22,6 +22,23 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | RC9 | Recipes page: cookbooks, then sections, then recipes | Recipes | [x] 2026-12-19 |
 | RC10 | Recipes page: a recipe, easier to cook and shop from | Recipes | [x] 2026-12-19 |
 | RC11 | Recipes page: notes under their own step | Recipes | [x] 2026-12-19 |
+| RC12 | Recipes page: the README, the guides and a picture | Recipes | [x] 2026-12-19 |
+
+The Recipes pages, redesigned in Michael's interactive mock (2026-12-19, with what he asked for
+while it was drawn). The mock is the design source for RC9 to RC12: Themi Recipes page redesign,
+https://claude.ai/artifact/6d6Sw4etjCGCA7aKArbAMh (an artifact, read with the artifact tools;
+its boards: the cookbooks, a book's sections, a section's recipes, a recipe, and each on a phone).
+
+Agreed with Michael while it was drawn:
+- The first page shows the cookbooks. A book opens to its sections, a section to its recipes.
+- Searching from the first page looks in every book, Vegan cheese too, with what it finds under
+  each book's name. (RC8b kept a shelf's recipes off the old page's list; they're still kept out
+  of meal ideas and chat as RC8b says.)
+- A note is written right under its step or line, behind a pencil, as on the cook screen.
+- A note kept for good stays in sight under its step.
+- "Allie's step" is behind the same pencil. A step that's hers says so; the rest say nothing.
+
+
 
 From Michael's request (2026-11-06): go through the family's recipes, put what a recipe needs
 on the grocery list, have Themi walk through the prep and then the steps, find recipes on the
@@ -1003,3 +1020,22 @@ Notes:
 - Saving a note says "Noted." (was "It's under Notes from cooking."): it's right there.
 - Tests changed on purpose: `test_recipe_page_notes.py` looks for notes at their step, and
   `test_little.py` for "Make it Allie's step" and the chip.
+
+### RC12 · Recipes page: the README, the guides and a picture
+Status: [x] 2026-12-19
+Depends on: RC11
+Read first: the README's "A cooking companion"; `docs/FEATURES.md`'s kitchen part;
+`setup/children_little.md`; `tests/pictures/readme.py`.
+- `docs/FEATURES.md`, the README and the module guides say what the pages are now.
+- A picture of a recipe's page for the README, light and dark, from the demo family
+  (`make pictures ONLY=recipes`). Look at it before committing.
+- Look at each page in a browser, wide and phone, light and dark, against the mock.
+Energy: none. Docs.
+Tests: the docs' pictures check.
+
+Notes:
+- `docs/images/recipe-page.png` and `-dark.png`: Pancakes with a note under step 4, the book
+  called "Our Family Cookbook" in the picture.
+- The only module guide that named the page was Little's ("For Allie").
+- Looked at against the mock, wide and at 390px, light and dark. The first page's search says
+  "Find a recipe" on screen, since the longer words were cut off on a phone.

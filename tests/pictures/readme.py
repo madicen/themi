@@ -39,6 +39,7 @@ from tests.scenarios.test_baby import a_sitter_card, baby_logs
 from tests.scenarios.test_school import chore, jobs
 from tests.scenarios.test_triage import ERIN, link
 from tests.unit.test_cook_screen import lines
+from tests.unit.test_cooking_note_sort import answer, op
 from themi import clock
 from themi.accounts import Child
 from themi.config import load_template, parse_config
@@ -363,6 +364,24 @@ async def test_cook_screen(scenario: Scenario) -> None:
         await tab.value("window.themiCook.poll(); true")
         await hold(tab, ".cook-timer-left", "1:55")
         await both(tab, "cook-screen", (1180, 720, 1.4), 1400)
+
+
+async def test_recipes(scenario: Scenario) -> None:
+    """Pancakes' page, with a note from last time under step 4."""
+    cookbook.load(scenario.app.services)
+    scenario.app.db.execute("UPDATE recipe_books SET title = 'Our Family Cookbook' WHERE id = 1")
+    erin, cooking = scenario.member("Erin"), scenario.app.services.get(keys.cooking)
+    pancakes = next(r for r in cooking.recipes.all() if r.name == "Pancakes")
+    heat = pancakes.steps[3].text
+    assert cooking.notes is not None
+    cooking.notes.add_on_page(pancakes, erin, step=3, said="browned too fast, lower heat")
+    lower = op("replace_step", old=heat, new=[heat.replace("medium-low", "low")])
+    scenario.primary.queue_structured(answer("change", summary="Lower the heat", ops=[lower]))
+    await scenario.run_jobs()
+    clock.resume()
+    async with page_in_chrome(scenario, erin, "body", width=1120, height=900) as tab:
+        await go(tab, f"/recipes/{pancakes.id}")
+        await both(tab, "recipe-page", (1120, 900, 1.4), 1400)
 
 
 async def test_body_double(scenario: Scenario) -> None:
