@@ -338,6 +338,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F104a | Bug: an event more than two weeks ahead opens, and moves, from the wall's calendar | Feedback | [x] 2026-12-19 |
 | F104b | Feedback: all-day events open from the wall, and a card goes back to the day it was opened from | Feedback | [x] 2026-12-19 |
 | F105 | Feedback: the night's last call shows every evening step, in a column a person | Feedback | [x] 2026-12-20 |
+| F106 | Bug: after midnight, the last chance is every evening routine, not only the last | Feedback | [x] 2026-12-20 |
 | F103e | Bug: a task moved to a later routine is there at once, and Themi says when it shows | Feedback | [x] 2026-12-19 |
 | F103f | Bug: an amount is only unusual from a sender whose amounts are steady | Feedback | [x] 2026-12-19 |
 
@@ -19399,3 +19400,27 @@ Data/Setup: update the Pi, reload the wall.
 Notes:
 - Kept from F96: a ticked step stays, dimmed, for ten minutes; a phone held sideways has no last call.
 - The README's night picture was taken again.
+
+### F106 · Bug (2026-12-20): after midnight, the last chance is every evening routine, not only the last
+Status: [x] 2026-12-20
+Depends on: F105, F65m
+Read first: `WallView._with_last_chance` (`themi_home/wall_view.py`).
+
+Found while building F105: with "Last chance, until" on, the night screen shows the steps left of every
+evening routine, but the "Last chance" strip in the columns it wakes to had only the routine that ends last.
+Michael (20 Dec): "Every evening routine should appear."
+
+Build:
+- The strip has the steps left of all of yesterday's evening routines, in their order. An evening routine is
+  F96's: named so, or starting at 5 pm or later.
+- Someone with no evening routine keeps what F65m gave them: their day's last one.
+
+Tests: `test_f106_every_evening_routine_is_a_last_chance` in `tests/integration/test_wall_last_chance.py`.
+Starts failing.
+
+**Energy:** none: what the wall shows. A tick counts for yesterday, as before.
+
+Data/Setup: update the Pi.
+
+Notes:
+- Nothing changes before midnight, or with the setting off.

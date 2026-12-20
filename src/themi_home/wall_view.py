@@ -1028,23 +1028,21 @@ class WallView:
         self, column: WallColumn, member: Member | None, day: date | None
     ) -> WallColumn:
         """The column with yesterday's leftovers first, as a "Last chance" strip: the steps
-        left of yesterday's last routine, and the chores whose round ended yesterday undone
-        (for someone whose day has rolled over; until then they're still their Chores)."""
+        left of yesterday's evening routines (F106), and the chores whose round ended
+        yesterday undone (for someone whose day has rolled over; until then they're still
+        their Chores)."""
         if day is None:
             return column
         showing = {i.key for s in column.sections for i in s.items}
         items: list[WallItem] = []
         routines = self.services.maybe(keys.routines)
         if member is not None and routines is not None:
-            last = max(routines.of(member), key=lambda r: _routine_end(r, member), default=None)
-            if last is not None:
-                items += [
-                    WallItem(
-                        f"step-{i.id}-{day.isoformat()}", i.title, emoji=self.step_emoji(i.title)
-                    )
-                    for i in routines.today_items(last, day)
-                    if not routines.ticked(i, day)
-                ]
+            items += [
+                WallItem(f"step-{i.id}-{day.isoformat()}", i.title, emoji=self.step_emoji(i.title))
+                for routine in _last_routines(routines, member)
+                for i in routines.today_items(routine, day)
+                if not routines.ticked(i, day)
+            ]
         board = self.services.maybe(keys.taskboard)
         rolled = (self.day_of(member) if member is not None else self.household_day()) > day
         if board is not None and rolled:
@@ -1830,6 +1828,13 @@ def last_routine(routines: Routines, member: Member, now: datetime) -> Routine |
     at = now.time()
     ended = [r for r in routines.of(member) if r.starts <= at and _routine_end(r, member) <= at]
     return max(ended, key=lambda r: _routine_end(r, member), default=None)
+
+
+def _last_routines(routines: Routines, member: Member) -> list[Routine]:
+    """F106: what a day's last chance is: their evening routines, or with none the last one."""
+    each = routines.of(member)
+    last = max(each, key=lambda r: _routine_end(r, member), default=None)
+    return [r for r in each if _is_evening(r)] or ([last] if last is not None else [])
 
 
 def _is_evening(routine: Routine) -> bool:
