@@ -368,6 +368,77 @@ async def test_a_copy_weeks_ahead_still_says_why_it_stays(
     assert "Move to another calendar" not in card
 
 
+# ----- F104b: all-day events open, and a card goes back to the day it was opened from ------
+
+
+def chip_of(page: str, title: str) -> str:
+    """The address an all-day event's chip opens."""
+    found = re.search(rf'<button[^>]*class="pill[^>]*hx-get="([^"]+)"[^>]*>{title}</button>', page)
+    assert found, f"{title} can't be tapped"
+    return found[1].replace("&amp;", "&")
+
+
+async def test_an_all_day_event_opens_moves_and_goes_back_to_its_day(
+    wall_frame: Frame, fake_gcal: FakeGcal
+) -> None:
+    s = wall_frame.s
+    trip = fake_gcal.add_event(
+        ERIN, "2026-11-17", "2026-11-18", summary="Grandma visits", all_day=True
+    )
+    await s.run_periodic("calendar.busy")
+    here = "/wall/calendar?day=2026-11-17"
+    address = chip_of((await wall_frame.get(here)).text, "Grandma visits")
+    card = (await wall_frame.get(address)).text
+    assert "Back to Tuesday, November 17" in words(card)
+    assert card.count(f'hx-get="{here}"') == 3  # the button, the X and the dimmed screen
+    assert "data-close>" not in card and "data-close aria" not in card
+    picker = (await wall_frame.get(moving(address))).text
+    assert f'hx-get="{here}"' in picker
+    moved = (await wall_frame.post(moving(address), **vals(picker, "The family calendar"))).text
+    assert "Moved to the family calendar." in words(moved)
+    assert "Back to Tuesday, November 17" in words(moved)
+    assert fake_gcal.find(ERIN, trip)[0] == s.family_calendar  # type: ignore[attr-defined,index]
+    sent = await wall_frame.post(
+        address.replace("/wall/view/event?", "/wall/view/event/send?"), to=str(s.member("Erin").id)
+    )
+    # it's on another calendar now, so the old address finds nothing to send
+    assert sent.text == ""
+
+
+async def test_all_day_events_open_from_today_and_the_day_view(
+    wall_frame: Frame, fake_gcal: FakeGcal
+) -> None:
+    fake_gcal.add_event(ERIN, "2026-10-21", "2026-10-22", summary="Bin day", all_day=True)
+    await wall_frame.s.run_periodic("calendar.busy")
+    home = chip_of((await wall_frame.get("/wall")).text, "Bin day")
+    assert "Back to the wall" in (await wall_frame.get(home)).text
+    day = chip_of((await wall_frame.get("/wall/view/day/2026-10-21")).text, "Bin day")
+    card = (await wall_frame.get(day)).text
+    assert 'hx-get="/wall/view/day/2026-10-21"' in card
+    assert "Back to Wednesday, October 21" in words(card)
+
+
+async def test_a_timed_event_goes_back_to_its_day_after_sending_too(
+    wall_frame: Frame, fake_gcal: FakeGcal
+) -> None:
+    fake_gcal.add_event(ERIN, far(15), far(16), summary="Dentist for all")
+    address = await far_card(wall_frame, "Dentist for all")
+    assert "Back to Tuesday, November 17" in words((await wall_frame.get(address)).text)
+    sent = await wall_frame.post(
+        address.replace("/wall/view/event?", "/wall/view/event/send?"),
+        to=str(wall_frame.s.member("Erin").id),
+    )
+    assert "Sent to Erin" in words(sent.text)
+    assert "Back to Tuesday, November 17" in words(sent.text)
+    page = (await wall_frame.get("/wall/calendar?day=2026-11-17")).text
+    buttons = re.findall(r'hx-get="(/wall/view/event\?[^"]+)"', page)
+    assert len(buttons) == 2 and all("back=" in b for b in buttons)  # the planner, the phone's list
+    nonsense = await wall_frame.get(
+        re.sub("back=.*", "back=/wall/calendar?day=2026-13-45", address)
+    )
+    assert "Back to the wall" in nonsense.text
+
+
 # ----- MV3: on a phone ---------------------------------------------------------------------
 
 

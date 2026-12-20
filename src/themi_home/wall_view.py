@@ -365,6 +365,7 @@ class Tick:
 class Chip:
     title: str
     tone: str
+    ref: str = ""  # F104b: the Event view's query string, for an all-day event's
 
 
 @dataclass(frozen=True)
@@ -1920,7 +1921,7 @@ def lay_out_today(
         end=end,
         ticks=tuple(Tick(t.label, round(t.y, 2)) for t in line.ticks()),
         rows=tuple(placed),
-        all_day=tuple(Chip(e.title, e.tone) for e in events if e.all_day),
+        all_day=tuple(Chip(e.title, e.tone, e.ref) for e in events if e.all_day),
         now=round(line.y(now), 2),
         tomorrow=tuple(
             Chip(e.title, e.tone)

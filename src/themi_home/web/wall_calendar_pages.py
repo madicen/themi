@@ -26,6 +26,8 @@ def _day(value: str) -> date:
 
 
 BACK = re.compile(r"/wall/view/person/(\d+)")  # MV3: a person's day, which a card opens from
+# F104b: or a day, on the calendar screen or the Day view
+BACK_DAY = re.compile(r"/wall/(?:calendar\?day=|view/day/)(\d{4}-\d{2}-\d{2})")
 
 
 def routes(desk: Desk) -> APIRouter:
@@ -45,8 +47,14 @@ def routes(desk: Desk) -> APIRouter:
 
     def back(request: Request) -> dict[str, str]:
         """MV3: a card opened from a person's day goes back there, not to the wall: where
-        (`back`) and the words on its button (`back_label`)."""
+        (`back`) and the words on its button (`back_label`). F104b: from a day, to the day."""
         where = request.query_params.get("back", "")
+        if on := BACK_DAY.fullmatch(where):
+            try:
+                day = date.fromisoformat(on[1])
+            except ValueError:
+                return {}
+            return {"back": where, "back_label": f"Back to {day:%A}, {day:%B} {day.day}"}
         found = BACK.fullmatch(where)
         if found is None:
             return {}
@@ -154,7 +162,8 @@ def routes(desk: Desk) -> APIRouter:
         if found is None or to is None:
             return HTMLResponse("")
         sent = await views.send_event(found, day, services.store.get_member(to))
-        return desk.sheet(request, "_view_event.html", event=replace(found, sent=sent))
+        return desk.sheet(request, "_view_event.html", event=replace(found, sent=sent),
+                          **back(request))  # fmt: skip
 
     @router.get("/wall/view/day/{day}", response_class=HTMLResponse)
     def day_view(request: Request, day: str) -> Response:

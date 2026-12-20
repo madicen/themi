@@ -336,6 +336,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F103d | Bug: "before my appointment" is one message: the event is found, or picked on a card | Feedback | [x] 2026-12-19 |
 | F103g | Bug: the which-list card can be answered in words, and from the wall | Feedback | [x] 2026-12-19 |
 | F104a | Bug: an event more than two weeks ahead opens, and moves, from the wall's calendar | Feedback | [x] 2026-12-19 |
+| F104b | Feedback: all-day events open from the wall, and a card goes back to the day it was opened from | Feedback | [x] 2026-12-19 |
 | F103e | Bug: a task moved to a later routine is there at once, and Themi says when it shows | Feedback | [x] 2026-12-19 |
 | F103f | Bug: an amount is only unusual from a sender whose amounts are steady | Feedback | [x] 2026-12-19 |
 
@@ -19334,3 +19335,32 @@ Data/Setup: update the Pi.
 Notes:
 - The same was true of days more than a week back: those open too now.
 - To do: update the Pi, then open and move one of the 5 January events from the frame.
+
+### F104b · Feedback (2026-12-19): all-day events open from the wall, and a card goes back to the day it was opened from
+Status: [x] 2026-12-19
+Depends on: F104a, MV3
+Read first: `wall/_timeline.html`, `wall/_sheet.html`, `back` in `wall_calendar_pages.py`.
+
+What's asked (Michael, 19 Dec, after F104a): an all-day event on the calendar screen can't be tapped, so it
+can't be moved from there; and closing an event goes to the wall, not the day, which is a nuisance when
+moving several.
+
+Build:
+- All-day events are buttons that open the event's card, on the calendar screen, the Day view and the
+  home screen's Today.
+- A card opened from the calendar screen's day or the Day view says "Back to Tuesday, January 5", and goes
+  there, also after a move, Undo or Send. It's MV3's `back`, which now takes a day.
+- The X and a tap on the dimmed screen go the same way as that button. The two-minute close still goes
+  to the wall.
+
+Tests: `test_wall_moves.py`: an all-day event opens, moves and goes back to its day; from Today and the Day
+view; a timed one, after Send too; a made-up day goes to the wall. Starts failing.
+
+**Energy:** none (no new data stream or outbox kind).
+
+Data/Setup: update the Pi.
+
+Notes:
+- The X and the dimmed screen now also go back to a person's day, for a card opened from there (MV3 had only
+  the button).
+- To do: update the Pi, and reopen the wall on each frame and phone.

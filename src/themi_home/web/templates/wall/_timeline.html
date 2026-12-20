@@ -1,4 +1,12 @@
 {#- A day's timeline (WL3), shared by the home screen and the Day view (WL5a). -#}
+{#- F104b: where an event's card goes back to, on its address; "" for the wall. -#}
+{% macro keep(back) %}{% if back %}&amp;back={{ back | urlencode }}{% endif %}{% endmacro %}
+
+{#- F104b: a day's all-day events, each opening its card. -#}
+{% macro all_day(t, back="") %}
+{% if t.all_day %}<div class="wall-chips"><span class="wall-label">All day</span>{% for c in t.all_day %}<button type="button" class="pill tone-{{ c.tone }}" hx-get="/wall/view/event?{{ c.ref }}{{ keep(back) }}" hx-target="#wall-view" hx-swap="innerHTML">{{ c.title }}</button>{% endfor %}</div>{% endif %}
+{% endmacro %}
+
 {% macro timeline(t) %}
 <div class="tl">
   <div class="tl-ticks">{% for k in t.ticks %}<span class="tl-tick" data-x="{{ k.x }}">{{ k.label }}</span>{% endfor %}</div>
@@ -56,8 +64,8 @@
     the height of their time, ones that overlap side by side in their column. The timeline's
     `x` and `width` are its top and height here; its lanes are side by side. -#}
 {% macro who(initial) %}<span class="pl-disc" aria-hidden="true">{% if initial %}{{ initial }}{% else %}<svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z"/></svg>{% endif %}</span>{% endmacro %}
-{% macro planner(t) %}
-{% if t.shared is not none %}{{ railed(t) }}{% else %}
+{% macro planner(t, back="") %}
+{% if t.shared is not none %}{{ railed(t, back) }}{% else %}
 <div class="pl" data-start="{{ t.start.isoformat() }}" data-end="{{ t.end.isoformat() }}">
   <div class="pl-head" aria-hidden="true"><span class="pl-corner"></span>{% for r in t.rows %}<span class="pl-name tone-{{ r.tone }}">{{ r.name }}</span>{% endfor %}</div>
   <div class="pl-body">
@@ -68,7 +76,7 @@
       {% for k in t.ticks %}<span class="pl-grid" data-y="{{ k.x }}"></span>{% endfor %}
       {% for b in r.blocks %}
       <button type="button" class="pl-block{% if b.past %} past{% endif %}" data-y="{{ b.x }}" data-h="{{ b.width }}" data-col="{{ b.lane }}" data-cols="{{ b.lanes }}"
-        hx-get="/wall/view/event?{{ b.ref }}" hx-target="#wall-view" hx-swap="innerHTML">
+        hx-get="/wall/view/event?{{ b.ref }}{{ keep(back) }}" hx-target="#wall-view" hx-swap="innerHTML">
         <span class="pl-title">{{ b.title }}</span><span class="pl-when">{{ b.when }}</span>
       </button>
       {% endfor %}
@@ -85,7 +93,7 @@
     at the top and the title written down it; everything else shares one column, coloured by
     person with their initial, side by side only where events overlap. A key says whose
     initial is whose. -#}
-{% macro railed(t) %}
+{% macro railed(t, back="") %}
 {% set n = t.rails | length %}
 <div class="pl pl-railed" data-start="{{ t.start.isoformat() }}" data-end="{{ t.end.isoformat() }}">
   <p class="pl-key">{% for r in t.rows %}<span class="pl-key-one tone-{{ r.tone }}">{{ who("" if r.key == "family" else r.name[:1] | upper) }}{{ r.name }}</span>{% endfor %}</p>
@@ -99,7 +107,7 @@
         {% if t.live %}<span class="pl-past" data-h="{{ t.now }}"></span>{% endif %}
         {% for b in r.blocks %}
         <button type="button" class="pl-block pl-long{% if b.past %} past{% endif %}" data-y="{{ b.x }}" data-h="{{ b.width }}" data-col="{{ b.col }}" data-cols="{{ b.cols }}" aria-label="{{ b.label }}"
-          hx-get="/wall/view/event?{{ b.ref }}" hx-target="#wall-view" hx-swap="innerHTML">{{ who(b.initial) }}<span class="pl-down">{{ b.title }}</span></button>
+          hx-get="/wall/view/event?{{ b.ref }}{{ keep(back) }}" hx-target="#wall-view" hx-swap="innerHTML">{{ who(b.initial) }}<span class="pl-down">{{ b.title }}</span></button>
         {% endfor %}
       </div>
       {% endfor %}
@@ -110,7 +118,7 @@
       {% for k in t.ticks %}<span class="pl-grid" data-y="{{ k.x }}"></span>{% endfor %}
       {% for b in t.shared %}
       <button type="button" class="pl-block tone-{{ b.tone }}{% if b.past %} past{% endif %}" data-y="{{ b.x }}" data-h="{{ b.width }}" data-col="{{ b.col }}" data-cols="{{ b.cols }}" aria-label="{{ b.label }}"
-        hx-get="/wall/view/event?{{ b.ref }}" hx-target="#wall-view" hx-swap="innerHTML">
+        hx-get="/wall/view/event?{{ b.ref }}{{ keep(back) }}" hx-target="#wall-view" hx-swap="innerHTML">
         <span class="pl-title">{{ who(b.initial) }}{{ b.title }}</span><span class="pl-when">{{ b.when }}</span>
       </button>
       {% endfor %}
@@ -123,13 +131,13 @@
 {#- WL12: the phone's Today: the same events as a list, top to bottom, with the now line.
     F78b: the phone's day (Calendar's Day mode, the Day view) too, its line not live past
     today (no now line, nothing dimmed); `empty` says so when the day has nothing. -#}
-{% macro agenda(t, empty="") %}
+{% macro agenda(t, empty="", back="") %}
 {% if t.agenda %}
 <ol class="wall-agenda">
   {% for a in t.agenda %}
   {% if loop.index0 == t.now_after and t.live %}<li class="agenda-now" aria-label="Now"><span>now</span></li>{% endif %}
   <li class="agenda-item tone-{{ a.tone }}{% if a.past %} past{% endif %}">
-    <button type="button" hx-get="/wall/view/event?{{ a.ref }}" hx-target="#wall-view" hx-swap="innerHTML"><span class="agenda-when">{{ a.when }}</span><span class="agenda-bar" aria-hidden="true"></span><span class="agenda-title">{{ a.title }}</span><span class="agenda-who">{{ a.name }}</span></button>
+    <button type="button" hx-get="/wall/view/event?{{ a.ref }}{{ keep(back) }}" hx-target="#wall-view" hx-swap="innerHTML"><span class="agenda-when">{{ a.when }}</span><span class="agenda-bar" aria-hidden="true"></span><span class="agenda-title">{{ a.title }}</span><span class="agenda-who">{{ a.name }}</span></button>
   </li>
   {% endfor %}
   {% if t.now_after == t.agenda | length and t.live %}<li class="agenda-now" aria-label="Now"><span>now</span></li>{% endif %}
