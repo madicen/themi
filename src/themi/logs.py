@@ -13,9 +13,12 @@ import sys
 import threading
 from collections import deque
 
+from themi import unsafe_words
+
 REDACTED = "[redacted]"
 
 PATTERNS = [
+    unsafe_words.SENTENCE,  # BO3: what someone says when they may not be safe
     # Slack tokens (SL1): bot xoxb-, user xoxp-, app-level xapp-
     re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{8,}"),
     re.compile(r"\bxapp-[A-Za-z0-9-]{8,}"),

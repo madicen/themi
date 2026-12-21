@@ -53,7 +53,7 @@ from themi.channels.events import Button, MaybeSent, Unreachable
 from themi.channels.family_group import FamilyGroup, replies_to_group, shared_reader
 from themi.channels.messages import Messages
 from themi.channels.pauses import PauseBook
-from themi.channels.pda import PdaShield
+from themi.channels.pda import PdaShield, Shielded
 from themi.localtime import (
     free_from,
     free_until,
@@ -658,7 +658,11 @@ class Outbox(Messages):
             words = row["text"]
             if photo is not None and (caption := self.captions.get(row.get("picture") or "")):
                 words = caption(member, row) or words  # F49g: what the picture doesn't show
-            shielded = await self.shield.apply(words, reader, buttons=buttons, kind=kind)
+            shielded = (
+                Shielded(words, buttons)
+                if kinds.as_written(row["kind"])
+                else await self.shield.apply(words, reader, buttons=buttons, kind=kind)
+            )
             message_id = None
             try:
                 if photo is not None:

@@ -32,6 +32,7 @@ CORE_FILES = (
     "logs.py",
     "scheduler.py",
     "settings.py",
+    "unsafe_words.py",
     "updates.py",
 )
 CORE_IN_FEATURES = {

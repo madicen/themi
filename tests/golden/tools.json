@@ -699,6 +699,10 @@
     "group": "core",
     "spec": "570be71fb137"
   },
+  "sounds_unsafe": {
+    "group": "core",
+    "spec": "54f5f657ba50"
+  },
   "spending_summary": {
     "group": "spending",
     "spec": "2fb4e80890c5"

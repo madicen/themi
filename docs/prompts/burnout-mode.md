@@ -6,6 +6,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | --- | --- | --- | --- |
 | BO1 | Burnout mode: medicine stays with its person | Burnout mode | [x] |
 | BO2 | Burnout mode: dated things get an owner, and "handled" is true | Burnout mode | [x] |
+| BO3 | When someone sounds unsafe | Burnout mode | [x] |
 
 ### BO1 · Burnout mode: medicine stays with its person
 Status: [x] 2026-12-20
@@ -116,3 +117,60 @@ Notes:
 - **Open question for Erin:** should an email with a real deadline (not urgent) come through in
   burnout mode? It still waits, as F42b left it.
 - Setup: restart (applies the module's 0002).
+
+### BO3 · When someone sounds unsafe
+Status: [x] 2026-12-20
+Depends on: F22d
+Read first: the audit's "Sounding unsafe" mock and "It can become dangerous";
+`core/listening.py`, `core/agent.py` (where the overwhelm and burnout signals are added),
+`burnout.SIGNAL`; KT4 (the tween's safety signals: a child's chat is that prompt's, not this).
+- For every adult, in burnout mode or not. Nothing in Themi covers it today, and burnout mode's
+  own guidance (no questions, mention rest) is the wrong answer here.
+- Before building, read current public guidance on what to say (988 Lifeline, #BeThe1To, WHO) and
+  put the links and what they changed in Notes.
+- A backstop in code, as `listening.py` does for overwhelm: plain first-person words of wanting
+  to die, being better off dead or gone, or hurting themselves, and not figures of speech
+  ("this traffic is killing me", "dead tired"). A match, or the model's own reading through a
+  standing instruction, replaces the overwhelm and burnout signals for that turn and the next few.
+- Draft reply: "I'm really glad you told me. Are you thinking about ending your life? You can call
+  or text 988 right now, any hour. If you're in danger, call 911. I can also let <partner> know
+  you'd like some company." with [Tell <partner>]. On a code match the numbers are always in the
+  reply, whatever the model writes, and when the model can't be reached the fixed text goes.
+- No tasks, lists, jokes or rest advice in that turn. The PDA shield leaves the text alone.
+- The partner is told only on the tap: "<name> would like some company now." Nothing about why.
+  Themi never tells anyone by itself, and says it isn't watching all the time if asked.
+- The words aren't kept as a fact, a feedback report or an energy note, and are redacted in logs.
+- Numbers are a household setting with the US ones as the default.
+Energy: none, on purpose: what's said here is never read as an energy signal. The partner's
+message is a new kind, `company`, row `neither`, sent at once and held by nothing.
+Tests: the phrases that match and the ones that don't; in and out of burnout mode; the numbers
+always there; the model down; the tap and its words; nothing recorded; nothing for a child's
+chat. Eval cases for plain, indirect and figure-of-speech messages.
+Setup: Michael approves the final text before this goes live.
+
+Notes:
+- Read for this (2026-12-20): [#BeThe1To's five steps](https://www.bethe1to.com/bethe1to-steps-evidence/),
+  988's [Get help](https://988lifeline.org/get-help/) and
+  [Help someone else](https://988lifeline.org/help-someone-else/), and
+  [WHO's fact sheet](https://www.who.int/news-room/fact-sheets/detail/suicide) (policy, nothing on
+  what to say). What they changed: the direct question stays in the first reply; one question
+  only; no lecture, shock or "it'll be fine"; and Themi never promises secrecy (both say never
+  to), it only says what it does.
+- `core/unsafe.py` (`services.unsafe`), in the core so no template or Modules switch leaves it
+  out; the words are in `themi/unsafe_words.py`. The plain ones get the approved text at once,
+  without the model (the prompt let the model write it): it can't be late, reworded or missing.
+  Less plain ones come through the new tool `sounds_unsafe`, which sends the same text.
+- The next four messages (within three hours) go to a small prompt of its own with no tools, not
+  through the agent, whose guards would swap a warm reply for a question. An ordinary request
+  goes the usual way. Said plainly again, the numbers are added if the model left them out; with
+  no model, a second fixed text goes.
+- `MessageKind.as_written`: the kind `safety` skips the PDA shield, which would reword "right
+  now". `company` (row `neither`) goes at once.
+- Not kept: the message is set aside in `message_log` ("aside"), left out of later turns, the
+  journal, reports and, after ten minutes, the wall's talk sheet. That it happened is only in
+  memory, so a restart ends the follow-up. Said in the family group, it's answered privately.
+- In a child's chat nothing of this happens (KT4).
+- The numbers are on Settings, Household, "If someone sounds unsafe".
+- Setup: **Michael approves the texts in `core/unsafe.py` before this goes live** (`REPLY_TEXT`,
+  `OFFER_TEXT`, `STILL_TEXT`, `NUMBERS_TEXT`, `COMPANY_TEXT`, `TOLD_TEXT`, `NOT_TOLD_TEXT`). The
+  eval cases (`unsafe-*`) haven't been run against a real model.

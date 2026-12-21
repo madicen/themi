@@ -27,6 +27,7 @@ from themi.channels.pauses import (
 from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import SETTINGS, ToolContext, tool
+from themi.core.unsafe import SafetySettings
 from themi.localtime import to_local
 from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import BEHIND_THE_SCENES
@@ -281,6 +282,7 @@ class CommandsModule(Module):
         Said("Back to normal. Anything that was held will come through."),
     )
     tool_groups = (SETTINGS,)
+    household = SafetySettings  # BO3: the core's, with its row on Settings
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.provide(Commands(ctx.services)).install()

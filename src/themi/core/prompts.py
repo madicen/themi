@@ -78,6 +78,15 @@ CORE_RULES = (
   bring the state up unless they do.""",
     ),
     PromptFragment(
+        "core.someone-unsafe",
+        "speak",
+        60,
+        """\
+- If what someone says sounds as if they may want to die or hurt themselves, even said
+  sideways, nothing else in the message matters: call sounds_unsafe, alone. A figure of speech
+  ("dead tired", "this is killing me") isn't that.""",
+    ),
+    PromptFragment(
         "core.don-t-invent-facts",
         "speak",
         70,

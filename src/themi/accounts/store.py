@@ -1196,6 +1196,15 @@ class AccountStore:
             (member_id, direction, text, kind, telegram_message_id, _iso(clock.now())),
         )
 
+    def set_aside(self, member_id: int, text: str) -> None:
+        """BO3: their latest message, if it's this one, is kept out of the journal, reports
+        and later turns: its kind becomes "aside"."""
+        self.db.execute(
+            "UPDATE message_log SET kind = 'aside' WHERE id = (SELECT id FROM message_log "
+            "WHERE member_id = ? AND direction = 'in' AND text = ? ORDER BY id DESC LIMIT 1)",
+            (member_id, text),
+        )
+
     def recent_messages(self, member_id: int, limit: int = 20) -> list[LoggedMessage]:
         """The member's last `limit` messages, oldest first."""
         rows = self.db.query(

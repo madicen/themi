@@ -383,6 +383,7 @@ class FeedbackChat:
                 "text": redact(m.text),  # no sign-in links or keys in a report
             }
             for m in s.store.recent_messages(member.id, CONVERSATION_MESSAGES)
+            if m.kind not in ("aside", "safety")  # BO3
         ]
         return {
             "version": __version__,
@@ -415,7 +416,7 @@ class FeedbackChat:
         return {
             "at": moment.strftime("%a %H:%M"),
             "kind": f"{'from Themi' if row['direction'] == 'out' else 'their own'} {row['kind']}",
-            "text": redact(row["text"]),
+            "text": "" if row["kind"] in ("aside", "safety") else redact(row["text"]),
         }
 
     def _reply(self, member: Member, message_id: int | None) -> dict[str, Any] | None:

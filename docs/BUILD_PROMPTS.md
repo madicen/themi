@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| BO3 | When someone sounds unsafe | Burnout mode | [ ] |
 | BO4 | Burnout mode: the wall | Burnout mode | [ ] |
 | BO5 | Burnout mode: the partner's side | Burnout mode | [ ] |
 | BO6a | Burnout mode: the plan made on a good day | Burnout mode | [ ] |
@@ -1012,38 +1011,6 @@ Rules every BO prompt keeps:
 - Texts below are the drafts Michael has seen in the mocks. A changed or new text is listed in
   the prompt's Notes for his approval, and passes the PDA shield unchanged (as
   `test_the_shield_leaves_its_words_alone` checks).
-
-### BO3 · When someone sounds unsafe
-Status: [ ]
-Depends on: F22d
-Read first: the audit's "Sounding unsafe" mock and "It can become dangerous";
-`core/listening.py`, `core/agent.py` (where the overwhelm and burnout signals are added),
-`burnout.SIGNAL`; KT4 (the tween's safety signals: a child's chat is that prompt's, not this).
-- For every adult, in burnout mode or not. Nothing in Themi covers it today, and burnout mode's
-  own guidance (no questions, mention rest) is the wrong answer here.
-- Before building, read current public guidance on what to say (988 Lifeline, #BeThe1To, WHO) and
-  put the links and what they changed in Notes.
-- A backstop in code, as `listening.py` does for overwhelm: plain first-person words of wanting
-  to die, being better off dead or gone, or hurting themselves, and not figures of speech
-  ("this traffic is killing me", "dead tired"). A match, or the model's own reading through a
-  standing instruction, replaces the overwhelm and burnout signals for that turn and the next few.
-- Draft reply: "I'm really glad you told me. Are you thinking about ending your life? You can call
-  or text 988 right now, any hour. If you're in danger, call 911. I can also let <partner> know
-  you'd like some company." with [Tell <partner>]. On a code match the numbers are always in the
-  reply, whatever the model writes, and when the model can't be reached the fixed text goes.
-- No tasks, lists, jokes or rest advice in that turn. The PDA shield leaves the text alone.
-- The partner is told only on the tap: "<name> would like some company now." Nothing about why.
-  Themi never tells anyone by itself, and says it isn't watching all the time if asked.
-- The words aren't kept as a fact, a feedback report or an energy note, and are redacted in logs.
-- Numbers are a household setting with the US ones as the default.
-Energy: none, on purpose: what's said here is never read as an energy signal. The partner's
-message is a new kind, `company`, row `neither`, sent at once and held by nothing.
-Tests: the phrases that match and the ones that don't; in and out of burnout mode; the numbers
-always there; the model down; the tap and its words; nothing recorded; nothing for a child's
-chat. Eval cases for plain, indirect and figure-of-speech messages.
-Setup: Michael approves the final text before this goes live.
-
-Notes:
 
 ### BO4 · Burnout mode: the wall
 Status: [ ]

@@ -236,7 +236,8 @@ def routes(desk: Desk, talkers: Talkers) -> APIRouter:
         mark = db.scalar("SELECT COALESCE(MAX(id), 0) FROM message_log")
         await talkers.hand_over(wall_talk.said(member, audio, clip.content_type or "audio/webm"))
         heard = db.one(  # F60d: nothing heard says so on the sheet, not only in Telegram
-            "SELECT 1 FROM message_log WHERE id > ? AND member_id = ? AND kind = 'transcript'",
+            "SELECT 1 FROM message_log WHERE id > ? AND member_id = ? "
+            "AND kind IN ('transcript', 'aside')",
             (mark, member.id),
         )
         return talk_sheet(request, token, member.id, missed=heard is None)
