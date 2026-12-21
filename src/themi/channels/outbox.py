@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -1003,15 +1003,17 @@ class Outbox(Messages):
             (to_utc_iso(clock.now()), member.id, to_utc_iso(clock.now())),
         )
 
-    def sent_today(self, member_id: int, now: datetime | None = None) -> int:
+    def sent_today(
+        self, member_id: int, now: datetime | None = None, *, but: Collection[str] = ()
+    ) -> int:
         """Proactive messages already sent to the member since their day began (local
         midnight, or their rollover: F34j). A warm word for a tick on the wall (F19b) or an
         update's result (F23a) is an answer to what they did, and a leave heads-up (F38b)
-        breaks through: neither counts."""
+        breaks through: neither counts, nor does any kind in `but`."""
         moment = now or clock.now()
         member = self.store.get_member(member_id)
         midnight = member_day_start(member, member_day(member, moment, self._tz), self._tz)
-        uncounted = kinds.timed("answer", "at_once")
+        uncounted = (*kinds.timed("answer", "at_once"), *but)
         return self.store.db.scalar(  # a question to the family group counts for everyone
             "SELECT COUNT(*) FROM outbox WHERE (member_id = ? OR shared_buttons = 1) "
             "AND status = 'sent' AND priority IN ('urgent', 'normal', 'low') "

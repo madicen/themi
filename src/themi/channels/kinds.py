@@ -29,6 +29,7 @@ class MessageKind:
     energy: str  # "capacity", "capacity_half", "receptivity" or "neither"
     held_by: tuple[str, ...] = ()
     timing: Timing = "held"
+    silent: bool = False  # BO8: it arrives without a sound, where the channel can
     as_written: bool = False  # BO3: the PDA shield leaves its words alone
 
 
@@ -88,6 +89,12 @@ def declared() -> dict[str, MessageKind]:
 def held_by(topic: str) -> frozenset[str]:
     """The kinds a pause holds."""
     return frozenset(k.name for k in declared().values() if topic in k.held_by)
+
+
+def is_silent(kind: str) -> bool:
+    """Whether a message of this kind arrives without a sound."""
+    found = declared().get(kind)
+    return found is not None and found.silent
 
 
 def timed(*timings: Timing) -> tuple[str, ...]:

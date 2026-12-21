@@ -63,6 +63,7 @@ FIRST_REST_TEXT = (
 )
 TOMORROW_TEXT = "Still open, and due tomorrow: {things}."
 LATE_TEXT = "Past its day and still open: {things}."
+YOU_TOO_TEXT = "Burnout mode is there for you too, any time: /burnout."
 GOT_TEXT = "Thank you."
 MUCH_TEXT = "Fair enough."
 STEPS_BACK_TEXT = "Fair enough. The routine things are off your list."
@@ -143,10 +144,29 @@ class Carrying:
         )
         return {str(r["day"]) for r in rows}
 
+    def said_today(self, burnout_id: int) -> bool:
+        return self.board.today().isoformat() in self._said(burnout_id)
+
+    def note_day(self, burnout_id: int) -> None:
+        """The partner has had their message for today."""
+        self.db.execute(
+            "INSERT OR IGNORE INTO burnout_partner_days (burnout_id, day) VALUES (?, ?)",
+            (burnout_id, self.board.today().isoformat()),
+        )
+
+    def carried_by(self, row: dict[str, Any], other: Member) -> tuple[list[int], bool]:
+        """What they have of it now: the tasks still open, and whether any routine steps."""
+        handed = self.db.query(
+            "SELECT DISTINCT task_id FROM burnout_handoffs WHERE burnout_id = ? AND to_member = ?",
+            (row["id"], other.id),
+        )
+        tasks = [t.id for t in self._open(h["task_id"] for h in handed) if t.assignee == other.id]
+        return tasks, bool(self.burnout.steps.new_for(row, other))
+
     def take(self, burnout_id: int, task: Task) -> None:
         """Before it's handed on: it's for the day's message, or, when that's been and it's due
         today, for its own nudge."""
-        if self.board.today().isoformat() not in self._said(burnout_id):
+        if not self.said_today(burnout_id):
             self.db.execute(
                 "INSERT OR IGNORE INTO burnout_carried (burnout_id, task_id) VALUES (?, ?)",
                 (burnout_id, task.id),
@@ -239,10 +259,7 @@ class Carrying:
             deadline=clock.now(),
             dedupe_key=f"burnout-partner-{burnout_id}-{today.isoformat()}",
         )
-        self.db.execute(
-            "INSERT OR IGNORE INTO burnout_partner_days (burnout_id, day) VALUES (?, ?)",
-            (burnout_id, today.isoformat()),
-        )
+        self.note_day(burnout_id)
         for column, tasks in (("told_on", fresh), ("chased_on", soon), ("late_on", late)):
             for task in tasks:
                 self.set(task.id, column, today.isoformat())
@@ -329,6 +346,8 @@ class Carrying:
             if payload.get("steps"):
                 await self.burnout.steps.too_much(member)
                 head = STEPS_BACK_TEXT
+            if payload.get("mode"):  # BO8: asked how it is, after a month
+                head = f"{head} {YOU_TOO_TEXT}"
             await self._reply(member, message, *self._ways(tasks, today, head))
         elif action == "later":
             for task in tasks:
@@ -380,9 +399,8 @@ class Carrying:
             words.append(MOVE_WAY_TEXT.format(things=f'"{task.title}"', day=_words(day)))
             buttons.append(way("Move", "move", task))
         words.append(WAIT_WAY_TEXT if words else ALL_WAIT_TEXT)
-        text = (
-            f"{head}{' ' if head in (MUCH_TEXT, STEPS_BACK_TEXT) else chr(10) * 2}{' '.join(words)}"
-        )
+        between = " " if head.startswith(MUCH_TEXT) else "\n\n"
+        text = f"{head}{between}{' '.join(words)}"
         return text, [*buttons, _button("Tomorrow", "later", every)]
 
     async def _page(self, member: Member, task: Task) -> str:

@@ -52,7 +52,13 @@ from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
-from themi.standard import burnout_easing, burnout_medicine, burnout_partner, burnout_plan
+from themi.standard import (
+    burnout_easing,
+    burnout_hello,
+    burnout_medicine,
+    burnout_partner,
+    burnout_plan,
+)
 from themi.standard.burnout_easing import (
     NOT_EASING_TEXT,
     NOTHING_PILED,
@@ -60,6 +66,7 @@ from themi.standard.burnout_easing import (
     OPEN_SOME,
     Easing,
 )
+from themi.standard.burnout_hello import Hello
 from themi.standard.burnout_medicine import Doses
 from themi.standard.burnout_partner import Carrying
 from themi.standard.burnout_plan import PAGE, BurnoutPreferences, Plan
@@ -176,6 +183,7 @@ class Burnout:
         self.pauses = services.outbox.pauses
         self.plan = Plan(self)
         self.easing = Easing(self)
+        self.hello = Hello(self)
         self.doses = Doses(self)
         self.sorter = Sorter(self)
         self.carrying = Carrying(self)
@@ -479,6 +487,8 @@ class Burnout:
         assert event.button is not None
         if await self.carrying.on_tap(event) or await self.easing.on_tap(event):
             return
+        if await self.hello.on_tap(event):
+            return
         reply = await self.doses.on_tap(event)
         if reply is not None and event.button.message_id is not None:
             await self.services.outbox.edit(event.member, event.button.message_id, reply)
@@ -703,6 +713,7 @@ class BurnoutModule(Module):
     optional = ("routines",)  # BO6b: their short versions
     message_kinds = (
         *burnout_easing.KINDS,
+        *burnout_hello.KINDS,
         *burnout_medicine.KINDS,
         *burnout_partner.KINDS,
         *burnout_plan.KINDS,
@@ -716,6 +727,7 @@ class BurnoutModule(Module):
             "burnout_eased": own.member_via("burnout_easing", "easing_id"),
             "burnout_stays": own.member_via("burnout_easing", "easing_id"),
             "burnout_dates": own.member(),
+            "burnout_hellos": own.local(),
             "burnout_plan": own.member(),
             "burnout_plans": own.local(),
             "burnout_steps": own.member_via("burnout", "burnout_id"),
@@ -732,6 +744,7 @@ class BurnoutModule(Module):
         burnout.install()
         ctx.periodic("burnout.hand_over", timedelta(hours=1), burnout.hand_over)
         ctx.periodic("burnout.ease", timedelta(hours=1), burnout.easing.bring)
+        ctx.periodic("burnout.hello", timedelta(hours=1), burnout.hello.due)
         ctx.periodic("burnout.sort", timedelta(minutes=5), burnout.sorter.sort)
         ctx.periodic("burnout.plan", timedelta(hours=3), burnout.plan.offer)
         ctx.periodic("burnout.medicine", timedelta(minutes=5), burnout.doses.follow_up)

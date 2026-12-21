@@ -7,6 +7,7 @@
   "blocks.tick": 300,
   "burnout.ease": 3600,
   "burnout.hand_over": 3600,
+  "burnout.hello": 3600,
   "burnout.medicine": 300,
   "burnout.plan": 10800,
   "burnout.sort": 300,

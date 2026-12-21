@@ -20,6 +20,12 @@ apart from what goes to someone else.</p>
     {{ setting_form(medicine_part, csrf, page ~ "#me") }}
   {% endif %}
   {% endcall %}
+  {% call(at) row("A hello from Themi", meta="After three weeks, then once a month" if hello else "Not wanted", id="hello") %}
+  {% if at == "body" %}
+    <p class="muted">A few words, without a sound, and nothing to answer.</p>
+    {{ setting_form(hello_part, csrf, page ~ "#me") }}
+  {% endif %}
+  {% endcall %}
   {% endif %}
   {% for h in check_ins if part == ("rest" if h.burnout == "held" else "me") %}
   {% call(at) row((h.burnout_prompt if h.burnout != "held" and h.burnout_prompt else h.idea) | capitalize, meta="Check-in: " ~ check_in_words[h.burnout] | lower, id="check-in-" ~ h.id) %}

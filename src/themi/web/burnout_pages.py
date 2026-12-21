@@ -63,8 +63,10 @@ def routes(kit: Kit) -> APIRouter:
         plan.seen(member)
         other = next(iter(others(member)), None)
         lines = plan.lines(member)
-        told = SettingsPage(app, Preferences, member).part("burnout", ("medicine_told",))
-        assert told is not None
+        settings = SettingsPage(app, Preferences, member)
+        told = settings.part("burnout", ("medicine_told",))
+        hello = settings.part("burnout", ("burnout_hello",))
+        assert told is not None and hello is not None
         return kit.with_flash(
             request,
             "running_on_empty.html",
@@ -78,6 +80,8 @@ def routes(kit: Kit) -> APIRouter:
             lines={part: [x for x in lines if x.part == part] for part, _, _ in PARTS},
             medicines=[t.title for t in burnout().board.open_for(member) if t.medicine],
             medicine_part=replace(told, action=f"{PAGE}/settings"),
+            hello_part=replace(hello, action=f"{PAGE}/settings"),
+            hello=app.store.preferences(member.id, BurnoutPreferences).burnout_hello,
             check_ins=check_ins(member),
             check_in_words=CHECK_INS,
             theirs=[  # only what comes to this one: never what stays, waits or is done small
@@ -124,11 +128,15 @@ def routes(kit: Kit) -> APIRouter:
 
     @router.post(f"{PAGE}/settings")
     async def save_setting(request: Request) -> Response:
-        """Who hears about a medicine: the same setting as on the Settings page, on its own."""
+        """One of the module's settings, the same as on the Settings page, on its own."""
         session, form = await kit.checked(request)
-        member, told = session.member, form.get("medicine_told")
+        member, changes = session.member, {}
+        if form.get("shown") == "burnout.medicine_told":
+            changes["medicine_told"] = form.get("medicine_told")
+        elif form.get("shown") == "burnout.burnout_hello":
+            changes["burnout_hello"] = form.get("burnout_hello") == "on"
         try:
-            app.store.save_preferences(member, member.id, BurnoutPreferences, medicine_told=told)
+            app.store.save_preferences(member, member.id, BurnoutPreferences, **changes)
         except InvalidValue as exc:
             return kit.redirect(f"{PAGE}#me", f"{str(exc).capitalize()}.")
         return kit.redirect(f"{PAGE}#me", "Saved.")

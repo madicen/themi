@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| BO8 | Burnout mode: a gentle hello after a few weeks | Burnout mode | [ ] |
 
 ## Tracks
 
@@ -966,73 +965,5 @@ Read first: the Account Migration Plan.
   module (MG), with a family link if she wants one. Until then she stays in the household.
 Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
-
-Notes:
-
-## Burnout mode
-
-Design source: [Burnout mode audit](https://claude.ai/artifact/2JEbBbTgmwwabPh2FcNHeC) (an
-artifact, read with the artifact tools): the research, the gaps, the four groups and the before
-and after mocks. Read its "Letting things slide safely means sorting first" and "Before and
-after" before each prompt. It builds on F22d (the mode), F42b, F66d, EM2a and F103b, whose notes
-are worth reading (`python tools/prompts.py show F22d`). The prefix is BO.
-
-What the audit found, by running the app (2026-12-20):
-- A medicine with a time due today went to the partner ("Taken already, or later?"); one with no
-  time was held, so nobody was asked. `Burnout._time_sensitive` never looks at `task.medicine`.
-- A bill due the next day and an overdue registration, with no time and not marked important,
-  sat for four days with nobody told.
-- With both partners resting nothing is handed on, and the reply is still "it's all handled".
-- `/resume` ends the burnout pause while `burnout.current` still says it's on.
-- The wall is the same before and after, and its note can name the resting person's chore.
-- The partner got one nudge a task in four days: no overview, limit or check that it was done.
-- A week later the first message back was "Was due 21 Oct: ... Done already, or later?".
-
-Decided by Michael (2026-12-20):
-- A medicine nobody answers: the partner is told. Erin hasn't seen this one yet (BO1).
-- A can't-slip thing the partner can't do may be said to the person resting once, on the last
-  workable day.
-- The wall says "The rest is kept." under a shortened column.
-- Themi checks in after a few weeks, gently (BO8).
-
-Rules every BO prompt keeps:
-- Only the person turns it on or off. Nobody is ever asked whether they're better or ready to stop.
-- To the person resting: statements, short, one thing at a time, nothing that needs a reply. Rest
-  is never given as a job ("Time to rest"). BO3's direct question is the one exception.
-- "Handled", "covered" or "someone has it" is said only when it's true at that moment.
-- The wall can be seen by guests and children: it never says or hints why a column is short.
-- The partner's messages say "running on empty" at most, never "burnout mode" (F22d), and they
-  can always say it's too much.
-- Texts below are the drafts Michael has seen in the mocks. A changed or new text is listed in
-  the prompt's Notes for his approval, and passes the PDA shield unchanged (as
-  `test_the_shield_leaves_its_words_alone` checks).
-
-### BO8 · Burnout mode: a gentle hello after a few weeks
-Status: [ ]
-Depends on: BO2, BO5
-Read first: the audit's "Checking in after a few weeks" and "Rest can become a task".
-- To the person resting, once after three weeks, then monthly at most: "Just saying hello; no
-  reply needed. What can't wait still has someone on it. If anything would make the days easier,
-  this is a fine place to put it." [Something would help] [No more of these]. The middle sentence
-  goes only when BO2's `covered` is true. It's sent without a sound when Telegram allows, at a
-  good moment, and never the same day as another Themi message that wasn't asked for.
-- It never asks how they are, whether they're better or when it ends. No answer means nothing: no
-  second one, nothing recorded. [No more of these] ends them for good (a setting on the plan's
-  page, on by default, turns them back on).
-- [Something would help] says: "Anything at all, in any words." What they say goes through the
-  agent as usual, with BO3's signal over it.
-- To the partner after a month, once a month at most: "You've been carrying extra for about a
-  month. How is it on your side? Some of it can be put down. If this goes on, a doctor or
-  therapist can be a real help, for either of you." [It's fine] [It's a lot]. The last sentence is
-  only in the first one. "It's a lot" goes to BO5's ways out, and says they can use burnout mode
-  too. Nothing said here is passed to the person resting.
-- The intervals are constants (Michael: first guesses).
-Energy: two new kinds. `burnout_hello`, row `neither`, held by "everything" and breaks and not by
-"burnout". `burnout_partner` (BO5) for the partner's; "It's a lot" is the partner's own overwhelm,
-as in BO5. Not answering teaches nothing.
-Tests: three weeks and the months; the middle sentence; no follow-up; turned off, in the plan and
-by the button; not on a day with another message; the partner's, once with the doctor; ended and
-started again begins the count afresh; no question mark to the person resting. Scenario: seven
-weeks on, unanswered.
 
 Notes:

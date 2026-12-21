@@ -37,9 +37,9 @@ HELD = {
     "habits": {"habit", "routine", "review"},
     "approvals": {"approval", "rule"},
     "notes": {"relay", "alignment", "talk_shared"},
-    "break": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan"},
-    "cooking": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan"},
-    "body_double": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan"},
+    "break": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan", "burnout_hello"},
+    "cooking": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan", "burnout_hello"},
+    "body_double": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan", "burnout_hello"},
     "burnout": NUDGES | EXPENSES | ASKS | {
         "burnout_partner", "burnout_plan", "burnout_easing",
         "email", "focus", "summary", "approval", "rule", "email_audit", "laundry", "vacuum",

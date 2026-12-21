@@ -100,6 +100,10 @@ class BurnoutPreferences(Preferences):
         },
     )
 
+    burnout_hello: bool = setting(
+        True, "A hello from Themi after a few weeks of burnout mode, with nothing to answer"
+    )
+
     def said(self) -> str:
         return (
             "Your partner hears about a medicine"
