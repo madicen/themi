@@ -181,7 +181,7 @@
   },
   "drive_time": {
     "group": "calendar",
-    "spec": "d78c6e990920"
+    "spec": "83c2e46f3772"
   },
   "end_body_double": {
     "group": "body_double",
@@ -486,6 +486,10 @@
   "save_recipe_to_cookbook": {
     "group": "recipes",
     "spec": "38018d3e23bb"
+  },
+  "say_leaving": {
+    "group": "calendar",
+    "spec": "5c4027a4f437"
   },
   "search_journal": {
     "group": "core",

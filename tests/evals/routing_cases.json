@@ -794,6 +794,22 @@
    ]
   },
   {
+   "id": "travel-leaving-now",
+   "kind": "plain",
+   "message": "I'm leaving to get our kid now",
+   "tools": [
+    "say_leaving"
+   ]
+  },
+  {
+   "id": "travel-heading-out",
+   "kind": "paraphrase",
+   "message": "We're heading out",
+   "tools": [
+    "say_leaving"
+   ]
+  },
+  {
    "id": "travel-maps-link",
    "kind": "paraphrase",
    "message": "Give me a Google Maps link",

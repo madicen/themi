@@ -20,7 +20,8 @@ until that moment), the message goes through the outbox (F38b, bug #191): quiet 
 times, the daily limit and pauses don't hold it, it isn't counted, and one still unsent when
 the event starts is dropped. One first seen after getting ready should have started says
 "start getting ready now". One per event and start time, so a moved event gets a new one.
-The person can switch it off.
+The person can switch it off. Told they're leaving (`say_leaving`, F108), there's none, nor a
+card on the wall.
 """
 
 from __future__ import annotations
@@ -126,6 +127,7 @@ KINDS_OF_PLACE = frozenset(
 )
 TRIP_KEPT = timedelta(hours=3)  # F101e: "give me a map link" is for a drive this recent
 JUST_STARTED = timedelta(hours=1)  # F101c: still on the way to it, perhaps
+LEAVING_SOON = timedelta(hours=2)  # F108: "I'm leaving" is for an event this soon after the drive
 LONG_EVENT = timedelta(hours=2)  # F67b: long enough that arriving after the start is fine
 EARLIEST = timedelta(hours=4)
 NEAR = timedelta(minutes=1)  # WA1: an event still at the start its heads-up was for
@@ -378,6 +380,7 @@ class TravelHeadsUps:
         self.services.tools.register(set_event_early)  # F62b
         self.services.tools.register(set_time_to_settle)  # PW1
         self.services.tools.register(open_in_maps)  # F101e
+        self.services.tools.register(say_leaving)  # F108
         self.services.tools.register(set_place_parking)  # PW2
         self.services.outbox.refreshers[TRAVEL_KIND] = self._as_it_stands
         self.services.outbox.refreshers[PARKING_KIND] = self._parking_as_it_stands  # F82d
@@ -769,7 +772,7 @@ class TravelHeadsUps:
         if reader is None:
             return []
         rows = self.db.query(
-            "SELECT * FROM travel_headsups WHERE leave_by IS NOT NULL "
+            "SELECT * FROM travel_headsups WHERE leave_by IS NOT NULL AND left_at IS NULL "
             "AND (starts_at > ? OR leave_by > ?) AND away = 0 ORDER BY leave_by, member_id",
             (to_utc_iso(now), to_utc_iso(now)),  # F67b: a late arrival's, until its leave time
         )
@@ -984,7 +987,10 @@ class TravelHeadsUps:
             how = f"{_duration(drive)} drive" + ("" if traffic else ", a rough guess")
             if walk:
                 how += f", plus {walk} to park and get in"
-            if leave_by > now:
+            if row is not None and row["left_at"]:  # F108
+                left = _clock(datetime.fromisoformat(row["left_at"]).astimezone(tz))
+                line = f"{who} left at {left} for {what} ({how})"
+            elif leave_by > now:
                 verb = "leave" if who == "You" else "leaves"
                 line = f"{who} {verb} by {_clock(leave_by.astimezone(tz))} for {what} ({how})"
             else:
@@ -1180,6 +1186,114 @@ class TravelHeadsUps:
             f"\nAbout {_duration(route.minutes)} {start.words} {how}{walk.detail()}: {plan}."
             f"{heads_up}{note}"
         )
+
+    # ----- F108: "I'm leaving now" ------------------------------------------------------
+
+    async def _to_leave_for(self, member: Member, now: datetime) -> list[tuple[Entry, bool]]:
+        """Their events with a place still to get to today, soonest first, each with whether
+        it's soon enough to be what "I'm leaving" means."""
+        found = self.home()
+        reader = self.services.maybe(keys.calendars)
+        if found is None or reader is None:
+            return []
+        tz, out = self._tz(), []
+        for entry in sorted(
+            reader.entries(member, now, now + LOOK_AHEAD), key=lambda e: e.starts_at
+        ):
+            if entry.all_day or entry.video or not entry.location:
+                continue
+            arrive = entry.starts_at - timedelta(minutes=self._plan(member, entry)[1])
+            if max(entry.starts_at, arrive) <= now or self.driven_by_someone_else(member, entry):
+                continue
+            place = await self._event_place(member, entry, found[1])
+            if isinstance(place, str) or distance_km(found[1], place) < AT_HOME_KM:
+                continue
+            drive = timedelta(minutes=estimate(found[1], place).minutes)
+            soon = arrive - drive - now <= LEAVING_SOON
+            if soon or arrive.astimezone(tz).date() == now.astimezone(tz).date():
+                out.append((entry, soon))
+        return out
+
+    async def leaving_now(self, member: Member, words: str, who: str) -> str:
+        """F108: `member` says they're off to an event (`words`, or '' the one that's soon):
+        We're off, from the chat. Its heads-up doesn't come (one still held is taken back)
+        and the wall's card goes, for them, or for everyone going (`who` "everyone").
+        "not_yet" undoes it."""
+        now, tz = clock.now(), self._tz()
+        found = await self._to_leave_for(member, now)
+        soon = [entry for entry, is_soon in found if is_soon]
+        fits = [e for e, _ in found if title_matches(words, e.title)] if words else soon
+        if not fits:
+            if not soon:
+                return (
+                    "There's no event of theirs to leave for soon, so nothing was changed. Wish "
+                    "them a good drive; drive_time with an address if they want how long it takes."
+                )
+            line = f"{soon[0].title} at {_clock(soon[0].starts_at.astimezone(tz))}"
+            return (
+                f'No event of theirs today matches "{words}". Nothing was changed. The next to '
+                f"leave for:\n{as_data('calendars', line)}\nIf that's what they're leaving for, "
+                "call this again with event ''."
+            )
+        entry = fits[0]
+        key, starts = self._event_key(entry), to_utc_iso(entry.starts_at)
+        line = as_data("calendars", f"{entry.title} at {_clock(entry.starts_at.astimezone(tz))}")
+        if who == "not_yet":
+            gone = self.db.update(
+                "DELETE FROM travel_headsups WHERE member_id = ? AND event_id = ? "
+                "AND starts_at = ? AND left_at IS NOT NULL",
+                (member.id, key, starts),
+            )
+            said = "The leave reminder is back" if gone else "The leave reminder was still on"
+            return f"{line}\n{said} for this, and the wall's card."
+        going = self._going(member, entry)
+        left = going if who == "everyone" else [member]
+        home = self.home()
+        assert home is not None  # `_to_leave_for` found an event
+        start, _, _ = await self._planned_start(member, entry, home[1])
+        place = await self._event_place(member, entry, home[1])
+        assert isinstance(place, Place)
+        stop = self.kept_stop(member, entry)
+        route = await self._route(start.place, place, now, stop.place if stop else None)
+        walk = self.walk_in(member, entry, place)
+        for person in left:
+            self.db.execute(
+                "INSERT INTO travel_headsups (member_id, event_id, starts_at, sent_at, leave_by, "
+                "ready_from, drive_minutes, traffic, title, calendar_id, walk_minutes, left_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT (member_id, event_id, starts_at) DO UPDATE SET "
+                "left_at = excluded.left_at",
+                (
+                    person.id, key, starts, *[to_utc_iso(now)] * 3, route.minutes,
+                    int(route.traffic), entry.title, entry.calendar_id, walk.minutes,
+                    to_utc_iso(now),
+                ),
+            )  # fmt: skip
+            self._take_back(person, key, starts)
+        minutes = route.minutes + (stop.minutes if stop else 0)
+        there = _clock((now + timedelta(minutes=minutes)).astimezone(tz))
+        how = "with traffic" if route.traffic else "(a rough guess, without traffic)"
+        others = [m.name for m in going if m not in left]
+        stay = (
+            f" {' and '.join(others)}'s reminder and the wall's card stay: only they left."
+            if others
+            else ""
+        )
+        return (
+            f"{line}\nNoted: on the way, so its leave reminder and card on the wall are off for "
+            f"{' and '.join(m.name for m in left)}.{stay} The drive is about "
+            f"{_duration(minutes)} {how}, there around {there}. Reply in a few words, naming "
+            "the event; no leave time."
+        )
+
+    def _take_back(self, member: Member, key: str, starts: str) -> None:
+        """The heads-up and its address, still held for getting ready."""
+        ours = f"travel-{member.id}-{key}-{starts}"[:300]
+        for row in self.services.outbox.queued(member.id):
+            if row["kind"] in (TRAVEL_KIND, TRAVEL_MAP_KIND) and str(
+                row["dedupe_key"] or ""
+            ).startswith(ours):
+                self.services.outbox.cancel(row["id"])
 
     async def _event_place(self, owner: Member, entry: Entry, home: Place) -> Place | str:
         """Where the event is on the map, or why it can't be said."""
@@ -1860,7 +1974,7 @@ class TravelHeadsUps:
             "stop_minutes = excluded.stop_minutes",
             (member.id, key, day, now, *values),
         )
-        sent = "event_id = ? AND starts_at = ?"
+        sent = "event_id = ? AND starts_at = ? AND left_at IS NULL"  # F108: gas, on the way
         args: tuple[Any, ...] = (self._event_key(entry), to_utc_iso(entry.starts_at))
         if not family:
             sent += " AND member_id = ?"
@@ -2671,8 +2785,10 @@ def _asks(result: str) -> str:
 
 @tool(
     "drive_time",
-    "How long the drive takes, and when to leave: to their next event whose title has these "
-    "words (event: 'pediatrics'; timed for arriving at its start, with traffic where it can), "
+    "How long the drive takes, and when to leave (that they're leaving now or have left, 'I'm "
+    "leaving to get the kids', is say_leaving, not this): to their next event whose title has "
+    "these words (event: 'pediatrics'; timed for arriving at its start, with traffic where it "
+    "can), "
     "or to an address or a shop's or office's name (address: 'Safeway' is the nearest one to "
     "home; 'which Safeway?' and 'the closest one' are this too: never ask them which or for "
     "its address; leaving now). One of the two, the other ''; but with an "
@@ -2861,6 +2977,29 @@ async def _drive_to(
             "the times again."
         )
     return result
+
+
+@tool(
+    "say_leaving",
+    "They're on their way out now, or have just left: 'I'm leaving to get our kid now', "
+    "'heading out', 'we're off', 'on my way to the dentist'. Turns off that event's reminder to "
+    "leave and its getting-ready card on the wall, and says how long the drive is; call it "
+    "every time they say so, even with no question. event: words from the event's title on "
+    "their calendar ('pick up' for getting the kid), '' for the next one. who: 'me', or "
+    "'everyone' when they said we ('we're leaving'), or 'not_yet' when they haven't left "
+    "after all. Not for later ('we're leaving at 5'), a question ('if I leave now'), or "
+    "where they'll leave from: those are drive_time.",
+    {
+        "event": {"type": "string", "default": ""},
+        "who": {"type": "string", "enum": ["me", "everyone", "not_yet"], "default": "me"},
+    },
+)
+async def say_leaving(ctx: ToolContext, args: dict[str, Any]) -> str:
+    travel = ctx.services.maybe(keys.travel)
+    if travel is None:
+        raise ToolFailed("Travel times aren't set up.")
+    words = " ".join(str(args.get("event") or "").split())
+    return await travel.leaving_now(ctx.member, words, str(args.get("who") or "me"))
 
 
 @tool(

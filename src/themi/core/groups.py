@@ -105,6 +105,9 @@ CALENDAR = ToolGroup(
         r"|\bgas\b|directions|(?:google|apple) maps?|maps? link|link to (?:the )?map"  # F101e
         # F83f (bug #339): an errand with a clock time
         r"|(?:pick(?:ing)? up|drop(?:ping)? off|pick (?:him|her|them) up)\b[^.?!\n]*\bat \d"
+        # F108: "I'm leaving now", "heading out", "we're off"
+        r"|\bleaving\b|\b(?:head|heading|headed) (?:out|over)\b|\bon (?:my|our) way\b"
+        r"|\bwe.?re off\b|\b(?:I|we)(?:.ve)? (?:just |already )?left\b"
     ),
     examples=(
         "What's on my calendar today?",
@@ -118,6 +121,7 @@ CALENDAR = ToolGroup(
         "Remove the dinner reservation from the calendar",
         "How long would it take to drive to the airport?",
         "When should I leave to get there by noon?",
+        "I'm heading out to the appointment now",  # F108
         "I like five minutes to settle in when I get somewhere",  # PW1
         "Parking at the hospital takes fifteen minutes",  # PW2
         "Find me a free hour this week for the taxes",
@@ -135,6 +139,7 @@ CALENDAR = ToolGroup(
         "day_summary",
         "drive_time",
         "open_in_maps",  # F101e
+        "say_leaving",  # F108
         "set_event_early",  # F62b
         "set_time_to_settle",  # PW1
         "set_place_parking",  # PW2
