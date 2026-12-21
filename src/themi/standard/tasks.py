@@ -368,6 +368,12 @@ class TaskBoard:
         self.set_aside: list[str] = matcher.set_aside
         self.details: list[TaskDetails] = [self._clears_the_way]  # after _steps_for's steps
         self.own_nudges: list[OwnNudge] = []
+        # BO7: a module's word on someone who's resting or coming back: whether a chore's round
+        # that passes undone leaves no trace, when its clocks start afresh, and whether a task
+        # is kept back from what its person is shown for now.
+        self.let_go: list[Callable[[Task], bool]] = []
+        self.fresh_from: list[Callable[[Task], datetime | None]] = []
+        self.kept_back: list[Callable[[Task, Member], bool]] = []
         # Tasks handed on for a while (F22d's burnout mode): their nudge says why, so
         # "Erin added this for you" would be wrong.
         self.handed_on: list[Callable[[Task], bool]] = []
@@ -832,6 +838,11 @@ class TaskBoard:
         """When its latest nudge went; None while it waits, or with none made."""
         latest = self.db.scalar("SELECT prompt_outbox_id FROM tasks WHERE id = ?", (task_id,))
         return self.outbox.sent_at(latest)
+
+    def made_at(self, task: Task) -> datetime:
+        return datetime.fromisoformat(
+            self.db.scalar("SELECT created_at FROM tasks WHERE id = ?", (task.id,))
+        )
 
     def asked_at(self, task: Task) -> datetime | None:
         """When the first nudge for it went, to anyone."""
@@ -1631,6 +1642,13 @@ class TaskBoard:
         self.withdraw_prompt(task)
         await self.changed(self.get(task.id), "done", interactive)
 
+    async def settle(self, task: Task) -> Task:
+        """One chore's passed round, now rather than at the next check (BO7)."""
+        self._pending_prompts = []
+        settled = await self._settle_missed_round(task)
+        self._pending_prompts = []
+        return settled
+
     async def _settle_missed_round(self, task: Task) -> Task:
         """An anchored round whose day has passed: roll on to the next date (recording a missed
         run), for catch-up chores leave it owed, or for next-day ones move it to tomorrow
@@ -1648,14 +1666,15 @@ class TaskBoard:
                 # One that holds it back (T2) stays owed instead, now for the new round.
                 last = self._last_done(task)
                 late = last is None or last.astimezone(self.tz()).date() < task.due_on
-                if late and not task.holds_target:
+                if late and not task.holds_target and not any(ask(task) for ask in self.let_go):
                     self._record_missed(task)
                 self._move_round(task, due)
             return self.get(task.id)
         end = self.round_end(task)
         if task.repeat is None or end is None or end >= today:
             return task
-        if task.missed == "catch_up":
+        lets_go = any(ask(task) for ask in self.let_go)  # BO7: not owed, and not recorded
+        if task.missed == "catch_up" and not lets_go:
             return task
         if self.waiting_on(task):
             # Waiting for the chore that holds it back (T2): not a miss. It moves on, with
@@ -1666,7 +1685,9 @@ class TaskBoard:
             if latest is not None and task.due_on is not None and latest.date() > task.due_on:
                 self._move_round(task, latest.date())
             return self.get(task.id)
-        if task.missed == "next_day":  # unless the next round comes first: then it rolls on
+        if (
+            task.missed == "next_day" and not lets_go
+        ):  # unless the next round comes first: then it rolls on
             tomorrow = self._after_rest(task, today)
             following = next_occurrences(
                 task.repeat, self._day_start(end + timedelta(days=1)), self.tz()
@@ -1674,7 +1695,8 @@ class TaskBoard:
             if following and tomorrow < following[0].date():
                 self._move_round(task, tomorrow)
                 return self.get(task.id)
-        self._record_missed(task)
+        if not lets_go:
+            self._record_missed(task)
         # A round that came up late ends the day before the next one, which is today's (T2).
         # F65l: a date-only round from the start of the doer's day, so today's isn't skipped
         # when this runs after midnight (or after their rollover).
@@ -1719,11 +1741,16 @@ class TaskBoard:
                 continue
             if self.waiting_on(task):
                 continue  # waiting for the chore that holds it back (T2): no clocks run
+            if any(ask(task) for ask in self.let_go):
+                continue  # BO7: nor while its person rests
             row = self.db.one("SELECT * FROM tasks WHERE id = ?", (task.id,)) or row
             since = self._last_done(task) or datetime.fromisoformat(row["created_at"])
             for holder in self.holders(task):  # its clocks start once it could be done (T2)
                 if (cleared := self._last_done(holder)) is not None:
                     since = max(since, cleared)
+            for source in self.fresh_from:  # BO7
+                if (fresh := source(task)) is not None:
+                    since = max(since, fresh)
             days = (now - since) / timedelta(days=1)
             stamp = to_utc_iso(now)
             if task.escalate_days and days >= task.escalate_days and not row["escalated_at"]:

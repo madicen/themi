@@ -5,6 +5,7 @@
   "baby.handoff": 900,
   "baby.nights": 900,
   "blocks.tick": 300,
+  "burnout.ease": 3600,
   "burnout.hand_over": 3600,
   "burnout.medicine": 300,
   "burnout.plan": 10800,

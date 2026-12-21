@@ -400,7 +400,7 @@ class WallViews:
         """BO4: their page as the phone's People tab opens it while they rest: what their
         column has. The whole day (`person`) is a tap away, unchanged."""
         full, burnout = self.person(member_id), self.services.maybe(keys.burnout)
-        if full is None or burnout is None or member_id not in burnout.resting():
+        if full is None or burnout is None or member_id not in burnout.less_shown():
             return full
         member = next(m for m in self.view.people() if m.id == member_id)
         still = {f"task-{i}" for i in burnout.still_shown(member)}
@@ -410,10 +410,13 @@ class WallViews:
                 return None
             return replace(section, items=tuple(i for i in section.items if i.key in still))
 
-        short = self.view.short_routine(member)
+        routines = full.routines
+        if member_id in burnout.short_routines():
+            short = self.view.short_routine(member)
+            routines = (RoutinePart(0, short.title, short, open=True),) if short else ()
         return replace(
             full,
-            routines=(RoutinePart(0, short.title, short, open=True),) if short else (),
+            routines=routines,
             chores=kept(full.chores),
             todos=kept(full.todos),
             headline=self.view.part_word(),
@@ -430,7 +433,7 @@ class WallViews:
         day = routines.today(member)
         now = self.view.now()
         burnout = self.services.maybe(keys.burnout)  # BO6b: the whole of it, on the whole day
-        whole = burnout is not None and member.id in burnout.resting()
+        whole = burnout is not None and member.id in burnout.less_shown()
         live = current_routine(routines, member, now)
         current = live or last_routine(routines, member, now)
         parts = [

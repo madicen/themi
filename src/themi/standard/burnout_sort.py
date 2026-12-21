@@ -159,10 +159,11 @@ class Sorter:
         self.db = burnout.db
 
     def _kept(self, task: Task) -> str | None:
-        """What was decided outside the rules: a group, "" for not sure, None for not asked."""
+        """What was decided outside the rules, this time or an earlier one: a group, "" for not
+        sure, None for not asked."""
         found = self.db.scalar(
             "SELECT s.task_group FROM burnout_sorted s JOIN burnout b ON b.id = s.burnout_id "
-            "WHERE s.task_id = ? AND b.ended_at IS NULL ORDER BY s.burnout_id DESC",
+            "WHERE s.task_id = ? ORDER BY s.burnout_id DESC",
             (task.id,),
         )
         return None if found is None else str(found)

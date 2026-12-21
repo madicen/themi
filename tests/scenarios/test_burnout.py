@@ -12,7 +12,8 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_focus import WED, board, task, tool_result, turn
 from themi.channels.outbox import Priority
 from themi.core import keys
-from themi.standard.burnout import ENDED_TEXT, HANDED_TEXT, LIGHTEST_TEXT, SIGNAL, STARTED_TEXTS
+from themi.standard.burnout import HANDED_TEXT, LIGHTEST_TEXT, SIGNAL, STARTED_TEXTS
+from themi.standard.burnout_easing import BRIEF_TEXT
 from themi.standard.focus import SIGNAL as FOCUS_SIGNAL
 from themi.standard.habits import HabitReserve
 
@@ -39,7 +40,7 @@ async def test_task_nudges_wait_until_it_ends(scenario: Scenario) -> None:
 
     scenario.primary.queue_tool_call("end_burnout", {})
     scenario.primary.queue_text("Welcome back! Want to look at your list?")
-    assert await scenario.say("Erin", "I'm out of burnout mode") == [ENDED_TEXT]
+    assert await scenario.say("Erin", "I'm out of burnout mode") == [BRIEF_TEXT]
     sent = await scenario.advance(minutes=1)
     assert any("Sort the mail" in t for t in sent)  # held, never dropped
 
@@ -126,12 +127,12 @@ async def test_the_command(scenario: Scenario) -> None:
     assert await scenario.say("Erin", "/burnout") == [
         "Burnout mode is still on. Nothing here has to happen this week."
     ]
-    assert await scenario.say("Erin", "/burnout off") == [ENDED_TEXT]
+    assert await scenario.say("Erin", "/burnout off") == [BRIEF_TEXT]
     assert await scenario.say("Erin", "/burnout off") == ["Burnout mode isn't on."]
 
 
 @pytest.mark.parametrize(
-    "text", [*STARTED_TEXTS, ENDED_TEXT, LIGHTEST_TEXT.format(title="Water the plants")]
+    "text", [*STARTED_TEXTS, BRIEF_TEXT, LIGHTEST_TEXT.format(title="Water the plants")]
 )
 async def test_the_shield_leaves_its_words_alone(scenario: Scenario, text: str) -> None:
     await scenario.app.services.outbox.send(scenario.member("Erin"), text, priority=Priority.REPLY)

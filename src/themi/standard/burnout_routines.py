@@ -8,8 +8,8 @@ the plan (BO6a) hands on.
   the day. Without such a routine it's a chore of theirs for the day. Nobody to have it, or a
   partner who said it's too much: it's in the short version instead, so it isn't lost.
 
-It's all in what `Routines.today_items` shows, so the wall, the night's last call, the evening
-check and chat agree. When the mode ends, everything is as it was.
+It's all in what `Routines.today_items` shows, so a shared display, the night's last call, the
+evening check and chat agree. The short version lasts through the first week of coming back (BO7).
 """
 
 from __future__ import annotations
@@ -46,7 +46,8 @@ class Steps:
 
     def _shown(self, routine: Routine, day: date, items: list[Item]) -> list[Item]:
         member = self.services.store.get_member(routine.member_id)
-        if self.burnout.current(member) is not None:
+        # BO7: and in the first week of coming back
+        if self.burnout.current(member) is not None or self.burnout.easing.first_week(member):
             with_someone = {int(r["item_id"]) for r in self._carried() if self._has_it(r)}
             return [i for i in items if self._kept(member, routine, i, with_someone)]
         mine = [r for r in self._carried() if r["to_member"] == member.id and self._has_it(r)]

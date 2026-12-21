@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| BO7 | Burnout mode: letting go, and coming back | Burnout mode | [ ] |
 | BO8 | Burnout mode: a gentle hello after a few weeks | Burnout mode | [ ] |
 
 ## Tracks
@@ -1007,35 +1006,6 @@ Rules every BO prompt keeps:
 - Texts below are the drafts Michael has seen in the mocks. A changed or new text is listed in
   the prompt's Notes for his approval, and passes the PDA shield unchanged (as
   `test_the_shield_leaves_its_words_alone` checks).
-
-### BO7 · Burnout mode: letting go, and coming back
-Status: [ ]
-Depends on: BO5
-Read first: the audit's "Coming back"; `burnout.end`, `outbox.release_held` and `take_back`
-(VA2's welcome home), `tasks.py` (`MISSED`, `task_runs`), the morning message.
-- Let go: while it's on, rounds of `let_go` chores that pass undone are skipped without a trace:
-  not missed, not owed ("catch_up" too), not on the last chance. The next round starts fresh.
-- `can_wait` tasks show no "since" or overdue date to anyone while it's on, and on coming back
-  they have no due date (the old one is in the task's history).
-- Ending: held nudges are taken back, not released. One line: "Burnout mode is off. Nothing piled
-  up: the chores start fresh, and three things are still open whenever you'd like to see them."
-  [Show me]. The count is real; with nothing open the last part goes.
-- Easing back for two weeks: at most one task nudge a day in the first week and two in the second,
-  the lightest first: "The mail's there if it suits today. It can stay put, too." [Done]
-  [Not now]. No "Was due". Can't-slip things and their own reminders come as usual. The wall's
-  column comes back the same way, with "The rest is kept." until then. "Give me everything back"
-  ends the easing.
-- What the partner holds comes back only as it fits: one due within the easing stays with the
-  partner unless they say otherwise, and the partner's message says so.
-- Going back into burnout mode during the easing is one word, with the first reply and nothing
-  about last time.
-Energy: easing back is not a state and changes no capacity read; nudges in it teach at half
-weight (`capacity_half`), since few are sent. The rest is as EM2a has it.
-Tests: each `missed` kind let go; dates; the ending line by count; the one and two a day; the
-wall; "everything back"; back in again; what the partner keeps. Scenario: ten days on, three
-weeks after, with no message saying "Was due".
-
-Notes:
 
 ### BO8 · Burnout mode: a gentle hello after a few weeks
 Status: [ ]

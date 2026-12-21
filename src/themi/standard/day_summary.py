@@ -205,6 +205,8 @@ class DaySummary:
         for task in self.board.open_for(member):
             if task.due_on is None or (day == today and self.board.held(task, member)):
                 continue
+            if day == today and any(back(task, member) for back in self.board.kept_back):
+                continue  # BO7: it comes back in its own time
             if (until := self.board.put_off_until(task, member)) is not None and until >= ends:
                 continue
             late = day == today and task.due_on < today and day not in self.board.round_days(task)

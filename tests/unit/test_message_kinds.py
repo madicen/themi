@@ -17,7 +17,8 @@ from themi.config import available_modules
 NUDGES = {"task", "task_summary", "habit", "routine", "review"}
 MEDICINE = {"medicine"}  # BO1: burnout mode's own medicine nudge, which its pause doesn't hold
 # BO5: what the partner carries, and the last call. BO6a: a chore the plan leaves with them.
-SLIP = {"burnout_partner", "burnout_slip", "burnout_kept"}
+# BO7: a day's one or two on the way back.
+SLIP = {"burnout_partner", "burnout_slip", "burnout_kept", "burnout_easing"}
 EXPENSES = {"expense", "expense_review"}
 # AR9a: questions and offers of Themi's own, with no hurry.
 ASKS = {
@@ -40,12 +41,12 @@ HELD = {
     "cooking": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan"},
     "body_double": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan"},
     "burnout": NUDGES | EXPENSES | ASKS | {
-        "burnout_partner", "burnout_plan",
+        "burnout_partner", "burnout_plan", "burnout_easing",
         "email", "focus", "summary", "approval", "rule", "email_audit", "laundry", "vacuum",
         "feeder", "litter_box", "maintenance", "takeout", "safeway", "alignment", "someday",
     },
     "trip": NUDGES | MEDICINE | {
-        "burnout_partner", "burnout_plan", "burnout_kept",
+        "burnout_partner", "burnout_plan", "burnout_kept", "burnout_easing",
         "laundry", "vacuum", "feeder", "litter_box", "maintenance", "fridge_check", "meal",
         "food", "takeout", "safeway", "recipes", "someday",
         "child.cue", "child.job_slip", "child.jobs_season",

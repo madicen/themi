@@ -197,7 +197,11 @@
   },
   "end_burnout": {
     "group": "core",
-    "spec": "ca445108637c"
+    "spec": "47fbc8e5a03e"
+  },
+  "everything_back": {
+    "group": "core",
+    "spec": "46d00f5d4ced"
   },
   "expect_email": {
     "group": "email",

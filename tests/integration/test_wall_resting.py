@@ -220,3 +220,22 @@ async def test_with_four_people_the_strip_says_it(wall: Scenario) -> None:
     strip = words(page[page.index("wall-strip") : page.index("strip-go")])
     assert "Water the plants" in strip and "Dust the shelves" not in strip
     assert REST_KEPT in col(wall, page, "Erin")
+
+
+async def test_the_column_comes_back_a_little_at_a_time(wall: Scenario) -> None:
+    """BO7: what's been brought up is there, and the rest still says it's kept."""
+    await busy(wall)
+    await rests(wall)
+    clock.advance(timedelta(days=2))
+    await wall.app.services.get(keys.burnout).end(wall.member("Erin"))
+    hers = col(wall, await screen(wall), "Erin")
+    assert REST_KEPT in hers and "Process the mail" not in hers
+    clock.advance(timedelta(days=1, hours=2))
+    await wall.run_periodic("burnout.ease")
+    hers = col(wall, await screen(wall), "Erin")
+    assert REST_KEPT in hers
+    assert ("Process the mail" in hers) != ("Clean the bathroom" in hers)  # the day's one
+    clock.advance(timedelta(days=15))
+    await wall.run_periodic("burnout.ease")
+    hers = col(wall, await screen(wall), "Erin")
+    assert "Process the mail" in hers and "Clean the bathroom" in hers and REST_KEPT not in hers

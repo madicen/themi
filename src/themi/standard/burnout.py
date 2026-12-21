@@ -52,7 +52,14 @@ from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
-from themi.standard import burnout_medicine, burnout_partner, burnout_plan
+from themi.standard import burnout_easing, burnout_medicine, burnout_partner, burnout_plan
+from themi.standard.burnout_easing import (
+    NOT_EASING_TEXT,
+    NOTHING_PILED,
+    OFF_TEXT,
+    OPEN_SOME,
+    Easing,
+)
 from themi.standard.burnout_medicine import Doses
 from themi.standard.burnout_partner import Carrying
 from themi.standard.burnout_plan import PAGE, BurnoutPreferences, Plan
@@ -93,7 +100,6 @@ MORE_DATES_TEXT = (
 ALREADY_TEXT = "Burnout mode is still on. {what}"
 STILL_COVERED = "What can't wait has someone on it, and the rest is on hold."
 STILL_NOTHING = "Nothing here has to happen this week."
-ENDED_TEXT = "Burnout mode is off. Things will come back gently, a few at a time."
 NOT_ON_TEXT = "Burnout mode isn't on."
 LIGHTEST_TEXT = "If you'd like one thing: {title}. Nothing at all is fine too."
 NOTHING_TEXT = "There's nothing on your list just now. Nothing at all is fine."
@@ -169,6 +175,7 @@ class Burnout:
         self.db = services.store.db
         self.pauses = services.outbox.pauses
         self.plan = Plan(self)
+        self.easing = Easing(self)
         self.doses = Doses(self)
         self.sorter = Sorter(self)
         self.carrying = Carrying(self)
@@ -184,6 +191,7 @@ class Burnout:
         self.doses.install()
         self.carrying.install()
         self.steps.install()
+        self.easing.install()
         s.button_handlers["burnout"] = self.on_button
         s.add_command("/burnout", self.on_command, "Burnout mode: /burnout, /burnout off")
         for t in (
@@ -193,6 +201,7 @@ class Burnout:
             burnout_covered,
             set_burnout_check_in,
             plan_burnout,
+            everything_back,
         ):
             s.tools.register(t)
 
@@ -205,7 +214,7 @@ class Burnout:
     def signals(self, member: Member) -> list[str]:
         """The line for each turn's context while it's on."""
         if self.current(member) is None:
-            return []
+            return [burnout_easing.SIGNAL] if self.easing.current(member) is not None else []
         now = self.sorter.coverage(member)
         state = (
             SIGNAL_UNCOVERED if now.unowned else SIGNAL_NOTHING if now.nothing else SIGNAL_COVERED
@@ -221,9 +230,22 @@ class Burnout:
         rows = self.db.query("SELECT DISTINCT member_id FROM burnout WHERE ended_at IS NULL")
         return {int(r["member_id"]) for r in rows}
 
+    def less_shown(self) -> set[int]:
+        """BO7: whose part of a shared display is short: resting, or easing back."""
+        return self.resting() | self.easing.going()
+
+    def short_routines(self) -> set[int]:
+        """Whose routines are their short version now (BO6b), through the first week back."""
+        store = self.services.store
+        back = {i for i in self.easing.going() if self.easing.first_week(store.get_member(i))}
+        return self.resting() | back
+
     def still_shown(self, member: Member) -> set[int]:
         """BO4: what a shared display still shows of theirs: what can't slip and nobody
         has, and a medicine, which is theirs to tick."""
+        if self.current(member) is None:  # BO7: easing back, all but what's still to come
+            each = self.board.open_for(member)
+            return {t.id for t in each if not self.easing.eased(t, member)}
         unowned = {t.id for t in self.sorter.coverage(member).unowned}
         return unowned | {
             t.id
@@ -261,13 +283,15 @@ class Burnout:
         ):  # BD1a: burnout mode wins over a session
             await self.services.get(keys.body_double).stop_for_other(member)
         now = clock.now()
+        going_on = self.easing.back_in(member)
         pause = self.pauses.pause(member, TOPIC, now + FOREVER)
-        self.db.execute(
+        burnout_id = self.db.execute(
             "INSERT INTO burnout (member_id, pause_id, started_at) VALUES (?, ?, ?)",
             (member.id, pause.id, to_utc_iso(now)),
         )
         self.services.energy.state(member, "burnout", True, reason="burnout mode")  # EM2a
         log.info("Burnout mode on for member %s", member.id)
+        self._go_on(burnout_id, member, going_on)
         self.plan.make(member)
         await self.hand_over()
         await self.doses.start(member)
@@ -279,25 +303,32 @@ class Burnout:
             return UNCOVERED_TEXT.format(what=_dates(now, self.board.today()))
         return NOTHING_DUE_TEXT if now.nothing else random.choice(COVERED_TEXTS)
 
-    async def end(self, member: Member) -> str:
+    def _go_on(self, burnout_id: int, member: Member, kept: list[tuple[int, int]]) -> None:
+        """BO7: on again while easing back: what the partner still had, they carry on with."""
+        for task_id, to in kept:
+            self.db.execute(
+                "INSERT INTO burnout_handoffs (burnout_id, task_id, from_member, to_member, "
+                "created_at) VALUES (?, ?, ?, ?, ?)",
+                (burnout_id, task_id, member.id, to, to_utc_iso(clock.now())),
+            )
+
+    async def end(self, member: Member) -> tuple[str, list[Button]]:
+        """What they're told, with [Show me] when something's still open (BO7)."""
         row = self.current(member)
         if row is None:
-            return NOT_ON_TEXT
+            return NOT_ON_TEXT, []
+        for task in self.board.open_for(member):  # BO7: rounds that passed leave no trace
+            if self.easing.lets_go(task):
+                await self.board.settle(task)
+        await self.easing.drop_dates(member)
         self.db.execute(
             "UPDATE burnout SET ended_at = ? WHERE id = ?", (to_utc_iso(clock.now()), row["id"])
         )
         self.services.energy.state(member, "burnout", False)  # EM2a
-        for handed in self.db.query(
-            "SELECT * FROM burnout_handoffs WHERE burnout_id = ?", (row["id"],)
-        ):
-            task = self.board.get(handed["task_id"])
-            if task.status in ("open", "snoozed") and task.assignee == handed["to_member"]:
-                await self.board.reassign(task.id, member)
         await self.steps.back(int(row["id"]))
-        if self.pauses.resume(member, TOPIC):
-            self.services.outbox.release_held(member)  # flush re-checks quiet hours, limits
+        self.pauses.resume(member, TOPIC)
         log.info("Burnout mode off for member %s", member.id)
-        return ENDED_TEXT
+        return await self.easing.begin(member, row)
 
     def partner(self, member: Member) -> Member | None:
         """Who can take something on for them: another grown-up Themi can reach who isn't
@@ -341,6 +372,7 @@ class Burnout:
         handed = 0
         for row in self.db.query("SELECT * FROM burnout WHERE ended_at IS NULL"):
             member = self.services.store.get_member(row["member_id"])
+            await self.easing.drop_dates(member)  # BO7
             other = self.partner(member)
             if other is None:
                 await self.carrying.last_call(row, member)
@@ -445,7 +477,7 @@ class Burnout:
 
     async def on_button(self, event: InboundEvent) -> None:
         assert event.button is not None
-        if await self.carrying.on_tap(event):
+        if await self.carrying.on_tap(event) or await self.easing.on_tap(event):
             return
         reply = await self.doses.on_tap(event)
         if reply is not None and event.button.message_id is not None:
@@ -453,10 +485,10 @@ class Burnout:
 
     async def on_command(self, member: Member, argument: str) -> None:
         if argument.strip().lower() in ("off", "end", "stop"):
-            text = await self.end(member)
+            text, buttons = await self.end(member)
         else:
-            text = await self.start(member)
-        await self.services.outbox.send(member, text, priority=Priority.REPLY)
+            text, buttons = await self.start(member), []
+        await self.services.outbox.send(member, text, priority=Priority.REPLY, buttons=buttons)
 
 
 # EV1: what turns it on is asking for it, or yes to Themi's own offer (its last message).
@@ -507,12 +539,33 @@ async def start_burnout(ctx: ToolContext, args: dict[str, Any]) -> str:
 @tool(
     "end_burnout",
     "Turn burnout mode off when they say they're ready ('I'm out of burnout mode', "
-    "'turn burnout mode off'). Held things come back gently.",
+    "'turn burnout mode off'). Things come back a little at a time.",
     {},
 )
 async def end_burnout(ctx: ToolContext, args: dict[str, Any]) -> str:
-    text = await _burnout(ctx).end(ctx.member)
+    text, buttons = await _burnout(ctx).end(ctx.member)
     if text == NOT_ON_TEXT:
+        raise ToolDeclined(text)
+    if buttons:
+        await ctx.services.outbox.send(ctx.member, text, priority=Priority.REPLY, buttons=buttons)
+        ctx.cards.append(text)
+    else:
+        ctx.replies.append(text)
+    return text
+
+
+@tool(
+    "everything_back",
+    "After burnout mode, while things come back a little at a time: they want all of it back "
+    "as usual now ('give me everything back', 'you can stop holding things back').",
+    {},
+)
+async def everything_back(ctx: ToolContext, args: dict[str, Any]) -> str:
+    burnout = _burnout(ctx)
+    if burnout.current(ctx.member) is not None:
+        raise ToolDeclined("Burnout mode is still on: end_burnout turns it off.")
+    text = await burnout.easing.everything_back(ctx.member)
+    if text == NOT_EASING_TEXT:
         raise ToolDeclined(text)
     ctx.replies.append(text)
     return text
@@ -642,18 +695,27 @@ class BurnoutModule(Module):
         Said("I'm burnt out, can you hold everything?", me=True),
         Said(COVERED_TEXTS[0]),
         Said("burnout mode off", me=True),
-        Said(ENDED_TEXT),
+        Said(OFF_TEXT.format(fresh=NOTHING_PILED, open=OPEN_SOME.format(n="three"))),
     )
     tool_groups = (SETTINGS,)
     preferences = BurnoutPreferences
     requires = ("tasks",)
     optional = ("routines",)  # BO6b: their short versions
-    message_kinds = (*burnout_medicine.KINDS, *burnout_partner.KINDS, *burnout_plan.KINDS)
+    message_kinds = (
+        *burnout_easing.KINDS,
+        *burnout_medicine.KINDS,
+        *burnout_partner.KINDS,
+        *burnout_plan.KINDS,
+    )
     migrations = Path(__file__).parent / "burnout_schema"
     ownership = own.tables(
         {
             "burnout_doses": own.member_via("burnout", "burnout_id"),
             "burnout_sorted": own.member_via("burnout", "burnout_id"),
+            "burnout_easing": own.member(),
+            "burnout_eased": own.member_via("burnout_easing", "easing_id"),
+            "burnout_stays": own.member_via("burnout_easing", "easing_id"),
+            "burnout_dates": own.member(),
             "burnout_plan": own.member(),
             "burnout_plans": own.local(),
             "burnout_steps": own.member_via("burnout", "burnout_id"),
@@ -669,6 +731,7 @@ class BurnoutModule(Module):
         burnout = ctx.provide(Burnout(ctx.services, ctx.get(TaskBoard)))
         burnout.install()
         ctx.periodic("burnout.hand_over", timedelta(hours=1), burnout.hand_over)
+        ctx.periodic("burnout.ease", timedelta(hours=1), burnout.easing.bring)
         ctx.periodic("burnout.sort", timedelta(minutes=5), burnout.sorter.sort)
         ctx.periodic("burnout.plan", timedelta(hours=3), burnout.plan.offer)
         ctx.periodic("burnout.medicine", timedelta(minutes=5), burnout.doses.follow_up)

@@ -991,6 +991,10 @@ class WallView:
         burnout = self.services.maybe(keys.burnout)
         return burnout.resting() if burnout is not None else set()
 
+    def less_shown(self) -> set[int]:
+        burnout = self.services.maybe(keys.burnout)
+        return burnout.less_shown() if burnout is not None else set()
+
     def _kept_shared(self, task: Task, today: date) -> bool:
         """Whether Together still shows this while someone's resting: today's, or what
         can't slip."""
@@ -1129,11 +1133,15 @@ class WallView:
     ) -> WallColumn:
         burnout = self.services.maybe(keys.burnout)
         resting = burnout is not None and member.id in burnout.resting()
-        if burnout is not None and resting:
+        less = burnout is not None and member.id in burnout.less_shown()  # BO7: or easing back
+        every = len(tasks)
+        if burnout is not None and less:
             still = burnout.still_shown(member)
-            tasks = [t for t in tasks if t.id in still]
+            tasks = [t for t in tasks if t.id in still or t.assignee != member.id or is_for_both(t)]
+        left_out = len(tasks) < every
         sections: list[WallSection] = []
-        routine_section = self.short_routine(member) if resting else self._routine(member)
+        short = burnout is not None and member.id in burnout.short_routines()
+        routine_section = self.short_routine(member) if short else self._routine(member)
         if routine_section is not None:
             sections.append(routine_section)
         mine = [t for t in tasks if t.assignee == member.id and not is_for_both(t)]
@@ -1189,7 +1197,7 @@ class WallView:
             sections=tuple(s for s in sections if s.items or s.empty or s.folded or s.kind),
             member_id=member.id,
             focus=wall_focus.chip(self.services, member),
-            rest=REST_KEPT if resting else "",
+            rest=REST_KEPT if resting or left_out else "",
         )
 
     def _fold(self, finished: list[tuple[Task, datetime]]) -> tuple[list[Task], list[Task]]:
@@ -1284,7 +1292,7 @@ class WallView:
         """F103e: changes when a task or a routine does, so an open wall can ask for it every
         few seconds and draw itself again only then."""
         kept = (self.services.maybe(keys.taskboard), self.services.maybe(keys.routines))
-        rests = "".join(f"-r{i}" for i in sorted(self.resting()))  # BO4: drawn again then too
+        rests = "".join(f"-r{i}" for i in sorted(self.less_shown()))  # BO4: drawn again then too
         return "-".join(k.mark() for k in kept if k is not None) + rests
 
     def task_item(self, task: Task, today: date) -> WallItem:

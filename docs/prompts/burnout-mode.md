@@ -11,6 +11,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | BO5 | Burnout mode: the partner's side | Burnout mode | [x] |
 | BO6a | Burnout mode: the plan made on a good day | Burnout mode | [x] |
 | BO6b | Burnout mode: short versions, and routine steps handed on | Burnout mode | [x] |
+| BO7 | Burnout mode: letting go, and coming back | Burnout mode | [x] |
 
 ### BO1 · Burnout mode: medicine stays with its person
 Status: [x] 2026-12-20
@@ -337,3 +338,51 @@ Notes:
   the month, else the plan's words for dinner or "toast or cereal".
 - For Michael to approve: `STEPS_TEXT`, `STEPS_BACK_TEXT`, `SHORT_TEXT`, `SHORT_VERSION`, and the
   meal reminder's lines.
+
+### BO7 · Burnout mode: letting go, and coming back
+Status: [x] 2026-12-20
+Depends on: BO5
+Read first: the audit's "Coming back"; `burnout.end`, `outbox.release_held` and `take_back`
+(VA2's welcome home), `tasks.py` (`MISSED`, `task_runs`), the morning message.
+- Let go: while it's on, rounds of `let_go` chores that pass undone are skipped without a trace:
+  not missed, not owed ("catch_up" too), not on the last chance. The next round starts fresh.
+- `can_wait` tasks show no "since" or overdue date to anyone while it's on, and on coming back
+  they have no due date (the old one is in the task's history).
+- Ending: held nudges are taken back, not released. One line: "Burnout mode is off. Nothing piled
+  up: the chores start fresh, and three things are still open whenever you'd like to see them."
+  [Show me]. The count is real; with nothing open the last part goes.
+- Easing back for two weeks: at most one task nudge a day in the first week and two in the second,
+  the lightest first: "The mail's there if it suits today. It can stay put, too." [Done]
+  [Not now]. No "Was due". Can't-slip things and their own reminders come as usual. The wall's
+  column comes back the same way, with "The rest is kept." until then. "Give me everything back"
+  ends the easing.
+- What the partner holds comes back only as it fits: one due within the easing stays with the
+  partner unless they say otherwise, and the partner's message says so.
+- Going back into burnout mode during the easing is one word, with the first reply and nothing
+  about last time.
+Energy: easing back is not a state and changes no capacity read; nudges in it teach at half
+weight (`capacity_half`), since few are sent. The rest is as EM2a has it.
+Tests: each `missed` kind let go; dates; the ending line by count; the one and two a day; the
+wall; "everything back"; back in again; what the partner keeps. Scenario: ten days on, three
+weeks after, with no message saying "Was due".
+
+Notes:
+- `burnout_easing.py` (`Easing`), 0006 (`burnout_easing`, `burnout_eased`, `burnout_stays`,
+  `burnout_dates`), kind `burnout_easing`, job `burnout.ease`, tool `everything_back` with its eval
+  case (not run on a real model).
+- `TaskBoard` has three new hooks: `let_go`, `fresh_from` (a chore's clocks start when its person
+  is back) and `kept_back` (left out of a day's list).
+- Every round of theirs that passes is let go, not only `let_go` ones: the ending says the chores
+  start fresh. Not what can't slip, a medicine, a chore the plan leaves with them, or one of
+  "either of you". It goes on through the easing.
+- A one-off loses its date once it's past, not as the mode ends: one still ahead keeps it.
+- On for less than a day is taken as a try: dates, nudges and tasks go back as they were, with no
+  easing. "Nothing piled up" isn't said when something with a real date is past it.
+- What's still held and wanted after (approvals, email, notes, expenses) is let go out as before;
+  nudges are taken back.
+- What's added after it ended comes as usual. Nothing is brought up on the day it ends; 10:00, and
+  14:00 in the second week. A day's list shows only what's back so far.
+- Routines stay in their short version for the first week. What the partner kept goes back after
+  two weeks, or on "Give them back".
+- A model's sorting answer (`burnout_sorted`) now holds after the mode ends, and next time.
+- For Michael to approve: the texts at the top of `burnout_easing.py`.
