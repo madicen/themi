@@ -62,6 +62,7 @@ NUDGE_EVERY = timedelta(minutes=15)
 LATEST_LOG = timedelta(hours=12)  # "ate a while ago": at most this far back
 SOURCES = ("chat", "suggestion", "device")
 NUDGE_TEXT = "It's been a while since you last ate, as far as I know."
+ANYTHING = "toast or cereal"  # BO6b
 NUDGE_NO_IDEAS = NUDGE_TEXT + " A bite might help, whenever suits."
 
 SYSTEM = """\
@@ -278,6 +279,12 @@ class Meals:
                 "INSERT INTO meal_nudges (member_id, sent_at) VALUES (?, ?)",
                 (member.id, to_utc_iso(now)),
             )
+            if (easy := self._easiest(member)) is not None:  # BO6b
+                await self.services.outbox.send(
+                    member, easy, priority=Priority.NORMAL, kind="meal", expires=now + NUDGE_LASTS
+                )
+                sent += 1
+                continue
             leftovers = self.services.maybe(keys.leftovers)  # FR3: one fridge item, if any
             fridge = leftovers.reminder_line(member, leftovers.today()) if leftovers else None
             lead = f"{NUDGE_TEXT}\n{fridge}" if fridge else NUDGE_TEXT
@@ -294,6 +301,28 @@ class Meals:
                 )
             sent += 1
         return sent
+
+    def _easiest(self, member: Member) -> str | None:
+        """BO6b: in burnout mode, the one or two things that take the least, as a statement
+        with nothing to answer; None when they aren't in it."""
+        burnout = self.services.maybe(keys.burnout)
+        if burnout is None or burnout.current(member) is None:
+            return None
+        ways = []
+        leftovers = self.services.maybe(keys.leftovers)
+        food = leftovers.for_meals(member, leftovers.today()) if leftovers is not None else []
+        if leftovers is not None and food:
+            ways.append(f"there's {food[0].what} in {leftovers.where(food[0])}")
+        takeout = self.services.maybe(keys.takeout)
+        today = to_local(clock.now(), self.timezone).date()
+        order = takeout.affordable(today) if takeout is not None else None
+        if order is not None:
+            ways.append(f"takeout from {order.name} fits this month")
+        if len(ways) < 2:
+            plan = burnout.plan.line_for(member, "dinner", "cooking", "meals", "food")
+            ways.append(f"{plan.short if plan and plan.short else ANYTHING} counts")
+        said = ", and ".join(ways[:2])
+        return f"{NUDGE_TEXT}\n{said[:1].upper()}{said[1:]}."
 
     # ----- meal ideas -------------------------------------------------------------------
 

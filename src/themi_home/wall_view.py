@@ -97,6 +97,8 @@ TodayStops = Literal[
     "3 pm", "4 pm", "5 pm", "6 pm", "7 pm", "8 pm", "9 pm", "10 pm", "11 pm", "midnight"
 ]  # fmt: skip
 LAST_CALL_TICKED = timedelta(minutes=10)  # F96: how long one ticked at night still shows
+SHORT_VERSION = "{part}, the short version"
+REST_KEPT = "The rest is kept."  # BO4: under a column with less on it; never why
 LAST_CHANCE = "Last chance"  # F65m: the strip of yesterday's leftovers, after midnight
 THEME_COLOR = {"light": "#e8ece6", "dark": "#111317"}
 MIN_BLOCK = 1.5  # % of the hours: the narrowest event drawn (a 5-minute one is still seen)
@@ -160,6 +162,7 @@ class WallColumn:
     focus: str = ""  # F60e: "Body double · 12 min left" while a session's going for them
     child: bool = False  # KS2: a School age child's column (`member_id` is hers)
     part: str = ""  # AR7: whose column it is, when a module brought it (`WallPart.name`)
+    rest: str = ""  # BO4: a line at the foot when some of it isn't shown
 
 
 @dataclass(frozen=True)
@@ -844,7 +847,7 @@ class WallView:
             return ()
         since = max(self._night_began(), self.now() - LAST_CALL_TICKED)
         found: list[LastCall] = []
-        for member in self.people():
+        for member in (m for m in self.people() if m.id not in self.resting()):
             evenings = [r for r in routines.of(member) if _is_evening(r)]
             for step in (s for r in evenings for s in routines.today_items(r, day)):
                 at = routines.ticked_at(step, day)
@@ -981,6 +984,23 @@ class WallView:
         """F53: the colour class a person is drawn in."""
         return next((p.tone for p in self.places() if p.member and p.member.id == member.id), "p0")
 
+    # ----- BO4: someone resting ---------------------------------------------------------
+
+    def resting(self) -> set[int]:
+        """Who's in burnout mode: less is shown of theirs, and the wall never says why."""
+        burnout = self.services.maybe(keys.burnout)
+        return burnout.resting() if burnout is not None else set()
+
+    def less_shown(self) -> set[int]:
+        burnout = self.services.maybe(keys.burnout)
+        return burnout.less_shown() if burnout is not None else set()
+
+    def _kept_shared(self, task: Task, today: date) -> bool:
+        """Whether Together still shows this while someone's resting: today's, or what
+        can't slip."""
+        burnout = self.services.maybe(keys.burnout)
+        return burnout is None or task.due_on == today or burnout.sorter.cant_slip(task)
+
     # ----- the columns ------------------------------------------------------------------
 
     def columns(self, ask: str = "") -> tuple[WallColumn, ...]:
@@ -1031,7 +1051,8 @@ class WallView:
         left of yesterday's evening routines (F106), and the chores whose round ended
         yesterday undone (for someone whose day has rolled over; until then they're still
         their Chores)."""
-        if day is None:
+        resting = self.resting()
+        if day is None or (member is not None and member.id in resting):
             return column
         showing = {i.key for s in column.sections for i in s.items}
         items: list[WallItem] = []
@@ -1050,6 +1071,7 @@ class WallView:
                 WallItem(f"late-{t.id}-{day.isoformat()}", t.title, emoji=self.emoji_of(t))
                 for t in board.missed_on(day)
                 if not t.off_displays
+                and not (resting and not self._kept_shared(t, self.household_day()))
                 and (
                     is_for_both(t)
                     if member is None
@@ -1109,8 +1131,17 @@ class WallView:
         done: list[tuple[Task, int | None, datetime]],
         today: date,
     ) -> WallColumn:
+        burnout = self.services.maybe(keys.burnout)
+        resting = burnout is not None and member.id in burnout.resting()
+        less = burnout is not None and member.id in burnout.less_shown()  # BO7: or easing back
+        every = len(tasks)
+        if burnout is not None and less:
+            still = burnout.still_shown(member)
+            tasks = [t for t in tasks if t.id in still or t.assignee != member.id or is_for_both(t)]
+        left_out = len(tasks) < every
         sections: list[WallSection] = []
-        routine_section = self._routine(member)
+        short = burnout is not None and member.id in burnout.short_routines()
+        routine_section = self.short_routine(member) if short else self._routine(member)
         if routine_section is not None:
             sections.append(routine_section)
         mine = [t for t in tasks if t.assignee == member.id and not is_for_both(t)]
@@ -1147,15 +1178,15 @@ class WallView:
             WallSection(
                 "To-do",
                 tuple(self.task_item(t, today) for t in todos[:TODOS_SHOWN])
-                + self.moved_items(member)
+                + (self.moved_items(member) if not resting else ())
                 + tuple(done_item(t, emoji=self.emoji_of(t)) for t in recent if not t.repeats),
-                empty="Nothing on the list",
+                empty="Nothing on the list" if not resting else "",
                 more=max(0, len(todos) - TODOS_SHOWN),
                 folded=sum(1 for t in folded if not t.repeats),
                 kind="todos",
             )
         )
-        count = self.done_today(member)
+        count = self.done_today(member) if not resting else 0
         return WallColumn(
             key=f"m{member.id}",
             name=member.name,
@@ -1166,6 +1197,7 @@ class WallView:
             sections=tuple(s for s in sections if s.items or s.empty or s.folded or s.kind),
             member_id=member.id,
             focus=wall_focus.chip(self.services, member),
+            rest=REST_KEPT if resting or left_out else "",
         )
 
     def _fold(self, finished: list[tuple[Task, datetime]]) -> tuple[list[Task], list[Task]]:
@@ -1182,7 +1214,10 @@ class WallView:
         today: date,
         names: dict[int, str],
     ) -> WallColumn:
-        both = [t for t in tasks if is_for_both(t)]
+        shared = [t for t in tasks if is_for_both(t)]
+        resting = bool(self.resting())
+        both = [t for t in shared if not resting or self._kept_shared(t, today)]
+        less = any(t.due_on is None or t.due_on <= today for t in shared if t not in both)
         either = self.family_ordered(  # F65j: the family's own order first
             (t for t in both if t.repeats and t.due_on is not None and t.due_on <= today), today
         )
@@ -1221,12 +1256,13 @@ class WallView:
                     tuple(self.task_item(t, today) for t in family[:FAMILY_TODOS_SHOWN])
                     + self.moved_items(None)
                     + tuple(item for t, item in finished if not t.repeats),
-                    empty="Nothing on the list",
+                    empty="Nothing on the list" if not less else "",
                     more=max(0, len(family) - FAMILY_TODOS_SHOWN),
                     folded=sum(1 for t in folded if not t.repeats),
                     kind="todos",
                 ),
             ),
+            rest=REST_KEPT if less else "",
         )
 
     def moved_items(self, member: Member | None) -> tuple[WallItem, ...]:
@@ -1256,11 +1292,17 @@ class WallView:
         """F103e: changes when a task or a routine does, so an open wall can ask for it every
         few seconds and draw itself again only then."""
         kept = (self.services.maybe(keys.taskboard), self.services.maybe(keys.routines))
-        return "-".join(k.mark() for k in kept if k is not None)
+        rests = "".join(f"-r{i}" for i in sorted(self.less_shown()))  # BO4: drawn again then too
+        return "-".join(k.mark() for k in kept if k is not None) + rests
 
     def task_item(self, task: Task, today: date) -> WallItem:
+        burnout = self.services.maybe(keys.burnout)
+        short = burnout.short_for(task) if burnout is not None else ""  # BO6b
         return WallItem(
-            f"task-{task.id}", task.title, since(task.due_on, today), emoji=self.emoji_of(task)
+            f"task-{task.id}",
+            task.title,
+            short or since(task.due_on, today),
+            emoji=self.emoji_of(task),
         )
 
     def emoji_of(self, task: Task) -> str:
@@ -1320,6 +1362,15 @@ class WallView:
         )
         part = routine.name.lower()
         return WallSection(heading, items, empty=f"Nothing set for this {part}")
+
+    def short_routine(self, member: Member) -> WallSection | None:
+        """BO6b: while they rest, the steps kept of the routine going on now, if any."""
+        routines = self.services.maybe(keys.routines)
+        now = current_routine(routines, member, self.now()) if routines is not None else None
+        section = self._routine(member) if now is not None else None
+        if now is None or section is None or not section.items:
+            return None
+        return replace(section, title=SHORT_VERSION.format(part=now.name))
 
     def part_word(self) -> str:
         hour = self.now().hour
@@ -1514,11 +1565,15 @@ class WallView:
 
     def _chore_note(self, today: date, quiet: set[str]) -> WallNote | None:
         people = {m.id: m for m in self.people()}
+        resting = self.resting()
         waiting = sorted(
             (
                 t
                 for t in self.open_tasks(self.people())
                 if t.repeats
+                # BO4: never one of theirs, nor a shared one that keeps
+                and not (t.assignee in resting and not is_for_both(t))
+                and not (resting and not self._kept_shared(t, today))
                 and t.due_on is not None
                 and t.due_on < today
                 and f"task-{t.id}" not in quiet

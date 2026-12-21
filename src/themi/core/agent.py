@@ -787,6 +787,8 @@ class Agent:
                 if picture:
                     self.services.kept_pictures.drop(member.id)
                 return
+        if await self.services.unsafe.take(member, text):  # BO3: before anything else reads it
+            return
         for take in () if picture else self.services.text_handlers:  # RC3a: "next" cooking
             if await take(event, member, text):
                 return
@@ -814,7 +816,8 @@ class Agent:
         try:  # CV1: every message gets the agent with tools, conversation mode or not
             async with channel.typing(member), self._slow_notice(member, event, timer):
                 reply = await self._converse(member, text, event, timer, earlier=earlier)
-            self._catch_energy(member, text, mark)
+            if not self.services.unsafe.open(member):  # BO3: never read for energy
+                self._catch_energy(member, text, mark)
             if reply:  # empty when a tool's message was the whole answer
                 async with timer.outbox():
                     if conversation is not None and reply == conversation.ONE_TAP_TEXT:
@@ -838,6 +841,8 @@ class Agent:
         event = InboundEvent(
             "text", member, member.telegram_user_id or 0, None, clock.now(), 0, text=text
         )
+        if await self.services.unsafe.take(member, text):  # BO3
+            return True
         reply = await self._converse(
             member, text, event, ReplyTimer(self.services.store.db, member.id)
         )
@@ -1329,7 +1334,8 @@ class Agent:
             and (event.message_id is None or recent[-1].telegram_message_id == event.message_id)
         ):
             recent.pop()
-        return recent[-self.history :]
+        kept = [m for m in recent if m.kind not in ("aside", "safety")]  # BO3
+        return kept[-self.history :]
 
     def _titles_quoted(self, reply: str, ctx: ToolContext) -> str:
         """A line that opens with the title of a task the turn touched has it in quotes: a

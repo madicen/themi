@@ -65,6 +65,7 @@ KIND_WORDS = {
     "travel": "travel heads-ups", "chat": "chat replies", "laundry": "laundry nudges",
     "vacuum": "vacuum nudges", "maintenance": "maintenance nudges", "reminder": "reminders",
     "relay": "messages passed on", "praise": "a warm word for things done",
+    "medicine": "medicine nudges",
 }  # fmt: skip
 PART_WORDS = {"morning": "the morning", "afternoon": "the afternoon",
               "evening": "the evening", "night": "late at night"}  # fmt: skip

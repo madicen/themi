@@ -29,6 +29,8 @@ class MessageKind:
     energy: str  # "capacity", "capacity_half", "receptivity" or "neither"
     held_by: tuple[str, ...] = ()
     timing: Timing = "held"
+    silent: bool = False  # BO8: it arrives without a sound, where the channel can
+    as_written: bool = False  # BO3: the PDA shield leaves its words alone
 
 
 # While they rest, cook or have company on a job, nudges and check-ins wait. AR9a (Michael,
@@ -48,6 +50,9 @@ CORE: tuple[MessageKind, ...] = (
     # How an update or restart they asked for went (F23a, bug #130)
     MessageKind("server", "neither", timing="answer"),
     MessageKind("slow_notice", "neither"),
+    # BO3: the reply to someone who sounds unsafe, and the partner told on their tap
+    MessageKind("safety", "neither", as_written=True),
+    MessageKind("company", "neither", timing="at_once"),
     MessageKind("usage", "neither"),
     MessageKind(
         "bundle_offer", "neither", held_by=(*COMPANY, "burnout")
@@ -86,6 +91,12 @@ def held_by(topic: str) -> frozenset[str]:
     return frozenset(k.name for k in declared().values() if topic in k.held_by)
 
 
+def is_silent(kind: str) -> bool:
+    """Whether a message of this kind arrives without a sound."""
+    found = declared().get(kind)
+    return found is not None and found.silent
+
+
 def timed(*timings: Timing) -> tuple[str, ...]:
     """The kinds with any of these timings."""
     return tuple(k.name for k in declared().values() if k.timing in timings)
@@ -94,3 +105,8 @@ def timed(*timings: Timing) -> tuple[str, ...]:
 def timing(kind: str) -> Timing:
     found = declared().get(kind)
     return found.timing if found is not None else "held"
+
+
+def as_written(kind: str) -> bool:
+    found = declared().get(kind)
+    return found is not None and found.as_written

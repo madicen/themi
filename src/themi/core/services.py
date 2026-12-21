@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
@@ -46,6 +47,7 @@ from themi.usage import UsageBook
 if TYPE_CHECKING:
     from themi.core.routing import EmbeddingRouter
     from themi.core.rules import Rulebook
+    from themi.core.unsafe import Unsafe
     from themi.core.which_task import TaskNamer
     from themi.energy.outcomes import OutcomeTracker
 
@@ -290,6 +292,13 @@ class Services(Registry):
     closers: list[tuple[str, Callable[[], Awaitable[object]]]] = field(default_factory=list)
     environment: dict[str, str] = field(default_factory=dict, repr=False)
     cooking_end_listeners: list[Callable[[Any, str], None]] = field(default_factory=list)
+
+    @cached_property
+    def unsafe(self) -> Unsafe:
+        """BO3: who answers when someone sounds unsafe. Never off, so it isn't a module."""
+        from themi.core.unsafe import Unsafe
+
+        return Unsafe(self)
 
     @property
     def usage(self) -> UsageBook:

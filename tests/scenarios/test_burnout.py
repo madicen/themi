@@ -12,7 +12,8 @@ from tests.scenarios.harness import Scenario
 from tests.scenarios.test_focus import WED, board, task, tool_result, turn
 from themi.channels.outbox import Priority
 from themi.core import keys
-from themi.standard.burnout import ENDED_TEXT, HANDED_TEXT, LIGHTEST_TEXT, SIGNAL, STARTED_TEXTS
+from themi.standard.burnout import HANDED_TEXT, LIGHTEST_TEXT, SIGNAL, STARTED_TEXTS
+from themi.standard.burnout_easing import BRIEF_TEXT
 from themi.standard.focus import SIGNAL as FOCUS_SIGNAL
 from themi.standard.habits import HabitReserve
 
@@ -39,7 +40,7 @@ async def test_task_nudges_wait_until_it_ends(scenario: Scenario) -> None:
 
     scenario.primary.queue_tool_call("end_burnout", {})
     scenario.primary.queue_text("Welcome back! Want to look at your list?")
-    assert await scenario.say("Erin", "I'm out of burnout mode") == [ENDED_TEXT]
+    assert await scenario.say("Erin", "I'm out of burnout mode") == [BRIEF_TEXT]
     sent = await scenario.advance(minutes=1)
     assert any("Sort the mail" in t for t in sent)  # held, never dropped
 
@@ -56,7 +57,8 @@ async def test_time_sensitive_things_go_to_her_partner_and_come_back(
     assert board(scenario).get(bill.id).assignee == husband.id
     assert board(scenario).get(mail.id).assignee == scenario.member("Erin").id
     await scenario.advance(hours=5, minutes=1)  # 14:01
-    (nudge,) = [t for t in scenario.inbox("Husband") if "Call the vet" in t]
+    said, nudge = [t for t in scenario.inbox("Husband") if "Call the vet" in t]
+    assert "can't slide" in said  # BO5: the day's message, then its own nudge at its time
     assert HANDED_TEXT.format(name="Erin") in nudge  # why it's his (Michael, 2026-11-02)
     assert "burnout" not in nudge.lower() and "added this for you" not in nudge
 
@@ -71,11 +73,14 @@ async def test_time_sensitive_things_go_to_her_partner_and_come_back(
 
 async def test_ones_due_later_are_handed_on_when_their_day_comes(scenario: Scenario) -> None:
     dentist = await task(
-        scenario, "Erin", "Ring the dentist", WED + timedelta(days=1), due_time=time(10)
+        scenario, "Erin", "Ring the dentist", WED + timedelta(days=5), due_time=time(10)
     )
     await turn_on(scenario)
     assert board(scenario).get(dentist.id).assignee == scenario.member("Erin").id
     await scenario.advance(hours=24)
+    await scenario.run_periodic("burnout.hand_over")
+    assert board(scenario).get(dentist.id).assignee == scenario.member("Erin").id
+    await scenario.advance(hours=24)  # BO2: three days before, not only on the day
     await scenario.run_periodic("burnout.hand_over")
     assert board(scenario).get(dentist.id).assignee == scenario.member("Husband").id
 
@@ -120,14 +125,14 @@ async def test_the_command(scenario: Scenario) -> None:
     (on,) = await scenario.say("Erin", "/burnout")
     assert on in STARTED_TEXTS
     assert await scenario.say("Erin", "/burnout") == [
-        "Burnout mode is still on. Everything's handled."
+        "Burnout mode is still on. Nothing here has to happen this week."
     ]
-    assert await scenario.say("Erin", "/burnout off") == [ENDED_TEXT]
+    assert await scenario.say("Erin", "/burnout off") == [BRIEF_TEXT]
     assert await scenario.say("Erin", "/burnout off") == ["Burnout mode isn't on."]
 
 
 @pytest.mark.parametrize(
-    "text", [*STARTED_TEXTS, ENDED_TEXT, LIGHTEST_TEXT.format(title="Water the plants")]
+    "text", [*STARTED_TEXTS, BRIEF_TEXT, LIGHTEST_TEXT.format(title="Water the plants")]
 )
 async def test_the_shield_leaves_its_words_alone(scenario: Scenario, text: str) -> None:
     await scenario.app.services.outbox.send(scenario.member("Erin"), text, priority=Priority.REPLY)

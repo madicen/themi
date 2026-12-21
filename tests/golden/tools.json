@@ -67,6 +67,10 @@
     "group": "calendar",
     "spec": "1c4fff0daf62"
   },
+  "burnout_covered": {
+    "group": "core",
+    "spec": "0af38a067911"
+  },
   "burnout_task": {
     "group": "core",
     "spec": "deaeccbb1fc3"
@@ -193,7 +197,11 @@
   },
   "end_burnout": {
     "group": "core",
-    "spec": "ca445108637c"
+    "spec": "47fbc8e5a03e"
+  },
+  "everything_back": {
+    "group": "core",
+    "spec": "46d00f5d4ced"
   },
   "expect_email": {
     "group": "email",
@@ -378,6 +386,10 @@
   "pause_music": {
     "group": "music",
     "spec": "a3bfa9d737a7"
+  },
+  "plan_burnout": {
+    "group": "core",
+    "spec": "50431217c283"
   },
   "plan_trip": {
     "group": "trips",
@@ -694,6 +706,10 @@
   "snooze_task": {
     "group": "core",
     "spec": "570be71fb137"
+  },
+  "sounds_unsafe": {
+    "group": "core",
+    "spec": "54f5f657ba50"
   },
   "spending_summary": {
     "group": "spending",

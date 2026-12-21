@@ -265,7 +265,8 @@ page on your phone.
 - **Your choice of AI.** Claude, Gemini (the free tier is plenty to start), OpenAI,
   OpenRouter, or a local model that never leaves the house. Each person can have their own.
 - **Kind when it's hard.** "Today's too much" gets a few things and spreads out the rest.
-  Burnout mode holds everything and quietly passes urgent things to a partner.
+  Burnout mode holds nearly everything and quietly passes urgent things to a partner.
+  Someone's own medicine still gets its nudge.
 
 ## Pick what it does
 

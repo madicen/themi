@@ -374,3 +374,35 @@ async def test_favourites_are_kept_on_the_website(scenario: Scenario) -> None:
         settings_now = takeout(scenario).settings()
         assert (settings_now.dinner_from, settings_now.order_cap_cents) == ("17:30", 50_00)
         assert "/takeout" in (await site.get("/spending")).text
+
+
+async def test_in_burnout_mode_its_the_least_there_is_and_asks_nothing(
+    scenario: Scenario,
+) -> None:
+    """BO6b: no ideas to weigh up, no buttons, no model."""
+    erin = scenario.member("Erin")
+    burnout = scenario.app.services.get(keys.burnout)
+    await burnout.start(erin)
+    meals(scenario).log_eaten(erin)
+    clock.advance(timedelta(hours=5))
+    assert await nudges(scenario) == 1
+    lead = "It's been a while since you last ate, as far as I know.\n"
+    assert reminders(scenario, "Erin")[-1] == f"{lead}Toast or cereal counts."
+    row = scenario.app.db.one("SELECT buttons FROM outbox WHERE kind = 'meal' ORDER BY id DESC")
+    assert row is not None and row["buttons"] in (None, "", "[]")
+
+    burnout.plan.add(erin, "short", "dinner", "freezer or soup")
+    scenario.app.services.get(keys.leftovers).add(erin, "chili")
+    clock.advance(timedelta(minutes=5))
+    meals(scenario).log_eaten(erin)
+    clock.advance(timedelta(hours=5))
+    assert await nudges(scenario) == 1
+    assert reminders(scenario, "Erin")[-1] == (
+        f"{lead}There's chili in the fridge, and freezer or soup counts."
+    )
+    takeout(scenario).save_favourite(erin, "Noodle House", "https://example.com/n", ["ramen"], 2500)
+    clock.advance(timedelta(minutes=5))
+    meals(scenario).log_eaten(erin)
+    clock.advance(timedelta(hours=18))
+    assert await nudges(scenario) == 1
+    assert "and takeout from Noodle House fits this month." in reminders(scenario, "Erin")[-1]

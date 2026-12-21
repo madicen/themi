@@ -23,6 +23,7 @@ from themi_home import keys
 from themi_home.wall_lists import on_the_wall
 from themi_home.wall_view import (
     COOKING,
+    REST_KEPT,
     Chip,
     TodayLine,
     WallEvent,
@@ -167,6 +168,7 @@ class PersonView:
     chores: WallSection | None = None
     todos: WallSection | None = None
     opened: int = 0  # a folded routine unfolded
+    rest: str = ""  # BO4: the phone's People page, as short as their column on the wall
 
 
 @dataclass(frozen=True)
@@ -394,6 +396,34 @@ class WallViews:
             opened=opened,
         )
 
+    def short_person(self, member_id: int) -> PersonView | None:
+        """BO4: their page as the phone's People tab opens it while they rest: what their
+        column has. The whole day (`person`) is a tap away, unchanged."""
+        full, burnout = self.person(member_id), self.services.maybe(keys.burnout)
+        if full is None or burnout is None or member_id not in burnout.less_shown():
+            return full
+        member = next(m for m in self.view.people() if m.id == member_id)
+        still = {f"task-{i}" for i in burnout.still_shown(member)}
+
+        def kept(section: WallSection | None) -> WallSection | None:
+            if section is None:
+                return None
+            return replace(section, items=tuple(i for i in section.items if i.key in still))
+
+        routines = full.routines
+        if member_id in burnout.short_routines():
+            short = self.view.short_routine(member)
+            routines = (RoutinePart(0, short.title, short, open=True),) if short else ()
+        return replace(
+            full,
+            routines=routines,
+            chores=kept(full.chores),
+            todos=kept(full.todos),
+            headline=self.view.part_word(),
+            listed="",
+            rest=REST_KEPT,
+        )
+
     def _routine_parts(self, member: Member, opened: int) -> tuple[RoutinePart, ...]:
         """Each routine for today: the one for this part of the day (or the last one, while
         a step is open: F55c) first and open, the rest folded unless `opened`."""
@@ -402,6 +432,8 @@ class WallViews:
             return ()
         day = routines.today(member)
         now = self.view.now()
+        burnout = self.services.maybe(keys.burnout)  # BO6b: the whole of it, on the whole day
+        whole = burnout is not None and member.id in burnout.less_shown()
         live = current_routine(routines, member, now)
         current = live or last_routine(routines, member, now)
         parts = [
@@ -412,7 +444,7 @@ class WallViews:
                 open=routine.id == opened or (current is not None and routine.id == current.id),
             )
             for routine in routines.of(member)
-            if (section := self._routine_section(routines, routine, day)).items
+            if (section := self._routine_section(routines, routine, day, whole)).items
         ]
         if (
             live is None
@@ -424,7 +456,9 @@ class WallViews:
         first = [p for p in parts if current is not None and p.id == current.id and p.open]
         return (*first, *(p for p in parts if p not in first))
 
-    def _routine_section(self, routines: Any, routine: Any, day: date) -> WallSection:
+    def _routine_section(
+        self, routines: Any, routine: Any, day: date, whole: bool = False
+    ) -> WallSection:
         return WallSection(
             routine.name,
             tuple(
@@ -434,7 +468,7 @@ class WallViews:
                     done=routines.ticked(item, day),
                     emoji=self.view.step_emoji(item.title),
                 )
-                for item in routines.today_items(routine, day)
+                for item in routines.today_items(routine, day, whole=whole)
             ),
             empty="Nothing set",
         )

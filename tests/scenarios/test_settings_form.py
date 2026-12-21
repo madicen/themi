@@ -43,6 +43,7 @@ ADDED = {
     "gas_brands_avoided": "ST1", "minutes_at_the_pump": "ST1",
     "fridge_in_morning": "ST1", "fridge_alerts": "ST1",
     "body_double_sound": "ST1", "body_double_volume": "ST1", "spotify_shuffle": "ST1",
+    "medicine_told": "BO6a", "burnout_hello": "BO8",
     "body_double_text_size": "BD6a", "body_double_theme": "BD6a",
     **{f"day_{n}": "ST1" for n in range(7)}, "start": "ST1", "end": "ST1",  # busy times' row
 }  # fmt: skip
@@ -112,7 +113,7 @@ SECTIONS = [
     "quiet", "busy", "limit", "phrasing", "pda", "pronouns", "themi", "tracking",
     "lists", "chart", "tasks",  # Tasks
     "day-summary", "focus", "breaks",  # Your day
-    "body-double",  # ST2: under Your day
+    "body-double", "burnout",  # ST2: under Your day
     "fridge", "cooking",  # Kitchen
     "calendars", "travel", "email",  # Email, calendar and trips
     "contacts", "expenses", "spotify",  # Home, money and services

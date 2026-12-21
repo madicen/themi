@@ -65,6 +65,7 @@ from telegram.request import HTTPXRequest
 from themi import clock
 from themi.accounts import AccountStore, InviteError, Member
 from themi.ai.types import PDF
+from themi.channels import kinds
 from themi.channels.buttons import (  # SL3: shared with Slack; the names stay importable here
     ALREADY_HANDLED_TEXT,
     NOT_YOURS_TEXT,
@@ -743,7 +744,11 @@ class TelegramChannel:
         try:
             sent = await self._with_flood_retry(
                 lambda: self.bot.send_message(
-                    chat_id, text, reply_markup=markup, link_preview_options=preview
+                    chat_id,
+                    text,
+                    reply_markup=markup,
+                    link_preview_options=preview,
+                    disable_notification=True if kinds.is_silent(kind) else None,
                 ),
                 sends=True,
             )

@@ -15,6 +15,10 @@ from themi.channels.pauses import EVERYTHING, TOPIC_WORDS, TOPICS, PauseBook
 from themi.config import available_modules
 
 NUDGES = {"task", "task_summary", "habit", "routine", "review"}
+MEDICINE = {"medicine"}  # BO1: burnout mode's own medicine nudge, which its pause doesn't hold
+# BO5: what the partner carries, and the last call. BO6a: a chore the plan leaves with them.
+# BO7: a day's one or two on the way back.
+SLIP = {"burnout_partner", "burnout_slip", "burnout_kept", "burnout_easing"}
 EXPENSES = {"expense", "expense_review"}
 # AR9a: questions and offers of Themi's own, with no hurry.
 ASKS = {
@@ -29,18 +33,20 @@ HELD = {
     "feeders": {"feeder"},
     "litter": {"litter_box"},
     "maintenance": {"maintenance"},
-    "tasks": {"task", "task_summary"},
+    "tasks": {"task", "task_summary"} | MEDICINE | SLIP,
     "habits": {"habit", "routine", "review"},
     "approvals": {"approval", "rule"},
     "notes": {"relay", "alignment", "talk_shared"},
-    "break": NUDGES | EXPENSES | ASKS,
-    "cooking": NUDGES | EXPENSES | ASKS,
-    "body_double": NUDGES | EXPENSES | ASKS,
+    "break": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan", "burnout_hello"},
+    "cooking": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan", "burnout_hello"},
+    "body_double": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan", "burnout_hello"},
     "burnout": NUDGES | EXPENSES | ASKS | {
+        "burnout_partner", "burnout_plan", "burnout_easing",
         "email", "focus", "summary", "approval", "rule", "email_audit", "laundry", "vacuum",
         "feeder", "litter_box", "maintenance", "takeout", "safeway", "alignment", "someday",
     },
-    "trip": NUDGES | {
+    "trip": NUDGES | MEDICINE | {
+        "burnout_partner", "burnout_plan", "burnout_kept", "burnout_easing",
         "laundry", "vacuum", "feeder", "litter_box", "maintenance", "fridge_check", "meal",
         "food", "takeout", "safeway", "recipes", "someday",
         "child.cue", "child.job_slip", "child.jobs_season",
@@ -70,7 +76,7 @@ def test_every_pause_has_its_list_and_its_words() -> None:
 
 def test_what_goes_past_quiet_hours_and_isnt_counted() -> None:
     assert set(kinds.timed("answer")) == {"praise", "server", "body_double"}
-    assert set(kinds.timed("at_once")) == {"travel", "reminder", "travel_map"}
+    assert set(kinds.timed("at_once")) == {"travel", "reminder", "travel_map", "company"}
 
 
 def declarations() -> dict[str, dict[str, MessageKind]]:

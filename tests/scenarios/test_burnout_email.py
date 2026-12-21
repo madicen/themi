@@ -90,7 +90,7 @@ async def test_not_important_enough_is_heard_and_no_task_is_offered(
     assert "Joyous Care" in refusal  # the latest alert, not Stanford's
     assert "answer that" in declined
     assert replies == [
-        "Got it: I won't flag email from Joyous Care like that again. Rest is all that's on now."
+        "Got it: I won't flag email from Joyous Care like that again. That's all sorted."
     ]
 
     await alert(scenario, inbox, JOYOUS)  # no rush now: no message at all

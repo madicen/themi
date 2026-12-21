@@ -202,7 +202,8 @@ class ReplyReview:
     def _reply(self, row: dict[str, Any]) -> MarkedReply:
         reply_id = row["id"]
         message = self.db.one(
-            "SELECT text FROM message_log WHERE member_id = ? AND direction = 'in' "
+            "SELECT CASE kind WHEN 'aside' THEN '' ELSE text END AS text FROM message_log "  # BO3
+            "WHERE member_id = ? AND direction = 'in' "
             "AND kind NOT IN ('reaction', 'edit') AND created_at <= ? ORDER BY id DESC LIMIT 1",
             (row["member_id"], row["started_at"]),
         )

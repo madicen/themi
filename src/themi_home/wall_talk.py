@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from zoneinfo import ZoneInfo
 
     from themi.accounts import Member
+    from themi.accounts.models import LoggedMessage
     from themi.core.services import Services
 
 log = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ TALK_KEEP = timedelta(minutes=5)  # who's talking, kept this long after the last
 LINES_SHOWN = 10
 MAX_TEXT = 4000
 MAX_AUDIO = 2_000_000  # about 30 s of compressed speech, with room to spare
+ASIDE_SHOWN = timedelta(minutes=10)
 LINE_SHOWN = 400  # a long message (the morning one), shortened in the sheet
 
 
@@ -108,13 +110,18 @@ class Answering:
             log.error("The wall's answer failed", exc_info=task.exception())
 
 
+def _put_away(m: LoggedMessage) -> bool:
+    """BO3: what someone unsafe said, and the reply, leave the shared display in minutes."""
+    return m.kind in ("aside", "safety") and clock.now() - m.created_at > ASIDE_SHOWN
+
+
 def lines(services: Services, member: Member, tz: ZoneInfo) -> tuple[TalkLine, ...]:
     """The last LINES_SHOWN lines of their exchange with Themi today (their day: F34j)."""
     since = member_day_start(member, member_day(member, clock.now(), tz), tz)
     found = [
         m
         for m in services.store.recent_messages(member.id, LINES_SHOWN * 3)
-        if m.created_at >= since and m.text.strip()
+        if m.created_at >= since and m.text.strip() and not _put_away(m)
     ]
     asked = choice_cards.waiting(services, member)
     out = []

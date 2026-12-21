@@ -169,6 +169,7 @@ def build_app(
     rulebook.install(services)
     services.tools.register(set_themi_pronouns)  # F35a
     services.tools.register(set_pronouns)  # F87
+    services.unsafe.install()  # BO3
     ctx.provide(energy)  # core, until the energy model becomes a module
     agent = ctx.provide(Agent(services))  # reads services per message, so it can come first
     channel.handler = agent

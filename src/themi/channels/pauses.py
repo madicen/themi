@@ -153,14 +153,15 @@ class PauseBook:
         )
         return Pause(pause_id, topic, until)
 
-    def resume(self, member: Member, topic: str | None = None) -> int:
-        """End matching pauses now (all of them when `topic` is None). Returns how many."""
+    def resume(self, member: Member, topic: str | None = None, *, keep: str = "") -> int:
+        """End matching pauses now (all of them when `topic` is None, but for one of topic
+        `keep`). Returns how many."""
         now = to_utc_iso(clock.now())
         if topic is None:
             return self.db.update(
                 "UPDATE pauses SET ended_at = ? WHERE member_id = ? AND ended_at IS NULL "
-                "AND until > ?",
-                (now, member.id, now),
+                "AND until > ? AND topic != ?",
+                (now, member.id, now, keep),
             )
         return self.db.update(
             "UPDATE pauses SET ended_at = ? WHERE member_id = ? AND topic = ? "

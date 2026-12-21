@@ -27,6 +27,7 @@ from themi.channels.pauses import (
 from themi.core import keys
 from themi.core.services import Services
 from themi.core.tools import SETTINGS, ToolContext, tool
+from themi.core.unsafe import SafetySettings
 from themi.localtime import to_local
 from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import BEHIND_THE_SCENES
@@ -84,6 +85,12 @@ def tracking_message(
     return "\n".join(lines), buttons
 
 
+BURNOUT = "burnout"  # its pause ends only with the mode itself
+BURNOUT_STAYS_TEXT = "Burnout mode is still on; /burnout off ends it."
+ELSE_BACK_TEXT = "Everything else is back."
+ELSE_NONE_TEXT = "Nothing else was paused."
+
+
 class Commands:
     def __init__(self, services: Services) -> None:
         self.services = services
@@ -116,7 +123,15 @@ class Commands:
         )
 
     def resume(self, member: Member, topic: str | None) -> str:
-        ended = self.pauses.resume(member, None if topic in (None, "", EVERYTHING) else topic)
+        one = None if topic in (None, "", EVERYTHING) else normalise_topic(str(topic))
+        burnout = self.services.maybe(keys.burnout)
+        resting = burnout is not None and burnout.current(member) is not None
+        if resting and one == BURNOUT:
+            return BURNOUT_STAYS_TEXT
+        ended = self.pauses.resume(member, one, keep=BURNOUT if resting else "")
+        if resting and one is None:  # BO2: it ended the pause and left the mode on
+            self.services.outbox.release_held(member)
+            return f"{ELSE_BACK_TEXT if ended else ELSE_NONE_TEXT} {BURNOUT_STAYS_TEXT}"
         if not ended:
             return "Nothing was paused."
         self.services.outbox.release_held(member)  # flush re-checks quiet hours and limits
@@ -267,6 +282,7 @@ class CommandsModule(Module):
         Said("Back to normal. Anything that was held will come through."),
     )
     tool_groups = (SETTINGS,)
+    household = SafetySettings  # BO3: the core's, with its row on Settings
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.provide(Commands(ctx.services)).install()

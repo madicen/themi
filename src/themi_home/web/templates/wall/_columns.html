@@ -64,6 +64,7 @@
         is held over this column. -#}
     <div class="wall-spare" data-spare="{{ sec.kind }}" hidden><h3 class="wall-spare-h">{{ sec.title }}</h3><ul data-drop="{{ sec.kind }}"></ul></div>
   {% endif %}{% endfor %}
+  {% if c.rest %}<p class="wall-empty wall-rest">{{ c.rest }}</p>{% endif %}
   </div>
   {% if not c.child %}<button type="button" class="wall-col-foot" hx-get="{{ opens }}" hx-target="#wall-view" hx-swap="innerHTML">{{ "View full day" if c.member_id else "View shared list" }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>{% endif %}
 </section>
@@ -94,7 +95,7 @@
   {% if strip.items %}
   <ul class="strip-items">{% for i in strip.items %}{{ entry(i, strip=True) }}{% endfor %}</ul>
   {% else %}
-  <p class="wall-empty strip-empty">Nothing shared to do</p>
+  <p class="wall-empty strip-empty">{{ c.rest or "Nothing shared to do" }}</p>
   {% endif %}
   {% if strip.more %}<button type="button" class="wall-more strip-more" hx-get="/wall/view/together" hx-target="#wall-view" hx-swap="innerHTML" aria-label="{{ strip.more }} more shared">+{{ strip.more }}</button>{% endif %}
   {% for kind in strip.kinds %}<div class="wall-spare" data-spare="{{ kind }}" hidden><ul data-drop="{{ kind }}"></ul></div>{% endfor %}

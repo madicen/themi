@@ -47,8 +47,19 @@ pictures; this page has the detail.
 - **A daily budget.** Only a few unasked-for messages a day. Urgent things (a reminder you
   set, a medicine, "time to leave", an urgent email) always come through.
 - **When it's too much**: "today's too much" gets a few things now and the rest spread over
-  the coming days. **Burnout mode** holds everything, makes no demands, and quietly passes
-  urgent things to a partner. **Breaks** pause Themi and end with a gentle question.
+  the coming days. **Burnout mode** holds nearly everything, makes no demands, and quietly
+  passes what can't slide to a partner: one message a day at most, at most two new things in
+  it, and "That's too much" gets ways out instead of a push. Someone's own medicine still
+  gets its nudge, and the partner hears when it isn't ticked off. **When I'm running on
+  empty** is a page to decide all of that on a good day: what still comes to you, what goes
+  to your partner, the short version, and what waits. Routines shrink to that short version,
+  and steps others depend on (the lunches) move into the partner's routine until it ends.
+  Nothing piles up meanwhile, and coming back takes two weeks: one small thing a day, then two. After
+  three weeks Themi says hello, with nothing to answer, and asks the partner how it is. **Breaks** pause Themi and end with a gentle question.
+- **When someone sounds unsafe**: plain words of wanting to die or be hurt get a kind,
+  direct reply with who to call at any hour (988 and 911, or your own country's numbers in
+  Settings), and an offer to let the partner know they'd like company. Nobody is told
+  without a tap, and what was said isn't kept in reports, notes or the journal.
 - **Voice notes, photos and PDFs.** A photo of a school flyer becomes an event; a photo of a
   recipe becomes a recipe; a photo of a to-do list becomes tasks; a manual becomes a guide
   the family can ask about.

@@ -142,7 +142,8 @@ class Journal:
         start = datetime(day.year, day.month, day.day, tzinfo=tz)
         rows = self.db.query(
             "SELECT direction, text FROM message_log WHERE member_id = ? AND created_at >= ? "
-            "AND created_at < ? AND (direction = 'in' OR kind = 'chat') ORDER BY id",
+            "AND created_at < ? AND (direction = 'in' OR kind = 'chat') "
+            "AND kind != 'aside' ORDER BY id",  # BO3
             (member.id, to_utc_iso(start), to_utc_iso(start + timedelta(days=1))),
         )
         lines = [
