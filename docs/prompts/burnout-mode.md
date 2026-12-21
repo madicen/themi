@@ -7,6 +7,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | BO1 | Burnout mode: medicine stays with its person | Burnout mode | [x] |
 | BO2 | Burnout mode: dated things get an owner, and "handled" is true | Burnout mode | [x] |
 | BO3 | When someone sounds unsafe | Burnout mode | [x] |
+| BO4 | Burnout mode: the wall | Burnout mode | [x] |
 
 ### BO1 · Burnout mode: medicine stays with its person
 Status: [x] 2026-12-20
@@ -174,3 +175,43 @@ Notes:
 - Setup: **Michael approves the texts in `core/unsafe.py` before this goes live** (`REPLY_TEXT`,
   `OFFER_TEXT`, `STILL_TEXT`, `NUMBERS_TEXT`, `COMPANY_TEXT`, `TOLD_TEXT`, `NOT_TOLD_TEXT`). The
   eval cases (`unsafe-*`) haven't been run against a real model.
+
+### BO4 · Burnout mode: the wall
+Status: [x] 2026-12-20
+Depends on: BO2
+Read first: the audit's first pictures and "The wall at night"; the Wall Plan's "What the family
+sees"; `wall_view.py` (`_person`, `_with_last_chance`, `_chore_note`, `last_call`), F96, F105,
+F106.
+- While someone's resting their column leaves out chores and to-dos other than a can't-slip one
+  nobody has taken, and their routine. Under what's left (or alone): "The rest is kept." The
+  summary is the part of the day, as for anyone: no icon, colour or word of its own. BO6b adds
+  the short version of the routine.
+- "View full day" still opens everything, unchanged, and ticks work there.
+- Themi's note never names a held task of theirs. While anyone's resting it also leaves out
+  either-of-you chores that can wait, and moves on to the next kind of note.
+- Together shows can't-slip chores and today's, with "The rest is kept." when some are left out.
+- The night's last call and the last chance leave out the resting person. A name isn't shown
+  with nothing under it, and "Last call" goes when nobody has a step.
+- Dragging a task onto the column still works: it's kept, and the line stays.
+- The same on the phone's People page, landscape and four or more people; a school age child's
+  column is untouched. The wall reads the mode through `keys.burnout`, and works without the
+  module.
+Energy: none written. The wall reads the person's own state and never shows it.
+Tests: the column before and during; the rest line; the note; Together; the night, the last
+chance; a dropped task; no module; no "burnout", "rest mode" or "quiet day" anywhere in the
+page. Browser: portrait, landscape and phone. Scenario: on, a day, off.
+
+Notes:
+- `WallView.resting()` reads the mode through `keys.burnout`; the column's foot line is
+  `WallColumn.rest` (`REST_KEPT`). Shown while they rest, whether or not much is left out.
+- What stays in their column: what `Sorter.coverage` says nobody has, and their medicines (tasks),
+  which are theirs to tick. A medicine that's a routine step isn't shown until BO6b's short
+  version.
+- Their own ticks aren't counted in the column's summary while they rest ("This evening", as for
+  anyone with none yet).
+- Together keeps today's and what can't slip; the strip for four or more people says the line when
+  it's empty.
+- The phone's People tab opens the short page (`?short=1`) with "View full day" under it.
+- Themi's note passes over anything assigned to the person resting, even one that can't slip.
+- An open wall draws itself again when the mode goes on or off (`day_mark`).
+- Nothing to set up. "The rest is kept." is the text Michael approved.

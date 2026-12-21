@@ -207,6 +207,17 @@ class Burnout:
         """Whether all that can't slip in the next week has someone who isn't resting."""
         return not self.sorter.coverage(member).unowned
 
+    def resting(self) -> set[int]:
+        """The ids of everyone in burnout mode now."""
+        rows = self.db.query("SELECT DISTINCT member_id FROM burnout WHERE ended_at IS NULL")
+        return {int(r["member_id"]) for r in rows}
+
+    def still_shown(self, member: Member) -> set[int]:
+        """BO4: what a shared display still shows of theirs: what can't slip and nobody
+        has, and a medicine, which is theirs to tick."""
+        unowned = {t.id for t in self.sorter.coverage(member).unowned}
+        return unowned | {t.id for t in self.board.open_for(member) if t.medicine}
+
     def facts(self, member: Member) -> str:
         """Who has what can't wait, then what's on hold: for the model, when they ask."""
         now, today = self.sorter.coverage(member), self.board.today()

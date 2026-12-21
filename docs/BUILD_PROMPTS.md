@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| BO4 | Burnout mode: the wall | Burnout mode | [ ] |
 | BO5 | Burnout mode: the partner's side | Burnout mode | [ ] |
 | BO6a | Burnout mode: the plan made on a good day | Burnout mode | [ ] |
 | BO6b | Burnout mode: short versions, and routine steps handed on | Burnout mode | [ ] |
@@ -1011,33 +1010,6 @@ Rules every BO prompt keeps:
 - Texts below are the drafts Michael has seen in the mocks. A changed or new text is listed in
   the prompt's Notes for his approval, and passes the PDA shield unchanged (as
   `test_the_shield_leaves_its_words_alone` checks).
-
-### BO4 · Burnout mode: the wall
-Status: [ ]
-Depends on: BO2
-Read first: the audit's first pictures and "The wall at night"; the Wall Plan's "What the family
-sees"; `wall_view.py` (`_person`, `_with_last_chance`, `_chore_note`, `last_call`), F96, F105,
-F106.
-- While someone's resting their column leaves out chores and to-dos other than a can't-slip one
-  nobody has taken, and their routine. Under what's left (or alone): "The rest is kept." The
-  summary is the part of the day, as for anyone: no icon, colour or word of its own. BO6b adds
-  the short version of the routine.
-- "View full day" still opens everything, unchanged, and ticks work there.
-- Themi's note never names a held task of theirs. While anyone's resting it also leaves out
-  either-of-you chores that can wait, and moves on to the next kind of note.
-- Together shows can't-slip chores and today's, with "The rest is kept." when some are left out.
-- The night's last call and the last chance leave out the resting person. A name isn't shown
-  with nothing under it, and "Last call" goes when nobody has a step.
-- Dragging a task onto the column still works: it's kept, and the line stays.
-- The same on the phone's People page, landscape and four or more people; a school age child's
-  column is untouched. The wall reads the mode through `keys.burnout`, and works without the
-  module.
-Energy: none written. The wall reads the person's own state and never shows it.
-Tests: the column before and during; the rest line; the note; Together; the night, the last
-chance; a dropped task; no module; no "burnout", "rest mode" or "quiet day" anywhere in the
-page. Browser: portrait, landscape and phone. Scenario: on, a day, off.
-
-Notes:
 
 ### BO5 · Burnout mode: the partner's side
 Status: [ ]

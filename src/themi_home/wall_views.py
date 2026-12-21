@@ -23,6 +23,7 @@ from themi_home import keys
 from themi_home.wall_lists import on_the_wall
 from themi_home.wall_view import (
     COOKING,
+    REST_KEPT,
     Chip,
     TodayLine,
     WallEvent,
@@ -167,6 +168,7 @@ class PersonView:
     chores: WallSection | None = None
     todos: WallSection | None = None
     opened: int = 0  # a folded routine unfolded
+    rest: str = ""  # BO4: the phone's People page, as short as their column on the wall
 
 
 @dataclass(frozen=True)
@@ -392,6 +394,30 @@ class WallViews:
             chores=chores,
             todos=todos,
             opened=opened,
+        )
+
+    def short_person(self, member_id: int) -> PersonView | None:
+        """BO4: their page as the phone's People tab opens it while they rest: what their
+        column has. The whole day (`person`) is a tap away, unchanged."""
+        full, burnout = self.person(member_id), self.services.maybe(keys.burnout)
+        if full is None or burnout is None or member_id not in burnout.resting():
+            return full
+        member = next(m for m in self.view.people() if m.id == member_id)
+        still = {f"task-{i}" for i in burnout.still_shown(member)}
+
+        def kept(section: WallSection | None) -> WallSection | None:
+            if section is None:
+                return None
+            return replace(section, items=tuple(i for i in section.items if i.key in still))
+
+        return replace(
+            full,
+            routines=(),
+            chores=kept(full.chores),
+            todos=kept(full.todos),
+            headline=self.view.part_word(),
+            listed="",
+            rest=REST_KEPT,
         )
 
     def _routine_parts(self, member: Member, opened: int) -> tuple[RoutinePart, ...]:

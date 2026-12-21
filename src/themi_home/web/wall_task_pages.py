@@ -60,7 +60,11 @@ def routes(desk: Desk) -> APIRouter:
                 await desk.tick(by, key, item)
             opened = form.get("open", "")
             response = person_view(
-                request, view, int(whose), int(opened) if opened.isdigit() else 0
+                request,
+                view,
+                int(whose),
+                int(opened) if opened.isdigit() else 0,
+                short=bool(form.get("short")),
             )
             response.headers["HX-Trigger"] = "wall-refresh"
             return response
@@ -370,9 +374,16 @@ def routes(desk: Desk) -> APIRouter:
         return outcome, undo
 
     def person_view(
-        request: Request, view: WallView, member_id: int, opened: int = 0, **shown: Any
+        request: Request,
+        view: WallView,
+        member_id: int,
+        opened: int = 0,
+        *,
+        short: bool = False,
+        **shown: Any,
     ) -> HTMLResponse:
-        found = WallViews(view).person(member_id, opened)
+        views = WallViews(view)
+        found = views.short_person(member_id) if short else views.person(member_id, opened)
         if found is None:
             return HTMLResponse("")
         others = [  # F64i: where a held item can go
@@ -445,11 +456,13 @@ def routes(desk: Desk) -> APIRouter:
         return refreshed(person_view(request, view, member_id, said=outcome.message, undo=undo))
 
     @router.get("/wall/view/person/{member_id:int}", response_class=HTMLResponse)
-    def person(request: Request, member_id: int, open: int = 0, edit: int = 0) -> Response:
+    def person(
+        request: Request, member_id: int, open: int = 0, edit: int = 0, short: int = 0
+    ) -> Response:
         if desk.viewer(request) is None:
             return desk.gone()
         view = desk.view()  # F65k: `edit`, a task unfolded to change
-        return person_view(request, view, member_id, open,
+        return person_view(request, view, member_id, open, short=bool(short),
                            editing=editing(view, edit) if edit else None)  # fmt: skip
 
     @router.get("/wall/view/together", response_class=HTMLResponse)
