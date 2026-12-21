@@ -205,6 +205,8 @@ class Autonomy:
         self.executors = executors
         self.pending_listeners: list[PendingListener] = []
         self.withdrawn_listeners: list[WithdrawnListener] = []
+        # F109a: an action that won't happen, said no to (True) or taken back (False)
+        self.dropped_listeners: list[Callable[[Action, bool], Awaitable[None]]] = []
 
     # ----- categories ---------------------------------------------------------
 
@@ -437,6 +439,7 @@ class Autonomy:
                 (_actor_label(by), to_utc_iso(now), to_utc_iso(now), action_id),
             )
             self._audit(action_id, action.category, action.member_id, "declined", by, None)
+            await self._dropped(action_id, by_them=True)
             return Outcome(self.action(action_id), f"Okay, leaving it: {action.summary}")
 
         until = now + snooze_for
@@ -555,7 +558,15 @@ class Autonomy:
                 await listener(self.action(action_id), reason)
             except Exception:
                 log.exception("A withdrawn-action listener failed for action %s", action_id)
+        await self._dropped(action_id, by_them=False)
         return True
+
+    async def _dropped(self, action_id: int, *, by_them: bool) -> None:
+        for listener in self.dropped_listeners:
+            try:
+                await listener(self.action(action_id), by_them)
+            except Exception:
+                log.exception("A dropped-action listener failed for action %s", action_id)
 
     def audit_trail(self, action_id: int | None = None, category: str | None = None) -> list[dict]:
         if action_id is not None:

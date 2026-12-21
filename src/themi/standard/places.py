@@ -108,6 +108,11 @@ class SavedPlace:
     early_check: str = "done"
 
     @property
+    def only_a_street(self) -> bool:
+        """F109b: its address has no number, so there's nowhere to drive to yet."""
+        return street_only(self.address)
+
+    @property
     def early_unchecked(self) -> bool:
         """PW2: its "arrive early" was set before parking was counted on its own, and
         nobody has said yet whether it was for parking."""
@@ -257,6 +262,26 @@ def _place_values(
     return name, (_aliases(aliases, name), address, " ".join(note.split())[:300], early)
 
 
+STREET = re.compile(
+    r"^[a-z][a-z .'-]*\b(?:road|rd|street|st|avenue|ave|boulevard|blvd|drive|dr|lane|ln|way"
+    r"|court|ct|place|pl|highway|hwy|parkway|pkwy|expressway|expy)\.?$"
+)
+
+
+def street_only(address: str) -> bool:
+    """Just a street, with no number and no place name ("San Antonio Road")."""
+    first = address.split(",")[0].strip().lower()
+    return not re.search(r"\d", address) and bool(STREET.match(first))
+
+
+class NameTaken(ValueError):
+    """F109b: a place of this name, with another real address, is already saved."""
+
+    def __init__(self, place: SavedPlace) -> None:
+        super().__init__(f"there's already a place called {place.name}")
+        self.place = place
+
+
 class Places:
     """F57b: the places they've saved by name."""
 
@@ -276,8 +301,20 @@ class Places:
         hours: Hours | None = None,
     ) -> SavedPlace:
         """Save a place, or update the one with this name (any case) that they can see.
-        `hours`: None keeps what an existing place has (F58e)."""
+        `hours`: None keeps what an existing place has (F58e). F109b: a name is one place in
+        both scopes: an old one with only a street gives way (its note and other names are
+        kept), and one with another address is `NameTaken`."""
         existing = self._named(member, name, scope)
+        other = self._named(member, name, "family" if scope == "member" else "member")
+        if other is not None and not same_address(other.address, address):
+            if not street_only(other.address):
+                raise NameTaken(other)
+            if address.strip() and not street_only(address):
+                aliases = ", ".join(a for a in (aliases, other.aliases) if a)
+                note, arrive_early = note or other.note, arrive_early or other.arrive_early
+                if hours is None and other.hours_set and not (existing and existing.hours_set):
+                    hours = other.hours
+                self.remove(other.id)
         if existing is not None:
             return self.update(
                 existing.id,
@@ -407,6 +444,11 @@ class Places:
         )
         return [_saved_from_row(r) for r in rows]
 
+    def _full_first(self, member: Member) -> list[SavedPlace]:
+        """F109b (bug #362): `visible`, those with only a street last, so of two places with
+        one name the full address wins."""
+        return sorted(self.visible(member), key=lambda p: street_only(p.address))
+
     def find(self, member: Member, phrase: str) -> SavedPlace | None:
         """The place `phrase` names: its name or another name, or a phrase holding one as
         whole words ("the Stanford lot"), the longest name winning; or its address (an
@@ -422,7 +464,7 @@ class Places:
                     return place
             return None
         best: tuple[int, SavedPlace] | None = None
-        for place in self.visible(member):
+        for place in self._full_first(member):
             for name in place.names():
                 if name == said:
                     return place
@@ -438,6 +480,7 @@ class Places:
         """F83f (bug #339): "the Bird Hotel" is "San Francisco Bird Hotel": two words or more
         that end a saved name, when every place they fit is at one address. "Hotel" isn't."""
         fits = [p for p in self.visible(member) if LEAD.sub("", said) in p.endings()]
+        fits = [p for p in fits if not street_only(p.address)] or fits  # F109b
         if not fits or any(not same_address(p.address, fits[0].address) for p in fits):
             return None
         return fits[0]
@@ -453,7 +496,7 @@ class Places:
         wanted = _kin_of(phrase, member.id, family)
         if wanted is None:
             return None
-        for place in self.visible(member):
+        for place in self._full_first(member):
             saver = place.member_id or place.created_by or member.id
             names = [place.name, *place.aliases.split(",")]
             if any(_kin_of(n, saver, family) == wanted for n in names if n.strip()):
@@ -531,7 +574,8 @@ def named_place(
         return None
     saved = Places(db).find(member, phrase)  # F57b: a saved place (by name or address) first
     if saved is not None:
-        return Named(phrase, saved.address, saved)
+        # F109b: only a street is no address to drive to, or to look for as a business's name
+        return Named(phrase, None if street_only(saved.address) else saved.address, saved)
     if any(c.isdigit() for c in phrase):
         return None
     if HOME.match(phrase.lower()):
