@@ -171,6 +171,7 @@ async def test_the_audits_four_days_with_everything_owned(scenario: Scenario) ->
     await task(scenario, "Erin", "Sort the mail")
     await turn_on(scenario)
     before = len(scenario.inbox("Erin"))
+    await scenario.tap("Husband", "I've got them")  # BO5: answered, so she isn't asked
     for _ in range(4 * 24):
         await scenario.advance(hours=1)
         await scenario.run_periodic("burnout.hand_over")

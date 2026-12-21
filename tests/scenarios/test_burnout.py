@@ -56,7 +56,8 @@ async def test_time_sensitive_things_go_to_her_partner_and_come_back(
     assert board(scenario).get(bill.id).assignee == husband.id
     assert board(scenario).get(mail.id).assignee == scenario.member("Erin").id
     await scenario.advance(hours=5, minutes=1)  # 14:01
-    (nudge,) = [t for t in scenario.inbox("Husband") if "Call the vet" in t]
+    said, nudge = [t for t in scenario.inbox("Husband") if "Call the vet" in t]
+    assert "can't slide" in said  # BO5: the day's message, then its own nudge at its time
     assert HANDED_TEXT.format(name="Erin") in nudge  # why it's his (Michael, 2026-11-02)
     assert "burnout" not in nudge.lower() and "added this for you" not in nudge
 

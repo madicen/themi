@@ -137,6 +137,17 @@ def unsure(task: Task) -> str:
     return CANT_SLIP if task.due_on is not None and not task.repeats else CAN_WAIT
 
 
+def day_words(day: date, today: date) -> str:
+    if day < today:
+        return f"from {day:%A}" if today - day < timedelta(days=7) else f"from {day.day} {day:%B}"
+    ahead = (day - today).days
+    return "today" if not ahead else "tomorrow" if ahead == 1 else f"{day:%A}"
+
+
+def named(task: Task, today: date) -> str:
+    return f"{task.title}, {day_words(task.due_on, today)}" if task.due_on else task.title
+
+
 class Sorter:
     def __init__(self, burnout: Burnout) -> None:
         self.burnout = burnout
@@ -166,7 +177,7 @@ class Sorter:
     def to_hand_on(self, member: Member) -> list[Task]:
         """Theirs alone, can't slip, and due within `AHEAD` days or overdue. One not asked
         about yet waits for the answer (minutes), so it isn't passed over and back."""
-        until = self.board.today() + AHEAD
+        until, before = self.board.today() + AHEAD, self.burnout.handed_already(member)
         return [
             task
             for task in self.board.open_for(member)
@@ -174,6 +185,7 @@ class Sorter:
             and not task.shared
             and task.due_on is not None
             and task.due_on <= until
+            and task.id not in before
             and self.known(task)
             and self.cant_slip(task)
         ]
@@ -182,14 +194,17 @@ class Sorter:
         """Whether what can't slip in the next `SOON` days has someone who isn't resting: the
         one it's with now, or the partner who takes it `AHEAD` days before."""
         until, taker = self.board.today() + SOON, self.burnout.partner(member)
+        before = self.burnout.handed_already(member)
+        row = self.burnout.current(member)
+        no = self.burnout.carrying.turned_down(int(row["id"])) if row is not None else set()
         owned, unowned = [], []
         for task in self.concerns(member):
             if task.due_on is None or task.due_on > until or not self.cant_slip(task):
                 continue
-            has = taker
+            has = taker if task.id not in before else None  # given back: still theirs
             if task.assignee not in (None, member.id) and not task.shared:
                 other = self.services.store.get_member(task.assignee or 0)
-                has = other if self.burnout.current(other) is None else None
+                has = other if self.burnout.current(other) is None and task.id not in no else None
             if has is None:
                 unowned.append(task)
             else:

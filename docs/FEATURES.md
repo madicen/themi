@@ -48,8 +48,9 @@ pictures; this page has the detail.
   set, a medicine, "time to leave", an urgent email) always come through.
 - **When it's too much**: "today's too much" gets a few things now and the rest spread over
   the coming days. **Burnout mode** holds nearly everything, makes no demands, and quietly
-  passes urgent things to a partner. Someone's own medicine still gets its nudge, and the
-  partner hears when it isn't ticked off. **Breaks** pause Themi and end with a gentle question.
+  passes what can't slide to a partner: one message a day at most, at most two new things in
+  it, and "That's too much" gets ways out instead of a push. Someone's own medicine still
+  gets its nudge, and the partner hears when it isn't ticked off. **Breaks** pause Themi and end with a gentle question.
 - **When someone sounds unsafe**: plain words of wanting to die or be hurt get a kind,
   direct reply with who to call at any hour (988 and 911, or your own country's numbers in
   Settings), and an offer to let the partner know they'd like company. Nobody is told

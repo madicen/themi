@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| BO5 | Burnout mode: the partner's side | Burnout mode | [ ] |
 | BO6a | Burnout mode: the plan made on a good day | Burnout mode | [ ] |
 | BO6b | Burnout mode: short versions, and routine steps handed on | Burnout mode | [ ] |
 | BO7 | Burnout mode: letting go, and coming back | Burnout mode | [ ] |
@@ -1010,36 +1009,6 @@ Rules every BO prompt keeps:
 - Texts below are the drafts Michael has seen in the mocks. A changed or new text is listed in
   the prompt's Notes for his approval, and passes the PDA shield unchanged (as
   `test_the_shield_leaves_its_words_alone` checks).
-
-### BO5 · Burnout mode: the partner's side
-Status: [ ]
-Depends on: BO2
-Read first: the audit's "What Alex gets" and "If Alex says it's too much"; `burnout.py`
-(`hand_over`, `_why_yours`), `outbox.bundlers`, `focus.py` (`partner_signal`).
-- One message a day at most, in place of a nudge a task: "Two of <name>'s things can't slide this
-  week:" with each and its day, then "The rest is on hold and can stay there." [I've got them]
-  [That's too much]. One whose time is today still gets its own nudge at its time.
-- At most two new things in a day, the soonest first (a constant). More than that waits for
-  tomorrow unless it's due sooner; the message then says there's one more and when.
-- [That's too much] offers a way out for each: a later date when it can move, the page where an
-  extension or a renewal is done (web search, only when tapped), or [Tomorrow]. Themi never says
-  an extension is allowed, only that there may be one.
-- Following up: a handed-on task still open the day before it's due is said once, plainly. On its
-  last workable day, open and turned down or unanswered, the person resting hears it once:
-  "The water bill is due today and nobody could get to it. It's here if there's a moment." with
-  [Pay it later]; then no more about it. Not done by its day: the partner's message says so.
-- The partner's own optional chores don't change by themselves, but the first message says they
-  can wait too.
-- If the partner turns burnout mode on as well, what they held is worked out again (BO2's
-  "covered") and neither is told it's handled.
-Energy: the partner's message is a new kind, `burnout_partner`, row `capacity_half` (the
-partner's own), held by "tasks", breaks, cooking, a body double, "burnout" and a trip. A tap on
-"That's too much" is the partner's own overwhelm: `services.energy`, as "Too much today" is.
-Tests: one message for several; the two a day; due today; each way out; the day before; the last
-workable day (a Friday for one due on Sunday); once only; done by either; both resting. Scenario:
-a week with three things, one turned down.
-
-Notes:
 
 ### BO6a · Burnout mode: the plan made on a good day
 Status: [ ]

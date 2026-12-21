@@ -16,6 +16,7 @@ from themi.config import available_modules
 
 NUDGES = {"task", "task_summary", "habit", "routine", "review"}
 MEDICINE = {"medicine"}  # BO1: burnout mode's own medicine nudge, which its pause doesn't hold
+SLIP = {"burnout_partner", "burnout_slip"}  # BO5: what the partner carries, and the last call
 EXPENSES = {"expense", "expense_review"}
 # AR9a: questions and offers of Themi's own, with no hurry.
 ASKS = {
@@ -30,18 +31,20 @@ HELD = {
     "feeders": {"feeder"},
     "litter": {"litter_box"},
     "maintenance": {"maintenance"},
-    "tasks": {"task", "task_summary"} | MEDICINE,
+    "tasks": {"task", "task_summary"} | MEDICINE | SLIP,
     "habits": {"habit", "routine", "review"},
     "approvals": {"approval", "rule"},
     "notes": {"relay", "alignment", "talk_shared"},
-    "break": NUDGES | EXPENSES | ASKS | MEDICINE,
-    "cooking": NUDGES | EXPENSES | ASKS | MEDICINE,
-    "body_double": NUDGES | EXPENSES | ASKS | MEDICINE,
+    "break": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP,
+    "cooking": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP,
+    "body_double": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP,
     "burnout": NUDGES | EXPENSES | ASKS | {
+        "burnout_partner",
         "email", "focus", "summary", "approval", "rule", "email_audit", "laundry", "vacuum",
         "feeder", "litter_box", "maintenance", "takeout", "safeway", "alignment", "someday",
     },
     "trip": NUDGES | MEDICINE | {
+        "burnout_partner",
         "laundry", "vacuum", "feeder", "litter_box", "maintenance", "fridge_check", "meal",
         "food", "takeout", "safeway", "recipes", "someday",
         "child.cue", "child.job_slip", "child.jobs_season",

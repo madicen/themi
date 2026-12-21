@@ -8,6 +8,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | BO2 | Burnout mode: dated things get an owner, and "handled" is true | Burnout mode | [x] |
 | BO3 | When someone sounds unsafe | Burnout mode | [x] |
 | BO4 | Burnout mode: the wall | Burnout mode | [x] |
+| BO5 | Burnout mode: the partner's side | Burnout mode | [x] |
 
 ### BO1 · Burnout mode: medicine stays with its person
 Status: [x] 2026-12-20
@@ -215,3 +216,45 @@ Notes:
 - Themi's note passes over anything assigned to the person resting, even one that can't slip.
 - An open wall draws itself again when the mode goes on or off (`day_mark`).
 - Nothing to set up. "The rest is kept." is the text Michael approved.
+
+### BO5 · Burnout mode: the partner's side
+Status: [x] 2026-12-20
+Depends on: BO2
+Read first: the audit's "What Alex gets" and "If Alex says it's too much"; `burnout.py`
+(`hand_over`, `_why_yours`), `outbox.bundlers`, `focus.py` (`partner_signal`).
+- One message a day at most, in place of a nudge a task: "Two of <name>'s things can't slide this
+  week:" with each and its day, then "The rest is on hold and can stay there." [I've got them]
+  [That's too much]. One whose time is today still gets its own nudge at its time.
+- At most two new things in a day, the soonest first (a constant). More than that waits for
+  tomorrow unless it's due sooner; the message then says there's one more and when.
+- [That's too much] offers a way out for each: a later date when it can move, the page where an
+  extension or a renewal is done (web search, only when tapped), or [Tomorrow]. Themi never says
+  an extension is allowed, only that there may be one.
+- Following up: a handed-on task still open the day before it's due is said once, plainly. On its
+  last workable day, open and turned down or unanswered, the person resting hears it once:
+  "The water bill is due today and nobody could get to it. It's here if there's a moment." with
+  [Pay it later]; then no more about it. Not done by its day: the partner's message says so.
+- The partner's own optional chores don't change by themselves, but the first message says they
+  can wait too.
+- If the partner turns burnout mode on as well, what they held is worked out again (BO2's
+  "covered") and neither is told it's handled.
+Energy: the partner's message is a new kind, `burnout_partner`, row `capacity_half` (the
+partner's own), held by "tasks", breaks, cooking, a body double, "burnout" and a trip. A tap on
+"That's too much" is the partner's own overwhelm: `services.energy`, as "Too much today" is.
+Tests: one message for several; the two a day; due today; each way out; the day before; the last
+workable day (a Friday for one due on Sunday); once only; done by either; both resting. Scenario:
+a week with three things, one turned down.
+
+Notes:
+- `burnout_partner.py` (`Carrying`), tables `burnout_carried` and `burnout_partner_days`. The
+  first message goes as the mode goes on; after that, one a day from 09:00.
+- A task handed on has no nudge of its own unless it has a time. One due today that turns up after
+  the day's message gets its own nudge.
+- Given back by hand, or turned down, it isn't handed on or brought up again, and it no longer
+  counts as "covered".
+- [Move] is offered for what isn't a bill, a medical or legal matter or marked important; a week
+  later. The search is made from the title only, without numbers or addresses.
+- Two kinds, not one: the last workable day is `burnout_slip` (row `neither`), as burnout mode
+  holds `burnout_partner`. It goes from 14:00, never on the day the mode started with nobody to
+  hand to (it was just said).
+- For Michael to approve: the texts at the top of `burnout_partner.py`.

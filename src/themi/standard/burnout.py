@@ -52,9 +52,10 @@ from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
-from themi.standard import burnout_medicine
+from themi.standard import burnout_medicine, burnout_partner
 from themi.standard.burnout_medicine import Doses
-from themi.standard.burnout_sort import Coverage, Sorter
+from themi.standard.burnout_partner import Carrying
+from themi.standard.burnout_sort import Coverage, Sorter, named
 from themi.standard.habits import CATEGORY as HABIT_CATEGORY
 from themi.standard.habits import EXECUTOR as HABIT_EXECUTOR
 from themi.standard.habits import KeptHabits
@@ -144,17 +145,6 @@ async def held_answer(
     return True
 
 
-def _day(day: date, today: date) -> str:
-    if day < today:
-        return f"from {day:%A}" if today - day < timedelta(days=7) else f"from {day.day} {day:%B}"
-    ahead = (day - today).days
-    return "today" if not ahead else "tomorrow" if ahead == 1 else f"{day:%A}"
-
-
-def _named(task: Task, today: date) -> str:
-    return f"{task.title}, {_day(task.due_on, today)}" if task.due_on else task.title
-
-
 def _titles(tasks: list[Task]) -> str:
     said = "; ".join(t.title for t in tasks[:MOST_TITLES])
     return said + (f"; and {len(tasks) - MOST_TITLES} more" if len(tasks) > MOST_TITLES else "")
@@ -162,9 +152,9 @@ def _titles(tasks: list[Task]) -> str:
 
 def _dates(now: Coverage, today: date) -> str:
     """What nobody has, at most two named."""
-    named = [_named(t, today) for t in now.unowned[:2]]
+    first = [named(t, today) for t in now.unowned[:2]]
     text = [ONE_DATE_TEXT, TWO_DATES_TEXT, MORE_DATES_TEXT][min(len(now.unowned), 3) - 1]
-    return text.format(*named)
+    return text.format(*first)
 
 
 class Burnout:
@@ -175,6 +165,7 @@ class Burnout:
         self.pauses = services.outbox.pauses
         self.doses = Doses(self)
         self.sorter = Sorter(self)
+        self.carrying = Carrying(self)
 
     def install(self) -> None:
         s = self.services
@@ -182,6 +173,7 @@ class Burnout:
         self.board.details.append(self._why_yours)
         self.board.handed_on.append(lambda task: self._why_yours(task) is not None)
         self.doses.install()
+        self.carrying.install()
         s.button_handlers["burnout"] = self.on_button
         s.add_command("/burnout", self.on_command, "Burnout mode: /burnout, /burnout off")
         for t in (start_burnout, end_burnout, burnout_task, burnout_covered, set_burnout_check_in):
@@ -221,8 +213,8 @@ class Burnout:
     def facts(self, member: Member) -> str:
         """Who has what can't wait, then what's on hold: for the model, when they ask."""
         now, today = self.sorter.coverage(member), self.board.today()
-        lines = [f"- {_named(t, today)}: {m.name} has it" for t, m in now.owned]
-        lines += [f"- {_named(t, today)}: nobody has it yet" for t in now.unowned]
+        lines = [f"- {named(t, today)}: {m.name} has it" for t, m in now.owned]
+        lines += [f"- {named(t, today)}: nobody has it yet" for t in now.unowned]
         listed = {t.id for t, _ in now.owned} | {t.id for t in now.unowned}
         held = [t for t in self.sorter.concerns(member) if t.id not in listed]
         if not lines and not held:
@@ -326,8 +318,11 @@ class Burnout:
             member = self.services.store.get_member(row["member_id"])
             other = self.partner(member)
             if other is None:
+                await self.carrying.last_call(row, member)
                 continue  # nobody to hand to: it waits with the rest
-            for task in self.sorter.to_hand_on(member):
+            now, waiting = self.carrying.pick(row, member)
+            for task in now:
+                self.carrying.take(int(row["id"]), task)
                 self.db.execute(
                     "INSERT INTO burnout_handoffs (burnout_id, task_id, from_member, "
                     "to_member, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -335,18 +330,32 @@ class Burnout:
                 )
                 await self.board.reassign(task.id, other)
                 handed += 1
+            await self.carrying.say(row, member, other, waiting)
+            await self.carrying.last_call(row, member)
         return handed
 
-    def _why_yours(self, task: Task) -> str | None:
-        """On a handed-on task's nudge: whose it was, and why it's with them now."""
+    def carried_from(self, task: Task, by: Member | None = None) -> Member | None:
+        """Whose task this was, while whoever has it now carries it for them."""
         row = self.db.one(
             "SELECT h.from_member FROM burnout_handoffs h JOIN burnout b ON b.id = h.burnout_id "
             "WHERE h.task_id = ? AND h.to_member = ? AND b.ended_at IS NULL",
-            (task.id, task.assignee),
+            (task.id, by.id if by is not None else task.assignee),
         )
-        if row is None:
-            return None
-        return HANDED_TEXT.format(name=self.services.store.get_member(row["from_member"]).name)
+        return self.services.store.get_member(row["from_member"]) if row is not None else None
+
+    def handed_already(self, member: Member) -> set[int]:
+        """What was handed on this time: given back by hand, it isn't handed on again."""
+        rows = self.db.query(
+            "SELECT h.task_id FROM burnout_handoffs h JOIN burnout b ON b.id = h.burnout_id "
+            "WHERE h.from_member = ? AND b.ended_at IS NULL",
+            (member.id,),
+        )
+        return {int(r["task_id"]) for r in rows}
+
+    def _why_yours(self, task: Task) -> str | None:
+        """On a handed-on task's nudge: whose it was, and why it's with them now."""
+        whose = self.carried_from(task)
+        return HANDED_TEXT.format(name=whose.name) if whose is not None else None
 
     def lightest(self, member: Member) -> Task | None:
         """The single lowest-demand thing they have: least effort, then the soonest due."""
@@ -394,6 +403,8 @@ class Burnout:
 
     async def on_button(self, event: InboundEvent) -> None:
         assert event.button is not None
+        if await self.carrying.on_tap(event):
+            return
         reply = await self.doses.on_tap(event)
         if reply is not None and event.button.message_id is not None:
             await self.services.outbox.edit(event.member, event.button.message_id, reply)
@@ -544,12 +555,14 @@ class BurnoutModule(Module):
     )
     tool_groups = (SETTINGS,)
     requires = ("tasks",)
-    message_kinds = burnout_medicine.KINDS
+    message_kinds = (*burnout_medicine.KINDS, *burnout_partner.KINDS)
     migrations = Path(__file__).parent / "burnout_schema"
     ownership = own.tables(
         {
             "burnout_doses": own.member_via("burnout", "burnout_id"),
             "burnout_sorted": own.member_via("burnout", "burnout_id"),
+            "burnout_carried": own.member_via("burnout", "burnout_id"),
+            "burnout_partner_days": own.member_via("burnout", "burnout_id"),
         }
     )
 
