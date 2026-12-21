@@ -49,6 +49,15 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
+| BO1 | Burnout mode: medicine stays with its person | Burnout mode | [ ] |
+| BO2 | Burnout mode: dated things get an owner, and "handled" is true | Burnout mode | [ ] |
+| BO3 | When someone sounds unsafe | Burnout mode | [ ] |
+| BO4 | Burnout mode: the wall | Burnout mode | [ ] |
+| BO5 | Burnout mode: the partner's side | Burnout mode | [ ] |
+| BO6a | Burnout mode: the plan made on a good day | Burnout mode | [ ] |
+| BO6b | Burnout mode: short versions, and routine steps handed on | Burnout mode | [ ] |
+| BO7 | Burnout mode: letting go, and coming back | Burnout mode | [ ] |
+| BO8 | Burnout mode: a gentle hello after a few weeks | Burnout mode | [ ] |
 
 ## Tracks
 
@@ -964,5 +973,311 @@ Read first: the Account Migration Plan.
   module (MG), with a family link if she wants one. Until then she stays in the household.
 Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
+
+Notes:
+
+## Burnout mode
+
+Design source: [Burnout mode audit](https://claude.ai/artifact/2JEbBbTgmwwabPh2FcNHeC) (an
+artifact, read with the artifact tools): the research, the gaps, the four groups and the before
+and after mocks. Read its "Letting things slide safely means sorting first" and "Before and
+after" before each prompt. It builds on F22d (the mode), F42b, F66d, EM2a and F103b, whose notes
+are worth reading (`python tools/prompts.py show F22d`). The prefix is BO.
+
+What the audit found, by running the app (2026-12-20):
+- A medicine with a time due today went to the partner ("Taken already, or later?"); one with no
+  time was held, so nobody was asked. `Burnout._time_sensitive` never looks at `task.medicine`.
+- A bill due the next day and an overdue registration, with no time and not marked important,
+  sat for four days with nobody told.
+- With both partners resting nothing is handed on, and the reply is still "it's all handled".
+- `/resume` ends the burnout pause while `burnout.current` still says it's on.
+- The wall is the same before and after, and its note can name the resting person's chore.
+- The partner got one nudge a task in four days: no overview, limit or check that it was done.
+- A week later the first message back was "Was due 21 Oct: ... Done already, or later?".
+
+Decided by Michael (2026-12-20):
+- A medicine nobody answers: the partner is told. Erin hasn't seen this one yet (BO1).
+- A can't-slip thing the partner can't do may be said to the person resting once, on the last
+  workable day.
+- The wall says "The rest is kept." under a shortened column.
+- Themi checks in after a few weeks, gently (BO8).
+
+Rules every BO prompt keeps:
+- Only the person turns it on or off. Nobody is ever asked whether they're better or ready to stop.
+- To the person resting: statements, short, one thing at a time, nothing that needs a reply. Rest
+  is never given as a job ("Time to rest"). BO3's direct question is the one exception.
+- "Handled", "covered" or "someone has it" is said only when it's true at that moment.
+- The wall can be seen by guests and children: it never says or hints why a column is short.
+- The partner's messages say "running on empty" at most, never "burnout mode" (F22d), and they
+  can always say it's too much.
+- Texts below are the drafts Michael has seen in the mocks. A changed or new text is listed in
+  the prompt's Notes for his approval, and passes the PDA shield unchanged (as
+  `test_the_shield_leaves_its_words_alone` checks).
+
+### BO1 · Burnout mode: medicine stays with its person
+Status: [ ]
+Depends on: F22d, Rx1
+Read first: the audit's "Sam's pill" mock; `burnout.py` (`_time_sensitive`, `hand_over`),
+`tasks.py` (`prompt`, `MEDICINE_ASK`, the `not_sure` action), `channels/kinds.py`; F22d's "Known
+gaps".
+- A bug fix, so it starts with failing tests: a medicine is never handed on, and its nudge isn't
+  held by the burnout pause, with a time or without. F22d left medicine held because it shares
+  the `task` kind, which the one-nudge-at-a-time gate and reactions depend on: give it a kind of
+  its own, or let the pause pass medicine tasks, whichever leaves that gate and reactions as they
+  are. Quiet hours, breaks and other pauses hold it as they do now.
+- One without a time goes at the usual moment for a dated task; it isn't left for the evening.
+- In burnout mode the text is "<title>, whenever you're near it." with [Taken] [Not sure].
+- Unanswered: asked once more after 1 hour; after 2 hours the partner gets "<name>'s <title>
+  hasn't been ticked off yet. It may already be taken, so it's worth checking with <name> before
+  another one." with [It's taken] [I'll check]. "Not sure" is an answer: Rx1's safe wording, and
+  the partner isn't told. A medicine set aside from shared displays (`off_displays`) is private:
+  the partner is told only "One of <name>'s medicines hasn't been ticked off yet...".
+- The two times are constants in one place (Michael: first guesses). With no partner, or the
+  partner resting too, nobody else is told.
+- An open medicine already handed on when this goes live comes back to its person.
+Energy: burnout is the person's own state, read through `keys.burnout`. A new kind for the
+medicine nudge, if made, keeps the `capacity` row and teaches nothing in burnout (EM2a). The
+partner's message is a new kind, `medicine_unanswered`, row `neither`.
+Tests: with and without a time, never handed on and both sent; the hour and the two hours; Taken,
+Not sure and a tick on the wall each stop it; the private one; both resting; other pauses still
+hold it; the gate and reactions unchanged. Scenario: a whole day unanswered.
+Setup: Michael checks with Erin that telling the partner is all right before this goes live.
+
+Notes:
+
+### BO2 · Burnout mode: dated things get an owner, and "handled" is true
+Status: [ ]
+Depends on: BO1
+Read first: the audit's four groups, "Turning it on", "When there's nobody to hand to" and
+"Worrying about what's held"; `burnout.py` (`hand_over`, `SIGNAL`, the texts), `commands.py`
+(`resume`), `ai/router`.
+- Sorting: each of the person's open tasks is in one of four groups: `cant_slip` (safety,
+  children, pets, money or legal dates with a penalty, anything marked important or with a time),
+  `smaller`, `can_wait`, `let_go`. When the mode starts, one background model call sorts the
+  tasks the plain rules don't settle, titles only, as data in a delimited block. The hourly
+  job sorts new ones. A dated one-off it isn't sure of is `cant_slip`; an undated one is
+  `can_wait`. With no model, the rules alone decide, the same way when unsure. Medicines are
+  BO1's and never sorted.
+- Kept in a new table beside `burnout_handoffs` (declare its owner), with who decided.
+- `hand_over` hands on `cant_slip` tasks from three days before they're due, not only on the day,
+  and overdue ones. `_time_sensitive` goes.
+- `Burnout.covered(member)`: whether every `cant_slip` task due in the next 7 days has someone
+  not resting. The first reply, "still on" and "looked after" lines, and `SIGNAL` read it:
+  - covered: "Burnout mode is on. What can't wait has someone on it, and the rest is on hold."
+    (and two or three variants as plain);
+  - nothing can't wait: "Burnout mode is on. Nothing here has to happen this week.";
+  - not covered: "Burnout mode is on, and the nudges have stopped. One thing has a real date this
+    week: <title>, <day>. It's here if a good moment turns up." (at most two named).
+  "Rest is the only thing on today", "Time to rest" and "resting is all that's left" go, here and
+  in `email_audit.BURNOUT_REST_TEXT`.
+- "What am I forgetting?" gets a real answer: who has what, one line, then what's on hold. A new
+  read-only tool gives the model those facts, and `SIGNAL` says to use it when they ask, and to
+  validate first when they're worried.
+- `/resume` (and "back to normal") with burnout mode on ends every other pause and leaves this
+  one, and says so: "Everything else is back. Burnout mode is still on; /burnout off ends it."
+  A burnout row whose pause has already ended (from before) gets its pause back.
+- The module's summary stops saying it notices when someone is low.
+- Not here: email that's time-sensitive but not urgent still waits, as Erin asked (F42b).
+  Whether one with a real deadline should come through is a question for her; put her answer in
+  Notes.
+Energy: burnout is the person's own state, as now. No new kind or switch. The sort is about
+tasks, not energy, and nothing is recorded as a signal.
+Tests: the bill and the registration are handed on, "Sort the mail" isn't; the three days; the
+rules with no model; a title that reads like an instruction changes nothing; each text by what's
+covered; both resting; `/resume`; the row put right; the tool, with its eval case. Scenario: the
+audit's four days, with everything owned.
+
+Notes:
+
+### BO3 · When someone sounds unsafe
+Status: [ ]
+Depends on: F22d
+Read first: the audit's "Sounding unsafe" mock and "It can become dangerous";
+`core/listening.py`, `core/agent.py` (where the overwhelm and burnout signals are added),
+`burnout.SIGNAL`; KT4 (the tween's safety signals: a child's chat is that prompt's, not this).
+- For every adult, in burnout mode or not. Nothing in Themi covers it today, and burnout mode's
+  own guidance (no questions, mention rest) is the wrong answer here.
+- Before building, read current public guidance on what to say (988 Lifeline, #BeThe1To, WHO) and
+  put the links and what they changed in Notes.
+- A backstop in code, as `listening.py` does for overwhelm: plain first-person words of wanting
+  to die, being better off dead or gone, or hurting themselves, and not figures of speech
+  ("this traffic is killing me", "dead tired"). A match, or the model's own reading through a
+  standing instruction, replaces the overwhelm and burnout signals for that turn and the next few.
+- Draft reply: "I'm really glad you told me. Are you thinking about ending your life? You can call
+  or text 988 right now, any hour. If you're in danger, call 911. I can also let <partner> know
+  you'd like some company." with [Tell <partner>]. On a code match the numbers are always in the
+  reply, whatever the model writes, and when the model can't be reached the fixed text goes.
+- No tasks, lists, jokes or rest advice in that turn. The PDA shield leaves the text alone.
+- The partner is told only on the tap: "<name> would like some company now." Nothing about why.
+  Themi never tells anyone by itself, and says it isn't watching all the time if asked.
+- The words aren't kept as a fact, a feedback report or an energy note, and are redacted in logs.
+- Numbers are a household setting with the US ones as the default.
+Energy: none, on purpose: what's said here is never read as an energy signal. The partner's
+message is a new kind, `company`, row `neither`, sent at once and held by nothing.
+Tests: the phrases that match and the ones that don't; in and out of burnout mode; the numbers
+always there; the model down; the tap and its words; nothing recorded; nothing for a child's
+chat. Eval cases for plain, indirect and figure-of-speech messages.
+Setup: Michael approves the final text before this goes live.
+
+Notes:
+
+### BO4 · Burnout mode: the wall
+Status: [ ]
+Depends on: BO2
+Read first: the audit's first pictures and "The wall at night"; the Wall Plan's "What the family
+sees"; `wall_view.py` (`_person`, `_with_last_chance`, `_chore_note`, `last_call`), F96, F105,
+F106.
+- While someone's resting their column leaves out chores and to-dos other than a can't-slip one
+  nobody has taken, and their routine. Under what's left (or alone): "The rest is kept." The
+  summary is the part of the day, as for anyone: no icon, colour or word of its own. BO6b adds
+  the short version of the routine.
+- "View full day" still opens everything, unchanged, and ticks work there.
+- Themi's note never names a held task of theirs. While anyone's resting it also leaves out
+  either-of-you chores that can wait, and moves on to the next kind of note.
+- Together shows can't-slip chores and today's, with "The rest is kept." when some are left out.
+- The night's last call and the last chance leave out the resting person. A name isn't shown
+  with nothing under it, and "Last call" goes when nobody has a step.
+- Dragging a task onto the column still works: it's kept, and the line stays.
+- The same on the phone's People page, landscape and four or more people; a school age child's
+  column is untouched. The wall reads the mode through `keys.burnout`, and works without the
+  module.
+Energy: none written. The wall reads the person's own state and never shows it.
+Tests: the column before and during; the rest line; the note; Together; the night, the last
+chance; a dropped task; no module; no "burnout", "rest mode" or "quiet day" anywhere in the
+page. Browser: portrait, landscape and phone. Scenario: on, a day, off.
+
+Notes:
+
+### BO5 · Burnout mode: the partner's side
+Status: [ ]
+Depends on: BO2
+Read first: the audit's "What Alex gets" and "If Alex says it's too much"; `burnout.py`
+(`hand_over`, `_why_yours`), `outbox.bundlers`, `focus.py` (`partner_signal`).
+- One message a day at most, in place of a nudge a task: "Two of <name>'s things can't slide this
+  week:" with each and its day, then "The rest is on hold and can stay there." [I've got them]
+  [That's too much]. One whose time is today still gets its own nudge at its time.
+- At most two new things in a day, the soonest first (a constant). More than that waits for
+  tomorrow unless it's due sooner; the message then says there's one more and when.
+- [That's too much] offers a way out for each: a later date when it can move, the page where an
+  extension or a renewal is done (web search, only when tapped), or [Tomorrow]. Themi never says
+  an extension is allowed, only that there may be one.
+- Following up: a handed-on task still open the day before it's due is said once, plainly. On its
+  last workable day, open and turned down or unanswered, the person resting hears it once:
+  "The water bill is due today and nobody could get to it. It's here if there's a moment." with
+  [Pay it later]; then no more about it. Not done by its day: the partner's message says so.
+- The partner's own optional chores don't change by themselves, but the first message says they
+  can wait too.
+- If the partner turns burnout mode on as well, what they held is worked out again (BO2's
+  "covered") and neither is told it's handled.
+Energy: the partner's message is a new kind, `burnout_partner`, row `capacity_half` (the
+partner's own), held by "tasks", breaks, cooking, a body double, "burnout" and a trip. A tap on
+"That's too much" is the partner's own overwhelm: `services.energy`, as "Too much today" is.
+Tests: one message for several; the two a day; due today; each way out; the day before; the last
+workable day (a Friday for one due on Sunday); once only; done by either; both resting. Scenario:
+a week with three things, one turned down.
+
+Notes:
+
+### BO6a · Burnout mode: the plan made on a good day
+Status: [ ]
+Depends on: BO2
+Read first: the audit's "A plan made on a good day"; `accounts/setting.py`, the module page
+(MP8 to MP14), `burnout.keep_check_in`.
+- "When I'm running on empty", a part of the module's page for each member, theirs alone to
+  change: what still comes to me, what goes to my partner, the short version, everything else.
+  Settings are `setting(...)` fields; the lists are the module's own table and page part.
+- Themi fills in a first guess from their medicines, repeating chores, routines and check-ins (the
+  `habits.burnout` ones show here too, one source). Every line can be moved, changed or removed.
+- `burnout.sort` (BO2) reads the plan first, then the rules. Who can be told about a medicine is a
+  line here, with BO1's default shown in words.
+- In chat: "when I'm burnt out, the cat stuff goes to Michael" changes the plan (a tool, with its
+  eval case).
+- Offered once, on a steady day and never in burnout mode, on a break or sick: "There's a page for
+  what happens when you're running on empty. Themi's made a first guess." It isn't offered again.
+- The partner sees only the "goes to my partner" part.
+Energy: the offer is a new kind, `burnout_plan`, row `neither`, held by breaks, cooking, a body
+double, "burnout" and a trip. It reads the person's own band for a good moment. No score or band
+is shown. No new switch.
+Tests: the first guess; the plan outranks the rules; what the partner can see; the offer once and
+when not; the tool. Scenario: a plan made, then the mode on.
+
+Notes:
+
+### BO6b · Burnout mode: short versions, and routine steps handed on
+Status: [ ]
+Depends on: BO4, BO5, BO6a
+Read first: the audit's groups ("Smaller is enough") and first pictures; `routines.py`,
+`meals.py` (the nudge and its offers).
+- A routine's short version: the steps the plan keeps. In burnout mode the wall shows those under
+  "<Routine>, the short version", and routine messages stay held.
+- Steps the plan gives the partner (the lunches) show in the partner's routine for that part of
+  the day, on the wall and the night's last call, with nothing saying whose they were. A tick
+  counts for the day. They go back when it ends.
+- Chores with a short version ("one load, unfolded") show that wording to whoever has them.
+- Meals: the nudge's offers are the easiest there are (leftovers, freezer, takeout within the
+  budget), one or two, as a statement.
+Energy: none new. A step done by the partner is the partner's `done`, as any.
+Tests: the short column; a handed-on step in the partner's routine, ticked, back again; a partner
+with no such routine gets it as a chore for the day; the meal offers. Scenario: an evening as the
+audit's picture.
+
+Notes:
+
+### BO7 · Burnout mode: letting go, and coming back
+Status: [ ]
+Depends on: BO5
+Read first: the audit's "Coming back"; `burnout.end`, `outbox.release_held` and `take_back`
+(VA2's welcome home), `tasks.py` (`MISSED`, `task_runs`), the morning message.
+- Let go: while it's on, rounds of `let_go` chores that pass undone are skipped without a trace:
+  not missed, not owed ("catch_up" too), not on the last chance. The next round starts fresh.
+- `can_wait` tasks show no "since" or overdue date to anyone while it's on, and on coming back
+  they have no due date (the old one is in the task's history).
+- Ending: held nudges are taken back, not released. One line: "Burnout mode is off. Nothing piled
+  up: the chores start fresh, and three things are still open whenever you'd like to see them."
+  [Show me]. The count is real; with nothing open the last part goes.
+- Easing back for two weeks: at most one task nudge a day in the first week and two in the second,
+  the lightest first: "The mail's there if it suits today. It can stay put, too." [Done]
+  [Not now]. No "Was due". Can't-slip things and their own reminders come as usual. The wall's
+  column comes back the same way, with "The rest is kept." until then. "Give me everything back"
+  ends the easing.
+- What the partner holds comes back only as it fits: one due within the easing stays with the
+  partner unless they say otherwise, and the partner's message says so.
+- Going back into burnout mode during the easing is one word, with the first reply and nothing
+  about last time.
+Energy: easing back is not a state and changes no capacity read; nudges in it teach at half
+weight (`capacity_half`), since few are sent. The rest is as EM2a has it.
+Tests: each `missed` kind let go; dates; the ending line by count; the one and two a day; the
+wall; "everything back"; back in again; what the partner keeps. Scenario: ten days on, three
+weeks after, with no message saying "Was due".
+
+Notes:
+
+### BO8 · Burnout mode: a gentle hello after a few weeks
+Status: [ ]
+Depends on: BO2, BO5
+Read first: the audit's "Checking in after a few weeks" and "Rest can become a task".
+- To the person resting, once after three weeks, then monthly at most: "Just saying hello; no
+  reply needed. What can't wait still has someone on it. If anything would make the days easier,
+  this is a fine place to put it." [Something would help] [No more of these]. The middle sentence
+  goes only when BO2's `covered` is true. It's sent without a sound when Telegram allows, at a
+  good moment, and never the same day as another Themi message that wasn't asked for.
+- It never asks how they are, whether they're better or when it ends. No answer means nothing: no
+  second one, nothing recorded. [No more of these] ends them for good (a setting on the plan's
+  page, on by default, turns them back on).
+- [Something would help] says: "Anything at all, in any words." What they say goes through the
+  agent as usual, with BO3's signal over it.
+- To the partner after a month, once a month at most: "You've been carrying extra for about a
+  month. How is it on your side? Some of it can be put down. If this goes on, a doctor or
+  therapist can be a real help, for either of you." [It's fine] [It's a lot]. The last sentence is
+  only in the first one. "It's a lot" goes to BO5's ways out, and says they can use burnout mode
+  too. Nothing said here is passed to the person resting.
+- The intervals are constants (Michael: first guesses).
+Energy: two new kinds. `burnout_hello`, row `neither`, held by "everything" and breaks and not by
+"burnout". `burnout_partner` (BO5) for the partner's; "It's a lot" is the partner's own overwhelm,
+as in BO5. Not answering teaches nothing.
+Tests: three weeks and the months; the middle sentence; no follow-up; turned off, in the plan and
+by the button; not on a day with another message; the partner's, once with the doctor; ended and
+started again begins the count afresh; no question mark to the person resting. Scenario: seven
+weeks on, unanswered.
 
 Notes:
