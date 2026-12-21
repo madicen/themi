@@ -9,6 +9,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | BO3 | When someone sounds unsafe | Burnout mode | [x] |
 | BO4 | Burnout mode: the wall | Burnout mode | [x] |
 | BO5 | Burnout mode: the partner's side | Burnout mode | [x] |
+| BO6a | Burnout mode: the plan made on a good day | Burnout mode | [x] |
 
 ### BO1 · Burnout mode: medicine stays with its person
 Status: [x] 2026-12-20
@@ -258,3 +259,44 @@ Notes:
   holds `burnout_partner`. It goes from 14:00, never on the day the mode started with nobody to
   hand to (it was just said).
 - For Michael to approve: the texts at the top of `burnout_partner.py`.
+
+### BO6a · Burnout mode: the plan made on a good day
+Status: [x] 2026-12-20
+Depends on: BO2
+Read first: the audit's "A plan made on a good day"; `accounts/setting.py`, the module page
+(MP8 to MP14), `burnout.keep_check_in`.
+- "When I'm running on empty", a part of the module's page for each member, theirs alone to
+  change: what still comes to me, what goes to my partner, the short version, everything else.
+  Settings are `setting(...)` fields; the lists are the module's own table and page part.
+- Themi fills in a first guess from their medicines, repeating chores, routines and check-ins (the
+  `habits.burnout` ones show here too, one source). Every line can be moved, changed or removed.
+- `burnout.sort` (BO2) reads the plan first, then the rules. Who can be told about a medicine is a
+  line here, with BO1's default shown in words.
+- In chat: "when I'm burnt out, the cat stuff goes to Michael" changes the plan (a tool, with its
+  eval case).
+- Offered once, on a steady day and never in burnout mode, on a break or sick: "There's a page for
+  what happens when you're running on empty. Themi's made a first guess." It isn't offered again.
+- The partner sees only the "goes to my partner" part.
+Energy: the offer is a new kind, `burnout_plan`, row `neither`, held by breaks, cooking, a body
+double, "burnout" and a trip. It reads the person's own band for a good moment. No score or band
+is shown. No new switch.
+Tests: the first guess; the plan outranks the rules; what the partner can see; the offer once and
+when not; the tool. Scenario: a plan made, then the mode on.
+
+Notes:
+- `burnout_plan.py` (`Plan`), tables `burnout_plan` and `burnout_plans` (0004), the page
+  `/running-on-empty` on More, tool `plan_burnout` with its eval case (not run on a real model).
+- A line is words, not a link to a task: it fits any chore, routine or step whose title has them
+  ("the cat stuff" is the litter too), so it still holds when a chore is made again. The one with
+  the most to say wins, then the newest.
+- The first guess is made once: at the offer, when the page is opened, or when the mode first goes
+  on. From repeating chores and routine steps: pets, children, bills to the partner; basics to the
+  short version. The rest is left to the rules. Taken off stays off.
+- `me` for an ordinary chore: its nudge comes as "Whenever it's handy: ..." (kind `burnout_kept`,
+  row `capacity`, which the prompt didn't list), and it stays in their column on the wall.
+- A repeating chore carried by the partner: the first round is in the day's message, later ones
+  nudge as any chore's do (BO5 left them silent).
+- Who hears about a medicine is a setting (`medicine_told`), on Settings and the page. The page
+  saves it by itself: the Settings form reads what's missing as turned off.
+- The offer waits until someone's been here two weeks, 10:00 to 18:00.
+- For Michael to approve: `OFFER_TEXT`, `KEPT_TEXT` and the page's words.

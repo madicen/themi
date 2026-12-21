@@ -24,6 +24,7 @@ from themi.channels.events import Button, InboundEvent
 from themi.channels.kinds import COMPANY, MessageKind
 from themi.channels.outbox import Priority
 from themi.localtime import to_utc_iso
+from themi.standard.burnout_plan import BurnoutPreferences
 from themi.standard.tasks import NOT_SURE_TEXT, Task
 
 if TYPE_CHECKING:
@@ -89,7 +90,8 @@ class Doses:
         """Burnout mode has just started: the nudges its pause now holds are asked again."""
         now, today = clock.now(), self.board.today()
         for task in self.board.open_for(member):
-            if task.status != "open" or not self.theirs(task):
+            stays = self.theirs(task) or self.burnout.plan.stays(task, member)  # BO6a
+            if task.status != "open" or not stays:
                 continue
             if task.due_on is not None and task.due_on > today:
                 await self.board.prompt(task)
@@ -148,8 +150,9 @@ class Doses:
 
     async def _tell(self, task: Task, member: Member) -> int:
         partner = self.burnout.partner(member)
-        if partner is None:
-            return 0  # nobody else, or resting too
+        told = self.services.store.preferences(member.id, BurnoutPreferences).medicine_told
+        if partner is None or told == "nobody":
+            return 0  # nobody else, or resting too; or they'd rather it wasn't said (BO6a)
         text = PRIVATE_TOLD_TEXT if task.off_displays else TOLD_TEXT
         await self.services.outbox.send(
             partner,

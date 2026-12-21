@@ -113,7 +113,10 @@ class Carrying:
         time of day."""
         return (
             self.burnout.carried_from(task, member) is not None
-            and any(task.id in rows for rows in self._live())
+            and any(  # a repeating chore's later rounds are nudged as any chore's (BO6a)
+                task.id in rows and rows[task.id]["round"] in (None, _round(task))
+                for rows in self._live()
+            )
             and task.due_time is None
             and task.from_time is None
         )
@@ -123,7 +126,9 @@ class Carrying:
     def pick(self, row: dict[str, Any], member: Member) -> tuple[list[Task], list[Task]]:
         """What goes to the partner today, and what waits for tomorrow. Nothing is new twice."""
         today = self.board.today()
-        waiting = sorted(self.burnout.sorter.to_hand_on(member), key=lambda t: (t.due_on, t.id))
+        waiting = sorted(
+            self.burnout.sorter.to_hand_on(member), key=lambda t: (t.due_on or date.max, t.id)
+        )
         said = today.isoformat() in self._said(int(row["id"]))
         room = 0 if said else PER_DAY - len(self._again(int(row["id"])))
         now = [t for i, t in enumerate(waiting) if i < room or t.due_on == today]
@@ -179,7 +184,10 @@ class Carrying:
         rest = [  # one they said no to isn't brought up again
             t
             for t in self._open(rows)
-            if t.id not in told and rows[t.id]["answer"] != "much" and t.assignee == other.id
+            if t.id not in told
+            and (not t.repeats or rows[t.id]["round"] == _round(t))
+            and rows[t.id]["answer"] != "much"
+            and t.assignee == other.id
         ]
         soon = [
             t
@@ -228,6 +236,7 @@ class Carrying:
         for column, tasks in (("told_on", fresh), ("chased_on", soon), ("late_on", late)):
             for task in tasks:
                 self.set(task.id, column, today.isoformat())
+                self.set(task.id, "round", _round(task))
         return True
 
     def set(self, task_id: int, column: str, value: str | None) -> None:
@@ -322,7 +331,12 @@ class Carrying:
                     continue
                 day = max(task.due_on or today, today) + LATER_BY
                 await self.board.reschedule(task.id, day)
-                for column, value in (("answer", "moved"), ("chased_on", None), ("late_on", None)):
+                for column, value in (
+                    ("answer", "moved"),
+                    ("round", day.isoformat()),
+                    ("chased_on", None),
+                    ("late_on", None),
+                ):
                     self.set(task.id, column, value)
                 heads.append(MOVED_TEXT.format(title=task.title, day=_words(day)))
                 left = [t for t in left if t.id != task_id]
@@ -404,6 +418,10 @@ def _things(tasks: Sequence[Task], name: str, today: date) -> str:
         name=name,
         things="\n".join(f"• {named(t, today)}" for t in tasks),
     )
+
+
+def _round(task: Task) -> str:
+    return task.due_on.isoformat() if task.due_on is not None else ""
 
 
 def _button(label: str, action: str, tasks: list[int]) -> Button:

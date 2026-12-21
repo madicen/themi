@@ -48,7 +48,7 @@ CASES: list[tuple[Callable[[], Module], type, list[Callable[[], Module]], set[st
         BurnoutModule,
         Burnout,
         [TasksModule],
-        {"burnout.hand_over", "burnout.medicine", "burnout.sort"},
+        {"burnout.hand_over", "burnout.medicine", "burnout.plan", "burnout.sort"},
     ),
     (ConversationModeModule, ConversationMode, [], set()),
     (CheckinReviewsModule, CheckinReviews, [], {"checkins.reviews"}),

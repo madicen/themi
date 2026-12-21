@@ -7,6 +7,7 @@
   "blocks.tick": 300,
   "burnout.hand_over": 3600,
   "burnout.medicine": 300,
+  "burnout.plan": 10800,
   "burnout.sort": 300,
   "buying.someday": 3600,
   "calendar.busy": 900,

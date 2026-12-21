@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_row.html" import row %}
+{% from "_page.html" import setting_form %}
+{% block title %}When I'm running on empty · Themi{% endblock %}
+{% block content %}
+<h1>When I'm running on empty</h1>
+<p class="muted">What happens on the days you say "burnout mode". It's easier to decide now than
+then. Themi's made a first guess; anything can be moved, changed or left out. Only you see this,
+apart from what goes to someone else.</p>
+
+{% for part, title, note in parts %}
+<section id="{{ part }}">
+<h2>{{ title }}</h2>
+{% if note %}<p class="muted">{{ note }}</p>{% endif %}
+<div class="rows">
+  {% if part == "me" %}
+  {% call(at) row("Medicines", meta=(medicines | join(", ")) if medicines else "None on your list", id="medicines") %}
+  {% if at == "body" %}
+    <p class="muted">Each is asked about at its usual time, and once more an hour later.</p>
+    {{ setting_form(medicine_part, csrf, page ~ "#me") }}
+  {% endif %}
+  {% endcall %}
+  {% endif %}
+  {% for h in check_ins if part == ("rest" if h.burnout == "held" else "me") %}
+  {% call(at) row((h.burnout_prompt if h.burnout != "held" and h.burnout_prompt else h.idea) | capitalize, meta="Check-in: " ~ check_in_words[h.burnout] | lower, id="check-in-" ~ h.id) %}
+  {% if at == "body" %}
+    <form method="post" action="{{ page }}/check-ins/{{ h.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>On those days, this check-in
+        <select name="mode">{% for value, words in check_in_words.items() %}<option value="{{ value }}"{% if value == h.burnout %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+      <label>What it says then <input type="text" name="words" maxlength="120" value="{{ h.burnout_prompt or '' }}" placeholder="{{ h.idea }}"></label>
+      <button>Save</button>
+    </form>
+  {% endif %}
+  {% endcall %}
+  {% endfor %}
+  {% for line in lines[part] %}
+  {% call(at) row(line.words, meta=line.short, id="line-" ~ line.id) %}
+  {% if at == "body" %}
+    <form method="post" action="{{ page }}/{{ line.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>What <input type="text" name="words" maxlength="80" value="{{ line.words }}" required></label>
+      <label>Where it goes
+        <select name="part">{% for value, words, _ in parts %}<option value="{{ value }}"{% if value == part %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+      <label>Its short version <input type="text" name="short" maxlength="80" value="{{ line.short }}" placeholder="one load, unfolded"></label>
+      <button>Save</button>
+    </form>
+    <div class="danger-zone">
+      <form method="post" action="{{ page }}/{{ line.id }}/remove">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger" aria-label="Take {{ line.words }} off the plan">Take it off</button>
+      </form>
+    </div>
+  {% endif %}
+  {% endcall %}
+  {% endfor %}
+  <details class="add">
+    <summary>Add something</summary>
+    <form method="post" action="{{ page }}/add">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="part" value="{{ part }}">
+      <label>A chore, a routine or one of its steps <input type="text" name="words" maxlength="80" required placeholder="{{ {'me': 'Therapy on Thursdays', 'partner': 'School lunches', 'short': 'Laundry', 'rest': 'The bins'}[part] }}"></label>
+      {% if part == "short" %}<label>Its short version <input type="text" name="short" maxlength="80" placeholder="one load, unfolded"></label>{% endif %}
+      <button class="primary">Add</button>
+    </form>
+  </details>
+</div>
+</section>
+{% endfor %}
+
+{% for name, words in theirs if words %}
+<section>
+<h2>When {{ name }}'s running on empty</h2>
+<p class="muted">These come to you for a while, and anything with a real date.</p>
+<ul>{% for w in words %}<li>{{ w }}</li>{% endfor %}</ul>
+</section>
+{% endfor %}
+{% endblock %}

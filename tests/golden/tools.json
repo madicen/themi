@@ -383,6 +383,10 @@
     "group": "music",
     "spec": "a3bfa9d737a7"
   },
+  "plan_burnout": {
+    "group": "core",
+    "spec": "50431217c283"
+  },
   "plan_trip": {
     "group": "trips",
     "spec": "12756adbf346"

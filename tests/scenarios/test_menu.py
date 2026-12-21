@@ -24,6 +24,11 @@ GROUPS = [
             ("/week", "My week", "How Themi sees your week"),
             ("/talks", "Talks", "What you've thought through"),  # CV7
             ("/knowledge", "Rules & memory", "What Themi keeps to and remembers"),
+            (  # BO6a
+                "/running-on-empty",
+                "When I'm running on empty",
+                "What still comes to you, and what goes to someone else",
+            ),
         ],
     ),
     (

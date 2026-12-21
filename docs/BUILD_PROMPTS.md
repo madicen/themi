@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| BO6a | Burnout mode: the plan made on a good day | Burnout mode | [ ] |
 | BO6b | Burnout mode: short versions, and routine steps handed on | Burnout mode | [ ] |
 | BO7 | Burnout mode: letting go, and coming back | Burnout mode | [ ] |
 | BO8 | Burnout mode: a gentle hello after a few weeks | Burnout mode | [ ] |
@@ -1009,31 +1008,6 @@ Rules every BO prompt keeps:
 - Texts below are the drafts Michael has seen in the mocks. A changed or new text is listed in
   the prompt's Notes for his approval, and passes the PDA shield unchanged (as
   `test_the_shield_leaves_its_words_alone` checks).
-
-### BO6a · Burnout mode: the plan made on a good day
-Status: [ ]
-Depends on: BO2
-Read first: the audit's "A plan made on a good day"; `accounts/setting.py`, the module page
-(MP8 to MP14), `burnout.keep_check_in`.
-- "When I'm running on empty", a part of the module's page for each member, theirs alone to
-  change: what still comes to me, what goes to my partner, the short version, everything else.
-  Settings are `setting(...)` fields; the lists are the module's own table and page part.
-- Themi fills in a first guess from their medicines, repeating chores, routines and check-ins (the
-  `habits.burnout` ones show here too, one source). Every line can be moved, changed or removed.
-- `burnout.sort` (BO2) reads the plan first, then the rules. Who can be told about a medicine is a
-  line here, with BO1's default shown in words.
-- In chat: "when I'm burnt out, the cat stuff goes to Michael" changes the plan (a tool, with its
-  eval case).
-- Offered once, on a steady day and never in burnout mode, on a break or sick: "There's a page for
-  what happens when you're running on empty. Themi's made a first guess." It isn't offered again.
-- The partner sees only the "goes to my partner" part.
-Energy: the offer is a new kind, `burnout_plan`, row `neither`, held by breaks, cooking, a body
-double, "burnout" and a trip. It reads the person's own band for a good moment. No score or band
-is shown. No new switch.
-Tests: the first guess; the plan outranks the rules; what the partner can see; the offer once and
-when not; the tool. Scenario: a plan made, then the mode on.
-
-Notes:
 
 ### BO6b · Burnout mode: short versions, and routine steps handed on
 Status: [ ]

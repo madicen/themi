@@ -12,7 +12,8 @@ someone. Each of the person's open tasks is in one of four groups:
 Plain rules settle most from the task itself. For the rest one background call asks the
 model, titles only, as data. Not sure, or no model: a dated one-off can't slip, anything else
 can wait. The rules are read as the task is now (a date or importance added later counts), and
-only an answer from outside them is kept (`burnout_sorted`). Medicines are never sorted (BO1).
+only an answer from outside them is kept (`burnout_sorted`). The person's own plan (BO6a) comes
+before all of them. Medicines are never sorted (BO1).
 """
 
 from __future__ import annotations
@@ -39,6 +40,8 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 CANT_SLIP, SMALLER, CAN_WAIT, LET_GO = "cant_slip", "smaller", "can_wait", "let_go"
+# Where each part of someone's plan (BO6a) puts a chore. One that stays with them isn't handed on.
+PLANNED = {"me": CAN_WAIT, "partner": CANT_SLIP, "short": SMALLER, "rest": CAN_WAIT}
 GROUPS = (CANT_SLIP, SMALLER, CAN_WAIT, LET_GO)
 AHEAD = timedelta(days=3)  # handed on this long before it's due
 SOON = timedelta(days=7)  # what "this week" looks at
@@ -164,12 +167,21 @@ class Sorter:
         )
         return None if found is None else str(found)
 
+    def _planned(self, task: Task) -> str | None:
+        """What the person's own plan says of it, before any rule."""
+        line = self.burnout.plan.line_on(task)
+        return PLANNED[line.part] if line is not None else None
+
     def known(self, task: Task) -> bool:
-        """Whether it's been sorted: by the rules, or asked about."""
-        return settled(task) is not None or self._kept(task) is not None
+        """Whether it's been sorted: by their plan (BO6a), the rules, or asked about."""
+        return (
+            self._planned(task) is not None
+            or settled(task) is not None
+            or self._kept(task) is not None
+        )
 
     def group(self, task: Task) -> str:
-        return settled(task) or self._kept(task) or unsure(task)
+        return self._planned(task) or settled(task) or self._kept(task) or unsure(task)
 
     def cant_slip(self, task: Task) -> bool:
         return not task.medicine and self.group(task) == CANT_SLIP
@@ -183,8 +195,8 @@ class Sorter:
             for task in self.board.open_for(member)
             if task.assignee == member.id
             and not task.shared
-            and task.due_on is not None
-            and task.due_on <= until
+            and (task.due_on is not None or self._planned(task) == CANT_SLIP)
+            and (task.due_on is None or task.due_on <= until)
             and task.id not in before
             and self.known(task)
             and self.cant_slip(task)

@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from themi import clock
-from themi.accounts import Member
+from themi.accounts import InvalidValue, Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys, partner
@@ -52,9 +52,10 @@ from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
-from themi.standard import burnout_medicine, burnout_partner
+from themi.standard import burnout_medicine, burnout_partner, burnout_plan
 from themi.standard.burnout_medicine import Doses
 from themi.standard.burnout_partner import Carrying
+from themi.standard.burnout_plan import PAGE, BurnoutPreferences, Plan
 from themi.standard.burnout_sort import Coverage, Sorter, named
 from themi.standard.habits import CATEGORY as HABIT_CATEGORY
 from themi.standard.habits import EXECUTOR as HABIT_EXECUTOR
@@ -104,6 +105,8 @@ KEEP_TEXT = {
     "only": "{idea} now comes only in burnout mode{words}.",
     "held": "In burnout mode, {idea} waits with everything else.",
 }
+PLAN_TEXT = "For when you're running on empty: {said}."
+PLAN_REMOVED_TEXT = "Taken off the plan for when you're running on empty: {words}."
 MOST_TITLES = 8  # named in one answer about what's on hold
 ONLY_OFFER = "A check-in just for burnout mode: {idea}"
 SIGNAL = (
@@ -163,6 +166,7 @@ class Burnout:
         self.board = board
         self.db = services.store.db
         self.pauses = services.outbox.pauses
+        self.plan = Plan(self)
         self.doses = Doses(self)
         self.sorter = Sorter(self)
         self.carrying = Carrying(self)
@@ -172,11 +176,19 @@ class Burnout:
         s.provide(keys.burnout, self)
         self.board.details.append(self._why_yours)
         self.board.handed_on.append(lambda task: self._why_yours(task) is not None)
+        self.plan.install()
         self.doses.install()
         self.carrying.install()
         s.button_handlers["burnout"] = self.on_button
         s.add_command("/burnout", self.on_command, "Burnout mode: /burnout, /burnout off")
-        for t in (start_burnout, end_burnout, burnout_task, burnout_covered, set_burnout_check_in):
+        for t in (
+            start_burnout,
+            end_burnout,
+            burnout_task,
+            burnout_covered,
+            set_burnout_check_in,
+            plan_burnout,
+        ):
             s.tools.register(t)
 
     def current(self, member: Member) -> dict[str, Any] | None:
@@ -208,7 +220,11 @@ class Burnout:
         """BO4: what a shared display still shows of theirs: what can't slip and nobody
         has, and a medicine, which is theirs to tick."""
         unowned = {t.id for t in self.sorter.coverage(member).unowned}
-        return unowned | {t.id for t in self.board.open_for(member) if t.medicine}
+        return unowned | {
+            t.id
+            for t in self.board.open_for(member)
+            if t.medicine or self.plan.stays(t, member)  # BO6a: what their plan leaves with them
+        }
 
     def facts(self, member: Member) -> str:
         """Who has what can't wait, then what's on hold: for the model, when they ask."""
@@ -222,7 +238,9 @@ class Burnout:
         out = ["Can't wait, this week:", *(lines or ["- nothing"])]
         if medicines := [t for t in held if t.medicine]:
             out.append(f"Medicines, which still get their nudge: {_titles(medicines)}")
-        if rest := [t for t in held if not t.medicine]:
+        if kept := [t for t in held if self.plan.stays(t, member)]:
+            out.append(f"Still theirs, as they planned: {_titles(kept)}")
+        if rest := [t for t in held if not t.medicine and t not in kept]:
             out.append(f"On hold, and kept ({len(rest)}): {_titles(rest)}")
         return "\n".join(out)
 
@@ -245,6 +263,7 @@ class Burnout:
         )
         self.services.energy.state(member, "burnout", True, reason="burnout mode")  # EM2a
         log.info("Burnout mode on for member %s", member.id)
+        self.plan.make(member)
         await self.hand_over()
         await self.doses.start(member)
         morning = self.services.maybe(keys.morning)
@@ -539,6 +558,55 @@ async def set_burnout_check_in(ctx: ToolContext, args: dict[str, Any]) -> str:
     return text
 
 
+PARTS_SAID = {
+    "me": "{words} still comes to you",
+    "partner": "{words} goes to {other}",
+    "short": "{words} is done the short way{short}",
+    "rest": "{words} waits",
+}
+
+
+@tool(
+    "plan_burnout",
+    "Set what happens to something on the days they're burnt out or running on empty: "
+    "'when I'm burnt out, the cat stuff goes to Michael', 'in burnout mode dinner is just "
+    "soup', 'the bins can wait when I'm burnt out'. It changes their plan for later and "
+    "doesn't turn burnout mode on. Not for a check-in (set_burnout_check_in). about: the "
+    "chore, routine or step in their words. goes: me (it still comes to them), partner, "
+    "short (a smaller way to do it), rest (it waits), remove (take it off the plan). short: "
+    "the smaller way in their words, or empty.",
+    {
+        "about": {"type": "string"},
+        "goes": {"type": "string", "enum": ["me", "partner", "short", "rest", "remove"]},
+        "short": {"type": "string"},
+    },
+)
+async def plan_burnout(ctx: ToolContext, args: dict[str, Any]) -> str:
+    burnout, member = _burnout(ctx), ctx.member
+    words, goes = str(args["about"]).strip(), str(args["goes"])
+    burnout.plan.make(member)  # so a line of theirs isn't guessed over later
+    if goes == "remove":
+        line = burnout.plan.line_for(member, words)
+        if line is None:
+            raise ToolFailed(f"Nothing in their plan is about {words!r}.")
+        burnout.plan.remove(member, line.id)
+        text = PLAN_REMOVED_TEXT.format(words=line.words)
+    else:
+        try:
+            line = burnout.plan.add(member, goes, words, str(args["short"]))
+        except InvalidValue as exc:
+            raise ToolFailed(f"{exc}. Ask them what it's about.") from exc
+        other = burnout.partner(member)
+        said = PARTS_SAID[goes].format(
+            words=line.words,
+            other=other.name if other is not None else "your partner",
+            short=f" ({line.short})" if line.short else "",
+        )
+        text = PLAN_TEXT.format(said=said)
+    ctx.replies.append(text)
+    return text
+
+
 class BurnoutModule(Module):
     """Burnout: handing tasks over when someone's running low."""
 
@@ -554,21 +622,38 @@ class BurnoutModule(Module):
         Said(ENDED_TEXT),
     )
     tool_groups = (SETTINGS,)
+    preferences = BurnoutPreferences
     requires = ("tasks",)
-    message_kinds = (*burnout_medicine.KINDS, *burnout_partner.KINDS)
+    message_kinds = (*burnout_medicine.KINDS, *burnout_partner.KINDS, *burnout_plan.KINDS)
     migrations = Path(__file__).parent / "burnout_schema"
     ownership = own.tables(
         {
             "burnout_doses": own.member_via("burnout", "burnout_id"),
             "burnout_sorted": own.member_via("burnout", "burnout_id"),
+            "burnout_plan": own.member(),
+            "burnout_plans": own.local(),
             "burnout_carried": own.member_via("burnout", "burnout_id"),
             "burnout_partner_days": own.member_via("burnout", "burnout_id"),
         }
     )
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi.modules.web import MenuEntry
+        from themi.web import burnout_pages
+
         burnout = ctx.provide(Burnout(ctx.services, ctx.get(TaskBoard)))
         burnout.install()
         ctx.periodic("burnout.hand_over", timedelta(hours=1), burnout.hand_over)
         ctx.periodic("burnout.sort", timedelta(minutes=5), burnout.sorter.sort)
+        ctx.periodic("burnout.plan", timedelta(hours=3), burnout.plan.offer)
         ctx.periodic("burnout.medicine", timedelta(minutes=5), burnout.doses.follow_up)
+        ctx.web(
+            burnout_pages.routes,
+            MenuEntry(
+                PAGE,
+                "When I'm running on empty",
+                "What still comes to you, and what goes to someone else",
+                60,
+                icons.HEART,
+            ),
+        )
