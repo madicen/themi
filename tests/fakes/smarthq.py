@@ -8,6 +8,7 @@
     fake_smarthq.mfa = False              # sign-in doesn't ask for an emailed code
     fake_smarthq.refuse_writes = True     # cook modes echo but never take
     await fake_smarthq.push()             # the range says now what changed (F84)
+    await fake_smarthq.press()            # a button on the range, down and up (F107)
 
 It holds the raw ERDs OV1 read from the real range (`tests/fixtures/smarthq`) and behaves
 as OV1 found the range does, on `themi.clock`:
@@ -288,6 +289,13 @@ class FakeSmartHQ(Snapshots):
         for session in self.sessions:
             if session.told is not None and not session.closed:
                 await session.told()
+
+    async def press(self, key: str = "05") -> None:
+        """F107: a button pressed on the range, and let go about a second later."""
+        self.raw[ov.KEY_PRESSED] = key
+        await self.push()
+        self.raw[ov.KEY_PRESSED] = "00"
+        await self.push()
 
     def expire(self) -> None:
         self.expired = True

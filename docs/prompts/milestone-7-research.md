@@ -339,6 +339,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F104b | Feedback: all-day events open from the wall, and a card goes back to the day it was opened from | Feedback | [x] 2026-12-19 |
 | F105 | Feedback: the night's last call shows every evening step, in a column a person | Feedback | [x] 2026-12-20 |
 | F106 | Bug: after midnight, the last chance is every evening routine, not only the last | Feedback | [x] 2026-12-20 |
+| F107 | Bug: silencing the oven's timer clears it from the wall | Feedback | [x] 2026-12-20 |
+| F108 | Bug: "I'm leaving now" stops the reminder to leave and the getting-ready card | Feedback | [x] 2026-12-20 |
 | F103e | Bug: a task moved to a later routine is there at once, and Themi says when it shows | Feedback | [x] 2026-12-19 |
 | F103f | Bug: an amount is only unusual from a sender whose amounts are steady | Feedback | [x] 2026-12-19 |
 
@@ -19424,3 +19426,66 @@ Data/Setup: update the Pi.
 
 Notes:
 - Nothing changes before midnight, or with the setting off.
+
+### F107 · Bug (2026-12-20): silencing the oven's timer clears it from the wall
+Status: [x] 2026-12-20
+Depends on: F84, OV5
+Read first: `OvenControl.on_reading`, `_timer_done` and `wall_timers` (`themi_home/oven.py`);
+`CookingTimers.shown` (`cooking_timers.py`); `timers` (`cooking_screen.py`).
+
+What Michael said (20 Dec): "Why is it that turning off the timer on the oven doesn't actually disable the
+wall timer? ... I have turned the timer off on the oven, but I still have to go turn it off on the wall too."
+
+What the Pi shows: F84's open beep test, done with Michael at the range. A 1-minute timer read 0 at 8:26:40 pm
+as it began to beep. Silenced after about 30 s, the range sent `0x5006: 00 -> 05` at 8:27:08 and back to `00`
+at 8:27:09. `0x5006` is `KEY_PRESSED` in `gehomesdk`: a button, not "silenced". The timer's own value stays 0.
+
+Build:
+- Any button on the range clears what has run out there, from the wall and the cook screen (Michael: "any
+  button clears the card"): the range's own timer, a cook timer sent to the oven, and a bake's "done".
+- A press shows for about a second and may be missed, so the oven timer's "Time's up" also goes by itself
+  2 minutes after the beep began. A bake's "done" doesn't: food's in the oven.
+- A linked timer turned off at the range in the minute after Themi's rang clears that one too.
+
+Tests: `test_f107_*` in `tests/scenarios/test_oven_timers.py`, with `FakeSmartHQ.press`.
+
+**Energy:** none: what the wall shows. No new data stream or outbox kind.
+
+Data/Setup: migration `smarthq_schema/0006_timer_silenced.sql` runs on update. Update the Pi.
+
+Notes:
+- A button for something else while it beeps clears the card too, by choice.
+- The oven timer's card no longer trills a second time: that was at 2 minutes, when it goes now.
+- A cook timer that isn't on the oven is untouched: it stays until Got it.
+- Got it on the wall still doesn't silence the oven. Whether writing 0 does hasn't been tried.
+- Which button `05` is isn't known, and nothing depends on it.
+
+### F108 · Bug (2026-12-20): "I'm leaving now" stops the reminder to leave and the getting-ready card
+Status: [x] 2026-12-20
+Depends on: F72a, WA2, F41d
+Read first: `TravelHeadsUps._consider`, `leavings`, `save_stop` and `leave_today` (`themi_google/travel.py`).
+
+What Michael said (20 Dec): "it still shows the getting ready card, even though I left 30 minutes ago and TOLD
+Themi I was".
+
+What the Pi shows: at 4:39 pm, "I'm leaving to get our kid now" was `drive_time` with the address and no event
+("About 9 minutes with traffic."), and nothing was kept (reply 792). At 4:46 the card came, and "leave around
+5:01 pm" in Telegram. We're off was tapped on the wall at 4:46:02, so why the card was seen later isn't known.
+
+Build:
+- `say_leaving`: We're off, from the chat, for the event they name or the one that's soon (within 2 hours of
+  when they'd leave). Its heads-up doesn't come, one still held is taken back, and the card goes.
+- On an event several are going to, "I'm leaving" is only them: the card stays with the others' names. "We're
+  leaving" is everyone going. "I haven't left yet" undoes it.
+- With no event soon nothing changes: a trip to the shop isn't the evening's appointment.
+
+Tests: `tests/scenarios/test_leaving_now.py`; eval case `cal-leaving-now`, two routing cases.
+
+**Energy:** none new: the drive's load is still read from the heads-up's row, now also written when they leave
+before it.
+
+Data/Setup: migration `0222_travel_left.sql` runs on update. Update the Pi.
+
+Notes:
+- A stop asked for on the way (gas) brings no new heads-up. A changed arrival time or start does.
+- We're off on the wall is as it was: it takes the card off for everyone, and the message has gone by then.

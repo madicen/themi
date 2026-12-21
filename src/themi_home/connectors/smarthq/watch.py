@@ -201,8 +201,8 @@ class OvenWatcher:
         return events.read(oven.cavity, raw, clock.now())
 
     def _note(self, raw: dict[str, str]) -> None:
-        """F84: log what the range sends while its kitchen timer runs and a while after, to
-        find out whether silencing its beep says anything (the timer's 0 either way)."""
+        """F84: log what the range sends while its kitchen timer runs and a while after. It
+        found F107's: silencing the beep is a button pressed (the timer's 0 either way)."""
         at, before, self._raw = clock.now(), self._raw, raw
         if int(raw.get(events.code(TIMER_OVEN, KITCHEN_TIMER)) or "0", 16):
             self._timer_seen = at

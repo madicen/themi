@@ -423,8 +423,20 @@ class CookingTimers:
         """Its twin on the range was turned off: this goes too, whoever set it. The oven knows,
         so it isn't told (`changed`)."""
         owner = self.owner_of(timer_id)
-        if owner is not None:
-            self.cancel(owner, timer_id)
+        if owner is not None and not self.cancel(owner, timer_id):
+            self.clear(owner, timer_id)  # F107: already rung here, a little before the oven
+
+    def not_silenced(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """F107: less those that ran out and were silenced on the oven they were sent to."""
+        oven = self.services.maybe(keys.oven)
+        now = clock.now()
+        done = oven.silenced_cook_timers(now) if oven is not None else set()
+        return [
+            r
+            for r in rows
+            if r["id"] not in done
+            or (r["fired_at"] is None and datetime.fromisoformat(r["ends_at"]) > now)
+        ]
 
     async def changed(self) -> bool:
         """F45f (bug #215): the oven's timer follows a cancel or more time now. True when
@@ -451,10 +463,12 @@ class CookingTimers:
     def shown(self, now: datetime, fired_shown: timedelta) -> list[dict[str, Any]]:
         """WA3: everyone's timers as the wall shows them: running, or gone off within
         `fired_shown` and not tapped (as the cook screen keeps them), soonest first."""
-        return self.db.query(
-            "SELECT * FROM cooking_timers WHERE cancelled_at IS NULL AND cleared_at IS NULL "
-            "AND (fired_at IS NULL OR fired_at > ?) ORDER BY ends_at, id",
-            (to_utc_iso(now - fired_shown),),
+        return self.not_silenced(
+            self.db.query(
+                "SELECT * FROM cooking_timers WHERE cancelled_at IS NULL AND cleared_at IS NULL "
+                "AND (fired_at IS NULL OR fired_at > ?) ORDER BY ends_at, id",
+                (to_utc_iso(now - fired_shown),),
+            )
         )
 
     async def run_job(self, payload: dict[str, Any]) -> None:

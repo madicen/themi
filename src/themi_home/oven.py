@@ -70,6 +70,8 @@ LATE_S, EXACT_S = 60, 10  # F84: how late a timer's end may be: from a 30 s read
 IN_STEP = timedelta(seconds=90)  # F84: the read before a push this recent: the push is the change
 DIALLED = timedelta(minutes=1)  # F84: changed this soon after it began: still being set
 THEMIS_WITHIN = timedelta(minutes=2)  # F73b: an oven timer Themi set started this near it
+BEEP_SHOWN = timedelta(minutes=2)  # F107: "Time's up" for the oven's timer goes by itself
+PRESS = timedelta(seconds=3)  # F107: a button just before the reading that says it ended
 STARTED_WITHIN = timedelta(minutes=5)  # a heat-up begun this soon after Themi's write is its
 
 
@@ -89,6 +91,8 @@ class OvenControl:
         self.db = services.store.db
         self.autonomy = services.autonomy
         self._why: dict[int, str] = {}  # action id -> why the oven refused, for the person
+        self._key_down = False  # F107
+        self._pressed_at: datetime | None = None
         self._following = False  # OV5: syncing the oven's timer (its own reads come back here)
 
     def install(self) -> None:
@@ -309,6 +313,7 @@ class OvenControl:
             oven, now.cook_minutes_left or 0, before.cook_minutes_left if before else None,
             kind=COOK, what=what,
         )  # fmt: skip
+        self._keys(now.key_down)
         if before is None:
             return  # the starting point: nothing to tell
         heatup = self.open_heatup(oven)
@@ -318,6 +323,7 @@ class OvenControl:
             self._timer_moved(oven, now.timer_minutes or 0)
         elif timer is not None:
             await self._timer_done(oven, cleared=timer == "cleared")
+        self._silence()
         if oven.cavity == ov.TIMER_OVEN:
             await self._follow_cook_timers(oven)
         if heatup is not None and now.probe_f is not None and now.probe_target_f:
@@ -339,6 +345,37 @@ class OvenControl:
             dedupe_key=f"oven-preheated-{heatup['id']}",
         )
 
+    # ----- F107: silencing the beep ----------------------------------------------------------
+
+    def _keys(self, down: bool) -> None:
+        """A button going down on the range; one that stays down is one press."""
+        if down and not self._key_down:
+            self._pressed_at = clock.now()
+        self._key_down = down
+
+    def _silence(self) -> None:
+        """Any button on the range: someone's at the oven, so what has run out there is off
+        the wall and the cook screen, as Got it."""
+        at = clock.now()
+        if self._pressed_at is None or at - self._pressed_at > PRESS:
+            return
+        for table in ("oven_kitchen_timers", "oven_timers"):
+            self.db.execute(
+                f"UPDATE {table} SET silenced_at = ? WHERE fired_at IS NOT NULL "
+                "AND silenced_at IS NULL",
+                (to_utc_iso(at),),
+            )
+
+    def silenced_cook_timers(self, now: datetime) -> set[int]:
+        """The cook timers sent to the oven whose beep there was silenced, or began
+        `BEEP_SHOWN` ago: done with, once they've run out."""
+        rows = self.db.query(
+            "SELECT cooking_timer_id FROM oven_timers WHERE cooking_timer_id IS NOT NULL "
+            "AND fired_at IS NOT NULL AND (silenced_at IS NOT NULL OR fired_at <= ?)",
+            (to_utc_iso(now - BEEP_SHOWN),),
+        )
+        return {int(r["cooking_timer_id"]) for r in rows}
+
     def _open_timer(self, oven: Oven) -> dict[str, Any] | None:
         """The timer Themi set that the oven's running now."""
         return self.db.one(
@@ -351,8 +388,10 @@ class OvenControl:
         row = self._open_timer(oven)
         if row is None:
             return  # set at the range: it beeps there
+        at = to_utc_iso(clock.now())
         self.db.execute(
-            "UPDATE oven_timers SET done_at = ? WHERE id = ?", (to_utc_iso(clock.now()), row["id"])
+            "UPDATE oven_timers SET done_at = ?, fired_at = ? WHERE id = ?",
+            (at, None if cleared else at, row["id"]),
         )
         if row["cooking_timer_id"] is not None:  # OV5: the cook screen's own timer says it
             cooking = self.services.maybe(keys.cooking)
@@ -476,17 +515,23 @@ class OvenControl:
 
     def wall_timers(self, now: datetime, fired_shown: timedelta) -> list[dict[str, Any]]:
         """F73b: the oven's own timers the wall shows, in the shape `kitchen_alerts` reads:
-        running, or run out within `fired_shown`. One Themi set (an `oven_timers` row still
+        running, or run out within `fired_shown` (a kitchen timer, `BEEP_SHOWN`) with no button
+        pressed on the range since (F107). One Themi set (an `oven_timers` row still
         running, or one from within `THEMIS_WITHIN` of its start and not done by then) isn't
         here: its cook timer's card stands."""
         rows = self.db.query(
             "SELECT k.* FROM oven_kitchen_timers k WHERE (k.ended_at IS NULL OR "
-            "(k.fired_at IS NOT NULL AND k.fired_at > ?)) AND NOT EXISTS (SELECT 1 FROM "
+            "(k.silenced_at IS NULL AND k.fired_at > CASE k.kind WHEN 'timer' THEN ? ELSE ? END)) "
+            "AND NOT EXISTS (SELECT 1 FROM "
             "oven_timers t WHERE k.kind = 'timer' AND t.oven_id = k.oven_id AND t.minutes > 0 AND "
             "((t.done_at IS NULL AND k.ended_at IS NULL) OR (t.done_at >= k.started_at AND "
             "ABS(julianday(t.set_at) - julianday(k.started_at)) * 86400 <= ?))) "
             "ORDER BY k.ends_at, k.id",
-            (to_utc_iso(now - fired_shown), THEMIS_WITHIN.total_seconds()),
+            (
+                to_utc_iso(now - min(fired_shown, BEEP_SHOWN)),
+                to_utc_iso(now - fired_shown),
+                THEMIS_WITHIN.total_seconds(),
+            ),
         )
         names = {o.id: o.name for o in self.watcher.ovens()}
         out: list[dict[str, Any]] = []

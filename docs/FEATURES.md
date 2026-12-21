@@ -76,6 +76,8 @@ pictures; this page has the detail.
     OpenStreetMap) until someone says. Themi asks once about a new place, in the days
     before the first event there.
   - **Time to settle**, per person: the minutes someone likes to have on arrival.
+  - **"I'm leaving now"** in chat is the same as We're off on the wall: no reminder to
+    leave, no getting-ready card. "We're leaving" is for everyone going.
   - The heads-up message has the address and a Google Maps link, and "the same place as"
     another event copies its address.
 - **Weather**: a line in the morning only when the day's weather is worth knowing (rain,
@@ -111,7 +113,8 @@ code from the website.
 - **Alerts** over everything when they matter: a countdown to out the door (time to get
   ready, almost time to go, time to go, running behind), kitchen timers from the cook
   screen, the oven or chat ("set a 10-minute timer"), a bake's time left, the fridge
-  door left open, and a doorstep alert for a delivered parcel or meal. Each has a short trill (once, half volume after bedtime);
+  door left open, and a doorstep alert for a delivered parcel or meal. Silencing the oven's
+  beep clears its timer from the wall. Each has a short trill (once, half volume after bedtime);
   a tap tucks them into a strip while the wall is in use.
 - **Talk to Themi** with the wall's mic, and start a **body double** session there.
 - **Night**: at bedtime it goes black and says little, with a last call: what's
