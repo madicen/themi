@@ -56,6 +56,7 @@ from themi.standard import burnout_medicine, burnout_partner, burnout_plan
 from themi.standard.burnout_medicine import Doses
 from themi.standard.burnout_partner import Carrying
 from themi.standard.burnout_plan import PAGE, BurnoutPreferences, Plan
+from themi.standard.burnout_routines import Steps
 from themi.standard.burnout_sort import Coverage, Sorter, named
 from themi.standard.habits import CATEGORY as HABIT_CATEGORY
 from themi.standard.habits import EXECUTOR as HABIT_EXECUTOR
@@ -105,6 +106,7 @@ KEEP_TEXT = {
     "only": "{idea} now comes only in burnout mode{words}.",
     "held": "In burnout mode, {idea} waits with everything else.",
 }
+SHORT_TEXT = "A smaller version is fine: {short}."
 PLAN_TEXT = "For when you're running on empty: {said}."
 PLAN_REMOVED_TEXT = "Taken off the plan for when you're running on empty: {words}."
 MOST_TITLES = 8  # named in one answer about what's on hold
@@ -170,15 +172,18 @@ class Burnout:
         self.doses = Doses(self)
         self.sorter = Sorter(self)
         self.carrying = Carrying(self)
+        self.steps = Steps(self)
 
     def install(self) -> None:
         s = self.services
         s.provide(keys.burnout, self)
         self.board.details.append(self._why_yours)
+        self.board.details.append(self._shorter)
         self.board.handed_on.append(lambda task: self._why_yours(task) is not None)
         self.plan.install()
         self.doses.install()
         self.carrying.install()
+        self.steps.install()
         s.button_handlers["burnout"] = self.on_button
         s.add_command("/burnout", self.on_command, "Burnout mode: /burnout, /burnout off")
         for t in (
@@ -288,6 +293,7 @@ class Burnout:
             task = self.board.get(handed["task_id"])
             if task.status in ("open", "snoozed") and task.assignee == handed["to_member"]:
                 await self.board.reassign(task.id, member)
+        await self.steps.back(int(row["id"]))
         if self.pauses.resume(member, TOPIC):
             self.services.outbox.release_held(member)  # flush re-checks quiet hours, limits
         log.info("Burnout mode off for member %s", member.id)
@@ -349,6 +355,8 @@ class Burnout:
                 )
                 await self.board.reassign(task.id, other)
                 handed += 1
+            self.steps.hand_on(row, member, other)
+            await self.steps.chores(row, other)
             await self.carrying.say(row, member, other, waiting)
             await self.carrying.last_call(row, member)
         return handed
@@ -370,6 +378,21 @@ class Burnout:
             (member.id,),
         )
         return {int(r["task_id"]) for r in rows}
+
+    def short_for(self, task: Task) -> str:
+        """BO6b: the smaller way to do it that someone resting gave it in their plan, for
+        whoever has it now ("one load, unfolded"); empty without one."""
+        for member_id in self.resting():
+            if member_id in (task.assignee, task.default_owner) or task.shared:
+                member = self.services.store.get_member(member_id)
+                line = self.plan.line_for(member, task.title)
+                if line is not None and line.short:
+                    return line.short
+        return ""
+
+    def _shorter(self, task: Task) -> str | None:
+        short = self.short_for(task)
+        return SHORT_TEXT.format(short=short) if short else None
 
     def _why_yours(self, task: Task) -> str | None:
         """On a handed-on task's nudge: whose it was, and why it's with them now."""
@@ -624,6 +647,7 @@ class BurnoutModule(Module):
     tool_groups = (SETTINGS,)
     preferences = BurnoutPreferences
     requires = ("tasks",)
+    optional = ("routines",)  # BO6b: their short versions
     message_kinds = (*burnout_medicine.KINDS, *burnout_partner.KINDS, *burnout_plan.KINDS)
     migrations = Path(__file__).parent / "burnout_schema"
     ownership = own.tables(
@@ -632,6 +656,7 @@ class BurnoutModule(Module):
             "burnout_sorted": own.member_via("burnout", "burnout_id"),
             "burnout_plan": own.member(),
             "burnout_plans": own.local(),
+            "burnout_steps": own.member_via("burnout", "burnout_id"),
             "burnout_carried": own.member_via("burnout", "burnout_id"),
             "burnout_partner_days": own.member_via("burnout", "burnout_id"),
         }

@@ -56,6 +56,7 @@ ONE_TEXT = "One of {name}'s things can't slide this week: {thing}."
 SOME_TEXT = "{n} of {name}'s things can't slide this week:\n{things}"
 ONE_MORE_TEXT = "One more comes tomorrow: {thing}."
 MORE_TEXT = "{n} more can wait until tomorrow."
+STEPS_TEXT = "In your day for now: {things}."
 REST_TEXT = "The rest is on hold and can stay there."
 FIRST_REST_TEXT = (
     "The rest is on hold and can stay there, and anything of yours that can wait can wait too."
@@ -64,6 +65,7 @@ TOMORROW_TEXT = "Still open, and due tomorrow: {things}."
 LATE_TEXT = "Past its day and still open: {things}."
 GOT_TEXT = "Thank you."
 MUCH_TEXT = "Fair enough."
+STEPS_BACK_TEXT = "Fair enough. The routine things are off your list."
 PAGE_WAY_TEXT = "There may be an extension or an online form for {things}, and I can look for it."
 MOVE_WAY_TEXT = "{things} could move to {day}."
 WAIT_WAY_TEXT = "Or it can wait until tomorrow."
@@ -202,11 +204,14 @@ class Carrying:
             and rows[t.id]["late_on"] is None
             and rows[t.id]["told_on"] <= t.due_on.isoformat()
         ]
-        if not (fresh or soon or late):
+        steps = self.burnout.steps.new_for(row, other) if first else []  # BO6b
+        if not (fresh or soon or late or steps):
             return False
         parts = [LEAD_TEXT.format(name=member.name)] if first else []
         if fresh:
             parts.append(_things(fresh, member.name, today))
+        if steps:
+            parts.append(STEPS_TEXT.format(things="; ".join(steps)))
         if soon:
             parts.append(TOMORROW_TEXT.format(things="; ".join(t.title for t in soon)))
         if late:
@@ -223,8 +228,13 @@ class Carrying:
             priority=Priority.NORMAL,
             kind=KIND,
             buttons=[
-                _button("I've got it" if len(about) == 1 else "I've got them", "got", about),
-                _button("That's too much", "much", about),
+                _button(
+                    "I've got it" if len(about) + len(steps) == 1 else "I've got them",
+                    "got",
+                    about,
+                    bool(steps),
+                ),
+                _button("That's too much", "much", about, bool(steps)),
             ],
             deadline=clock.now(),
             dedupe_key=f"burnout-partner-{burnout_id}-{today.isoformat()}",
@@ -248,8 +258,8 @@ class Carrying:
 
     def _still_open(self, member: Member, row: dict[str, Any]) -> str | None:
         """Held a while, with everything in it done since: nothing to say."""
-        about = json.loads(row["buttons"])[0]["payload"]["tasks"]
-        return str(row["text"]) if self._open(about) else None
+        payload = json.loads(row["buttons"])[0]["payload"]
+        return str(row["text"]) if payload.get("steps") or self._open(payload["tasks"]) else None
 
     # ----- the last workable day -----------------------------------------------------------
 
@@ -315,7 +325,11 @@ class Carrying:
             self.services.energy.record(member, "day_hint", -1.0, "said the extra was too much")
             for task in tasks:
                 self.set(task.id, "answer", "much")
-            await self._reply(member, message, *self._ways(tasks, today))
+            head = MUCH_TEXT
+            if payload.get("steps"):
+                await self.burnout.steps.too_much(member)
+                head = STEPS_BACK_TEXT
+            await self._reply(member, message, *self._ways(tasks, today, head))
         elif action == "later":
             for task in tasks:
                 self.set(task.id, "answer", "later")
@@ -366,7 +380,9 @@ class Carrying:
             words.append(MOVE_WAY_TEXT.format(things=f'"{task.title}"', day=_words(day)))
             buttons.append(way("Move", "move", task))
         words.append(WAIT_WAY_TEXT if words else ALL_WAIT_TEXT)
-        text = f"{head}{' ' if head == MUCH_TEXT else chr(10) * 2}{' '.join(words)}"
+        text = (
+            f"{head}{' ' if head in (MUCH_TEXT, STEPS_BACK_TEXT) else chr(10) * 2}{' '.join(words)}"
+        )
         return text, [*buttons, _button("Tomorrow", "later", every)]
 
     async def _page(self, member: Member, task: Task) -> str:
@@ -424,8 +440,10 @@ def _round(task: Task) -> str:
     return task.due_on.isoformat() if task.due_on is not None else ""
 
 
-def _button(label: str, action: str, tasks: list[int]) -> Button:
-    return Button(label, "burnout", {"do": action, "tasks": tasks})
+def _button(label: str, action: str, tasks: list[int], steps: bool = False) -> Button:
+    return Button(
+        label, "burnout", {"do": action, "tasks": tasks, **({"steps": True} if steps else {})}
+    )
 
 
 def _and(words: list[str]) -> str:

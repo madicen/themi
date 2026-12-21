@@ -172,6 +172,9 @@ class Routines:
         self.db = services.store.db
         # Told of each tick made in Themi, so a display shows it at once (R1b).
         self.tick_listeners: list[Callable[[Item, date], Awaitable[None]]] = []
+        # BO6b: what changes a routine's steps for a day (burnout mode's short version, and a
+        # step someone has for another), each given the steps so far.
+        self.shown_as: list[Callable[[Routine, date, list[Item]], list[Item]]] = []
 
     def install(self) -> None:
         self.services.provide(keys.routines, self)
@@ -297,7 +300,8 @@ class Routines:
 
     def find_item(self, member: Member, title: str, routine: Routine | None = None) -> Item | None:
         for each in [routine] if routine else self.of(member):
-            found = next((i for i in self.items(each) if title_matches(title, i.title)), None)
+            items = [*self.items(each), *self.today_items(each, self.today(member))]
+            found = next((i for i in items if title_matches(title, i.title)), None)
             if found is not None:
                 return found
         return None
@@ -357,8 +361,12 @@ class Routines:
                     return {groups.ROUTINES.name}
         return set()
 
-    def today_items(self, routine: Routine, day: date) -> list[Item]:
-        return [i for i in self.items(routine) if i.applies(day)]
+    def today_items(self, routine: Routine, day: date, *, whole: bool = False) -> list[Item]:
+        """The day's steps, as they're to be shown; `whole`: all of its own, and no others."""
+        items = [i for i in self.items(routine) if i.applies(day)]
+        for change in self.shown_as if not whole else []:
+            items = change(routine, day, items)
+        return items
 
     async def _execute_add(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
         member = self.store.get_member(int(payload["member"]))
@@ -425,7 +433,19 @@ class Routines:
     async def show_tick(self, item: Item, day: date) -> None:
         """A tick made away from the check (a display, chat): the check sent for that day
         shows what's still open, unless they skipped it (bug #129)."""
-        routine = self.get(item.routine_id)
+        for routine in self._showing(item, day):
+            await self._show_check(routine, day)
+
+    def _showing(self, item: Item, day: date) -> list[Routine]:
+        """Its own routine, and any it's shown in for now (BO6b)."""
+        own = self.get(item.routine_id)
+        others = (r for m in self.store.list_members() if m.reachable for r in self.of(m))
+        return [
+            own,
+            *(r for r in others if r.id != own.id and item in self.today_items(r, day)),
+        ]
+
+    async def _show_check(self, routine: Routine, day: date) -> None:
         check = self.db.one(
             "SELECT skipped_at FROM routine_day_checks WHERE routine_id = ? AND day = ?",
             (routine.id, day.isoformat()),
@@ -492,7 +512,8 @@ class Routines:
                     event.member, message, SKIPPED_TEXT.format(part=found.name)
                 )
             return
-        item = next((i for i in self.items(found) if i.id == int(payload["item"])), None)
+        each = [*self.items(found), *self.today_items(found, day)]
+        item = next((i for i in each if i.id == int(payload["item"])), None)
         said = ""
         if item is not None and not self.ticked(item, day):
             await self.tick_now(item, day)
@@ -529,8 +550,9 @@ class Routines:
         for routine in self.of(member):
             items = [
                 f"{i.title}{' (done)' if day == today and self.ticked(i, day) else ''}"
-                for i in self.items(routine)
-                if i.applies(day)
+                for i in dict.fromkeys(
+                    [*self.today_items(routine, day, whole=True), *self.today_items(routine, day)]
+                )
             ]
             if not items:
                 empty.append(routine.name)

@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| BO6b | Burnout mode: short versions, and routine steps handed on | Burnout mode | [ ] |
 | BO7 | Burnout mode: letting go, and coming back | Burnout mode | [ ] |
 | BO8 | Burnout mode: a gentle hello after a few weeks | Burnout mode | [ ] |
 
@@ -1008,26 +1007,6 @@ Rules every BO prompt keeps:
 - Texts below are the drafts Michael has seen in the mocks. A changed or new text is listed in
   the prompt's Notes for his approval, and passes the PDA shield unchanged (as
   `test_the_shield_leaves_its_words_alone` checks).
-
-### BO6b · Burnout mode: short versions, and routine steps handed on
-Status: [ ]
-Depends on: BO4, BO5, BO6a
-Read first: the audit's groups ("Smaller is enough") and first pictures; `routines.py`,
-`meals.py` (the nudge and its offers).
-- A routine's short version: the steps the plan keeps. In burnout mode the wall shows those under
-  "<Routine>, the short version", and routine messages stay held.
-- Steps the plan gives the partner (the lunches) show in the partner's routine for that part of
-  the day, on the wall and the night's last call, with nothing saying whose they were. A tick
-  counts for the day. They go back when it ends.
-- Chores with a short version ("one load, unfolded") show that wording to whoever has them.
-- Meals: the nudge's offers are the easiest there are (leftovers, freezer, takeout within the
-  budget), one or two, as a statement.
-Energy: none new. A step done by the partner is the partner's `done`, as any.
-Tests: the short column; a handed-on step in the partner's routine, ticked, back again; a partner
-with no such routine gets it as a chore for the day; the meal offers. Scenario: an evening as the
-audit's picture.
-
-Notes:
 
 ### BO7 · Burnout mode: letting go, and coming back
 Status: [ ]

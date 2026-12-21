@@ -410,9 +410,10 @@ class WallViews:
                 return None
             return replace(section, items=tuple(i for i in section.items if i.key in still))
 
+        short = self.view.short_routine(member)
         return replace(
             full,
-            routines=(),
+            routines=(RoutinePart(0, short.title, short, open=True),) if short else (),
             chores=kept(full.chores),
             todos=kept(full.todos),
             headline=self.view.part_word(),
@@ -428,6 +429,8 @@ class WallViews:
             return ()
         day = routines.today(member)
         now = self.view.now()
+        burnout = self.services.maybe(keys.burnout)  # BO6b: the whole of it, on the whole day
+        whole = burnout is not None and member.id in burnout.resting()
         live = current_routine(routines, member, now)
         current = live or last_routine(routines, member, now)
         parts = [
@@ -438,7 +441,7 @@ class WallViews:
                 open=routine.id == opened or (current is not None and routine.id == current.id),
             )
             for routine in routines.of(member)
-            if (section := self._routine_section(routines, routine, day)).items
+            if (section := self._routine_section(routines, routine, day, whole)).items
         ]
         if (
             live is None
@@ -450,7 +453,9 @@ class WallViews:
         first = [p for p in parts if current is not None and p.id == current.id and p.open]
         return (*first, *(p for p in parts if p not in first))
 
-    def _routine_section(self, routines: Any, routine: Any, day: date) -> WallSection:
+    def _routine_section(
+        self, routines: Any, routine: Any, day: date, whole: bool = False
+    ) -> WallSection:
         return WallSection(
             routine.name,
             tuple(
@@ -460,7 +465,7 @@ class WallViews:
                     done=routines.ticked(item, day),
                     emoji=self.view.step_emoji(item.title),
                 )
-                for item in routines.today_items(routine, day)
+                for item in routines.today_items(routine, day, whole=whole)
             ),
             empty="Nothing set",
         )

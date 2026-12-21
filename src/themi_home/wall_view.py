@@ -97,6 +97,7 @@ TodayStops = Literal[
     "3 pm", "4 pm", "5 pm", "6 pm", "7 pm", "8 pm", "9 pm", "10 pm", "11 pm", "midnight"
 ]  # fmt: skip
 LAST_CALL_TICKED = timedelta(minutes=10)  # F96: how long one ticked at night still shows
+SHORT_VERSION = "{part}, the short version"
 REST_KEPT = "The rest is kept."  # BO4: under a column with less on it; never why
 LAST_CHANCE = "Last chance"  # F65m: the strip of yesterday's leftovers, after midnight
 THEME_COLOR = {"light": "#e8ece6", "dark": "#111317"}
@@ -1132,7 +1133,7 @@ class WallView:
             still = burnout.still_shown(member)
             tasks = [t for t in tasks if t.id in still]
         sections: list[WallSection] = []
-        routine_section = self._routine(member) if not resting else None
+        routine_section = self.short_routine(member) if resting else self._routine(member)
         if routine_section is not None:
             sections.append(routine_section)
         mine = [t for t in tasks if t.assignee == member.id and not is_for_both(t)]
@@ -1287,8 +1288,13 @@ class WallView:
         return "-".join(k.mark() for k in kept if k is not None) + rests
 
     def task_item(self, task: Task, today: date) -> WallItem:
+        burnout = self.services.maybe(keys.burnout)
+        short = burnout.short_for(task) if burnout is not None else ""  # BO6b
         return WallItem(
-            f"task-{task.id}", task.title, since(task.due_on, today), emoji=self.emoji_of(task)
+            f"task-{task.id}",
+            task.title,
+            short or since(task.due_on, today),
+            emoji=self.emoji_of(task),
         )
 
     def emoji_of(self, task: Task) -> str:
@@ -1348,6 +1354,15 @@ class WallView:
         )
         part = routine.name.lower()
         return WallSection(heading, items, empty=f"Nothing set for this {part}")
+
+    def short_routine(self, member: Member) -> WallSection | None:
+        """BO6b: while they rest, the steps kept of the routine going on now, if any."""
+        routines = self.services.maybe(keys.routines)
+        now = current_routine(routines, member, self.now()) if routines is not None else None
+        section = self._routine(member) if now is not None else None
+        if now is None or section is None or not section.items:
+            return None
+        return replace(section, title=SHORT_VERSION.format(part=now.name))
 
     def part_word(self) -> str:
         hour = self.now().hour

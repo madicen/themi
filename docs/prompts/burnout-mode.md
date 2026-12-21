@@ -10,6 +10,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | BO4 | Burnout mode: the wall | Burnout mode | [x] |
 | BO5 | Burnout mode: the partner's side | Burnout mode | [x] |
 | BO6a | Burnout mode: the plan made on a good day | Burnout mode | [x] |
+| BO6b | Burnout mode: short versions, and routine steps handed on | Burnout mode | [x] |
 
 ### BO1 · Burnout mode: medicine stays with its person
 Status: [x] 2026-12-20
@@ -300,3 +301,39 @@ Notes:
   saves it by itself: the Settings form reads what's missing as turned off.
 - The offer waits until someone's been here two weeks, 10:00 to 18:00.
 - For Michael to approve: `OFFER_TEXT`, `KEPT_TEXT` and the page's words.
+
+### BO6b · Burnout mode: short versions, and routine steps handed on
+Status: [x] 2026-12-20
+Depends on: BO4, BO5, BO6a
+Read first: the audit's groups ("Smaller is enough") and first pictures; `routines.py`,
+`meals.py` (the nudge and its offers).
+- A routine's short version: the steps the plan keeps. In burnout mode the wall shows those under
+  "<Routine>, the short version", and routine messages stay held.
+- Steps the plan gives the partner (the lunches) show in the partner's routine for that part of
+  the day, on the wall and the night's last call, with nothing saying whose they were. A tick
+  counts for the day. They go back when it ends.
+- Chores with a short version ("one load, unfolded") show that wording to whoever has them.
+- Meals: the nudge's offers are the easiest there are (leftovers, freezer, takeout within the
+  budget), one or two, as a statement.
+Energy: none new. A step done by the partner is the partner's `done`, as any.
+Tests: the short column; a handed-on step in the partner's routine, ticked, back again; a partner
+with no such routine gets it as a chore for the day; the meal offers. Scenario: an evening as the
+audit's picture.
+
+Notes:
+- `burnout_routines.py` (`Steps`), table `burnout_steps` (0005). It works through
+  `Routines.today_items` (`shown_as`), so the wall, the night's last call, the evening check, chat
+  and the guided page agree. The resting person's whole day (a tap away) still has every step.
+- The heading is "Evening, the short version". No line in the plan means left out; a medicine
+  step always stays. The first guess (BO6a) now runs when the mode starts, so everyone has one.
+- A step handed on goes to the partner's routine of the same name, else the one going on when it
+  starts, else it's a chore for that day (one a day; yesterday's open one goes).
+- Added: the partner's first message names the steps ("In your day for now: Make the lunches."),
+  and "That's too much" puts them back in the short version. With nobody to have it, it stays
+  there too, so it isn't lost.
+- A chore's short version is under its title on the wall and in its nudge ("A smaller version is
+  fine: one load, unfolded.").
+- Meals: in burnout mode the reminder makes no AI call: something in the fridge, takeout that fits
+  the month, else the plan's words for dinner or "toast or cereal".
+- For Michael to approve: `STEPS_TEXT`, `STEPS_BACK_TEXT`, `SHORT_TEXT`, `SHORT_VERSION`, and the
+  meal reminder's lines.

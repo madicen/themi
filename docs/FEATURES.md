@@ -52,7 +52,8 @@ pictures; this page has the detail.
   it, and "That's too much" gets ways out instead of a push. Someone's own medicine still
   gets its nudge, and the partner hears when it isn't ticked off. **When I'm running on
   empty** is a page to decide all of that on a good day: what still comes to you, what goes
-  to your partner, the short version, and what waits. **Breaks** pause Themi and end with a gentle question.
+  to your partner, the short version, and what waits. Routines shrink to that short version,
+  and steps others depend on (the lunches) move into the partner's routine until it ends. **Breaks** pause Themi and end with a gentle question.
 - **When someone sounds unsafe**: plain words of wanting to die or be hurt get a kind,
   direct reply with who to call at any hour (988 and 911, or your own country's numbers in
   Settings), and an offer to let the partner know they'd like company. Nobody is told
