@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| BO1 | Burnout mode: medicine stays with its person | Burnout mode | [ ] |
 | BO2 | Burnout mode: dated things get an owner, and "handled" is true | Burnout mode | [ ] |
 | BO3 | When someone sounds unsafe | Burnout mode | [ ] |
 | BO4 | Burnout mode: the wall | Burnout mode | [ ] |
@@ -68,6 +67,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Account migration](prompts/account-migration.md) | MG |
 | [Architecture upkeep](prompts/architecture-upkeep.md) | AR |
 | [Body double mode](prompts/body-double-mode.md) | BD |
+| [Burnout mode](prompts/burnout-mode.md) | BO |
 | [Children](prompts/children.md) | KM, KB, KG, KL, KS, KT |
 | [Conversation mode rework](prompts/conversation-mode-rework.md) | CV |
 | [Conversation mode](prompts/conversation-mode.md) | CM |
@@ -1013,37 +1013,6 @@ Rules every BO prompt keeps:
 - Texts below are the drafts Michael has seen in the mocks. A changed or new text is listed in
   the prompt's Notes for his approval, and passes the PDA shield unchanged (as
   `test_the_shield_leaves_its_words_alone` checks).
-
-### BO1 · Burnout mode: medicine stays with its person
-Status: [ ]
-Depends on: F22d, Rx1
-Read first: the audit's "Sam's pill" mock; `burnout.py` (`_time_sensitive`, `hand_over`),
-`tasks.py` (`prompt`, `MEDICINE_ASK`, the `not_sure` action), `channels/kinds.py`; F22d's "Known
-gaps".
-- A bug fix, so it starts with failing tests: a medicine is never handed on, and its nudge isn't
-  held by the burnout pause, with a time or without. F22d left medicine held because it shares
-  the `task` kind, which the one-nudge-at-a-time gate and reactions depend on: give it a kind of
-  its own, or let the pause pass medicine tasks, whichever leaves that gate and reactions as they
-  are. Quiet hours, breaks and other pauses hold it as they do now.
-- One without a time goes at the usual moment for a dated task; it isn't left for the evening.
-- In burnout mode the text is "<title>, whenever you're near it." with [Taken] [Not sure].
-- Unanswered: asked once more after 1 hour; after 2 hours the partner gets "<name>'s <title>
-  hasn't been ticked off yet. It may already be taken, so it's worth checking with <name> before
-  another one." with [It's taken] [I'll check]. "Not sure" is an answer: Rx1's safe wording, and
-  the partner isn't told. A medicine set aside from shared displays (`off_displays`) is private:
-  the partner is told only "One of <name>'s medicines hasn't been ticked off yet...".
-- The two times are constants in one place (Michael: first guesses). With no partner, or the
-  partner resting too, nobody else is told.
-- An open medicine already handed on when this goes live comes back to its person.
-Energy: burnout is the person's own state, read through `keys.burnout`. A new kind for the
-medicine nudge, if made, keeps the `capacity` row and teaches nothing in burnout (EM2a). The
-partner's message is a new kind, `medicine_unanswered`, row `neither`.
-Tests: with and without a time, never handed on and both sent; the hour and the two hours; Taken,
-Not sure and a tick on the wall each stop it; the private one; both resting; other pauses still
-hold it; the gate and reactions unchanged. Scenario: a whole day unanswered.
-Setup: Michael checks with Erin that telling the partner is all right before this goes live.
-
-Notes:
 
 ### BO2 · Burnout mode: dated things get an owner, and "handled" is true
 Status: [ ]

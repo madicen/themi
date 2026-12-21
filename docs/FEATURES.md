@@ -47,8 +47,9 @@ pictures; this page has the detail.
 - **A daily budget.** Only a few unasked-for messages a day. Urgent things (a reminder you
   set, a medicine, "time to leave", an urgent email) always come through.
 - **When it's too much**: "today's too much" gets a few things now and the rest spread over
-  the coming days. **Burnout mode** holds everything, makes no demands, and quietly passes
-  urgent things to a partner. **Breaks** pause Themi and end with a gentle question.
+  the coming days. **Burnout mode** holds nearly everything, makes no demands, and quietly
+  passes urgent things to a partner. Someone's own medicine still gets its nudge, and the
+  partner hears when it isn't ticked off. **Breaks** pause Themi and end with a gentle question.
 - **Voice notes, photos and PDFs.** A photo of a school flyer becomes an event; a photo of a
   recipe becomes a recipe; a photo of a to-do list becomes tasks; a manual becomes a guide
   the family can ask about.

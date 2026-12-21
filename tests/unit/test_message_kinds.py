@@ -15,6 +15,7 @@ from themi.channels.pauses import EVERYTHING, TOPIC_WORDS, TOPICS, PauseBook
 from themi.config import available_modules
 
 NUDGES = {"task", "task_summary", "habit", "routine", "review"}
+MEDICINE = {"medicine"}  # BO1: burnout mode's own medicine nudge, which its pause doesn't hold
 EXPENSES = {"expense", "expense_review"}
 # AR9a: questions and offers of Themi's own, with no hurry.
 ASKS = {
@@ -29,18 +30,18 @@ HELD = {
     "feeders": {"feeder"},
     "litter": {"litter_box"},
     "maintenance": {"maintenance"},
-    "tasks": {"task", "task_summary"},
+    "tasks": {"task", "task_summary"} | MEDICINE,
     "habits": {"habit", "routine", "review"},
     "approvals": {"approval", "rule"},
     "notes": {"relay", "alignment", "talk_shared"},
-    "break": NUDGES | EXPENSES | ASKS,
-    "cooking": NUDGES | EXPENSES | ASKS,
-    "body_double": NUDGES | EXPENSES | ASKS,
+    "break": NUDGES | EXPENSES | ASKS | MEDICINE,
+    "cooking": NUDGES | EXPENSES | ASKS | MEDICINE,
+    "body_double": NUDGES | EXPENSES | ASKS | MEDICINE,
     "burnout": NUDGES | EXPENSES | ASKS | {
         "email", "focus", "summary", "approval", "rule", "email_audit", "laundry", "vacuum",
         "feeder", "litter_box", "maintenance", "takeout", "safeway", "alignment", "someday",
     },
-    "trip": NUDGES | {
+    "trip": NUDGES | MEDICINE | {
         "laundry", "vacuum", "feeder", "litter_box", "maintenance", "fridge_check", "meal",
         "food", "takeout", "safeway", "recipes", "someday",
         "child.cue", "child.job_slip", "child.jobs_season",

@@ -9,7 +9,8 @@ Time-sensitive things don't wait: a task of theirs due today or overdue that has
 or is marked important, goes to their partner for now. Its nudges say why (Michael,
 2026-11-02: knowing she has nothing in the tank helps him get it done), in words, never
 energy scores. An hourly check hands on the ones that become due later. When it ends, what
-was handed on and is still open comes back to them.
+was handed on and is still open comes back to them. A medicine is never handed on or held
+(BO1, `burnout_medicine.py`).
 
 Check-ins (F22d's second half): each one is held in burnout mode unless they keep it, in
 burnout words of their own if they like, and they can add ones that come only then (extra
@@ -36,18 +37,22 @@ import logging
 import random
 import re
 from datetime import timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from themi import clock
 from themi.accounts import Member
-from themi.channels.events import Button
+from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core import keys, partner
 from themi.core.tools import SETTINGS, ToolContext, ToolDeclined, ToolFailed, tool
 from themi.core.wording import words_in_common
 from themi.localtime import to_utc_iso
+from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
+from themi.standard import burnout_medicine
+from themi.standard.burnout_medicine import Doses
 from themi.standard.habits import CATEGORY as HABIT_CATEGORY
 from themi.standard.habits import EXECUTOR as HABIT_EXECUTOR
 from themi.standard.habits import KeptHabits
@@ -123,12 +128,15 @@ class Burnout:
         self.board = board
         self.db = services.store.db
         self.pauses = services.outbox.pauses
+        self.doses = Doses(self)
 
     def install(self) -> None:
         s = self.services
         s.provide(keys.burnout, self)
         self.board.details.append(self._why_yours)
         self.board.handed_on.append(lambda task: self._why_yours(task) is not None)
+        self.doses.install()
+        s.button_handlers["burnout"] = self.on_button
         s.add_command("/burnout", self.on_command, "Burnout mode: /burnout, /burnout off")
         for t in (start_burnout, end_burnout, burnout_task, set_burnout_check_in):
             s.tools.register(t)
@@ -159,6 +167,7 @@ class Burnout:
         self.services.energy.state(member, "burnout", True, reason="burnout mode")  # EM2a
         log.info("Burnout mode on for member %s", member.id)
         await self.hand_over()
+        await self.doses.start(member)
         morning = self.services.maybe(keys.morning)
         if morning is not None:
             await morning.rest(member)
@@ -183,17 +192,40 @@ class Burnout:
         log.info("Burnout mode off for member %s", member.id)
         return ENDED_TEXT
 
+    def partner(self, member: Member) -> Member | None:
+        """Who can take something on for them: another grown-up Themi can reach who isn't
+        in burnout mode too."""
+        return next(
+            (
+                m
+                for m in self.services.store.list_members()
+                if m.id != member.id and m.reachable and not m.is_child and self.current(m) is None
+            ),
+            None,
+        )
+
+    async def _medicines_back(self) -> None:
+        """BO1: a medicine handed on before they stayed with their person."""
+        for row in self.db.query(
+            "SELECT h.id, h.task_id, h.from_member, h.to_member FROM burnout_handoffs h "
+            "JOIN burnout b ON b.id = h.burnout_id WHERE b.ended_at IS NULL"
+        ):
+            task = self.board.get(row["task_id"])
+            if not task.medicine or task.status not in ("open", "snoozed"):
+                continue
+            self.db.execute("DELETE FROM burnout_handoffs WHERE id = ?", (row["id"],))
+            if task.assignee == row["to_member"]:
+                member = self.services.store.get_member(row["from_member"])
+                await self.board.reassign(task.id, member)
+
     async def hand_over(self) -> int:
         """Time-sensitive tasks of anyone in burnout mode go to their partner for now."""
+        await self._medicines_back()
         handed = 0
-        members = self.services.store.list_members()
         for row in self.db.query("SELECT * FROM burnout WHERE ended_at IS NULL"):
             member = self.services.store.get_member(row["member_id"])
-            other = next(
-                (m for m in members if m.id != member.id and m.reachable),
-                None,
-            )
-            if other is None or self.current(other) is not None:
+            other = self.partner(member)
+            if other is None:
                 continue  # nobody to hand to: it waits with the rest
             for task in self.board.open_for(member):
                 if task.assignee != member.id or not self._time_sensitive(task):
@@ -220,12 +252,13 @@ class Burnout:
 
     def _time_sensitive(self, task: Task) -> bool:
         """Due today or overdue, with a time or marked important. Never shared (the
-        partner has those already)."""
+        partner has those already) or a medicine (BO1)."""
         today = self.board.today()
         due = task.due_on is not None and task.due_on <= today
         return (
             due
             and not task.shared
+            and not task.medicine
             and (
                 task.due_time is not None or task.from_time is not None or task.importance == "high"
             )
@@ -274,6 +307,12 @@ class Burnout:
         )
         kept.asked_with(habit_id, outcome.action.id)
         return ""  # the card is the answer
+
+    async def on_button(self, event: InboundEvent) -> None:
+        assert event.button is not None
+        reply = await self.doses.on_tap(event)
+        if reply is not None and event.button.message_id is not None:
+            await self.services.outbox.edit(event.member, event.button.message_id, reply)
 
     async def on_command(self, member: Member, argument: str) -> None:
         if argument.strip().lower() in ("off", "end", "stop"):
@@ -407,8 +446,12 @@ class BurnoutModule(Module):
     )
     tool_groups = (SETTINGS,)
     requires = ("tasks",)
+    message_kinds = burnout_medicine.KINDS
+    migrations = Path(__file__).parent / "burnout_schema"
+    ownership = own.tables({"burnout_doses": own.member_via("burnout", "burnout_id")})
 
     def install(self, ctx: ModuleContext) -> None:
         burnout = ctx.provide(Burnout(ctx.services, ctx.get(TaskBoard)))
         burnout.install()
         ctx.periodic("burnout.hand_over", timedelta(hours=1), burnout.hand_over)
+        ctx.periodic("burnout.medicine", timedelta(minutes=5), burnout.doses.follow_up)
