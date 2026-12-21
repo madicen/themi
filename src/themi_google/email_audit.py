@@ -513,8 +513,8 @@ LEVELS_TEXT = (
 )
 URGENCY_KEYS = ("no_rush", "time_sensitive", "urgent")
 NOT_FLAGGED_TEXT = "Got it: I won't flag email from {label} like that again."
-# Erin (#204) wrote "Go get some rest."; a command, so the PDA shield would reword it.
-BURNOUT_REST_TEXT = "Rest is all that's on now."
+# Erin (#204) wrote "Go get some rest."; a command, and rest is never a job (BO2).
+BURNOUT_DONE_TEXT = "That's all sorted."
 IMPORTANCE_KEYS = ("not", "somewhat", "very")
 
 
@@ -555,7 +555,7 @@ async def set_sender_levels(ctx: ToolContext, args: dict[str, Any]) -> str:
     if urgency == 0:  # F42b (bug #204): Themi says it itself, so it can't be lost
         line = NOT_FLAGGED_TEXT.format(label=label)
         if ctx.services.maybe(keys.burnout) and ctx.services.get(keys.burnout).current(ctx.member):
-            line += f" {BURNOUT_REST_TEXT}"
+            line += f" {BURNOUT_DONE_TEXT}"
         ctx.done.append(line)
         ctx.done_keys.append(label)
     return (

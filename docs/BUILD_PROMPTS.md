@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| BO2 | Burnout mode: dated things get an owner, and "handled" is true | Burnout mode | [ ] |
 | BO3 | When someone sounds unsafe | Burnout mode | [ ] |
 | BO4 | Burnout mode: the wall | Burnout mode | [ ] |
 | BO5 | Burnout mode: the partner's side | Burnout mode | [ ] |
@@ -1013,50 +1012,6 @@ Rules every BO prompt keeps:
 - Texts below are the drafts Michael has seen in the mocks. A changed or new text is listed in
   the prompt's Notes for his approval, and passes the PDA shield unchanged (as
   `test_the_shield_leaves_its_words_alone` checks).
-
-### BO2 · Burnout mode: dated things get an owner, and "handled" is true
-Status: [ ]
-Depends on: BO1
-Read first: the audit's four groups, "Turning it on", "When there's nobody to hand to" and
-"Worrying about what's held"; `burnout.py` (`hand_over`, `SIGNAL`, the texts), `commands.py`
-(`resume`), `ai/router`.
-- Sorting: each of the person's open tasks is in one of four groups: `cant_slip` (safety,
-  children, pets, money or legal dates with a penalty, anything marked important or with a time),
-  `smaller`, `can_wait`, `let_go`. When the mode starts, one background model call sorts the
-  tasks the plain rules don't settle, titles only, as data in a delimited block. The hourly
-  job sorts new ones. A dated one-off it isn't sure of is `cant_slip`; an undated one is
-  `can_wait`. With no model, the rules alone decide, the same way when unsure. Medicines are
-  BO1's and never sorted.
-- Kept in a new table beside `burnout_handoffs` (declare its owner), with who decided.
-- `hand_over` hands on `cant_slip` tasks from three days before they're due, not only on the day,
-  and overdue ones. `_time_sensitive` goes.
-- `Burnout.covered(member)`: whether every `cant_slip` task due in the next 7 days has someone
-  not resting. The first reply, "still on" and "looked after" lines, and `SIGNAL` read it:
-  - covered: "Burnout mode is on. What can't wait has someone on it, and the rest is on hold."
-    (and two or three variants as plain);
-  - nothing can't wait: "Burnout mode is on. Nothing here has to happen this week.";
-  - not covered: "Burnout mode is on, and the nudges have stopped. One thing has a real date this
-    week: <title>, <day>. It's here if a good moment turns up." (at most two named).
-  "Rest is the only thing on today", "Time to rest" and "resting is all that's left" go, here and
-  in `email_audit.BURNOUT_REST_TEXT`.
-- "What am I forgetting?" gets a real answer: who has what, one line, then what's on hold. A new
-  read-only tool gives the model those facts, and `SIGNAL` says to use it when they ask, and to
-  validate first when they're worried.
-- `/resume` (and "back to normal") with burnout mode on ends every other pause and leaves this
-  one, and says so: "Everything else is back. Burnout mode is still on; /burnout off ends it."
-  A burnout row whose pause has already ended (from before) gets its pause back.
-- The module's summary stops saying it notices when someone is low.
-- Not here: email that's time-sensitive but not urgent still waits, as Erin asked (F42b).
-  Whether one with a real deadline should come through is a question for her; put her answer in
-  Notes.
-Energy: burnout is the person's own state, as now. No new kind or switch. The sort is about
-tasks, not energy, and nothing is recorded as a signal.
-Tests: the bill and the registration are handed on, "Sort the mail" isn't; the three days; the
-rules with no model; a title that reads like an instruction changes nothing; each text by what's
-covered; both resting; `/resume`; the row put right; the tool, with its eval case. Scenario: the
-audit's four days, with everything owned.
-
-Notes:
 
 ### BO3 · When someone sounds unsafe
 Status: [ ]

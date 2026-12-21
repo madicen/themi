@@ -71,11 +71,14 @@ async def test_time_sensitive_things_go_to_her_partner_and_come_back(
 
 async def test_ones_due_later_are_handed_on_when_their_day_comes(scenario: Scenario) -> None:
     dentist = await task(
-        scenario, "Erin", "Ring the dentist", WED + timedelta(days=1), due_time=time(10)
+        scenario, "Erin", "Ring the dentist", WED + timedelta(days=5), due_time=time(10)
     )
     await turn_on(scenario)
     assert board(scenario).get(dentist.id).assignee == scenario.member("Erin").id
     await scenario.advance(hours=24)
+    await scenario.run_periodic("burnout.hand_over")
+    assert board(scenario).get(dentist.id).assignee == scenario.member("Erin").id
+    await scenario.advance(hours=24)  # BO2: three days before, not only on the day
     await scenario.run_periodic("burnout.hand_over")
     assert board(scenario).get(dentist.id).assignee == scenario.member("Husband").id
 
@@ -120,7 +123,7 @@ async def test_the_command(scenario: Scenario) -> None:
     (on,) = await scenario.say("Erin", "/burnout")
     assert on in STARTED_TEXTS
     assert await scenario.say("Erin", "/burnout") == [
-        "Burnout mode is still on. Everything's handled."
+        "Burnout mode is still on. Nothing here has to happen this week."
     ]
     assert await scenario.say("Erin", "/burnout off") == [ENDED_TEXT]
     assert await scenario.say("Erin", "/burnout off") == ["Burnout mode isn't on."]

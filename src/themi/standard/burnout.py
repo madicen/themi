@@ -5,12 +5,12 @@ and household nudge waits (a "burnout" pause with no end; nothing is dropped). W
 ask for still comes, and so do replies, urgent alerts, their own reminders, meal nudges
 and travel heads-ups. The first reply is a few words with nothing in it to do.
 
-Time-sensitive things don't wait: a task of theirs due today or overdue that has a time,
-or is marked important, goes to their partner for now. Its nudges say why (Michael,
-2026-11-02: knowing she has nothing in the tank helps him get it done), in words, never
-energy scores. An hourly check hands on the ones that become due later. When it ends, what
-was handed on and is still open comes back to them. A medicine is never handed on or held
-(BO1, `burnout_medicine.py`).
+Time-sensitive things don't wait: what can't slip (`burnout_sort.py`, BO2) goes to their
+partner for now, from three days before it's due. Its nudges say why (Michael, 2026-11-02:
+knowing she has nothing in the tank helps him get it done), in words, never energy scores. An
+hourly check hands on the ones that become due later. When it ends, what was handed on and is
+still open comes back to them. A medicine is never handed on or held (BO1,
+`burnout_medicine.py`).
 
 Check-ins (F22d's second half): each one is held in burnout mode unless they keep it, in
 burnout words of their own if they like, and they can add ones that come only then (extra
@@ -19,14 +19,15 @@ yes, as any new check-in does (`habit_trial` is capped).
 
 Themi's own messages follow it too (F103b, Michael's bug #360): the morning message has no
 task or email buttons, the day's earlier ones lose theirs, and a tap that gets through is
-told it's looked after, with [Show me anyway].
+told it's on hold, with [Show me anyway].
 
 It lasts until they turn it off ("I'm out of burnout mode", /burnout off). Only they can
 turn it on: a partner asking is told so (F22a's case).
 
 While it's on, each turn's context says so: no suggestions or questions; asked for
 something to do, `burnout_task` gives the single lightest thing; worry about what's held
-gets validation first, that it's all handled, and only later that rest is what helps.
+gets validation first, then what's true of it (`burnout_covered`). Nothing is called handled
+unless it is (BO2).
 
 Defaults chosen 2026-11-02 while Erin's answers were pending: see BUILD_PROMPTS F22d.
 """
@@ -36,7 +37,7 @@ from __future__ import annotations
 import logging
 import random
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -53,6 +54,7 @@ from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import YOUR_DAY
 from themi.standard import burnout_medicine
 from themi.standard.burnout_medicine import Doses
+from themi.standard.burnout_sort import Coverage, Sorter
 from themi.standard.habits import CATEGORY as HABIT_CATEGORY
 from themi.standard.habits import EXECUTOR as HABIT_EXECUTOR
 from themi.standard.habits import KeptHabits
@@ -67,36 +69,56 @@ TOPIC = "burnout"
 FOREVER = timedelta(days=3650)  # no end date: it lasts until they turn it off
 # Erin (#123): "a brief 'burnout mode enabled, all your tasks are handled, go rest.' With no
 # demands", "mix up the phrasing".
-STARTED_TEXTS = (  # never a command: the PDA shield would reword "Go rest."
-    "Burnout mode is on. Everything's handled; resting is all that's left.",
-    "Burnout mode's on. Everything is held and looked after. Time to rest.",
-    "It's on. Nothing needs you; it's all handled.",
-    "Burnout mode is on. I've got everything. Rest is the only thing on today.",
+# BO2: what can't wait has someone, there's nothing like that, or nobody has it: said only as
+# it's true then.
+COVERED_TEXTS = (  # never a command: the PDA shield would reword it
+    "Burnout mode is on. What can't wait has someone on it, and the rest is on hold.",
+    "Burnout mode's on. The things with real dates have someone, and the rest keeps.",
+    "It's on. What can't wait is with someone, and everything else is on hold.",
 )
-ALREADY_TEXT = "Burnout mode is still on. Everything's handled."
+NOTHING_DUE_TEXT = "Burnout mode is on. Nothing here has to happen this week."
+STARTED_TEXTS = (*COVERED_TEXTS, NOTHING_DUE_TEXT)
+UNCOVERED_TEXT = "Burnout mode is on, and the nudges have stopped. {what}"
+ONE_DATE_TEXT = "One thing has a real date this week: {0}. It's here if a good moment turns up."
+TWO_DATES_TEXT = (
+    "Two things have real dates this week: {0}, and {1}. They're here if a good moment turns up."
+)
+MORE_DATES_TEXT = (
+    "A few things have real dates this week. The first two: {0}, and {1}. They're here if a "
+    "good moment turns up."
+)
+ALREADY_TEXT = "Burnout mode is still on. {what}"
+STILL_COVERED = "What can't wait has someone on it, and the rest is on hold."
+STILL_NOTHING = "Nothing here has to happen this week."
 ENDED_TEXT = "Burnout mode is off. Things will come back gently, a few at a time."
 NOT_ON_TEXT = "Burnout mode isn't on."
 LIGHTEST_TEXT = "If you'd like one thing: {title}. Nothing at all is fine too."
-NOTHING_TEXT = "There's nothing that needs you. Resting is the thing."
+NOTHING_TEXT = "There's nothing on your list just now. Nothing at all is fine."
 HANDED_TEXT = "{name}'s running on empty, so this one's come to you for now."
 # F103b (bug #360): a tap on a task button from before it was on. A list would be a demand.
-HELD_TEXT = "Burnout mode's on, so all of this is being looked after."
+HELD_TEXT = "Burnout mode's on, so all of this is on hold."
 ANYWAY_BUTTON = "Show me anyway"
 KEEP_TEXT = {
     "keep": "In burnout mode, {idea} still comes{words}.",
     "only": "{idea} now comes only in burnout mode{words}.",
     "held": "In burnout mode, {idea} waits with everything else.",
 }
+MOST_TITLES = 8  # named in one answer about what's on hold
 ONLY_OFFER = "A check-in just for burnout mode: {idea}"
 SIGNAL = (
-    "they're in burnout mode: everything is held and handled. Keep replies short and free "
-    "of demands: no suggestions, tasks, plans or questions. Asked for something to do: "
-    "burnout_task (one thing, the lightest). Worried about what's held: in that message "
-    "only validate the feeling and say it's all tracked and being handled; only in a later "
-    "message, that resting is the most useful thing now; a grounding idea only if they ask "
-    "for one, a single one, from what they've said worked before. One step per message. "
-    "To end it, they say so (end_burnout)"
+    "they're in burnout mode: their nudges and check-ins are held. Keep replies short and free "
+    "of demands: no suggestions, tasks, plans or questions, and never tell them to rest. Asked "
+    "for something to do: burnout_task (one thing, the lightest). Asked what they're "
+    "forgetting, or worried about what's held: burnout_covered has the facts; if they're "
+    "worried, first a few words that validate the feeling, then those facts in a line. Never "
+    "say something is handled, covered or looked after beyond what it says. A grounding idea "
+    "only if they ask for one, a single one, from what they've said worked before. One step "
+    "per message. To end it, they say so (end_burnout)"
 )
+SIGNAL_COVERED = "Now: what can't wait this week has someone on it"
+SIGNAL_NOTHING = "Now: nothing here has to happen this week"
+SIGNAL_UNCOVERED = "Now: something with a real date this week has nobody on it"
+NOTHING_ON_LIST = "Nothing is on their list, and nothing is on hold."
 
 
 def resting(services: Services, member: Member) -> bool:
@@ -122,6 +144,29 @@ async def held_answer(
     return True
 
 
+def _day(day: date, today: date) -> str:
+    if day < today:
+        return f"from {day:%A}" if today - day < timedelta(days=7) else f"from {day.day} {day:%B}"
+    ahead = (day - today).days
+    return "today" if not ahead else "tomorrow" if ahead == 1 else f"{day:%A}"
+
+
+def _named(task: Task, today: date) -> str:
+    return f"{task.title}, {_day(task.due_on, today)}" if task.due_on else task.title
+
+
+def _titles(tasks: list[Task]) -> str:
+    said = "; ".join(t.title for t in tasks[:MOST_TITLES])
+    return said + (f"; and {len(tasks) - MOST_TITLES} more" if len(tasks) > MOST_TITLES else "")
+
+
+def _dates(now: Coverage, today: date) -> str:
+    """What nobody has, at most two named."""
+    named = [_named(t, today) for t in now.unowned[:2]]
+    text = [ONE_DATE_TEXT, TWO_DATES_TEXT, MORE_DATES_TEXT][min(len(now.unowned), 3) - 1]
+    return text.format(*named)
+
+
 class Burnout:
     def __init__(self, services: Services, board: TaskBoard) -> None:
         self.services = services
@@ -129,6 +174,7 @@ class Burnout:
         self.db = services.store.db
         self.pauses = services.outbox.pauses
         self.doses = Doses(self)
+        self.sorter = Sorter(self)
 
     def install(self) -> None:
         s = self.services
@@ -138,7 +184,7 @@ class Burnout:
         self.doses.install()
         s.button_handlers["burnout"] = self.on_button
         s.add_command("/burnout", self.on_command, "Burnout mode: /burnout, /burnout off")
-        for t in (start_burnout, end_burnout, burnout_task, set_burnout_check_in):
+        for t in (start_burnout, end_burnout, burnout_task, burnout_covered, set_burnout_check_in):
             s.tools.register(t)
 
     def current(self, member: Member) -> dict[str, Any] | None:
@@ -149,11 +195,41 @@ class Burnout:
 
     def signals(self, member: Member) -> list[str]:
         """The line for each turn's context while it's on."""
-        return [SIGNAL] if self.current(member) is not None else []
+        if self.current(member) is None:
+            return []
+        now = self.sorter.coverage(member)
+        state = (
+            SIGNAL_UNCOVERED if now.unowned else SIGNAL_NOTHING if now.nothing else SIGNAL_COVERED
+        )
+        return [f"{SIGNAL}. {state}"]
+
+    def covered(self, member: Member) -> bool:
+        """Whether all that can't slip in the next week has someone who isn't resting."""
+        return not self.sorter.coverage(member).unowned
+
+    def facts(self, member: Member) -> str:
+        """Who has what can't wait, then what's on hold: for the model, when they ask."""
+        now, today = self.sorter.coverage(member), self.board.today()
+        lines = [f"- {_named(t, today)}: {m.name} has it" for t, m in now.owned]
+        lines += [f"- {_named(t, today)}: nobody has it yet" for t in now.unowned]
+        listed = {t.id for t, _ in now.owned} | {t.id for t in now.unowned}
+        held = [t for t in self.sorter.concerns(member) if t.id not in listed]
+        if not lines and not held:
+            return NOTHING_ON_LIST
+        out = ["Can't wait, this week:", *(lines or ["- nothing"])]
+        if medicines := [t for t in held if t.medicine]:
+            out.append(f"Medicines, which still get their nudge: {_titles(medicines)}")
+        if rest := [t for t in held if not t.medicine]:
+            out.append(f"On hold, and kept ({len(rest)}): {_titles(rest)}")
+        return "\n".join(out)
 
     async def start(self, member: Member) -> str:
         if self.current(member) is not None:
-            return ALREADY_TEXT
+            now = self.sorter.coverage(member)
+            what = STILL_NOTHING if now.nothing else STILL_COVERED
+            return ALREADY_TEXT.format(
+                what=_dates(now, self.board.today()) if now.unowned else what
+            )
         if (
             self.services.maybe(keys.body_double) is not None
         ):  # BD1a: burnout mode wins over a session
@@ -171,7 +247,10 @@ class Burnout:
         morning = self.services.maybe(keys.morning)
         if morning is not None:
             await morning.rest(member)
-        return random.choice(STARTED_TEXTS)
+        now = self.sorter.coverage(member)
+        if now.unowned:
+            return UNCOVERED_TEXT.format(what=_dates(now, self.board.today()))
+        return NOTHING_DUE_TEXT if now.nothing else random.choice(COVERED_TEXTS)
 
     async def end(self, member: Member) -> str:
         row = self.current(member)
@@ -204,6 +283,15 @@ class Burnout:
             None,
         )
 
+    def _pauses_back(self) -> None:
+        """BO2: `/resume` used to end burnout mode's pause and leave the mode on."""
+        for row in self.db.query("SELECT * FROM burnout WHERE ended_at IS NULL"):
+            member = self.services.store.get_member(row["member_id"])
+            if any(p.topic == TOPIC for p in self.pauses.active(member)):
+                continue
+            pause = self.pauses.pause(member, TOPIC, clock.now() + FOREVER)
+            self.db.execute("UPDATE burnout SET pause_id = ? WHERE id = ?", (pause.id, row["id"]))
+
     async def _medicines_back(self) -> None:
         """BO1: a medicine handed on before they stayed with their person."""
         for row in self.db.query(
@@ -219,7 +307,8 @@ class Burnout:
                 await self.board.reassign(task.id, member)
 
     async def hand_over(self) -> int:
-        """Time-sensitive tasks of anyone in burnout mode go to their partner for now."""
+        """What can't slip, of anyone in burnout mode, goes to their partner for now."""
+        self._pauses_back()
         await self._medicines_back()
         handed = 0
         for row in self.db.query("SELECT * FROM burnout WHERE ended_at IS NULL"):
@@ -227,9 +316,7 @@ class Burnout:
             other = self.partner(member)
             if other is None:
                 continue  # nobody to hand to: it waits with the rest
-            for task in self.board.open_for(member):
-                if task.assignee != member.id or not self._time_sensitive(task):
-                    continue
+            for task in self.sorter.to_hand_on(member):
                 self.db.execute(
                     "INSERT INTO burnout_handoffs (burnout_id, task_id, from_member, "
                     "to_member, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -249,20 +336,6 @@ class Burnout:
         if row is None:
             return None
         return HANDED_TEXT.format(name=self.services.store.get_member(row["from_member"]).name)
-
-    def _time_sensitive(self, task: Task) -> bool:
-        """Due today or overdue, with a time or marked important. Never shared (the
-        partner has those already) or a medicine (BO1)."""
-        today = self.board.today()
-        due = task.due_on is not None and task.due_on <= today
-        return (
-            due
-            and not task.shared
-            and not task.medicine
-            and (
-                task.due_time is not None or task.from_time is not None or task.importance == "high"
-            )
-        )
 
     def lightest(self, member: Member) -> Task | None:
         """The single lowest-demand thing they have: least effort, then the soonest due."""
@@ -404,6 +477,20 @@ async def burnout_task(ctx: ToolContext, args: dict[str, Any]) -> str:
 
 
 @tool(
+    "burnout_covered",
+    "In burnout mode, when they ask what they're forgetting, whether something is handled, or "
+    "worry about what's on hold: who has what can't wait this week, and what's on hold. Only "
+    "for an answer: one short line of it, never the whole list unless they ask.",
+    {},
+)
+async def burnout_covered(ctx: ToolContext, args: dict[str, Any]) -> str:
+    burnout = _burnout(ctx)
+    if burnout.current(ctx.member) is None:
+        raise ToolFailed("Burnout mode isn't on: use day_summary instead.")
+    return burnout.facts(ctx.member)
+
+
+@tool(
     "set_burnout_check_in",
     "Which check-ins still come in burnout mode ('keep the water check-in when I'm burnt "
     "out', 'in burnout mode say 'water?' instead'), or a new one that comes only then "
@@ -434,24 +521,30 @@ class BurnoutModule(Module):
     """Burnout: handing tasks over when someone's running low."""
 
     name = "burnout"
-    title = "Burnout watch"
+    title = "Burnout mode"
     group = YOUR_DAY
     icon = icons.HEART
-    summary = "Notices when someone is running low and offers to hand their tasks over."
+    summary = "Holds the nudges when someone's burnt out; their partner gets what can't wait."
     sample = (
         Said("I'm burnt out, can you hold everything?", me=True),
-        Said("Burnout mode is on. I've got everything. Rest is the only thing on today."),
+        Said(COVERED_TEXTS[0]),
         Said("burnout mode off", me=True),
-        Said("Burnout mode is off. Things will come back gently, a few at a time."),
+        Said(ENDED_TEXT),
     )
     tool_groups = (SETTINGS,)
     requires = ("tasks",)
     message_kinds = burnout_medicine.KINDS
     migrations = Path(__file__).parent / "burnout_schema"
-    ownership = own.tables({"burnout_doses": own.member_via("burnout", "burnout_id")})
+    ownership = own.tables(
+        {
+            "burnout_doses": own.member_via("burnout", "burnout_id"),
+            "burnout_sorted": own.member_via("burnout", "burnout_id"),
+        }
+    )
 
     def install(self, ctx: ModuleContext) -> None:
         burnout = ctx.provide(Burnout(ctx.services, ctx.get(TaskBoard)))
         burnout.install()
         ctx.periodic("burnout.hand_over", timedelta(hours=1), burnout.hand_over)
+        ctx.periodic("burnout.sort", timedelta(minutes=5), burnout.sorter.sort)
         ctx.periodic("burnout.medicine", timedelta(minutes=5), burnout.doses.follow_up)

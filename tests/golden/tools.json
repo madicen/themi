@@ -67,6 +67,10 @@
     "group": "calendar",
     "spec": "1c4fff0daf62"
   },
+  "burnout_covered": {
+    "group": "core",
+    "spec": "0af38a067911"
+  },
   "burnout_task": {
     "group": "core",
     "spec": "deaeccbb1fc3"
