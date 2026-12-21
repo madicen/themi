@@ -16,6 +16,8 @@ The upper oven's codes are `0x51xx`, the lower's `0x52xx`:
 - `KITCHEN_TIMER` (r/w, 2 bytes, minutes): the upper oven's only; the lower has none.
 - `REMOTE_ENABLED` (1 byte): Remote Enable is on. A cooking oven reports it on even with
   the icon off, and takes a remote off.
+- `KEY_PRESSED` (1 byte, for the whole range): a button is down, and which (05 silenced the
+  timer's beep), back to 0 about a second later (F107), so only a push shows it.
 - `PROBE_PRESENT` / `PROBE_DISPLAY_TEMP`: the lower oven's probe.
 """
 
@@ -44,6 +46,7 @@ READ = (
     RAW_TEMPERATURE,
 )
 MODEL_NUMBER = "0x0001"
+KEY_PRESSED = "0x5006"
 
 # Cook modes (`ErdOvenCookMode`), the ones the family's range offers or Themi sends.
 OFF = 0
@@ -106,6 +109,7 @@ class OvenReading:
     probe_target_f: int | None = None  # COOK_MODE's probe field, when a target is set
     raw: dict[str, str] = field(default_factory=dict, compare=False)
     pushed: bool = field(default=False, compare=False)  # F84: read as the range said it
+    key_down: bool = field(default=False, compare=False)  # F107: a button on the range
 
     @property
     def on(self) -> bool:
@@ -155,6 +159,7 @@ def read(cavity: str, raw: dict[str, str], at: datetime | None = None) -> OvenRe
         probe_f=probe or None,
         read_at=at,
         probe_target_f=_int(cook, 5, 2) or None,
+        key_down=bool(_int(raw.get(KEY_PRESSED))),
         raw={k: v for k, v in raw.items() if k.startswith(code(cavity, 0)[:4])},
     )
 

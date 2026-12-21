@@ -549,6 +549,7 @@ def timers(cooking: Cooking, session: Session) -> list[dict[str, Any]]:
         "ORDER BY fired_at IS NULL, ends_at",
         (session.member_id, since),
     )
+    rows = cooking.timers.not_silenced(rows)  # F107
     several = len({row["session_id"] for row in rows}) > 1
     out = []
     for row in rows:

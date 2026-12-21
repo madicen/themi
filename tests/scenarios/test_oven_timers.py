@@ -606,3 +606,128 @@ async def test_f84_what_the_range_sends_around_a_timer_is_logged(
     await kitchen.push()
     assert "0x5105: 0001 -> 0000" in caplog.text
     assert "0x5001: 01 -> 02" in caplog.text
+
+
+# ----- F107: silencing the oven's beep clears the wall's card -------------------------------
+
+
+async def test_f107_a_button_on_the_range_clears_times_up(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    """As the family's range sent it, 20 Dec: 0 as it began to beep, a key 28 s later."""
+    await set_by_hand(fake_smarthq, 1)
+    await ticked(walled, fake_smarthq)
+    (up,) = oven_cards(walled)
+    assert up.state == "up"
+    clock.advance(timedelta(seconds=28))
+    await fake_smarthq.press()
+    assert oven_cards(walled) == []
+    assert fake_smarthq.writes == []
+
+
+async def test_f107_a_button_leaves_a_running_timer_and_the_next_one(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    await set_by_hand(fake_smarthq, 2)
+    await fake_smarthq.press()
+    (card,) = oven_cards(walled)
+    assert card.state == "running"
+    clock.advance(timedelta(seconds=30))
+    await ticked(walled, fake_smarthq, 2)
+    (card,) = oven_cards(walled)
+    assert card.state == "up"  # the press before it ended doesn't count
+
+
+async def test_f107_a_key_that_never_reads_let_go_is_one_press(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    await set_by_hand(fake_smarthq, 1)
+    fake_smarthq.raw[ov.KEY_PRESSED] = "05"
+    await fake_smarthq.push()
+    await ticked(walled, fake_smarthq)
+    (card,) = oven_cards(walled)
+    assert card.state == "up"
+
+
+async def test_f107_times_up_goes_by_itself_after_two_minutes(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    await set_by_hand(fake_smarthq, 1)
+    await ticked(walled, fake_smarthq)
+    clock.advance(timedelta(seconds=110))
+    assert len(oven_cards(walled)) == 1
+    clock.advance(timedelta(seconds=10))
+    assert oven_cards(walled) == []
+
+
+async def test_f107_a_bakes_done_stays_until_a_button(
+    walled: Scenario, fake_smarthq: FakeSmartHQ
+) -> None:
+    """Food's in the oven: that one doesn't go by itself."""
+    fake_smarthq.start_by_hand(LOWER, ov.BAKE, 350)
+    fake_smarthq.cook_time(LOWER, 10)
+    await poll(walled)
+    await walled.advance(minutes=10)
+    await poll(walled)
+    clock.advance(timedelta(minutes=5))
+    (card,) = oven_cards(walled)
+    assert card.numerals == "Bake's done"
+    await fake_smarthq.press()
+    assert oven_cards(walled) == []
+
+
+async def test_f107_a_button_clears_the_cook_timer_sent_to_the_oven(
+    scenario: Scenario, site: httpx.AsyncClient, kitchen: FakeSmartHQ
+) -> None:
+    screen = await linked(scenario, site, 2)
+    await ticked(scenario, kitchen, 2)
+    await scenario.run_jobs()
+    (timer,) = (await screen.state())["timers"]
+    assert timer["fired"]
+    clock.advance(timedelta(seconds=20))
+    await kitchen.press()
+    assert (await screen.state())["timers"] == []
+    cooking = scenario.app.services.get(keys.cooking)
+    assert cooking.timers is not None
+    assert cooking.timers.shown(clock.now(), FIRED_SHOWN) == []
+
+
+async def test_f107_a_cook_timer_sent_to_the_oven_goes_after_two_minutes(
+    scenario: Scenario, site: httpx.AsyncClient, kitchen: FakeSmartHQ
+) -> None:
+    screen = await linked(scenario, site, 2)
+    await ticked(scenario, kitchen, 2)
+    await scenario.run_jobs()
+    clock.advance(timedelta(seconds=110))
+    assert len((await screen.state())["timers"]) == 1
+    clock.advance(timedelta(seconds=10))
+    assert (await screen.state())["timers"] == []
+
+
+async def test_f107_a_cook_timer_not_on_the_oven_stays(
+    scenario: Scenario, site: httpx.AsyncClient, kitchen: FakeSmartHQ
+) -> None:
+    screen = await at_step_5(scenario, site)
+    await screen.act("timer", minutes=1)
+    await set_by_hand(kitchen, 1)
+    await ticked(scenario, kitchen)
+    await scenario.run_jobs()
+    await kitchen.press()
+    clock.advance(timedelta(minutes=5))
+    assert len((await screen.state())["timers"]) == 1
+
+
+async def test_f107_off_at_the_range_after_themis_rang_clears_both(
+    scenario: Scenario, site: httpx.AsyncClient, kitchen: FakeSmartHQ
+) -> None:
+    """The oven takes whole minutes, so its own end can come up to a minute after Themi's."""
+    screen = await linked(scenario, site, 2)
+    scenario.app.db.execute(
+        "UPDATE cooking_timers SET ends_at = ?", (to_utc_iso(clock.now() + timedelta(seconds=70)),)
+    )
+    await ticked(scenario, kitchen)
+    clock.advance(timedelta(seconds=12))
+    scenario.app.db.execute("UPDATE cooking_timers SET fired_at = ends_at")
+    assert len((await screen.state())["timers"]) == 1
+    await set_by_hand(kitchen, 0)
+    assert (await screen.state())["timers"] == []
