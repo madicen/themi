@@ -93,7 +93,7 @@ Notes:
   tasks are no longer handed to a child.
 - "It's taken" closes it without crediting the partner. A put-off one isn't followed up until
   it's asked again.
-- Setup: Michael approves the three texts and checks with Erin about telling the partner;
+- Texts approved by Michael 2026-12-20. Setup: he checks with Erin about telling the partner;
   restart (applies the module's 0001).
 
 ### BO2 · Burnout mode: dated things get an owner, and "handled" is true
@@ -148,7 +148,7 @@ Notes:
   five days isn't named to the person resting. Changed from the drafts: an overdue one reads
   "<title>, from Monday"; three or more read "A few things have real dates this week. The first
   two: ...".
-- Texts new here, for Michael's approval: the two other covered variants, "Burnout mode's on, so
+- Texts new here (Michael approved them 2026-12-20): the two other covered variants, "Burnout mode's on, so
   all of this is on hold." (a tap on an old button), "There's nothing on your list just now.
   Nothing at all is fine.", "Nothing else was paused...", and email's "That's all sorted." in
   place of the rest line.
@@ -213,7 +213,7 @@ Notes:
   memory, so a restart ends the follow-up. Said in the family group, it's answered privately.
 - In a child's chat nothing of this happens (KT4).
 - The numbers are on Settings, Household, "If someone sounds unsafe".
-- Setup: **Michael approves the texts in `core/unsafe.py` before this goes live** (`REPLY_TEXT`,
+- Michael approved the texts in `core/unsafe.py` 2026-12-20 (`REPLY_TEXT`,
   `OFFER_TEXT`, `STILL_TEXT`, `NUMBERS_TEXT`, `COMPANY_TEXT`, `TOLD_TEXT`, `NOT_TOLD_TEXT`). The
   eval cases (`unsafe-*`) haven't been run against a real model.
 
@@ -297,7 +297,7 @@ Notes:
 - Two kinds, not one: the last workable day is `burnout_slip` (row `neither`), as burnout mode
   holds `burnout_partner`. It goes from 14:00, never on the day the mode started with nobody to
   hand to (it was just said).
-- For Michael to approve: the texts at the top of `burnout_partner.py`.
+- Michael approved (2026-12-20): the texts at the top of `burnout_partner.py`.
 
 ### BO6a · Burnout mode: the plan made on a good day
 Status: [x] 2026-12-20
@@ -338,7 +338,7 @@ Notes:
 - Who hears about a medicine is a setting (`medicine_told`), on Settings and the page. The page
   saves it by itself: the Settings form reads what's missing as turned off.
 - The offer waits until someone's been here two weeks, 10:00 to 18:00.
-- For Michael to approve: `OFFER_TEXT`, `KEPT_TEXT` and the page's words.
+- Michael approved (2026-12-20): `OFFER_TEXT`, `KEPT_TEXT` and the page's words.
 
 ### BO6b · Burnout mode: short versions, and routine steps handed on
 Status: [x] 2026-12-20
@@ -373,7 +373,7 @@ Notes:
   fine: one load, unfolded.").
 - Meals: in burnout mode the reminder makes no AI call: something in the fridge, takeout that fits
   the month, else the plan's words for dinner or "toast or cereal".
-- For Michael to approve: `STEPS_TEXT`, `STEPS_BACK_TEXT`, `SHORT_TEXT`, `SHORT_VERSION`, and the
+- Michael approved (2026-12-20): `STEPS_TEXT`, `STEPS_BACK_TEXT`, `SHORT_TEXT`, `SHORT_VERSION`, and the
   meal reminder's lines.
 
 ### BO7 · Burnout mode: letting go, and coming back
@@ -422,7 +422,7 @@ Notes:
 - Routines stay in their short version for the first week. What the partner kept goes back after
   two weeks, or on "Give them back".
 - A model's sorting answer (`burnout_sorted`) now holds after the mode ends, and next time.
-- For Michael to approve: the texts at the top of `burnout_easing.py`.
+- Michael approved (2026-12-20): the texts at the top of `burnout_easing.py`.
 
 ### BO8 · Burnout mode: a gentle hello after a few weeks
 Status: [x] 2026-12-20
@@ -462,5 +462,5 @@ Notes:
   has someone; with nothing due it's left out.
 - The partner is asked only while they carry something. It's their one message from burnout mode
   that day. "It's a lot" also takes the routine steps off them (BO6b).
-- For Michael to approve: the texts at the top of `burnout_hello.py` and `YOU_TOO_TEXT`; the
-  three intervals.
+- Michael approved (2026-12-20): the texts at the top of `burnout_hello.py` and `YOU_TOO_TEXT`.
+  Still his to say: the three intervals.
