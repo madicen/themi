@@ -633,7 +633,10 @@ class ToolRegistry:
                 naming.NamingRefusals(ctx.services.store.db).refused(
                     ctx.member.id, call.name, exc.refused, naming.task_of(call.arguments)
                 )
-            return ToolResult(call.id, f"{exc} Nothing was changed.", is_error=True), "failed"
+            said = str(exc)
+            if not said.endswith("Nothing was changed."):  # F109a: once
+                said += " Nothing was changed."
+            return ToolResult(call.id, said, is_error=True), "failed"
         except Exception as exc:
             log.exception("Tool %s failed for member %s", call.name, ctx.member.id)
             failure = f"The tool failed ({type(exc).__name__}). Nothing was changed."

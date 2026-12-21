@@ -151,6 +151,17 @@ class Writable:
     name: str  # as Google names it ("primary" for someone's own)
 
 
+@dataclass(frozen=True)
+class CalendarRead:
+    """F109c: one account's calendars, all read: the ids of the events each one has between
+    `since` and `until`. An event that isn't among them has moved, or is gone."""
+
+    account_id: int
+    since: datetime
+    until: datetime
+    ids: dict[str, set[str]]
+
+
 class CalendarBusy:
     def __init__(self, store: AccountStore, sync: CalendarSync) -> None:
         self.store = store
@@ -158,6 +169,8 @@ class CalendarBusy:
         self.sync = sync
         # F34e: told after a person's calendars are read (the same event twice, F34f's copies)
         self.listeners: list[Callable[[Member], Awaitable[object]]] = []
+        # F109c: told what an account's calendars held, once all of them are read
+        self.read_listeners: list[Callable[[CalendarRead], Awaitable[object]]] = []
         # F59f: ranges read straight from Google (the wall's month), by person and range
         self._live: dict[tuple[int, str, str], tuple[datetime, list[Entry]]] = {}
 
@@ -250,6 +263,7 @@ class CalendarBusy:
                     continue
                 client = self.sync.client(account.id)
                 found: list[tuple[str, dict[str, Any]]] = []
+                ids: dict[str, set[str]] = {}
                 await self._learn_access(account.id, client)
                 try:
                     for calendar_id, _ in self.calendars(account.id):
@@ -257,6 +271,9 @@ class CalendarBusy:
                             calendar_id, to_utc_iso(since), to_utc_iso(now + LOOK_AHEAD)
                         )
                         found += [(calendar_id, e) for ev in events if (e := _entry(ev, tz))]
+                        ids[calendar_id] = {
+                            str(ev.get("id")) for ev in events if ev.get("status") != "cancelled"
+                        }
                 except Exception as exc:  # keep what we knew; try again next time
                     log.warning(
                         "Couldn't read the calendar for account %s (%s)",
@@ -265,6 +282,11 @@ class CalendarBusy:
                     )
                     continue
                 self._keep(member, account.id, found, now)
+                for told in self.read_listeners:
+                    try:
+                        await told(CalendarRead(account.id, since, now + LOOK_AHEAD, ids))
+                    except Exception:
+                        log.exception("A calendar read listener failed for %s", account.id)
                 read += 1
                 done.append(member)
         if done:

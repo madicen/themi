@@ -343,6 +343,9 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F108 | Bug: "I'm leaving now" stops the reminder to leave and the getting-ready card | Feedback | [x] 2026-12-20 |
 | F103e | Bug: a task moved to a later routine is there at once, and Themi says when it shows | Feedback | [x] 2026-12-19 |
 | F103f | Bug: an amount is only unusual from a sender whose amounts are steady | Feedback | [x] 2026-12-19 |
+| F109a | Bug: "I need to go to X at 11:30, and drop Allie off before then" is two events | Feedback | [x] 2026-12-21 |
+| F109b | Bug: one name is one saved place, and the fuller address wins | Feedback | [x] 2026-12-21 |
+| F109c | Bug: an event deleted in Google Calendar can be put back, and isn't "already there" | Feedback | [x] 2026-12-21 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -19489,3 +19492,156 @@ Data/Setup: migration `0222_travel_left.sql` runs on update. Update the Pi.
 Notes:
 - A stop asked for on the way (gas) brings no new heads-up. A changed arrival time or start does.
 - We're off on the wall is as it was: it takes the card off for everyone, and the message has gone by then.
+
+### F109a · Bug (2026-12-21): "I need to go to X at 11:30, and drop Allie off before then" is two events
+Status: [x] 2026-12-21
+Depends on: F41d, F81a, F103d
+Read first: `add_calendar_event`, `change_calendar_event`, `_given_before`, `before_hour` and
+`named_as_anchor` (`themi_google/events.py`), `stop_before` and `next_event`
+(`themi_google/travel.py`), `tests/scenarios/test_errand_before.py`.
+
+What the Pi shows (Michael's bug #362, 21 Dec 9:51: "It should have created two calendar events with
+traffic considerations after the very first voice message"):
+- 9:45, "I need to go to AMAE at 11:30 today. And before then and I need to drop Allie off at the
+  in-laws": one `add_calendar_event`, AMAE at 11:30 with before "drop Allie off at the in-laws". That
+  names no event, so `_given_before` returned None, `before` was dropped without a word, and only AMAE
+  got a card. The errand was lost. (reply 793)
+- 9:45, "And before that, I need to drop Allie off at the in-laws": `change_calendar_event` with event
+  "AMAE" and before "AMAE". Nothing refuses an event before itself: AMAE moved from 11:30 to 11:06-11:21,
+  "leave there around 11:21 am for AMAE at 11:30 am", and the reply said the drop-off "is set up". It
+  wasn't. (reply 794)
+- 9:47, both spelled out again: the same call, now 10:42-10:57, with the refusal before it offering
+  those very times. (reply 795)
+- 9:52, "The full plan is to drive to the inlaws, drop off Allie, and then drive to AMAE": right at last,
+  the drop-off 11-11:15. (reply 796)
+- 9:53, AMAE sent with before "Drop Allie at in-laws" (an event that comes first, at 11), start 11:30 and
+  end 12:30: "The end (00:30) comes before the start (11:30)", twice. `before_hour` reads each time
+  alone, so 12:30 became half past midnight. (reply 797)
+
+Build:
+- An event is never put before itself: when `before` finds the event being changed (its id, or a copy
+  of it), `change_calendar_event` refuses and nothing moves. The refusal says how: the errand is its own
+  event, `add_calendar_event` with before = that event's title, start and end ''. The same for an add
+  whose `before` matches its own title.
+- A `before` that matches no event, with times given, is refused, not dropped: it says `before` belongs
+  on the errand and names the event it comes before, and asks for two adds, the timed one first without
+  `before`. Nothing is staged by the refused call.
+- The errand can be timed from an event still waiting on a card in the same chat (AMAE at 11:30 needs a
+  yes first): `stop_before` looks at their waiting `calendar.add_event` cards too. Its card says what it's
+  timed from. If the first card is declined, the errand's card doesn't stay as if it were still on.
+- `before` naming an event that starts earlier than the one being added is refused with the two times,
+  never read as a.m. `before_hour` reads start and end together: an end is never put before its start, and
+  12:30 with an 11:30 start is 12:30 pm.
+- "Nothing was changed. Nothing was changed.": the refusal says it once.
+
+Tests: scenarios in `test_errand_before.py`, starting failing: the first message, both calls as the model
+should send them, gives two cards with the drop-off timed from the waiting one; the first message's real call
+is refused and stages nothing; before itself is refused and the event keeps its time; the 12:30 end.
+Unit tests for `before_hour`'s pair. Eval cases, with made-up names: the first message, and the second one
+after the first event is on ("and before that, I need to drop the kid off at my in-laws").
+
+**Energy:** none: how an event is found and timed.
+
+Data/Setup: update the Pi. Mark #362 reviewed once F109a, F109b and F109c are live.
+
+Notes:
+- The new tests are in `tests/scenarios/test_errand_and_event.py`.
+- `before` naming no event is refused whenever times came with it, on an add and on a change.
+- `Events.waiting` reads their chat cards still to be answered; `next_event(..., waiting=True)` and
+  `before_which` use it, and the errand's card keeps the one it was timed from (`after_card`).
+- Saying no to that card, or a newer card replacing it, takes the errand's card back
+  (`Autonomy.dropped_listeners`). When it was replaced, the new card says the errand is off too: it isn't
+  timed again by itself.
+- Not covered: an errand made at once (asked for with "on my calendar") stays on when the event's card is
+  then declined.
+- Eval cases `appointment-and-a-dropoff-before` and `and-before-that-a-dropoff`; not run against the real
+  model here.
+- To do: update the Pi, then mark #362 reviewed.
+
+### F109b · Bug (2026-12-21): one name is one saved place, and the fuller address wins
+Status: [x] 2026-12-21
+Depends on: F57b, F71c, F71e, F101d
+Read first: `Places` (`save`, `_named`, `visible`, `find`; `themi/standard/places.py`),
+`remember_place` and `street_only` (`themi/standard/memory.py`), `add_place` and `change_place`
+(`themi/web/knowledge_pages.py`), `written_out` (`themi_google/travel.py`).
+
+What the Pi shows (also bug #362): location "AMAE" went on the calendar as "Google 1129 San Antonio Road,
+1129 San Antonio Rd, Palo Alto", so every drive in that exchange was to the wrong building.
+- Two places were called AMAE. #3, Michael's own, "San Antonio Road", was saved on 2 Dec at 10:31, before
+  F71c. #4, the household's, "167 S San Antonio Rd #2, Los Altos, CA 94022", was saved at 11:49 when
+  Michael asked Themi to remember it.
+- `save` only updates a place of the same name in the same scope, so #3 stayed. `visible` puts a person's
+  own first, so #3 won. F101d then looked for the business nearest home called "San Antonio Road".
+- #3 was gone from the Pi by 9:55 on 21 Dec (it's in the backup from 9:15), so nothing there needs fixing.
+
+Build:
+- Saving a place under a name they can already see, in the other scope: when the old one is only a street
+  (`street_only`), the new one replaces it. When both are real addresses, `remember_place` asks which one
+  the name means; the website says there's already one and links to it.
+- `find`: of two places with the name, one that's only a street never wins over a full address.
+- A saved place's address is never looked up as a business name. When it can't be placed on the map,
+  the event keeps the name they said, and Themi asks for the address.
+- The Knowledge page marks a place that has only a street, so it can be finished or removed.
+
+Tests: unit tests for `save` and `find` with both scopes, in both orders; a scenario in
+`test_saved_places.py`: an own street-only place and a household one, the event gets the full address, and
+the fake's business search is never asked. Starts failing.
+
+**Energy:** none.
+
+Data/Setup: none. Update the Pi.
+
+Notes:
+- The new tests are in `tests/scenarios/test_one_place_a_name.py`. `street_only` moved to `places.py`.
+- A different real address under the same name is `NameTaken`: `remember_place` asks which one is meant, and
+  the website goes to the place there is, with a message (not a link in the message).
+- Changed from the prompt: only a street is never looked up as a business's name. A saved place whose
+  address is a name ("Smile Dental") is still found near home, as F101d does.
+- A place with only a street has no address to drive to, so the event keeps the name they said and its card
+  asks for the address.
+
+### F109c · Bug (2026-12-21): an event deleted in Google Calendar can be put back, and isn't "already there"
+Status: [x] 2026-12-21
+Depends on: F29a, F34d
+Read first: `made_that_day`, `find`, `_write` and `_execute_delete` (`themi_google/events.py`),
+`CalendarBusy.refresh` and `_entry` (`themi_google/connectors/gcal/busy.py`), `CalendarClient.get_event`
+and `CalendarSync.upsert`.
+
+What the Pi shows (21 Dec, 9:53, after bug #362): "I also accidentally deleted the AMAE event from my
+Google calendar. Can you put it back?" The tool said "Already on your calendar", and Themi said "It's
+already back on your calendar for 11:30 am." Nothing had been put back. (reply 797)
+- `made_that_day` reads `themi_events` where `deleted_at` is NULL, and only Themi's own delete sets that.
+  An event deleted in Google stays "there" for good.
+- The calendar is read every 15 minutes, so `calendar_entries` still had it too.
+- The 10:00 read dropped it from `calendar_entries`: it was gone from Google. `themi_events` #52 still
+  had it as there.
+
+Build:
+- Before saying an event is already on, the add asks Google for that one event. Gone (404, or status
+  `cancelled`): its record is marked deleted and the add goes on. Google can't be reached: it says it
+  couldn't check, never that it's there.
+- "Put it back" makes the event again as it was: title, place, times. They asked for it, so no card.
+- The refresh marks Themi's own events that are gone from Google as deleted, only for an account and
+  calendar it read fully, and only inside the range it read. One moved to another day or calendar isn't
+  gone: ask for it by id first.
+- A change or a delete of an event that's gone says so, and offers to put it back.
+
+Tests: scenarios with the fake Google calendar, starting failing: deleted there, then "put it back" before
+the next read, makes it again; the refresh marks it; a failed read marks nothing; an event moved in Google
+isn't marked. An eval case for "I deleted it by accident, can you put it back?"
+
+**Energy:** an event that's gone stops counting towards the day's load, as one Themi deletes does. Nothing
+new enters.
+
+Data/Setup: none. Update the Pi.
+
+Notes:
+- The new tests are in `tests/scenarios/test_put_back.py`.
+- "Put it back" works for any event Themi made that hasn't ended, deleted in Google or by Themi. One Themi
+  didn't make isn't kept, so it's added as a new one.
+- It comes back with its title, place and times; a description isn't brought back.
+- Changing or deleting an event asks Google for it first (one more request). A cancelled event was written
+  back as cancelled before, so the change was lost without a word.
+- Time blocked for a task is left out of the refresh's check: `blocks.tick` follows it.
+- Eval case `put-the-deleted-event-back`; not run against the real model here.
+- Michael's AMAE event of 21 Dec was restored by hand on the Pi, at Michael's request (same event id).

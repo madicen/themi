@@ -14,7 +14,7 @@ from themi.core import keys
 from themi.core.rules import RuleError
 from themi.core.tools import ToolFailed
 from themi.standard.memory import Fact, Memory
-from themi.standard.places import SavedPlace, read_hours
+from themi.standard.places import NameTaken, SavedPlace, read_hours
 from themi.web.kit import Kit
 
 
@@ -190,6 +190,9 @@ def routes(kit: Kit) -> APIRouter:
                 scope=scope,
                 **place_fields(form),  # type: ignore[arg-type]
             )
+        except NameTaken as exc:  # F109b: to the one there is, to change it
+            said = f"There's already a place called {exc.place.name}: change that one, below."
+            return kit.redirect(f"/knowledge#place-{exc.place.id}", said)
         except ValueError as exc:
             return kit.redirect("/knowledge#places", place_problem(exc))
         return kit.redirect("/knowledge#places", f"Saved {place.name}.")

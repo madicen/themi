@@ -181,6 +181,7 @@ class Stop:
     ends: datetime
     lines: tuple[str, ...]
     keys: tuple[str, ...]  # the leave times the lines name, for F41c
+    card: int | None = None  # F109a: timed from an event whose card still waits for a yes
 
 
 @dataclass(frozen=True)
@@ -911,10 +912,13 @@ class TravelHeadsUps:
             return ""
         return f"Stop on the way, kept with it: {_noun(stop.kind)} at {stop.name}, {stop.address}"
 
-    def next_event(self, viewer: Member, words: str) -> tuple[Member, Entry] | None:
+    def next_event(
+        self, viewer: Member, words: str, *, waiting: bool = False
+    ) -> tuple[Member, Entry] | None:
         """The soonest upcoming event, among those this person may see, whose title has all
         these words. F67d (reply 659): or a long one under way (`LONG_EVENT`, people come and
-        go), unless one with those words is still to start today."""
+        go), unless one with those words is still to start today. `waiting` (F109a): one on
+        a card of theirs, not answered yet, too."""
         reader = self.services.maybe(keys.calendars)
         if reader is None:
             return None
@@ -926,6 +930,9 @@ class TravelHeadsUps:
             if title_matches(words, entry.title)
             and (entry.starts_at > now or (not entry.all_day and self._under_way(entry, now)))
         ]
+        events = self.services.maybe(keys.events) if waiting else None
+        if events is not None:
+            found += [(viewer, e) for e in events.waiting(viewer) if title_matches(words, e.title)]
         upcoming = [f for f in found if f[1].starts_at > now]
         today = now.astimezone(self._tz()).date()
         if upcoming and (
@@ -1094,7 +1101,11 @@ class TravelHeadsUps:
         else:
             place = own
         named = address or entry.location or ""
-        near = await self.nearest(self.address_for(viewer, named) or named)
+        near = (
+            None
+            if self._only_a_street(viewer, named)  # F109b
+            else await self.nearest(self.address_for(viewer, named) or named)
+        )
         if near is not None:  # F101d: which one it is
             line += f"\nThe nearest {near.name} to home: {near.address}"
         kept, early = self._plan_or_place(owner, entry)
@@ -1558,7 +1569,7 @@ class TravelHeadsUps:
         minutes unless they said; F80e), leave home in time to drive to the stop, and
         getting ready before that. Words when it can't be worked out (the time is then
         asked, never made up)."""
-        found = self.next_event(member, words)
+        found = self.next_event(member, words, waiting=True)
         home = self.home()
         if found is None:
             return f'No upcoming event matches "{words}", so the stop can\'t be timed from it.'
@@ -1609,7 +1620,7 @@ class TravelHeadsUps:
         )
         keys_said = (_key(_clock(leave_home.astimezone(tz))),
                      _key(_clock(leave_stop.astimezone(tz))))  # fmt: skip
-        return Stop(arrive, leave_stop, (line,), keys_said)
+        return Stop(arrive, leave_stop, (line,), keys_said, card_of(entry))
 
     def _too_late(
         self, entry: Entry, name: str, soonest: datetime, stay: timedelta, onward: int
@@ -1629,7 +1640,7 @@ class TravelHeadsUps:
             + (f", about {late} min late." if late > 0 else f" just in time for "
                f"{_clock(entry.starts_at.astimezone(tz))}.")
         )  # fmt: skip
-        return Stop(arrive, leave, (line,), (_key(there),))
+        return Stop(arrive, leave, (line,), (_key(there),), card_of(entry))
 
     def private_partners(self, viewer: Member) -> list[str]:
         """The others whose event details this person can't see (K1's setting)."""
@@ -1859,9 +1870,16 @@ class TravelHeadsUps:
                 return Place(row["lat"], row["lon"])
         return None
 
+    def _only_a_street(self, member: Member, location: str) -> bool:
+        saved = self.saved_place(member, location)
+        return saved is not None and saved.only_a_street
+
     async def written_out(self, member: Member, location: str) -> str:
         """F101d: a place they named, for an event: the address Themi has for it (F29e), or
-        the nearest of that name with its address, or as they said it."""
+        the nearest of that name with its address, or as they said it. One saved with only a
+        street isn't looked for by name (F109b: "San Antonio Road" found an office there)."""
+        if self._only_a_street(member, location):
+            return location
         known = self.address_for(member, location) or location
         near = await self.nearest(known)
         return f"{near.name}, {near.address}" if near is not None else known
@@ -2670,6 +2688,12 @@ def stop_sentence(kind: StopKind, station: Station, prefs: StopPrefs, known: boo
         f"{at} on the way: adds about {out + prefs.minutes} min ({out} min out of the way, "
         f"{prefs.minutes} at the pump)."
     )
+
+
+def card_of(entry: Entry) -> int | None:
+    """F109a: the card an event is read off (`Events.waiting`), or None when it's on."""
+    kind, _, card = entry.event_id.partition(":")
+    return int(card) if kind == "card" and card.isdigit() else None
 
 
 def can_be_near(name: str) -> bool:

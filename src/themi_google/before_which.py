@@ -78,7 +78,9 @@ def to_come(services: Services, ctx: ToolContext, title: str, tz: ZoneInfo) -> l
     today = now.astimezone(tz).date()
     end = datetime.combine(today + timedelta(days=2), time(), tz)
     seen: dict[tuple[str, datetime], Entry] = {}
-    for e in reader.entries(ctx.member, now, end):
+    waiting = services.maybe(keys.events)  # F109a: on a card not answered yet
+    cards = [e for e in waiting.waiting(ctx.member) if e.starts_at < end] if waiting else []
+    for e in [*reader.entries(ctx.member, now, end), *cards]:
         if (
             e.all_day
             or e.starts_at <= now
@@ -115,7 +117,7 @@ async def which(
     texts = [ctx.request_text, ctx.previous_text]
     if travel is None or not vaguely_said(texts) or any(DAY_SAID.search(t or "") for t in texts):
         return before
-    found = travel.next_event(ctx.member, before)
+    found = travel.next_event(ctx.member, before, waiting=True)
     if found is not None:
         if found[0].id != ctx.member.id:
             return before  # someone else's: they said whose

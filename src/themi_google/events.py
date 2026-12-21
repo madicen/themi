@@ -61,7 +61,7 @@ from themi.localtime import to_utc_iso
 from themi.standard.places import Places, day_label, span_words
 from themi_google import before_which, keys
 from themi_google.connectors.gcal import CalendarError, CalendarNotFound, event_id
-from themi_google.connectors.gcal.busy import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK
+from themi_google.connectors.gcal.busy import LOOK_AHEAD, LOOK_BACK, TASK_BLOCK, CalendarRead
 from themi_google.connectors.gcal.entries import KeptEntries
 from themi_google.connectors.google import CALENDAR_SCOPE
 from themi_google.route_stops import is_generic
@@ -99,7 +99,19 @@ ALREADY_TEXT = "Already on your calendar{why}. Nothing new was added."
 # F29b (bug #159): a Google Calendar invitation carries an .ics part.
 ICS_TYPES = {"text/calendar", "application/ics"}
 INVITED = re.compile(r"\(([^()\s]+@[^()\s]+)\)\s*$")
+CARD = "card:"  # F109a: an Entry read off a card that waits for a yes
+TIMED_FROM_OLD_TEXT = (
+    'With the old card gone, "{title}" is off too: its time came from it. Say so if you still '
+    "want it."
+)
 MOVED_SINCE_TEXT = "Not needed now: that event has been changed since."
+# F109c: "I deleted it by accident, can you put it back?"
+PUT_BACK = re.compile(
+    r"\b(?:(?:put|bring|add|get)\b[^.?!]{0,60}\bback\b(?! (?:to|by|at|from|home)\b)|"
+    r"restore|undelete|re-?add)\b",
+    re.I,
+)
+JUST_WRITTEN = timedelta(minutes=2)  # F109c: an event this new may not be on Google yet
 ON_CALENDAR_TEXT = "Already on your calendar."  # F37b: a waiting card whose event came in
 MAX_NOTES = 500
 # F29a (idea #150): an event started earlier for set-up time says when it really starts.
@@ -398,6 +410,7 @@ class Events:
         s.autonomy.executors.register(MERGE)(self._execute_merge)
         s.button_handlers[before_which.KIND] = lambda event: before_which.on_button(s, event)
         s.choice_cards.add(before_which.KIND)  # F103d, F103g
+        s.autonomy.dropped_listeners.append(self.on_dropped)  # F109a
         for t in (add_calendar_event, change_calendar_event, delete_calendar_event,
                   merge_calendar_events, unskip_email_sender):  # fmt: skip
             s.tools.register(t)
@@ -536,6 +549,97 @@ class Events:
         )
         return {r["calendar_id"] for r in rows}
 
+    async def is_gone(self, found: Found) -> bool:
+        """F109c: whether Google no longer has this event where Themi knows it (deleted there;
+        it keeps those as cancelled). Not found at all counts only for Themi's own: for another
+        it can be a calendar they no longer see. Raises when Google can't be asked."""
+        try:
+            event = await self._client(found.account_id).get_event(
+                found.calendar_id, found.event_id
+            )
+        except CalendarNotFound:
+            return found.themi_id is not None
+        return event.get("status") == "cancelled"
+
+    async def mark_gone(self, found: Found) -> None:
+        """F109c: deleted by someone in Google: it's off everywhere Themi keeps it."""
+        if found.themi_id is not None:
+            self.db.execute(
+                "UPDATE themi_events SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL",
+                (to_utc_iso(clock.now()), found.themi_id),
+            )
+        KeptEntries(self.db).remove(found.event_id)
+        await self.withdraw_changes(found.event_id)
+        self.forget_ranges()
+
+    async def still_there(self, copies: list[Found]) -> list[Found]:
+        """F109c: the copies to change or delete that Google still has. With none left, says
+        so. When Google can't be asked, they're taken to be there: the change itself fails."""
+        kept = []
+        for each in copies:
+            try:
+                gone = await self.is_gone(each)
+            except Exception as exc:
+                log.info("Couldn't check an event before changing it (%s)", type(exc).__name__)
+                gone = False
+            if gone:
+                await self.mark_gone(each)
+            else:
+                kept.append(each)
+        if not kept:
+            first = copies[0]
+            raise ToolFailed(
+                f"{describe(first.title, first.when, first.location, self.tz())} was deleted in "
+                "Google Calendar, so there's nothing to change. Say so, and offer to put it back "
+                "(add_calendar_event with its title, once they say so)."
+            )
+        return kept
+
+    async def notice_gone(self, read: CalendarRead) -> None:
+        """F109c: after an account's calendars are read, Themi's own events that should be
+        among them and aren't: one deleted in Google is marked so; one only moved isn't.
+        Time blocked for a task is left to `blocks.tick`."""
+        rows = self.db.query(
+            "SELECT * FROM themi_events WHERE account_id = ? AND deleted_at IS NULL "
+            "AND event_id != '' AND source NOT LIKE ? AND starts_at >= ? AND ends_at <= ? "
+            "AND created_at < ?",
+            (read.account_id, f"{TASK_BLOCK}%", to_utc_iso(read.since), to_utc_iso(read.until),
+             to_utc_iso(clock.now() - JUST_WRITTEN)),
+        )  # fmt: skip
+        anywhere = set().union(*read.ids.values()) if read.ids else set()
+        for row in rows:
+            if row["calendar_id"] not in read.ids or row["event_id"] in anywhere:
+                continue
+            found = self.found_of(row, row["id"])
+            try:
+                gone = await self.is_gone(found)
+            except Exception as exc:
+                log.info("Couldn't check an event that wasn't read (%s)", type(exc).__name__)
+                continue
+            if gone:
+                await self.mark_gone(found)
+
+    async def put_back(self, member: Member, title: str) -> Found | None:
+        """F109c: the event Themi made that they want back: still to end, with this title, and
+        deleted (here, or in Google since the last read). None when it's still there, or
+        there's none. Raises when Google can't be asked."""
+        rows = self.db.query(
+            "SELECT * FROM themi_events WHERE member_id = ? AND source NOT LIKE ? "
+            "AND event_id != '' AND ends_at > ? ORDER BY deleted_at IS NOT NULL, "
+            "deleted_at DESC, id DESC",
+            (member.id, f"{TASK_BLOCK}%", to_utc_iso(clock.now())),
+        )
+        for row in rows:
+            if not (title_matches(title, row["title"]) or title_matches(row["title"], title)):
+                continue
+            found = self.found_of(row, row["id"])
+            if row["deleted_at"] is None:
+                if not await self.is_gone(found):
+                    return None
+                await self.mark_gone(found)
+            return found
+        return None
+
     def on_family(self, found: Found) -> bool:
         return found.calendar_id in self.family_calendars()
 
@@ -590,11 +694,55 @@ class Events:
                 return self.found_of(row, row["id"])
         return None
 
-    async def replace_waiting(self, member: Member, payload: dict[str, Any]) -> None:
+    def waiting(self, member: Member) -> list[Entry]:
+        """F109a: the events they asked for in chat whose cards wait for a yes, still to
+        start: "the clinic at 11:30, and before then drop the kid off" times the errand from
+        the clinic's card. Their `event_id` is the card (`card_of`)."""
+        rows = self.db.query(
+            "SELECT id, payload FROM pending_actions WHERE member_id = ? AND executor = ? "
+            "AND status IN ('pending', 'snoozed') ORDER BY id",
+            (member.id, ADD),
+        )
+        found = []
+        for row in rows:
+            payload = json.loads(row["payload"])
+            when = _payload_when(payload)
+            if payload.get("source") != "chat" or when.all_day or when.starts <= clock.now():
+                continue
+            found.append(
+                Entry(member.id, str(payload["title"]), str(payload.get("location") or ""),
+                      when.starts, when.ends, False, False, None,
+                      event_id=f"{CARD}{row['id']}")
+            )  # fmt: skip
+        return found
+
+    def timed_from(self, card: int) -> list[tuple[int, str]]:
+        """F109a: the errands (card and title) waiting that were timed from that card."""
+        rows = self.db.query(
+            "SELECT id, payload FROM pending_actions WHERE executor = ? "
+            "AND status IN ('pending', 'snoozed') ORDER BY id",
+            (ADD,),
+        )
+        found = [(row["id"], json.loads(row["payload"])) for row in rows]
+        return [(i, str(p["title"])) for i, p in found if p.get("after_card") == card]
+
+    async def on_dropped(self, action: Action, by_them: bool) -> None:
+        """F109a: an errand timed from an event that isn't going on goes with it."""
+        if action.executor != ADD:
+            return
+        why = "isn't going on the calendar" if by_them else "has changed"
+        for card, _ in self.timed_from(action.id):
+            await self.services.autonomy.withdraw(
+                card, f"Taken back: it was timed from {action.payload['title']}, which {why}."
+            )
+
+    async def replace_waiting(self, member: Member, payload: dict[str, Any]) -> tuple[str, ...]:
         """A card still waiting for the same event (title, day and calendar) gives way to the
         new one; the very same event is already waiting, so nothing new (bug #35). A card
         asked for from chat in the last few minutes, the same day and overlapping times, is
-        one this corrects, even with another title or length (F29d, bug #157)."""
+        one this corrects, even with another title or length (F29d, bug #157). Returns what to
+        say of errands that were timed from the old card, and went with it (F109a)."""
+        lines: list[str] = []
         tz = self.tz()
         starts = datetime.fromisoformat(payload["starts"])
         ends = datetime.fromisoformat(payload["ends"])
@@ -624,7 +772,9 @@ class Events:
                 continue
             if same_title and (old["starts"], old["ends"]) == (payload["starts"], payload["ends"]):
                 raise ToolDeclined("That's already waiting for a yes on its card.")
+            lines += [TIMED_FROM_OLD_TEXT.format(title=t) for _, t in self.timed_from(row["id"])]
             await self.services.autonomy.withdraw(row["id"], REPLACED_TEXT)
+        return tuple(lines)
 
     async def withdraw_changes(self, event_id: str, keep: int | None = None) -> None:
         """Cards still waiting to move or delete this event give way: a newer change was
@@ -713,6 +863,8 @@ class Events:
         )  # fmt: skip
         # F65e (bug #277): the family calendar's too, for everyone who reads it; before, it
         # waited for the next calendar read.
+        if made is not None:  # F109c: a retry's: it's on now, whatever a read made of it
+            self.db.execute("UPDATE themi_events SET deleted_at = NULL WHERE id = ?", (themi_id,))
         self._show(member, account_id, calendar_id, eid, title, location, when, themi_id,
                    only_readers=payload["calendar"] == "family")  # fmt: skip
         self.forget_ranges()
@@ -755,6 +907,10 @@ class Events:
             if found.themi_id is None:
                 raise
             event = None  # Themi's own, gone from Google: written again whole
+        if event is not None and event.get("status") == "cancelled":  # F109c: deleted there
+            if found.themi_id is None:
+                raise CalendarNotFound("the event was deleted")
+            event = None
         if event is None:
             await self._write(found.account_id, found.calendar_id, found.event_id, new_title,
                               new_location, when, found.themi_id or 0)  # fmt: skip
@@ -1342,6 +1498,14 @@ async def _located(ctx: ToolContext, location: str) -> str:
     return await travel.written_out(ctx.member, location)
 
 
+def _street_only(ctx: ToolContext, location: str) -> str:
+    """F109b: what to ask when the place they named is saved with only a street."""
+    saved = Places(ctx.services.store.db).find(ctx.member, location) if location else None
+    if saved is None or not saved.only_a_street:
+        return ""
+    return f"All I have for {saved.name} is a street ({saved.address}). What's its address?"
+
+
 RENAME = re.compile(r"\b(?:rename|re-?title|title|call (?:it|that|this)|name (?:it|that|this))\b")
 
 
@@ -1450,9 +1614,13 @@ def _not_for_tasks(ctx: ToolContext) -> None:
     "kid at my in-laws before the appointment'): before has that event's words and start "
     "and end stay '', so Themi times it from the drives; never make a time up, and never ask "
     "which appointment or when it is: Themi finds it, or asks on a card. Gas or a "
-    "kind of stop with no station named isn't an event: that's drive_time stop. A trip with "
+    "kind of stop with no station named isn't an event: that's drive_time stop. An appointment "
+    "and an errand before it, said together, are two calls: the appointment with its time and "
+    "before '', then the errand with before = the appointment's title. A trip with "
     "no event yet that needs one on the way ('heading to Grandma's, need gas'): this, with "
-    "the trip as the event (the start when they want to be there) and stop: 'gas'.",
+    "the trip as the event (the start when they want to be there) and stop: 'gas'. An event "
+    "that was deleted and they want back ('put it back'): this, with its title; Themi has its "
+    "time and place.",
     {
         "title": {"type": "string"},
         "date": {"type": "string"},
@@ -1473,7 +1641,7 @@ def _not_for_tasks(ctx: ToolContext) -> None:
         "before": {  # F41d
             "type": "string",
             "default": "",
-            "description": "A stop before another event with no time said: its words, or ''.",
+            "description": "On an errand only: the event it comes before, its words, or ''.",
         },
         "stop": {  # RS5
             "type": "string",
@@ -1513,6 +1681,10 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     if args["calendar"] == "mine":
         events.own_account(ctx.member)  # fails early, with what to do, if there's none
         _not_for_tasks(ctx)
+    if PUT_BACK.search(ctx.request_text):  # F109c
+        restored = await _put_back(ctx, events, title, args)
+        if restored is not None:
+            return restored
     start, end = str(args["start"]), str(args["end"])
     start_is_said(ctx.request_text, start, end)  # F80f
     meal = MEAL.search(name_key(title))
@@ -1524,6 +1696,8 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     else:
         location = await _located(ctx, said_location)
     before = " ".join(str(args.get("before") or "").split())
+    if before and name_key(before) == name_key(title):  # F109a
+        raise ToolFailed(_before_itself(title))
     if before and is_generic(f"{said_location} {title}"):  # RS5: "gas before the dentist"
         raise ToolFailed(
             f"A stop with no place named isn't an event. Use drive_time with event "
@@ -1562,7 +1736,9 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
         when = When(stop.starts, stop.ends, False)
     else:
         if before:  # F81a: their times, read against the event it comes before
-            given = await _given_before(ctx, before, location, said_location, args, events.tz())
+            given = await _given_before(
+                ctx, before, location, said_location, args, events.tz(), title
+            )
         when = (
             given[0]
             if given is not None
@@ -1575,6 +1751,9 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     tz = events.tz()
     _keep_to_hours(ctx, said_location or location, location, when, tz)  # F58e
     same = events.made_that_day(ctx.member, calendar, title, when)
+    if same is not None and await _gone_now(events, same):  # F109c
+        await events.mark_gone(same)
+        same = None
     if same is not None and same.when == when:
         raise ToolDeclined(
             f"Already on {where}: {describe(same.title, same.when, same.location, tz)}. "
@@ -1599,7 +1778,9 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     details = " ".join(str(args.get("details") or "").split())[:200]
     if details:
         payload["details"] = details
-    await events.replace_waiting(ctx.member, payload)
+    if stop is not None and stop.card is not None:  # F109a: goes if that card does
+        payload["after_card"] = stop.card
+    went = await events.replace_waiting(ctx.member, payload)
     read = FROM_PICTURE if from_picture(ctx) else ""
     proposal = Proposal(
         FAMILY if calendar == "family" else OWN,
@@ -1618,8 +1799,54 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
         proposal = replace(proposal, then=given[1])
     elif said_stop:
         proposal = replace(proposal, then=(said_stop,))
+    if ask := _street_only(ctx, location):
+        went = (*went, ask)
+    if went:
+        proposal = replace(proposal, then=(*proposal.then, *went))
     # Over by then, it's no use (bug #90's thread: Tuesday's card still waited on Thursday).
     return replace(proposal, requested=asked, expires=when.ends)
+
+
+async def _gone_now(events: Events, found: Found) -> bool:
+    """F109c: "already on your calendar" is only said of an event Google still has."""
+    try:
+        return await events.is_gone(found)
+    except Exception as exc:
+        log.info("Couldn't check whether an event is still there (%s)", type(exc).__name__)
+        raise ToolFailed(
+            f"Themi has {found.title} down for {when_words(found.when, events.tz())}, but "
+            "couldn't check with Google whether it's still there. Say that, never that it's "
+            "on. Nothing was added."
+        ) from exc
+
+
+async def _put_back(
+    ctx: ToolContext, events: Events, title: str, args: dict[str, Any]
+) -> Proposal | None:
+    """F109c: the deleted event as it was, made at once (they asked for it). None when there
+    isn't one, or they gave it another time: then it's added as any event is."""
+    try:
+        was = await events.put_back(ctx.member, title)
+    except Exception as exc:
+        log.info("Couldn't look for a deleted event (%s)", type(exc).__name__)
+        raise ToolFailed(
+            f"Couldn't check with Google whether {title} is still there. Say that, never that "
+            "it's on or back. Nothing was added."
+        ) from exc
+    if was is None:
+        return None
+    start, tz = str(args.get("start") or "").strip(), events.tz()
+    if start and time_said([ctx.request_text], start):
+        return None
+    calendar = "family" if events.on_family(was) else "mine"
+    payload = _add_payload(was.title, was.location, was.when, calendar, "chat")
+    await events.replace_waiting(ctx.member, payload)
+    where = "the family calendar" if calendar == "family" else "your calendar"
+    return Proposal(
+        FAMILY if calendar == "family" else OWN,
+        f"{describe(was.title, was.when, was.location, tz)}, for {where}",
+        ADD, payload, requested=True, expires=was.when.ends,
+    )  # fmt: skip
 
 
 async def _stop(ctx: ToolContext, before: str, address: str, said: str) -> Stop:
@@ -1668,22 +1895,74 @@ def before_hour(text: str, event_start: datetime) -> str:
     return f"{max(fits):02d}:{minute:02d}" if fits else text
 
 
+def before_hours(start: str, end: str, event_start: datetime) -> tuple[str, str]:
+    """F109a (reply 797): the two times read together (`before_hour`): an end is never put
+    before its start, so 11:30 to 12:30 isn't 11:30 to half past midnight."""
+    first, last = before_hour(start, event_start), before_hour(end, event_start)
+    begins, m = BARE_HOUR.fullmatch(first), BARE_HOUR.fullmatch(end)
+    if not begins or not m or not BARE_HOUR.fullmatch(last):
+        return first, last
+
+    def minutes(text: str) -> int:
+        hour, _, minute = text.strip().partition(":")
+        return int(hour) * 60 + int(minute or 0)
+
+    if minutes(last) > minutes(first):
+        return first, last
+    for hour in (int(m.group(1)), int(m.group(1)) + 12):
+        at = hour * 60 + int(m.group(2) or 0)
+        if minutes(first) < at < 24 * 60:
+            return first, f"{at // 60:02d}:{at % 60:02d}"
+    return first, last
+
+
+def _before_itself(title: str) -> str:
+    """F109a (reply 794): AMAE was moved to before AMAE, for "before that, drop Allie off"."""
+    return (
+        f"{title} can't come before itself. If they said an errand comes before it, the errand "
+        "is its own event: add_calendar_event with the errand as its title, its place as "
+        f"location, before = \"{title}\", and start and end '', so Themi times it from the "
+        f"drives. {title} keeps its time. Nothing was changed."
+    )
+
+
 async def _given_before(
-    ctx: ToolContext, before: str, address: str, said: str, args: dict[str, Any], tz: ZoneInfo
+    ctx: ToolContext,
+    before: str,
+    address: str,
+    said: str,
+    args: dict[str, Any],
+    tz: ZoneInfo,
+    title: str,
 ) -> tuple[When, tuple[str, ...]] | None:
     """F81a (F80h's baseline: "1:35-1:50 am" before a 2 pm pick-up): times sent with
     `before`, read against that event, and refused when they don't end in time to drive
-    there. None when the event isn't found (the times are then read as given)."""
+    there. An event that isn't found is said (F109a), never dropped: the errand's own words
+    came as `before` on the appointment, and the errand was lost. None with no travel times."""
     travel = ctx.services.maybe(keys.travel)
-    found = travel.next_event(ctx.member, before) if travel is not None else None
-    if found is None:
+    if travel is None:
         return None
+    found = travel.next_event(ctx.member, before, waiting=True)
+    if found is None:
+        raise ToolFailed(
+            f'No upcoming event matches "{before}". before belongs on the errand, and names the '
+            f"event it comes before. If {title} is the event: send it again with before '', then "
+            f'the errand as its own add_calendar_event, with before = "{title}" and start and '
+            "end ''. Nothing was changed."
+        )
     entry = found[1]
     event_start = entry.starts_at.astimezone(tz)
-    start = before_hour(str(args.get("start") or "").strip(), event_start)
-    end = before_hour(str(args.get("end") or "").strip(), event_start)
+    start, end = before_hours(
+        str(args.get("start") or "").strip(), str(args.get("end") or "").strip(), event_start
+    )
     day = str(args.get("date") or "").strip() or event_start.date().isoformat()
     when = parse_when(day, start, end, clock.now().astimezone(tz).date(), tz)
+    if not when.all_day and event_start < when.starts:  # F109a: it comes first
+        raise ToolFailed(
+            f"{entry.title} is at {_clock(event_start)}, which is before "
+            f"{_clock(when.starts.astimezone(tz))}: it comes first, so send this one with "
+            "before ''. Nothing was changed."
+        )
     try:
         plan: Stop | None = await _stop(ctx, before, address, said)
     except ToolFailed:  # no drives to go by: it ends by the event's start
@@ -1737,6 +2016,7 @@ def _timed_that_day_at(
     """The timed events on that day that this person can see, with their times: Themi's
     own (just made, maybe not synced yet) and their calendars'."""
     tz = events.tz()
+    waiting = [(e.title, e.starts_at, e.ends_at) for e in events.waiting(ctx.member)]  # F109a
     try:
         day = date.fromisoformat(str(args.get("date") or "").strip())
     except ValueError:
@@ -1762,6 +2042,7 @@ def _timed_that_day_at(
             for e in reader.entries(owner, start, start + timedelta(days=1))
             if not e.all_day
         ]
+    found += [w for w in waiting if w[1].astimezone(tz).date() == day]
     return found
 
 
@@ -1819,6 +2100,7 @@ CALENDAR_ARG = {"type": "string", "enum": ["", "mine", "family"]}
 async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
     events = _events(ctx)
     copies = events.find(ctx.member, args["event"], args["on"], str(args.get("calendar") or ""))
+    copies = await events.still_there(copies)  # F109c
     found = copies[0]
     if named_as_anchor(found.title, ctx.request_text):
         raise ToolFailed(
@@ -1834,6 +2116,8 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
     else:
         location = await _located(ctx, said)
     before = " ".join(str(args.get("before") or "").split())
+    if before and _is_itself(ctx, before, copies):  # F109a
+        raise ToolFailed(_before_itself(found.title))
     stop = None
     given: tuple[When, tuple[str, ...]] | None = None
     if before and not any(str(args.get(k) or "").strip() for k in ("start", "end")):
@@ -1844,7 +2128,13 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
         start_is_said(ctx.request_text, str(args.get("start") or ""), str(args.get("end") or ""))
         if before:  # F81a: their times, read against the event it comes before
             given = await _given_before(
-                ctx, before, location or found.location, said or found.location, args, tz
+                ctx,
+                before,
+                location or found.location,
+                said or found.location,
+                args,
+                tz,
+                found.title,
             )
         when = given[0] if given is not None else _new_when(found.when, args, events.today(), tz)
     notes = str(args.get("notes") or "").strip()[:MAX_NOTES]
@@ -1906,6 +2196,15 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
     return replace(
         proposal, requested=themi_made, expires=when.starts if when != found.when else when.ends
     )
+
+
+def _is_itself(ctx: ToolContext, before: str, copies: list[Found]) -> bool:
+    """F109a: the event `before` names is the one being changed."""
+    if name_key(before) == name_key(copies[0].title):
+        return True
+    travel = ctx.services.maybe(keys.travel)
+    named = travel.next_event(ctx.member, before) if travel is not None else None
+    return named is not None and named[1].event_id in {each.event_id for each in copies}
 
 
 def _new_when(was: When, args: dict[str, Any], today: date, tz: ZoneInfo) -> When:
@@ -1978,6 +2277,7 @@ async def merge_calendar_events(ctx: ToolContext, args: dict[str, Any]) -> Propo
 async def delete_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
     events = _events(ctx)
     copies = events.find(ctx.member, args["event"], args["on"], str(args.get("calendar") or ""))
+    copies = await events.still_there(copies)  # F109c
     found = copies[0]
     if _just_made(ctx, copies) and _corrects(ctx.request_text):  # F81g: move, don't re-make
         raise ToolFailed(

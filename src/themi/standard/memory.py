@@ -42,7 +42,7 @@ from themi.localtime import member_day, to_utc_iso
 from themi.modules import Module, ModuleContext, Said, icons
 from themi.modules.groups import BEHIND_THE_SCENES
 from themi.modules.prompt import PromptFragment
-from themi.standard.places import Places, day_named, read_hours
+from themi.standard.places import NameTaken, Places, day_named, read_hours, street_only
 
 if TYPE_CHECKING:
     from themi.core.rules import Rulebook
@@ -432,16 +432,6 @@ ASKED_TO_SAVE = re.compile(
     r"\b(?:remember|save|store|keep|note|when (?:i|we) say|call (?:it|that|this)|name (?:it|that"
     r"|this)|address (?:is|for)|means|take (?:me|us) to|is at|lives at|'s at)\b"
 )
-STREET = re.compile(
-    r"^[a-z][a-z .'-]*\b(?:road|rd|street|st|avenue|ave|boulevard|blvd|drive|dr|lane|ln|way"
-    r"|court|ct|place|pl|highway|hwy|parkway|pkwy|expressway|expy)\.?$"
-)
-
-
-def street_only(address: str) -> bool:
-    """Just a street, with no number and no place name ("San Antonio Road")."""
-    first = address.split(",")[0].strip().lower()
-    return not re.search(r"\d", address) and bool(STREET.match(first))
 
 
 @tool(
@@ -517,6 +507,14 @@ async def remember_place(ctx: ToolContext, args: dict[str, Any]) -> str:
             scope="member" if args.get("about") == "personal" else "family",
             hours=hours,
         )
+    except NameTaken as exc:  # F109b: one name is one place
+        taken = exc.place
+        about = "personal" if taken.scope == "member" else "household"
+        raise ToolFailed(
+            f"There's already a place called {taken.name}: {taken.address}. Ask which one the "
+            f'name means. If it\'s the new one, send this again with about "{about}", which '
+            "changes the one saved; to keep both, one needs another name. Nothing was saved."
+        ) from exc
     except ValueError as exc:
         raise ToolFailed(f"Nothing was saved: {exc}.") from exc
     if not notes:

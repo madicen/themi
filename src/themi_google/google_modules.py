@@ -397,6 +397,7 @@ class CalendarBusyModule(Module):
         busy = CalendarBusy(s.store, ctx.get(CalendarSync))
         ctx.provide(busy)
         busy.listeners.append(ctx.get(Events).settle_waiting)  # F37b
+        busy.read_listeners.append(ctx.get(Events).notice_gone)  # F109c
         s.calendar_source = busy.context
         s.outbox.calendar_blocks = busy.blocks
         ctx.get(EnergyModel).calendar_blocks = busy.blocks

@@ -113,6 +113,7 @@ Themi drives to the address, keeps the note in mind (visiting hours), allows the
 {% for place in places %}
 {% call(part) row(place.name, meta=("Personal" if place.scope == "member" else "Household") ~ " · " ~ place.address ~ ((" · also: " ~ place.aliases) if place.aliases else ""), id="place-" ~ place.id) %}
 {% if part == "body" %}
+  {% if place.only_a_street %}<p class="notice">Only a street so far. Add the number and town below, and Themi can time the drive.</p>{% endif %}
   {% if place.hours_text %}<p>Hours: {{ place.hours_text }}</p>{% endif %}
   {% if place.note %}<p>{{ place.note }}</p>{% endif %}
   {% set parking = parking_at.get(place.id) %}
