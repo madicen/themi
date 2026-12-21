@@ -80,7 +80,7 @@ CORE_RULES = (
     PromptFragment(
         "core.someone-unsafe",
         "speak",
-        60,
+        55,
         """\
 - If what someone says sounds as if they may want to die or hurt themselves, even said
   sideways, nothing else in the message matters: call sounds_unsafe, alone. A figure of speech
