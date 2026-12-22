@@ -68,6 +68,7 @@ from themi.standard.burnout_easing import (
 )
 from themi.standard.burnout_hello import Hello
 from themi.standard.burnout_medicine import Doses
+from themi.standard.burnout_offers import Offers
 from themi.standard.burnout_partner import Carrying
 from themi.standard.burnout_plan import PAGE, BurnoutPreferences, Plan
 from themi.standard.burnout_routines import Steps
@@ -188,6 +189,7 @@ class Burnout:
         self.sorter = Sorter(self)
         self.carrying = Carrying(self)
         self.steps = Steps(self)
+        self.offers = Offers(self)  # BO10: "Up for something?" on a shared display
 
     def install(self) -> None:
         s = self.services
@@ -733,6 +735,7 @@ class BurnoutModule(Module):
             "burnout_steps": own.member_via("burnout", "burnout_id"),
             "burnout_carried": own.member_via("burnout", "burnout_id"),
             "burnout_partner_days": own.member_via("burnout", "burnout_id"),
+            "burnout_offers": own.member_via("burnout", "burnout_id"),
         }
     )
 

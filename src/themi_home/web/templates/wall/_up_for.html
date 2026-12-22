@@ -1,0 +1,31 @@
+{#- BO10: "Up for something?" at the top of a resting person's column, and on the phone's short
+    page. One thing, only when asked; nothing on it says why. `offer`: the card (`WallOffer`),
+    `member_id`: whose, `part`: "columns" on the frame, "person" on the phone's page. -#}
+{% set target = "#wall-columns" if part == "columns" else "#wall-view" %}
+{% macro up_for(op, cls) -%}
+<button type="button" class="{{ cls }}" hx-post="/wall/up-for" hx-vals='{{ {"member": member_id, "op": op, "part": part} | tojson }}' hx-target="{{ target }}" hx-swap="innerHTML">{{ caller() }}</button>
+{%- endmacro %}
+<div class="wall-up-for" data-up-for="{{ member_id }}">
+  <div class="wall-up-for-top">
+    <span class="wall-up-for-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l7-7"/></svg></span>
+    <span class="wall-up-for-words"><span class="wall-up-for-title">{{ offer.card.title }}</span><span class="wall-up-for-sub">{{ offer.card.sub }}</span></span>
+    {% if offer.item and not offer.done %}{% call up_for("not_now", "wall-up-for-back") %}{{ offer.card.not_now }}{% endcall %}{% endif %}
+  </div>
+  {% if offer.done %}
+  <div class="wall-up-for-done" role="status">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>{{ offer.item.title }}</span>
+    {% call up_for("undo", "wall-up-for-undo") %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"/></svg> Undo{% endcall %}
+  </div>
+  {% call up_for("show", "wall-up-for-again") %}{{ offer.card.another }}{% endcall %}
+  {% elif offer.item %}
+  {% set i = offer.item %}
+  <button type="button" class="wall-item wall-up-for-item" hx-post="/wall/up-for" hx-vals='{{ {"member": member_id, "op": "tick", "part": part} | tojson }}' hx-target="{{ target }}" hx-swap="innerHTML" aria-label="Done: {{ i.title }}">
+    <span class="ring" aria-hidden="true"></span>{% if i.emoji %}
+    <span class="wall-emoji" aria-hidden="true">{{ i.emoji }}</span>{% endif %}
+    <span class="wall-words"><span class="wall-title">{{ i.title }}</span>{% if i.sub %}<span class="wall-sub">{{ i.sub }}</span>{% endif %}</span>
+  </button>
+  {% call up_for("other", "wall-up-for-go") %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg> {{ offer.card.other }}{% endcall %}
+  {% else %}
+  {% call up_for("show", "wall-up-for-go") %}{{ offer.card.show }}{% endcall %}
+  {% endif %}
+</div><!-- /up-for -->
