@@ -128,6 +128,9 @@ sections to read first; this list is which doc goes with which prompts.
 - Burnout mode (medicine and dated things kept safe, sounding unsafe, the wall, the partner's side,
   the good-day plan, coming back): what research says, the gaps and the before and after mocks are
   in Burnout mode audit, https://claude.ai/artifact/2JEbBbTgmwwabPh2FcNHeC (an artifact, read with
-  the artifact tools). It is the design source for the BO prompts.
+  the artifact tools). It is the design source for the BO prompts. BO9 and BO10 (the rest
+  line, "Up for something?") are in the interactive mock, Wall: burnout column and one-thing
+  card, https://claude.ai/artifact/F67Tt7PiabKMcE8ZG2azT4 (a design canvas, read with the artifact
+  tools).
 - Architecture upkeep (the AR prompts), the Settings page (ST) and the evals (EV) have none: each
   prompt says what was found and what to do.

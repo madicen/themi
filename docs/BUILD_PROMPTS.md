@@ -49,6 +49,8 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
+| BO9 | Burnout mode: "The rest is kept" as a resting space | Burnout mode | [ ] |
+| BO10 | Burnout mode: "Up for something?" on the wall | Burnout mode | [ ] |
 
 ## Tracks
 
@@ -965,5 +967,63 @@ Read first: the Account Migration Plan.
   module (MG), with a family link if she wants one. Until then she stays in the household.
 Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
+
+Notes:
+
+## Burnout mode
+
+Round two (Michael, 2026-12-22), after using BO1 to BO8: the wall's "The rest is kept." looks
+plain and sits off the items' edge, and someone resting would like to pull one thing when
+they're up to it. How it looks and works is in the interactive mock, Wall: burnout column and
+one-thing card, https://claude.ai/artifact/F67Tt7PiabKMcE8ZG2azT4 (a design canvas, read with
+the artifact tools). The rules in [prompts/burnout-mode.md](prompts/burnout-mode.md) hold,
+above all: the wall never says or hints why a column is short.
+
+### BO9 · Burnout mode: "The rest is kept" as a resting space
+Status: [ ]
+Depends on: BO4
+Read first: the mock's "Resting space" (its Tweaks › Rest note, the default); BO4's Notes;
+`_columns.html`, `_view_person.html`, `wall.css` (`.wall-col-body`, `.wall-empty`).
+- The line is no longer a loose `wall-empty` paragraph. It fills what's left of the column's
+  body: a box with a soft dashed edge in the column's tone, an archive icon in a tint circle,
+  and the words under it, centred. It lines up with the items' edges, and has room above it.
+- With a full column it is a short box (never under the fold alone, never pushing the foot).
+  The same on landscape, four or more people (Together's strip keeps its one line), compact
+  heads, the phone's People page and the dark look. The words stay "The rest is kept.".
+Energy: none. Nothing new is read or written.
+Tests: the box's place and size in portrait, landscape and phone (browser), with an empty and a
+full column; its words unchanged; still nothing about why.
+
+Notes:
+
+### BO10 · Burnout mode: "Up for something?" on the wall
+Status: [ ]
+Depends on: BO9
+Read first: the mock (Play it); BO4 and BO7's Notes; `Burnout.lightest` and `burnout_task`;
+`wall_view.py` (`_person`), `_baby.html` and `baby_wall_pages.py` (a card that redraws its
+column), `wall_desk.tick`.
+- While someone's resting, the top of their column has a card, "Up for something?" with "Only
+  if you'd like" under it and one button, [Show me one]. Nothing else on it says why.
+- [Show me one]: the lightest thing they have that the column isn't already showing: open,
+  theirs alone, not a medicine, not what can't slip, not handed on; a chore only when a round is
+  due. Least effort first, then the soonest due, then the oldest. It shows as a wall item with
+  its ring (no "since" or due date) and, under it, the short version their plan gives it, if
+  any. [Something else] shows the next one; after the last it starts again at the first.
+  [Not now] (top right) puts the card back as it was and leaves no trace.
+- The ring ticks it, as any tick on the wall (`desk.tick`, the trust tiers). The card then says
+  it's done, with [Undo], for an hour, and [Another, if you'd like] under it. After the hour
+  it's as before. Undo unticks it and shows it again.
+- Nothing to offer: no card. Easing back (BO7) or not resting: no card. What's offered is only
+  today's: the next day the card starts fresh.
+- The same card on the phone's People page (the short page). A tap on a frame answers with the
+  columns; on the phone, with the short page.
+- Burnout keeps what's offered (its own table, `burnout_offers`, owned through `burnout`); the
+  wall reads it through `keys.burnout` and works without the module.
+Energy: none new. A tick is the task's own `done`, as any. Show, Something else and Not now are
+never read as energy, capacity or a declined task, and nothing about them goes to the partner.
+Tests: the card's states (unit, with the order and the wrap); what is never offered; Not now
+leaves no row; the tick, the hour, Undo; no card easing back or with nothing; the next day; no
+module; no "burnout" on the page. Browser: the card in portrait and on the phone. Scenario: Erin
+rests, asks for one, passes one by, ticks the next.
 
 Notes:
