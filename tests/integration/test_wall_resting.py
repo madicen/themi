@@ -37,9 +37,9 @@ def col(s: Scenario, page: str, name: str) -> str:
     return words(column(page, f"m{s.member(name).id}"))
 
 
-async def busy(s: Scenario) -> None:
+async def busy(s: Scenario) -> int:
     day = s.today()
-    step(s, "Erin", "Evening", "Pack the lunches")
+    lunch = step(s, "Erin", "Evening", "Pack the lunches")
     step(s, "Husband", "Evening", "Cover the birdcage")
     await task(s, "Erin", "Clean the bathroom", due=day - timedelta(days=3), chore=True)
     await task(s, "Erin", "Process the mail")
@@ -47,6 +47,7 @@ async def busy(s: Scenario) -> None:
     await task(s, "Erin", "Dust the shelves", due=day - timedelta(days=2), chore=True,
                both="either")  # fmt: skip
     await task(s, "Erin", "Water the plants", due=day, chore=True, both="either")
+    return lunch
 
 
 async def rests(s: Scenario, name: str = "Erin") -> None:
@@ -106,7 +107,7 @@ async def test_the_note_never_names_a_held_one(wall: Scenario) -> None:
 
 
 async def test_the_night_and_the_last_chance_leave_them_out(wall: Scenario) -> None:
-    await busy(wall)
+    lunch = await busy(wall)
     wall.app.store.save_household(wall.member("Erin"), WallSettings, last_chance_until="3 am")
     clock.advance(EVENING + timedelta(hours=3, minutes=30))  # 11:12 pm
     view = WallView(wall.app.services)
@@ -120,8 +121,35 @@ async def test_the_night_and_the_last_chance_leave_them_out(wall: Scenario) -> N
     assert "Last chance" not in col(wall, page, "Erin")
     assert "Last chance" in col(wall, page, "Husband")
     await rests(wall, "Husband")
-    assert view.last_call() == ()  # and "Last call" goes with them
+    # F110: with nobody to hand the lunches to they're in her short version (BO6b), so they
+    # show; once done, nobody has a step left and "Last call" goes
+    assert [c.item.title for c in view.last_call()] == ["Pack the lunches"]
+    routines = wall.app.services.get(keys.routines)
+    lunches = routines.item(lunch)
+    assert lunches is not None
+    routines.tick(lunches, wall.today() - timedelta(days=1))
+    clock.advance(timedelta(minutes=11))
+    assert view.last_call() == ()
     assert "Last call" not in await screen(wall)
+
+
+async def test_the_night_shows_their_short_version(wall: Scenario) -> None:
+    """F110 (Michael, 21 Dec): her evening meds were on the wall but not in the night's last
+    call. The night shows what the evening does: the short version, so a medicine step."""
+    await busy(wall)
+    step(wall, "Erin", "Evening", "Take my evening pills")
+    wall.app.store.save_household(wall.member("Erin"), WallSettings, last_chance_until="3 am")
+    await task(wall, "Erin", "Fold the towels", due=wall.today(), chore=True)
+    await rests(wall)
+    clock.advance(EVENING + timedelta(hours=3, minutes=30))  # 11:12 pm
+    view = WallView(wall.app.services)
+    hers = [c.item.title for c in view.last_call() if c.member.name == "Erin"]
+    assert hers == ["Take my evening pills"]  # not the lunches
+    assert "Take my evening pills" in words(await screen(wall))
+    clock.advance(timedelta(hours=2))  # after midnight: the last chance
+    strip = col(wall, await screen(wall), "Erin")
+    assert "Last chance" in strip and "evening pills" in strip
+    assert "lunches" not in strip and "Fold the towels" not in strip
 
 
 async def test_the_full_day_is_as_it_was_and_ticks(wall: Scenario) -> None:

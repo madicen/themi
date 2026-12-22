@@ -841,13 +841,14 @@ class WallView:
         """F96 (Michael): the evening routines' steps still open once the wall goes quiet for
         the night, all of them (F105), person by person; a tick is for that evening.
         Until midnight, or with the last chance on (F65m) until its hour. One ticked here
-        stays a few minutes, so a slip can be undone."""
+        stays a few minutes, so a slip can be undone. Someone resting has their short version
+        (BO6b, F110), as on their column: a medicine step stays."""
         routines, day = self.services.maybe(keys.routines), self._last_call_day()
         if routines is None or day is None or not self.is_night():
             return ()
         since = max(self._night_began(), self.now() - LAST_CALL_TICKED)
         found: list[LastCall] = []
-        for member in (m for m in self.people() if m.id not in self.resting()):
+        for member in self.people():
             evenings = [r for r in routines.of(member) if _is_evening(r)]
             for step in (s for r in evenings for s in routines.today_items(r, day)):
                 at = routines.ticked_at(step, day)
@@ -1050,10 +1051,11 @@ class WallView:
         """The column with yesterday's leftovers first, as a "Last chance" strip: the steps
         left of yesterday's evening routines (F106), and the chores whose round ended
         yesterday undone (for someone whose day has rolled over; until then they're still
-        their Chores)."""
+        their Chores). Someone resting has only their routine's short version (F110)."""
         resting = self.resting()
-        if day is None or (member is not None and member.id in resting):
+        if day is None:
             return column
+        theirs_held = member is not None and member.id in resting
         showing = {i.key for s in column.sections for i in s.items}
         items: list[WallItem] = []
         routines = self.services.maybe(keys.routines)
@@ -1066,7 +1068,7 @@ class WallView:
             ]
         board = self.services.maybe(keys.taskboard)
         rolled = (self.day_of(member) if member is not None else self.household_day()) > day
-        if board is not None and rolled:
+        if board is not None and rolled and not theirs_held:
             items += [
                 WallItem(f"late-{t.id}-{day.isoformat()}", t.title, emoji=self.emoji_of(t))
                 for t in board.missed_on(day)

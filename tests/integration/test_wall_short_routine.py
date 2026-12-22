@@ -82,7 +82,12 @@ async def test_the_night_calls_for_a_step_handed_on(
     await rests(wall)
     clock.advance(timedelta(hours=3, minutes=30))
     called = {(c.member.name, c.item.title) for c in WallView(wall.app.services).last_call()}
-    assert called == {("Husband", "Cover the birdcage"), ("Husband", "Make the lunches")}
+    assert called == {
+        ("Husband", "Cover the birdcage"),
+        ("Husband", "Make the lunches"),
+        ("Erin", "Brush teeth"),  # F110: hers, the short version, as on her column
+        ("Erin", "Water by the bed"),
+    }
 
 
 async def test_the_evening_check_has_it_and_a_tap_there_ticks(
