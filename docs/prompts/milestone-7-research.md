@@ -347,6 +347,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F109b | Bug: one name is one saved place, and the fuller address wins | Feedback | [x] 2026-12-21 |
 | F109c | Bug: an event deleted in Google Calendar can be put back, and isn't "already there" | Feedback | [x] 2026-12-21 |
 | F110a | Bug: a stop before an event, at a time nobody said, is timed from the drives | 7 Research | [x] 2026-12-22 |
+| F110b | Bug: "we're home, show the card" from the chat | 7 Research | [x] 2026-12-22 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -19687,3 +19688,66 @@ Notes:
   the time ("Move picking up ativan to 1:30, before Allie"), so they still test how said times are read.
 - The eval case wasn't run against the real model here.
 - The same evening's other half is F110b (the wall's card for AMAE).
+
+### F110b · Bug (2026-12-22): "we're home, show the card" from the chat
+Status: [x] 2026-12-22
+Depends on: F41d, WA1, F108, F110a
+Read first: `_send` and `leavings` (`themi_google/travel.py`), `alerts` (`themi_home/wall_view.py`),
+Themi Wall Alerts Plan.
+
+What the Pi shows (22 Dec, 2:27 pm): the drop-off at the in-laws was on 2-2:30 (F110a), AMAE at 3. AMAE's
+heads-up was worked out from the event before, so it went with `away = 1`, and `leavings` leaves those off
+the wall: Themi took them to be at the in-laws. They'd dropped Allie off and come home, and the wall had no
+card for AMAE. Michael's had none at all. (By hand, Erin's row was set to `away = 0` at 2:28 so the card
+showed; the drive from home was about the same.)
+
+In the chat, 2:24 pm (replies 804-808):
+- "When do we leave?": `drive_time` for AMAE, from the drop-off: "leave there around 2:44".
+- "We'll be leaving from home": `drive_time` with event "Drop Allie at in-laws" (started, refused), then the
+  in-laws' address from home; the reply made up "head out around 1:51 pm".
+- "We're leaving from home and going directly to AMAE": `drive_time` for AMAE, from "home": "leave around
+  2:46". Nothing else changed: `_save_plan` keeps from-home as origin '', the same as nothing said, so the
+  plan and its heads-up (`away = 1`) still started at the drop-off, and the wall still had no card.
+- "Make sure the departure card is shown on the wall": `propose_rule`, a draft rule; "No, not a rule".
+  There's no tool for it.
+
+Decided (Michael, 22 Dec: "a mechanism in chat where I can ask Themi to make sure to show the departure
+card ... without having to go through you"): from the chat.
+
+Build:
+- From home is kept as said: `travel_plans.origin` "home" (not ''), and `_planned_start` reads it as home,
+  never the event before. `drive_time` with from "home" for an event planned from the event before keeps
+  it, and the heads-up that went is redone from home (F55a's delete, then the job sends the new one, so
+  `away = 0` and the wall's card shows).
+- A tool `show_leave_card` beside `say_leaving`: "make sure the departure card is on the wall", "show the
+  leave card for AMAE". event: its words, '' for the next one to leave for. If its drive is planned from
+  the event before, it's re-planned from home as above (they're asking at home, by the wall). The heads-up
+  is sent now if it hasn't gone, its getting-ready time kept, and the card is on the wall at once. For
+  everyone it went to. Its answer says the leave time once ("AMAE's card is on the wall: out the door at
+  2:46"). No event to leave for, or none matching: said, nothing changed, as `say_leaving` does. Its
+  description says it's never a rule.
+- A card already on the wall: said so, with its time; nothing changes.
+
+Tests: unit tests for origin "home" and the re-plan; a scenario, starting failing: stop 2-2:30, AMAE at 3,
+the heads-up sent from the stop, then "we're leaving from home and going directly to AMAE" at 2:24, and the
+wall's alerts have AMAE's card from home; the same with "make sure the departure card is shown on the wall".
+Eval cases for both messages (`tests/evals/cases.json`), with made-up names.
+
+Data/Setup: update the Pi. Draft rule 32 ("Show departure cards on the wall") was answered no; nothing to
+undo.
+
+**Energy:** none: when a card shows.
+
+Notes:
+- `FROM_HOME` ("home") is kept only when the plan would otherwise start elsewhere (`_said_origin`), so a
+  "from home" for a drive that starts at home anyway doesn't redo a heads-up that's gone.
+- After "from home" (`drive_time`) the card shows when the new getting-ready time comes, as the reply says
+  (2:33 in the scenario). `show_leave_card` puts it up at once: the heads-up goes now (`_consider(...,
+  asked=True)`), getting ready from now, so the wall draws the card counting down to leave-by.
+- `show_leave_card` re-plans everyone the event goes to (`_going`), and clears a row from elsewhere or a
+  "we're off" said too soon. On the Pi, Michael's AMAE heads-up (2:29) had also gone from the drop-off.
+- In the calendar group, with "departure card" / "leave card" in its words. Eval cases
+  `cal-show-the-leave-card` (forbids `propose_rule`) and `cal-leaving-from-home`; not run against the
+  real model here.
+- Tests: `tests/scenarios/test_leave_card_from_home.py`.
+- To do: update the Pi.
