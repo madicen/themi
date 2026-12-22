@@ -346,6 +346,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F109a | Bug: "I need to go to X at 11:30, and drop Allie off before then" is two events | Feedback | [x] 2026-12-21 |
 | F109b | Bug: one name is one saved place, and the fuller address wins | Feedback | [x] 2026-12-21 |
 | F109c | Bug: an event deleted in Google Calendar can be put back, and isn't "already there" | Feedback | [x] 2026-12-21 |
+| F110a | Bug: a stop before an event, at a time nobody said, is timed from the drives | 7 Research | [x] 2026-12-22 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -19645,3 +19646,44 @@ Notes:
 - Time blocked for a task is left out of the refresh's check: `blocks.tick` follows it.
 - Eval case `put-the-deleted-event-back`; not run against the real model here.
 - Michael's AMAE event of 21 Dec was restored by hand on the Pi, at Michael's request (same event id).
+
+### F110a · Bug (2026-12-22): a stop before an event, at a time nobody said, is timed from the drives
+Status: [x] 2026-12-22
+Depends on: F41d, F81a, F109a
+Read first: `add_calendar_event`, `change_calendar_event`, `_stop`, `_given_before` and `time_said`
+(`themi_google/events.py`), `stop_before` (`themi_google/travel.py`),
+`tests/scenarios/test_errand_before.py`.
+
+What the Pi shows (Michael, 22 Dec: "it didn't use drive times to schedule the drop off. It just
+scheduled it for 2 and so we have 45 minutes to kill"):
+- 21 Dec 7:06 pm, a voice note: "Remind me to drop Allie off at the in-laws before the appointment
+  tomorrow" (AMAE, 3 pm, on the family calendar). First call: before "AMAE", start and end '', but
+  location ''. `_stop` refused with "no travel times, or no place for it. Ask them what time, and don't
+  make one up": the place was what was missing, and the words pointed at a time. (reply 801)
+- Second call: the location, and the model's own 14:00-14:30. `_given_before` only checks a given time
+  ends in time to drive, so it went on at once: "Drop Allie at in-laws, 2-2:30 pm. Leave there by 2:44 pm
+  for AMAE at 3:00 pm." Timed from the drives it was about 2:29-2:44 (15 min there, the `STOP` default;
+  there's no saved fact for it). The EV guard on made-up times (2026-12-17) only runs without `before`.
+  (reply 801)
+
+Build:
+- A start sent with `before`, on an add or a change, that's in nobody's words (`time_said` over this
+  message and the one before; not from a picture) is dropped, and the stop is timed from the drives, as
+  if start and end were ''. A time they said is read against the event as before (F81a).
+- `_stop` with no place says so: send the place they said as location, start and end '', and ask where
+  only if they didn't say; never ask or make up a time. No travel times keeps its own refusal.
+
+Tests: `tests/scenarios/test_errand_made_up_time.py`, starting failing: reply 801's second call is timed
+from the drives (2:30-2:45 for a clinic at 3, 15 min from the in-laws), a time they said is kept, the first
+call's refusal asks for the place. Eval case `dropoff-before-the-appointment-no-time`.
+
+**Energy:** none: how an event is timed.
+
+Data/Setup: update the Pi.
+
+Notes:
+- `made_up_before` (`events.py`) is the check; the change path drops start and end the same way.
+- Two F81a scenarios in `test_errand_before.py` sent times the person never said; their messages now say
+  the time ("Move picking up ativan to 1:30, before Allie"), so they still test how said times are read.
+- The eval case wasn't run against the real model here.
+- The same evening's other half is F110b (the wall's card for AMAE).

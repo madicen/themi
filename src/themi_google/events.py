@@ -1704,6 +1704,9 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
             f"'{before}' and stop 'gas' (or its kind): Themi finds it along the way. "
             "Nothing was added."
         )
+    said_texts = [ctx.request_text, ctx.previous_text]
+    if before and made_up_before(ctx, said_texts, str(args["start"])):
+        start, end = "", ""  # F110a (reply 801): timed from the drives instead
     if before and not (start.strip() or end.strip()):  # F103d: "before my appointment"
         named = await before_which.which(ctx, args, before, title, events.tz())
         if named is None:
@@ -1712,7 +1715,6 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
                 "added yet."
             )
         before = named
-    said_texts = [ctx.request_text, ctx.previous_text]
     made_up = (  # EV (Michael, 2026-12-17): a time nobody said, for an errand "before that"
         bool(start.strip())
         and bool(said_location)
@@ -1855,10 +1857,16 @@ async def _stop(ctx: ToolContext, before: str, address: str, said: str) -> Stop:
     from themi_google.travel import Unplaced
 
     travel = ctx.services.maybe(keys.travel)
-    if travel is None or not address:
+    if travel is None:
         raise ToolFailed(
-            "The stop can't be timed from the drives (no travel times, or no place for it). "
+            "The stop can't be timed from the drives (no travel times). "
             "Ask them what time, and don't make one up."
+        )
+    if not address:  # F110a (reply 801): the place is what's missing, not a time
+        raise ToolFailed(
+            "The stop has no place. Send it again with the place they said as location (their "
+            "words, such as 'the in-laws'), and start and end '', so Themi times it from the "
+            "drives. Ask them where only if they didn't say; never ask or make up a time."
         )
     stay = said_stay(ctx.request_text, ctx.previous_text)  # F80e: as long as they said
     planned = await (
@@ -1875,6 +1883,13 @@ async def _stop(ctx: ToolContext, before: str, address: str, said: str) -> Stop:
     if not isinstance(planned, Planned):
         raise ToolFailed(f"{planned} Ask them what time, and don't make one up.")
     return planned
+
+
+def made_up_before(ctx: ToolContext, said: list[str], start: str) -> bool:
+    """F110a (reply 801): a start sent with `before` that's in nobody's words (the model's own
+    2 pm, for an errand before a 3 pm appointment) is dropped, and the stop timed from the drives,
+    so it ends when it's time to leave for the event."""
+    return bool(start.strip()) and not from_picture(ctx) and not time_said(said, start)
 
 
 BARE_HOUR = re.compile(r"\s*(\d{1,2})(?::(\d{2}))?\s*")
@@ -2120,6 +2135,9 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
         raise ToolFailed(_before_itself(found.title))
     stop = None
     given: tuple[When, tuple[str, ...]] | None = None
+    said_texts = [ctx.request_text, ctx.previous_text]
+    if before and made_up_before(ctx, said_texts, str(args.get("start") or "")):
+        args = {**args, "start": "", "end": ""}  # F110a: timed from the drives instead
     if before and not any(str(args.get(k) or "").strip() for k in ("start", "end")):
         # F80e (bug #324): "right before we pick up Allie", timed from the drives
         stop = await _stop(ctx, before, location or found.location, said or found.location)
