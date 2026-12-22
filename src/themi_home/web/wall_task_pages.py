@@ -95,6 +95,36 @@ def routes(desk: Desk) -> APIRouter:
             await desk.tick(by, key, item)
         return columns(request, view)
 
+    @router.post("/wall/up-for", response_class=HTMLResponse)
+    async def up_for(request: Request) -> Response:
+        """BO10: a button on "Up for something?" in a resting person's column (`member`).
+        `op`: "show" (Show me one, Another), "other" (Something else), "not_now", "tick" (the
+        ring: the one on the card, ticked as any tap is) or "undo" (unticked). Answers with
+        the columns, or on the phone's short page (`part=person`) with that page."""
+        form = await desk.posted(request)
+        if form is None:
+            return desk.gone()
+        view = desk.view()
+        raw = form.get("member", "")
+        member = next((m for m in view.people() if str(m.id) == raw), None)
+        burnout = services.maybe(keys.burnout)
+        if member is not None and burnout is not None:
+            offers, op = burnout.offers, form.get("op", "")
+            if op in ("show", "other"):
+                offers.show(member)
+            elif op == "not_now":
+                offers.not_now(member)
+            elif op in ("tick", "undo") and (offer := view.offer(member)) is not None:
+                item = offer.item
+                if item is not None and offer.done == (op == "undo"):
+                    await desk.tick(member, item.key, item)
+        view = desk.view()
+        if form.get("part") == "person" and member is not None:
+            response = person_view(request, view, member.id, short=True)
+            response.headers["HX-Trigger"] = "wall-refresh"
+            return response
+        return columns(request, view)
+
     async def together_tap(request: Request, view: WallView, form: dict[str, str]) -> Response:
         """WL9d: a tap on the Together page. An open one asks who did it (as the column does);
         a done one is unticked."""

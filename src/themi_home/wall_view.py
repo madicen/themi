@@ -163,6 +163,21 @@ class WallColumn:
     child: bool = False  # KS2: a School age child's column (`member_id` is hers)
     part: str = ""  # AR7: whose column it is, when a module brought it (`WallPart.name`)
     rest: str = ""  # BO4: a line at the foot when some of it isn't shown
+    offer: WallOffer | None = None  # BO10: "Up for something?", while they rest
+
+
+@dataclass(frozen=True)
+class WallOffer:
+    """BO10: "Up for something?" at the top of a resting person's column: the burnout
+    module's card (`burnout_offers.Offer`, with its words), and the thing offered as a wall
+    item, with no "since" or due date."""
+
+    card: Any
+    item: WallItem | None = None
+
+    @property
+    def done(self) -> bool:
+        return bool(self.card.done)
 
 
 @dataclass(frozen=True)
@@ -1161,6 +1176,9 @@ class WallView:
         )
         todos = self.ordered((t for t in mine if not t.repeats), member, today)
         shown = {t.id for t in chores} | {t.id for t in todos[:TODOS_SHOWN]}
+        offer = self.offer(member) if resting else None
+        if offer is not None and offer.done:  # BO10: it's on the card
+            shown.add(offer.card.task.id)
         finished = [
             (t, at)
             for t, _, at in done
@@ -1200,7 +1218,24 @@ class WallView:
             member_id=member.id,
             focus=wall_focus.chip(self.services, member),
             rest=REST_KEPT if resting or left_out else "",
+            offer=offer,
         )
+
+    def offer(self, member: Member) -> WallOffer | None:
+        """BO10: the card for someone resting, None with nothing to offer or no module."""
+        burnout = self.services.maybe(keys.burnout)
+        card = burnout.offers.card(member) if burnout is not None else None
+        if card is None:
+            return None
+        task = card.task
+        item = (
+            WallItem(
+                f"task-{task.id}", task.title, card.short, done=card.done, emoji=self.emoji_of(task)
+            )
+            if task is not None
+            else None
+        )
+        return WallOffer(card, item)
 
     def _fold(self, finished: list[tuple[Task, datetime]]) -> tuple[list[Task], list[Task]]:
         """WL9c: what was ticked in the last FOLD_AFTER (shown, struck through), and what

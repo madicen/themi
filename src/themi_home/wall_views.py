@@ -28,6 +28,7 @@ from themi_home.wall_view import (
     TodayLine,
     WallEvent,
     WallItem,
+    WallOffer,
     WallPerson,
     WallSection,
     WallView,
@@ -169,6 +170,7 @@ class PersonView:
     todos: WallSection | None = None
     opened: int = 0  # a folded routine unfolded
     rest: str = ""  # BO4: the phone's People page, as short as their column on the wall
+    offer: WallOffer | None = None  # BO10: "Up for something?", at its top
 
 
 @dataclass(frozen=True)
@@ -422,6 +424,7 @@ class WallViews:
             headline=self.view.part_word(),
             listed="",
             rest=REST_KEPT,
+            offer=self.view.offer(member) if member_id in burnout.resting() else None,
         )
 
     def _routine_parts(self, member: Member, opened: int) -> tuple[RoutinePart, ...]:

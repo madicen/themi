@@ -200,6 +200,23 @@ button.wall-col-head { cursor: pointer; }
 .wall-rest-icon { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: var(--tint); color: var(--tone); }
 .wall-rest-icon svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .wall-rest-words { font-size: 1.3rem; }
+/* BO10: "Up for something?" at the top of a resting person's column (and their phone page): one
+   thing, only when asked. In the column's colours, as the baby card is in Together's. */
+.wall-up-for { display: flex; flex-direction: column; gap: 0.6rem; margin: 0.5rem 0 0.25rem; padding: 0.75rem; border-radius: 1.1rem; background: var(--item-bg); color: var(--fg); }
+.wall-up-for button { margin: 0; border: 0; font: inherit; cursor: pointer; }
+.wall-up-for svg { flex: none; width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wall-up-for-top { display: flex; align-items: center; gap: 0.65rem; min-height: 2.75rem; }
+.wall-up-for-icon { flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; background: var(--tint); color: var(--tone); }
+.wall-up-for-words { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.wall-up-for-title { font-size: 1.3rem; font-weight: 700; }
+.wall-up-for-sub { font-size: 1rem; color: var(--sub); }
+.wall-up-for .wall-up-for-back { flex: none; margin-left: auto; min-height: 2.75rem; padding: 0 1rem; border: 0.1rem solid var(--edge); border-radius: 1.4rem; background: transparent; color: var(--sub); font-size: 1rem; font-weight: 600; }
+.wall-up-for .wall-up-for-go { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3.5rem; border-radius: 1rem; background: var(--tint); color: var(--tone); font-size: 1.2rem; font-weight: 700; }
+.wall-up-for .wall-up-for-item { width: 100%; text-align: left; color: inherit; background: var(--card); }
+.wall-up-for .wall-up-for-again { min-height: 3rem; border: 0.1rem solid var(--edge); border-radius: 1rem; background: transparent; color: var(--sub); font-size: 1.05rem; font-weight: 600; }
+.wall-up-for-done { display: flex; align-items: center; gap: 0.5rem; min-height: 3.25rem; padding: 0 0.4rem 0 0.9rem; border-radius: 0.9rem; background: var(--p0-tint); color: var(--p0); font-size: 1.1rem; font-weight: 600; }
+.wall-up-for-done > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wall-up-for .wall-up-for-undo { display: flex; align-items: center; gap: 0.3rem; min-height: 2.75rem; padding: 0 0.6rem; background: transparent; color: var(--p0); font-size: 1.05rem; font-weight: 700; }
 .wall-more {
   align-self: flex-start; min-height: 2.75rem; margin: 0.2rem 0.25rem; padding: 0 0.75rem; border: 0; border-radius: 1.4rem;
   background: none; font: inherit; font-size: 1.05rem; font-weight: 700; color: var(--tone); cursor: pointer;

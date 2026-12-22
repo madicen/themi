@@ -49,6 +49,7 @@
       {% if person.breathe %}<div class="page-breathe"><p class="page-breathe-head">Room to breathe</p><p>{{ person.breathe }}</p></div>{% endif %}
     </section>
     <div class="page-main">
+      {% if person.offer %}{% with offer = person.offer, member_id = person.member_id, part = "person" %}{% include "wall/_up_for.html" %}{% endwith %}{% endif %}
       {% for r in person.routines %}
       {% if r.open %}
       <section class="page-box page-routine">

@@ -223,7 +223,10 @@ async def test_the_line_is_seen_upright_and_across(wall: Scenario, width: int, h
         assert line["width"] > 0 and line["height"] > 0
         assert line["right"] <= width
         # BO9: it fills what's left of the body, lined up with the items' edges
-        body, foot = await box(tab, f"{here} .wall-col-body"), await box(tab, f"{here} .wall-col-foot")
+        body, foot = (
+            await box(tab, f"{here} .wall-col-body"),
+            await box(tab, f"{here} .wall-col-foot"),
+        )
         assert line["left"] == pytest.approx(foot["left"], abs=1)
         assert line["right"] == pytest.approx(foot["right"], abs=1)
         assert line["bottom"] <= foot["top"] and line["bottom"] >= body["bottom"] - 24
