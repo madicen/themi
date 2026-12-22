@@ -544,6 +544,6 @@ Notes:
 - A task ticked on the card shows only there (with Undo) for the hour, not struck through in
   the column as well.
 - No new outbox kind, tool or setting: nothing to set up.
-- For Michael's approval, at the top of `burnout_offers.py`: "Up for something?", "Only if you'd
-  like", "Here it is", "Done", "Show me one", "Something else", "Not now", "Another, if you'd
-  like".
+- Michael approved (2026-12-22): the texts at the top of `burnout_offers.py` ("Up for
+  something?", "Only if you'd like", "Here it is", "Done", "Show me one", "Something else", "Not
+  now", "Another, if you'd like").
