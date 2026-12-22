@@ -189,7 +189,7 @@ class Burnout:
         self.sorter = Sorter(self)
         self.carrying = Carrying(self)
         self.steps = Steps(self)
-        self.offers = Offers(self)  # BO10: the wall's "Up for something?"
+        self.offers = Offers(self)  # BO10: "Up for something?" on a shared display
 
     def install(self) -> None:
         s = self.services

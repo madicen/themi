@@ -1,9 +1,9 @@
-"""BO10: "Up for something?" on the wall, for someone in burnout mode (Michael, 2026-12-22).
+"""BO10: "Up for something?" on a shared display, for someone in burnout mode (Michael, 2026-12-22).
 
 Their column has a card that offers one thing, only when they ask: the lightest of what they
 have that the column isn't already showing (`pool`). "Something else" goes on to the next, and
 after the last starts again. "Not now" puts the card back and leaves no trace. A tick is the
-task's own, through the wall's tap; the card then says it's done for an hour (`DONE_SHOWN`).
+task's own, through the display's tap; the card then says it's done for an hour (`DONE_SHOWN`).
 
 What's offered today is kept in `burnout_offers`, so the frame and the phone agree. Nothing about
 it is read as energy or capacity, or told to anyone: passing one by isn't declining it.
@@ -40,7 +40,7 @@ ANOTHER = "Another, if you'd like"
 @dataclass(frozen=True)
 class Offer:
     """The card as it is now: `task` None while it only asks. Its words go with it, so the
-    wall needn't know the module."""
+    display needn't know the module."""
 
     title: ClassVar[str] = TITLE
     show: ClassVar[str] = SHOW

@@ -28,7 +28,11 @@ from tests.integration.test_wall_screen import (
 from tests.scenarios.harness import Scenario
 from themi import clock
 from themi.core import keys
+from themi.standard import burnout_offers
 from themi_home.wall_view import REST_KEPT, WallSettings, WallView
+
+# BO10: the card at the top of their column, while it only asks (HTML-escaped, as the page has it)
+UP_FOR = f"{burnout_offers.TITLE} Only if you&#39;d like {burnout_offers.SHOW}"
 
 __all__ = ["wall"]  # the fixture
 
@@ -63,7 +67,8 @@ async def test_the_column_before_and_during_and_after(wall: Scenario) -> None:
     await rests(wall)
     page = await screen(wall)
     assert re.fullmatch(
-        rf"E Erin This evening (?:Chores )?(?:To-do )?{re.escape(REST_KEPT)} View full day",
+        rf"E Erin This evening (?:{re.escape(UP_FOR)} )?(?:Chores )?(?:To-do )?"
+        rf"{re.escape(REST_KEPT)} View full day",
         col(wall, page, "Erin"),
     )
     assert "Cover the birdcage" in col(wall, page, "Husband")
