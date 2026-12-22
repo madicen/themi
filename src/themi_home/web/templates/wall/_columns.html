@@ -64,7 +64,7 @@
         is held over this column. -#}
     <div class="wall-spare" data-spare="{{ sec.kind }}" hidden><h3 class="wall-spare-h">{{ sec.title }}</h3><ul data-drop="{{ sec.kind }}"></ul></div>
   {% endif %}{% endfor %}
-  {% if c.rest %}<p class="wall-empty wall-rest">{{ c.rest }}</p>{% endif %}
+  {% if c.rest %}{% set rest = c.rest %}{% include "wall/_rest.html" %}{% endif %}
   </div>
   {% if not c.child %}<button type="button" class="wall-col-foot" hx-get="{{ opens }}" hx-target="#wall-view" hx-swap="innerHTML">{{ "View full day" if c.member_id else "View shared list" }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>{% endif %}
 </section>

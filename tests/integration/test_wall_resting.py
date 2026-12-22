@@ -218,9 +218,39 @@ async def test_the_line_is_seen_upright_and_across(wall: Scenario, width: int, h
     clock.resume()
     async with page_in_chrome(wall, wall.member("Erin"), "body", width=width, height=height) as tab:
         await drawn(tab, page)
-        line = await box(tab, f"#col-m{wall.member('Erin').id} .wall-rest")
+        here = f"#col-m{wall.member('Erin').id}"
+        line = await box(tab, f"{here} .wall-rest")
         assert line["width"] > 0 and line["height"] > 0
         assert line["right"] <= width
+        # BO9: it fills what's left of the body, lined up with the items' edges
+        body, foot = await box(tab, f"{here} .wall-col-body"), await box(tab, f"{here} .wall-col-foot")
+        assert line["left"] == pytest.approx(foot["left"], abs=1)
+        assert line["right"] == pytest.approx(foot["right"], abs=1)
+        assert line["bottom"] <= foot["top"] and line["bottom"] >= body["bottom"] - 24
+        assert line["height"] >= (body["bottom"] - body["top"]) / 2
+        words = await box(tab, f"{here} .wall-rest-words")
+        middle = (line["left"] + line["right"]) / 2
+        assert (words["left"] + words["right"]) / 2 == pytest.approx(middle, abs=2)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
+async def test_under_a_full_column_it_is_a_short_box(wall: Scenario) -> None:
+    """BO9: Together with things on it: the box is short, and doesn't push the foot down."""
+    await busy(wall)
+    day = wall.today()
+    for n in range(14):
+        await task(wall, "Erin", f"Shared thing {n}", due=day, chore=True, both="either")
+    await rests(wall)
+    page = await screen(wall)
+    clock.resume()
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=1920) as tab:
+        await drawn(tab, page)
+        line = await box(tab, "#col-together .wall-rest")
+        foot = await box(tab, "#col-together .wall-col-foot")
+        body = await box(tab, "#col-together .wall-col-body")
+        assert 60 <= line["height"] <= 200
+        assert line["left"] == pytest.approx(foot["left"], abs=1)
+        assert body["bottom"] <= foot["top"]  # the body scrolls; the foot stays put
 
 
 @pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
@@ -237,6 +267,7 @@ async def test_the_line_is_seen_on_a_phone(wall: Scenario) -> None:
         await drawn(tab, page)
         line = await box(tab, "#wall-view .wall-rest")
         assert line["height"] > 0 and line["right"] <= 390
+        assert await tab.value("!!document.querySelector('#wall-view .wall-rest svg')")  # BO9
 
 
 async def test_with_four_people_the_strip_says_it(wall: Scenario) -> None:

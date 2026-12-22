@@ -49,7 +49,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| BO9 | Burnout mode: "The rest is kept" as a resting space | Burnout mode | [ ] |
 | BO10 | Burnout mode: "Up for something?" on the wall | Burnout mode | [ ] |
 
 ## Tracks
@@ -978,23 +977,6 @@ they're up to it. How it looks and works is in the interactive mock, Wall: burno
 one-thing card, https://claude.ai/artifact/F67Tt7PiabKMcE8ZG2azT4 (a design canvas, read with
 the artifact tools). The rules in [prompts/burnout-mode.md](prompts/burnout-mode.md) hold,
 above all: the wall never says or hints why a column is short.
-
-### BO9 · Burnout mode: "The rest is kept" as a resting space
-Status: [ ]
-Depends on: BO4
-Read first: the mock's "Resting space" (its Tweaks › Rest note, the default); BO4's Notes;
-`_columns.html`, `_view_person.html`, `wall.css` (`.wall-col-body`, `.wall-empty`).
-- The line is no longer a loose `wall-empty` paragraph. It fills what's left of the column's
-  body: a box with a soft dashed edge in the column's tone, an archive icon in a tint circle,
-  and the words under it, centred. It lines up with the items' edges, and has room above it.
-- With a full column it is a short box (never under the fold alone, never pushing the foot).
-  The same on landscape, four or more people (Together's strip keeps its one line), compact
-  heads, the phone's People page and the dark look. The words stay "The rest is kept.".
-Energy: none. Nothing new is read or written.
-Tests: the box's place and size in portrait, landscape and phone (browser), with an empty and a
-full column; its words unchanged; still nothing about why.
-
-Notes:
 
 ### BO10 · Burnout mode: "Up for something?" on the wall
 Status: [ ]

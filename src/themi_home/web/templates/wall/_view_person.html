@@ -68,7 +68,7 @@
       {% if not person.rest or person.todos.items %}{{ box(person.todos, "page-todo", (open_todos ~ " open") if open_todos else "", "Work through these at your own pace." if open_todos and not person.rest else "", drag="todos") }}{% endif %}
       {#- BO4: the phone's People tab, with less on it; the whole day is as it was -#}
       {% if person.rest %}
-      <p class="wall-empty wall-rest">{{ person.rest }}</p>
+      {% set rest = person.rest %}{% include "wall/_rest.html" %}
       <button type="button" class="page-fold" hx-get="{{ here }}" hx-target="#wall-view" hx-swap="innerHTML"><span>View full day</span></button>
       {% endif %}
     </div>

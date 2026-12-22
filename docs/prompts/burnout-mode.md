@@ -13,6 +13,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | BO6b | Burnout mode: short versions, and routine steps handed on | Burnout mode | [x] |
 | BO7 | Burnout mode: letting go, and coming back | Burnout mode | [x] |
 | BO8 | Burnout mode: a gentle hello after a few weeks | Burnout mode | [x] |
+| BO9 | Burnout mode: "The rest is kept" as a resting space | Burnout mode | [x] |
 
 Design source: [Burnout mode audit](https://claude.ai/artifact/2JEbBbTgmwwabPh2FcNHeC) (an
 artifact, read with the artifact tools): the research, the gaps, the four groups and the before
@@ -464,3 +465,26 @@ Notes:
   that day. "It's a lot" also takes the routine steps off them (BO6b).
 - Michael approved (2026-12-20): the texts at the top of `burnout_hello.py` and `YOU_TOO_TEXT`.
   Still his to say: the three intervals.
+
+### BO9 · Burnout mode: "The rest is kept" as a resting space
+Status: [x] 2026-12-22
+Depends on: BO4
+Read first: the mock's "Resting space" (its Tweaks › Rest note, the default); BO4's Notes;
+`_columns.html`, `_view_person.html`, `wall.css` (`.wall-col-body`, `.wall-empty`).
+- The line is no longer a loose `wall-empty` paragraph. It fills what's left of the column's
+  body: a box with a soft dashed edge in the column's tone, an archive icon in a tint circle,
+  and the words under it, centred. It lines up with the items' edges, and has room above it.
+- With a full column it is a short box (never under the fold alone, never pushing the foot).
+  The same on landscape, four or more people (Together's strip keeps its one line), compact
+  heads, the phone's People page and the dark look. The words stay "The rest is kept.".
+Energy: none. Nothing new is read or written.
+Tests: the box's place and size in portrait, landscape and phone (browser), with an empty and a
+full column; its words unchanged; still nothing about why.
+
+Notes:
+- `wall/_rest.html`, included by `_columns.html` and `_view_person.html`; its look is `.wall-rest`
+  in `wall.css` (the box grows with `flex: 1 0 auto`, at least 6.5rem). Its edge is the column's
+  `--ring`, its icon circle `--tint`.
+- A full column scrolls as before, with the short box at its end; the foot never moves.
+- Together's strip (four or more people) keeps its one line, as the prompt says.
+- No new words: "The rest is kept." is unchanged.
