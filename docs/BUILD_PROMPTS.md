@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| FL2 | Flights: the watcher | Flights | [ ] |
 | FL3 | Flights: timing a pickup | Flights | [ ] |
 | FL4 | Flights: the pickup on the wall | Flights | [ ] |
 | FL5 | Flights: finding flights in email and the calendar | Flights | [ ] |
@@ -860,22 +859,6 @@ The prefix is FL. Rules every FL prompt keeps (the plan's "Rules every FL prompt
   `tests/fakes/flights.py` with recorded answers (the probe's shapes, a codeshare with
   nonsense times, a cancellation, a diversion).
 Notes: FEATURES.md has a new The website section, page by page, and the noise digest's line names Always archive. The README's website paragraph names Undo, find and the settings on the page, with a new picture of Home on a computer (home-wide, light and dark; make pictures takes it in test_website). phone-home was taken again. week and day-card came out the same (DC14/DC15 had already updated them). The setup guides needed no change: what they name is still there. I looked over the session's pages again on a phone, light and dark, and fixed two things in Usage: a share under 1% reads Under 1%, and on a phone the cells name Today and This month. Tests: tests/unit/test_docs_pictures.py.
-
-### FL2 · Flights: the watcher
-Status: [ ]
-Depends on: FL1
-Read first: the plan's "Flight data" (When Themi checks) and "When Themi speaks".
-- A job on `themi.clock` that checks each followed flight on the plan's schedule (6 hours, 30
-  minutes, 10 in the air, until at the gate), keeping the last good reading and when it was
-  read; past 800 calls in a month only today's flights every 15 minutes; at 1,000 it stops
-  and says so once.
-- `flight_moved` when the leave time moves 15 minutes or more (smaller moves fold in), and
-  `flight_cancelled` at once for a cancellation or a diversion. Calls on the usage card.
-**Energy:** two new kinds, `flight_moved` and `flight_cancelled`, `receptivity`, sent at once,
-not held by burnout. No switch.
-Tests: the schedule by phase on a frozen clock; a 10-minute slip folded, a 20-minute one sent;
-cancelled and diverted; a failed call keeps the last reading; the monthly limits.
-Scenario: Mom's flight slips 55 minutes over a morning, and Michael gets one message.
 
 ### FL3 · Flights: timing a pickup
 Status: [ ]

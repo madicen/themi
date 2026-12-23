@@ -5,6 +5,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | # | Prompt | Milestone | Status |
 | --- | --- | --- | --- |
 | FL1 | Flights: the module, AirLabs and following a flight | Flights | [x] |
+| FL2 | Flights: the watcher | Flights | [x] |
 
 ### FL1 · Flights: the module, AirLabs and following a flight
 Status: [x] 2026-12-22
@@ -50,3 +51,34 @@ Notes:
   in FL3.
 - `flight_moved` and `flight_cancelled` are declared now (FL2 sends them): `test_message_kinds`
   lists them among the at-once kinds.
+
+### FL2 · Flights: the watcher
+Status: [x] 2026-12-22
+Depends on: FL1
+Read first: the plan's "Flight data" (When Themi checks) and "When Themi speaks".
+- A job on `themi.clock` that checks each followed flight on the plan's schedule (6 hours, 30
+  minutes, 10 in the air, until at the gate), keeping the last good reading and when it was
+  read; past 800 calls in a month only today's flights every 15 minutes; at 1,000 it stops
+  and says so once.
+- `flight_moved` when the leave time moves 15 minutes or more (smaller moves fold in), and
+  `flight_cancelled` at once for a cancellation or a diversion. Calls on the usage card.
+**Energy:** two new kinds, `flight_moved` and `flight_cancelled`, `receptivity`, sent at once,
+not held by burnout. No switch.
+Tests: the schedule by phase on a frozen clock; a 10-minute slip folded, a 20-minute one sent;
+cancelled and diverted; a failed call keeps the last reading; the monthly limits.
+Scenario: Mom's flight slips 55 minutes over a morning, and Michael gets one message.
+Notes:
+- `flights.watch` runs every 2 minutes and asks only the flights that are due
+  (`phase_every`). A provisional reading (another day's, moved) is asked every 6 hours, or
+  every 30 minutes within the day. A pickup stops at the gate time; a drop-off and our own
+  flight stop once airborne. A flight is `done` 3 hours past the gate (or takeoff).
+- The move is measured from the time last said (`flight_told` "said"), set when
+  `flight_watching` goes and when a button changes the times. FL3 and FL6 give the leave
+  time through `FlightWatch.leave_times`; until then it's the gate time, or the departure.
+- A move about a flight more than a day off goes as `flight_watching` (held through the night),
+  not as the at-once `flight_moved`.
+- "Landed" counts with the plane at or below 50 m, or on a second reading that agrees.
+- "Tell me the new flight" asks for it in words; the model's `follow_flight` follows it.
+  Rebooking from email is FL5's.
+- The out-of-calls message goes once a month to each person, from the first flight that
+  hits the limit.
