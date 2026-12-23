@@ -581,7 +581,7 @@ async def test_the_card_names_its_trill_and_the_file_is_there(
         await frame(leaving, client)
         html = await part(leaving, client)
         assert 'data-sound="ready" data-sound-key="ready"' in html and "data-chirp" in html
-        assert 'data-volume="1.0"' in html and "Tap for sound" in html
+        assert 'data-volume="1.0"' in html and "Tap for sound" not in html
         url = re.search(r'data-sound-url="([^"]+)"', html)
         chirp = re.search(r'data-got-it="([^"]+)"', html)
         assert url and chirp
@@ -651,9 +651,10 @@ async def test_the_frame_says_whether_a_trill_played(
     assert len(line) < 260
 
 
-async def test_a_running_timer_offers_tap_for_sound(kitchen: Scenario) -> None:
-    """Bug #289 (WA5): no "Tap for sound" on the card. Every card whose sounds are on has
-    it, so the frame can be unlocked before a timer goes off."""
+async def test_a_running_timer_has_no_tap_for_sound(kitchen: Scenario) -> None:
+    """Bug #289 (WA5) put "Tap for sound" on every card whose sounds are on. Michael (22 Dec
+    2026): the frame plays sound without it, so no card has it; its sounds are still on
+    (data-chirp), and the first touch anywhere unlocks them."""
     cooking, session = await cooking_now(kitchen)
     assert cooking.timers is not None
     cooking.timers.start(kitchen.member("Erin"), session, alfredo(cooking), "1", 15)
@@ -661,6 +662,5 @@ async def test_a_running_timer_offers_tap_for_sound(kitchen: Scenario) -> None:
         await frame(kitchen, client)
         html = await part(kitchen, client)
         assert "alert-running" in html and "data-sound=" not in html
-        assert "data-chirp" in html and "Tap for sound" in html
-        settings(kitchen, alert_sounds="Off")
-        assert "Tap for sound" not in await part(kitchen, client)
+        assert "data-chirp" in html and "Tap for sound" not in html
+        assert "data-sound-unlock" not in html

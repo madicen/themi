@@ -21,7 +21,6 @@
     <span class="alert-row-words"><strong>{{ r.name }}</strong><span>{{ r.line }}</span></span>
     {%- if r.button %}<button type="button" class="alert-button" data-answer="{{ r.button.answer }}" hx-post="/wall/alert" hx-vals='{{ {"key": r.button.key or a.key, "answer": r.button.answer} | tojson }}' hx-target="#wall-alerts" hx-swap="innerHTML">{{ r.button.label }}</button>{% endif %}
   </div>{% endfor %}
-  {% if a.chirp %}<button type="button" class="alert-sound" data-sound-unlock hidden>Tap for sound</button>{% endif %}
   {% if a.buttons %}<div class="alert-buttons">
     {%- for b in a.buttons %}<button type="button" class="alert-button{% if b.main %} main{% endif %}" data-answer="{{ b.answer }}" hx-post="/wall/alert" hx-vals='{{ {"key": b.key or a.key, "answer": b.answer} | tojson }}' hx-target="#wall-alerts" hx-swap="innerHTML">{{ b.label }}</button>{% endfor -%}
   </div>{% endif %}
@@ -47,7 +46,6 @@
   {% if a.bar_from or a.bar_to %}<p class="alert-ends"><span>{{ a.bar_from }}</span><span>{{ a.bar_to }}</span></p>{% endif %}{% endif %}
   {% if a.next_line %}<p class="alert-next"><span>{{ a.next_line }}</span><strong data-count="down" data-to="{{ a.next_iso }}"></strong></p>{% endif %}
   {% if a.detail %}<p class="alert-detail">{% if a.tone %}<span class="alert-dot tone-{{ a.tone }}"></span>{% endif %}{% if a.calendar %}<span class="alert-cal tone-{{ a.tone }}">{{ a.calendar }}</span> · {% endif %}{{ a.detail }}</p>{% endif %}
-  {% if a.chirp %}<button type="button" class="alert-sound" data-sound-unlock hidden>Tap for sound</button>{% endif %}
   {% if a.buttons %}<div class="alert-buttons">
     {%- for b in a.buttons %}<button type="button" class="alert-button{% if b.main %} main{% endif %}" data-answer="{{ b.answer }}" hx-post="/wall/alert" hx-vals='{{ {"key": a.key, "answer": b.answer} | tojson }}' hx-target="#wall-alerts" hx-swap="innerHTML">{{ b.label }}</button>{% endfor -%}
   </div>{% endif %}

@@ -88,7 +88,6 @@ async def show(
         part = (await client.get("/wall/part/alerts")).text
     await tab.value(
         f"document.getElementById('wall-alerts').innerHTML = {json.dumps(part)};"
-        "document.querySelectorAll('[data-sound-unlock]').forEach(b => b.hidden = false);"
         f"document.body.classList.toggle('alerting', {json.dumps(bool(cards))}); true"
     )
 

@@ -1001,12 +1001,6 @@ body.alerts-tucked .wall-alert.alert-up .alert-said { display: none; }  /* its +
 body.alerts-tucked .wall-alert.alert-up .alert-label { font-size: 1.9rem; }
 body.alerts-tucked .wall-alert.alert-go .alert-label { display: none; }  /* its words say it */
 
-/* WA4: until the frame has been touched, the browser won't play a sound: the card says so */
-.alert-sound { align-self: center; min-height: 4rem; padding: 0 1.75rem; border-radius: 2rem; border: 0.2rem solid currentColor;
-  background: transparent; color: inherit; font: inherit; font-size: 1.75rem; font-weight: 700; cursor: pointer; }
-.alert-sound[hidden] { display: none; }
-.alert-second .alert-sound { display: none; }
-
 /* F65k (idea #276): a task unfolded under its row: its words, day chips and time */
 .wall-edit { list-style: none; margin: 0.25rem 0 0.75rem; padding: 1rem; border-radius: 1.25rem; background: var(--soft); }
 .wall-edit-form { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -1320,7 +1314,6 @@ html[data-shape^="phone"] .alert-bar { height: 0.9rem; }
 html[data-shape^="phone"] .alert-ends { font-size: 0.9rem; margin-top: -0.35rem; }
 html[data-shape^="phone"] .alert-dot { width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; }
 html[data-shape^="phone"] .alert-next { font-size: 1rem; padding: 0.7rem 1rem; border-radius: 1rem; }
-html[data-shape^="phone"] .alert-sound { min-height: 2.75rem; padding: 0 1rem; font-size: 0.95rem; border-width: 0.125rem; }
 html[data-shape^="phone"] .alert-buttons { position: sticky; bottom: 0; gap: 0.6rem; padding: 0.35rem 0 1.1rem; background: inherit; }
 html[data-shape^="phone"] .alert-button { min-height: 3.25rem; border-radius: 1rem; border-width: 0.125rem; font-size: 1.05rem; }
 html[data-shape^="phone"] .alert-scene { border-radius: 1rem; }

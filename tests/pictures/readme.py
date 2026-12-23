@@ -303,11 +303,6 @@ async def test_wall_alert(house: Scenario, fake_gcal: FakeGcal) -> None:
     clock.resume()
     async with page_in_chrome(house, house.member("Erin"), "body", width=1080, height=1920) as tab:
         await go(tab, "/wall", ".wall-alert")
-        await tab.value(  # "Tap for sound" shows only until the first tap
-            "(() => { const s = new CSSStyleSheet();"
-            " s.replaceSync('.alert-sound { display: none !important }');"
-            " document.adoptedStyleSheets = [s]; return true; })()"
-        )
         await hold(tab, ".wall-alert .alert-count", "3:55")
         await both(tab, "wall-alert", (1080, 1920, 1), 720)
 
