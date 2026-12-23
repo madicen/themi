@@ -812,3 +812,16 @@ button.switch { min-width: 3.5rem; border-radius: 999px; background: var(--soft)
 button.switch.on { background: var(--tone, var(--accent)); color: #fff; }
 .household-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-2); border: 0; background: none; box-shadow: none; }
 .household-grid > * { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); margin: 0; }
+
+/* WS10: what Themi does alone: a two-way switch on each row, a lock on what always asks */
+.page-tools { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; margin: var(--space-3) 0; }
+.page-tools .find { flex: 1 1 14rem; }
+.tier-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--soft); white-space: nowrap; }
+.tier-switch form { margin: 0; display: contents; }
+.tier-switch > span.on, .tier-switch button { display: inline-flex; align-items: center; min-height: 34px; padding: 0 .8rem;
+  border-radius: 999px; font-size: .85rem; border: 0; }
+.tier-switch button { background: none; color: var(--muted); cursor: pointer; }
+.tier-switch button:hover { color: var(--fg); }
+.tier-switch > span.on { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.tier-lock { display: inline-flex; color: var(--muted); padding: 0 .5rem; }
+.tier-lock svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

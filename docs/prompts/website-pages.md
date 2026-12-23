@@ -13,6 +13,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS7 | Website pages: Talks | Website pages | [x] 2026-12-22 |
 | WS8 | Website pages: My AI | Website pages | [x] 2026-12-22 |
 | WS9 | Website pages: Accounts | Website pages | [x] |
+| WS10 | Website pages: Trust tiers | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -279,3 +280,18 @@ leading "the" is capitalized, never an address. Calendars open in place through
 no-JS way) and `POST /accounts/{id}/calendars/toggle`. Turning off the only calendar leaves the
 main one read (that's what "none chosen" means). Tests: tests/scenarios/test_accounts_page.py;
 golden routes updated.
+
+### WS10 · Website pages: Trust tiers
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Tiers and PhoneTiers boards; `tiers.html`; `autonomy/`.
+- UI: each kind of action is a row with a two-way switch (Asks first / Automatic, or "Automatic
+  for me" for your own things); what always asks has a lock. A paused one is a banner at the
+  top with the reason.
+- QoL: switch without opening the row, with Undo. Filter: All, Automatic, Asks first, Paused;
+  and find. "Make it automatic again" on the paused banner.
+- A switch is the same change the page makes today, kept by the trust tiers' own methods.
+Energy: none.
+Tests: a switch and its Undo; a locked one can't be switched; the filter and find; the banner and
+its button; not an admin as before.
+Notes: The switch is the row's actions (two buttons, the one it's in marked), so it works without opening the row; the panel keeps the longer words. The state for a filter is `admin_pages.tier_state` (locked, paused, automatic, asks, as the viewer sees it: a personal one is paused only for those it's automatic for). ?show= is kept through a switch and its Undo. Paused banners only show "Make it automatic again" to admins (resume is the admins'). Changed tests: test_admin_pages's personal-category card now reads the whole row (the switch moved out of the panel), and its resume test looks for "Make it automatic again". Tests: tests/scenarios/test_tiers_page.py.

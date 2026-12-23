@@ -185,7 +185,8 @@ async def test_a_personal_category_is_switched_per_person(
 
     csrf = await sign_in(scenario, site, "Husband")  # not an admin, and still his to switch
     page = (await site.get("/tiers")).text
-    card = page[page.index("Archive noise emails") :][:600]
+    start = page.index("Archive noise emails")
+    card = page[start : page.index('<div class="row-item', start)]  # WS10: the switch is on the row
     assert "For you: asks first." in card and "Automatic for Erin." in card
     assert "Make automatic for me" in card
     await site.post("/tiers/email_archive_noise/automatic", data={"csrf": csrf})
@@ -215,7 +216,7 @@ async def test_escalated_categories_can_be_resumed(
     await site.post("/tiers/email_mark_read/automatic", data={"csrf": csrf})
     scenario.app.services.autonomy.escalate("email_mark_read", "a bill confirmation is late")
     page = (await site.get("/tiers")).text
-    assert "a bill confirmation is late" in page and "Resume automatic" in page
+    assert "a bill confirmation is late" in page and "Make it automatic again" in page  # WS10
     await site.post("/tiers/email_mark_read/resume", data={"csrf": csrf})
     assert not scenario.app.services.autonomy.category("email_mark_read").escalated
 

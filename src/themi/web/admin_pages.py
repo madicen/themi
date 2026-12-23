@@ -17,13 +17,13 @@ from themi import clock
 from themi.accounts import AccountsError, InvalidValue, Role
 from themi.accounts.setup import pairing_instructions
 from themi.accounts.spoken import DEFAULT, PRONOUNS
-from themi.autonomy import AutonomyError
+from themi.autonomy import AutonomyError, Category, Tier
 from themi.config import available_modules
 from themi.connectors.travel import TravelError
 from themi.core import keys
 from themi.core.rules import RuleError
 from themi.web.action_rows import action_groups
-from themi.web.kit import Kit
+from themi.web.kit import Kit, Undo
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -268,17 +268,34 @@ def routes(kit: Kit) -> APIRouter:
             for c in categories
             if c.scope == "member"
         }
+        state = {c.name: tier_state(c, c.name in mine) for c in categories}
+        show = request.query_params.get("show", "all")
+        show = show if show in TIER_FILTERS else "all"
         running = {m.name for m in app.modules}
         known = {**available_modules(), **{m.name: type(m) for m in app.modules}}
-        groups, off = action_groups(categories, known.values(), running)
+        shown = [c for c in categories if show == "all" or state[c.name] in TIER_FILTERS[show]]
+        groups, off = action_groups(shown, known.values(), running)
+        paused = [c for c in categories if state[c.name] == "paused"]
         return kit.with_flash(
-            request, "tiers.html", session, groups=groups, off=off, mine=mine, others=others
+            request,
+            "tiers.html",
+            session,
+            groups=groups,
+            off=off,
+            mine=mine,
+            others=others,
+            state=state,
+            show=show,
+            paused=paused,
         )
 
     @router.post("/tiers/{category}/{change}")
     async def change_tier(request: Request, category: str, change: str) -> Response:
-        session, _ = await kit.checked(request)  # the rulebook checks who may (F16a)
+        session, form = await kit.checked(request)  # the rulebook checks who may (F16a)
         rulebook, autonomy = app.rulebook, app.services.autonomy
+        show = str(form.get("show", ""))
+        back = f"/tiers?show={show}" if show in TIER_FILTERS and show != "all" else "/tiers"
+        undo = None
         try:
             if change == "automatic":
                 rule = rulebook.grant_automatic(session.member, category)
@@ -287,16 +304,39 @@ def routes(kit: Kit) -> APIRouter:
                     if rule.scope == "personal"
                     else "Automatic from now on. It's listed with the household rules."
                 )
+                undo = Undo(f"/tiers/{category}/supervised", {"show": show})  # WS10
             elif change == "supervised":
                 rulebook.revoke_automatic(session.member, category)
                 message = "Back to asking first."
+                undo = Undo(f"/tiers/{category}/automatic", {"show": show})
             elif change == "resume":
                 autonomy.resume(category, by=session.member)
                 message = "Resumed. It runs automatically again."
             else:
                 return kit.page(request, "message.html", 404, title="Not found", body="")
         except (RuleError, AutonomyError, AccountsError) as exc:
-            message = str(exc)
-        return kit.redirect("/tiers", message)
+            message, undo = str(exc), None
+        return kit.redirect(f"{back}#tier-{category}", message, undo)
 
     return router
+
+
+# WS10: the page's filter, by each kind of action's state
+TIER_FILTERS: dict[str, tuple[str, ...]] = {
+    "all": (),
+    "automatic": ("automatic",),
+    "asks": ("asks", "locked"),
+    "paused": ("paused",),
+}
+
+
+def tier_state(category: Category, mine: bool) -> str:
+    """WS10: "locked" (always asks), "paused", "automatic" or "asks", for whoever's looking
+    (a personal one is automatic only for those who turned it on)."""
+    if category.capped:
+        return "locked"
+    personal = category.scope == "member"
+    automatic = mine if personal else category.tier is Tier.AUTOMATIC
+    if automatic and category.escalated:
+        return "paused"
+    return "automatic" if automatic else "asks"

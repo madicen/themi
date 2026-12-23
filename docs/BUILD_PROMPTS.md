@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS10 | Website pages: Trust tiers | Website pages | [ ] |
 | WS11 | Website pages: Family and Children | Website pages | [ ] |
 | WS12 | Website pages: Rules and memory | Website pages | [ ] |
 | WS13 | Website pages: Running on empty | Website pages | [ ] |
@@ -866,20 +865,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS10 · Website pages: Trust tiers
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Tiers and PhoneTiers boards; `tiers.html`; `autonomy/`.
-- UI: each kind of action is a row with a two-way switch (Asks first / Automatic, or "Automatic
-  for me" for your own things); what always asks has a lock. A paused one is a banner at the
-  top with the reason.
-- QoL: switch without opening the row, with Undo. Filter: All, Automatic, Asks first, Paused;
-  and find. "Make it automatic again" on the paused banner.
-- A switch is the same change the page makes today, kept by the trust tiers' own methods.
-Energy: none.
-Tests: a switch and its Undo; a locked one can't be switched; the filter and find; the banner and
-its button; not an admin as before.
 
 ### WS11 · Website pages: Family and Children
 Status: [ ]

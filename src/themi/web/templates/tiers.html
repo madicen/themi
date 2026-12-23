@@ -1,13 +1,15 @@
 {% extends "base.html" %}
-{% from "_page.html" import find_box %}
+{% from "_page.html" import find_box, page_head, segmented, banner %}
 {% from "_row.html" import row %}
 {% block title %}What Themi does alone · Themi{% endblock %}
 {% macro category_row(category) %}
 {% set personal = category.scope == "member" %}
 {% set on = category.name in mine %}
-{% set automatic = (personal and on) or (not personal and category.tier == 2) %}
+{% set now = state[category.name] %}
+{% set automatic = now in ("automatic", "paused") %}
+{% set can_switch = not category.capped and (member.is_admin or personal) %}
 {% if category.capped %}{% set chips = [("Always asks", "")] %}
-{% elif automatic and category.escalated %}{% set chips = [("Paused", "warn")] %}
+{% elif now == "paused" %}{% set chips = [("Paused", "warn")] %}
 {% elif automatic %}{% set chips = [("Automatic for you" if personal else "Automatic", "good")] %}
 {% else %}{% set chips = [("Asks first", "")] %}{% endif %}
 {% if category.escalated %}{% set meta = "Asking again because: " ~ category.escalation_reason %}
@@ -15,7 +17,28 @@
 {% elif personal and not category.capped %}{% set meta = "Yours to switch" %}
 {% else %}{% set meta = "" %}{% endif %}
 {% call(part) row(category.label, meta=meta, chips=chips, id="tier-" ~ category.name) %}
-{% if part == "body" %}
+{% if part == "actions" %}
+  {% if category.capped %}
+  <span class="tier-lock" title="Always asks first"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span class="sr-only">Always asks first</span></span>
+  {% elif can_switch %}
+  {# WS10: the two ways, the one it's in marked; the other is a button, so it switches without opening the row #}
+  <div class="tier-switch" role="group" aria-label="{{ category.label }}">
+    {% if automatic %}
+    <form method="post" action="/tiers/{{ category.name }}/supervised">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="show" value="{{ show }}">
+      <button aria-label="Ask first again: {{ category.label }}">Asks first</button>
+    </form>
+    <span class="on" aria-current="true">{{ "Automatic for me" if personal else "Automatic" }}</span>
+    {% else %}
+    <span class="on" aria-current="true">Asks first</span>
+    <form method="post" action="/tiers/{{ category.name }}/automatic">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="show" value="{{ show }}">
+      <button aria-label="Make automatic{% if personal %} for me{% endif %}: {{ category.label }}">{{ "Automatic for me" if personal else "Automatic" }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+{% else %}
   {% if category.capped %}
     <p class="muted">Always asks first. This can't become automatic.</p>
   {% elif personal %}
@@ -29,26 +52,7 @@
   {% if category.escalated %}
     <p class="alert">Asking again because: {{ category.escalation_reason }}</p>
   {% endif %}
-  {% if member.is_admin or (personal and not category.capped) %}
-  <div class="buttons">
-    {% if category.escalated and member.is_admin %}
-    <form method="post" action="/tiers/{{ category.name }}/resume">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">Resume automatic</button>
-    </form>
-    {% endif %}
-    {% if not category.capped %}
-      {% if automatic %}
-      <form method="post" action="/tiers/{{ category.name }}/supervised">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><button>Ask first again</button>
-      </form>
-      {% else %}
-      <form method="post" action="/tiers/{{ category.name }}/automatic">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><button>Make automatic{% if personal %} for me{% endif %}</button>
-      </form>
-      {% endif %}
-    {% endif %}
-  </div>
-  {% elif not category.capped %}
+  {% if not category.capped and not can_switch %}
   <p class="muted">An admin can change this one.</p>
   {% endif %}
 {% endif %}
@@ -56,12 +60,31 @@
 {% endmacro %}
 {% block content %}
 <script src="{{ asset('find.js') }}" defer></script>
-<h1>What Themi does {{ themi_words().on_own }}</h1>
+{{ page_head("What Themi does " ~ themi_words().on_own) }}
+{# WS10: what's paused, at the top, with the way back #}
+{% for category in paused %}
+{% call banner("warn") %}
+  <p><strong>{{ category.label }}</strong> is asking first again, because {{ category.escalation_reason }}.</p>
+  {% if member.is_admin %}
+  <form method="post" action="/tiers/{{ category.name }}/resume">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">Make it automatic again</button>
+  </form>
+  {% endif %}
+{% endcall %}
+{% endfor %}
 <p class="muted">Everything starts by asking first. Some kinds of action can become automatic;
 the rest always need a yes. Things that are your own, like your email, are automatic only
 for whoever turns them on. Shared things are the household's{% if not member.is_admin %},
 and admins change those{% endif %}.</p>
+<div class="page-tools">
+{{ segmented("Show", [
+  ("/tiers", "All", show == "all"),
+  ("/tiers?show=automatic", "Automatic", show == "automatic"),
+  ("/tiers?show=asks", "Asks first", show == "asks"),
+  ("/tiers?show=paused", "Paused", show == "paused"),
+]) }}
 {{ find_box("Find something Themi does") }}
+</div>
 {% for group in groups %}
 <section data-group>
 <h2>{{ group.heading.title }}</h2>
@@ -69,6 +92,8 @@ and admins change those{% endif %}.</p>
 {% for category in group.categories %}{{ category_row(category) }}{% endfor %}
 </div>
 </section>
+{% else %}
+{% if not off %}<p class="empty muted">Nothing {{ {"automatic": "is automatic", "asks": "asks first", "paused": "is paused"}.get(show, "here") }} right now.</p>{% endif %}
 {% endfor %}
 {% if off %}
 <details class="group" data-group>
