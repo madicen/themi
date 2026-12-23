@@ -742,3 +742,15 @@ form.chat-search input { flex: 1; min-width: 0; }
 .chat-suggest { scrollbar-width: none; }
 .chat-suggest::-webkit-scrollbar { display: none; }
 @media (max-width: 760px) { .chat-search { flex: 1 1 100%; } }
+
+/* WS7: Talks */
+.talks { margin-top: var(--space-3); }
+.talk-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.talk-parts h3 { font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 var(--space-1); }
+.talk-parts ul { margin: 0; padding-left: 1.1rem; }
+.talk-parts ul.steps { padding-left: 0; }
+.talk-options li.chosen { font-weight: 600; }
+button.step.ticked-to-do::before { background: var(--accent); border-color: var(--accent); }
+span.step.ticked { text-decoration: line-through; color: var(--muted); }
+.talk-summary { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); background: var(--soft); border-radius: 8px; }
+@media (max-width: 760px) { .talk-parts { grid-template-columns: 1fr; } }

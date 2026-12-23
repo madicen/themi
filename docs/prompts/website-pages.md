@@ -10,6 +10,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS4 | Website pages: Lists | Website pages | [x] 2026-12-22 |
 | WS5 | Website pages: Week | Website pages | [x] 2026-12-22 |
 | WS6 | Website pages: Chat | Website pages | [x] 2026-12-22 |
+| WS7 | Website pages: Talks | Website pages | [x] 2026-12-22 |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -194,3 +195,30 @@ Notes:
 - `tests/fixtures/chrome.py`: `serving(app)` pulled out of `page_in_chrome`, and
   `site_in_chrome(app, member, path)` opens a website page signed in by cookie (no Telegram),
   for the Enter / Shift-Enter test. The look tool (`tests/pictures/look.py`) can show /chat.
+
+### WS7 · Website pages: Talks
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Talks board; `talks.html`; the CV prompts' notes on talk records.
+- UI: each talk a card: topic, when, where it stands in one line, a status chip (Going on,
+  Paused, Done). Open: Options (the chosen one marked), what's Settled and the Next steps, side
+  by side.
+- QoL: filter by status. Next steps are tickable. "Pick it up in chat" and "Mark it done" on the
+  card. "Think something through" starts one without knowing /think.
+Energy: none.
+Tests: the filter; a next step ticked and kept; picking it up opens chat on that talk; done;
+starting one from the page.
+
+Notes:
+- A card per talk: topic, when it started, where it stands in a line (`talk_pages.standing`:
+  the summary when done, else what was chosen and how many next steps are left), and a chip.
+  Open: Options (the chosen one marked), Settled and Next steps side by side (stacked on a
+  phone), the summary when there is one.
+- Filter by status with counts (`?show=open|paused|done`).
+- A next step ticks on the page (`Talks.tick_step`, the card button's toggle, now public), kept
+  on the talk, and the card in chat is edited to match. One already done can't be ticked.
+- "Pick it up in chat" (`Talks.pick_up`) makes it the talk going on and Themi says where it
+  was, as /think does; with the website chat on it goes to /chat. "Mark it done"
+  (`Talks.mark_done`) ends that talk with its summary (finish takes the talk now), leaving
+  the one going on alone.
+- "Think something through" starts one through the same path as /think and a topic.

@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS7 | Website pages: Talks | Website pages | [ ] |
 | WS8 | Website pages: My AI | Website pages | [ ] |
 | WS9 | Website pages: Accounts | Website pages | [ ] |
 | WS10 | Website pages: Trust tiers | Website pages | [ ] |
@@ -869,19 +868,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS7 · Website pages: Talks
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Talks board; `talks.html`; the CV prompts' notes on talk records.
-- UI: each talk a card: topic, when, where it stands in one line, a status chip (Going on,
-  Paused, Done). Open: Options (the chosen one marked), what's Settled and the Next steps, side
-  by side.
-- QoL: filter by status. Next steps are tickable. "Pick it up in chat" and "Mark it done" on the
-  card. "Think something through" starts one without knowing /think.
-Energy: none.
-Tests: the filter; a next step ticked and kept; picking it up opens chat on that talk; done;
-starting one from the page.
 
 ### WS8 · Website pages: My AI
 Status: [ ]
