@@ -125,6 +125,13 @@ sections to read first; this list is which doc goes with which prompts.
 - Recipes pages on the website (RC9 to RC12): how they look and what they do is in the interactive
   mock, Themi Recipes page redesign, https://claude.ai/artifact/6d6Sw4etjCGCA7aKArbAMh (an artifact,
   read with the artifact tools).
+- Website pages (every page not reworked before: Home, Tasks, Lists, Week, Chat, Talks, My AI,
+  Accounts, Tiers, Family, Children, Rules and memory, Running on empty, the household's pages,
+  Usage and Development) and the morning picture coloured by calendar: the interactive mock,
+  Themi website: the rest of the pages, and the morning picture,
+  https://claude.ai/artifact/P6HQFSZhMiNsSpwSgLJvGU (a design canvas, read with the artifact
+  tools). It is the design source for the WS prompts, and for DC14 and DC15 (its "morning"
+  page, version A).
 - Burnout mode (medicine and dated things kept safe, sounding unsafe, the wall, the partner's side,
   the good-day plan, coming back): what research says, the gaps and the before and after mocks are
   in Burnout mode audit, https://claude.ai/artifact/2JEbBbTgmwwabPh2FcNHeC (an artifact, read with

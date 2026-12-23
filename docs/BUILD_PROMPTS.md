@@ -46,6 +46,29 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
+| DC14 | Day card: each calendar in its person's colour | Day card | [ ] |
+| DC15 | Day card: the key, tinted labels and the leave chip | Day card | [ ] |
+| WS1 | Website pages: the shared pieces | Website pages | [ ] |
+| WS2 | Website pages: Home | Website pages | [ ] |
+| WS3 | Website pages: Tasks | Website pages | [ ] |
+| WS4 | Website pages: Lists | Website pages | [ ] |
+| WS5 | Website pages: Week | Website pages | [ ] |
+| WS6 | Website pages: Chat | Website pages | [ ] |
+| WS7 | Website pages: Talks | Website pages | [ ] |
+| WS8 | Website pages: My AI | Website pages | [ ] |
+| WS9 | Website pages: Accounts | Website pages | [ ] |
+| WS10 | Website pages: Trust tiers | Website pages | [ ] |
+| WS11 | Website pages: Family and Children | Website pages | [ ] |
+| WS12 | Website pages: Rules and memory | Website pages | [ ] |
+| WS13 | Website pages: Running on empty | Website pages | [ ] |
+| WS14 | Website pages: Maintenance | Website pages | [ ] |
+| WS15 | Website pages: Spending and Takeout | Website pages | [ ] |
+| WS16 | Website pages: Safeway | Website pages | [ ] |
+| WS17 | Website pages: Trips | Website pages | [ ] |
+| WS18 | Website pages: Guides | Website pages | [ ] |
+| WS19 | Website pages: Emails to archive | Website pages | [ ] |
+| WS20 | Website pages: Usage and Development | Website pages | [ ] |
+| WS21 | Website pages: the README, the guides and pictures | Website pages | [ ] |
 
 ## Tracks
 
@@ -817,3 +840,409 @@ Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
 
 Notes:
+
+## Day card
+
+On 2026-12-22 Michael chose version A of the morning picture in the interactive mock, Themi
+website: the rest of the pages, and the morning picture
+(https://claude.ai/artifact/P6HQFSZhMiNsSpwSgLJvGU, a design canvas, read with the artifact
+tools; its "morning" page). It is the design source for DC14 and DC15, with the Day Card Plan
+for everything the mock doesn't change.
+
+What's wrong today: every family event's title ends "(on the … calendar)", Michael's end
+"(Michael)", so long titles are cut off and the same words are read over and over; and there are
+only two colours, blue for yours and the family's alike and purple for the partner's.
+
+Agreed with Michael while it was drawn:
+
+- Each event takes its calendar's colour, the same as the wall's columns: a person's calendar
+  their colour (Erin green, Michael rose in the demo), one read by more than one person the
+  family's purple with the wall's house mark. One person keeps one colour on everyone's picture.
+- The colours are the household's wall colours, so changing someone's colour (on Wall frames,
+  and on Family after WS11) changes the picture too.
+- A small key under "Your calendar" replaces the names in the titles. Titles are drawn bare.
+- The morning message's text keeps naming the calendar where text is all there is.
+- Version B (a lane for each calendar) was not chosen.
+
+### DC14 · Day card: each calendar in its person's colour
+Status: [ ]
+Depends on: DC13
+Read first: the mock's "For building it" note; `day_card.py` (`THEMES`, `events()`, `Kind`);
+`day_summary.py` around `_shared_calendars()` and `whose`; `themi_home/wall_columns.py`
+(`TONES`, `DEFAULT_TONES`, `WallColumns.layout`); `wall.css`'s `.tone-*`; `core/services.py`.
+- The household's colours as a core service: whose colour is whose (a person, and Together),
+  with each tone's light and dark colour for pictures. The Home module fills it from
+  `WallColumns`; without Home it's the wall's defaults by the household's order, so the picture
+  looks the same as before any choice. The core never reads `wall_columns`.
+- An event on the card knows its calendar's owner, or that it's shared (read by more than one
+  person). `day_summary` passes that instead of writing it into the title for the picture; the
+  message's text keeps its words.
+- `THEMES` gets the tones (p0 to p6, family) in light and dark, from `wall.css`, and an event
+  is drawn in its tone. Held time stays dashed grey; the travel lead-in takes its event's tone.
+- Golden files change: the busy cards (titles lose their suffixes, the colours change). Say so
+  in the commit.
+Energy: none. The same events, coloured by whose they are; no new data stream or outbox kind.
+Tests: a family event and a partner's event with bare titles and their tones; a chosen colour on
+Wall frames reaches the picture; no Home module (`test_absent_modules`) gives the default
+colours; dark; the message's text still names the calendar; no energy and no red (the existing
+test).
+
+### DC15 · Day card: the key, tinted labels and the leave chip
+Status: [ ]
+Depends on: DC14
+Read first: the mock's DayCard and DayCardDark boards and the version A note; `day_card.py`'s
+layout; `tests/pictures/readme.py`.
+- A key under "Your calendar": a swatch and name for each calendar on today's card (the house
+  mark for the family's). Only the calendars with something on today. The all-day row carries
+  the house mark too.
+- Labels sit on a light tint of their tone, and the time is written in the tone.
+- The drive before an event is a striped lead-in; "leave 1:20" is a chip in the wall's
+  out-the-door colour (#a8380a on #fbe6dc light, the wall's dark ones in dark).
+- The weather panel is tinted for the weather (rain #E3EDF8; the rest from the Weather plan's
+  kinds), dark too. The meters footer stays as it is.
+- The layout room the mock took: the weather panel shorter, so the key fits without crowding
+  the timeline. Nothing runs off the card with six events and a long title.
+- `docs/images/day-card.png` and `-dark.png` again (`make pictures ONLY=day-card`). Look at
+  them against the mock before committing.
+Energy: none. Drawing only.
+Tests: the key lists only today's calendars, in the wall's order; a day of only your own events
+has a key of one (or none: as the mock has it); labels' tint and time colour; the leave chip;
+rain's tint; goldens updated (said in the commit); the docs' pictures check.
+
+## Website pages
+
+On 2026-12-22 Michael asked for the pages not yet reworked to be brought up to Recipes, Modules
+and Settings: a pass on how each looks and one on how easy it is to use. The interactive mock,
+Themi website: the rest of the pages, and the morning picture
+(https://claude.ai/artifact/P6HQFSZhMiNsSpwSgLJvGU, a design canvas, read with the artifact
+tools), is the design source for the WS prompts. Each page's board has a teal "UI pass" note and
+an orange "QoL pass" note under it: the prompt's bullets are those notes, and the board shows
+the rest. The look is the Recipes and Modules pages' (`themi.css`, `module_group.html`,
+`home/recipes.css`): cards with 14px corners, tiles, pills at least 44px tall.
+
+Agreed with Michael while it was drawn:
+
+- One person has one colour everywhere: the wall, the morning picture (DC14), Home's Today,
+  Accounts' calendars, Family. It is picked on Family (WS11) as well as on Wall frames.
+- The week page gets no colour scale: colouring Themi's words by how good they are would be an
+  energy score in disguise. Only quiet hours and busy times are greyed, a first guess dashed.
+- "Was due" is amber with its date, never red.
+- A tick or a move has Undo in a toast rather than a confirm first.
+- Each page works on a phone at 390px (the mock's phone boards), and in dark.
+
+Every WS prompt: look at the page in a browser, wide and phone, light and dark, against its
+board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
+as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
+that asserted the old markup are changed to assert the new, and the commit says which.
+
+### WS1 · Website pages: the shared pieces
+Status: [ ]
+Depends on: RC12, MP14
+Read first: the mock's Home, Tasks and Tiers boards; `base.html`, `_page.html`, `_row.html`,
+`_tile.html`; `themi.css`.
+- A page head: the title, one line under it, and the page's main action on the right.
+- A segmented control (one choice of a few, a link or a radio each, no script needed), used for
+  group-by and filters.
+- A round tick for done, and an Undo toast after it (and after a move or a switch): the change
+  is made at once, and Undo puts it back. Without script, the page reloads with the toast.
+- A find box that filters the list in place, and works without script as a search.
+- Chips (status, count, "Was due"), a banner (with up to two actions), and a fold for "Recently"
+  and the like, each a small template or class.
+- The pieces go in `themi.css` and small templates, each used by the pages after this one.
+Energy: none. Pieces of pages.
+Tests: each piece on a test page; Undo puts a tick back, twice is harmless, and an old Undo
+doesn't undo something newer; the find box without script; keyboard reach and labels; 390px.
+
+### WS2 · Website pages: Home
+Status: [ ]
+Depends on: WS1, DC14
+Read first: the mock's Home and PhoneHome boards; `dashboard.html` and `dashboard/`; the
+dashboard's route; `Waiting` and `Panel` in `modules/web.py`.
+- UI: a greeting with the date and one line on the day (what wants a yes, what's on your list,
+  the weather), instead of "Hi Erin". Two columns: what needs you on the left, what's happening
+  on the right. Today is a list in each calendar's colour (DC14's service), with a link to the
+  morning picture. Waiting-on-you cards have an icon in their module's colour and the words
+  Themi would send.
+- QoL: one box at the top adds a task or asks Themi (to chat, as a message would). Answer
+  Themi's questions on the card (Send it / Change it / Not now), and the card says what
+  happened. Round ticks with Undo. Groceries: add from Home, see what's on it, fill the Safeway
+  cart (when Safeway is on). Around the house rows carry their action (Washer: "Emptied it").
+  Recently folds away.
+- The greeting's line never shows an energy score or a word ranked by energy.
+Energy: none. The box sends what a chat message would; answers go through the trust tiers as the
+buttons in Telegram do. No new data stream or outbox kind.
+Tests: the line on the day (nothing waiting, a list, no weather module); a question answered on
+the card goes through `autonomy.stage`; the box makes a task or a chat message; ticks with Undo;
+Groceries without Safeway; Today's colours; a scenario: Erin opens Home and says yes to one.
+
+### WS3 · Website pages: Tasks
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Tasks and PhoneTasks boards; `tasks.html`, `_task_row.html`,
+`_task_done.html`; the tasks routes.
+- UI: grouped by when (Was due, Today, This week, Later, No date) with counts. Group-by is a
+  segmented control. "Was due" is an amber chip with the date. A shared task shows the other
+  person's initial, not a sentence.
+- QoL: add from the top, and Themi says the date it heard ("Due Fri 25 Dec") before Add. Tick
+  with Undo. A task opens in place: its steps to tick, its history, and put it off (Tomorrow,
+  Next week, a day). Mine / Shared filter. What you added for someone else folds away at the
+  bottom.
+Energy: none. The same tasks; putting one off is what Telegram's "later" does. No new stream.
+Tests: each group with its count; the date heard, and none; a step ticked; put off to each
+choice; the filter; the fold; Undo; a scenario: a task added from the page with a date.
+
+### WS4 · Website pages: Lists
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Lists and PhoneLists boards; `lists.html` and its routes.
+- UI: lists down the side, the open list beside them (on a phone, one then the other with
+  "‹ All lists"). Each list card says what's left and whether it's just yours or on the wall.
+  Groceries are grouped by where they usually come from.
+- QoL: the add box at the top of the open list. A tick moves an item into a folded "Ticked"
+  with Undo, and "Clear the ticked ones". Each item says why it's there ("for Lasagna", "from
+  your tasks"). Fill the Safeway cart from the list (when Safeway is on). Someday items are one
+  quiet line.
+Energy: none.
+Tests: the side and the open list, and the phone's two steps; why an item is there; ticked,
+Undo, cleared; groceries by where from; without Safeway.
+
+### WS5 · Website pages: Week
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Week board; `week.html`; `energy/week.py` (`WEEK_WORDS`); the week's
+feedback route.
+- UI: a grid, days across and morning, afternoon, evening down, each cell in Themi's own words.
+  No colour scale; only quiet hours and busy times greyed, a first guess dashed. Good moments
+  are chips.
+- QoL: tap a cell to answer "Usually better / Usually harder / That's right" there; the cell
+  changes to what you said. "What it notices" links to its Settings row.
+- Nothing on the page is a number or a colour ranked by energy.
+Energy: none new. The answers are the feedback the row's buttons give today, by the same route.
+Tests: the grid's words; no score and no ramp (a test like the day card's); an answer changes
+the cell and is recorded as before; quiet and busy greyed; the first guess dashed; 390px.
+
+### WS6 · Website pages: Chat
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Chat and PhoneChat boards; `chat.html`, `_chat_log.html`; the website
+chat prompts' notes (WC).
+- UI: bubbles, days marked, Themi's buttons inside its message, a rounded composer that stays at
+  the bottom. Thumbs and Reply quietly under each of Themi's messages.
+- QoL: suggestions above the composer (What's on tomorrow?, Add to groceries…, Think something
+  through). Enter sends, Shift and Enter for a new line, said under the box. Reply from any
+  message, with "Don't reply" to cancel. Search the chat. "Themi is writing…" after you send.
+Energy: none. The same chat.
+Tests: Reply and its cancel; the search; the suggestions fill the box, not send; Enter and
+Shift-Enter in a real Chrome; buttons inside a message still act.
+
+### WS7 · Website pages: Talks
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Talks board; `talks.html`; the CV prompts' notes on talk records.
+- UI: each talk a card: topic, when, where it stands in one line, a status chip (Going on,
+  Paused, Done). Open: Options (the chosen one marked), what's Settled and the Next steps, side
+  by side.
+- QoL: filter by status. Next steps are tickable. "Pick it up in chat" and "Mark it done" on the
+  card. "Think something through" starts one without knowing /think.
+Energy: none.
+Tests: the filter; a next step ticked and kept; picking it up opens chat on that talk; done;
+starting one from the page.
+
+### WS8 · Website pages: My AI
+Status: [ ]
+Depends on: WS1
+Read first: the mock's My AI board; `ai.html`, `_test_result.html`; `ai/settings.py`.
+- UI: AI services are cards with their status (Working, Not reachable) and the key's last
+  letters. Where each job goes is a table: job, first choice, if that fails, grouped by kind.
+- QoL: "Test it" on each says how fast it answered, or that it didn't. A banner names jobs with
+  nothing set, and fixes them in one press. Adding a service is one tile; picture limits are one
+  line with Change.
+- Keys are never shown beyond their last letters, nor logged.
+Energy: none.
+Tests: the test's time and its failure (fakes, no network); the banner and its fix; a key's last
+letters only; the table's groups.
+
+### WS9 · Website pages: Accounts
+Status: [ ]
+Depends on: WS1, DC14
+Read first: the mock's Accounts board; `accounts.html`, `accounts/`, the Google module's
+`accounts/google.html`; `AccountsSection`.
+- UI: a summary line at the top ("everything's connected except the fridge"). Each Google
+  account is a card; its calendars, expected emails and the cookbook are three tiles inside it.
+  Household connections are a grid of tiles with their status.
+- QoL: a broken link says so, with "Link it again" right there. Calendars Themi reads open in
+  place, each with on/off and its colour (DC14's), with a link to Family to change it. Watching
+  the inbox is a tick; time-sensitive senders are one line.
+Energy: none.
+Tests: the summary line with nothing broken, one, several; a broken link's button; a calendar
+turned off and on; the colour shown is the wall's; without the Google module.
+
+### WS10 · Website pages: Trust tiers
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Tiers and PhoneTiers boards; `tiers.html`; `autonomy/`.
+- UI: each kind of action is a row with a two-way switch (Asks first / Automatic, or "Automatic
+  for me" for your own things); what always asks has a lock. A paused one is a banner at the
+  top with the reason.
+- QoL: switch without opening the row, with Undo. Filter: All, Automatic, Asks first, Paused;
+  and find. "Make it automatic again" on the paused banner.
+- A switch is the same change the page makes today, kept by the trust tiers' own methods.
+Energy: none.
+Tests: a switch and its Undo; a locked one can't be switched; the filter and find; the banner and
+its button; not an admin as before.
+
+### WS11 · Website pages: Family and Children
+Status: [ ]
+Depends on: WS1, DC14
+Read first: the mock's Family, PhoneFamily and Children boards; `family.html`, `children.html`;
+`themi_home/web/wall_frame_pages.py`; the Children Master Plan's "Rules every children's plan
+keeps".
+- Family UI: people are cards with an avatar in their colour and chips (Admin, On Telegram, Not
+  on Telegram yet). Children link to their page. The household's name, time zone and address at
+  the bottom.
+- Family QoL: the invite code big, with Copy and how long it lasts. Pick each person's colour
+  here, through DC14's service (the same choice as Wall frames; not shown without Home). Time
+  zone as a place name.
+- Children UI: the child's card: avatar, age, pronouns, guardians and her stage as a chip. Her
+  pages (routines, daycare, stories, milestones) are tiles.
+- Children QoL: "On her own" and the next stage said plainly (nothing turns on by itself).
+  Pronouns and name changed in place. Guardians and removing her fold away together.
+- Words about a child come from `spoken(child)`, never a fixed "she".
+Energy: none.
+Tests: a colour picked on Family shows on Wall frames and the picture; the invite's Copy and
+lifetime; the time zone's place name round trip; a child with he/him and they/them; the stage
+words; without Home.
+
+### WS12 · Website pages: Rules and memory
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Rules board; `knowledge.html`; the rules, memory, places and journal
+routes.
+- UI: Rules, Memory, Places and Journal as tabs with counts, instead of one long page. A draft
+  from chat is a banner with Lock it in / Set it aside.
+- QoL: pin and unpin a memory in one press. Find works across the tab; the journal's search says
+  what to try. Places say parking minutes and how early in one line.
+Energy: none.
+Tests: each tab and its count; old anchors go to their tab; the draft banner's two actions; pin;
+find in each tab; a place's line (PW's numbers).
+
+### WS13 · Website pages: Running on empty
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Empty board; `running_on_empty.html`; the burnout prompts' notes (BO).
+- UI: the plan as four cards: Still comes to you, Goes to the partner, A shorter version, Can
+  wait, each with its colour and count. One line on top sums up a burnout day.
+- QoL: "Move" on any item sends it to another card in one tap, with Undo. Add something to any
+  card. What comes to you when the partner is running on empty is right below.
+- The partner's name and pronouns through `spoken`. Medicine and dated things stay where BO put
+  them (they can't be moved to Can wait).
+Energy: none. The plan as kept today.
+Tests: a move and its Undo; what can't be moved; adding to a card; the summing-up line; the
+partner's side.
+
+### WS14 · Website pages: Maintenance
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Upkeep and PhoneUpkeep boards; `maintenance.html` (Home module).
+- UI: grouped by Due now, Coming up, Later this year. Who looks after it is an avatar; the
+  months it's done in are a small strip of 12.
+- QoL: "Done today" on the row for what's due, without opening it. Open: steps, the last times
+  with their notes, a note for next time, Not this week, Change it.
+Energy: none.
+Tests: the groups at a frozen date; Done today with Undo; a note for next time kept and shown
+next time; Not this week.
+
+### WS15 · Website pages: Spending and Takeout
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Spending, PhoneSpending and Takeout boards; `spending.html`,
+`takeout.html`; the expense sheets prompts' notes (EX).
+- Spending UI: a month switcher, then two tiles: takeout against its budget (with a bar), and
+  your business total. What was spent is a table.
+- Spending QoL: "For work" is a tick on your own rows. Filter: All, Food, For work, Mine. A
+  missing receipt is a banner with Add it / It had none. Download as CSV on the tile.
+- Takeout UI: what's left this month at the top. Favourites are cards with what to order and
+  roughly what it comes to.
+- Takeout QoL: each says whether it fits what's left. Open on DoorDash and Copy the order side by
+  side. When it's offered is three plain fields.
+- Only your own rows can be ticked for work.
+Energy: none.
+Tests: the month switch; the for-work tick on yours and not on another's; the filter; the
+receipt banner; the CSV; a favourite that fits and one that doesn't.
+
+### WS16 · Website pages: Safeway
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Safeway board; `safeway.html`; the SG prompts' notes.
+- UI: the helper's state as one row: where it's connected, when it last checked in, its last
+  fill. What the cart buys and own search words as tabs.
+- QoL: find an item. Always this one / Not this one / Search for something else on the open
+  row. Merging is "The same thing as…" on the item, not two blank boxes at the bottom.
+Energy: none.
+Tests: the state row (never checked in, checked in, a fill); each choice on a row kept as
+today's forms keep it; merging from the item; find.
+
+### WS17 · Website pages: Trips
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Trips board; `trip_setup.html`; the trips prompts' notes (VA).
+- UI: the next trip is a banner with when getting ready starts. House jobs are columns by day
+  before leaving, each job a card with who, any condition, and whether it ticks itself.
+- QoL: packing is each person's list side by side. The pet sitter tab has the wall's checklist
+  and "will it last?" with Add it to groceries.
+Energy: none.
+Tests: no trip, one trip; the jobs by day; packing per person; "will it last?" adds to groceries.
+
+### WS18 · Website pages: Guides
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Guides board; `guides.html` (core and Home); `modules/guides.py`.
+- UI: guides down the side, the open one beside it. A chart guide is drawn as a table, not
+  monospaced text.
+- QoL: Ask Themi about it, and Edit. It says where it was read from and which line was hard to
+  read. Find a guide.
+Energy: none.
+Tests: a chart guide as a table; the hard line shown; Ask opens chat about that guide; find.
+
+### WS19 · Website pages: Emails to archive
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Noise and PhoneNoise boards; `email_noise.html` (Google module).
+- UI: grouped by sender with counts; each email a row with when it came.
+- QoL: tick a whole sender at once. "Always archive from …" on the sender. The bar at the bottom
+  stays in reach and says what it will do (Archive all 8, or the 3 ticked), with Undo.
+- Archiving goes through the trust tiers as it does today; "Always archive" is the rule the
+  module keeps for it, asked through the tiers like any new standing rule.
+Energy: none.
+Tests: a sender ticked; the bar's words for all and for some; Undo; "always archive" kept and
+used next time; the Gmail fake only.
+
+### WS20 · Website pages: Usage and Development
+Status: [ ]
+Depends on: WS1
+Read first: the mock's Usage and Dev boards; `usage.html`, `dev.html`; the UC prompts' notes.
+- Usage UI: four tiles on top (closest to its limit, needs a look, AI calls, busiest day). Each
+  group is a table with bars for today and the month against the limit; amber past 80%.
+- Usage QoL: filter: All, Getting close, Needs a look; find. Press a limit to set the
+  household's own, in place. Slow background jobs fold away.
+- Development UI: the server card says what's running and what's out, with Update and Restart
+  as buttons. Reply times are tiles; the slowest are rows with a bar split into model, tools and
+  sending.
+- Development QoL: Update asks once in place instead of behind a fold. Open a slow reply to see
+  its steps. Tools and thumbs-downs are two short cards.
+Energy: none.
+Tests: the tiles; amber at 80% and not 79%; a limit set in place; Update's ask; a slow reply's
+steps; admins only.
+
+### WS21 · Website pages: the README, the guides and pictures
+Status: [ ]
+Depends on: WS2, WS3, WS4, WS5, WS6, WS7, WS8, WS9, WS10, WS11, WS12, WS13, WS14, WS15,
+WS16, WS17, WS18, WS19, WS20
+Read first: the README; `docs/FEATURES.md`; the module guides under `setup/`;
+`tests/pictures/readme.py`.
+- `docs/FEATURES.md`, the README and the module guides say what the pages are now.
+- `docs/images/phone-home.png` and `week.png` again, light and dark, and a picture of Home
+  wide (`make pictures`). Look at them before committing.
+- Look at every page once more, wide and phone, light and dark, against the mock.
+Energy: none. Docs.
+Tests: the docs' pictures check.
