@@ -47,7 +47,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | FL3 | Flights: timing a pickup | Flights | [~] |
-| FL4 | Flights: the pickup on the wall | Flights | [ ] |
 | FL5 | Flights: finding flights in email and the calendar | Flights | [ ] |
 | FL6 | Flights: departures and drop-offs | Flights | [ ] |
 | FL7 | Flights: Trips | Flights | [ ] |
@@ -913,19 +912,6 @@ Notes:
   minutes off the heads-up's TomTom time (3:50 against 3:40 in the scenario).
 - Airports with a cell phone lot are a short table in `flight_times.AIRPORTS` (SFO, OAK, SJC,
   LAX, SEA, HNL); any other is its code and the reading's name, with no lot named.
-
-### FL4 · Flights: the pickup on the wall
-Status: [ ]
-Depends on: FL3
-Read first: the plan's "The wall"; the canvas's Wall-Pickup board; the Wall Alerts Plan.
-- The pickup card in Today: title, flight and route, the driver, a plain status chip, the
-  progress bar, the three tiles (at the gate, out, leave); cancelled as dashes with what's
-  known. Teal for a pickup.
-- "Flights we're following" beside Today, two weeks ahead.
-- The out-the-door countdown takes over at the leave time, as for any event.
-**Energy:** none. No new stream or kind.
-Tests: each status; the "was 3:40" note; a guest's card shows only name, flight and times;
-no energy score; light and dark.
 
 ### FL5 · Flights: finding flights in email and the calendar
 Status: [ ]

@@ -6,6 +6,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | --- | --- | --- | --- |
 | FL1 | Flights: the module, AirLabs and following a flight | Flights | [x] |
 | FL2 | Flights: the watcher | Flights | [x] |
+| FL4 | Flights: the pickup on the wall | Flights | [x] |
 
 ### FL1 · Flights: the module, AirLabs and following a flight
 Status: [x] 2026-12-22
@@ -82,3 +83,30 @@ Notes:
   Rebooking from email is FL5's.
 - The out-of-calls message goes once a month to each person, from the first flight that
   hits the limit.
+
+### FL4 · Flights: the pickup on the wall
+Status: [x] 2026-12-22
+Depends on: FL3
+Read first: the plan's "The wall"; the canvas's Wall-Pickup board; the Wall Alerts Plan.
+- The pickup card in Today: title, flight and route, the driver, a plain status chip, the
+  progress bar, the three tiles (at the gate, out, leave); cancelled as dashes with what's
+  known. Teal for a pickup.
+- "Flights we're following" beside Today, two weeks ahead.
+- The out-the-door countdown takes over at the leave time, as for any event.
+**Energy:** none. No new stream or kind.
+Tests: each status; the "was 3:40" note; a guest's card shows only name, flight and times;
+no energy score; light and dark.
+Notes:
+- Deviation: the pickup card is at the top of the Together column (a module's card,
+  `WallPart.card`), not inside the Today card: Today is the calendar's own. "Flights we're
+  following" is under it in the same part, for the next two weeks; a flight further off is
+  on the Flights page.
+- The chip's words: On time, About N min late/early (from 10 minutes, rounded to 5), In the
+  air, Landed, At the gate, Diverted, Cancelled, Not checked yet. "was 3:40" when the gate
+  time is 5 minutes or more off the schedule's. No position words ("Over Nevada"): that
+  needs a place lookup for the plane, left for later.
+- The countdown is travel's own leave card from the pickup's heads-up (FL3), with no change
+  to the wall. Its title shows only when the driver shares calendar details, as for any event.
+- The drop-off (purple) and our flight (orange) tints are in `wall.css` now; their cards
+  come with FL6 and FL7.
+- On the phone's Together page too (`on_phone`).
