@@ -929,3 +929,46 @@ table.spend-table form { margin: 0; }
 .noise-mail .grow, .noise-bar .grow { flex: 1 1 auto; }
 .noise-when { white-space: nowrap; font-size: .9rem; }
 .noise-bar { justify-content: space-between; }
+
+/* WS20: Usage */
+.use-tiles { grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
+.use-big { display: block; font-size: 1.5rem; font-weight: 700; margin: 2px 0; }
+.g-tile.warn { border-color: var(--warn); background: var(--warn-bg); }
+table.use-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+table.use-table th, table.use-table td { text-align: left; padding: .55rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.use-table thead th { font-size: .8rem; color: var(--muted); font-weight: 600; background: var(--soft); }
+table.use-table tbody th { font-weight: 600; min-width: 11rem; }
+.use-unit { display: block; font-weight: 400; font-size: .85rem; }
+.use-number { display: block; font-size: .9rem; }
+progress.use-bar { display: block; width: 100%; min-width: 6rem; height: 8px; border: 0; border-radius: 999px; background: var(--soft); overflow: hidden; margin: .3rem 0; appearance: none; }
+progress.use-bar::-webkit-progress-bar { background: var(--soft); border-radius: 999px; }
+progress.use-bar::-webkit-progress-value { background: var(--good); border-radius: 999px; }
+progress.use-bar::-moz-progress-bar { background: var(--good); border-radius: 999px; }
+progress.use-bar.close::-webkit-progress-value { background: var(--warn); }
+progress.use-bar.close::-moz-progress-bar { background: var(--warn); }
+.use-limit > summary { cursor: pointer; color: var(--accent); }
+.use-limit[open] { min-width: 16rem; }
+@media (max-width: 760px) {
+  table.use-table thead { display: none; }
+  table.use-table tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+  table.use-table tbody th { grid-column: 1 / -1; }
+  table.use-table td:last-child { grid-column: 1 / -1; }
+  table.use-table th, table.use-table td { border-bottom: 0; }
+}
+
+/* WS20: Development */
+.server-card .section-head { margin-top: 0; justify-content: space-between; }
+.server-card .section-head h2 { margin: 0; }
+.server-buttons { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.ask-in-place p { margin-top: 0; }
+.slow-reply { border-bottom: 1px solid var(--line); padding: var(--space-2) var(--space-3); }
+.slow-reply:last-child { border-bottom: 0; }
+.slow-reply > summary { cursor: pointer; display: grid; gap: var(--space-1); min-height: 44px; }
+.split-bar { display: block; width: 100%; height: 8px; border-radius: 999px; overflow: hidden; background: var(--soft); }
+.part-model { fill: var(--accent); background: var(--accent); }
+.part-tools { fill: var(--warn); background: var(--warn); }
+.part-send { fill: var(--muted); background: var(--muted); }
+.key { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .35rem; vertical-align: baseline; }
+.slow-steps { margin: var(--space-2) 0; }
+.dev-cards { margin-top: var(--space-4); align-items: start; }
+.dev-cards .card h2 { margin-top: 0; }

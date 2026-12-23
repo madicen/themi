@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS20 | Website pages: Usage and Development | Website pages | [ ] |
 | WS21 | Website pages: the README, the guides and pictures | Website pages | [ ] |
 | FL1 | Flights: the module, AirLabs and following a flight | Flights | [ ] |
 | FL2 | Flights: the watcher | Flights | [ ] |
@@ -856,23 +855,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS20 · Website pages: Usage and Development
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Usage and Dev boards; `usage.html`, `dev.html`; the UC prompts' notes.
-- Usage UI: four tiles on top (closest to its limit, needs a look, AI calls, busiest day). Each
-  group is a table with bars for today and the month against the limit; amber past 80%.
-- Usage QoL: filter: All, Getting close, Needs a look; find. Press a limit to set the
-  household's own, in place. Slow background jobs fold away.
-- Development UI: the server card says what's running and what's out, with Update and Restart
-  as buttons. Reply times are tiles; the slowest are rows with a bar split into model, tools and
-  sending.
-- Development QoL: Update asks once in place instead of behind a fold. Open a slow reply to see
-  its steps. Tools and thumbs-downs are two short cards.
-Energy: none.
-Tests: the tiles; amber at 80% and not 79%; a limit set in place; Update's ask; a slow reply's
-steps; admins only.
 
 ### WS21 · Website pages: the README, the guides and pictures
 Status: [ ]

@@ -101,5 +101,6 @@ def core_values(scenario: Scenario) -> dict[str, object]:
 async def test_a_row_elsewhere_has_no_icon(scenario: Scenario, site: httpx.AsyncClient) -> None:
     DraftStore(scenario.app.db).save(Draft(), None)
     await sign_in(scenario, site, "Erin")
-    page = (await site.get("/admin/usage")).text
+    # WS20: Usage's meters became a table; Getting ready for trips still has rows
+    page = (await site.get("/trips/setup")).text
     assert '<div class="row-item"' in page and 'class="tile' not in page

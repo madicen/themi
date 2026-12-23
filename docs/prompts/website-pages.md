@@ -23,6 +23,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS17 | Website pages: Trips | Website pages | [x] |
 | WS18 | Website pages: Guides | Website pages | [x] |
 | WS19 | Website pages: Emails to archive | Website pages | [x] |
+| WS20 | Website pages: Usage and Development | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -439,3 +440,21 @@ Energy: none.
 Tests: a sender ticked; the bar's words for all and for some; Undo; "always archive" kept and
 used next time; the Gmail fake only.
 Notes: Noise digest now has its own migrations (themi_google/noise_schema): category email_archive_sender (tier 1, max 2) and a member-owned noise_senders table (check_tables ALSO lists noise_digest). Always archive from is staged requested=True, as calendar_move is, so a press is their yes unless the tier holds it. It also archives that sender's waiting ones. run() archives waiting noise from those senders before the message is made, even for members not reachable. Undo stages email_keep / gmail.unarchive for each one archived. A rule can be taken away under Always archived (Ask me again). With nothing ticked, the bar's Archive means all. noise.js ticks a sender and words the bar. Without JS, the sender's box is sent and the server expands it. Changed test: test_noise_digest::test_the_website_page (the page groups by sender now). Golden routes updated. No screenshot: the demo household has no Gmail. Tests: tests/scenarios/test_noise_page.py.
+
+### WS20 · Website pages: Usage and Development
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Usage and Dev boards; `usage.html`, `dev.html`; the UC prompts' notes.
+- Usage UI: four tiles on top (closest to its limit, needs a look, AI calls, busiest day). Each
+  group is a table with bars for today and the month against the limit; amber past 80%.
+- Usage QoL: filter: All, Getting close, Needs a look; find. Press a limit to set the
+  household's own, in place. Slow background jobs fold away.
+- Development UI: the server card says what's running and what's out, with Update and Restart
+  as buttons. Reply times are tiles; the slowest are rows with a bar split into model, tools and
+  sending.
+- Development QoL: Update asks once in place instead of behind a fold. Open a slow reply to see
+  its steps. Tools and thumbs-downs are two short cards.
+Energy: none.
+Tests: the tiles; amber at 80% and not 79%; a limit set in place; Update's ask; a slow reply's
+steps; admins only.
+Notes: Usage: four tiles (closest to its limit by the nearer of today's and the month's share; limits to check; AI calls = today's requests of AI services; the busiest day for those in the last 30). Each group is a table with <progress> bars for today and the month (amber from 80%, the CLOSE constant). Filter is ?show=close|look. The limit is a <details> in its row. The usage picture and the slow jobs fold away. Development: Update and Restart are buttons that post ask=1 and come back as /dev?ask=update with a Yes in place. A post without ask still asks the server, so old clients and tests work. The server chip says what's out only when the runner said what's newest. Reply medians are tiles. The slowest replies are <details> rows with an SVG bar split into model, tools and sending (attributes, not styles, so CSP holds), opening to their steps. Tools and Marked wrong are two cards. Changed test: test_group_colours::test_a_row_elsewhere_has_no_icon now reads /trips/setup, since Usage's meters are a table. Tests: tests/scenarios/test_usage_dev_pages.py.
