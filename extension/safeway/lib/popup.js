@@ -114,13 +114,19 @@
   function counts(result) {
     const r = result || {};
     const added = (r.added || []).length;
-    const total = added + (r.notFound || []).length + (r.outOfStock || []).length + (r.failed || []).length;
+    const total = added + (r.notFound || []).length + (r.outOfStock || []).length + (r.failed || []).length + (r.notTried || []).length;
     const prices = (r.added || []).map((e) => (e.product && typeof e.product.price === "number" ? e.product.price * (e.qty || 1) : null));
     const priced = prices.filter((p) => p !== null);
     return { added, total, about: priced.length ? priced.reduce((a, b) => a + b, 0) : null, allPriced: priced.length === prices.length };
   }
 
-  const api = { freshRun, running, recentFill, ago, addExtras, rows, toggle, toFill, notice, counts, FRESH_FOR_MS };
+  // SG10: why an item under Not found wasn't added.
+  const WHY_NOT = { vague: "Themi wasn't sure which kind you want.", none: "None of Safeway's results looked right.", "no-answer": "Themi couldn't choose this time." };
+  function whyNot(entry) {
+    return WHY_NOT[entry && entry.why] || "Safeway had no results.";
+  }
+
+  const api = { freshRun, running, recentFill, ago, addExtras, rows, toggle, toFill, notice, counts, whyNot, FRESH_FOR_MS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ThemiPopup = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

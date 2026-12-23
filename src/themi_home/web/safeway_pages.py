@@ -189,6 +189,20 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect("/safeway", f"No Safeway products are kept as “{source}”.")
         return kit.redirect("/safeway", f"Merged “{source}” into “{into}”.")
 
+    @router.post("/safeway/items/move")
+    async def move(request: Request) -> Response:
+        """SG10: one product was matched to the wrong item; its others stay."""
+        _, form = await kit.checked(request)
+        orders = app.services.maybe(keys.safeway_orders)
+        product, into = str(form.get("product", "")), str(form.get("into", "")).strip()
+        try:
+            moved = orders is not None and bool(into) and orders.move(product, into)
+        except InvalidValue:
+            return kit.redirect("/safeway", "That isn't an item name.")
+        if not moved:
+            return kit.redirect("/safeway", "Say what that product is.")
+        return kit.redirect("/safeway", f"Moved it to “{into}”.")
+
     # ----- the helper's API -------------------------------------------------------------
 
     def helper(request: Request) -> Helper | None:

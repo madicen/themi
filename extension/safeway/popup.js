@@ -231,13 +231,16 @@
         resultRow(e, { product: e.product, action: (row) => changeButton(row, e, "Pick another", false) })),
       group("Not found", r.notFound || [], (e) =>
         resultRow(e, {
-          action: () => {
+          product: { name: P.whyNot(e) },
+          action: (row) => {
+            if (e.why) return changeButton(row, e, "Pick one", false); // there were results
             const b = el("button", "Search Safeway", "text-button");
             b.addEventListener("click", () => chrome.tabs.create({ url: SEARCH + encodeURIComponent(e.item) }));
             return b;
           },
         })),
       group("Couldn't add", r.failed || [], (e) => resultRow(e, { product: e.detail ? { name: e.detail } : null })),
+      group("Not tried", r.notTried || [], (e) => resultRow(e, {})),
       group("Added", r.added || [], (e) =>
         resultRow(e, {
           product: e.product,

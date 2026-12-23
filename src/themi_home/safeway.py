@@ -57,7 +57,14 @@ from themi_home.buying import same_store
 from themi_home.groceries import and_list
 from themi_home.groups import GROCERIES
 from themi_home.safeway_orders import Known, SafewayOrders, item_key, short_name
-from themi_home.safeway_picks import Result, brand_search, check_candidates, choose, summary
+from themi_home.safeway_picks import (
+    Result,
+    brand_search,
+    check_candidates,
+    choose,
+    summary,
+    words,
+)
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -492,7 +499,15 @@ class SafewayCart:
             return {"name": name, "qty": qty, "search": search, "product": product}
         known = self.product(name)
         product = None
-        if known and known.product_id and not (orders and orders.turned_down(known.product_id)):
+        # SG10: one sharing no word with the item was a bad top result (ground beef for
+        # "pound plus bar", remembered before SG6's word check).
+        alike = known and words(name) & words(short_name(known.product_name or ""))
+        if (
+            known
+            and known.product_id
+            and alike
+            and not (orders and orders.turned_down(known.product_id))
+        ):
             product = {"id": known.product_id, "name": known.product_name, "size": known.size}
         if known and known.search_words:
             search = known.search_words
@@ -514,7 +529,8 @@ class SafewayCart:
         job = _job(row)
         found = check_candidates(raw, [i["name"] for i in job.items])
         chosen = {i["name"]: i["chosen"] for i in job.items if i.get("chosen")}
-        picks = await self._choose(job.member_id, found, chosen)
+        why: dict[str, str] = {}
+        picks = await self._choose(job.member_id, found, why, chosen)
         now = to_utc_iso(clock.now())
         for name, result in picks.items():
             self.db.execute(
@@ -523,7 +539,7 @@ class SafewayCart:
                 (job.id, name, result.id if result else None, result.name if result else None,
                  now),
             )  # fmt: skip
-        return _answer(picks)
+        return _answer(picks, why)
 
     async def pick(self, helper: Helper, raw: Any) -> dict[str, Any]:
         """The popup's own fill asks the same way, with no job: a pick in stock is a guess
@@ -534,7 +550,8 @@ class SafewayCart:
             if isinstance(name, str) and 0 < len(name) <= MAX_NAME:
                 names.append(" ".join(name.split()))
         found = check_candidates(raw, names)
-        picks = await self._choose(helper.member_id, found)
+        why: dict[str, str] = {}
+        picks = await self._choose(helper.member_id, found, why)
         orders = self.services.maybe(keys.safeway_orders)
         now = to_utc_iso(clock.now())
         for name, result in picks.items():
@@ -545,17 +562,19 @@ class SafewayCart:
                 "picked_at) VALUES (NULL, ?, ?, ?, ?)",
                 (name, result.id if result else None, result.name if result else None, now),
             )
-        return _answer(picks)
+        return _answer(picks, why)
 
     async def _choose(
         self,
         member_id: int,
         found: dict[str, list[Result]],
+        why: dict[str, str],
         chosen: dict[str, str] | None = None,
     ) -> dict[str, Result | None]:
         """Picks for the searched items. A product they buy, or one a person tapped, that's
         known only by name is the result with that name, with no model call; a vague item
-        is never a guess (SG7)."""
+        is never a guess (SG7). `why` is told what kept an item from a pick, when it isn't
+        just that no result was right (SG10: the popup says so)."""
         orders = self.services.maybe(keys.safeway_orders)
         wanted = dict(chosen or {})
         picks: dict[str, Result | None] = {}
@@ -566,7 +585,7 @@ class SafewayCart:
                 if choice is not None and not choice.product_id:
                     wanted[name] = choice.product_name
                 elif choice is None and orders.vague(name) is not None:
-                    picks[name] = None
+                    picks[name], why[name] = None, "vague"
                     continue
             if name in wanted:
                 exact = _named_result(results, wanted[name])
@@ -576,7 +595,8 @@ class SafewayCart:
             rest[name] = results
         if rest:
             family = summary(orders.known(), orders.aisles()) if orders is not None else ""
-            picks |= await choose(self.services, member_id, rest, family or "Nothing bought yet.")
+            family = family or "Nothing bought yet."
+            picks |= await choose(self.services, member_id, rest, family, why)
         return {name: picks.get(name) for name in found}
 
     # ----- the cart at checkout (SG8) ----------------------------------------------------
@@ -905,8 +925,13 @@ def _named_result(results: list[Result], product_name: str) -> Result | None:
     return None
 
 
-def _answer(picks: dict[str, Result | None]) -> dict[str, Any]:
-    return {"picks": [{"name": n, "id": r.id if r else None} for n, r in picks.items()]}
+def _answer(picks: dict[str, Result | None], why: dict[str, str]) -> dict[str, Any]:
+    """Each item's pick, with `why` when there's none and it's known ("vague", "no-answer")."""
+    out: list[dict[str, Any]] = []
+    for name, result in picks.items():
+        reason = {"why": why[name]} if result is None and name in why else {}
+        out.append({"name": name, "id": result.id if result else None, **reason})
+    return {"picks": out}
 
 
 def links_text(items: list[dict[str, Any]]) -> str:

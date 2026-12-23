@@ -147,7 +147,7 @@ test("Themi's none is not found, and nothing is added", async () => {
   const { fake, client, memory } = setup();
   const { pick } = picker([{ name: "eggs", id: null }]);
   const result = await fillCart({ items: parseList("eggs"), client, memory, pick });
-  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1 }]);
+  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1, why: "none" }]);
   assert.equal(fake.requests.filter((r) => r.method === "POST").length, 0);
 });
 
@@ -155,7 +155,7 @@ test("no answer in time: the searched items are not found", async () => {
   const { fake, client, memory } = setup();
   const never = () => new Promise(() => {});
   const result = await fillCart({ items: parseList("eggs"), client, memory, pick: never, pickTimeout: async () => {} });
-  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1 }]);
+  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1, why: "no-answer" }]);
   assert.equal(fake.requests.filter((r) => r.method === "POST").length, 0);
 });
 
@@ -170,7 +170,7 @@ test("a failed ask is not found too, and an item with Themi's product isn't aske
   ];
   const result = await fillCart({ items, client, memory, pick: failing });
   assert.deepEqual(result.added.map((a) => a.item), ["oat milk"]);
-  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1 }]);
+  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1, why: "no-answer" }]);
   assert.equal(fake.lines.get("960451820").qty, 1);
 });
 
@@ -181,4 +181,39 @@ test("a pick that's out of stock is listed as out of stock", async () => {
   const result = await fillCart({ items: parseList("eggs"), client, memory, pick });
   assert.equal(result.outOfStock[0].product.id, String(oos));
   assert.equal(result.added.length, 0);
+});
+
+// ----- SG10: what the Dec 23 fill left out, and why --------------------------------------
+
+test("an item Themi doesn't pick for says why", async () => {
+  const { client, memory } = setup();
+  const why = async (pick, pickTimeout) => (await fillCart({ items: parseList("eggs"), client, memory, pick, ...(pickTimeout ? { pickTimeout } : {}) })).notFound[0].why;
+  assert.equal(await why(async () => [{ name: "eggs", id: null, why: "vague" }]), "vague");
+  assert.equal(await why(async () => [{ name: "eggs", id: null }]), "none");
+  assert.equal(await why(async () => [{ name: "eggs", id: null, why: "no-answer" }]), "no-answer");
+  assert.equal(await why(() => new Promise(() => {}), async () => {}), "no-answer");
+});
+
+test("a fill that stops partway lists what it never got to", async () => {
+  const { client, memory } = setup({ site: { signedOut: true } });
+  const result = await fillCart({ items: parseList("eggs\n2 bananas"), client, memory });
+  assert.deepEqual(result.notTried, [{ item: "eggs", qty: 1 }, { item: "bananas", qty: 2 }]);
+});
+
+test("a brand search that misses the item searches its plain name too", async () => {
+  const { fake, client, memory } = setup();
+  const asked = [];
+  const pick = async (items) => (asked.push(...items), []);
+  const items = [{ key: "eggs", name: "eggs", qty: 1, search: "CLIF BAR eggs", product: null }];
+  await fillCart({ items, client, memory, pick });
+  const queries = fake.requests.filter((r) => r.path === SEARCH_PATH).map((r) => r.params.q);
+  assert.deepEqual(queries, ["CLIF BAR eggs", "eggs"]);
+  assert.ok(asked[0].results.some((r) => r.id === EGGS));
+});
+
+test("a brand search that finds the item isn't repeated", async () => {
+  const { fake, client, memory } = setup({ site: { searches: { "Lucerne eggs": fixture("search-eggs.json") } } });
+  const items = [{ key: "eggs", name: "eggs", qty: 1, search: "Lucerne eggs", product: null }];
+  await fillCart({ items, client, memory, pick: async () => [] });
+  assert.equal(fake.requests.filter((r) => r.path === SEARCH_PATH).length, 1);
 });

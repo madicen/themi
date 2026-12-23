@@ -146,6 +146,7 @@
     readCart: async () => (await client()).readCart(),
     send: (lines) => ask({ type: "themi-cart-snapshot", lines }),
   });
+  onCartClick.prime(window.location.pathname).catch(() => {}); // read before anyone checks out
   document.addEventListener("click", (event) => {
     onCartClick(event.target, window.location.pathname).catch(() => {});
   }, true);

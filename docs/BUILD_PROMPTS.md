@@ -35,7 +35,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | PT7 | Package tracking: the FedEx lookup | Package tracking | deferred |
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
-| SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [ ] |
+| SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [~] |
 | KT3 | Tween: the family group | Children: Tween | [~] blocked (Michael: Telegram or not) |
 | KT4 | Tween: her web chat and safety signals | Children: Tween | [~] blocked (open questions) |
 | KN1 | Teen: the young-adult member | Children: Teen | [~] blocked (Michael: her chat, Telegram or web; KT3, KT4) |
@@ -588,7 +588,7 @@ Rules every SG prompt keeps:
   outbox kind.
 
 ### SG10 · Safeway learning: a real fill, checkout and delivery
-Status: [ ]
+Status: [~]
 Depends on: SG3 to SG9
 - With Michael: reload the extension; a real fill from the list; the result message (New,
   Left off, a vague question); checkout (the snapshot, and the checkout page's address for
@@ -612,6 +612,33 @@ Notes:
   For the 23 Dec run: start the fill from Themi (the list, so a job is made), reload the 0.4.0 extension
   first, and afterwards check that `safeway_jobs` has the job, `safeway_checkouts` the snapshot, and
   record the checkout page's address in NOTES.md.
+- 23 Dec, the run (filled from the popup, so no job and no result message). What the Pi recorded:
+  - The placed email was read in 2 minutes: 57 lines, 87 items, as Safeway counts them.
+  - No snapshot. The cart page's address and button match, so most likely the page left before the
+    read begun at the click finished (not proved). Now the cart is read ahead and the click only sends it.
+  - The fill: 49 on the list, 29 sent to Themi to pick (answered in 1.6 s), 7 picked nothing for, 1
+    pick out of stock. Three of the 7 were SG7's aisle words with no history (cream cheese,
+    shredded cheese, tortillas); raspberries and russet potatoes were searched with a brand from
+    something else ("BUBBL'R Antioxidant Sparkling raspberries"). Michael saw about 25 added, so
+    more were lost than that; a popup fill's results stay in Chrome, so the Pi can't say which.
+  - "pound plus bar" still had October's ground beef as its remembered product.
+  - Wrong matches: tortillas, buns and bread as "bagel", Bubbl'r as "spindrift ... raspberry lime",
+    Karo Light as "dark corn syrup", arugula as "spinach".
+- Fixed 23 Dec: `names_for` (a family name sharing no word with its product is asked again without
+  it), a stricter ITEM_SYSTEM with the grocery list's names first, `recheck` (migration 0008: old
+  doubtful matches named again, once, by `safeway.orders`), Move on the website's Safeway page
+  ("It's something else"), `brand_search` (same last word), the plain name searched when a brand
+  search misses, the word check on remembered products, `also_called` (delivery ticks off, and a
+  second cart leaves out, the list's own name for a product Themi added), and the popup says why
+  each item was left out (`why`; "Not tried" after a stop). Extension 0.4.1.
+- `names_for` can lose a true synonym that shares no word ("oatmeal" for "Oats Old Fashioned").
+- **Wording to confirm with Michael:** the popup's "Themi wasn't sure which kind you want.", "None of
+  Safeway's results looked right.", "Themi couldn't choose this time.", "Pick one", "Not tried"; the
+  website's "It's something else" and Move.
+- Setup: update the Pi, reload the extension (0.4.1), then reload open Safeway tabs.
+- Still to check: the snapshot on the next real checkout (and the checkout page's address); a fill
+  started from Themi, with its message; the list ticked off at this order's delivery; Buy it
+  again's date filter; and Michael's answer on the aisle-word rule.
 
 ## Children
 

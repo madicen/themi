@@ -239,6 +239,7 @@
   "POST /safeway/helpers/{helper_id:int}/revoke",
   "POST /safeway/items/always",
   "POST /safeway/items/merge",
+  "POST /safeway/items/move",
   "POST /safeway/items/not-this",
   "POST /safeway/products/forget",
   "POST /safeway/products/search",

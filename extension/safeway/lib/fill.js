@@ -8,6 +8,7 @@
   const CHOICES_KEY = "choices";
   const MAX_CANDIDATES = 10;
   const PICK_WAIT_MS = 60 * 1000;
+  const WHY = ["vague", "no-answer"]; // why Themi picked nothing; anything else is "none"
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   // A search result as Themi takes it.
@@ -23,11 +24,28 @@
       const picks = await Promise.race([pick(asked), timeout().then(() => null)]);
       if (!Array.isArray(picks)) return null;
       const byName = new Map();
-      for (const p of picks) if (p && typeof p.name === "string") byName.set(p.name, typeof p.id === "string" ? p.id : null);
+      for (const p of picks) if (p && typeof p.name === "string") byName.set(p.name, { id: typeof p.id === "string" ? p.id : null, why: WHY.includes(p.why) ? p.why : "none" });
       return byName;
     } catch (e) {
       return null;
     }
+  }
+
+  const stems = (text) => String(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/(?<=..)(?:es|s)$/, ""));
+
+  // SG10: Themi may put a brand before the item ("Lucerne eggs"). When none of what that
+  // finds has all the item's words, its plain name is searched too, and those come first.
+  async function searchFor(client, item) {
+    const query = item.search || item.name;
+    const found = await client.search(query);
+    const branded = query !== item.name && query.endsWith(" " + item.name);
+    const wanted = stems(item.name);
+    const has = (p) => wanted.every((w) => stems(p.name).includes(w));
+    if (!branded || found.status === "error" || found.products.some(has)) return found;
+    const plain = await client.search(item.name);
+    if (plain.status === "error" || !plain.products.length) return found;
+    const ids = new Set(plain.products.map((p) => p.id));
+    return { status: "ok", products: [...plain.products, ...found.products.filter((p) => !ids.has(p.id))] };
   }
 
   // A remembered product per item key, kept in chrome.storage.local (or a fake in tests).
@@ -68,10 +86,12 @@
 
   // items: [{ key, name, qty }] from parseList. A job from Themi adds `search` (what to search
   // for) and `product` (the remembered one) to each.
-  // -> { added, notFound, outOfStock, failed, stopped } where stopped is a message or null.
+  // -> { added, notFound, outOfStock, failed, notTried, stopped } where stopped is a message
+  // or null, and notTried is what a stopped fill never got to (SG10). A notFound Themi didn't
+  // pick for has `why`: "vague", "none" (no result was right) or "no-answer".
   // pick: (items: [{ name, results }]) -> [{ name, id | null }], or leave it out (unpaired).
   async function fillCart({ items, client, memory, pick = null, pickTimeout = () => wait(PICK_WAIT_MS), onProgress = () => {} }) {
-    const result = { added: [], notFound: [], outOfStock: [], failed: [], stopped: null };
+    const result = { added: [], notFound: [], outOfStock: [], failed: [], notTried: [], stopped: null };
     const searched = [];
     try {
       const cart = await client.readCart();
@@ -92,7 +112,7 @@
         let product = item.product || (pick ? null : await memory.get(item.key));
         const remembered = Boolean(product);
         if (!product) {
-          const found = await client.search(item.search || item.name);
+          const found = await searchFor(client, item);
           if (found.status === "error") {
             result.failed.push({ item: item.name, qty: item.qty, detail: found.detail });
             continue;
@@ -116,9 +136,9 @@
       if (searched.length) {
         const picks = await askThemi(pick, searched, pickTimeout);
         for (const { item, products } of searched) {
-          const id = picks ? picks.get(item.name) : null;
+          const { id, why } = (picks && picks.get(item.name)) || { id: null, why: "no-answer" };
           const product = id ? products.find((p) => p.id === id) : null;
-          if (!product) result.notFound.push({ item: item.name, qty: item.qty });
+          if (!product) result.notFound.push({ item: item.name, qty: item.qty, why: why || "none" });
           else if (!product.inStock) result.outOfStock.push({ item: item.name, key: item.key, qty: item.qty, product });
           else await add(item, product, false);
         }
@@ -127,6 +147,8 @@
     } catch (e) {
       if (e instanceof ThemiSafeway.SignedOut) result.stopped = ThemiSafeway.SIGN_IN_MESSAGE;
       else result.stopped = String((e && e.message) || e);
+      const got = new Set([...result.added, ...result.notFound, ...result.outOfStock, ...result.failed].map((r) => r.item));
+      result.notTried = items.filter((i) => !got.has(i.name)).map((i) => ({ item: i.name, qty: i.qty }));
     }
     return result;
   }

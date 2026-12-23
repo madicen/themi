@@ -48,11 +48,13 @@ here, and both of your browsers remember the same products.
 Connected, the helper doesn't take the top search result. For an item Themi has no product
 for yet, it searches and sends Themi the first ten results. Themi picks the one your family
 would buy, from what you've bought before, or picks none. Only Themi's picks go in the cart,
-and an item it doesn't answer for within a minute counts as not found. Themi's message names
+and an item it doesn't answer for within a minute counts as not found. The popup says why
+each one was left out, with **Pick one** to choose from the results yourself. Themi's message names
 each new pick ("New: I picked Silk Original Soymilk for soy milk."), so you can swap it.
 
-When you click **Checkout** on the cart page, the helper reads the cart and tells Themi
-what's in it, at most once every 10 minutes, without holding up the click. Themi learns
+While the cart page is open, the helper keeps a reading of the cart. When you click
+**Checkout** it tells Themi what's in it, at most once every 10 minutes, without holding up
+the click. Themi learns
 from what you changed: a product you took out, one you put in its place, a quantity you
 changed, or something you added yourself for an item on the list. It never touches
 checkout itself.

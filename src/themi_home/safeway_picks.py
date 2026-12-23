@@ -28,7 +28,7 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.core.prompts import as_data
 from themi.standard.lists import name_key
-from themi_home.safeway_orders import Known, short_name, singular
+from themi_home.safeway_orders import Known, item_key, short_name, singular
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -169,16 +169,21 @@ def summary(known: list[Known], aisles: list[str]) -> str:
 
 def brand_search(item: str, known: list[Known]) -> str | None:
     """The item's words with the brand of a like item the family buys ("tofu" for "silken
-    tofu": at least half its words), most bought first; None when there's none, or the
+    tofu": the same last word and at least half its words, SG10: a peanut butter bar's brand
+    is no use for butter), most alike and most bought first; None when there's none, or the
     item names a brand already."""
     mine = words(item)
     if not mine:
         return None
-    need = ceil(len(mine) / 2)
+    need, head = ceil(len(mine) / 2), item_key(item).split()[-1:]
     names = [k.product_name for k in bought(known)]
     like = sorted(
-        (k for k in bought(known) if len(mine & words(k.item_name)) >= need),
-        key=lambda k: (-k.times_bought, k.product_name),
+        (
+            k
+            for k in bought(known)
+            if item_key(k.item_name).split()[-1:] == head and len(mine & words(k.item_name)) >= need
+        ),
+        key=lambda k: (-len(mine & words(k.item_name)), -k.times_bought, k.product_name),
     )
     for k in like:
         brand = brand_of(k.product_name, names)
@@ -246,10 +251,11 @@ async def choose(
     member_id: int,
     candidates: dict[str, list[Result]],
     family: str,
+    why: dict[str, str] | None = None,
 ) -> dict[str, Result | None]:
     """One product or None per item. The word check first; then one model call for the
     items with results left. A model that can't answer picks nothing: nothing is added on
-    a guess."""
+    a guess, and `why` says "no-answer" for each."""
     picks: dict[str, Result | None] = {name: None for name in candidates}
     asked = [(name, kept(name, results)) for name, results in candidates.items()]
     asked = [(name, results) for name, results in asked if results]
@@ -275,6 +281,8 @@ async def choose(
         )
     except AIError as exc:
         log.info("Safeway picks wait: %s", type(exc).__name__)
+        if why is not None:
+            why.update({name: "no-answer" for name, _ in asked})
         return picks
     for pick in response.data.get("picks", []) or []:
         item, result = pick.get("item"), pick.get("result")
