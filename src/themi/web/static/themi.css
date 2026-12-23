@@ -788,3 +788,27 @@ table.ai-jobs details.job-change[open] { min-width: 18rem; }
   table.ai-jobs th:nth-child(1) { width: 42%; } table.ai-jobs th:nth-child(2), table.ai-jobs th:nth-child(3) { width: 22%; }
 }
 .ai-service .fold > summary { font-size: .95rem; }
+
+/* WS9: Accounts: a card per Google account, tiles inside it, household connections as a grid */
+.g-accounts { display: grid; gap: var(--space-3); }
+.g-account > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.g-account > header h3 { margin: 0; overflow-wrap: anywhere; }
+.g-account .limit-line > summary { padding: var(--space-2) 0; }
+.g-watch { display: grid; gap: var(--space-2); }
+.g-watch > button { justify-self: start; }
+.g-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-2); margin: var(--space-3) 0; }
+.g-tile { display: block; border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-3); color: inherit; text-decoration: none; background: var(--card, transparent); }
+.g-tile[open] { grid-column: 1 / -1; }
+.g-tile > summary { list-style: none; cursor: pointer; }
+.g-tiles > * { margin: 0; }
+.g-tile-name { display: block; font-weight: 600; color: var(--fg); }
+.g-tile-line { display: block; color: var(--muted); font-size: .9rem; }
+.cal-list { list-style: none; margin: var(--space-2) 0; padding: 0; display: grid; gap: var(--space-1, .25rem); }
+.cal { display: flex; align-items: center; gap: var(--space-2); }
+.cal-swatch { width: .9rem; height: .9rem; border-radius: 50%; background: var(--tone, var(--muted)); flex: none; }
+.cal-name { flex: 1; }
+.cal form { margin: 0; }
+button.switch { min-width: 3.5rem; border-radius: 999px; background: var(--soft); color: var(--muted); }
+button.switch.on { background: var(--tone, var(--accent)); color: #fff; }
+.household-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-2); border: 0; background: none; box-shadow: none; }
+.household-grid > * { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); margin: 0; }

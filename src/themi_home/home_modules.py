@@ -127,6 +127,7 @@ def _row(ctx: ModuleContext, name: str, template: str, order: int) -> None:
         values=device_pages.row_values(ctx.services, name),
         routes=getattr(device_pages, f"{name}_routes"),
         household=True,
+        problems=device_pages.row_problems(ctx.services, name),
     )
 
 

@@ -107,7 +107,10 @@ class GoogleModule(Module):
 
         ctx.web(google_pages.routes)  # sign in with Google, and linking accounts
         ctx.accounts_section(  # CR17a: first on Accounts
-            "accounts/google.html", 10, values=google_pages.section_values(ctx.services)
+            "accounts/google.html",
+            10,
+            values=google_pages.section_values(ctx.services),
+            problems=google_pages.broken_accounts(ctx.services),
         )
         ctx.periodic(
             "google.forget_states", timedelta(days=1), as_job(google.oauth.forget_expired_states)
@@ -357,6 +360,7 @@ class CalendarModule(Module):
             values=google_pages.calendar_values(s),
             routes=google_pages.calendar_routes,
             household=True,
+            problems=google_pages.calendar_problem(s),
         )
         sync = CalendarSync(s.store, ctx.get(GoogleAccounts))
         ctx.provide(sync)

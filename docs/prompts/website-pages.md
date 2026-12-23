@@ -12,6 +12,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS6 | Website pages: Chat | Website pages | [x] 2026-12-22 |
 | WS7 | Website pages: Talks | Website pages | [x] 2026-12-22 |
 | WS8 | Website pages: My AI | Website pages | [x] 2026-12-22 |
+| WS9 | Website pages: Accounts | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -254,3 +255,27 @@ Notes:
   one line each with Change. Adding a service is one tile.
 - Changed tests: test_admin_pages' chain check reads the table's cells, and its form helper
   finds the edit form under the card's Change.
+
+### WS9 · Website pages: Accounts
+Status: [x] 2026-12-22
+Depends on: WS1, DC14
+Read first: the mock's Accounts board; `accounts.html`, `accounts/`, the Google module's
+`accounts/google.html`; `AccountsSection`.
+- UI: a summary line at the top ("everything's connected except the fridge"). Each Google
+  account is a card; its calendars, expected emails and the cookbook are three tiles inside it.
+  Household connections are a grid of tiles with their status.
+- QoL: a broken link says so, with "Link it again" right there. Calendars Themi reads open in
+  place, each with on/off and its colour (DC14's), with a link to Family to change it. Watching
+  the inbox is a tick; time-sensitive senders are one line.
+Energy: none.
+Tests: the summary line with nothing broken, one, several; a broken link's button; a calendar
+turned off and on; the colour shown is the wall's; without the Google module.
+Notes: `AccountsSection.problems` (and `ctx.accounts_section(problems=...)`) names what's
+broken for the summary line: Google's disabled accounts by address, the household rows' devices
+by name ("the fridge"), the family calendar only when it's broken for a reason not already named
+(not before any account is linked, nor when it's the viewer's own broken account). Only a
+leading "the" is capitalized, never an address. Calendars open in place through
+`/accounts/{id}/calendars/inline` (htmx, on the tile's first open; the full page stays as the
+no-JS way) and `POST /accounts/{id}/calendars/toggle`. Turning off the only calendar leaves the
+main one read (that's what "none chosen" means). Tests: tests/scenarios/test_accounts_page.py;
+golden routes updated.

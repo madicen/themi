@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS9 | Website pages: Accounts | Website pages | [ ] |
 | WS10 | Website pages: Trust tiers | Website pages | [ ] |
 | WS11 | Website pages: Family and Children | Website pages | [ ] |
 | WS12 | Website pages: Rules and memory | Website pages | [ ] |
@@ -867,21 +866,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS9 · Website pages: Accounts
-Status: [ ]
-Depends on: WS1, DC14
-Read first: the mock's Accounts board; `accounts.html`, `accounts/`, the Google module's
-`accounts/google.html`; `AccountsSection`.
-- UI: a summary line at the top ("everything's connected except the fridge"). Each Google
-  account is a card; its calendars, expected emails and the cookbook are three tiles inside it.
-  Household connections are a grid of tiles with their status.
-- QoL: a broken link says so, with "Link it again" right there. Calendars Themi reads open in
-  place, each with on/off and its colour (DC14's), with a link to Family to change it. Watching
-  the inbox is a tick; time-sensitive senders are one line.
-Energy: none.
-Tests: the summary line with nothing broken, one, several; a broken link's button; a calendar
-turned off and on; the colour shown is the wall's; without the Google module.
 
 ### WS10 · Website pages: Trust tiers
 Status: [ ]

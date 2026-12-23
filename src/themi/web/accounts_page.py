@@ -43,12 +43,15 @@ def accounts_values(app: Any, member: Member, **extra: Any) -> dict[str, Any]:
     household_sections: list[str] = []
     values: dict[str, Any] = {}
     household: dict[str, Any] = {"settings": household_settings(app)} if member.is_admin else {}
+    broken: list[str] = []
     for section in sorted(app.services.accounts_sections, key=lambda s: s.order):
         if section.household and not member.is_admin:
             continue
         shown = section.values(member) if section.values else {}
         if shown is None:  # the module has nothing to show here
             continue
+        if section.problems is not None:
+            broken += section.problems(member)
         (household if section.household else values).update(shown)
         (household_sections if section.household else sections).append(section.template)
     return {
@@ -56,8 +59,21 @@ def accounts_values(app: Any, member: Member, **extra: Any) -> dict[str, Any]:
         "sections": sections,
         "household_sections": household_sections,
         "household": household if member.is_admin else None,
+        "summary": summary_line(broken),
         **extra,
     }
+
+
+def summary_line(broken: list[str]) -> str:
+    """WS9: the line at the top: "Everything's connected", or what isn't."""
+    if not broken:
+        return "Everything's connected."
+    if len(broken) == 1:
+        return f"Everything's connected except {broken[0]}."
+    names = f"{', '.join(broken[:-1])} and {broken[-1]}"
+    if names.startswith("the "):  # "The fridge", but never "Erin@gmail.com"
+        names = f"T{names[1:]}"
+    return f"{names} need linking again."
 
 
 def render(kit: Kit, request: Request, session: Session, flash: str, **extra: Any) -> HTMLResponse:

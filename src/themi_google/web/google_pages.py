@@ -23,6 +23,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from markupsafe import Markup
 
 from themi.accounts import AccountsError, LinkedAccount, Member
+from themi.core.colours import Colours
 from themi.web.accounts_page import back
 from themi.web.auth import COOKIE_NAME
 from themi.web.kit import Kit
@@ -57,6 +58,7 @@ def section_values(services: Any) -> Callable[[Member], dict[str, Any]]:
         expected = services.maybe(keys.expected)
         recipes = services.maybe(keys.recipes)
         google = services.maybe(keys.google)
+        reader = services.maybe(keys.calendars)
         needs = google.needs() if google is not None else []
         return {
             # CR18a: what each account doesn't allow yet, of what the loaded modules need
@@ -69,9 +71,37 @@ def section_values(services: Any) -> Callable[[Member], dict[str, Any]]:
             "tasks_scope": TASKS_SCOPE,
             "cookbook_scope": DRIVE_FILE_SCOPE,  # RC1a
             "cookbook": recipes.settings() if recipes is not None and recipes.ready() else None,
+            # WS9: the calendars each account's tile says it reads, and their colour (DC14's)
+            "reading": {a.id: reader.calendars(a.id) for a in accounts} if reader else {},
+            "my_tone": Colours(services).of(member),
         }
 
     return values
+
+
+def broken_accounts(services: Any) -> Callable[[Member], list[str]]:
+    """WS9: their Google accounts whose link Google stopped accepting."""
+    return lambda member: [
+        a.address for a in services.store.linked_accounts(member.id) if not a.enabled
+    ]
+
+
+def calendar_problem(services: Any) -> Callable[[Member], list[str]]:
+    """WS9: the family calendar, when Themi can't write to it for a reason the line doesn't
+    already name: not before anyone has linked an account, and not when the account is one of
+    the viewer's own broken ones (that's named as its address)."""
+
+    def problems(member: Member) -> list[str]:
+        sync = services.get(keys.calendar)
+        if sync.problem() is None:
+            return []
+        chosen, _ = sync.settings()
+        accounts = [a for a in sync.eligible_accounts() if chosen is None or a.id == chosen]
+        if not accounts or all(not a.enabled and a.member_id == member.id for a in accounts):
+            return []
+        return ["the family calendar"]
+
+    return problems
 
 
 def relink(missing: list[ScopeNeed]) -> dict[str, Any] | None:
@@ -269,6 +299,69 @@ def routes(kit: Kit) -> APIRouter:
             labels=copies.labels(session.member) if copies is not None else {},
             copies=copies is not None, words=reader.untitled_words(session.member),
         )  # fmt: skip
+
+    async def inline(request: Request, member: Member, account: LinkedAccount) -> Response:
+        """WS9: the account's calendars in place on Accounts, each with on/off and its colour."""
+        reader, sync = app.services.maybe(keys.calendars), app.services.maybe(keys.calendar)
+        if reader is None or sync is None or not account.allows(CALENDAR_SCOPE):
+            return HTMLResponse(
+                '<p class="muted">Link this account again to let Themi see calendars.</p>'
+            )
+        try:
+            listed = await sync.client(account.id).calendars()
+        except CalendarError:
+            return HTMLResponse(
+                '<p class="muted">Google didn\'t answer; try again in a minute.</p>'
+            )
+        chosen = {c for c, _ in reader.calendars(account.id)}
+        family = await _family_calendar(app)
+        colours = Colours(app.services)
+        calendars = [
+            {
+                "id": str(c["id"]),
+                "name": str(c.get("summaryOverride") or c.get("summary") or c["id"]),
+                "on": str(c["id"]) in chosen or bool(c.get("primary") and chosen == {"primary"}),
+                "tone": colours.of(None)
+                if family == (account.id, str(c["id"]))
+                else colours.of(member),
+            }
+            for c in listed
+        ]
+        return kit.page(request, "accounts/_calendars.html", account=account, calendars=calendars,
+                        csrf=kit.current(request).csrf_token)  # fmt: skip
+
+    @router.get("/accounts/{account_id:int}/calendars/inline", response_class=HTMLResponse)
+    async def calendars_inline(request: Request, account_id: int) -> Response:
+        session = kit.current(request)
+        account = own_account(session.member, account_id)
+        if account is None:
+            return HTMLResponse('<p class="muted">That account isn\'t one of yours.</p>', 404)
+        return await inline(request, session.member, account)
+
+    @router.post("/accounts/{account_id:int}/calendars/toggle")
+    async def toggle_calendar(request: Request, account_id: int) -> Response:
+        """WS9: one calendar on or off for Themi to read, the others as they were."""
+        session, form = await kit.checked(request)
+        account = own_account(session.member, account_id)
+        reader = app.services.maybe(keys.calendars)
+        if account is None or reader is None:
+            return kit.redirect("/accounts", "That account isn't one of yours.")
+        calendar_id = str(form.get("calendar", ""))
+        name = str(form.get("name", calendar_id))
+        kept = [(c, n) for c, n in reader.calendars(account.id) if c != calendar_id]
+        if kept == [("primary", "primary")] and calendar_id != "primary":
+            kept = []  # "primary" there only stood for "none chosen"
+        if form.get("on") == "1":
+            kept.append((calendar_id, name))
+        reader.choose(account.id, kept)
+        if request.headers.get("HX-Request"):
+            return await inline(request, session.member, account)
+        said = (
+            f"Themi reads {name} now."
+            if form.get("on") == "1"
+            else f"Themi leaves {name} alone now."
+        )
+        return kit.redirect(back(f"account-{account.id}"), said)
 
     @router.post("/accounts/{account_id:int}/calendars/shown")
     async def show_calendars(request: Request, account_id: int) -> Response:
