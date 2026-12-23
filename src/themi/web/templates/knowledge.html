@@ -1,34 +1,38 @@
 {% extends "base.html" %}
-{% from "_page.html" import find_box, parts %}
+{% from "_page.html" import find_box, page_head, segmented, banner %}
 {% from "_row.html" import row %}
+{% macro place_line(place, parking) -%}
+{{ place.address }}
+{%- if parking %} · {{ parking[0] }} min to park{% if parking[1] == "estimate" %} (a guess){% endif %}{% endif %}
+{%- if place.arrive_early %} · there {{ place.arrive_early }} min early{% endif %}
+{%- endmacro %}
 {% block title %}Rules &amp; memory · Themi{% endblock %}
 {% block content %}
 <script src="{{ asset('find.js') }}" defer></script>
-<h1>Rules &amp; memory</h1>
-{{ parts([("#rules", "Rules"), ("#memory", "What Themi remembers"), ("#places", "Places"), ("#journal", "Your journal")]) }}
-{{ find_box("Find a rule, memory or place") }}
-
-{% if drafts %}
-<h2>Your drafts</h2>
-<div class="rows">
+{{ page_head("Rules & memory") }}
+{# WS12: a draft from chat is a banner, on every tab #}
 {% for rule in drafts %}
-{% call(part) row(rule.summary, chips=[("Draft", "warn")] + ([("Just for you", "info")] if rule.scope == "personal" else []), id="draft-" ~ rule.id, open=loop.length == 1) %}
-{% if part == "body" %}
-  <p class="muted">{{ rule.text }}</p>
-  <div class="buttons">
-    <form method="post" action="/rules/{{ rule.id }}/lock">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">Lock it in</button>
-    </form>
-    <form method="post" action="/rules/{{ rule.id }}/discard">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">Set aside</button>
-    </form>
-  </div>
-{% endif %}
+{% call banner("warn") %}
+  <p id="draft-{{ rule.id }}"><strong>A rule from your chat{% if rule.scope == "personal" %}, just for you{% endif %}:</strong> {{ rule.summary }}<br><span class="muted">{{ rule.text }}</span></p>
+  <form method="post" action="/rules/{{ rule.id }}/lock">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">Lock it in</button>
+  </form>
+  <form method="post" action="/rules/{{ rule.id }}/discard">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">Set it aside</button>
+  </form>
 {% endcall %}
 {% endfor %}
+<div class="page-tools">
+{{ segmented("Rules and memory", [
+  ("/knowledge?tab=rules", "Rules (" ~ counts.rules ~ ")", tab == "rules"),
+  ("/knowledge?tab=memory", "Memory (" ~ counts.memory ~ ")", tab == "memory"),
+  ("/knowledge?tab=places", "Places (" ~ counts.places ~ ")", tab == "places"),
+  ("/knowledge?tab=journal", "Journal (" ~ counts.journal ~ ")", tab == "journal"),
+]) }}
+{{ find_box("Find in this tab") }}
 </div>
-{% endif %}
 
+<div class="tab-panel" id="tab-rules"{% if tab != "rules" %} hidden{% endif %}>
 <section data-group>
 <h2 id="rules">Household rules</h2>
 <div class="rows">
@@ -73,6 +77,9 @@
 </section>
 {% endif %}
 
+</div>
+
+<div class="tab-panel" id="tab-memory"{% if tab != "memory" %} hidden{% endif %}>
 <section data-group>
 <h2 id="memory">What Themi remembers</h2>
 <p class="muted">Pinned facts are always in front of Themi; the rest come up when they're relevant.
@@ -80,7 +87,12 @@ Household facts are shared; personal ones only appear in your own conversations.
 <div class="rows">
 {% for fact in facts %}
 {% call(part) row(fact.fact, meta=("Personal" if fact.scope == "member" else "Household") ~ " · " ~ fact.subject ~ ((" · also: " ~ fact.keywords) if fact.keywords else ""), chips=[("Pinned", "info")] if fact.pinned else [], id="fact-" ~ fact.id) %}
-{% if part == "body" %}
+{% if part == "actions" %}
+  <form method="post" action="/facts/{{ fact.id }}/{{ 'unpin' if fact.pinned else 'pin' }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="pin{% if fact.pinned %} on{% endif %}" aria-pressed="{{ 'true' if fact.pinned else 'false' }}" aria-label="{{ 'Unpin' if fact.pinned else 'Pin' }}: {{ fact.fact }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg></button>
+  </form>
+{% else %}
   {% if fact.unpinned_at and not fact.pinned %}<p class="muted">Unpinned {{ fact.unpinned_at.strftime('%-d %B') }}: it hadn't come up in 8 weeks. It still comes up when it's relevant; Pin keeps it always in front of Themi.</p>{% endif %}
   <form method="post" action="/facts/{{ fact.id }}/edit">
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -89,9 +101,6 @@ Household facts are shared; personal ones only appear in your own conversations.
     <button>Save</button>
   </form>
   <div class="danger-zone buttons">
-    <form method="post" action="/facts/{{ fact.id }}/{{ 'unpin' if fact.pinned else 'pin' }}">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ "Unpin" if fact.pinned else "Pin" }}</button>
-    </form>
     <form method="post" action="/facts/{{ fact.id }}/delete">
       <input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Forget</button>
     </form>
@@ -105,18 +114,22 @@ Household facts are shared; personal ones only appear in your own conversations.
 
 </section>
 
+</div>
+
+<div class="tab-panel" id="tab-places"{% if tab != "places" %} hidden{% endif %}>
 <section data-group>
 <h2 id="places">Places</h2>
 <p class="muted">Places you name instead of an address, like “Stanford” for its visitor parking lot.
 Themi drives to the address, keeps the note in mind (visiting hours), allows the minutes it takes to park and walk in, and has you inside the minutes early you set.</p>
 <div class="rows">
 {% for place in places %}
-{% call(part) row(place.name, meta=("Personal" if place.scope == "member" else "Household") ~ " · " ~ place.address ~ ((" · also: " ~ place.aliases) if place.aliases else ""), id="place-" ~ place.id) %}
+{% set parking = parking_at.get(place.id) %}
+{% call(part) row(place.name, meta=place_line(place, parking), id="place-" ~ place.id) %}
 {% if part == "body" %}
   {% if place.only_a_street %}<p class="notice">Only a street so far. Add the number and town below, and Themi can time the drive.</p>{% endif %}
   {% if place.hours_text %}<p>Hours: {{ place.hours_text }}</p>{% endif %}
   {% if place.note %}<p>{{ place.note }}</p>{% endif %}
-  {% set parking = parking_at.get(place.id) %}
+  <p class="muted">{{ ("Personal" if place.scope == "member" else "Household") ~ ((" · also: " ~ place.aliases) if place.aliases else "") }}</p>
   {% if parking %}<p>Parking and the walk in: {{ parking[0] }} min{% if parking[1] == "estimate" %} (a guess from the map){% endif %}</p>{% endif %}
   {% if place.early_unchecked %}<p class="notice">“Get there early” was set before Themi counted parking on its own. If those {{ place.arrive_early }} minutes were for parking, move them to “Parking and walk-in” below.</p>{% endif %}
   <form method="post" action="/places/{{ place.id }}/edit">
@@ -157,14 +170,19 @@ Themi drives to the address, keeps the note in mind (visiting hours), allows the
 </div>
 </section>
 
+</div>
+
+<div class="tab-panel" id="tab-journal"{% if tab != "journal" %} hidden{% endif %}>
 <section data-group>
 <h2 id="journal">Your journal</h2>
 <p class="muted">Once a day is over, Themi writes down what you talked about and what was decided.
 Only you see your journal; Themi reads it when you ask about an earlier day.</p>
-<form method="get" action="/knowledge#journal" class="add-item">
+<form method="get" action="/knowledge" class="add-item">
+  <input type="hidden" name="tab" value="journal">
   <input type="search" name="q" value="{{ query }}" placeholder="Search, like “pacifiers”" aria-label="Search your journal">
   <button>Search</button>
 </form>
+<p class="muted small">Try one word from that day: a name, a place or a thing, like “dentist” or “Grandma”.</p>
 <div class="rows">
 {% for entry in entries %}
 {% call(part) row(entry.day.strftime('%A %-d %B'), meta=entry.topics | join("; "), id="journal-" ~ entry.id, open=query and loop.first) %}
@@ -179,11 +197,13 @@ Only you see your journal; Themi reads it when you ask about an earlier day.</p>
 {% endif %}
 {% endcall %}
 {% else %}
-<p class="empty muted">{% if query %}Nothing in your journal about that.{% else %}Nothing written yet: the first entry comes the morning after a day you talk with Themi.{% endif %}</p>
+<p class="empty muted">{% if query %}Nothing in your journal about that. Try a single word, or a name from that day.{% else %}Nothing written yet: the first entry comes the morning after a day you talk with Themi.{% endif %}</p>
 {% endfor %}
 </div>
 
 </section>
+
+</div>
 
 {% if repairs %}
 <details class="group">
@@ -195,4 +215,20 @@ Only you see your journal; Themi reads it when you ask about an earlier day.</p>
   </ul>
 </details>
 {% endif %}
+<script>
+// WS12: an old link to a part (#places, #fact-3) opens the tab it's on
+(function () {
+  var id = decodeURIComponent(location.hash.slice(1));
+  var el = id && document.getElementById(id);
+  var panel = el && el.closest(".tab-panel");
+  if (!panel || !panel.hidden) return;
+  document.querySelectorAll(".tab-panel").forEach(function (p) { p.hidden = p !== panel; });
+  var tab = panel.id.replace("tab-", "");
+  document.querySelectorAll(".page-tools .seg a").forEach(function (a) {
+    if (a.getAttribute("href").endsWith("tab=" + tab)) a.setAttribute("aria-current", "true");
+    else a.removeAttribute("aria-current");
+  });
+  el.scrollIntoView();
+})();
+</script>
 {% endblock %}

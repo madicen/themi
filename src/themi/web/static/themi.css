@@ -845,3 +845,10 @@ a.person:hover h3 { text-decoration: underline; }
 .colour-pick { display: flex; align-items: center; gap: var(--space-2); }
 .colour-pick select { margin-left: auto; width: auto; }
 .colour-pick .avatar { width: 2rem; height: 2rem; }
+
+/* WS12: Rules and memory: a pin pressed on the row */
+button.pin { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0;
+  border-radius: 50%; background: none; border: 1px solid var(--line); color: var(--muted); }
+button.pin svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+button.pin.on { background: var(--info-bg); color: var(--info); border-color: transparent; }
+button.pin.on svg { fill: currentColor; }

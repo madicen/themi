@@ -15,6 +15,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS9 | Website pages: Accounts | Website pages | [x] |
 | WS10 | Website pages: Trust tiers | Website pages | [x] |
 | WS11 | Website pages: Family and Children | Website pages | [x] |
+| WS12 | Website pages: Rules and memory | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -319,3 +320,17 @@ Tests: a colour picked on Family shows on Wall frames and the picture; the invit
 lifetime; the time zone's place name round trip; a child with he/him and they/them; the stage
 words; without Home.
 Notes: Colours are one form (#colours, POST /family/colours) for each person and Together, through Colours.choose (the Wall frames choice); shown only when Colours.can_choose(); a tone that isn't one is ignored. The invite is shown on the page the add or New invite code returns (no longer in the flash cookie), big, with a Copy button (Clipboard API; hidden without it) and "until Thursday at 9 am (24 hours)" in the household's time. Time zone: `themi.web.zones` (place_of, zone_of, places for a datalist); a zone key typed in still works. Children: `store.rename_child` (guardians only, same name checks as adding) and POST /family/children/{id}/name; `Children.next_stage` for the plain "Next:" line; her pages are tiles. A child's colour is the default (children aren't wall columns yet). Changed tests: test_admin_pages's invite test reads the POST's page; test_little and test_school look for the tile link. Tests: tests/scenarios/test_family_page.py; golden routes updated.
+
+### WS12 · Website pages: Rules and memory
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Rules board; `knowledge.html`; the rules, memory, places and journal
+routes.
+- UI: Rules, Memory, Places and Journal as tabs with counts, instead of one long page. A draft
+  from chat is a banner with Lock it in / Set it aside.
+- QoL: pin and unpin a memory in one press. Find works across the tab; the journal's search says
+  what to try. Places say parking minutes and how early in one line.
+Energy: none.
+Tests: each tab and its count; old anchors go to their tab; the draft banner's two actions; pin;
+find in each tab; a place's line (PW's numbers).
+Notes: All four tabs are in the page, one shown (?tab=, rules by default, the journal when there's a ?q=); a small script opens the tab an old anchor (#places, #fact-3) is in, and every change now goes back to its tab by name (/knowledge?tab=places#place-N). Drafts are banners on every tab ("Set it aside"). Pin is a pressed button on the row's actions. The journal's count is of its recent entries (journal.recent's limit), not every entry. The place line is address, parking minutes ("(a guess)" for the map's) and how early. No new routes. Changed test: test_one_place_a_name's redirect now names the tab. Tests: tests/scenarios/test_knowledge_page.py.

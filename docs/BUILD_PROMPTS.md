@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS12 | Website pages: Rules and memory | Website pages | [ ] |
 | WS13 | Website pages: Running on empty | Website pages | [ ] |
 | WS14 | Website pages: Maintenance | Website pages | [ ] |
 | WS15 | Website pages: Spending and Takeout | Website pages | [ ] |
@@ -864,19 +863,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS12 · Website pages: Rules and memory
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Rules board; `knowledge.html`; the rules, memory, places and journal
-routes.
-- UI: Rules, Memory, Places and Journal as tabs with counts, instead of one long page. A draft
-  from chat is a banner with Lock it in / Set it aside.
-- QoL: pin and unpin a memory in one press. Find works across the tab; the journal's search says
-  what to try. Places say parking minutes and how early in one line.
-Energy: none.
-Tests: each tab and its count; old anchors go to their tab; the draft banner's two actions; pin;
-find in each tab; a place's line (PW's numbers).
 
 ### WS13 · Website pages: Running on empty
 Status: [ ]

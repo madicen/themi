@@ -106,7 +106,7 @@ async def test_the_page_says_theres_one_already_and_marks_a_street(
     csrf = await sign_in(scenario, site, "Erin")
     form = {"csrf": csrf, "name": "Clinic", "address": OTHER, "about": "personal"}
     answer = await site.post("/places/new", data=form)
-    assert answer.headers["location"] == f"/knowledge#place-{kept.id}"
+    assert answer.headers["location"] == f"/knowledge?tab=places#place-{kept.id}"  # WS12
     page = await flash(site, "/knowledge")
     assert "already a place called Clinic: change that one, below" in page
     assert page.count("Only a street so far") == 1
