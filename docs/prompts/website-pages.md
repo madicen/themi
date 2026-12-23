@@ -19,6 +19,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS13 | Website pages: Running on empty | Website pages | [x] |
 | WS14 | Website pages: Maintenance | Website pages | [x] |
 | WS15 | Website pages: Spending and Takeout | Website pages | [x] |
+| WS16 | Website pages: Safeway | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -384,3 +385,16 @@ Energy: none.
 Tests: the month switch; the for-work tick on yours and not on another's; the filter; the
 receipt banner; the CSV; a favourite that fits and one that doesn't.
 Notes: Month switcher is a seg (← month →, no future months). Tiles: takeout against the budget (a <progress>: the site's CSP allows no inline styles) and your work total with the CSV link. The table's For work tick (POST /spending/{id}/business, Undo) is only on your own rows; the route refuses another's even where Spending._editable would let an admin. Filter ?show=all|food|work|mine. A missing receipt is one of your work expenses this month with no receipt email and not marked `No receipt` (`Spending.missing_receipts`); It had none (`had_no_receipt`, POST /spending/{id}/no-receipt) writes that on the entry's note. Follow-up: "Add it" opens the entry's sheet; a receipt can't yet be attached on the site (only by email). Takeout: what's left on top, favourites as cards saying whether they fit what's left (no chip without a budget), Open on DoorDash and Copy the order (Clipboard API); the three When-it's-offered fields stay the setting form. Changed test: test_spending's business total is read from its tile. Tests: tests/scenarios/test_spending_page.py; golden routes updated.
+
+### WS16 · Website pages: Safeway
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Safeway board; `safeway.html`; the SG prompts' notes.
+- UI: the helper's state as one row: where it's connected, when it last checked in, its last
+  fill. What the cart buys and own search words as tabs.
+- QoL: find an item. Always this one / Not this one / Search for something else on the open
+  row. Merging is "The same thing as…" on the item, not two blank boxes at the bottom.
+Energy: none.
+Tests: the state row (never checked in, checked in, a fill); each choice on a row kept as
+today's forms keep it; merging from the item; find.
+Notes: The state row: each helper's Connected by and when, Last checked in (or Hasn't checked in yet), Disconnect, and the last fill (`SafewayCart.last_fill`: when, added of how many). A helper keeps no browser name, so "where it's connected" is who connected it. Tabs ?tab=buys|words, both in the page, with one find box. The open row of an item has Always this one / Not this one / Search for something else (the same /safeway/products/search form, now allowed for an item the cart buys but hasn't remembered) and The same thing as (a select of the other items, posting the same merge). The two blank merge boxes are gone; the merge route still takes any name. No new routes. Tests: tests/scenarios/test_safeway_page.py.

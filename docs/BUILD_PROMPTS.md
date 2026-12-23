@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS16 | Website pages: Safeway | Website pages | [ ] |
 | WS17 | Website pages: Trips | Website pages | [ ] |
 | WS18 | Website pages: Guides | Website pages | [ ] |
 | WS19 | Website pages: Emails to archive | Website pages | [ ] |
@@ -860,18 +859,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS16 · Website pages: Safeway
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Safeway board; `safeway.html`; the SG prompts' notes.
-- UI: the helper's state as one row: where it's connected, when it last checked in, its last
-  fill. What the cart buys and own search words as tabs.
-- QoL: find an item. Always this one / Not this one / Search for something else on the open
-  row. Merging is "The same thing as…" on the item, not two blank boxes at the bottom.
-Energy: none.
-Tests: the state row (never checked in, checked in, a fill); each choice on a row kept as
-today's forms keep it; merging from the item; find.
 
 ### WS17 · Website pages: Trips
 Status: [ ]

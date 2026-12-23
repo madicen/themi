@@ -79,13 +79,18 @@ def routes(kit: Kit) -> APIRouter:
         session = kit.current(request)
         names = {m.id: m.name for m in app.store.list_members()}
         helpers = [(h, names.get(h.member_id, "someone")) for h in safeway().helpers()]
+        tab = request.query_params.get("tab", "buys")
+        history = orders.history() if (orders := app.services.maybe(keys.safeway_orders)) else []
         return kit.with_flash(
             request,
             "safeway.html",
             session,
+            tab=tab if tab in ("buys", "words") else "buys",
+            last_fill=safeway().last_fill(),  # WS16: the helper's state in one row
+            items=[item for item, _, _ in history],
             helpers=helpers,
             products=safeway().products(),
-            history=orders.history() if (orders := app.services.maybe(keys.safeway_orders)) else [],
+            history=history,
             evidence_words=lambda k: evidence_words(k, zone()),
             base_url=kit.ctx.base_url,
             guide=install_guide(),
@@ -129,7 +134,9 @@ def routes(kit: Kit) -> APIRouter:
     async def search_words(request: Request) -> Response:
         _, form = await kit.checked(request)
         name = str(form.get("name", ""))
-        if safeway().product(name) is None:
+        orders = app.services.maybe(keys.safeway_orders)
+        bought = {item for item, _, _ in orders.history()} if orders else set()
+        if safeway().product(name) is None and name not in bought:  # WS16: or one it buys
             return kit.redirect("/safeway", "That item isn't remembered.")
         words = str(form.get("words", ""))
         safeway().set_search_words(name, words)

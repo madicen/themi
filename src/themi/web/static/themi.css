@@ -895,3 +895,7 @@ table.spend-table form { margin: 0; }
 .favourite header { display: flex; justify-content: space-between; gap: var(--space-2); align-items: baseline; }
 .favourite h3 { margin: 0; }
 .takeout-left { font-size: 1.3rem; }
+
+/* WS16: the Safeway helper's state in one row */
+.state-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; }
+.state-row form { margin: 0 0 0 auto; }

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_page.html" import find_box %}
+{% from "_page.html" import find_box, segmented %}
 {% from "_row.html" import row %}
 {% block title %}Safeway helper · Themi{% endblock %}
 {% block content %}
@@ -18,23 +18,28 @@ safeway.com.</p>
 </section>
 {% endif %}
 
-<section class="card">
-  <h2>Connected helpers</h2>
+{# WS16: the helper's state in one row #}
+<section class="card safeway-state" id="helper-state">
   {% for helper, who in helpers %}
-  <div class="row">
-    <span>Connected by {{ who }} on {{ helper.created_at | local_time }}
-      <span class="muted">· {% if helper.last_seen_at %}last checked in {{ helper.last_seen_at | local_time }}{% else %}not used yet{% endif %}</span></span>
+  <div class="state-row">
+    <span class="chip good">Connected</span>
+    <span>Connected by {{ who }}, {{ helper.created_at | local_time }}</span>
+    <span class="muted">{% if helper.last_seen_at %}Last checked in {{ helper.last_seen_at | local_time }}{% else %}Hasn't checked in yet{% endif %}</span>
     <form method="post" action="/safeway/helpers/{{ helper.id }}/revoke" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button class="quiet">Disconnect</button>
     </form>
   </div>
   {% else %}
-  <p class="muted">None yet. Without one, "fill the Safeway cart" sends the list with Safeway links.</p>
+  <div class="state-row">
+    <span class="chip">Not connected</span>
+    <span class="muted">Without a helper, "fill the Safeway cart" sends the list with Safeway links.</span>
+  </div>
   {% endfor %}
+  <p class="muted small">{% if last_fill %}Last fill: {{ last_fill.at | local_time }}, {{ last_fill.added }} of {{ last_fill.of }} added.{% else %}No fill yet.{% endif %}</p>
   <form method="post" action="/safeway/connect">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button>Connect the Safeway helper</button>
+    <button>{{ "Connect another helper" if helpers else "Connect the Safeway helper" }}</button>
   </form>
 </section>
 
@@ -45,7 +50,12 @@ safeway.com.</p>
 </details>
 {% endif %}
 
-{% if products %}{{ find_box("Find a product") }}{% endif %}
+<div class="page-tools">
+{{ segmented("Safeway", [("/safeway?tab=buys", "What the cart buys", tab == "buys"), ("/safeway?tab=words", "Own search words", tab == "words")]) }}
+{{ find_box("Find an item") }}
+</div>
+
+<div class="tab-panel" id="tab-words"{% if tab != "words" %} hidden{% endif %}>
 <section data-group>
 <h2>Remembered products</h2>
 <p class="muted">What each item on the list means at Safeway, the same in everyone's
@@ -77,12 +87,13 @@ browser. Change the search words to have the helper pick again.</p>
 
 </section>
 
-{% if history %}
+</div>
+
+<div class="tab-panel" id="tab-buys"{% if tab != "buys" %} hidden{% endif %}>
 <section data-group>
 <h2>What the cart buys</h2>
 <p class="muted">For each item, the product the helper adds: what someone said, else what
-your orders bring most, else what someone picked, else its own guess. Two names for one
-thing can be merged.</p>
+your orders bring most, else what someone picked, else its own guess.</p>
 <div class="rows">
   {% for item, current, known in history %}
   {% set meta = (current.product_name ~ " · " ~ evidence_words(current)) if current else "Nothing to go on: the helper searches" %}
@@ -91,6 +102,7 @@ thing can be merged.</p>
     {% for k in known %}
     <p class="muted">{{ k.product_name }}: {{ evidence_words(k) }}</p>
     {% endfor %}
+    <div class="buttons">
     {% if current %}
     <form method="post" action="/safeway/items/always" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -104,16 +116,29 @@ thing can be merged.</p>
       <button>Not this one</button>
     </form>
     {% endif %}
+    </div>
+    <form method="post" action="/safeway/products/search" class="add-item">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="name" value="{{ item }}">
+      <input type="text" name="words" placeholder="Search for something else" aria-label="Search for something else, for {{ item }}" maxlength="80" required>
+      <button>Search</button>
+    </form>
+    {% set others = items | reject("equalto", item) | list %}
+    {% if others %}
+    <form method="post" action="/safeway/items/merge" class="add-item">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="from" value="{{ item }}">
+      <label>The same thing as
+        <select name="into">{% for other in others %}<option value="{{ other }}">{{ other }}</option>{% endfor %}</select></label>
+      <button>Merge</button>
+    </form>
+    {% endif %}
   {% endif %}
   {% endcall %}
+  {% else %}
+  <p class="empty muted">Nothing bought through the helper yet.</p>
   {% endfor %}
 </div>
-<form method="post" action="/safeway/items/merge" class="add-item">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="text" name="from" placeholder="Merge this item…" aria-label="The item to merge" maxlength="60" required>
-  <input type="text" name="into" placeholder="into this one" aria-label="The item to keep" maxlength="60" required>
-  <button>Merge</button>
-</form>
 </section>
-{% endif %}
+</div>
 {% endblock %}

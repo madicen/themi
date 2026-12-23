@@ -363,6 +363,21 @@ class SafewayCart:
 
     # ----- jobs ---------------------------------------------------------------------------
 
+    def last_fill(self) -> dict[str, Any] | None:
+        """WS16: the last fill a helper finished: when, how many it added of how many."""
+        row = self.db.one(
+            "SELECT results, finished_at FROM safeway_jobs WHERE status = 'done' "
+            "AND finished_at IS NOT NULL ORDER BY finished_at DESC, id DESC LIMIT 1"
+        )
+        if row is None:
+            return None
+        lines = json.loads(row["results"] or "{}").get("items", [])
+        return {
+            "at": datetime.fromisoformat(row["finished_at"]),
+            "added": sum(1 for x in lines if x.get("status") == "added"),
+            "of": len(lines),
+        }
+
     def open_job(self) -> Job | None:
         row = self.db.one(
             "SELECT * FROM safeway_jobs WHERE status IN ('queued', 'claimed') ORDER BY id LIMIT 1"
