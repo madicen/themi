@@ -91,13 +91,14 @@ class FlightsModule(Module):
     aliases = ("flight tracking", "flight pickup", "airport pickup", "airport")
     cost = "Free (AirLabs' free key)"
     requires = ("travel",)
-    optional = ("trips",)
+    optional = ("trips", "email_triage")  # FL5: flights found in email
     settings = FlightsSettings
     tool_groups = (home_groups.FLIGHTS,)
     migrations = Path(__file__).parent / "flights_schema"
     ownership = own.tables(
         {
             "flight_people": own.HOUSEHOLD,
+            "flight_seen": own.HOUSEHOLD,
             "flight_told": own.HOUSEHOLD,
             "flight_travellers": own.HOUSEHOLD,
             "flights": own.HOUSEHOLD,
@@ -150,6 +151,11 @@ class FlightsModule(Module):
         ctx.periodic("flights.pickup", PICKUP_EVERY, pickups.tick)
         ctx.wall(wall_part(FlightWall(flights, words, pickups)))  # FL4
         ctx.periodic("flights.watch", WATCH_EVERY, watch.run)
+        from themi_home.flight_find import CALENDAR_EVERY, FlightFinder
+
+        finder = FlightFinder(ctx.services, flights, follow, words)  # FL5
+        finder.install()
+        ctx.periodic("flights.calendar", CALENDAR_EVERY, finder.calendar)
         ctx.web(
             flight_pages.routes,
             MenuEntry(

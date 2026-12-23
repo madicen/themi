@@ -386,6 +386,16 @@ class Flights:
         assert found is not None
         return found
 
+    def clear_reading(self, flight: Flight) -> Flight:
+        """FL5: a rebooked flight's reading was the old flight's."""
+        self.db.execute(
+            "UPDATE flights SET reading = NULL, read_at = NULL, checked_at = NULL WHERE id = ?",
+            (flight.id,),
+        )
+        found = self.get(flight.id)
+        assert found is not None
+        return found
+
     def asked(self, flight: Flight, now: datetime | None = None) -> None:
         """Themi asked (whatever came back): the schedule counts from here."""
         self.db.execute(
