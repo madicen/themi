@@ -34,8 +34,9 @@ Agreed with Michael while it was drawn:
 
 - Each event takes its calendar's colour, the same as the wall's columns: a person's calendar
   their colour (on the family's wall: Michael green, Erin rose), one read by more than one
-  person the family's purple with the wall's house mark. The mock drew Erin green and Michael
-  rose: that was wrong, and the wall's own choice is what counts. One person keeps one colour on everyone's picture.
+  person the family's purple with the wall's house mark. The mock first drew Erin green and
+  Michael rose: that was wrong, and the wall's own choice is what counts (the mock was put
+  right on 23 Dec). One person keeps one colour on everyone's picture.
 - The colours are the household's wall colours, so changing someone's colour (on Wall frames,
   and on Family after WS11) changes the picture too.
 - A small key under "Your calendar" replaces the names in the titles. Titles are drawn bare.
