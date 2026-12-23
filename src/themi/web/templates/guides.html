@@ -1,59 +1,115 @@
 {% extends "base.html" %}
-{% from "_row.html" import row %}
+{% from "_page.html" import find_box, page_head %}
 {% block title %}Guides · Themi{% endblock %}
 {% block content %}
-<h1>Guides</h1>
-<p class="muted">Your own guides, like a cooking chart or care instructions. Ask Themi about them in chat ("how long for quinoa?").</p>
+<script src="{{ asset('find.js') }}" defer></script>
+{{ page_head("Guides", "Your own guides, like a cooking chart or care instructions. Ask about them in chat: “how long for quinoa?”", ("#add", "Add a guide")) }}
 
-<div class="rows">
-{% for guide in guides %}
-{% call(part) row(guide.name, chips=[("Just for you", "info")] if guide.personal else [], id="guide-" ~ guide.id) %}
-{% if part == "body" %}
-  <pre class="guide">{{ guide.text }}</pre>
-  {% if originals.get(guide.id) %}
-  <p class="muted">Read from {% for id, mime in originals[guide.id] %}{% if not loop.first %}, {% endif %}<a href="/guides/{{ guide.id }}/original/{{ loop.index }}" target="_blank" rel="noopener">{{ "your PDF" if mime == "application/pdf" else "your picture" }}{% if originals[guide.id]|length > 1 %} {{ loop.index }}{% endif %}</a>{% endfor %}. Worth a look if a line seems off.</p>
-  {% endif %}
-  {% for n in notes.get(guide.id, []) %}
-  {% if n.notes %}
-  <p class="muted">{{ n.title }}</p>
-  <ul class="guide-notes">
-    {% for line, note in n.notes %}<li>{{ line }} <span class="chip info">{{ note }}</span></li>{% endfor %}
-  </ul>
-  {% endif %}
-  {% if n.unusable %}
-  <p class="muted">{{ n.unusable_title }}</p>
-  <ul class="guide-notes">
-    {% for line in n.unusable %}<li>{{ line }}</li>{% endfor %}
-  </ul>
-  {% endif %}
-  {% if n.left_out %}
-  <p class="muted">{{ n.left_out_title }}</p>
-  <ul class="guide-notes">
-    {% for name, why, action, value in n.left_out %}<li>{{ name }} <span class="chip info">{{ why }}</span>
-      <form method="post" action="{{ action }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ value }}"><button>Weigh it after all</button></form></li>{% endfor %}
-  </ul>
-  {% endif %}
+<div class="lists-page guides-page{% if chosen %} chosen{% endif %}">
+<nav class="lists-side" aria-label="Your guides" data-group>
+  {% if guides|length > 3 %}{{ find_box("Find a guide", param="q") }}{% endif %}
+  {% for guide in guides %}
+  <a class="list-card{% if opened and opened.id == guide.id %} current{% endif %}" href="/guides?open={{ guide.id }}#guide-{{ guide.id }}" data-find-item{% if opened and opened.id == guide.id %} aria-current="true"{% endif %}>
+    <span class="list-name">{{ guide.name }}</span>
+    {% if sides[guide.id] %}<span class="list-meta">{{ sides[guide.id] }}</span>{% endif %}
+    <span class="find-words" hidden>{{ guide.text }}</span>
+  </a>
+  {% else %}
+  <p class="empty muted">No guides yet.</p>
   {% endfor %}
-  <div class="danger-zone">
-    <form method="post" action="/guides/{{ guide.id }}/delete">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Delete</button>
+</nav>
+
+<div class="lists-open">
+  <a class="all-lists" href="/guides">‹ All guides</a>
+  {% if opened %}
+  <section class="open-list open-guide" id="guide-{{ opened.id }}">
+    <header class="section-head">
+      <div>
+        <h2>{{ opened.name }}</h2>
+        {% if sides[opened.id] %}<p class="muted">{{ sides[opened.id] }}</p>{% endif %}
+      </div>
+      <div class="actions">
+        {% if ask %}<a class="button" href="{{ ask }}">Ask Themi about it</a>{% endif %}
+        <a class="button quiet" href="/guides?open={{ opened.id }}&amp;edit=1#edit">Edit</a>
+      </div>
+    </header>
+
+    {% if not ask %}<p class="muted">Ask Themi about it in chat, naming it: “in {{ "my" if opened.personal else "our" }} {{ opened.name }} guide, …”</p>{% endif %}
+
+    {% if editing %}
+    <form method="post" action="/guides/{{ opened.id }}/edit" class="guide-edit" id="edit">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Name <input name="name" maxlength="80" required value="{{ opened.name }}"></label>
+      <label>Its text <textarea name="text" rows="14" required>{{ opened.text }}</textarea></label>
+      <p class="muted">A chart is a row a line, its cells between | marks: <code>Quinoa | 1 : 1.5 | 3 min</code>.</p>
+      <div class="actions"><button class="primary">Save</button> <a class="button quiet" href="/guides?open={{ opened.id }}">Cancel</a></div>
     </form>
-  </div>
-{% endif %}
-{% endcall %}
-{% else %}
-<p class="empty muted">No guides yet.</p>
-{% endfor %}
-  <details class="add">
+    {% else %}
+    <div class="guide-body">
+    {% for block in blocks %}
+      {% if block.table %}
+      <div class="table-wrap"><table class="guide-chart">
+        <thead><tr>{% for cell in block.rows[0] %}<th scope="col">{{ cell }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for row in block.rows[1:] %}
+        <tr{% if loop.index in block.hard %} class="hard" title="Hard to read in the original"{% endif %}>{% for cell in row %}{% if loop.first %}<th scope="row">{{ cell }}</th>{% else %}<td>{{ cell }}</td>{% endif %}{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      {% for line in block.lines %}<p class="guide-line{% if loop.index0 in block.hard %} hard{% endif %}">{{ line }}</p>{% endfor %}
+      {% endif %}
+    {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if originals.get(opened.id) %}
+    <p class="muted guide-from">Read from {% for id, mime in originals[opened.id] %}{% if not loop.first %}, {% endif %}<a href="/guides/{{ opened.id }}/original/{{ loop.index }}" target="_blank" rel="noopener">{{ "your PDF" if mime == "application/pdf" else "your picture" }}{% if originals[opened.id]|length > 1 %} {{ loop.index }}{% endif %}</a>{% endfor %}. Worth a look if a line seems off{% if hard %}: {{ hard }}{% endif %}.</p>
+    {% elif hard %}
+    <p class="muted guide-from">{{ hard[:1]|upper ~ hard[1:] }}.</p>
+    {% endif %}
+
+    {% for n in notes %}
+    {% if n.notes %}
+    <p class="muted">{{ n.title }}</p>
+    <ul class="guide-notes">
+      {% for line, note in n.notes %}<li>{{ line }} <span class="chip info">{{ note }}</span></li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if n.unusable %}
+    <p class="muted">{{ n.unusable_title }}</p>
+    <ul class="guide-notes">
+      {% for line in n.unusable %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if n.left_out %}
+    <p class="muted">{{ n.left_out_title }}</p>
+    <ul class="guide-notes">
+      {% for name, why, action, value in n.left_out %}<li>{{ name }} <span class="chip info">{{ why }}</span>
+        <form method="post" action="{{ action }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ value }}"><button>Weigh it after all</button></form></li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% endfor %}
+
+    <div class="danger-zone">
+      <form method="post" action="/guides/{{ opened.id }}/delete">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Delete</button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+</div>
+  <details class="add guide-add" id="add"{% if not guides %} open{% endif %}>
     <summary>Add a guide</summary>
     <form method="post" action="/guides">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>Name <input name="name" maxlength="80" required placeholder="Instant Pot grains"></label>
       <label>Its text <textarea name="text" rows="10" required></textarea></label>
       <label class="check"><input type="checkbox" name="personal"> Just for me</label>
-      <p class="muted">The same name again replaces that guide's text.</p>
+      <p class="muted">The same name again replaces that guide's text. A photo or a PDF of one can be sent in chat.</p>
       <button class="primary">Save</button>
     </form>
   </details>
-</div>
 {% endblock %}

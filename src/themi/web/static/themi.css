@@ -903,3 +903,17 @@ table.spend-table form { margin: 0; }
 /* WS17: trips: house jobs in columns by day, packing a column each */
 .day-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-3); align-items: start; margin: var(--space-3) 0; }
 .day-column h3 { margin-top: 0; }
+
+/* WS18: Guides, beside the Lists page's side list */
+.open-guide .section-head { justify-content: space-between; flex-wrap: wrap; margin-top: 0; }
+.open-guide .section-head h2 { margin: 0; font-size: 1.25rem; color: var(--fg); }
+.open-guide .section-head p { margin: 2px 0 0; }
+.open-guide .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.guide-line { margin: 0 0 var(--space-1); }
+.guide-chart { width: 100%; border-collapse: collapse; margin: var(--space-2) 0 var(--space-3); }
+.guide-chart th, .guide-chart td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--line); }
+.guide-chart thead th { font-size: .8rem; color: var(--muted); font-weight: 600; background: var(--soft); }
+.guide-chart tbody th { font-weight: 600; }
+.guide-chart tr.hard, .guide-line.hard { background: var(--warn-bg); }
+.guide-edit textarea { font-family: inherit; width: 100%; }
+.guide-add { margin-top: var(--space-3); }

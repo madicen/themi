@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS18 | Website pages: Guides | Website pages | [ ] |
 | WS19 | Website pages: Emails to archive | Website pages | [ ] |
 | WS20 | Website pages: Usage and Development | Website pages | [ ] |
 | WS21 | Website pages: the README, the guides and pictures | Website pages | [ ] |
@@ -858,17 +857,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS18 · Website pages: Guides
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Guides board; `guides.html` (core and Home); `modules/guides.py`.
-- UI: guides down the side, the open one beside it. A chart guide is drawn as a table, not
-  monospaced text.
-- QoL: Ask Themi about it, and Edit. It says where it was read from and which line was hard to
-  read. Find a guide.
-Energy: none.
-Tests: a chart guide as a table; the hard line shown; Ask opens chat about that guide; find.
 
 ### WS19 · Website pages: Emails to archive
 Status: [ ]

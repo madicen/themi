@@ -169,6 +169,7 @@
   "POST /guides",
   "POST /guides/weights/weigh",
   "POST /guides/{guide_id:int}/delete",
+  "POST /guides/{guide_id:int}/edit",
   "POST /journal/{entry_id:int}/delete",
   "POST /lists",
   "POST /lists/{list_id:int}/add",

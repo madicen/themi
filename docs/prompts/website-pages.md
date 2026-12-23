@@ -21,6 +21,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS15 | Website pages: Spending and Takeout | Website pages | [x] |
 | WS16 | Website pages: Safeway | Website pages | [x] |
 | WS17 | Website pages: Trips | Website pages | [x] |
+| WS18 | Website pages: Guides | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -411,3 +412,15 @@ Read first: the mock's Trips board; `trip_setup.html`; the trips prompts' notes 
 Energy: none.
 Tests: no trip, one trip; the jobs by day; packing per person; "will it last?" adds to groceries.
 Notes: Added a trip_supplies key (keys.py) so the page can ask TripSupplies. Packing shows a column per person going on the next trip, or everyone in the household when no trip is planned. Will it last? is measured against the next trip's end, or a week ahead when there's no trip. Add it to groceries stages a grocery item (GROCERY_WORDS give the item's name) through the trust tiers, at POST /trips/setup/supplies/groceries. Golden routes updated. Tests: tests/scenarios/test_trips_page.py.
+
+### WS18 · Website pages: Guides
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Guides board; `guides.html` (core and Home); `modules/guides.py`.
+- UI: guides down the side, the open one beside it. A chart guide is drawn as a table, not
+  monospaced text.
+- QoL: Ask Themi about it, and Edit. It says where it was read from and which line was hard to
+  read. Find a guide.
+Energy: none.
+Tests: a chart guide as a table; the hard line shown; Ask opens chat about that guide; find.
+Notes: Migration 0225 adds guides.unclear. The picture reader now returns the lines it couldn't make out for sure (READ_SCHEMA has 'unclear'), kept only when they are lines of the copy. Editing a guide clears them. The reply after a photo names them. The page reuses the Lists side layout (?open=ID; on a phone the open one shows alone). A chart is any run of 2+ rows with the same number of | or tab-separated cells; the first row is the head. Ask Themi about it links to the website's chat with the box started, when web_chat is on; otherwise it says what to ask in their chat. Edit at POST /guides/{id}/edit refuses a name another guide has. Find a guide shows past 3 guides and matches a guide's text too (find.js now also filters [data-find-item]). Golden routes updated. Tests: tests/scenarios/test_guides_page.py.
