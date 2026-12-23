@@ -71,6 +71,13 @@ class Spend:
     source: str
 
 
+NO_RECEIPT = "No receipt"
+
+
+def has_no_receipt(spend: Spend) -> bool:
+    return NO_RECEIPT.lower() in spend.note.lower()
+
+
 def money(cents: int) -> str:
     return f"${cents / 100:,.2f}"
 
@@ -217,6 +224,24 @@ class Spending:
             )
             self.expenses.move(spend.id, sheet)
         return self.get(spend.id)
+
+    def had_no_receipt(self, spend_id: int, member: Member) -> Spend:
+        """WS15: "It had none": a business expense of theirs said to have no receipt, kept
+        on its note so it isn't asked about again."""
+        spend = self._editable(spend_id, member)
+        if not has_no_receipt(spend):
+            note = f"{spend.note} · {NO_RECEIPT}" if spend.note else NO_RECEIPT
+            self.expenses.set(spend.id, "note", Value.said(note))
+        return self.get(spend.id)
+
+    def missing_receipts(self, member: Member, first: date) -> list[Spend]:
+        """WS15: their business expenses in a month with no receipt, and not said to have
+        none."""
+        return [
+            s
+            for s in self.month(first, kind="business", business_of=member)
+            if s.email_id is None and not has_no_receipt(s)
+        ]
 
     def remove(self, spend_id: int, member: Member) -> Spend:
         spend = self._editable(spend_id, member)

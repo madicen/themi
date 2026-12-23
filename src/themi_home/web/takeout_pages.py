@@ -45,7 +45,13 @@ def routes(kit: Kit) -> APIRouter:
             "takeout.html",
             session,
             favourites=[
-                {"f": f, "amount": f"{f.cents / 100:.2f}", "money": money(f.cents)}
+                {
+                    "f": f,
+                    "amount": f"{f.cents / 100:.2f}",
+                    "money": money(f.cents),
+                    # WS15: whether it fits what's left (None: no budget to fit)
+                    "fits": None if left is None else f.cents <= left,
+                }
                 for f in takeout().favourites()
             ],
             offered=takeout().settings().said(),

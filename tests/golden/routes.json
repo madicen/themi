@@ -263,6 +263,8 @@
   "POST /spending/sheets/{sheet_id:int}/fields",
   "POST /spending/sheets/{sheet_id:int}/fields/{key}",
   "POST /spending/sheets/{sheet_id:int}/settings",
+  "POST /spending/{spend_id:int}/business",
+  "POST /spending/{spend_id:int}/no-receipt",
   "POST /takeout",
   "POST /takeout/{favourite_id:int}",
   "POST /takeout/{favourite_id:int}/remove",

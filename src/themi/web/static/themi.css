@@ -877,3 +877,21 @@ button.pin.on svg { fill: currentColor; }
 .month-strip span.on { background: var(--accent); }
 .avatar.small { width: 1.8rem; height: 1.8rem; font-size: .8rem; margin-right: var(--space-2); }
 .note-for-next { background: var(--info-bg); padding: var(--space-2) var(--space-3); border-radius: var(--radius); }
+
+/* WS15: Spending's tiles and table */
+.spend-big { display: block; font-size: 1.6rem; font-weight: 700; margin: .2rem 0; font-variant-numeric: tabular-nums; }
+progress.spend-bar { display: block; width: 100%; height: 8px; border: 0; border-radius: 999px; background: var(--soft); overflow: hidden; margin: .3rem 0; appearance: none; color: var(--good); }
+progress.spend-bar::-webkit-progress-bar { background: var(--soft); border-radius: 999px; }
+progress.spend-bar::-webkit-progress-value { background: var(--good); border-radius: 999px; }
+progress.spend-bar::-moz-progress-bar { background: var(--good); border-radius: 999px; }
+progress.spend-bar.over::-webkit-progress-value { background: var(--bad); }
+progress.spend-bar.over::-moz-progress-bar { background: var(--bad); }
+table.spend-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+table.spend-table th, table.spend-table td { padding: .55rem .75rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+table.spend-table thead th { font-size: .8rem; color: var(--muted); font-weight: 600; background: var(--soft); }
+table.spend-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.spend-table form { margin: 0; }
+.favourites { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--space-3); }
+.favourite header { display: flex; justify-content: space-between; gap: var(--space-2); align-items: baseline; }
+.favourite h3 { margin: 0; }
+.takeout-left { font-size: 1.3rem; }

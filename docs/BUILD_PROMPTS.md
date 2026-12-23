@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS15 | Website pages: Spending and Takeout | Website pages | [ ] |
 | WS16 | Website pages: Safeway | Website pages | [ ] |
 | WS17 | Website pages: Trips | Website pages | [ ] |
 | WS18 | Website pages: Guides | Website pages | [ ] |
@@ -861,24 +860,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS15 · Website pages: Spending and Takeout
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Spending, PhoneSpending and Takeout boards; `spending.html`,
-`takeout.html`; the expense sheets prompts' notes (EX).
-- Spending UI: a month switcher, then two tiles: takeout against its budget (with a bar), and
-  your business total. What was spent is a table.
-- Spending QoL: "For work" is a tick on your own rows. Filter: All, Food, For work, Mine. A
-  missing receipt is a banner with Add it / It had none. Download as CSV on the tile.
-- Takeout UI: what's left this month at the top. Favourites are cards with what to order and
-  roughly what it comes to.
-- Takeout QoL: each says whether it fits what's left. Open on DoorDash and Copy the order side by
-  side. When it's offered is three plain fields.
-- Only your own rows can be ticked for work.
-Energy: none.
-Tests: the month switch; the for-work tick on yours and not on another's; the filter; the
-receipt banner; the CSV; a favourite that fits and one that doesn't.
 
 ### WS16 · Website pages: Safeway
 Status: [ ]

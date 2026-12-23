@@ -1,27 +1,77 @@
 {% extends "base.html" %}
+{% from "_page.html" import page_head, segmented, banner %}
 {% block title %}Spending · Themi{% endblock %}
 {% block content %}
-<h1>Spending, {{ month.strftime("%B %Y") }}</h1>
-<p class="muted">Takeout and eating out are the household's; business expenses here are only yours.
+{{ page_head("Spending") }}
+{# WS15: a missing receipt is a banner #}
+{% for m in missing %}
+{% call banner("warn") %}
+  <p id="receipt-{{ m.spend.id }}">No receipt yet for {{ m.spend.place or "an expense" }}, {{ m.money }} on {{ m.spend.spent_on.strftime("%a %-d %b") }}.</p>
+  <a class="button" href="/spending/sheets/{{ m.sheet }}#entry-{{ m.spend.id }}">Add it</a>
+  <form method="post" action="/spending/{{ m.spend.id }}/no-receipt">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ month_key }}">
+    <button class="quiet">It had none</button>
+  </form>
+{% endcall %}
+{% endfor %}
+<div class="page-tools">
+  <nav class="seg" aria-label="Which month">
+    <a href="/spending?month={{ previous.strftime('%Y-%m') }}&amp;show={{ show }}" aria-label="{{ previous.strftime('%B %Y') }}">←</a>
+    <a aria-current="true">{{ month.strftime("%B %Y") }}</a>
+    {% if next %}<a href="/spending?month={{ next.strftime('%Y-%m') }}&amp;show={{ show }}" aria-label="{{ next.strftime('%B %Y') }}">→</a>{% endif %}
+  </nav>
+</div>
+<div class="g-tiles spend-tiles">
+  <div class="g-tile" id="takeout-tile">
+    <span class="g-tile-name">Takeout</span>
+    <span class="spend-big">{{ takeout_tile.spent }}</span>
+    {% if takeout_tile.budget %}
+    <progress class="spend-bar{% if takeout_tile.over %} over{% endif %}" max="100" value="{{ takeout_tile.percent }}" aria-label="{{ takeout_tile.percent }}% of the budget">{{ takeout_tile.percent }}%</progress>
+    <span class="g-tile-line">of {{ takeout_tile.budget }}: {{ takeout_tile.left }} {{ "over" if takeout_tile.over else "left" }}</span>
+    {% else %}<span class="g-tile-line">No monthly budget is set.</span>{% endif %}
+    {% if takeout_page %}<a class="small" href="/takeout">Takeout favourites</a>{% endif %}
+  </div>
+  <div class="g-tile" id="business-tile">
+    <span class="g-tile-name">Your work expenses</span>
+    <span class="spend-big">{{ business_total }}</span>
+    <a class="small" href="/spending/business.csv?month={{ month_key }}">Download as CSV</a>
+  </div>
+</div>
+<p class="muted">Takeout and eating out are the household's; work expenses here are only yours.
 Tell Themi in chat ("just spent $40 on DoorDash", "that lunch was for work"); takeout receipt
 emails are added on their own.</p>
-<nav class="filter-chips" aria-label="Which month">
-  <a class="chip" href="/spending?month={{ previous.strftime('%Y-%m') }}">← {{ previous.strftime("%B %Y") }}</a>
-  {% if next %}<a class="chip" href="/spending?month={{ next.strftime('%Y-%m') }}">{{ next.strftime("%B %Y") }} →</a>{% endif %}
-</nav>
-{% if takeout %}<p>{{ takeout }}{% if takeout_page %} <a href="/takeout">Takeout favourites</a>{% endif %}</p>{% endif %}
-
-<div class="rows">
-  {% for row in rows %}
-  <p class="row-plain"><span class="row-main"><span class="row-title">{{ row.place }} · {{ row.amount }}</span>
-    <span class="row-meta">{{ row.on.strftime("%a %-d %b") }} · {{ row.kind }}{% if row.business %}, business{% endif %} · {{ row.who }}{% if row.receipt %} · receipt email{% endif %}</span></span></p>
-  {% else %}
-  <p class="empty muted">Nothing logged this month.</p>
-  {% endfor %}
+<div class="page-tools">
+{{ segmented("Show", [
+  ("/spending?month=" ~ month_key, "All", show == "all"),
+  ("/spending?month=" ~ month_key ~ "&show=food", "Food", show == "food"),
+  ("/spending?month=" ~ month_key ~ "&show=work", "For work", show == "work"),
+  ("/spending?month=" ~ month_key ~ "&show=mine", "Mine", show == "mine"),
+]) }}
 </div>
-
-<p>Your business expenses this month: {{ business_total }}.
-<a href="/spending/business.csv?month={{ month.strftime('%Y-%m') }}">Download as CSV</a></p>
+{% if rows %}
+<table class="spend-table">
+  <thead><tr><th scope="col">Day</th><th scope="col">Where</th><th scope="col">Amount</th><th scope="col">Who</th><th scope="col">For work</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr id="spend-{{ row.id }}">
+    <td>{{ row.on.strftime("%a %-d") }}</td>
+    <td>{{ row.place }} <span class="muted small">{{ row.kind }}{% if row.receipt %} · receipt email{% endif %}</span></td>
+    <td class="num">{{ row.amount }}</td>
+    <td>{{ row.who }}</td>
+    <td>{% if row.mine %}
+      <form method="post" action="/spending/{{ row.id }}/business">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="month" value="{{ month_key }}"><input type="hidden" name="show" value="{{ show }}">
+        <input type="hidden" name="on" value="{{ '0' if row.business else '1' }}">
+        <button class="round-tick{% if row.business %} done{% endif %}" aria-pressed="{{ 'true' if row.business else 'false' }}" aria-label="For work: {{ row.place }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></button>
+      </form>
+      {% elif row.business %}Yes{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty muted">Nothing logged {{ "this month" if show == "all" else "like that this month" }}.</p>
+{% endif %}
 
 {% if needs %}
 <h2>Needs filling in</h2>

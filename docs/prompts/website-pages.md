@@ -18,6 +18,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS12 | Website pages: Rules and memory | Website pages | [x] |
 | WS13 | Website pages: Running on empty | Website pages | [x] |
 | WS14 | Website pages: Maintenance | Website pages | [x] |
+| WS15 | Website pages: Spending and Takeout | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -364,3 +365,22 @@ Energy: none.
 Tests: the groups at a frozen date; Done today with Undo; a note for next time kept and shown
 next time; Not this week.
 Notes: Groups are Due now (due or offered), Coming up (within 30 days), Later this year, and a fourth, Next year, for what's due after this year (the prompt's three left those out). `Maintenance.unlog` (Undo of Done today: removes that run if it's today's; an offer it completed stays done), `put_off` (Not this week: cancels an open offer, which puts it off a week as before, else sets skip_until), `last_note` ("From last time", shown when the item opens). Done today on the row (only for Due now) goes back to the list closed. The owner's avatar is in their colour (DC14). Routes /maintenance/{id}/undone and /later. Tests: tests/scenarios/test_maintenance_page.py; golden routes updated.
+
+### WS15 · Website pages: Spending and Takeout
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Spending, PhoneSpending and Takeout boards; `spending.html`,
+`takeout.html`; the expense sheets prompts' notes (EX).
+- Spending UI: a month switcher, then two tiles: takeout against its budget (with a bar), and
+  your business total. What was spent is a table.
+- Spending QoL: "For work" is a tick on your own rows. Filter: All, Food, For work, Mine. A
+  missing receipt is a banner with Add it / It had none. Download as CSV on the tile.
+- Takeout UI: what's left this month at the top. Favourites are cards with what to order and
+  roughly what it comes to.
+- Takeout QoL: each says whether it fits what's left. Open on DoorDash and Copy the order side by
+  side. When it's offered is three plain fields.
+- Only your own rows can be ticked for work.
+Energy: none.
+Tests: the month switch; the for-work tick on yours and not on another's; the filter; the
+receipt banner; the CSV; a favourite that fits and one that doesn't.
+Notes: Month switcher is a seg (← month →, no future months). Tiles: takeout against the budget (a <progress>: the site's CSP allows no inline styles) and your work total with the CSV link. The table's For work tick (POST /spending/{id}/business, Undo) is only on your own rows; the route refuses another's even where Spending._editable would let an admin. Filter ?show=all|food|work|mine. A missing receipt is one of your work expenses this month with no receipt email and not marked `No receipt` (`Spending.missing_receipts`); It had none (`had_no_receipt`, POST /spending/{id}/no-receipt) writes that on the entry's note. Follow-up: "Add it" opens the entry's sheet; a receipt can't yet be attached on the site (only by email). Takeout: what's left on top, favourites as cards saying whether they fit what's left (no chip without a budget), Open on DoorDash and Copy the order (Clipboard API); the three When-it's-offered fields stay the setting form. Changed test: test_spending's business total is read from its tile. Tests: tests/scenarios/test_spending_page.py; golden routes updated.
