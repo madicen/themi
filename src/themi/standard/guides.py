@@ -14,7 +14,7 @@ F29hb: a photo or a PDF of a guide is read into its text by `guide_from_picture`
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -49,6 +49,7 @@ class Guide:
     text: str
     owner_id: int | None  # None: the household's
     created_at: datetime
+    unclear: tuple[str, ...] = ()  # WS18: lines that were hard to read in what they sent
 
     @property
     def personal(self) -> bool:
@@ -73,6 +74,7 @@ def _guide(row: dict[str, Any]) -> Guide:
     return Guide(
         row["id"], row["name"], row["body"], row["owner_id"],
         datetime.fromisoformat(row["created_at"]),
+        tuple(line for line in (row.get("unclear") or "").splitlines() if line),
     )  # fmt: skip
 
 
@@ -175,28 +177,60 @@ class Guides:
                 found.append(notes)
         return found
 
-    def save(self, member: Member, name: str, text: str, *, personal: bool) -> Guide:
-        """Add a guide, or replace the text of the one with that name they can see."""
+    def save(
+        self,
+        member: Member,
+        name: str,
+        text: str,
+        *,
+        personal: bool,
+        unclear: Sequence[str] = (),
+    ) -> Guide:
+        """Add a guide, or replace the text of the one with that name they can see.
+        `unclear`: WS18, the lines that were hard to read in the picture it came from."""
         name = " ".join(name.split())[:MAX_NAME]
         text = text.strip()[:MAX_TEXT]
         if not name or not text:
             raise ToolFailed("A guide needs a name and its text.")
+        hard = "\n".join(" ".join(line.split()) for line in unclear if line.strip())
         now = to_utc_iso(clock.now())
         same = next((g for g in self.visible(member) if name_key(g.name) == name_key(name)), None)
         if same is not None:
             self.db.execute(
-                "UPDATE guides SET body = ?, updated_at = ? WHERE id = ?", (text, now, same.id)
+                "UPDATE guides SET body = ?, unclear = ?, updated_at = ? WHERE id = ?",
+                (text, hard, now, same.id),
             )
             guide_id = same.id
         else:
             guide_id = self.db.execute(
-                "INSERT INTO guides (name, body, owner_id, created_by, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (name, text, member.id if personal else None, member.id, now, now),
+                "INSERT INTO guides "
+                "(name, body, unclear, owner_id, created_by, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (name, text, hard, member.id if personal else None, member.id, now, now),
             )
         found = self.get(member, guide_id)
         assert found is not None
         return found
+
+    def edit(self, member: Member, guide_id: int, name: str, text: str) -> Guide | None:
+        """WS18: a guide they can see, renamed or its text changed on the Guides page. What
+        was hard to read is taken as fixed. None when it isn't one of theirs; ToolFailed when
+        a name or the text is missing, or another guide has that name."""
+        if self.get(member, guide_id) is None:
+            return None
+        name = " ".join(name.split())[:MAX_NAME]
+        text = text.strip()[:MAX_TEXT]
+        if not name or not text:
+            raise ToolFailed("A guide needs a name and its text.")
+        if any(
+            g.id != guide_id and name_key(g.name) == name_key(name) for g in self.visible(member)
+        ):
+            raise ToolFailed(f'There\'s already a guide called "{name}".')
+        self.db.execute(
+            "UPDATE guides SET name = ?, body = ?, unclear = '', updated_at = ? WHERE id = ?",
+            (name, text, to_utc_iso(clock.now()), guide_id),
+        )
+        return self.get(member, guide_id)
 
     def originals(self, guide_id: int) -> list[tuple[int, str]]:
         """F29hb: what a guide was read from (ids and mime types), in the order sent."""

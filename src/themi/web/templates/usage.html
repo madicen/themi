@@ -1,43 +1,76 @@
 {% extends "base.html" %}
-{% from "_page.html" import find_box %}
-{% from "_row.html" import row %}
+{% from "_page.html" import find_box, page_head %}
 {% block title %}Usage · Themi{% endblock %}
+{% macro bar(share, value, unit, limit_words) -%}
+{% if share is none %}<span class="use-number">{{ value }}</span>{% else %}
+<progress class="use-bar{% if share >= 0.8 %} close{% endif %}" max="100" value="{{ [share * 100, 100] | min | round(1) }}">{{ (share * 100) | int }}%</progress>
+<span class="use-number">{{ value }} <span class="muted">· {{ (share * 100) | int }}%</span></span>{% endif %}
+{%- endmacro %}
 {% block content %}
 <script src="{{ asset('find.js') }}" defer></script>
-<h1>Usage</h1>
-<p class="muted">What Themi used today and this month, against each service's free-tier
-limit. Providers change their limits; when one here is wrong, set the household's own.</p>
-<div class="usage-card" role="img" aria-label="Today's and this month's use of each service">{{ card }}</div>
+{{ page_head("Usage", "What Themi used today and this month, against each service's free-tier limit. Providers change their limits; when one here is wrong, set the household's own.") }}
 
-{{ find_box("Find a service") }}
+<div class="g-tiles use-tiles">
+  {% for t in tiles %}
+  <div class="g-tile{% if t.warn %} warn{% endif %}">
+    <span class="g-tile-name">{{ t.name }}</span>
+    <span class="use-big">{{ t.big }}</span>
+    <span class="g-tile-line">{{ t.line }}</span>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="page-tools">
+  <nav class="seg" aria-label="Show">
+    {% for key, words, n in filters %}<a href="/admin/usage{% if key != 'all' %}?show={{ key }}{% endif %}"{% if key == show %} aria-current="true"{% endif %}>{{ words }}{% if key != "all" %} <span class="count">{{ n }}</span>{% endif %}</a>{% endfor %}
+  </nav>
+  {{ find_box("Find a service") }}
+</div>
+
 {% for group, meters in groups %}
 <section data-group>
 <h2>{{ group }}</h2>
-<div class="rows">
-{% for m in meters %}
-{% if m.stale %}{% set chips = [("Check this", "warn")] %}{% elif m.limit and m.limit.overridden %}{% set chips = [("Household's limit", "info")] %}{% else %}{% set chips = [] %}{% endif %}
-{% call(part) row(m.label, meta=m.line, chips=chips, id="meter-" ~ m.key) %}
-{% if part == "body" %}
-  <div id="module-{{ m.module }}"></div>
-  <p>Today {{ m.today }} {{ m.unit }}, this month {{ m.month }}, the last 30 days {{ m.days }}
-  (busiest day {{ m.busiest }}).</p>
-  <p class="muted">Limit: {{ m.limit_words }}{% if m.source_words %}. {{ m.source_words }}{% endif %}.
-  {% if m.stale %}It was checked over six months ago: the provider may have changed it.{% endif %}</p>
-  <form method="post" action="/admin/usage/{{ m.key }}/limit" class="module-action">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>A day <input name="per_day" inputmode="numeric" value="{{ (m.limit.per_day | int) if m.limit and m.limit.per_day is not none else '' }}"></label>
-    <label>A month <input name="per_month" inputmode="numeric" value="{{ (m.limit.per_month | int) if m.limit and m.limit.per_month is not none else '' }}"></label>
-    <button>Save the household's limit</button>
-    {% if m.limit and m.limit.overridden %}<button name="clear" value="1">Back to the module's</button>{% endif %}
-  </form>
-{% endif %}
-{% endcall %}
-{% endfor %}
-</div>
+<div class="table-wrap"><table class="use-table">
+  <thead><tr><th scope="col">Service</th><th scope="col">Today</th><th scope="col">This month</th><th scope="col">Limit</th></tr></thead>
+  <tbody>
+  {% for m in meters %}
+  <tr id="meter-{{ m.key }}" data-find-item{% if m.close %} class="close"{% endif %}>
+    <th scope="row"><span id="module-{{ m.module }}"></span>{{ m.label }}
+      {% if m.stale %}<span class="chip warn">Check this</span>{% elif m.limit and m.limit.overridden %}<span class="chip info">Household's limit</span>{% endif %}
+      <span class="muted use-unit">{{ m.unit }}{% if m.used %} · the last 30 days {{ m.days }}, busiest day {{ m.busiest }}{% else %} · not used this month{% endif %}</span></th>
+    <td data-label="Today">{{ bar(m.day_share, m.today, m.unit, m.limit_words) }}</td>
+    <td data-label="This month">{{ bar(m.month_share, m.month, m.unit, m.limit_words) }}</td>
+    <td>
+      <details class="use-limit">
+        <summary aria-label="Set the household's limit for {{ m.label }}">{{ m.limit_words }}</summary>
+        <p class="muted">{% if m.source_words %}{{ m.source_words }}.{% endif %}
+        {% if m.stale %}It was checked over six months ago: the provider may have changed it.{% endif %}</p>
+        <form method="post" action="/admin/usage/{{ m.key }}/limit" class="module-action">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label>A day <input name="per_day" inputmode="numeric" value="{{ (m.limit.per_day | int) if m.limit and m.limit.per_day is not none else '' }}"></label>
+          <label>A month <input name="per_month" inputmode="numeric" value="{{ (m.limit.per_month | int) if m.limit and m.limit.per_month is not none else '' }}"></label>
+          <button>Save the household's limit</button>
+          {% if m.limit and m.limit.overridden %}<button name="clear" value="1">Back to the module's</button>{% endif %}
+        </form>
+      </details>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
 </section>
+{% else %}
+<p class="empty muted">{{ "Nothing is getting close to its limit." if show == "close" else "Every limit was checked lately." if show == "look" else "No services are counted yet." }}</p>
 {% endfor %}
+
+<details class="fold use-card">
+  <summary>The usage picture</summary>
+  <div class="usage-card" role="img" aria-label="Today's and this month's use of each service">{{ card }}</div>
+</details>
+
 {% if jobs %}
-<h2>Slowest background jobs</h2>
+<details class="fold slow-jobs-fold">
+<summary>Slowest background jobs <span class="count">{{ jobs | length }}</span></summary>
 <p class="muted">Since Themi last started. Timers and messages don't wait for these, but the other
 jobs do. One that goes past its limit is stopped and tried again later.</p>
 <ul class="slow-jobs">
@@ -45,5 +78,6 @@ jobs do. One that goes past its limit is stopped and tried again later.</p>
 <li><code>{{ j.name }}</code>: {{ j.longest }} at its slowest, {{ j.last }} last time, run {{ j.runs }} time{{ "" if j.runs == 1 else "s" }}{% if j.stopped %}. Stopped at its limit {{ j.stopped }} time{{ "" if j.stopped == 1 else "s" }}{% endif %}</li>
 {% endfor %}
 </ul>
+</details>
 {% endif %}
 {% endblock %}

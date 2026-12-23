@@ -50,6 +50,7 @@ ALSO: dict[str, tuple[str, ...]] = {
     "cozyla_chores": ("themi_cozyla.routines_wall",),
     "cozyla_todos": ("themi_cozyla.cozyla_lists",),
     "lg_fridge": ("themi_home.fridge_*",),
+    "noise_digest": ("themi_google.noise_digest",),  # WS19: noise_senders
     "slack": ("themi.channels.slack",),
     "smarthq": ("themi_home.connectors.smarthq*", "themi_home.oven*"),
     "spending": ("themi_home.expense*",),

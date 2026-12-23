@@ -184,9 +184,10 @@ async def test_made_ordinary_it_drops_out_of_the_nudges(scenario: Scenario) -> N
 async def test_the_lists_page_toggles_someday(scenario: Scenario, site: httpx.AsyncClient) -> None:
     await say(scenario, "someday: washable dog bed", "add_to_things_to_buy", DOG_BED)
     csrf = await sign_in(scenario, site, "Erin")
-    page = (await site.get("/lists")).text
-    assert "Someday (Erin&#39;s)" in page and "Buy as usual" in page
     nl = to_buy(scenario)
+    page = (await site.get(f"/lists?open={nl.id}")).text  # WS4: the open list's items
+    assert "Someday (Erin&#39;s)" in page and "Buy as usual" in page
+    assert "Someday: washable dog bed</summary>" in page  # one quiet line
     item = nl.items[0]
     await site.post(f"/lists/{nl.id}/items/{item.id}/someday", data={"csrf": csrf, "on": "0"})
     assert someday(scenario) == [("washable dog bed", False, "Erin")]

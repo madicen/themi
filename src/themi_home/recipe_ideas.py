@@ -145,7 +145,15 @@ class RecipeIdeas:
         if idea.missing:
             label = f"Add {and_list(list(idea.missing))}"
             out.append(
-                Button(label[:60], "recipe", {"action": "idea_add", "items": list(idea.missing)})
+                Button(
+                    label[:60],
+                    "recipe",
+                    {
+                        "action": "idea_add",
+                        "items": list(idea.missing),
+                        "why": f"for {idea.recipe.name}",
+                    },
+                )
             )
         return out
 
@@ -168,7 +176,8 @@ class RecipeIdeas:
             text = "That's on the grocery list already."
         else:
             outcome = await self.services.autonomy.stage(
-                CATEGORY, member, list_summary(names), {"items": names}, EXECUTOR,
+                CATEGORY, member, list_summary(names),
+                {"items": names, "why": event.button.payload.get("why")}, EXECUTOR,
                 interactive=True, requested=True,
             )  # fmt: skip
             text = (

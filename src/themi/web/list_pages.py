@@ -6,13 +6,15 @@ whatever a form says. Changes here are the person's own, so nothing waits for a 
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import InvalidValue, Member
 from themi.core import keys
 from themi.standard.lists import ListItem, Lists, NamedList
-from themi.web.kit import Kit
+from themi.web.kit import Kit, Undo
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -40,8 +42,11 @@ def routes(kit: Kit) -> APIRouter:
         session = kit.current(request)
         found = lists().visible(session.member)
         groceries = app.services.maybe(keys.groceries)
-        if not opened:  # the grocery list is the one used most; else a list on its own
-            opened = "groceries" if groceries else str(found[0].id) if len(found) == 1 else ""
+        chosen = bool(opened)  # WS4: on a phone, a list they picked is shown on its own
+        if not opened:  # the grocery list is the one used most; else the first list
+            opened = "groceries" if groceries else str(found[0].id) if found else ""
+        needed = groceries.needed() if groceries else None
+        names = {m.id: m.name for m in app.store.list_members()}
         return kit.with_flash(
             request,
             "lists.html",
@@ -49,9 +54,25 @@ def routes(kit: Kit) -> APIRouter:
             lists=found,
             stores={nl.id: lists().stores(nl) for nl in found if nl.purpose},
             someday={nl.id: _whose(lists(), nl) for nl in found if nl.purpose},
-            groceries=groceries.needed() if groceries else None,
+            groceries=needed,
+            grocery_groups=_by_store(app, needed) if needed else [],
+            why={i.id: _why(i, session.member, names) for i in needed or []},
+            fill=groceries.cart_fill() if groceries else None,
             opened=opened,
+            chosen=chosen,
         )
+
+    @router.post("/lists/{list_id:int}/items/{item_id:int}/back")
+    async def untick_item(request: Request, list_id: int, item_id: int) -> Response:
+        """WS4: Undo after a tick: back on the list, as it was."""
+        session, _ = await kit.checked(request)
+        nl = mine(session.member, list_id)
+        item = item_of(nl, item_id) if nl else None
+        if item is None:
+            return kit.redirect("/lists", "That item isn't on a list you can see any more.")
+        if item.done:
+            lists().tick(item, False, session.member)
+        return back(nl, f"{item.name} is back on {nl.name}." if nl else None)
 
     @router.post("/lists")
     async def create_list(request: Request) -> Response:
@@ -82,8 +103,12 @@ def routes(kit: Kit) -> APIRouter:
         item = item_of(nl, item_id) if nl else None
         if item is None:
             return kit.redirect("/lists", "That item isn't on a list you can see.")
-        lists().tick(item, form.get("done") == "1", session.member)
-        return back(nl)
+        done = form.get("done") == "1"
+        lists().tick(item, done, session.member)
+        if not done or nl is None:
+            return back(nl)
+        undo = Undo(f"/lists/{nl.id}/items/{item.id}/back", {})
+        return kit.redirect(f"/lists?open={nl.id}#list-{nl.id}", f"Ticked {item.name}.", undo)
 
     @router.post("/lists/{list_id:int}/items/{item_id:int}/remove")
     async def remove_item(request: Request, list_id: int, item_id: int) -> Response:
@@ -150,3 +175,26 @@ def _whose(lists: Lists, nl: NamedList) -> dict[int, str]:
         item_id: f"Someday ({lists.name_of(who)}'s)" if lists.name_of(who) else "Someday"
         for item_id, who in lists.someday(nl).items()
     }
+
+
+def _why(item: Any, member: Member, names: dict[int, str]) -> str:
+    """WS4: why a grocery is there: what put it there ("for Lasagna", "running low"), or who
+    asked for it when it wasn't them."""
+    if item.reason:
+        return item.reason
+    if item.added_by is not None and item.added_by != member.id and item.added_by in names:
+        return f"added by {names[item.added_by]}"
+    return ""
+
+
+def _by_store(app: Any, items: list[Any]) -> list[tuple[str, list[Any]]]:
+    """WS4: groceries by where they usually come from; those with no home last, as
+    "Anywhere". One group without a heading when nothing has a home yet."""
+    buying = app.services.maybe(keys.buying)
+    homes = {i.id: (buying.store_of(i.name) if buying else None) for i in items}
+    if not any(homes.values()):
+        return [("", items)]
+    stores = sorted({h for h in homes.values() if h}, key=str.lower)
+    groups = [(s, [i for i in items if homes[i.id] == s]) for s in stores]
+    rest = [i for i in items if not homes[i.id]]
+    return groups + ([("Anywhere", rest)] if rest else [])

@@ -1,14 +1,28 @@
+{# WS2: groceries on Home: add to the list, what's on it, and filling the Safeway cart. #}
 <section>
-  <h2>Grocery list</h2>
-  <div class="rows">
-  {% for item in groceries %}
-  <form method="post" action="/groceries/{{ item.id }}/bought" class="row-plain">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <span>{{ item.name }}</span>
-    <button class="small quiet">Got it</button>
-  </form>
-  {% else %}
-  <p class="empty muted">The list is empty.</p>
-  {% endfor %}
+  <div class="section-head"><h2>Groceries</h2>{% if groceries %}<span class="count">{{ groceries|length }}</span>{% endif %}<a href="/lists?open=groceries#groceries">Open the list</a></div>
+  <div class="card">
+    <form method="post" action="/groceries/add" class="inline-add">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="sr-only" for="home-grocery">Add to the grocery list</label>
+      <input type="text" id="home-grocery" name="item" required autocomplete="off" placeholder="Add to the grocery list">
+      <button>Add</button>
+    </form>
+    <div class="grocery-chips">
+    {% for item in groceries %}
+    <form method="post" action="/groceries/{{ item.id }}/bought" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="chip-button" aria-label="Got {{ item.name }}: take it off the list">{{ item.name }}</button>
+    </form>
+    {% else %}
+    <p class="empty muted">The list is empty.</p>
+    {% endfor %}
+    </div>
+    {% if groceries and safeway_on %}
+    <form method="post" action="/safeway/fill" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="link">Fill the Safeway cart</button>
+    </form>
+    {% endif %}
   </div>
 </section>

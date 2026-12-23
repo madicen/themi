@@ -57,6 +57,7 @@ if TYPE_CHECKING:
     from themi_home.spending import Spending
     from themi_home.takeout import Takeout
     from themi_home.trip_ready import TripReady
+    from themi_home.trip_supplies import TripSupplies
     from themi_home.tween import TweenPrivacy
     from themi_home.vacuum import Vacuum
     from themi_home.web_recipes import WebRecipes
@@ -83,6 +84,7 @@ daycare: Key[Daycare] = Key("Daycare")  # KL6: daycare and sick days
 kid_steps: Key[KidSteps] = Key("KidSteps")  # KL7: recipe steps tagged as hers
 calm_stories: Key[CalmStories] = Key("CalmStories")  # KL8: calm stories, kept when asked
 trip_ready: Key[TripReady] = Key("TripReady")  # VA3: a trip's readiness list
+trip_supplies: Key[TripSupplies] = Key("TripSupplies")  # VA4, WS17: will it last the trip?
 calls: Key[VendorCalls] = Key("VendorCalls")
 spending: Key[Spending] = Key("Spending")
 expenses: Key[Expenses] = Key("Expenses")  # EX1a

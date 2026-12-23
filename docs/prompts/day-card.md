@@ -17,6 +17,33 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | DC11 | Day card: the step-up plan | Day card | [x] 2026-11-13 |
 | DC12 | Day card: emoji in pictures | Day card | [x] 2026-11-13 |
 | DC13 | Day card: the glanceable layout | Day card | [x] 2026-11-13 |
+| DC14 | Day card: each calendar in its person's colour | Day card | [x] 2026-12-22 |
+| DC15 | Day card: the key, tinted labels and the leave chip | Day card | [x] 2026-12-22 |
+
+On 2026-12-22 Michael chose version A of the morning picture in the interactive mock, Themi
+website: the rest of the pages, and the morning picture
+(https://claude.ai/artifact/P6HQFSZhMiNsSpwSgLJvGU, a design canvas, read with the artifact
+tools; its "morning" page). It is the design source for DC14 and DC15, with the Day Card Plan
+for everything the mock doesn't change.
+
+What's wrong today: every family event's title ends "(on the … calendar)", Michael's end
+"(Michael)", so long titles are cut off and the same words are read over and over; and there are
+only two colours, blue for yours and the family's alike and purple for the partner's.
+
+Agreed with Michael while it was drawn:
+
+- Each event takes its calendar's colour, the same as the wall's columns: a person's calendar
+  their colour (on the family's wall: Michael green, Erin rose), one read by more than one
+  person the family's purple with the wall's house mark. The mock first drew Erin green and
+  Michael rose: that was wrong, and the wall's own choice is what counts (the mock was put
+  right on 23 Dec). One person keeps one colour on everyone's picture.
+- The colours are the household's wall colours, so changing someone's colour (on Wall frames,
+  and on Family after WS11) changes the picture too.
+- A small key under "Your calendar" replaces the names in the titles. Titles are drawn bare.
+- The morning message's text keeps naming the calendar where text is all there is.
+- Version B (a lane for each calendar) was not chosen.
+
+
 
 Design source: the [Themi Day Card Plan](https://claude.ai/artifact/3az7MeCeCDfy7AcEkMSJ2H).
 Read it with the Claude Docs tools, like the other plans. A picture of the day, drawn by
@@ -415,3 +442,81 @@ Notes:
 - Tests changed for what the prompt moved: the DC3 unit tests check the same things
   through the new view keys; two scenarios (`test_day_card`, `test_today_page`) looked for
   "Thursday 22 October" as one string, now the weekday and the date apart.
+
+### DC14 · Day card: each calendar in its person's colour
+Status: [x] 2026-12-22
+Depends on: DC13
+Read first: the mock's "For building it" note; `day_card.py` (`THEMES`, `events()`, `Kind`);
+`day_summary.py` around `_shared_calendars()` and `whose`; `themi_home/wall_columns.py`
+(`TONES`, `DEFAULT_TONES`, `WallColumns.layout`); `wall.css`'s `.tone-*`; `core/services.py`.
+- The household's colours as a core service: whose colour is whose (a person, and Together),
+  with each tone's light and dark colour for pictures. The Home module fills it from
+  `WallColumns`; without Home it's the wall's defaults by the household's order, so the picture
+  looks the same as before any choice. The core never reads `wall_columns`.
+- An event on the card knows its calendar's owner, or that it's shared (read by more than one
+  person). `day_summary` passes that instead of writing it into the title for the picture; the
+  message's text keeps its words.
+- `THEMES` gets the tones (p0 to p6, family) in light and dark, from `wall.css`, and an event
+  is drawn in its tone. Held time stays dashed grey; the travel lead-in takes its event's tone.
+- Golden files change: the busy cards (titles lose their suffixes, the colours change). Say so
+  in the commit.
+Energy: none. The same events, coloured by whose they are; no new data stream or outbox kind.
+Tests: a family event and a partner's event with bare titles and their tones; a chosen colour on
+Wall frames reaches the picture; no Home module (`test_absent_modules`) gives the default
+colours; dark; the message's text still names the calendar; no energy and no red (the existing
+test).
+
+Notes:
+- The colours are `themi.core.colours`: the tone names, the defaults by place and each tone as a
+  picture draws it, light and dark (the wall's `--pN`). `Colours(services).of(member)`, `.of(None)`
+  for the family's, `.tones()` in the wall's order, `.choose(...)` (WS11 uses it).
+- Not a core key: the Wall module is turned on from the Modules page, not by the family template,
+  and every core key must be filled in the full family app (`test_golden`). The Wall module sets
+  `Services.colour_source` to its `WallColumns`; without it everyone has the default by place.
+- `DaySummary.calendar_events` is `events` with whose calendar each is (an owner's id, None for a
+  shared one). `CardEvent` has `tone`, `whose` (the key's name) and `named`: the old words with
+  " (Erin)", which `said` gives to text (the week's text, the morning greeting's "Also all day").
+- The week card takes the tones too: it draws the same events, which lost their suffixes.
+- Michael caught that the mock had it backwards: on the family's wall (the Pi's `wall_columns`,
+  22 Dec) Michael is green (p0), Erin rose (p1), Together purple. The fixtures follow the wall;
+  `test_the_familys_own_wall_erin_rose_and_michael_green` is that choice.
+- Goldens changed: `busy*.svg` (bare titles, each in its tone) and `week*.svg` (Sam's call).
+
+### DC15 · Day card: the key, tinted labels and the leave chip
+Status: [x] 2026-12-22
+Depends on: DC14
+Read first: the mock's DayCard and DayCardDark boards and the version A note; `day_card.py`'s
+layout; `tests/pictures/readme.py`.
+- A key under "Your calendar": a swatch and name for each calendar on today's card (the house
+  mark for the family's). Only the calendars with something on today. The all-day row carries
+  the house mark too.
+- Labels sit on a light tint of their tone, and the time is written in the tone.
+- The drive before an event is a striped lead-in; "leave 1:20" is a chip in the wall's
+  out-the-door colour (#a8380a on #fbe6dc light, the wall's dark ones in dark).
+- The weather panel is tinted for the weather (rain #E3EDF8; the rest from the Weather plan's
+  kinds), dark too. The meters footer stays as it is.
+- The layout room the mock took: the weather panel shorter, so the key fits without crowding
+  the timeline. Nothing runs off the card with six events and a long title.
+- `docs/images/day-card.png` and `-dark.png` again (`make pictures ONLY=day-card`). Look at
+  them against the mock before committing.
+Energy: none. Drawing only.
+Tests: the key lists only today's calendars, in the wall's order; a day of only your own events
+has a key of one (or none: as the mock has it); labels' tint and time colour; the leave chip;
+rain's tint; goldens updated (said in the commit); the docs' pictures check.
+
+Notes:
+- The key is shown only when two or more calendars have something on today: a day of only your
+  own events has none (the mock's "or none"). Held time joins the key when it's shown.
+  `DayCardData.calendars` is the wall's order (`Colours.tones()`); built by hand it's empty, and
+  the key follows the events' order.
+- The weather panel is one row: the icon, the high, the noteworthy line (up to two lines) and
+  "High 58°, low 46°" under it. Tints: rain, drizzle and thunder blue; snow, sleet and hail pale;
+  clear and partly cloudy warm; else the old grey. An NWS alert stays amber.
+- The time under a title is in its tone; the place follows at `dx=4` (resvg drops a leading
+  space in a tspan). "leave 1:20" is a chip in the wall's out-the-door colours; in a crowded day's
+  one-line labels there's no chip, as before.
+- The lead-in is an SVG pattern (stripes in its event's tone), one per event that has one.
+- Two tests asserted the old shapes and now assert the new: the rain panel's grey (now blue) and
+  the label's one `detail` string (now `when`, `rest` and `leave`).
+- `docs/images/day-card*.png` and `week*.png` again. The README's pictures swap Michael for Sam
+  after drawing, so "Sam" has Michael's width in the key: a small gap, docs only.

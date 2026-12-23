@@ -1,0 +1,20 @@
+{#- WS9: an account's calendars in place: on/off for Themi to read, each in its colour (DC14's). -#}
+<ul class="cal-list" id="cals-{{ account.id }}">
+  {% for c in calendars %}
+  <li class="cal tone-{{ c.tone }}">
+    <span class="cal-swatch" aria-hidden="true"></span>
+    <span class="cal-name">{{ c.name }}</span>
+    <form method="post" action="/accounts/{{ account.id }}/calendars/toggle" class="inline"
+          hx-post="/accounts/{{ account.id }}/calendars/toggle" hx-target="#cals-{{ account.id }}" hx-swap="outerHTML">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="calendar" value="{{ c.id }}">
+      <input type="hidden" name="name" value="{{ c.name }}">
+      <input type="hidden" name="on" value="{{ '0' if c.on else '1' }}">
+      <button class="switch{% if c.on %} on{% endif %}" role="switch" aria-checked="{{ 'true' if c.on else 'false' }}" aria-label="Themi reads {{ c.name }}"><span aria-hidden="true">{{ "On" if c.on else "Off" }}</span></button>
+    </form>
+  </li>
+  {% else %}
+  <li class="muted">No calendars on this account.</li>
+  {% endfor %}
+</ul>
+<p class="muted small">Colours are each person's, as on the wall: <a href="/family#colours">change them on Family</a>. <a href="/accounts/{{ account.id }}/calendars">More about calendars</a></p>

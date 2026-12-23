@@ -87,6 +87,12 @@ sections to read first; this list is which doc goes with which prompts.
   pet-sitter checklist, coming home): Themi Vacation Plan,
   https://claude.ai/artifact/Uob81ETGwiK3nRXheevSwC. It is the design source for the VA
   prompts.
+- Flights (following a flight and saying when to leave: picking someone up, dropping someone
+  off, our own flights with Trips; AirLabs, Gmail, adsb.lol): Themi Flights Plan,
+  https://claude.ai/artifact/ERHZ9Y2rrT9KgtFgnqovod. It is the design source for the FL
+  prompts. How it looks is in the interactive mock, Themi flights: pickups and departures,
+  https://claude.ai/artifact/7Wpg9q5HWd1ywbBQgi8PfH (a design canvas, read with the artifact
+  tools).
 - Safeway learning (the Safeway helper learning from orders, receipts, the cart at checkout and
   past purchases; ticking the list off at delivery): Themi Safeway Learning Plan,
   https://claude.ai/artifact/QjFpvSRNVwCvR8vFR3NbuS. It is the design source for the SG
@@ -125,6 +131,13 @@ sections to read first; this list is which doc goes with which prompts.
 - Recipes pages on the website (RC9 to RC12): how they look and what they do is in the interactive
   mock, Themi Recipes page redesign, https://claude.ai/artifact/6d6Sw4etjCGCA7aKArbAMh (an artifact,
   read with the artifact tools).
+- Website pages (every page not reworked before: Home, Tasks, Lists, Week, Chat, Talks, My AI,
+  Accounts, Tiers, Family, Children, Rules and memory, Running on empty, the household's pages,
+  Usage and Development) and the morning picture coloured by calendar: the interactive mock,
+  Themi website: the rest of the pages, and the morning picture,
+  https://claude.ai/artifact/P6HQFSZhMiNsSpwSgLJvGU (a design canvas, read with the artifact
+  tools). It is the design source for the WS prompts, and for DC14 and DC15 (its "morning"
+  page, version A).
 - Burnout mode (medicine and dated things kept safe, sounding unsafe, the wall, the partner's side,
   the good-day plan, coming back): what research says, the gaps and the before and after mocks are
   in Burnout mode audit, https://claude.ai/artifact/2JEbBbTgmwwabPh2FcNHeC (an artifact, read with

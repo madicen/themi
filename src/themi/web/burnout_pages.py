@@ -13,17 +13,23 @@ from themi.accounts import InvalidValue, Member
 from themi.accounts.preferences import Preferences
 from themi.core import keys
 from themi.standard.burnout import Burnout
-from themi.standard.burnout_plan import PAGE, BurnoutPreferences
+from themi.standard.burnout_plan import MEDICINE, PAGE, BurnoutPreferences
 from themi.standard.habits import KeptHabits
-from themi.web.kit import Kit
+from themi.web.kit import Kit, Undo
 from themi.web.setting_rows import SettingsPage
 
-PARTS = (  # (part, its title, what's always in it)
-    ("me", "Still comes to me", ""),
+PARTS = (  # (part, its title, what's always in it); WS13: the four cards
+    ("me", "Still comes to you", "Your medicines stay here."),
     ("partner", "Goes to {other}", "Anything with a real date goes too, two new things a day."),
-    ("short", "The short version", ""),
-    ("rest", "Everything else", "Waits, with nothing asked about it. It's shown if you ask."),
+    ("short", "A shorter version", ""),
+    ("rest", "Can wait", "Waits, with nothing asked about it. It's shown if you ask."),
 )
+SHORT_TITLES = {  # a Move button's words
+    "me": "Still comes to you",
+    "partner": "{other}",
+    "short": "Shorter",
+    "rest": "Can wait",
+}
 CHECK_INS = {
     "held": "Waits",
     "keep": "Still comes",
@@ -67,6 +73,12 @@ def routes(kit: Kit) -> APIRouter:
         told = settings.part("burnout", ("medicine_told",))
         hello = settings.part("burnout", ("burnout_hello",))
         assert told is not None and hello is not None
+        by_part = {part: [x for x in lines if x.part == part] for part, _, _ in PARTS}
+        medicines = [t.title for t in burnout().board.open_for(member) if t.medicine]
+        kept = check_ins(member)
+        counts = {part: len(found) for part, found in by_part.items()}
+        counts["me"] += (1 if medicines else 0) + sum(1 for h in kept if h["burnout"] != "held")
+        counts["rest"] += sum(1 for h in kept if h["burnout"] == "held")
         return kit.with_flash(
             request,
             "running_on_empty.html",
@@ -77,16 +89,23 @@ def routes(kit: Kit) -> APIRouter:
                 for part, title, note in PARTS
                 if part != "partner" or other is not None
             ],
-            lines={part: [x for x in lines if x.part == part] for part, _, _ in PARTS},
-            medicines=[t.title for t in burnout().board.open_for(member) if t.medicine],
+            lines=by_part,
+            medicine_lines={x.id for x in lines if MEDICINE.search(x.words)},
+            counts=counts,
+            summary=summing_up(counts, other),
+            moves=[
+                (part, SHORT_TITLES[part].format(other=other.name if other else ""))
+                for part, _, _ in PARTS
+                if part != "partner" or other is not None
+            ],
+            medicines=medicines,
             medicine_part=replace(told, action=f"{PAGE}/settings"),
             hello_part=replace(hello, action=f"{PAGE}/settings"),
             hello=app.store.preferences(member.id, BurnoutPreferences).burnout_hello,
-            check_ins=check_ins(member),
+            check_ins=kept,
             check_in_words=CHECK_INS,
             theirs=[  # only what comes to this one: never what stays, waits or is done small
-                (m.name, [x.words for x in plan.lines(m) if x.part == "partner"])
-                for m in others(member)
+                (m, [x.words for x in plan.lines(m) if x.part == "partner"]) for m in others(member)
             ],
         )
 
@@ -119,6 +138,27 @@ def routes(kit: Kit) -> APIRouter:
         except InvalidValue as exc:
             return kit.redirect(PAGE, f"{str(exc).capitalize()}.")
         return kit.redirect(f"{PAGE}#{part}" if changed else PAGE, "Saved." if changed else None)
+
+    @router.post(PAGE + "/{line_id:int}/move")
+    async def move_line(request: Request, line_id: int) -> Response:
+        """WS13: a line to another card in one tap, with Undo back to where it was."""
+        session, form = await kit.checked(request)
+        plan = burnout().plan
+        before = plan.line(session.member, line_id)
+        if before is None:
+            return kit.redirect(PAGE)
+        part = str(form.get("part", ""))
+        try:
+            moved = plan.move(session.member, line_id, part, str(form.get("short", "")))
+        except InvalidValue as exc:
+            return kit.redirect(f"{PAGE}#{before.part}", f"{str(exc).capitalize()}.")
+        if moved is None or moved.part == before.part:
+            return kit.redirect(f"{PAGE}#{before.part}")
+        other = next(iter(others(session.member)), None)
+        titles = {part: title for part, title, _ in PARTS}
+        where = titles[moved.part].format(other=other.name if other else "someone else")
+        back = Undo(f"{PAGE}/{line_id}/move", {"part": before.part, "short": before.short})
+        return kit.redirect(f"{PAGE}#{moved.part}", f"Moved {moved.words} to {where}.", back)
 
     @router.post(PAGE + "/{line_id:int}/remove")
     async def remove_line(request: Request, line_id: int) -> Response:
@@ -153,3 +193,27 @@ def routes(kit: Kit) -> APIRouter:
         return kit.redirect(PAGE)
 
     return router
+
+
+def summing_up(counts: dict[str, int], other: Member | None) -> str:
+    """WS13: a burnout day in one line: "On a burnout day, 3 things still come to you, 2 go
+    to Sam, 1 is done smaller and 4 wait.\""""
+
+    def things(n: int) -> str:
+        return f"{n} thing{'' if n == 1 else 's'}"
+
+    me = counts["me"]
+    said = [
+        "nothing still comes to you"
+        if me == 0
+        else f"{things(me)} still come{'s' if me == 1 else ''} to you"
+    ]
+    if other is not None and counts["partner"]:
+        goes = "goes" if counts["partner"] == 1 else "go"
+        said.append(f"{counts['partner']} {goes} to {other.name}")
+    if counts["short"]:
+        said.append(f"{counts['short']} {'is' if counts['short'] == 1 else 'are'} done smaller")
+    if counts["rest"]:
+        said.append(f"{counts['rest']} wait{'s' if counts['rest'] == 1 else ''}")
+    joined = said[0] if len(said) == 1 else f"{', '.join(said[:-1])} and {said[-1]}"
+    return f"On a burnout day, {joined}."

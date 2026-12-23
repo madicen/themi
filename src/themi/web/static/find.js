@@ -2,7 +2,7 @@
 // this the box stays hidden and everything is shown.
 (function () {
   "use strict";
-  var ROWS = ".row-item, .row-plain, .row-link, .menu-entry";
+  var ROWS = ".row-item, .row-plain, .row-link, .menu-entry, [data-find-item]";
 
   function words(el) {
     return (el.textContent || "").toLowerCase();

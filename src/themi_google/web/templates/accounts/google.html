@@ -3,33 +3,37 @@
 <h2 id="google">My Google accounts</h2>
 <p class="muted">Gmail accounts Themi can read, label and archive for you. It never deletes mail,
 and it only sends after you say yes.</p>
-<div class="rows">
+<div class="g-accounts">
   {% for account in accounts %}
   {% set waiting_for = expected.get(account.id, []) %}
-  {% if not account.enabled %}{% set chips = [("Needs relinking", "bad")] %}
-  {% elif account.watched %}{% set chips = [("Watching", "good")] %}
-  {% else %}{% set chips = [("Not watched", "")] %}{% endif %}
-  {% set meta = (waiting_for|length ~ " expected email" ~ ("" if waiting_for|length == 1 else "s")) if waiting_for else "" %}
-  {% call(part) row(account.address, meta=meta, chips=chips, id="account-" ~ account.id, open=opened == "account-" ~ account.id) %}
-  {% if part == "body" %}
+  {% set read = reading.get(account.id, []) %}
+  <article class="card g-account" id="account-{{ account.id }}">
+    <header>
+      <h3>{{ account.address }}</h3>
+      {% if not account.enabled %}<span class="chip bad">Needs linking again</span>
+      {% elif account.watched %}<span class="chip good">Watching</span>
+      {% else %}<span class="chip">Not watched</span>{% endif %}
+    </header>
     {% if not account.enabled %}
-    <p class="alert">Google stopped accepting this link. Linking it again fixes it.</p>
+    <div class="banner warn">
+      <p>Google stopped accepting this link. Linking it again fixes it.</p>
+      <form method="post" action="/accounts/link" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="primary">Link it again</button>
+      </form>
+    </div>
     {% endif %}
-    <form method="post" action="/accounts/{{ account.id }}/settings">
+    <form method="post" action="/accounts/{{ account.id }}/settings" class="g-watch">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label class="check"><input type="checkbox" name="watched" {% if account.watched %}checked{% endif %}> Themi watches this inbox</label>
-      <label>Senders that always count as time-sensitive (one per line: an address, or @domain)
-        <textarea name="urgent_senders" rows="3">{{ account.urgent_senders | join("\n") }}</textarea>
-      </label>
-      <button>Save</button>
+      <label class="check"><input type="checkbox" name="watched" {% if account.watched %}checked{% endif %} onchange="this.form.requestSubmit()"> Themi watches this inbox</label>
+      <details class="limit-line">
+        <summary><span>Time-sensitive senders: {% if account.urgent_senders %}{{ account.urgent_senders | join(", ") }}{% else %}<span class="muted">none</span>{% endif %}</span> <span class="link">Change</span></summary>
+        <label>One per line: an address, or @domain
+          <textarea name="urgent_senders" rows="3">{{ account.urgent_senders | join("\n") }}</textarea>
+        </label>
+      </details>
+      <button class="small">Save</button>
     </form>
-    <p><a href="/accounts/{{ account.id }}/calendars">Calendars Themi reads</a></p>
-    {% if "Google Tasks" in needed and tasks_scope in account.scopes %}
-    <p class="muted">Google Tasks: Themi takes what you add by voice to My Tasks, then clears it.</p>
-    {% endif %}
-    {% if cookbook is not none and cookbook_scope in account.scopes %}
-    <p><a href="/accounts/{{ account.id }}/cookbook">{% if cookbook.doc_id and cookbook.account_id == account.id %}The family cookbook: {{ cookbook.title or "chosen" }}{% else %}Choose the family cookbook{% endif %}</a></p>
-    {% endif %}
     {# CR18a: what the loaded modules need that this account doesn't allow yet #}
     {% set again = relink.get(account.id) %}
     {% if again %}
@@ -40,49 +44,71 @@ and it only sends after you say yes.</p>
     </form>
     {% endif %}
 
-    <h3>Expected emails</h3>
-    <p class="muted">Recurring mail, like a bill confirmation. If one doesn't arrive on time,
-    Themi says so, and anything automatic it protects goes back to asking first.</p>
-    <div class="rows">
-      {% for item in waiting_for %}
-      <form method="post" action="/accounts/{{ account.id }}/expected/{{ item.id }}/remove" class="row-plain">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <span class="row-main"><span class="row-title">{{ item.name }}</span>
-          <span class="row-meta">From {{ item.sender_pattern }}{% if item.subject_pattern %}, subject has "{{ item.subject_pattern }}"{% endif %},
-          every {{ item.cadence_days }} days ({{ item.grace_days }} days' grace).
-          {% if item.last_seen_at %}Last seen {{ item.last_seen_at.date().isoformat() }}.{% else %}Not seen yet.{% endif %}</span></span>
-        <button class="small quiet">Stop watching</button>
-      </form>
-      {% endfor %}
-      <details class="add">
-        <summary>Add an expected email</summary>
-        <form method="post" action="/accounts/{{ account.id }}/expected">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <label>What it is <input name="name" placeholder="the PG&amp;E confirmation" required></label>
-          <label>From (an address, or @domain) <input name="sender" required></label>
-          <label>Subject has (optional) <input name="subject"></label>
-          <label>Comes every <input name="cadence_days" type="number" min="1" max="400" value="30"> days</label>
-          <label>Grace <input name="grace_days" type="number" min="0" max="60" value="3"> days</label>
-          <label>Protects
-            <select name="category">
-              {% for category in protectable %}
-              <option value="{{ category.name }}" {% if category.name == "email_mark_read" %}selected{% endif %}>{{ category.label }}</option>
-              {% endfor %}
-            </select>
-          </label>
-          <button>Add</button>
-        </form>
+    <div class="g-tiles">
+      <details class="g-tile" id="calendars-{{ account.id }}">
+        <summary><span class="g-tile-name">Calendars</span>
+          <span class="g-tile-line">{% if read == [("primary", "primary")] %}Reads your main calendar{% else %}Reads {{ read|length }} calendar{{ "s" if read|length != 1 }}{% endif %}</span></summary>
+        <div hx-get="/accounts/{{ account.id }}/calendars/inline" hx-trigger="toggle from:closest details once" hx-swap="innerHTML">
+          <ul class="cal-list">
+            {% for cid, name in read %}<li class="cal tone-{{ my_tone }}"><span class="cal-swatch" aria-hidden="true"></span><span class="cal-name">{{ "Your main calendar" if cid == "primary" else name }}</span></li>{% endfor %}
+          </ul>
+          <p class="muted small"><a href="/accounts/{{ account.id }}/calendars">Choose calendars</a></p>
+        </div>
       </details>
+      <details class="g-tile" id="expected-{{ account.id }}">
+        <summary><span class="g-tile-name">Expected emails</span>
+          <span class="g-tile-line">{% if waiting_for %}{{ waiting_for|length }} expected{% else %}None yet{% endif %}</span></summary>
+        <p class="muted small">Recurring mail, like a bill confirmation. If one doesn't arrive on time,
+        Themi says so, and anything automatic it protects goes back to asking first.</p>
+        {% for item in waiting_for %}
+        <form method="post" action="/accounts/{{ account.id }}/expected/{{ item.id }}/remove" class="row-plain">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <span class="row-main"><span class="row-title">{{ item.name }}</span>
+            <span class="row-meta">From {{ item.sender_pattern }}{% if item.subject_pattern %}, subject has "{{ item.subject_pattern }}"{% endif %},
+            every {{ item.cadence_days }} days ({{ item.grace_days }} days' grace).
+            {% if item.last_seen_at %}Last seen {{ item.last_seen_at.date().isoformat() }}.{% else %}Not seen yet.{% endif %}</span></span>
+          <button class="small quiet">Stop watching</button>
+        </form>
+        {% endfor %}
+        <details class="add">
+          <summary>Add an expected email</summary>
+          <form method="post" action="/accounts/{{ account.id }}/expected">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label>What it is <input name="name" placeholder="the PG&amp;E confirmation" required></label>
+            <label>From (an address, or @domain) <input name="sender" required></label>
+            <label>Subject has (optional) <input name="subject"></label>
+            <label>Comes every <input name="cadence_days" type="number" min="1" max="400" value="30"> days</label>
+            <label>Grace <input name="grace_days" type="number" min="0" max="60" value="3"> days</label>
+            <label>Protects
+              <select name="category">
+                {% for category in protectable %}
+                <option value="{{ category.name }}" {% if category.name == "email_mark_read" %}selected{% endif %}>{{ category.label }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <button>Add</button>
+          </form>
+        </details>
+      </details>
+      {% if cookbook is not none and cookbook_scope in account.scopes %}
+      <a class="g-tile" href="/accounts/{{ account.id }}/cookbook">
+        <span class="g-tile-name">The cookbook</span>
+        <span class="g-tile-line">{% if cookbook.doc_id and cookbook.account_id == account.id %}{{ cookbook.title or "Chosen" }}{% else %}Choose the family cookbook{% endif %}</span>
+      </a>
+      {% endif %}
     </div>
+    {% if "Google Tasks" in needed and tasks_scope in account.scopes %}
+    <p class="muted small">Google Tasks: Themi takes what you add by voice to My Tasks, then clears it.</p>
+    {% endif %}
 
-    <div class="danger-zone">
+    <details class="danger-zone">
+      <summary>Unlink</summary>
       <form method="post" action="/accounts/{{ account.id }}/unlink">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="danger">Unlink {{ account.address }}</button>
       </form>
-    </div>
-  {% endif %}
-  {% endcall %}
+    </details>
+  </article>
   {% endfor %}
   {% if can_link %}
   <details class="add"{% if not accounts %} open{% endif %}>

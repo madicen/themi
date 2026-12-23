@@ -1,9 +1,9 @@
 """My AI: each member's own backends, task chains and connection tests. (How long replies
 take, P2a, is on the Development page now: dev_pages.)
 
-Keys are write-only. The page never renders a key, not even masked
-characters of it; it only says whether one is saved. Leaving the key field
-blank keeps the saved key; "remove saved key" clears it.
+Keys are write-only. The page never renders a key: only whether one is saved and (WS8) its
+last four letters, to tell keys apart. Leaving the key field blank keeps the saved key;
+"remove saved key" clears it.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import InvalidValue, Member, NotFound, PermissionDenied
+from themi.ai.breaker import BreakerState
 from themi.ai.settings import ADAPTER_KINDS, AITask, Backend, RouteEntry
 from themi.core.capabilities import IMAGE_GENERATION, VOICE_NOTES
 from themi.storage.secrets import Secret
@@ -110,8 +111,25 @@ def routes(kit: Kit) -> APIRouter:
             "image_cap": app.services.router.image_cap(member.id),  # BD4a
             "picture_cap": picture_cap(member.id),  # F34gb
             "backend_chips": {b.id: backend_chips(b) for b in backends},
+            "service_status": {b.id: status_of(member, b) for b in backends},
+            "unset": [t for t in TASK_LABELS if shown(t) and not ai.chain(member.id, t)],
             **extra,
         }
+
+    def status_of(member: Member, backend: Backend) -> tuple[str, str, str]:
+        """WS8: (words, chip kind, the last test's line) for a backend's card."""
+        tested = app.router.tested.get(backend.id)
+        if app.router.breakers.state(member.id, backend.id) is BreakerState.OPEN:
+            return "Not reachable", "warn", "Its last few answers failed; Themi is resting it."
+        if tested is None:
+            return "Not tested yet", "", ""
+        if tested.ok:
+            return (
+                "Working",
+                "good",
+                f"Answered in {tested.seconds:g} s." if tested.seconds is not None else "",
+            )
+        return "Not reachable", "warn", f"Didn't answer: {tested.detail}"
 
     def backend_chips(backend: Backend) -> list[tuple[str, str]]:
         chips = [("Key saved", "good")] if backend.has_key else []
@@ -256,6 +274,37 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect("/ai", str(exc))
         label = TASK_LABELS.get(ai_task, ai_task.value)
         return kit.redirect("/ai", f"Saved the order for {label.lower()}.")
+
+    @router.post("/ai/backends/{backend_id:int}/test")
+    async def test_backend(request: Request, backend_id: int) -> Response:
+        """WS8: "Test it" on a service's card: how fast it answered, or that it didn't."""
+        session, _ = await kit.checked(request)
+        result = await app.router.test_backend(session.member.id, backend_id)
+        if result.ok:
+            message = f"{result.label} answered in {result.seconds:g} s ({result.model})."
+        else:
+            message = f"{result.label or 'That service'} didn't answer: {result.detail}"
+        if request.headers.get("HX-Request"):
+            return kit.page(request, "_test_result.html", ok=result.ok, message=message)
+        return kit.redirect(f"/ai#backend-{backend_id}", message)
+
+    @router.post("/ai/fill")
+    async def fill_unset(request: Request) -> Response:
+        """WS8: the banner's fix: each job with nothing set gets a service that can do it."""
+        session, _ = await kit.checked(request)
+        member = session.member
+        unset = [t for t in TASK_LABELS if shown(t) and not ai.chain(member.id, t)]
+        filled = ai.fill_unset(member, member.id, unset)
+        left = [t for t in unset if t not in filled]
+        if not filled:
+            return kit.redirect(
+                "/ai", "Add a service first: there's nothing to send those jobs to."
+            )
+        said = f"Set {len(filled)} job{'s' if len(filled) != 1 else ''}."
+        if left:
+            names = ", ".join(TASK_LABELS[t] for t in left)
+            said += f" These need a model of their own, so pick one below: {names}."
+        return kit.redirect("/ai", said)
 
     @router.post("/ai/test/{task}")
     async def test_connection(request: Request, task: str) -> Response:

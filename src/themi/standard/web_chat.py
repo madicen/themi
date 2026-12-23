@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
@@ -44,6 +45,9 @@ log = logging.getLogger(__name__)
 
 NAME = "web_chat"
 SHOWN = 60  # the page shows the latest messages
+FOUND = 20  # WS6: a search shows this many
+SUGGESTIONS = ("What's on tomorrow?", "Add to groceries: ", "Help me think something through: ")
+SEARCHED = 2000  # ... from this far back
 REACTIONS = ("👍", "👎", "✅", "💤")  # under Themi's messages: liked, wrong, approve, snooze
 REACTION_TITLES = {
     "👍": "Good answer",
@@ -227,6 +231,21 @@ class WebChatChannel:
             for r in reversed(rows)
         ]
 
+    def search(self, member: Member, words: str, limit: int = FOUND) -> list[ChatMessage]:
+        """WS6: their messages and Themi's that have these words in them, newest first."""
+        words = " ".join(words.split())[:80]
+        if not words:
+            return []
+        like = "%" + words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        rows = self.db.query(
+            "SELECT id FROM web_chat_messages WHERE member_id = ? AND text LIKE ? ESCAPE '\\' "
+            "ORDER BY id DESC LIMIT ?",
+            (member.id, like, limit),
+        )
+        found = {r["id"] for r in rows}
+        every = self.messages(member, limit=SEARCHED)
+        return [m for m in reversed(every) if m.id in found]
+
     def quote(self, member: Member, message_id: int | None) -> str:
         """The start of one of their conversation's messages ("" if it isn't one)."""
         row = self._row(member, message_id) if message_id is not None else None
@@ -303,13 +322,33 @@ def _buttons(buttons: Sequence[Button]) -> str:
     )
 
 
+def day_marks(
+    messages: Sequence[ChatMessage], store: AccountStore, now: datetime
+) -> dict[int, str]:
+    """WS6: the first message of each day, by id -> "Today", "Yesterday" or "Mon 21 Dec"."""
+    family = store.get_family()
+    tz = ZoneInfo(family.timezone if family else "UTC")
+    today = now.astimezone(tz).date()
+    marks: dict[int, str] = {}
+    last = None
+    for m in messages:
+        day = datetime.fromisoformat(m.created_at).astimezone(tz).date()
+        if day != last:
+            gap = (today - day).days
+            marks[m.id] = "Today" if gap == 0 else "Yesterday" if gap == 1 else f"{day:%a %-d %b}"
+            last = day
+    return marks
+
+
 def routes(kit: Kit) -> APIRouter:
     router = APIRouter()
     chat: WebChatChannel = kit.app.services.get(WebChatChannel)
 
     def log_values(member: Member, notice: str = "") -> dict[str, Any]:
+        messages = chat.messages(member)
         return {
-            "messages": chat.messages(member),
+            "messages": messages,
+            "days": day_marks(messages, kit.app.store, clock.now()),
             "typing": chat.is_typing(member),
             "notice": notice,
             "reactions": REACTIONS,
@@ -328,14 +367,21 @@ def routes(kit: Kit) -> APIRouter:
         return bool(request.headers.get("HX-Request"))
 
     @router.get("/chat", response_class=HTMLResponse)
-    def chat_page(request: Request, reply: int | None = None) -> HTMLResponse:
+    def chat_page(
+        request: Request, reply: int | None = None, say: str = "", q: str = ""
+    ) -> HTMLResponse:
+        """`say`: words to start the box with (WS2: "Change it" on Home's card). `q`: WS6's
+        search of the chat."""
         session = kit.current(request)
         member = chat.join(session.member)
         quote = chat.quote(member, reply)
         values = log_values(member)
+        q = " ".join(q.split())[:80]
         return kit.with_flash(
             request, "chat.html", session, version=_version(values),
-            reply_to=reply if quote else None, reply_quote=quote, **values,
+            reply_to=reply if quote else None, reply_quote=quote, say=say[:500], q=q,
+            found=chat.search(member, q) if q else [], suggestions=SUGGESTIONS,
+            shown={m.id for m in values["messages"]}, **values,
         )  # fmt: skip
 
     @router.get("/chat/log")

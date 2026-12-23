@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% from "_row.html" import row %}
+{% from "_page.html" import page_head %}
 {% block title %}Accounts · Themi{% endblock %}
 {% block content %}
-<h1>Accounts</h1>
+{{ page_head("Accounts", summary) }}
 
 {# CR17a: the modules' sections: the member's own first, then the household's for admins #}
 {% for section in sections %}
@@ -12,7 +13,7 @@
 {% if household_sections %}
 <h2 id="household">Household connections</h2>
 <p class="muted">The household's appliances and calendar. Only admins see these.</p>
-<div class="rows">
+<div class="rows household-grid">
   {% for section in household_sections %}
   {% include section %}
   {% endfor %}

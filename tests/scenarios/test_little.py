@@ -767,4 +767,4 @@ async def test_her_pages_are_on_her_card_while_shes_little(
     children.turn_on(erin, allie.id, "little")
     page = (await site.get("/children")).text
     for label, url in PAGES:
-        assert f'<a href="{url}">{label}</a>' in page
+        assert f'href="{url}"><span class="g-tile-name">{label}</span>' in page  # WS11: tiles

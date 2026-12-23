@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_page.html" import parts, setting_form %}
+{% from "_page.html" import setting_form, segmented, banner %}
 {% from "_row.html" import row %}
 {% block title %}Getting ready for trips · Themi{% endblock %}
 
@@ -49,9 +49,19 @@
 <p class="muted">What Themi sets up before every trip. House jobs become tasks on their day,
 packing goes on each person's own list, and the pet sitter's list goes on the wall while
 you're away.</p>
-{{ parts([("#jobs", "House jobs"), ("#packing", "Packing"), ("#sitter", "Pet sitter")]) }}
+{# WS17: the next trip, and when getting ready starts #}
+{% if next_trip %}
+{% call banner("info") %}
+  <p id="next-trip"><strong>{{ next_trip.trip.name or next_trip.trip.destination or "The next trip" }}</strong>: leaving {{ next_trip.leaves }}, back {{ next_trip.back }}{% if next_trip.going %}, {{ next_trip.going }} going{% endif %}.
+  {% if next_trip.started %}Getting ready has started.{% else %}Getting ready starts {{ next_trip.ready }}.{% endif %}</p>
+{% endcall %}
+{% else %}
+<p class="muted" id="no-trip">No trip planned. Tell Themi in chat ("we're away 12 to 15 March") and getting ready starts on its own.</p>
+{% endif %}
+{{ segmented("Trips", [("/trips/setup?tab=jobs", "House jobs", tab == "jobs"), ("/trips/setup?tab=packing", "Packing", tab == "packing"), ("/trips/setup?tab=sitter", "Pet sitter", tab == "sitter")]) }}
 {% if not can_edit %}<p class="muted">Only an admin can change these lists.</p>{% endif %}
 
+<div class="tab-panel" id="tab-jobs"{% if tab != "jobs" %} hidden{% endif %}>
 <section id="jobs">
   <h2>House jobs</h2>
   {% if can_edit %}
@@ -60,7 +70,9 @@ you're away.</p>
   <p>Getting ready starts {{ ready_days }} days before leaving.</p>
   {% endif %}
 
+  <div class="day-columns">
   {% for d, words, jobs in by_day %}
+  <div class="day-column" id="day-{{ d }}">
   <h3>{{ words }}</h3>
   <div class="rows">
     {% for at, item in jobs %}
@@ -87,19 +99,32 @@ you're away.</p>
   </div>
   {% if can_edit %}
   <details class="more">
-    <summary>Add a job for {{ words | lower }}</summary>
+    <summary>Add a job</summary>
     <form method="post" action="/trips/setup/job" class="job-form">{{ job_fields(None, d) }}<button class="primary">Add</button></form>
   </details>
   {% endif %}
+  </div>
   {% endfor %}
+  </div>
   {% if can_edit and not jobs_count %}
   <p class="muted">No house jobs yet.</p>
   <form method="post" action="/trips/setup/job" class="job-form">{{ job_fields(None, 1) }}<button class="primary">Add</button></form>
   {% endif %}
 </section>
+</div>
 
+<div class="tab-panel" id="tab-packing"{% if tab != "packing" %} hidden{% endif %}>
 <section id="packing">
   <h2>Packing</h2>
+  <div class="day-columns packers">
+    {% for name, things in packers %}
+    <div class="day-column card" id="packer-{{ loop.index }}">
+      <h3>{{ name }}</h3>
+      <ul class="items">{% for t in things %}<li>{{ t }}</li>{% else %}<li class="muted">Nothing yet.</li>{% endfor %}</ul>
+    </div>
+    {% endfor %}
+  </div>
+  <h3>The packing list</h3>
   <p class="muted">Each person going gets their own copy. Write <code>{days}</code> for the
   trip's days: "Clothes for {days} days". Extras for the weather are offered, never added on
   their own.</p>
@@ -132,7 +157,9 @@ you're away.</p>
   </form>
   {% endif %}
 </section>
+</div>
 
+<div class="tab-panel" id="tab-sitter"{% if tab != "sitter" %} hidden{% endif %}>
 <section id="sitter">
   <h2>Pet sitter</h2>
   <p class="muted">What the sitter ticks on the wall each day, a list per animal. An animal
@@ -194,4 +221,27 @@ you're away.</p>
   <p>The sitter's day is {{ hours[sitter_from][1] }} to {{ hours[sitter_until][1] }}.</p>
   {% endif %}
 </section>
+
+<section id="lasting">
+  <h2>Will it last?</h2>
+  <p class="muted">What the devices report, against {% if next_trip %}the trip, back {{ next_trip.back }}{% else %}a week away{% endif %}, with some to spare.</p>
+  <div class="rows">
+    {% for l in lasting %}
+    <div class="row-plain" id="supply-{{ loop.index }}">
+      <span class="row-main"><span class="row-title">{{ l.supply.device[:1] | upper }}{{ l.supply.device[1:] }}: {{ l.supply.what }}</span>
+        <span class="row-meta">{{ l.left }}</span></span>
+      {% if l.lasts is true %}<span class="chip good">Lasts</span>
+      {% elif l.lasts is false %}<span class="chip warn">Won't last</span>
+      <form method="post" action="/trips/setup/supplies/groceries">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item" value="{{ l.item }}">
+        <button class="small">Add it to groceries</button>
+      </form>
+      {% else %}<span class="chip">Can't tell yet</span>{% endif %}
+    </div>
+    {% else %}
+    <p class="empty muted">No device reports a supply.</p>
+    {% endfor %}
+  </div>
+</section>
+</div>
 {% endblock %}

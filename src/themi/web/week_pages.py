@@ -15,6 +15,9 @@ from themi.energy.model import EnergyModel
 from themi.energy.week import DAY_NAMES, correct, good_moments, learned_from, week_view
 from themi.web.kit import Kit
 
+WAYS = {"better": True, "worse": False, "right": None}  # WS5: the three answers in a cell
+HELD = ("quiet hours", "busy (your busy times)", "busy on your calendar")  # greyed, no answers
+
 
 def routes(kit: Kit) -> APIRouter:
     router = APIRouter()
@@ -40,6 +43,7 @@ def routes(kit: Kit) -> APIRouter:
             reactions_on=member.tracks("reactions"),
             resting=member.id in energy().resting() and member.tracks("text_notes"),  # EM2a
             day_names=DAY_NAMES,
+            held=HELD,
             tz_info=ZoneInfo(energy().timezone),
         )
 
@@ -50,14 +54,17 @@ def routes(kit: Kit) -> APIRouter:
         way = str(form.get("way", ""))
         try:
             weekday = int(str(form.get("weekday", "")))
-            if way not in ("better", "worse"):
+            if way not in WAYS:
                 raise ValueError(way)
-            correct(energy(), session.member, weekday, part, better=way == "better")
+            correct(energy(), session.member, weekday, part, better=WAYS[way])
         except ValueError:
             return kit.redirect("/week", "That part of the week couldn't be changed.")
+        cell = f"/week#{DAY_NAMES[weekday].lower()}-{part}"
+        if way == "right":
+            return kit.redirect(cell, f"Thanks. {DAY_NAMES[weekday]} {part}s stay as they are.")
         lean = "a bit better" if way == "better" else "a bit lower"
         return kit.redirect(
-            "/week", f"Thanks. {DAY_NAMES[weekday]} {part}s will lean {lean} from now on."
+            cell, f"Thanks. {DAY_NAMES[weekday]} {part}s will lean {lean} from now on."
         )
 
     return router

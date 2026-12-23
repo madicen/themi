@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_page.html" import setting_form %}
+{% from "_page.html" import setting_form, page_head %}
 {% from "_row.html" import row %}
 {% block title %}Takeout · Themi{% endblock %}
 {% macro fields(f=None, amount="") %}
@@ -9,20 +9,25 @@
     <label>About what it comes to, fees and tip in ($) <input type="text" name="amount" inputmode="decimal" value="{{ amount }}" required></label>
 {% endmacro %}
 {% block content %}
-<h1>Takeout</h1>
+{{ page_head("Takeout") }}
+{% if left is not none %}<p class="takeout-left" id="takeout-left"><strong>{{ left }}</strong> left in this month's takeout budget.</p>{% endif %}
 <p class="muted">On a night when you're both worn out and nobody has eaten, Themi may offer one of
 these at dinner time, if it fits what's left of the month's takeout budget. Saying yes sends the
 store link and what to order; the checkout on DoorDash is yours.</p>
-{% if left is not none %}<p>Left in this month's takeout budget: {{ left }}.</p>{% endif %}
 
-<div class="rows">
+<div class="favourites">
   {% for r in favourites %}
-  {% call(part) row(r.f.name, meta=r.money, id="favourite-" ~ r.f.id) %}
-  {% if part == "body" %}
+  <article class="card favourite" id="favourite-{{ r.f.id }}">
+    <header><h3>{{ r.f.name }}</h3><span class="muted">about {{ r.money }}</span></header>
+    {% if r.fits is true %}<p class="chips"><span class="chip good">Fits what's left</span></p>
+    {% elif r.fits is false %}<p class="chips"><span class="chip warn">More than what's left</span></p>{% endif %}
     {% if r.f.items %}
-    <ul class="items">{% for item in r.f.items %}<li>{{ item }}</li>{% endfor %}</ul>
+    <ul class="items" id="order-{{ r.f.id }}">{% for item in r.f.items %}<li>{{ item }}</li>{% endfor %}</ul>
     {% endif %}
-    <p><a href="{{ r.f.store_url }}" rel="noopener noreferrer" target="_blank">The store on DoorDash</a></p>
+    <div class="buttons">
+      <a class="button primary" href="{{ r.f.store_url }}" rel="noopener noreferrer" target="_blank">Open on DoorDash</a>
+      {% if r.f.items %}<button type="button" data-copy="#order-{{ r.f.id }}" hidden>Copy the order</button>{% endif %}
+    </div>
     <details class="more">
       <summary>Change it</summary>
       <form method="post" action="/takeout/{{ r.f.id }}">
@@ -30,27 +35,34 @@ store link and what to order; the checkout on DoorDash is yours.</p>
         {{ fields(r.f, r.amount) }}
         <button class="primary">Save</button>
       </form>
-    </details>
-    <div class="danger-zone buttons">
-      <form method="post" action="/takeout/{{ r.f.id }}/remove">
+      <form method="post" action="/takeout/{{ r.f.id }}/remove" class="danger-zone">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="danger">Remove {{ r.f.name }}</button>
       </form>
-    </div>
-  {% endif %}
-  {% endcall %}
+    </details>
+  </article>
   {% else %}
   <p class="empty muted">No favourites saved yet.</p>
   {% endfor %}
-  <details class="add">
-    <summary>A new favourite</summary>
-    <form method="post" action="/takeout">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      {{ fields() }}
-      <button class="primary">Add it</button>
-    </form>
-  </details>
 </div>
+<details class="add">
+  <summary>A new favourite</summary>
+  <form method="post" action="/takeout">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ fields() }}
+    <button class="primary">Add it</button>
+  </form>
+</details>
+<script>
+document.querySelectorAll("[data-copy]").forEach(function (b) {
+  if (!navigator.clipboard) return;
+  b.hidden = false;
+  b.addEventListener("click", function () {
+    var items = Array.prototype.map.call(document.querySelectorAll(b.dataset.copy + " li"), function (li) { return li.textContent.trim(); });
+    navigator.clipboard.writeText(items.join("\n")).then(function () { b.textContent = "Copied"; });
+  });
+});
+</script>
 
 {% if member.is_admin %}
 <h2 id="offered">When it's offered</h2>

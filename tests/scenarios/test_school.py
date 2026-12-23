@@ -193,7 +193,7 @@ async def test_choosing_on_the_page_has_no_points_totals_or_streaks(
     for word in ("point", "streak", "total", "score", "star", "reward"):
         assert word not in page
     card = (await site.get("/children")).text
-    assert '<a href="/children/jobs">Her jobs</a>' in card
+    assert 'href="/children/jobs"><span class="g-tile-name">Her jobs</span>' in card  # WS11
 
 
 # ----- KS2: her column ---------------------------------------------------------------------------

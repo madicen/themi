@@ -177,9 +177,10 @@ async def test_the_lists_page(scenario: Scenario, site: httpx.AsyncClient) -> No
     await packing_list(scenario)
     csrf = await sign_in(scenario, site, "Husband")
     page = (await site.get("/lists")).text
-    assert "Packing for the trip" in page and "sunscreen" in page
-
+    assert "Packing for the trip" in page  # WS4: down the side; its items when it's open
     nl = named(scenario, "Husband", "packing")
+    assert "sunscreen" in (await site.get(f"/lists?open={nl.id}")).text
+
     hats = next(i for i in nl.items if i.name == "hats")
     ticked = await site.post(
         f"/lists/{nl.id}/items/{hats.id}/tick", data={"csrf": csrf, "done": "1"}
@@ -194,8 +195,8 @@ async def test_the_lists_page(scenario: Scenario, site: httpx.AsyncClient) -> No
     ]
     page = (await site.get(f"/lists?open={nl.id}")).text
     assert 'class="tick ticked"' in page
-    assert f'id="list-{nl.id}">\n  <details open>' in page
-    assert "3 to go, 1 ticked" in page
+    assert f'<section class="open-list" id="list-{nl.id}"' in page
+    assert "3 left" in page and 'Ticked <span class="count">1</span>' in page
 
     await site.post(f"/lists/{nl.id}/clear", data={"csrf": csrf})
     assert ("hats", True) not in items(scenario, "Erin", "packing")

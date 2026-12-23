@@ -9,7 +9,7 @@ import httpx
 
 from tests.fakes.gmail_api import FakeGmail
 from tests.fakes.ourgroceries import FakeOurGroceries
-from tests.fixtures.web import flash, sign_in
+from tests.fixtures.web import flash, sign_in, undo_of
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import arrive, inbox, verdict
 from themi import clock
@@ -269,7 +269,7 @@ async def test_the_dashboard_shows_the_list(
     groceries(scenario).add(["eggs", "cat food"], by=scenario.member("Erin"))
     await scenario.run_periodic("groceries.mirror")
     page = (await site.get("/")).text
-    assert "cat food" in page and "Got it" in page
+    assert "cat food" in page and "Got cat food" in page  # WS2: a chip, "Got cat food"
     (eggs, _) = groceries(scenario).needed()
 
     await site.post(f"/groceries/{eggs.id}/bought", data={"csrf": csrf})
@@ -288,7 +288,7 @@ async def test_the_grocery_list_on_the_lists_page(
     csrf = await sign_in(scenario, site, "Erin")
     groceries(scenario).add(["eggs"], by=scenario.member("Erin"))
     page = (await site.get("/lists")).text
-    assert '<div class="row-item" id="groceries">\n  <details open>' in page  # first, and open
+    assert '<section class="open-list" id="groceries"' in page  # WS4: open by default
     assert "1 to get" in page and "eggs" in page
 
     added = await site.post("/groceries/add", data={"csrf": csrf, "item": "Oat milk"})
@@ -303,8 +303,13 @@ async def test_the_grocery_list_on_the_lists_page(
     (eggs, _) = groceries(scenario).needed()
     got = await site.post(f"/groceries/{eggs.id}/bought", data={"csrf": csrf, "back": "lists"})
     assert got.headers["location"] == "/lists?open=groceries#groceries"
-    assert "Took eggs off the list." in await flash(site, "/lists")
+    page = await flash(site, "/lists")
+    assert "Took eggs off the list." in page
     assert on_list(scenario) == ["oat milk"]
+    action, fields = undo_of(page)  # WS4: Undo puts it back, as if typed in
+    assert action == "/groceries/add" and fields["item"] == "eggs"
+    await site.post(action, data=fields)
+    assert on_list(scenario) == ["oat milk", "eggs"]
 
 
 async def test_a_paused_grocery_list_waits_on_a_yes_from_the_lists_page(

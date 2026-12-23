@@ -220,7 +220,8 @@ There are no points or streaks at any stage.
 - **Parcels** in shipping emails are followed until they arrive.
 - **Expected emails**: Themi notices when a usual bill or statement doesn't arrive, or looks
   wrong.
-- **The noise digest**: everything unimportant in one message, to archive in one go.
+- **The noise digest**: everything unimportant in one message, to archive in one go. On the
+  website it's grouped by sender, and a sender can be archived always from then on.
 - **The email audit**: suggestions for senders that matter and ones that don't, as a short
   list instead of one question at a time.
 - Forwarding, follow-ups on threads waiting for a reply, and receipts into expenses.
@@ -296,11 +297,59 @@ a nudge a little later. If the problem sorts itself out first, nothing is sent.
   including opening hours and the time anywhere.
 - **Contacts**: Themi can look a person up in a linked Google account's contacts.
 
+## The website
+
+Every Themi has a website for each person, made for a phone first. Home, Tasks, Lists and
+More are the tabs; More finds every other page by name. The pages share a few habits: a
+change comes with **Undo** for a few seconds, long pages have a **find** box and a filter,
+and a setting a page needs is right there on it, the same as in Settings.
+
+- **Home**: a greeting and one line about the day, then today's events in each calendar's
+  colour, your list with a tick on each, and what wants a yes. With the website's chat on,
+  one box at the top adds a task or asks Themi.
+- **Tasks**: grouped by when, with counts. Add from the top, and Themi says the date it heard
+  before you add it.
+- **Lists**: the lists down the side and the open one beside them. Ticked items fold away,
+  and groceries say why they're on the list ("for Lasagna").
+- **My week**: days across and morning, afternoon and evening down, in Themi's own words. Tap
+  a part of the day to say "usually better" or "usually harder".
+- **Chat** and **Talks**: the website's chat with Themi's buttons in its messages and a search
+  of the chat; each talk a card with where it stands and its next steps.
+- **Accounts**, **My AI** and **What Themi does alone**: each Google account a card that says
+  what's broken and links it again in place; each AI service with a Test it button; each kind
+  of action with a two-way switch, Asks first or Automatic, with Undo.
+- **Family** and **Children**: each person a card with their colour; the invite code shown in
+  place; each child's stage and what comes next.
+- **Rules and memory**: Rules, Memory, Places and Journal as tabs with counts. A drafted rule
+  is a banner to lock in, and a memory is pinned in one press.
+- **Running on empty**: the plan as four cards (still comes to you, goes to the partner, a
+  shorter version, can wait), with Move between them. A medicine never waits.
+- **Maintenance**: grouped by when it's due, with who looks after it, the months it's done
+  in, Done today on the row, and the note from last time.
+- **Spending** and **Takeout**: a month at a time, with takeout and work tiles, a For work
+  tick on your own rows, and missing receipts as a banner. Takeout favourites say whether
+  they fit what's left of the month.
+- **Safeway**: the helper's state in one row, what the cart buys and your own search words as
+  tabs, and Always this one, Not this one or Search for something else on each item.
+- **Getting ready for trips**: the next trip as a banner, house jobs in columns by day,
+  packing a column per person, and the pet sitter's list with "will it last?" for the
+  supplies, and Add it to groceries for those that won't.
+- **Guides**: the guides down the side and the open one beside it. A chart is drawn as a
+  table, a line that was hard to read in the photo is marked, and Ask Themi about it starts
+  the chat on it.
+- **Emails to archive**: grouped by sender, a whole sender ticked at once, and **Always
+  archive from** a sender as a standing rule (through the trust tiers). The bar says what it
+  will do ("Archive all 8", "Archive the 3 ticked"), with Undo.
+- **Usage** and **Development**, for admins: four tiles and each service's use today and this
+  month against its limit, amber from 80%, with the limit set in place; the server's version
+  with Update and Restart asked in place, and the slowest replies opened to their steps.
+
 ## Trust: what Themi does on its own
 
 Every action that changes something (adding an event, archiving an email, ticking a chore)
 goes through **trust tiers**. New kinds of action start as "ask first"; each person can let
-Themi do more on its own as it earns it, on the website's "What Themi does alone" page.
+Themi do more on its own as it earns it, on the website's "What Themi does alone" page,
+where each kind of action has a switch.
 Rules can be drafted from chat ("always archive the school newsletter"), checked, and
 locked. Whatever Themi did on its own is always said in its reply.
 

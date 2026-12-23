@@ -1,31 +1,45 @@
 {% extends "base.html" %}
+{% from "_page.html" import page_head %}
 {% block title %}Tasks · Themi{% endblock %}
 {% block content %}
-<h1>Tasks</h1>
+{{ page_head("Tasks", line) }}
 
-<h2>On your list</h2>
-<div class="chips group-by" role="group" aria-label="Group by">
-  <span class="muted">Group by</span>
-  {% for key, label in groupings.items() %}
-  <form method="post" action="/tasks/grouping" class="inline">
+<form method="post" action="/tasks/add" class="add-task">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="sr-only" for="add-task">Add a task</label>
+  <input id="add-task" type="text" name="text" maxlength="200" autocomplete="off"
+    placeholder="Add a task: “Call the vet Friday”"
+    hx-get="/tasks/heard" hx-trigger="input changed delay:300ms" hx-target="#heard" hx-swap="outerHTML" hx-params="text">
+  <span id="heard" class="heard" aria-live="polite"></span>
+  <button class="primary">Add</button>
+</form>
+
+<div class="task-controls">
+  <form method="post" action="/tasks/grouping" class="seg" aria-label="Group by">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="group" value="{{ key }}">
-    <button class="chip{% if key == grouping %} good{% endif %}"{% if key == grouping %} aria-current="true"{% endif %}>{{ label }}</button>
+    {% for key, label in groupings.items() %}
+    <button name="group" value="{{ key }}"{% if key == grouping %} aria-current="true"{% endif %}>{{ label }}</button>
+    {% endfor %}
   </form>
-  {% endfor %}
+  <nav class="seg" aria-label="Whose">
+    {% for key, label in shown_choices.items() %}<a href="/tasks{% if key != 'all' %}?show={{ key }}{% endif %}"{% if key == show %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
 </div>
+
 {% for heading, tasks in groups %}
-{% if heading %}<h2>{{ heading }} ({{ tasks|length }})</h2>{% endif %}
+<section class="task-group">
+{% if heading %}<h2 class="section-head">{{ heading }} <span class="count">{{ tasks|length }}</span></h2>{% endif %}
 <div class="rows">
   {% for task in tasks %}{% include "_task_row.html" %}{% endfor %}
 </div>
+</section>
 {% else %}
-<div class="rows"><p class="empty muted">Nothing on your list.</p></div>
+<div class="rows"><p class="empty muted">{% if show == "all" %}Nothing on your list.{% else %}Nothing {{ shown_choices[show]|lower }} on your list.{% endif %}</p></div>
 {% endfor %}
 
 {% if added %}
-<details class="group">
-  <summary>You added for someone else ({{ added|length }})</summary>
+<details class="fold">
+  <summary>You added for someone else <span class="count">{{ added|length }}</span></summary>
   <div class="rows">
     {% for task in added %}{% set for_name = names.get(task.assignee, "someone") %}{% include "_task_row.html" %}{% endfor %}
   </div>

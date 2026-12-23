@@ -14,16 +14,20 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi import clock
-from themi.accounts import AccountsError, InvalidValue, Role
+from themi.accounts import AccountsError, Child, InvalidValue, Member, Role
 from themi.accounts.setup import pairing_instructions
 from themi.accounts.spoken import DEFAULT, PRONOUNS
-from themi.autonomy import AutonomyError
+from themi.accounts.store import INVITE_TTL
+from themi.autonomy import AutonomyError, Category, Tier
 from themi.config import available_modules
 from themi.connectors.travel import TravelError
 from themi.core import keys
+from themi.core.colours import TOGETHER, TONES, Colours
 from themi.core.rules import RuleError
+from themi.localtime import time_words, to_local
 from themi.web.action_rows import action_groups
-from themi.web.kit import Kit
+from themi.web.kit import Kit, Undo
+from themi.web.zones import place_of, places, zone_of
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -45,6 +49,13 @@ def routes(kit: Kit) -> APIRouter:
             else None,
             "travel": app.services.maybe(keys.travel) is not None,
             "household_connections": any(s.household for s in app.services.accounts_sections),
+            # WS11: each person's colour (DC14's), chosen here only with the wall's columns
+            "tones": Colours(app.services).tones(),
+            "can_colour": Colours(app.services).can_choose(),
+            "tone_names": TONES,
+            "together": TOGETHER,
+            "place": place_of(family.timezone) if family else "",
+            "places": places(),
             **extra,
         }
 
@@ -78,7 +89,7 @@ def routes(kit: Kit) -> APIRouter:
             store.update_family(
                 session.member,
                 name=str(form.get("name", "")),
-                timezone=str(form.get("timezone", "")),
+                timezone=zone_of(str(form.get("timezone", ""))),  # WS11: a place name
             )
         except AccountsError as exc:
             return kit.page(
@@ -100,7 +111,41 @@ def routes(kit: Kit) -> APIRouter:
             code = store.create_invite(session.member, member.id)
         except AccountsError as exc:
             return kit.redirect("/family", str(exc))
-        return kit.redirect("/family", pairing_instructions(member, code))
+        return invite_shown(request, session, member, code)
+
+    def invite_shown(request: Request, session: Any, member: Member, code: str) -> HTMLResponse:
+        """WS11: the code, big, on the page it was asked from (not in a cookie or the URL),
+        with when it stops working."""
+        family = store.get_family()
+        until = to_local(clock.now() + INVITE_TTL, family.timezone if family else "UTC")
+        invite = {
+            "member": member,
+            "code": code,
+            "command": f"/start {code}",
+            "until": f"{until:%A} at {time_words(until.time())}",
+            "words": pairing_instructions(member, code),
+        }
+        return kit.page(
+            request, "family.html", member=session.member, csrf=session.csrf_token,
+            **family_values(invite=invite),
+        )  # fmt: skip
+
+    @router.post("/family/colours")
+    async def save_colours(request: Request) -> Response:
+        """WS11: each person's colour, and Together's: the same choice as Wall frames."""
+        session, form = await kit.checked(request, admin=True)
+        colours = Colours(app.services)
+        if not colours.can_choose():
+            return kit.redirect("/family", "Colours are chosen with the wall, which isn't on.")
+        chosen = {
+            key: str(form[f"tone_{key}"])
+            for key in colours.tones()
+            if str(form.get(f"tone_{key}", "")) in TONES
+        }
+        colours.choose(session.member, chosen)
+        return kit.redirect(
+            "/family#colours", "Saved the colours. The wall and the picture use them too."
+        )
 
     @router.post("/family/children")
     async def add_child(request: Request) -> Response:
@@ -139,7 +184,24 @@ def routes(kit: Kit) -> APIRouter:
             today=clock.now().date(),
             person_pronouns=PRONOUNS,
             stages=app.services.maybe(keys.children),  # KM3: the Children module's, if on
+            next_stage={c.id: next_stage_words(app, c) for c in children},  # WS11
+            tones=Colours(app.services).tones(),
         )
+
+    @router.post("/family/children/{child_id:int}/name")
+    async def child_name(request: Request, child_id: int) -> Response:
+        """WS11: a guardian changes her name, or what the family calls her, in place."""
+        session, form = await kit.checked(request)
+        try:
+            child = store.rename_child(
+                session.member,
+                child_id,
+                str(form.get("name", "")),
+                str(form.get("nickname", "")),
+            )
+        except AccountsError as exc:
+            return kit.redirect(f"/children#child-{child_id}", str(exc))
+        return kit.redirect(f"/children#child-{child.id}", f"Saved: {child.called}.")
 
     @router.post("/family/children/{child_id:int}/remove")
     async def ask_remove_child(request: Request, child_id: int) -> Response:
@@ -171,7 +233,9 @@ def routes(kit: Kit) -> APIRouter:
             )
         except AccountsError as exc:
             return kit.redirect("/children", str(exc))
-        return kit.redirect("/children", f"Saved: {child.called} is {PRONOUNS[child.pronouns]}.")
+        return kit.redirect(
+            f"/children#child-{child.id}", f"Saved: {child.called} is {PRONOUNS[child.pronouns]}."
+        )
 
     @router.post("/family/children/{child_id:int}/guardians")
     async def change_guardian(request: Request, child_id: int) -> Response:
@@ -208,7 +272,7 @@ def routes(kit: Kit) -> APIRouter:
         if member.telegram_user_id is not None:
             return kit.redirect("/family", f"{member.name} is already connected.")
         code = store.create_invite(session.member, member.id)
-        return kit.redirect("/family", pairing_instructions(member, code))
+        return invite_shown(request, session, member, code)
 
     @router.post("/family/members/{member_id:int}/email")
     async def set_email(request: Request, member_id: int) -> Response:
@@ -268,17 +332,34 @@ def routes(kit: Kit) -> APIRouter:
             for c in categories
             if c.scope == "member"
         }
+        state = {c.name: tier_state(c, c.name in mine) for c in categories}
+        show = request.query_params.get("show", "all")
+        show = show if show in TIER_FILTERS else "all"
         running = {m.name for m in app.modules}
         known = {**available_modules(), **{m.name: type(m) for m in app.modules}}
-        groups, off = action_groups(categories, known.values(), running)
+        shown = [c for c in categories if show == "all" or state[c.name] in TIER_FILTERS[show]]
+        groups, off = action_groups(shown, known.values(), running)
+        paused = [c for c in categories if state[c.name] == "paused"]
         return kit.with_flash(
-            request, "tiers.html", session, groups=groups, off=off, mine=mine, others=others
+            request,
+            "tiers.html",
+            session,
+            groups=groups,
+            off=off,
+            mine=mine,
+            others=others,
+            state=state,
+            show=show,
+            paused=paused,
         )
 
     @router.post("/tiers/{category}/{change}")
     async def change_tier(request: Request, category: str, change: str) -> Response:
-        session, _ = await kit.checked(request)  # the rulebook checks who may (F16a)
+        session, form = await kit.checked(request)  # the rulebook checks who may (F16a)
         rulebook, autonomy = app.rulebook, app.services.autonomy
+        show = str(form.get("show", ""))
+        back = f"/tiers?show={show}" if show in TIER_FILTERS and show != "all" else "/tiers"
+        undo = None
         try:
             if change == "automatic":
                 rule = rulebook.grant_automatic(session.member, category)
@@ -287,16 +368,58 @@ def routes(kit: Kit) -> APIRouter:
                     if rule.scope == "personal"
                     else "Automatic from now on. It's listed with the household rules."
                 )
+                undo = Undo(f"/tiers/{category}/supervised", {"show": show})  # WS10
             elif change == "supervised":
                 rulebook.revoke_automatic(session.member, category)
                 message = "Back to asking first."
+                undo = Undo(f"/tiers/{category}/automatic", {"show": show})
             elif change == "resume":
                 autonomy.resume(category, by=session.member)
                 message = "Resumed. It runs automatically again."
             else:
                 return kit.page(request, "message.html", 404, title="Not found", body="")
         except (RuleError, AutonomyError, AccountsError) as exc:
-            message = str(exc)
-        return kit.redirect("/tiers", message)
+            message, undo = str(exc), None
+        return kit.redirect(f"{back}#tier-{category}", message, undo)
 
     return router
+
+
+# WS10: the page's filter, by each kind of action's state
+TIER_FILTERS: dict[str, tuple[str, ...]] = {
+    "all": (),
+    "automatic": ("automatic",),
+    "asks": ("asks", "locked"),
+    "paused": ("paused",),
+}
+
+
+def tier_state(category: Category, mine: bool) -> str:
+    """WS10: "locked" (always asks), "paused", "automatic" or "asks", for whoever's looking
+    (a personal one is automatic only for those who turned it on)."""
+    if category.capped:
+        return "locked"
+    personal = category.scope == "member"
+    automatic = mine if personal else category.tier is Tier.AUTOMATIC
+    if automatic and category.escalated:
+        return "paused"
+    return "automatic" if automatic else "asks"
+
+
+def next_stage_words(app: Any, child: Child) -> str:
+    """WS11: the stage after hers, said plainly, and that nothing turns on by itself."""
+    stages = app.services.maybe(keys.children)
+    stage = stages.next_stage(child.id) if stages is not None else None
+    if stage is None:
+        return ""
+    months = stage.from_months
+    if months == 0:
+        when = "from birth"
+    elif months % 12 == 0:
+        when = f"from about age {months // 12}"
+    else:
+        when = f"from about {months} months"
+    return child.spoken(
+        f"Next: {stage.title}, {when}. A guardian turns it on when she's ready; "
+        "nothing turns on by itself."
+    )

@@ -317,7 +317,7 @@ class MorningMessage:
         events = card.events(member, day, card.start(member, day), scope="mine")
         all_day = [e for e in events if e.all_day]
         shown, _ = all_day_rows([e.key for e in all_day])
-        hidden = [e.title for e in all_day if e.key not in shown]
+        hidden = [e.said for e in all_day if e.key not in shown]  # DC14: text says whose
         return f"{greeting}\nAlso all day: {', '.join(hidden)}." if hidden else greeting
 
     def has_events(self, member: Member, day: date) -> bool:

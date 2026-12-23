@@ -39,29 +39,26 @@ def test_by_due_date_on_a_wednesday() -> None:
         task(9, d - timedelta(days=1)),
     ]
     assert headings(group_tasks(tasks, "due", d)) == [
-        ("Overdue", [2, 9]),
+        ("Was due", [2, 9]),
         ("Today", [3]),
-        ("Tomorrow", [4]),
-        ("This week", [5]),
-        ("Next week", [6, 7]),
-        ("Later", [8]),
-        ("No due date", [1]),
+        ("This week", [4, 5]),  # WS3: tomorrow is this week; next week is later
+        ("Later", [6, 7, 8]),
+        ("No date", [1]),
     ]
 
 
-def test_on_a_saturday_tomorrow_is_sunday_and_this_week_is_empty() -> None:
+def test_on_a_saturday_sunday_is_this_week_and_monday_later() -> None:
     tasks = [task(1, SUNDAY), task(2, SUNDAY + timedelta(days=1))]
     assert headings(group_tasks(tasks, "due", SATURDAY)) == [
-        ("Tomorrow", [1]),
-        ("Next week", [2]),
+        ("This week", [1]),
+        ("Later", [2]),
     ]
 
 
-def test_on_a_sunday_monday_is_tomorrow_and_the_week_after_is_next() -> None:
+def test_on_a_sunday_the_week_ends_today_so_monday_is_later() -> None:
     tasks = [task(1, SUNDAY + timedelta(days=1)), task(2, SUNDAY + timedelta(days=2))]
     assert headings(group_tasks(tasks, "due", SUNDAY)) == [
-        ("Tomorrow", [1]),
-        ("Next week", [2]),
+        ("Later", [1, 2]),
     ]
 
 
@@ -108,5 +105,5 @@ def test_none_is_one_list_and_a_bad_value_is_by_due_date() -> None:
     assert grouping_of("colour") == "due" and grouping_of(None) == "due"
     assert headings(group_tasks(tasks, "colour", WEDNESDAY)) == [
         ("Today", [2]),
-        ("No due date", [1]),
+        ("No date", [1]),
     ]

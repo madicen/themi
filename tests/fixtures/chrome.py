@@ -201,6 +201,43 @@ async def blank_tab(width: int = 0, height: int = 0) -> AsyncIterator[Tab]:
 
 
 @contextlib.asynccontextmanager
+async def serving(app: Any) -> AsyncIterator[tuple[Any, int]]:
+    """The website for `app`, served for real on a free port: (the ASGI app, its port)."""
+    # CI 2026-11-24: a port from `free_port` could be taken by another worker before uvicorn
+    # bound it, and uvicorn's `sys.exit` then broke that worker. The socket is bound here and
+    # handed over, so there's no gap.
+    listening = socket.socket()
+    listening.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listening.bind(("127.0.0.1", 0))
+    listening.listen()
+    port = int(listening.getsockname()[1])
+    web = create_app(
+        HealthSources(app.db, None, clock.now()),
+        SiteContext(app, base_url=f"http://127.0.0.1:{port}", secure_cookies=False),
+    )
+    server = uvicorn.Server(
+        uvicorn.Config(web, host="127.0.0.1", port=port, log_level="warning", lifespan="off")
+    )
+
+    async def serve() -> None:
+        try:
+            await server.serve(sockets=[listening])
+        except SystemExit as exc:  # never let uvicorn end the test worker
+            raise RuntimeError(f"the test server didn't start (exit {exc.code})") from None
+
+    running = asyncio.create_task(serve())
+    try:
+        assert await until(lambda: asyncio.sleep(0, server.started))
+        yield web, port
+    finally:
+        server.should_exit = True
+        try:
+            await running
+        finally:
+            listening.close()
+
+
+@contextlib.asynccontextmanager
 async def page_in_chrome(
     scenario: Scenario,
     member: Member,
@@ -216,31 +253,7 @@ async def page_in_chrome(
     has `.cook-moves`). `width` and `height`: the window's size (CK7). `before`: a script run
     before the page's own (CK10's faked Telegram); `hash`: added to the address (`#...`)."""
     assert CHROME is not None and member.telegram_user_id is not None
-    # CI 2026-11-24: a port from `free_port` could be taken by another worker before uvicorn
-    # bound it, and uvicorn's `sys.exit` then broke that worker. The socket is bound here and
-    # handed over, so there's no gap.
-    listening = socket.socket()
-    listening.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    listening.bind(("127.0.0.1", 0))
-    listening.listen()
-    port = int(listening.getsockname()[1])
-    web = create_app(
-        HealthSources(scenario.app.db, None, clock.now()),
-        SiteContext(scenario.app, base_url=f"http://127.0.0.1:{port}", secure_cookies=False),
-    )
-    server = uvicorn.Server(
-        uvicorn.Config(web, host="127.0.0.1", port=port, log_level="warning", lifespan="off")
-    )
-
-    async def serve() -> None:
-        try:
-            await server.serve(sockets=[listening])
-        except SystemExit as exc:  # never let uvicorn end the test worker
-            raise RuntimeError(f"the test server didn't start (exit {exc.code})") from None
-
-    serving = asyncio.create_task(serve())
-    try:
-        assert await until(lambda: asyncio.sleep(0, server.started))
+    async with serving(scenario.app) as (web, port):
         # the same app the server has, over ASGI: building another took a third of a second
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=web), base_url="http://themi.test"
@@ -265,9 +278,24 @@ async def page_in_chrome(
                 f"document.readyState === 'complete' && !!document.querySelector('{ready}')"
             ))  # fmt: skip
             yield tab
-    finally:
-        server.should_exit = True
-        try:
-            await serving
-        finally:
-            listening.close()
+
+
+@contextlib.asynccontextmanager
+async def site_in_chrome(
+    app: Any, member: Member, path: str, ready: str = "body"
+) -> AsyncIterator[Tab]:
+    """WS6: a page of the website open in a headless Chrome, signed in as `member` by the
+    site's own cookie (no Telegram needed), once `ready` shows and its scripts have run."""
+    from themi.web.auth import COOKIE_NAME, WebAuth
+
+    assert CHROME is not None
+    async with serving(app) as (_, port), blank_tab() as tab:
+        origin = f"http://127.0.0.1:{port}"
+        await tab.call("Page.navigate", url=f"{origin}/health")
+        session = WebAuth(app.store).start_session(member)
+        await tab.call("Network.setCookie", name=COOKIE_NAME, value=session, url=origin)
+        await tab.call("Page.navigate", url=origin + path)
+        assert await until(lambda: tab.value(
+            f"document.readyState === 'complete' && !!document.querySelector('{ready}')"
+        ))  # fmt: skip
+        yield tab

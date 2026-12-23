@@ -86,3 +86,12 @@ async def site(scenario: Scenario) -> AsyncIterator[httpx.AsyncClient]:
 def unbold(page: str) -> str:
     """A page's words without the bold (RC10: a recipe's amounts are)."""
     return page.replace("<strong>", "").replace("</strong>", "")
+
+
+def undo_of(page: str) -> tuple[str, dict[str, str]]:
+    """WS1: the Undo toast's form on a page: where it posts and its fields (CSRF included)."""
+    toast = page[page.index('class="toast"') :]
+    toast = toast[: toast.index("</div>")]
+    action = re.search(r'action="([^"]+)"', toast)
+    assert action is not None, toast
+    return action.group(1), dict(re.findall(r'name="(\w+)" value="([^"]*)"', toast))

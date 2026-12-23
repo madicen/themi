@@ -57,6 +57,7 @@ def routes(kit: Kit) -> APIRouter:
             unlabelled=marked - labels.total(),
             slowest=sorted(replies, key=lambda r: -r.seconds)[:SLOWEST],
             names=names,
+            asking=request.query_params.get("ask", ""),  # WS20: Update or Restart, asked in place
         )
 
     @router.get("/ai/timing")
@@ -66,7 +67,11 @@ def routes(kit: Kit) -> APIRouter:
 
     @router.post("/dev/server/{action}")
     async def ask_server(request: Request, action: str) -> Response:
-        session, _ = await kit.checked(request, admin=True)
+        """WS20: the card's Update or Restart asks once, in place (`ask`); its Yes asks the
+        server."""
+        session, form = await kit.checked(request, admin=True)
+        if form.get("ask") and action in ("update", "restart"):
+            return RedirectResponse(f"/dev?ask={action}#ask", status_code=303)
         try:
             message = await app.server.request(action, session.member)
         except ControlError as exc:

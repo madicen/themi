@@ -107,7 +107,10 @@ class GoogleModule(Module):
 
         ctx.web(google_pages.routes)  # sign in with Google, and linking accounts
         ctx.accounts_section(  # CR17a: first on Accounts
-            "accounts/google.html", 10, values=google_pages.section_values(ctx.services)
+            "accounts/google.html",
+            10,
+            values=google_pages.section_values(ctx.services),
+            problems=google_pages.broken_accounts(ctx.services),
         )
         ctx.periodic(
             "google.forget_states", timedelta(days=1), as_job(google.oauth.forget_expired_states)
@@ -261,7 +264,7 @@ class NoiseDigestModule(Module):
     title = "Noise digest"
     group = EMAIL
     icon = icons.LISTS
-    actions = ("email_archive_noise",)
+    actions = ("email_archive_noise", "email_archive_sender")  # WS19: Always archive from
     summary = "Gathers emails that look like noise and offers to archive them together."
     sample = (
         Said("6 emails look like noise. Archive them all?"),
@@ -270,6 +273,8 @@ class NoiseDigestModule(Module):
     )
     preferences = NoisePreferences  # kept under "gmail", where they always were
     requires = ("gmail", "email_triage")
+    migrations = Path(__file__).parent / "noise_schema"  # WS19: Always archive from
+    ownership = own.tables({"noise_senders": own.member()})
 
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services
@@ -357,6 +362,7 @@ class CalendarModule(Module):
             values=google_pages.calendar_values(s),
             routes=google_pages.calendar_routes,
             household=True,
+            problems=google_pages.calendar_problem(s),
         )
         sync = CalendarSync(s.store, ctx.get(GoogleAccounts))
         ctx.provide(sync)

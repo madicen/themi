@@ -24,11 +24,12 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from themi.accounts import InvalidValue
+from themi.core.tools import ToolDeclined, ToolFailed
 from themi.modules.guides import guide
 from themi.web.kit import Kit
 from themi.web.markdown import render
 from themi_home import keys
-from themi_home.safeway import Helper, InvalidResults, SafewayCart, check_product
+from themi_home.safeway import Helper, InvalidResults, SafewayCart, cart_proposal, check_product
 from themi_home.safeway_checkout import InvalidSnapshot
 from themi_home.safeway_orders import InvalidPurchases, Known, check_purchases
 from themi_home.safeway_picks import InvalidCandidates
@@ -78,13 +79,18 @@ def routes(kit: Kit) -> APIRouter:
         session = kit.current(request)
         names = {m.id: m.name for m in app.store.list_members()}
         helpers = [(h, names.get(h.member_id, "someone")) for h in safeway().helpers()]
+        tab = request.query_params.get("tab", "buys")
+        history = orders.history() if (orders := app.services.maybe(keys.safeway_orders)) else []
         return kit.with_flash(
             request,
             "safeway.html",
             session,
+            tab=tab if tab in ("buys", "words") else "buys",
+            last_fill=safeway().last_fill(),  # WS16: the helper's state in one row
+            items=[item for item, _, _ in history],
             helpers=helpers,
             products=safeway().products(),
-            history=orders.history() if (orders := app.services.maybe(keys.safeway_orders)) else [],
+            history=history,
             evidence_words=lambda k: evidence_words(k, zone()),
             base_url=kit.ctx.base_url,
             guide=install_guide(),
@@ -94,6 +100,22 @@ def routes(kit: Kit) -> APIRouter:
     @router.get("/safeway", response_class=HTMLResponse)
     def safeway_page(request: Request) -> HTMLResponse:
         return page(request)
+
+    @router.post("/safeway/fill")
+    async def fill(request: Request) -> Response:
+        """WS2: "Fill the Safeway cart" from Home or Lists: the same yes card the chat's
+        fill_safeway_cart makes, staged through the trust tiers (always a yes)."""
+        session, form = await kit.checked(request)
+        back = "/lists?open=groceries#groceries" if form.get("back") == "lists" else "/"
+        try:
+            proposal = cart_proposal(safeway(), session.member)
+        except (ToolDeclined, ToolFailed) as exc:
+            return kit.redirect(back, str(exc).removesuffix(" Nothing was staged."))
+        outcome = await app.services.autonomy.stage(
+            proposal.category, session.member, proposal.summary, proposal.payload,
+            proposal.executor, requested=True,
+        )  # fmt: skip
+        return kit.redirect(back, outcome.message)
 
     @router.post("/safeway/connect", response_class=HTMLResponse)
     async def connect(request: Request) -> HTMLResponse:
@@ -112,7 +134,9 @@ def routes(kit: Kit) -> APIRouter:
     async def search_words(request: Request) -> Response:
         _, form = await kit.checked(request)
         name = str(form.get("name", ""))
-        if safeway().product(name) is None:
+        orders = app.services.maybe(keys.safeway_orders)
+        bought = {item for item, _, _ in orders.history()} if orders else set()
+        if safeway().product(name) is None and name not in bought:  # WS16: or one it buys
             return kit.redirect("/safeway", "That item isn't remembered.")
         words = str(form.get("words", ""))
         safeway().set_search_words(name, words)

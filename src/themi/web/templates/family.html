@@ -1,72 +1,104 @@
 {% extends "base.html" %}
-{% from "_row.html" import row %}
+{% from "_page.html" import page_head %}
 {% block title %}{{ words.family }} · Themi{% endblock %}
+{% macro avatar(name, tone) -%}
+<span class="avatar tone-{{ tone }}" aria-hidden="true">{{ name[:1] | upper }}</span>
+{%- endmacro %}
 {% block content %}
-<h1>{{ words.family }}</h1>
+{{ page_head(words.family) }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+{% if invite %}
+{# WS11: the code, big, with Copy and how long it lasts #}
+<section class="card invite" aria-labelledby="invite-title">
+  <h2 id="invite-title">Invite code for {{ invite.member.name }}</h2>
+  <p class="invite-code" id="invite-code">{{ invite.code }}</p>
+  <p>On {{ invite.member.name }}'s phone, open the Themi bot in Telegram and send
+    <code id="invite-command">{{ invite.command }}</code></p>
+  <div class="buttons">
+    <button type="button" class="primary" data-copy="#invite-command" hidden>Copy</button>
+  </div>
+  <p class="muted">It works once, until {{ invite.until }} (24 hours). A new code makes this one stop working.</p>
+</section>
+<script>
+document.querySelectorAll("[data-copy]").forEach(function (b) {
+  if (!navigator.clipboard) return;
+  b.hidden = false;
+  b.addEventListener("click", function () {
+    navigator.clipboard.writeText(document.querySelector(b.dataset.copy).textContent.trim()).then(function () {
+      b.textContent = "Copied";
+    });
+  });
+});
+</script>
+{% endif %}
+
 {% if household_connections %}<p class="muted">Appliances, the vacuum and the family calendar are on
 <a href="/accounts#household">Accounts</a>.</p>{% endif %}
 
-<h2>{{ words.household }}</h2>
-<form method="post" action="/family" class="card">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>{{ words.name }} <input name="name" value="{{ family.name }}" required></label>
-  <label>Timezone <input name="timezone" value="{{ family.timezone }}" required></label>
-  <button class="primary">Save</button>
-  <p class="muted">What the household shares (the takeout budget, staples, the wall) is on
-  <a href="/settings/household">Settings, under Household</a>.</p>
-</form>
-
-{% if travel %}
-<form method="post" action="/family/home" class="card">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>Home address <input name="address" value="{{ home[0] if home else '' }}" placeholder="12 Main St, Springfield" required></label>
-  <p class="muted">Travel times to events start here. Only the map's coordinates are used,
-  and the address stays on this server.</p>
-  <button>Save</button>
-</form>
-{% endif %}
-
 <h2>People</h2>
-<div class="rows">
+<div class="people">
   {% for person in members %}
-  {% set chips = [("Admin", "info")] if person.is_admin else [] %}
-  {% set chips = chips + ([("On Telegram", "good")] if person.telegram_user_id else [("Not connected yet", "warn")]) %}
-  {% call(part) row(person.name, meta=person.email or "", chips=chips, id="person-" ~ person.id) %}
-  {% if part == "body" %}
-    <div class="buttons">
+  {% set tone = tones.get("m" ~ person.id, "p0") %}
+  <article class="card person" id="person-{{ person.id }}">
+    <header>
+      {{ avatar(person.name, tone) }}
+      <div class="person-words">
+        <h3>{{ person.name }}</h3>
+        <p class="chips">
+          {% if person.is_admin %}<span class="chip info">Admin</span>{% endif %}
+          {% if person.telegram_user_id %}<span class="chip good">On Telegram</span>
+          {% else %}<span class="chip warn">Not on Telegram yet</span>{% endif %}
+        </p>
+        {% if person.email %}<p class="muted small">{{ person.email }}</p>{% endif %}
+      </div>
+    </header>
+    {% if not person.telegram_user_id %}
+    <form method="post" action="/family/members/{{ person.id }}/invite">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>New invite code</button>
+    </form>
+    {% endif %}
+    <details class="fold">
+      <summary>Change</summary>
       <form method="post" action="/family/members/{{ person.id }}/role">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="role" value="{{ 'member' if person.is_admin else 'admin' }}">
         <button>{{ "Make a member" if person.is_admin else "Make an admin" }}</button>
       </form>
-      {% if not person.telegram_user_id %}
-      <form method="post" action="/family/members/{{ person.id }}/invite">
+      <form method="post" action="/family/members/{{ person.id }}/email" class="inline-field">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button>New invite code</button>
+        <label>Google sign-in address
+          <input type="email" name="email" value="{{ person.email or '' }}" autocomplete="off"></label>
+        <button>Save address</button>
       </form>
+      {% if person.id != member.id %}
+      <details class="danger-zone">
+        <summary>Remove {{ person.name }}</summary>
+        <form method="post" action="/family/members/{{ person.id }}/remove">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <p class="muted">This deletes their settings, messages and linked accounts.</p>
+          <label>Type their name to confirm <input name="confirm_name" autocomplete="off"></label>
+          <button class="danger">Remove</button>
+        </form>
+      </details>
       {% endif %}
-    </div>
-    <form method="post" action="/family/members/{{ person.id }}/email" class="inline-field">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>Google sign-in address
-        <input type="email" name="email" value="{{ person.email or '' }}" autocomplete="off"></label>
-      <button>Save address</button>
-    </form>
-    {% if person.id != member.id %}
-    <details class="danger-zone">
-      <summary>Remove {{ person.name }}</summary>
-      <form method="post" action="/family/members/{{ person.id }}/remove">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <p class="muted">This deletes their settings, messages and linked accounts.</p>
-        <label>Type their name to confirm <input name="confirm_name" autocomplete="off"></label>
-        <button class="danger">Remove</button>
-      </form>
     </details>
-    {% endif %}
-  {% endif %}
-  {% endcall %}
+  </article>
   {% endfor %}
+  {% for child in children %}
+  <a class="card person child" id="child-card-{{ child.id }}" href="/children#child-{{ child.id }}">
+    <header>
+      {{ avatar(child.called, tones.get("m" ~ child.id, "p6")) }}
+      <div class="person-words">
+        <h3>{{ child.called }}</h3>
+        <p class="chips"><span class="chip">Child</span> <span class="muted small">{{ child.age_words(today) }}</span></p>
+      </div>
+    </header>
+  </a>
+  {% endfor %}
+</div>
+<div class="buttons">
   <details class="add">
     <summary>Add someone</summary>
     <form method="post" action="/family/members">
@@ -78,12 +110,7 @@
       <button class="primary">Add and get an invite code</button>
     </form>
   </details>
-</div>
-
-<h2 id="children">Children</h2>
-<div class="rows">
-  {% for child in children %}<p><a href="/children#child-{{ child.id }}">{{ child.called }}</a> · {{ child.age_words(today) }}</p>{% endfor %}
-  <details class="add">
+  <details class="add" id="children">
     <summary>Add a child</summary>
     <form method="post" action="/family/children">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -98,4 +125,48 @@
     </form>
   </details>
 </div>
+
+{% if can_colour %}
+{# WS11: DC14's colours, the same choice as Wall frames #}
+<h2 id="colours">Colours</h2>
+<p class="muted">One colour each, everywhere: the wall's columns, the morning picture and this site.</p>
+<form method="post" action="/family/colours" class="card colours">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for person in members %}
+  {% set key = "m" ~ person.id %}
+  <label class="colour-pick">{{ avatar(person.name, tones.get(key, "p0")) }} {{ person.name }}
+    <select name="tone_{{ key }}">
+      {% for tone, name in tone_names.items() %}<option value="{{ tone }}"{% if tones.get(key) == tone %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endfor %}
+  <label class="colour-pick">{{ avatar("T", tones.get(together, "family")) }} Together
+    <select name="tone_{{ together }}">
+      {% for tone, name in tone_names.items() %}<option value="{{ tone }}"{% if tones.get(together) == tone %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="primary">Save colours</button>
+</form>
+{% endif %}
+
+<h2>{{ words.household }}</h2>
+<form method="post" action="/family" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ words.name }} <input name="name" value="{{ family.name }}" required></label>
+  <label>Time zone <input name="timezone" value="{{ place }}" list="places" autocomplete="off" required></label>
+  <datalist id="places">{% for name in places %}<option value="{{ name }}">{% endfor %}</datalist>
+  <button class="primary">Save</button>
+  <p class="muted">What the household shares (the takeout budget, staples, the wall) is on
+  <a href="/settings/household">Settings, under Household</a>.</p>
+</form>
+
+{% if travel %}
+<form method="post" action="/family/home" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Home address <input name="address" value="{{ home[0] if home else '' }}" placeholder="12 Main St, Springfield" required></label>
+  <p class="muted">Travel times to events start here. Only the map's coordinates are used,
+  and the address stays on this server.</p>
+  <button>Save</button>
+</form>
+{% endif %}
 {% endblock %}

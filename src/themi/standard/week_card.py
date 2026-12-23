@@ -19,7 +19,15 @@ from themi.core import keys
 from themi.drawing.layout import Span, Timeline, hour_label, place
 from themi.drawing.svg import write_svg
 from themi.drawing.text import fit
-from themi.standard.day_card import ICONS, THEMES, CardEvent, DayCard, degrees, span_words
+from themi.standard.day_card import (
+    ICONS,
+    THEMES,
+    CardEvent,
+    DayCard,
+    degrees,
+    span_words,
+    tone_colours,
+)
 from themi.standard.drawings import DrawingsPreferences
 
 if TYPE_CHECKING:
@@ -113,8 +121,8 @@ def week_text(data: WeekCardData) -> str:
     lines = []
     for day in data.days:
         timed = sorted((e for e in day.events if not e.all_day), key=lambda e: e.start)
-        all_day = [e.title for e in day.events if e.all_day]
-        parts = all_day + [f"{_short(e.start)} {e.title}" for e in timed]
+        all_day = [e.said for e in day.events if e.all_day]  # DC14: words still say whose
+        parts = all_day + [f"{_short(e.start)} {e.said}" for e in timed]
         if parts:
             lines.append(f"- {day.day:%a %d}: {'; '.join(parts)}")
     if not lines:
@@ -191,13 +199,8 @@ def view(data: WeekCardData, theme: str = "light") -> dict[str, Any]:
                     "y": p.y,
                     "width": p.width,
                     "height": p.height,
-                    "fill": "none" if kind == "held" else colors[
-                        "partner" if kind == "partner" else "event"
-                    ],
-                    "edge": colors[
-                        "held_edge" if kind == "held" else
-                        "partner_edge" if kind == "partner" else "event_edge"
-                    ],
+                    "fill": "none" if kind == "held" else tone_colours(e, theme)[1],
+                    "edge": tone_colours(e, theme)[0],  # DC14: its calendar's colour
                     "dashed": kind == "held",
                     "muted": kind == "held",
                     "lines": lines,

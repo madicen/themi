@@ -38,7 +38,7 @@ async def test_opening_a_link_doesnt_use_it_up(scenario: Scenario, site: httpx.A
     signed_in = await site.post(f"/login/{token}")
     assert signed_in.status_code == 303
     home = await site.get("/")
-    assert home.status_code == 200 and "Hi Erin" in home.text
+    assert home.status_code == 200 and ", Erin</h1>" in home.text  # WS2: "Morning, Erin"
 
 
 async def test_session_cookie_flags(scenario: Scenario) -> None:

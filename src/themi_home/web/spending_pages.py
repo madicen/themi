@@ -19,7 +19,7 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import InvalidValue
 from themi.core.tools import ToolFailed
-from themi.web.kit import Kit
+from themi.web.kit import Kit, Undo
 from themi_home import expense_export as export
 from themi_home import keys
 from themi_home.expense_sheets import ExpenseSheets, parse_value, show
@@ -33,7 +33,7 @@ from themi_home.expenses import (
     Value,
     field_key,
 )
-from themi_home.spending import KIND_WORDS, Spending, money, month_of
+from themi_home.spending import KIND_WORDS, Spend, Spending, SpendingSettings, money, month_of
 
 
 def routes(kit: Kit) -> APIRouter:
@@ -66,37 +66,98 @@ def routes(kit: Kit) -> APIRouter:
     @router.get("/spending", response_class=HTMLResponse)
     def spending_page(request: Request) -> HTMLResponse:
         session = kit.current(request)
+        member = session.member
         first = month(request)
-        spends = spending().month(first, business_of=session.member)
+        spends = spending().month(first, business_of=member)
         previous = (first.replace(day=1) - date.resolution).replace(day=1)
         following = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+        show = request.query_params.get("show", "all")
+        show = show if show in FILTERS else "all"
+        takeout = [s for s in spends if s.kind == "takeout" and not s.business]
+        budget = app.store.household(SpendingSettings).takeout_budget_cents
+        spent = sum(s.amount_cents for s in takeout)
+        rows = [
+            {
+                "id": s.id,
+                "on": s.spent_on,
+                "place": s.place or "somewhere",
+                "amount": money(s.amount_cents),
+                "kind": KIND_WORDS[s.kind],
+                "business": s.business,
+                "who": app.store.get_member(s.member_id).name,
+                "mine": s.member_id == member.id,
+                "receipt": s.email_id is not None,
+            }
+            for s in spends
+            if shown(s, show, member.id)
+        ]
         return kit.with_flash(
             request,
             "spending.html",
             session,
             month=first,
+            month_key=f"{first:%Y-%m}",
             previous=previous,
             next=following if following <= spending().today() else None,
-            rows=[
-                {
-                    "on": s.spent_on,
-                    "place": s.place or "somewhere",
-                    "amount": money(s.amount_cents),
-                    "kind": KIND_WORDS[s.kind],
-                    "business": s.business,
-                    "who": app.store.get_member(s.member_id).name,
-                    "receipt": s.email_id is not None,
-                }
-                for s in spends
-            ],
+            show=show,
+            rows=rows,
             takeout=spending().takeout_words()
             if first == spending().today().replace(day=1)
             else "",
+            takeout_tile={  # WS15: against the budget, with a bar
+                "spent": money(spent),
+                "budget": money(budget) if budget else "",
+                "percent": min(100, round(spent * 100 / budget)) if budget else 0,
+                "over": bool(budget) and spent > budget,
+                "left": money(abs(budget - spent)) if budget else "",
+            },
             business_total=money(sum(s.amount_cents for s in spends if s.business)),
+            missing=[  # WS15: a missing receipt, as a banner
+                {
+                    "spend": m,
+                    "money": money(m.amount_cents),
+                    "sheet": sheets().expenses.business_sheet(member).id,
+                }
+                for m in spending().missing_receipts(member, first)
+            ],
             takeout_page=app.services.maybe(keys.takeout) is not None,  # 35a
-            books=books(session.member),  # EX1b
-            needs=needs_filling(session.member),  # EX2b
+            books=books(member),  # EX1b
+            needs=needs_filling(member),  # EX2b
         )
+
+    @router.post("/spending/{spend_id:int}/business")
+    async def for_work(request: Request, spend_id: int) -> Response:
+        """WS15: the "For work" tick, on their own rows only (with Undo)."""
+        session, form = await kit.checked(request)
+        back = f"/spending?month={form.get('month', '')}&show={form.get('show', 'all')}"
+        on = form.get("on") == "1"
+        try:
+            spend = spending().get(spend_id)
+            if spend.member_id != session.member.id:
+                raise InvalidValue("only your own can be for work")
+            spending().mark_business(spend_id, session.member, on)
+        except InvalidValue as exc:
+            return kit.redirect(back, f"{str(exc).capitalize()}.")
+        undo = Undo(f"/spending/{spend_id}/business",
+                    {"on": "0" if on else "1", "month": str(form.get("month", "")),
+                     "show": str(form.get("show", "all"))})  # fmt: skip
+        said = (
+            f"{spend.place or 'That'} is for work."
+            if on
+            else f"{spend.place or 'That'} isn't for work."
+        )
+        return kit.redirect(f"{back}#spend-{spend_id}", said, undo)
+
+    @router.post("/spending/{spend_id:int}/no-receipt")
+    async def no_receipt(request: Request, spend_id: int) -> Response:
+        """WS15: "It had none"."""
+        session, form = await kit.checked(request)
+        back = f"/spending?month={form.get('month', '')}"
+        try:
+            spend = spending().had_no_receipt(spend_id, session.member)
+        except InvalidValue as exc:
+            return kit.redirect(back, f"{str(exc).capitalize()}.")
+        return kit.redirect(back, f"Noted: {spend.place or 'that one'} had no receipt.")
 
     def needs_filling(member: Any) -> list[dict[str, Any]]:
         asks = app.services.maybe(keys.expense_asks)
@@ -344,3 +405,16 @@ def routes(kit: Kit) -> APIRouter:
         return kit.redirect(back, "Saved.")
 
     return router
+
+
+FILTERS = ("all", "food", "work", "mine")  # WS15
+
+
+def shown(spend: Spend, show: str, member_id: int) -> bool:
+    if show == "food":
+        return spend.kind in ("takeout", "eating_out") and not spend.business
+    if show == "work":
+        return spend.business
+    if show == "mine":
+        return spend.member_id == member_id
+    return True

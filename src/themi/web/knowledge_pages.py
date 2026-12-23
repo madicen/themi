@@ -17,6 +17,11 @@ from themi.standard.memory import Fact, Memory
 from themi.standard.places import NameTaken, SavedPlace, read_hours
 from themi.web.kit import Kit
 
+# WS12: the page's tabs, and where each change goes back to
+TABS = ("rules", "memory", "places", "journal")
+RULES, MEMORY = "/knowledge?tab=rules", "/knowledge?tab=memory"
+PLACES, JOURNAL = "/knowledge?tab=places", "/knowledge?tab=journal"
+
 
 def routes(kit: Kit) -> APIRouter:
     router = APIRouter()
@@ -27,9 +32,10 @@ def routes(kit: Kit) -> APIRouter:
         return app.services.maybe(keys.memory)
 
     @router.get("/knowledge", response_class=HTMLResponse)
-    def knowledge_page(request: Request, q: str = "") -> HTMLResponse:
+    def knowledge_page(request: Request, q: str = "", tab: str = "") -> HTMLResponse:
         session = kit.current(request)
         member = session.member
+        tab = tab if tab in TABS else ("journal" if q.strip() else "rules")  # WS12
         journal = app.services.maybe(keys.journal)
         query = q.strip()[:200]
         entries = (
@@ -39,16 +45,26 @@ def routes(kit: Kit) -> APIRouter:
             if query
             else journal.recent(member)
         )
+        locked, personal = app.rulebook.household(), app.rulebook.personal(member)
+        facts, places = memory().visible(member), memory().places.visible(member)
+        counts = {
+            "rules": len(locked) + len(personal),
+            "memory": len(facts),
+            "places": len(places),
+            "journal": len(journal.recent(member)) if journal is not None else 0,
+        }
         return kit.with_flash(
             request,
             "knowledge.html",
             session,
-            locked=app.rulebook.household(),
-            personal=app.rulebook.personal(member),
+            tab=tab,
+            counts=counts,
+            locked=locked,
+            personal=personal,
             drafts=app.rulebook.drafts(member),
-            facts=memory().visible(member),
-            places=memory().places.visible(member),
-            parking_at=parking_for(memory().places.visible(member)),
+            facts=facts,
+            places=places,
+            parking_at=parking_for(places),
             repairs=list(reversed(memory().repairs(member.id)))[:20],
             entries=entries,
             query=query,
@@ -61,8 +77,8 @@ def routes(kit: Kit) -> APIRouter:
         session, _ = await kit.checked(request)
         journal = app.services.maybe(keys.journal)
         if journal is None or not journal.delete(session.member, entry_id):
-            return kit.redirect("/knowledge", "That entry isn't one of yours.")
-        return kit.redirect("/knowledge", "Deleted that day from your journal.")
+            return kit.redirect(JOURNAL, "That entry isn't one of yours.")
+        return kit.redirect(JOURNAL, "Deleted that day from your journal.")
 
     # ----- rules ------------------------------------------------------------------
 
@@ -82,7 +98,7 @@ def routes(kit: Kit) -> APIRouter:
                 return kit.page(request, "message.html", 404, title="Not found", body="")
         except (RuleError, PermissionDenied, NotFound) as exc:
             message = str(exc) or "That one can't be changed from here."
-        return kit.redirect("/knowledge", message)
+        return kit.redirect(RULES, message)
 
     # ----- facts ------------------------------------------------------------------
 
@@ -98,7 +114,7 @@ def routes(kit: Kit) -> APIRouter:
         session, form = await kit.checked(request)
         fact = editable(session.member, fact_id)
         if fact is None:
-            return kit.redirect("/knowledge", "That fact isn't one you can change.")
+            return kit.redirect(MEMORY, "That fact isn't one you can change.")
         if change == "pin":
             memory().pin(fact.id, True)
             message = "Pinned: it's always in front of Themi now."
@@ -108,7 +124,7 @@ def routes(kit: Kit) -> APIRouter:
         elif change == "edit":
             text = str(form.get("fact", "")).strip()
             if not text:
-                return kit.redirect("/knowledge", "A fact needs some words.")
+                return kit.redirect(f"{MEMORY}#fact-{fact.id}", "A fact needs some words.")
             memory().correct(fact.id, text)
             if "keywords" in form:  # F57a
                 memory().set_keywords(fact.id, str(form.get("keywords", "")))
@@ -118,7 +134,8 @@ def routes(kit: Kit) -> APIRouter:
             message = "Forgotten."
         else:
             return kit.page(request, "message.html", 404, title="Not found", body="")
-        return kit.redirect("/knowledge", message)
+        kept = "" if change == "delete" else f"#fact-{fact.id}"
+        return kit.redirect(f"{MEMORY}{kept}", message)
 
     # ----- places (F57b) ---------------------------------------------------------------
 
@@ -192,10 +209,10 @@ def routes(kit: Kit) -> APIRouter:
             )
         except NameTaken as exc:  # F109b: to the one there is, to change it
             said = f"There's already a place called {exc.place.name}: change that one, below."
-            return kit.redirect(f"/knowledge#place-{exc.place.id}", said)
+            return kit.redirect(f"{PLACES}#place-{exc.place.id}", said)
         except ValueError as exc:
-            return kit.redirect("/knowledge#places", place_problem(exc))
-        return kit.redirect("/knowledge#places", f"Saved {place.name}.")
+            return kit.redirect(PLACES, place_problem(exc))
+        return kit.redirect(PLACES, f"Saved {place.name}.")
 
     @router.post("/places/{place_id:int}/{change}")
     async def change_place(request: Request, place_id: int, change: str) -> Response:
@@ -206,7 +223,7 @@ def routes(kit: Kit) -> APIRouter:
         except NotFound:
             place = None
         if place is None or not places.can_edit(session.member, place):
-            return kit.redirect("/knowledge#places", "That place isn't one you can change.")
+            return kit.redirect(PLACES, "That place isn't one you can change.")
         if change == "edit":
             try:
                 places.update(
@@ -216,13 +233,13 @@ def routes(kit: Kit) -> APIRouter:
                     **place_fields(form),  # type: ignore[arg-type]
                 )
             except ValueError as exc:
-                return kit.redirect("/knowledge#places", place_problem(exc))
+                return kit.redirect(PLACES, place_problem(exc))
             message = "Updated." + await save_parking(session.member, place, form)  # PW2
         elif change == "delete":
             places.remove(place.id)
             message = f"Forgot {place.name}."
         else:
             return kit.page(request, "message.html", 404, title="Not found", body="")
-        return kit.redirect("/knowledge#places", message)
+        return kit.redirect(PLACES, message)
 
     return router

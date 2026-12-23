@@ -38,6 +38,7 @@ ELSEWHERE = {
     "/modules/browse": "/modules",
     "/modules/restart": "/modules",
     "/modules/restart/status": "/modules/restart",
+    "/tasks/heard": "/tasks (WS3: the date heard as you type a task)",
     "/session": "a session's own link, in chat",
     "/session/cook/view": "/session",
     "/session/state": "/session",

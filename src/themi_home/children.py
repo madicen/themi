@@ -231,6 +231,12 @@ class Children:
         )
         return [self._stage_from_row(r) for r in rows]
 
+    def next_stage(self, child_id: int) -> Stage | None:
+        """WS11: the stage after hers (the first, before any is on), to say plainly."""
+        on = self.stage(child_id)
+        after = [s for s in STAGES if on is None or s.from_months > on.stage.from_months]
+        return after[0] if after else None
+
     def offered(self, child: Child, today: date) -> Stage | None:
         """The stage the page offers her: the one her age band says, when its module is
         loaded and it isn't already on. Only offered: a guardian turns it on."""

@@ -437,6 +437,40 @@ class Maintenance:
             f"{_day_words(self.next_due(fresh, today), today)}."
         )
 
+    async def unlog(self, item: Item, run_id: int, by: Member) -> bool:
+        """WS14: Undo of "Done today": that run goes, if it's today's and not a device's.
+        An offer it finished stays done (the board keeps its own history)."""
+        gone = self.db.update(
+            "DELETE FROM maintenance_runs WHERE id = ? AND item_id = ? AND done_on = ?",
+            (run_id, item.id, self.today().isoformat()),
+        )
+        if gone:
+            await self.on_calendar(item, by)
+        return bool(gone)
+
+    async def put_off(self, item: Item, by: Member) -> str:
+        """WS14: "Not this week": an open offer is taken off the list, and it isn't offered
+        again for a week (as when the offer is cancelled)."""
+        task = self.open_task(item)
+        if task is not None:
+            await self.board.cancel(task.id, by)  # _task_changed puts it off
+        else:
+            until = self.today() + timedelta(days=SKIP_DAYS)
+            self.db.execute(
+                "UPDATE maintenance_items SET skip_until = ? WHERE id = ?",
+                (until.isoformat(), item.id),
+            )
+        return f"Not this week: Themi asks about {item.name} again in a week."
+
+    def last_note(self, item: Item) -> str:
+        """WS14: what was noted for next time, the last time it was done with a note."""
+        found = self.db.scalar(
+            "SELECT notes FROM maintenance_runs WHERE item_id = ? AND notes IS NOT NULL "
+            "AND notes != '' ORDER BY done_on DESC, id DESC LIMIT 1",
+            (item.id,),
+        )
+        return str(found) if found else ""
+
     def _record(
         self, item: Item, by: Member | None, on: date, notes: str | None, task_id: int | None
     ) -> None:

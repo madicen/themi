@@ -223,6 +223,7 @@ themi_google = [
     "setup/*.md",
     "tracking_data/*",  # PT1: the vendored tracking number patterns
     "calendar_moves_schema/*.sql",  # MV1: moves of events to another calendar
+    "noise_schema/*.sql",  # WS19: senders whose noise is always archived
 ]
 themi_cozyla = [
     "cozyla_chores_schema/*.sql",  # CR21c

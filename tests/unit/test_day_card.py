@@ -7,6 +7,7 @@ import itertools
 import os
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import TypedDict
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -15,6 +16,7 @@ from hypothesis import strategies as st
 
 from themi.drawing.render import to_png
 from themi.standard.day_card import (
+    THEMES,
     CardEvent,
     CardHour,
     CardWeather,
@@ -25,6 +27,7 @@ from themi.standard.day_card import (
     degrees,
     meter_dots,
     meter_words,
+    sky,
     span_words,
     spread,
     view,
@@ -51,29 +54,43 @@ def hours(rain_from: int | None = None, code: int = 61) -> tuple[CardHour, ...]:
     return tuple(out)
 
 
+# DC14: whose calendar each is, in the colours the family's wall has (Erin rose, Michael
+# green, the family purple: the Pi's `wall_columns`, 22 Dec)
+class Whose(TypedDict):
+    """DC14: a calendar's colour and whose it is, for an event's keywords."""
+
+    tone: str
+    whose: str
+
+
+MINE = Whose(tone="p1", whose="Erin")
+HIS = Whose(tone="p0", whose="Michael")
+FAM = Whose(tone="family", whose="Family")
 BUSY = DayCardData(
     name="Erin",
     day=date(2026, 10, 21),
     start=at(7.25),
     events=(
-        CardEvent("a", "School holiday", DAY, DAY + timedelta(days=1), all_day=True),
-        CardEvent("b", "Standup", at(9), at(9.5)),
-        CardEvent("c", "Call the vet", at(10.5), at(12), kind="held"),
+        CardEvent("a", "School holiday", DAY, DAY + timedelta(days=1), all_day=True, **FAM),
+        CardEvent("b", "Standup", at(9), at(9.5), **MINE),
+        CardEvent("c", "Call the vet", at(10.5), at(12), kind="held", **MINE),
         CardEvent("t", "Leave around 1:20", at(13 + 1 / 3), at(14), kind="travel"),
-        CardEvent("d", "Dentist", at(14), at(15), place="Smile Dental"),
-        CardEvent("e", "Soccer pickup", at(15.5), at(16.5)),
-        CardEvent("f", "Call with Sam (Erin)", at(16), at(17), kind="partner"),
-        CardEvent("g", "Pills", at(17.5), at(17.5 + 10 / 60)),
+        CardEvent("d", "Dentist", at(14), at(15), place="Smile Dental", **MINE),
+        CardEvent("e", "Soccer pickup", at(15.5), at(16.5), kind="partner", **FAM),
+        CardEvent("f", "Call with Sam", at(16), at(17), kind="partner", **HIS),  # DC14: bare
+        CardEvent("g", "Pills", at(17.5), at(17.5 + 10 / 60), **MINE),
         CardEvent(
             "h",
             "Dinner with the Parks at their place downtown on Elm Street",
             at(18),
             at(19.5),
             place="The Parks' house",
+            **MINE,
         ),
     ),
     weather=CardWeather(hours(14), 58, 46, "F", "Rain likely from about 2 pm, high 58°F."),
     waiting=Waiting(tasks=4, email=1, other=2),
+    calendars=(("Michael", "p0"), ("Family", "family"), ("Erin", "p1")),  # the wall's order
 )
 EMPTY = DayCardData(
     name="Erin",
@@ -123,12 +140,13 @@ def test_the_card_matches_its_golden_file(
 def test_every_event_and_the_weather_are_on_the_busy_card() -> None:
     svg = card_svg(BUSY)
     for words in ("Wednesday", "21 October", "ERIN\u2019S DAY", "Standup", "Dentist",
-                  "2\u20133 pm · Smile Dental · leave 1:20", "School holiday",
-                  "Call with Sam (Erin)", "Pills", "Rain likely from about 2 pm",
+                  "Smile Dental", "leave 1:20", "School holiday",
+                  "Call with Sam", "Pills", "Rain likely from about 2 pm",
                   "58°", "low 46°", "Your calendar"):  # fmt: skip
         assert words in svg, words
     assert "Dinner with the Parks at their place downtown on Elm Street" not in svg
     assert "Dinner with the Parks" in svg  # shortened to fit, with an ellipsis
+    assert "(Michael)" not in svg and "calendar)" not in svg  # DC14: titles drawn bare
     assert "…" in svg
 
 
@@ -173,8 +191,9 @@ def test_an_empty_day_says_so_and_keeps_the_weather() -> None:
 def test_an_alert_is_an_amber_panel_and_a_note_is_quiet() -> None:
     assert view(STORM)["panel"]["fill"] == "#FFF1D6"
     assert view(STORM)["panel"]["alert"]
-    assert view(BUSY)["panel"]["fill"] == "#EEF0F3"
-    assert view(EMPTY)["panel"]["line"] == ""
+    assert view(BUSY)["panel"]["fill"] == "#E3EDF8"  # DC15: a rainy day's note is tinted blue
+    assert view(EMPTY)["panel"]["lines"] == []
+    assert view(EMPTY)["panel"]["range"] == "High 58°, low 46°"
 
 
 def test_rain_and_snow_sit_beside_their_hours() -> None:
@@ -197,7 +216,10 @@ def test_long_titles_stay_on_the_card() -> None:
     shown = view(BUSY)
     for label in shown["labels"]:
         assert shown["labels_x"] + text_width(label["title"], 14, True) <= 540 - 28 + 1
-        assert shown["labels_x"] + text_width(label["detail"], 11.5) <= 540 - 28 + 1
+        under = text_width(label["when"], 11.5, True) + text_width(label["rest"], 11.5) + 4
+        if label["leave"]:  # DC15: the time, the place, then the leave chip
+            under = label["leave"]["x"] + label["leave"]["width"] - shown["labels_x"]
+        assert shown["labels_x"] + under <= 540 - 28 + 1
 
 
 def test_a_crowded_day_has_one_line_labels_with_their_times() -> None:
@@ -219,7 +241,9 @@ def test_overlapping_events_take_side_by_side_lanes() -> None:
     shown = view(BUSY)
     assert len(shown["lanes"]) == 2
     second = [b for b in shown["bars"] if b["x"] == shown["lanes"][1]]
-    assert len(second) == 1 and second[0]["color"] == "#8569BF"  # Sam's call, beside soccer
+    assert (
+        len(second) == 1 and second[0]["color"] == "#3F6A2C"
+    )  # Sam's call, Michael's green (DC14), beside soccer
 
 
 @given(st.lists(st.floats(min_value=150, max_value=600), min_size=1, max_size=30))
@@ -265,3 +289,53 @@ def test_waiting_meters_in_dots_or_numbers() -> None:
     assert [meter_dots(n) for n in (0, 1, 2, 3, 4, 9)] == [0, 1, 2, 2, 3, 3]
     assert meter_words("Tasks", 9, "dots") == "Tasks"
     assert meter_words("Email", 1, "numbers") == "Email 1"
+
+
+# ----- DC15: the key, tinted labels, the leave chip, the weather's tint --------------------
+
+
+def test_the_key_names_todays_calendars_in_the_walls_order() -> None:
+    shown = view(BUSY)
+    assert [k["name"] for k in shown["cal_key"]] == ["Michael", "Family", "Erin", "Held for a task"]
+    assert [k["house"] for k in shown["cal_key"]] == [False, True, False, False]
+    assert shown["strip"][0]["house"]  # the family's all-day row carries the house mark
+
+
+def test_a_day_of_only_your_own_events_has_no_key() -> None:
+    assert view(STORM)["cal_key"] == []
+
+
+def test_labels_sit_on_their_tint_with_the_time_in_their_colour() -> None:
+    labels = {lab["title"]: lab for lab in view(BUSY)["labels"]}
+    sam = labels["Call with Sam"]
+    assert (sam["tint"], sam["when_color"]) == ("#E4EEDD", "#3F6A2C")  # Michael's green
+    vet = labels["Call the vet"]
+    assert vet["tint"] == "" and vet["when_color"] == THEMES["light"]["muted"]  # held: plain
+
+
+def test_leave_is_a_chip_in_the_out_the_door_colour() -> None:
+    dentist = next(lab for lab in view(BUSY)["labels"] if lab["title"] == "Dentist")
+    assert dentist["leave"]["words"] == "leave 1:20"
+    assert "leave" not in dentist["rest"]
+    svg = card_svg(BUSY)
+    assert 'fill="#FBE6DC"' in svg and 'fill="#A8380A"' in svg
+    assert 'fill="#3D2216"' in card_svg(BUSY, theme="dark")
+
+
+def test_the_lead_in_is_striped_in_its_events_colour() -> None:
+    svg = card_svg(BUSY)
+    assert 'pattern id="lead-d"' in svg and 'fill="url(#lead-d)"' in svg
+
+
+def test_the_weather_panel_is_tinted_for_the_weather() -> None:
+    assert view(BUSY)["panel"]["fill"] == "#E3EDF8"  # rain
+    assert view(BUSY, theme="dark")["panel"]["fill"] == "#1B2838"
+    assert view(STORM)["panel"]["fill"] == THEMES["light"]["alert"]  # an alert stays amber
+    assert sky("clear-day", THEMES["light"]) == THEMES["light"]["sky_sun"]
+    assert sky("overcast", THEMES["light"]) == THEMES["light"]["note"]
+
+
+def test_six_events_and_a_long_title_stay_on_the_card() -> None:
+    for lab in view(BUSY)["labels"]:
+        if lab["leave"]:
+            assert lab["leave"]["x"] + lab["leave"]["width"] <= 540 - 28 + 0.5

@@ -4,6 +4,11 @@
 last 30 days and the limit in use, where that limit came from, and a form to set the
 household's own in its place (or go back to the module's). A module's limit checked more
 than six months ago is marked "check this".
+
+WS20: four tiles on top (closest to its limit, needs a look, AI calls today, the busiest
+day), each group a table with bars for today and the month against the limit (amber from
+80%), a filter (All, Getting close, Needs a look), the limit set in place, and the slow
+background jobs folded away.
 """
 
 from __future__ import annotations
@@ -28,6 +33,8 @@ from themi.usage import GROUPS, Limit, Meter, UsageBook
 from themi.web.kit import Kit
 
 STALE_MONTHS = 6
+CLOSE = 0.8  # amber from here: "Getting close"
+FILTERS = (("all", "All"), ("close", "Getting close"), ("look", "Needs a look"))
 
 
 @dataclass(frozen=True)
@@ -44,6 +51,37 @@ class MeterView:
     limit: Limit | None
     stale: bool
     used: bool  # this month
+    today_value: float = 0
+    month_value: float = 0
+    measure: str = "count"
+
+    @property
+    def day_share(self) -> float | None:
+        """Today against the daily limit (0 to 1 and past it); None without one."""
+        if self.limit is None or not self.limit.per_day:
+            return None
+        return self.today_value / self.limit.per_day
+
+    @property
+    def month_share(self) -> float | None:
+        if self.limit is None or not self.limit.per_month:
+            return None
+        return self.month_value / self.limit.per_month
+
+    @property
+    def share(self) -> float | None:
+        """The nearer of the two to its limit."""
+        shares = [x for x in (self.day_share, self.month_share) if x is not None]
+        return max(shares) if shares else None
+
+    @property
+    def close(self) -> bool:
+        return self.share is not None and self.share >= CLOSE
+
+    @property
+    def requests(self) -> bool:
+        """An AI service's calls (not its pictures or neurons): for the AI calls tile."""
+        return self.group == "AI" and self.unit == "requests"
 
     @property
     def line(self) -> str:
@@ -109,6 +147,9 @@ def meter_views(usage: UsageBook) -> list[MeterView]:
                 busiest=number(max(days) if days else 0),
                 limit=limit,
                 used=bool(value(usage.month(meter.key))),
+                today_value=value(usage.today(meter.key)),
+                month_value=value(usage.month(meter.key)),
+                measure=meter.measure,
                 stale=bool(
                     limit and not limit.overridden and limit.checked
                     and stale(limit.checked, usage.day(meter.key))
@@ -116,6 +157,70 @@ def meter_views(usage: UsageBook) -> list[MeterView]:
             )
         )  # fmt: skip
     return views
+
+
+def shown(views: list[MeterView], show: str) -> list[MeterView]:
+    """WS20's filter: all, those getting close to a limit, those whose limit needs a look."""
+    if show == "close":
+        return [v for v in views if v.close]
+    if show == "look":
+        return [v for v in views if v.stale]
+    return views
+
+
+@dataclass(frozen=True)
+class Tile:
+    name: str
+    big: str
+    line: str
+    warn: bool = False
+
+
+def percent(share: float) -> str:
+    return "Under 1%" if 0 < share < 0.01 else f"{int(share * 100)}%"
+
+
+def tiles(usage: UsageBook, views: list[MeterView]) -> list[Tile]:
+    """WS20: what's closest to its limit, which limits need a look, the AI's calls today,
+    and the busiest day for them in the last 30."""
+    found: list[Tile] = []
+    limited = [v for v in views if v.share]
+    if limited:
+        top = max(limited, key=lambda v: v.share or 0)
+        assert top.share is not None
+        which = "today's" if top.share == top.day_share else "this month's"
+        found.append(
+            Tile("Closest to its limit", percent(top.share), f"{top.label}, of {which}",
+                 warn=top.close)
+        )  # fmt: skip
+    else:
+        found.append(Tile("Closest to its limit", "None", "Nothing used near a limit"))
+    look = [v for v in views if v.stale]
+    found.append(
+        Tile(
+            "Needs a look",
+            str(len(look)),
+            ", ".join(v.label for v in look[:2]) + (" and more" if len(look) > 2 else "")
+            if look
+            else "Every limit was checked lately",
+            warn=bool(look),
+        )
+    )
+    ai = [v for v in views if v.requests]
+    found.append(Tile("AI calls", number(sum(v.today_value for v in ai)), "today, all AI services"))
+    by_day: dict[date, float] = {}
+    for v in ai:
+        for day, totals in usage.days(v.key, 30):
+            by_day[day] = by_day.get(day, 0) + totals.count
+    busiest = max(by_day.items(), key=lambda kv: (kv[1], kv[0])) if by_day else None
+    if busiest and busiest[1]:
+        day, calls = busiest
+        found.append(
+            Tile("Busiest day", f"{day:%a} {day.day} {day:%b}", f"{number(calls)} AI calls")
+        )
+    else:
+        found.append(Tile("Busiest day", "None", "No AI calls in the last 30 days"))
+    return found
 
 
 def meter_groups(views: list[MeterView]) -> list[tuple[str, list[MeterView]]]:
@@ -181,12 +286,18 @@ def routes(kit: Kit) -> APIRouter:
         data = collect(usage, backend_labels(app.services))
         # The template escaped every word from data; the SVG is Themi's own markup.
         card = Markup(usage_svg(data, theme))
+        views = meter_views(usage)
+        show = request.query_params.get("show", "all")
+        show = show if show in dict(FILTERS) else "all"
         return kit.with_flash(
             request,
             "usage.html",
             session,
             card=card,
-            groups=meter_groups(meter_views(usage)),
+            tiles=tiles(usage, views),
+            groups=meter_groups(shown(views, show)),
+            show=show,
+            filters=[(key, words, len(shown(views, key))) for key, words in FILTERS],
             jobs=job_views(app.scheduler),
         )
 

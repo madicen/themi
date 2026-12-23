@@ -78,12 +78,12 @@ async def test_sending_doesnt_wait_and_the_answer_comes_to_the_log(family: Seede
         assert "<p>Hi</p>" in sent.text and 'id="chat-log"' in sent.text
         await held.started.wait()
         typing = await site.get(f"/chat/log?v={version(sent.text)}")
-        assert typing.status_code == 200 and "Themi is typing…" in typing.text
+        assert typing.status_code == 200 and "Themi is writing…" in typing.text
         held.go.set()
         await chat.settle()
         after = await site.get(f"/chat/log?v={version(typing.text)}")
     assert "About &#39;Hi&#39;: done." in after.text
-    assert "Themi is typing…" not in after.text
+    assert "Themi is writing…" not in after.text
 
 
 async def test_an_unchanged_log_is_204_until_something_changes(family: SeededFamily) -> None:

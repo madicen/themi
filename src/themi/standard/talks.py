@@ -295,9 +295,10 @@ class Talks:
         if talk is not None:
             self.save(talk.id)
 
-    async def finish(self, member: Member, summary: str) -> Talk:
-        """CV7: the talk ends with its summary, sent to them and kept; one energy signal."""
-        talk = self.current(member)
+    async def finish(self, member: Member, summary: str, talk: Talk | None = None) -> Talk:
+        """CV7: the talk ends with its summary, sent to them and kept; one energy signal.
+        `talk`: one of theirs that isn't the one going on (WS7's "Mark it done")."""
+        talk = talk or self.current(member)
         if talk is None:
             raise ToolFailed("There's no talk going on to finish.")
         summary = " ".join(summary.split())[:1000] or self._plain_summary(talk)
@@ -433,15 +434,48 @@ class Talks:
         self.save(talk.id, actions_message_id=sent.message_id, stage="actions")
 
     async def _toggle(self, member: Member, talk_id: int, n: int, event: InboundEvent) -> None:
+        await self.tick_step(member, talk_id, n)
+
+    async def tick_step(self, member: Member, talk_id: int, n: int) -> bool:
+        """A next step ticked or unticked (the card's button, or WS7's page): kept on the talk,
+        and the card in chat follows. False when it isn't one of theirs."""
         talk = self.get(talk_id)
         if talk.member_id != member.id or not 0 <= n < len(talk.actions):
-            return
+            return False
+        if "outcome" in talk.actions[n]:
+            return False  # already done: nothing to tick
         actions = [dict(a) for a in talk.actions]
         actions[n]["ticked"] = not actions[n].get("ticked")
         talk = self.save(talk.id, actions=actions)
         text, buttons = self._card(talk)
         if talk.actions_message_id is not None:
             await self.services.outbox.edit(member, talk.actions_message_id, text, buttons)
+        return True
+
+    async def pick_up(self, member: Member, talk_id: int) -> Talk | None:
+        """WS7: back to this talk in chat, as /think picks up the last one: the one going on
+        is paused, and Themi says where it was. None when it isn't theirs or it's done."""
+        talk = self.get(talk_id)
+        if talk.member_id != member.id or talk.status == "done":
+            return None
+        open_now = self.current(member)
+        if open_now is not None and open_now.id != talk.id:
+            self.save(open_now.id, status="paused")
+        talk = self.save(talk.id, status="open")
+        text = (
+            f"Back to {talk.topic}. You'd picked: {talk.chosen}."
+            if talk.chosen
+            else f"Back to {talk.topic}. Where were we?"
+        )
+        await self.services.outbox.send(member, text, priority=Priority.REPLY)
+        return talk
+
+    async def mark_done(self, member: Member, talk_id: int) -> Talk | None:
+        """WS7: a talk ended from the page, with its summary, as one ended in chat."""
+        talk = self.get(talk_id)
+        if talk.member_id != member.id or talk.status == "done":
+            return None
+        return await self.finish(member, self._plain_summary(talk), talk)
 
     async def _do(self, member: Member, talk_id: int, event: InboundEvent) -> None:
         """CV6: each ticked action is the tool call it names, run through its own tier. She

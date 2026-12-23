@@ -95,8 +95,9 @@ async def test_overdue_tasks_come_first(scenario: Scenario, site: httpx.AsyncCli
     order = [page.index(f'id="task-{t.id}"') for t in (late, later, undated)]
     assert order == sorted(order)
     late_row = page[order[0] : order[1]]
-    assert '<span class="chip warn">Overdue</span>' in late_row and "Was due" in late_row
-    assert "Overdue" not in page[order[1] :]
+    was = (today - timedelta(2)).strftime("%a %-d %b")
+    assert f'<span class="chip warn">Was due {was}</span>' in late_row  # WS3: one amber chip
+    assert "chip warn" not in page[order[1] :]
 
 
 async def test_home_shows_the_first_five_and_the_appliances(
@@ -149,7 +150,7 @@ async def test_erin_marks_a_shared_overdue_chore_done_on_the_website(
 
     await sign_in(scenario, site, "Erin")
     tasks = (await site.get("/tasks")).text
-    assert "On both your lists" in tasks
+    assert ", on Husband's list too" in tasks  # WS3: his initial, not a sentence
     await done(site, task.id)
 
     assert board(scenario).get(task.id).status == "done"

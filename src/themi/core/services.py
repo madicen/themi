@@ -45,6 +45,7 @@ from themi.modules.web import (
 from themi.usage import UsageBook
 
 if TYPE_CHECKING:
+    from themi.core.colours import ColourSource
     from themi.core.routing import EmbeddingRouter
     from themi.core.rules import Rulebook
     from themi.core.unsafe import Unsafe
@@ -93,6 +94,10 @@ class EnergyLabeler(Protocol):
 
     def forget(self, member: Member, source: str, note: str) -> None:
         """EM6: take back signals a module recorded (a deleted journal entry's day read)."""
+        ...
+
+    def forget_last(self, member: Member, source: str, note: str) -> None:
+        """WS1: take back the latest such signal from the last hour (a Done undone)."""
         ...
 
     def add_condition(self, name: str, condition: Any, input_name: str | None) -> None:
@@ -149,6 +154,9 @@ class NoEnergyReadYet:
         return ""
 
     def forget(self, member: Member, source: str, note: str) -> None:
+        return None
+
+    def forget_last(self, member: Member, source: str, note: str) -> None:
         return None
 
     def add_condition(self, name: str, condition: Any, input_name: str | None) -> None:
@@ -227,6 +235,9 @@ class Services(Registry):
     outcomes: OutcomeTracker | None = None
     # CR3: what the agent's context reads from modules, set by the module that has it.
     calendar_source: Callable[[Member], str] | None = None  # the calendar module (K1)
+    # DC14: the household's colours as chosen (the wall's columns), set by the Wall module;
+    # without it `themi.core.colours` gives the defaults.
+    colour_source: ColourSource | None = None
     lands_source: Callable[[Member], str] | None = None  # reactions (S5)
     # memory: (member, message, their earlier messages) -> (pinned, notes)
     facts_source: Callable[[Member, str, Sequence[str]], tuple[list[str], list[str]]] | None = None

@@ -1,10 +1,24 @@
 {% extends "base.html" %}
+{% from "_page.html" import banner, page_head %}
 {% block title %}Development · Themi{% endblock %}
+{% macro split(reply) -%}
+{%- set total = [reply.model_seconds + reply.tool_seconds + reply.outbox_seconds, reply.seconds, 0.1] | max -%}
+{%- set m = reply.model_seconds / total * 100 -%}{%- set t = reply.tool_seconds / total * 100 -%}{%- set o = reply.outbox_seconds / total * 100 -%}
+<svg class="split-bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="The model {{ reply.model_seconds }} s, tools {{ reply.tool_seconds }} s, sending {{ reply.outbox_seconds }} s">
+  <rect class="part-model" x="0" y="0" width="{{ m | round(2) }}" height="8"/>
+  <rect class="part-tools" x="{{ m | round(2) }}" y="0" width="{{ t | round(2) }}" height="8"/>
+  <rect class="part-send" x="{{ (m + t) | round(2) }}" y="0" width="{{ o | round(2) }}" height="8"/>
+</svg>
+{%- endmacro %}
 {% block content %}
-<h1>Development</h1>
+{{ page_head("Development", "The server, and how replies went this week.") }}
 
-<h2>Server</h2>
-<section class="card">
+<section class="card server-card" id="server">
+  <header class="section-head">
+    <h2>Server</h2>
+    {% if server.newest and server.newest != server.running_version %}<span class="chip warn">{{ server.newest }} is out</span>
+    {% elif server.newest %}<span class="chip good">Up to date</span>{% endif %}
+  </header>
   <p class="summary">Running {{ server.running_version }}.{% if server.newest %}
     The newest release is {{ server.newest }}{% if server.newest_checked_at %} (checked {{ server.newest_checked_at | local_time }}){% endif %}.{% endif %}</p>
   {% if not server.configured %}
@@ -18,30 +32,41 @@
   <p>{{ "Update" if server.in_progress.action == "update" else "Restart" }} asked for
     {{ server.in_progress.asked_at | local_time }}: {{ state_words[server.in_progress.state] }}.
     Themi stops for a minute or two while it happens; you'll get a message when {{ themi_words().back }}.</p>
+  {% elif asking == "update" %}
+  {% call banner("warn") %}
+  <form method="post" action="/dev/server/update" class="ask-in-place" id="ask">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p>Update to {{ server.newest or "the newest release" }}? Themi stops for a minute or two. If the new version isn't healthy, the old one and the copy of the database go back.</p>
+    <button class="primary">Yes, update now</button> <a class="button quiet" href="/dev#server">Not now</a>
+  </form>
+  {% endcall %}
+  {% elif asking == "restart" %}
+  {% call banner("warn") %}
+  <form method="post" action="/dev/server/restart" class="ask-in-place" id="ask">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p>Restart {{ server.running_version }}? Themi stops for a minute or two. To put changes
+    from the <a href="/modules">Modules page</a> in place, use its Restart instead: it's quicker.</p>
+    <button class="primary">Yes, restart now</button> <a class="button quiet" href="/dev#server">Not now</a>
+  </form>
+  {% endcall %}
   {% else %}
   <p class="muted">Themi only asks: the runner on the server stops it, pulls the release,
   copies the database, starts it again and waits until it's healthy. If the new version
   isn't, the old one and the copy go back.</p>
-  <details>
-    <summary>Update to the newest release…</summary>
-    <form method="post" action="/dev/server/update">
+  <div class="actions server-buttons">
+    <form method="post" action="/dev/server/update" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <p>Themi stops for a minute or two.</p>
-      <button class="primary">Yes, update now</button>
+      <button class="primary" name="ask" value="1">Update{% if server.newest and server.newest != server.running_version %} to {{ server.newest }}{% endif %}</button>
     </form>
-  </details>
-  <details>
-    <summary>Restart…</summary>
-    <form method="post" action="/dev/server/restart">
+    <form method="post" action="/dev/server/restart" class="inline">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <p>The same version, started again. Themi stops for a minute or two. To put changes
-      from the <a href="/modules">Modules page</a> in place, use its Restart instead: it's quicker.</p>
-      <button>Yes, restart now</button>
+      <button name="ask" value="1">Restart</button>
     </form>
-  </details>
+  </div>
   {% endif %}
   {% if server.recent %}
-  <h3>Lately</h3>
+  <details class="fold">
+  <summary>Lately <span class="count">{{ server.recent | length }}</span></summary>
   <ul>
     {% for req in server.recent %}
     <li>{{ req.asked_at | local_time }} · {{ req.action }} · {{ names.get(req.member_id, "Someone") }}
@@ -49,34 +74,57 @@
       {% if req.detail %}<details><summary>The end of the log</summary><pre>{{ req.detail }}</pre></details>{% endif %}</li>
     {% endfor %}
   </ul>
+  </details>
   {% endif %}
 </section>
 
 <h2>How long replies take</h2>
 <p class="muted">The last seven days of replies that went to the AI: the whole time from the
 message arriving, and its parts.</p>
-<section class="card">
-  {% if count %}
-  <p class="summary">{{ count }} {{ "reply" if count == 1 else "replies" }}.
-    {% if noticed %}{{ noticed }} took long enough for a "still coming" message.{% endif %}</p>
-  <ul>
-    <li>Half took longer than {{ medians.seconds }} s in all.</li>
-    <li>The model: {{ medians.model_seconds }} s (median).</li>
-    <li>Tools: {{ medians.tool_seconds }} s (median).</li>
-    <li>Sending: {{ medians.outbox_seconds }} s (median).</li>
-  </ul>
-  {% if hedged[0] %}
-  <p>{{ hedged[0] }} slow model {{ "call was" if hedged[0] == 1 else "calls were" }} sent a second time; the second answered first {{ hedged[1] }} {{ "time" if hedged[1] == 1 else "times" }}.</p>
+{% if count %}
+<p class="summary">{{ count }} {{ "reply" if count == 1 else "replies" }}.
+  {% if noticed %}{{ noticed }} took long enough for a "still coming" message.{% endif %}</p>
+<div class="g-tiles reply-tiles">
+  <div class="g-tile"><span class="g-tile-name">In all</span><span class="use-big">{{ medians.seconds }} s</span><span class="g-tile-line">half took longer</span></div>
+  <div class="g-tile"><span class="g-tile-name"><span class="key part-model"></span>The model</span><span class="use-big">{{ medians.model_seconds }} s</span><span class="g-tile-line">median</span></div>
+  <div class="g-tile"><span class="g-tile-name"><span class="key part-tools"></span>Tools</span><span class="use-big">{{ medians.tool_seconds }} s</span><span class="g-tile-line">median</span></div>
+  <div class="g-tile"><span class="g-tile-name"><span class="key part-send"></span>Sending</span><span class="use-big">{{ medians.outbox_seconds }} s</span><span class="g-tile-line">median</span></div>
+</div>
+{% if hedged[0] %}
+<p class="muted">{{ hedged[0] }} slow model {{ "call was" if hedged[0] == 1 else "calls were" }} sent a second time; the second answered first {{ hedged[1] }} {{ "time" if hedged[1] == 1 else "times" }}.</p>
+{% endif %}
+{% else %}
+<p class="muted">No replies yet this week.</p>
+{% endif %}
+
+{% if slowest %}
+<h2>The slowest</h2>
+<div class="rows slow-replies">
+{% for reply in slowest %}
+<details class="slow-reply" id="reply-{{ reply.id }}">
+  <summary>
+    <span class="slow-words"><strong>{{ reply.seconds }} s · {{ names.get(reply.member_id, "Someone") }}</strong> ·
+      <span class="muted">{{ reply.started_at | local_time }}</span></span>
+    {{ split(reply) }}
+  </summary>
+  <ol class="slow-steps">
+    {% for step in reply.steps %}
+    <li>{{ step.what }}: {{ step.seconds }} s{% if step.detail %} ({{ step.detail }}){% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% if reply.groups is not none %}
+  <p class="muted">Tools sent: {{ reply.tools_sent }} ({{ (("core",) + reply.groups) | join(", ") }}){% if reply.groups_added %}, then {{ reply.groups_added | join(", ") }}{% endif %}.</p>
   {% endif %}
-  {% else %}
-  <p class="muted">No replies yet this week.</p>
-  {% endif %}
-</section>
+  {% if reply.slow_notice %}<p class="muted">Said first: “{{ reply.slow_notice }}”</p>{% endif %}
+</details>
+{% endfor %}
+</div>
+{% endif %}
+
+<div class="two-up dev-cards">
 {% if router %}
-<h2>Which tools went</h2>
-<p class="muted">Each reply sends the core tools and the groups its words call for. When
-those aren't enough, the model asks for more, which costs it another round.</p>
 <section class="card">
+  <h2>Which tools went</h2>
   <p class="summary">{{ router.missed }} of {{ router.count }} {{ "reply" if router.count == 1 else "replies" }} needed more tools.</p>
   <ul>
     <li>Tools sent at the start: {{ "%g" | format(router.tools_sent) }} (median).</li>
@@ -84,31 +132,15 @@ those aren't enough, the model asks for more, which costs it another round.</p>
     {% if router.seconds_hit is not none %}<li>Replies that didn't: {{ router.seconds_hit }} s (median).</li>{% endif %}
     {% if router.added_late %}<li>Added late: {% for name, n in router.added_late %}{{ name }} ({{ n }}){{ ", " if not loop.last }}{% endfor %}.</li>{% endif %}
   </ul>
+  <p class="muted">Each reply sends the core tools and the groups its words call for. When
+  those aren't enough, the model asks for more, which costs it another round.</p>
 </section>
 {% endif %}
-
-<h2>Marked wrong</h2>
-<p class="muted">A 👎 on a reply marks it as the wrong thing. <code>themi feedback</code> lists them
-for labelling, which tells a router miss (the right tool wasn't sent) from the model's choice.</p>
 <section class="card">
+  <h2>Marked wrong</h2>
   <p class="summary">{{ marked }} {{ "reply" if marked == 1 else "replies" }} marked this week{% if marked %}: {% for name, n in labels %}{{ name }} ({{ n }}), {% endfor %}{{ unlabelled }} not labelled yet{% endif %}.</p>
+  <p class="muted">A 👎 on a reply marks it as the wrong thing. <code>themi feedback</code> lists them
+  for labelling, which tells a router miss (the right tool wasn't sent) from the model's choice.</p>
 </section>
-{% if slowest %}
-<h2>The slowest</h2>
-{% for reply in slowest %}
-<article class="card">
-  <p class="summary">{{ reply.seconds }} s · {{ names.get(reply.member_id, "Someone") }} ·
-    {{ reply.started_at | local_time }}</p>
-  <ul>
-    {% for step in reply.steps %}
-    <li>{{ step.what }}: {{ step.seconds }} s{% if step.detail %} ({{ step.detail }}){% endif %}</li>
-    {% endfor %}
-  </ul>
-  {% if reply.groups is not none %}
-  <p class="muted">Tools sent: {{ reply.tools_sent }} ({{ (("core",) + reply.groups) | join(", ") }}){% if reply.groups_added %}, then {{ reply.groups_added | join(", ") }}{% endif %}.</p>
-  {% endif %}
-  {% if reply.slow_notice %}<p class="muted">Said first: “{{ reply.slow_notice }}”</p>{% endif %}
-</article>
-{% endfor %}
-{% endif %}
+</div>
 {% endblock %}

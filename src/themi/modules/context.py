@@ -285,10 +285,12 @@ class ModuleContext:
         for entry in menu:
             self._own(entry)
 
-    def dashboard_panel(self, template: str, order: int, *, values: Values | None = None) -> None:
+    def dashboard_panel(
+        self, template: str, order: int, *, values: Values | None = None, side: str = "right"
+    ) -> None:
         """CR17a: a panel on the dashboard, placed among the modules' by `order` (tasks 20,
         around the house 30, the grocery list 40), between "Waiting on you" and "Recently"."""
-        self.services.dashboard_panels.append(Panel(order, template, values))
+        self.services.dashboard_panels.append(Panel(order, template, values, side))
 
     def wall(self, part: WallPart) -> None:
         """AR7: this module's card, alerts or layer on the wall, and what a tap on it does
@@ -305,11 +307,13 @@ class ModuleContext:
         values: Values | None = None,
         routes: Callable[[Kit], APIRouter] | None = None,
         household: bool = False,
+        problems: Callable[[Member], list[str]] | None = None,
     ) -> None:
         """CR17a: a part of the Accounts page and the routes its forms post to. A member's
         own sections come first by `order`; `household` rows go under "Household
-        connections", for admins only. A section whose `values` gives None isn't shown."""
-        section = AccountsSection(order, template, values, household)
+        connections", for admins only. A section whose `values` gives None isn't shown.
+        WS9: `problems` names what's broken, for the page's summary line."""
+        section = AccountsSection(order, template, values, household, problems)
         self.services.accounts_sections.append(section)
         self._own(section)
         if routes is not None:

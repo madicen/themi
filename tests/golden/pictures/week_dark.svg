@@ -46,7 +46,7 @@
 <text x="75" y="355.65" font-size="10.5" font-weight="700" fill="#ECEDEE">Dentist</text>
 <rect x="71" y="383.69" width="48.43" height="27.69" rx="5" fill="#1D3550" stroke="#5AA0E6" stroke-width="1"/>
 <text x="75" y="397.19" font-size="10.5" font-weight="700" fill="#ECEDEE">Socce…</text>
-<rect x="123.43" y="397.54" width="48.43" height="27.69" rx="5" fill="#2F2645" stroke="#A68BE0" stroke-width="1"/>
+<rect x="123.43" y="397.54" width="48.43" height="27.69" rx="5" fill="#26331F" stroke="#93C47D" stroke-width="1"/>
 <text x="127.43" y="411.04" font-size="10.5" font-weight="700" fill="#ECEDEE">Call…</text>
 <rect x="177.86" y="231.38" width="100.86" height="55.38" rx="5" fill="none" stroke="#6F767E" stroke-width="1" stroke-dasharray="3 2"/>
 <text x="181.86" y="244.88" font-size="10.5" fill="#9BA1A6">Call the vet</text>

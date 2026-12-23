@@ -306,7 +306,7 @@ class Pantry:
             CATEGORY,
             member,
             list_summary(wanted),
-            {"items": wanted},
+            {"items": wanted, "why": "running low"},
             EXECUTOR,
             interactive=interactive,
         )

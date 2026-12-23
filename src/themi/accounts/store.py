@@ -562,6 +562,24 @@ class AccountStore:
         )
         return self.get_child(child_id)
 
+    def rename_child(self, actor: Member, child_id: int, name: str, nickname: str) -> Child:
+        """WS11: a guardian changes her name, or what the family calls her."""
+        if not self.can_act_for(actor.id, child_id):
+            raise PermissionDenied("only a child's guardians can change that")
+        name, nickname = name.strip(), nickname.strip()
+        if not name:
+            raise InvalidValue("a child needs a name")
+        taken = {m.name.lower() for m in self.everyone() if m.id != child_id} | {
+            c.nickname.lower() for c in self.list_children() if c.nickname and c.id != child_id
+        }
+        if name.lower() in taken or (nickname and nickname.lower() in taken):
+            raise InvalidValue(f"there's already someone called {nickname or name}")
+        self.db.execute(
+            "UPDATE members SET name = ?, nickname = ?, updated_at = ? WHERE id = ?",
+            (name, nickname, _iso(clock.now()), child_id),
+        )
+        return self.get_child(child_id)
+
     # ----- guardians (KM2) -----------------------------------------------------------
 
     def guardians(self, child_id: int) -> list[Member]:

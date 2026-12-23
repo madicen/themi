@@ -1,6 +1,7 @@
 // WC1: the website chat (/chat). htmx brings the conversation; this keeps it scrolled to
 // the newest message, skips polling while the tab is hidden, handles ↩ Reply without a
 // reload, sends on Enter (Shift+Enter for a new line) and clears the box once it's sent.
+// WS6: a suggestion fills the box (never sends), and "Themi is writing…" shows at once.
 (function () {
   "use strict";
   const form = document.getElementById("say");
@@ -30,6 +31,10 @@
     // The poll waits while nobody is looking; sends and taps always go.
     const elt = event.detail.elt;
     if (elt && elt.id === "chat-log" && document.hidden) event.preventDefault();
+    if (elt === form) {
+      const typing = document.querySelector("#chat-log .chat-typing");
+      if (typing) typing.textContent = "Themi is writing\u2026";
+    }
   });
 
   document.body.addEventListener("htmx:beforeSwap", function (event) {
@@ -43,6 +48,7 @@
   document.body.addEventListener("htmx:afterRequest", function (event) {
     if (event.detail.elt === form && event.detail.successful) {
       form.querySelector("textarea[name=text]").value = "";
+      grow();
       setReply(null, "");
       follow = true;
       toBottom();
@@ -59,8 +65,23 @@
     if (event.target.closest("a.chat-replying-cancel")) {
       event.preventDefault();
       setReply(null, "");
+      return;
+    }
+    const idea = event.target.closest("a[data-say]");
+    if (idea) {
+      event.preventDefault();
+      text.value = idea.dataset.say;
+      text.focus();
+      text.setSelectionRange(text.value.length, text.value.length);
+      grow();
     }
   });
+
+  function grow() {
+    text.style.height = "auto";
+    text.style.height = Math.min(text.scrollHeight, 200) + "px";
+  }
+  text.addEventListener("input", grow);
 
   text.addEventListener("keydown", function (event) {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {

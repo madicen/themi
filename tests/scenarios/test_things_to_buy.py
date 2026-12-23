@@ -163,9 +163,9 @@ async def test_a_receipt_ticks_off_what_it_bought(scenario: Scenario, inbox: Fak
 async def test_the_lists_page_edits_the_store(scenario: Scenario, site: httpx.AsyncClient) -> None:
     await body_wash(scenario)
     csrf = await sign_in(scenario, site, "Husband")
-    page = (await site.get("/lists")).text
-    assert 'value="Amazon"' in page
     nl = to_buy(scenario)
+    page = (await site.get(f"/lists?open={nl.id}")).text  # WS4: the open list's items
+    assert 'value="Amazon"' in page
     item = nl.items[0]
     await site.post(f"/lists/{nl.id}/items/{item.id}/store", data={"csrf": csrf, "store": "Target"})
     assert buying(scenario).store_of("body wash") == "Target"

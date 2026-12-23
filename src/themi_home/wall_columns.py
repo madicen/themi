@@ -14,25 +14,13 @@ from dataclasses import dataclass
 
 from themi import clock
 from themi.accounts import Member
+from themi.core.colours import DEFAULT_TONES as DEFAULT_TONES  # DC14: the core's now
+from themi.core.colours import TOGETHER as TOGETHER
+from themi.core.colours import TOGETHER_TONE as TOGETHER_TONE
+from themi.core.colours import TONES as TONES
+from themi.core.colours import key_of as colour_key
 from themi.localtime import to_utc_iso
 from themi.storage.db import Database
-
-TOGETHER = "together"  # Together's key, as its column has it
-TOGETHER_TONE = "family"
-
-# The tone classes (wall.css's `.tone-*`), by the name the family picks. The first five are
-# the ones the wall always had.
-TONES: dict[str, str] = {
-    "p0": "Green",
-    "p1": "Rose",
-    "p2": "Blue",
-    "p3": "Amber",
-    "family": "Purple",
-    "p4": "Teal",
-    "p5": "Plum",
-    "p6": "Slate",
-}
-DEFAULT_TONES = ("p0", "p1", "p2", "p3", "p4", "p5", "p6")  # F77b: all seven, then round again
 
 
 class BadLayout(ValueError):
@@ -51,7 +39,7 @@ class Place:
 
 
 def key_of(member: Member) -> str:
-    return f"m{member.id}"
+    return colour_key(member)
 
 
 def default_layout(members: Sequence[Member]) -> list[Place]:

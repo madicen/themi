@@ -38,6 +38,27 @@ def row_values(services: Any, name: str) -> Values:
     return lambda _member: {name: read(services)}
 
 
+# WS9: what each row is called in the Accounts page's summary line
+ROW_NAMES = {
+    "home_connect": "Home Connect",
+    "thinq": "LG ThinQ",
+    "roborock": "the robot vacuum",
+    "tuya": "Tuya",
+    "catgenie": "the CatGenie",
+    "smarthq": "the fridge",
+}
+
+
+def row_problems(services: Any, name: str) -> Callable[[Member], list[str]]:
+    """WS9: a linked row whose link stopped working is broken (not linked yet isn't)."""
+
+    def problems(_member: Member) -> list[str]:
+        row = ROWS[name](services)
+        return [ROW_NAMES[name]] if row and row.get("linked") and row.get("problem") else []
+
+    return problems
+
+
 def spotify_values(services: Any) -> Values:
     """BD5b: their own Spotify link."""
     return lambda member: {"spotify": {"link": services.get(keys.music).links.link(member)}}

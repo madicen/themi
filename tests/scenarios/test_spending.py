@@ -128,7 +128,8 @@ async def test_business_expenses_are_your_own_and_export(
 
     await sign_in(scenario, site, "Husband")
     page = await site.get("/spending")
-    assert "Your business expenses this month: $102.10." in page.text
+    tile = page.text[page.text.index('id="business-tile"') :][:400]  # WS15: the total's tile
+    assert "Your work expenses" in tile and "$102.10" in tile
     exported = await site.get("/spending/business.csv?month=2026-10")
     assert exported.headers["content-type"].startswith("text/csv")
     assert exported.text.splitlines() == [

@@ -1,7 +1,24 @@
-{# DC7: today's picture, as the morning message has it, drawn for the signed-in member. #}
-{% if today_card %}
+{# DC7, WS2: today on Home, each event in its calendar's colour (the wall's, DC14), with the
+   morning picture itself folded under it. #}
+{% if today_card is defined %}
 <section>
-  <h2>Today</h2>
-  <div class="today-card" role="img" aria-label="Today's events and weather">{{ today_card }}</div>
+  <div class="section-head"><h2>Today</h2></div>
+  <div class="card today">
+    {% if today_weather %}<p class="today-weather"><strong>{{ today_weather.temps }}</strong>{% if today_weather.line %} <span class="muted">{{ today_weather.line }}</span>{% endif %}</p>{% endif %}
+    {% if today_key %}<p class="today-key">{% for name, tone in today_key %}<span class="key tone-{{ tone }}">{% if tone == "family" %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>{% else %}<span class="dot" aria-hidden="true"></span>{% endif %}{{ name }}</span>{% endfor %}</p>{% endif %}
+    {% for e in today_rows %}
+    <div class="today-row tone-{{ e.tone }}">
+      <span class="today-at">{{ e.at }}</span>
+      <span class="dot{% if e.tone == 'held' %} held{% endif %}" aria-hidden="true"></span>
+      <span class="today-what"><span class="today-title">{{ e.title }}</span>{% if e.sub %}<span class="muted">{{ e.sub }}</span>{% endif %}</span>
+    </div>
+    {% else %}
+    <p class="muted">Nothing on the calendar today.</p>
+    {% endfor %}
+    <details class="fold picture">
+      <summary>The morning picture</summary>
+      <div class="today-card" role="img" aria-label="Today's events and weather">{{ today_card }}</div>
+    </details>
+  </div>
 </section>
 {% endif %}

@@ -30,9 +30,10 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member
 from themi.core import keys
+from themi.core.colours import PICTURE, TOGETHER, Colours, key_of
 from themi.drawing.layout import BLOCK_MIN, Span, Timeline, all_day_rows, columns, window
 from themi.drawing.svg import write_svg
-from themi.drawing.text import fit, text_width
+from themi.drawing.text import fit, text_width, wrap
 from themi.standard.day_summary import DaySummaryPreferences
 from themi.standard.drawings import DrawingsPreferences
 
@@ -45,6 +46,7 @@ PNG_WIDTH = 1080
 PAD = 28
 DEFAULT_START = time(7)  # no morning time set: the day from 7 am
 TRAVEL_TITLE = "Leave around {at}"
+FAMILY = "Family"  # the key's name for calendars more than one person reads
 
 Kind = Literal["event", "partner", "held", "travel"]
 
@@ -109,6 +111,11 @@ THEMES: dict[str, dict[str, str]] = {
         "meter_tasks": "#3F8F6B",
         "meter_email": "#C07A4E",
         "meter_other": "#8569BF",
+        "go": "#A8380A",  # DC15: the out-the-door colour the family's screens use, for "leave 1:20"
+        "go_bg": "#FBE6DC",
+        "sky_rain": "#E3EDF8",  # DC15: the weather panel tinted for the weather
+        "sky_snow": "#EAF0F5",
+        "sky_sun": "#FBF2DE",
     },
     "dark": {
         "bg": "#16181C",
@@ -134,6 +141,11 @@ THEMES: dict[str, dict[str, str]] = {
         "meter_tasks": "#5DB48C",
         "meter_email": "#E09A6E",
         "meter_other": "#A68BE0",
+        "go": "#F39A6B",
+        "go_bg": "#3D2216",
+        "sky_rain": "#1B2838",
+        "sky_snow": "#1F262D",
+        "sky_sun": "#2B2619",
     },
 }
 
@@ -150,6 +162,14 @@ class CardEvent:
     kind: Kind = "event"
     place: str = ""
     all_day: bool = False
+    tone: str = ""  # DC14: its calendar's colour (`themi.core.colours`); "" the old blue/purple
+    whose: str = ""  # whose calendar, for the key: "Erin", "Family"
+    named: str = ""  # DC14: the title as words say it, whose included (" (Erin)"), for text
+
+    @property
+    def said(self) -> str:
+        """The title for text, where there's no colour to say whose it is."""
+        return self.named or self.title
 
 
 @dataclass(frozen=True)
@@ -185,6 +205,9 @@ class DayCardData:
     events: tuple[CardEvent, ...] = ()
     weather: CardWeather | None = None
     waiting: Waiting = field(default_factory=Waiting)
+    # DC15: every calendar's (name, tone) in the household's colour order
+    # (themi.core.colours), for the key; empty is the order the events come in
+    calendars: tuple[tuple[str, str], ...] = ()
 
 
 # ----- gathering it -----------------------------------------------------------------------
@@ -219,7 +242,16 @@ class DayCard:
             events=tuple(self.events(member, day, start, scope="mine")),  # F42d
             weather=self._weather(start),
             waiting=self._waiting(member, day),
+            calendars=self._calendars(),
         )
+
+    def _calendars(self) -> tuple[tuple[str, str], ...]:
+        """Each person's and the family's (name, tone), in the household's colour order
+        (DC15's key)."""
+        names = {key_of(m): m.name for m in self.services.store.list_members()}
+        names[TOGETHER] = FAMILY
+        tones = Colours(self.services).tones()
+        return tuple((names[k], tone) for k, tone in tones.items() if k in names)
 
     def events(
         self,
@@ -238,8 +270,11 @@ class DayCard:
             return []
         travel_times = self.services.maybe(keys.travel) if travel else None
         tz = self._tz()
+        colours = Colours(self.services)
+        names = {m.id: m.name for m in self.services.store.list_members()}
         out: list[CardEvent] = []
-        for i, (entry, whose) in enumerate(summary.events(member, day, partner=True, scope=scope)):
+        found = summary.calendar_events(member, day, partner=True, scope=scope)
+        for i, (entry, whose, owner) in enumerate(found):
             source = str(entry.source or "")
             if source.startswith("task:"):
                 continue  # a task's own copy: a task, not a plan
@@ -248,7 +283,10 @@ class DayCard:
             out.append(
                 CardEvent(
                     key=f"e{i}",
-                    title=entry.shown + whose,
+                    title=entry.shown,  # DC14: bare; its colour says whose it is
+                    tone=colours.of_id(owner),
+                    whose=FAMILY if owner is None else names.get(owner, ""),
+                    named=entry.shown + whose,
                     start=entry.starts_at.astimezone(tz),
                     end=entry.ends_at.astimezone(tz),
                     kind=kind,
@@ -372,7 +410,21 @@ LANE_W, LANE_GAP = 12.0, 6.0
 LABEL_TWO, LABEL_ONE = 34.0, 18.0  # a label's height, in two lines or one
 LABEL_GAP_TWO, LABEL_GAP_ONE = 4.0, 2.0
 PLATE_H = 64.0
+PANEL_H = 78.0  # DC15: the weather in one row
 WET = 40  # % chance of rain or snow drawn beside the hours
+
+
+def tone_colours(e: CardEvent, theme: str) -> tuple[str, str]:
+    """An event's colour and the light tint behind it: its calendar's tone (DC14), else
+    the card's own blue, or purple for someone else's; held time grey."""
+    colors = THEMES[theme]
+    if e.kind == "held":
+        return colors["held_edge"], colors["note"]
+    if e.tone in PICTURE[theme]:
+        return PICTURE[theme][e.tone]
+    if e.kind == "partner":
+        return colors["partner_edge"], colors["partner"]
+    return colors["event_edge"], colors["event"]
 
 
 def view(data: DayCardData, counts: str = "dots", theme: str = "light") -> dict[str, Any]:
@@ -395,37 +447,49 @@ def view(data: DayCardData, counts: str = "dots", theme: str = "light") -> dict[
     weather = data.weather
     panel: dict[str, Any] | None = None
     if weather is not None and weather.high is not None and weather.low is not None:
-        line_words = weather.line or ""
+        icon = day_icon(weather.hours, w_start, w_end)
+        high = degrees(weather.high, weather.units)
+        text_x = PAD + 72 + text_width(high, 36, True) + 16
+        lines = wrap(weather.line or "", 13.5, WIDTH - PAD - 16 - text_x, 2, bold=True)
+        firsts = {0: [], 1: [36], 2: [30, 47]}[len(lines)]
         panel = {
             "y": y,
-            "height": 100.0 if line_words else 66.0,
-            "fill": colors["alert"] if weather.alert else colors["note"],
+            "height": PANEL_H,
+            "fill": colors["alert"] if weather.alert else sky(icon, colors),
             "edge": colors["alert_edge"] if weather.alert else "",
-            "icon": day_icon(weather.hours, w_start, w_end),
-            "high": degrees(weather.high, weather.units),
-            "low": degrees(weather.low, weather.units),
-            "line": fit(line_words, 14, WIDTH - 2 * PAD - 32, bold=weather.alert),
+            "icon": icon,
+            "high": high,
+            "text_x": text_x,
+            "lines": [{"y": at, "words": words} for at, words in zip(firsts, lines, strict=True)],
+            "range": f"High {high}, low {degrees(weather.low, weather.units)}",
+            "range_y": {0: 45, 1: 55, 2: 64}[len(lines)],
             "alert": weather.alert,
         }
-        y += panel["height"] + 16
+        y += PANEL_H + 16
 
     cols = columns(spans)
     lane_count = max((n for _, n in cols.values()), default=1)
     calendar = {"head_y": y + 18, "summary": _summary(timed, cols)}
     y += 32
+    legend = calendar_key(data, theme)
+    key_y = y + 4
+    if legend:
+        y += 20
 
     strip = []
     shown, more = all_day_rows([e.key for e in all_day])
     for key in shown:
         e = next(a for a in all_day if a.key == key)
         suffix = f"  +{more} more" if key == shown[-1] and more else ""
-        room = WIDTH - 2 * PAD - 24 - text_width("All day  ", 12.5, True) - text_width(suffix, 12)
+        room = WIDTH - 2 * PAD - 40 - text_width("All day  ", 12.5, True) - text_width(suffix, 12)
         strip.append(
             {
                 "y": y,
                 "title": fit(e.title, 12.5, room),
                 "more": suffix.strip(),
-                "fill": colors["partner" if e.kind == "partner" else "event"],
+                "fill": tone_colours(e, theme)[1],
+                "edge": tone_colours(e, theme)[0],
+                "house": e.whose == FAMILY,
             }
         )
         y += 30
@@ -446,48 +510,60 @@ def view(data: DayCardData, counts: str = "dots", theme: str = "light") -> dict[
         y0 = max(line.y(e.start), top)
         y1 = min(line.y(e.end), bottom)
         height = max(y1 - y0, BLOCK_MIN)
-        color = colors[
-            {"event": "event_edge", "partner": "partner_edge", "held": "held_edge"}[e.kind]
-        ]
-        detail = span_words(e.start, e.end) + (f" · {e.place}" if e.place else "")
+        color = tone_colours(e, theme)[0]
+        detail = f"· {e.place}" if e.place else ""  # drawn 4 after the time
         lead = None
         leave = next((t for t in travel if t.end == e.start), None)
         if leave is not None:
             lead_y = max(line.y(leave.start), top)
-            lead = {"y": lead_y, "height": max(y0 - lead_y - 2, 0)}
-            detail += f" · leave {clock_words(leave.start)}"
+            lead = {"y": lead_y, "height": max(y0 - lead_y - 2, 0), "id": f"lead-{e.key}"}
         if e.kind == "held":
-            detail = span_words(e.start, e.end) + " · time for it"
+            detail = "· time for it"
+        leave_words = f"leave {clock_words(leave.start)}" if leave is not None else ""
         bars.append(
             {"x": x, "y": y0, "height": height, "color": color, "held": e.kind == "held",
              "lead": lead}
         )  # fmt: skip
-        wanted.append((y0 + height / 2, x + LANE_W, color, e, detail))
+        wanted.append((y0 + height / 2, x + LANE_W, color, e, detail, leave_words))
 
     two = len(wanted) * (LABEL_TWO + LABEL_GAP_TWO) <= bottom - top + 12
     tops = spread([w[0] for w in wanted], two, top - 6, bottom + 6)
     text_w = WIDTH - PAD - labels_x
     labels = []
-    for (anchor, bar_right, color, e, detail), label_y in zip(wanted, tops, strict=True):
+    for (anchor, bar_right, color, e, detail, leave_words), label_y in zip(
+        wanted, tops, strict=True
+    ):
         quiet = e.kind == "held"
         mid = label_y + 9
+        when = span_words(e.start, e.end)
+        rest, chip = "", None
         if two:
             title = fit(e.title, 14, text_w, bold=not quiet)
             beside = ""
-            under = fit(detail, 11.5, text_w)
+            when_w = text_width(when, 11.5, True)
+            chip_w = text_width(leave_words, 10.5, True) + 12 if leave_words else 0
+            rest = fit(detail, 11.5, text_w - when_w - 4 - (chip_w + 6 if chip_w else 0))
+            if leave_words:
+                chip_x = labels_x + when_w + (text_width(rest, 11.5) + 4 if rest else 0) + 6
+                chip = {"x": chip_x, "width": chip_w, "words": leave_words}
         else:
             title = fit(e.title, 14, text_w * 0.62, bold=not quiet)
-            beside = fit(span_words(e.start, e.end), 11.5,
+            beside = fit(when, 11.5,
                          text_w - text_width(title, 14, not quiet) - 8)  # fmt: skip
-            under = ""
-        points = [(bar_right, anchor), (elbow, anchor), (elbow, mid), (labels_x - 6, mid)]
+            when = ""
+        points = [(bar_right, anchor), (elbow, anchor), (elbow, mid), (labels_x - 7, mid)]
         labels.append(
             {
                 "y": label_y,
                 "title": title,
                 "beside": beside,
                 "beside_x": labels_x + text_width(title, 14, not quiet) + 8,
-                "detail": under,
+                "when": when,
+                "rest": rest,
+                "when_color": colors["muted"] if quiet else color,
+                "leave": chip,
+                "tint": "" if quiet else tone_colours(e, theme)[1],
+                "tint_h": (LABEL_TWO if two else LABEL_ONE) + 2,
                 "quiet": quiet,
                 "color": color,
                 "leader": " ".join(f"{px:.1f},{py:.1f}" for px, py in points),
@@ -546,6 +622,8 @@ def view(data: DayCardData, counts: str = "dots", theme: str = "light") -> dict[
         "c": colors,
         "header": header,
         "panel": panel,
+        "cal_key": legend,
+        "key_y": key_y,
         "calendar": calendar,
         "strip": strip,
         "timeline": {"top": top, "bottom": bottom},
@@ -565,6 +643,45 @@ def view(data: DayCardData, counts: str = "dots", theme: str = "light") -> dict[
         "plate": plate,
         "tz": str(tz),
     }
+
+
+def sky(icon: str, colors: dict[str, str]) -> str:
+    """The weather panel's tint for the day's icon (DC15): rain blue, snow pale, sun warm,
+    else the card's grey."""
+    if any(w in icon for w in ("rain", "drizzle", "thunder")):
+        return colors["sky_rain"]
+    if any(w in icon for w in ("snow", "sleet", "hail")):
+        return colors["sky_snow"]
+    if icon.startswith("clear") or icon.startswith("partly-cloudy"):
+        return colors["sky_sun"]
+    return colors["note"]
+
+
+def calendar_key(data: DayCardData, theme: str) -> list[dict[str, Any]]:
+    """The key under "Your calendar" (DC15): a swatch and name for each calendar with
+    something on today, in the household's colour order, and the dashed one for time held
+    for a task.
+    None when there's only one calendar today: its colour needs no saying."""
+    found: dict[str, str] = {}
+    for e in data.events:
+        if e.whose and e.kind != "travel" and e.whose not in found:
+            found[e.whose] = e.tone
+    order = [name for name, _ in data.calendars]
+    names = sorted(found, key=lambda n: order.index(n) if n in order else len(order))
+    if len(names) < 2:
+        return []
+    items: list[dict[str, Any]] = []
+    x = float(PAD)
+    for name in names:
+        colour = PICTURE[theme].get(found[name], (THEMES[theme]["event_edge"], ""))[0]
+        items.append(
+            {"x": x, "name": name, "color": colour, "house": name == FAMILY, "held": False}
+        )
+        x += 15 + text_width(name, 12) + 16
+    if any(e.kind == "held" for e in data.events):
+        items.append({"x": x, "name": "Held for a task", "color": THEMES[theme]["held_edge"],
+                      "house": False, "held": True})  # fmt: skip
+    return items
 
 
 def spread(anchors: Sequence[float], two: bool, top: float, bottom: float) -> list[float]:

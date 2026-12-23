@@ -73,6 +73,7 @@ FOR_ONESELF = re.compile(
     r"dinner|charge)\b",
     re.IGNORECASE,
 )
+MEDICINE = re.compile(r"\b(?:medicines?|meds?|pills?|vitamins?|inhaler|insulin)\b", re.IGNORECASE)
 SPLIT = re.compile(r"\s*(?:,|;|\band\b|\bor\b|&)\s*", re.IGNORECASE)
 FILLER = frozenset(
     "a an the my our your her his their all any every everything anything some stuff thing "
@@ -177,6 +178,8 @@ class Plan:
             raise InvalidValue("that isn't one of the four parts")
         if not _keys(said):
             raise InvalidValue("a line needs a word or two")
+        if part == "rest" and MEDICINE.search(said):  # WS13: a medicine never waits
+            raise InvalidValue("a medicine still comes to you; it can't wait")
         for line in self.lines(member):  # the newest word on something is the one that holds
             if about(said, line.words):
                 self.remove(member, line.id)
@@ -189,6 +192,8 @@ class Plan:
     def change(self, member: Member, line_id: int, part: str, words: str, short: str) -> bool:
         if part not in PARTS or not _keys(words):
             raise InvalidValue("a line needs a word or two")
+        if part == "rest" and MEDICINE.search(words):  # WS13: a medicine never waits
+            raise InvalidValue("a medicine still comes to you; it can't wait")
         return bool(
             self.db.update(
                 "UPDATE burnout_plan SET part = ?, words = ?, short = ? "
@@ -196,6 +201,20 @@ class Plan:
                 (part, _clean(words), _clean(short) if part == "short" else "", line_id, member.id),
             )
         )
+
+    def line(self, member: Member, line_id: int) -> Line | None:
+        return next((x for x in self.lines(member) if x.id == line_id), None)
+
+    def move(self, member: Member, line_id: int, part: str, short: str = "") -> Line | None:
+        """WS13: a line to another part, its words as they are (a short version kept when it
+        goes back to "short"). A medicine never waits: it can't go to "rest"."""
+        line = self.line(member, line_id)
+        if line is None:
+            return None
+        if part not in PARTS:
+            raise InvalidValue("that isn't one of the four parts")
+        self.change(member, line.id, part, line.words, short or line.short)
+        return self.line(member, line.id)
 
     def remove(self, member: Member, line_id: int) -> bool:
         return bool(

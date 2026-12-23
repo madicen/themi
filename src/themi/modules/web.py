@@ -63,6 +63,7 @@ class Panel:
     order: int
     template: str
     values: Values | None = None
+    side: str = "right"  # WS2: Home's columns: "left" what needs you, "right" what's happening
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,9 @@ class AccountsSection:
     template: str
     values: Values | None = None
     household: bool = False
+    # WS9: what's broken here, in a few words each ("the fridge", "erin@example.com"), for
+    # the page's summary line; None: nothing it could say
+    problems: Callable[[Member], list[str]] | None = None
 
 
 @dataclass(frozen=True)

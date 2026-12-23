@@ -1,24 +1,74 @@
 {% extends "base.html" %}
+{% from "_page.html" import page_head %}
 {% from "_row.html" import row %}
 {% block title %}Talks · Themi{% endblock %}
 {% block content %}
-<h1>Talks</h1>
-<p class="muted">What you've thought through with Themi: the options, what you chose and the next steps. Only you see yours. Start one in chat with /think and a topic.</p>
+{{ page_head("Talks", "What you've thought through with Themi: the options, what you chose and the next steps. Only you see yours.") }}
 
-<div class="rows">
+<form method="post" action="/talks/start" class="add-task talk-start">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="sr-only" for="talk-topic">Think something through</label>
+  <input id="talk-topic" type="text" name="topic" maxlength="200" required placeholder="Think something through: “whether to switch the kids' school”">
+  <button class="primary">Start</button>
+</form>
+
+<nav class="seg" aria-label="Show">
+  {% for key, label in choices.items() %}<a href="/talks{% if key != 'all' %}?show={{ key }}{% endif %}"{% if key == show %} aria-current="true"{% endif %}>{{ label }} <span class="count">{{ counts[key] }}</span></a>{% endfor %}
+</nav>
+
+<div class="rows talks">
 {% for talk in talks %}
-{% call(part) row(talk.topic, chips=[("Going on", "info")] if talk.status == "open" else ([("Paused", "info")] if talk.status == "paused" else []), id="talk-" ~ talk.id) %}
+{% set chip = chips.get(talk.status) %}
+{% call(part) row(talk.topic, meta=talk.started_at.strftime("%a %-d %b") ~ " · " ~ standing(talk), chips=[chip] if chip else [], id="talk-" ~ talk.id, open=request.query_params.get("open") == talk.id|string) %}
 {% if part == "body" %}
-  <p class="muted">{{ talk.started_at.strftime("%a %d %b %Y") }}</p>
-  {% if talk.summary %}<p>{{ talk.summary }}</p>{% endif %}
-  {% if talk.options %}<p class="muted">Options</p><ul>{% for o in talk.options %}<li>{{ o }}</li>{% endfor %}</ul>{% endif %}
-  {% if talk.chosen %}<p class="muted">Chosen</p><p>{{ talk.chosen }}</p>{% endif %}
-  {% if talk.details %}<p class="muted">Settled</p><ul>{% for d in talk.details %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
-  {% if talk.actions %}<p class="muted">Next steps</p><ul>{% for a in talk.actions %}<li>{{ a.label }}{% if a.outcome == "ok" %} <span class="chip info">done</span>{% elif a.outcome %} <span class="chip">{{ a.outcome }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  <div class="talk-parts">
+    <section>
+      <h3>Options</h3>
+      {% if talk.options %}<ul class="talk-options">{% for o in talk.options %}<li{% if o == talk.chosen %} class="chosen"{% endif %}>{{ o }}{% if o == talk.chosen %} <span class="chip good">Chosen</span>{% endif %}</li>{% endfor %}</ul>
+      {% elif talk.chosen %}<p>{{ talk.chosen }} <span class="chip good">Chosen</span></p>
+      {% else %}<p class="muted">None yet.</p>{% endif %}
+    </section>
+    <section>
+      <h3>Settled</h3>
+      {% if talk.details %}<ul>{% for d in talk.details %}<li>{{ d }}</li>{% endfor %}</ul>{% else %}<p class="muted">Nothing yet.</p>{% endif %}
+    </section>
+    <section>
+      <h3>Next steps</h3>
+      {% if talk.actions %}
+      <ul class="steps">
+        {% for a in talk.actions %}
+        <li>
+          {% if a.outcome %}
+          <span class="step ticked">{{ a.label }}</span> <span class="chip{% if a.outcome == 'ok' %} good{% endif %}">{{ "Done" if a.outcome == "ok" else a.outcome }}</span>
+          {% else %}
+          <form method="post" action="/talks/{{ talk.id }}/steps/{{ loop.index0 }}" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="step{% if a.ticked %} ticked-to-do{% endif %}" aria-pressed="{{ 'true' if a.ticked else 'false' }}">{{ a.label }}</button>
+          </form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted">None yet.</p>{% endif %}
+    </section>
+  </div>
+  {% if talk.summary %}<p class="talk-summary">{{ talk.summary }}</p>{% endif %}
+  {% if talk.status != "done" %}
+  <div class="buttons">
+    <form method="post" action="/talks/{{ talk.id }}/pick-up">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="primary">Pick it up in chat</button>
+    </form>
+    <form method="post" action="/talks/{{ talk.id }}/done">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button>Mark it done</button>
+    </form>
+  </div>
+  {% endif %}
 {% endif %}
 {% endcall %}
 {% else %}
-<p class="empty muted">No talks yet.</p>
+<p class="empty muted">{% if show == "all" %}No talks yet. Start one above, or say “help me think through…” in chat.{% else %}No talks {{ choices[show]|lower }}.{% endif %}</p>
 {% endfor %}
 </div>
 {% endblock %}
