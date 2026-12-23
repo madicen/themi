@@ -30,7 +30,10 @@ EVENTS = {
         CardEvent("a", "Standup", at(0, 9), at(0, 9.5)),
         CardEvent("b", "Dentist", at(0, 14), at(0, 15), place="Smile Dental"),
         CardEvent("c", "Soccer pickup", at(0, 15.5), at(0, 16.5)),
-        CardEvent("d", "Call with Sam (Erin)", at(0, 16), at(0, 17), kind="partner"),
+        CardEvent(
+            "d", "Call with Sam", at(0, 16), at(0, 17), kind="partner", tone="p0",
+            named="Call with Sam (Erin)",
+        ),  # fmt: skip
     ],
     1: [
         CardEvent("e", "School holiday", at(1, 0), at(2, 0), all_day=True),

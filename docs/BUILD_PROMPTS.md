@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| DC14 | Day card: each calendar in its person's colour | Day card | [ ] |
 | DC15 | Day card: the key, tinted labels and the leave chip | Day card | [ ] |
 | WS1 | Website pages: the shared pieces | Website pages | [ ] |
 | WS2 | Website pages: Home | Website pages | [ ] |
@@ -866,36 +865,14 @@ only two colours, blue for yours and the family's alike and purple for the partn
 Agreed with Michael while it was drawn:
 
 - Each event takes its calendar's colour, the same as the wall's columns: a person's calendar
-  their colour (Erin green, Michael rose in the demo), one read by more than one person the
-  family's purple with the wall's house mark. One person keeps one colour on everyone's picture.
+  their colour (on the family's wall: Michael green, Erin rose), one read by more than one
+  person the family's purple with the wall's house mark. The mock drew Erin green and Michael
+  rose: that was wrong, and the wall's own choice is what counts. One person keeps one colour on everyone's picture.
 - The colours are the household's wall colours, so changing someone's colour (on Wall frames,
   and on Family after WS11) changes the picture too.
 - A small key under "Your calendar" replaces the names in the titles. Titles are drawn bare.
 - The morning message's text keeps naming the calendar where text is all there is.
 - Version B (a lane for each calendar) was not chosen.
-
-### DC14 · Day card: each calendar in its person's colour
-Status: [ ]
-Depends on: DC13
-Read first: the mock's "For building it" note; `day_card.py` (`THEMES`, `events()`, `Kind`);
-`day_summary.py` around `_shared_calendars()` and `whose`; `themi_home/wall_columns.py`
-(`TONES`, `DEFAULT_TONES`, `WallColumns.layout`); `wall.css`'s `.tone-*`; `core/services.py`.
-- The household's colours as a core service: whose colour is whose (a person, and Together),
-  with each tone's light and dark colour for pictures. The Home module fills it from
-  `WallColumns`; without Home it's the wall's defaults by the household's order, so the picture
-  looks the same as before any choice. The core never reads `wall_columns`.
-- An event on the card knows its calendar's owner, or that it's shared (read by more than one
-  person). `day_summary` passes that instead of writing it into the title for the picture; the
-  message's text keeps its words.
-- `THEMES` gets the tones (p0 to p6, family) in light and dark, from `wall.css`, and an event
-  is drawn in its tone. Held time stays dashed grey; the travel lead-in takes its event's tone.
-- Golden files change: the busy cards (titles lose their suffixes, the colours change). Say so
-  in the commit.
-Energy: none. The same events, coloured by whose they are; no new data stream or outbox kind.
-Tests: a family event and a partner's event with bare titles and their tones; a chosen colour on
-Wall frames reaches the picture; no Home module (`test_absent_modules`) gives the default
-colours; dark; the message's text still names the calendar; no energy and no red (the existing
-test).
 
 ### DC15 · Day card: the key, tinted labels and the leave chip
 Status: [ ]

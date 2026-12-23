@@ -30,6 +30,7 @@ from zoneinfo import ZoneInfo
 from themi import clock
 from themi.accounts import Member
 from themi.core import keys
+from themi.core.colours import PICTURE, Colours
 from themi.drawing.layout import BLOCK_MIN, Span, Timeline, all_day_rows, columns, window
 from themi.drawing.svg import write_svg
 from themi.drawing.text import fit, text_width
@@ -45,6 +46,7 @@ PNG_WIDTH = 1080
 PAD = 28
 DEFAULT_START = time(7)  # no morning time set: the day from 7 am
 TRAVEL_TITLE = "Leave around {at}"
+FAMILY = "Family"  # the key's name for calendars more than one person reads
 
 Kind = Literal["event", "partner", "held", "travel"]
 
@@ -150,6 +152,14 @@ class CardEvent:
     kind: Kind = "event"
     place: str = ""
     all_day: bool = False
+    tone: str = ""  # DC14: its calendar's colour (`themi.core.colours`); "" the old blue/purple
+    whose: str = ""  # whose calendar, for the key: "Erin", "Family"
+    named: str = ""  # DC14: the title as words say it, whose included (" (Erin)"), for text
+
+    @property
+    def said(self) -> str:
+        """The title for text, where there's no colour to say whose it is."""
+        return self.named or self.title
 
 
 @dataclass(frozen=True)
@@ -238,8 +248,11 @@ class DayCard:
             return []
         travel_times = self.services.maybe(keys.travel) if travel else None
         tz = self._tz()
+        colours = Colours(self.services)
+        names = {m.id: m.name for m in self.services.store.list_members()}
         out: list[CardEvent] = []
-        for i, (entry, whose) in enumerate(summary.events(member, day, partner=True, scope=scope)):
+        found = summary.calendar_events(member, day, partner=True, scope=scope)
+        for i, (entry, whose, owner) in enumerate(found):
             source = str(entry.source or "")
             if source.startswith("task:"):
                 continue  # a task's own copy: a task, not a plan
@@ -248,7 +261,10 @@ class DayCard:
             out.append(
                 CardEvent(
                     key=f"e{i}",
-                    title=entry.shown + whose,
+                    title=entry.shown,  # DC14: bare; its colour says whose it is
+                    tone=colours.of_id(owner),
+                    whose=FAMILY if owner is None else names.get(owner, ""),
+                    named=entry.shown + whose,
                     start=entry.starts_at.astimezone(tz),
                     end=entry.ends_at.astimezone(tz),
                     kind=kind,
@@ -375,6 +391,19 @@ PLATE_H = 64.0
 WET = 40  # % chance of rain or snow drawn beside the hours
 
 
+def tone_colours(e: CardEvent, theme: str) -> tuple[str, str]:
+    """An event's colour and the light tint behind it: its calendar's tone (DC14), else
+    the card's own blue, or purple for someone else's; held time grey."""
+    colors = THEMES[theme]
+    if e.kind == "held":
+        return colors["held_edge"], colors["note"]
+    if e.tone in PICTURE[theme]:
+        return PICTURE[theme][e.tone]
+    if e.kind == "partner":
+        return colors["partner_edge"], colors["partner"]
+    return colors["event_edge"], colors["event"]
+
+
 def view(data: DayCardData, counts: str = "dots", theme: str = "light") -> dict[str, Any]:
     """Every position and word on the card, for the template (DC13's layout)."""
     colors = THEMES[theme]
@@ -425,7 +454,7 @@ def view(data: DayCardData, counts: str = "dots", theme: str = "light") -> dict[
                 "y": y,
                 "title": fit(e.title, 12.5, room),
                 "more": suffix.strip(),
-                "fill": colors["partner" if e.kind == "partner" else "event"],
+                "fill": tone_colours(e, theme)[1],
             }
         )
         y += 30
@@ -446,9 +475,7 @@ def view(data: DayCardData, counts: str = "dots", theme: str = "light") -> dict[
         y0 = max(line.y(e.start), top)
         y1 = min(line.y(e.end), bottom)
         height = max(y1 - y0, BLOCK_MIN)
-        color = colors[
-            {"event": "event_edge", "partner": "partner_edge", "held": "held_edge"}[e.kind]
-        ]
+        color = tone_colours(e, theme)[0]
         detail = span_words(e.start, e.end) + (f" · {e.place}" if e.place else "")
         lead = None
         leave = next((t for t in travel if t.end == e.start), None)

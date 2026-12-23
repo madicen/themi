@@ -28,6 +28,7 @@ from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import ADMIN_PAGES, FAMILY_PAGES, YOUR_DAY
 from themi.modules.web import MenuEntry
 from themi_home import wall_talk
+from themi_home.wall_columns import WallColumns
 from themi_home.wall_desk import Desk
 from themi_home.wall_devices import WallDevices
 from themi_home.wall_taps import TAP, WallTaps
@@ -110,6 +111,7 @@ class WallModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         ctx.provide(WallDevices(ctx.services.store.db))
+        ctx.services.colour_source = WallColumns(ctx.services.store.db)  # DC14: for pictures
         ctx.provide(wall_talk.Answering())  # F80c
         ctx.executor(TAP, WallTaps(ctx.services).execute)
         ctx.web(

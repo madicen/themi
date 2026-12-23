@@ -51,25 +51,31 @@ def hours(rain_from: int | None = None, code: int = 61) -> tuple[CardHour, ...]:
     return tuple(out)
 
 
+# DC14: whose calendar each is, in the colours the family's wall has (Erin rose, Michael
+# green, the family purple: the Pi's `wall_columns`, 22 Dec)
+MINE = {"tone": "p1", "whose": "Erin"}
+HIS = {"tone": "p0", "whose": "Michael"}
+FAM = {"tone": "family", "whose": "Family"}
 BUSY = DayCardData(
     name="Erin",
     day=date(2026, 10, 21),
     start=at(7.25),
     events=(
-        CardEvent("a", "School holiday", DAY, DAY + timedelta(days=1), all_day=True),
-        CardEvent("b", "Standup", at(9), at(9.5)),
-        CardEvent("c", "Call the vet", at(10.5), at(12), kind="held"),
+        CardEvent("a", "School holiday", DAY, DAY + timedelta(days=1), all_day=True, **FAM),
+        CardEvent("b", "Standup", at(9), at(9.5), **MINE),
+        CardEvent("c", "Call the vet", at(10.5), at(12), kind="held", **MINE),
         CardEvent("t", "Leave around 1:20", at(13 + 1 / 3), at(14), kind="travel"),
-        CardEvent("d", "Dentist", at(14), at(15), place="Smile Dental"),
-        CardEvent("e", "Soccer pickup", at(15.5), at(16.5)),
-        CardEvent("f", "Call with Sam (Erin)", at(16), at(17), kind="partner"),
-        CardEvent("g", "Pills", at(17.5), at(17.5 + 10 / 60)),
+        CardEvent("d", "Dentist", at(14), at(15), place="Smile Dental", **MINE),
+        CardEvent("e", "Soccer pickup", at(15.5), at(16.5), kind="partner", **FAM),
+        CardEvent("f", "Call with Sam", at(16), at(17), kind="partner", **HIS),  # DC14: bare
+        CardEvent("g", "Pills", at(17.5), at(17.5 + 10 / 60), **MINE),
         CardEvent(
             "h",
             "Dinner with the Parks at their place downtown on Elm Street",
             at(18),
             at(19.5),
             place="The Parks' house",
+            **MINE,
         ),
     ),
     weather=CardWeather(hours(14), 58, 46, "F", "Rain likely from about 2 pm, high 58°F."),
@@ -124,11 +130,12 @@ def test_every_event_and_the_weather_are_on_the_busy_card() -> None:
     svg = card_svg(BUSY)
     for words in ("Wednesday", "21 October", "ERIN\u2019S DAY", "Standup", "Dentist",
                   "2\u20133 pm · Smile Dental · leave 1:20", "School holiday",
-                  "Call with Sam (Erin)", "Pills", "Rain likely from about 2 pm",
+                  "Call with Sam", "Pills", "Rain likely from about 2 pm",
                   "58°", "low 46°", "Your calendar"):  # fmt: skip
         assert words in svg, words
     assert "Dinner with the Parks at their place downtown on Elm Street" not in svg
     assert "Dinner with the Parks" in svg  # shortened to fit, with an ellipsis
+    assert "(Michael)" not in svg and "calendar)" not in svg  # DC14: titles drawn bare
     assert "…" in svg
 
 
@@ -219,7 +226,7 @@ def test_overlapping_events_take_side_by_side_lanes() -> None:
     shown = view(BUSY)
     assert len(shown["lanes"]) == 2
     second = [b for b in shown["bars"] if b["x"] == shown["lanes"][1]]
-    assert len(second) == 1 and second[0]["color"] == "#8569BF"  # Sam's call, beside soccer
+    assert len(second) == 1 and second[0]["color"] == "#3F6A2C"  # Sam's call, Michael's green (DC14), beside soccer
 
 
 @given(st.lists(st.floats(min_value=150, max_value=600), min_size=1, max_size=30))

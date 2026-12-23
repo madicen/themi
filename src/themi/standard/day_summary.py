@@ -142,16 +142,44 @@ class DaySummary:
         scope: str = "all",
         entries: Callable[[Member, datetime, datetime], list[Entry]] | None = None,
     ) -> list[tuple[Entry, str]]:
+        return [
+            (e, whose)
+            for e, whose, _ in self.calendar_events(
+                member,
+                day,
+                partner=partner,
+                viewer=viewer,
+                tasks=tasks,
+                scope=scope,
+                entries=entries,
+            )
+        ]
+
+    def calendar_events(
+        self,
+        member: Member,
+        day: date,
+        *,
+        partner: bool = False,
+        viewer: Member | None = None,
+        tasks: bool = True,
+        scope: str = "all",
+        entries: Callable[[Member, datetime, datetime], list[Entry]] | None = None,
+    ) -> list[tuple[Entry, str, int | None]]:
         """The day's calendar events, each with whose it is when it isn't `member`'s own
         (" (Erin)", " (on the Madicen Family calendar)"); theirs first. `tasks=False`: not
         the events Themi put there for tasks. The day card (DC3) draws from these.
         `scope` (F42d, idea #200): "all"; "mine", their own and the family calendar's
         (calendars more than one person reads); "own", their own without the family's.
         `entries` (F59f): where a person's events come from, when not the kept ones (a
-        range read straight from the calendar)."""
+        range read straight from the calendar).
+
+        Each with whose calendar it is as well (DC14): its owner's id, or None for a calendar
+        more than one person reads (the family's). The day card colours an event by it and
+        draws the title bare; `events` is the same without it."""
         viewer = viewer or member
         start = datetime(day.year, day.month, day.day, tzinfo=self.tz())
-        out: list[tuple[Entry, str]] = []
+        out: list[tuple[Entry, str, int | None]] = []
         reader = self.services.maybe(keys.calendars)
         if reader is None:
             return out
@@ -177,10 +205,10 @@ class DaySummary:
                     if owner.id == member.id
                     else f" ({owner.name})"
                 )
-                out.append((e, whose))
-        originals = {e.event_id for e, _ in out if e.event_id}
+                out.append((e, whose, None if family else owner.id))
+        originals = {e.event_id for e, _, _ in out if e.event_id}
         # F34f: not a copy on the family calendar as well as the event itself
-        return [(e, whose) for e, whose in out if e.copy_of not in originals]
+        return [item for item in out if item[0].copy_of not in originals]
 
     def _shared_calendars(self) -> dict[str, str]:
         """Calendars more than one person reads ("Madicen Family"), by id: their events are

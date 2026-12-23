@@ -17,6 +17,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | DC11 | Day card: the step-up plan | Day card | [x] 2026-11-13 |
 | DC12 | Day card: emoji in pictures | Day card | [x] 2026-11-13 |
 | DC13 | Day card: the glanceable layout | Day card | [x] 2026-11-13 |
+| DC14 | Day card: each calendar in its person's colour | Day card | [x] 2026-12-22 |
 
 Design source: the [Themi Day Card Plan](https://claude.ai/artifact/3az7MeCeCDfy7AcEkMSJ2H).
 Read it with the Claude Docs tools, like the other plans. A picture of the day, drawn by
@@ -415,3 +416,42 @@ Notes:
 - Tests changed for what the prompt moved: the DC3 unit tests check the same things
   through the new view keys; two scenarios (`test_day_card`, `test_today_page`) looked for
   "Thursday 22 October" as one string, now the weekday and the date apart.
+
+### DC14 · Day card: each calendar in its person's colour
+Status: [x] 2026-12-22
+Depends on: DC13
+Read first: the mock's "For building it" note; `day_card.py` (`THEMES`, `events()`, `Kind`);
+`day_summary.py` around `_shared_calendars()` and `whose`; `themi_home/wall_columns.py`
+(`TONES`, `DEFAULT_TONES`, `WallColumns.layout`); `wall.css`'s `.tone-*`; `core/services.py`.
+- The household's colours as a core service: whose colour is whose (a person, and Together),
+  with each tone's light and dark colour for pictures. The Home module fills it from
+  `WallColumns`; without Home it's the wall's defaults by the household's order, so the picture
+  looks the same as before any choice. The core never reads `wall_columns`.
+- An event on the card knows its calendar's owner, or that it's shared (read by more than one
+  person). `day_summary` passes that instead of writing it into the title for the picture; the
+  message's text keeps its words.
+- `THEMES` gets the tones (p0 to p6, family) in light and dark, from `wall.css`, and an event
+  is drawn in its tone. Held time stays dashed grey; the travel lead-in takes its event's tone.
+- Golden files change: the busy cards (titles lose their suffixes, the colours change). Say so
+  in the commit.
+Energy: none. The same events, coloured by whose they are; no new data stream or outbox kind.
+Tests: a family event and a partner's event with bare titles and their tones; a chosen colour on
+Wall frames reaches the picture; no Home module (`test_absent_modules`) gives the default
+colours; dark; the message's text still names the calendar; no energy and no red (the existing
+test).
+
+Notes:
+- The colours are `themi.core.colours`: the tone names, the defaults by place and each tone as a
+  picture draws it, light and dark (the wall's `--pN`). `Colours(services).of(member)`, `.of(None)`
+  for the family's, `.tones()` in the wall's order, `.choose(...)` (WS11 uses it).
+- Not a core key: the Wall module is turned on from the Modules page, not by the family template,
+  and every core key must be filled in the full family app (`test_golden`). The Wall module sets
+  `Services.colour_source` to its `WallColumns`; without it everyone has the default by place.
+- `DaySummary.calendar_events` is `events` with whose calendar each is (an owner's id, None for a
+  shared one). `CardEvent` has `tone`, `whose` (the key's name) and `named`: the old words with
+  " (Erin)", which `said` gives to text (the week's text, the morning greeting's "Also all day").
+- The week card takes the tones too: it draws the same events, which lost their suffixes.
+- Michael caught that the mock had it backwards: on the family's wall (the Pi's `wall_columns`,
+  22 Dec) Michael is green (p0), Erin rose (p1), Together purple. The fixtures follow the wall;
+  `test_the_familys_own_wall_erin_rose_and_michael_green` is that choice.
+- Goldens changed: `busy*.svg` (bare titles, each in its tone) and `week*.svg` (Sam's call).
