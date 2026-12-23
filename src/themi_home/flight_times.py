@@ -62,3 +62,61 @@ def gate_time(reading: Reading, taxi_in: int = TAXI_IN) -> datetime | None:
     scheduled) plus the taxi in. AirLabs' arrival is the runway's."""
     arrival = reading.arrival
     return arrival + timedelta(minutes=taxi_in) if arrival else None
+
+
+# ----- FL3: from the gate to the curb ------------------------------------------------------
+
+OFF_PLANE = 10
+WIDE_BODY_OFF = 20
+ASSISTANCE_OFF = 30
+CUSTOMS = 45
+GLOBAL_ENTRY = 15
+BAGS = 25
+BAGS_AFTER_CUSTOMS = 10  # the bags come out during immigration
+WALK_OUT = 10
+EARLY = 5  # be at the curb this long before they're out
+# ICAO types with two aisles: more people ahead of them off the plane
+WIDE_BODIES = frozenset(
+    "A306 A30B A310 A332 A333 A337 A338 A339 A342 A343 A345 A346 A359 A35K A388 B744 B748 "
+    "B74S B752 B762 B763 B764 B772 B773 B77L B77W B778 B779 B788 B789 B78X IL96 MD11".split()
+)
+
+
+@dataclass(frozen=True)
+class Step:
+    key: str  # "off", "customs", "bags", "walk": what FL8 learns it by
+    minutes: int
+    words: str  # "off the plane", "customs", "the bags", "the walk out"
+
+
+def abroad(reading: Reading, here: Airport) -> bool:
+    """From another country (customs), from the departure's country alone: never asked."""
+    country = here.country or reading.arr_country
+    return bool(reading.dep_country and country and reading.dep_country != country)
+
+
+def pickup_steps(
+    reading: Reading,
+    here: Airport,
+    *,
+    bag: bool,
+    assistance: bool = False,
+    global_entry: bool = False,
+    learned: dict[str, int] | None = None,
+) -> list[Step]:
+    """The steps from the gate to the curb, each its default unless learned (FL8)."""
+    learned = learned or {}
+    wide = reading.aircraft in WIDE_BODIES
+    off = ASSISTANCE_OFF if assistance else WIDE_BODY_OFF if wide else OFF_PLANE
+    found = [Step("off", off, "off the plane")]
+    customs = abroad(reading, here)
+    if customs:
+        found.append(Step("customs", GLOBAL_ENTRY if global_entry else CUSTOMS, "customs"))
+    if bag:
+        found.append(Step("bags", BAGS_AFTER_CUSTOMS if customs else BAGS, "the bags"))
+    found.append(Step("walk", WALK_OUT, "the walk out"))
+    return [Step(s.key, learned.get(s.key, s.minutes), s.words) for s in found]
+
+
+def out_time(gate: datetime, steps: list[Step]) -> datetime:
+    return gate + timedelta(minutes=sum(s.minutes for s in steps))

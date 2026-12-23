@@ -78,7 +78,7 @@ def test_what_goes_past_quiet_hours_and_isnt_counted() -> None:
     assert set(kinds.timed("answer")) == {"praise", "server", "body_double"}
     assert set(kinds.timed("at_once")) == {
         "travel", "reminder", "travel_map", "company",
-        "flight_moved", "flight_cancelled",  # FL2: a pickup can't wait for the morning
+        "flight_moved", "flight_cancelled", "flight_landed",  # FL2, FL3: a pickup can't wait
     }  # fmt: skip
 
 

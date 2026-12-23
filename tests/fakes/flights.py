@@ -152,6 +152,7 @@ class FakeFlights:
         item = self.flights[number]
         item["status"] = "landed"
         item["percent"] = 100
+        item["alt"], item["speed"] = 0, 0  # on the ground
         if not item.get("dep_actual"):
             self._set_time(number, "dep", "actual", self.scheduled(number, "dep"))
         self._set_time(number, "arr", "actual", at)

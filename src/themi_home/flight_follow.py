@@ -10,7 +10,7 @@ carry-on only, someone else is getting her (who, from the household), not a pick
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import date
 from typing import Any
 
@@ -171,6 +171,8 @@ class FlightFollow:
         self.words = words
         # FL3: a flight's times changed by a button (the bag, the driver): what follows it
         self.on_change: list[Callable[[Flight], Any]] = []
+        # FL3 on: other modules' buttons on a flight's messages, by their `do`
+        self.buttons_for: dict[str, Callable[[Member, Flight], Awaitable[None]]] = {}
         # FL2: the times were just told (the watcher measures moves from them)
         self.on_told: list[Callable[[Flight], Any]] = []
 
@@ -219,6 +221,9 @@ class FlightFollow:
         member = event.member
         if flight is None or (not flight.watching and do != "new"):
             await self._reply(member, "I'm not following that flight any more.")
+            return
+        if do in self.buttons_for:
+            await self.buttons_for[do](member, flight)
             return
         lead = flight.lead
         if do in ("bag", "carry_on"):

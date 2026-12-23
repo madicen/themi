@@ -66,6 +66,7 @@ MESSAGE_KINDS = (
     MessageKind("flight_watching", "receptivity"),
     MessageKind("flight_moved", "receptivity", timing="at_once"),
     MessageKind("flight_cancelled", "receptivity", timing="at_once"),
+    MessageKind("flight_landed", "receptivity", timing="at_once"),  # FL3
 )
 
 
@@ -123,8 +124,11 @@ class FlightsModule(Module):
 
     def install(self, ctx: ModuleContext) -> None:
         from themi.modules.web import MenuEntry
+        from themi_google.travel import TravelHeadsUps
         from themi_home.flight_book import Flights
         from themi_home.flight_follow import FlightFollow, FlightWords
+        from themi_home.flight_pickup import EVERY as PICKUP_EVERY
+        from themi_home.flight_pickup import Pickups
         from themi_home.flight_watch import EVERY as WATCH_EVERY
         from themi_home.flight_watch import FlightWatch
         from themi_home.web import flight_pages
@@ -137,6 +141,11 @@ class FlightsModule(Module):
         follow.install()
         watch = ctx.provide(FlightWatch(ctx.services, flights, words, follow))  # FL2
         watch.install()
+        pickups = ctx.provide(  # FL3: a pickup through travel's leave times
+            Pickups(ctx.services, flights, words, follow, watch, ctx.get(TravelHeadsUps))
+        )
+        pickups.install()
+        ctx.periodic("flights.pickup", PICKUP_EVERY, pickups.tick)
         ctx.periodic("flights.watch", WATCH_EVERY, watch.run)
         ctx.web(
             flight_pages.routes,

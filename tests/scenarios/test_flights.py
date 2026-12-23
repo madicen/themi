@@ -119,7 +119,10 @@ async def test_a_morning_of_slips_is_one_message(
     fake_flights.move("UA1532", minutes=58)
     await watch(scenario, minutes=30)
     said = scenario.inbox("Husband")[before:]
-    assert said == ["Mom's flight is running later. It's now due at the gate at 4:35 pm."], said
+    assert said == [  # FL3 adds when she's out (no drive yet: no home saved here)
+        "Mom's flight is running later. It's now due at the gate at 4:35 pm. She'd be out "
+        "around 5:20 pm."
+    ], said
 
 
 async def test_a_cancellation_is_said_at_once(
