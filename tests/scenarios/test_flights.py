@@ -95,3 +95,44 @@ async def test_an_unknown_number_is_not_followed(
 ) -> None:
     await followed(scenario, "Mom's on UA 9999 Thursday", flight="UA 9999")
     assert flights(scenario).watching() == []
+
+
+# ----- FL2: the watcher ---------------------------------------------------------------------
+
+
+async def watch(scenario: Scenario, *, hours: float = 0, minutes: float = 0) -> list[str]:
+    sent = await scenario.advance(hours=hours, minutes=minutes)
+    await scenario.run_periodic("flights.watch")
+    return sent + await scenario.advance()
+
+
+async def test_a_morning_of_slips_is_one_message(
+    scenario: Scenario, fake_flights: FakeFlights, fake_travel: FakeTravel
+) -> None:
+    moms_flight(fake_flights)
+    await followed(scenario, "Mom's on UA 1532 Thursday, can you get her?")
+    before = len(scenario.inbox("Husband"))
+    fake_flights.move("UA1532", minutes=10)
+    await watch(scenario, hours=22)  # Thursday, 7 am: ten minutes later folds in
+    fake_flights.move("UA1532", minutes=55)
+    await watch(scenario, minutes=30)
+    fake_flights.move("UA1532", minutes=58)
+    await watch(scenario, minutes=30)
+    said = scenario.inbox("Husband")[before:]
+    assert said == ["Mom's flight is running later. It's now due at the gate at 4:35 pm."], said
+
+
+async def test_a_cancellation_is_said_at_once(
+    scenario: Scenario, fake_flights: FakeFlights, fake_travel: FakeTravel
+) -> None:
+    moms_flight(fake_flights)
+    await followed(scenario, "Mom's on UA 1532 Thursday, can you get her?")
+    fake_flights.cancel("UA1532")
+    await watch(scenario, hours=22)
+    assert scenario.inbox("Husband")[-1] == (
+        "UA 1532 is cancelled. The airline will rebook her; I'll follow the new flight as "
+        "soon as I see it."
+    )
+    assert flights(scenario).watching() == []
+    await scenario.tap("Husband", "Tell me the new flight")
+    assert "What's the new flight?" in scenario.inbox("Husband")[-1]

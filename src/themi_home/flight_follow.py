@@ -37,6 +37,9 @@ class FlightWords:
 
     def __init__(self, flights: Flights) -> None:
         self.flights = flights
+        # FL3: what a move means for the driver ("so leaving around 4:35 works..."), each
+        # (flight, listener) -> words or ""
+        self.after_move: list[Callable[[Flight, Member | None], str]] = []
         # FL3: the pickup's own lines after the gate time ("With a checked bag she'd be out
         # around 4:25, so leaving at 3:40..."), each (flight) -> words or "".
         self.after_gate: list[Callable[[Flight], str]] = []
@@ -83,6 +86,47 @@ class FlightWords:
         lines.append("I'll keep an eye on it.")
         return " ".join(line for line in lines if line)
 
+    def whose(self, flight: Flight, listener: Member | None = None) -> str:
+        """ "Mom's flight", "your flight", "Mom and Dad's flight"."""
+        who = self.who(flight, listener)
+        return "Your flight" if who == "you" else f"{who}'s flight"
+
+    def moved(self, flight: Flight, *, later: bool, listener: Member | None = None) -> str:
+        """`flight_moved`: the new time, and what it means."""
+        reading = flight.reading
+        running = "running later" if later else "running early"
+        if flight.use == "pickup" and reading is not None:
+            gate = gate_time(reading)
+            line = (
+                f"{self.whose(flight, listener)} is {running}. It's now due at the gate at "
+                f"{self.clock(gate)}."
+            )
+        else:
+            line = (
+                f"{self.number(flight)} now leaves at "
+                f"{self.clock(reading.departure if reading else None)}."
+            )
+        extra = [x for hook in self.after_move if (x := hook(flight, listener))]
+        return " ".join([line, *extra])
+
+    def cancelled(self, flight: Flight, reading: Reading, listener: Member | None = None) -> str:
+        lead = flight.lead
+        you = lead is not None and listener is not None and lead.member_id == listener.id
+        if reading.status == "diverted":
+            return (
+                f"{self.number(flight)} has been diverted to another airport. I'll keep "
+                "following it and say where it lands."
+            )
+        rebook = (
+            "The airline will rebook you"
+            if you
+            else self.flights.spoken(lead, "The airline will rebook her")
+        )
+        return (
+            f"{self.number(flight)} is cancelled. {rebook}; I'll follow the new flight as "
+            "soon as I see it."
+        )
+
     def first_time(self, flight: Flight) -> str:
         reading = flight.reading
         if reading is None:
@@ -127,6 +171,8 @@ class FlightFollow:
         self.words = words
         # FL3: a flight's times changed by a button (the bag, the driver): what follows it
         self.on_change: list[Callable[[Flight], Any]] = []
+        # FL2: the times were just told (the watcher measures moves from them)
+        self.on_told: list[Callable[[Flight], Any]] = []
 
     def install(self) -> None:
         self.services.tools.register(follow_flight)
@@ -150,6 +196,8 @@ class FlightFollow:
             if not said or (reply_to is not None and member.id == reply_to.id):
                 said = text
         self.flights.tell_once(flight, "watching")
+        for hook in self.on_told:
+            hook(flight)
         return said
 
     async def changed(self, flight: Flight) -> None:
@@ -169,7 +217,7 @@ class FlightFollow:
         flight = self.flights.get(int(payload.get("flight") or 0))
         do = str(payload.get("do") or "")
         member = event.member
-        if flight is None or not flight.watching:
+        if flight is None or (not flight.watching and do != "new"):
             await self._reply(member, "I'm not following that flight any more.")
             return
         lead = flight.lead
@@ -224,6 +272,10 @@ class FlightFollow:
             flight = self.flights.change(flight, use="dropoff")
             await self.changed(flight)
             await self._reply(member, f"A drop-off, then. {self.words.first_time(flight)}")
+        elif do == "new":  # FL2: after a cancellation
+            await self._reply(
+                member, f"What's the new flight? Say it like '{spaced(flight.number)} tomorrow'."
+            )
         elif do == "off":
             flight = self.flights.change(flight, status="off")
             await self.changed(flight)

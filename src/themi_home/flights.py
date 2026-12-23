@@ -125,6 +125,8 @@ class FlightsModule(Module):
         from themi.modules.web import MenuEntry
         from themi_home.flight_book import Flights
         from themi_home.flight_follow import FlightFollow, FlightWords
+        from themi_home.flight_watch import EVERY as WATCH_EVERY
+        from themi_home.flight_watch import FlightWatch
         from themi_home.web import flight_pages
 
         if hasattr(self.source, "tally"):
@@ -133,6 +135,9 @@ class FlightsModule(Module):
         words = FlightWords(flights)
         follow = ctx.provide(FlightFollow(ctx.services, flights, words))
         follow.install()
+        watch = ctx.provide(FlightWatch(ctx.services, flights, words, follow))  # FL2
+        watch.install()
+        ctx.periodic("flights.watch", WATCH_EVERY, watch.run)
         ctx.web(
             flight_pages.routes,
             MenuEntry(
