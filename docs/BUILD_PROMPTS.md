@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| FL1 | Flights: the module, AirLabs and following a flight | Flights | [ ] |
 | FL2 | Flights: the watcher | Flights | [ ] |
 | FL3 | Flights: timing a pickup | Flights | [ ] |
 | FL4 | Flights: the pickup on the wall | Flights | [ ] |
@@ -77,6 +76,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Energy model](prompts/energy-model.md) | EM |
 | [Evals](prompts/evals.md) | EV |
 | [Expense sheets](prompts/expense-sheets.md) | EX |
+| [Flights](prompts/flights.md) | FL |
 | [Food deliveries](prompts/food-deliveries.md) | FD |
 | [Fridge device](prompts/fridge-device.md) | FX |
 | [Fridge](prompts/fridge.md) | FR |
@@ -860,33 +860,6 @@ The prefix is FL. Rules every FL prompt keeps (the plan's "Rules every FL prompt
   `tests/fakes/flights.py` with recorded answers (the probe's shapes, a codeshare with
   nonsense times, a cancellation, a diversion).
 Notes: FEATURES.md has a new The website section, page by page, and the noise digest's line names Always archive. The README's website paragraph names Undo, find and the settings on the page, with a new picture of Home on a computer (home-wide, light and dark; make pictures takes it in test_website). phone-home was taken again. week and day-card came out the same (DC14/DC15 had already updated them). The setup guides needed no change: what they name is still there. I looked over the session's pages again on a phone, light and dark, and fixed two things in Usage: a share under 1% reads Under 1%, and on a phone the cells name Today and This month. Tests: tests/unit/test_docs_pictures.py.
-
-### FL1 · Flights: the module, AirLabs and following a flight
-Status: [ ]
-Depends on: PW5
-Read first: the plan's "What Flights is", "Finding flights" and "Flight data"; the canvas's
-Main board; `themi_google/travel.py`; `themi_google/parcels.py` (a module with a source).
-- The Flights module in the Trips group (not a starter), requiring travel times. Its own
-  migrations: `flights` (number, operating number, date, airports, use, who drives, last
-  reading) and `travellers` (a member or a guest: name, pronouns, usually checks a bag, needs
-  assistance, Global Entry), owned by the household.
-- `FlightSource` and the AirLabs source: `flight` for today, `schedules` for a later date;
-  readings parsed into fields; the checks in "Checking the data" (an arrival before or just
-  after takeoff thrown away, codeshares followed by the operating flight); the call counter
-  against 1,000 a month.
-- The Flights page on More with the AirLabs key (`setting(...)`) and the followed flights.
-- The `follow_flight` tool ("Mom's on UA 1532 Thursday, can you get her?") with its eval case;
-  days worked out in code. It sends `flight_watching` with its buttons (checked bag,
-  carry-on only, someone else is getting her, not a pickup).
-**Energy:** a new kind, `flight_watching`, declared `receptivity`; nothing about energy yet
-(the load comes in FL3); no switch.
-Tests: AirLabs answers parsed (the probe's shapes); the bad codeshare row thrown away; the
-counter stops at the limit; the tool's days; the buttons change the flight; the key redacted.
-Scenario: Michael says Mom's on UA 1532 Thursday, and Themi confirms the flight and its
-gate time.
-Notes:
-- Setup: `AIRLABS_API_KEY` is in Michael's local `.env` from the probe (2026-12-22); the
-  household key belongs on the Flights page.
 
 ### FL2 · Flights: the watcher
 Status: [ ]
