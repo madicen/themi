@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from tests.fakes.carriers import FakeCarriers
+from tests.fakes.flights import FakeFlights
 from tests.fakes.catgenie import FakeCatGenie
 from tests.fakes.cozyla import FakeCozyla
 from tests.fakes.gcal_api import FakeGcal
@@ -135,6 +136,7 @@ class Scenario:
         weather: FakeWeather | None = None,
         rates: FakeRates | None = None,
         carriers: FakeCarriers | None = None,  # PT4
+        flights: FakeFlights | None = None,  # FL1
         real_models: bool = False,
         provider_factory: ProviderFactory | None = None,
         tool_routing: str = "groups",
@@ -151,6 +153,7 @@ class Scenario:
         self.gmail = gmail
         self.gcal = gcal  # F80h: the evals' calendar and travel setup
         self.travel = travel
+        self.flights = flights  # FL1
         self.models = ModelBank()
         self.cozyla = cozyla
         self.cozyla_list = wall_list(cozyla) if cozyla else 0  # the synced list's id
@@ -177,6 +180,7 @@ class Scenario:
             weather=weather,
             rates=rates,
             carriers=carriers,
+            flights=flights,
             timezone=family.family.timezone,
         )
         self.app: App = build_app(
@@ -541,6 +545,7 @@ async def scenario(
         weather=optional("fake_weather"),
         rates=optional("fake_rates"),
         carriers=optional("fake_carriers"),
+        flights=optional("fake_flights"),
     )
     await s.start()
     yield s

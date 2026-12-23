@@ -31,6 +31,8 @@ if TYPE_CHECKING:
     from themi_home.expense_sync import ExpenseSync
     from themi_home.expenses import Expenses
     from themi_home.feeders import Feeders
+    from themi_home.flight_book import Flights
+    from themi_home.flight_follow import FlightFollow
     from themi_home.fridge_device import FridgeDevice
     from themi_home.laundry import Laundry
     from themi_home.liaison import Liaison
@@ -85,6 +87,8 @@ kid_steps: Key[KidSteps] = Key("KidSteps")  # KL7: recipe steps tagged as hers
 calm_stories: Key[CalmStories] = Key("CalmStories")  # KL8: calm stories, kept when asked
 trip_ready: Key[TripReady] = Key("TripReady")  # VA3: a trip's readiness list
 trip_supplies: Key[TripSupplies] = Key("TripSupplies")  # VA4, WS17: will it last the trip?
+flights: Key[Flights] = Key("Flights")  # FL1: the flights followed
+flight_follow: Key[FlightFollow] = Key("FlightFollow")  # FL1: follow_flight and its buttons
 calls: Key[VendorCalls] = Key("VendorCalls")
 spending: Key[Spending] = Key("Spending")
 expenses: Key[Expenses] = Key("Expenses")  # EX1a

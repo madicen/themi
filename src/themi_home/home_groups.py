@@ -156,6 +156,27 @@ TRIPS = ToolGroup(  # VA1: a trip away, and getting ready for it
     order=125,
 )
 
+FLIGHTS = ToolGroup(  # FL1: following a flight, to pick someone up or to catch it
+    name="flights",
+    description="a flight to follow: picking someone up when they land, dropping someone "
+    "off, or catching our own",
+    words=(
+        "\\bflights?\\b|\\bfly(?:ing)?\\b|\\bflew\\b|\\blands?\\b|landing|airport|\\bplane\\b"
+        "|\\b(?:pick|get|meet|collect)(?:ing)? (?:her|him|them|\\w+) (?:up|from)\\b"
+        "|\\b(?:get|meet) (?:her|him|them)\\b"
+        "|drop(?:ping)? (?:her|him|them|\\w+) off"
+    ),
+    examples=(
+        "Mom's on UA 1532 Thursday, can you get her?",
+        "My sister lands at SFO on the 24th, flight AS 1234",
+        "Can you follow my flight tomorrow, HA 11?",
+        "I'm dropping Dad off for his flight Saturday, WN 123",
+        "We fly HA 11 on the 9th",
+    ),
+    tools=("follow_flight",),
+    order=126,
+)
+
 
 CALLS = ToolGroup(
     name="calls",

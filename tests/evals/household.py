@@ -14,6 +14,7 @@ A case says what it needs in its `setup` (and `with`, for a fake that only has t
 - {"sheet": "Kitchen project"}: an expense sheet of theirs, with an amount, a date and what for.
 - {"inbox": [{"sender", "subject", "text"}]}: mail in Erin's linked inbox, not yet sorted.
 - {"check_in": "water"}: Erin said yes to the daily check-in from her reserve with that word.
+- {"flight": "UA1532"}: AirLabs knows that flight, Chicago to San Francisco tomorrow (FL1).
 
 `fakes_for` says which fakes those take, so a case never lists them itself.
 """
@@ -57,6 +58,7 @@ STEP_FAKES: dict[str, tuple[str, ...]] = {
     "cookbook": ("google", "gdocs"),
     "web": ("search",),
     "songs": ("spotify",),
+    "flight": ("travel", "flights"),
 }
 STEPS = (
     "linked",
@@ -69,6 +71,7 @@ STEPS = (
     "inbox",
     "sheet",
     "check_in",
+    "flight",
 )
 ERIN = "erin@gmail.com"
 AGES = {"baby": 130, "little": 2 * 365 + 60, "school": 7 * 365, "tween": 10 * 365}  # days
@@ -110,6 +113,18 @@ async def set_up(scenario: Scenario, step: dict[str, Any], built: dict[str, Any]
         built["spotify"].play_songs(*[(name, length) for name, length in step["songs"]])
     elif "parcel" in step:
         _parcel(scenario, step["parcel"])
+    elif "flight" in step:  # FL1: tomorrow, landing mid-afternoon here
+        from datetime import UTC, datetime
+
+        tomorrow = clock.now().astimezone(UTC).date() + timedelta(days=1)
+        lands = datetime.combine(tomorrow, datetime.min.time(), UTC) + timedelta(hours=22)
+        built["flights"].set(
+            step["flight"],
+            dep="ORD",
+            arr="SFO",
+            leaves=lands - timedelta(hours=4, minutes=12),
+            lands=lands,
+        )
     elif "sheet" in step:
         from themi_home.expenses import FieldDef
 

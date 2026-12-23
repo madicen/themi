@@ -32,6 +32,7 @@ pytest_plugins = [
     "tests.fakes.weather",
     "tests.fakes.rates",
     "tests.fakes.carriers",  # PT4
+    "tests.fakes.flights",  # FL1
     "tests.fakes.search",
     "tests.fakes.gdocs_api",
     "tests.fakes.gsheets_api",

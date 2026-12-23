@@ -13,6 +13,7 @@ from collections.abc import Mapping, Sequence
 
 from tests.fakes.carriers import FakeCarriers
 from tests.fakes.catgenie import FakeCatGenie
+from tests.fakes.flights import FakeFlights
 from tests.fakes.cozyla import EMAIL as COZYLA_EMAIL
 from tests.fakes.cozyla import PASSWORD as COZYLA_PASSWORD
 from tests.fakes.cozyla import FakeCozyla
@@ -69,6 +70,7 @@ def connector_options(
     weather: FakeWeather | None = None,
     rates: FakeRates | None = None,
     carriers: FakeCarriers | None = None,
+    flights: FakeFlights | None = None,
     timezone: str = "America/Los_Angeles",
 ) -> dict[str, tuple[object, ...]]:
     config = google_config(google, gmail, gcal, gtasks, gdocs, gsheets, people)
@@ -102,6 +104,7 @@ def connector_options(
     given("smarthq", smarthq)  # OV2
     given("keep", keep.connect if keep else None)
     given("weather", weather.client() if weather else None)  # WX1
+    given("flights", flights.client() if flights else None)  # FL1: with travel, it needs
     return clients
 
 
