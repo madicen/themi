@@ -8,6 +8,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS2 | Website pages: Home | Website pages | [x] 2026-12-22 |
 | WS3 | Website pages: Tasks | Website pages | [x] 2026-12-22 |
 | WS4 | Website pages: Lists | Website pages | [x] 2026-12-22 |
+| WS5 | Website pages: Week | Website pages | [x] 2026-12-22 |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -135,3 +136,31 @@ Notes:
 - "Fill the Safeway cart" asks `GroceryList.cart_fill()`, so the core page doesn't import Safeway.
 - WS1's round tick is `button.round-tick` now; `button.tick` stays the list rows' tick.
 - Fixed in passing: "On the wall" read `nl.wall_id`, which never existed; it's the list's mirror.
+
+### WS5 · Website pages: Week
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Week board; `week.html`; `energy/week.py` (`WEEK_WORDS`); the week's
+feedback route.
+- UI: a grid, days across and morning, afternoon, evening down, each cell in Themi's own words.
+  No colour scale; only quiet hours and busy times greyed, a first guess dashed. Good moments
+  are chips.
+- QoL: tap a cell to answer "Usually better / Usually harder / That's right" there; the cell
+  changes to what you said. "What it notices" links to its Settings row.
+- Nothing on the page is a number or a colour ranked by energy.
+Energy: none new. The answers are the feedback the row's buttons give today, by the same route.
+Tests: the grid's words; no score and no ramp (a test like the day card's); an answer changes
+the cell and is recorded as before; quiet and busy greyed; the first guess dashed; 390px.
+
+Notes:
+- A grid: days across (short names wide, full on a phone, where each day is a row of three),
+  the parts of the day down. Every cell looks the same whatever its words; only quiet and busy
+  cells are greyed (no answers there), and a first guess is dashed (with "(a first guess)" for
+  screen readers) and explained in a key under the grid.
+- A cell opens in place with "Usually better / Usually harder / That's right", posted to
+  `/week/correct` as before, back to `/week#<weekday>-<part>`. "That's right" is
+  `correct(better=None)`: the level stays, and the hours count as learned, so it isn't a first
+  guess any more. Energy: no new stream; the same feedback row, the same route.
+- Good moments are chips. "What it notices" links to Settings' tracking row.
+- Seen while looking: the Week's "Settings for this page" footer lists "How Themi says things,
+  Tasks page", which belong to other pages. Not changed here.

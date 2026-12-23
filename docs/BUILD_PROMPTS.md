@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS5 | Website pages: Week | Website pages | [ ] |
 | WS6 | Website pages: Chat | Website pages | [ ] |
 | WS7 | Website pages: Talks | Website pages | [ ] |
 | WS8 | Website pages: My AI | Website pages | [ ] |
@@ -871,21 +870,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS5 · Website pages: Week
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Week board; `week.html`; `energy/week.py` (`WEEK_WORDS`); the week's
-feedback route.
-- UI: a grid, days across and morning, afternoon, evening down, each cell in Themi's own words.
-  No colour scale; only quiet hours and busy times greyed, a first guess dashed. Good moments
-  are chips.
-- QoL: tap a cell to answer "Usually better / Usually harder / That's right" there; the cell
-  changes to what you said. "What it notices" links to its Settings row.
-- Nothing on the page is a number or a colour ranked by energy.
-Energy: none new. The answers are the feedback the row's buttons give today, by the same route.
-Tests: the grid's words; no score and no ramp (a test like the day card's); an answer changes
-the cell and is recorded as before; quiet and busy greyed; the first guess dashed; 390px.
 
 ### WS6 · Website pages: Chat
 Status: [ ]

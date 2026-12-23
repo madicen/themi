@@ -171,8 +171,11 @@ def learned_from(model: EnergyModel, member: Member) -> LearnedFrom:
     )
 
 
-def correct(model: EnergyModel, member: Member, weekday: int, part: str, better: bool) -> None:
-    """Nudge that part of the week, every week, a little better or worse."""
+def correct(
+    model: EnergyModel, member: Member, weekday: int, part: str, better: bool | None
+) -> None:
+    """Nudge that part of the week, every week, a little better or worse. `better=None`
+    (WS5's "That's right") keeps it as it is, but as theirs: no longer a first guess."""
     if not 0 <= weekday <= 6 or part not in PARTS:
         raise ValueError("that isn't a part of the week")
     first, last = PARTS[part]
@@ -188,7 +191,8 @@ def correct(model: EnergyModel, member: Member, weekday: int, part: str, better:
             (member.id, how),
         )
         mean, n = (cell["mean"], cell["n"]) if cell else (prior(how), 0)
-        target = mean + (CORRECTION_POINTS if better else -CORRECTION_POINTS)
+        step = 0.0 if better is None else CORRECTION_POINTS if better else -CORRECTION_POINTS
+        target = mean + step
         model.db.execute(
             "INSERT INTO energy_baseline (member_id, hour_of_week, mean, n, updated_at) "
             "VALUES (?, ?, ?, ?, ?) ON CONFLICT(member_id, hour_of_week) DO UPDATE SET "

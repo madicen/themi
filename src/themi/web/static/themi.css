@@ -668,3 +668,40 @@ ul.steps form.inline { display: block; }
   .lists-page.chosen .all-lists { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: var(--space-2); }
 }
 .open-list > .section-head:first-child { margin-top: 0; }
+
+/* WS5: Week. Words only: nothing is coloured by how a part of the day goes. */
+.week-grid { display: grid; grid-template-columns: 6.5rem repeat(7, minmax(0, 1fr)); gap: 6px; margin: var(--space-3) 0; }
+.week-labels, .week-day { display: grid; grid-template-rows: auto repeat(3, minmax(4.5rem, auto)); gap: 6px; }
+.week-corner { display: block; }
+.week-part-name { align-self: center; color: var(--muted); font-size: .9rem; font-weight: 600; }
+.week-day-name { margin: 0; font-size: .9rem; font-weight: 600; text-align: center; }
+.week-day-name .day-date { display: block; color: var(--muted); font-weight: normal; font-size: .82rem; }
+.week-day-name .day-long { display: none; }
+.week-words { color: var(--fg); }
+.week-cell.held .week-words { color: var(--muted); }
+.week-cell { border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: .88rem; position: relative; }
+.week-cell > summary, div.week-cell { display: block; padding: .5rem .55rem; min-height: 4.5rem; cursor: pointer; list-style: none; }
+.week-cell > summary::-webkit-details-marker { display: none; }
+.week-cell > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 10px; }
+.week-cell.held { background: var(--soft); color: var(--muted); cursor: default; }
+.week-cell.guess { border-style: dashed; border-color: var(--muted); }
+.week-cell-part { display: none; }
+.week-cell[open] { grid-row: span 1; z-index: 2; box-shadow: 0 4px 16px rgb(0 0 0 / .14); }
+.week-answers { display: grid; gap: 4px; padding: 0 .55rem .55rem; }
+.week-answers p { margin: 0; }
+.week-key { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; align-items: center; }
+.week-key > span { display: inline-flex; gap: .4rem; align-items: center; }
+.week-key-guess, .week-key-held { display: inline-block; width: 1.4rem; height: .9rem; border-radius: 4px; vertical-align: middle; }
+.week-key-guess { border: 1px dashed var(--muted); }
+.week-key-held { background: var(--soft); border: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .week-grid { grid-template-columns: 1fr; }
+  .week-labels { display: none; }
+  .week-day { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto; }
+  .week-day-name { grid-column: 1 / -1; text-align: left; }
+  .week-day-name .day-date { display: inline; margin-left: .3rem; }
+  .week-day-name .day-long { display: inline; }
+  .week-day-name .day-short { display: none; }
+  .week-cell-part { display: block; color: var(--muted); font-size: .78rem; font-weight: 600; }
+  .week-cell[open] { grid-column: 1 / -1; }
+}
