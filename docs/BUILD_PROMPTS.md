@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| DC15 | Day card: the key, tinted labels and the leave chip | Day card | [ ] |
 | WS1 | Website pages: the shared pieces | Website pages | [ ] |
 | WS2 | Website pages: Home | Website pages | [ ] |
 | WS3 | Website pages: Tasks | Website pages | [ ] |
@@ -849,52 +848,6 @@ Energy: none.
 Tests: a scenario of her move with a family link, through MG's fakes.
 
 Notes:
-
-## Day card
-
-On 2026-12-22 Michael chose version A of the morning picture in the interactive mock, Themi
-website: the rest of the pages, and the morning picture
-(https://claude.ai/artifact/P6HQFSZhMiNsSpwSgLJvGU, a design canvas, read with the artifact
-tools; its "morning" page). It is the design source for DC14 and DC15, with the Day Card Plan
-for everything the mock doesn't change.
-
-What's wrong today: every family event's title ends "(on the … calendar)", Michael's end
-"(Michael)", so long titles are cut off and the same words are read over and over; and there are
-only two colours, blue for yours and the family's alike and purple for the partner's.
-
-Agreed with Michael while it was drawn:
-
-- Each event takes its calendar's colour, the same as the wall's columns: a person's calendar
-  their colour (on the family's wall: Michael green, Erin rose), one read by more than one
-  person the family's purple with the wall's house mark. The mock drew Erin green and Michael
-  rose: that was wrong, and the wall's own choice is what counts. One person keeps one colour on everyone's picture.
-- The colours are the household's wall colours, so changing someone's colour (on Wall frames,
-  and on Family after WS11) changes the picture too.
-- A small key under "Your calendar" replaces the names in the titles. Titles are drawn bare.
-- The morning message's text keeps naming the calendar where text is all there is.
-- Version B (a lane for each calendar) was not chosen.
-
-### DC15 · Day card: the key, tinted labels and the leave chip
-Status: [ ]
-Depends on: DC14
-Read first: the mock's DayCard and DayCardDark boards and the version A note; `day_card.py`'s
-layout; `tests/pictures/readme.py`.
-- A key under "Your calendar": a swatch and name for each calendar on today's card (the house
-  mark for the family's). Only the calendars with something on today. The all-day row carries
-  the house mark too.
-- Labels sit on a light tint of their tone, and the time is written in the tone.
-- The drive before an event is a striped lead-in; "leave 1:20" is a chip in the wall's
-  out-the-door colour (#a8380a on #fbe6dc light, the wall's dark ones in dark).
-- The weather panel is tinted for the weather (rain #E3EDF8; the rest from the Weather plan's
-  kinds), dark too. The meters footer stays as it is.
-- The layout room the mock took: the weather panel shorter, so the key fits without crowding
-  the timeline. Nothing runs off the card with six events and a long title.
-- `docs/images/day-card.png` and `-dark.png` again (`make pictures ONLY=day-card`). Look at
-  them against the mock before committing.
-Energy: none. Drawing only.
-Tests: the key lists only today's calendars, in the wall's order; a day of only your own events
-has a key of one (or none: as the mock has it); labels' tint and time colour; the leave chip;
-rain's tint; goldens updated (said in the commit); the docs' pictures check.
 
 ## Website pages
 

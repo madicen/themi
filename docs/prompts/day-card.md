@@ -18,6 +18,31 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | DC12 | Day card: emoji in pictures | Day card | [x] 2026-11-13 |
 | DC13 | Day card: the glanceable layout | Day card | [x] 2026-11-13 |
 | DC14 | Day card: each calendar in its person's colour | Day card | [x] 2026-12-22 |
+| DC15 | Day card: the key, tinted labels and the leave chip | Day card | [x] 2026-12-22 |
+
+On 2026-12-22 Michael chose version A of the morning picture in the interactive mock, Themi
+website: the rest of the pages, and the morning picture
+(https://claude.ai/artifact/P6HQFSZhMiNsSpwSgLJvGU, a design canvas, read with the artifact
+tools; its "morning" page). It is the design source for DC14 and DC15, with the Day Card Plan
+for everything the mock doesn't change.
+
+What's wrong today: every family event's title ends "(on the … calendar)", Michael's end
+"(Michael)", so long titles are cut off and the same words are read over and over; and there are
+only two colours, blue for yours and the family's alike and purple for the partner's.
+
+Agreed with Michael while it was drawn:
+
+- Each event takes its calendar's colour, the same as the wall's columns: a person's calendar
+  their colour (on the family's wall: Michael green, Erin rose), one read by more than one
+  person the family's purple with the wall's house mark. The mock drew Erin green and Michael
+  rose: that was wrong, and the wall's own choice is what counts. One person keeps one colour on everyone's picture.
+- The colours are the household's wall colours, so changing someone's colour (on Wall frames,
+  and on Family after WS11) changes the picture too.
+- A small key under "Your calendar" replaces the names in the titles. Titles are drawn bare.
+- The morning message's text keeps naming the calendar where text is all there is.
+- Version B (a lane for each calendar) was not chosen.
+
+
 
 Design source: the [Themi Day Card Plan](https://claude.ai/artifact/3az7MeCeCDfy7AcEkMSJ2H).
 Read it with the Claude Docs tools, like the other plans. A picture of the day, drawn by
@@ -455,3 +480,42 @@ Notes:
   22 Dec) Michael is green (p0), Erin rose (p1), Together purple. The fixtures follow the wall;
   `test_the_familys_own_wall_erin_rose_and_michael_green` is that choice.
 - Goldens changed: `busy*.svg` (bare titles, each in its tone) and `week*.svg` (Sam's call).
+
+### DC15 · Day card: the key, tinted labels and the leave chip
+Status: [x] 2026-12-22
+Depends on: DC14
+Read first: the mock's DayCard and DayCardDark boards and the version A note; `day_card.py`'s
+layout; `tests/pictures/readme.py`.
+- A key under "Your calendar": a swatch and name for each calendar on today's card (the house
+  mark for the family's). Only the calendars with something on today. The all-day row carries
+  the house mark too.
+- Labels sit on a light tint of their tone, and the time is written in the tone.
+- The drive before an event is a striped lead-in; "leave 1:20" is a chip in the wall's
+  out-the-door colour (#a8380a on #fbe6dc light, the wall's dark ones in dark).
+- The weather panel is tinted for the weather (rain #E3EDF8; the rest from the Weather plan's
+  kinds), dark too. The meters footer stays as it is.
+- The layout room the mock took: the weather panel shorter, so the key fits without crowding
+  the timeline. Nothing runs off the card with six events and a long title.
+- `docs/images/day-card.png` and `-dark.png` again (`make pictures ONLY=day-card`). Look at
+  them against the mock before committing.
+Energy: none. Drawing only.
+Tests: the key lists only today's calendars, in the wall's order; a day of only your own events
+has a key of one (or none: as the mock has it); labels' tint and time colour; the leave chip;
+rain's tint; goldens updated (said in the commit); the docs' pictures check.
+
+Notes:
+- The key is shown only when two or more calendars have something on today: a day of only your
+  own events has none (the mock's "or none"). Held time joins the key when it's shown.
+  `DayCardData.calendars` is the wall's order (`Colours.tones()`); built by hand it's empty, and
+  the key follows the events' order.
+- The weather panel is one row: the icon, the high, the noteworthy line (up to two lines) and
+  "High 58°, low 46°" under it. Tints: rain, drizzle and thunder blue; snow, sleet and hail pale;
+  clear and partly cloudy warm; else the old grey. An NWS alert stays amber.
+- The time under a title is in its tone; the place follows at `dx=4` (resvg drops a leading
+  space in a tspan). "leave 1:20" is a chip in the wall's out-the-door colours; in a crowded day's
+  one-line labels there's no chip, as before.
+- The lead-in is an SVG pattern (stripes in its event's tone), one per event that has one.
+- Two tests asserted the old shapes and now assert the new: the rain panel's grey (now blue) and
+  the label's one `detail` string (now `when`, `rest` and `leave`).
+- `docs/images/day-card*.png` and `week*.png` again. The README's pictures swap Michael for Sam
+  after drawing, so "Sam" has Michael's width in the key: a small gap, docs only.

@@ -4,21 +4,24 @@
 <text x="{{ pad }}" y="72" font-size="30" font-weight="700" fill="{{ c.ink }}">{{ header.weekday }}</text>
 <text x="{{ width - pad }}" y="72" text-anchor="end" font-size="15" fill="{{ c.muted }}">{{ header.date }}</text>
 {% if panel %}
-<rect x="{{ pad }}" y="{{ panel.y|n }}" width="{{ width - 2 * pad }}" height="{{ panel.height|n }}" rx="16" fill="{{ panel.fill }}"{% if panel.edge %} stroke="{{ panel.edge }}" stroke-width="1.5"{% endif %}/>
-<image href="{{ icon(panel.icon) }}" x="{{ pad + 6 }}" y="{{ (panel.y + 2)|n }}" width="64" height="64"/>
-<text x="{{ pad + 76 }}" y="{{ (panel.y + 48)|n }}" font-size="36" font-weight="700" fill="{{ c.ink }}">{{ panel.high }}</text>
-<text x="{{ width - pad - 16 }}" y="{{ (panel.y + 30)|n }}" text-anchor="end" font-size="12.5" fill="{{ c.muted }}">high today</text>
-<text x="{{ width - pad - 16 }}" y="{{ (panel.y + 48)|n }}" text-anchor="end" font-size="12.5" fill="{{ c.muted }}">low {{ panel.low }}</text>
-{% if panel.line %}
-<line x1="{{ pad + 16 }}" x2="{{ width - pad - 16 }}" y1="{{ (panel.y + 66)|n }}" y2="{{ (panel.y + 66)|n }}" stroke="{{ panel.edge or c.note_edge }}" stroke-opacity="0.6" stroke-width="1"/>
-<text x="{{ pad + 16 }}" y="{{ (panel.y + 88)|n }}" font-size="14"{% if panel.alert %} font-weight="700"{% endif %} fill="{{ c.ink }}">{{ panel.line }}</text>
-{% endif %}
+<rect x="{{ pad }}" y="{{ panel.y|n }}" width="{{ width - 2 * pad }}" height="{{ panel.height|n }}" rx="18" fill="{{ panel.fill }}"{% if panel.edge %} stroke="{{ panel.edge }}" stroke-width="1.5"{% endif %}/>
+<image href="{{ icon(panel.icon) }}" x="{{ pad + 8 }}" y="{{ (panel.y + 9)|n }}" width="60" height="60"/>
+<text x="{{ pad + 72 }}" y="{{ (panel.y + 52)|n }}" font-size="36" font-weight="700" fill="{{ c.ink }}">{{ panel.high }}</text>
+{% for line in panel.lines %}
+<text x="{{ panel.text_x|n }}" y="{{ (panel.y + line.y)|n }}" font-size="13.5" font-weight="{{ 700 if panel.alert else 600 }}" fill="{{ c.ink }}">{{ line.words }}</text>
+{% endfor %}
+<text x="{{ panel.text_x|n }}" y="{{ (panel.y + panel.range_y)|n }}" font-size="12.5" fill="{{ c.muted }}">{{ panel.range }}</text>
 {% endif %}
 <text x="{{ pad }}" y="{{ calendar.head_y|n }}" font-size="18" font-weight="700" fill="{{ c.ink }}">Your calendar</text>
 <text x="{{ width - pad }}" y="{{ calendar.head_y|n }}" text-anchor="end" font-size="12" fill="{{ c.muted }}">{{ calendar.summary }}</text>
+{% for k in cal_key %}
+{% if k.house %}<path transform="translate({{ (k.x - 1)|n }},{{ (key_y - 7)|n }}) scale(0.54)" d="M4 11l8-7 8 7v9H4z" fill="none" stroke="{{ k.color }}" stroke-width="2.6" stroke-linejoin="round"/>{% elif k.held %}<circle cx="{{ (k.x + 5)|n }}" cy="{{ key_y|n }}" r="4.5" fill="none" stroke="{{ k.color }}" stroke-width="1.3" stroke-dasharray="2.2 1.6"/>{% else %}<circle cx="{{ (k.x + 5)|n }}" cy="{{ key_y|n }}" r="5" fill="{{ k.color }}"/>{% endif %}
+<text x="{{ (k.x + 15)|n }}" y="{{ (key_y + 4)|n }}" font-size="12" fill="{{ c.muted }}">{{ k.name }}</text>
+{% endfor %}
 {% for row in strip %}
 <rect x="{{ pad }}" y="{{ row.y|n }}" width="{{ width - 2 * pad }}" height="24" rx="12" fill="{{ row.fill }}"/>
-<text x="{{ pad + 12 }}" y="{{ (row.y + 16)|n }}" font-size="12.5" fill="{{ c.ink }}"><tspan font-weight="700">All day</tspan>  {{ row.title }}</text>
+{% if row.house %}<path transform="translate({{ pad + 9 }},{{ (row.y + 5)|n }}) scale(0.58)" d="M4 11l8-7 8 7v9H4z" fill="none" stroke="{{ row.edge }}" stroke-width="2.6" stroke-linejoin="round"/>{% endif %}
+<text x="{{ (pad + (28 if row.house else 12))|n }}" y="{{ (row.y + 16)|n }}" font-size="12.5" fill="{{ c.ink }}"><tspan font-weight="700">All day</tspan>  {{ row.title }}</text>
 {% if row.more %}
 <text x="{{ width - pad - 12 }}" y="{{ (row.y + 16)|n }}" text-anchor="end" font-size="12" fill="{{ c.muted }}">{{ row.more }}</text>
 {% endif %}
@@ -40,7 +43,8 @@
 {% endif %}
 {% for b in bars %}
 {% if b.lead %}
-<rect x="{{ (b.x + lane_w / 2 - 1)|n }}" y="{{ b.lead.y|n }}" width="2" height="{{ b.lead.height|n }}" fill="{{ b.color }}" fill-opacity="0.6"/>
+<defs><pattern id="{{ b.lead.id }}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="4" fill="{{ b.color }}"/></pattern></defs>
+<rect x="{{ b.x|n }}" y="{{ b.lead.y|n }}" width="{{ lane_w|n }}" height="{{ b.lead.height|n }}" rx="3" fill="url(#{{ b.lead.id }})" fill-opacity="0.7"/>
 {% endif %}
 {% if b.held %}
 <rect x="{{ (b.x + 0.6)|n }}" y="{{ b.y|n }}" width="{{ (lane_w - 1.2)|n }}" height="{{ b.height|n }}" rx="3" fill="{{ c.bg }}" stroke="{{ b.color }}" stroke-width="1.25" stroke-dasharray="3 2"/>
@@ -49,13 +53,18 @@
 {% endif %}
 {% endfor %}
 {% for l in labels %}
+{% if l.tint %}<rect x="{{ (labels_x - 7)|n }}" y="{{ (l.y - 1)|n }}" width="{{ (width - pad - labels_x + 7)|n }}" height="{{ l.tint_h|n }}" rx="8" fill="{{ l.tint }}"/>{% endif %}
 <polyline points="{{ l.leader }}" fill="none" stroke="{{ l.color }}" stroke-width="1.25" stroke-linejoin="round"/>
 <text x="{{ labels_x|n }}" y="{{ (l.y + 13)|n }}" font-size="14"{% if not l.quiet %} font-weight="700"{% endif %} fill="{{ c.muted if l.quiet else c.ink }}">{{ l.title }}</text>
 {% if l.beside %}
-<text x="{{ l.beside_x|n }}" y="{{ (l.y + 13)|n }}" font-size="11.5" fill="{{ c.muted }}">{{ l.beside }}</text>
+<text x="{{ l.beside_x|n }}" y="{{ (l.y + 13)|n }}" font-size="11.5" font-weight="600" fill="{{ l.when_color }}">{{ l.beside }}</text>
 {% endif %}
-{% if l.detail %}
-<text x="{{ labels_x|n }}" y="{{ (l.y + 29)|n }}" font-size="11.5" fill="{{ c.muted }}">{{ l.detail }}</text>
+{% if l.when %}
+<text x="{{ labels_x|n }}" y="{{ (l.y + 29)|n }}" font-size="11.5"><tspan font-weight="600" fill="{{ l.when_color }}">{{ l.when }}</tspan>{% if l.rest %}<tspan dx="4" fill="{{ c.muted }}">{{ l.rest }}</tspan>{% endif %}</text>
+{% endif %}
+{% if l.leave %}
+<rect x="{{ l.leave.x|n }}" y="{{ (l.y + 19)|n }}" width="{{ l.leave.width|n }}" height="14" rx="7" fill="{{ c.go_bg }}"/>
+<text x="{{ (l.leave.x + 6)|n }}" y="{{ (l.y + 29.5)|n }}" font-size="10.5" font-weight="700" fill="{{ c.go }}">{{ l.leave.words }}</text>
 {% endif %}
 {% endfor %}
 {% if plate %}
