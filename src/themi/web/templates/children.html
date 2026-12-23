@@ -1,27 +1,25 @@
 {% extends "base.html" %}
-{% from "_row.html" import row %}
+{% from "_page.html" import page_head %}
 {% block title %}Children · Themi{% endblock %}
 {% block content %}
-<h1>Children</h1>
-<p class="muted">Only a child's guardians see this page's details.</p>
-<div class="rows">
+{{ page_head("Children", "Only a child's guardians see this page's details.") }}
+<div class="children">
   {% for child in children %}
-  {% call(part) row(child.called, meta=(child.name if child.nickname else "") ~ (" · " if child.nickname else "") ~ child.age_words(today), id="child-" ~ child.id) %}
-  {% if part == "body" %}
-    <p class="muted">Born {{ child.birth_date.strftime("%B %-d, %Y") }}. Only grown-ups in the household see this.</p>
-    {% set her_guardians = guardians[child.id] %}
-    <p>Guardians: {{ her_guardians | map(attribute="name") | join(" and ") }}</p>
-    <form method="post" action="/family/children/{{ child.id }}/pronouns" class="buttons">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>Pronouns
-        <select name="pronouns">
-          {% for key, label in person_pronouns.items() %}<option value="{{ key }}"{% if key == child.pronouns %} selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-      </label>
-      <button>Save</button>
-    </form>
+  {% set her_guardians = guardians[child.id] %}
+  {% set on = stages.stage(child.id) if stages else None %}
+  <article class="card child-card" id="child-{{ child.id }}">
+    <header>
+      <span class="avatar big tone-{{ tones.get('m' ~ child.id, 'p6') }}" aria-hidden="true">{{ child.called[:1] | upper }}</span>
+      <div class="person-words">
+        <h2>{{ child.called }}</h2>
+        <p class="muted">{% if child.nickname %}{{ child.name }} · {% endif %}{{ child.age_words(today) }} · {{ person_pronouns[child.pronouns] }}</p>
+        <p class="chips">{% if stages %}<span class="chip{% if on %} info{% endif %}">{{ on.stage.title if on else "No stage yet" }}</span>{% endif %}</p>
+      </div>
+    </header>
+    <p class="muted small">Born {{ child.birth_date.strftime("%B %-d, %Y") }}. Guardians: {{ her_guardians | map(attribute="name") | join(" and ") }}.</p>
+
     {% for change in changes[child.id] %}
-    <div class="card">
+    <div class="banner warn">
       <p>{% if change.change == "remove_child" %}Remove {{ child.called }} from Themi{% else %}{% for g in her_guardians if g.id == change.adult_id %}{{ g.name }} stops being a guardian{% endfor %}{% endif %}:
         waiting for every guardian's yes.</p>
       <form method="post" action="/family/children/changes/{{ change.id }}" class="buttons">
@@ -31,41 +29,16 @@
       </form>
     </div>
     {% endfor %}
-    {% if member.is_admin %}
-    {% for adult in members if adult not in her_guardians %}
-    <form method="post" action="/family/children/{{ child.id }}/guardians" class="buttons">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="adult_id" value="{{ adult.id }}">
-      <button name="action" value="add">Make {{ adult.name }} a guardian</button>
-    </form>
-    {% endfor %}
-    {% endif %}
-    {% if her_guardians | length > 1 %}
-    {% for g in her_guardians %}
-    <form method="post" action="/family/children/{{ child.id }}/guardians" class="buttons">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="adult_id" value="{{ g.id }}">
-      <button name="action" value="remove">{{ g.name }} stops being a guardian</button>
-    </form>
-    {% endfor %}
-    {% endif %}
+
     {% if stages %}
-    {% set on = stages.stage(child.id) %}
-    <p>Stage: {{ on.stage.title if on else "none turned on yet" }}</p>
-    {% set offer = stages.offered(child, today) %}
-    {% if offer %}
-    <form method="post" action="/children/{{ child.id }}/stage" class="buttons">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="stage" value="{{ offer.id }}">
-      <button>Turn on {{ offer.title }} for {{ child.called }}</button>
-    </form>
-    <p class="muted">Nothing turns on by itself on a birthday: the ages are a rough guide.</p>
+    {% set links = stages.links_for(child) %}
+    {% if links %}
+    <div class="g-tiles">
+      {% for label, url in links %}<a class="g-tile" href="{{ url }}"><span class="g-tile-name">{{ label }}</span></a>{% endfor %}
+    </div>
     {% endif %}
-    {% for label, url in stages.links_for(child) %}
-    <p><a href="{{ url }}">{{ label }}</a></p>
-    {% endfor %}
     {% set given = stages.grants(child.id) %}
-    <p>{{ "On her own" | spoken(child) }}: {{ (given | map(attribute="words") | join(", ") | spoken(child)) if given else "nothing yet" }}</p>
+    <p><strong>{{ "On her own" | spoken(child) }}:</strong> {{ (given | map(attribute="words") | join(", ") | spoken(child)) if given else "nothing yet" }}.</p>
     {% for grant in given %}
     <form method="post" action="/children/{{ child.id }}/grants" class="buttons">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -73,18 +46,68 @@
       <button name="action" value="take_back">Take back: {{ grant.words | lower | spoken(child) }}</button>
     </form>
     {% endfor %}
+    {% if next_stage[child.id] %}<p class="muted">{{ next_stage[child.id] }}</p>{% endif %}
+    {% set offer = stages.offered(child, today) %}
+    {% if offer %}
+    <form method="post" action="/children/{{ child.id }}/stage" class="buttons">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="stage" value="{{ offer.id }}">
+      <button class="primary">Turn on {{ offer.title }} for {{ child.called }}</button>
+    </form>
+    <p class="muted">Nothing turns on by itself on a birthday: the ages are a rough guide.</p>
     {% endif %}
-    <details class="danger-zone">
-      <summary>Remove {{ child.called }}</summary>
-      <form method="post" action="/family/children/{{ child.id }}/remove">
+    {% endif %}
+
+    <details class="fold">
+      <summary>{{ "Her name and pronouns" | spoken(child) }}</summary>
+      <form method="post" action="/family/children/{{ child.id }}/name" class="inline-field">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <p class="muted">{{ "This deletes everything Themi keeps about her, once every guardian has said yes." | spoken(child) }}</p>
-        <label>{{ "Type her name to confirm" | spoken(child) }} <input name="confirm_name" autocomplete="off"></label>
-        <button class="danger">Ask to remove</button>
+        <label>Name <input name="name" value="{{ child.name }}" required></label>
+        <label>What the family calls {{ "her" | spoken(child) }} <input name="nickname" value="{{ child.nickname }}" placeholder="optional"></label>
+        <button>Save name</button>
+      </form>
+      <form method="post" action="/family/children/{{ child.id }}/pronouns" class="inline-field">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Pronouns
+          <select name="pronouns">
+            {% for key, label in person_pronouns.items() %}<option value="{{ key }}"{% if key == child.pronouns %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </label>
+        <button>Save</button>
       </form>
     </details>
-  {% endif %}
-  {% endcall %}
+
+    <details class="fold">
+      <summary>Guardians, and removing {{ child.called }}</summary>
+      {% if member.is_admin %}
+      {% for adult in members if adult not in her_guardians %}
+      <form method="post" action="/family/children/{{ child.id }}/guardians" class="buttons">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="adult_id" value="{{ adult.id }}">
+        <button name="action" value="add">Make {{ adult.name }} a guardian</button>
+      </form>
+      {% endfor %}
+      {% endif %}
+      {% if her_guardians | length > 1 %}
+      {% for g in her_guardians %}
+      <form method="post" action="/family/children/{{ child.id }}/guardians" class="buttons">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="adult_id" value="{{ g.id }}">
+        <button name="action" value="remove">{{ g.name }} stops being a guardian</button>
+      </form>
+      {% endfor %}
+      {% endif %}
+      <details class="danger-zone">
+        <summary>Remove {{ child.called }}</summary>
+        <form method="post" action="/family/children/{{ child.id }}/remove">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <p class="muted">{{ "This deletes everything Themi keeps about her, once every guardian has said yes." | spoken(child) }}</p>
+          <label>{{ "Type her name to confirm" | spoken(child) }} <input name="confirm_name" autocomplete="off"></label>
+          <button class="danger">Ask to remove</button>
+        </form>
+      </details>
+    </details>
+  </article>
   {% else %}
   <p class="empty muted">You aren't a guardian of a child here.{% if member.is_admin %} Add one on <a href="/family#children">{{ words.family }}</a>.{% endif %}</p>
   {% endfor %}

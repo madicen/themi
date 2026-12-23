@@ -14,6 +14,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS8 | Website pages: My AI | Website pages | [x] 2026-12-22 |
 | WS9 | Website pages: Accounts | Website pages | [x] |
 | WS10 | Website pages: Trust tiers | Website pages | [x] |
+| WS11 | Website pages: Family and Children | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -295,3 +296,26 @@ Energy: none.
 Tests: a switch and its Undo; a locked one can't be switched; the filter and find; the banner and
 its button; not an admin as before.
 Notes: The switch is the row's actions (two buttons, the one it's in marked), so it works without opening the row; the panel keeps the longer words. The state for a filter is `admin_pages.tier_state` (locked, paused, automatic, asks, as the viewer sees it: a personal one is paused only for those it's automatic for). ?show= is kept through a switch and its Undo. Paused banners only show "Make it automatic again" to admins (resume is the admins'). Changed tests: test_admin_pages's personal-category card now reads the whole row (the switch moved out of the panel), and its resume test looks for "Make it automatic again". Tests: tests/scenarios/test_tiers_page.py.
+
+### WS11 · Website pages: Family and Children
+Status: [x] 2026-12-22
+Depends on: WS1, DC14
+Read first: the mock's Family, PhoneFamily and Children boards; `family.html`, `children.html`;
+`themi_home/web/wall_frame_pages.py`; the Children Master Plan's "Rules every children's plan
+keeps".
+- Family UI: people are cards with an avatar in their colour and chips (Admin, On Telegram, Not
+  on Telegram yet). Children link to their page. The household's name, time zone and address at
+  the bottom.
+- Family QoL: the invite code big, with Copy and how long it lasts. Pick each person's colour
+  here, through DC14's service (the same choice as Wall frames; not shown without Home). Time
+  zone as a place name.
+- Children UI: the child's card: avatar, age, pronouns, guardians and her stage as a chip. Her
+  pages (routines, daycare, stories, milestones) are tiles.
+- Children QoL: "On her own" and the next stage said plainly (nothing turns on by itself).
+  Pronouns and name changed in place. Guardians and removing her fold away together.
+- Words about a child come from `spoken(child)`, never a fixed "she".
+Energy: none.
+Tests: a colour picked on Family shows on Wall frames and the picture; the invite's Copy and
+lifetime; the time zone's place name round trip; a child with he/him and they/them; the stage
+words; without Home.
+Notes: Colours are one form (#colours, POST /family/colours) for each person and Together, through Colours.choose (the Wall frames choice); shown only when Colours.can_choose(); a tone that isn't one is ignored. The invite is shown on the page the add or New invite code returns (no longer in the flash cookie), big, with a Copy button (Clipboard API; hidden without it) and "until Thursday at 9 am (24 hours)" in the household's time. Time zone: `themi.web.zones` (place_of, zone_of, places for a datalist); a zone key typed in still works. Children: `store.rename_child` (guardians only, same name checks as adding) and POST /family/children/{id}/name; `Children.next_stage` for the plain "Next:" line; her pages are tiles. A child's colour is the default (children aren't wall columns yet). Changed tests: test_admin_pages's invite test reads the POST's page; test_little and test_school look for the tile link. Tests: tests/scenarios/test_family_page.py; golden routes updated.

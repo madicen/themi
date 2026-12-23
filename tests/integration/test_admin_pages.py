@@ -102,13 +102,15 @@ async def test_admins_edit_family_settings(scenario: Scenario, site: httpx.Async
 
 async def test_adding_people_and_invites(scenario: Scenario, site: httpx.AsyncClient) -> None:
     csrf = await sign_in(scenario, site, "Erin")
-    await site.post("/family/members", data={"csrf": csrf, "name": "Grandma", "role": "member"})
-    page = (await site.get("/family")).text
-    assert "Invite code for Grandma:" in page and "/start " in page
+    # WS11: the code is shown on the page the button returns, not carried in a cookie
+    page = (
+        await site.post("/family/members", data={"csrf": csrf, "name": "Grandma", "role": "member"})
+    ).text
+    assert "Invite code for Grandma" in page and "/start " in page
     grandma = scenario.app.store.member_by_name("Grandma")
     assert grandma is not None and not grandma.is_admin
-    await site.post(f"/family/members/{grandma.id}/invite", data={"csrf": csrf})
-    assert "Invite code for Grandma:" in (await site.get("/family")).text
+    again = await site.post(f"/family/members/{grandma.id}/invite", data={"csrf": csrf})
+    assert "Invite code for Grandma" in again.text
     await site.post(f"/family/members/{grandma.id}/role", data={"csrf": csrf, "role": "admin"})
     assert scenario.app.store.get_member(grandma.id).is_admin
 

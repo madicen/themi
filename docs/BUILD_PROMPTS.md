@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS11 | Website pages: Family and Children | Website pages | [ ] |
 | WS12 | Website pages: Rules and memory | Website pages | [ ] |
 | WS13 | Website pages: Running on empty | Website pages | [ ] |
 | WS14 | Website pages: Maintenance | Website pages | [ ] |
@@ -865,28 +864,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS11 · Website pages: Family and Children
-Status: [ ]
-Depends on: WS1, DC14
-Read first: the mock's Family, PhoneFamily and Children boards; `family.html`, `children.html`;
-`themi_home/web/wall_frame_pages.py`; the Children Master Plan's "Rules every children's plan
-keeps".
-- Family UI: people are cards with an avatar in their colour and chips (Admin, On Telegram, Not
-  on Telegram yet). Children link to their page. The household's name, time zone and address at
-  the bottom.
-- Family QoL: the invite code big, with Copy and how long it lasts. Pick each person's colour
-  here, through DC14's service (the same choice as Wall frames; not shown without Home). Time
-  zone as a place name.
-- Children UI: the child's card: avatar, age, pronouns, guardians and her stage as a chip. Her
-  pages (routines, daycare, stories, milestones) are tiles.
-- Children QoL: "On her own" and the next stage said plainly (nothing turns on by itself).
-  Pronouns and name changed in place. Guardians and removing her fold away together.
-- Words about a child come from `spoken(child)`, never a fixed "she".
-Energy: none.
-Tests: a colour picked on Family shows on Wall frames and the picture; the invite's Copy and
-lifetime; the time zone's place name round trip; a child with he/him and they/them; the stage
-words; without Home.
 
 ### WS12 · Website pages: Rules and memory
 Status: [ ]
