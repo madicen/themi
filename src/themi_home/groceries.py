@@ -60,6 +60,7 @@ class GroceryItem:
     added_by: int | None
     added_at: datetime
     mirrored: bool
+    reason: str | None = None  # WS4: "for Lasagna", "running low"; None when just asked for
 
 
 def _item_from_row(row: dict[str, Any]) -> GroceryItem:
@@ -71,6 +72,7 @@ def _item_from_row(row: dict[str, Any]) -> GroceryItem:
         added_by=row["added_by"],
         added_at=datetime.fromisoformat(row["added_at"]),
         mirrored=row["mirror_state"] == "done",
+        reason=row["reason"],
     )
 
 
@@ -92,6 +94,10 @@ class GroceryList:
         rows = self.db.query("SELECT * FROM grocery_list WHERE status = 'needed' ORDER BY id")
         return [_item_from_row(r) for r in rows]
 
+    def cart_fill(self) -> str | None:
+        """WS4: where the Lists page posts "Fill the Safeway cart", when Safeway is on."""
+        return "/safeway/fill" if self.services.maybe(keys.safeway) is not None else None
+
     def get(self, item_id: int) -> GroceryItem | None:
         row = self.db.one("SELECT * FROM grocery_list WHERE id = ?", (item_id,))
         return _item_from_row(row) if row else None
@@ -107,9 +113,15 @@ class GroceryList:
     # ----- changing -----------------------------------------------------------
 
     def add(
-        self, names: list[str], *, by: Member | None, action_id: int | None = None
+        self,
+        names: list[str],
+        *,
+        by: Member | None,
+        action_id: int | None = None,
+        why: str | None = None,
     ) -> list[str]:
-        """Put items on the list; returns the ones that weren't there already."""
+        """Put items on the list; returns the ones that weren't there already. `why`, a few
+        words the Lists page shows beside each ("for Lasagna")."""
         added = []
         now = to_utc_iso(clock.now())
         for raw in names:
@@ -118,9 +130,16 @@ class GroceryList:
                 continue
             pantry = self.db.one("SELECT id FROM pantry_items WHERE name = ?", (name,))
             self.db.execute(
-                "INSERT INTO grocery_list (name, pantry_item_id, added_by, action_id, added_at) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (name, pantry["id"] if pantry else None, by.id if by else None, action_id, now),
+                "INSERT INTO grocery_list (name, pantry_item_id, added_by, action_id, added_at, "
+                "reason) VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    name,
+                    pantry["id"] if pantry else None,
+                    by.id if by else None,
+                    action_id,
+                    now,
+                    why[:60] if why else None,
+                ),
             )
             added.append(name)
         return added
@@ -148,7 +167,8 @@ class GroceryList:
 
     async def _execute_add(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
         names = [str(n) for n in payload.get("items", [])]
-        added = self.add(names, by=ctx.member, action_id=ctx.action_id)
+        why = str(payload["why"]) if payload.get("why") else None
+        added = self.add(names, by=ctx.member, action_id=ctx.action_id, why=why)
         if self.services.maybe(keys.buying) is not None:  # settled: these are groceries (L2a)
             for name in names:
                 self.services.get(keys.buying).remember(name, kind="food")

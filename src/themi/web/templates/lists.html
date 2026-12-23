@@ -1,105 +1,65 @@
 {% extends "base.html" %}
-{% from "_row.html" import row %}
+{% from "_page.html" import page_head %}
 {% block title %}Lists · Themi{% endblock %}
-{% block content %}
-<h1>Lists</h1>
-<p class="muted">Ask in chat ("make a packing list") or make one here. The household's are
-for everyone; yours are only yours.</p>
-
-<div class="rows">
-  {% if groceries is not none %}
-  {% call(part) row("Groceries", meta=(groceries | length ~ " to get") if groceries else "Nothing to get", id="groceries", open=opened == "groceries") %}
-  {% if part == "body" %}
-    <form method="post" action="/groceries/add" class="add-item">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="text" name="item" placeholder="Add to the grocery list" aria-label="Add to the grocery list" maxlength="60" required>
-      <button>Add</button>
-    </form>
-    <ul class="items">
-      {% for item in groceries %}
-      <li>
-        <form method="post" action="/groceries/{{ item.id }}/bought" class="tick">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="back" value="lists">
-          <button class="tick" aria-label="Got {{ item.name }}"><span class="box" aria-hidden="true"></span>{{ item.name }}</button>
-        </form>
-      </li>
-      {% else %}
-      <li class="muted">The list is empty.</li>
-      {% endfor %}
-    </ul>
-    <p class="muted">Tick what you've got and it comes off the list. Adding here is like asking Themi in chat.</p>
-  {% endif %}
-  {% endcall %}
-  {% endif %}
-  {% for nl in lists %}
-  {% set left = nl.items | rejectattr("done") | list | length %}
-  {% set chips = [] %}
-  {% if nl.personal %}{% set chips = chips + [("Just yours", "info")] %}{% endif %}
-  {% if nl.wall_id %}{% set chips = chips + ["On the wall"] %}{% endif %}
-  {% set meta = (left ~ " to go" ~ (", " ~ nl.ticked|length ~ " ticked" if nl.ticked else "")) if nl.items else "Empty" %}
-  {% call(part) row(nl.name, meta=meta, chips=chips, id="list-" ~ nl.id, open=opened == nl.id | string) %}
-  {% if part == "body" %}
-    <form method="post" action="/lists/{{ nl.id }}/add" class="add-item">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="text" name="item" placeholder="Add an item" aria-label="Add an item to {{ nl.name }}" required>
-      <button>Add</button>
-    </form>
-    <ul class="items">
-      {% for item in nl.items %}
-      <li>
-        <form method="post" action="/lists/{{ nl.id }}/items/{{ item.id }}/tick" class="tick">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="done" value="{{ 0 if item.done else 1 }}">
-          <button class="tick{% if item.done %} ticked{% endif %}" aria-pressed="{{ 'true' if item.done else 'false' }}"><span class="box" aria-hidden="true">{{ '✓' if item.done else '' }}</span>{{ item.name }}{% if nl.purpose and stores[nl.id].get(item.id) %} <span class="muted">· {{ stores[nl.id][item.id] }}</span>{% endif %}{% if nl.purpose and someday[nl.id].get(item.id) %} <span class="muted">· {{ someday[nl.id][item.id] }}</span>{% endif %}</button>
-        </form>
-        <details class="more">
-          <summary aria-label="More for {{ item.name }}">⋯</summary>
-          <div class="more-panel">
-            {% if nl.purpose %}
-            <form method="post" action="/lists/{{ nl.id }}/items/{{ item.id }}/store" class="inline-field">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
-              <label>Usually from <input type="text" name="store" value="{{ stores[nl.id].get(item.id, '') }}" aria-label="Where {{ item.name }} usually comes from" maxlength="40"></label>
-              <button class="small">Save</button>
-            </form>
-            <form method="post" action="/lists/{{ nl.id }}/items/{{ item.id }}/someday">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
-              <input type="hidden" name="on" value="{{ 0 if someday[nl.id].get(item.id) else 1 }}">
-              <button class="small" aria-pressed="{{ 'true' if someday[nl.id].get(item.id) else 'false' }}">{{ "Buy as usual" if someday[nl.id].get(item.id) else "For someday" }}</button>
-            </form>
-            {% endif %}
-            <form method="post" action="/lists/{{ nl.id }}/items/{{ item.id }}/remove">
-              <input type="hidden" name="csrf" value="{{ csrf }}">
-              <button class="small danger" aria-label="Take {{ item.name }} off">Remove</button>
-            </form>
-          </div>
-        </details>
-      </li>
-      {% else %}
-      <li class="muted">Nothing on it yet.</li>
-      {% endfor %}
-    </ul>
-    <div class="danger-zone buttons">
-      {% if nl.ticked %}
-      <form method="post" action="/lists/{{ nl.id }}/clear">
+{#- WS4: the lists down the side, the open one beside them; on a phone, one then the other. -#}
+{% macro add_box(action, label, placeholder, maxlength=200) -%}
+<form method="post" action="{{ action }}" class="add-item">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="text" name="item" placeholder="{{ placeholder }}" aria-label="{{ label }}" maxlength="{{ maxlength }}" required>
+  <button class="primary">Add</button>
+</form>
+{%- endmacro %}
+{% macro tick_item(nl, item) -%}
+<li>
+  <form method="post" action="/lists/{{ nl.id }}/items/{{ item.id }}/tick" class="tick">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="done" value="{{ 0 if item.done else 1 }}">
+    <button class="tick{% if item.done %} ticked{% endif %}" aria-pressed="{{ 'true' if item.done else 'false' }}"><span class="box" aria-hidden="true">{{ '✓' if item.done else '' }}</span>{{ item.name }}{% if nl.purpose and stores[nl.id].get(item.id) %} <span class="muted">· {{ stores[nl.id][item.id] }}</span>{% endif %}{% if nl.purpose and someday[nl.id].get(item.id) %} <span class="muted">· {{ someday[nl.id][item.id] }}</span>{% endif %}</button>
+  </form>
+  <details class="more">
+    <summary aria-label="More for {{ item.name }}">⋯</summary>
+    <div class="more-panel">
+      {% if nl.purpose %}
+      <form method="post" action="/lists/{{ nl.id }}/items/{{ item.id }}/store" class="inline-field">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="quiet">Clear ticked ({{ nl.ticked|length }})</button>
+        <label>Usually from <input type="text" name="store" value="{{ stores[nl.id].get(item.id, '') }}" aria-label="Where {{ item.name }} usually comes from" maxlength="40"></label>
+        <button class="small">Save</button>
+      </form>
+      <form method="post" action="/lists/{{ nl.id }}/items/{{ item.id }}/someday">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="on" value="{{ 0 if someday[nl.id].get(item.id) else 1 }}">
+        <button class="small" aria-pressed="{{ 'true' if someday[nl.id].get(item.id) else 'false' }}">{{ "Buy as usual" if someday[nl.id].get(item.id) else "For someday" }}</button>
       </form>
       {% endif %}
-      <details>
-        <summary>Delete this list{% if nl.wall_id %} (from the wall too){% endif %}</summary>
-        <form method="post" action="/lists/{{ nl.id }}/delete">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button class="danger">Delete {{ nl.name }} and everything on it</button>
-        </form>
-      </details>
+      <form method="post" action="/lists/{{ nl.id }}/items/{{ item.id }}/remove">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="small danger" aria-label="Take {{ item.name }} off">Remove</button>
+      </form>
     </div>
+  </details>
+</li>
+{%- endmacro %}
+{% block content %}
+{{ page_head("Lists", "Ask in chat (“make a packing list”) or make one here.") }}
+
+<div class="lists-page{% if chosen %} chosen{% endif %}">
+<nav class="lists-side" aria-label="Your lists">
+  {% if groceries is not none %}
+  <a class="list-card{% if opened == 'groceries' %} current{% endif %}" href="/lists?open=groceries#groceries"{% if opened == 'groceries' %} aria-current="true"{% endif %}>
+    <span class="list-name">Groceries</span>
+    <span class="list-meta">{{ (groceries | length ~ " to get") if groceries else "Nothing to get" }} · Everyone's</span>
+  </a>
   {% endif %}
-  {% endcall %}
+  {% for nl in lists %}
+  {% set left = nl.open_items | length %}
+  <a class="list-card{% if opened == nl.id|string %} current{% endif %}" href="/lists?open={{ nl.id }}#list-{{ nl.id }}"{% if opened == nl.id|string %} aria-current="true"{% endif %}>
+    <span class="list-name">{{ nl.name }}</span>
+    <span class="list-meta">{{ (left ~ " left") if nl.items else "Empty" }} · {% if nl.personal %}Just yours{% else %}Everyone's{% endif %}{% if nl.mirror %} · {{ nl.mirror.where | capitalize }}{% endif %}</span>
+  </a>
   {% else %}
-  <p class="empty muted">No lists yet.</p>
+  {% if groceries is none %}<p class="empty muted">No lists yet.</p>{% endif %}
   {% endfor %}
-  <details class="add">
+  <details class="fold new-list">
     <summary>A new list</summary>
     <form method="post" action="/lists">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -108,5 +68,77 @@ for everyone; yours are only yours.</p>
       <button class="primary">Make it</button>
     </form>
   </details>
+</nav>
+
+<div class="lists-open">
+  <a class="all-lists" href="/lists">‹ All lists</a>
+  {% if opened == "groceries" and groceries is not none %}
+  <section class="open-list" id="groceries" aria-labelledby="groceries-name">
+    <div class="section-head"><h2 id="groceries-name">Groceries</h2>{% if groceries %}<span class="count">{{ groceries|length }}</span>{% endif %}</div>
+    {{ add_box("/groceries/add", "Add to the grocery list", "Add to the grocery list", 60) }}
+    {% for store, items in grocery_groups %}
+    {% if store %}<h3 class="store">{{ store }}</h3>{% endif %}
+    <ul class="items">
+      {% for item in items %}
+      <li>
+        <form method="post" action="/groceries/{{ item.id }}/bought" class="tick">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="back" value="lists">
+          <button class="tick" aria-label="Got {{ item.name }}"><span class="box" aria-hidden="true"></span>{{ item.name }}{% if why.get(item.id) %} <span class="why">{{ why[item.id] }}</span>{% endif %}</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">The list is empty.</p>
+    {% endfor %}
+    {% if groceries and fill %}
+    <form method="post" action="{{ fill }}" class="list-foot">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="back" value="lists">
+      <button>Fill the Safeway cart</button>
+    </form>
+    {% endif %}
+    <p class="muted small">Tick what you've got and it comes off the list. Adding here is like asking Themi in chat.</p>
+  </section>
+  {% endif %}
+
+  {% for nl in lists if opened == nl.id|string %}
+  {% set later = someday[nl.id] if nl.purpose else {} %}
+  {% set open_items = nl.open_items | rejectattr("id", "in", later) | list %}
+  {% set someday_items = nl.open_items | selectattr("id", "in", later) | list %}
+  <section class="open-list" id="list-{{ nl.id }}" aria-labelledby="list-{{ nl.id }}-name">
+    <div class="section-head"><h2 id="list-{{ nl.id }}-name">{{ nl.name }}</h2>{% if open_items %}<span class="count">{{ open_items|length }}</span>{% endif %}
+      {% if nl.personal %}<span class="chip info">Just yours</span>{% endif %}{% if nl.mirror %}<span class="chip">{{ nl.mirror.where | capitalize }}</span>{% endif %}</div>
+    {{ add_box("/lists/" ~ nl.id ~ "/add", "Add an item to " ~ nl.name, "Add an item") }}
+    <ul class="items">
+      {% for item in open_items %}{{ tick_item(nl, item) }}{% else %}<li class="muted">{% if nl.ticked %}All ticked.{% else %}Nothing on it yet.{% endif %}</li>{% endfor %}
+    </ul>
+    {% if someday_items %}
+    <details class="fold someday">
+      <summary>Someday: {{ someday_items | map(attribute="name") | join(", ") }}</summary>
+      <ul class="items">{% for item in someday_items %}{{ tick_item(nl, item) }}{% endfor %}</ul>
+    </details>
+    {% endif %}
+    {% if nl.ticked %}
+    <details class="fold ticked">
+      <summary>Ticked <span class="count">{{ nl.ticked|length }}</span></summary>
+      <ul class="items">{% for item in nl.ticked %}{{ tick_item(nl, item) }}{% endfor %}</ul>
+      <form method="post" action="/lists/{{ nl.id }}/clear">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="quiet">Clear the ticked ones</button>
+      </form>
+    </details>
+    {% endif %}
+    <details class="danger-zone">
+      <summary>Delete this list{% if nl.mirror %} ({{ nl.mirror.where }} too){% endif %}</summary>
+      <form method="post" action="/lists/{{ nl.id }}/delete">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="danger">Delete {{ nl.name }} and everything on it</button>
+      </form>
+    </details>
+  </section>
+  {% endfor %}
+</div>
 </div>
 {% endblock %}

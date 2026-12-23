@@ -168,6 +168,7 @@
   "POST /lists/{list_id:int}/add",
   "POST /lists/{list_id:int}/clear",
   "POST /lists/{list_id:int}/delete",
+  "POST /lists/{list_id:int}/items/{item_id:int}/back",
   "POST /lists/{list_id:int}/items/{item_id:int}/remove",
   "POST /lists/{list_id:int}/items/{item_id:int}/someday",
   "POST /lists/{list_id:int}/items/{item_id:int}/store",

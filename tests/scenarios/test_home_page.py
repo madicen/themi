@@ -62,7 +62,7 @@ async def test_home_has_the_greeting_the_box_and_two_columns(
     assert "Waiting on you" in left and "On your list" in left
     assert "Recently" in right.split("</div>\n</div>")[-1]  # under both columns, last
     assert "Groceries" in right and "On your list" not in right
-    assert 'aria-label="Mark Call the vet done"' in left and 'class="tick' in left
+    assert 'aria-label="Mark Call the vet done"' in left and 'class="round-tick' in left
 
 
 async def test_a_tick_on_home_comes_back_home_with_undo(

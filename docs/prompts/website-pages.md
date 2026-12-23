@@ -7,6 +7,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS1 | Website pages: the shared pieces | Website pages | [x] 2026-12-22 |
 | WS2 | Website pages: Home | Website pages | [x] 2026-12-22 |
 | WS3 | Website pages: Tasks | Website pages | [x] 2026-12-22 |
+| WS4 | Website pages: Lists | Website pages | [x] 2026-12-22 |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -101,3 +102,36 @@ Notes:
   and when the steps change). Chat doesn't read them yet.
 - Put off is `snooze(until=...)` at the member's morning-message time (else 8:00) on tomorrow,
   next Monday or a day they pick; for a shared task it's put off for them alone, as in chat.
+
+### WS4 · Website pages: Lists
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Lists and PhoneLists boards; `lists.html` and its routes.
+- UI: lists down the side, the open list beside them (on a phone, one then the other with
+  "‹ All lists"). Each list card says what's left and whether it's just yours or on the wall.
+  Groceries are grouped by where they usually come from.
+- QoL: the add box at the top of the open list. A tick moves an item into a folded "Ticked"
+  with Undo, and "Clear the ticked ones". Each item says why it's there ("for Lasagna", "from
+  your tasks"). Fill the Safeway cart from the list (when Safeway is on). Someday items are one
+  quiet line.
+Energy: none.
+Tests: the side and the open list, and the phone's two steps; why an item is there; ticked,
+Undo, cleared; groceries by where from; without Safeway.
+
+Notes:
+- The lists are cards down the side, the open one beside them. On a phone, `/lists` shows the
+  cards and `/lists?open=` the list on its own with "‹ All lists" (`chosen`, CSS only). Only
+  the open list's items are on the page now: test_lists, test_things_to_buy, test_someday_buys
+  and test_pantry open the list they read.
+- Why a grocery is there: `grocery_list.reason` (migration 0224, core schema like the table's
+  other changes), set by the staged add's `why`: a recipe idea's "for <recipe>", the pantry's
+  "running low", cooking's "might be out". Without one, "added by X" when it wasn't you. Named
+  lists' items have no source yet, so they say nothing (follow-up if "from your tasks" is wanted).
+- A tick on a named list goes into a folded "Ticked" with Undo (`/lists/{id}/items/{id}/back`)
+  and "Clear the ticked ones". A grocery that's got leaves the list as before; its Undo puts
+  it back through `/groceries/add`, as if typed (the pantry's "plenty" stays).
+- Groceries are grouped by `buying.store_of`, "Anywhere" last; one group when nothing has a
+  home. Someday items are one quiet fold, "Someday: a, b", each still saying whose.
+- "Fill the Safeway cart" asks `GroceryList.cart_fill()`, so the core page doesn't import Safeway.
+- WS1's round tick is `button.round-tick` now; `button.tick` stays the list rows' tick.
+- Fixed in passing: "On the wall" read `nl.wall_id`, which never existed; it's the list's mirror.

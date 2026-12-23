@@ -8,7 +8,7 @@ from fastapi.responses import Response
 
 from themi.accounts import InvalidValue
 from themi.core.wording import item_name
-from themi.web.kit import Kit
+from themi.web.kit import Kit, Undo
 from themi_home import keys
 from themi_home.groceries import CATEGORY, EXECUTOR, list_summary
 
@@ -53,6 +53,7 @@ def routes(kit: Kit) -> APIRouter:
             pantry.set_status(item.name, "plenty", source="list")  # takes it off the list too
         else:
             groceries.finish(item.name)
-        return kit.redirect(back, f"Took {item.name} off the list.")
+        undo = Undo("/groceries/add", {"item": item.name})  # WS4: put back, as if typed
+        return kit.redirect(back, f"Took {item.name} off the list.", undo)
 
     return router

@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS4 | Website pages: Lists | Website pages | [ ] |
 | WS5 | Website pages: Week | Website pages | [ ] |
 | WS6 | Website pages: Chat | Website pages | [ ] |
 | WS7 | Website pages: Talks | Website pages | [ ] |
@@ -872,21 +871,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS4 · Website pages: Lists
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Lists and PhoneLists boards; `lists.html` and its routes.
-- UI: lists down the side, the open list beside them (on a phone, one then the other with
-  "‹ All lists"). Each list card says what's left and whether it's just yours or on the wall.
-  Groceries are grouped by where they usually come from.
-- QoL: the add box at the top of the open list. A tick moves an item into a folded "Ticked"
-  with Undo, and "Clear the ticked ones". Each item says why it's there ("for Lasagna", "from
-  your tasks"). Fill the Safeway cart from the list (when Safeway is on). Someday items are one
-  quiet line.
-Energy: none.
-Tests: the side and the open list, and the phone's two steps; why an item is there; ticked,
-Undo, cleared; groceries by where from; without Safeway.
 
 ### WS5 · Website pages: Week
 Status: [ ]

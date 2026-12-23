@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any
 
@@ -10,20 +9,11 @@ import httpx
 from jinja2 import Environment, FileSystemLoader
 
 import themi.web
-from tests.fixtures.web import csrf_of, flash, sign_in
+from tests.fixtures.web import csrf_of, flash, sign_in, undo_of
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_task_rows_site import board, done
 from themi.standard.repeat import parse
 from themi.web.kit import Undo
-
-
-def _undo_fields(page: str) -> tuple[str, dict[str, str]]:
-    toast = page[page.index('class="toast"') :]
-    toast = toast[: toast.index("</div>")]
-    action = re.search(r'action="([^"]+)"', toast)
-    assert action is not None, toast
-    fields = dict(re.findall(r'name="(\w+)" value="([^"]*)"', toast))
-    return action.group(1), fields
 
 
 async def test_done_offers_undo_and_undo_puts_it_back(
@@ -35,7 +25,7 @@ async def test_done_offers_undo_and_undo_puts_it_back(
     await done(site, task.id)
     page = await flash(site, "/tasks")
     assert 'class="toast"' in page and "Marked done: Post the parcel." in page
-    action, fields = _undo_fields(page)
+    action, fields = undo_of(page)
     assert action == f"/tasks/{task.id}/undo"
     response = await site.post(action, data=fields)
     assert "Post the parcel is back on the list." in await flash(site, response.headers["location"])
@@ -56,9 +46,9 @@ async def test_an_old_undo_doesnt_take_back_a_newer_round(
     due = board(scenario).get(bins.id).due_on
     await sign_in(scenario, site, "Erin")
     await done(site, bins.id)
-    _, first = _undo_fields(await flash(site, "/tasks"))
+    _, first = undo_of(await flash(site, "/tasks"))
     await done(site, bins.id)  # the next round too
-    _, second = _undo_fields(await flash(site, "/tasks"))
+    _, second = undo_of(await flash(site, "/tasks"))
     old = await site.post(f"/tasks/{bins.id}/undo", data=first)
     assert "stays as it is" in await flash(site, old.headers["location"])
     assert len([r for r in board(scenario).runs(bins.id) if not r.missed]) == 2
@@ -134,6 +124,6 @@ async def test_undo_takes_back_only_that_dones_energy_signal(
     await sign_in(scenario, site, "Erin")
     await done(site, bins.id)
     assert signals() == 2
-    _, fields = _undo_fields(await flash(site, "/tasks"))
+    _, fields = undo_of(await flash(site, "/tasks"))
     await site.post(f"/tasks/{bins.id}/undo", data=fields)
     assert signals() == 1

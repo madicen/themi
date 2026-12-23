@@ -199,7 +199,12 @@ async def to_groceries(cooking: Cooking, member: Member, name: str) -> str:
     ):
         return f"{name.capitalize()} is already on the grocery list."
     outcome = await cooking.services.autonomy.stage(
-        CATEGORY, member, list_summary([name]), {"items": [name]}, EXECUTOR, interactive=True
+        CATEGORY,
+        member,
+        list_summary([name]),
+        {"items": [name], "why": "might be out"},
+        EXECUTOR,
+        interactive=True,
     )
     return outcome.message
 
