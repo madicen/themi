@@ -14,6 +14,49 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | VA8 | Trips: from the calendar, the weather and Slack | Trips | [x] |
 | VA9 | Trips: the wall and the pet-sitter checklist | Trips | [x] |
 | VA11 | Trips: the readiness and sitter lists edited as rows | Trips | [x] |
+| VA10 | Trips: on a real trip | Trips | [x] 2026-12-22 |
+
+Design source: the [Themi Vacation Plan](https://claude.ai/artifact/Uob81ETGwiK3nRXheevSwC).
+On 2026-12-08 Michael asked for a vacation mode: he and Erin are away 10 to 13 December,
+some of what Themi tracks makes no sense while they're gone, and getting ready (feeders
+filled, enough sani-solution for the trip, food prepped, clothes and electronics packed)
+should be easier. The module is Trips (`trips`, its group "Trips", with vacation mode,
+away and holiday as words for it). The prefix is VA. Michael answered the plan's questions
+on 2026-12-08:
+
+- This trip is glamping in La Honda, nearby, by car: a short leave time with no airport
+  buffer, La Honda's weather, glamping extras in packing (warm layers, headlamps).
+- A minder (someone outside Themi checking on the house) is an option, low priority.
+  Without one, "still say" alerts go to those away.
+- The template gains "Lock up: doors, windows, garage" (leaving day) and "Set the
+  pet-sitter notes on the frame" (day before, only when a sitter is coming).
+- The Roborock tries to run once a day while away (pets shed), and again the afternoon
+  before they're home; a Safeway order for the return is offered.
+- The work Themi sets a Slack out-of-office status for the trip, with the return date,
+  and clears it on the day back.
+- The wall gets an away screen, and an optional pet-sitter checklist by day, with a column
+  per animal (bird, dog, cat). Household members edit it on the website or the wall (edits
+  update the template); a sitter only ticks. Each animal's list is on or off per trip (the
+  bird boards at a hotel, the dog stays with a friend); an animal that's off gets a
+  drop-off task before and a pick-up task after.
+
+VA1 to VA4 are wanted before the 10 December trip; the rest come after it.
+
+Rules every VA prompt keeps:
+
+- Days are household days in the household's timezone, from `themi.clock`. Tests freeze
+  time and never sleep.
+- Messages go through the outbox. Device actions (vacuum, oven off) and orders go through
+  the trust tiers. A trip made from the calendar is asked about, never assumed.
+- Away mode never drops a message silently: each is held, skipped (repeating chores only)
+  or sent.
+- Trips asks other modules through services and keys (`keys.supplies`, pauses, tasks,
+  lists); it never reads their tables, and nothing reads its tables but it.
+- Words offer, never press: "ready", "when you get a chance before Thursday", "want me
+  to". Never "you need to", "don't forget", "before it's too late". A supply guess is said
+  as a guess.
+- A packing list is its owner's alone.
+- No energy scores in words people see. The default run makes no network calls.
 
 ### VA1 · Trips: the module, the group and the trip
 Status: [x] 2026-12-08
@@ -352,3 +395,15 @@ Notes: `themi_home/web/trip_pages.py`, `trip_setup.html`, `trip_template.line_of
 `themi.css`. Deviation from the mockup: reordering is up and down buttons, not dragging
 (works without script; dragging can come later). There's no live wall preview beside the
 sitter's list.
+
+### VA10 · Trips: on a real trip
+Status: [x] 2026-12-22
+Depends on: VA1 to VA9
+Read first: every VA prompt's Notes.
+- Michael's checklist after a real trip: what was said, what was held, what was wrong.
+  Fixes become F-prompts.
+Energy: none.
+
+Notes:
+- Michael, 22 Dec: "The trip was pretty good. We'll work on it for next time." No fixes named here; what
+  comes up for the next trip goes in as F prompts (a feedback session from the Pi picks up any reports).
