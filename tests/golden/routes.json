@@ -226,6 +226,7 @@
   "POST /running-on-empty/check-ins/{habit_id:int}",
   "POST /running-on-empty/settings",
   "POST /running-on-empty/{line_id:int}",
+  "POST /running-on-empty/{line_id:int}/move",
   "POST /running-on-empty/{line_id:int}/remove",
   "POST /safeway/connect",
   "POST /safeway/fill",

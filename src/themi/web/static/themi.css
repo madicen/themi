@@ -852,3 +852,21 @@ button.pin { display: inline-flex; align-items: center; justify-content: center;
 button.pin svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 button.pin.on { background: var(--info-bg); color: var(--info); border-color: transparent; }
 button.pin.on svg { fill: currentColor; }
+
+/* WS13: the burnout plan as four cards, each in its colour */
+.plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: var(--space-3); }
+.plan-card { border-top: 4px solid var(--plan, var(--line)); }
+.plan-card h2 { display: flex; align-items: center; gap: var(--space-2); margin-top: 0; }
+.plan-count { display: inline-flex; min-width: 1.6rem; height: 1.6rem; align-items: center; justify-content: center;
+  border-radius: 999px; background: var(--plan-tint, var(--soft)); color: var(--plan, var(--muted)); font-size: .85rem; }
+.plan-me { --plan: var(--p0); --plan-tint: var(--p0-tint); }
+.plan-partner { --plan: var(--family); --plan-tint: var(--family-tint); }
+.plan-short { --plan: var(--p3); --plan-tint: var(--p3-tint); }
+.plan-rest { --plan: var(--p6); --plan-tint: var(--p6-tint); }
+.move-menu { position: relative; }
+.move-menu > summary { list-style: none; cursor: pointer; color: var(--accent); padding: .3rem .6rem; }
+.move-to { position: absolute; right: 0; z-index: 5; display: grid; gap: 2px; min-width: 11rem; padding: var(--space-1, .25rem);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 12px rgb(0 0 0 / .12); }
+.move-to form { margin: 0; }
+.move-to button { width: 100%; text-align: left; background: none; border: 0; }
+.plan-theirs { margin-top: var(--space-3); }

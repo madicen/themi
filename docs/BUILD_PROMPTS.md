@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS13 | Website pages: Running on empty | Website pages | [ ] |
 | WS14 | Website pages: Maintenance | Website pages | [ ] |
 | WS15 | Website pages: Spending and Takeout | Website pages | [ ] |
 | WS16 | Website pages: Safeway | Website pages | [ ] |
@@ -863,20 +862,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS13 · Website pages: Running on empty
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Empty board; `running_on_empty.html`; the burnout prompts' notes (BO).
-- UI: the plan as four cards: Still comes to you, Goes to the partner, A shorter version, Can
-  wait, each with its colour and count. One line on top sums up a burnout day.
-- QoL: "Move" on any item sends it to another card in one tap, with Undo. Add something to any
-  card. What comes to you when the partner is running on empty is right below.
-- The partner's name and pronouns through `spoken`. Medicine and dated things stay where BO put
-  them (they can't be moved to Can wait).
-Energy: none. The plan as kept today.
-Tests: a move and its Undo; what can't be moved; adding to a card; the summing-up line; the
-partner's side.
 
 ### WS14 · Website pages: Maintenance
 Status: [ ]

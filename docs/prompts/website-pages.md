@@ -16,6 +16,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS10 | Website pages: Trust tiers | Website pages | [x] |
 | WS11 | Website pages: Family and Children | Website pages | [x] |
 | WS12 | Website pages: Rules and memory | Website pages | [x] |
+| WS13 | Website pages: Running on empty | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -334,3 +335,18 @@ Energy: none.
 Tests: each tab and its count; old anchors go to their tab; the draft banner's two actions; pin;
 find in each tab; a place's line (PW's numbers).
 Notes: All four tabs are in the page, one shown (?tab=, rules by default, the journal when there's a ?q=); a small script opens the tab an old anchor (#places, #fact-3) is in, and every change now goes back to its tab by name (/knowledge?tab=places#place-N). Drafts are banners on every tab ("Set it aside"). Pin is a pressed button on the row's actions. The journal's count is of its recent entries (journal.recent's limit), not every entry. The place line is address, parking minutes ("(a guess)" for the map's) and how early. No new routes. Changed test: test_one_place_a_name's redirect now names the tab. Tests: tests/scenarios/test_knowledge_page.py.
+
+### WS13 · Website pages: Running on empty
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Empty board; `running_on_empty.html`; the burnout prompts' notes (BO).
+- UI: the plan as four cards: Still comes to you, Goes to the partner, A shorter version, Can
+  wait, each with its colour and count. One line on top sums up a burnout day.
+- QoL: "Move" on any item sends it to another card in one tap, with Undo. Add something to any
+  card. What comes to you when the partner is running on empty is right below.
+- The partner's name and pronouns through `spoken`. Medicine and dated things stay where BO put
+  them (they can't be moved to Can wait).
+Energy: none. The plan as kept today.
+Tests: a move and its Undo; what can't be moved; adding to a card; the summing-up line; the
+partner's side.
+Notes: Cards are the four parts, renamed (Still comes to you, Goes to <partner>, A shorter version, Can wait), each with a colour (p0, family, p3, p6) and a count (the me card counts the medicines row and the check-ins that still come; Can wait the held check-ins). `Plan.move` keeps a line's words and its short version, so Undo back to the shorter card brings the short back; POST /running-on-empty/{id}/move. A medicine (`burnout_plan.MEDICINE`) can't go to Can wait by Move, the row's form, add or chat (`Plan.add`/`change` refuse it); the Medicines row and the check-ins have no Move. The partner's side is right under the cards, in their pronouns. Tests: tests/scenarios/test_running_on_empty_page.py; golden routes updated.

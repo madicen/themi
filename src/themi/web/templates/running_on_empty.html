@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% from "_row.html" import row %}
-{% from "_page.html" import setting_form %}
+{% from "_page.html" import setting_form, page_head %}
 {% block title %}When I'm running on empty · Themi{% endblock %}
 {% block content %}
-<h1>When I'm running on empty</h1>
+{{ page_head("When I'm running on empty", summary) }}
 <p class="muted">What happens on the days you say "burnout mode". It's easier to decide now than
 then. Themi's made a first guess; anything can be moved, changed or left out. Only you see this,
 apart from what goes to someone else.</p>
 
+<div class="plan-cards">
 {% for part, title, note in parts %}
-<section id="{{ part }}">
-<h2>{{ title }}</h2>
+<section class="card plan-card plan-{{ part }}" id="{{ part }}">
+<h2>{{ title }} <span class="plan-count">{{ counts[part] }}</span></h2>
 {% if note %}<p class="muted">{{ note }}</p>{% endif %}
 <div class="rows">
   {% if part == "me" %}
@@ -42,12 +43,25 @@ apart from what goes to someone else.</p>
   {% endfor %}
   {% for line in lines[part] %}
   {% call(at) row(line.words, meta=line.short, id="line-" ~ line.id) %}
-  {% if at == "body" %}
+  {% if at == "actions" %}
+  {# WS13: to another card in one tap #}
+  <details class="move-menu">
+    <summary aria-label="Move {{ line.words }}">Move</summary>
+    <div class="move-to">
+      {% for to, words in moves if to != part and not (to == "rest" and line.id in medicine_lines) %}
+      <form method="post" action="{{ page }}/{{ line.id }}/move">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="part" value="{{ to }}">
+        <button>{{ words }}</button>
+      </form>
+      {% endfor %}
+    </div>
+  </details>
+  {% else %}
     <form method="post" action="{{ page }}/{{ line.id }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>What <input type="text" name="words" maxlength="80" value="{{ line.words }}" required></label>
       <label>Where it goes
-        <select name="part">{% for value, words, _ in parts %}<option value="{{ value }}"{% if value == part %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+        <select name="part">{% for value, words, _ in parts if not (value == "rest" and line.id in medicine_lines) %}<option value="{{ value }}"{% if value == part %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
       <label>Its short version <input type="text" name="short" maxlength="80" value="{{ line.short }}" placeholder="one load, unfolded"></label>
       <button>Save</button>
     </form>
@@ -72,11 +86,13 @@ apart from what goes to someone else.</p>
 </div>
 </section>
 {% endfor %}
+</div>
 
-{% for name, words in theirs if words %}
-<section>
-<h2>When {{ name }}'s running on empty</h2>
-<p class="muted">These come to you for a while, and anything with a real date.</p>
+{# WS13: right below, what comes to you when they're running on empty #}
+{% for them, words in theirs if words %}
+<section class="card plan-theirs" id="theirs-{{ them.id }}">
+<h2>When {{ them.name }}'s running on empty</h2>
+<p class="muted">{{ them.spoken("While she rests, these come to you, and anything of hers with a real date.") }}</p>
 <ul>{% for w in words %}<li>{{ w }}</li>{% endfor %}</ul>
 </section>
 {% endfor %}
