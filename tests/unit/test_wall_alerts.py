@@ -81,7 +81,8 @@ def test_getting_ready_counts_down_to_leave_by_not_the_event() -> None:
     assert (found.bar_since, found.ends_at) == (at(14, 10), at(14, 25))
     assert found.detail == "Erin · 35 min drive with traffic"
     assert found.sound == "ready"
-    assert [b.label for b in found.buttons] == ["We're off", "Quiet"]
+    assert [b.label for b in found.buttons] == ["We're off", "Not going"]
+    assert [b.answer for b in found.buttons] == ["off", "not_going"]
 
 
 def test_the_last_five_minutes() -> None:
@@ -90,6 +91,7 @@ def test_the_last_five_minutes() -> None:
         "Almost time to go", "4:10", "out the door at 2:25", "five",
     )  # fmt: skip
     assert (found.bar, found.bar_since) == (83, at(14, 20))
+    assert [b.answer for b in found.buttons] == ["off", "not_going"]
 
 
 def test_time_to_go() -> None:

@@ -336,7 +336,7 @@ async def test_rs6_the_card_names_the_stop_and_counts_it_when_behind(
     (card,) = WallView(leaving.app.services).alerts()
     assert (card.state, card.sub) == ("ready", "until we leave at 2:13")
     assert card.detail == "Erin · gas at Shell, Oak St on the way · 37 min drive with traffic"
-    assert [b.label for b in card.buttons] == ["We're off", "Quiet", "Skip gas"]
+    assert [b.label for b in card.buttons] == ["We're off", "Not going", "Skip gas"]
     await at(leaving, 14, 20)
     (card,) = WallView(leaving.app.services).alerts()
     assert card.state == "behind" and card.numerals == "3:07"  # 37 min + 10 at the pump
@@ -414,7 +414,7 @@ async def test_the_part_draws_each_state_and_ticks_from_the_servers_now(
         assert "alert-almost" in await part(leaving, client)
         await at(leaving, 14, 25)
         html = await part(leaving, client)
-        assert "alert-go" in html and "Time to go" in html and "Quiet" not in html
+        assert "alert-go" in html and "Time to go" in html and "Not going" not in html
         await at(leaving, 14, 28)
         html = await part(leaving, client)
         assert "alert-behind" in html and "Leaving now" in html and 'data-sound="' not in html
