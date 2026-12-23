@@ -129,3 +129,20 @@ async def test_not_going_takes_the_card_down_while_getting_ready(
         assert "wall-alert" not in gone.text
         await at(leaving, 14, 21)
         assert "wall-alert" not in (await wall.get("/wall/part/alerts")).text
+
+
+async def test_themi_gets_nervous_in_the_last_five_minutes(
+    leaving: Scenario, fake_gcal: FakeGcal
+) -> None:
+    """Michael (22 Dec 2026): calm Themi while getting ready; from five minutes before
+    leave-by, the nervous one (darting eyes, worried brows, a bead of sweat), turned orange."""
+    fake_gcal.add_event(ERIN, local(15), local(16), summary="Dentist", location="Smile Dental")
+    async with web_client(leaving) as wall:
+        await frame(leaving, wall)
+        await at(leaving, 14, 12)
+        part = (await wall.get("/wall/part/alerts")).text
+        assert "alert-ready" in part and "cham-nervous" not in part and "cham-sweat" not in part
+        for minute in (21, 25):
+            await at(leaving, 14, minute)
+            part = (await wall.get("/wall/part/alerts")).text
+            assert "cham-nervous" in part and "cham-sweat" in part and "cham-brow" in part

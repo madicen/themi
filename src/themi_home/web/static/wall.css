@@ -28,6 +28,9 @@ html.wall-root[data-shape="phone"], html.wall-root[data-shape="phone-wide"] { fo
   --rec: #b3261e; --on-rec: #ffffff;  /* F60d: the mic while it listens */
   /* F60e: Themi the chameleon's own colours (themi.css's), for the body double's scene */
   --cham: #3aa79b; --cham-belly: #b4ead6; --cham-stripe: #23857a; --cham-line: #1b4b46; --cham-eye: #ffffff;
+  /* Themi nervous on the leaving card, from five minutes before leave-by: orange, sweating */
+  --cham-worried: #f08a52; --cham-worried-belly: #fbd3bb; --cham-worried-stripe: #c2410c; --cham-worried-line: #5a1f05;
+  --cham-sweat: #9fd8f5;
   /* WA2: the alerts. Getting ready in teal, the last minutes in orange on the card, running behind on a
      pale orange, the kitchen in amber; each with the text that sits on it. */
   --alert-ready: #1f6b6b; --alert-ready-tint: #dcefee; --on-alert: #ffffff;
@@ -60,6 +63,8 @@ html.dark, body.night {
   --p6: #b4c0d2; --p6-tint: #2a3039; --p6-bg: #21262d; --p6-ring: #7d8a9c;
   --rec: #f2b8b5; --on-rec: #601410;
   --cham: #46b2a6; --cham-belly: #a3dcc7; --cham-stripe: #2a8a80; --cham-line: #0d2624; --cham-eye: #f4f4f0;
+  --cham-worried: #ec8550; --cham-worried-belly: #f6c9ad; --cham-worried-stripe: #b5501c; --cham-worried-line: #2a1206;
+  --cham-sweat: #9fd8f5;
   --alert-ready: #7fcfc8; --alert-ready-tint: #1d3533; --on-alert: #111317;
   --alert-go: #f08a52; --alert-go-tint: #3a2117; --on-go: #111317;
   --alert-behind: #f4a57f; --alert-behind-bg: #3a2117;
@@ -913,6 +918,20 @@ body.alerting:not(.alerts-tucked) .wall-night { opacity: 0.4; }
 .alert-go { flex: 1 1 auto; justify-content: space-between; text-align: center; padding-top: 4rem; }
 .alert-go .alert-head { flex-direction: column; }
 .alert-go .alert-cham { width: 15rem; }
+/* Michael (22 Dec 2026): from five minutes, Themi is nervous (nervous.svg), orange, with a
+   small jitter and a drip of sweat */
+.alert-almost .alert-cham, .alert-go .alert-cham { --cham: var(--cham-worried); --cham-belly: var(--cham-worried-belly);
+  --cham-stripe: var(--cham-worried-stripe); --cham-line: var(--cham-worried-line); }
+.alert-cham .cham-brow { fill: none; stroke: var(--cham-line); stroke-width: 2.4; }
+.alert-cham .cham-sweat { fill: var(--cham-sweat); stroke: var(--cham-line); stroke-width: 1.2; }
+.alert-cham .cham-jitter { transform-box: view-box; transform-origin: 60px 143px; animation: cham-jitter 0.32s linear infinite; }
+.alert-cham .cham-drip { transform-box: view-box; animation: cham-drip 1.6s ease-in infinite; }
+@keyframes cham-jitter { 0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-0.7px, 0) rotate(-1.4deg); } 75% { transform: translate(0.7px, 0) rotate(1.4deg); } }
+@keyframes cham-drip { 0%, 60% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(9px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .alert-cham .cham-jitter, .alert-cham .cham-drip { animation: none; }
+}
 .alert-go .alert-label { display: none; }
 .alert-go .alert-said { font-size: 13rem; letter-spacing: -0.02em; color: var(--alert-go); }
 

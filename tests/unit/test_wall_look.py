@@ -141,7 +141,22 @@ def test_the_last_minutes_keep_the_card_with_orange_where_getting_ready_is_teal(
     assert "var(--alert-go)" in rules[".alert-almost, .alert-go"]  # the border
     assert "var(--alert-go)" in rules[".alert-almost .alert-label"]
     assert "var(--alert-go)" in rules[".alert-almost .alert-fill"]
-    assert "var(--alert-go)" in rules[".alert-almost .alert-button.main, .alert-go .alert-button.main"]
+    assert (
+        "var(--alert-go)" in rules[".alert-almost .alert-button.main, .alert-go .alert-button.main"]
+    )
+
+
+def test_nervous_themi_turns_orange_and_jitters_only_when_motion_is_welcome() -> None:
+    """Michael (22 Dec 2026): from five minutes, the leaving card's Themi is the nervous
+    one, in orange; its jitter and drip stop for Reduce Motion."""
+    rules = dict(blocks())
+    worried = rules[".alert-almost .alert-cham, .alert-go .alert-cham"]
+    for token in ("--cham", "--cham-belly", "--cham-stripe", "--cham-line"):
+        assert f"{token}: var({token.replace('--cham', '--cham-worried')})" in worried
+    assert "animation" in rules[".alert-cham .cham-jitter"]
+    assert "animation" in rules[".alert-cham .cham-drip"]
+    still = CSS[CSS.index("@media (prefers-reduced-motion: reduce) {\n  .alert-cham") :]
+    assert ".cham-jitter" in still.split("}")[0] and "animation: none" in still.split("}")[0]
 
 
 def test_dark_rings_keep_three_to_one() -> None:

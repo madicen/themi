@@ -61,6 +61,7 @@ ENDS = ("off", NOT_GOING, "got_it")  # answers that take an alert off the wall
 QUIET = "quiet"  # keeps the card, without its sounds (no card offers it now; old taps hold)
 NOT_THERE, FOUND = "not_there", "found"  # PD4: a parcel's answers
 SKIP_STOP = "skip_stop"  # RS6: take the stop on the way off, and time the drive again
+NERVOUS = "nervous"  # Michael (22 Dec 2026): Themi from five minutes before leave-by
 CANCEL = "cancel"  # F84: stop a running kitchen timer, here and on the oven
 ANSWERS = (*ENDS, QUIET, NOT_THERE, FOUND, SKIP_STOP, CANCEL)
 PARCELS = "parcels"  # PD4: the doorstep card's key, the same while parcels come and go
@@ -128,7 +129,7 @@ class WallAlert:
     buttons: tuple[Button, ...] = ()
     rows: tuple[AlertRow, ...] = ()  # PD4: several parcels, a row each
     parts: tuple[str, ...] = ()  # PD4: the keys a tap on a part may answer ("parcel:12")
-    scene: str = ""  # PD4: Themi's picture, "doorstep" or "looking"
+    scene: str = ""  # PD4: Themi's picture, "doorstep" or "looking"; a leave card's, "nervous"
 
     @property
     def ends_iso(self) -> str:
@@ -232,10 +233,11 @@ def leave_alert(
             card, label="Almost time to go", numerals=countdown(left), counts="down",
             sub=f"out the door at {leave}",
             bar=left_of(left, ALMOST), bar_since=leaving.leave_by - ALMOST, sound="five",
+            scene=NERVOUS,
         )  # fmt: skip
     if state == "go":
         return replace(
-            card, label="Time to go", numerals="Time to go", sound="go",
+            card, label="Time to go", numerals="Time to go", sound="go", scene=NERVOUS,
             buttons=(Button("off", "We're off", main=True),),
         )  # fmt: skip
     # behind: no sound, no minutes late; RS6: with the minutes at a stop on the way; PW1:
