@@ -587,7 +587,8 @@ async def test_each_ai_job_shows_its_chain(scenario: Scenario, site: httpx.Async
     page = (await site.get("/ai")).text
     labels = [b.label for b in scenario.app.ai_settings.backends(scenario.member("Erin").id)]
     chain = row_of(page, "job-conversation")
-    assert "Conversation" in chain and " → ".join(labels[:2]) in chain
+    # WS8: a table row: the job, its first choice, and what's tried if that fails
+    assert "Conversation" in chain and f"<td>{labels[0]}</td>\n    <td>{labels[1]}</td>" in chain
 
 
 async def test_the_picture_switch_and_the_picture_cap(
@@ -603,7 +604,8 @@ async def test_the_picture_switch_and_the_picture_cap(
     page = (await site.get("/ai")).text
 
     def form_of(backend_id: int) -> str:
-        return page.split(f'id="backend-{backend_id}"')[1].split("</form>")[0]
+        card = page.split(f'id="backend-{backend_id}"')[1]  # WS8: its form under Change
+        return card.split(f'action="/ai/backends/{backend_id}"')[1].split("</form>")[0]
 
     assert 'name="supports_images"' in form_of(local.id)
     assert 'name="supports_images"' not in form_of(claude.id)

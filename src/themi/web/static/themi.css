@@ -754,3 +754,37 @@ button.step.ticked-to-do::before { background: var(--accent); border-color: var(
 span.step.ticked { text-decoration: line-through; color: var(--muted); }
 .talk-summary { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); background: var(--soft); border-radius: 8px; }
 @media (max-width: 760px) { .talk-parts { grid-template-columns: 1fr; } }
+
+/* WS8: My AI */
+.ai-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.ai-service { margin: 0; padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); }
+.ai-service header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.ai-service h3 { margin: 0; font-size: 1rem; }
+.ai-service p { margin: 0; }
+.ai-service .fold { margin-top: var(--space-2); }
+.ai-add { justify-content: center; border-style: dashed; }
+.ai-add > summary { font-weight: 600; color: var(--accent); cursor: pointer; }
+.warn-text { color: var(--warn); }
+table.ai-jobs { width: 100%; border-collapse: collapse; margin-bottom: var(--space-3); background: var(--card);
+  border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+table.ai-jobs th, table.ai-jobs td { text-align: left; padding: .55rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.ai-jobs thead th { font-size: .8rem; color: var(--muted); font-weight: 600; background: var(--soft); }
+table.ai-jobs tbody th { font-weight: 600; }
+table.ai-jobs details.job-change > summary { color: var(--accent); cursor: pointer; }
+table.ai-jobs details.job-change[open] { min-width: 18rem; }
+.limit-line > summary { display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); cursor: pointer; list-style: none; }
+.limit-line > summary .link { color: var(--accent); }
+.limit-line > form { padding: 0 var(--space-3) var(--space-3); }
+@media (max-width: 760px) {
+  table.ai-jobs thead { display: none; }
+  table.ai-jobs tr { display: grid; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--line); }
+  table.ai-jobs th, table.ai-jobs td { border: 0; padding: .3rem .75rem; }
+  table.ai-jobs td:nth-of-type(1)::before { content: "First: "; color: var(--muted); }
+  table.ai-jobs td:nth-of-type(2)::before { content: "Then: "; color: var(--muted); }
+  table.ai-jobs td:last-child { grid-column: 1 / -1; }
+}
+@media (min-width: 761px) {
+  table.ai-jobs { table-layout: fixed; }
+  table.ai-jobs th:nth-child(1) { width: 42%; } table.ai-jobs th:nth-child(2), table.ai-jobs th:nth-child(3) { width: 22%; }
+}
+.ai-service .fold > summary { font-size: .95rem; }

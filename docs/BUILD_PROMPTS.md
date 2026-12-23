@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS8 | Website pages: My AI | Website pages | [ ] |
 | WS9 | Website pages: Accounts | Website pages | [ ] |
 | WS10 | Website pages: Trust tiers | Website pages | [ ] |
 | WS11 | Website pages: Family and Children | Website pages | [ ] |
@@ -868,20 +867,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS8 · Website pages: My AI
-Status: [ ]
-Depends on: WS1
-Read first: the mock's My AI board; `ai.html`, `_test_result.html`; `ai/settings.py`.
-- UI: AI services are cards with their status (Working, Not reachable) and the key's last
-  letters. Where each job goes is a table: job, first choice, if that fails, grouped by kind.
-- QoL: "Test it" on each says how fast it answered, or that it didn't. A banner names jobs with
-  nothing set, and fixes them in one press. Adding a service is one tile; picture limits are one
-  line with Change.
-- Keys are never shown beyond their last letters, nor logged.
-Energy: none.
-Tests: the test's time and its failure (fakes, no network); the banner and its fix; a key's last
-letters only; the table's groups.
 
 ### WS9 · Website pages: Accounts
 Status: [ ]

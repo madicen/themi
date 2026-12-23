@@ -150,6 +150,8 @@ class ConnectionResult:
     provider: str
     model: str
     detail: str
+    seconds: float | None = None  # WS8: how long it took to answer, when it did
+    backend_id: int | None = None
 
 
 class AIRouter:
@@ -175,6 +177,7 @@ class AIRouter:
         self._factory = factory or build_provider
         # F61c (bug #267): told when a backend's model turns out not to exist (a 404).
         self.gone_listeners: list[GoneListener] = []
+        self.tested: dict[int, ConnectionResult] = {}  # WS8: each backend's last test, by id
 
     def client_for(self, member_id: int, task: AITask) -> TaskClient:
         return TaskClient(self, member_id, AITask(task))
@@ -385,6 +388,38 @@ class AIRouter:
         return await call_with_retry(
             once, kind, policy=self.policy, sleep=self._sleep, rng=self._rng, on_retry=on_retry
         )
+
+    async def test_backend(self, member_id: int, backend_id: int) -> ConnectionResult:
+        """WS8: try one of a member's backends with its own model (no fallback), timed, and
+        keep the result for its card ("Working", "Not reachable")."""
+        entry = self.settings.resolve_backend(member_id, backend_id)
+        if entry is None:
+            return ConnectionResult(False, "", "", "", "that isn't one of your services")
+        started = clock.now()
+        try:
+            provider = self._counted(entry)
+            response = await call_with_retry(
+                lambda: provider.chat(
+                    CONNECTION_TEST_PROMPT, [Message.user("ping")], max_tokens=2000
+                ),
+                CallKind.INTERACTIVE,
+                policy=self.policy,
+                sleep=self._sleep,
+                rng=self._rng,
+            )
+        except AIError as exc:
+            result = ConnectionResult(
+                False, entry.label, entry.config.kind, entry.config.resolved_model, str(exc),
+                backend_id=backend_id,
+            )  # fmt: skip
+        else:
+            took = round((clock.now() - started).total_seconds(), 1)
+            result = ConnectionResult(
+                True, entry.label, response.provider, response.model, "Connected and answering.",
+                seconds=took, backend_id=backend_id,
+            )  # fmt: skip
+        self.tested[backend_id] = result
+        return result
 
     async def test_connection(
         self, member_id: int, task: AITask, position: int = 0

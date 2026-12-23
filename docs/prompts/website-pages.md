@@ -11,6 +11,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS5 | Website pages: Week | Website pages | [x] 2026-12-22 |
 | WS6 | Website pages: Chat | Website pages | [x] 2026-12-22 |
 | WS7 | Website pages: Talks | Website pages | [x] 2026-12-22 |
+| WS8 | Website pages: My AI | Website pages | [x] 2026-12-22 |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -222,3 +223,34 @@ Notes:
   (`Talks.mark_done`) ends that talk with its summary (finish takes the talk now), leaving
   the one going on alone.
 - "Think something through" starts one through the same path as /think and a topic.
+
+### WS8 · Website pages: My AI
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's My AI board; `ai.html`, `_test_result.html`; `ai/settings.py`.
+- UI: AI services are cards with their status (Working, Not reachable) and the key's last
+  letters. Where each job goes is a table: job, first choice, if that fails, grouped by kind.
+- QoL: "Test it" on each says how fast it answered, or that it didn't. A banner names jobs with
+  nothing set, and fixes them in one press. Adding a service is one tile; picture limits are one
+  line with Change.
+- Keys are never shown beyond their last letters, nor logged.
+Energy: none.
+Tests: the test's time and its failure (fakes, no network); the banner and its fix; a key's last
+letters only; the table's groups.
+
+Notes:
+- Services are cards: name, kind and model, a status chip (Working, Not reachable, Not tested
+  yet) and "Key ending …abcd". The status is the service's last "Test it" (kept on the router,
+  `AIRouter.tested`, so a restart forgets it) or its circuit breaker being open. The key's
+  last four letters come from `Backend.key_end`, and only for a key longer than eight; the
+  rest of the key is never rendered or logged.
+- "Test it" (`POST /ai/backends/{id}/test`, `AIRouter.test_backend`) tries that service with
+  its own model and says how long it took, by `themi.clock`.
+- The banner names the jobs with nothing set, and "Set them up" (`POST /ai/fill`,
+  `AISettingsStore.fill_unset`) gives each a service: Gemini's with the job's model when
+  there's one, else the conversation's first choice. A job that needs a model of its own
+  (voice notes, embedding, pictures) is named, not guessed.
+- The jobs are a table per heading: job, first choice, if that fails, Change. Picture limits are
+  one line each with Change. Adding a service is one tile.
+- Changed tests: test_admin_pages' chain check reads the table's cells, and its form helper
+  finds the edit form under the card's Change.

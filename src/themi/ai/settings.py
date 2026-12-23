@@ -73,6 +73,7 @@ class Backend:
     supports_audio: bool
     supports_images: bool  # F34gb: an OpenAI-compatible model that sees pictures
     effort: str | None
+    key_end: str = ""  # WS8: the key's last letters, to tell keys apart; never more of it
 
 
 @dataclass(frozen=True)
@@ -90,7 +91,15 @@ class ResolvedEntry:
     config: AdapterConfig
 
 
-def _backend_from_row(row: dict[str, Any]) -> Backend:
+KEY_END = 4  # WS8: how many of a key's last letters the page shows
+DEFAULT_MODELS = {  # the jobs that need a model of their own, Gemini's for each
+    AITask.TRANSCRIPTION: GEMINI_AUDIO_MODEL,
+    AITask.EMBEDDING: GEMINI_EMBEDDING_MODEL,
+    AITask.STEP_IMAGE: GEMINI_IMAGE_MODEL,
+}
+
+
+def _backend_from_row(row: dict[str, Any], key_end: str = "") -> Backend:
     return Backend(
         id=row["id"],
         member_id=row["member_id"],
@@ -105,6 +114,7 @@ def _backend_from_row(row: dict[str, Any]) -> Backend:
         supports_audio=bool(row["supports_audio"]),
         supports_images=bool(row["supports_images"]),
         effort=row["effort"],
+        key_end=key_end,
     )
 
 
@@ -183,7 +193,56 @@ class AISettingsStore:
         rows = self.db.query(
             "SELECT * FROM ai_backends WHERE member_id = ? ORDER BY id", (member_id,)
         )
-        return [_backend_from_row(r) for r in rows]
+        return [_backend_from_row(r, self._key_end(r)) for r in rows]
+
+    def _key_end(self, row: dict[str, Any]) -> str:
+        if not row["api_key"]:
+            return ""
+        key = self._cipher.decrypt(row["api_key"]).reveal()
+        return key[-KEY_END:] if len(key) > 2 * KEY_END else ""
+
+    def resolve_backend(self, member_id: int, backend_id: int) -> ResolvedEntry | None:
+        """WS8: one of the member's backends, key decrypted, to test it. For the router only."""
+        row = self.db.one(
+            "SELECT * FROM ai_backends WHERE id = ? AND member_id = ?", (backend_id, member_id)
+        )
+        if row is None:
+            return None
+        config = AdapterConfig(
+            kind=row["kind"],
+            model=row["model"],
+            api_key=self._cipher.decrypt(row["api_key"]) if row["api_key"] else None,
+            base_url=row["base_url"],
+            timeout=row["timeout"],
+            supports_tools=bool(row["supports_tools"]),
+            supports_structured=bool(row["supports_structured"]),
+            supports_audio=bool(row["supports_audio"]),
+            supports_images=bool(row["supports_images"]),
+            effort=row["effort"],
+        )
+        return ResolvedEntry(row["id"], row["label"], config)
+
+    def fill_unset(self, actor: Actor, member_id: int, tasks: Sequence[AITask]) -> list[AITask]:
+        """WS8: jobs with nothing set get a backend: Gemini's with the model for the job when
+        they have one, else (for jobs any chat model can do) the conversation's first choice.
+        Returns the jobs it set; a job only a special model can do is left when there's none."""
+        self._require_self(actor, member_id)
+        backends = self.backends(member_id)
+        gemini = next((b for b in backends if b.kind == "gemini"), None)
+        talk = self.chain(member_id, AITask.CONVERSATION)
+        filled = []
+        for task in tasks:
+            if self.chain(member_id, task):
+                continue
+            if gemini is not None:
+                entry = RouteEntry(gemini.id, DEFAULT_MODELS.get(task))
+            elif talk and task not in DEFAULT_MODELS:
+                entry = RouteEntry(talk[0].backend_id, None)
+            else:
+                continue
+            self.set_chain(actor, member_id, task, [entry])
+            filled.append(task)
+        return filled
 
     def update_backend(self, actor: Actor, backend_id: int, **changes: Any) -> Backend:
         """Change any add_backend field. `api_key=None` leaves the key; use `clear_key`."""
@@ -309,13 +368,8 @@ class AISettingsStore:
                     supports_audio=True,
                 ).id
             )
-            models = {
-                AITask.TRANSCRIPTION: GEMINI_AUDIO_MODEL,
-                AITask.EMBEDDING: GEMINI_EMBEDDING_MODEL,
-                AITask.STEP_IMAGE: GEMINI_IMAGE_MODEL,
-            }
             for task in AITask:
-                model = models.get(task)
+                model = DEFAULT_MODELS.get(task)
                 self.set_chain(SYSTEM, member_id, task, [RouteEntry(backend_id, model)])
 
     def resolve(self, member_id: int, task: AITask) -> list[ResolvedEntry]:
