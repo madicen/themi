@@ -69,6 +69,16 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | WS19 | Website pages: Emails to archive | Website pages | [ ] |
 | WS20 | Website pages: Usage and Development | Website pages | [ ] |
 | WS21 | Website pages: the README, the guides and pictures | Website pages | [ ] |
+| FL1 | Flights: the module, AirLabs and following a flight | Flights | [ ] |
+| FL2 | Flights: the watcher | Flights | [ ] |
+| FL3 | Flights: timing a pickup | Flights | [ ] |
+| FL4 | Flights: the pickup on the wall | Flights | [ ] |
+| FL5 | Flights: finding flights in email and the calendar | Flights | [ ] |
+| FL6 | Flights: departures and drop-offs | Flights | [ ] |
+| FL7 | Flights: Trips | Flights | [ ] |
+| FL8 | Flights: learning the times | Flights | [ ] |
+| FL9 | Flights: adsb.lol for the last half-hour | Flights | [ ] |
+| FL10 | Flights: FlightAware as a source | Flights | deferred |
 
 ## Tracks
 
@@ -1246,3 +1256,190 @@ Read first: the README; `docs/FEATURES.md`; the module guides under `setup/`;
 - Look at every page once more, wide and phone, light and dark, against the mock.
 Energy: none. Docs.
 Tests: the docs' pictures check.
+
+## Flights
+
+Design source: the [Themi Flights Plan](https://claude.ai/artifact/ERHZ9Y2rrT9KgtFgnqovod).
+Read it with the Claude Docs tools, like the other plans. How it looks is in the interactive
+mock, Themi flights: pickups and departures, https://claude.ai/artifact/7Wpg9q5HWd1ywbBQgi8PfH
+(a design canvas, read with the artifact tools). Michael asked on 2026-12-22 for a flight
+module that follows a flight and says when to leave: a pickup (anyone landing), a drop-off,
+and our own flights, carried by Trips. AirLabs' free key is the main source (probed the same
+day: every field a pickup needs, 1,000 calls a month, no card); Gmail finds flights and the
+facts around them; adsb.lol and FlightAware are optional.
+
+The prefix is FL. Rules every FL prompt keeps (the plan's "Rules every FL prompt keeps"):
+
+- Times are worked out in code from the data and `themi.clock`, never by a model. A model
+  only reads fields out of an email; code checks each (a real airline code, a flight number,
+  a date ahead).
+- Only a flight number, a date and an airport code leave the house, and only to the flight
+  source. Never a traveller's name or a booking reference.
+- A source's answer is outside text: code parses it into fields; free text is cut to 60
+  characters, shown plain, never given to a model as instructions.
+- Messages through the outbox; offers through `themi.autonomy.stage`; a traveller's pronouns
+  through `spoken()`.
+- Keys encrypted at rest and redacted, set on the Flights page as `setting(...)` fields. Each
+  source sends its own generic user agent (AirLabs' Cloudflare refuses Python's, error 1010).
+- The flights and travellers tables are the Flights module's, owned by the household; Trips,
+  travel and the wall ask the `Flights` service, and Flights asks Trips' service.
+- Calls are counted against each source's limit; Themi stops before a limit, never past it.
+- No real calls in the default run: sources take an `httpx` transport, faked in
+  `tests/fakes/flights.py` with recorded answers (the probe's shapes, a codeshare with
+  nonsense times, a cancellation, a diversion).
+
+### FL1 · Flights: the module, AirLabs and following a flight
+Status: [ ]
+Depends on: PW5
+Read first: the plan's "What Flights is", "Finding flights" and "Flight data"; the canvas's
+Main board; `themi_google/travel.py`; `themi_google/parcels.py` (a module with a source).
+- The Flights module in the Trips group (not a starter), requiring travel times. Its own
+  migrations: `flights` (number, operating number, date, airports, use, who drives, last
+  reading) and `travellers` (a member or a guest: name, pronouns, usually checks a bag, needs
+  assistance, Global Entry), owned by the household.
+- `FlightSource` and the AirLabs source: `flight` for today, `schedules` for a later date;
+  readings parsed into fields; the checks in "Checking the data" (an arrival before or just
+  after takeoff thrown away, codeshares followed by the operating flight); the call counter
+  against 1,000 a month.
+- The Flights page on More with the AirLabs key (`setting(...)`) and the followed flights.
+- The `follow_flight` tool ("Mom's on UA 1532 Thursday, can you get her?") with its eval case;
+  days worked out in code. It sends `flight_watching` with its buttons (checked bag,
+  carry-on only, someone else is getting her, not a pickup).
+**Energy:** a new kind, `flight_watching`, declared `receptivity`; nothing about energy yet
+(the load comes in FL3); no switch.
+Tests: AirLabs answers parsed (the probe's shapes); the bad codeshare row thrown away; the
+counter stops at the limit; the tool's days; the buttons change the flight; the key redacted.
+Scenario: Michael says Mom's on UA 1532 Thursday, and Themi confirms the flight and its
+gate time.
+Notes:
+- Setup: `AIRLABS_API_KEY` is in Michael's local `.env` from the probe (2026-12-22); the
+  household key belongs on the Flights page.
+
+### FL2 · Flights: the watcher
+Status: [ ]
+Depends on: FL1
+Read first: the plan's "Flight data" (When Themi checks) and "When Themi speaks".
+- A job on `themi.clock` that checks each followed flight on the plan's schedule (6 hours, 30
+  minutes, 10 in the air, until at the gate), keeping the last good reading and when it was
+  read; past 800 calls in a month only today's flights every 15 minutes; at 1,000 it stops
+  and says so once.
+- `flight_moved` when the leave time moves 15 minutes or more (smaller moves fold in), and
+  `flight_cancelled` at once for a cancellation or a diversion. Calls on the usage card.
+**Energy:** two new kinds, `flight_moved` and `flight_cancelled`, `receptivity`, sent at once,
+not held by burnout. No switch.
+Tests: the schedule by phase on a frozen clock; a 10-minute slip folded, a 20-minute one sent;
+cancelled and diverted; a failed call keeps the last reading; the monthly limits.
+Scenario: Mom's flight slips 55 minutes over a morning, and Michael gets one message.
+
+### FL3 · Flights: timing a pickup
+Status: [ ]
+Depends on: FL2
+Read first: the plan's "Timing a pickup", "When Themi speaks" and "Energy"; the canvas's
+Timing and Telegram-Pickup boards; the travel module's leave times and walk-ins.
+- The steps from the gate to the curb (taxi in, off the plane, customs from `dep_country`,
+  bags, the walk out), each a default until FL8 learns it.
+- The pickup as a leave time through travel: the arrivals curb, the time she's out, a walk-in
+  of 0 or the place's parking ("park and meet at baggage"); the travel heads-up and leave
+  message with the cell phone lot; already on the way and later, a place to wait.
+- `flight_landed` (landed, at the gate, the belt) with Got her; "someone else is getting her"
+  asks who and sends the times to them.
+- The driver's load through `services.energy`, moving with the flight.
+**Energy:** load coming for the driver (the drive both ways and the wait), pushed through
+`services.energy` under the existing calendar and the road switch (EM5); `flight_landed` is a
+new `receptivity` kind, sent at once.
+Tests: each step on and off (bags, abroad, Global Entry, wide-body, assistance); the leave
+time through travel; Got her recorded; someone else driving; the load moves with a delay.
+Scenario: `tests/scenarios/test_flight_pickup.py`: a pickup at 5:20 pm holds an evening chore
+to the morning, and when the flight lands an hour earlier the nudge comes back that evening.
+Notes:
+- The wording in the plan's "When Themi speaks" is approved with Michael before this is [x].
+
+### FL4 · Flights: the pickup on the wall
+Status: [ ]
+Depends on: FL3
+Read first: the plan's "The wall"; the canvas's Wall-Pickup board; the Wall Alerts Plan.
+- The pickup card in Today: title, flight and route, the driver, a plain status chip, the
+  progress bar, the three tiles (at the gate, out, leave); cancelled as dashes with what's
+  known. Teal for a pickup.
+- "Flights we're following" beside Today, two weeks ahead.
+- The out-the-door countdown takes over at the leave time, as for any event.
+**Energy:** none. No new stream or kind.
+Tests: each status; the "was 3:40" note; a guest's card shows only name, flight and times;
+no energy score; light and dark.
+
+### FL5 · Flights: finding flights in email and the calendar
+Status: [ ]
+Depends on: FL2
+Read first: the plan's "Finding flights"; `themi_google/triage.py` (the event fields).
+- With Flights on, a flight confirmation fills flight fields (number, date, route,
+  passengers, seats, bags bought, assistance), checked in code; a forwarded itinerary is the
+  same; the operating flight of a codeshare is followed.
+- A rebooking email makes the new flight the one followed, and says so.
+- A calendar event with a flight number in its title or notes offers to follow it.
+- Each found flight sends `flight_watching` to confirm before it's watched.
+**Energy:** none new: what's found enters as FL3's load once confirmed.
+Tests: confirmations from a few airlines' fake emails; a forwarded one; a codeshare; a
+rebooking; an event's flight number; an email's instructions stay data.
+
+### FL6 · Flights: departures and drop-offs
+Status: [ ]
+Depends on: FL3
+Read first: the plan's "Timing a departure and a drop-off" and "When Themi speaks"; the
+canvas's Timing and Telegram-Departure boards.
+- The timing back from the scheduled departure: boarding, the walk to the gate, security
+  (PreCheck), bag drop before the airline's cutoff, parking or the curb, the drive and
+  getting ready.
+- The delay rule: half a posted delay at most, never past bag drop on the scheduled time.
+- `flight_check_in` (check-in open), `flight_plan` (the evening before, with up-by), and
+  `flight_changed` (gate change, posted delay).
+- A drop-off: the same, ending at the departures curb, for the driver.
+**Energy:** three new kinds, `receptivity`; `flight_changed` sent at once. The drop-off's
+drive is FL3's load; our own flight's load is the trip's travel day (FL7).
+Tests: each step; the delay rule with and without bags; check-in once; the plan's up-by from
+getting-ready time; a gate change.
+Scenario: HA 11 at 7:25 am: the plan at 8 pm, a posted delay that moves nothing with bags.
+Notes:
+- The wording is approved with Michael before this is [x].
+
+### FL7 · Flights: Trips
+Status: [ ]
+Depends on: FL6, FL4
+Read first: the plan's "Timing a departure and a drop-off" (Our flight and Trips) and "The
+wall"; the canvas's Wall-Departure board; `themi_home/trips.py`, `trip_wall.py`.
+- A trip's flights out and home are followed when both modules are on; the flight out sets
+  the trip's `leave_at`, the flight home its `home_at` (landing, the pickup steps, the drive
+  home), through the `Trips` service.
+- The departure card on the wall from the evening before (the times row and the ticks), and
+  the away card with the flight home.
+**Energy:** none new: the travel day's load (`TRAVEL_LOAD`) moves to the real times.
+Tests: leave_at and home_at follow the flights; each module alone still works; the cards.
+Scenario: a trip's flight home lands two hours late, and coming home moves with it.
+
+### FL8 · Flights: learning the times
+Status: [ ]
+Depends on: FL3, FL6
+Read first: the plan's "Learning".
+- Gate to curb per traveller and airport (from Got her), taxi in per airport, security and the
+  walk to the gate per airport, terminal and lane; the median of the last five; a said time
+  wins ("SFO security is more like 20 minutes").
+- The Flights page shows each with where it came from.
+**Energy:** none.
+Tests: the median; a said time wins; one odd day doesn't swing it.
+
+### FL9 · Flights: adsb.lol for the last half-hour
+Status: [ ]
+Depends on: FL3
+Read first: the plan's "Flight data"; adsb.lol's API docs (not yet read: check the callsign
+and hex lookups and the limits first, and stop if they differ from the plan).
+- Optional, on the Flights page: in the last 30 minutes, the plane's position every 2 minutes
+  by `hex` from AirLabs; landed, taxiing and stopped at the gate; "landed" confirmed on the
+  ground; attribution for ODbL.
+**Energy:** none.
+Tests: the phases from recorded positions; the limit per day; off means AirLabs every 5.
+
+### FL10 · Flights: FlightAware as a source (deferred)
+Status: deferred
+Depends on: FL2
+Read first: the plan's "Flight data" and "Decisions for Michael".
+- FlightAware AeroAPI behind `FlightSource` (a card on file): gate and runway times apart,
+  `baggage_claim`, and the incoming plane's warning; the counter against the $5 a month.
