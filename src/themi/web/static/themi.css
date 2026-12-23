@@ -870,3 +870,10 @@ button.pin.on svg { fill: currentColor; }
 .move-to form { margin: 0; }
 .move-to button { width: 100%; text-align: left; background: none; border: 0; }
 .plan-theirs { margin-top: var(--space-3); }
+
+/* WS14: Maintenance: who looks after it, and the months it's done in */
+.month-strip { display: inline-grid; grid-template-columns: repeat(12, 5px); gap: 2px; align-items: center; margin-right: var(--space-2); }
+.month-strip span { height: 12px; border-radius: 2px; background: var(--line); }
+.month-strip span.on { background: var(--accent); }
+.avatar.small { width: 1.8rem; height: 1.8rem; font-size: .8rem; margin-right: var(--space-2); }
+.note-for-next { background: var(--info-bg); padding: var(--space-2) var(--space-3); border-radius: var(--radius); }

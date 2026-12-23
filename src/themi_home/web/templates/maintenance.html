@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_row.html" import row %}
+{% from "_page.html" import page_head %}
 {% block title %}Maintenance · Themi{% endblock %}
 {% macro fields(item=None) %}
     <label>Name <input type="text" name="name" maxlength="80" value="{{ item.name if item else '' }}" required></label>
@@ -21,31 +22,53 @@
     </label>
 {% endmacro %}
 {% block content %}
-<h1>Maintenance</h1>
+{{ page_head("Maintenance") }}
 <p class="muted">The jobs that come round every few months or once a season: filters, gutters,
 fertilizing the trees. Themi offers at most one a day, at a good moment for whoever does it,
 and puts due dates on the family calendar. Tell it in chat too ("changed the furnace filter,
 used the 16x25").</p>
 
+{% macro month_strip(active) -%}
+<span class="month-strip" aria-hidden="true">{% for name in months %}<span class="{{ 'on' if (not active or loop.index in active) else '' }}" title="{{ name }}"></span>{% endfor %}</span>
+{%- endmacro %}
+{% if not rows %}<p class="empty muted">Nothing on the maintenance list yet.</p>{% endif %}
+{% for title, found in groups if found %}
+<section class="upkeep-group">
+<h2>{{ title }}</h2>
 <div class="rows">
-  {% for r in rows %}
+  {% for r in found %}
   {% set chips = [] %}
-  {% if r.offered %}{% set chips = chips + [("Offered", "info")] %}{% elif r.overdue %}{% set chips = chips + [("Due", "warn")] %}{% endif %}
+  {% if r.offered %}{% set chips = chips + [("Offered", "info")] %}{% elif r.put_off %}{% set chips = chips + [("Not this week", "")] %}{% elif r.overdue %}{% set chips = chips + [("Due", "warn")] %}{% endif %}
   {% set meta = "Due " ~ ("today" if r.due == today else r.due.strftime("%a %-d %b")) ~ " · " ~ r.every ~ ", " ~ r.months %}
   {% call(part) row(r.item.name, meta=meta, chips=chips, id="item-" ~ r.item.id, open=opened == r.item.id | string) %}
-  {% if part == "body" %}
+  {% if part == "actions" %}
+    {{ month_strip(r.item.active_months) }}
+    {% if r.owner %}<span class="avatar small tone-{{ r.owner_tone }}" title="{{ r.owner }} looks after it">{{ r.owner[:1] }}<span class="sr-only">{{ r.owner }} looks after it</span></span>{% endif %}
+    {% if title == "Due now" %}
+    <form method="post" action="/maintenance/{{ r.item.id }}/done">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="from" value="row">
+      <button class="small" aria-label="Done today: {{ r.item.name }}">Done today</button>
+    </form>
+    {% endif %}
+  {% else %}
     <p class="muted">{% if r.last %}Last done {{ r.last.strftime("%a %-d %b %Y") }}.{% else %}Not done here yet.{% endif %}
-      {% if r.owner %}{{ r.owner }} looks after it.{% endif %}</p>
+      {% if r.owner %}{{ r.owner }} looks after it.{% else %}Whoever has room does it.{% endif %} Done in {{ r.months }}.</p>
+    {% if r.note %}<p class="note-for-next"><strong>From last time:</strong> {{ r.note }}</p>{% endif %}
     {% if r.item.guide %}
     <ol class="steps">{% for step in r.item.guide %}<li>{{ step }}</li>{% endfor %}</ol>
     {% endif %}
     <form method="post" action="/maintenance/{{ r.item.id }}/done" class="add-item">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="text" name="notes" placeholder="Notes for next time (optional)" aria-label="Notes for next time" maxlength="500">
+      <input type="text" name="notes" placeholder="A note for next time (optional)" aria-label="A note for next time" maxlength="500">
       <button>Done today</button>
     </form>
+    {% if title == "Due now" and not r.put_off %}
+    <form method="post" action="/maintenance/{{ r.item.id }}/later" class="buttons">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet">Not this week</button>
+    </form>
+    {% endif %}
     {% if r.runs %}
-    <h3>Past runs</h3>
+    <h3>The last times</h3>
     <ul class="items">
       {% for run in r.runs %}
       <li>{{ run.done_on.strftime("%-d %b %Y") }}{% if run.done_by %} · {{ names.get(run.done_by, "") }}{% endif %}{% if run.notes %} · {{ run.notes }}{% endif %}</li>
@@ -71,9 +94,11 @@ used the 16x25").</p>
     </div>
   {% endif %}
   {% endcall %}
-  {% else %}
-  <p class="empty muted">Nothing on the maintenance list yet.</p>
   {% endfor %}
+</div>
+</section>
+{% endfor %}
+<div class="rows">
   <details class="add">
     <summary>A new item</summary>
     <form method="post" action="/maintenance">

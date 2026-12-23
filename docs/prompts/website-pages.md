@@ -17,6 +17,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS11 | Website pages: Family and Children | Website pages | [x] |
 | WS12 | Website pages: Rules and memory | Website pages | [x] |
 | WS13 | Website pages: Running on empty | Website pages | [x] |
+| WS14 | Website pages: Maintenance | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -350,3 +351,16 @@ Energy: none. The plan as kept today.
 Tests: a move and its Undo; what can't be moved; adding to a card; the summing-up line; the
 partner's side.
 Notes: Cards are the four parts, renamed (Still comes to you, Goes to <partner>, A shorter version, Can wait), each with a colour (p0, family, p3, p6) and a count (the me card counts the medicines row and the check-ins that still come; Can wait the held check-ins). `Plan.move` keeps a line's words and its short version, so Undo back to the shorter card brings the short back; POST /running-on-empty/{id}/move. A medicine (`burnout_plan.MEDICINE`) can't go to Can wait by Move, the row's form, add or chat (`Plan.add`/`change` refuse it); the Medicines row and the check-ins have no Move. The partner's side is right under the cards, in their pronouns. Tests: tests/scenarios/test_running_on_empty_page.py; golden routes updated.
+
+### WS14 · Website pages: Maintenance
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Upkeep and PhoneUpkeep boards; `maintenance.html` (Home module).
+- UI: grouped by Due now, Coming up, Later this year. Who looks after it is an avatar; the
+  months it's done in are a small strip of 12.
+- QoL: "Done today" on the row for what's due, without opening it. Open: steps, the last times
+  with their notes, a note for next time, Not this week, Change it.
+Energy: none.
+Tests: the groups at a frozen date; Done today with Undo; a note for next time kept and shown
+next time; Not this week.
+Notes: Groups are Due now (due or offered), Coming up (within 30 days), Later this year, and a fourth, Next year, for what's due after this year (the prompt's three left those out). `Maintenance.unlog` (Undo of Done today: removes that run if it's today's; an offer it completed stays done), `put_off` (Not this week: cancels an open offer, which puts it off a week as before, else sets skip_until), `last_note` ("From last time", shown when the item opens). Done today on the row (only for Due now) goes back to the list closed. The owner's avatar is in their colour (DC14). Routes /maintenance/{id}/undone and /later. Tests: tests/scenarios/test_maintenance_page.py; golden routes updated.

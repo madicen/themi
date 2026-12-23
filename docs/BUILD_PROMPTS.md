@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS14 | Website pages: Maintenance | Website pages | [ ] |
 | WS15 | Website pages: Spending and Takeout | Website pages | [ ] |
 | WS16 | Website pages: Safeway | Website pages | [ ] |
 | WS17 | Website pages: Trips | Website pages | [ ] |
@@ -862,18 +861,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS14 · Website pages: Maintenance
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Upkeep and PhoneUpkeep boards; `maintenance.html` (Home module).
-- UI: grouped by Due now, Coming up, Later this year. Who looks after it is an avatar; the
-  months it's done in are a small strip of 12.
-- QoL: "Done today" on the row for what's due, without opening it. Open: steps, the last times
-  with their notes, a note for next time, Not this week, Change it.
-Energy: none.
-Tests: the groups at a frozen date; Done today with Undo; a note for next time kept and shown
-next time; Not this week.
 
 ### WS15 · Website pages: Spending and Takeout
 Status: [ ]
