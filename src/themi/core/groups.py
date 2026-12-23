@@ -108,6 +108,7 @@ CALENDAR = ToolGroup(
         # F108: "I'm leaving now", "heading out", "we're off"
         r"|\bleaving\b|\b(?:head|heading|headed) (?:out|over)\b|\bon (?:my|our) way\b"
         r"|\bwe.?re off\b|\b(?:I|we)(?:.ve)? (?:just |already )?left\b"
+        r"|\b(?:departure|leave|leaving) card\b"  # F110b
     ),
     examples=(
         "What's on my calendar today?",
@@ -122,6 +123,7 @@ CALENDAR = ToolGroup(
         "How long would it take to drive to the airport?",
         "When should I leave to get there by noon?",
         "I'm heading out to the appointment now",  # F108
+        "Put the leave card for the dentist up on the wall",  # F110b
         "I like five minutes to settle in when I get somewhere",  # PW1
         "Parking at the hospital takes fifteen minutes",  # PW2
         "Find me a free hour this week for the taxes",
@@ -140,6 +142,7 @@ CALENDAR = ToolGroup(
         "drive_time",
         "open_in_maps",  # F101e
         "say_leaving",  # F108
+        "show_leave_card",  # F110b
         "set_event_early",  # F62b
         "set_time_to_settle",  # PW1
         "set_place_parking",  # PW2

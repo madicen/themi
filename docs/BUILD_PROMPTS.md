@@ -35,9 +35,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | PT7 | Package tracking: the FedEx lookup | Package tracking | deferred |
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
-| FD4 | Food deliveries: on the frame | Food deliveries | [ ] |
-| FD7 | Food deliveries: a Safeway order on the frame | Food deliveries | [ ] |
-| VA10 | Trips: on a real trip | Trips | [ ] |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [ ] |
 | KT3 | Tween: the family group | Children: Tween | [~] blocked (Michael: Telegram or not) |
 | KT4 | Tween: her web chat and safety signals | Children: Tween | [~] blocked (open questions) |
@@ -542,159 +539,6 @@ Energy: none (as MU1).
 
 Notes:
 
-## Food deliveries
-
-Design source: this section, building on the doorstep alert in the [Themi Parcel Lookup and
-Doorstep Plan](https://claude.ai/artifact/U4tSzd55jRRNPauAdyaFsN) ("The doorstep alert",
-"Not there: the follow-up"). There is no plan of its own; where this section and the PD plan
-differ for a food order, this section wins. On 2026-12-06 Michael asked for the wall's
-doorstep alert when a DoorDash order arrives. The Pi's mail (kept since 2026-10-20) shows
-DoorDash sends two emails per order, both from `no-reply@doordash.com`, and triage sorts both
-as `receipt` with no parcels, so the wall never hears of them:
-
-- at ordering: "Order Confirmation for Michael from Chipotle Mexican Grill", with "The
-  estimated delivery time for your order is 6:03 PM - 6:17 PM";
-- at drop-off: "Details of your no-contact delivery from Chipotle Mexican Grill", with "Your
-  Dasher, … dropped off your no-contact order", a link to the drop-off photo, and "you can
-  contact your Dasher through the DoorDash app up to 30 minutes after they dropped it off".
-  On 2026-12-05 it came at 6:18 pm, at the end of the window. Six orders since 2026-10-27
-  (Chipotle, Sweetgreen, Tane Vegan Izakaya), every one no-contact.
-
-The other services: the Pi has no Uber Eats, Instacart or Grubhub order emails (one Grubhub
-terms update), and their delivered emails' wording couldn't be confirmed from their help pages.
-So DoorDash gets an exact rule, and the rest are left to the triage model, accepted only from
-a known delivery service's sender. A hand-it-to-me DoorDash order's email hasn't been seen;
-the rule allows "Details of your delivery from …" as a guess (FD4 checks it with a real one).
-Michael approved the card's words on 2026-12-06 ("Dinner's here!", "From Chipotle Mexican
-Grill"). The prefix is FD.
-Rules every FD prompt keeps:
-
-- A food order is a parcel with `kind = 'food'`: one table, one doorstep path. Food and
-  parcels never join or fold into each other.
-- Only the restaurant's name reaches the wall: never the items, the total, the Dasher's
-  name, the address or the photo link.
-- An email's text reaches the model only inside its delimited data block, as triage does
-  today. The DoorDash rule reads only the sender and the subject (and, from FD3, the
-  confirmation's one sentence with the delivery time, by a fixed pattern in code).
-- The order's spending is untouched: the emails stay `receipt`, and expenses keep reading them.
-- Messages go through the outbox; time comes from `themi.clock`; the default run makes no
-  network calls. Fixtures are the real emails anonymised (name, address, Dasher, links), in
-  `tests/fixtures/food_emails/`, each saying where its shape came from.
-
-Safeway (FD5 to FD7, added 2026-12-09). Michael asked what it would take for Themi to notice
-a Safeway delivery. Safeway isn't covered by FD1 to FD3: its sender isn't in `SERVICES`, so
-even the model's `food` flag is dropped, and its wording isn't DoorDash's. The dev copy of
-the Pi's mail (`data/dev-prod/themi.db`, to 2026-11-04) has one whole delivery, Erin's order
-of 2026-11-03, four emails from `safeway@p.safeway.com`, each with the order number:
-
-- "Your delivery order has been placed." (10:04 pm the night before; `confirmation`), with
-  "Delivery Date & Time Tuesday, November 03, 2026 9:00 AM - 10:00 AM";
-- "Your delivery order is ready!" (7:44 am; `receipt`), "Your order will arrive today.", the
-  same line written "Tuesday November 03, 2026 9:00 AM - 10:00 AM";
-- "Your Safeway order is on its way" (9:12 am; `confirmation`), "Tuesday, Nov 03, 2026 9:00
-  AM - 10:00 AM";
-- "Your order has been delivered!" (9:44 am; `receipt`), "Your order was delivered at 9:44
-  AM." It came within a minute of the time it states.
-
-Also from Safeway: "Your recent Safeway online order #193607358" (2026-10-21, a rating of an
-order four days earlier; nothing at the door), and Albertsons' sign-in codes from
-`groceries.albertsons.com`. The footer says the emails may also come from `status.safeway.com`.
-No pickup, cancellation or changed-time email has been seen. Every email gives Safeway's
-customer support number, 1-877-505-4040.
-
-For a Safeway order the rules above hold, with these differences:
-
-- The store's name ("Safeway") reaches the wall, as a restaurant's does: never the items, the
-  total, the address, the driver or the order number.
-- The Safeway rule reads the sender, the subject and, by fixed patterns in code, three
-  things in the body: the order number, the "Delivery Date & Time" line and the "delivered
-  at" sentence. The order number is kept only to tie the four emails together. It is never
-  shown or given to a model.
-- Safeway is rule-only: the model's parcels from a Safeway sender (food or not) are always
-  dropped, so a rating or promotion email never makes a card.
-
-### FD4 · Food deliveries: on the frame
-Status: [ ]
-Depends on: FD2 (FD3 if built)
-Read first: FD1 to FD3's Notes.
-- With Michael, one real DoorDash order followed end to end on the Cozyla: the confirmation
-  (FD3), the drop-off email's lag behind the actual drop-off, the card and chirp, Got it. If
-  one order is hand-it-to-me, check its email's subject against the rule's guess and fix the
-  pattern. If an Uber Eats or Instacart email turns up in anyone's mail, add its exact rule
-  to `food_orders.py` with a fixture.
-Tests: notes from the frame; any fix starts with a failing test.
-Energy: none.
-
-Notes:
-
-### FD7 · Food deliveries: a Safeway order on the frame
-Status: [ ]
-Depends on: FD6
-Read first: FD5 and FD6's Notes.
-- With Michael, one real Safeway delivery followed end to end on the Cozyla: the placed
-  email the night before (nothing on the wall), "comes today" in the morning, "is on its way",
-  the delivered email's lag behind the doorbell, the card and chirp, Got it.
-- If anyone places a pickup order, or an order is cancelled or moved, add its real subject
-  to `safeway_subjects.json` with a test. A pickup must make nothing at the door. A
-  cancellation should drop the order from the note; a moved order should move its day (the
-  order number keeps it one row). Write the rule for each from the real email.
-Tests: notes from the frame; any fix starts with a failing test.
-Energy: none.
-
-Notes:
-
-## Trips
-
-Design source: the [Themi Vacation Plan](https://claude.ai/artifact/Uob81ETGwiK3nRXheevSwC).
-On 2026-12-08 Michael asked for a vacation mode: he and Erin are away 10 to 13 December,
-some of what Themi tracks makes no sense while they're gone, and getting ready (feeders
-filled, enough sani-solution for the trip, food prepped, clothes and electronics packed)
-should be easier. The module is Trips (`trips`, its group "Trips", with vacation mode,
-away and holiday as words for it). The prefix is VA. Michael answered the plan's questions
-on 2026-12-08:
-
-- This trip is glamping in La Honda, nearby, by car: a short leave time with no airport
-  buffer, La Honda's weather, glamping extras in packing (warm layers, headlamps).
-- A minder (someone outside Themi checking on the house) is an option, low priority.
-  Without one, "still say" alerts go to those away.
-- The template gains "Lock up: doors, windows, garage" (leaving day) and "Set the
-  pet-sitter notes on the frame" (day before, only when a sitter is coming).
-- The Roborock tries to run once a day while away (pets shed), and again the afternoon
-  before they're home; a Safeway order for the return is offered.
-- The work Themi sets a Slack out-of-office status for the trip, with the return date,
-  and clears it on the day back.
-- The wall gets an away screen, and an optional pet-sitter checklist by day, with a column
-  per animal (bird, dog, cat). Household members edit it on the website or the wall (edits
-  update the template); a sitter only ticks. Each animal's list is on or off per trip (the
-  bird boards at a hotel, the dog stays with a friend); an animal that's off gets a
-  drop-off task before and a pick-up task after.
-
-VA1 to VA4 are wanted before the 10 December trip; the rest come after it.
-
-Rules every VA prompt keeps:
-
-- Days are household days in the household's timezone, from `themi.clock`. Tests freeze
-  time and never sleep.
-- Messages go through the outbox. Device actions (vacuum, oven off) and orders go through
-  the trust tiers. A trip made from the calendar is asked about, never assumed.
-- Away mode never drops a message silently: each is held, skipped (repeating chores only)
-  or sent.
-- Trips asks other modules through services and keys (`keys.supplies`, pauses, tasks,
-  lists); it never reads their tables, and nothing reads its tables but it.
-- Words offer, never press: "ready", "when you get a chance before Thursday", "want me
-  to". Never "you need to", "don't forget", "before it's too late". A supply guess is said
-  as a guess.
-- A packing list is its owner's alone.
-- No energy scores in words people see. The default run makes no network calls.
-
-### VA10 · Trips: on a real trip
-Status: [ ]
-Depends on: VA1 to VA9
-Read first: every VA prompt's Notes.
-- Michael's checklist after a real trip: what was said, what was held, what was wrong.
-  Fixes become F-prompts.
-Energy: none.
-
 ## Safeway learning
 
 Design source: the [Themi Safeway Learning Plan](https://claude.ai/artifact/QjFpvSRNVwCvR8vFR3NbuS).
@@ -751,6 +595,12 @@ Notes:
     address in NOTES.md.
   - SG9: the real product-grid request, so `windowFrom` reads its date filter, and where
     `productsInfo` sits in the response.
+- 22 Dec: Michael has done a real fill and checkout, and does another on 23 Dec. What the Pi recorded:
+  the last fill job is 31 Oct (job 2, before SG5 to SG9 on 9 Dec), `safeway_checkouts` and `safeway_picks`
+  are empty, and the helper (token 3) was last seen 10 Dec. So none of the checks above is on record yet.
+  For the 23 Dec run: start the fill from Themi (the list, so a job is made), reload the 0.4.0 extension
+  first, and afterwards check that `safeway_jobs` has the job, `safeway_checkouts` the snapshot, and
+  record the checkout page's address in NOTES.md.
 
 ## Children
 

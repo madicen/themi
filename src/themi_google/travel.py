@@ -110,6 +110,7 @@ LOOK_AHEAD_ON_REQUEST = timedelta(days=14)  # as far as calendars are read (K1)
 # F41d (bug #199): an event with a place ending this soon before the next is where they'll
 # drive from, not home.
 BACK_TO_BACK = timedelta(minutes=90)
+FROM_HOME = "home"  # F110b: a plan's origin when they said home over the event before
 STOP = timedelta(minutes=15)  # F41d: a drop-off or pick-up, at the stop
 # F55a (reply 521): an arrive_by further before the start than this is a misreading.
 MOST_NEAR = 3  # F101d: "which Safeway?": the nearest, and two more
@@ -382,6 +383,7 @@ class TravelHeadsUps:
         self.services.tools.register(set_time_to_settle)  # PW1
         self.services.tools.register(open_in_maps)  # F101e
         self.services.tools.register(say_leaving)  # F108
+        self.services.tools.register(show_leave_card)  # F110b
         self.services.tools.register(set_place_parking)  # PW2
         self.services.outbox.refreshers[TRAVEL_KIND] = self._as_it_stands
         self.services.outbox.refreshers[PARKING_KIND] = self._parking_as_it_stands  # F82d
@@ -505,7 +507,11 @@ class TravelHeadsUps:
                     sent += 1
         return sent
 
-    async def _consider(self, member: Member, entry: Entry, home: Place, now: datetime) -> bool:
+    async def _consider(
+        self, member: Member, entry: Entry, home: Place, now: datetime, asked: bool = False
+    ) -> bool:
+        """Send the heads-up for `entry` if it's time. F110b: `asked` (they asked for the card)
+        sends it now, getting ready from now."""
         if entry.all_day or entry.video or not entry.location:
             return False
         if entry.starts_at <= now and self._plan(member, entry)[1] >= 0:
@@ -526,18 +532,18 @@ class TravelHeadsUps:
         at_stop = timedelta(minutes=stop.minutes if stop else 0)
         walk = self.walk_in(member, entry, place)  # PW1: parking, the walk in, settling
         rough = timedelta(minutes=estimate(start.place, place).minutes + walk.minutes) + at_stop
-        if now < arrive - rough - ready - MARGIN:
+        if now < arrive - rough - ready - MARGIN and not asked:
             return False  # not close yet: no lookup
         await self.guess_parking(place, entry.location or "")  # PW3: once per place
         walk = self.walk_in(member, entry, place)
         route = await self._route(start.place, place, arrive, stop.place if stop else None)
         leave_by = arrive - timedelta(minutes=route.minutes + walk.minutes) - at_stop
         ready = self._ready_for(member, start, leave_by, entry)
-        if now < leave_by - ready - SLACK:
+        if now < leave_by - ready - SLACK and not asked:
             return False
         await self._send(
             member, entry, route.minutes, route.traffic, leave_by, now, start, lost, arrive,
-            stop, address or "", walk,
+            stop, address or "", walk, asked,
         )  # fmt: skip
         return True
 
@@ -652,7 +658,7 @@ class TravelHeadsUps:
         self, member: Member, entry: Entry, minutes: int, traffic: bool, leave_by: datetime,
         now: datetime, start: Origin | None = None, lost: str = "",
         arrive: datetime | None = None, stop: KeptStop | None = None, address: str = "",
-        walk: WalkIn | None = None,
+        walk: WalkIn | None = None, asked: bool = False,
     ) -> None:  # fmt: skip
         tz = self._tz()
         walk = walk or WalkIn()
@@ -685,6 +691,8 @@ class TravelHeadsUps:
         # getting ready starts, so it and the wall's card come together and the card counts
         # down exactly getting ready. A late one (F38b) goes at once.
         ready_at = leave_by - ready
+        if asked and ready_at > now:  # F110b: the card they asked for is up now
+            ready_at = now
         hold = ready_at if ready_at > now else None
         there_by = (
             self._arrival(entry, arrive, self._early_why(member, entry, arrive))
@@ -1119,10 +1127,12 @@ class TravelHeadsUps:
         if said_from or new_early is not None:
             self._save_plan(
                 owner, entry,
-                origin=(start_from if start.label else "") if said_from else None,
+                origin=await self._said_origin(owner, entry, start, start_from, kept)
+                if said_from
+                else None,
                 early=new_early,
             )  # fmt: skip
-        if kept and not said_from:
+        if kept and not said_from and start.label:
             note += (
                 f"\nFrom {start.label}, as they said earlier for this event; from: 'home' if "
                 "they'll leave from home now."
@@ -1295,6 +1305,82 @@ class TravelHeadsUps:
             f"{' and '.join(m.name for m in left)}.{stay} The drive is about "
             f"{_duration(minutes)} {how}, there around {there}. Reply in a few words, naming "
             "the event; no leave time."
+        )
+
+    async def _said_origin(
+        self, owner: Member, entry: Entry, start: Origin, said: str, kept: str
+    ) -> str:
+        """The origin kept for what they said. F110b (reply 806): home is kept as "home" when
+        the plan would otherwise start somewhere else (the event before, or a place said
+        earlier), so the heads-up is redone from home; '' when home is where it starts anyway."""
+        if start.label:
+            return said
+        if kept or await self._before(owner, entry) is not None:
+            return FROM_HOME
+        return ""
+
+    async def show_card(self, member: Member, words: str) -> str:
+        """F110b (reply 807): "make sure the departure card is on the wall". The event they're
+        to leave for (`words`, or '' the one that's soon), its drive planned from home for
+        everyone it goes to (they're asking at home, by the wall), and its heads-up sent now
+        if it's time, so the wall's card shows at once."""
+        now, tz = clock.now(), self._tz()
+        found = await self._to_leave_for(member, now)
+        soon = [entry for entry, is_soon in found if is_soon]
+        fits = [e for e, _ in found if title_matches(words, e.title)] if words else soon
+        if not fits:
+            return self._nothing_to_leave_for(words, soon or [e for e, _ in found])
+        entry = fits[0]
+        line = as_data("calendars", f"{entry.title} at {_clock(entry.starts_at.astimezone(tz))}")
+        if not self.services.store.preferences(member.id, TravelPreferences).leave_heads_up:
+            return (
+                f"{line}\nTheir leave reminders are off, so there's no card for it. Nothing was "
+                "changed. Settings turns them on."
+            )
+        if (card := self._card(entry, now)) is not None:
+            return (
+                f"{line}\nIts card is already on the wall: out the door at "
+                f"{_clock(card.leave_by.astimezone(tz))}. Nothing was changed."
+            )
+        home = self.home()
+        assert home is not None  # `_to_leave_for` found an event
+        key, starts = self._event_key(entry), to_utc_iso(entry.starts_at)
+        for person in self._going(member, entry):
+            start, _, _ = await self._planned_start(person, entry, home[1])
+            if start.label:  # from the event before, or a place said: now from home
+                self._save_plan(person, entry, origin=FROM_HOME)
+            self.db.execute(
+                "DELETE FROM travel_headsups WHERE member_id = ? AND event_id = ? "
+                "AND starts_at = ? AND (away = 1 OR left_at IS NOT NULL)",
+                (person.id, key, starts),
+            )  # an old one from elsewhere, or "we're off" said too soon
+            await self._consider(person, entry, home[1], now, asked=True)
+        if (card := self._card(entry, now)) is not None:
+            return (
+                f"{line}\nIts card is on the wall now, the drive from home: out the door at "
+                f"{_clock(card.leave_by.astimezone(tz))}. Say that time once."
+            )
+        ready = await self.heads_up_at(member, entry.title, entry.starts_at.astimezone(tz).date())
+        when = f" at about {_clock(ready.astimezone(tz))}" if ready is not None else ""
+        return (
+            f"{line}\nPlanned from home. Its card comes on the wall when it's time to get "
+            f"ready{when}, with the heads-up."
+        )
+
+    def _card(self, entry: Entry, now: datetime) -> Leaving | None:
+        """The wall's leave card for `entry`, if it's showing."""
+        key = f"{self._event_key(entry)}@{to_utc_iso(entry.starts_at)}"
+        return next((c for c in self.leavings(now) if c.key == key), None)
+
+    def _nothing_to_leave_for(self, words: str, soon: list[Entry]) -> str:
+        tz = self._tz()
+        if not soon:
+            return "There's no event of theirs to leave for soon, so nothing was changed."
+        line = f"{soon[0].title} at {_clock(soon[0].starts_at.astimezone(tz))}"
+        return (
+            f'No event of theirs today matches "{words}". Nothing was changed. The next to '
+            f"leave for:\n{as_data('calendars', line)}\nIf that's the one, call this again with "
+            "event ''."
         )
 
     def _take_back(self, member: Member, key: str, starts: str) -> None:
@@ -3024,6 +3110,22 @@ async def say_leaving(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolFailed("Travel times aren't set up.")
     words = " ".join(str(args.get("event") or "").split())
     return await travel.leaving_now(ctx.member, words, str(args.get("who") or "me"))
+
+
+@tool(
+    "show_leave_card",
+    "They want the card for leaving on the wall: 'make sure the departure card is shown on the "
+    "wall', 'show the leave card for the dentist', 'we're home, put the card up'. Plans the "
+    "drive from home and puts the getting-ready card on the wall (with its heads-up when it's "
+    "time). event: words from the event's title, '' for the next one to leave for. Never a "
+    "rule: this is for one event, now.",
+    {"event": {"type": "string", "default": ""}},
+)
+async def show_leave_card(ctx: ToolContext, args: dict[str, Any]) -> str:
+    travel = ctx.services.maybe(keys.travel)
+    if travel is None:
+        raise ToolFailed("Travel times aren't set up.")
+    return await travel.show_card(ctx.member, " ".join(str(args.get("event") or "").split()))
 
 
 @tool(

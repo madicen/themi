@@ -9,6 +9,77 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | FD3 | Food deliveries: on its way, from the order confirmation | Food deliveries | [x] 2026-12-06 |
 | FD5 | Food deliveries: a Safeway order from its emails | Food deliveries | [x] 2026-12-09 |
 | FD6 | Food deliveries: the groceries card, and Not there for Safeway | Food deliveries | [x] 2026-12-09 |
+| FD4 | Food deliveries: on the frame | Food deliveries | [x] 2026-12-22 |
+| FD7 | Food deliveries: a Safeway order on the frame | Food deliveries | [x] 2026-12-22 |
+
+Design source: this section, building on the doorstep alert in the [Themi Parcel Lookup and
+Doorstep Plan](https://claude.ai/artifact/U4tSzd55jRRNPauAdyaFsN) ("The doorstep alert",
+"Not there: the follow-up"). There is no plan of its own; where this section and the PD plan
+differ for a food order, this section wins. On 2026-12-06 Michael asked for the wall's
+doorstep alert when a DoorDash order arrives. The Pi's mail (kept since 2026-10-20) shows
+DoorDash sends two emails per order, both from `no-reply@doordash.com`, and triage sorts both
+as `receipt` with no parcels, so the wall never hears of them:
+
+- at ordering: "Order Confirmation for Michael from Chipotle Mexican Grill", with "The
+  estimated delivery time for your order is 6:03 PM - 6:17 PM";
+- at drop-off: "Details of your no-contact delivery from Chipotle Mexican Grill", with "Your
+  Dasher, … dropped off your no-contact order", a link to the drop-off photo, and "you can
+  contact your Dasher through the DoorDash app up to 30 minutes after they dropped it off".
+  On 2026-12-05 it came at 6:18 pm, at the end of the window. Six orders since 2026-10-27
+  (Chipotle, Sweetgreen, Tane Vegan Izakaya), every one no-contact.
+
+The other services: the Pi has no Uber Eats, Instacart or Grubhub order emails (one Grubhub
+terms update), and their delivered emails' wording couldn't be confirmed from their help pages.
+So DoorDash gets an exact rule, and the rest are left to the triage model, accepted only from
+a known delivery service's sender. A hand-it-to-me DoorDash order's email hasn't been seen;
+the rule allows "Details of your delivery from …" as a guess (FD4 checks it with a real one).
+Michael approved the card's words on 2026-12-06 ("Dinner's here!", "From Chipotle Mexican
+Grill"). The prefix is FD.
+Rules every FD prompt keeps:
+
+- A food order is a parcel with `kind = 'food'`: one table, one doorstep path. Food and
+  parcels never join or fold into each other.
+- Only the restaurant's name reaches the wall: never the items, the total, the Dasher's
+  name, the address or the photo link.
+- An email's text reaches the model only inside its delimited data block, as triage does
+  today. The DoorDash rule reads only the sender and the subject (and, from FD3, the
+  confirmation's one sentence with the delivery time, by a fixed pattern in code).
+- The order's spending is untouched: the emails stay `receipt`, and expenses keep reading them.
+- Messages go through the outbox; time comes from `themi.clock`; the default run makes no
+  network calls. Fixtures are the real emails anonymised (name, address, Dasher, links), in
+  `tests/fixtures/food_emails/`, each saying where its shape came from.
+
+Safeway (FD5 to FD7, added 2026-12-09). Michael asked what it would take for Themi to notice
+a Safeway delivery. Safeway isn't covered by FD1 to FD3: its sender isn't in `SERVICES`, so
+even the model's `food` flag is dropped, and its wording isn't DoorDash's. The dev copy of
+the Pi's mail (`data/dev-prod/themi.db`, to 2026-11-04) has one whole delivery, Erin's order
+of 2026-11-03, four emails from `safeway@p.safeway.com`, each with the order number:
+
+- "Your delivery order has been placed." (10:04 pm the night before; `confirmation`), with
+  "Delivery Date & Time Tuesday, November 03, 2026 9:00 AM - 10:00 AM";
+- "Your delivery order is ready!" (7:44 am; `receipt`), "Your order will arrive today.", the
+  same line written "Tuesday November 03, 2026 9:00 AM - 10:00 AM";
+- "Your Safeway order is on its way" (9:12 am; `confirmation`), "Tuesday, Nov 03, 2026 9:00
+  AM - 10:00 AM";
+- "Your order has been delivered!" (9:44 am; `receipt`), "Your order was delivered at 9:44
+  AM." It came within a minute of the time it states.
+
+Also from Safeway: "Your recent Safeway online order #193607358" (2026-10-21, a rating of an
+order four days earlier; nothing at the door), and Albertsons' sign-in codes from
+`groceries.albertsons.com`. The footer says the emails may also come from `status.safeway.com`.
+No pickup, cancellation or changed-time email has been seen. Every email gives Safeway's
+customer support number, 1-877-505-4040.
+
+For a Safeway order the rules above hold, with these differences:
+
+- The store's name ("Safeway") reaches the wall, as a restaurant's does: never the items, the
+  total, the address, the driver or the order number.
+- The Safeway rule reads the sender, the subject and, by fixed patterns in code, three
+  things in the body: the order number, the "Delivery Date & Time" line and the "delivered
+  at" sentence. The order number is kept only to tie the four emails together. It is never
+  shown or given to a model.
+- Safeway is rule-only: the model's parcels from a Safeway sender (food or not) are always
+  dropped, so a rating or promotion email never makes a card.
 
 ### FD1 · Food deliveries: a drop-off email makes a delivered food order
 Status: [x] 2026-12-06
@@ -327,3 +398,42 @@ Notes:
   fixtures move to Saturday 28 November, the wall tests' day.
 - In the scenario the pantry reads the delivered email as a receipt, as before (its model
   call isn't scripted there, so it logs and retries later; nothing depends on it).
+
+### FD4 · Food deliveries: on the frame
+Status: [x] 2026-12-22
+Depends on: FD2 (FD3 if built)
+Read first: FD1 to FD3's Notes.
+- With Michael, one real DoorDash order followed end to end on the Cozyla: the confirmation
+  (FD3), the drop-off email's lag behind the actual drop-off, the card and chirp, Got it. If
+  one order is hand-it-to-me, check its email's subject against the rule's guess and fix the
+  pattern. If an Uber Eats or Instacart email turns up in anyone's mail, add its exact rule
+  to `food_orders.py` with a fixture.
+Tests: notes from the frame; any fix starts with a failing test.
+Energy: none.
+
+Notes:
+- Michael, 22 Dec: several real DoorDash orders on the frame went well. The Pi has them (Chipotle 5 and
+  18 Dec, Sweetgreen 7 and 21 Dec): each an "Order Confirmation for Michael from ..." and a "Details of your
+  no-contact delivery from ..." about 30 to 55 min later. All no-contact, so no hand-it-to-me subject to
+  check; no Uber Eats or Instacart email in anyone's mail. No fixes.
+
+### FD7 · Food deliveries: a Safeway order on the frame
+Status: [x] 2026-12-22
+Depends on: FD6
+Read first: FD5 and FD6's Notes.
+- With Michael, one real Safeway delivery followed end to end on the Cozyla: the placed
+  email the night before (nothing on the wall), "comes today" in the morning, "is on its way",
+  the delivered email's lag behind the doorbell, the card and chirp, Got it.
+- If anyone places a pickup order, or an order is cancelled or moved, add its real subject
+  to `safeway_subjects.json` with a test. A pickup must make nothing at the door. A
+  cancellation should drop the order from the note; a moved order should move its day (the
+  order number keeps it one row). Write the rule for each from the real email.
+Tests: notes from the frame; any fix starts with a failing test.
+Energy: none.
+
+Notes:
+- Michael, 22 Dec: real Safeway deliveries on the frame went well. The Pi has order #201464639 (8 Dec):
+  placed 3:46 pm, receipt 6:26 pm, on its way 6:42 pm, delivered 7:12 pm, one row by its number. No pickup,
+  cancelled or moved order yet, so `safeway_subjects.json` is unchanged.
+- "Your recent Safeway online order #201464639" (11 Dec, a survey) is read as an order email with no
+  number (`safeway_order_emails`, order_number ''); nothing showed for it. Not changed.

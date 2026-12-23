@@ -643,6 +643,10 @@
     "group": "core",
     "spec": "d1da5f123c21"
   },
+  "show_leave_card": {
+    "group": "calendar",
+    "spec": "9292f7e8e7cf"
+  },
   "show_lists": {
     "group": "lists",
     "spec": "446e8ef63dae"

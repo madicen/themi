@@ -291,13 +291,12 @@ def change_ativan(start: str, end: str) -> dict[str, str]:
 
 
 async def test_a_bare_time_with_before_is_pm_not_am(scenario: Scenario, allie: FakeGcal) -> None:
-    """The baseline's last turn: start "1:35", end "1:50" with before went on at 1:35 am."""
+    """The baseline's last turn: start "1:35", end "1:50" with before went on at 1:35 am.
+    F110a: the time is in their words (one nobody said is timed from the drives instead)."""
     await put_ativan_on(scenario)
     scenario.primary.queue_tool_call("change_calendar_event", change_ativan("1:30", "1:45"))
     scenario.primary.queue_text("Moved.")
-    replies = await scenario.say(
-        "Erin", "Adjust the calendar events to take drive time between the events into account"
-    )
+    replies = await scenario.say("Erin", "Move picking up ativan to 1:30, before Allie")
     event = on_primary(allie)["Pick up ativan"]
     assert event["start"]["dateTime"] == local(13, 30)
     assert event["end"]["dateTime"] == local(13, 45)
@@ -312,7 +311,7 @@ async def test_times_with_before_that_dont_leave_the_drive_are_refused(
     await put_ativan_on(scenario)
     scenario.primary.queue_tool_call("change_calendar_event", change_ativan("13:45", "14:00"))
     scenario.primary.queue_text("Hmm.")
-    await scenario.say("Erin", "Move picking up ativan to right before Allie")
+    await scenario.say("Erin", "Move picking up ativan to 1:45, right before Allie")  # F110a
     result = tool_result(scenario)
     assert "doesn't end before Pick up Allie (2:00 pm, 10 min drive)" in result
     assert "(1:35 pm-1:50 pm)" in result and "end by 1:50 pm" in result
