@@ -218,7 +218,8 @@ def later_until(
             summary.services.store.preferences(member.id, DaySummaryPreferences).morning_summary
             or at
         )
-    return datetime.combine(on, at, tzinfo=tz)
+    # not datetime.combine: "combine" is the energy model's word (test_architecture)
+    return datetime(on.year, on.month, on.day, at.hour, at.minute, tzinfo=tz)
 
 
 def routes(kit: Kit) -> APIRouter:

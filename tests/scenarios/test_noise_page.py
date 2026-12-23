@@ -59,7 +59,10 @@ async def test_grouped_by_sender_and_a_sender_ticked(
         data={"csrf": csrf, "do": "archive", "sender": f"{account}:deals@safeway.example"},
     )
     assert statuses(scenario).count("done") == 3
-    assert scenario.app.services.autonomy.action(action_of(scenario, "Jobs for you")).status == "pending"
+    assert (
+        scenario.app.services.autonomy.action(action_of(scenario, "Jobs for you")).status
+        == "pending"
+    )
     page = (await site.get("/email/noise")).text
     assert ">Safeway</span>" not in page and ">LinkedIn</span>" in page
 

@@ -7,6 +7,7 @@ import itertools
 import os
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import TypedDict
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -55,9 +56,16 @@ def hours(rain_from: int | None = None, code: int = 61) -> tuple[CardHour, ...]:
 
 # DC14: whose calendar each is, in the colours the family's wall has (Erin rose, Michael
 # green, the family purple: the Pi's `wall_columns`, 22 Dec)
-MINE = {"tone": "p1", "whose": "Erin"}
-HIS = {"tone": "p0", "whose": "Michael"}
-FAM = {"tone": "family", "whose": "Family"}
+class Whose(TypedDict):
+    """DC14: a calendar's colour and whose it is, for an event's keywords."""
+
+    tone: str
+    whose: str
+
+
+MINE = Whose(tone="p1", whose="Erin")
+HIS = Whose(tone="p0", whose="Michael")
+FAM = Whose(tone="family", whose="Family")
 BUSY = DayCardData(
     name="Erin",
     day=date(2026, 10, 21),

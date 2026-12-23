@@ -111,7 +111,7 @@ THEMES: dict[str, dict[str, str]] = {
         "meter_tasks": "#3F8F6B",
         "meter_email": "#C07A4E",
         "meter_other": "#8569BF",
-        "go": "#A8380A",  # DC15: the wall's out-the-door colour, for "leave 1:20"
+        "go": "#A8380A",  # DC15: the out-the-door colour the family's screens use, for "leave 1:20"
         "go_bg": "#FBE6DC",
         "sky_rain": "#E3EDF8",  # DC15: the weather panel tinted for the weather
         "sky_snow": "#EAF0F5",
@@ -205,8 +205,8 @@ class DayCardData:
     events: tuple[CardEvent, ...] = ()
     weather: CardWeather | None = None
     waiting: Waiting = field(default_factory=Waiting)
-    # DC15: every calendar's (name, tone) in the wall's order, for the key; empty is the
-    # order the events come in
+    # DC15: every calendar's (name, tone) in the household's colour order
+    # (themi.core.colours), for the key; empty is the order the events come in
     calendars: tuple[tuple[str, str], ...] = ()
 
 
@@ -246,7 +246,8 @@ class DayCard:
         )
 
     def _calendars(self) -> tuple[tuple[str, str], ...]:
-        """Each person's and the family's (name, tone), in the wall's order (DC15's key)."""
+        """Each person's and the family's (name, tone), in the household's colour order
+        (DC15's key)."""
         names = {key_of(m): m.name for m in self.services.store.list_members()}
         names[TOGETHER] = FAMILY
         tones = Colours(self.services).tones()
@@ -658,7 +659,8 @@ def sky(icon: str, colors: dict[str, str]) -> str:
 
 def calendar_key(data: DayCardData, theme: str) -> list[dict[str, Any]]:
     """The key under "Your calendar" (DC15): a swatch and name for each calendar with
-    something on today, in the wall's order, and the dashed one for time held for a task.
+    something on today, in the household's colour order, and the dashed one for time held
+    for a task.
     None when there's only one calendar today: its colour needs no saying."""
     found: dict[str, str] = {}
     for e in data.events:

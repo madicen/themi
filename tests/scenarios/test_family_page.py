@@ -112,6 +112,7 @@ async def test_the_time_zone_is_a_place_round_trip(
     csrf = await sign_in(scenario, site, "Erin")
     page = (await site.get("/family")).text
     assert 'name="timezone" value="Los Angeles (America)"' in page
+
     def family() -> Family:
         found = scenario.app.store.get_family()
         assert found is not None
