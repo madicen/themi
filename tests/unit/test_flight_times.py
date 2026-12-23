@@ -46,3 +46,60 @@ def test_an_airport_not_in_the_table_comes_from_the_reading() -> None:
     found = airport("LHR", r)
     assert (found.country, found.cell_lot) == ("GB", "")
     assert "Heathrow" in found.curb
+
+
+# ----- FL6: back from the scheduled departure ---------------------------------------------
+
+LEAVES = datetime(2026, 10, 22, 15, 25, tzinfo=UTC)  # 7:25 am at SFO
+
+
+def outbound(late: int = 0, arr_country: str = "US") -> Reading:
+    return Reading(
+        "HA11", "", "scheduled", "SFO", "HNL", dep_country="US", arr_country=arr_country,
+        scheduled_dep=LEAVES,
+        estimated_dep=LEAVES + timedelta(minutes=late) if late else None,
+    )  # fmt: skip
+
+
+def before(moment: datetime | None) -> int:
+    assert moment is not None
+    return int((LEAVES - moment).total_seconds() // 60)
+
+
+def test_each_departure_step() -> None:
+    from themi_home.flight_times import departure
+
+    carry = departure(outbound(), airline="UA", bag=False)
+    assert carry is not None
+    assert (before(carry.boarding), before(carry.security), before(carry.curb)) == (30, 65, 65)
+    assert carry.bag_drop_by is None
+    quick = departure(outbound(), airline="UA", bag=False, precheck=True)
+    assert quick is not None and before(quick.curb) == 50
+    # a bag: dropped before security (it closes 45 minutes before, later than that)
+    bag = departure(outbound(), airline="UA", bag=True)
+    assert bag is not None and (before(bag.bag_drop_by), before(bag.curb)) == (65, 75)
+    # with PreCheck the airline's cutoff is what binds: HA closes bag drop at 60 minutes
+    ha = departure(outbound(), airline="HA", bag=True, precheck=True)
+    assert ha is not None and (before(ha.bag_drop_by), before(ha.curb)) == (60, 70)
+    abroad = departure(outbound(arr_country="JP"), airline="UA", bag=True, precheck=True)
+    assert abroad is not None and before(abroad.bag_drop_by) == 60
+    learned = departure(outbound(), airline="UA", bag=False, learned={"security": 40})
+    assert learned is not None and before(learned.curb) == 80
+
+
+def test_the_delay_rule() -> None:
+    from themi_home.flight_times import delay_shift, departure
+
+    assert delay_shift(outbound(late=40)) == 20
+    assert delay_shift(outbound(late=33)) == 15  # half, rounded down to 5 minutes
+    assert delay_shift(outbound(late=-10)) == 0
+    # carry-on only: half the delay
+    carry = departure(outbound(late=40), airline="UA", bag=False)
+    assert carry is not None and (before(carry.curb), carry.shift) == (45, 20)
+    # a bag: never past bag drop on the scheduled time (45 + 10 before)
+    bag = departure(outbound(late=60), airline="UA", bag=True)
+    assert bag is not None and (before(bag.curb), bag.shift) == (55, 20)
+    assert before(bag.bag_drop_by) == 45
+    # when the cutoff already binds, a delay moves nothing
+    ha = departure(outbound(late=60), airline="HA", bag=True, precheck=True)
+    assert ha is not None and (before(ha.curb), ha.shift) == (70, 0)

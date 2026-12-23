@@ -67,6 +67,9 @@ MESSAGE_KINDS = (
     MessageKind("flight_moved", "receptivity", timing="at_once"),
     MessageKind("flight_cancelled", "receptivity", timing="at_once"),
     MessageKind("flight_landed", "receptivity", timing="at_once"),  # FL3
+    MessageKind("flight_check_in", "receptivity"),  # FL6
+    MessageKind("flight_plan", "receptivity"),
+    MessageKind("flight_changed", "receptivity", timing="at_once"),
 )
 
 
@@ -151,6 +154,14 @@ class FlightsModule(Module):
         ctx.periodic("flights.pickup", PICKUP_EVERY, pickups.tick)
         ctx.wall(wall_part(FlightWall(flights, words, pickups)))  # FL4
         ctx.periodic("flights.watch", WATCH_EVERY, watch.run)
+        from themi_home.flight_depart import EVERY as DEPART_EVERY
+        from themi_home.flight_depart import Departures
+
+        departures = ctx.provide(  # FL6: our own flights and drop-offs
+            Departures(ctx.services, flights, words, follow, watch, ctx.get(TravelHeadsUps))
+        )
+        departures.install()
+        ctx.periodic("flights.depart", DEPART_EVERY, departures.tick)
         from themi_home.flight_find import CALENDAR_EVERY, FlightFinder
 
         finder = FlightFinder(ctx.services, flights, follow, words)  # FL5

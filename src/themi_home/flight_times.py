@@ -22,6 +22,11 @@ class Airport:
     curb: str  # where Themi meets them: the address the drive goes to
     cell_lot: str = ""  # where to wait, when it has one
     cell_lot_minutes: int = 0  # from the lot to arrivals
+    departures: str = ""  # FL6: the departures curb, where it's another address
+
+    @property
+    def departures_curb(self) -> str:
+        return self.departures or self.curb
 
 
 # A few airports' arrivals and cell phone lots, as data (kept short: one family's airports;
@@ -30,15 +35,18 @@ AIRPORTS = {
     a.code: a
     for a in (
         Airport("SFO", "US", "SFO", "SFO Arrivals, San Francisco International Airport, CA",
-                "the cell phone lot", 4),
+                "the cell phone lot", 4,
+                "SFO Departures, San Francisco International Airport, CA"),
         Airport("OAK", "US", "OAK", "Oakland International Airport, Oakland, CA",
                 "the cell phone lot", 3),
         Airport("SJC", "US", "SJC", "San Jose International Airport, San Jose, CA",
                 "the cell phone lot", 4),
         Airport("LAX", "US", "LAX", "LAX Arrivals, Los Angeles International Airport, CA",
-                "the cell phone waiting lot", 8),
+                "the cell phone waiting lot", 8,
+                "LAX Departures, Los Angeles International Airport, CA"),
         Airport("SEA", "US", "SEA", "SEA Arrivals, Seattle-Tacoma International Airport, WA",
-                "the cell phone lot", 4),
+                "the cell phone lot", 4,
+                "SEA Departures, Seattle-Tacoma International Airport, WA"),
         Airport("HNL", "US", "HNL", "Daniel K. Inouye International Airport, Honolulu, HI",
                 "the cell phone lot", 5),
     )
@@ -120,3 +128,99 @@ def pickup_steps(
 
 def out_time(gate: datetime, steps: list[Step]) -> datetime:
     return gate + timedelta(minutes=sum(s.minutes for s in steps))
+
+
+# ----- FL6: back from the scheduled departure ---------------------------------------------
+
+BOARDING = 30  # at the gate this long before departure: boarding starts
+WALK_TO_GATE = 10
+SECURITY = 25
+SECURITY_PRECHECK = 10
+BAG_DROP = 10
+CUTOFF = 45  # bag drop closes this long before a domestic departure (the scheduled one)
+CUTOFF_ABROAD = 60
+# Airlines whose bag drop closes earlier than the default, domestic and abroad (minutes
+# before the scheduled departure; a short list, checked against each airline's own page)
+CUTOFFS = {"HA": (60, 60), "AS": (40, 60), "B6": (40, 60), "WN": (45, 60), "UA": (45, 60)}
+CHECK_IN_OPENS = timedelta(hours=24)
+
+
+@dataclass(frozen=True)
+class Departure:
+    """A departure's times, back from the scheduled one."""
+
+    boarding: datetime  # at the gate
+    security: datetime  # into the security line
+    bag_drop_by: datetime | None  # bags dropped by (with a bag)
+    curb: datetime  # at the airport's departures curb
+    steps: tuple[Step, ...]
+    shift: int  # minutes a posted delay moved it
+
+
+def going_abroad(reading: Reading) -> bool:
+    return bool(
+        reading.dep_country and reading.arr_country and reading.dep_country != reading.arr_country
+    )
+
+
+def bag_cutoff(reading: Reading, airline: str) -> int:
+    domestic, abroad_ = CUTOFFS.get(airline, (CUTOFF, CUTOFF_ABROAD))
+    return abroad_ if going_abroad(reading) else domestic
+
+
+def delay_shift(reading: Reading) -> int:
+    """The plan's delay rule, its first half: half a posted delay at most, rounded down to
+    5 minutes. A delay only hinted at isn't posted, so moves nothing."""
+    scheduled, estimated = reading.scheduled_dep, reading.estimated_dep
+    if scheduled is None or estimated is None or estimated <= scheduled:
+        return 0
+    late = int((estimated - scheduled).total_seconds() // 60)
+    return (late // 2) // 5 * 5
+
+
+def departure(
+    reading: Reading,
+    *,
+    airline: str,
+    bag: bool,
+    precheck: bool = False,
+    learned: dict[str, int] | None = None,
+) -> Departure | None:
+    """At the gate as boarding starts, the walk to it, security, and bag drop done before
+    the airline's cutoff, all from the scheduled departure; then a posted delay's shift,
+    never past what makes bag drop on the scheduled time."""
+    scheduled = reading.scheduled_dep
+    if scheduled is None:
+        return None
+    learned = learned or {}
+    steps = [
+        Step("boarding", learned.get("boarding", BOARDING), "boarding"),
+        Step("walk_gate", learned.get("walk_gate", WALK_TO_GATE), "the walk to the gate"),
+        Step(
+            "security",
+            learned.get("security", SECURITY_PRECHECK if precheck else SECURITY),
+            "security",
+        ),
+    ]
+    boarding = scheduled - timedelta(minutes=steps[0].minutes)
+    security = boarding - timedelta(minutes=steps[1].minutes + steps[2].minutes)
+    bag_by: datetime | None = None
+    curb = security
+    if bag:
+        drop = Step("bag_drop", learned.get("bag_drop", BAG_DROP), "bag drop")
+        steps.append(drop)
+        bag_by = min(security, scheduled - timedelta(minutes=bag_cutoff(reading, airline)))
+        curb = bag_by - timedelta(minutes=drop.minutes)
+    shift = delay_shift(reading)
+    if shift:
+        moved = curb + timedelta(minutes=shift)
+        if bag:  # bag drop closes on the scheduled time, whatever the delay
+            latest = scheduled - timedelta(minutes=bag_cutoff(reading, airline) + BAG_DROP)
+            moved = max(curb, min(moved, latest))
+        shift = int((moved - curb).total_seconds() // 60)
+        curb, security, boarding = (
+            t + timedelta(minutes=shift) for t in (curb, security, boarding)
+        )
+        if bag_by is not None:
+            bag_by = curb + timedelta(minutes=steps[-1].minutes)
+    return Departure(boarding, security, bag_by, curb, tuple(steps), shift)

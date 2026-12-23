@@ -173,14 +173,14 @@ class Pickups:
 
     def walk_in(self, member: Member, entry: Entry) -> WalkIn | None:
         flight = self.flight_of(entry)
-        if flight is None or flight.meet != "curb":
+        if flight is None or flight.use != "pickup" or flight.meet != "curb":
             return None  # parking and meeting at baggage: the place's own walk-in
         return WalkIn(0, EARLY)
 
     def note(self, member: Member, entry: Entry) -> str:
         flight = self.flight_of(entry)
         here = self.here(flight) if flight else None
-        if flight is None or here is None or not here.cell_lot:
+        if flight is None or flight.use != "pickup" or here is None or not here.cell_lot:
             return ""
         return self.flights.spoken(
             flight.lead,
@@ -250,7 +250,7 @@ class Pickups:
     def out_line(self, flight: Flight) -> str:
         """ "With a checked bag she'd be out around 4:25, so leaving at 3:40 gets you there
         as she walks out." """
-        out = self.out(flight)
+        out = self.out(flight) if flight.use == "pickup" else None
         if out is None:
             return ""
         steps = {s.key for s in self.steps(flight)}

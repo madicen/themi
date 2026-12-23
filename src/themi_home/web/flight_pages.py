@@ -85,6 +85,7 @@ def routes(kit: Kit) -> APIRouter:
             "checks_bag": form.get("checks_bag") == "on",
             "assistance": form.get("assistance") == "on",
             "global_entry": form.get("global_entry") == "on",
+            "precheck": form.get("precheck") == "on",
         }
         if traveller.guest and str(form.get("pronouns") or "") in dict(PRONOUNS):
             values["pronouns"] = str(form["pronouns"])

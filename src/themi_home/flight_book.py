@@ -85,6 +85,7 @@ class Traveller:
     checks_bag: bool
     assistance: bool
     global_entry: bool
+    precheck: bool = False  # FL6
 
     @property
     def guest(self) -> bool:
@@ -176,6 +177,7 @@ class Flights:
             checks_bag=bool(row["checks_bag"]),
             assistance=bool(row["assistance"]),
             global_entry=bool(row["global_entry"]),
+            precheck=bool(row["precheck"]),
         )
 
     def traveller(self, traveller_id: int) -> Traveller | None:
@@ -226,7 +228,7 @@ class Flights:
         return found
 
     def change_traveller(self, traveller: Traveller, **values: Any) -> Traveller:
-        allowed = {"pronouns", "checks_bag", "assistance", "global_entry", "name"}
+        allowed = {"pronouns", "checks_bag", "assistance", "global_entry", "precheck", "name"}
         sets = {k: (int(v) if isinstance(v, bool) else v) for k, v in values.items()
                 if k in allowed}  # fmt: skip
         if "pronouns" in sets:

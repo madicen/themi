@@ -81,8 +81,7 @@ class FlightWords:
         }[flight.use]
         lines = [f"{opening}{', ' + route if route else ''}, {day_words(flight.day, today)}."]
         lines.append(self.first_time(flight))
-        if flight.use == "pickup":
-            lines += [line for hook in self.after_gate if (line := hook(flight))]
+        lines += [line for hook in self.after_gate if (line := hook(flight))]  # FL3, FL6
         lines.append("I'll keep an eye on it.")
         return " ".join(line for line in lines if line)
 
@@ -150,8 +149,12 @@ class FlightWords:
 
     def buttons(self, flight: Flight) -> list[Button]:
         lead = flight.lead
-        if flight.use != "pickup":
-            return [Button("Stop following it", BUTTON, {"flight": flight.id, "do": "off"})]
+        if flight.use != "pickup":  # FL6: the bag moves a departure's time too
+            return [
+                Button("Checked bag", BUTTON, {"flight": flight.id, "do": "bag"}),
+                Button("Carry-on only", BUTTON, {"flight": flight.id, "do": "carry_on"}),
+                Button("Stop following it", BUTTON, {"flight": flight.id, "do": "off"}),
+            ]
         return [
             Button("Checked bag", BUTTON, {"flight": flight.id, "do": "bag"}),
             Button("Carry-on only", BUTTON, {"flight": flight.id, "do": "carry_on"}),
