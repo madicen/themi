@@ -7,6 +7,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | FL1 | Flights: the module, AirLabs and following a flight | Flights | [x] |
 | FL2 | Flights: the watcher | Flights | [x] |
 | FL4 | Flights: the pickup on the wall | Flights | [x] |
+| FL5 | Flights: finding flights in email and the calendar | Flights | [x] |
 
 ### FL1 · Flights: the module, AirLabs and following a flight
 Status: [x] 2026-12-22
@@ -110,3 +111,23 @@ Notes:
 - The drop-off (purple) and our flight (orange) tints are in `wall.css` now; their cards
   come with FL6 and FL7.
 - On the phone's Together page too (`on_phone`).
+
+### FL5 · Flights: finding flights in email and the calendar
+Status: [x] 2026-12-22
+Depends on: FL2
+Read first: the plan's "Finding flights"; `themi_google/triage.py` (the event fields).
+- With Flights on, a flight confirmation fills flight fields (number, date, route,
+  passengers, seats, bags bought, assistance), checked in code; a forwarded itinerary is the
+  same; the operating flight of a codeshare is followed.
+- A rebooking email makes the new flight the one followed, and says so.
+- A calendar event with a flight number in its title or notes offers to follow it.
+- Each found flight sends `flight_watching` to confirm before it's watched.
+**Energy:** none new: what's found enters as FL3's load once confirmed.
+Tests: confirmations from a few airlines' fake emails; a forwarded one; a codeshare; a
+rebooking; an event's flight number; an email's instructions stay data.
+Notes:
+- `themi_home/flight_find.py` (`FlightFinder`): triage's `verdict_listeners` (with `email_triage` an optional dependency of Flights), skipping the first sync and noise, and an email without a real airline's number and a flight word. One structured read (`AITask.EMAIL_TRIAGE`, the email in `as_data`); code keeps a flight only with a known airline code (`AIRLINES`), its number written in the email, a date from today to 330 days ahead, three-letter airports.
+- Each email is read once and each flight offered once (`flight_seen`, migration 0002). Passengers who are members make it our flight, otherwise a pickup the inbox's owner drives. The offer is `flight_watching` ("Found in your email: UA 1532, ORD to SFO, tomorrow, Thursday 22 Oct, for Linda Smith. Follow it?") with Follow it / It's our flight (or It's a pickup) / No thanks; nothing is asked of AirLabs before the tap.
+- A rebooking (`replaces` names a watching or cancelled flight within three days) changes the number, operating flight and day, drops the old reading and the told keys, and says "UA 1532 was rebooked: Linda Smith is now on UA 2210, ..."; it isn't offered as a new flight.
+- The calendar: the hourly `flights.calendar` job, events in the next 14 days (not Themi's own) with a flight number in the title or notes; "Pick up/meet/get X" is a pickup of X, "drop off X" a drop-off, else ours.
+- Wording here waits on FL6's review with the rest.

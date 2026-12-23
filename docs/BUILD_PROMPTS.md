@@ -47,7 +47,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | FL3 | Flights: timing a pickup | Flights | [~] |
-| FL5 | Flights: finding flights in email and the calendar | Flights | [ ] |
 | FL6 | Flights: departures and drop-offs | Flights | [ ] |
 | FL7 | Flights: Trips | Flights | [ ] |
 | FL8 | Flights: learning the times | Flights | [ ] |
@@ -912,20 +911,6 @@ Notes:
   minutes off the heads-up's TomTom time (3:50 against 3:40 in the scenario).
 - Airports with a cell phone lot are a short table in `flight_times.AIRPORTS` (SFO, OAK, SJC,
   LAX, SEA, HNL); any other is its code and the reading's name, with no lot named.
-
-### FL5 · Flights: finding flights in email and the calendar
-Status: [ ]
-Depends on: FL2
-Read first: the plan's "Finding flights"; `themi_google/triage.py` (the event fields).
-- With Flights on, a flight confirmation fills flight fields (number, date, route,
-  passengers, seats, bags bought, assistance), checked in code; a forwarded itinerary is the
-  same; the operating flight of a codeshare is followed.
-- A rebooking email makes the new flight the one followed, and says so.
-- A calendar event with a flight number in its title or notes offers to follow it.
-- Each found flight sends `flight_watching` to confirm before it's watched.
-**Energy:** none new: what's found enters as FL3's load once confirmed.
-Tests: confirmations from a few airlines' fake emails; a forwarded one; a codeshare; a
-rebooking; an event's flight number; an email's instructions stay data.
 
 ### FL6 · Flights: departures and drop-offs
 Status: [ ]
