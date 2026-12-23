@@ -1073,7 +1073,7 @@ class TripsModule(Module):
         away.install()  # VA2
         ready = TripReady(ctx.services, trips)
         ready.install()  # VA3
-        supplies = TripSupplies(ctx.services, trips, ready)
+        supplies = ctx.provide(TripSupplies(ctx.services, trips, ready))
         supplies.install()  # VA4
         TripLeaving(ctx.services, trips, ready, supplies).install()  # VA5
         food = ctx.provide(TripFood(ctx.services, trips, ready))

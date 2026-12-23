@@ -9,14 +9,21 @@ admins, as for any household setting.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi.accounts import AccountsError
+from themi.core import keys as core_keys
+from themi.core.wording import and_list
 from themi.web.kit import Kit
 from themi_home import keys
+from themi_home.groceries import CATEGORY as GROCERY_CATEGORY
+from themi_home.groceries import EXECUTOR as GROCERY_EXECUTOR
+from themi_home.groceries import list_summary
+from themi_home.supplies import Supply
 from themi_home.trip_template import (
     CHECK_WORDS,
     CHECKS,
@@ -28,9 +35,11 @@ from themi_home.trip_template import (
     parse_item,
     parse_template,
 )
-from themi_home.trips import TripsSettings
+from themi_home.trips import Trips, TripsSettings
+from themi_home.trips import day_words as trip_day_words
 
 PAGE = "/trips/setup"
+TABS = ("jobs", "packing", "sitter")  # WS17
 WHEN_CHOICES = (7, 5, 3, 2, 1, 0)  # days before leaving, as the job form offers them
 
 
@@ -103,6 +112,82 @@ def routes(kit: Kit) -> APIRouter:
     def who_words(who: str) -> str:
         return dict([*who_choices(), ("themi", "Themi checks")]).get(who, who.capitalize())
 
+    def trips() -> Trips | None:
+        return app.services.maybe(core_keys.trips)
+
+    def next_trip() -> dict[str, Any] | None:
+        """WS17: the trip coming up (or under way), and when getting ready starts."""
+        found = trips()
+        trip = found.current() if found is not None else None
+        if found is None or trip is None:
+            return None
+        today = found.today()
+        ready = trip.leaves_on - timedelta(days=found.ready_days())
+        going = found.names(trip.going)
+        return {
+            "trip": trip,
+            "leaves": trip_day_words(trip.leaves_on, today, dated=True),
+            "back": trip_day_words(trip.back_on, today, dated=True),
+            "ready": "now" if ready <= today else trip_day_words(ready, today, dated=True),
+            "started": ready <= today,
+            "going": and_list(going) if going else "",
+        }
+
+    def packers(packing: list[tuple[int, Item]]) -> list[tuple[str, list[str]]]:
+        """WS17: each person's packing list: who's going on the next trip, else everyone."""
+        found = trips()
+        trip = found.current() if found is not None else None
+        people = app.store.list_members()
+        if trip is not None and trip.going:
+            people = [m for m in people if m.id in trip.going]
+        days = str(trip.days) if trip is not None else "[the trip's days]"
+        return [
+            (
+                m.name,
+                [
+                    item.what.replace("{days}", days)
+                    for _, item in packing
+                    if item.who in ("each", "either") or item.who == m.name.split()[0].lower()
+                ],
+            )
+            for m in people
+        ]
+
+    def lasting() -> list[dict[str, Any]]:
+        """WS17: each supply a device reports, and whether it lasts the next trip."""
+        found, supplies = trips(), app.services.maybe(keys.trip_supplies)
+        trip = found.current() if found is not None else None
+        if found is None or supplies is None:
+            return []
+        today = found.today()
+        until = supplies.until(trip) if trip is not None else today + timedelta(days=7)
+        return [
+            {
+                "supply": s,
+                "lasts": s.lasts(today, until),
+                "left": s.left_words(),
+                "item": grocery_item(s),
+            }
+            for s in supplies.all()
+        ]
+
+    @router.post(f"{PAGE}/supplies/groceries")
+    async def supply_to_groceries(request: Request) -> Response:
+        """WS17: "Add it to groceries", staged like an item typed on Lists (its tier)."""
+        session, form = await kit.checked(request)
+        groceries = app.services.maybe(keys.groceries)
+        name = " ".join(str(form.get("item", "")).split())[:80]
+        to = f"{PAGE}?tab=sitter#lasting"
+        if groceries is None or not name:
+            return kit.redirect(to, "The grocery list isn't set up on this server.")
+        if groceries.is_needed(name) or name in groceries.awaiting_approval():
+            return kit.redirect(to, f"{name.capitalize()} is on the grocery list already.")
+        outcome = await app.services.autonomy.stage(
+            GROCERY_CATEGORY, session.member, list_summary([name]), {"items": [name]},
+            GROCERY_EXECUTOR, requested=True,
+        )  # fmt: skip
+        return kit.redirect(to, outcome.message)
+
     @router.get(PAGE, response_class=HTMLResponse)
     def setup_page(request: Request) -> HTMLResponse:
         session = kit.current(request)
@@ -111,17 +196,23 @@ def routes(kit: Kit) -> APIRouter:
         jobs = [(i, item) for i, item in enumerate(items) if not item.packing]
         days = sorted({item.days_before or 0 for _, item in jobs}, reverse=True)
         sitter = sitter_rows(current.sitter_list)
+        tab = request.query_params.get("tab", "jobs")
+        packing = [(i, item) for i, item in enumerate(items) if item.packing]
         return kit.with_flash(
             request,
             "trip_setup.html",
             session,
+            tab=tab if tab in TABS else "jobs",
+            next_trip=next_trip(),  # WS17: the banner
+            packers=packers(packing),  # WS17: each person's list, side by side
+            lasting=lasting(),  # WS17: will it last?
             can_edit=session.member.is_admin,
             ready_days=current.ready_days,
             by_day=[
                 (d, day_words(d), [(i, item) for i, item in jobs if item.days_before == d])
                 for d in days
             ],
-            packing=[(i, item) for i, item in enumerate(items) if item.packing],
+            packing=packing,
             jobs_count=len(jobs),
             who_choices=who_choices(),
             who_words=who_words,
@@ -294,3 +385,15 @@ def hour_words(hour: int) -> str:
     if hour == 12:
         return "noon"
     return f"{hour % 12} {'am' if hour < 12 else 'pm'}"
+
+
+GROCERY_WORDS = {"sani-solution": "CatGenie sani-solution", "granules": "CatGenie granules"}
+
+
+def grocery_item(supply: Supply) -> str:
+    """WS17: what goes on the grocery list for a supply that won't last."""
+    if supply.what in GROCERY_WORDS:
+        return GROCERY_WORDS[supply.what]
+    if supply.what == "food":
+        return "cat food" if "cat" in supply.device.lower() else "pet food"
+    return supply.what

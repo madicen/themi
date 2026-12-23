@@ -20,6 +20,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS14 | Website pages: Maintenance | Website pages | [x] |
 | WS15 | Website pages: Spending and Takeout | Website pages | [x] |
 | WS16 | Website pages: Safeway | Website pages | [x] |
+| WS17 | Website pages: Trips | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -398,3 +399,15 @@ Energy: none.
 Tests: the state row (never checked in, checked in, a fill); each choice on a row kept as
 today's forms keep it; merging from the item; find.
 Notes: The state row: each helper's Connected by and when, Last checked in (or Hasn't checked in yet), Disconnect, and the last fill (`SafewayCart.last_fill`: when, added of how many). A helper keeps no browser name, so "where it's connected" is who connected it. Tabs ?tab=buys|words, both in the page, with one find box. The open row of an item has Always this one / Not this one / Search for something else (the same /safeway/products/search form, now allowed for an item the cart buys but hasn't remembered) and The same thing as (a select of the other items, posting the same merge). The two blank merge boxes are gone; the merge route still takes any name. No new routes. Tests: tests/scenarios/test_safeway_page.py.
+
+### WS17 · Website pages: Trips
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Trips board; `trip_setup.html`; the trips prompts' notes (VA).
+- UI: the next trip is a banner with when getting ready starts. House jobs are columns by day
+  before leaving, each job a card with who, any condition, and whether it ticks itself.
+- QoL: packing is each person's list side by side. The pet sitter tab has the wall's checklist
+  and "will it last?" with Add it to groceries.
+Energy: none.
+Tests: no trip, one trip; the jobs by day; packing per person; "will it last?" adds to groceries.
+Notes: Added a trip_supplies key (keys.py) so the page can ask TripSupplies. Packing shows a column per person going on the next trip, or everyone in the household when no trip is planned. Will it last? is measured against the next trip's end, or a week ahead when there's no trip. Add it to groceries stages a grocery item (GROCERY_WORDS give the item's name) through the trust tiers, at POST /trips/setup/supplies/groceries. Golden routes updated. Tests: tests/scenarios/test_trips_page.py.

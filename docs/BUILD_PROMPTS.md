@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS17 | Website pages: Trips | Website pages | [ ] |
 | WS18 | Website pages: Guides | Website pages | [ ] |
 | WS19 | Website pages: Emails to archive | Website pages | [ ] |
 | WS20 | Website pages: Usage and Development | Website pages | [ ] |
@@ -859,17 +858,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS17 · Website pages: Trips
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Trips board; `trip_setup.html`; the trips prompts' notes (VA).
-- UI: the next trip is a banner with when getting ready starts. House jobs are columns by day
-  before leaving, each job a card with who, any condition, and whether it ticks itself.
-- QoL: packing is each person's list side by side. The pet sitter tab has the wall's checklist
-  and "will it last?" with Add it to groceries.
-Energy: none.
-Tests: no trip, one trip; the jobs by day; packing per person; "will it last?" adds to groceries.
 
 ### WS18 · Website pages: Guides
 Status: [ ]
