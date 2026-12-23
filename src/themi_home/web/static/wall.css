@@ -1469,3 +1469,24 @@ html[data-shape^="phone"] .sheet-why p { font-size: 1rem; }
 .wall-little-tile.dim { opacity: 0.3; }
 /* KL4: "she helped", her initial on a done Together chore, today only */
 .wall-helped { margin-left: 0.4rem; flex: none; }
+
+/* FL4: a followed flight. The pickup in the getting-ready teal, a drop-off in the family's
+   purple, our own flight in the leaving orange; plain words on the chip. */
+.wall-flight { --flight: var(--alert-ready); --flight-tint: var(--alert-ready-tint); --on-flight: var(--on-alert);
+  display: flex; flex-direction: column; gap: 0.45rem; margin: 0.35rem 0 0; padding: 0.7rem 0.75rem;
+  border-radius: 1rem; background: var(--card); color: var(--fg); border-left: 0.4rem solid var(--flight); }
+.wall-flight-dropoff { --flight: var(--family); --flight-tint: var(--family-tint); --on-flight: var(--on-tone); }
+.wall-flight-ours { --flight: var(--alert-go); --flight-tint: var(--alert-go-track); --on-flight: var(--on-go); }
+.wall-flight-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.wall-flight-head h3 { margin: 0; font-size: 1.25rem; }
+.wall-flight-chip { flex: none; padding: 0.15rem 0.6rem; border-radius: 1rem; background: var(--flight); color: var(--on-flight); font-weight: 700; }
+.wall-flight-line, .wall-flight-said { margin: 0; color: var(--muted); }
+.wall-flight-bar { height: 0.6rem; border-radius: 1rem; background: var(--flight-tint); overflow: hidden; }
+.wall-flight-bar span { display: block; height: 100%; border-radius: 1rem; background: var(--flight); }
+.wall-flight-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+.wall-flight-tile { display: flex; flex-direction: column; padding: 0.4rem 0.5rem; border-radius: 0.75rem; background: var(--soft); }
+.wall-flight-tile b { font-size: 1.35rem; }
+.wall-flight-note { color: var(--muted); font-size: 0.9rem; }
+.wall-flight-coming { margin: 0.35rem 0 0; padding: 0.5rem 0.75rem; border-radius: 1rem; background: var(--card); color: var(--fg); }
+.wall-flight-coming h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+.wall-flight-coming ul { margin: 0; padding: 0; list-style: none; }

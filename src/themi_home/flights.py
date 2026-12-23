@@ -129,9 +129,11 @@ class FlightsModule(Module):
         from themi_home.flight_follow import FlightFollow, FlightWords
         from themi_home.flight_pickup import EVERY as PICKUP_EVERY
         from themi_home.flight_pickup import Pickups
+        from themi_home.flight_wall import FlightWall
         from themi_home.flight_watch import EVERY as WATCH_EVERY
         from themi_home.flight_watch import FlightWatch
         from themi_home.web import flight_pages
+        from themi_home.web.flight_wall_pages import wall_part
 
         if hasattr(self.source, "tally"):
             self.source.tally = ctx.usage_meter(AIRLABS_METER)  # type: ignore[attr-defined]
@@ -146,6 +148,7 @@ class FlightsModule(Module):
         )
         pickups.install()
         ctx.periodic("flights.pickup", PICKUP_EVERY, pickups.tick)
+        ctx.wall(wall_part(FlightWall(flights, words, pickups)))  # FL4
         ctx.periodic("flights.watch", WATCH_EVERY, watch.run)
         ctx.web(
             flight_pages.routes,
