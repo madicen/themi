@@ -343,6 +343,11 @@ class GroceriesModule(Module):
         ctx.web(grocery_pages.routes)
         groceries = ctx.provide(GroceryList(ctx.services))
         groceries.install()
-        ctx.dashboard_panel(  # CR17a: with "Got it" on each
-            "dashboard/groceries.html", 40, values=lambda _member: {"groceries": groceries.needed()}
+        ctx.dashboard_panel(  # CR17a: with "Got it" on each; WS2: and the Safeway cart
+            "dashboard/groceries.html",
+            40,
+            values=lambda _member: {
+                "groceries": groceries.needed(),
+                "safeway_on": ctx.services.maybe(keys.safeway) is not None,
+            },
         )

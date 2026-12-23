@@ -1,0 +1,103 @@
+# Website pages: finished prompts
+
+The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
+
+| # | Prompt | Milestone | Status |
+| --- | --- | --- | --- |
+| WS1 | Website pages: the shared pieces | Website pages | [x] 2026-12-22 |
+| WS2 | Website pages: Home | Website pages | [x] 2026-12-22 |
+| WS3 | Website pages: Tasks | Website pages | [x] 2026-12-22 |
+
+### WS1 · Website pages: the shared pieces
+Status: [x] 2026-12-22
+Depends on: RC12, MP14
+Read first: the mock's Home, Tasks and Tiers boards; `base.html`, `_page.html`, `_row.html`,
+`_tile.html`; `themi.css`.
+- A page head: the title, one line under it, and the page's main action on the right.
+- A segmented control (one choice of a few, a link or a radio each, no script needed), used for
+  group-by and filters.
+- A round tick for done, and an Undo toast after it (and after a move or a switch): the change
+  is made at once, and Undo puts it back. Without script, the page reloads with the toast.
+- A find box that filters the list in place, and works without script as a search.
+- Chips (status, count, "Was due"), a banner (with up to two actions), and a fold for "Recently"
+  and the like, each a small template or class.
+- The pieces go in `themi.css` and small templates, each used by the pages after this one.
+Energy: none. Pieces of pages.
+Tests: each piece on a test page; Undo puts a tick back, twice is harmless, and an old Undo
+doesn't undo something newer; the find box without script; keyboard reach and labels; 390px.
+
+Notes:
+- Undo is a form the toast carries (`kit.Undo`: a same-site path and its fields, in a cookie
+  beside the flash). Done's Undo posts `/tasks/{id}/undo` with a mark (`TaskBoard.done_mark`: the
+  chore's run, or the one-off's completed time); a mark that's no longer the newest change says
+  "... has changed since, so it stays as it is." and changes nothing, so twice is harmless.
+- Undo takes back the energy signal Done left (`EnergyLabeler.forget_last`: the newest of that
+  kind for that task, within the hour).
+- The pieces are macros in `_page.html` (page_head, segmented, tick, undo_toast, search_box,
+  banner) and a WS1 block in `themi.css` with the wall's tones as `--p0..--p6`, `--family` and
+  `.tone-*`. Undo after a move or a switch is there for the pages that come later to use.
+
+### WS2 · Website pages: Home
+Status: [x] 2026-12-22
+Depends on: WS1, DC14
+Read first: the mock's Home and PhoneHome boards; `dashboard.html` and `dashboard/`; the
+dashboard's route; `Waiting` and `Panel` in `modules/web.py`.
+- UI: a greeting with the date and one line on the day (what wants a yes, what's on your list,
+  the weather), instead of "Hi Erin". Two columns: what needs you on the left, what's happening
+  on the right. Today is a list in each calendar's colour (DC14's service), with a link to the
+  morning picture. Waiting-on-you cards have an icon in their module's colour and the words
+  Themi would send.
+- QoL: one box at the top adds a task or asks Themi (to chat, as a message would). Answer
+  Themi's questions on the card (Send it / Change it / Not now), and the card says what
+  happened. Round ticks with Undo. Groceries: add from Home, see what's on it, fill the Safeway
+  cart (when Safeway is on). Around the house rows carry their action (Washer: "Emptied it").
+  Recently folds away.
+- The greeting's line never shows an energy score or a word ranked by energy.
+Energy: none. The box sends what a chat message would; answers go through the trust tiers as the
+buttons in Telegram do. No new data stream or outbox kind.
+Tests: the line on the day (nothing waiting, a list, no weather module); a question answered on
+the card goes through `autonomy.stage`; the box makes a task or a chat message; ticks with Undo;
+Groceries without Safeway; Today's colours; a scenario: Erin opens Home and says yes to one.
+
+Notes:
+- `themi.web.home_page` makes Home's values: the greeting, today's rows in their calendar's
+  tone (from the day card's events, with leave times, and a key when two or more calendars), the
+  weather, and the action tiles. A panel says which column it goes in (`Panel.side`); tasks is
+  on the left.
+- The quick box posts to chat, so it's shown only when web chat is on. "Change it" on an action
+  opens chat with the words filled in (`/chat?say=`).
+- "Fill the Safeway cart" on the groceries panel goes through `autonomy.stage(requested=True)`
+  (`POST /safeway/fill`, `safeway.cart_proposal` pulled out of the chat tool).
+- Follow-up: the mock's "Emptied it" on a finished washer isn't built: it needs an appliance
+  state Themi doesn't keep yet.
+- Changed tests: test_pantry's "Got cat food" (the chip's label) and test_website's greeting.
+
+### WS3 · Website pages: Tasks
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Tasks and PhoneTasks boards; `tasks.html`, `_task_row.html`,
+`_task_done.html`; the tasks routes.
+- UI: grouped by when (Was due, Today, This week, Later, No date) with counts. Group-by is a
+  segmented control. "Was due" is an amber chip with the date. A shared task shows the other
+  person's initial, not a sentence.
+- QoL: add from the top, and Themi says the date it heard ("Due Fri 25 Dec") before Add. Tick
+  with Undo. A task opens in place: its steps to tick, its history, and put it off (Tomorrow,
+  Next week, a day). Mine / Shared filter. What you added for someone else folds away at the
+  bottom.
+Energy: none. The same tasks; putting one off is what Telegram's "later" does. No new stream.
+Tests: each group with its count; the date heard, and none; a step ticked; put off to each
+choice; the filter; the fold; Undo; a scenario: a task added from the page with a date.
+
+Notes:
+- By when is five groups now (Was due, Today, This week to Sunday, Later, No date): F32a's
+  `test_task_grouping` cases were rewritten to them. "Overdue" is gone from the row; "Was due
+  <date>" is its one amber chip.
+- A task on both lists shows the other grown-ups' initials in their tone, with "on X's list
+  too" for screen readers (`row(who=...)`); test_task_rows_site's two checks moved to these.
+- Add from the top: `/tasks/heard` says the date it hears (`places.day_named`), `/tasks/add`
+  makes it hers, due that day, with the day taken off the title and the kind guessed from the
+  first word (call, text, else errand).
+- Steps tick on the website (`tasks.steps_done`, migration 0223; cleared at a chore's next round
+  and when the steps change). Chat doesn't read them yet.
+- Put off is `snooze(until=...)` at the member's morning-message time (else 8:00) on tomorrow,
+  next Monday or a day they pick; for a shared task it's put off for them alone, as in chat.

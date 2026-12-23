@@ -285,10 +285,12 @@ class ModuleContext:
         for entry in menu:
             self._own(entry)
 
-    def dashboard_panel(self, template: str, order: int, *, values: Values | None = None) -> None:
+    def dashboard_panel(
+        self, template: str, order: int, *, values: Values | None = None, side: str = "right"
+    ) -> None:
         """CR17a: a panel on the dashboard, placed among the modules' by `order` (tasks 20,
         around the house 30, the grocery list 40), between "Waiting on you" and "Recently"."""
-        self.services.dashboard_panels.append(Panel(order, template, values))
+        self.services.dashboard_panels.append(Panel(order, template, values, side))
 
     def wall(self, part: WallPart) -> None:
         """AR7: this module's card, alerts or layer on the wall, and what a tap on it does

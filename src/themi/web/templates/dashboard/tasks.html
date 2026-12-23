@@ -1,8 +1,7 @@
 <section>
-  <h2>On your list</h2>
+  <div class="section-head"><h2>On your list</h2><a href="/tasks">{% if more_tasks %}All {{ more_tasks }} tasks{% else %}Tasks{% endif %}</a></div>
   {% set back = "home" %}
   <div class="rows">
     {% for task in mine %}{% include "_task_row.html" %}{% else %}<p class="empty muted">Nothing on your list.</p>{% endfor %}
   </div>
-  {% if more_tasks %}<p><a href="/tasks">All {{ more_tasks }} tasks</a></p>{% endif %}
 </section>

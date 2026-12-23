@@ -13,7 +13,7 @@
     <span>Replying to “<span class="chat-replying-quote">{{ reply_quote }}</span>”</span>
     <a class="chat-replying-cancel" href="/chat" aria-label="Don't reply" title="Don't reply">✕</a>
   </div>
-  <label>Message <textarea name="text" rows="2" required></textarea></label>
+  <label>Message <textarea name="text" rows="2" required{% if say %} autofocus{% endif %}>{{ say }}</textarea></label>
   <button class="primary">Send</button>
 </form>
 <script src="{{ asset('chat.js') }}" defer></script>

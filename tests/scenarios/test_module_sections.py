@@ -35,7 +35,7 @@ async def test_the_familys_dashboard_has_its_sections_in_order(
 ) -> None:
     await sign_in(scenario, site, "Erin")
     home = (await site.get("/")).text
-    assert in_order(home, "Waiting on you", "On your list", "Grocery list", "Recently")
+    assert in_order(home, "Waiting on you", "On your list", "Groceries", "Recently")
 
 
 @pytest.mark.usefixtures(
@@ -107,7 +107,7 @@ async def test_a_module_left_out_takes_its_section_with_it(
             csrf = await sign_in(scenario, site, "Erin")
             home = (await site.get("/")).text
             assert "Around the house" not in home  # the appliances module's panel
-            assert in_order(home, "Waiting on you", "On your list", "Grocery list")
+            assert in_order(home, "Waiting on you", "On your list", "Groceries")
             page = (await site.get("/accounts")).text
             assert 'id="household"' in page and 'id="thinq"' not in page
             assert "My Google accounts" in page

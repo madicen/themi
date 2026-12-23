@@ -33,3 +33,63 @@ whole part when the heading matches.
   <button>Save</button>
 </form>
 {%- endmacro %}
+
+{#- WS1: the pieces the reworked pages share (the mock's boards).
+
+  {{ page_head("Tasks", "6 on your list, 2 due today", ("/tasks#add", "Add a task")) }}
+  {{ segmented("Group by", [("/tasks?group=due", "When", True), ...]) }}
+  {{ tick("/tasks/3/done", "Mark Call the vet done", csrf, back="tasks") }}
+  {{ undo_toast(said, undo, csrf) }}          an Undo (kit.Undo) after a tick, a move, a switch
+  {{ search_box("Find a task", "q", q) }}     a GET form; find.js filters as you type
+  {% call banner("warn") %}...words and up to two actions...{% endcall %}
+  <details class="fold"><summary>Recently <span class="count">3</span></summary>...</details>
+-#}
+{% macro page_head(title, line="", action=None) -%}
+<header class="page-head">
+  <div class="page-head-words">
+    <h1>{{ title }}</h1>
+    {% if line %}<p class="page-line">{{ line }}</p>{% endif %}
+  </div>
+  {% if action %}<a class="button primary" href="{{ action[0] }}">{{ action[1] }}</a>{% endif %}
+</header>
+{%- endmacro %}
+
+{% macro segmented(label, items) -%}
+<nav class="seg" aria-label="{{ label }}">
+  {% for href, words, current in items %}<a href="{{ href }}"{% if current %} aria-current="true"{% endif %}>{{ words }}</a>{% endfor %}
+</nav>
+{%- endmacro %}
+
+{% macro tick(action, label, csrf, back="", target="closest .row-item", done=False) -%}
+<form method="post" action="{{ action }}" class="tick-form"
+      hx-post="{{ action }}" hx-target="{{ target }}" hx-swap="outerHTML">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+  <button class="tick{% if done %} done{% endif %}" aria-label="{{ label }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></button>
+</form>
+{%- endmacro %}
+
+{% macro undo_toast(said, undo, csrf, oob=False) -%}
+<div id="toast" class="toast-slot" aria-live="polite"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if said %}<div class="toast" role="status">
+    <span>{{ said }}</span>
+    {% if undo %}<form method="post" action="{{ undo.action }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% for name, value in undo.fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <button class="link">Undo</button>
+    </form>{% endif %}
+  </div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro search_box(label, param="q", value="", id="page") -%}
+<form method="get" class="search" role="search">
+  <label class="find-label">{{ label }} <input type="search" name="{{ param }}" id="{{ id }}-find" value="{{ value }}" autocomplete="off" data-find="{{ param }}" data-shown="1"></label>
+  <noscript><button class="small">Find</button></noscript>
+</form>
+<p class="muted" id="{{ id }}-none" hidden>Nothing here matches.</p>
+{%- endmacro %}
+
+{% macro banner(kind="info") -%}
+<div class="banner {{ kind }}" role="status">{{ caller() }}</div>
+{%- endmacro %}

@@ -63,6 +63,7 @@ class Panel:
     order: int
     template: str
     values: Values | None = None
+    side: str = "right"  # WS2: Home's columns: "left" what needs you, "right" what's happening
 
 
 @dataclass(frozen=True)

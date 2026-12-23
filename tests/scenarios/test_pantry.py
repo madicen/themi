@@ -269,7 +269,7 @@ async def test_the_dashboard_shows_the_list(
     groceries(scenario).add(["eggs", "cat food"], by=scenario.member("Erin"))
     await scenario.run_periodic("groceries.mirror")
     page = (await site.get("/")).text
-    assert "cat food" in page and "Got it" in page
+    assert "cat food" in page and "Got cat food" in page  # WS2: a chip, "Got cat food"
     (eggs, _) = groceries(scenario).needed()
 
     await site.post(f"/groceries/{eggs.id}/bought", data={"csrf": csrf})

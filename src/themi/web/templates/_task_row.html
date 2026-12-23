@@ -1,28 +1,24 @@
 {#- One task as a row (W2), included with `task` set (and `for_name` for someone else's).
     Needs task_rows()'s values: names, runs, upcoming, summary, today, tz. -#}
 {% from "_row.html" import row %}
-{%- set overdue = task.due_on and task.due_on < today -%}
+{% from "_page.html" import tick %}
 {%- set bits = [] -%}
 {%- if for_name %}{% set _ = bits.append("For " ~ for_name) %}{% endif -%}
+{%- set chips = [] -%}
 {%- if task.due_on -%}
   {%- set days = (task.due_on - today).days -%}
-  {%- if days < 0 %}{% set _ = bits.append("Was due " ~ task.due_on.strftime('%a %-d %b')) %}
+  {%- if days < 0 %}{% set _ = chips.append(("Was due " ~ task.due_on.strftime('%a %-d %b'), "warn")) %}
   {%- elif days == 0 %}{% set _ = bits.append("Due today") %}
   {%- elif days == 1 %}{% set _ = bits.append("Due tomorrow") %}
   {%- else %}{% set _ = bits.append("Due " ~ task.due_on.strftime('%a %-d %b')) %}{% endif -%}
 {%- endif -%}
 {%- if task.repeats %}{% set _ = bits.append(summary(task)) %}{% endif -%}
 {%- if parts is defined and parts.get(task.id) %}{% set _ = bits.append(parts[task.id]) %}{% endif -%}
-{%- if task.shared %}{% set _ = bits.append("On both your lists") %}{% elif task.either %}{% set _ = bits.append("Either of you") %}{% endif -%}
-{%- set chips = [("Overdue", "warn")] if overdue else [] -%}
-{% call(part) row(task.title, meta=bits | join(" · "), chips=chips, id="task-" ~ task.id) %}
+{%- set who = others.get(task.id, []) if others is defined else [] -%}
+{%- set is_open = opened is defined and opened == task.id | string -%}
+{% call(part) row(task.title, meta=bits | join(" · "), chips=chips, id="task-" ~ task.id, who=who, open=is_open) %}
 {%- if part == "actions" %}
-<form method="post" action="/tasks/{{ task.id }}/done"
-      hx-post="/tasks/{{ task.id }}/done" hx-target="closest .row-item" hx-swap="outerHTML">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-  <button class="small" aria-label="Mark {{ task.title }} done">Done</button>
-</form>
+{{ tick("/tasks/" ~ task.id ~ "/done", "Mark " ~ task.title ~ " done", csrf, back=back if back is defined else "") }}
 {%- else %}
   {% if task.shared %}<p><strong>Overdue: on both your lists until it's done.</strong></p>{% endif %}
   {% if upcoming.get(task.id) %}<p class="muted">Next: {% for d in upcoming[task.id] %}{{ d.strftime('%a %-d %b') }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
@@ -30,7 +26,28 @@
   {% if done %}
   <p class="muted">Last done {{ done[-1].done_at.astimezone(tz).strftime('%a %-d %b') }} by {{ names.get(done[-1].done_by, "someone") }}{% if done|length > 1 %}. Before that: {% for r in done[:-1]|reverse %}{{ r.done_at.astimezone(tz).strftime('%a %-d %b') }}{% if not r.on_time %} (late){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}.</p>
   {% endif %}
+  {% if task.steps and not for_name %}
+  <ul class="steps" aria-label="Steps">
+    {% for step in task.steps %}{% set ticked = loop.index0 in task.steps_done %}
+    <li><form method="post" action="/tasks/{{ task.id }}/steps/{{ loop.index0 }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="done" value="{{ '0' if ticked else '1' }}">
+      <button class="step{% if ticked %} ticked{% endif %}" aria-pressed="{{ 'true' if ticked else 'false' }}">{{ step }}</button>
+    </form></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
   {% if task.repeats %}<p class="muted">Change how it repeats in chat.</p>{% endif %}
+  {% if not for_name %}
+  <form method="post" action="/tasks/{{ task.id }}/later" class="put-off" aria-label="Put {{ task.title }} off">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span class="muted">Put it off:</span>
+    <button name="when" value="tomorrow">Tomorrow</button>
+    <button name="when" value="week">Next week</button>
+    <label class="sr-only" for="later-{{ task.id }}">A day</label>
+    <input id="later-{{ task.id }}" type="date" name="day" min="{{ (tomorrow or today).isoformat() if tomorrow is defined else today.isoformat() }}">
+    <button name="when" value="day">Put off</button>
+  </form>
+  {% endif %}
   <form method="post" action="/tasks/{{ task.id }}/edit">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Task <input type="text" name="title" value="{{ task.title }}" required></label>

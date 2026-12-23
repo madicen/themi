@@ -328,14 +328,15 @@ def routes(kit: Kit) -> APIRouter:
         return bool(request.headers.get("HX-Request"))
 
     @router.get("/chat", response_class=HTMLResponse)
-    def chat_page(request: Request, reply: int | None = None) -> HTMLResponse:
+    def chat_page(request: Request, reply: int | None = None, say: str = "") -> HTMLResponse:
+        """`say`: words to start the box with (WS2: "Change it" on Home's card)."""
         session = kit.current(request)
         member = chat.join(session.member)
         quote = chat.quote(member, reply)
         values = log_values(member)
         return kit.with_flash(
             request, "chat.html", session, version=_version(values),
-            reply_to=reply if quote else None, reply_quote=quote, **values,
+            reply_to=reply if quote else None, reply_quote=quote, say=say[:500], **values,
         )  # fmt: skip
 
     @router.get("/chat/log")

@@ -198,6 +198,7 @@ class Task:
     due_on: date | None
     created_by: int | None = None
     steps: tuple[str, ...] = ()  # in the person's words; tags like "(Optional/Bonus)" included
+    steps_done: frozenset[int] = frozenset()  # WS3: those ticked on the website, by place
     # A repeating chore's schedule (F6b); None when it doesn't repeat.
     times_per_week: float | None = None
     minimum_days: float | None = None  # overdue after this many days
@@ -267,6 +268,7 @@ def _task_from_row(row: dict[str, Any]) -> Task:
         due_on=date.fromisoformat(row["due_on"]) if row["due_on"] else None,
         created_by=row["created_by"],
         steps=tuple(json.loads(row["steps"])),
+        steps_done=frozenset(json.loads(row["steps_done"] or "[]")),
         times_per_week=row["times_per_week"],
         minimum_days=row["minimum_days"],
         escalate_days=row["escalate_days"],
@@ -1030,6 +1032,8 @@ class TaskBoard:
             changes["title"] = title.strip().rstrip(".")
         if steps is not None:
             changes["steps"] = json.dumps(clean_steps(steps))
+            if tuple(clean_steps(steps)) != task.steps:
+                changes["steps_done"] = "[]"  # WS3: new steps, none ticked yet
         if changes:
             assignments = ", ".join(f"{c} = :{c}" for c in changes)
             self.db.execute(
@@ -1162,6 +1166,72 @@ class TaskBoard:
         if task.assignee is None:
             return "nobody's list yet"
         return f"{self.store.get_member(task.assignee).name}'s list"
+
+    def tick_step(self, task_id: int, index: int, done: bool) -> Task:
+        """WS3: a step ticked (or unticked) on the Tasks page. Steps changed since keep only
+        the places still there."""
+        task = self.get(task_id)
+        if not 0 <= index < len(task.steps):
+            return task
+        ticked = set(task.steps_done) | {index} if done else set(task.steps_done) - {index}
+        ticked = {i for i in ticked if i < len(task.steps)}
+        self._set(task_id, steps_done=json.dumps(sorted(ticked)))
+        return self.get(task_id)
+
+    def done_mark(self, task_id: int) -> str:
+        """WS1: what the last Done on it was, for its Undo: a chore's round ("run:12"), or a
+        one-off's time ("at:..."). Undo with an older mark does nothing."""
+        task = self.get(task_id)
+        if task.repeats:
+            run = self.db.scalar(
+                "SELECT MAX(id) FROM task_runs WHERE task_id = ? AND missed = 0", (task_id,)
+            )
+            if run is not None and task.status != "done":
+                return f"run:{run}"
+        at = self.db.scalar("SELECT completed_at FROM tasks WHERE id = ?", (task_id,))
+        return f"at:{at}" if at else ""
+
+    async def undo_done(self, task_id: int, by: Member, mark: str) -> str:
+        """WS1: take back a Done from the website's Undo: a one-off open again, a chore's round
+        not done after all (its due date back as it was). Only while `mark` is still the last
+        Done on it, so an old Undo doesn't take back something newer; the energy read forgets
+        it too (EM3)."""
+        task = self.get(task_id)
+        if not mark or mark != self.done_mark(task_id):
+            return f"{task.title} has changed since, so it stays as it is."
+        if mark.startswith("at:"):
+            task = await self.reopen(task_id) if not task.repeats else task
+            if task.repeats and task.status == "done":  # the last round of a course
+                self.db.execute(
+                    "UPDATE tasks SET status = 'open', completed_at = NULL WHERE id = ?",
+                    (task_id,),
+                )
+                run = self.db.one(
+                    "SELECT * FROM task_runs WHERE task_id = ? AND missed = 0 ORDER BY id DESC "
+                    "LIMIT 1",
+                    (task_id,),
+                )
+                if run is not None:
+                    self.db.execute("DELETE FROM task_runs WHERE id = ?", (run["id"],))
+                task = self.get(task_id)
+                await self.changed(task, "reopened", True)
+        else:
+            run = self.db.one(
+                "SELECT * FROM task_runs WHERE id = ?", (int(mark.removeprefix("run:")),)
+            )
+            if run is None:
+                return f"{task.title} has changed since, so it stays as it is."
+            self.withdraw_prompt(task)  # the next round's nudge, sent too soon
+            self.db.execute("DELETE FROM task_runs WHERE id = ?", (run["id"],))
+            self.db.execute(
+                "UPDATE tasks SET status = 'open', due_on = ?, prompt_outbox_id = NULL "
+                "WHERE id = ?",
+                (run["due_on"], task_id),
+            )
+            task = self.get(task_id)
+            await self.changed(task, "rescheduled", True)
+        self.services.energy.forget_last(by, "done", f"did: {task.title}"[:200])
+        return f"{task.title} is back on the list."
 
     async def reopen(self, task_id: int) -> Task:
         """A one-off task marked done that turns out not to be: open again, and nudged."""
@@ -1561,7 +1631,7 @@ class TaskBoard:
             return DONE_TEXT.format(title=task.title) + earlier + LAST_ROUND_TEXT
         self.db.execute(  # the next round: back to its owner, nothing overdue or unanswered
             "UPDATE tasks SET status = 'open', due_on = ?, round_until = NULL, shared = either, "
-            "snoozed_until = NULL, "
+            "snoozed_until = NULL, steps_done = '[]', "
             "overdue_notified_at = NULL, escalated_at = NULL, overdue_reminders = 0, "
             "overdue_reminded_on = NULL, prompt_outbox_id = NULL WHERE id = ?",
             (next_due.isoformat(), task.id),
@@ -3332,7 +3402,9 @@ class TasksModule(Module):
 
         ctx.prompt(*PROMPT_RULES)
         ctx.services.energy.declare_input(*THINGS_DONE)  # EM3: its `done` signals
-        ctx.dashboard_panel("dashboard/tasks.html", 20, values=task_pages.home_panel(ctx.services))
+        ctx.dashboard_panel(  # WS2: on the left, with what needs you
+            "dashboard/tasks.html", 20, values=task_pages.home_panel(ctx.services), side="left"
+        )
         ctx.web(
             task_pages.routes,
             MenuEntry("/tasks", "Tasks", "Everything to do", 20, icons.TASKS, main=True),

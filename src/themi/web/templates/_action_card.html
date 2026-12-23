@@ -1,4 +1,6 @@
 <article class="card action" id="action-{{ action.id }}">
+  {% if action_tiles is defined and action.id in action_tiles %}{% from "_tile.html" import tile %}{{ tile(action_tiles[action.id][0], action_tiles[action.id][1]) }}{% endif %}
+  <div class="action-words">
   <p class="summary">{{ action.summary }}</p>
   {% for line in action.lines.splitlines() %}<p class="muted">{{ line }}</p>
   {% endfor %}  {% if result %}
@@ -24,6 +26,8 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button class="quiet">Leave it</button>
     </form>
+    {% if action.status != "failed" %}<a class="button quiet" href="/chat?say={{ ('About “' ~ action.summary ~ '”: ') | urlencode }}">Change it</a>{% endif %}
   </div>
   {% endif %}
+  </div>
 </article>

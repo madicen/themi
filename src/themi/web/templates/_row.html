@@ -8,6 +8,7 @@
 A row without actions puts its panel under {% if part == "body" %}.
 
 MP9: `icon` and `tint` put an icon on its tile before the title; without them, nothing.
+WS3: `who`, (initial, name, tone) each, marks a row that's on someone else's list too.
 
 A chip is (text, kind) or plain text; kinds: good, warn, bad, info (none: neutral).
 -#}
@@ -17,14 +18,15 @@ A chip is (text, kind) or plain text; kinds: good, warn, bad, info (none: neutra
 <span class="chip{% if kind %} {{ kind }}{% endif %}">{{ text }}</span>
 {%- endmacro %}
 
-{% macro row(title, meta=None, chips=(), open=False, id=None, icon="", tint="own") -%}
+{% macro row(title, meta=None, chips=(), open=False, id=None, icon="", tint="own", who=()) -%}
 {%- set actions = caller("actions") | trim -%}
 <div class="row-item{% if actions %} has-actions{% endif %}"{% if id %} id="{{ id }}"{% endif %}>
   <details{% if open %} open{% endif %}>
     <summary>
       {% if icon %}{{ tile(icon, tint) }}
       {% endif %}<span class="row-main">
-        <span class="row-title">{{ title }}</span>
+        <span class="row-title">{{ title }}
+          {%- for initial, name, tone in who %} <span class="who tone-{{ tone }}" title="On {{ name }}'s list too"><span aria-hidden="true">{{ initial }}</span><span class="sr-only">, on {{ name }}'s list too</span></span>{% endfor %}</span>
         {%- if meta or chips %}<span class="row-meta">
           {%- if chips %}<span class="chips">{% for c in chips %}{% if c is string %}{{ chip(c) }}{% else %}{{ chip(c[0], c[1]) }}{% endif %}{% endfor %}</span>{% endif %}
           {{- meta or "" }}</span>{% endif %}

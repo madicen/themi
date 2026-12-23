@@ -24,11 +24,12 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from themi.accounts import InvalidValue
+from themi.core.tools import ToolDeclined, ToolFailed
 from themi.modules.guides import guide
 from themi.web.kit import Kit
 from themi.web.markdown import render
 from themi_home import keys
-from themi_home.safeway import Helper, InvalidResults, SafewayCart, check_product
+from themi_home.safeway import Helper, InvalidResults, SafewayCart, cart_proposal, check_product
 from themi_home.safeway_checkout import InvalidSnapshot
 from themi_home.safeway_orders import InvalidPurchases, Known, check_purchases
 from themi_home.safeway_picks import InvalidCandidates
@@ -94,6 +95,22 @@ def routes(kit: Kit) -> APIRouter:
     @router.get("/safeway", response_class=HTMLResponse)
     def safeway_page(request: Request) -> HTMLResponse:
         return page(request)
+
+    @router.post("/safeway/fill")
+    async def fill(request: Request) -> Response:
+        """WS2: "Fill the Safeway cart" from Home or Lists: the same yes card the chat's
+        fill_safeway_cart makes, staged through the trust tiers (always a yes)."""
+        session, form = await kit.checked(request)
+        back = "/lists?open=groceries#groceries" if form.get("back") == "lists" else "/"
+        try:
+            proposal = cart_proposal(safeway(), session.member)
+        except (ToolDeclined, ToolFailed) as exc:
+            return kit.redirect(back, str(exc).removesuffix(" Nothing was staged."))
+        outcome = await app.services.autonomy.stage(
+            proposal.category, session.member, proposal.summary, proposal.payload,
+            proposal.executor, requested=True,
+        )  # fmt: skip
+        return kit.redirect(back, outcome.message)
 
     @router.post("/safeway/connect", response_class=HTMLResponse)
     async def connect(request: Request) -> HTMLResponse:

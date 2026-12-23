@@ -1,6 +1,26 @@
 {% extends "base.html" %}
+{% from "_tile.html" import tile %}
+{% block main %} class="wide"{% endblock %}
 {% block content %}
-<h1>Hi {{ member.name }}</h1>
+{# WS2: Home. A greeting and one line on the day; what needs you on the left, what's
+   happening on the right. #}
+<header class="page-head home-head">
+  <div class="page-head-words">
+    <p class="page-line">{{ day }}</p>
+    <h1>{{ greeting }}</h1>
+    <p class="page-line">{{ day_line }}</p>
+  </div>
+</header>
+
+{% if chat_on %}
+<form method="post" action="/chat" class="quick-box">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="sr-only" for="quick">Add a task, or ask Themi</label>
+  <input type="text" id="quick" name="text" required autocomplete="off"
+         placeholder="Add a task, or ask Themi: “call the vet Friday”">
+  <button class="primary">Send</button>
+</form>
+{% endif %}
 
 {% if setup_steps %}
 <section class="card setup-card">
@@ -17,10 +37,12 @@
 </section>
 {% endif %}
 
+<div class="home-columns">
+<div class="home-col">
 <section>
-  <h2>Waiting on you</h2>
+  <div class="section-head"><h2>Waiting on you</h2>{% if actions or waiting %}<span class="count">{{ (actions|length) + (waiting|length) }}</span>{% endif %}</div>
   {% for link in waiting %}
-  <p><a href="{{ link.href }}">{{ link.text }}</a></p>
+  <p class="card waiting-link"><a href="{{ link.href }}">{{ link.text }}</a></p>
   {% endfor %}
   {% for action in actions %}
     {% include "_action_card.html" %}
@@ -29,13 +51,22 @@
   {% endfor %}
 </section>
 
-{# CR17a: the modules' panels (tasks, around the house, the grocery list...) #}
-{% for panel in panels %}
+{% for panel in left_panels %}
 {% include panel %}
 {% endfor %}
 
-<details class="group">
-  <summary>Recently</summary>
+</div>
+
+<div class="home-col">
+{# CR17a: the modules' panels (today, around the house, the grocery list...) #}
+{% for panel in panels %}
+{% include panel %}
+{% endfor %}
+</div>
+</div>
+
+<details class="fold">
+  <summary>Recently{% if activity %} <span class="count">{{ activity|length }}</span>{% endif %}</summary>
   {% if activity %}
   <ul class="activity">
     {% for item in activity %}

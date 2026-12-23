@@ -954,10 +954,16 @@ async def fill_safeway_cart(ctx: ToolContext, args: dict[str, Any]) -> Proposal:
     safeway = ctx.services.maybe(keys.safeway)
     if safeway is None:
         raise ToolFailed("The Safeway cart isn't set up.")
+    return cart_proposal(safeway, ctx.member)
+
+
+def cart_proposal(safeway: Any, member: Member) -> Proposal:
+    """The cart's proposal: the grocery list, and the things to buy that usually come from
+    Safeway. The tool and the website's "Fill the Safeway cart" (WS2) both stage it."""
     if safeway.open_job() is not None:
         raise ToolDeclined("A Safeway cart is already waiting for the helper. Nothing was staged.")
     groceries = safeway.list_items()
-    list_name, extras = safeway.things_to_buy(ctx.member, groceries)
+    list_name, extras = safeway.things_to_buy(member, groceries)
     if not groceries and not extras and (left := safeway.left_off()):
         raise ToolDeclined(
             "Everything on the grocery list comes from another store ("

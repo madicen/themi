@@ -42,11 +42,12 @@
     <a href="/modules#changes">Review</a> · <a href="/modules/restart">Restart</a></p>
   {% endif %}
   <main{% block main %}{% endblock %}>
-    {% if flash %}<p class="flash" role="status">{{ flash }}{% if flash_module and member and member.is_admin %} <a href="/modules/{{ flash_module }}">Set it up</a>{% endif %}</p>{% endif %}
+    {% if flash and not flash_undo %}<p class="flash" role="status">{{ flash }}{% if flash_module and member and member.is_admin %} <a href="/modules/{{ flash_module }}">Set it up</a>{% endif %}</p>{% endif %}
     {% block content %}{% endblock %}
     {% if member and page_settings is defined %}{% set shaped = page_settings(path, member) %}{% if shaped %}
     <p class="muted page-settings">Settings for this page: {% for href, title in shaped %}<a href="{{ href }}">{{ title | spoken }}</a>{{ ", " if not loop.last }}{% endfor %}</p>
     {% endif %}{% endif %}
+    {% if member %}{% from "_page.html" import undo_toast %}{{ undo_toast(flash if flash_undo else "", flash_undo, csrf) }}{% endif %}
   </main>
   {% if waits and on_modules and path != "/modules/restart" %}
   <div class="pending-foot" role="status">

@@ -339,6 +339,16 @@ class EnergyModel:
             (member.id, source, note),
         )
 
+    def forget_last(self, member: Member, source: str, note: str) -> None:
+        """WS1: drop the latest such signal from the last hour: a Done taken back with Undo,
+        where `forget` would take every time that chore was done."""
+        since = to_utc_iso(clock.now() - timedelta(hours=1))
+        self.db.execute(
+            "DELETE FROM energy_signals WHERE id = (SELECT MAX(id) FROM energy_signals "
+            "WHERE member_id = ? AND source = ? AND note = ? AND created_at >= ?)",
+            (member.id, source, note[:200], since),
+        )
+
     def observe_inbound(self, member: Member, at: datetime | None = None) -> None:
         """Reply latency: how soon someone answered the last thing Themi started.
 

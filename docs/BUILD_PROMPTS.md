@@ -46,9 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS1 | Website pages: the shared pieces | Website pages | [ ] |
-| WS2 | Website pages: Home | Website pages | [ ] |
-| WS3 | Website pages: Tasks | Website pages | [ ] |
 | WS4 | Website pages: Lists | Website pages | [ ] |
 | WS5 | Website pages: Week | Website pages | [ ] |
 | WS6 | Website pages: Chat | Website pages | [ ] |
@@ -129,6 +126,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Wall](prompts/wall.md) | WL |
 | [Weather](prompts/weather.md) | WX, MM |
 | [Website chat](prompts/website-chat.md) | WC |
+| [Website pages](prompts/website-pages.md) | WS |
 
 ## Fixed technical choices
 
@@ -874,62 +872,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS1 · Website pages: the shared pieces
-Status: [ ]
-Depends on: RC12, MP14
-Read first: the mock's Home, Tasks and Tiers boards; `base.html`, `_page.html`, `_row.html`,
-`_tile.html`; `themi.css`.
-- A page head: the title, one line under it, and the page's main action on the right.
-- A segmented control (one choice of a few, a link or a radio each, no script needed), used for
-  group-by and filters.
-- A round tick for done, and an Undo toast after it (and after a move or a switch): the change
-  is made at once, and Undo puts it back. Without script, the page reloads with the toast.
-- A find box that filters the list in place, and works without script as a search.
-- Chips (status, count, "Was due"), a banner (with up to two actions), and a fold for "Recently"
-  and the like, each a small template or class.
-- The pieces go in `themi.css` and small templates, each used by the pages after this one.
-Energy: none. Pieces of pages.
-Tests: each piece on a test page; Undo puts a tick back, twice is harmless, and an old Undo
-doesn't undo something newer; the find box without script; keyboard reach and labels; 390px.
-
-### WS2 · Website pages: Home
-Status: [ ]
-Depends on: WS1, DC14
-Read first: the mock's Home and PhoneHome boards; `dashboard.html` and `dashboard/`; the
-dashboard's route; `Waiting` and `Panel` in `modules/web.py`.
-- UI: a greeting with the date and one line on the day (what wants a yes, what's on your list,
-  the weather), instead of "Hi Erin". Two columns: what needs you on the left, what's happening
-  on the right. Today is a list in each calendar's colour (DC14's service), with a link to the
-  morning picture. Waiting-on-you cards have an icon in their module's colour and the words
-  Themi would send.
-- QoL: one box at the top adds a task or asks Themi (to chat, as a message would). Answer
-  Themi's questions on the card (Send it / Change it / Not now), and the card says what
-  happened. Round ticks with Undo. Groceries: add from Home, see what's on it, fill the Safeway
-  cart (when Safeway is on). Around the house rows carry their action (Washer: "Emptied it").
-  Recently folds away.
-- The greeting's line never shows an energy score or a word ranked by energy.
-Energy: none. The box sends what a chat message would; answers go through the trust tiers as the
-buttons in Telegram do. No new data stream or outbox kind.
-Tests: the line on the day (nothing waiting, a list, no weather module); a question answered on
-the card goes through `autonomy.stage`; the box makes a task or a chat message; ticks with Undo;
-Groceries without Safeway; Today's colours; a scenario: Erin opens Home and says yes to one.
-
-### WS3 · Website pages: Tasks
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Tasks and PhoneTasks boards; `tasks.html`, `_task_row.html`,
-`_task_done.html`; the tasks routes.
-- UI: grouped by when (Was due, Today, This week, Later, No date) with counts. Group-by is a
-  segmented control. "Was due" is an amber chip with the date. A shared task shows the other
-  person's initial, not a sentence.
-- QoL: add from the top, and Themi says the date it heard ("Due Fri 25 Dec") before Add. Tick
-  with Undo. A task opens in place: its steps to tick, its history, and put it off (Tomorrow,
-  Next week, a day). Mine / Shared filter. What you added for someone else folds away at the
-  bottom.
-Energy: none. The same tasks; putting one off is what Telegram's "later" does. No new stream.
-Tests: each group with its count; the date heard, and none; a step ticked; put off to each
-choice; the filter; the fold; Undo; a scenario: a task added from the page with a date.
 
 ### WS4 · Website pages: Lists
 Status: [ ]

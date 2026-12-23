@@ -16,6 +16,11 @@ def board(scenario: Scenario) -> TaskBoard:
     return scenario.app.services.get(keys.taskboard)
 
 
+def head(heading: str, count: int) -> str:
+    """A group's heading on the Tasks page (WS3: the count is a chip)."""
+    return f'<h2 class="section-head">{heading} <span class="count">{count}</span></h2>'
+
+
 async def some_tasks(scenario: Scenario) -> None:
     husband, erin = scenario.member("Husband"), scenario.member("Erin")
     today = scenario.today()
@@ -31,28 +36,28 @@ async def test_michael_groups_by_urgency_and_it_stays_that_way(scenario: Scenari
     async with web_client(scenario) as site:
         await sign_in(scenario, site, "Husband")
         page = (await site.get("/tasks")).text
-        assert "<h2>Today (1)</h2>" in page and "<h2>Later (1)</h2>" in page
+        assert head("Today", 1) in page and head("Later", 1) in page
         assert 'aria-current="true">Due date</button>' in page
         refused = await site.post("/tasks/grouping", data={"csrf": "wrong", "group": "urgency"})
         assert refused.status_code == 403
         chose = await site.post("/tasks/grouping", data={"csrf": csrf_of(page), "group": "urgency"})
         assert chose.status_code == 303 and chose.headers["location"] == "/tasks"
         page = (await site.get("/tasks")).text
-        assert "<h2>Urgent (1)</h2>" in page and "<h2>Neither (1)</h2>" in page
-        urgent = page.split("<h2>Urgent (1)</h2>")[1].split("<h2>")[0]
+        assert head("Urgent", 1) in page and head("Neither", 1) in page
+        urgent = page.split(head("Urgent", 1))[1].split("<h2")[0]
         assert "Call the dentist" in urgent
         assert 'aria-current="true">Urgency</button>' in page
 
         shared = (await site.get("/tasks?group=kind")).text  # shown once, not saved
-        assert "<h2>Calls (1)</h2>" in shared and "<h2>Errands (1)</h2>" in shared
+        assert head("Calls", 1) in shared and head("Errands", 1) in shared
         later = (await site.get("/tasks")).text
-        assert "<h2>Urgent (1)</h2>" in later
+        assert head("Urgent", 1) in later
 
         bad = (await site.get("/tasks?group=colour")).text
-        assert "<h2>Today (1)</h2>" in bad
+        assert head("Today", 1) in bad
         await site.post("/tasks/grouping", data={"csrf": csrf_of(page), "group": "none"})
         plain = (await site.get("/tasks")).text
-        assert "<h2>Today" not in plain and "Call the dentist" in plain
+        assert 'section-head">Today' not in plain and "Call the dentist" in plain
 
     husband = scenario.member("Husband")
     prefs = scenario.app.store.preferences(husband.id, TasksPreferences)
@@ -62,7 +67,7 @@ async def test_michael_groups_by_urgency_and_it_stays_that_way(scenario: Scenari
     async with web_client(scenario) as site:
         await sign_in(scenario, site, "Erin")
         page = (await site.get("/tasks")).text
-        assert "<h2>No due date (1)</h2>" in page
+        assert head("No date", 1) in page
 
 
 async def test_saving_my_settings_keeps_the_grouping(scenario: Scenario) -> None:

@@ -96,6 +96,10 @@ class EnergyLabeler(Protocol):
         """EM6: take back signals a module recorded (a deleted journal entry's day read)."""
         ...
 
+    def forget_last(self, member: Member, source: str, note: str) -> None:
+        """WS1: take back the latest such signal from the last hour (a Done undone)."""
+        ...
+
     def add_condition(self, name: str, condition: Any, input_name: str | None) -> None:
         """EM6: a condition of a person's day, `condition(member, day) -> bool`."""
         ...
@@ -150,6 +154,9 @@ class NoEnergyReadYet:
         return ""
 
     def forget(self, member: Member, source: str, note: str) -> None:
+        return None
+
+    def forget_last(self, member: Member, source: str, note: str) -> None:
         return None
 
     def add_condition(self, name: str, condition: Any, input_name: str | None) -> None:

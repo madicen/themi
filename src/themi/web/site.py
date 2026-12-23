@@ -50,6 +50,7 @@ from themi.modules.web import MenuEntry
 from themi.web import welcome
 from themi.web.auth import COOKIE_NAME
 from themi.web.core_rows import CORE_ROWS
+from themi.web.home_page import home_values
 from themi.web.kit import HERE, AdminsOnly, Kit, NotSignedIn, SiteContext, static_file
 from themi.web.setting_rows import SettingsPage, linked_rows, offered
 from themi.web.welcome import SITE_LINK_CHANNELS
@@ -378,13 +379,16 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
         if failed:
             alerts.append(f"{len(failed)} action(s) didn't go through and can be tried again.")
         panels: list[str] = []  # CR17a: the modules' panels, in their order
+        left: list[str] = []  # WS2: Home's left column (what needs you)
         values: dict[str, Any] = {}
         for panel in sorted(app.services.dashboard_panels, key=lambda p: p.order):
-            panels.append(panel.template)
+            (left if panel.side == "left" else panels).append(panel.template)
             values.update((panel.values(member) or {}) if panel.values else {})
         return {
             **values,
+            **home_values(app.services, list(app.modules), member, actions, waiting),
             "panels": panels,
+            "left_panels": left,
             "actions": actions,
             "waiting": waiting,
             "activity": [

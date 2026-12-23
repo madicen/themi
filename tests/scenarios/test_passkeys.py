@@ -61,7 +61,7 @@ async def test_an_admin_adds_a_passkey_and_signs_in_with_it(scenario: Scenario) 
         )
         assert answer.json() == {"next": "/"}
         home = await browser.get("/")
-        assert home.status_code == 200 and "Hi Erin" in home.text
+        assert home.status_code == 200 and ", Erin</h1>" in home.text  # WS2: "Morning, Erin"
 
 
 async def test_a_passkey_from_another_site_or_an_old_challenge_is_refused(

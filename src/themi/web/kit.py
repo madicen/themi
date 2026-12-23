@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from functools import cache
@@ -26,6 +27,34 @@ from themi.web.auth import COOKIE_NAME, SESSION_TTL, Session, WebAuth
 HERE = Path(__file__).parent
 FLASH_COOKIE = "themi_flash"
 FLASH_MODULE_COOKIE = "themi_flash_module"  # MP7: the module a flash says isn't set up
+FLASH_UNDO_COOKIE = "themi_flash_undo"  # WS1: the Undo a flash offers, as its toast
+
+
+@dataclass(frozen=True)
+class Undo:
+    """WS1: what a toast's Undo posts: a path on this site and its form's fields."""
+
+    action: str
+    fields: dict[str, str]
+
+    def encoded(self) -> str:
+        return quote(json.dumps({"action": self.action, "fields": self.fields}))
+
+    @staticmethod
+    def decoded(raw: str | None) -> Undo | None:
+        """An Undo from its cookie; anything that isn't one of this site's paths is dropped."""
+        if not raw:
+            return None
+        try:
+            value = json.loads(unquote(raw))
+            action, fields = str(value["action"]), dict(value["fields"])
+        except (ValueError, KeyError, TypeError):
+            return None
+        if not action.startswith("/") or action.startswith("//"):
+            return None
+        return Undo(action, {str(k): str(v) for k, v in fields.items()})
+
+
 SESSION_HEADER = "X-Themi-Session"
 
 
@@ -184,10 +213,12 @@ class Kit:
         raw = request.cookies.get(FLASH_COOKIE)
         flash = unquote(raw) if raw else None
         module = request.cookies.get(FLASH_MODULE_COOKIE) if flash else None
+        undo = Undo.decoded(request.cookies.get(FLASH_UNDO_COOKIE)) if flash else None
         response = self.page(
             request,
             name,
             flash=flash,
+            flash_undo=undo,
             flash_module=module if module and module.isidentifier() else None,
             member=session.member,
             csrf=session.csrf_token,
@@ -197,6 +228,8 @@ class Kit:
             response.delete_cookie(FLASH_COOKIE)
         if module:
             response.delete_cookie(FLASH_MODULE_COOKIE)
+        if request.cookies.get(FLASH_UNDO_COOKIE):
+            response.delete_cookie(FLASH_UNDO_COOKIE)
         return response
 
     def not_set_up(self, url: str, message: str, module: str) -> RedirectResponse:
@@ -213,8 +246,20 @@ class Kit:
         )
         return response
 
-    def redirect(self, url: str, message: str | None = None) -> RedirectResponse:
+    def redirect(
+        self, url: str, message: str | None = None, undo: Undo | None = None
+    ) -> RedirectResponse:
+        """Back to `url`, saying `message` once; with `undo`, as a toast with Undo (WS1)."""
         response = RedirectResponse(url, status_code=303)
+        if message and undo is not None:
+            response.set_cookie(
+                FLASH_UNDO_COOKIE,
+                undo.encoded(),
+                max_age=60,
+                httponly=True,
+                samesite="lax",
+                secure=self.ctx.secure_cookies,
+            )
         if message:
             # Quoted: cookies can't carry newlines or most punctuation as-is.
             response.set_cookie(
