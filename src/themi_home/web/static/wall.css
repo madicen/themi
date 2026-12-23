@@ -28,10 +28,13 @@ html.wall-root[data-shape="phone"], html.wall-root[data-shape="phone-wide"] { fo
   --rec: #b3261e; --on-rec: #ffffff;  /* F60d: the mic while it listens */
   /* F60e: Themi the chameleon's own colours (themi.css's), for the body double's scene */
   --cham: #3aa79b; --cham-belly: #b4ead6; --cham-stripe: #23857a; --cham-line: #1b4b46; --cham-eye: #ffffff;
-  /* WA2: the alerts. Getting ready in teal, the last minutes in orange, running behind on a
+  /* Themi nervous on the leaving card, from five minutes before leave-by: orange, sweating */
+  --cham-worried: #f08a52; --cham-worried-belly: #fbd3bb; --cham-worried-stripe: #c2410c; --cham-worried-line: #5a1f05;
+  --cham-sweat: #9fd8f5;
+  /* WA2: the alerts. Getting ready in teal, the last minutes in orange on the card, running behind on a
      pale orange, the kitchen in amber; each with the text that sits on it. */
   --alert-ready: #1f6b6b; --alert-ready-tint: #dcefee; --on-alert: #ffffff;
-  --alert-go: #c2410c; --alert-go-track: #e58a63; --on-go: #ffffff; --alert-go-ink: #8a2e08;
+  --alert-go: #c2410c; --alert-go-tint: #f8dfd2; --on-go: #ffffff;
   --alert-behind: #8a2e08; --alert-behind-bg: #fbede6;
   --alert-kitchen: #8a5a12; --alert-kitchen-tint: #f4ead9; --alert-kitchen-bg: #faf4ea; --on-kitchen: #ffffff;
   /* PD4: the doorstep alert, a calm blue */
@@ -60,8 +63,10 @@ html.dark, body.night {
   --p6: #b4c0d2; --p6-tint: #2a3039; --p6-bg: #21262d; --p6-ring: #7d8a9c;
   --rec: #f2b8b5; --on-rec: #601410;
   --cham: #46b2a6; --cham-belly: #a3dcc7; --cham-stripe: #2a8a80; --cham-line: #0d2624; --cham-eye: #f4f4f0;
+  --cham-worried: #ec8550; --cham-worried-belly: #f6c9ad; --cham-worried-stripe: #b5501c; --cham-worried-line: #2a1206;
+  --cham-sweat: #9fd8f5;
   --alert-ready: #7fcfc8; --alert-ready-tint: #1d3533; --on-alert: #111317;
-  --alert-go: #f08a52; --alert-go-track: #b5643a; --on-go: #111317; --alert-go-ink: #f08a52;
+  --alert-go: #f08a52; --alert-go-tint: #3a2117; --on-go: #111317;
   --alert-behind: #f4a57f; --alert-behind-bg: #3a2117;
   --alert-kitchen: #e0b26a; --alert-kitchen-tint: #3a2e1b; --alert-kitchen-bg: #2e2518; --on-kitchen: #111317;
   --alert-parcel: #8fbbe6; --on-parcel: #111317; --alert-parcel-row: rgba(17, 19, 23, 0.12);
@@ -892,7 +897,7 @@ body.alerting:not(.alerts-tucked) .wall-night { opacity: 0.4; }
 .alert-detail { text-align: center; font-size: 2.1rem; color: var(--quiet); }
 /* F70c (bug #306): the calendar's name, in its colour, so the dot reads as the calendar's */
 .alert-cal { color: var(--tone); font-weight: 700; }
-.alert-almost .alert-cal, .alert-go .alert-cal, .alert-behind .alert-cal { color: inherit; }
+.alert-behind .alert-cal { color: inherit; }
 .alert-dot { display: inline-block; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--tone); margin-right: 0.75rem; vertical-align: middle; }
 .alert-next { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.5rem 2rem;
   border-radius: 2rem; background: var(--alert-kitchen-bg); font-size: 2.4rem; }
@@ -902,20 +907,33 @@ body.alerting:not(.alerts-tucked) .wall-night { opacity: 0.4; }
   color: var(--fg); font: inherit; font-size: 2.4rem; font-weight: 700; cursor: pointer; }
 .alert-button.main { background: var(--alert-ready); border-color: var(--alert-ready); color: var(--on-alert); }
 
-/* the last five minutes and time to go: orange, larger */
-.alert-almost, .alert-go { background: var(--alert-go); border-color: var(--alert-go); color: var(--on-go); }
-.alert-almost .alert-label, .alert-go .alert-label, .alert-almost .alert-sub, .alert-go .alert-sub,
-.alert-almost .alert-detail, .alert-go .alert-detail { color: var(--on-go); }
+/* the last five minutes and time to go: larger, on the card's own colour, with orange where
+   getting ready is teal (Michael, 22 Dec 2026: the whole card orange was a bit much) */
+.alert-almost, .alert-go { border-color: var(--alert-go); }
+.alert-almost .alert-label { color: var(--alert-go); }
 .alert-almost .alert-count { font-size: 23.75rem; }
-.alert-almost .alert-bar { background: var(--alert-go-track); }
-.alert-almost .alert-fill { background: var(--on-go); }
-.alert-almost .alert-button, .alert-go .alert-button { background: transparent; border-color: var(--on-go); color: var(--on-go); }
-.alert-almost .alert-button.main, .alert-go .alert-button.main { background: var(--on-go); border-color: var(--on-go); color: var(--alert-go-ink); }
+.alert-almost .alert-bar { background: var(--alert-go-tint); }
+.alert-almost .alert-fill { background: var(--alert-go); }
+.alert-almost .alert-button.main, .alert-go .alert-button.main { background: var(--alert-go); border-color: var(--alert-go); color: var(--on-go); }
 .alert-go { flex: 1 1 auto; justify-content: space-between; text-align: center; padding-top: 4rem; }
 .alert-go .alert-head { flex-direction: column; }
 .alert-go .alert-cham { width: 15rem; }
+/* Michael (22 Dec 2026): from five minutes, Themi is nervous (nervous.svg), orange, with a
+   small jitter and a drip of sweat */
+.alert-almost .alert-cham, .alert-go .alert-cham { --cham: var(--cham-worried); --cham-belly: var(--cham-worried-belly);
+  --cham-stripe: var(--cham-worried-stripe); --cham-line: var(--cham-worried-line); }
+.alert-cham .cham-brow { fill: none; stroke: var(--cham-line); stroke-width: 2.4; }
+.alert-cham .cham-sweat { fill: var(--cham-sweat); stroke: var(--cham-line); stroke-width: 1.2; }
+.alert-cham .cham-jitter { transform-box: view-box; transform-origin: 60px 143px; animation: cham-jitter 0.32s linear infinite; }
+.alert-cham .cham-drip { transform-box: view-box; animation: cham-drip 1.6s ease-in infinite; }
+@keyframes cham-jitter { 0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-0.7px, 0) rotate(-1.4deg); } 75% { transform: translate(0.7px, 0) rotate(1.4deg); } }
+@keyframes cham-drip { 0%, 60% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(9px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .alert-cham .cham-jitter, .alert-cham .cham-drip { animation: none; }
+}
 .alert-go .alert-label { display: none; }
-.alert-go .alert-said { font-size: 13rem; letter-spacing: -0.02em; }
+.alert-go .alert-said { font-size: 13rem; letter-spacing: -0.02em; color: var(--alert-go); }
 
 /* running behind: calmer, no countdown */
 .alert-behind { background: var(--alert-behind-bg); border-color: var(--alert-go); color: var(--alert-behind); text-align: center; }
@@ -1000,12 +1018,6 @@ body.alerts-tucked .wall-alert .alert-count { flex: none; font-size: 3.75rem; le
 body.alerts-tucked .wall-alert.alert-up .alert-said { display: none; }  /* its +0:42 instead */
 body.alerts-tucked .wall-alert.alert-up .alert-label { font-size: 1.9rem; }
 body.alerts-tucked .wall-alert.alert-go .alert-label { display: none; }  /* its words say it */
-
-/* WA4: until the frame has been touched, the browser won't play a sound: the card says so */
-.alert-sound { align-self: center; min-height: 4rem; padding: 0 1.75rem; border-radius: 2rem; border: 0.2rem solid currentColor;
-  background: transparent; color: inherit; font: inherit; font-size: 1.75rem; font-weight: 700; cursor: pointer; }
-.alert-sound[hidden] { display: none; }
-.alert-second .alert-sound { display: none; }
 
 /* F65k (idea #276): a task unfolded under its row: its words, day chips and time */
 .wall-edit { list-style: none; margin: 0.25rem 0 0.75rem; padding: 1rem; border-radius: 1.25rem; background: var(--soft); }
@@ -1320,7 +1332,6 @@ html[data-shape^="phone"] .alert-bar { height: 0.9rem; }
 html[data-shape^="phone"] .alert-ends { font-size: 0.9rem; margin-top: -0.35rem; }
 html[data-shape^="phone"] .alert-dot { width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; }
 html[data-shape^="phone"] .alert-next { font-size: 1rem; padding: 0.7rem 1rem; border-radius: 1rem; }
-html[data-shape^="phone"] .alert-sound { min-height: 2.75rem; padding: 0 1rem; font-size: 0.95rem; border-width: 0.125rem; }
 html[data-shape^="phone"] .alert-buttons { position: sticky; bottom: 0; gap: 0.6rem; padding: 0.35rem 0 1.1rem; background: inherit; }
 html[data-shape^="phone"] .alert-button { min-height: 3.25rem; border-radius: 1rem; border-width: 0.125rem; font-size: 1.05rem; }
 html[data-shape^="phone"] .alert-scene { border-radius: 1rem; }

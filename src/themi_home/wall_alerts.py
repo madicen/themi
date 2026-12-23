@@ -56,10 +56,12 @@ ALMOST = timedelta(minutes=5)  # the last five minutes before leave-by
 GO = timedelta(minutes=2)  # "Time to go" stays this long after leave-by
 AGAIN = timedelta(minutes=2)  # WA4: a timer that's up and not tapped trills once more then
 SHOWN = 2
-ENDS = ("off", "not_going", "got_it")  # answers that take an alert off the wall
-QUIET = "quiet"  # keeps the card, without its sounds
+NOT_GOING = "not_going"
+ENDS = ("off", NOT_GOING, "got_it")  # answers that take an alert off the wall
+QUIET = "quiet"  # keeps the card, without its sounds (no card offers it now; old taps hold)
 NOT_THERE, FOUND = "not_there", "found"  # PD4: a parcel's answers
 SKIP_STOP = "skip_stop"  # RS6: take the stop on the way off, and time the drive again
+NERVOUS = "nervous"  # Michael (22 Dec 2026): Themi from five minutes before leave-by
 CANCEL = "cancel"  # F84: stop a running kitchen timer, here and on the oven
 ANSWERS = (*ENDS, QUIET, NOT_THERE, FOUND, SKIP_STOP, CANCEL)
 PARCELS = "parcels"  # PD4: the doorstep card's key, the same while parcels come and go
@@ -116,7 +118,7 @@ class WallAlert:
     bar_to: str = ""
     sound: str = ""  # the trill this state plays once (WA4), or ""
     sound_key: str = ""  # what "once" is counted by on the page: the state, or "up-again"
-    silent: bool = False  # Quiet was tapped
+    silent: bool = False  # Quiet was tapped (before Not going took its place)
     chirp: bool = False  # WA4: a tap on We're off or Got it chirps (its sounds are on)
     next_line: str = ""  # kitchen: "Then: Noodles, step 5"
     next_at: datetime | None = None
@@ -127,7 +129,7 @@ class WallAlert:
     buttons: tuple[Button, ...] = ()
     rows: tuple[AlertRow, ...] = ()  # PD4: several parcels, a row each
     parts: tuple[str, ...] = ()  # PD4: the keys a tap on a part may answer ("parcel:12")
-    scene: str = ""  # PD4: Themi's picture, "doorstep" or "looking"
+    scene: str = ""  # PD4: Themi's picture, "doorstep" or "looking"; a leave card's, "nervous"
 
     @property
     def ends_iso(self) -> str:
@@ -210,7 +212,8 @@ def leave_alert(
         )
         label = f"Skip {noun}" if leaving.title and leaving.stop_noun else "Skip the stop"
         skip = (Button(SKIP_STOP, label),)
-    buttons = (Button("off", "We're off", main=True), Button(QUIET, "Quiet"), *skip)
+    # Michael (22 Dec 2026): Not going in place of Quiet; a trip that's off comes off the wall
+    buttons = (Button("off", "We're off", main=True), Button(NOT_GOING, "Not going"), *skip)
     card = WallAlert(
         key=f"leave:{leaving.key}", kind="leave", state=state, label="", title=title,
         numerals="", sub="", detail=f"{' and '.join(leaving.names)} · {stop}{drive}",
@@ -230,10 +233,11 @@ def leave_alert(
             card, label="Almost time to go", numerals=countdown(left), counts="down",
             sub=f"out the door at {leave}",
             bar=left_of(left, ALMOST), bar_since=leaving.leave_by - ALMOST, sound="five",
+            scene=NERVOUS,
         )  # fmt: skip
     if state == "go":
         return replace(
-            card, label="Time to go", numerals="Time to go", sound="go",
+            card, label="Time to go", numerals="Time to go", sound="go", scene=NERVOUS,
             buttons=(Button("off", "We're off", main=True),),
         )  # fmt: skip
     # behind: no sound, no minutes late; RS6: with the minutes at a stop on the way; PW1:
@@ -251,7 +255,7 @@ def leave_alert(
     return replace(
         card, label=title, title="Leaving now", numerals=short_time(there.astimezone(tz)),
         sub=f"gets you there around then{with_stop}, {drive}",
-        buttons=(Button("off", "We're off", main=True), Button("not_going", "Not going"), *skip),
+        buttons=(Button("off", "We're off", main=True), Button(NOT_GOING, "Not going"), *skip),
     )  # fmt: skip
 
 

@@ -126,3 +126,20 @@ def test_the_cook_pages_dark_theme_dresses_the_chameleon_dark() -> None:
     dark = shell.split('body.shell-page[data-theme="dark"] {')[-1].split("}")[0]  # the last wins
     for token in CHAM_TOKENS:
         assert f"{token}:" in dark, token
+
+
+# ----- Themi nervous on the leaving card (Michael, 22 Dec 2026) -----------------------------
+
+NERVOUS = (STATIC / "chameleon" / "nervous.svg").read_text()
+
+
+def test_nervous_themi_is_the_same_chameleon_with_worried_parts() -> None:
+    """The leaving card's last five minutes: Themi's own shape and colour tokens, with darting
+    eyes, worried brows, a wobbly mouth, wrung hands and a bead of sweat. Like the others,
+    it sets no style of its own."""
+    for part in ("cham-body", "cham-eye", "cham-tail", "cham-hand", "cham-head", "cham-mouth"):
+        assert part in NERVOUS, part
+    for part in ("cham-brow", "cham-sweat", "cham-jitter", "cham-drip"):
+        assert part in NERVOUS, part
+    assert 'class="cham cham-nervous"' in NERVOUS
+    assert "style" not in NERVOUS.split("-->")[-1] and "fill=" not in NERVOUS

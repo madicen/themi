@@ -80,8 +80,9 @@ def test_getting_ready_counts_down_to_leave_by_not_the_event() -> None:
     assert (found.bar_from, found.bar_to, found.bar) == ("Ready from 2:10", "Out the door 2:25", 84)
     assert (found.bar_since, found.ends_at) == (at(14, 10), at(14, 25))
     assert found.detail == "Erin · 35 min drive with traffic"
-    assert found.sound == "ready"
-    assert [b.label for b in found.buttons] == ["We're off", "Quiet"]
+    assert found.sound == "ready" and found.scene == ""  # Themi calm
+    assert [b.label for b in found.buttons] == ["We're off", "Not going"]
+    assert [b.answer for b in found.buttons] == ["off", "not_going"]
 
 
 def test_the_last_five_minutes() -> None:
@@ -90,6 +91,8 @@ def test_the_last_five_minutes() -> None:
         "Almost time to go", "4:10", "out the door at 2:25", "five",
     )  # fmt: skip
     assert (found.bar, found.bar_since) == (83, at(14, 20))
+    assert [b.answer for b in found.buttons] == ["off", "not_going"]
+    assert found.scene == "nervous"  # Michael (22 Dec 2026): Themi gets nervous at five minutes
 
 
 def test_time_to_go() -> None:
@@ -98,6 +101,7 @@ def test_time_to_go() -> None:
         "Time to go", "Time to go", "", "go",
     )  # fmt: skip
     assert [b.answer for b in found.buttons] == ["off"]
+    assert found.scene == "nervous"
 
 
 def test_running_behind_says_when_leaving_now_gets_them_there_and_is_silent() -> None:

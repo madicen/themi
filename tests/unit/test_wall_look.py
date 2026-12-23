@@ -82,8 +82,8 @@ def text_pairs(t: dict[str, str]) -> list[tuple[str, str, str]]:
             # WA2: the alerts
             ("getting ready's label", "--alert-ready", "--card"),
             ("getting ready's button", "--on-alert", "--alert-ready"),
-            ("the last minutes' words", "--on-go", "--alert-go"),
-            ("the last minutes' button", "--alert-go-ink", "--on-go"),
+            ("the last minutes' label", "--alert-go", "--card"),
+            ("the last minutes' button", "--on-go", "--alert-go"),
             ("running behind's words", "--alert-behind", "--alert-behind-bg"),
             ("running behind's line", "--fg", "--alert-behind-bg"),
             ("running behind's button", "--alert-behind-bg", "--alert-behind"),
@@ -126,6 +126,37 @@ def test_text_keeps_its_contrast(look: str) -> None:
     t = LIGHT if look == "light" else DARK
     weak = [(w, round(contrast(a, b), 2)) for w, a, b in text_pairs(t) if contrast(a, b) < 4.5]
     assert weak == []
+
+
+def test_the_last_minutes_keep_the_card_with_orange_where_getting_ready_is_teal() -> None:
+    """Michael (22 Dec 2026): the whole card turning orange was a bit much. In the last five
+    minutes and at Time to go the card keeps its own colour, and what's teal while getting
+    ready (the border, the label, the bar, We're off) is orange."""
+    for card in (".alert-almost", ".alert-go"):
+        whole = [b for s, b in blocks() if card in s.split(", ") and "background" in b]
+        assert whole == [], card
+    teal = {s for s, b in blocks() if "var(--alert-ready)" in b}
+    assert {".wall-alert", ".alert-label", ".alert-fill", ".alert-button.main"} <= teal
+    rules = dict(blocks())
+    assert "var(--alert-go)" in rules[".alert-almost, .alert-go"]  # the border
+    assert "var(--alert-go)" in rules[".alert-almost .alert-label"]
+    assert "var(--alert-go)" in rules[".alert-almost .alert-fill"]
+    assert (
+        "var(--alert-go)" in rules[".alert-almost .alert-button.main, .alert-go .alert-button.main"]
+    )
+
+
+def test_nervous_themi_turns_orange_and_jitters_only_when_motion_is_welcome() -> None:
+    """Michael (22 Dec 2026): from five minutes, the leaving card's Themi is the nervous
+    one, in orange; its jitter and drip stop for Reduce Motion."""
+    rules = dict(blocks())
+    worried = rules[".alert-almost .alert-cham, .alert-go .alert-cham"]
+    for token in ("--cham", "--cham-belly", "--cham-stripe", "--cham-line"):
+        assert f"{token}: var({token.replace('--cham', '--cham-worried')})" in worried
+    assert "animation" in rules[".alert-cham .cham-jitter"]
+    assert "animation" in rules[".alert-cham .cham-drip"]
+    still = CSS[CSS.index("@media (prefers-reduced-motion: reduce) {\n  .alert-cham") :]
+    assert ".cham-jitter" in still.split("}")[0] and "animation: none" in still.split("}")[0]
 
 
 def test_dark_rings_keep_three_to_one() -> None:

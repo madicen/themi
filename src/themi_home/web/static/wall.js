@@ -442,22 +442,15 @@
   // page unlocks its audio context, which then stays unlocked while the page is open, so
   // a trill can play when a timer goes off with nobody touching the frame. An <audio>
   // element (which a frame's web view may refuse without a touch every time) is only the
-  // fallback. Until the first touch, cards whose sounds are on say "Tap for sound". Each
-  // try is reported to the server's log (POST /wall/alert/sound).
+  // fallback. Each try is reported to the server's log (POST /wall/alert/sound). The cards
+  // have no "Tap for sound" (Michael, 22 Dec 2026: the frame plays without one).
   var audio = null, buffers = {};
   function unlocked() { return !!audio && audio.state === "running"; }
   function unlock() {
     var Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) return;
     if (!audio) audio = new Context();
-    if (audio.state !== "running") audio.resume().then(chips, chips);
-    else chips();
-  }
-  function chips() {
-    var on = unlocked();
-    document.querySelectorAll("#wall-alerts .wall-alert[data-chirp] [data-sound-unlock]").forEach(
-      function (chip) { chip.hidden = on; }
-    );
+    if (audio.state !== "running") audio.resume().then(function () {}, function () {});
   }
   function buffer(url) {
     if (!buffers[url]) {
@@ -511,7 +504,6 @@
     return "wall-trill:" + card.getAttribute("data-alert") + ":" + card.getAttribute("data-sound-key");
   }
   function alertSounds() {
-    chips();
     document.querySelectorAll("#wall-alerts .wall-alert[data-sound-url]").forEach(function (card) {
       var key = playedKey(card);
       if (sessionStorage.getItem(key)) return;
@@ -520,8 +512,6 @@
         sessionStorage.setItem(key, "1");
       }, function () {
         sessionStorage.removeItem(key);  // tried again on the next poll, or the first touch
-        var chip = card.querySelector("[data-sound-unlock]");
-        if (chip) chip.hidden = false;
       });
     });
   }
@@ -532,10 +522,6 @@
     if (!was && audio) audio.resume().then(alertSounds, function () {});
   }, true);
   document.addEventListener("click", function (event) {
-    if (event.target.closest && event.target.closest("[data-sound-unlock]")) {
-      unlock();
-      return;
-    }
     // We're off or Got it: one tiny chirp, on a card whose sounds are on (data-chirp)
     var done = event.target.closest && event.target.closest(".wall-alert[data-chirp] .alert-button");
     var answer = done && done.getAttribute("data-answer");
