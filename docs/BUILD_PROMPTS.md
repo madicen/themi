@@ -47,7 +47,7 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | FL3 | Flights: timing a pickup | Flights | [~] |
-| FL6 | Flights: departures and drop-offs | Flights | [ ] |
+| FL6 | Flights: departures and drop-offs | Flights | [~] |
 | FL7 | Flights: Trips | Flights | [ ] |
 | FL8 | Flights: learning the times | Flights | [ ] |
 | FL9 | Flights: adsb.lol for the last half-hour | Flights | [ ] |
@@ -913,7 +913,7 @@ Notes:
   LAX, SEA, HNL); any other is its code and the reading's name, with no lot named.
 
 ### FL6 · Flights: departures and drop-offs
-Status: [ ]
+Status: [~] 2026-12-23 (built and green; waiting for Michael to approve the wording)
 Depends on: FL3
 Read first: the plan's "Timing a departure and a drop-off" and "When Themi speaks"; the
 canvas's Timing and Telegram-Departure boards.
@@ -930,7 +930,13 @@ Tests: each step; the delay rule with and without bags; check-in once; the plan'
 getting-ready time; a gate change.
 Scenario: HA 11 at 7:25 am: the plan at 8 pm, a posted delay that moves nothing with bags.
 Notes:
-- The wording is approved with Michael before this is [x].
+- The wording is approved with Michael before this is [x] (with FL3's and FL5's).
+- `flight_times.departure`: boarding 30, the walk to the gate 10, security 10 with PreCheck or 25, bag drop 10 and done before the airline's cutoff (45 domestic, 60 abroad; `CUTOFFS` for HA, AS, B6, WN, UA, to check against each airline's page), all from the scheduled departure. Each step is learnable (`Departures.learned`, for FL8: boarding, walk_gate, security, bag_drop).
+- The delay rule (`delay_shift`): half a posted delay, rounded down to 5 minutes; with a bag never past bag drop on the scheduled time. A delay only hinted at isn't in AirLabs, so there's nothing to say about it yet.
+- `themi_home/flight_depart.py` (`Departures`): our flight is an event on each flier's day at the departures curb (travel adds the place's parking, the drive, getting ready and its heads-up); a drop-off is the driver's, with no walk-in, and its drive is Flights' load (`flight_dropoffs`, the calendar switch). Our flight's drive is still travel's ordinary load until FL7 moves it to the trip's travel day.
+- `flight_check_in` (24 hours before, once; Checked in / Remind me tonight at 7 pm, else in an hour), `flight_plan` (8 pm the evening before, to each goer, "up by" when leaving before 11 am, from travel's getting-ready minutes), and `flight_changed` (our flight before it goes: a gate change from one gate to another, a posted departure 10+ minutes from the last said; it says what it means for leaving and takes the place of a `flight_moved`).
+- Departures also get Checked bag / Carry-on only buttons. Travellers have PreCheck (migration 0003, the Flights page's form). `Airport.departures` names SFO's, LAX's and SEA's departures curbs.
+- Deviation: `flight_plan` goes to a drop-off's driver too (the prompt says the plan is the evening before; the plan doc's table says "our flight"). Easy to narrow if Michael prefers.
 
 ### FL7 · Flights: Trips
 Status: [ ]
