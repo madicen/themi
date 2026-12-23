@@ -137,7 +137,9 @@ async def test_the_website_page(
     csrf = await sign_in(scenario, site, "Erin")
     assert "3 emails that look like noise" in (await site.get("/")).text
     page = (await site.get("/email/noise")).text
-    assert "Shop: 20% off" in page and "Archive all 3" in page
+    # WS19: grouped by sender, each email a row under it
+    assert '<span class="noise-name">Shop</span>' in page and ">20% off</span>" in page
+    assert "Archive all 3" in page
     ids = [r["id"] for r in scenario.app.db.query("SELECT id FROM pending_actions ORDER BY id")]
     await site.post("/email/noise", data={"csrf": csrf, "do": "archive", "action": ids[0]})
     await site.post("/email/noise", data={"csrf": csrf, "do": "keep", "action": ids[1]})

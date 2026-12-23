@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS19 | Website pages: Emails to archive | Website pages | [ ] |
 | WS20 | Website pages: Usage and Development | Website pages | [ ] |
 | WS21 | Website pages: the README, the guides and pictures | Website pages | [ ] |
 | FL1 | Flights: the module, AirLabs and following a flight | Flights | [ ] |
@@ -857,19 +856,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS19 · Website pages: Emails to archive
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Noise and PhoneNoise boards; `email_noise.html` (Google module).
-- UI: grouped by sender with counts; each email a row with when it came.
-- QoL: tick a whole sender at once. "Always archive from …" on the sender. The bar at the bottom
-  stays in reach and says what it will do (Archive all 8, or the 3 ticked), with Undo.
-- Archiving goes through the trust tiers as it does today; "Always archive" is the rule the
-  module keeps for it, asked through the tiers like any new standing rule.
-Energy: none.
-Tests: a sender ticked; the bar's words for all and for some; Undo; "always archive" kept and
-used next time; the Gmail fake only.
 
 ### WS20 · Website pages: Usage and Development
 Status: [ ]

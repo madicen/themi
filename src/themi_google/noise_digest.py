@@ -22,6 +22,11 @@ lists them, with [Archive all] and [Not now]:
 
 Automatic archiving (F16a: the person's own switch) still runs at once; this only changes
 how the asking is done.
+
+WS19: the page groups them by sender, and "Always archive from ..." on a sender is a standing
+rule of theirs (`noise_senders`), staged through the trust tiers (`email_archive_sender`):
+its mail that looks like noise is archived from then on, before the message is made. An
+archive done on the page can be undone: each email goes back to the inbox (`email_keep`).
 """
 
 from __future__ import annotations
@@ -29,6 +34,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar
 from zoneinfo import ZoneInfo
@@ -36,16 +42,16 @@ from zoneinfo import ZoneInfo
 from pydantic import field_validator
 
 from themi import clock
-from themi.accounts import Member
+from themi.accounts import LinkedAccount, Member
 from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
-from themi.accounts.store import NOISE_EMAILS
-from themi.autonomy import Action, Decision
+from themi.accounts.store import NOISE_EMAILS, NotFound
+from themi.autonomy import Action, Decision, ExecutionContext
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
 from themi.core.prompts import OpenItem, as_data
 from themi.core.tools import ToolContext, ToolDeclined, tool
-from themi.localtime import to_utc_iso
+from themi.localtime import time_words, to_utc_iso
 from themi_google import keys
 from themi_google.connectors.gmail.parse import in_primary
 
@@ -58,6 +64,8 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 CATEGORY = "email_archive_noise"
+SENDER_CATEGORY = "email_archive_sender"  # WS19: Always archive from ...
+SENDER_EXECUTOR = "noise.always_archive"
 NOON, EVENING = time(12), time(18)
 SLOTS = {"daily": (EVENING,), "twice": (NOON, EVENING), "every_other_day": (EVENING,)}
 SEND_WITHIN = timedelta(hours=3)  # a time missed by more than this (Themi was down) waits
@@ -108,6 +116,35 @@ class NoisePreferences(Preferences):
         return value
 
 
+@dataclass(frozen=True)
+class Waiting:
+    """WS19: one email waiting, as the page shows it."""
+
+    action_id: int
+    subject: str
+    when: str  # "7:02 am" today, "Yesterday", "Fri", "12 Oct"
+
+
+@dataclass
+class Sender:
+    """WS19: a sender's emails waiting, together on the page."""
+
+    account_id: int
+    address: str
+    name: str
+    emails: list[Waiting] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class SenderRule:
+    """WS19: a sender whose noise is always archived."""
+
+    id: int
+    account_id: int
+    address: str
+    name: str
+
+
 class NoiseDigest:
     def __init__(self, services: Services, approvals: ApprovalsUI, gmail: GmailSync) -> None:
         self.services = services
@@ -123,6 +160,7 @@ class NoiseDigest:
         self.services.open_item_sources.append(self.open_items)
         self.services.tools.register(archive_noise_emails)
         self.services.provide(keys.noise, self)
+        self.autonomy.executors.register(SENDER_EXECUTOR)(self._make_rule)
 
     # ----- what's waiting -------------------------------------------------------------
 
@@ -180,6 +218,136 @@ class NoiseDigest:
             kept.append(action)
         return kept
 
+    # ----- by sender (WS19) ----------------------------------------------------------
+
+    def by_sender(self, member: Member) -> list[Sender]:
+        """What's waiting, a group per sender: the one with the most first, then by name."""
+        groups: dict[tuple[int, str], Sender] = {}
+        tz = self._tz()
+        for action in self.waiting(member):
+            row = self.gmail.email(int(action.payload.get("email_id", 0)))
+            if row is None:
+                continue
+            key = (row["account_id"], str(row["from_address"]).lower())
+            group = groups.setdefault(
+                key, Sender(key[0], key[1], row["from_name"] or row["from_address"])
+            )
+            group.emails.append(
+                Waiting(
+                    action.id,
+                    row["subject"] or "(no subject)",
+                    when_words(datetime.fromisoformat(row["received_at"]), tz),
+                )
+            )
+        return sorted(groups.values(), key=lambda g: (-len(g.emails), g.name.lower()))
+
+    def of_sender(self, member: Member, account_id: int, address: str) -> list[int]:
+        """Their waiting offers from this sender, in this account."""
+        return [
+            e.action_id
+            for g in self.by_sender(member)
+            if g.account_id == account_id and g.address == address.lower()
+            for e in g.emails
+        ]
+
+    def rules(self, member: Member) -> list[SenderRule]:
+        rows = self.db.query(
+            "SELECT * FROM noise_senders WHERE member_id = ? ORDER BY name, address", (member.id,)
+        )
+        return [SenderRule(r["id"], r["account_id"], r["address"], r["name"]) for r in rows]
+
+    async def always_archive(self, member: Member, account_id: int, address: str) -> str:
+        """Ask, through the trust tiers, for this sender's noise always to be archived. A
+        press on the page is their own decision, so it's made at once unless the tier holds
+        it. Their waiting ones from it are archived then too. Returns what to say."""
+        account = self._account(account_id)
+        if account is None or account.member_id != member.id:
+            return "That isn't one of your inboxes."
+        address = address.strip().lower()
+        row = self.db.one(
+            "SELECT from_name FROM emails WHERE account_id = ? AND lower(from_address) = ? "
+            "ORDER BY received_at DESC LIMIT 1",
+            (account_id, address),
+        )
+        if row is None:
+            return "No email from that sender is here."
+        name = row["from_name"] or address
+        outcome = await self.autonomy.stage(
+            SENDER_CATEGORY,
+            member,
+            f"Always archive noise from {name} ({address}), in {account.address}",
+            {"account_id": account_id, "address": address, "name": name},
+            SENDER_EXECUTOR,
+            interactive=True,
+            requested=True,
+        )
+        if outcome.action.status != "done":
+            return outcome.message
+        await self.archive(member, self.of_sender(member, account_id, address))
+        return f"Mail from {name} that looks like noise is archived from now on."
+
+    async def _make_rule(self, payload: dict[str, Any], ctx: ExecutionContext) -> str:
+        account = self._account(int(payload["account_id"]))
+        if account is None or account.member_id != ctx.member.id:
+            raise PermissionError("that inbox belongs to someone else")
+        self.db.execute(
+            "INSERT OR IGNORE INTO noise_senders (member_id, account_id, address, name, "
+            "created_at) VALUES (?, ?, ?, ?, ?)",
+            (
+                ctx.member.id,
+                account.id,
+                str(payload["address"]).lower(),
+                str(payload.get("name") or ""),
+                to_utc_iso(clock.now()),
+            ),
+        )
+        return f"Noise from {payload.get('name') or payload['address']} is archived from now on"
+
+    def stop_rule(self, member: Member, rule_id: int) -> SenderRule | None:
+        """Their rule taken away: that sender's noise is asked about again."""
+        found = next((r for r in self.rules(member) if r.id == rule_id), None)
+        if found is not None:
+            self.db.execute("DELETE FROM noise_senders WHERE id = ?", (rule_id,))
+        return found
+
+    async def archive_ruled(self, member: Member) -> int:
+        """Their waiting noise from a sender they always archive, archived. Returns how many."""
+        ruled = {(r.account_id, r.address) for r in self.rules(member)}
+        if not ruled:
+            return 0
+        ids = [
+            e.action_id
+            for g in self.by_sender(member)
+            if (g.account_id, g.address) in ruled
+            for e in g.emails
+        ]
+        done, _ = await self.archive(member, ids)
+        return done
+
+    async def unarchive(self, member: Member, action_ids: list[int]) -> int:
+        """Undo on the page: each of these archived ones back in the inbox, through the tiers
+        (`email_keep`, as keep_email does). Returns how many were asked for."""
+        back = 0
+        for action_id in action_ids:
+            action = self.autonomy.action(action_id)
+            if action.member_id != member.id or action.category != CATEGORY:
+                continue
+            if action.status != "done":
+                continue
+            email_id = int(action.payload.get("email_id", 0))
+            row = self.gmail.email(email_id)
+            await self.autonomy.stage(
+                "email_keep",
+                member,
+                f"Back to the inbox: {(row or {}).get('subject') or 'an email'}",
+                {"email_id": email_id},
+                "gmail.unarchive",
+                interactive=True,
+                requested=True,
+            )
+            back += 1
+        return back
+
     # ----- the message ------------------------------------------------------------------
 
     async def run(self) -> int:
@@ -188,6 +356,7 @@ class NoiseDigest:
         now = clock.now().astimezone(tz)
         sent = 0
         for member in self.services.store.list_members():
+            await self.archive_ruled(member)  # WS19: Always archive from ...
             if not member.reachable:
                 continue
             due = self._due(member, now) or self._stale(member, now)
@@ -392,6 +561,12 @@ class NoiseDigest:
 
     # ----- small things ---------------------------------------------------------------
 
+    def _account(self, account_id: int) -> LinkedAccount | None:
+        try:
+            return self.services.store.get_linked_account(account_id)
+        except NotFound:
+            return None
+
     def _latest(self, member: Member) -> dict[str, Any] | None:
         return self.db.one(
             "SELECT * FROM noise_digests WHERE member_id = ? ORDER BY id DESC LIMIT 1",
@@ -405,6 +580,21 @@ class NoiseDigest:
     def _tz(self) -> ZoneInfo:
         family = self.services.store.get_family()
         return ZoneInfo(family.timezone if family else "UTC")
+
+
+def when_words(moment: datetime, tz: ZoneInfo) -> str:
+    """WS19: when an email came, short: "7:02 am" today, "Yesterday", "Fri" this week,
+    "12 Oct" before that."""
+    local = moment.astimezone(tz)
+    today = clock.now().astimezone(tz).date()
+    days = (today - local.date()).days
+    if days <= 0:
+        return time_words(local.time())
+    if days == 1:
+        return "Yesterday"
+    if days < 7:
+        return f"{local:%a}"
+    return f"{local.day} {local:%b}"
 
 
 # Michael, 18 Dec (EV7): "Are there any messages to archive?" asks which; it doesn't say to

@@ -264,7 +264,7 @@ class NoiseDigestModule(Module):
     title = "Noise digest"
     group = EMAIL
     icon = icons.LISTS
-    actions = ("email_archive_noise",)
+    actions = ("email_archive_noise", "email_archive_sender")  # WS19: Always archive from
     summary = "Gathers emails that look like noise and offers to archive them together."
     sample = (
         Said("6 emails look like noise. Archive them all?"),
@@ -273,6 +273,8 @@ class NoiseDigestModule(Module):
     )
     preferences = NoisePreferences  # kept under "gmail", where they always were
     requires = ("gmail", "email_triage")
+    migrations = Path(__file__).parent / "noise_schema"  # WS19: Always archive from
+    ownership = own.tables({"noise_senders": own.member()})
 
     def install(self, ctx: ModuleContext) -> None:
         s = ctx.services

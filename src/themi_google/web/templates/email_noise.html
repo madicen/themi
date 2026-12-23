@@ -1,25 +1,57 @@
 {% extends "base.html" %}
+{% from "_page.html" import page_head %}
 {% block title %}Emails to archive · Themi{% endblock %}
 {% block content %}
-<h1>Emails to archive</h1>
-<p class="muted">Emails in your inbox that look like noise. Archiving takes them out of the
-inbox; nothing is deleted. Keeping one leaves it where it is.</p>
-{% if rows %}
-<form method="post" action="/email/noise">
+<script src="{{ asset('google/noise.js') }}" defer></script>
+{{ page_head("Emails to archive", "Emails in your inbox that look like noise. Archiving takes them out of the inbox; nothing is deleted. Keeping one leaves it where it is.") }}
+{% if senders %}
+<form method="post" action="/email/noise" id="noise-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="rows checks">
-  {% for row in rows %}
-  <label class="check"><input type="checkbox" name="action" value="{{ row.id }}"> {{ row.line }}</label>
+  {% for g in senders %}
+  {% set key = g.account_id ~ ":" ~ g.address %}{% set group = loop.index %}
+  <section class="noise-sender" id="sender-{{ loop.index }}">
+    <header class="noise-head">
+      <label class="check noise-whole"><input type="checkbox" name="sender" value="{{ key }}" data-sender="{{ loop.index }}" aria-label="Tick every email from {{ g.name }}">
+        <span class="noise-name">{{ g.name }}</span> <span class="count">{{ g.emails | length }}</span></label>
+      <button class="quiet small" form="always-{{ loop.index }}">Always archive from {{ g.name }}</button>
+    </header>
+    <div class="rows checks">
+    {% for e in g.emails %}
+    <label class="check noise-mail"><input type="checkbox" name="action" value="{{ e.action_id }}" data-in="{{ group }}"><span class="grow">{{ e.subject }}</span> <span class="muted noise-when">{{ e.when }}</span></label>
+    {% endfor %}
+    </div>
+  </section>
   {% endfor %}
-  </div>
-  <div class="savebar">
-    <button class="primary" name="do" value="all">Archive all {{ rows | length }}</button>
-    <button name="do" value="archive">Archive the ticked ones</button>
-    <button class="quiet" name="do" value="keep">Keep the ticked ones</button>
+  <div class="savebar noise-bar">
+    <span class="grow muted" data-words-all="{{ total }} look like noise" data-words-some="{n} ticked of {{ total }}" id="noise-said">{{ total }} look like noise</span>
+    <button class="quiet" name="do" value="keep" id="noise-keep">Keep the ticked ones</button>
+    <button class="primary" name="do" value="archive" id="noise-archive" data-all="{{ archive_all }}" data-some="Archive the {n} ticked">{{ archive_all }}</button>
   </div>
 </form>
+{% for g in senders %}
+<form method="post" action="/email/noise/always" id="always-{{ loop.index }}" hidden>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="account" value="{{ g.account_id }}">
+  <input type="hidden" name="address" value="{{ g.address }}">
+</form>
+{% endfor %}
 {% else %}
-<p class="muted">Nothing to archive at the moment.</p>
+<p class="empty muted">Nothing to archive at the moment.</p>
+{% endif %}
+{% if rules %}
+<details class="fold noise-rules">
+  <summary>Always archived <span class="count">{{ rules | length }}</span></summary>
+  <div class="rows">
+  {% for r in rules %}
+  <div class="row-plain">
+    <span class="grow">{{ r.name or r.address }}{% if r.name and r.name != r.address %} <span class="muted">{{ r.address }}</span>{% endif %}</span>
+    <form method="post" action="/email/noise/rules/{{ r.id }}/stop" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="quiet small">Ask me again</button>
+    </form>
+  </div>
+  {% endfor %}
+  </div>
+</details>
 {% endif %}
 <p class="muted">How often Themi asks about these is in <a href="/settings">My settings</a>.</p>
 {% endblock %}

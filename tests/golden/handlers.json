@@ -161,6 +161,7 @@
     "music.play",
     "music.shuffle",
     "music.stop_after",
+    "noise.always_archive",
     "parcels.remind",
     "routines.add_item",
     "safeway.fill",

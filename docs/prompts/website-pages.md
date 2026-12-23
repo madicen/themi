@@ -22,6 +22,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS16 | Website pages: Safeway | Website pages | [x] |
 | WS17 | Website pages: Trips | Website pages | [x] |
 | WS18 | Website pages: Guides | Website pages | [x] |
+| WS19 | Website pages: Emails to archive | Website pages | [x] |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -424,3 +425,17 @@ Read first: the mock's Guides board; `guides.html` (core and Home); `modules/gui
 Energy: none.
 Tests: a chart guide as a table; the hard line shown; Ask opens chat about that guide; find.
 Notes: Migration 0225 adds guides.unclear. The picture reader now returns the lines it couldn't make out for sure (READ_SCHEMA has 'unclear'), kept only when they are lines of the copy. Editing a guide clears them. The reply after a photo names them. The page reuses the Lists side layout (?open=ID; on a phone the open one shows alone). A chart is any run of 2+ rows with the same number of | or tab-separated cells; the first row is the head. Ask Themi about it links to the website's chat with the box started, when web_chat is on; otherwise it says what to ask in their chat. Edit at POST /guides/{id}/edit refuses a name another guide has. Find a guide shows past 3 guides and matches a guide's text too (find.js now also filters [data-find-item]). Golden routes updated. Tests: tests/scenarios/test_guides_page.py.
+
+### WS19 · Website pages: Emails to archive
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Noise and PhoneNoise boards; `email_noise.html` (Google module).
+- UI: grouped by sender with counts; each email a row with when it came.
+- QoL: tick a whole sender at once. "Always archive from …" on the sender. The bar at the bottom
+  stays in reach and says what it will do (Archive all 8, or the 3 ticked), with Undo.
+- Archiving goes through the trust tiers as it does today; "Always archive" is the rule the
+  module keeps for it, asked through the tiers like any new standing rule.
+Energy: none.
+Tests: a sender ticked; the bar's words for all and for some; Undo; "always archive" kept and
+used next time; the Gmail fake only.
+Notes: Noise digest now has its own migrations (themi_google/noise_schema): category email_archive_sender (tier 1, max 2) and a member-owned noise_senders table (check_tables ALSO lists noise_digest). Always archive from is staged requested=True, as calendar_move is, so a press is their yes unless the tier holds it. It also archives that sender's waiting ones. run() archives waiting noise from those senders before the message is made, even for members not reachable. Undo stages email_keep / gmail.unarchive for each one archived. A rule can be taken away under Always archived (Ask me again). With nothing ticked, the bar's Archive means all. noise.js ticks a sender and words the bar. Without JS, the sender's box is sent and the server expands it. Changed test: test_noise_digest::test_the_website_page (the page groups by sender now). Golden routes updated. No screenshot: the demo household has no Gmail. Tests: tests/scenarios/test_noise_page.py.
