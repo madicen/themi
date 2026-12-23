@@ -161,9 +161,15 @@ Parcels are followed from their shipping emails, with any carrier's tracking pag
 they're on the doorstep.
 
 Every Themi has its own website too, for each person's settings, tasks, lists and recipes.
-It works on a phone, and its **More** page finds the rest by name.
+It works on a phone, and its **More** page finds the rest by name. Every change on it comes
+with Undo, long pages have a find box, and a page's settings are on the page itself.
 
 <br clear="right">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-wide-dark.png">
+  <img alt="Themi's website on a computer: Wednesday 21 October, Morning, Erin and a line about the day; what's waiting on her and her list with a tick on each; beside them today's weather and events, the chore chart and the washer's, the vacuum's and the cat feeder's news" src="docs/images/home-wide.png">
+</picture>
 
 ## Going away
 

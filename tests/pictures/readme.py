@@ -404,7 +404,7 @@ async def test_body_double(scenario: Scenario) -> None:
 async def test_website(
     house: Scenario, fake_gcal: FakeGcal, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Home on a phone, from the list down."""
+    """Home on a phone, from the list down; and on a computer, from the top (WS21)."""
     await wednesday(house, fake_gcal, at(10, 5), baby=False)
     around = ["Washer: finished at 9:42 am", "Robbie: stopped with a problem",
               "Cat Feeder: plenty of food (64% left)"]  # fmt: skip
@@ -418,6 +418,8 @@ async def test_website(
             " 'On your list').scrollIntoView(); window.scrollBy(0, -92); true"
         )
         await both(tab, "phone-home", (390, 844, 2), 600)
+        await tab.value("window.scrollTo(0, 0); true")
+        await both(tab, "home-wide", (1280, 860, 1.25), 1400)  # WS21: Home on a computer
 
 
 # Off in these pictures, so Browse has something to offer: the demo family runs nearly all of it.

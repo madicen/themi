@@ -953,6 +953,7 @@ progress.use-bar.close::-moz-progress-bar { background: var(--warn); }
   table.use-table tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
   table.use-table tbody th { grid-column: 1 / -1; }
   table.use-table td:last-child { grid-column: 1 / -1; }
+  table.use-table td[data-label]::before { content: attr(data-label); display: block; font-size: .8rem; color: var(--muted); font-weight: 600; }
   table.use-table th, table.use-table td { border-bottom: 0; }
 }
 

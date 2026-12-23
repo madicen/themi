@@ -38,8 +38,8 @@
     <th scope="row"><span id="module-{{ m.module }}"></span>{{ m.label }}
       {% if m.stale %}<span class="chip warn">Check this</span>{% elif m.limit and m.limit.overridden %}<span class="chip info">Household's limit</span>{% endif %}
       <span class="muted use-unit">{{ m.unit }}{% if m.used %} · the last 30 days {{ m.days }}, busiest day {{ m.busiest }}{% else %} · not used this month{% endif %}</span></th>
-    <td>{{ bar(m.day_share, m.today, m.unit, m.limit_words) }}</td>
-    <td>{{ bar(m.month_share, m.month, m.unit, m.limit_words) }}</td>
+    <td data-label="Today">{{ bar(m.day_share, m.today, m.unit, m.limit_words) }}</td>
+    <td data-label="This month">{{ bar(m.month_share, m.month, m.unit, m.limit_words) }}</td>
     <td>
       <details class="use-limit">
         <summary aria-label="Set the household's limit for {{ m.label }}">{{ m.limit_words }}</summary>

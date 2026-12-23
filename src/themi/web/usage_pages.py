@@ -177,7 +177,7 @@ class Tile:
 
 
 def percent(share: float) -> str:
-    return f"{int(share * 100)}%"
+    return "Under 1%" if 0 < share < 0.01 else f"{int(share * 100)}%"
 
 
 def tiles(usage: UsageBook, views: list[MeterView]) -> list[Tile]:

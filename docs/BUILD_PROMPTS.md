@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS21 | Website pages: the README, the guides and pictures | Website pages | [ ] |
 | FL1 | Flights: the module, AirLabs and following a flight | Flights | [ ] |
 | FL2 | Flights: the watcher | Flights | [ ] |
 | FL3 | Flights: timing a pickup | Flights | [ ] |
@@ -830,45 +829,6 @@ Tests: a scenario of her move with a family link, through MG's fakes.
 
 Notes:
 
-## Website pages
-
-On 2026-12-22 Michael asked for the pages not yet reworked to be brought up to Recipes, Modules
-and Settings: a pass on how each looks and one on how easy it is to use. The interactive mock,
-Themi website: the rest of the pages, and the morning picture
-(https://claude.ai/artifact/P6HQFSZhMiNsSpwSgLJvGU, a design canvas, read with the artifact
-tools), is the design source for the WS prompts. Each page's board has a teal "UI pass" note and
-an orange "QoL pass" note under it: the prompt's bullets are those notes, and the board shows
-the rest. The look is the Recipes and Modules pages' (`themi.css`, `module_group.html`,
-`home/recipes.css`): cards with 14px corners, tiles, pills at least 44px tall.
-
-Agreed with Michael while it was drawn:
-
-- One person has one colour everywhere: the wall, the morning picture (DC14), Home's Today,
-  Accounts' calendars, Family. It is picked on Family (WS11) as well as on Wall frames.
-- The week page gets no colour scale: colouring Themi's words by how good they are would be an
-  energy score in disguise. Only quiet hours and busy times are greyed, a first guess dashed.
-- "Was due" is amber with its date, never red.
-- A tick or a move has Undo in a toast rather than a confirm first.
-- Each page works on a phone at 390px (the mock's phone boards), and in dark.
-
-Every WS prompt: look at the page in a browser, wide and phone, light and dark, against its
-board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
-as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
-that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS21 · Website pages: the README, the guides and pictures
-Status: [ ]
-Depends on: WS2, WS3, WS4, WS5, WS6, WS7, WS8, WS9, WS10, WS11, WS12, WS13, WS14, WS15,
-WS16, WS17, WS18, WS19, WS20
-Read first: the README; `docs/FEATURES.md`; the module guides under `setup/`;
-`tests/pictures/readme.py`.
-- `docs/FEATURES.md`, the README and the module guides say what the pages are now.
-- `docs/images/phone-home.png` and `week.png` again, light and dark, and a picture of Home
-  wide (`make pictures`). Look at them before committing.
-- Look at every page once more, wide and phone, light and dark, against the mock.
-Energy: none. Docs.
-Tests: the docs' pictures check.
-
 ## Flights
 
 Design source: the [Themi Flights Plan](https://claude.ai/artifact/ERHZ9Y2rrT9KgtFgnqovod).
@@ -899,6 +859,7 @@ The prefix is FL. Rules every FL prompt keeps (the plan's "Rules every FL prompt
 - No real calls in the default run: sources take an `httpx` transport, faked in
   `tests/fakes/flights.py` with recorded answers (the probe's shapes, a codeshare with
   nonsense times, a cancellation, a diversion).
+Notes: FEATURES.md has a new The website section, page by page, and the noise digest's line names Always archive. The README's website paragraph names Undo, find and the settings on the page, with a new picture of Home on a computer (home-wide, light and dark; make pictures takes it in test_website). phone-home was taken again. week and day-card came out the same (DC14/DC15 had already updated them). The setup guides needed no change: what they name is still there. I looked over the session's pages again on a phone, light and dark, and fixed two things in Usage: a share under 1% reads Under 1%, and on a phone the cells name Today and This month. Tests: tests/unit/test_docs_pictures.py.
 
 ### FL1 · Flights: the module, AirLabs and following a flight
 Status: [ ]

@@ -24,6 +24,31 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS18 | Website pages: Guides | Website pages | [x] |
 | WS19 | Website pages: Emails to archive | Website pages | [x] |
 | WS20 | Website pages: Usage and Development | Website pages | [x] |
+| WS21 | Website pages: the README, the guides and pictures | Website pages | [x] |
+
+On 2026-12-22 Michael asked for the pages not yet reworked to be brought up to Recipes, Modules
+and Settings: a pass on how each looks and one on how easy it is to use. The interactive mock,
+Themi website: the rest of the pages, and the morning picture
+(https://claude.ai/artifact/P6HQFSZhMiNsSpwSgLJvGU, a design canvas, read with the artifact
+tools), is the design source for the WS prompts. Each page's board has a teal "UI pass" note and
+an orange "QoL pass" note under it: the prompt's bullets are those notes, and the board shows
+the rest. The look is the Recipes and Modules pages' (`themi.css`, `module_group.html`,
+`home/recipes.css`): cards with 14px corners, tiles, pills at least 44px tall.
+
+Agreed with Michael while it was drawn:
+
+- One person has one colour everywhere: the wall, the morning picture (DC14), Home's Today,
+  Accounts' calendars, Family. It is picked on Family (WS11) as well as on Wall frames.
+- The week page gets no colour scale: colouring Themi's words by how good they are would be an
+  energy score in disguise. Only quiet hours and busy times are greyed, a first guess dashed.
+- "Was due" is amber with its date, never red.
+- A tick or a move has Undo in a toast rather than a confirm first.
+- Each page works on a phone at 390px (the mock's phone boards), and in dark.
+
+Every WS prompt: look at the page in a browser, wide and phone, light and dark, against its
+board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
+as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
+that asserted the old markup are changed to assert the new, and the commit says which.
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -458,3 +483,16 @@ Energy: none.
 Tests: the tiles; amber at 80% and not 79%; a limit set in place; Update's ask; a slow reply's
 steps; admins only.
 Notes: Usage: four tiles (closest to its limit by the nearer of today's and the month's share; limits to check; AI calls = today's requests of AI services; the busiest day for those in the last 30). Each group is a table with <progress> bars for today and the month (amber from 80%, the CLOSE constant). Filter is ?show=close|look. The limit is a <details> in its row. The usage picture and the slow jobs fold away. Development: Update and Restart are buttons that post ask=1 and come back as /dev?ask=update with a Yes in place. A post without ask still asks the server, so old clients and tests work. The server chip says what's out only when the runner said what's newest. Reply medians are tiles. The slowest replies are <details> rows with an SVG bar split into model, tools and sending (attributes, not styles, so CSP holds), opening to their steps. Tools and Marked wrong are two cards. Changed test: test_group_colours::test_a_row_elsewhere_has_no_icon now reads /trips/setup, since Usage's meters are a table. Tests: tests/scenarios/test_usage_dev_pages.py.
+
+### WS21 · Website pages: the README, the guides and pictures
+Status: [x] 2026-12-22
+Depends on: WS2, WS3, WS4, WS5, WS6, WS7, WS8, WS9, WS10, WS11, WS12, WS13, WS14, WS15,
+WS16, WS17, WS18, WS19, WS20
+Read first: the README; `docs/FEATURES.md`; the module guides under `setup/`;
+`tests/pictures/readme.py`.
+- `docs/FEATURES.md`, the README and the module guides say what the pages are now.
+- `docs/images/phone-home.png` and `week.png` again, light and dark, and a picture of Home
+  wide (`make pictures`). Look at them before committing.
+- Look at every page once more, wide and phone, light and dark, against the mock.
+Energy: none. Docs.
+Tests: the docs' pictures check.
