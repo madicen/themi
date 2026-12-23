@@ -9,6 +9,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | WS3 | Website pages: Tasks | Website pages | [x] 2026-12-22 |
 | WS4 | Website pages: Lists | Website pages | [x] 2026-12-22 |
 | WS5 | Website pages: Week | Website pages | [x] 2026-12-22 |
+| WS6 | Website pages: Chat | Website pages | [x] 2026-12-22 |
 
 ### WS1 · Website pages: the shared pieces
 Status: [x] 2026-12-22
@@ -164,3 +165,32 @@ Notes:
 - Good moments are chips. "What it notices" links to Settings' tracking row.
 - Seen while looking: the Week's "Settings for this page" footer lists "How Themi says things,
   Tasks page", which belong to other pages. Not changed here.
+
+### WS6 · Website pages: Chat
+Status: [x] 2026-12-22
+Depends on: WS1
+Read first: the mock's Chat and PhoneChat boards; `chat.html`, `_chat_log.html`; the website
+chat prompts' notes (WC).
+- UI: bubbles, days marked, Themi's buttons inside its message, a rounded composer that stays at
+  the bottom. Thumbs and Reply quietly under each of Themi's messages.
+- QoL: suggestions above the composer (What's on tomorrow?, Add to groceries…, Think something
+  through). Enter sends, Shift and Enter for a new line, said under the box. Reply from any
+  message, with "Don't reply" to cancel. Search the chat. "Themi is writing…" after you send.
+Energy: none. The same chat.
+Tests: Reply and its cancel; the search; the suggestions fill the box, not send; Enter and
+Shift-Enter in a real Chrome; buttons inside a message still act.
+
+Notes:
+- Bubbles with a day marker ("Today", "Yesterday", "Mon 21 Dec": `web_chat.day_marks`), Themi's
+  buttons inside its bubble, thumbs and Reply quiet under each message until hovered. The
+  composer is one rounded box at the bottom that grows as you write.
+- Suggestions are links (`/chat?say=...`), so they fill the box and never send; with script
+  they fill it in place. "Enter sends · Shift and Enter for a new line" is under the box (not on
+  touch screens). "Themi is writing…" shows as soon as you send (it was "typing";
+  test_web_chat_live's words changed with it).
+- Search is `GET /chat?q=`: up to 20 messages with the words (`WebChatChannel.search`, `%` and
+  `_` taken literally), newest first, linked to the message when it's on the page.
+- Reply and "Don't reply" were there (WC1); "Don't reply" is words now, not ✕.
+- `tests/fixtures/chrome.py`: `serving(app)` pulled out of `page_in_chrome`, and
+  `site_in_chrome(app, member, path)` opens a website page signed in by cookie (no Telegram),
+  for the Enter / Shift-Enter test. The look tool (`tests/pictures/look.py`) can show /chat.

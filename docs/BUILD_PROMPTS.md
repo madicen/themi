@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| WS6 | Website pages: Chat | Website pages | [ ] |
 | WS7 | Website pages: Talks | Website pages | [ ] |
 | WS8 | Website pages: My AI | Website pages | [ ] |
 | WS9 | Website pages: Accounts | Website pages | [ ] |
@@ -870,20 +869,6 @@ Every WS prompt: look at the page in a browser, wide and phone, light and dark, 
 board; old addresses and forms keep working, or go to the new ones; signed out and not an admin
 as they were; a module's page whose module is off isn't reached (`test_absent_modules`). Tests
 that asserted the old markup are changed to assert the new, and the commit says which.
-
-### WS6 · Website pages: Chat
-Status: [ ]
-Depends on: WS1
-Read first: the mock's Chat and PhoneChat boards; `chat.html`, `_chat_log.html`; the website
-chat prompts' notes (WC).
-- UI: bubbles, days marked, Themi's buttons inside its message, a rounded composer that stays at
-  the bottom. Thumbs and Reply quietly under each of Themi's messages.
-- QoL: suggestions above the composer (What's on tomorrow?, Add to groceries…, Think something
-  through). Enter sends, Shift and Enter for a new line, said under the box. Reply from any
-  message, with "Don't reply" to cancel. Search the chat. "Themi is writing…" after you send.
-Energy: none. The same chat.
-Tests: Reply and its cancel; the search; the suggestions fill the box, not send; Enter and
-Shift-Enter in a real Chrome; buttons inside a message still act.
 
 ### WS7 · Website pages: Talks
 Status: [ ]

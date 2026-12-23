@@ -1,20 +1,50 @@
 {% extends "base.html" %}
+{% from "_page.html" import page_head %}
 {% block title %}Chat · Themi{% endblock %}
 {% block content %}
 {# CR20b: the web_chat module's page: talking with Themi on the website. WC1: it updates
-   itself, sends without reloading, and has reactions and replies (chat.js). #}
-<h1>Chat</h1>
+   itself, sends without reloading, and has reactions and replies (chat.js). WS6: bubbles,
+   days, suggestions, a composer that stays at the bottom, and a search. #}
+<div class="chat-head">
+  {{ page_head("Chat") }}
+  <form method="get" action="/chat" class="search chat-search" role="search">
+    <label class="sr-only" for="chat-q">Search the chat</label>
+    <input id="chat-q" type="search" name="q" value="{{ q }}" placeholder="Search the chat" maxlength="80">
+    <button>Search</button>
+  </form>
+</div>
+{% if q %}
+<section class="chat-found" aria-labelledby="found-head">
+  <div class="section-head"><h2 id="found-head">“{{ q }}”</h2><span class="count">{{ found|length }}</span><a href="/chat">Back to the chat</a></div>
+  {% for message in found %}
+  <p class="chat-found-item chat-found-{{ message.direction }}">
+    <span class="when">{{ message.created_at | local_time }}</span>
+    <span class="who">{{ "You" if message.direction == "in" else "Themi" }}:</span>
+    {% if message.id in shown %}<a href="/chat#m{{ message.id }}">{{ message.text | truncate(140) }}</a>{% else %}{{ message.text | truncate(140) }}{% endif %}
+  </p>
+  {% else %}
+  <p class="muted">Nothing in the chat says that.</p>
+  {% endfor %}
+</section>
+{% endif %}
 {% include "_chat_log.html" %}
 <form method="post" action="/chat" class="chat-say" id="say"
       hx-post="/chat" hx-target="#chat-log" hx-swap="outerHTML">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="reply_to" value="{{ reply_to or '' }}">
+  <div class="chat-suggest" aria-label="Ideas to start with">
+    {% for words in suggestions %}<a class="chip" href="/chat?say={{ words | urlencode }}#say" data-say="{{ words }}">{{ words | trim(": ") }}{% if words.endswith(": ") %}…{% endif %}</a>{% endfor %}
+  </div>
   <div class="chat-replying"{% if not reply_to %} hidden{% endif %}>
     <span>Replying to “<span class="chat-replying-quote">{{ reply_quote }}</span>”</span>
-    <a class="chat-replying-cancel" href="/chat" aria-label="Don't reply" title="Don't reply">✕</a>
+    <a class="chat-replying-cancel" href="/chat">Don't reply</a>
   </div>
-  <label>Message <textarea name="text" rows="2" required{% if say %} autofocus{% endif %}>{{ say }}</textarea></label>
-  <button class="primary">Send</button>
+  <div class="chat-box">
+    <label class="sr-only" for="chat-text">Message</label>
+    <textarea id="chat-text" name="text" rows="1" required placeholder="Write to Themi" aria-describedby="chat-keys"{% if say %} autofocus{% endif %}>{{ say }}</textarea>
+    <button class="primary" aria-label="Send">Send</button>
+  </div>
+  <p class="chat-keys muted small" id="chat-keys">Enter sends · Shift and Enter for a new line</p>
 </form>
 <script src="{{ asset('chat.js') }}" defer></script>
 {% endblock %}
