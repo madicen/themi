@@ -30,6 +30,18 @@ still run before you do; the halves just get less even.
 `make test-changed` is the loop while working: it keeps its records in `.testmondata` and
 `.test_reads/` (neither is committed), so its first run is a full one.
 
+Test runs use every core, at about 1 GB of memory each. On a computer that's too much for,
+make `~/.config/themi/make.mk` (it covers every checkout there, and is never committed):
+
+```make
+TEST_WORKERS ?= 3
+TEST_RUNNER ?= tools/limited_run.sh 6G
+```
+
+A run then has three workers, waits for any other run to finish, and is killed if it goes
+over 6 GB, instead of taking the desktop with it (Linux with systemd only). One run can
+differ: `make test-all TEST_WORKERS=2`, or `TEST_RUNNER=` for no limit.
+
 ## Trying Themi on this computer
 
 `make dev` runs Themi against a Telegram simulator, so you can chat with it without a bot

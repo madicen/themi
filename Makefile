@@ -1,9 +1,16 @@
+# This computer's own settings, if it has any: fewer test workers and a memory limit on one
+# that a full run could fill (docs/DEVELOPMENT.md). CI and most computers have no such file.
+-include $(HOME)/.config/themi/make.mk
+
 # Uses .venv if present, otherwise the python on PATH (as in CI).
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 PYTEST := $(PYTHON) -m pytest
 # Tests run in parallel, one worker per CPU (pytest-xdist), each file kept on one worker.
 # PARALLEL= runs them in one process, e.g. to debug with pdb.
-PARALLEL ?= -n auto --dist loadfile
+TEST_WORKERS ?= auto
+PARALLEL ?= -n $(TEST_WORKERS) --dist loadfile
+# What the parallel runs are started through, e.g. tools/limited_run.sh 6G. Empty: nothing.
+TEST_RUNNER ?=
 # The unit, integration and scenario tests: what test-all and cov run.
 TESTS := tests/unit tests/integration tests/scenarios
 # CI splits them across runners: SPLIT=1/2 runs the first half, SPLIT=2/2 the rest
@@ -39,7 +46,7 @@ lint:
 	$(PYTHON) tools/prompts.py check
 
 test:
-	$(PYTEST) $(PARALLEL) $(PYTEST_ARGS) tests/unit
+	$(TEST_RUNNER) $(PYTEST) $(PARALLEL) $(PYTEST_ARGS) tests/unit
 
 test-all: test-py
 	@if command -v node >/dev/null 2>&1; then \
@@ -49,7 +56,7 @@ test-all: test-py
 	fi
 
 test-py:
-	$(PYTEST) $(PARALLEL) $(SPLIT_ARGS) $(PYTEST_ARGS) $(TESTS)
+	$(TEST_RUNNER) $(PYTEST) $(PARALLEL) $(SPLIT_ARGS) $(PYTEST_ARGS) $(TESTS)
 
 # While working: only the tests that run code changed since the last test-changed
 # (pytest-testmon, its record in .testmondata). testmon sees Python only, so for a changed
@@ -60,19 +67,19 @@ test-py:
 test-changed:
 	@extra="$$($(PYTHON) tools/changed_tests.py)" || exit 1; \
 	if [ "$$extra" = all ]; then \
-		$(PYTEST) $(PARALLEL) --testmon-noselect $(PYTEST_ARGS) $(TESTS); \
+		$(TEST_RUNNER) $(PYTEST) $(PARALLEL) --testmon-noselect $(PYTEST_ARGS) $(TESTS); \
 	else \
 		status=0; \
-		$(PYTEST) $(PARALLEL) --testmon $(PYTEST_ARGS) $(TESTS) || status=1; \
+		$(TEST_RUNNER) $(PYTEST) $(PARALLEL) --testmon $(PYTEST_ARGS) $(TESTS) || status=1; \
 		if [ -n "$$extra" ]; then \
-			$(PYTEST) $(PARALLEL) --testmon-noselect $(PYTEST_ARGS) $$extra || status=1; \
+			$(TEST_RUNNER) $(PYTEST) $(PARALLEL) --testmon-noselect $(PYTEST_ARGS) $$extra || status=1; \
 		fi; \
 		exit $$status; \
 	fi
 
 # After adding or speeding up a lot of tests, so CI's halves stay even. Commit the file.
 durations:
-	$(PYTEST) $(PARALLEL) $(TESTS) --store-durations --clean-durations
+	$(TEST_RUNNER) $(PYTEST) $(PARALLEL) $(TESTS) --store-durations --clean-durations
 
 test-live:
 	$(PYTEST) tests/live --run-live
@@ -99,7 +106,7 @@ cov:
 # files, and one more gathers them all and does cov-report.
 cov-run:
 	$(PYTHON) -m coverage erase
-	$(PYTHON) -m coverage run -m pytest $(PARALLEL) $(SPLIT_ARGS) $(TESTS)
+	$(TEST_RUNNER) $(PYTHON) -m coverage run -m pytest $(PARALLEL) $(SPLIT_ARGS) $(TESTS)
 
 cov-report:
 	$(PYTHON) -m coverage combine -q
