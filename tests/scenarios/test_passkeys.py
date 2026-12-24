@@ -93,7 +93,7 @@ async def test_the_recovery_code_works_once(scenario: Scenario) -> None:
     async with site(scenario) as client:
         csrf = await sign_in(scenario, client, "Erin")
         shown = (await client.post("/passkeys/recovery-code", data={"csrf": csrf})).text
-        code = re.search(r'<pre class="key">([A-Z0-9-]+)</pre>', shown)
+        code = re.search(r'<pre class="code-box">([A-Z0-9-]+)</pre>', shown)
         assert code
     async with site(scenario) as browser:
         used = await browser.post("/recovery", data={"code": code.group(1).lower()})

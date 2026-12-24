@@ -34,6 +34,7 @@ from themi import clock
 from themi.accounts import LinkedAccount, Member
 from themi.autonomy import Action, ExecutionContext
 from themi.channels.outbox import Priority
+from themi.connectors.airports import is_airport_name
 from themi.core.calendar_view import CalendarPreferences, Entry, event_line
 from themi.core.rules import RuleError
 from themi.core.tools import (
@@ -114,6 +115,7 @@ PUT_BACK = re.compile(
 JUST_WRITTEN = timedelta(minutes=2)  # F109c: an event this new may not be on Google yet
 ON_CALENDAR_TEXT = "Already on your calendar."  # F37b: a waiting card whose event came in
 MAX_NOTES = 500
+EVENING = 18  # F111b: an event starting from this hour can end after midnight
 # F29a (idea #150): an event started earlier for set-up time says when it really starts.
 SETUP_LINE = re.compile(r"^Starts at ([^.\n]+)\. The time before it is set-up time\.$", re.M)
 # "...plenty of time before tutoring": an event named as the time to fit around (bug #73).
@@ -140,9 +142,18 @@ def parse_when(day: str, start: str, end: str, today: date, tz: ZoneInfo) -> Whe
         return When(begins, begins + timedelta(days=1), True)
     begins = _at(on, _time(start), tz)
     ends = _at(on, _time(end), tz) if end.strip() else begins + timedelta(hours=1)
+    if ends < begins and _overnight(begins, ends):  # F111b (reply 810): 11:30 pm to 12:30 am
+        ends = _at(on + timedelta(days=1), _time(end), tz)
     if ends <= begins:
         raise ToolFailed(f"The end ({end}) comes before the start ({start}). {EXAMPLE}")
     return When(begins, ends, False)
+
+
+def _overnight(begins: datetime, ends: datetime) -> bool:
+    """An evening start with an end earlier in the day, by noon and at most 12 hours on, ends
+    the next day. 3 pm to 2 pm is still a mistake."""
+    start, end = (m.hour * 60 + m.minute for m in (begins, ends))
+    return start >= EVENING * 60 and end <= 12 * 60 and end + 24 * 60 - start <= 12 * 60
 
 
 def _clock(moment: datetime) -> str:
@@ -1488,19 +1499,23 @@ def _item_found(item: dict[str, Any], account_id: int, tz: ZoneInfo) -> Found | 
     )  # fmt: skip
 
 
-async def _located(ctx: ToolContext, location: str) -> str:
+async def _located(ctx: ToolContext, location: str, title: str = "") -> str:
     """A place they named that Themi has an address for ("my parent's house") is written
     as that address, so drive times and heads-ups find it (F29e); a shop's or an office's name
-    is the nearest one, with its address (F101d). Otherwise as they said."""
+    is the nearest one, with its address (F101d). An airport is its arrivals, or its departures
+    when `title` drops someone off (F111c). Otherwise as they said."""
     travel = ctx.services.maybe(keys.travel)
     if not location or travel is None:
         return location
-    return await travel.written_out(ctx.member, location)
+    return await travel.written_out(ctx.member, location, title)
 
 
 def _street_only(ctx: ToolContext, location: str) -> str:
-    """F109b: what to ask when the place they named is saved with only a street."""
+    """F109b: what to ask when the place they named is saved with only a street, or is an
+    airport that wasn't found (F111c)."""
     saved = Places(ctx.services.store.db).find(ctx.member, location) if location else None
+    if saved is None and is_airport_name(location) and ctx.services.maybe(keys.travel) is not None:
+        return f"I couldn't find {location} on the map. What's its address?"
     if saved is None or not saved.only_a_street:
         return ""
     return f"All I have for {saved.name} is a street ({saved.address}). What's its address?"
@@ -1694,7 +1709,7 @@ async def add_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Proposal
     if str(args.get("location_from") or "").strip():  # F71b: as written on that event
         said_location = location = await _location_from(ctx, args, said_location)
     else:
-        location = await _located(ctx, said_location)
+        location = await _located(ctx, said_location, title)
     before = " ".join(str(args.get("before") or "").split())
     if before and name_key(before) == name_key(title):  # F109a
         raise ToolFailed(_before_itself(title))
@@ -2129,7 +2144,7 @@ async def change_calendar_event(ctx: ToolContext, args: dict[str, Any]) -> Propo
     if str(args.get("location_from") or "").strip():  # F71b: as written on that event
         location = await _location_from(ctx, args, said)
     else:
-        location = await _located(ctx, said)
+        location = await _located(ctx, said, title or found.title)
     before = " ".join(str(args.get("before") or "").split())
     if before and _is_itself(ctx, before, copies):  # F109a
         raise ToolFailed(_before_itself(found.title))

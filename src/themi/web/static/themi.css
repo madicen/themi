@@ -261,19 +261,21 @@ details.group[open] > summary::after { transform: rotate(90deg); }
 form.add-item { display: flex; gap: var(--space-2); margin: var(--space-2) 0; }
 form.add-item input { flex: 1; }
 ul.items { list-style: none; margin: 0 calc(-1 * var(--space-4)); padding: 0; border-top: 1px solid var(--line); }
-ul.items > li { display: flex; align-items: flex-start; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+ul.items > li { position: relative; border-bottom: 1px solid var(--line); }
 ul.items > li.muted { padding: var(--space-3) var(--space-4); }
-ul.items form.tick { flex: 1; margin: 0; min-width: 0; }
+ul.items form.tick { margin: 0; }
+ul.items > li:has(> details.more) > form.tick { margin-right: var(--tap); }
 button.tick { width: 100%; display: flex; gap: var(--space-3); align-items: center; text-align: left; border: none;
   border-radius: 0; background: none; min-height: 52px; padding: var(--space-2) var(--space-4); }
 button.tick .box { flex: none; width: 22px; height: 22px; border: 2px solid var(--muted); border-radius: 6px;
   display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; color: var(--accent-fg); }
 button.tick.ticked .box { background: var(--accent); border-color: var(--accent); }
 ul.items details.more { margin: 0; }
-ul.items details.more > summary { list-style: none; min-width: var(--tap); min-height: 52px; display: flex;
+/* ⋯ keeps its corner of the row, open or not; what it opens is under the row (F111e). */
+ul.items details.more > summary { list-style: none; position: absolute; top: 0; right: 0; width: var(--tap); min-height: 52px; display: flex;
   align-items: center; justify-content: center; color: var(--muted); font-size: 1.2rem; }
 ul.items details.more > summary::-webkit-details-marker { display: none; }
-ul.items details.more[open] { flex-basis: 100%; order: 2; padding: 0 var(--space-4) var(--space-3); }
+ul.items .more-panel { padding: 0 var(--space-4) var(--space-3); }
 .more-panel { display: flex; flex-direction: column; gap: var(--space-2); }
 .more-panel form { margin: 0; }
 .days { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 var(--space-3); }
@@ -451,7 +453,7 @@ body:has(.pending-foot) main { padding-bottom: 8rem; }
 .settings-form .field { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-3) 0; }
 .settings-form .check { display: inline-flex; gap: var(--space-1); align-items: center; font-weight: normal; }
 .module-action { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: var(--space-2) 0; }
-.key { white-space: pre-wrap; word-break: break-all; font-size: 1.05rem; padding: var(--space-3); background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius-sm); }
+.code-box { white-space: pre-wrap; word-break: break-all; font-size: 1.05rem; padding: var(--space-3); background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius-sm); }
 
 /* ----- the welcome page: a new Themi's setting up ----- */
 a.button.small { min-height: 36px; padding: .3rem .8rem; font-size: .9rem; }
@@ -602,7 +604,7 @@ main.wide { max-width: 72rem; }
 .today { padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); }
 .today-weather { margin: 0 0 var(--space-2); }
 .today-key { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0 0 var(--space-2); color: var(--muted); font-size: .9rem; }
-.today-key .key { display: inline-flex; gap: .35rem; align-items: center; }
+.today-key > span { display: inline-flex; gap: .35rem; align-items: center; }
 .today-key svg { width: 16px; height: 16px; fill: none; stroke: var(--tone); stroke-width: 2.6; stroke-linejoin: round; }
 .dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--tone, var(--muted)); }
 .dot.held { background: transparent; border: 2px dashed var(--muted); }
@@ -969,7 +971,7 @@ progress.use-bar.close::-moz-progress-bar { background: var(--warn); }
 .part-model { fill: var(--accent); background: var(--accent); }
 .part-tools { fill: var(--warn); background: var(--warn); }
 .part-send { fill: var(--muted); background: var(--muted); }
-.key { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .35rem; vertical-align: baseline; }
+.swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .35rem; vertical-align: baseline; }
 .slow-steps { margin: var(--space-2) 0; }
 .dev-cards { margin-top: var(--space-4); align-items: start; }
 .dev-cards .card h2 { margin-top: 0; }

@@ -43,6 +43,7 @@ from themi.accounts.preferences import Preferences
 from themi.accounts.setting import setting
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import TRAVEL_KIND, TRAVEL_MAP_KIND, Priority
+from themi.connectors.airports import is_airport_name, named_airport
 from themi.connectors.travel import (
     Place,
     Route,
@@ -112,6 +113,13 @@ LOOK_AHEAD_ON_REQUEST = timedelta(days=14)  # as far as calendars are read (K1)
 # drive from, not home.
 BACK_TO_BACK = timedelta(minutes=90)
 FROM_HOME = "home"  # F110b: a plan's origin when they said home over the event before
+# F111a (bug #363): an event that is a flight. Its place is the airport it leaves from, and it
+# ends somewhere else. "Pick up Mom, flight UA 1532" isn't one: they're at that place.
+FLIGHT = re.compile(
+    r"^\W*(?!(?i:meet|get|pick|collect|drop))(?i:(?:[\w'\u2019]+\s+)?flight)\b"
+    r"(?=.*(?:\b(?i:to)\b|\b(?:[A-Z][A-Z0-9]|[0-9][A-Z])\s?-?\d{1,4}\b))"
+)
+LEAVES_FROM = re.compile(r"\bdrop\w*\b.*\boff\b|\bdrop-?off\b|^\W*fly\b", re.IGNORECASE)
 STOP = timedelta(minutes=15)  # F41d: a drop-off or pick-up, at the stop
 # F55a (reply 521): an arrive_by further before the start than this is a misreading.
 MOST_NEAR = 3  # F101d: "which Safeway?": the nearest, and two more
@@ -1630,6 +1638,7 @@ class TravelHeadsUps:
             and e.starts_at < before
             and before - BACK_TO_BACK <= e.ends_at <= before
             and e.ends_at.astimezone(tz).date() == day
+            and not is_flight(e.title)  # F111a
         ]  # fmt: skip
         for event in sorted(candidates, key=lambda e: e.ends_at, reverse=True):
             address = self.address_for(member, event.location)
@@ -1652,7 +1661,8 @@ class TravelHeadsUps:
 
     async def _before(self, owner: Member, entry: Entry) -> Origin | None:
         """The owner's event with a place that ends 90 minutes or less before `entry`
-        starts, the same day: they'll drive from there (F41d)."""
+        starts, the same day: they'll drive from there (F41d). F111a (bug #363): never a flight,
+        nor a place further than `FAR_KM` from `entry`'s: nobody drives on from there."""
         reader = self._calendars()
         home = self.home()
         if reader is None or home is None:
@@ -1668,11 +1678,16 @@ class TravelHeadsUps:
             and e.ends_at.astimezone(tz).date() == day
             and (e.title, e.starts_at) != (entry.title, entry.starts_at)
             and not self.driven_by_someone_else(owner, e)  # KS7: they weren't there
+            and not is_flight(e.title)
         ]  # fmt: skip
+        target = self.address_for(owner, entry.location) if candidates and entry.location else None
+        there = await self._place(target) if target else None
         for before in sorted(candidates, key=lambda e: e.ends_at, reverse=True):
             address = self.address_for(owner, before.location)
             place = await self._place(address) if address else None
             if place is None or distance_km(home[1], place) < AT_HOME_KM:
+                continue
+            if there is not None and distance_km(place, there) > FAR_KM:
                 continue
             return Origin(place, f"{before.title} ({_short(address or '')})", before.starts_at)
         return None
@@ -1778,7 +1793,11 @@ class TravelHeadsUps:
             home[0] if home else None,
         )  # fmt: skip
         if named is None:
-            return location
+            airport = named_airport(location)  # F111c: "SFO airport"
+            if airport is None:
+                return location
+            saved = self.saved_place(member, airport.code)  # their own address for it first
+            return saved.address if saved is not None else airport.curb
         return named.address
 
     def _same_place(self, member: Member, a: str, b: str) -> bool:
@@ -1840,7 +1859,7 @@ class TravelHeadsUps:
         home = self.home()
         if home is None or not can_be_near(name):
             return None
-        row = self.db.one("SELECT * FROM geocodes WHERE query_key = ?", (f"~{name_key(name)}",))
+        row = self.db.one("SELECT * FROM geocodes WHERE query_key = ?", (_near_key(name),))
         if row is not None and row["found"]:
             return Spot(name, row["address"], Place(row["lat"], row["lon"]))
         if row is not None and (
@@ -1959,6 +1978,8 @@ class TravelHeadsUps:
         except TravelError as exc:
             log.info("No search near home (%s)", exc)
             return []
+        if is_airport_name(name):  # F111c: not a hotel or a car park named after it
+            spots = [s for s in spots if is_airport_name(s.name)]
         first = spots[0] if spots else None
         self.db.execute(
             "INSERT INTO geocodes (query_key, lat, lon, found, fetched_at, address) "
@@ -1966,7 +1987,7 @@ class TravelHeadsUps:
             "lon = excluded.lon, found = excluded.found, fetched_at = excluded.fetched_at, "
             "address = excluded.address",
             (
-                f"~{name_key(name)}",
+                _near_key(name),
                 first.place.lat if first else None,
                 first.place.lon if first else None,
                 int(first is not None),
@@ -1978,7 +1999,7 @@ class TravelHeadsUps:
 
     def _known(self, location: str) -> Place | None:
         """Where a place is, when it has been looked up already. No lookups."""
-        for key in (f"~{name_key(location)}", name_key(location)):
+        for key in (_near_key(location), name_key(location)):
             row = self.db.one(
                 "SELECT lat, lon FROM geocodes WHERE query_key = ? AND found = 1", (key,)
             )
@@ -1990,13 +2011,20 @@ class TravelHeadsUps:
         saved = self.saved_place(member, location)
         return saved is not None and saved.only_a_street
 
-    async def written_out(self, member: Member, location: str) -> str:
+    async def written_out(self, member: Member, location: str, title: str = "") -> str:
         """F101d: a place they named, for an event: the address Themi has for it (F29e), or
         the nearest of that name with its address, or as they said it. One saved with only a
         street isn't looked for by name (F109b: "San Antonio Road" found an office there)."""
         if self._only_a_street(member, location):
             return location
         known = self.address_for(member, location) or location
+        airport = named_airport(location)
+        if (
+            airport is not None
+            and known == airport.curb
+            and (LEAVES_FROM.search(title) or is_flight(title))
+        ):
+            return airport.departures_curb  # F111c
         near = await self.nearest(known)
         return f"{near.name}, {near.address}" if near is not None else known
 
@@ -2810,6 +2838,16 @@ def card_of(entry: Entry) -> int | None:
     """F109a: the card an event is read off (`Events.waiting`), or None when it's on."""
     kind, _, card = entry.event_id.partition(":")
     return int(card) if kind == "card" and card.isdigit() else None
+
+
+def _near_key(name: str) -> str:
+    """The `geocodes` key of a name looked for near home. F111c: an airport's is its own, so
+    the hotel kept for "SFO airport" before isn't used again."""
+    return f"~{'~' if is_airport_name(name) else ''}{name_key(name)}"
+
+
+def is_flight(title: str) -> bool:
+    return bool(FLIGHT.search(title))
 
 
 def can_be_near(name: str) -> bool:

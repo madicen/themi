@@ -5,7 +5,7 @@
   <div class="section-head"><h2>Today</h2></div>
   <div class="card today">
     {% if today_weather %}<p class="today-weather"><strong>{{ today_weather.temps }}</strong>{% if today_weather.line %} <span class="muted">{{ today_weather.line }}</span>{% endif %}</p>{% endif %}
-    {% if today_key %}<p class="today-key">{% for name, tone in today_key %}<span class="key tone-{{ tone }}">{% if tone == "family" %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>{% else %}<span class="dot" aria-hidden="true"></span>{% endif %}{{ name }}</span>{% endfor %}</p>{% endif %}
+    {% if today_key %}<p class="today-key">{% for name, tone in today_key %}<span class="tone-{{ tone }}">{% if tone == "family" %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>{% else %}<span class="dot" aria-hidden="true"></span>{% endif %}{{ name }}</span>{% endfor %}</p>{% endif %}
     {% for e in today_rows %}
     <div class="today-row tone-{{ e.tone }}">
       <span class="today-at">{{ e.at }}</span>

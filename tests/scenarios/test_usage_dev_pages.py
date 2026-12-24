@@ -119,7 +119,9 @@ async def test_a_slow_reply_opens_to_its_steps(scenario: Scenario, site: httpx.A
     steps = reply[reply.index('<ol class="slow-steps">') :]
     assert "Model: 16.0 s (Primary)" in steps and "Tool list_open_items: 0.0 s" in steps
     # the medians as tiles; tools and thumbs-downs as two short cards
-    assert '<span class="g-tile-name"><span class="key part-model"></span>The model</span>' in page
+    assert (
+        '<span class="g-tile-name"><span class="swatch part-model"></span>The model</span>' in page
+    )
     assert '<div class="two-up dev-cards">' in page and "<h2>Marked wrong</h2>" in page
 
 

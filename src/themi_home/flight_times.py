@@ -9,48 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from themi.connectors.airports import AIRPORTS, Airport
 from themi.connectors.flights import Reading
 
 TAXI_IN = 8  # minutes from touchdown to the gate, until learned per airport
-
-
-@dataclass(frozen=True)
-class Airport:
-    code: str
-    country: str  # ISO 3166 alpha-2
-    words: str  # how it's said ("SFO")
-    curb: str  # where Themi meets them: the address the drive goes to
-    cell_lot: str = ""  # where to wait, when it has one
-    cell_lot_minutes: int = 0  # from the lot to arrivals
-    departures: str = ""  # FL6: the departures curb, where it's another address
-
-    @property
-    def departures_curb(self) -> str:
-        return self.departures or self.curb
-
-
-# A few airports' arrivals and cell phone lots, as data (kept short: one family's airports;
-# any other airport is its code and its name from the reading, with no lot named).
-AIRPORTS = {
-    a.code: a
-    for a in (
-        Airport("SFO", "US", "SFO", "SFO Arrivals, San Francisco International Airport, CA",
-                "the cell phone lot", 4,
-                "SFO Departures, San Francisco International Airport, CA"),
-        Airport("OAK", "US", "OAK", "Oakland International Airport, Oakland, CA",
-                "the cell phone lot", 3),
-        Airport("SJC", "US", "SJC", "San Jose International Airport, San Jose, CA",
-                "the cell phone lot", 4),
-        Airport("LAX", "US", "LAX", "LAX Arrivals, Los Angeles International Airport, CA",
-                "the cell phone waiting lot", 8,
-                "LAX Departures, Los Angeles International Airport, CA"),
-        Airport("SEA", "US", "SEA", "SEA Arrivals, Seattle-Tacoma International Airport, WA",
-                "the cell phone lot", 4,
-                "SEA Departures, Seattle-Tacoma International Airport, WA"),
-        Airport("HNL", "US", "HNL", "Daniel K. Inouye International Airport, Honolulu, HI",
-                "the cell phone lot", 5),
-    )
-}  # fmt: skip
 
 
 def airport(code: str, reading: Reading | None = None, *, arriving: bool = True) -> Airport:

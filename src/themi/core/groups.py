@@ -109,6 +109,7 @@ CALENDAR = ToolGroup(
         r"|\bleaving\b|\b(?:head|heading|headed) (?:out|over)\b|\bon (?:my|our) way\b"
         r"|\bwe.?re off\b|\b(?:I|we)(?:.ve)? (?:just |already )?left\b"
         r"|\b(?:departure|leave|leaving) card\b"  # F110b
+        r"|\baddress (?:for|of|is)\b"  # F111b: "the address for SFO is ..."
     ),
     examples=(
         "What's on my calendar today?",
