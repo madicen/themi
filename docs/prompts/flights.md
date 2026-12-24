@@ -9,6 +9,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | FL4 | Flights: the pickup on the wall | Flights | [x] |
 | FL5 | Flights: finding flights in email and the calendar | Flights | [x] |
 | FL7 | Flights: Trips | Flights | [x] |
+| FL8 | Flights: learning the times | Flights | [x] |
 
 ### FL1 · Flights: the module, AirLabs and following a flight
 Status: [x] 2026-12-22
@@ -152,3 +153,19 @@ Notes:
 - The wall (`FlightWall`): from 8 pm the evening before until it's in the air, our flight or a drop-off is a departure card: Up by (our flight), Leave, Bag drop with when it closes, At the gate (boarding), Departs (with "was" after a delay, or the gate); ticks: Checked in, and with Trips "Ready for the trip: 6 of 11" from the readiness list. While away, "Away · Honolulu, home Saturday 24 Oct": the flight home, when it lands, when they're home (`extra_cards`).
 - Not done: "bags packed" and "vacation mode set" ticks: Trips' readiness count stands for them (packing is on that list); the sitter's checklist stays on Trips' own wall card.
 - The wording here (the card titles and ticks) goes with FL6's review.
+
+### FL8 · Flights: learning the times
+Status: [x] 2026-12-23
+Depends on: FL3, FL6
+Read first: the plan's "Learning".
+- Gate to curb per traveller and airport (from Got her), taxi in per airport, security and the
+  walk to the gate per airport, terminal and lane; the median of the last five; a said time
+  wins ("SFO security is more like 20 minutes").
+- The Flights page shows each with where it came from.
+**Energy:** none.
+Tests: the median; a said time wins; one odd day doesn't swing it.
+Notes:
+- `themi_home/flight_learn.py` (`FlightLearning`): `flight_observed` (each time seen) and `flight_said` (a said time), migration 0004, household-owned. A learned time is the median of a place's last five, used only once there are three (so a first odd day can't set it alone); a said time wins over it, then the defaults.
+- Kept per: the gate to the curb per airport, traveller and a bag or not ("SFO:4:bag"; the bag is an addition to the plan's traveller-and-airport, as it changes the time by 25 minutes); taxi in per airport (`observe("taxi", ...)` is there for FL9); security per airport, terminal and lane ("SFO:2:precheck"), with a said time per airport.
+- Got her is timed against the gate time (`learned-curb`, once). "We're at the gate" is the new `flight_time` tool (what=at_gate): security is the time from the departures curb, less bag drop and the walk to the gate; the curb time stands for "when they parked", as nothing else knows it. `flight_time` also keeps a said time ("SFO security is more like 20 minutes"). Its eval case is `flight-time-said`; the flights tool group hears "SFO security", "security line", "at the gate" (not "the security cameras").
+- The Flights page has "Times Themi has learned": each with its minutes and source (said by whom, learned from how many, or seen and not used yet).

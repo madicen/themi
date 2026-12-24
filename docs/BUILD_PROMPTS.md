@@ -48,7 +48,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | FL3 | Flights: timing a pickup | Flights | [~] |
 | FL6 | Flights: departures and drop-offs | Flights | [~] |
-| FL8 | Flights: learning the times | Flights | [ ] |
 | FL9 | Flights: adsb.lol for the last half-hour | Flights | [ ] |
 | FL10 | Flights: FlightAware as a source | Flights | deferred |
 
@@ -936,17 +935,6 @@ Notes:
 - `flight_check_in` (24 hours before, once; Checked in / Remind me tonight at 7 pm, else in an hour), `flight_plan` (8 pm the evening before, to each goer, "up by" when leaving before 11 am, from travel's getting-ready minutes), and `flight_changed` (our flight before it goes: a gate change from one gate to another, a posted departure 10+ minutes from the last said; it says what it means for leaving and takes the place of a `flight_moved`).
 - Departures also get Checked bag / Carry-on only buttons. Travellers have PreCheck (migration 0003, the Flights page's form). `Airport.departures` names SFO's, LAX's and SEA's departures curbs.
 - Deviation: `flight_plan` goes to a drop-off's driver too (the prompt says the plan is the evening before; the plan doc's table says "our flight"). Easy to narrow if Michael prefers.
-
-### FL8 · Flights: learning the times
-Status: [ ]
-Depends on: FL3, FL6
-Read first: the plan's "Learning".
-- Gate to curb per traveller and airport (from Got her), taxi in per airport, security and the
-  walk to the gate per airport, terminal and lane; the median of the last five; a said time
-  wins ("SFO security is more like 20 minutes").
-- The Flights page shows each with where it came from.
-**Energy:** none.
-Tests: the median; a said time wins; one odd day doesn't swing it.
 
 ### FL9 · Flights: adsb.lol for the last half-hour
 Status: [ ]
