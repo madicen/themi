@@ -620,7 +620,17 @@ class WallScreen:
         strip, which has no room for them."""
         if self.together_strip is None:
             return ()
-        return tuple(card for card in self.cards if card.shown)
+        return tuple(card for card in self.together_cards if card.shown)
+
+    @property
+    def together_cards(self) -> tuple[WallCard, ...]:
+        return tuple(card for card in self.cards if not card.under_note)
+
+    @property
+    def notices(self) -> tuple[WallCard, ...]:
+        """The cards under Themi's note. One with nothing to show is here too: its place on
+        the page is what the next poll fills."""
+        return tuple(card for card in self.cards if card.under_note)
 
     @property
     def together_strip(self) -> TogetherStrip | None:
@@ -700,7 +710,9 @@ class WallView:
     def cards(self, asked: Mapping[str, Any]) -> tuple[WallCard, ...]:
         parts = sorted(self.services.wall_parts, key=lambda p: p.order)
         return tuple(
-            WallCard(p.name, p.template, p.card(asked.get(p.name)), p.at_night, p.on_phone)
+            WallCard(
+                p.name, p.template, p.card(asked.get(p.name)), p.at_night, p.on_phone, p.under_note
+            )
             for p in parts
             if p.card is not None
         )

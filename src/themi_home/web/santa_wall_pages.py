@@ -17,14 +17,14 @@ OPEN_FOR = 600  # seconds without a touch: long enough to sit and watch him
 
 
 def wall_part(santa_wall: SantaWall) -> WallPart:
-    """Among the modules' cards, and on the phone's Together page."""
+    """A strip under Themi's note, and on the phone's Today."""
     return WallPart(
         "santa",
         order=5,
         template="wall/_santa.html",
         card=lambda asked: santa_wall.cards(),
         at_night=True,  # SN4
-        on_phone=True,
+        under_note=True,
         left_out=santa_wall.santa.side.left_out,  # SN3
         routes=lambda desk: routes(desk, santa_wall),
     )

@@ -102,6 +102,11 @@ Notes:
   (the slider goes back to now after 2); after the wall's bedtime the card is still there for a
   touch that wakes the wall, until he's been.
 - `tests/unit/test_santa_globe.py` runs the page's sums in node against `where`.
+- 2026-12-24, after Michael saw it: the card left Together for a strip of its own under Themi's note
+  (`WallPart.under_note`, `WallScreen.notices`; the phone's Today tab), edged in red with holly on
+  its corner. This replaces the deviation above and `on_phone`. It has a drawn sky and not the
+  globe, and no miles: the tracker has both. The mocks: Themi Santa passive card mocks,
+  https://claude.ai/artifact/Nc4nBHqGsXWqSwqaEx1gd8 (he chose the solid edge with the holly).
 
 ### SN3 · Santa: the grown-ups' side: jobs, waiting, "he's been"
 Status: [x] 2026-12-24

@@ -1,8 +1,9 @@
 """SN2: Santa on the wall: his card on Christmas Eve, and the tracker a tap on it opens.
 
-The card is there from the wall's morning on December 24. The server gives the page his night
-once (`page_way`) and `static/santa-globe.js` works out each moment from it, so every frame
-agrees and nothing is asked for as he moves.
+The card is a strip under Themi's note, there from the wall's morning on December 24 and drawn
+again with each poll. For the tracker the server gives the page his night once (`page_way`) and
+`static/santa-globe.js` works out each moment from it, so every frame agrees and nothing is
+asked for as he moves.
 """
 
 from __future__ import annotations
@@ -54,8 +55,9 @@ class Morning:
 @dataclass(frozen=True)
 class SantaCard:
     place: str  # "Between New York and Chicago"
-    lines: tuple[str, ...]  # how far, what's next, and when he reaches us
-    way: str  # his night, for the globe
+    next: str  # "Next: Chicago, around 10 pm", or ""
+    ours: str  # "Our house, around", or all there is to say: "Our house, in a while"
+    ours_at: str  # "11:45 pm", or ""
     night: NightLine  # SN4: what the night screen shows instead
 
 
@@ -139,24 +141,23 @@ class SantaWall:
             return ()
         here = where(night, now)
         ours = night.visits[night.home]
-        lines = []
-        if here.miles:
-            lines.append(f"About {here.miles:,} miles from us")
+        coming = ""
         ahead = None if here.circling or here.at is ours else here.next
         if ahead is not None and not ahead.home and ahead.name != POLE:
-            lines.append(f"Next: {ahead.name}, around {self.santa.at(ahead.at)}")
-        lines.append(self._ours(night, here, now))
-        return (SantaCard(here.words, tuple(lines), self.page_way(night), night_line(night, now)),)
+            coming = f"Next: {ahead.name}, around {self.santa.at(ahead.at)}"
+        said, at = self._ours(night, here, now)
+        return (SantaCard(here.words, coming, said, at, night_line(night, now)),)
 
-    def _ours(self, night: Way, here: Where, now: datetime) -> str:
+    def _ours(self, night: Way, here: Where, now: datetime) -> tuple[str, str]:
+        """The words, and the time that's drawn large after them, if there is one."""
         ours = night.visits[night.home]
         if night.been is not None:
-            return f"He's been to ours, around {self.santa.at(night.been)}"
+            return "He's been to ours, around", self.santa.at(night.been)
         if night.late or here.circling:
-            return "Our house, in a while"
+            return "Our house, in a while", ""
         if night.here_since(now):
-            return "He's at our house"
-        return f"Our house, around {self.santa.at(ours.at)}"
+            return "He's at our house", ""
+        return "Our house, around", self.santa.at(ours.at)
 
     # ----- Christmas morning (SN4) -------------------------------------------------------
 

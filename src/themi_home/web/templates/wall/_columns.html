@@ -46,7 +46,7 @@
   {% endif %}
   <div class="wall-col-body">
   {% if c.offer %}{% with offer = c.offer, member_id = c.member_id, part = "columns" %}{% include "wall/_up_for.html" %}{% endwith %}{% endif %}
-  {% if not c.member_id %}{% for card in screen.cards %}{% set part = "columns" %}{% include card.template %}{% endfor %}{% endif %}
+  {% if not c.member_id %}{% for card in screen.together_cards %}{% set part = "columns" %}{% include card.template %}{% endfor %}{% endif %}
   {% for sec in c.sections %}{% if sec.items or sec.empty or sec.folded %}
     <h3{% if sec.sub %} class="wall-h-late"{% endif %}>{{ sec.title }}{% if sec.sub %} <span class="wall-h-sub">{{ sec.sub }}</span>{% endif %}</h3>
     {% if sec.items %}

@@ -98,7 +98,8 @@ class Desk:
 
     def has(self, part: str) -> bool:
         return part in PARTS or any(
-            p.name == part and (p.on_phone or p.layer is not None) for p in self.services.wall_parts
+            p.name == part and (p.on_phone or p.under_note or p.layer is not None)
+            for p in self.services.wall_parts
         )
 
     def draw(self, request: Request, part: str, **asked: Any) -> HTMLResponse:

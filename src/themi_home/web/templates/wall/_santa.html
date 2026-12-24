@@ -1,6 +1,7 @@
-{#- SN2: Santa's card on Christmas Eve. A tap opens the tracker; santa-globe.js draws him. SN4:
+{#- SN2: Santa's card on Christmas Eve, a strip under Themi's note. A tap opens the tracker. SN4:
     on the night screen, one sentence and a red dot. -#}
-{% from "wall/_santa_art.html" import globe %}
+{% from "wall/_santa_art.html" import holly, sky %}
+{% macro kept(words) %}{{ words | replace(' pm', '\u00a0pm') | replace(' am', '\u00a0am') }}{% endmacro %}
 {% for s in card.shown %}
 {% if part == "night" %}
 <div class="santa-night">
@@ -10,13 +11,17 @@
   <circle class="him" cx="{{ s.night.dot }}%" cy="1em"/></svg>
 </div>
 {% else %}
-<button type="button" class="wall-santa" data-santa-globe data-way="{{ s.way }}" data-land="{{ asset('home/santa-land.json') }}" hx-get="/wall/view/santa" hx-target="#wall-view" hx-swap="innerHTML">
+<button type="button" class="wall-santa" hx-get="/wall/view/santa" hx-target="#wall-view" hx-swap="innerHTML">
+  {{ sky() }}
   <span class="santa-words">
-    <span class="santa-title">Where's Santa</span>
     <span class="santa-place">{{ s.place }}</span>
-    {% for line in s.lines %}<span class="santa-line">{{ line | replace(' pm', '\u00a0pm') | replace(' am', '\u00a0am') }}</span>{% endfor %}
+    {% if s.next %}<span class="santa-line">{{ kept(s.next) }}</span>{% endif %}
   </span>
-  {{ globe(350, 8, "-380 -350 760 460", 0.8, "Santa's way so far, on a globe") }}
+  <span class="santa-ours">
+    <span class="santa-line">{{ s.ours }}</span>
+    {% if s.ours_at %}<span class="santa-at">{{ kept(s.ours_at) }}</span>{% endif %}
+  </span>
+  {{ holly() }}
 </button>
 {% endif %}
 {% endfor %}
