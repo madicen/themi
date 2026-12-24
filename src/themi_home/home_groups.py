@@ -183,7 +183,7 @@ FLIGHTS = ToolGroup(  # FL1: following a flight, to pick someone up or to catch 
         "Our flight home is AS 12 on Sunday, keep an eye on it",
         "Taking the kids to the airport for their 6 am flight, UA 300",
     ),
-    tools=("follow_flight", "flight_time"),
+    tools=("follow_flight", "check_flight", "flight_time"),
     order=126,
 )
 

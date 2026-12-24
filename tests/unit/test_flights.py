@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -11,11 +11,14 @@ import pytest
 
 from tests.fakes.flights import KEY, FakeFlights, fixture
 from tests.fixtures.family import SeededFamily
-from themi.connectors.flights import FlightError, Reading, doubtful
-from themi.connectors.flights.airlabs import reading_from
+from themi import clock
+from themi.connectors.flights import FlightError, Reading, Route, doubtful
+from themi.connectors.flights.airlabs import reading_from, route_from
+from themi.connectors.travel import Place
+from themi.core.calendar_view import Entry
 from themi.logs import redact
 from themi.usage import UsageBook
-from themi_home.flight_book import METER_KEY, MONTH_LIMIT, Flights, flight_number
+from themi_home.flight_book import METER_KEY, MONTH_LIMIT, Flights, booking, flight_number
 
 
 def book(family: SeededFamily, fake: FakeFlights | None = None) -> Flights:
@@ -156,3 +159,67 @@ async def test_the_key_is_redacted_from_logs(
     with caplog.at_level(logging.DEBUG):
         await book(family, fake).ask("UA1532")
     assert all(KEY not in redact(r.getMessage()) for r in caplog.records)
+
+
+# ----- F112a: a number that's two flights a day --------------------------------------------
+
+
+def legs() -> list[Route]:
+    rows = fixture("airlabs_two_legs_routes")["response"]
+    return [r for row in rows if (r := route_from(row)) is not None]
+
+
+def test_routes_are_read_with_their_clocks_and_days() -> None:
+    first, second = legs()
+    assert first.leg == ("LAX", "SFO") and second.leg == ("SFO", "DEN")
+    assert (second.leaves, second.minutes) == (time(14, 25), 156)
+    assert (second.dep_offset, second.arr_offset) == (-480, -420)
+    assert second.days == frozenset(range(7))
+    assert route_from({"dep_iata": "SFO", "arr_iata": "DEN", "dep_time": "14:25"}) is None
+
+
+def test_a_usual_time_keeps_each_ends_clock_and_the_day(family: SeededFamily) -> None:
+    clock.freeze(datetime(2026, 12, 24, 19, 21, tzinfo=UTC))
+    flights = book(family)
+    usual = flights.usual("UA2199", legs()[1:], date(2027, 1, 5), "dropoff")
+    assert usual is not None and usual.provisional
+    assert usual.scheduled_dep == datetime(2027, 1, 5, 22, 25, tzinfo=UTC)
+    assert usual.scheduled_arr == datetime(2027, 1, 6, 1, 1, tzinfo=UTC)
+    # after the clocks change it's still 2:25 pm
+    later = flights.usual("UA2199", legs()[1:], date(2027, 6, 1), "dropoff")
+    assert later is not None and later.scheduled_dep == datetime(2027, 6, 1, 21, 25, tzinfo=UTC)
+    # a red-eye that lands on the day asked left the night before
+    red_eye = Route("HNL", "SFO", time(22, 0), 300, -600, -480)
+    home = flights.usual("UA1", [red_eye], date(2027, 1, 5), "pickup")
+    assert home is not None and home.scheduled_dep == datetime(2027, 1, 5, 8, 0, tzinfo=UTC)
+    # and one that doesn't fly that weekday has no time
+    mondays = Route("SFO", "DEN", time(14, 25), 156, -480, -420, frozenset({0}))
+    assert flights.usual("UA2199", [mondays], date(2027, 1, 5), "dropoff") is None
+
+
+async def test_the_other_leg_is_never_this_flights(family: SeededFamily) -> None:
+    clock.freeze(datetime(2026, 12, 24, 19, 21, tzinfo=UTC))
+    fake = FakeFlights()
+    fake.answer("UA2199", "airlabs_two_legs_flight")
+    flights = book(family, fake)
+    flights.home = lambda: Place(37.7, -122.4)
+    day = date(2026, 12, 24)  # the very day the Los Angeles leg is in the air
+    found = await flights.look("UA2199", day, "dropoff", [], dep="SFO")
+    assert found.reading is None and found.problem == "other"
+    theirs = await flights.look("UA2199", day, "pickup", [], dep="LAX")
+    assert theirs.reading is not None and theirs.reading.arr_iata == "SFO"
+    # with no leg known, one that leaves far from home isn't their drop-off
+    assert (await flights.look("UA2199", day, "dropoff", [])).reading is None
+
+
+def test_only_a_flights_own_event_is_a_booking() -> None:
+    def event(title: str, place: str = "San Francisco SFO") -> Entry:
+        start = datetime(2027, 1, 5, 22, 35, tzinfo=UTC)
+        return Entry(1, title, place, start, start + timedelta(hours=2, minutes=39), False, False,
+                     None)  # fmt: skip
+
+    found = booking(event("Flight to Denver (UA 2199)"))
+    assert found is not None and found.booked
+    assert (found.number, found.dep_iata, found.arr_city) == ("UA2199", "SFO", "Denver")
+    assert booking(event("Pick up Mom, UA 2199")) is None  # their own time, not the flight's
+    assert booking(event("Flight to Denver (UA 2199)", "Home")) is None

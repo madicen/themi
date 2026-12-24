@@ -31,12 +31,19 @@ from themi.ai.settings import AITask
 from themi.ai.types import CallKind
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.connectors.flights import FlightError, doubtful
 from themi.core.prompts import as_data
 from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi_home import keys
-from themi_home.flight_book import Flight, Flights, Traveller, Use, flight_number, spaced
+from themi_home.flight_book import (
+    Flight,
+    Flights,
+    Traveller,
+    Use,
+    booking,
+    flight_number,
+    spaced,
+)
 from themi_home.flight_follow import WATCHING, FlightFollow, FlightWords
 from themi_home.trips import day_words
 
@@ -263,23 +270,15 @@ class FlightFinder:
 
     async def rebooked(self, old: Flight, found: dict[str, Any]) -> None:
         number, day = found["number"], date.fromisoformat(found["day"])
-        reading = None
-        try:
-            asked = await self.flights.ask(number)
-        except FlightError:
-            asked = None
-        if asked is not None and not doubtful(asked):
-            reading = self.flights.on_day(asked, day, old.use)
-        flight = self.flights.change(
-            old,
-            number=number,
-            operating=asked.operating if asked is not None and asked.operating else number,
-            day=day,
-            status="watching",
+        look = await self.flights.look(
+            number, day, old.use, self.flights.audience(old), dep=found["from"], arr=found["to"]
         )
-        flight = self.flights.clear_reading(flight)
-        if reading is not None:
-            flight = self.flights.keep(flight, reading)
+        flight = self.flights.change(
+            old, number=number, operating=look.operating, day=day, status="watching"
+        )
+        flight = self.flights.settle(self.flights.clear_reading(flight), look)
+        if look.reading is not None:
+            flight = self.flights.keep(flight, look.reading)
         for key in ("cancelled", "diverted", "landed", "at-gate", "landed-once"):
             self.flights.forget(flight, key)
         await self.follow.changed(flight)
@@ -297,6 +296,8 @@ class FlightFinder:
             )  # fmt: skip
         for hook in self.follow.on_told:
             hook(flight)
+        if look.choices:
+            await self.follow.ask_leg(flight, look.choices)
 
     async def offer(self, member: Member, key: str, found: dict[str, Any], where: str) -> None:
         """`flight_watching`, to confirm: nothing is watched before a tap."""
@@ -343,25 +344,21 @@ class FlightFinder:
             found.get("use") or self._use(member, found)
         )  # fmt: skip
         travellers = self._travellers(member, found, use)
-        try:
-            asked = await self.flights.ask(found["number"])
-        except FlightError:
-            asked = None
-        reading = None
-        if asked is not None and not doubtful(asked):
-            reading = self.flights.on_day(asked, day, use)
+        look = await self.flights.look(
+            found["number"], day, use, [member], dep=found["from"], arr=found["to"]
+        )
         flight = self.flights.follow(
             member, found["number"], day, use, travellers, driver=member,
             bag=found.get("bag"),
-            operating=asked.operating if asked is not None and asked.operating else "",
-            reading=reading,
+            operating=look.operating, reading=look.reading,
         )  # fmt: skip
+        flight = self.flights.settle(flight, look)
         if found.get("assistance"):
             for t in flight.travellers:
                 if t.guest:
                     self.flights.change_traveller(t, assistance=True)
         await self.follow.changed(flight)
-        await self.follow.tell_watching(flight, reply_to=member)
+        await self.follow.tell_found(flight, look, reply_to=member)
 
     def _use(self, member: Member, found: dict[str, Any]) -> Use:
         members = {m.name.lower() for m in self.services.store.list_members()}
@@ -408,6 +405,8 @@ class FlightFinder:
                         continue
                     key = f"event:{entry.event_id or entry.title}:{number}"
                     found = self._from_event(entry.title, number, day)
+                    if (event := booking(entry)) is not None:
+                        found["from"] = event.dep_iata
                     if not self.see(key, {**found, "member": member.id, "where": "calendar"}):
                         continue
                     await self.offer(member, key, found, "calendar")

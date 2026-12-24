@@ -12,7 +12,7 @@ house, never a traveller's name or a booking reference.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, fields, replace
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Any, Literal, Protocol
 
 # What a flight is doing, in Themi's words (each source maps its own onto these).
@@ -70,6 +70,8 @@ class Reading:
     # FL1: the nearest operation was another day's, moved to the day asked: only its
     # scheduled clock times say anything ("usually due at...")
     provisional: bool = False
+    # F112a: the scheduled times are that day's own, from the calendar's event for the flight
+    booked: bool = False
 
     @property
     def departure(self) -> datetime | None:
@@ -132,6 +134,24 @@ def doubtful(reading: Reading) -> str:
     return ""
 
 
+@dataclass(frozen=True)
+class Route:
+    """F112a: one leg of a flight number, as it usually runs (AirLabs' `routes`): clock times
+    at each end, and the weekdays it leaves on. A number can have several legs a day."""
+
+    dep_iata: str
+    arr_iata: str
+    leaves: time  # the departure airport's clock
+    minutes: int  # how long it takes
+    dep_offset: int  # minutes the airport's clock is ahead of UTC, as last seen
+    arr_offset: int
+    days: frozenset[int] = frozenset()  # Monday is 0; empty: not said
+
+    @property
+    def leg(self) -> tuple[str, str]:
+        return self.dep_iata, self.arr_iata
+
+
 class FlightSource(Protocol):
     name: str  # "airlabs": its meter's and its page's name
 
@@ -140,9 +160,17 @@ class FlightSource(Protocol):
         number. Raises FlightError when it couldn't be asked."""
         ...
 
+    async def routes(self, number: str) -> list[Route]:
+        """F112a: the number's legs, as they usually run; [] when it has none."""
+        ...
+
+    async def scheduled(self, number: str, dep: str) -> list[Reading]:
+        """F112a: the number's flights from `dep` in the hours around now."""
+        ...
+
     async def check(self) -> None:
         """Raise FlightError when the key or the service doesn't work."""
         ...
 
 
-__all__ = ["STATUSES", "FlightError", "FlightSource", "Reading", "Status", "doubtful"]
+__all__ = ["STATUSES", "FlightError", "FlightSource", "Reading", "Route", "Status", "doubtful"]

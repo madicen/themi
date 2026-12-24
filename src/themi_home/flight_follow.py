@@ -17,17 +17,40 @@ from typing import Any
 from themi.accounts import Member
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Priority
-from themi.connectors.flights import FlightError, Reading, doubtful
+from themi.connectors.airports import AIRPORTS
+from themi.connectors.flights import Reading, Route
 from themi.core.services import Services
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi.localtime import time_words
 from themi_home import keys
-from themi_home.flight_book import Flight, Flights, Traveller, Use, flight_number, spaced
+from themi_home.flight_book import (
+    LEG_ASKED,
+    PROBLEM,
+    ROUTED,
+    Flight,
+    Flights,
+    Found,
+    Traveller,
+    Use,
+    flight_number,
+    spaced,
+)
 from themi_home.flight_times import gate_time
 from themi_home.trips import day_words, trip_day
 
 BUTTON = "flight"
 WATCHING = "flight_watching"
+# F112a: why a flight has no times, by what stopped the look
+NO_TIMES = {
+    "failed": "the flight service didn't answer",
+    "calls": "this month's flight lookups are used up",
+    "unknown": "the flight service doesn't know that number",
+    "doubt": "what the flight service said can't be right",
+    "other": "the flight service only has the number's other flight",
+    "leg": "I need to know which of its flights it is",
+    "day": "the flight service has nothing for that day",
+}
+NEXT_LOOK = "Themi looks again from the day before the flight; say so if they ask."
 ME = frozenset({"me", "i", "myself"})
 WE = frozenset({"we", "us", "both", "both of us", "everyone", "all of us"})
 
@@ -89,8 +112,45 @@ class FlightWords:
         lines = [f"{opening}{', ' + route if route else ''}, {day_words(flight.day, today)}."]
         lines.append(self.first_time(flight))
         lines += [line for hook in self.after_gate if (line := hook(flight))]  # FL3, FL6
-        lines.append("I'll keep an eye on it.")
+        lines.append(self.watch_line(flight))
         return " ".join(line for line in lines if line)
+
+    def watch_line(self, flight: Flight) -> str:
+        """F112b: a flight days away isn't checked until the day before."""
+        if self.flights.far(flight):
+            return "I'll start checking it the day before."
+        return "I'll keep an eye on it."
+
+    def times_found(self, flight: Flight) -> str:
+        """F112a: the first times of a flight followed without any."""
+        route = self.route(flight.reading)
+        lines = [
+            f"I have times for {self.number(flight)}{', ' + route if route else ''}, "
+            f"{day_words(flight.day, self.flights.today())}.",
+            self.first_time(flight),
+        ]
+        lines += [line for hook in self.after_gate if (line := hook(flight))]
+        return " ".join(lines)
+
+    def no_times(self, flight: Flight) -> str:
+        why = NO_TIMES.get(self.flights.told(flight, PROBLEM) or "")
+        return f"I couldn't check its times yet: {why}." if why else (
+            "I couldn't check its times yet."
+        )  # fmt: skip
+
+    def leg(self, route: Route) -> str:
+        """ "Los Angeles to San Francisco"."""
+        ends = [(AIRPORTS[c].town if c in AIRPORTS else "") or c for c in route.leg]
+        return f"{ends[0]} to {ends[1]}"
+
+    def which_leg(self, flight: Flight, choices: Sequence[Route], listener: Member | None) -> str:
+        who = self.who(flight, listener)
+        verb = "are" if who == "you" or len(flight.travellers) > 1 else "is"
+        legs = _and([f"{self.leg(r)} at {time_words(r.leaves)}" for r in choices])
+        return (
+            f"{spaced(flight.number)} is more than one flight a day: {legs}. "
+            f"Which one {verb} {who} on, {day_words(flight.day, self.flights.today())}?"
+        )
 
     def whose(self, flight: Flight, listener: Member | None = None) -> str:
         """ "Mom's flight", "your flight", "Mom and Dad's flight"."""
@@ -136,11 +196,13 @@ class FlightWords:
     def first_time(self, flight: Flight) -> str:
         reading = flight.reading
         if reading is None:
-            return "I couldn't check its times yet."
+            return self.no_times(flight)
         if flight.use == "pickup":
             gate = gate_time(reading)
             if gate is None:
-                return "I couldn't check its times yet."
+                return self.no_times(flight)
+            if reading.booked:
+                return f"It's due at the gate at {self.clock(gate)}, from the calendar."
             if reading.provisional:
                 return (
                     f"It's usually due at the gate at {self.clock(gate)}; I'll have the day's "
@@ -149,7 +211,9 @@ class FlightWords:
             return f"It's due at the gate at {self.clock(gate)}."
         leaves = reading.scheduled_dep
         if leaves is None:
-            return "I couldn't check its times yet."
+            return self.no_times(flight)
+        if reading.booked:
+            return f"It leaves at {self.clock(leaves)}, from the calendar."
         if reading.provisional:
             return f"It usually leaves at {self.clock(leaves)}."
         return f"It leaves at {self.clock(leaves)}."
@@ -212,6 +276,44 @@ class FlightFollow:
             hook(flight)
         return said
 
+    async def ask_leg(self, flight: Flight, choices: Sequence[Route],
+                      reply_to: Member | None = None) -> str:  # fmt: skip
+        """F112a: which of the number's flights it is, asked once, a button each."""
+        self.flights.tell_once(flight, LEG_ASKED)
+        said = ""
+        for member in self.flights.audience(flight):
+            said = self.words.which_leg(flight, choices, member)
+            await self.services.outbox.send(
+                member, said,
+                priority=Priority.REPLY if reply_to and member.id == reply_to.id
+                else Priority.NORMAL,
+                kind=WATCHING, dedupe_key=f"flight-leg-{flight.id}-{member.id}",
+                buttons=[
+                    *(Button(self.words.leg(r), BUTTON,
+                             {"flight": flight.id, "do": "leg", "dep": r.dep_iata,
+                              "arr": r.arr_iata}) for r in choices),
+                    Button("Stop following it", BUTTON, {"flight": flight.id, "do": "off"}),
+                ],
+            )  # fmt: skip
+        return said
+
+    async def tell_found(self, flight: Flight, found: Found, *, reply_to: Member) -> str:
+        """A flight just followed: which leg, when nothing says; else that it's watched."""
+        if found.choices:
+            return await self.ask_leg(flight, found.choices, reply_to)
+        return await self.tell_watching(flight, reply_to=reply_to)
+
+    async def _leg_chosen(self, member: Member, flight: Flight, dep: str, arr: str) -> None:
+        flight = self.flights.change(flight, dep=dep, arr=arr)
+        for key in (ROUTED, LEG_ASKED):  # its legs again, for this one's times
+            self.flights.forget(flight, key)
+        found = await self.flights.read(flight)
+        flight = self.flights.settle(flight, found)
+        if found.reading is not None:
+            flight = self.flights.keep(flight, found.reading)
+        await self.changed(flight)
+        await self.tell_watching(flight, reply_to=member)
+
     async def changed(self, flight: Flight) -> None:
         for hook in self.on_change:
             result = hook(flight)
@@ -247,6 +349,10 @@ class FlightFollow:
                 # a message's buttons go with one tap: the others come again
                 [b for b in self.words.buttons(flight) if b.payload.get("do") != do],
             )  # fmt: skip
+        elif do == "leg":
+            await self._leg_chosen(
+                member, flight, str(payload.get("dep") or ""), str(payload.get("arr") or "")
+            )
         elif do == "someone_else":
             others = [m for m in self.services.store.list_members() if m.id != flight.driver_id]
             if not others:
@@ -404,23 +510,12 @@ async def follow_flight(ctx: ToolContext, args: dict[str, Any]) -> str:
             f"Already following it: {follow.words.watching(same, ctx.member)} "
             "Say that it's already followed."
         )
-    reading: Reading | None = None
-    problem = ""
-    try:
-        asked = await flights.ask(number)
-    except FlightError as exc:
-        asked, problem = None, f"the flight source couldn't be asked ({exc})"
-    else:
-        if asked is None:
-            raise ToolFailed(
-                f"Not followed: the flight source doesn't know {spaced(number)}. Ask them to "
-                "check the number (the airline's code and the flight's)."
-            )
-    if asked is not None:
-        if why := doubtful(asked):
-            problem = f"its first reading couldn't be believed ({why})"
-        elif (reading := flights.on_day(asked, day, use)) is None:
-            problem = "the source has no operation of it near that day yet"
+    found = await flights.look(number, day, use, [ctx.member])
+    if not found.known:
+        raise ToolFailed(
+            f"Not followed: the flight source doesn't know {spaced(number)}. Ask them to "
+            "check the number (the airline's code and the flight's)."
+        )
     bag = {"yes": True, "no": False}.get(str(args.get("bag") or ""))
     flight = flights.follow(
         ctx.member,
@@ -430,13 +525,14 @@ async def follow_flight(ctx: ToolContext, args: dict[str, Any]) -> str:
         travellers,
         driver=driver,
         bag=bag,
-        operating=asked.operating if asked is not None and asked.operating else number,
-        reading=reading,
+        operating=found.operating,
+        reading=found.reading,
     )
+    flight = flights.settle(flight, found)
     await follow.changed(flight)
-    text = await follow.tell_watching(flight, reply_to=ctx.member)
+    text = await follow.tell_found(flight, found, reply_to=ctx.member)
     ctx.answered.append("follow_flight")
-    note = f"\n({problem}: Themi will keep trying.)" if problem else ""
+    note = "" if found.reading or found.choices else f"\n({NEXT_LOOK})"
     sent_to = flights.audience(flight)
     to = (
         "Sent to them already, word for word"

@@ -103,6 +103,10 @@
     "group": "lists",
     "spec": "ca9c5efbbc88"
   },
+  "check_flight": {
+    "group": "flights",
+    "spec": "2d545a2842f6"
+  },
   "child_checkup": {
     "group": "baby",
     "spec": "50341f3d7324"

@@ -1,0 +1,16 @@
+{
+  "response": {
+    "aircraft_icao": "B739", "flight_iata": "UA2199", "flight_icao": "UAL2199", "flight_number": "2199",
+    "dep_iata": "LAX", "dep_terminal": "7", "dep_gate": "82",
+    "dep_time": "2026-12-24 10:50", "dep_estimated": "2026-12-24 10:59", "dep_actual": "2026-12-24 10:59",
+    "dep_time_utc": "2026-12-24 18:50", "dep_estimated_utc": "2026-12-24 18:59", "dep_actual_utc": "2026-12-24 18:59",
+    "arr_iata": "SFO", "arr_terminal": "2", "arr_gate": "D16", "arr_baggage": "D1",
+    "arr_time": "2026-12-24 12:24", "arr_estimated": "2026-12-24 12:20", "arr_actual": null,
+    "arr_time_utc": "2026-12-24 20:24", "arr_estimated_utc": "2026-12-24 20:20", "arr_actual_utc": null,
+    "cs_airline_iata": null, "cs_flight_number": null, "cs_flight_iata": null,
+    "status": "en-route", "duration": 94, "delayed": 9, "updated": 1798140298, "hex": "a1b2c3",
+    "dep_name": "Los Angeles International Airport", "dep_city": "Los Angeles", "dep_country": "US",
+    "arr_name": "San Francisco International Airport", "arr_city": "San Francisco", "arr_country": "US",
+    "percent": 43
+  }
+}

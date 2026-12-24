@@ -15,15 +15,20 @@ load (FL3); our flight as a trip's travel day (FL7).
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import ClassVar
 
+from themi.accounts import Member
 from themi.accounts.household import HouseholdSettings
 from themi.accounts.setting import setting
 from themi.channels.kinds import MessageKind
 from themi.connectors.flights import FlightError, FlightSource
 from themi.connectors.flights.adsb import ADSB_URL, DAY_LIMIT, AdsbClient
 from themi.connectors.flights.airlabs import AIRLABS_URL, AirLabsClient
+from themi.connectors.travel import Place
+from themi.core import keys as core_keys
+from themi.core.calendar_view import Entry
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, ModuleSetup, Said, icons
 from themi.modules.settings import ModuleSettings, env_field
@@ -174,18 +179,30 @@ class FlightsModule(Module):
         from themi_home.flight_pickup import Pickups
         from themi_home.flight_wall import FlightWall
         from themi_home.flight_watch import EVERY as WATCH_EVERY
-        from themi_home.flight_watch import FlightWatch
+        from themi_home.flight_watch import FlightWatch, check_flight
         from themi_home.web import flight_pages
         from themi_home.web.flight_wall_pages import wall_part
 
         if hasattr(self.source, "tally"):
             self.source.tally = ctx.usage_meter(AIRLABS_METER)  # type: ignore[attr-defined]
         flights = ctx.provide(Flights(ctx.services, self.source))
+        services = ctx.services
+
+        def entries(member: Member, start: datetime, end: datetime) -> list[Entry]:
+            reader = services.maybe(core_keys.calendars)
+            return reader.entries(member, start, end) if reader is not None else []
+
+        def home() -> Place | None:
+            found = services.get(core_keys.travel).home()
+            return found[1] if found is not None else None
+
+        flights.entries, flights.home = entries, home  # F112a: a booking's event, home's airports
         words = FlightWords(flights)
         follow = ctx.provide(FlightFollow(ctx.services, flights, words))
         follow.install()
         watch = ctx.provide(FlightWatch(ctx.services, flights, words, follow))  # FL2
         watch.install()
+        ctx.services.tools.register(check_flight)  # F112c
         pickups = ctx.provide(  # FL3: a pickup through travel's leave times
             Pickups(ctx.services, flights, words, follow, watch, ctx.get(TravelHeadsUps))
         )

@@ -1,0 +1,12 @@
+{
+  "response": [
+    {"flight_iata": "UA2199", "cs_flight_iata": null, "dep_iata": "LAX", "dep_terminals": ["7", "6"],
+     "dep_time": "10:50", "dep_time_utc": "18:50", "arr_iata": "SFO", "arr_terminals": ["2", "3"],
+     "arr_time": "12:24", "arr_time_utc": "20:24", "duration": 94, "aircraft_icao": null, "counter": 4293,
+     "updated": "2026-12-24T14:56:47.000Z", "days": ["fri", "mon", "sat", "sun", "thu", "tue", "wed"]},
+    {"flight_iata": "UA2199", "cs_flight_iata": null, "dep_iata": "SFO", "dep_terminals": ["3", "2"],
+     "dep_time": "14:25", "dep_time_utc": "22:25", "arr_iata": "DEN", "arr_terminals": null,
+     "arr_time": "18:01", "arr_time_utc": "01:01", "duration": 156, "aircraft_icao": null, "counter": 2948,
+     "updated": "2026-12-17T03:04:02.000Z", "days": ["fri", "mon", "sat", "sun", "thu", "tue", "wed"]}
+  ]
+}
