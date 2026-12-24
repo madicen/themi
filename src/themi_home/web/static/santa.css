@@ -1,0 +1,180 @@
+/* SN2: Santa's card on the wall and the tracker it opens. The colours are wall.css's --santa
+   tokens; santa-globe.js draws the globe. */
+.santa-globe { display: block; }
+.santa-globe :is(path[data-globe], .santa-house) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.santa-air { fill: var(--santa-air); }
+.santa-sea { fill: var(--santa-sea); }
+.santa-globe .santa-dim { stroke: var(--santa-dim); }
+.santa-globe .santa-lit { stroke: var(--santa-lit); }
+.santa-globe .santa-ahead { stroke: var(--on-santa-sky); stroke-opacity: 0.75; }
+.santa-globe .santa-been { stroke: var(--santa-way); }
+.santa-pin { fill: var(--santa-way); stroke: var(--on-santa-sky); stroke-width: 3; }
+.santa-home { fill: var(--on-santa-sky); }
+.santa-globe .santa-house { stroke: var(--santa-sea); stroke-width: 3; }
+.santa-label { fill: var(--on-santa-sky); stroke: var(--santa-sea); stroke-width: 7; paint-order: stroke; font-weight: 700; }
+.circling > .santa-fly { animation: santa-circle 14s linear infinite; }
+@keyframes santa-circle {
+  0%, 100% { transform: translate(34px, 0); } 25% { transform: translate(0, -20px); }
+  50% { transform: translate(-34px, 0); } 75% { transform: translate(0, 20px); }
+}
+
+/* the hat on Themi */
+.santa-hat { fill: var(--santa-red); stroke: var(--santa-line); stroke-width: 1.6; }
+.santa-hat-shade { fill: var(--santa-red-shade); }
+.santa-fur { fill: var(--santa-fur); stroke: var(--santa-line); stroke-width: 1; }
+
+/* the card */
+.wall-santa { position: relative; overflow: hidden; flex: 1 1 100%; width: 100%; height: 17rem; display: block; padding: 0; border: 0; border-radius: 1.5rem;
+  background: var(--santa-sky); color: var(--on-santa-sky); font: inherit; text-align: left; cursor: pointer; }
+.wall-santa .santa-globe { position: absolute; right: -3rem; top: 0; width: 29rem; height: 100%; }
+.santa-words { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 0.35rem; box-sizing: border-box; width: 58%; height: 100%; justify-content: center; padding: 1.25rem 0 1.25rem 1.75rem; }
+.santa-title { font-size: 1.4rem; font-weight: 600; color: var(--santa-soft); }
+.santa-place { font-size: 2.2rem; font-weight: 700; line-height: 1.12; letter-spacing: -0.01em; margin-bottom: 0.3rem; }
+.santa-line { font-size: 1.4rem; line-height: 1.3; }
+/* in a person-sized column (two of you): the words, with the globe under them */
+.wall-col .wall-santa { flex: none; height: auto; }
+.wall-col .wall-santa .santa-words { width: 100%; height: auto; padding: 1.1rem 1.1rem 0; }
+.wall-col .wall-santa .santa-place { font-size: 1.65rem; }
+.wall-col .wall-santa :is(.santa-title, .santa-line) { font-size: 1.25rem; }
+.wall-col .wall-santa .santa-globe { position: relative; right: auto; left: -10%; width: 120%; height: 13rem; }
+
+/* the tracker, over the whole wall */
+#wall-view .santa-view { position: fixed; inset: 0; transform: none; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border-radius: 0; gap: 0;
+  background: var(--santa-sky); color: var(--on-santa-sky); display: flex; flex-direction: column; overflow: hidden; }
+.santa-top { flex: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; padding: 3rem 3.5rem 0; }
+.santa-top h2 { font-size: 3.75rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+.santa-top p { margin-top: 0.4rem; font-size: 1.75rem; color: var(--santa-soft); }
+.santa-x { flex: none; width: 5rem; height: 5rem; min-width: 48px; min-height: 48px; border: 0; border-radius: 50%; background: var(--santa-air); color: inherit; display: grid; place-items: center; cursor: pointer; }
+.santa-x svg { width: 2.1rem; height: 2.1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.santa-sky { flex: 1 1 0; min-height: 0; }
+.santa-sky .santa-globe { width: 100%; height: 100%; }
+.santa-panel { flex: none; box-sizing: border-box; padding: 2.5rem 3.5rem 3rem; background: var(--santa-panel); color: var(--on-santa-panel); border-radius: 2.75rem 2.75rem 0 0; display: flex; flex-direction: column; gap: 1.6rem; }
+.santa-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 2rem; min-height: 9rem; }
+.santa-head h3 { font-size: 3.1rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.santa-head p { margin-top: 0.7rem; font-size: 1.8rem; line-height: 1.35; color: var(--santa-quiet); min-height: 1.35em; }
+.santa-themi { flex: none; width: 10rem; margin-top: -9rem; }
+.santa-themi .cham { position: static; display: block; width: 100%; height: auto; max-height: none; }
+.santa-slide label { font-size: 1.5rem; color: var(--santa-quiet); }
+.santa-slide input { appearance: none; width: 100%; height: 4.25rem; min-height: 48px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.santa-slide input::-webkit-slider-runnable-track { height: 0.9rem; border-radius: 1rem; background: var(--santa-track); }
+.santa-slide input::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 3.75rem; height: 3.75rem; margin-top: -1.43rem; border-radius: 50%; background: var(--santa-red); border: 0.5rem solid var(--on-santa-red); }
+.santa-slide input::-moz-range-track { height: 0.9rem; border-radius: 1rem; background: var(--santa-track); }
+.santa-slide input::-moz-range-thumb { box-sizing: border-box; width: 3.75rem; height: 3.75rem; border-radius: 50%; background: var(--santa-red); border: 0.5rem solid var(--on-santa-red); }
+.santa-slide p { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.4rem; color: var(--santa-quiet); }
+.santa-stops { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.9rem; }
+.santa-stop { box-sizing: border-box; min-height: 6.5rem; padding: 1rem 1.1rem; border-radius: 1.25rem; background: var(--santa-tile); display: flex; flex-direction: column; justify-content: center; }
+.santa-stop.empty { visibility: hidden; }
+.santa-stop span { font-size: 1.4rem; color: var(--santa-quiet); overflow-wrap: anywhere; }
+.santa-stop b { font-size: 1.7rem; }
+.santa-now { min-height: 6.5rem; border: 0; border-radius: 1.25rem; background: var(--santa-red); color: var(--on-santa-red); font: inherit; font-size: 1.9rem; font-weight: 700; cursor: pointer; }
+.santa-view :focus-visible, .wall-santa:focus-visible { outline: 0.25rem solid var(--focus); outline-offset: 0.2rem; }
+
+/* a landscape frame: the globe beside the panel */
+html[data-shape="landscape"] #wall-view .santa-view { display: grid; grid-template-columns: minmax(0, 1fr) 46rem; grid-template-rows: auto minmax(0, 1fr); }
+html[data-shape="landscape"] .santa-top { grid-column: 1 / -1; }
+html[data-shape="landscape"] .santa-panel { align-self: end; border-radius: 2.75rem 0 0 0; }
+
+/* a phone: above its tabs */
+html[data-shape="phone"] #wall-view .santa-view { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
+html[data-shape^="phone"] .santa-top { padding: 1.1rem 1.1rem 0; }
+html[data-shape^="phone"] .santa-top h2 { font-size: 1.75rem; }
+html[data-shape^="phone"] .santa-top p { font-size: 1rem; }
+html[data-shape^="phone"] .santa-x { width: 3rem; height: 3rem; }
+html[data-shape^="phone"] .santa-x svg { width: 1.4rem; height: 1.4rem; }
+html[data-shape^="phone"] .santa-panel { padding: 1.2rem 1.1rem 1.25rem; border-radius: 1.5rem 1.5rem 0 0; gap: 0.8rem; }
+html[data-shape^="phone"] .santa-head { min-height: 4.5rem; gap: 0.75rem; }
+html[data-shape^="phone"] .santa-head h3 { font-size: 1.4rem; }
+html[data-shape^="phone"] .santa-head p { font-size: 1rem; margin-top: 0.3rem; }
+html[data-shape^="phone"] .santa-themi { width: 4.25rem; margin-top: -3.5rem; }
+html[data-shape^="phone"] .santa-slide label, html[data-shape^="phone"] .santa-slide p { font-size: 0.9rem; }
+html[data-shape^="phone"] .santa-slide input { height: 3rem; }
+html[data-shape^="phone"] .santa-slide input::-webkit-slider-thumb { width: 2.1rem; height: 2.1rem; border-width: 0.25rem; margin-top: -0.6rem; }
+html[data-shape^="phone"] .santa-stops { gap: 0.5rem; }
+html[data-shape^="phone"] :is(.santa-stop, .santa-now) { min-height: 3.6rem; padding: 0.5rem; border-radius: 0.8rem; font-size: 1rem; }
+html[data-shape^="phone"] .santa-stop span { font-size: 0.85rem; }
+html[data-shape^="phone"] .santa-stop b { font-size: 1rem; }
+html[data-shape="phone-wide"] #wall-view .santa-view { left: 4.75rem; display: grid; grid-template-columns: minmax(0, 1fr) 24rem; grid-template-rows: auto minmax(0, 1fr); }
+html[data-shape="phone-wide"] .santa-top { grid-column: 1; }
+html[data-shape="phone-wide"] .santa-sky { grid-column: 1; }
+html[data-shape="phone-wide"] .santa-panel { grid-column: 2; grid-row: 1 / -1; border-radius: 0; justify-content: center; overflow: auto; }
+html[data-shape^="phone"] .wall-santa { height: 12rem; }
+html[data-shape^="phone"] .wall-santa .santa-globe { width: 20rem; right: -4rem; }
+html[data-shape^="phone"] .santa-place { font-size: 1.3rem; }
+html[data-shape^="phone"] :is(.santa-title, .santa-line) { font-size: 1rem; }
+
+@media (prefers-reduced-motion: reduce) { .santa-fly { animation: none !important; } }
+.wall:has(.santa-view) .wall-full { display: none; }  /* it would sit on Now */
+
+/* SN4: his line on the night screen: the night's greys, and one red dot */
+.santa-night { padding: 2.5rem 0 1rem; color: var(--night-fg); }
+.santa-night p { margin: 0 0 2rem; font-size: 2.6rem; line-height: 1.3; }
+.santa-night svg { display: block; width: calc(100% - 2.5rem); height: 3.75em; margin: 0 1.25rem; overflow: visible; font-size: 1.6rem; }
+.santa-night line { stroke: var(--night-edge); stroke-width: 2; }
+.santa-night line.gone { stroke: var(--night-faint); stroke-width: 4; }
+.santa-night circle { r: 7px; fill: var(--night-bg); stroke: var(--night-faint); stroke-width: 2; }
+.santa-night circle.gone { fill: var(--night-faint); }
+.santa-night circle.him { r: 0.55em; fill: var(--night-santa); stroke: none; }
+.santa-night text { fill: var(--night-soft); text-anchor: middle; }
+.santa-night text.start { text-anchor: start; }
+.santa-night text.end { text-anchor: end; }
+html[data-shape^="phone"] .santa-night { padding: 1rem 0 0.25rem; }
+html[data-shape^="phone"] .santa-night p { margin-bottom: 0.9rem; font-size: 1.25rem; }
+html[data-shape^="phone"] .santa-night svg { font-size: 0.95rem; }
+html[data-shape^="phone"] .santa-night text:not(.near) { display: none; }
+
+/* SN4: Christmas morning. The scene keeps its colours whatever the wall's look is. */
+.santa-morning {
+  --morning-brick: #7a4a3a; --morning-chip: #4a2a18; --morning-cookie: #c98a4b; --morning-cookie-edge: #9c6330;
+  --morning-dawn: #4c8f92; --morning-door: #1b4b46; --morning-far: #8fbcbf; --morning-frame: #8a2e08;
+  --morning-glass: #e8f3f5; --morning-glass-edge: #8fb4bb; --morning-hill: #c3dedd; --morning-moon: #fff3d6;
+  --morning-moon-shade: #e6d3a4; --morning-plate: #2f5f8a; --morning-plate-in: #e0eaf4;
+  --morning-shadow: #c5dbd8; --morning-sky: #0d3438; --morning-snow: #ffffff; --morning-track: #8fb5b6;
+  --morning-wall: #c8323a; --morning-wall-shade: #9f2028; --morning-window: #ffe08a; --morning-fg: #ffffff;
+  --morning-ink: #23262b; --morning-close: #dcefee; --morning-on-close: #1b4b46;
+  position: fixed; inset: 0; z-index: 9; overflow: hidden; background: var(--morning-sky); color: var(--morning-fg); }
+body.night:not(.awake) .santa-morning { display: none; }  /* a touch shows it */
+.morning-scene, .morning-land { position: absolute; inset: 0; width: 100%; height: 100%; }
+.santa-morning rect[fill] { fill: url(#morning-sky); }
+.santa-morning .c-dawn { stop-color: var(--morning-dawn); } .santa-morning .c-sky { stop-color: var(--morning-sky); } .santa-morning .f-brick { fill:
+var(--morning-brick); } .santa-morning .f-chip { fill: var(--morning-chip); } .santa-morning .f-cookie { fill: var(--morning-cookie); } .santa-morning
+.f-cookie-edge { fill: var(--morning-cookie-edge); } .santa-morning .f-door { fill: var(--morning-door); } .santa-morning .f-far { fill:
+var(--morning-far); } .santa-morning .f-glass { fill: var(--morning-glass); } .santa-morning .f-hill { fill: var(--morning-hill); } .santa-morning
+.f-moon { fill: var(--morning-moon); } .santa-morning .f-moon-shade { fill: var(--morning-moon-shade); } .santa-morning .f-plate { fill:
+var(--morning-plate); } .santa-morning .f-plate-in { fill: var(--morning-plate-in); } .santa-morning .f-shadow { fill: var(--morning-shadow); }
+.santa-morning .f-snow { fill: var(--morning-snow); } .santa-morning .f-wall { fill: var(--morning-wall); } .santa-morning .f-wall-shade { fill:
+var(--morning-wall-shade); } .santa-morning .f-window { fill: var(--morning-window); } .santa-morning .s-frame { stroke: var(--morning-frame); }
+.santa-morning .s-glass-edge { stroke: var(--morning-glass-edge); } .santa-morning .s-moon { stroke: var(--morning-moon); } .santa-morning .s-track {
+stroke: var(--morning-track); }
+.morning-land :is(.s-moon, .s-track, .s-frame) { fill: none; }
+.morning-themi { position: absolute; left: 6%; bottom: 29%; width: 15.6rem; }
+.morning-themi .cham { position: static; width: 100%; height: auto; }
+.morning-plate { position: absolute; right: 6.5%; bottom: 29.5%; width: 28.9rem; height: auto; }
+.santa-morning > header { position: absolute; left: 4rem; right: 4rem; top: 3.75rem; }
+.santa-morning > header p { margin: 0; font-size: 1.75rem; font-weight: 500; }
+.santa-morning h1 { margin: 1.4rem 0 0; font-size: 8.25rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; }
+.santa-morning > header .morning-came { margin-top: 0.9rem; font-size: 2.25rem; font-weight: 400; line-height: 1.35; }
+.morning-foot { position: absolute; left: 4rem; right: 4rem; bottom: 4rem; color: var(--morning-ink); }
+.morning-foot p { margin: 0 0 1.4rem; font-size: 2.6rem; font-weight: 700; line-height: 1.25; }
+.morning-foot div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
+.morning-foot button { min-height: 8rem; border: 0; border-radius: 1.75rem; padding: 1.6rem; font: inherit; font-size: 1.9rem; font-weight: 700; line-height: 1.25; text-align: left; cursor: pointer; }
+.morning-see { background: var(--santa-red); color: var(--on-santa-red); }
+.morning-close { background: var(--morning-close); color: var(--morning-on-close); }
+/* on its side: the words on the left, the scene on the right */
+html:is([data-shape="landscape"], [data-shape="phone-wide"]) .morning-scene { left: 46%; width: 54%; }
+html:is([data-shape="landscape"], [data-shape="phone-wide"]) .santa-morning > :is(header, .morning-foot) { right: auto; width: calc(46% - 6rem); }
+html:is([data-shape="landscape"], [data-shape="phone-wide"]) .morning-foot { color: var(--morning-fg); }
+html:is([data-shape="landscape"], [data-shape="phone-wide"]) :is(.morning-themi, .morning-plate) { bottom: 7%; }
+html[data-shape^="phone"] .santa-morning > header { left: 1.25rem; right: 1.25rem; top: 1.5rem; }
+html[data-shape^="phone"] .santa-morning > header p { font-size: 1rem; }
+html[data-shape^="phone"] .santa-morning h1 { margin-top: 0.4rem; font-size: 3.4rem; }
+html[data-shape^="phone"] .santa-morning > header .morning-came { margin-top: 0.4rem; font-size: 1.1rem; }
+html[data-shape^="phone"] .morning-foot { left: 1.25rem; right: 1.25rem; bottom: 6rem; }
+html[data-shape^="phone"] .morning-foot p { margin-bottom: 0.8rem; font-size: 1.2rem; }
+html[data-shape^="phone"] .morning-foot button { min-height: 3.5rem; padding: 0.6rem 1rem; border-radius: 1rem; font-size: 1.05rem; }
+html[data-shape^="phone"] .morning-themi { width: 5.5rem; bottom: 32%; }
+html[data-shape^="phone"] .morning-plate { width: 10rem; bottom: 32%; }
+html[data-shape="phone-wide"] .santa-morning > :is(header, .morning-foot) { width: calc(46% - 2rem); }
+html[data-shape="phone-wide"] :is(.morning-themi, .morning-plate) { bottom: 22%; }
+html[data-shape="phone-wide"] .santa-morning { left: 4.75rem; }  /* beside the tabs */
+html[data-shape="phone-wide"] .morning-foot { bottom: 1.25rem; }
+body:has(.santa-morning) .wall-full { display: none; }

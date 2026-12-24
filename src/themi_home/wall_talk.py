@@ -123,9 +123,17 @@ def lines(services: Services, member: Member, tz: ZoneInfo) -> tuple[TalkLine, .
         for m in services.store.recent_messages(member.id, LINES_SHOWN * 3)
         if m.created_at >= since and m.text.strip() and not _put_away(m)
     ]
+    left: dict[int, str] = {}  # SN3: what a module keeps off the wall
+    for part in services.wall_parts:
+        if part.left_out is not None:
+            left.update(part.left_out(member, found))
+    found = [m for m in found if left.get(m.id) != ""]
     asked = choice_cards.waiting(services, member)
     out = []
     for m in found[-LINES_SHOWN:]:
+        if m.id in left:
+            out.append(TalkLine(False, left[m.id]))
+            continue
         text = m.text if len(m.text) <= LINE_SHOWN else m.text[: LINE_SHOWN - 1].rstrip() + "…"
         mine = m.direction == "in"
         here = not mine and asked is not None and m.telegram_message_id == asked.message_id

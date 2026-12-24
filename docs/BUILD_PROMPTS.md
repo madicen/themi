@@ -90,6 +90,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Recipes](prompts/recipes.md) | RC |
 | [Route stops](prompts/route-stops.md) | RS |
 | [Safeway learning](prompts/safeway-learning.md) | SG |
+| [Santa](prompts/santa.md) | SN |
 | [Settings page](prompts/settings-page.md) | ST |
 | [Setup portal](prompts/setup-portal.md) | SP |
 | [Slack](prompts/slack.md) | SL |

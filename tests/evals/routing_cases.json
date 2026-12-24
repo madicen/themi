@@ -1740,6 +1740,14 @@
    "tools": [
     "flight_time"
    ]
+  },
+  {
+   "id": "santa-how-far",
+   "kind": "paraphrase",
+   "message": "How long till Santa gets here?",
+   "tools": [
+    "where_is_santa"
+   ]
   }
  ]
 }

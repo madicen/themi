@@ -361,7 +361,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "d3ae7a05bf00"
+    "spec": "dc0fa9a9eb09"
   },
   "move_expense": {
     "group": "spending",
@@ -502,6 +502,22 @@
   "same_ingredient": {
     "group": "recipes",
     "spec": "f1e7c57f56a1"
+  },
+  "santa_child": {
+    "group": "santa",
+    "spec": "8a88dad964e2"
+  },
+  "santa_job": {
+    "group": "santa",
+    "spec": "2f77164b5826"
+  },
+  "santa_jobs": {
+    "group": "santa",
+    "spec": "8cd068b60c22"
+  },
+  "santa_night": {
+    "group": "santa",
+    "spec": "cd731fd562d6"
   },
   "save_guide": {
     "group": "core",
@@ -854,5 +870,9 @@
   "weighed_gram_weight": {
     "group": "recipes",
     "spec": "15562ecdd39a"
+  },
+  "where_is_santa": {
+    "group": "santa",
+    "spec": "c0d639d658c5"
   }
 }

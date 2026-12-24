@@ -111,6 +111,17 @@ class Parcel:
         return self.carrier.split()
 
 
+ATTEMPTED = re.compile(
+    r"attempt|notice left|not available|no one|no access|missed|unable to deliver", re.I
+)
+
+
+def nameless(p: Parcel) -> Parcel:
+    """SN5: a parcel with nothing that says who it's from (`parcel_words` says "a parcel")."""
+    problem = "Delivery attempted" if ATTEMPTED.search(p.problem) else ""
+    return replace(p, shop="", problem=problem)
+
+
 @dataclass(frozen=True)
 class Fact:
     """Something an email or a carrier says about one parcel, true at `at`."""
@@ -258,10 +269,23 @@ class Deliveries:
         self.db = services.store.db
         # PD5: told when someone taps Not there on the doorstep alert (the parcel's id)
         self.not_there_listeners: list[Callable[[int], Awaitable[None]]] = []
+        # SN5: whether the wall may name a parcel's shop now: yes, unless one of these says no
+        self.wall_may_name: list[Callable[[], bool]] = []
 
     def tz(self) -> ZoneInfo:
         family = self.services.store.get_family()
         return ZoneInfo(family.timezone if family else "UTC")
+
+    def names_shops(self) -> bool:
+        """SN5: whether the wall may say which shop a parcel is from."""
+        return all(may() for may in self.wall_may_name)
+
+    def for_wall(self, parcels: Iterable[Parcel]) -> list[Parcel]:
+        """SN5: those parcels as the wall may show them: without the shop, or a carrier's own
+        words about them, while something says it may not name them. Food keeps its name."""
+        if self.names_shops():
+            return list(parcels)
+        return [p if p.kind == FOOD else nameless(p) for p in parcels]
 
     # ----- from email ------------------------------------------------------------------
 

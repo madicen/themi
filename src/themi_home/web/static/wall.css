@@ -40,6 +40,11 @@ html.wall-root[data-shape="phone"], html.wall-root[data-shape="phone-wide"] { fo
   /* PD4: the doorstep alert, a calm blue */
   --alert-parcel: #1f5f8b; --on-parcel: #ffffff; --alert-parcel-row: rgba(255, 255, 255, 0.14);
   --scene-bg: #f1e4cc;  /* the porch in Themi's doorstep pictures, light or dark */
+  /* SN2: Santa's sky and globe (santa.css), the panel under it, his red and the hat's fur */
+  --santa-sky: #0a2b2a; --on-santa-sky: #ffffff; --santa-soft: #b9d8d2; --santa-air: #114742; --santa-sea: #0f3b39;
+  --santa-dim: #3f7f78; --santa-lit: #ffe9b8; --santa-way: #f0525a;
+  --santa-panel: #fff8ec; --on-santa-panel: #23262b; --santa-quiet: #4a4e55; --santa-tile: #f1e4cc; --santa-track: #cdbb97;
+  --santa-red: #c8323a; --on-santa-red: #ffffff; --santa-red-shade: #9f2028; --santa-fur: #fff8ec; --santa-line: #6f1219;
 }
 /* F52b: the dark look. Every token above, redrawn for a dark room: the people keep their
    hues, lighter on dark tints, with dark text on their blocks. On <html> when the look is
@@ -71,12 +76,16 @@ html.dark, body.night {
   --alert-kitchen: #e0b26a; --alert-kitchen-tint: #3a2e1b; --alert-kitchen-bg: #2e2518; --on-kitchen: #111317;
   --alert-parcel: #8fbbe6; --on-parcel: #111317; --alert-parcel-row: rgba(17, 19, 23, 0.12);
   --scene-bg: #f1e4cc;
+  --santa-sky: #071d1c; --on-santa-sky: #f4f4f0; --santa-soft: #a9cbc4; --santa-air: #0d3532; --santa-sea: #0b2c2a;
+  --santa-dim: #33685f; --santa-lit: #f2d9a0; --santa-way: #f0525a;
+  --santa-panel: #1c1f24; --on-santa-panel: #eceef0; --santa-quiet: #b8bcc3; --santa-tile: #262a30; --santa-track: #4a5059;
+  --santa-red: #c8323a; --on-santa-red: #ffffff; --santa-red-shade: #9f2028; --santa-fur: #fff8ec; --santa-line: #6f1219;
   color-scheme: dark;
 }
 /* The night view keeps its own colours, whatever the look. */
 :root {
   --night-bg: #000000; --night-fg: #f2f2f2; --night-soft: #a6a6a6; --night-faint: #8c8c8c;
-  --night-edge: #333333;
+  --night-edge: #333333; --night-santa: #ff4b4b;
 }
 * { box-sizing: border-box; }
 body.wall {

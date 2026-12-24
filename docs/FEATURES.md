@@ -179,6 +179,17 @@ birthday), and grants what the child can do alone, one thing at a time.
 - **Milestones**, from the first months on: firsts in the parents' words, the CDC's checklists,
   a page to take to a checkup, and a story with photos to share by link or keep as a PDF.
 
+- **Santa**, once you turn him on in Modules
+  - On December 24 the wall shows where he is, by the clock, and when he reaches your house. A
+    tap opens a globe with the whole night to slide through. "Where's Santa?" works in chat.
+  - Your side of it stays in your own chats: who has the stockings, "she's still up, can he be
+    late?", "send him on", "he's been". On Christmas morning the wall says he's been only once
+    one of you has said so, unless you turn that off.
+  - From December 1 to 25 the wall says a parcel is due, or here, and never which shop it's from.
+  - Asked whether he's real, Themi says neither yes nor no, and lets you know. You choose what
+    it goes by for each child: he's coming, in on it, or not for us. He's never tied to
+    behaviour, sleep or chores.
+
 There are no points or streaks at any stage.
 
 ## Trips

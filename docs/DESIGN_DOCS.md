@@ -147,5 +147,10 @@ sections to read first; this list is which doc goes with which prompts.
   line, "Up for something?") are in the interactive mock, Wall: burnout column and one-thing
   card, https://claude.ai/artifact/F67Tt7PiabKMcE8ZG2azT4 (a design canvas, read with the artifact
   tools).
+- Santa (where he is on Christmas Eve, the grown-ups' side of the night, presents off the wall):
+  Themi Santa Plan, https://claude.ai/artifact/9CfDznGVnCbVD9EDuksS24. It is the design source for
+  the SN prompts. How it looks is in the mocks, Themi Santa tracker mocks,
+  https://claude.ai/artifact/7PsvdznikwxRKajn54cRtK (a design canvas, read with the artifact
+  tools).
 - Architecture upkeep (the AR prompts), the Settings page (ST) and the evals (EV) have none: each
   prompt says what was found and what to do.

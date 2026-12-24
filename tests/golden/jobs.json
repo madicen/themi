@@ -84,6 +84,8 @@
   "rules.expire_drafts": 3600,
   "safeway.expire": 300,
   "safeway.orders": 600,
+  "santa.evening": 300,
+  "santa.word": 60,
   "school.bag": 1800,
   "school.gear": 900,
   "school.seasons": 3600,

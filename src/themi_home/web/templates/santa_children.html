@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{#- SN6: what Themi goes by when a child asks about Santa. Only her guardians see it. -#}
+{% block title %}Christmas · Themi{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Christmas</h1>
+  <p class="muted">What Themi goes by when a child asks about Santa at the wall. Asked whether
+  he's real, it says neither yes nor no, and lets you know.</p>
+  {% for child, chosen in kids %}
+  <form method="post" action="{{ page }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="child" value="{{ child.id }}">
+    <h2>{{ child.called }}</h2>
+    {% for value, words in choices.items() %}
+    <label><input type="radio" name="choice" value="{{ value }}"{% if value == chosen %} checked{% endif %}> {{ words | spoken(child) }}</label>
+    {% endfor %}
+    <button>Save</button>
+  </form>
+  {% else %}
+  <p>There's no child here whose guardian you are.</p>
+  {% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,31 @@
+{#- SN4: Christmas morning, once he's been: over the wall, under its alerts. The scene is the
+    same by day and by night (santa.css's --morning tokens). It never says a word about sleep,
+    or about being good. -#}
+{% set m = card.shown %}
+{% if m %}
+<section class="santa-morning" aria-label="Christmas morning">
+  <div class="morning-scene">
+<svg class="morning-land" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="morning-sky" x1="0" y1="0" x2="0" y2="1"><stop class="c-sky" offset="0"/><stop class="c-dawn" offset="1"/></linearGradient></defs><rect width="1080" height="1100" fill="url(#morning-sky)"/>
+<circle class="f-moon" cx="860" cy="560" r="78"/><path class="f-moon-shade" d="M900 493 A78 78 0 0 1 832 633 A86 86 0 0 0 900 493Z"/><path class="s-moon" d="M90 480h.1M250 420h.1M430 520h.1M560 400h.1M640 640h.1M700 470h.1M1000 430h.1M980 700h.1M560 760h.1M760 740h.1" stroke-width="7" stroke-linecap="round"/>
+<path class="f-far" d="M0 900 C180 800 340 860 520 900 C720 945 880 850 1080 900 V1920 H0Z"/>
+<path class="f-hill" d="M0 1010 C240 930 420 1000 620 1020 C800 1036 940 980 1080 990 V1920 H0Z"/>
+<g transform="translate(110 575) scale(1.35)"><path class="f-wall" d="M0 170 L150 60 L300 170 V330 H0Z"/><path class="f-wall-shade" d="M150 60 L300 170 V330 H200 V130Z"/><path class="f-snow" d="M-34 186 L150 44 L334 186 L318 206 C250 150 190 104 150 80 C110 104 50 150 -18 206Z"/><path class="f-brick" d="M216 88 V30 H256 V120Z"/><path class="f-snow" d="M208 34 C214 14 258 14 264 34Z"/><rect class="f-window" x="44" y="206" width="62" height="58" rx="4"/><path class="s-frame" d="M75 206 V264 M44 235 H106" stroke-width="5"/><path class="f-door" d="M130 330 V236 C130 216 178 216 178 236 V330Z"/></g>
+<g class="s-track" fill="none" stroke-width="9" stroke-linecap="round"><path d="M470 1010 C640 1040 860 1000 1080 1052"/><path d="M470 1046 C640 1080 860 1040 1080 1098"/></g>
+<path class="f-snow" d="M0 1240 C300 1180 700 1290 1080 1210 V1920 H0Z"/></svg>
+<span class="morning-themi" aria-hidden="true">{{ inline_svg("home/chameleon/santa.svg") }}</span>
+<svg class="morning-plate" role="img" aria-label="A plate with one bitten cookie and an empty glass" viewBox="0 0 420 260"><ellipse class="f-shadow" cx="180" cy="212" rx="176" ry="38"/><ellipse class="f-plate" cx="176" cy="200" rx="170" ry="38"/><ellipse class="f-plate-in" cx="176" cy="194" rx="146" ry="29"/><path class="f-cookie" d="M100 176 C98 146 134 130 172 134 C176 148 190 146 192 156 C204 154 206 168 220 168 C228 190 192 204 160 203 C126 202 102 194 100 176Z"/><path class="f-cookie-edge" d="M100 176 C108 190 138 196 168 195 C196 194 216 186 220 170 C228 190 192 204 160 203 C126 202 102 194 100 176Z"/><g class="f-chip"><ellipse cx="130" cy="160" rx="8" ry="6"/><ellipse cx="160" cy="150" rx="7" ry="5"/><ellipse cx="168" cy="176" rx="9" ry="6"/><ellipse cx="196" cy="174" rx="6" ry="5"/></g><g class="f-cookie"><circle cx="240" cy="190" r="5"/><circle cx="256" cy="200" r="4"/><circle cx="232" cy="206" r="3"/></g><path class="f-glass s-glass-edge" d="M330 60 L344 220 H400 L414 60Z" stroke-width="4"/><path class="f-snow" d="M341 190 L344 218 H400 L403 190 C388 198 358 198 341 190Z"/></svg>
+  </div>
+  <header>
+    <p>{{ m.day }}</p>
+    <h1>He's been.</h1>
+    <p class="morning-came">{{ m.came }}</p>
+  </header>
+  <div class="morning-foot">
+    <p>{{ m.now }}</p>
+    <div>
+      <button type="button" class="morning-see" hx-get="/wall/view/santa" hx-target="#wall-view" hx-swap="innerHTML">See where he went</button>
+      <button type="button" class="morning-close" hx-post="/wall/santa/close" hx-target="#wall-santa_morning" hx-swap="innerHTML">Close</button>
+    </div>
+  </div>
+</section>
+{% endif %}

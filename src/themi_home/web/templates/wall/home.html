@@ -19,11 +19,13 @@
   <link rel="stylesheet" href="{{ asset('scene.css') }}">
   <link rel="stylesheet" href="{{ asset('home/wall.css') }}">
   <link rel="stylesheet" href="{{ asset('home/baby-card.css') }}">
+  {% if screen.has("santa") %}<link rel="stylesheet" href="{{ asset('home/santa.css') }}">{% endif %}
   <script src="{{ asset('htmx.min.js') }}" defer></script>
   <script src="{{ asset('home/wall-fit.js') }}" defer></script>
   <script src="{{ asset('home/wall-flow.js') }}" defer></script>
   <script src="{{ asset('home/baby-slider.js') }}" defer></script>
   <script src="{{ asset('home/wall.js') }}" defer></script>
+  {% if screen.has("santa") %}<script src="{{ asset('home/santa-globe.js') }}" defer></script>{% endif %}
 </head>
 <body class="wall{% if screen.night %} night{% endif %}" hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
 <div id="wall-night" hx-get="/wall/part/night" hx-trigger="every 60s" hx-swap="innerHTML">

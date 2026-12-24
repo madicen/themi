@@ -112,8 +112,9 @@ class Desk:
         return WallViews(self.view())
 
     def sheet(self, request: Request, template: str, **values: Any) -> HTMLResponse:
-        """One of the views (WL5a), which closes itself after a while without a touch."""
-        return self.kit.page(request, f"wall/{template}", close_after=CLOSE_AFTER, **values)
+        """One of the views (WL5a), which closes itself after a while without a touch
+        (`close_after`, in seconds)."""
+        return self.kit.page(request, f"wall/{template}", **{"close_after": CLOSE_AFTER, **values})
 
     # ----- what's done --------------------------------------------------------
 

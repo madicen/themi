@@ -187,6 +187,33 @@ FLIGHTS = ToolGroup(  # FL1: following a flight, to pick someone up or to catch 
     order=126,
 )
 
+SANTA = ToolGroup(  # SN1: where he is on Christmas Eve
+    name="santa",
+    description="Santa on Christmas Eve: where he is, whether he should wait, and the "
+    "grown-ups' jobs on his side",
+    words=(
+        "\\bsanta\\b|father christmas|\\bst\\.? nick|reindeer|\\bsleigh\\b|north pole"
+        "|\\bstockings?\\b|christmas eve|\\bhe'?s been\\b|\\bsend him on\\b"
+    ),
+    examples=(
+        "Where's Santa?",
+        "Has Santa left the North Pole yet?",
+        "When does Santa get to our house?",
+        "How far away is Santa now?",
+        "Is Father Christmas in London yet?",
+        "Which city is the sleigh in?",
+        "Santa's bringing the train set, it's in the garage",  # SN3
+        "I'll do the stockings",
+        "She's still up, can Santa be late?",
+        "Send him on",
+        "He's been",
+        "What's left to do for Santa?",
+        "Wren knows about Santa now",  # SN6
+    ),
+    tools=("where_is_santa", "santa_night", "santa_job", "santa_jobs", "santa_child"),
+    order=127,
+)
+
 
 CALLS = ToolGroup(
     name="calls",

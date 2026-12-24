@@ -1,0 +1,22 @@
+{#- SN2: Santa's card on Christmas Eve. A tap opens the tracker; santa-globe.js draws him. SN4:
+    on the night screen, one sentence and a red dot. -#}
+{% from "wall/_santa_art.html" import globe %}
+{% for s in card.shown %}
+{% if part == "night" %}
+<div class="santa-night">
+  <p>{{ s.night.says }}</p>
+  <svg aria-hidden="true"><line class="rail" x1="0" x2="100%" y1="1em" y2="1em"/><line class="gone" x1="0" x2="{{ s.night.dot }}%" y1="1em" y2="1em"/>
+  {% for stop in s.night.stops %}<circle{% if stop.gone %} class="gone"{% endif %} cx="{{ stop.at }}%" cy="1em"/><text class="{{ stop.side }}{% if stop.near %} near{% endif %}" x="{{ stop.at }}%" y="3em">{{ stop.name }}</text>{% endfor %}
+  <circle class="him" cx="{{ s.night.dot }}%" cy="1em"/></svg>
+</div>
+{% else %}
+<button type="button" class="wall-santa" data-santa-globe data-way="{{ s.way }}" data-land="{{ asset('home/santa-land.json') }}" hx-get="/wall/view/santa" hx-target="#wall-view" hx-swap="innerHTML">
+  <span class="santa-words">
+    <span class="santa-title">Where's Santa</span>
+    <span class="santa-place">{{ s.place }}</span>
+    {% for line in s.lines %}<span class="santa-line">{{ line | replace(' pm', '\u00a0pm') | replace(' am', '\u00a0am') }}</span>{% endfor %}
+  </span>
+  {{ globe(350, 8, "-380 -350 760 460", 0.8, "Santa's way so far, on a globe") }}
+</button>
+{% endif %}
+{% endfor %}

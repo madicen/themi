@@ -51,6 +51,7 @@ CONNECTORS = (
     "fake_keep",
     "fake_runner",
     "fake_flights",  # FL1: Flights is built with AirLabs' fake
+    "fake_santa",  # SN1
 )
 GOLDEN = Path(__file__).resolve().parents[1] / "golden"
 WRITE = os.environ.get("THEMI_WRITE_GOLDEN") == "1"

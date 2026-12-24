@@ -11,7 +11,7 @@
       <p class="night-date">{{ screen.weekday }}{% if n.low %} · {{ n.low }}{% endif %}</p>
       <p class="night-line">Nothing needs doing now.</p>
     </div>
-    {% set lit = screen.cards | selectattr("at_night") | list %}
+    {% set lit = screen.cards | selectattr("at_night") | selectattr("shown") | list %}
     {% if lit %}<div class="night-cards">
     {% for card in lit %}{% set part = "night" %}{% include card.template %}{% endfor %}{#- KB7: what stays lit -#}
     </div>{% endif %}

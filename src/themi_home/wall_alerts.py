@@ -64,6 +64,7 @@ SKIP_STOP = "skip_stop"  # RS6: take the stop on the way off, and time the drive
 NERVOUS = "nervous"  # Michael (22 Dec 2026): Themi from five minutes before leave-by
 CANCEL = "cancel"  # F84: stop a running kitchen timer, here and on the oven
 ANSWERS = (*ENDS, QUIET, NOT_THERE, FOUND, SKIP_STOP, CANCEL)
+NAMELESS_LOOKING = "Parcel · not at the door"  # SN5
 PARCELS = "parcels"  # PD4: the doorstep card's key, the same while parcels come and go
 FOOD = "food"  # FD2: the food card's key, apart from the parcels'
 GROCERIES = "groceries"  # FD6: a grocery order's card, apart from dinner's
@@ -411,7 +412,7 @@ def parcel_alerts(
             out.append(
                 replace(
                     card,
-                    title=f"From {p.shop}",
+                    title=f"From {p.shop}" if p.shop else "",  # SN5
                     sub=_came_line(p, tz, whole=True),
                     buttons=(
                         Button("got_it", "Got it", main=True),
@@ -422,11 +423,11 @@ def parcel_alerts(
         else:
             rows = tuple(
                 AlertRow(
-                    f"From {p.shop}",
+                    f"From {p.shop}" if p.shop else f"Parcel {n}",
                     _came_line(p, tz, whole=False),
                     Button(NOT_THERE, "Not there", key=f"parcel:{p.id}"),
                 )
-                for p in here
+                for n, p in enumerate(here, 1)
             )
             got = "Got them both" if len(here) == 2 else "Got them all"
             out.append(
@@ -450,7 +451,7 @@ def parcel_alerts(
                 key=f"looking:{p.id}",
                 kind="parcel",
                 state="looking",
-                label=f"{p.shop} parcel · not at the door",
+                label=f"{p.shop} parcel · not at the door" if p.shop else NAMELESS_LOOKING,
                 title="",
                 numerals="I'll look into it",
                 sub=(f"I've told {who}," if who else "I'm on it,") + page + ".",
@@ -513,7 +514,7 @@ def _door_card(
         return [
             replace(
                 card,
-                title=f"From {p.shop}",
+                title=f"From {p.shop}" if p.shop else "",  # SN5
                 sub=f"{verb} at {hm(p.delivered_at or now, tz)}.",
                 buttons=(
                     Button("got_it", "Got it", main=True),

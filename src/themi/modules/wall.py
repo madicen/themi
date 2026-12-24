@@ -7,7 +7,7 @@ The wall is itself a module (`themi_home.wall`), and may not be there: a part is
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Protocol
@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from fastapi.responses import Response
 
     from themi.accounts import Member
+    from themi.accounts.models import LoggedMessage
 
 
 class WallDesk(Protocol):
@@ -43,6 +44,12 @@ class WallDesk(Protocol):
         """A part of the screen as it is now: the wall's own ("columns", "night") or a
         module's, by its name. `asked`: what a part's `card` is told, by the part's name (a
         tap that only opens a question)."""
+        ...
+
+    def sheet(self, request: Request, template: str, **values: Any) -> Response:
+        """SN2: a view of a module's own over the wall (`#wall-view`): its template under
+        wall/, what it's given, and `close_after`, the seconds without a touch before it closes
+        itself."""
         ...
 
 
@@ -99,3 +106,6 @@ class WallPart:
     # Who helped with a shared task today, as initials to put on it once it's done; None when
     # there's nobody to (a little one's picture, KL4).
     helped: Callable[[int], tuple[str, ...] | None] | None = None
+    # SN3: what the wall's talk sheet leaves out of someone's exchange, by the message's id, and
+    # what it says instead ("" for nothing).
+    left_out: Callable[[Member, Sequence[LoggedMessage]], Mapping[int, str]] | None = None

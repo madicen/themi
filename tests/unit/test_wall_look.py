@@ -106,6 +106,15 @@ def text_pairs(t: dict[str, str]) -> list[tuple[str, str, str]]:
             ("a tile's label", "--quiet", "--p4-tint"),
             ("our tile's label", "--quiet", "--alert-go-tint"),
             ("the doorstep's label on a card", "--alert-parcel", "--card"),
+            # SN2: Santa's card and tracker
+            ("Santa's words on his sky", "--on-santa-sky", "--santa-sky"),
+            ("Santa's quiet words on his sky", "--santa-soft", "--santa-sky"),
+            ("a stop's name on the globe", "--on-santa-sky", "--santa-sea"),
+            ("the tracker's words", "--on-santa-panel", "--santa-panel"),
+            ("the tracker's quiet words", "--santa-quiet", "--santa-panel"),
+            ("a stop's tile", "--on-santa-panel", "--santa-tile"),
+            ("a stop's time on its tile", "--santa-quiet", "--santa-tile"),
+            ("Now", "--on-santa-red", "--santa-red"),
         ]
     ]
     for p in PEOPLE:
