@@ -8,6 +8,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | FL2 | Flights: the watcher | Flights | [x] |
 | FL4 | Flights: the pickup on the wall | Flights | [x] |
 | FL5 | Flights: finding flights in email and the calendar | Flights | [x] |
+| FL7 | Flights: Trips | Flights | [x] |
 
 ### FL1 · Flights: the module, AirLabs and following a flight
 Status: [x] 2026-12-22
@@ -131,3 +132,23 @@ Notes:
 - A rebooking (`replaces` names a watching or cancelled flight within three days) changes the number, operating flight and day, drops the old reading and the told keys, and says "UA 1532 was rebooked: Linda Smith is now on UA 2210, ..."; it isn't offered as a new flight.
 - The calendar: the hourly `flights.calendar` job, events in the next 14 days (not Themi's own) with a flight number in the title or notes; "Pick up/meet/get X" is a pickup of X, "drop off X" a drop-off, else ours.
 - Wording here waits on FL6's review with the rest.
+
+### FL7 · Flights: Trips
+Status: [x] 2026-12-23
+Depends on: FL6, FL4
+Read first: the plan's "Timing a departure and a drop-off" (Our flight and Trips) and "The
+wall"; the canvas's Wall-Departure board; `themi_home/trips.py`, `trip_wall.py`.
+- A trip's flights out and home are followed when both modules are on; the flight out sets
+  the trip's `leave_at`, the flight home its `home_at` (landing, the pickup steps, the drive
+  home), through the `Trips` service.
+- The departure card on the wall from the evening before (the times row and the ticks), and
+  the away card with the flight home.
+**Energy:** none new: the travel day's load (`TRAVEL_LOAD`) moves to the real times.
+Tests: leave_at and home_at follow the flights; each module alone still works; the cards.
+Scenario: a trip's flight home lands two hours late, and coming home moves with it.
+Notes:
+- `themi_home/flight_trips.py` (`FlightTrips`, installed when Trips is on): a trip's flights are its people's own followed flights on its days, worked out each time (no link table): out is our flight on the leaving day, home the last one on the day back or the day before. Following them is still saying them in chat (or FL5's email and calendar): a trip's `getting_there` is only drive/fly, so it holds no flight numbers to follow by itself.
+- The flight out sets `leave_at` (FL6's leave time, rounded down to 5 minutes); the flight home sets `home_at` (the gate time, FL3's steps to the curb, the drive home from the arrivals curb, rounded up to 5), and a landing late enough to cross midnight moves `back_on` a day later. On each reading, a button's change, the first message, and every 30 minutes (`flights.trips`). The travel day's load (`TRAVEL_LOAD`) is whole days, so it follows `back_on`.
+- The wall (`FlightWall`): from 8 pm the evening before until it's in the air, our flight or a drop-off is a departure card: Up by (our flight), Leave, Bag drop with when it closes, At the gate (boarding), Departs (with "was" after a delay, or the gate); ticks: Checked in, and with Trips "Ready for the trip: 6 of 11" from the readiness list. While away, "Away · Honolulu, home Saturday 24 Oct": the flight home, when it lands, when they're home (`extra_cards`).
+- Not done: "bags packed" and "vacation mode set" ticks: Trips' readiness count stands for them (packing is on that list); the sitter's checklist stays on Trips' own wall card.
+- The wording here (the card titles and ticks) goes with FL6's review.

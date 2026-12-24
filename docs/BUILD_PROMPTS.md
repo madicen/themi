@@ -48,7 +48,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | FL3 | Flights: timing a pickup | Flights | [~] |
 | FL6 | Flights: departures and drop-offs | Flights | [~] |
-| FL7 | Flights: Trips | Flights | [ ] |
 | FL8 | Flights: learning the times | Flights | [ ] |
 | FL9 | Flights: adsb.lol for the last half-hour | Flights | [ ] |
 | FL10 | Flights: FlightAware as a source | Flights | deferred |
@@ -937,20 +936,6 @@ Notes:
 - `flight_check_in` (24 hours before, once; Checked in / Remind me tonight at 7 pm, else in an hour), `flight_plan` (8 pm the evening before, to each goer, "up by" when leaving before 11 am, from travel's getting-ready minutes), and `flight_changed` (our flight before it goes: a gate change from one gate to another, a posted departure 10+ minutes from the last said; it says what it means for leaving and takes the place of a `flight_moved`).
 - Departures also get Checked bag / Carry-on only buttons. Travellers have PreCheck (migration 0003, the Flights page's form). `Airport.departures` names SFO's, LAX's and SEA's departures curbs.
 - Deviation: `flight_plan` goes to a drop-off's driver too (the prompt says the plan is the evening before; the plan doc's table says "our flight"). Easy to narrow if Michael prefers.
-
-### FL7 · Flights: Trips
-Status: [ ]
-Depends on: FL6, FL4
-Read first: the plan's "Timing a departure and a drop-off" (Our flight and Trips) and "The
-wall"; the canvas's Wall-Departure board; `themi_home/trips.py`, `trip_wall.py`.
-- A trip's flights out and home are followed when both modules are on; the flight out sets
-  the trip's `leave_at`, the flight home its `home_at` (landing, the pickup steps, the drive
-  home), through the `Trips` service.
-- The departure card on the wall from the evening before (the times row and the ticks), and
-  the away card with the flight home.
-**Energy:** none new: the travel day's load (`TRAVEL_LOAD`) moves to the real times.
-Tests: leave_at and home_at follow the flights; each module alone still works; the cards.
-Scenario: a trip's flight home lands two hours late, and coming home moves with it.
 
 ### FL8 · Flights: learning the times
 Status: [ ]
