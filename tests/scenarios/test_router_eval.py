@@ -108,6 +108,7 @@ async def test_the_routing_cases_load_and_name_built_tools(
     fake_spotify: FakeSpotify,
     fake_thinq: FakeThinq,  # FX5: fridge_control is built with the LG fridge
     fake_flights: FakeFlights,  # FL1: follow_flight and flight_time are built with AirLabs
+    fake_santa: bool,  # SN1: where_is_santa is built with the module on
 ) -> None:
     cases = load_routing_cases()
     # F80h: 24 multi messages and turns; FR1: 15 fridge cases; KB1, KG1: 4; F101: its reports' own

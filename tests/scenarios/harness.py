@@ -137,6 +137,7 @@ class Scenario:
         rates: FakeRates | None = None,
         carriers: FakeCarriers | None = None,  # PT4
         flights: FakeFlights | None = None,  # FL1
+        santa: bool = False,  # SN1: the Santa module, which the template doesn't have
         real_models: bool = False,
         provider_factory: ProviderFactory | None = None,
         tool_routing: str = "groups",
@@ -181,6 +182,7 @@ class Scenario:
             rates=rates,
             carriers=carriers,
             flights=flights,
+            santa=santa,
             timezone=family.family.timezone,
         )
         self.app: App = build_app(
@@ -546,6 +548,7 @@ async def scenario(
         rates=optional("fake_rates"),
         carriers=optional("fake_carriers"),
         flights=optional("fake_flights"),
+        santa=bool(optional("fake_santa")),
     )
     await s.start()
     yield s

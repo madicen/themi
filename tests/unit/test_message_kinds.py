@@ -44,6 +44,7 @@ HELD = {
         "burnout_partner", "burnout_plan", "burnout_easing",
         "email", "focus", "summary", "approval", "rule", "email_audit", "laundry", "vacuum",
         "feeder", "litter_box", "maintenance", "takeout", "safeway", "alignment", "someday",
+        "santa_side",  # SN3: his jobs, on Christmas Eve
     },
     "trip": NUDGES | MEDICINE | {
         "burnout_partner", "burnout_plan", "burnout_kept", "burnout_easing",
@@ -80,6 +81,7 @@ def test_what_goes_past_quiet_hours_and_isnt_counted() -> None:
         "travel", "reminder", "travel_map", "company",
         "flight_moved", "flight_cancelled", "flight_landed",  # FL2, FL3: a pickup can't wait
         "flight_changed",  # FL6: a gate change or a posted delay, before boarding
+        "santa_word",  # SN3: whether he should come, at his time
     }  # fmt: skip
 
 

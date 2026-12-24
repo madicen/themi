@@ -22,7 +22,7 @@ from themi_home.wall_alerts import AlertAnswers, answer_alert, cancel_timer
 from themi_home.wall_view import WallView
 
 BRINGS_PARTS = frozenset(
-    {"children_baby", "children_little", "children_school", "children_tween", "trips"}
+    {"children_baby", "children_little", "children_school", "children_tween", "santa", "trips"}
 )
 GONE = ("/wall/baby", "/wall/little", "/wall/helped", "/wall/sitter")
 

@@ -71,6 +71,7 @@ def connector_options(
     rates: FakeRates | None = None,
     carriers: FakeCarriers | None = None,
     flights: FakeFlights | None = None,
+    santa: bool = False,
     timezone: str = "America/Los_Angeles",
 ) -> dict[str, tuple[object, ...]]:
     config = google_config(google, gmail, gcal, gtasks, gdocs, gsheets, people)
@@ -106,6 +107,8 @@ def connector_options(
     given("weather", weather.client() if weather else None)  # WX1
     if flights is not None:  # FL1: with travel, it needs; FL9: adsb.lol's fake too
         clients["flights"] = (flights.client(), flights.adsb_client())
+    if santa:  # SN1: added in Modules, with nothing to connect to
+        clients["santa"] = ()
     return clients
 
 

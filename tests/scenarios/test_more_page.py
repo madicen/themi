@@ -29,6 +29,7 @@ ELSEWHERE = {
     "/settings/server": "a tab of /settings",
     "/passkeys": "/settings",
     "/children/activities": "/children",
+    "/children/christmas": "/children",
     "/children/daycare": "/children",
     "/children/help": "/children",
     "/children/jobs": "/children",
