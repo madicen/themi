@@ -57,11 +57,11 @@ class FlightWords:
         return _and(names) or "them"
 
     def flying(self, flight: Flight, listener: Member | None = None) -> str:
-        """ "you're", "you and Husband are", "Erin is": who's on our own flight."""
+        """ "you're", "you and Husband are", "Mom's": who's on the flight."""
         who = self.who(flight, listener)
         if who == "you":
             return "you're"
-        return f"{who} {'are' if len(flight.travellers) > 1 else 'is'}"
+        return f"{who} are" if len(flight.travellers) > 1 else f"{who}'s"
 
     def route(self, reading: Reading | None) -> str:
         if reading is None:
@@ -81,7 +81,7 @@ class FlightWords:
         reading = flight.reading
         route = self.route(reading)
         opening = {
-            "pickup": f"Got it: {self.who(flight, listener)} on {self.number(flight)}",
+            "pickup": f"Got it: {self.flying(flight, listener)} on {self.number(flight)}",
             "dropoff": f"Got it: dropping {self.who(flight, listener)} off for "
             f"{self.number(flight)}",
             "ours": f"Got it: {self.flying(flight, listener)} on {self.number(flight)}",
@@ -277,7 +277,7 @@ class FlightFollow:
         elif do == "not_pickup":
             await self._reply(
                 member,
-                "What is it, then?",
+                "What is it instead?",
                 [
                     Button("A drop-off", BUTTON, {"flight": flight.id, "do": "use_dropoff"}),
                     Button("Stop following it", BUTTON, {"flight": flight.id, "do": "off"}),
@@ -289,7 +289,8 @@ class FlightFollow:
             await self._reply(member, f"A drop-off, then. {self.words.first_time(flight)}")
         elif do == "new":  # FL2: after a cancellation
             await self._reply(
-                member, f"What's the new flight? Say it like '{spaced(flight.number)} tomorrow'."
+                member,
+                f"What's the new flight? Something like '{spaced(flight.number)} tomorrow' works.",
             )
         elif do == "off":
             flight = self.flights.change(flight, status="off")

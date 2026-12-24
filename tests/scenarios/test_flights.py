@@ -54,7 +54,7 @@ async def test_moms_flight_is_followed_and_its_gate_time_said(
     await followed(scenario, "Mom's on UA 1532 Thursday, can you get her?")
     said = scenario.inbox("Husband")
     assert any(
-        "Got it: Mom on UA 1532, Chicago to San Francisco, tomorrow." in s
+        "Got it: Mom's on UA 1532, Chicago to San Francisco, tomorrow." in s
         and "due at the gate at 3:40 pm" in s
         for s in said
     ), said
@@ -88,6 +88,8 @@ async def test_a_codeshare_is_followed_by_its_operating_flight(
     [flight] = flights(scenario).watching()
     assert (flight.number, flight.operating) == ("VA8178", "UA1094")
     assert any("VA 8178 (flown as UA 1094)" in s for s in scenario.inbox("Husband"))
+    await scenario.tap("Husband", "Not a pickup")
+    assert scenario.inbox("Husband")[-1] == "What is it instead?"
 
 
 async def test_an_unknown_number_is_not_followed(
@@ -138,4 +140,6 @@ async def test_a_cancellation_is_said_at_once(
     )
     assert flights(scenario).watching() == []
     await scenario.tap("Husband", "Tell me the new flight")
-    assert "What's the new flight?" in scenario.inbox("Husband")[-1]
+    assert scenario.inbox("Husband")[-1] == (
+        "What's the new flight? Something like 'UA 1532 tomorrow' works."
+    )

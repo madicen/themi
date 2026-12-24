@@ -119,7 +119,7 @@ class FlightsModule(Module):
     sample = (
         Said("Mom's on UA 1532 Thursday, can you get her?", me=True),
         Said(
-            "Got it: Mom on UA 1532, Chicago to San Francisco, Thursday. It's due at the "
+            "Got it: Mom's on UA 1532, Chicago to San Francisco, Thursday. It's due at the "
             "gate at 3:40 pm. I'll keep an eye on it."
         ),
     )
