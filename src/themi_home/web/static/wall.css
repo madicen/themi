@@ -1487,6 +1487,11 @@ html[data-shape^="phone"] .sheet-why p { font-size: 1rem; }
 .wall-flight-tile { display: flex; flex-direction: column; padding: 0.4rem 0.5rem; border-radius: 0.75rem; background: var(--soft); }
 .wall-flight-tile b { font-size: 1.35rem; }
 .wall-flight-note { color: var(--muted); font-size: 0.9rem; }
+/* FL7: a departure's row of times runs as wide as it needs; its ticks below */
+.wall-flight-times { grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); }
+.wall-flight-ticks { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0; padding: 0; list-style: none; }
+.wall-flight-ticks li::before { content: "\25CB"; margin-right: 0.35rem; color: var(--muted); }
+.wall-flight-ticks li.done::before { content: "\2713"; color: var(--flight); font-weight: 700; }
 .wall-flight-coming { margin: 0.35rem 0 0; padding: 0.5rem 0.75rem; border-radius: 1rem; background: var(--card); color: var(--fg); }
 .wall-flight-coming h3 { margin: 0 0 0.25rem; font-size: 1rem; }
 .wall-flight-coming ul { margin: 0; padding: 0; list-style: none; }

@@ -33,7 +33,14 @@ from themi.localtime import to_utc_iso
 from themi_google.travel import DRIVE_LOAD, TravelHeadsUps, TravelPreferences, WalkIn
 from themi_home.flight_book import Flight, Flights, spaced
 from themi_home.flight_follow import BUTTON, FlightFollow, FlightWords
-from themi_home.flight_times import CHECK_IN_OPENS, Airport, Departure, airport, departure
+from themi_home.flight_times import (
+    CHECK_IN_OPENS,
+    Airport,
+    Departure,
+    airport,
+    bag_cutoff,
+    departure,
+)
 from themi_home.flight_watch import MOVE, SAID, FlightWatch
 from themi_home.trips import day_words
 
@@ -344,6 +351,22 @@ class Departures:
                     dedupe_key=f"flight-plan-{flight.id}-{member.id}",
                 )  # fmt: skip
 
+    def ready_minutes(self, member: Member) -> int:
+        return self.services.store.preferences(member.id, TravelPreferences).getting_ready_minutes
+
+    def up_by(self, flight: Flight) -> datetime | None:
+        """FL7: when the first goer starts getting ready (the wall's "Up by")."""
+        for member in self.goers(flight):
+            leave = self.leave_for(flight, member)
+            if leave is not None:
+                return leave - timedelta(minutes=self.ready_minutes(member))
+        return None
+
+    def cutoff(self, flight: Flight) -> int:
+        """Minutes before the scheduled departure that bag drop closes."""
+        assert flight.reading is not None
+        return bag_cutoff(flight.reading, flight.operating[:2])
+
     def plan_words(self, flight: Flight, member: Member) -> str:
         """ "For tomorrow: HA 11 leaves SFO at 7:25 am. Leaving at 5:35 gets you to bag drop
         by 6:15 and the gate as boarding starts at 6:55. With your usual 30 minutes to get
@@ -358,8 +381,7 @@ class Departures:
         day = day_words(self.flights.local(leaves).date(), self.flights.today())
         opening = f"For {day}: {self.words.number(flight)} leaves {here.words} at "
         opening += f"{self.words.clock(leaves)}."
-        ready = self.services.store.preferences(member.id, TravelPreferences)
-        minutes = ready.getting_ready_minutes
+        minutes = self.ready_minutes(member)
         start = leave - timedelta(minutes=minutes)
         if self.flights.local(leave).time() < MORNING:
             up = f"With your usual {minutes} minutes to get ready, that's up by "

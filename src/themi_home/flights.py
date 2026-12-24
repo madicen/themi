@@ -152,7 +152,6 @@ class FlightsModule(Module):
         )
         pickups.install()
         ctx.periodic("flights.pickup", PICKUP_EVERY, pickups.tick)
-        ctx.wall(wall_part(FlightWall(flights, words, pickups)))  # FL4
         ctx.periodic("flights.watch", WATCH_EVERY, watch.run)
         from themi_home.flight_depart import EVERY as DEPART_EVERY
         from themi_home.flight_depart import Departures
@@ -162,6 +161,21 @@ class FlightsModule(Module):
         )
         departures.install()
         ctx.periodic("flights.depart", DEPART_EVERY, departures.tick)
+        wall = FlightWall(flights, words, pickups, departures)
+        ctx.wall(wall_part(wall))  # FL4, FL7
+        from themi_home import keys
+
+        if (trips := ctx.services.maybe(keys.trips)) is not None:  # FL7
+            from themi_home.flight_trips import EVERY as TRIPS_EVERY
+            from themi_home.flight_trips import FlightTrips
+
+            flight_trips = FlightTrips(
+                ctx.services, flights, trips, words=words, follow=follow, watch=watch,
+                pickups=pickups, departures=departures, travel=ctx.get(TravelHeadsUps),
+                wall=wall,
+            )  # fmt: skip
+            flight_trips.install()
+            ctx.periodic("flights.trips", TRIPS_EVERY, flight_trips.run)
         from themi_home.flight_find import CALENDAR_EVERY, FlightFinder
 
         finder = FlightFinder(ctx.services, flights, follow, words)  # FL5

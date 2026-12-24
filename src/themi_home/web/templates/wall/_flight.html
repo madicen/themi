@@ -1,5 +1,6 @@
 {#- FL4: today's pickups, and the flights coming in the next two weeks. Plain words on the
-    chip, never a red banner; never an energy score. Teal for a pickup. -#}
+    chip, never a red banner; never an energy score. Teal for a pickup. FL7: a departure's
+    row of times and ticks (orange for our flight, purple for a drop-off); the away card. -#}
 {% for shown in card.shown %}
 {% for f in shown.cards %}
 <section class="wall-flight wall-flight-{{ f.use }}" id="{{ f.key }}" aria-label="{{ f.title }}">
@@ -11,7 +12,7 @@
   {% if f.percent is not none %}
   <div class="wall-flight-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ f.percent }}" aria-label="How far along"><span style="width: {{ f.percent }}%"></span></div>
   {% endif %}
-  <div class="wall-flight-tiles">
+  <div class="wall-flight-tiles{% if f.tiles|length > 3 %} wall-flight-times{% endif %}">
     {% for t in f.tiles %}
     <div class="wall-flight-tile">
       <span class="wall-label">{{ t.label }}</span>
@@ -20,6 +21,9 @@
     </div>
     {% endfor %}
   </div>
+  {% if f.ticks %}
+  <ul class="wall-flight-ticks">{% for t in f.ticks %}<li{% if t.done %} class="done"{% endif %}>{{ t.label }}{% if t.done %}<span class="sr-only"> (done)</span>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
   {% if f.said %}<p class="wall-flight-said">{{ f.said }}</p>{% endif %}
 </section>
 {% endfor %}
