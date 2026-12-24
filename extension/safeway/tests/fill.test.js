@@ -147,7 +147,7 @@ test("Themi's none is not found, and nothing is added", async () => {
   const { fake, client, memory } = setup();
   const { pick } = picker([{ name: "eggs", id: null }]);
   const result = await fillCart({ items: parseList("eggs"), client, memory, pick });
-  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1 }]);
+  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1, why: "none" }]);
   assert.equal(fake.requests.filter((r) => r.method === "POST").length, 0);
 });
 
@@ -155,7 +155,7 @@ test("no answer in time: the searched items are not found", async () => {
   const { fake, client, memory } = setup();
   const never = () => new Promise(() => {});
   const result = await fillCart({ items: parseList("eggs"), client, memory, pick: never, pickTimeout: async () => {} });
-  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1 }]);
+  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1, why: "no-answer" }]);
   assert.equal(fake.requests.filter((r) => r.method === "POST").length, 0);
 });
 
@@ -170,7 +170,7 @@ test("a failed ask is not found too, and an item with Themi's product isn't aske
   ];
   const result = await fillCart({ items, client, memory, pick: failing });
   assert.deepEqual(result.added.map((a) => a.item), ["oat milk"]);
-  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1 }]);
+  assert.deepEqual(result.notFound, [{ item: "eggs", qty: 1, why: "no-answer" }]);
   assert.equal(fake.lines.get("960451820").qty, 1);
 });
 
@@ -181,4 +181,93 @@ test("a pick that's out of stock is listed as out of stock", async () => {
   const result = await fillCart({ items: parseList("eggs"), client, memory, pick });
   assert.equal(result.outOfStock[0].product.id, String(oos));
   assert.equal(result.added.length, 0);
+});
+
+// ----- SG10: what the Dec 23 fill left out, and why --------------------------------------
+
+test("an item Themi doesn't pick for says why", async () => {
+  const { client, memory } = setup();
+  const why = async (pick, pickTimeout) => (await fillCart({ items: parseList("eggs"), client, memory, pick, ...(pickTimeout ? { pickTimeout } : {}) })).notFound[0].why;
+  assert.equal(await why(async () => [{ name: "eggs", id: null }]), "none");
+  assert.equal(await why(async () => [{ name: "eggs", id: null, why: "no-answer" }]), "no-answer");
+  assert.equal(await why(() => new Promise(() => {}), async () => {}), "no-answer");
+});
+
+test("a fill that stops partway lists what it never got to", async () => {
+  const { client, memory } = setup({ site: { signedOut: true } });
+  const result = await fillCart({ items: parseList("eggs\n2 bananas"), client, memory });
+  assert.deepEqual(result.notTried, [{ item: "eggs", qty: 1 }, { item: "bananas", qty: 2 }]);
+});
+
+test("a brand search that misses the item searches its plain name too", async () => {
+  const { fake, client, memory } = setup();
+  const asked = [];
+  const pick = async (items) => (asked.push(...items), []);
+  const items = [{ key: "eggs", name: "eggs", qty: 1, search: "CLIF BAR eggs", product: null }];
+  await fillCart({ items, client, memory, pick });
+  const queries = fake.requests.filter((r) => r.path === SEARCH_PATH).map((r) => r.params.q);
+  assert.deepEqual(queries, ["CLIF BAR eggs", "eggs"]);
+  assert.ok(asked[0].results.some((r) => r.id === EGGS));
+});
+
+test("a brand search that finds the item isn't repeated", async () => {
+  const { fake, client, memory } = setup({ site: { searches: { "Lucerne eggs": fixture("search-eggs.json") } } });
+  const items = [{ key: "eggs", name: "eggs", qty: 1, search: "Lucerne eggs", product: null }];
+  await fillCart({ items, client, memory, pick: async () => [] });
+  assert.equal(fake.requests.filter((r) => r.path === SEARCH_PATH).length, 1);
+});
+
+// ----- SG11: the side panel ------------------------------------------------------------------
+
+const { settle } = require("../lib/fill.js");
+const others = () => fixture("search-eggs.json").primaryProducts.response.docs.map((d) => String(d.pid));
+
+test("with check, a new pick waits for a yes; what they buy goes straight in", async () => {
+  const { fake, client, memory } = setup();
+  const second = others()[1];
+  const { pick } = picker([{ name: "eggs", id: second }]);
+  let result = await fillCart({ items: parseList("2 eggs"), client, memory, pick, check: true });
+  assert.equal(result.added.length, 0);
+  assert.equal(result.toCheck[0].product.id, second);
+  assert.equal(result.toCheck[0].qty, 2);
+  assert.equal(result.toCheck[0].others.length, 2);
+  assert.ok(result.toCheck[0].others.every((p) => p.inStock && p.id !== second));
+  assert.equal(fake.requests.filter((r) => r.method === "POST").length, 0);
+  result = await fillCart({ items: parseList("eggs"), client, memory, pick: async () => [{ name: "eggs", id: second, known: true }], check: true });
+  assert.equal(result.added[0].product.id, second);
+});
+
+test("a product picked by name is the only one added, and remembered", async () => {
+  const { client, memory, storage } = setup();
+  const doc = fixture("search-eggs.json").primaryProducts.response.docs[1];
+  const item = { key: "eggs", name: "eggs", qty: 1, search: "eggs", product: null, wanted: doc.name };
+  const never = async () => assert.fail("Themi isn't asked");
+  const result = await fillCart({ items: [item], client, memory, pick: never });
+  assert.equal(result.added[0].product.id, String(doc.pid));
+  assert.equal(storage.data[CHOICES_KEY].eggs.id, String(doc.pid));
+  const gone = await fillCart({ items: [{ ...item, wanted: "Some Other Eggs - 6 Count" }], client, memory, pick: never });
+  assert.deepEqual([gone.added.length, gone.notFound[0].why], [0, "none"]);
+});
+
+test("an answer during the fill never lowers what the fill adds", async () => {
+  const { fake, client, memory } = setup();
+  let going = null;
+  const items = [{ key: "eggs", name: "eggs", qty: 2, search: "eggs", product: { id: EGGS, name: "Eggs", inStock: true } }];
+  let answer = null;
+  const filled = fillCart({ items, client, memory, onStart: (g) => (going = g), onProgress: () => {
+    answer = answer || choose({ key: "more eggs", qty: 3, product: { id: EGGS, name: "Eggs" }, client, memory, cart: going.cart, remember: false });
+  } });
+  await filled;
+  assert.equal((await answer).ok, true);
+  assert.equal(fake.lines.get(EGGS).qty, 5);
+  assert.equal(await memory.get("more eggs"), null); // a swap isn't what they usually want
+});
+
+test("an answered question's entry moves to Added; a change takes the place of the first one", () => {
+  const result = { added: [{ item: "cereal", product: { id: "1" } }, { item: "cereal", product: { id: "2" } }], outOfStock: [{ item: "tofu", qty: 6 }] };
+  settle(result, "outOfStock", "tofu", { item: "tofu", qty: 6, product: { id: "9" }, was: undefined });
+  assert.equal(result.outOfStock.length, 0);
+  assert.equal(result.added[2].product.id, "9");
+  settle(result, "added", "cereal", { item: "cereal", product: { id: "3" }, was: "2" });
+  assert.deepEqual(result.added.map((e) => e.product.id), ["1", "3", "9"]);
 });

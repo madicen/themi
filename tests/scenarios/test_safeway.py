@@ -425,7 +425,8 @@ async def test_the_helper_reads_the_list_it_would_fill(
 ) -> None:
     assert (await site.get("/api/safeway/list")).status_code == 401
     helper = FakeSafewayHelper(site, await connect(scenario, site))
-    assert await helper.shopping_list() == {"items": [], "waiting": False}
+    empty = {"items": [], "waiting": False, "stores": [], "unplaced": []}
+    assert await helper.shopping_list() == empty
 
     on_the_list(scenario, "eggs", "2 oat milk")
     to_buy(scenario, batteries="Safeway", **{"body wash": "Amazon"})
@@ -451,6 +452,8 @@ async def test_the_helper_reads_the_list_it_would_fill(
             },
         ],
         "waiting": False,
+        "stores": [],
+        "unplaced": ["eggs", "oat milk"],  # SG11
     }
 
     await ask_for_cart(scenario)

@@ -34,6 +34,12 @@
     return new URL(base).origin + "/*";
   }
 
+  function theList(json) {
+    const list = (v) => (Array.isArray(v) ? v : []);
+    const j = json || {};
+    return { items: list(j.items), waiting: Boolean(j.waiting), stores: list(j.stores), unplaced: list(j.unplaced) };
+  }
+
   function createThemiApi({ base, token, fetchFn }) {
     async function call(path, init = {}) {
       const res = await fetchFn(base + path, {
@@ -57,8 +63,11 @@
       },
       // SW1: the grocery list (and Safeway things to buy) a cart would be filled from.
       async shoppingList() {
-        const json = await call("/api/safeway/list");
-        return { items: (json && Array.isArray(json.items) && json.items) || [], waiting: Boolean(json && json.waiting) };
+        return theList(await call("/api/safeway/list"));
+      },
+      // SG11: an item taken off the list, or placed at another store; the list as it is now.
+      async change({ name, do: what, store }) {
+        return theList(await call("/api/safeway/list/change", { method: "POST", body: JSON.stringify({ name, do: what, store }) }));
       },
       // SG6: a job's search results; Themi answers with a product id or null per item.
       async candidates(jobId, items) {
@@ -66,8 +75,9 @@
         return (json && Array.isArray(json.picks) && json.picks) || [];
       },
       // SG6: the popup's own fill asks the same way, with no job.
-      async pick(items) {
-        const json = await call("/api/safeway/pick", { method: "POST", body: JSON.stringify({ items }) });
+      // SG11: `check` when the panel asks a person about what's new.
+      async pick(items, check) {
+        const json = await call("/api/safeway/pick", { method: "POST", body: JSON.stringify({ items, check: check || undefined }) });
         return (json && Array.isArray(json.picks) && json.picks) || [];
       },
       // SG8: the cart as someone leaves it.

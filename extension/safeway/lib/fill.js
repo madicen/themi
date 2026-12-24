@@ -8,6 +8,7 @@
   const CHOICES_KEY = "choices";
   const MAX_CANDIDATES = 10;
   const PICK_WAIT_MS = 60 * 1000;
+  const WHY = ["no-answer"]; // why Themi picked nothing; anything else is "none"
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   // A search result as Themi takes it.
@@ -23,11 +24,35 @@
       const picks = await Promise.race([pick(asked), timeout().then(() => null)]);
       if (!Array.isArray(picks)) return null;
       const byName = new Map();
-      for (const p of picks) if (p && typeof p.name === "string") byName.set(p.name, typeof p.id === "string" ? p.id : null);
+      for (const p of picks) if (p && typeof p.name === "string") byName.set(p.name, { id: typeof p.id === "string" ? p.id : null, why: WHY.includes(p.why) ? p.why : "none", known: p.known === true });
       return byName;
     } catch (e) {
       return null;
     }
+  }
+
+  // SG11: the result with this product's name: the same size first, then any size.
+  const plainName = (name) => String(name).toLowerCase().replace(/\s+/g, " ").trim();
+  const shortName = (name) => (name.includes(" - ") ? name.slice(0, name.lastIndexOf(" - ")) : name).trim();
+  function named(products, wanted) {
+    return products.find((p) => plainName(p.name) === plainName(wanted)) || products.find((p) => plainName(shortName(p.name)) === plainName(shortName(wanted))) || null;
+  }
+
+  const stems = (text) => String(text).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/(?<=..)(?:es|s)$/, ""));
+
+  // SG10: Themi may put a brand before the item ("Lucerne eggs"). When none of what that
+  // finds has all the item's words, its plain name is searched too, and those come first.
+  async function searchFor(client, item) {
+    const query = item.search || item.name;
+    const found = await client.search(query);
+    const branded = query !== item.name && query.endsWith(" " + item.name);
+    const wanted = stems(item.name);
+    const has = (p) => wanted.every((w) => stems(p.name).includes(w));
+    if (!branded || found.status === "error" || found.products.some(has)) return found;
+    const plain = await client.search(item.name);
+    if (plain.status === "error" || !plain.products.length) return found;
+    const ids = new Set(plain.products.map((p) => p.id));
+    return { status: "ok", products: [...plain.products, ...found.products.filter((p) => !ids.has(p.id))] };
   }
 
   // A remembered product per item key, kept in chrome.storage.local (or a fake in tests).
@@ -54,8 +79,16 @@
     };
   }
 
-  // Adds qty of product on top of whatever is already in the cart.
-  async function addOnTop(client, cart, product, qty) {
+  // Adds qty of product on top of whatever is already in the cart. One at a time per cart
+  // (SG11): an answer in the side panel can come while the fill is still adding.
+  const adding = new WeakMap();
+  function addOnTop(client, cart, product, qty) {
+    const next = (adding.get(cart) || Promise.resolve()).catch(() => {}).then(() => addNow(client, cart, product, qty));
+    adding.set(cart, next);
+    return next;
+  }
+
+  async function addNow(client, cart, product, qty) {
     const have = cart.has(product.id) ? cart.get(product.id).qty : 0;
     const res = await client.setQuantity(product.id, have + qty);
     if (!res.ok) return { ok: false, detail: res.detail };
@@ -68,13 +101,20 @@
 
   // items: [{ key, name, qty }] from parseList. A job from Themi adds `search` (what to search
   // for) and `product` (the remembered one) to each.
-  // -> { added, notFound, outOfStock, failed, stopped } where stopped is a message or null.
+  // SG11: `wanted` is a product's name someone picked in the panel, known only by name: only
+  // that one is added. With `check`, a new pick isn't added but goes in toCheck with two other
+  // results, and the panel asks. onStart hands over the result and cart as they fill, so an
+  // answer can be added meanwhile.
+  // -> { added, notFound, outOfStock, failed, toCheck, notTried, stopped } where stopped is a message
+  // or null, and notTried is what a stopped fill never got to (SG10). A notFound Themi didn't
+  // pick for has `why`: "none" (no result was right) or "no-answer".
   // pick: (items: [{ name, results }]) -> [{ name, id | null }], or leave it out (unpaired).
-  async function fillCart({ items, client, memory, pick = null, pickTimeout = () => wait(PICK_WAIT_MS), onProgress = () => {} }) {
-    const result = { added: [], notFound: [], outOfStock: [], failed: [], stopped: null };
+  async function fillCart({ items, client, memory, pick = null, pickTimeout = () => wait(PICK_WAIT_MS), check = false, onStart = () => {}, onProgress = () => {} }) {
+    const result = { added: [], notFound: [], outOfStock: [], failed: [], toCheck: [], notTried: [], stopped: null };
     const searched = [];
     try {
       const cart = await client.readCart();
+      onStart({ result, cart });
       const add = async (item, product, remembered) => {
         const added = await addOnTop(client, cart, product, item.qty);
         if (added.ok) {
@@ -92,13 +132,22 @@
         let product = item.product || (pick ? null : await memory.get(item.key));
         const remembered = Boolean(product);
         if (!product) {
-          const found = await client.search(item.search || item.name);
+          const found = await searchFor(client, item);
           if (found.status === "error") {
             result.failed.push({ item: item.name, qty: item.qty, detail: found.detail });
             continue;
           }
           if (!found.products.length) {
             result.notFound.push({ item: item.name, qty: item.qty });
+            continue;
+          }
+          if (item.wanted) {
+            const exact = named(found.products, item.wanted);
+            if (!exact) result.notFound.push({ item: item.name, qty: item.qty, why: "none" });
+            else {
+              if (pick) await memory.set(item.key, exact, item.name);
+              await add(item, exact, true);
+            }
             continue;
           }
           if (pick) {
@@ -116,17 +165,22 @@
       if (searched.length) {
         const picks = await askThemi(pick, searched, pickTimeout);
         for (const { item, products } of searched) {
-          const id = picks ? picks.get(item.name) : null;
+          const { id, why, known } = (picks && picks.get(item.name)) || { id: null, why: "no-answer" };
           const product = id ? products.find((p) => p.id === id) : null;
-          if (!product) result.notFound.push({ item: item.name, qty: item.qty });
+          if (!product) result.notFound.push({ item: item.name, qty: item.qty, why: why || "none" });
           else if (!product.inStock) result.outOfStock.push({ item: item.name, key: item.key, qty: item.qty, product });
-          else await add(item, product, false);
+          else if (check && !known) {
+            const others = products.filter((p) => p.id !== id && p.inStock).slice(0, 2);
+            result.toCheck.push({ item: item.name, key: item.key, qty: item.qty, product, others });
+          } else await add(item, product, false);
         }
       }
       onProgress({ done: items.length, total: items.length, item: null });
     } catch (e) {
       if (e instanceof ThemiSafeway.SignedOut) result.stopped = ThemiSafeway.SIGN_IN_MESSAGE;
       else result.stopped = String((e && e.message) || e);
+      const got = new Set([...result.added, ...result.notFound, ...result.outOfStock, ...result.failed, ...result.toCheck].map((r) => r.item));
+      result.notTried = items.filter((i) => !got.has(i.name)).map((i) => ({ item: i.name, qty: i.qty }));
     }
     return result;
   }
@@ -139,11 +193,12 @@
 
   // A person picked a different product: remember it and add it. The old one stays in the
   // cart (the extension never removes anything); the popup says so.
-  async function choose({ key, qty, product, client, memory }) {
+  // SG11: `cart` is a fill's own, while one is going; a swap for something out of stock isn't
+  // remembered (`remember` false), as it isn't what they usually want.
+  async function choose({ key, name, qty, product, client, memory, cart = null, remember = true }) {
     try {
-      const cart = await client.readCart();
-      const added = await addOnTop(client, cart, product, qty);
-      if (added.ok || added.outOfStock) await memory.set(key, product);
+      const added = await addOnTop(client, cart || (await client.readCart()), product, qty);
+      if (remember && (added.ok || added.outOfStock)) await memory.set(key, product, name);
       return added.ok ? { ok: true, product: added.product } : { ok: false, outOfStock: Boolean(added.outOfStock), detail: added.detail };
     } catch (e) {
       if (e instanceof ThemiSafeway.SignedOut) return { ok: false, detail: ThemiSafeway.SIGN_IN_MESSAGE };
@@ -151,7 +206,20 @@
     }
   }
 
-  const api = { fillCart, alternatives, choose, createMemory, CHOICES_KEY, MAX_CANDIDATES, PICK_WAIT_MS };
+  // SG11: an answer went in the cart: its entry moves to Added (or changes there).
+  function settle(result, group, item, entry) {
+    const from = Array.isArray(result[group]) ? result[group] : [];
+    const at = from.findIndex((e) => e.item === item && (group !== "added" || !entry.was || (e.product && e.product.id === entry.was)));
+    const { was, ...added } = entry;
+    if (group === "added" && at >= 0) from[at] = added;
+    else {
+      if (at >= 0) from.splice(at, 1);
+      result.added.push(added);
+    }
+    return result;
+  }
+
+  const api = { settle, fillCart, alternatives, choose, createMemory, CHOICES_KEY, MAX_CANDIDATES, PICK_WAIT_MS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ThemiFill = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

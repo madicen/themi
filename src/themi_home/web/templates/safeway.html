@@ -101,6 +101,14 @@ your orders bring most, else what someone picked, else its own guess.</p>
   {% if part == "body" %}
     {% for k in known %}
     <p class="muted">{{ k.product_name }}: {{ evidence_words(k) }}</p>
+    {% if known | length > 1 %}
+    <form method="post" action="/safeway/items/move" class="add-item">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="product" value="{{ k.product_name }}">
+      <input type="text" name="into" placeholder="It's something else" aria-label="What {{ k.product_name }} is instead" maxlength="60" required>
+      <button>Move</button>
+    </form>
+    {% endif %}
     {% endfor %}
     <div class="buttons">
     {% if current %}

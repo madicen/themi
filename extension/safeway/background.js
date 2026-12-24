@@ -17,6 +17,9 @@ const worker = ThemiWorker.createWorker({
   },
 });
 
+// SG11: the icon opens the side panel, which stays open while you use the Safeway page.
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) worker.poll();
 });
@@ -45,7 +48,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       worker.candidates(msg.jobId, msg.items || []).then(reply);
       return true;
     case "themi-pick":
-      worker.pick(msg.items || []).then(reply);
+      worker.pick(msg.items || [], msg.check === true).then(reply);
+      return true;
+    case "themi-change": // SG11: a tap on an item in the side panel
+      worker.change({ name: String(msg.name), do: String(msg.do), store: msg.store }).then(reply);
       return true;
     case "themi-cart-snapshot": // SG8: the cart as someone leaves it
       worker.snapshot(Array.isArray(msg.lines) ? msg.lines : []).then(reply);

@@ -115,7 +115,7 @@ async def test_a_model_that_cant_answer_picks_nothing(
     response = await helper.candidates(
         helper.jobs[-1]["id"], {"items": [{"name": "soy milk", "results": [SILK_ORIGINAL]}]}
     )
-    assert response.json() == {"picks": [{"name": "soy milk", "id": None}]}
+    assert response.json() == {"picks": [{"name": "soy milk", "id": None, "why": "no-answer"}]}
 
 
 async def test_candidates_are_checked(scenario: Scenario, site: httpx.AsyncClient) -> None:
@@ -167,3 +167,63 @@ async def test_a_like_items_bought_brand_goes_first_in_the_search(
                     "product": None}  # fmt: skip
     plain = safeway(scenario).for_helper_item("qzxjvwk", 1)
     assert plain["search"] == "qzxjvwk"
+
+
+# ----- SG10: Dec 23's fill -----------------------------------------------------------------
+
+
+async def test_a_brand_comes_only_from_the_same_kind_of_thing(
+    scenario: Scenario, inbox: FakeGmail
+) -> None:
+    orders = scenario.app.services.get(keys.safeway_orders)
+    for product, item in [
+        ("CLIF BAR Crunchy Peanut Butter Energy Protein Bars - 10 Count",
+         "crunchy peanut butter energy protein bars"),
+        ("CLIF BAR Chocolate Brownie Energy Protein Bars - 10 Count", "chocolate brownie bars"),
+        ("Violife Just Like Cream Cheese - 7 Oz", "vegan cream cheese"),
+    ]:  # fmt: skip
+        orders.map_product(product, item)
+        orders._set(product, "history_days = 31, history_seen_at = ?", clock.now().isoformat())
+    cart = safeway(scenario)
+    assert cart.for_helper_item("butter", 1)["search"] == "butter"  # not "CLIF BAR butter"
+    assert cart.for_helper_item("cream cheese", 1)["search"] == "Violife cream cheese"
+
+
+async def test_a_remembered_product_with_nothing_in_common_isnt_added(scenario: Scenario) -> None:
+    cart = safeway(scenario)
+    cart.remember("pound plus bar", GROUND_BEEF)
+    cart.remember("soy milk", SILK_ORIGINAL)
+    assert cart.for_helper_item("pound plus bar", 1)["product"] is None
+    assert cart.for_helper_item("soy milk", 1)["product"]["id"] == "960000003"
+
+
+async def test_the_popups_aisle_word_with_no_history_is_picked(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    orders = scenario.app.services.get(keys.safeway_orders)
+    orders.map_product("Some Wraps - 6 Oz", "wraps", aisle="Tortillas & Wraps")
+    helper = FakeSafewayHelper(site, await connect(scenario, site))
+    shell = {"id": "960000009", "name": "Mission Tortillas - 20 Oz", "size": "20 Oz"}
+    scenario.primary.queue_structured({"picks": [{"item": 1, "result": 1}]})
+    response = await helper.pick({"items": [{"name": "tortillas", "results": [shell]}]})
+    assert response.json() == {"picks": [{"name": "tortillas", "id": "960000009"}]}
+
+
+async def test_the_popups_pick_is_ticked_off_under_the_lists_own_name(
+    scenario: Scenario, site: httpx.AsyncClient, inbox: FakeGmail
+) -> None:
+    """ "plain soy drink" on the list, picked by Themi, came as what the family calls "soy milk"."""
+    model(scenario)
+    clock.freeze(datetime(2026, 12, 8, 23, 0, tzinfo=UTC))
+    silk = "Silk Dairy Free Vegan Organic Plain Unsweetened Soy Milk Half Gallon - 64 Fl. Oz."
+    orders = scenario.app.services.get(keys.safeway_orders)
+    orders.map_product(silk, "soy milk")
+    helper = FakeSafewayHelper(site, await connect(scenario, site))
+    on_the_list(scenario, "plain soy drink", "bananas")
+    scenario.primary.queue_structured({"picks": [{"item": 1, "result": 1}]})
+    result = {"id": "960041542", "name": silk, "size": "64 Fl. Oz.", "inStock": True}
+    await helper.pick({"items": [{"name": "plain soy drink", "results": [result]}]})
+    clock.freeze(datetime(2026, 12, 9, 3, 12, tzinfo=UTC))
+    await safeway_email(scenario, inbox, "Your order has been delivered!", FULL)
+    left = [g.name for g in scenario.app.services.get(keys.groceries).needed()]
+    assert left == ["bananas"]

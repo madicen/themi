@@ -212,3 +212,77 @@ async def test_always_and_not_this(orders: SafewayOrders, family: SeededFamily) 
         "Planet Oat Oatmilk - 52 Oz", True,
     )  # fmt: skip
     assert not orders.say("oat milk", "Nothing Like It")
+
+
+# ----- SG10: Dec 23's order, matched to the wrong items ------------------------------------
+
+TORTILLAS = "Signature SELECT Burrito Style Flour Tortillas 8 Count - 19.2 Oz"
+KARO_LIGHT = "Karo Corn Syrup Light - 16 Oz"
+
+
+async def test_a_family_name_with_nothing_in_common_is_asked_again_without_it(
+    family: SeededFamily,
+) -> None:
+    calls: list[list[str]] = []
+
+    async def namer(member_id: int, products: list[str], names: list[str]) -> dict[str, str]:
+        calls.append(names)
+        return dict.fromkeys(products, "bagel" if "bagel" in names else "tortillas")
+
+    assert SafewayModule.migrations is not None
+    apply_track(family.db, "safeway", SafewayModule.migrations)
+    orders = SafewayOrders(bare_services(family.store), namer)
+    named = await orders.names_for(family.erin.id, [TORTILLAS], ["bagel", "soy milk"])
+    assert named == {TORTILLAS: "tortillas"}
+    assert calls == [["bagel", "soy milk"], ["soy milk"]]
+
+
+async def test_an_old_doubtful_match_is_checked_once(
+    orders: SafewayOrders, family: SeededFamily, namer: Namer
+) -> None:
+    await hear(orders, family, email(1, "Your order has been delivered!", FULL))
+    orders.map_product(TORTILLAS, "bagel")
+    orders.map_product(KARO_LIGHT, "dark corn syrup")
+    orders.map_product("Oatly Oatmilk - 64 Oz", "oat milk")
+    said = "Karo Corn Syrup Dark - 16 Oz"
+    orders.map_product(said, "pancake syrup")
+    orders.say("pancake syrup", said)
+    orders.db.execute("UPDATE safeway_item_products SET checked_at = NULL")  # from before
+    namer.names |= {TORTILLAS: "tortillas", KARO_LIGHT: "light corn syrup"}
+    namer.calls.clear()
+    await orders.catch_up()
+    asked = [p for products, _ in namer.calls for p in products]
+    assert TORTILLAS in asked and KARO_LIGHT in asked
+    assert "Oatly Oatmilk - 64 Oz" not in asked  # every word of "oat milk" is in it
+    assert said not in asked
+    assert orders.item_for(TORTILLAS) == "tortillas"
+    assert orders.item_for(KARO_LIGHT) == "light corn syrup"
+    namer.calls.clear()
+    await orders.catch_up()
+    assert namer.calls == []
+
+
+async def test_tortillas_filed_under_bagel_are_what_the_next_cart_adds(
+    orders: SafewayOrders,
+) -> None:
+    orders.map_product("Signature SELECT White Corn Tortillas 30 Count - 25 Oz",
+                       "white corn tortillas", aisle="Tortillas & Wraps")  # fmt: skip
+    orders.map_product(TORTILLAS, "bagel")
+    orders.db.execute(
+        "UPDATE safeway_item_products SET product_id = '960223476', history_days = 396, "
+        "history_seen_at = '2026-12-09T00:00:00+00:00' WHERE product_name = ?", (TORTILLAS,)
+    )  # fmt: skip
+    assert orders.choice("tortillas") is None
+    orders.move(TORTILLAS, "tortillas")
+    choice = orders.choice("tortillas")
+    assert choice is not None and choice.product_id == "960223476"
+    assert orders.vague("tortillas") is None  # an aisle's name, but one product
+
+
+async def test_a_product_moves_to_an_item_of_its_own(orders: SafewayOrders) -> None:
+    orders.map_product(TORTILLAS, "bagel")
+    orders.map_product("Dave's Bagel - 16 Oz", "bagel")
+    assert orders.move(TORTILLAS, "tortillas")
+    assert orders.item_for(TORTILLAS) == "tortillas"
+    assert orders.item_for("Dave's Bagel - 16 Oz") == "bagel"
+    assert not orders.move("Never seen - 1 Oz", "tortillas")

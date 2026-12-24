@@ -96,7 +96,9 @@ sections to read first; this list is which doc goes with which prompts.
 - Safeway learning (the Safeway helper learning from orders, receipts, the cart at checkout and
   past purchases; ticking the list off at delivery): Themi Safeway Learning Plan,
   https://claude.ai/artifact/QjFpvSRNVwCvR8vFR3NbuS. It is the design source for the SG
-  prompts.
+  prompts. A clickable mock of a more interactive helper (questions in the panel, removing
+  items), agreed by Michael on 23 Dec (SG11): https://claude.ai/artifact/8jQcnCDBg6A2AzuMTxnBWA
+  (a design canvas, read with the artifact tools).
 - Children (a child in the household from birth to 18: child members, guardians, the Children
   group, the child outbox audience, and the rules every stage keeps): Themi Children Master
   Plan, https://claude.ai/artifact/4tcW3QJnYCKcNXqn2yh2ow. It is the design source for the KM

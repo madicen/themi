@@ -77,6 +77,12 @@ Read: `GET /abs/pub/erums/cartservice/api/v2/cart/<cartId>` with the same query 
 and headers returns one cart object (`fixtures/cart-get-response.json`, the same shape as
 `carts[0]`). With no `cartId` in `localStorage` (a new cart), treat the cart as empty.
 
+The cart page is `/erums/cart`, an Angular app of its own; its button reads "Checkout 0
+items" with an empty cart (seen 2026-12-23). It loads a script from `/erums/checkout/dist/`,
+so checkout is probably another app under `/erums/checkout`; the page's own address hasn't
+been seen. A cart read begun at the click never reached Themi on 2026-12-23, so the cart is
+read when the page opens and after each click on it.
+
 The site's own add button is `#addButton_<product id>`; it isn't needed.
 
 Fixtures: products trimmed to the fields above; customer, member and cart IDs, ZIP code and

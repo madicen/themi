@@ -90,3 +90,83 @@ test("a fill's counts and its rough total", () => {
   assert.deepEqual(counts(done(["eggs", "milk"]).result), { added: 2, total: 2, about: 5, allPriced: true });
   assert.deepEqual(counts({ added: [{ item: "x", qty: 1, product: { price: null } }], notFound: [{ item: "y" }] }), { added: 1, total: 2, about: null, allPriced: false });
 });
+
+test("SG10: what wasn't added counts, and says why in words", () => {
+  const { whyNot } = require("../lib/popup.js");
+  const c = counts({ added: [], notFound: [{ item: "a", qty: 1 }], notTried: [{ item: "b", qty: 1 }] });
+  assert.equal(c.total, 2);
+  assert.equal(whyNot({ item: "semolina", why: "none" }), "None of Safeway's results looked right.");
+  assert.equal(whyNot({ item: "semolina", why: "no-answer" }), "Themi couldn't choose this time.");
+  assert.equal(whyNot({ item: "semolina" }), "Safeway had no results.");
+});
+
+// ----- SG11: the side panel asks -----------------------------------------------------------
+
+const { questions, asks, freshPlan, bought } = require("../lib/popup.js");
+const REESES = { id: "960000031", name: "Reeses Puffs Cereal - 29 Oz", size: "29 Oz", qty: 2, times: 1 };
+const PEBBLES = { id: null, name: "Cocoa Pebbles Cereal - 11 Oz", size: "11 Oz", qty: 1, times: 1 };
+const CEREAL = { name: "cereal", qty: 1, search: "cereal", product: REESES, from: "groceries", products: [REESES, PEBBLES], ask: true };
+const plan = (values) => ({ ...freshPlan(null, NOW), ...values });
+
+test("a vague item waits for an answer, then has a row for each product picked", () => {
+  let list = rows({ themiItems: [CEREAL, THEMI[0]] });
+  assert.deepEqual(list.map((r) => [r.name, r.needs, r.checked]), [["cereal", true, false], ["eggs", false, true]]);
+  assert.deepEqual(toFill(list).map((i) => i.name), ["eggs"]); // left out until it's answered
+  const [q] = questions({ list });
+  assert.equal(q.id, "which:cereal");
+  assert.equal(asks(q).text, "Which cereal should I add?");
+  assert.deepEqual(q.options.map((o) => o.name), [REESES.name, PEBBLES.name]);
+
+  const answered = plan({ answers: { cereal: [REESES, PEBBLES] }, qtys: { [`cereal#${PEBBLES.name}`]: 3 } });
+  list = rows({ themiItems: [CEREAL], plan: answered });
+  assert.deepEqual(list.map((r) => [r.product.name, r.qty, r.checked]), [[REESES.name, 2, true], [PEBBLES.name, 3, true]]);
+  assert.deepEqual(questions({ list, plan: answered }), []);
+  const items = jobItems({ items: toFill(list) }, itemKey);
+  assert.equal(items[0].product.id, REESES.id);
+  // known only by name, from an order's email
+  assert.deepEqual([items[1].product, items[1].search, items[1].wanted], [null, "Cocoa Pebbles Cereal", PEBBLES.name]);
+});
+
+test("once it's in the cart, a vague item isn't asked about again", () => {
+  const [row] = rows({ themiItems: [CEREAL], run: done(["cereal"]) });
+  assert.deepEqual([row.needs, row.inCart, row.checked], [false, true, false]);
+});
+
+test("another product they buy can go in instead, and a quantity changes", () => {
+  const list = rows({ themiItems: THEMI, plan: plan({ swaps: { eggs: PEBBLES }, qtys: { eggs: 4 } }) });
+  assert.deepEqual([list[0].product.name, list[0].qty], [PEBBLES.name, 4]);
+});
+
+test("after a fill it asks about new picks, what's out of stock, and what nobody has placed", () => {
+  const run = { state: "done", at: NOW, result: {
+    added: [], failed: [],
+    toCheck: [{ item: "nori", qty: 1, product: { id: "1", name: "Gimme" }, others: [{ id: "2", name: "Hime" }] }],
+    outOfStock: [{ item: "extra firm tofu", qty: 6, product: { id: "3", name: "O Organics" } }],
+    notFound: [{ item: "pound plus bar", qty: 1, why: "none" }, { item: "semolina", qty: 1 }],
+  } };
+  const all = questions({ run, unplaced: ["pound plus bar"] });
+  assert.deepEqual(all.map((q) => q.id), ["new:nori", "swap:extra firm tofu", "where:pound plus bar"]);
+  assert.deepEqual(all[0].options.map((o) => o.id), ["1", "2"]);
+  assert.equal(asks(all[1]).text, "Extra firm tofu is out of stock. Swap it?");
+  assert.match(asks(all[1]).sub, /You asked for 6/);
+  assert.equal(counts(run.result).total, 4);
+
+  const skipped = plan({ skipped: ["new:nori"] });
+  assert.equal(questions({ run, plan: skipped }).length, 1);
+  // Answer on its row brings a skipped one back, first
+  assert.equal(questions({ run, plan: skipped, asked: { id: "new:nori" } })[0].id, "new:nori");
+  const change = { id: "change:eggs", type: "change", key: "eggs", item: "eggs", qty: 1, group: "added", entry: {} };
+  assert.equal(questions({ run, asked: change })[0].id, "change:eggs");
+});
+
+test("Themi's own cart is asked about in Telegram, not twice", () => {
+  const list = rows({ themiItems: [CEREAL], waiting: true });
+  assert.deepEqual(questions({ list, waiting: true }), []);
+  assert.equal(questions({ list, waiting: true, asked: { id: "which:cereal" } }).length, 1);
+});
+
+test("answers are for this cart: gone after 12 hours", () => {
+  assert.deepEqual(freshPlan({ at: NOW - 1000, qtys: { eggs: 2 } }, NOW).qtys, { eggs: 2 });
+  assert.deepEqual(freshPlan({ at: NOW - FRESH_FOR_MS - 1, qtys: { eggs: 2 } }, NOW).qtys, {});
+  assert.deepEqual([bought(0), bought(1), bought(3)], ["Picked, not bought yet", "Bought once", "Bought 3 times"]);
+});

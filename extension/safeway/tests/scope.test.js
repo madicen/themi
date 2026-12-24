@@ -12,10 +12,10 @@ const { fixture, fakeSafeway, fakeStorage, ctx, noSleep } = require("./fakes.js"
 const ROOT = path.join(__dirname, "..");
 const SOURCES = ["manifest.json", "page.js", "content.js", "background.js", "popup.html", "popup.js", "options.html", "options.js", "lib/list.js", "lib/safeway.js", "lib/fill.js", "lib/themi.js", "lib/worker.js", "lib/popup.js", "lib/history.js", "history.js"];
 
-test("the manifest asks for storage, alarms and safeway.com; Themi's address only when connecting", () => {
+test("the manifest asks for storage, alarms, the side panel and safeway.com; Themi's address only when connecting", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ["storage", "alarms"]);
+  assert.deepEqual(manifest.permissions, ["storage", "alarms", "sidePanel"]);
   assert.deepEqual(manifest.host_permissions, ["https://www.safeway.com/*"]);
   assert.deepEqual(manifest.optional_host_permissions, ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]);
   for (const cs of manifest.content_scripts) assert.deepEqual(cs.matches, ["https://www.safeway.com/*"]);

@@ -66,3 +66,36 @@ test("an empty cart sends nothing, and lines are capped and cleaned", async () =
   assert.deepEqual(lines[0], { id: "960000000", name: "Product 960000000", size: "", qty: 99 });
   assert.equal(checkoutButton({}), null);
 });
+
+// SG10: Dec 23's real checkout sent nothing: the read only began at the click, as the page left.
+test("a cart read when the page opened goes in the click itself, before the page can leave", async () => {
+  const { onClick, sent } = setup();
+  await onClick.prime("/erums/cart");
+  onClick(clicked("Checkout 3 items"), "/erums/cart"); // not awaited: the page is gone
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].length, 2);
+});
+
+test("a change on the cart page is read again, and that's what Checkout sends", async () => {
+  let cart = CART;
+  const waits = [];
+  const sent = [];
+  const onClick = createSnapshotHook({
+    storage: fakeStorage(), paired: async () => true, readCart: async () => cart,
+    send: async (lines) => (sent.push(lines), { ok: true }), later: (fn) => waits.push(fn),
+  });
+  await onClick.prime("/erums/cart");
+  cart = new Map([...CART].slice(0, 1));
+  assert.equal(await onClick(clicked("Remove"), "/erums/cart"), "not-checkout");
+  await waits.pop()();
+  onClick(clicked("Checkout"), "/erums/cart");
+  assert.equal(sent[0].length, 1);
+});
+
+test("nothing is read ahead away from the cart page or unpaired", async () => {
+  let reads = 0;
+  const make = (isPaired) => createSnapshotHook({ storage: fakeStorage(), paired: async () => isPaired, readCart: async () => (reads++, CART), send: async () => ({ ok: true }) });
+  await make(true).prime("/shop/deals.html");
+  await make(false).prime("/erums/cart");
+  assert.equal(reads, 0);
+});

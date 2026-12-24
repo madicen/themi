@@ -23,10 +23,12 @@
 - SG7: a vague item ("cereal": two of its products in one order, or an aisle word) isn't
   guessed. With history its own message asks "Which cereal should I add?", a button per
   common product; a tap queues a one-item job at that product's usual quantity. With no
-  history it's not found, with its search link.
+  history it's searched and picked like anything new (SG10).
 - Remembered products (`safeway_products`) are shared, so both browsers pick the same eggs.
   SG4: an item's Safeway history (`safeway_orders.SafewayOrders.choice`: said, bought,
   chosen, guessed) comes first; the remembered product is the fallback.
+- SG11: the helper's side panel asks its own questions and changes the list
+  (`safeway_panel`).
 """
 
 from __future__ import annotations
@@ -57,7 +59,15 @@ from themi_home.buying import same_store
 from themi_home.groceries import and_list
 from themi_home.groups import GROCERIES
 from themi_home.safeway_orders import Known, SafewayOrders, item_key, short_name
-from themi_home.safeway_picks import Result, brand_search, check_candidates, choose, summary
+from themi_home.safeway_panel import ELSEWHERE, SAFEWAY, Panel
+from themi_home.safeway_picks import (
+    Result,
+    brand_search,
+    check_candidates,
+    choose,
+    summary,
+    words,
+)
 
 if TYPE_CHECKING:
     from themi.core.services import Services
@@ -76,9 +86,7 @@ MAX_SIZE = 40
 MAX_SEARCH = 80
 ResultStatus = Literal["added", "out_of_stock", "not_found", "failed"]
 RESULT_STATUSES = ("added", "out_of_stock", "not_found", "failed")
-SAFEWAY = "Safeway"
 STORE_KIND = "safeway_store"  # SG5: the "Where's it from?" buttons
-ELSEWHERE = "another store"
 ELSEWHERE_LABEL = "Somewhere else"
 AT_SAFEWAY_LABEL = "It's at Safeway"
 MAX_STORE_BUTTONS = 3
@@ -175,6 +183,7 @@ class SafewayCart:
         self.services = services
         self.groceries = groceries
         self.db = services.store.db
+        self.panel = Panel(self, list_entry)
 
     def install(self) -> None:
         s = self.services
@@ -492,7 +501,15 @@ class SafewayCart:
             return {"name": name, "qty": qty, "search": search, "product": product}
         known = self.product(name)
         product = None
-        if known and known.product_id and not (orders and orders.turned_down(known.product_id)):
+        # SG10: one sharing no word with the item was a bad top result (ground beef for
+        # "pound plus bar", remembered before SG6's word check).
+        alike = known and words(name) & words(short_name(known.product_name or ""))
+        if (
+            known
+            and known.product_id
+            and alike
+            and not (orders and orders.turned_down(known.product_id))
+        ):
             product = {"id": known.product_id, "name": known.product_name, "size": known.size}
         if known and known.search_words:
             search = known.search_words
@@ -514,7 +531,8 @@ class SafewayCart:
         job = _job(row)
         found = check_candidates(raw, [i["name"] for i in job.items])
         chosen = {i["name"]: i["chosen"] for i in job.items if i.get("chosen")}
-        picks = await self._choose(job.member_id, found, chosen)
+        why: dict[str, str] = {}
+        picks = await self._choose(job.member_id, found, why, chosen)
         now = to_utc_iso(clock.now())
         for name, result in picks.items():
             self.db.execute(
@@ -523,39 +541,55 @@ class SafewayCart:
                 (job.id, name, result.id if result else None, result.name if result else None,
                  now),
             )  # fmt: skip
-        return _answer(picks)
+        return _answer(picks, why)
 
     async def pick(self, helper: Helper, raw: Any) -> dict[str, Any]:
         """The popup's own fill asks the same way, with no job: a pick in stock is a guess
-        for the item at once (no results come back to Themi for it)."""
+        for the item at once (no results come back to Themi for it). SG11: the side panel
+        asks a person about new picks (`check`), so only what they buy is learned here, and
+        those are `known`."""
+        check = isinstance(raw, dict) and raw.get("check") is True
         names = []
         for entry in raw.get("items", []) if isinstance(raw, dict) else []:
             name = entry.get("name") if isinstance(entry, dict) else None
             if isinstance(name, str) and 0 < len(name) <= MAX_NAME:
                 names.append(" ".join(name.split()))
         found = check_candidates(raw, names)
-        picks = await self._choose(helper.member_id, found)
+        why: dict[str, str] = {}
+        picks = await self._choose(helper.member_id, found, why)
         orders = self.services.maybe(keys.safeway_orders)
         now = to_utc_iso(clock.now())
+        known = {n for n, r in picks.items() if r is not None and self._is_known(n, r)}
         for name, result in picks.items():
-            if result is not None and result.in_stock and orders is not None:
+            settled = name in known or not check
+            if result is not None and result.in_stock and orders is not None and settled:
                 orders.learn_pick(name, result.product, "guessed")
             self.db.execute(
                 "INSERT INTO safeway_picks (job_id, item_name, product_id, product_name, "
                 "picked_at) VALUES (NULL, ?, ?, ?, ?)",
                 (name, result.id if result else None, result.name if result else None, now),
             )
-        return _answer(picks)
+        return _answer(picks, why, known if check else set())
+
+    def _is_known(self, name: str, result: Result) -> bool:
+        """Whether a search result is what the family already buys or picked for the item."""
+        orders = self.services.maybe(keys.safeway_orders)
+        choice = orders.choice(name) if orders is not None else None
+        if choice is None or choice.evidence == "guessed":
+            return False
+        return _named_result([result], choice.product_name) is not None
 
     async def _choose(
         self,
         member_id: int,
         found: dict[str, list[Result]],
+        why: dict[str, str],
         chosen: dict[str, str] | None = None,
     ) -> dict[str, Result | None]:
         """Picks for the searched items. A product they buy, or one a person tapped, that's
-        known only by name is the result with that name, with no model call; a vague item
-        is never a guess (SG7)."""
+        known only by name is the result with that name, with no model call. `why` is told
+        what kept an item from a pick, when it isn't just that no result was right (SG10:
+        the popup says so)."""
         orders = self.services.maybe(keys.safeway_orders)
         wanted = dict(chosen or {})
         picks: dict[str, Result | None] = {}
@@ -565,9 +599,6 @@ class SafewayCart:
                 choice = orders.choice(name)
                 if choice is not None and not choice.product_id:
                     wanted[name] = choice.product_name
-                elif choice is None and orders.vague(name) is not None:
-                    picks[name] = None
-                    continue
             if name in wanted:
                 exact = _named_result(results, wanted[name])
                 if exact is not None or name in (chosen or {}):
@@ -576,7 +607,8 @@ class SafewayCart:
             rest[name] = results
         if rest:
             family = summary(orders.known(), orders.aisles()) if orders is not None else ""
-            picks |= await choose(self.services, member_id, rest, family or "Nothing bought yet.")
+            family = family or "Nothing bought yet."
+            picks |= await choose(self.services, member_id, rest, family, why)
         return {name: picks.get(name) for name in found}
 
     # ----- the cart at checkout (SG8) ----------------------------------------------------
@@ -590,18 +622,15 @@ class SafewayCart:
     # ----- vague items (SG7) --------------------------------------------------------------
 
     def _mark_vague(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """The cart's items, a vague one marked: "ask" (its own question) or "unknown" (no
-        history: not found, with its search link, never a guess)."""
+        """The cart's items, a vague one marked "ask" (its own question). One with no
+        history is searched like anything new (SG10)."""
         orders = self.services.maybe(keys.safeway_orders)
         if orders is None:
             return items
         out = []
         for item in items:
-            offered = orders.vague(item["name"])
-            if offered is None:
-                out.append(item)
-            else:
-                out.append({**item, "vague": "ask" if offered else "unknown"})
+            vague = orders.vague(item["name"]) is not None
+            out.append({**item, "vague": "ask"} if vague else item)
         return out
 
     def _which(self, item: str) -> list[dict[str, Any]]:
@@ -690,6 +719,8 @@ class SafewayCart:
         """SW1: what the helper's popup shows, the items a cart would be filled from (as
         `fill_safeway_cart` takes them), each like a job's item plus where it's from:
         "groceries" or the things-to-buy list's name. `waiting` is a cart queued or claimed.
+        SG11: the products an item offers, the stores to offer for one Safeway hasn't got,
+        and the items nobody has placed (`safeway_panel`).
         Reading only: nothing is staged and no list is made."""
         groceries = self.list_items()
         list_name, extras = self.things_to_buy(member, groceries)
@@ -701,7 +732,13 @@ class SafewayCart:
         items += [
             {**self._helper_item(i["name"], i["qty"], family), "from": list_name} for i in extras
         ]
-        return {"items": items, "waiting": self.open_job() is not None}
+        items = [{**i, **self.panel.offers(i["name"])} for i in items]
+        return {
+            "items": items,
+            "waiting": self.open_job() is not None,
+            "stores": self.stores(),
+            "unplaced": self.panel.unplaced([i["name"] for i in groceries]),
+        }
 
     async def finish(self, job_id: int, helper: Helper, raw: Any) -> str:
         """A helper's answer: validated, recorded, remembered, and told to the person.
@@ -733,17 +770,10 @@ class SafewayCart:
         if tapped and all(line["status"] == "added" for line in results["items"]):
             return ""  # the question's own message says it's being added
         member = self.services.store.get_member(job.member_id)
-        unknown = [i for i in job.items if i.get("vague") == "unknown"]  # SG7: never a guess
-        shown = {**results, "items": results["items"] + [
-            {"name": i["name"], "status": "not_found", "qty": i["qty"], "product": None}
-            for i in unknown
-        ]}  # fmt: skip
         asked = None if results["stopped"] else self._question(results, member)
         text = result_text(
-            shown, left_off=self.left_off(), asked=asked, picked=self._new_picks(job.id, results)
+            results, left_off=self.left_off(), asked=asked, picked=self._new_picks(job.id, results)
         )
-        if unknown:
-            text += "\n" + links_text(unknown)
         if member is not None:
             await self.services.outbox.send(
                 member,
@@ -807,7 +837,6 @@ class SafewayCart:
         marked = self._mark_vague(items) if existing is None else json.loads(existing["items"])
         plain = [i for i in marked if not i.get("vague")]
         asks = [i["name"] for i in marked if i.get("vague") == "ask"]
-        unknown = [i for i in marked if i.get("vague") == "unknown"]
         if existing is None:
             if plain:
                 self.queue(ctx.member, marked, ctx.action_id)
@@ -822,13 +851,7 @@ class SafewayCart:
             )
         if asks:
             parts.append(f"I'll ask which {and_list(asks)} to add.")
-        text = " ".join(parts)
-        if unknown and not plain:
-            text += (" " if text else "") + (
-                f"I don't know which {and_list([i['name'] for i in unknown])} you get, so "
-                "here's the search instead.\n" + links_text(unknown)
-            )
-        return text
+        return " ".join(parts)
 
 
 # ----- what the helper sends -------------------------------------------------------------
@@ -905,8 +928,17 @@ def _named_result(results: list[Result], product_name: str) -> Result | None:
     return None
 
 
-def _answer(picks: dict[str, Result | None]) -> dict[str, Any]:
-    return {"picks": [{"name": n, "id": r.id if r else None} for n, r in picks.items()]}
+def _answer(
+    picks: dict[str, Result | None], why: dict[str, str], known: set[str] | None = None
+) -> dict[str, Any]:
+    """Each item's pick, with `why` when there's none and it's known ("no-answer"), and
+    `known` when it's what they already buy."""
+    out: list[dict[str, Any]] = []
+    for name, result in picks.items():
+        reason = {"why": why[name]} if result is None and name in why else {}
+        bought = {"known": True} if known and name in known else {}
+        out.append({"name": name, "id": result.id if result else None, **reason, **bought})
+    return {"picks": out}
 
 
 def links_text(items: list[dict[str, Any]]) -> str:

@@ -112,6 +112,23 @@ async def test_merging_from_the_item(scenario: Scenario, site: httpx.AsyncClient
     assert [item for item, _, _ in orders.history()] == ["oatmilk"]
 
 
+async def test_moving_one_product_to_what_it_is(
+    scenario: Scenario, site: httpx.AsyncClient
+) -> None:
+    """SG10: tortillas matched to "bagel" get an item of their own; the bagels stay."""
+    orders = scenario.app.services.get(keys.safeway_orders)
+    tortillas = "Signature SELECT Flour Tortillas - 19.2 Oz"
+    orders.map_product(tortillas, "bagel")
+    csrf = await sign_in(scenario, site, "Erin")
+    assert "It's something else" not in (await site.get("/safeway")).text  # its only product
+    orders.map_product("Dave's Bagel - 16 Oz", "bagel")
+    assert "It's something else" in row_of((await site.get("/safeway")).text, "bagel")
+    await site.post("/safeway/items/move",
+                    data={"csrf": csrf, "product": tortillas, "into": "tortillas"})  # fmt: skip
+    assert orders.item_for(tortillas) == "tortillas"
+    assert orders.item_for("Dave's Bagel - 16 Oz") == "bagel"
+
+
 async def test_find(scenario: Scenario, site: httpx.AsyncClient) -> None:
     await sign_in(scenario, site, "Erin")
     page = (await site.get("/safeway")).text

@@ -7,7 +7,8 @@ JSON API the helper (the Chrome extension) uses, under /api/safeway/.
   to check. A missing, wrong or revoked token is a 401. A token can only claim and answer
   cart jobs, read and set remembered products, read the list a cart would be filled from
   (SW1: the popup shows it), send search results for Themi to pick from (SG6), send the
-  cart as someone heads to checkout (SG8), and send what Buy it again lists (SG9).
+  cart as someone heads to checkout (SG8), send what Buy it again lists (SG9), and take an
+  item off the list it shows, say which store it's from, or undo that (SG11).
 - What the helper sends is checked (`themi_home.safeway.check_results`,
   `themi_home.safeway_picks.check_candidates`) and is data: product names are escaped here,
   and search results reach the model only inside a data block.
@@ -29,9 +30,17 @@ from themi.modules.guides import guide
 from themi.web.kit import Kit
 from themi.web.markdown import render
 from themi_home import keys
-from themi_home.safeway import Helper, InvalidResults, SafewayCart, cart_proposal, check_product
+from themi_home.safeway import (
+    MAX_NAME,
+    Helper,
+    InvalidResults,
+    SafewayCart,
+    cart_proposal,
+    check_product,
+)
 from themi_home.safeway_checkout import InvalidSnapshot
 from themi_home.safeway_orders import InvalidPurchases, Known, check_purchases
+from themi_home.safeway_panel import InvalidChange
 from themi_home.safeway_picks import InvalidCandidates
 
 MAX_BODY = 64_000
@@ -189,6 +198,20 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect("/safeway", f"No Safeway products are kept as “{source}”.")
         return kit.redirect("/safeway", f"Merged “{source}” into “{into}”.")
 
+    @router.post("/safeway/items/move")
+    async def move(request: Request) -> Response:
+        """SG10: one product was matched to the wrong item; its others stay."""
+        _, form = await kit.checked(request)
+        orders = app.services.maybe(keys.safeway_orders)
+        product, into = str(form.get("product", "")), str(form.get("into", "")).strip()
+        try:
+            moved = orders is not None and bool(into) and orders.move(product, into)
+        except InvalidValue:
+            return kit.redirect("/safeway", "That isn't an item name.")
+        if not moved:
+            return kit.redirect("/safeway", "Say what that product is.")
+        return kit.redirect("/safeway", f"Moved it to “{into}”.")
+
     # ----- the helper's API -------------------------------------------------------------
 
     def helper(request: Request) -> Helper | None:
@@ -294,6 +317,35 @@ def routes(kit: Kit) -> APIRouter:
         if member is None:
             return refused()
         return JSONResponse(safeway().shopping_list(member))
+
+    @router.post("/api/safeway/list/change")
+    async def change_list(request: Request) -> Response:
+        """SG11: a tap on an item in the helper's side panel. `do` is "remove", "have" (we
+        have it), "store" (with `store`) or "undo". Answers with the list as it is now."""
+        found = helper(request)
+        if found is None:
+            return refused()
+        member = app.store.get_member(found.member_id)
+        if member is None:
+            return refused()
+        panel = safeway().panel
+        try:
+            data = await body(request)
+            name = data.get("name") if isinstance(data, dict) else None
+            if not isinstance(name, str) or not 0 < len(name.strip()) <= MAX_NAME:
+                raise InvalidChange("a change needs the item's name")
+            what = data.get("do")
+            if what in ("remove", "have"):
+                panel.take_off(member, name, have=what == "have")
+            elif what == "store":
+                panel.place(member, name, str(data.get("store")))
+            elif what == "undo":
+                panel.undo(member, name)
+            else:
+                raise InvalidChange("no such change")
+        except (InvalidResults, InvalidChange) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=422)
+        return JSONResponse({"ok": True, **safeway().shopping_list(member)})
 
     @router.get("/api/safeway/products")
     def products(request: Request) -> Response:
