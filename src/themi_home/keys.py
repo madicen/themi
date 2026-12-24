@@ -55,6 +55,7 @@ if TYPE_CHECKING:
     from themi_home.recipe_ideas import RecipeIdeas
     from themi_home.safeway import SafewayCart
     from themi_home.safeway_orders import SafewayOrders
+    from themi_home.santa import Santa
     from themi_home.school import SchoolJobs
     from themi_home.spending import Spending
     from themi_home.takeout import Takeout
@@ -89,6 +90,7 @@ trip_ready: Key[TripReady] = Key("TripReady")  # VA3: a trip's readiness list
 trip_supplies: Key[TripSupplies] = Key("TripSupplies")  # VA4, WS17: will it last the trip?
 flights: Key[Flights] = Key("Flights")  # FL1: the flights followed
 flight_follow: Key[FlightFollow] = Key("FlightFollow")  # FL1: follow_flight and its buttons
+santa: Key[Santa] = Key("Santa")  # SN1: where he is on Christmas Eve
 calls: Key[VendorCalls] = Key("VendorCalls")
 spending: Key[Spending] = Key("Spending")
 expenses: Key[Expenses] = Key("Expenses")  # EX1a

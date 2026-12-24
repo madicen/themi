@@ -1,0 +1,26 @@
+{#- SN2: the tracker. What it says is worked out by the page (santa-globe.js), and starts as
+    the server's words. -#}
+{% from "wall/_santa_art.html" import globe %}
+<div class="wall-backdrop" data-close></div>
+<section class="wall-sheet santa-view" role="dialog" aria-label="Where's Santa" data-close-after="{{ close_after }}" data-santa-globe data-santa-tracker data-way="{{ view.way }}" data-land="{{ asset('home/santa-land.json') }}">
+  <header class="santa-top">
+    <div><h2>Where's Santa</h2><p>{{ view.day }} · <span data-santa="when">now</span></p></div>
+    <button type="button" class="santa-x" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </header>
+  <div class="santa-sky">{{ globe(490, 11, "-540 -540 1080 1080", 1.25, "A globe. The places Santa has been are lit, and a red line shows his way.") }}</div>
+  <div class="santa-panel">
+    <div class="santa-head">
+      <div><h3 data-santa="head">{{ view.place }}</h3><p data-santa="line"></p></div>
+      <span class="santa-themi" aria-hidden="true">{{ inline_svg("home/chameleon/santa.svg") }}</span>
+    </div>
+    <div class="santa-slide">
+      <label for="santa-slider">Slide to look back, or ahead</label>
+      <input id="santa-slider" type="range" min="0" max="{{ view.last }}" step="5" value="{{ view.now }}" data-santa="slider">
+      <p><span>{{ view.starts }}</span><span>{{ view.ends }}</span></p>
+    </div>
+    <div class="santa-stops">
+      {% for _ in range(3) %}<p class="santa-stop empty" data-santa-stop><span></span><b></b></p>{% endfor %}
+      <button type="button" class="santa-now" data-santa="now">Now</button>
+    </div>
+  </div>
+</section>

@@ -610,6 +610,10 @@ class WallScreen:
     def people_count(self) -> int:
         return sum(1 for c in self.columns if c.member_id is not None)
 
+    def has(self, name: str) -> bool:
+        """SN2: whether that module's part is on this wall: for a file only it needs."""
+        return any(card.name == name for card in self.cards)
+
     @property
     def strip_cards(self) -> tuple[WallCard, ...]:
         """AR9b: the cards that have something to show, in a row of their own over Together's
@@ -782,7 +786,7 @@ class WallView:
         wake = datetime.combine(local.date(), self.morning(), tz)
         looking = [
             p
-            for p in deliveries.parcels()
+            for p in deliveries.for_wall(deliveries.parcels())  # SN5
             if p.missing_at is not None and now - p.missing_at < LOOKING
         ]
         told = {m.id: m.name for m in self.people()}
@@ -795,7 +799,12 @@ class WallView:
         return [
             *food_alerts(deliveries.food_at_the_door(woke, now), food_looking, now, tz, told=told),
             *parcel_alerts(
-                deliveries.at_the_door(since, now), looking, now, tz, wake=wake, told=told
+                deliveries.for_wall(deliveries.at_the_door(since, now)),
+                looking,
+                now,
+                tz,
+                wake=wake,
+                told=told,
             ),
         ]
 
@@ -1510,17 +1519,20 @@ class WallView:
         if deliveries is None or not self.services.store.household(WallSettings).deliveries:
             return None, None, None, None, None
         tz = deliveries.tz()
-        news = deliveries.news(today)  # PT2: a line per parcel
+        news = deliveries.for_wall(deliveries.news(today))  # PT2: a line per parcel; SN5
 
         def note(text: str, why: str, key: str) -> WallNote | None:
             return None if key in quiet else WallNote(text, why, key)
+
+        def named(parcels: list[Parcel]) -> str:
+            return ",".join(p.shop or str(p.id) for p in parcels)
 
         def key_of(p: Parcel) -> str:
             return f"parcel-{p.id}-{p.status}-{p.expected_day}-{p.window_start}-{p.problem}"
 
         missing = [  # PD5: Not there on the doorstep alert, for three days
             p
-            for p in deliveries.parcels()
+            for p in deliveries.for_wall(deliveries.parcels())
             if p.missing_at is not None
             and p.collected_at is None
             and clock.now() - p.missing_at < MISSING_SHOWN
@@ -1572,7 +1584,7 @@ class WallView:
             came = note(
                 parcel_words.several(came_list, "came today. They may be at the door."),
                 "Shipping emails or the carriers say they were delivered today.",
-                f"delivery-came-{today.isoformat()}-{','.join(p.shop for p in came_list)}",
+                f"delivery-came-{today.isoformat()}-{named(came_list)}",
             )
         if len(due_list) == 1:
             [p] = due_list
@@ -1581,7 +1593,7 @@ class WallView:
             due = note(
                 parcel_words.several(due_list, "are due today."),
                 "Shipping emails or the carriers say they're expected today.",
-                f"delivery-due-{today.isoformat()}-{','.join(p.shop for p in due_list)}",
+                f"delivery-due-{today.isoformat()}-{named(due_list)}",
             )
         food = next(  # FD3: a food order on its way, the soonest
             (

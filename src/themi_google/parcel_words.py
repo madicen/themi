@@ -4,12 +4,12 @@ family sees"): one set of sentences for the wall's note, the morning message and
 Every sentence names the shop only, never what's in the parcel and never its tracking
 number. A carrier's own words (a problem) are its plain text, cut short when it was kept.
 Times are the family's; a time is said only when a carrier gave it (an email's arrival
-isn't when the parcel came).
+isn't when the parcel came). SN5: a parcel the wall doesn't name (`Deliveries.for_wall`) has
+no shop, and is "a parcel".
 """
 
 from __future__ import annotations
 
-import re
 from datetime import date, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -18,7 +18,7 @@ from themi.clock import now as clock_now
 from themi.core.tools import ToolContext, tool
 from themi.core.wording import and_list
 from themi_google import keys
-from themi_google.deliveries import Parcel
+from themi_google.deliveries import ATTEMPTED, Parcel
 from themi_google.food_orders import GROCERS
 
 CARRIERS = {
@@ -44,9 +44,6 @@ STATUS_WORDS = {  # PD5: a page's status, in words
     "problem": "a problem with the delivery",
     "delivered": "delivered",
 }
-ATTEMPTED = re.compile(
-    r"attempt|notice left|not available|no one|no access|missed|unable to deliver", re.I
-)
 COUNTS = ("Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")
 
 
@@ -55,7 +52,22 @@ def count_word(n: int) -> str:
     return COUNTS[n - 2] if 2 <= n <= 9 else "Several"
 
 
+def _a(p: Parcel) -> str:
+    """ "A delivery from Chewy"; SN5: "A parcel" for one the wall doesn't name."""
+    return f"A delivery from {p.shop}" if p.shop else "A parcel"
+
+
+def _the(p: Parcel, what: str = "delivery") -> str:
+    return f"The {what} from {p.shop}" if p.shop else "The parcel"
+
+
+def _low(text: str) -> str:
+    return text[:1].lower() + text[1:]
+
+
 def carrier_name(p: Parcel) -> str:
+    if not p.shop:  # SN5: Amazon carries its own
+        return "The carrier"
     return CARRIERS.get(p.carrier, "The carrier") if len(p.carriers) == 1 else "The carrier"
 
 
@@ -92,11 +104,11 @@ def day_words(day: date, today: date) -> str:
 def problem(p: Parcel, today: date) -> str:
     """ "UPS couldn't deliver the parcel from Chewy. It's now due tomorrow." """
     if ATTEMPTED.search(p.problem):
-        text = f"{carrier_name(p)} couldn't deliver the parcel from {p.shop}."
+        text = f"{carrier_name(p)} couldn't deliver {_low(_the(p, 'parcel'))}."
     elif p.problem:
-        text = f"The delivery from {p.shop} has a hitch ({p.problem})."
+        text = f"{_the(p)} has a hitch ({p.problem})."
     else:
-        text = f"The delivery from {p.shop} has a hitch."
+        text = f"{_the(p)} has a hitch."
     if p.expected_day is not None and p.expected_day > today:
         text += f" It's now due {day_words(p.expected_day, today)}."
     return text
@@ -107,34 +119,34 @@ def due(p: Parcel) -> str:
     if p.status == "out_for_delivery":
         sign = " and needs someone to sign for it" if p.signature else ""
         when = window(p)
-        return f"A delivery from {p.shop} is out for delivery{sign}" + (
+        return f"{_a(p)} is out for delivery{sign}" + (
             f", due {when}." if when and not sign else "."
         )
     if p.signature:
-        return f"A delivery from {p.shop} is due today and needs someone to sign for it."
+        return f"{_a(p)} is due today and needs someone to sign for it."
     if when := window(p):
-        return f"A delivery from {p.shop} is due {when}."
-    return f"A delivery from {p.shop} is due today."
+        return f"{_a(p)} is due {when}."
+    return f"{_a(p)} is due today."
 
 
 def came(p: Parcel, tz: ZoneInfo) -> str:
     """One parcel that came today: when and where, when its carrier said."""
     if p.source in LOOKED and p.delivered_at is not None:
         at = p.delivered_at.astimezone(tz)
-        text = f"A delivery from {p.shop} came at {clock(f'{at:%H:%M}')}."
+        text = f"{_a(p)} came at {clock(f'{at:%H:%M}')}."
         where = p.left_at.lower()
         return text + (f" It was left at the {where}." if where else " It may be at the door.")
-    return f"A delivery from {p.shop} came today. It may be at the door."
+    return f"{_a(p)} came today. It may be at the door."
 
 
 def missing(p: Parcel) -> str:
     """PD5: the wall's note after Not there."""
-    return f"The parcel from {p.shop} wasn't at the door. Themi's looking into it."
+    return f"{_the(p, 'parcel')} wasn't at the door. Themi's looking into it."
 
 
 def moved(p: Parcel, today: date) -> str:
     assert p.expected_day is not None
-    return f"The delivery from {p.shop} is now due {day_words(p.expected_day, today)}."
+    return f"{_the(p)} is now due {day_words(p.expected_day, today)}."
 
 
 def why(p: Parcel, what: str) -> str:
@@ -148,7 +160,9 @@ def several(parcels: list[Parcel], verb: str) -> str:
     """ "Two deliveries from Amazon are due today.", "Deliveries from Amazon and Chewy came
     today." """
     shops = list(dict.fromkeys(p.shop for p in parcels))
-    if len(shops) == 1:
+    if not all(shops):  # SN5
+        what = f"{count_word(len(parcels))} parcels"
+    elif len(shops) == 1:
         what = f"{count_word(len(parcels))} deliveries from {shops[0]}"
     else:
         what = f"Deliveries from {and_list(shops)}"
