@@ -95,6 +95,16 @@ def text_pairs(t: dict[str, str]) -> list[tuple[str, str, str]]:
             # PD4: the doorstep alert
             ("the doorstep card's words", "--on-parcel", "--alert-parcel"),
             ("the doorstep's Got it", "--alert-parcel", "--on-parcel"),
+            ("a pickup's day on its row", "--alert-ready", "--p4-bg"),  # F112d
+            ("a pickup's chip", "--alert-ready", "--p4-tint"),
+            ("a drop-off's day on its row", "--family", "--family-bg"),
+            ("our flight's day on its row", "--alert-behind", "--alert-behind-bg"),
+            ("our flight's day on its row, dark", "--alert-behind", "--p3-bg"),
+            ("our flight's chip", "--alert-behind", "--alert-go-tint"),
+            ("a flight's line on its row", "--sub", "--p4-bg"),
+            ("our flight's line on its row", "--sub", "--alert-behind-bg"),
+            ("a tile's label", "--quiet", "--p4-tint"),
+            ("our tile's label", "--quiet", "--alert-go-tint"),
             ("the doorstep's label on a card", "--alert-parcel", "--card"),
         ]
     ]

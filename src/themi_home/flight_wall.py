@@ -21,9 +21,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from themi import clock
+from themi.modules import icons
 from themi_home.flight_book import Flight, Flights, spaced
 from themi_home.flight_depart import Departures
 from themi_home.flight_follow import FlightWords
@@ -67,14 +68,18 @@ class FlightCard:
 
 @dataclass(frozen=True)
 class Coming:
-    day: str
-    words: str
+    use: str
+    title: str  # "Dropping off Mom"
+    flight: str  # "UA 2199 · San Francisco to Denver"
+    day: str  # "Tomorrow", "Saturday", "Tue 5 Jan"
+    time: str  # "leaves 2:35 pm", "lands about 4:30 pm", or "" with no times yet
 
 
 @dataclass(frozen=True)
 class FlightsShown:
     cards: tuple[FlightCard, ...]
     coming: tuple[Coming, ...]
+    plane: str = icons.PLANE
 
 
 def _minutes(delta: timedelta) -> int:
@@ -264,6 +269,28 @@ class FlightWall:
         who = self.words.who(flight)
         return f"{who} flying" if flight.use == "ours" else f"{USE_WORDS[flight.use]} {who}"
 
+    def coming(self, flight: Flight, today: date) -> Coming:
+        """F112d: a row of "Flights we're following"."""
+        reading = flight.reading
+        route = self.words.route(reading)
+        soon = flight.day - today < timedelta(days=7)
+        day = day_words(flight.day, today) if soon else f"{flight.day:%a} {flight.day.day} "
+        pickup = flight.use == "pickup"
+        moment = (reading.arrival if pickup else reading.departure) if reading else None
+        # only another day's time, not this one's own
+        about = "about " if reading is not None and reading.provisional else ""
+        if reading is not None and reading.booked:
+            about = ""
+        return Coming(
+            use=flight.use,
+            title=self.doing(flight),
+            flight=spaced(flight.number) + (f" · {route}" if route else ""),
+            day=day[:1].upper() + day[1:] if soon else f"{day}{flight.day:%b}",
+            time=f"{'lands' if pickup else 'leaves'} {about}{self.words.clock(moment)}"
+            if moment
+            else "",
+        )
+
     def _out_label(self, flight: Flight) -> str:
         return self.flights.spoken(flight.lead, "She's out")
 
@@ -285,7 +312,7 @@ class FlightWall:
         for hook in self.extra_cards:
             cards += hook(now)
         coming = [
-            Coming(day_words(f.day, today), f"{self.doing(f)} · {spaced(f.number)}")
+            self.coming(f, today)
             for f in self.flights.between(today, today + AHEAD)
             if f not in todays and f not in leaving
         ]

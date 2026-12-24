@@ -79,7 +79,9 @@ async def test_the_pickup_card_through_the_day(walled: Scenario, fake_flights: F
         assert "At the gate 4:35 pm" in shown and "She's out 5:20 pm with a bag" in shown
         assert "Leave 4:" in shown and "min drive" in shown
         assert "energy" not in shown.lower()
-        assert "Flights we're following Saturday Erin flying · HA 11" in html.unescape(words(page))
+        assert (
+            "Flights we're following Erin flying Saturday · leaves 4:27 pm HA 11 · San Francisco"
+        ) in html.unescape(words(page))
 
         fake_flights.move("UA1532", minutes=55)
         await to(scenario, at(10), "flights.watch")
