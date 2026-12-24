@@ -301,15 +301,18 @@ class Departures:
             )
             text = f"Check-in for {spaced(flight.number)} is open. Doing it now means {after}"
             await self._send(flight, text, CHECK_IN, "check-in", self._check_in_buttons(flight))
-        elif remind and now >= datetime.fromisoformat(remind):
-            if self.flights.tell_once(flight, "reminded"):
-                await self._send(
-                    flight,
-                    f"A reminder: check in for {spaced(flight.number)} before {day}.",
-                    CHECK_IN,
-                    "check-in-reminder",
-                    self._check_in_buttons(flight)[:1],
-                )
+        elif (
+            remind
+            and now >= datetime.fromisoformat(remind)
+            and self.flights.tell_once(flight, "reminded")
+        ):
+            await self._send(
+                flight,
+                f"A reminder: check in for {spaced(flight.number)} before {day}.",
+                CHECK_IN,
+                "check-in-reminder",
+                self._check_in_buttons(flight)[:1],
+            )
 
     def _check_in_buttons(self, flight: Flight) -> list[Button]:
         return [
