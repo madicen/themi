@@ -18,7 +18,8 @@
         p && typeof p.id === "string" && /^\d{1,20}$/.test(p.id)
           ? { id: p.id, name: String(p.name || "").slice(0, 200), size: String(p.size || "").slice(0, 40), price: null, inStock: true }
           : null;
-      items.push({ key: itemKey(raw.name), name: raw.name, qty, search, product });
+      const wanted = !product && typeof raw.wanted === "string" && raw.wanted.trim() ? raw.wanted.slice(0, 200) : null;
+      items.push({ key: itemKey(raw.name), name: raw.name, qty, search, product, ...(wanted ? { wanted } : {}) });
     }
     return items;
   }
@@ -128,7 +129,8 @@
       products: () => ask(async (api) => ({ products: await api.products() })),
       list: () => ask(async (api) => api.shoppingList()),
       candidates: (jobId, items) => ask(async (api) => ({ picks: await api.candidates(jobId, items) })),
-      pick: (items) => ask(async (api) => ({ picks: await api.pick(items) })),
+      pick: (items, check) => ask(async (api) => ({ picks: await api.pick(items, check) })),
+      change: (change) => ask(async (api) => api.change(change)), // SG11
       snapshot: (lines) => ask(async (api) => ({ kept: Boolean(((await api.snapshot(lines)) || {}).kept) })),
       purchases: (products, window) => ask(async (api) => api.purchases(products, window)),
       setProduct: (name, product) => ask(async (api) => (await api.setProduct(name, product), {})),

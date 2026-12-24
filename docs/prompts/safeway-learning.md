@@ -13,6 +13,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | SG7 | Safeway learning: vague items ask | Safeway learning | [x] 2026-12-09 |
 | SG8 | Safeway learning: the cart at checkout | Safeway learning | [x] 2026-12-09 |
 | SG9 | Safeway learning: past purchases from "Buy it again" | Safeway learning | [x] 2026-12-09 |
+| SG11 | Safeway learning: the helper as a side panel that asks | Safeway learning | [x] 2026-12-23 |
 
 ### SG1 · Safeway learning: order emails read by rule
 Status: [x] 2026-12-09
@@ -398,3 +399,30 @@ Notes:
   (up to four levels deep).
 - Setup: reload the unpacked extension (0.4.0).
 - Tests: `tests/scenarios/test_safeway_purchases.py` (4), `extension/safeway/tests/history.test.js` (4).
+
+### SG11 · Safeway learning: the helper as a side panel that asks
+Status: [x] 2026-12-23
+Depends on: SG7
+- Design: the clickable mock (docs/DESIGN_DOCS.md, Safeway learning). Michael on 23 Dec: x takes the
+  item off Themi's list, and the popup becomes a side panel.
+- The panel asks what only Telegram asked: which product for a vague item, where something Safeway
+  hasn't got is from, a swap for something out of stock, and a yes to a new pick.
+- Every row can be removed (with Undo), has a quantity, and opens to other products they've bought,
+  "Already have it" and "From another store".
+Tests: the list change API, the panel's rows and questions, a pick that waits for a yes, an answer
+during a fill.
+
+Notes:
+- `themi_home.safeway_panel`; `POST /api/safeway/list/change` (remove, have, store, undo). A token can put
+  back only the last thing it took off, until a restart; it can't add. A thing to buy is ticked off its
+  list rather than deleted, so Undo brings back the same item.
+- `/api/safeway/list` also has each item's `products` and `ask`, the `stores` and the `unplaced` items.
+  `/api/safeway/pick` with `check` learns only what they already buy; a new pick is learned when someone
+  says yes, so one that's skipped isn't next time's product. An older helper works as before.
+- Differs from the mock: the list has no prices (Themi doesn't know them until Safeway is searched), new
+  picks are asked about during the fill rather than before it, with "Add all N of Themi's picks", and a
+  different product or quantity chosen on a row is for this cart (the checkout teaches the rest, SG8).
+- A cart started from Themi still asks in Telegram, and its new picks still go straight in.
+- **Wording to confirm with Michael:** the panel's questions and buttons (`asks` in `lib/popup.js`).
+- Setup: update the Pi, reload the extension (0.5.0; needs Chrome 116) and open Safeway tabs. Try it on
+  the real site with SG10's run: only pretend pages have been used.

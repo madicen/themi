@@ -146,7 +146,7 @@ test("job items: a remembered product skips the search; search words are what's 
 test("the popup's list comes from Themi through the worker (SW1)", async () => {
   const items = [{ name: "eggs", qty: 1, search: "eggs", product: null, from: "groceries" }];
   const s = setup({ list: [200, { items, waiting: true }] });
-  assert.deepEqual(await s.worker.list(), { ok: true, items, waiting: true });
+  assert.deepEqual(await s.worker.list(), { ok: true, items, waiting: true, stores: [], unplaced: [] });
   const unpaired = setup({ settings: {} });
   assert.equal((await unpaired.worker.list()).ok, false);
   const revoked = setup({ list: [401, { error: "not connected" }] });

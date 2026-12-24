@@ -113,6 +113,7 @@
   "POST /api/safeway/claim",
   "POST /api/safeway/jobs/{job_id:int}/candidates",
   "POST /api/safeway/jobs/{job_id:int}/results",
+  "POST /api/safeway/list/change",
   "POST /api/safeway/pick",
   "POST /api/safeway/purchases",
   "POST /children/activities",

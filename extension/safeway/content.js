@@ -1,10 +1,10 @@
 // The extension's side of a safeway.com tab. The popup asks it to fill the cart, and so
 // does the service worker with a job from Themi (35d); it gets the page's values from
 // page.js, runs the fill and keeps progress and results in chrome.storage.local so the
-// popup can close and reopen.
+// popup (a side panel since SG11) can close and reopen.
 (function () {
   const { createClient, readyToShop } = globalThis.ThemiSafeway;
-  const { fillCart, alternatives, choose, createMemory } = globalThis.ThemiFill;
+  const { fillCart, settle, alternatives, choose, createMemory } = globalThis.ThemiFill;
   const { itemKey } = globalThis.ThemiList;
   const { createRemoteMemory } = globalThis.ThemiLink;
   const { jobItems } = globalThis.ThemiWorker;
@@ -14,6 +14,8 @@
   const ask = (msg) => chrome.runtime.sendMessage(msg);
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   let running = false;
+  let answers = Promise.resolve();
+  let live = null; // the fill going on: its result and cart (SG11)
 
   function cartId() {
     try {
@@ -62,7 +64,7 @@
   async function picker(jobId) {
     if (!(await paired())) return null;
     return async (items) => {
-      const msg = jobId !== undefined ? { type: "themi-candidates", jobId, items } : { type: "themi-pick", items };
+      const msg = jobId !== undefined ? { type: "themi-candidates", jobId, items } : { type: "themi-pick", items, check: true };
       const res = await ask(msg);
       if (!res || !res.ok) throw new Error((res && res.detail) || "Themi didn't answer.");
       return res.picks;
@@ -80,16 +82,36 @@
         client: await client(),
         memory: await memory(),
         pick: await picker(jobId),
-        onProgress: (p) => storage.set({ run: { state: "running", at: Date.now(), ...p } }),
+        check: jobId === undefined, // SG11: the panel asks about new picks; Telegram names them
+        onStart: (going) => (live = going),
+        onProgress: (p) => storage.set({ run: { state: "running", at: Date.now(), ...p, result: live && live.result } }),
       });
     } catch (e) {
       result = { added: [], notFound: [], outOfStock: [], failed: [], stopped: String(e.message || e) };
     } finally {
       running = false;
+      live = null;
     }
     await storage.set({ run: { state: "done", at: Date.now(), result, fromThemi: Boolean(jobId) } });
     if (jobId !== undefined) ask({ type: "job-done", jobId, result }).catch(() => {});
     return result;
+  }
+
+  // SG11: an answer went in: the fill's result says so, in the one going on or the last.
+  async function answered(msg, product) {
+    const entry = { item: String(msg.item), key: String(msg.key), qty: Number(msg.qty) || 1, product, was: msg.was };
+    if (live) return void settle(live.result, msg.group, entry.item, entry);
+    const { run: last } = await storage.get("run");
+    if (last && last.state === "done" && last.result) await storage.set({ run: { ...last, result: settle(last.result, msg.group, entry.item, entry) } });
+  }
+
+  async function chosen(msg) {
+    const picked = await choose({
+      key: String(msg.key), name: String(msg.item), qty: Number(msg.qty) || 1, product: msg.product,
+      client: await client(), memory: await memory(), cart: live && live.cart, remember: msg.remember !== false,
+    });
+    if (picked.ok) await answered(msg, picked.product);
+    return picked;
   }
 
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -130,9 +152,9 @@
         reply({ ok: false, detail: "That isn't a Safeway product." });
         return false;
       }
-      client()
-        .then(async (c) => choose({ key: String(msg.key), qty: Number(msg.qty) || 1, product: msg.product, client: c, memory: await memory() }))
-        .then(reply, (e) => reply({ ok: false, detail: String(e.message || e) }));
+      answers = answers.then(() => chosen(msg)); // one at a time
+      answers.then(reply, (e) => reply({ ok: false, detail: String(e.message || e) }));
+      answers = answers.catch(() => {});
       return true;
     }
     return false;

@@ -36,11 +36,18 @@ test("the API sends the token, never cookies, and reads jobs", async () => {
 });
 
 test("the grocery list a cart would be filled from (SW1)", async () => {
-  const body = { items: [{ name: "eggs", qty: 1, search: "eggs", product: null, from: "groceries" }], waiting: false };
+  const body = { items: [{ name: "eggs", qty: 1, search: "eggs", product: null, from: "groceries" }], waiting: false, stores: ["Costco"], unplaced: ["eggs"] };
   const themi = fakeThemi({ "GET /api/safeway/list": [200, body] });
   const api = createThemiApi({ base: "https://themi.test", token: "swh_abc", fetchFn: themi.fetchFn });
   assert.deepEqual(await api.shoppingList(), body);
   assert.equal(themi.calls[0].headers.Authorization, "Bearer swh_abc");
+});
+
+test("a change to the list is posted, and answers with the list (SG11)", async () => {
+  const themi = fakeThemi({ "POST /api/safeway/list/change": [200, { ok: true, items: [], waiting: false }] });
+  const api = createThemiApi({ base: "https://themi.test", token: "swh_abc", fetchFn: themi.fetchFn });
+  assert.deepEqual(await api.change({ name: "eggs", do: "remove" }), { items: [], waiting: false, stores: [], unplaced: [] });
+  assert.deepEqual(themi.calls[0].body, { name: "eggs", do: "remove" });
 });
 
 test("no job is null, and a 401 is Revoked", async () => {
