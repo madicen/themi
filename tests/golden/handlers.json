@@ -33,6 +33,8 @@
     "expense_gsheet",
     "expense_review",
     "expense_sheet",
+    "flight",
+    "flight_find",
     "focus",
     "fridge_check",
     "fridge_filter",
@@ -199,6 +201,8 @@
     "TravelHeadsUps.on_parking_answer"
   ],
   "usage_meters": [
+    "adsb.calls",
+    "airlabs.calls",
     "anthropic.requests",
     "catgenie.calls",
     "cloudflare.pictures",

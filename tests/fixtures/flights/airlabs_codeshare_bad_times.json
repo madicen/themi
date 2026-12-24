@@ -1,0 +1,19 @@
+{
+  "response": {
+    "flight_number": "8178", "flight_icao": "VOZ8178", "flight_iata": "VA8178",
+    "cs_airline_iata": "UA", "cs_flight_number": "1094", "cs_flight_iata": "UA1094",
+    "dep_icao": "KTPA", "dep_iata": "TPA", "dep_terminal": null, "dep_gate": "A9",
+    "dep_time": "2026-12-22 16:25", "dep_time_utc": "2026-12-22 21:25",
+    "dep_estimated": "2026-12-22 16:32", "dep_estimated_utc": "2026-12-22 21:32",
+    "dep_actual": "2026-12-22 16:32", "dep_actual_utc": "2026-12-22 21:32",
+    "arr_icao": "KSFO", "arr_iata": "SFO", "arr_terminal": "INTL", "arr_gate": "A9", "arr_baggage": "D4",
+    "arr_time": "2026-12-22 19:27", "arr_time_utc": "2026-12-23 03:27",
+    "arr_estimated": "2026-12-22 16:46", "arr_estimated_utc": "2026-12-22 21:46",
+    "arr_actual": "2026-12-22 16:46", "arr_actual_utc": "2026-12-22 21:46",
+    "status": "landed", "duration": 362, "delayed": 22, "dep_delayed": 7, "arr_delayed": 22,
+    "aircraft_icao": "B39M", "percent": 100,
+    "dep_name": "Tampa International Airport", "dep_city": "Tampa", "dep_country": "US",
+    "arr_name": "San Francisco International Airport", "arr_city": "San Francisco", "arr_country": "US",
+    "airline_iata": "VA", "airline_name": "Virgin Australia"
+  }
+}

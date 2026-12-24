@@ -86,6 +86,7 @@ from themi_google.walk_ins import WalkIns, spot
 
 if TYPE_CHECKING:
     from themi.core.services import Services
+    from themi_google.connectors.gcal.busy import CalendarBusy
 
 log = logging.getLogger(__name__)
 # EM5: load for the energy model
@@ -368,6 +369,29 @@ class TravelHeadsUps:
         self._trips: dict[int, Trip] = {}  # F101e: the last drive each was told about
         self.stops: list[Callable[[Member, Entry], KeptStop | None]] = []
         self.with_child: list[Callable[[str], str | None]] = []
+        # FL3: what another module adds to a person's events, for heads-ups, the leave card
+        # and the drive's load alone (a flight's pickup: `source` "flight:N"), each
+        # (member, start, end) -> entries; nothing else in Themi reads them.
+        self.extra_entries: list[Callable[[Member, datetime, datetime], list[Entry]]] = []
+        # FL3: an event's walk-in when its module knows better (meeting at the curb: none)
+        self.walk_ins_for: list[Callable[[Member, Entry], WalkIn | None]] = []
+        # FL3: a line after the heads-up's own ("the cell phone lot is 4 minutes away")
+        self.notes: list[Callable[[Member, Entry], str]] = []
+        # FL3: events whose drive's load another module gives (it moves with a flight before
+        # any heads-up), by `event_key`: the heads-up's rows don't count it twice
+        self.loaded_elsewhere: list[Callable[[str], bool]] = []
+
+    def _calendars(self) -> _WithExtras | None:
+        """The calendar reader, with what modules add (FL3)."""
+        reader = self.services.maybe(keys.calendars)
+        if reader is None:
+            return None
+        return _WithExtras(reader, self.extra_entries)
+
+    @classmethod
+    def event_key(cls, entry: Entry) -> str:
+        """The key heads-ups are kept by (title and place), for another module (FL3)."""
+        return cls._event_key(entry)
 
     def driven_by_someone_else(self, member: Member, entry: Entry) -> bool:
         """KS7: another adult drives her to this one."""
@@ -437,7 +461,7 @@ class TravelHeadsUps:
             "WHERE member_id = ? AND leave_by IS NOT NULL AND leave_by < ? AND starts_at > ?",
             (member.id, to_utc_iso(end + timedelta(days=1)), to_utc_iso(start - timedelta(days=1))),
         )
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         entries = (
             reader.entries(member, start - timedelta(days=1), end + timedelta(days=1))
             if reader is not None
@@ -445,6 +469,8 @@ class TravelHeadsUps:
         )
         ends = {e.starts_at: e.ends_at for e in entries if e.location}  # by start: the key
         for row in rows:
+            if any(hook(row["event_id"]) for hook in self.loaded_elsewhere):
+                continue  # FL3: its module gives this drive's load
             leave, arrive = (datetime.fromisoformat(row["leave_by"]),
                              datetime.fromisoformat(row["starts_at"]))  # fmt: skip
             her = self._child_of(row["title"] or "")  # KS7: tagged with her
@@ -468,7 +494,7 @@ class TravelHeadsUps:
     def mark_away(self, now: datetime) -> None:
         """A trip (an all-day event somewhere, not at home) is the `away` state while it
         lasts: capacity as usual, but those days teach the baseline nothing."""
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if reader is None:
             return
         for member in self.services.store.list_members():
@@ -488,7 +514,7 @@ class TravelHeadsUps:
         """Scheduler job: send the heads-ups that are due. Returns how many went."""
         self.mark_away(clock.now())  # EM5
         found = self.home()
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if found is None or reader is None:
             return 0
         _, home = found
@@ -552,6 +578,9 @@ class TravelHeadsUps:
         settle is its person's, or on a family-calendar event the largest among everyone it
         goes to, so they all leave together. PW2: the place's parking and walk in, said or
         guessed; else the person's (the largest's) own default. No lookups: what's kept."""
+        for hook in self.walk_ins_for:  # FL3
+            if (given := hook(owner, entry)) is not None:
+                return given
         prefs = [
             self.services.store.preferences(m.id, TravelPreferences)
             for m in self._going(owner, entry)
@@ -567,7 +596,7 @@ class TravelHeadsUps:
         gets heads-ups (who it goes to)."""
         if not self.on_family_calendar(entry):
             return [owner]
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         going = [owner]
         key = self._event_key(entry)
         for member in self.services.store.list_members():
@@ -627,7 +656,7 @@ class TravelHeadsUps:
         """F46d (bug #219): when the heads-up to get ready comes for an event of theirs that
         day that `text` names (its title's or place's words), or None."""
         found = self.home()
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         prefs = self.services.store.preferences(member.id, TravelPreferences)
         if found is None or reader is None or not prefs.leave_heads_up:
             return None
@@ -703,6 +732,7 @@ class TravelHeadsUps:
             f"{opening(entry.title)} at {_clock(entry.starts_at.astimezone(tz))}{there_by}, about "
             f"{drive}: {when}."
         )
+        text += "".join(f" {note}" for hook in self.notes if (note := hook(member, entry)))
         self.db.execute(
             "INSERT INTO travel_headsups (member_id, event_id, starts_at, sent_at, leave_by, "
             "ready_from, drive_minutes, traffic, title, away, stop_name, stop_kind, "
@@ -777,7 +807,7 @@ class TravelHeadsUps:
         what each worked out when it went (the wall never looks a drive up). One per event,
         with everyone it went to; gone when the event has moved or gone from the calendar, or
         the person has switched heads-ups off. Soonest leave-by first."""
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if reader is None:
             return []
         rows = self.db.query(
@@ -821,7 +851,7 @@ class TravelHeadsUps:
         return sorted(found.values(), key=lambda leaving: leaving.leave_by)
 
     def _still_on(self, member: Member, row: dict[str, Any]) -> bool:
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if reader is None:
             return False
         starts = datetime.fromisoformat(row["starts_at"])
@@ -896,7 +926,7 @@ class TravelHeadsUps:
 
     def just_started(self, viewer: Member, words: str) -> tuple[Member, Entry] | None:
         """F101c: an event with these words that began in the last hour, latest first."""
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if reader is None:
             return None
         now = clock.now()
@@ -927,7 +957,7 @@ class TravelHeadsUps:
         these words. F67d (reply 659): or a long one under way (`LONG_EVENT`, people come and
         go), unless one with those words is still to start today. `waiting` (F109a): one on
         a card of theirs, not answered yet, too."""
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if reader is None:
             return None
         now = clock.now()
@@ -957,7 +987,7 @@ class TravelHeadsUps:
         it's been worked out; else worked out now. Nothing is sent or kept. `words` pick the
         event only when `viewer` may see its title."""
         found = self.home()
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if found is None or reader is None:
             raise TravelError("there's no home address yet (the Family page on the website)")
         home = found[1]
@@ -1043,7 +1073,7 @@ class TravelHeadsUps:
     def event_at(self, viewer: Member, address: str) -> tuple[Member, Entry] | str | None:
         """F67d (reply 659): the event today at this address (one under way or still to
         come), so a drive there with a stop or an arrival is that event's. Several: why."""
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         wanted = self.address_for(viewer, address)
         if reader is None or wanted is None:
             return None
@@ -1214,7 +1244,7 @@ class TravelHeadsUps:
         """Their events with a place still to get to today, soonest first, each with whether
         it's soon enough to be what "I'm leaving" means."""
         found = self.home()
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if found is None or reader is None:
             return []
         tz, out = self._tz(), []
@@ -1588,7 +1618,7 @@ class TravelHeadsUps:
         """F81h: their event at `place` that ends before `before`, the same day, back to back
         (`BACK_TO_BACK`): a place they said that's the place of that event is that stop,
         said another way, so the drive starts there ("leave there", no getting ready)."""
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if reader is None:
             return None
         tz = self._tz()
@@ -1609,7 +1639,7 @@ class TravelHeadsUps:
         return None
 
     def _event_before(self, member: Member, words: str, before: datetime) -> Entry | None:
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if reader is None:
             return None
         found = [
@@ -1623,7 +1653,7 @@ class TravelHeadsUps:
     async def _before(self, owner: Member, entry: Entry) -> Origin | None:
         """The owner's event with a place that ends 90 minutes or less before `entry`
         starts, the same day: they'll drive from there (F41d)."""
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         home = self.home()
         if reader is None or home is None:
             return None
@@ -2211,7 +2241,7 @@ class TravelHeadsUps:
         the heads-up went to, and the drive is timed again now, so a new heads-up (and card)
         comes when it's due. A tap, not the wall's poll: the poll never looks a drive up."""
         event_id, _, starts = leaving_key.rpartition("@")
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         found = self.home()
         if not event_id or reader is None or found is None:
             return
@@ -2476,7 +2506,7 @@ class TravelHeadsUps:
         """PW4: ask about the new places coming up (`free`: who can still be asked today;
         those asked are taken off it)."""
         found = self.home()
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if found is None or reader is None:
             return 0
         home = found[1]
@@ -2604,7 +2634,7 @@ class TravelHeadsUps:
     ) -> Entry | None:
         """F82d: the asked-about event as the calendar has it now (by title and start), else
         another of theirs at the same place in the next `ASK_AHEAD`; None when neither."""
-        reader = self.services.maybe(keys.calendars)
+        reader = self._calendars()
         if reader is None:
             return None
         now = clock.now()
@@ -3233,3 +3263,31 @@ async def set_place_parking(ctx: ToolContext, args: dict[str, Any]) -> str:
         ctx.member, str(args["place"]), None if minutes < 0 else minutes,
         str(args.get("note") or ""), early,
     )  # fmt: skip
+
+
+class _WithExtras:
+    """FL3: the calendar reader as travel reads it: a person's events and what modules add
+    (`TravelHeadsUps.extra_entries`), soonest first. Everything else is the reader's."""
+
+    def __init__(
+        self,
+        reader: CalendarBusy,
+        extras: list[Callable[[Member, datetime, datetime], list[Entry]]],
+    ) -> None:
+        self._reader = reader
+        self._extras = extras
+
+    def entries(self, member: Member, start: datetime, end: datetime) -> list[Entry]:
+        found = self._reader.entries(member, start, end)
+        if not self._extras:
+            return found
+        for hook in self._extras:
+            try:
+                found += [e for e in hook(member, start, end)
+                          if e.ends_at > start and e.starts_at < end]  # fmt: skip
+            except Exception:
+                log.exception("A module's travel entries failed")
+        return sorted(found, key=lambda e: (e.starts_at, not e.all_day))
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._reader, name)

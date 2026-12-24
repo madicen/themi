@@ -156,6 +156,37 @@ TRIPS = ToolGroup(  # VA1: a trip away, and getting ready for it
     order=125,
 )
 
+FLIGHTS = ToolGroup(  # FL1: following a flight, to pick someone up or to catch it
+    name="flights",
+    description="a flight to follow: picking someone up when they land, dropping someone "
+    "off, or catching our own",
+    words=(
+        "\\bflights?\\b|\\bfly(?:ing)?\\b|\\bflew\\b|\\blands?\\b|landing|airport|\\bplane\\b"
+        "|\\b(?:pick|get|meet|collect)(?:ing)? (?:her|him|them|\\w+) (?:up|from)\\b"
+        "|\\b(?:get|meet) (?:her|him|them)\\b"
+        "|drop(?:ping)? (?:her|him|them|\\w+) off"
+        # FL8: an airport step's time ("SFO security is more like 20"), or at the gate
+        "|\\b(?:airport|tsa|(?-i:[A-Z]{3})) security\\b|\\bsecurity (?:line|takes|is more like)\\b"
+        "|\\bat (?:the|our|my) gate\\b"
+    ),
+    examples=(
+        "Mom's on UA 1532 Thursday, can you get her?",
+        "My sister lands at SFO on the 24th, flight AS 1234",
+        "Can you follow my flight tomorrow, HA 11?",
+        "I'm dropping Dad off for his flight Saturday, WN 123",
+        "We fly HA 11 on the 9th",
+        "SFO security is more like 20 minutes",
+        "We're at the gate",
+        "Is Dad's plane on time? He's on DL 401",
+        "Grandma flies into Oakland Friday on WN 2210, I'll get her",
+        "Stop following the flight from Chicago",
+        "Our flight home is AS 12 on Sunday, keep an eye on it",
+        "Taking the kids to the airport for their 6 am flight, UA 300",
+    ),
+    tools=("follow_flight", "flight_time"),
+    order=126,
+)
+
 
 CALLS = ToolGroup(
     name="calls",

@@ -16,6 +16,7 @@ from tests.fakes.catgenie import FakeCatGenie
 from tests.fakes.cozyla import EMAIL as COZYLA_EMAIL
 from tests.fakes.cozyla import PASSWORD as COZYLA_PASSWORD
 from tests.fakes.cozyla import FakeCozyla
+from tests.fakes.flights import FakeFlights
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.gdocs_api import FakeGdocs
 from tests.fakes.gmail_api import FakeGmail
@@ -69,6 +70,7 @@ def connector_options(
     weather: FakeWeather | None = None,
     rates: FakeRates | None = None,
     carriers: FakeCarriers | None = None,
+    flights: FakeFlights | None = None,
     timezone: str = "America/Los_Angeles",
 ) -> dict[str, tuple[object, ...]]:
     config = google_config(google, gmail, gcal, gtasks, gdocs, gsheets, people)
@@ -102,6 +104,8 @@ def connector_options(
     given("smarthq", smarthq)  # OV2
     given("keep", keep.connect if keep else None)
     given("weather", weather.client() if weather else None)  # WX1
+    if flights is not None:  # FL1: with travel, it needs; FL9: adsb.lol's fake too
+        clients["flights"] = (flights.client(), flights.adsb_client())
     return clients
 
 

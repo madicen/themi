@@ -156,6 +156,7 @@ tasks = "themi.standard.tasks:TasksModule"
 telegram = "themi.standard.telegram:TelegramModule"
 thinq = "themi_home.home_modules:ThinqModule"
 trips = "themi_home.trips:TripsModule"  # VA1
+flights = "themi_home.flights:FlightsModule"  # FL1
 lg_fridge = "themi_home.fridge_device:LgFridgeModule"  # FX1
 travel = "themi_google.connector_modules:TravelModule"
 tuya = "themi_home.home_modules:TuyaModule"
@@ -191,6 +192,7 @@ themi_home = [  # CR17b: its own pages' templates and static files
     "meals_schema/*.sql",  # 35a: the meal log
     "leftovers_schema/*.sql",  # FR1: the fridge list
     "trips_schema/*.sql",  # VA1: trips and vacation mode
+    "flights_schema/*.sql",  # FL1: the flights followed
     "children_schema/*.sql",  # KM3: stages and grants
     "children_baby_schema/*.sql",  # KB1: the baby's logs
     "children_milestones_schema/*.sql",  # KG1: her milestones and firsts

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_page.html" import setting_form %}
+{% from "_row.html" import row %}
+{% block title %}Flights · Themi{% endblock %}
+{% block content %}
+<h1>Flights</h1>
+<p class="muted">The flights Themi is following: someone to pick up, someone to drop off, or
+your own. Say one in chat ("Mom's on UA 1532 Thursday, can you get her?") and Themi works out
+when to leave, and tells you when that moves.</p>
+
+<h2>Following</h2>
+<div class="rows">
+  {% for r in flights %}
+  {% call(part) row(r.title, meta=r.day, id="flight-" ~ r.f.id) %}
+  {% if part == "body" %}
+    {% if r.route %}<p>{{ r.route }}{% if r.codeshare %} (flown as {{ r.codeshare }}){% endif %}</p>{% endif %}
+    <p>{{ r.time }}</p>
+    {% if r.driver %}<p>{{ r.driver }} is driving.</p>{% endif %}
+    {% if r.read %}<p class="muted">Last checked at {{ r.read }}.</p>{% endif %}
+    <div class="danger-zone buttons">
+      <form method="post" action="/flights/{{ r.f.id }}/off">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="danger">Stop following it</button>
+      </form>
+    </div>
+  {% endif %}
+  {% endcall %}
+  {% else %}
+  <p class="empty muted">No flights followed yet.</p>
+  {% endfor %}
+</div>
+
+<h2>Who flies</h2>
+<p class="muted">What Themi guesses first for each person; the message about each flight lets
+you change it for that flight.</p>
+<div class="rows">
+  {% for t in travellers %}
+  {% call(part) row(t.name, meta="" if t.guest else "In the household", id="traveller-" ~ t.id) %}
+  {% if part == "body" %}
+    <form method="post" action="/flights/travellers/{{ t.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if t.guest %}
+      <label>Pronouns <select name="pronouns">
+        {% for value, words in pronouns %}<option value="{{ value }}"{% if t.pronouns == value %} selected{% endif %}>{{ words }}</option>{% endfor %}
+      </select></label>
+      {% endif %}
+      <label><input type="checkbox" name="checks_bag"{% if t.checks_bag %} checked{% endif %}> Usually checks a bag</label>
+      <label><input type="checkbox" name="assistance"{% if t.assistance %} checked{% endif %}> Needs assistance off the plane</label>
+      <label><input type="checkbox" name="global_entry"{% if t.global_entry %} checked{% endif %}> Has Global Entry</label>
+      <label><input type="checkbox" name="precheck"{% if t.precheck %} checked{% endif %}> Has PreCheck</label>
+      <button class="primary">Save</button>
+    </form>
+  {% endif %}
+  {% endcall %}
+  {% else %}
+  <p class="empty muted">Nobody yet: travellers are added as flights are followed.</p>
+  {% endfor %}
+</div>
+
+<h2>Times Themi has learned</h2>
+<p class="muted">Each step starts from a usual time. A time someone says wins ("SFO security is
+more like 20 minutes"); otherwise, after three trips, Themi uses the middle of the last five,
+so one odd day doesn't swing it.</p>
+<div class="rows">
+  {% for t in learned %}
+  {% call(part) row(t.what ~ " · " ~ t.where, meta=t.minutes, id="learned-" ~ loop.index) %}
+  {% if part == "body" %}<p class="muted">{{ t.source }}</p>{% endif %}
+  {% endcall %}
+  {% else %}
+  <p class="empty muted">Nothing yet: the usual times are used until a trip or two shows otherwise.</p>
+  {% endfor %}
+</div>
+
+<h2>Flight data</h2>
+<p>AirLabs calls this month: {{ used }} of {{ limit }}. Themi stops before the limit and works
+from the last times it saw.</p>
+<p class="muted">The AirLabs key is on <a href="/modules/flights">the Flights module's page</a>.</p>
+{% if member.is_admin %}
+<div id="landing">
+{{ setting_form(household_part(member, "flights", "adsb"), csrf, "/flights#landing") }}
+</div>
+{% endif %}
+<p class="muted">{{ adsb_used }} of {{ adsb_limit }} adsb.lol lookups today. Positions from
+<a href="https://www.adsb.lol/">adsb.lol</a>, under the
+<a href="https://opendatacommons.org/licenses/odbl/1.0/">Open Database License (ODbL 1.0)</a>.</p>
+{% endblock %}

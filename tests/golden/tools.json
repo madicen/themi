@@ -235,9 +235,17 @@
     "group": "core",
     "spec": "c5f5d9fa11a9"
   },
+  "flight_time": {
+    "group": "flights",
+    "spec": "c0c2cdc69092"
+  },
   "focus_now": {
     "group": "core",
     "spec": "5ab8c26b8c91"
+  },
+  "follow_flight": {
+    "group": "flights",
+    "spec": "7caaf23c6d5f"
   },
   "forget_expected_email": {
     "group": "email",
@@ -349,7 +357,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "5cf13632e54c"
+    "spec": "d3ae7a05bf00"
   },
   "move_expense": {
     "group": "spending",

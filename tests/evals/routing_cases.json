@@ -1716,6 +1716,22 @@
    "tools": [
     "add_calendar_event"
    ]
+  },
+  {
+   "id": "flight-pickup",
+   "kind": "plain",
+   "message": "My aunt lands at SFO Friday on AA 22, I'm picking her up",
+   "tools": [
+    "follow_flight"
+   ]
+  },
+  {
+   "id": "flight-security-said",
+   "kind": "paraphrase",
+   "message": "Security at SJC only takes about 15 minutes",
+   "tools": [
+    "flight_time"
+   ]
   }
  ]
 }
