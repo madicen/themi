@@ -299,7 +299,7 @@ class Departures:
                 if flight.bag
                 else f"going straight to security {day}."
             )
-            text = f"Check-in for {spaced(flight.number)} is open. Doing it today means {after}"
+            text = f"Check-in for {spaced(flight.number)} is open. Doing it now means {after}"
             await self._send(flight, text, CHECK_IN, "check-in", self._check_in_buttons(flight))
         elif remind and now >= datetime.fromisoformat(remind):
             if self.flights.tell_once(flight, "reminded"):
@@ -387,7 +387,7 @@ class Departures:
             up = f"With your usual {minutes} minutes to get ready, that's up by "
             up += f"{self.words.clock(start)}."
         else:
-            up = f"Getting ready from {self.words.clock(start)} keeps it easy."
+            up = f"Getting ready starts around {self.words.clock(start)}."
         return " ".join([opening, self.leave_line(flight), up])
 
     async def on_reading(self, before: Flight, after: Flight) -> None:

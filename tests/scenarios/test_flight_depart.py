@@ -47,6 +47,7 @@ async def test_our_flight_from_check_in_to_a_delay(
     scenario.primary.queue_text("On it.")
     await scenario.say("Erin", "I'm on HA 11 tomorrow morning")
     [said] = [s for s in scenario.inbox("Erin") if s.startswith("Got it")]
+    assert said.startswith("Got it: you're on HA 11, San Francisco to Honolulu, tomorrow.")
     assert "It leaves at 7:25 am." in said
     # HA closes bag drop an hour before; with PreCheck that's what binds: the curb at 6:15
     assert "gets you to bag drop by 6:25 am and the gate as boarding starts at 6:55 am" in said
@@ -59,7 +60,7 @@ async def test_our_flight_from_check_in_to_a_delay(
     await to(scenario, at(9, 7), "flights.depart")
     check_in = [s for s in scenario.inbox("Erin") if s.startswith("Check-in for HA 11")]
     assert check_in == [
-        "Check-in for HA 11 is open. Doing it today means no counter tomorrow, only bag drop."
+        "Check-in for HA 11 is open. Doing it now means no counter tomorrow, only bag drop."
     ]
     await scenario.tap("Erin", "Remind me tonight")
     assert scenario.inbox("Erin")[-1] == "Okay, I'll remind you at 7 pm."
@@ -110,3 +111,25 @@ async def test_a_drop_off_ends_at_the_departures_curb(
     assert "driving to the airport" in why(scenario, leave + timedelta(minutes=5))
     await scenario.tap("Erin", "Carry-on only")
     assert "gets her there by 3:55 pm." in scenario.inbox("Erin")[-1]
+
+
+async def test_two_flying_and_an_afternoon_plan(
+    scenario: Scenario, ready: FakeGcal, fake_travel: FakeTravel, fake_flights: FakeFlights
+) -> None:
+    fake_travel.place(AIRPORTS["SFO"].departures_curb, 37.6155, -122.3900)
+    leaves = at(17, 0, day=22)
+    fake_flights.set("HA11", dep="SFO", arr="HNL", leaves=leaves,
+                     lands=leaves + timedelta(hours=5, minutes=35))  # fmt: skip
+    scenario.primary.queue_tool_call(
+        "follow_flight",
+        follow(flight="HA 11", day="tomorrow", who=["me", "Husband"], use="ours"),
+    )
+    scenario.primary.queue_text("On it.")
+    await scenario.say("Erin", "We're on HA 11 tomorrow afternoon")
+    [said] = [s for s in scenario.inbox("Erin") if s.startswith("Got it")]
+    assert said.startswith("Got it: you and Husband are on HA 11")
+    [theirs] = [s for s in scenario.inbox("Husband") if s.startswith("Got it")]
+    assert theirs.startswith("Got it: Erin and you are on HA 11")
+    await to(scenario, at(20, 1), "flights.depart")
+    [plan] = [s for s in scenario.inbox("Erin") if s.startswith("For tomorrow:")]
+    assert plan.endswith("Getting ready starts around 3:05 pm.") and "up by" not in plan

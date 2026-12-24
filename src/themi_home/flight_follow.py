@@ -56,6 +56,13 @@ class FlightWords:
                 names.append(t.name)
         return _and(names) or "them"
 
+    def flying(self, flight: Flight, listener: Member | None = None) -> str:
+        """ "you're", "you and Husband are", "Erin is": who's on our own flight."""
+        who = self.who(flight, listener)
+        if who == "you":
+            return "you're"
+        return f"{who} {'are' if len(flight.travellers) > 1 else 'is'}"
+
     def route(self, reading: Reading | None) -> str:
         if reading is None:
             return ""
@@ -77,7 +84,7 @@ class FlightWords:
             "pickup": f"Got it: {self.who(flight, listener)} on {self.number(flight)}",
             "dropoff": f"Got it: dropping {self.who(flight, listener)} off for "
             f"{self.number(flight)}",
-            "ours": f"Got it: {self.who(flight, listener)} on {self.number(flight)}",
+            "ours": f"Got it: {self.flying(flight, listener)} on {self.number(flight)}",
         }[flight.use]
         lines = [f"{opening}{', ' + route if route else ''}, {day_words(flight.day, today)}."]
         lines.append(self.first_time(flight))
