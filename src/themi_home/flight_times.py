@@ -139,9 +139,21 @@ SECURITY_PRECHECK = 10
 BAG_DROP = 10
 CUTOFF = 45  # bag drop closes this long before a domestic departure (the scheduled one)
 CUTOFF_ABROAD = 60
-# Airlines whose bag drop closes earlier than the default, domestic and abroad (minutes
-# before the scheduled departure; a short list, checked against each airline's own page)
-CUTOFFS = {"HA": (60, 60), "AS": (40, 60), "B6": (40, 60), "WN": (45, 60), "UA": (45, 60)}
+# Each airline's bag drop cutoff, domestic and abroad, in minutes before the scheduled
+# departure, from its own pages (checked 23 Dec 2026). Where a page gives a range, the
+# earliest close: a bag dropped early costs minutes, one dropped late misses the flight.
+# Delta and American are the defaults (45 and 60).
+CUTOFFS = {
+    "UA": (45, 60),  # united.com, Airport process
+    "WN": (45, 60),  # southwest.com, Checked bag policy
+    "AS": (50, 60),  # alaskaair.com airport pages: 50 at most, 60 for international
+    "B6": (60, 60),  # jetblue.com: 45 to 60 domestic, 60 to 80 abroad; its contract says 60
+    "HA": (45, 60),  # hawaiianairlines.com: 45 Hawaii to the mainland, 60 international
+}
+# Airports that close bag drop earlier than any airline's own cutoff, domestic and abroad
+# (the later of the two wins): United's 90 for Honolulu's international flights, Delta's
+# 60 at JFK, 90 at St. Thomas for every airline.
+AIRPORT_CUTOFFS = {"HNL": (45, 90), "JFK": (60, 60), "STT": (90, 90)}
 CHECK_IN_OPENS = timedelta(hours=24)
 
 
@@ -164,8 +176,13 @@ def going_abroad(reading: Reading) -> bool:
 
 
 def bag_cutoff(reading: Reading, airline: str) -> int:
-    domestic, abroad_ = CUTOFFS.get(airline, (CUTOFF, CUTOFF_ABROAD))
-    return abroad_ if going_abroad(reading) else domestic
+    """Minutes before the scheduled departure bag drop closes: the airline's, or the
+    departure airport's when that's earlier."""
+    abroad = going_abroad(reading)
+    pick = 1 if abroad else 0
+    ours = CUTOFFS.get(airline, (CUTOFF, CUTOFF_ABROAD))[pick]
+    there = AIRPORT_CUTOFFS.get(reading.dep_iata)
+    return max(ours, there[pick]) if there else ours
 
 
 def delay_shift(reading: Reading) -> int:

@@ -1,6 +1,6 @@
 """FL6: our own flight and a drop-off. Erin flies HA 11, San Francisco to Honolulu, at 7:25
 am on Thursday 22 October 2026, with a checked bag and PreCheck: check-in on Wednesday, the
-plan at 8 pm, a posted delay that moves nothing with a bag, a gate change."""
+plan at 8 pm, a posted delay that bag drop holds to 5 minutes, a gate change."""
 
 from __future__ import annotations
 
@@ -49,8 +49,8 @@ async def test_our_flight_from_check_in_to_a_delay(
     [said] = [s for s in scenario.inbox("Erin") if s.startswith("Got it")]
     assert said.startswith("Got it: you're on HA 11, San Francisco to Honolulu, tomorrow.")
     assert "It leaves at 7:25 am." in said
-    # HA closes bag drop an hour before; with PreCheck that's what binds: the curb at 6:15
-    assert "gets you to bag drop by 6:25 am and the gate as boarding starts at 6:55 am" in said
+    # HA closes bag drop 45 minutes before, after security starts, so security binds
+    assert "gets you to bag drop by 6:35 am and the gate as boarding starts at 6:55 am" in said
     leave = clock_of(said, "Leaving at")
     [flight] = book.watching()
     assert flight.use == "ours" and flight.bag
@@ -75,14 +75,16 @@ async def test_our_flight_from_check_in_to_a_delay(
     up = clock_of(plan, "that's up by")
     assert clock_of(plan, "Leaving at") == leave and leave - up == timedelta(minutes=15)
 
-    # A posted delay of 40 minutes moves nothing with a bag; said at once with a gate change
+    # A posted delay of 40 minutes: half would be 20, but bag drop (45 before the scheduled
+    # time, plus 10 to drop it) holds it to 5, too small to call a move; said at once with
+    # a gate change
     fake_flights.estimate("HA11", leaves=LEAVES + timedelta(minutes=40))
     fake_flights.gate("HA11", dep_gate="A3")
     sent = await to(scenario, at(4, 0, day=22), "flights.watch")
     changed = [s for s in scenario.inbox("Erin") if s.startswith("HA 11 has moved")]
     assert changed == [
         "HA 11 has moved to gate A3, and now leaves at 8:05 am. Bag drop still closes on the "
-        f"scheduled time, so leaving at {said_clock(leave)} still works."
+        f"scheduled time, so leaving at {said_clock(leave + timedelta(minutes=5))} still works."
     ], scenario.inbox("Erin")
     assert not any("running" in s or "now leaves" in s for s in sent if s not in changed)
 

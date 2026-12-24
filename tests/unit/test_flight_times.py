@@ -78,9 +78,12 @@ def test_each_departure_step() -> None:
     # a bag: dropped before security (it closes 45 minutes before, later than that)
     bag = departure(outbound(), airline="UA", bag=True)
     assert bag is not None and (before(bag.bag_drop_by), before(bag.curb)) == (65, 75)
-    # with PreCheck the airline's cutoff is what binds: HA closes bag drop at 60 minutes
+    # with PreCheck the airline's cutoff is what binds: JetBlue closes bag drop at 60 minutes
+    b6 = departure(outbound(), airline="B6", bag=True, precheck=True)
+    assert b6 is not None and (before(b6.bag_drop_by), before(b6.curb)) == (60, 70)
+    # Hawaiian's 45 doesn't: bags are dropped before security, 50 minutes before
     ha = departure(outbound(), airline="HA", bag=True, precheck=True)
-    assert ha is not None and (before(ha.bag_drop_by), before(ha.curb)) == (60, 70)
+    assert ha is not None and (before(ha.bag_drop_by), before(ha.curb)) == (50, 60)
     abroad = departure(outbound(arr_country="JP"), airline="UA", bag=True, precheck=True)
     assert abroad is not None and before(abroad.bag_drop_by) == 60
     learned = departure(outbound(), airline="UA", bag=False, learned={"security": 40})
@@ -101,5 +104,28 @@ def test_the_delay_rule() -> None:
     assert bag is not None and (before(bag.curb), bag.shift) == (55, 20)
     assert before(bag.bag_drop_by) == 45
     # when the cutoff already binds, a delay moves nothing
-    ha = departure(outbound(late=60), airline="HA", bag=True, precheck=True)
-    assert ha is not None and (before(ha.curb), ha.shift) == (70, 0)
+    b6 = departure(outbound(late=60), airline="B6", bag=True, precheck=True)
+    assert b6 is not None and (before(b6.curb), b6.shift) == (70, 0)
+
+
+def test_each_airlines_bag_cutoff() -> None:
+    """The airlines' own cutoffs (checked 23 Dec 2026), and the airports that close earlier."""
+    from themi_home.flight_times import bag_cutoff
+
+    def flying(dep: str, arr_country: str = "US") -> Reading:
+        return Reading("X1", "", "scheduled", dep, "HNL", dep_country="US",
+                       arr_country=arr_country, scheduled_dep=LEAVES)  # fmt: skip
+
+    home, abroad = flying("SFO"), flying("SFO", "JP")
+    said = {
+        a: (bag_cutoff(home, a), bag_cutoff(abroad, a))
+        for a in ("UA", "WN", "AS", "B6", "HA", "DL", "AA")
+    }
+    assert said == {
+        "UA": (45, 60), "WN": (45, 60), "AS": (50, 60), "B6": (60, 60), "HA": (45, 60),
+        "DL": (45, 60), "AA": (45, 60),
+    }  # fmt: skip
+    assert bag_cutoff(flying("HNL", "JP"), "UA") == 90  # Honolulu, international
+    assert bag_cutoff(flying("HNL"), "HA") == 45
+    assert bag_cutoff(flying("JFK"), "DL") == 60
+    assert bag_cutoff(flying("STT"), "B6") == 90

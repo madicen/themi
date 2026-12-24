@@ -121,7 +121,7 @@ async def test_the_departure_card_and_the_away_card(
         assert shown.startswith("Erin flying · SFO On time HA 11 · San Francisco to Honolulu")
         for label in ("Up by", "Leave", "Bag drop", "At the gate 6:55 am", "Departs 7:25 am"):
             assert label in shown, shown
-        assert "closes 6:25 am" in shown  # Hawaiian's hour before
+        assert "closes 6:40 am" in shown  # Hawaiian's 45 minutes before
         assert "Checked in" in shown and "wall-flight-ours" in page
 
         # Away: the flight home, when it lands, when she's home
