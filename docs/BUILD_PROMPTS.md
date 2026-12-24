@@ -48,7 +48,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | FL3 | Flights: timing a pickup | Flights | [~] |
 | FL6 | Flights: departures and drop-offs | Flights | [~] |
-| FL9 | Flights: adsb.lol for the last half-hour | Flights | [ ] |
 | FL10 | Flights: FlightAware as a source | Flights | deferred |
 
 ## Tracks
@@ -935,17 +934,6 @@ Notes:
 - `flight_check_in` (24 hours before, once; Checked in / Remind me tonight at 7 pm, else in an hour), `flight_plan` (8 pm the evening before, to each goer, "up by" when leaving before 11 am, from travel's getting-ready minutes), and `flight_changed` (our flight before it goes: a gate change from one gate to another, a posted departure 10+ minutes from the last said; it says what it means for leaving and takes the place of a `flight_moved`).
 - Departures also get Checked bag / Carry-on only buttons. Travellers have PreCheck (migration 0003, the Flights page's form). `Airport.departures` names SFO's, LAX's and SEA's departures curbs.
 - Deviation: `flight_plan` goes to a drop-off's driver too (the prompt says the plan is the evening before; the plan doc's table says "our flight"). Easy to narrow if Michael prefers.
-
-### FL9 · Flights: adsb.lol for the last half-hour
-Status: [ ]
-Depends on: FL3
-Read first: the plan's "Flight data"; adsb.lol's API docs (not yet read: check the callsign
-and hex lookups and the limits first, and stop if they differ from the plan).
-- Optional, on the Flights page: in the last 30 minutes, the plane's position every 2 minutes
-  by `hex` from AirLabs; landed, taxiing and stopped at the gate; "landed" confirmed on the
-  ground; attribution for ODbL.
-**Energy:** none.
-Tests: the phases from recorded positions; the limit per day; off means AirLabs every 5.
 
 ### FL10 · Flights: FlightAware as a source (deferred)
 Status: deferred

@@ -10,6 +10,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | FL5 | Flights: finding flights in email and the calendar | Flights | [x] |
 | FL7 | Flights: Trips | Flights | [x] |
 | FL8 | Flights: learning the times | Flights | [x] |
+| FL9 | Flights: adsb.lol for the last half-hour | Flights | [x] |
 
 ### FL1 · Flights: the module, AirLabs and following a flight
 Status: [x] 2026-12-22
@@ -169,3 +170,20 @@ Notes:
 - Kept per: the gate to the curb per airport, traveller and a bag or not ("SFO:4:bag"; the bag is an addition to the plan's traveller-and-airport, as it changes the time by 25 minutes); taxi in per airport (`observe("taxi", ...)` is there for FL9); security per airport, terminal and lane ("SFO:2:precheck"), with a said time per airport.
 - Got her is timed against the gate time (`learned-curb`, once). "We're at the gate" is the new `flight_time` tool (what=at_gate): security is the time from the departures curb, less bag drop and the walk to the gate; the curb time stands for "when they parked", as nothing else knows it. `flight_time` also keeps a said time ("SFO security is more like 20 minutes"). Its eval case is `flight-time-said`; the flights tool group hears "SFO security", "security line", "at the gate" (not "the security cameras").
 - The Flights page has "Times Themi has learned": each with its minutes and source (said by whom, learned from how many, or seen and not used yet).
+
+### FL9 · Flights: adsb.lol for the last half-hour
+Status: [x] 2026-12-23
+Depends on: FL3
+Read first: the plan's "Flight data"; adsb.lol's API docs (not yet read: check the callsign
+and hex lookups and the limits first, and stop if they differ from the plan).
+- Optional, on the Flights page: in the last 30 minutes, the plane's position every 2 minutes
+  by `hex` from AirLabs; landed, taxiing and stopped at the gate; "landed" confirmed on the
+  ground; attribution for ODbL.
+**Energy:** none.
+Tests: the phases from recorded positions; the limit per day; off means AirLabs every 5.
+Notes:
+- adsb.lol's docs and OpenAPI document (read 23 December 2026) agree with the plan: `GET /v2/hex/{icao_hex}` (and `/v2/callsign/{callsign}`), no key for 500 requests a day per IP (a 24-hour bucket from the Unix epoch; 429 with Retry-After over it), data under the ODbL 1.0, `alt_baro` is "ground" on the surface. New since the plan: optional keys (`x-api-key`, free ones up to 1,000 a day) and a note that keys may be required later; the client sends one when given, but no setting asks for it yet.
+- `themi/connectors/flights/adsb.py` (`AdsbClient`, `Position`), counted on the usage card (`adsb.calls`, 500 a day, UTC). Only the plane's address leaves the house.
+- `themi_home/flight_close.py` (`CloseWatch`, job `flights.close` every 2 minutes): a pickup's last 30 minutes before the arrival until 40 after, while the plane hasn't stopped: in the air, landed (on the ground over 40 knots), taxiing, stopped (3 knots or less). On the ground it's landed (the landing message goes as before); stopped twice in a row sets the gate time from the first stop (`Pickups.gate_seen`), and the taxi in is learned for the airport (FL8). AirLabs is asked every 15 minutes as a backup while adsb.lol watches; off, out of the day's lookups (it stops 20 short), or without an address: every 5.
+- The setting is the household's "Watch the landing closely" (`FlightsHousehold.adsb`, off), on the Flights page for admins, with the day's lookups and the ODbL credit; the wall card says "Position from adsb.lol (ODbL)" and "Taxiing" when it came from there.
+- Our own flight and drop-offs don't use it (nothing to time once they're in the air).
