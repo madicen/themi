@@ -16,6 +16,7 @@ from tests.evals.routing import (
 )
 from tests.evals.scoring import Case, load_cases
 from tests.fakes.cozyla import FakeCozyla
+from tests.fakes.flights import FakeFlights
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.gmail_api import FakeGmail
 from tests.fakes.groups import GROUP_EXAMPLES, GROUPS, TOOL_GROUPS, choose_groups
@@ -106,6 +107,7 @@ async def test_the_routing_cases_load_and_name_built_tools(
     fake_travel: FakeTravel,
     fake_spotify: FakeSpotify,
     fake_thinq: FakeThinq,  # FX5: fridge_control is built with the LG fridge
+    fake_flights: FakeFlights,  # FL1: follow_flight and flight_time are built with AirLabs
 ) -> None:
     cases = load_routing_cases()
     # F80h: 24 multi messages and turns; FR1: 15 fridge cases; KB1, KG1: 4; F101: its reports' own
