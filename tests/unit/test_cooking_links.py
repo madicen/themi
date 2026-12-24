@@ -13,7 +13,7 @@ from themi.ai.errors import PermanentError
 from themi_home import cookbook as book
 from themi_home import keys
 from themi_home.cooking import Cooking, CookingPreferences
-from themi_home.cooking_links import gaps, group_words, rule_links, with_grams, words
+from themi_home.cooking_links import gaps, group_words, rule_links, whole_links, with_grams, words
 from themi_home.recipe_groceries import read_line
 
 
@@ -423,3 +423,70 @@ async def test_f83e_a_whole_recipe_on_one_step_is_taken_back(cooking: Cooking) -
     tapped("Missing ingredients", "", [1])
     db.execute(sql.read_text())
     assert cooking.links.links(recipe, items)[0] == [1]  # one line: a real fix
+
+
+# ----- F111d (bug #364): "Combine all ingredients" -------------------------------------------
+
+CRESCENTS = (
+    ["1 Cup ground walnuts or pecans", "1 Cup butter", "3/4 Cup sugar", "2.5 Cups sifted flour",
+     "1.5 tsp. vanilla extract"],
+    ["Combine all ingredients. Knead to a smooth dough and roll into balls or form into crescents. "
+     "Bake on an ungreased cookie sheet at 350\u2070F for 10 to 15 minutes. While still warm, "
+     "roll in powdered sugar."],
+)  # fmt: skip
+
+
+async def test_bug_364_all_ingredients_is_every_line(scenario: Scenario, cooking: Cooking) -> None:
+    recipe, items = stored(cooking, CRESCENTS)
+    assert rule_links(recipe, items) == {0: [2]}  # "powdered sugar": what it showed
+    calls = len(scenario.primary.requests)
+    await cooking.links.ensure(scenario.member("Erin"), recipe, items)
+    assert len(scenario.primary.requests) == calls  # nothing to ask
+    assert cooking.links.links(recipe, items) == {0: [0, 1, 2, 3, 4]}
+
+
+def whole(lines_: list[str], *steps: str) -> dict[int, list[int]]:
+    recipe = made([(t, "") for t in lines_], list(steps))
+    return whole_links(recipe, [read_line(t) for t in lines_])
+
+
+@pytest.mark.parametrize(
+    ("step", "uses"),
+    [("Blend ingredients together until smooth (2-3 minutes for the rice).", [0, 1, 2, 3]),
+     ("Combine all of the ingredients in the bag provided.", [0, 1, 2, 3]),
+     ("Mix everything in a pot, heat until bubbling.", [0, 1, 2, 3]),
+     ("Add all the ingredients except the oil to a tall glass jar.", [0, 1, 3]),
+     ("Puree all the ingredients, except the starch and oil, until smooth.", [0, 3]),
+     ("Add all ingredients except the oil. Drizzle in the olive oil slowly.", [0, 1, 2, 3])],
+)  # fmt: skip
+def test_the_ways_it_is_said(step: str, uses: list[int]) -> None:
+    assert whole(
+        ["1 Cup rice", "2 Tbsp tapioca starch", "3 Tbsp olive oil", "1 tsp salt"], step
+    ) == {0: uses}
+
+
+def test_the_rest_and_the_others_are_still_the_models() -> None:
+    lines_ = ["1 Cup rice", "1 tsp salt"]
+    for step in ("Whisk other ingredients until dissolved.", "Add the remaining ingredients.",
+                 "Mix everything else in."):  # fmt: skip
+        assert whole(lines_, step) == {}
+
+
+def test_a_step_takes_only_its_own_parts_lines() -> None:
+    from dataclasses import replace
+
+    from themi_home.cookbook import Line
+
+    recipe = made([("1 Cup flour", "For the Cake"), ("1 Cup cream", "For the Frosting"),
+                   ("1 tsp salt", "For the Frosting")], ["Whip all ingredients."])  # fmt: skip
+    items = [read_line(i.text) for i in recipe.ingredients]
+    assert whole_links(recipe, items) == {}  # which part, it doesn't say
+    recipe = replace(recipe, steps=(Line("Whip all ingredients.", "Frosting"),))
+    assert whole_links(recipe, items) == {0: [1, 2]}
+
+
+def test_one_step_with_an_exception_is_asked_about() -> None:
+    recipe = made([("1 Cup broth", ""), ("8 oz noodles", "")],
+                  ["Add all ingredients except the noodles. Boil the noodles apart."])  # fmt: skip
+    items = [read_line(i.text) for i in recipe.ingredients]
+    assert gaps(recipe, rule_links(recipe, items)) == [0]

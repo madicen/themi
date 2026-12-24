@@ -27,6 +27,8 @@ the recipe doesn't state.
 
 F83e: a step that says only a word the rule won't go by ("the beans", "the butter": several
 foods end in it) is a gap too. A recipe with one step uses every line when nothing says which.
+
+F111d: "combine all ingredients" is every line (`whole_links`), until the model's answer is in.
 """
 
 from __future__ import annotations
@@ -105,6 +107,17 @@ COLLECTIVE = re.compile(
     r"\b(?:spices|seasonings?|(?:dry|wet) ingredients|the rest|everything else|remaining)\b",
     re.IGNORECASE,
 )  # CF1: one word for several lines, so the rule can't have found them all
+# F111d (bug #364): every line, however few of them the step names besides
+ALL_OF_THEM = re.compile(
+    r"\ball\s+(?:of\s+)?(?:the\s+)?ingredients\b|\bingredients\s+together\b|"
+    r"\b(?:mix|combine|blend|add)\s+everything\b(?!\s+else)",
+    re.IGNORECASE,
+)
+ALL_BUT = re.compile(
+    rf"(?:{ALL_OF_THEM.pattern})\s*,?\s*\(?(?:except|but)\b(?:\s+for)?(?P<left>[^.;,()]*?)"
+    r"(?=[.;,()]|\s(?:to|in|into|on|until)\s|$)",
+    re.IGNORECASE,
+)
 GROUP_FILLER = {"for", "the", "and", "with"}
 GENERIC = {
     stem(w) for w in (
@@ -184,6 +197,34 @@ def rule_links(recipe: Recipe, items: list[Ingredient]) -> dict[int, list[int]]:
     return out
 
 
+def whole_links(recipe: Recipe, items: list[Ingredient]) -> dict[int, list[int]]:
+    """F111d: the steps that say "all ingredients", with every line: their own group's where
+    they have one. "Except the starch" leaves out what it names, unless the step uses it
+    elsewhere. A step with no group in a recipe of several parts says too little: not here."""
+    groups = [line.group for line in recipe.ingredients][: len(items)]
+    out: dict[int, list[int]] = {}
+    for s, step in enumerate(recipe.steps):
+        if not ALL_OF_THEM.search(step.text):
+            continue
+        mine = group_words(step.group)
+        lines = [n for n, group in enumerate(groups) if mine & group_words(group)]
+        if not lines:
+            if len(set(groups)) > 1:
+                continue
+            lines = list(range(len(groups)))
+        if (but := ALL_BUT.search(step.text)) is not None:
+            left = words(but.group("left"))
+            besides = words(step.text[: but.start()] + " " + step.text[but.end() :])
+            without = {
+                n for n in lines
+                if (named(items[n].item, left) or _head(items[n].item) in left)
+                and not named(items[n].item, besides)
+            }  # fmt: skip
+            lines = [n for n in lines if n not in without]
+        out[s] = lines
+    return out
+
+
 def gaps(recipe: Recipe, links: dict[int, list[int]]) -> list[int]:
     """Steps the rule found nothing for, though they name amounts or ingredients (F83e: or a
     word several foods end in, "the beans"), and steps with a collective word whatever it
@@ -192,6 +233,7 @@ def gaps(recipe: Recipe, links: dict[int, list[int]]) -> list[int]:
     return [
         s for s, step in enumerate(recipe.steps)
         if COLLECTIVE.search(step.text)
+        or (len(recipe.steps) == 1 and ALL_BUT.search(step.text))  # F111d
         or (not links.get(s) and (AMOUNT_WORDS.search(step.text) or common & words(step.text)))
     ]  # fmt: skip
 
@@ -235,7 +277,7 @@ class StepLinks:
         from themi_home.cooking_notes import live_fixes
 
         most = len(recipe.ingredients)
-        found = rule_links(recipe, items)
+        found = rule_links(recipe, items) | whole_links(recipe, items)
         for s, lines in (self.cached(recipe) or {}).items():
             if s in found:
                 found[s] = [n for n in lines if n < most]
