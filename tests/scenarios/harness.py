@@ -26,9 +26,9 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from tests.fakes.carriers import FakeCarriers
-from tests.fakes.flights import FakeFlights
 from tests.fakes.catgenie import FakeCatGenie
 from tests.fakes.cozyla import FakeCozyla
+from tests.fakes.flights import FakeFlights
 from tests.fakes.gcal_api import FakeGcal
 from tests.fakes.gdocs_api import FakeGdocs
 from tests.fakes.gmail_api import FakeGmail

@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
+from themi.connectors.flights.adsb import DAY_LIMIT
 from themi.web.kit import Kit
 from themi_home import keys
 from themi_home.flight_book import MONTH_LIMIT, Flight, Flights, spaced
@@ -84,6 +85,8 @@ def routes(kit: Kit) -> APIRouter:
             limit=MONTH_LIMIT,
             has_source=f.source is not None,
             learned=learned(),
+            adsb_used=app.services.usage.today("adsb.calls").count if app.services.usage else 0,
+            adsb_limit=DAY_LIMIT,
         )
 
     @router.post(PAGE + "/{flight_id:int}/off")

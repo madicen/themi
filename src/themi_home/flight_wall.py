@@ -108,7 +108,9 @@ class FlightWall:
             return "Diverted"
         if reading.status == "landed":
             gate = self.pickups.gate(flight)
-            return "At the gate" if gate is not None and now >= gate else "Landed"
+            if gate is not None and now >= gate:
+                return "At the gate"
+            return "Taxiing" if self.flights.told(flight, "adsb-phase") == "taxiing" else "Landed"
         if reading.status == "departed":
             return "In the air"
         if flight.use != "pickup" and reading.status == "scheduled":
@@ -172,6 +174,7 @@ class FlightWall:
             else Tile("Leave", "\u2014")
         )
         in_air = reading is not None and reading.status == "departed"
+        seen = self.flights.told(flight, "adsb-phase") is not None  # FL9: ODbL's attribution
         return FlightCard(
             key=f"flight-{flight.id}",
             use=flight.use,
@@ -185,6 +188,7 @@ class FlightWall:
                 Tile(self._out_label(flight), self.words.clock(out) if out else "\u2014", out_note),
                 leave_tile,
             ),
+            said="Position from adsb.lol (ODbL)" if seen else "",
         )
 
     # ----- FL7: a departure -----------------------------------------------------------

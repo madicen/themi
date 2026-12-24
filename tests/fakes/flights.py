@@ -8,6 +8,8 @@
     fake_flights.fail(times=2)                 # the next two answer 500
     fake_flights.client()                      # an AirLabsClient on the fake
     fake_flights.asked                         # the numbers asked about, in order
+    fake_flights.track("a1b2c3", *positions)   # FL9: adsb.lol's answers for a plane, in turn
+    fake_flights.adsb_client()                 # an AdsbClient on the fake
 
 A number nobody set answers AirLabs' "not found". The recorded answers in
 `tests/fixtures/flights/` are a probe's shapes, with nothing of the family's in them.
@@ -25,12 +27,23 @@ from typing import Any
 import httpx
 import pytest
 
+from themi.connectors.flights.adsb import AdsbClient
 from themi.connectors.flights.airlabs import AirLabsClient
 from themi.storage.secrets import Secret
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "flights"
 URL = "https://airlabs.fake/api/v9"
 KEY = "fake-airlabs-key"
+ADSB_URL = "https://adsb.fake"
+
+
+def plane(alt: int | str = 3000, speed: float = 160.0, hex_code: str = "a1b2c3") -> dict[str, Any]:
+    """One aircraft in readsb's shape, as adsb.lol gives it: `alt` in feet, or "ground"."""
+    return {"hex": hex_code, "flight": "UAL1532 ", "lat": 37.62, "lon": -122.38,
+            "alt_baro": alt, "gs": speed, "seen_pos": 1.2, "messages": 100, "mlat": [],
+            "rssi": -20.0, "seen": 0.5, "tisb": [], "type": "adsb_icao"}  # fmt: skip
+
+
 AIRPORTS = {  # code: (name, city, country, minutes ahead of UTC in October)
     "SFO": ("San Francisco International Airport", "San Francisco", "US", -420),
     "ORD": ("O'Hare International Airport", "Chicago", "US", -300),
@@ -63,6 +76,9 @@ class FakeFlights:
         self.calls = 0
         self._fail = 0
         self._fail_status = 500
+        self.tracks: dict[str, list[dict[str, Any] | None]] = {}  # FL9: hex: answers to come
+        self.adsb_asked: list[str] = []
+        self.adsb_limited = False
 
     # ----- setting it up ---------------------------------------------------------------
 
@@ -180,6 +196,10 @@ class FakeFlights:
         """A recorded answer for `number` (a fixture's file name)."""
         self.recorded[number] = name
 
+    def track(self, hex_code: str, *positions: dict[str, Any] | None) -> None:
+        """adsb.lol's answers for a plane, one a lookup; the last repeats. None: not heard."""
+        self.tracks[hex_code] = list(positions)
+
     def fail(self, times: int = 1, status: int = 500) -> None:
         self._fail = times
         self._fail_status = status
@@ -211,6 +231,23 @@ class FakeFlights:
 
     def client(self) -> AirLabsClient:
         return AirLabsClient(Secret(KEY), base_url=URL, transport=self.transport())
+
+    def adsb_handler(self, request: httpx.Request) -> httpx.Response:
+        if self.adsb_limited:
+            return httpx.Response(429, headers={"Retry-After": "3600"}, text="quota")
+        parts = request.url.path.strip("/").split("/")
+        if parts[:2] != ["v2", "hex"] or len(parts) != 3:
+            return httpx.Response(404)
+        code = parts[2]
+        self.adsb_asked.append(code)
+        queue = self.tracks.get(code, [])
+        found = (queue.pop(0) if len(queue) > 1 else queue[0]) if queue else None
+        ac = [found] if found else []
+        return httpx.Response(200, json={"ac": ac, "msg": "No error", "now": 0, "total": len(ac),
+                                         "ctime": 0, "ptime": 1})  # fmt: skip
+
+    def adsb_client(self) -> AdsbClient:
+        return AdsbClient(base_url=ADSB_URL, transport=httpx.MockTransport(self.adsb_handler))
 
 
 @pytest.fixture

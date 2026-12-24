@@ -20,7 +20,9 @@ FAMILY = (
 DEV = "m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"
 MODULES = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"  # SP4
 WALL = "M4 3h16v18H4zM4 8h16M9 8v13M15 8v13"  # F66f: a frame, its columns
-PLANE = "M10 14 3 11l1-2 8 1 5-6a1.5 1.5 0 0 1 2 2l-6 5 1 8-2 1-3-7-3 3v2l-1 1-1-3-3-1 1-1h2z"  # FL1
+PLANE = (
+    "M10 14 3 11l1-2 8 1 5-6a1.5 1.5 0 0 1 2 2l-6 5 1 8-2 1-3-7-3 3v2l-1 1-1-3-3-1 1-1h2z"  # FL1
+)
 TRIPS = "M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M4 7h16v13H4zM9 7v13M15 7v13"  # VA11: a suitcase
 CHAT = "M4 5h16v11H10l-4 4v-4H4z"  # ST3: every page on More has one
 TALKS = "M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.6.4-.5 1-.5 1h-6s.1-.6-.5-1z"  # a light bulb

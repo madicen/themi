@@ -68,6 +68,8 @@ class Pickups:
         self.travel = travel
         # FL8: what's been learned for a pickup's steps, (flight) -> {step key: minutes}
         self.learned: list[Callable[[Flight], dict[str, int]]] = []
+        # FL9: when the plane was seen stopped at the gate: it sets the gate time outright
+        self.gate_seen: list[Callable[[Flight], datetime | None]] = []
 
     def install(self) -> None:
         self.travel.extra_entries.append(self.entries)
@@ -116,6 +118,9 @@ class Pickups:
     def gate(self, flight: Flight) -> datetime | None:
         if flight.reading is None:
             return None
+        for hook in self.gate_seen:
+            if (seen := hook(flight)) is not None:
+                return seen
         learned: dict[str, int] = {}
         for hook in self.learned:
             learned.update(hook(flight))

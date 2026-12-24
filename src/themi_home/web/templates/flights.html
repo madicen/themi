@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_page.html" import setting_form %}
 {% from "_row.html" import row %}
 {% block title %}Flights · Themi{% endblock %}
 {% block content %}
@@ -74,4 +75,12 @@ so one odd day doesn't swing it.</p>
 <p>AirLabs calls this month: {{ used }} of {{ limit }}. Themi stops before the limit and works
 from the last times it saw.</p>
 <p class="muted">The AirLabs key is on <a href="/modules/flights">the Flights module's page</a>.</p>
+{% if member.is_admin %}
+<div id="landing">
+{{ setting_form(household_part(member, "flights", "adsb"), csrf, "/flights#landing") }}
+</div>
+{% endif %}
+<p class="muted">{{ adsb_used }} of {{ adsb_limit }} adsb.lol lookups today. Positions from
+<a href="https://www.adsb.lol/">adsb.lol</a>, under the
+<a href="https://opendatacommons.org/licenses/odbl/1.0/">Open Database License (ODbL 1.0)</a>.</p>
 {% endblock %}
