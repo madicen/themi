@@ -50,6 +50,16 @@ AIRPORTS = {
     )
 }  # fmt: skip
 
+# F112a: where they are, to tell which are near home.
+WHERE = {
+    "SFO": (37.6213, -122.3790),
+    "OAK": (37.7126, -122.2197),
+    "SJC": (37.3639, -121.9289),
+    "LAX": (33.9416, -118.4085),
+    "SEA": (47.4502, -122.3088),
+    "HNL": (21.3187, -157.9225),
+}
+
 ENDS_IN_AIRPORT = re.compile(r"\bairport\s*$", re.IGNORECASE)
 SAID = re.compile(r"(?:the\s+)?(?P<name>.+?)(?:\s+(?:international\s+)?airport)", re.IGNORECASE)
 WORDS_TOO = frozenset({"OAK", "SEA"})  # codes that are words: alone, only in capitals

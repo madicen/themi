@@ -1726,6 +1726,14 @@
    ]
   },
   {
+   "id": "flight-check-followed",
+   "kind": "paraphrase",
+   "message": "Is my mom's flight still on time?",
+   "tools": [
+    "check_flight"
+   ]
+  },
+  {
    "id": "flight-security-said",
    "kind": "paraphrase",
    "message": "Security at SJC only takes about 15 minutes",

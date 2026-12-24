@@ -167,3 +167,25 @@ async def test_the_monthly_limits(family: SeededFamily) -> None:
     await watch.run()
     assert fake.calls == calls  # none past the limit
     assert len([t for _, t in got.sent if "working from the last times" in t]) == 1
+
+
+def test_a_flight_with_no_times_waits_for_the_day_before() -> None:
+    """F112b: Mom's, twelve days off, was asked about every half-hour."""
+    bare, day = flight_with(None), date(2026, 10, 22)
+    assert phase_every(bare, LEAVES, day - timedelta(days=12)) == FAR
+    assert phase_every(bare, LEAVES, day - timedelta(days=2)) == FAR
+    assert phase_every(bare, LEAVES, day - timedelta(days=1)) == DAY_OF
+
+
+async def test_far_off_nothing_is_asked_and_a_lost_one_ends(family: SeededFamily) -> None:
+    fake = FakeFlights()
+    clock.freeze(LEAVES - timedelta(days=10))
+    got, watch, flight = await followed(family, fake)
+    got.flights.tell_once(flight, "routes")
+    calls = fake.calls
+    clock.advance(FAR)
+    await watch.run()
+    assert fake.calls == calls
+    clock.freeze(LEAVES + timedelta(days=4))  # never seen to leave
+    await watch.run()
+    assert got.flights.get(flight.id).status == "done"

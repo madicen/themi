@@ -1471,27 +1471,43 @@ html[data-shape^="phone"] .sheet-why p { font-size: 1rem; }
 .wall-helped { margin-left: 0.4rem; flex: none; }
 
 /* FL4: a followed flight. The pickup in the getting-ready teal, a drop-off in the family's
-   purple, our own flight in the leaving orange; plain words on the chip. */
-.wall-flight { --flight: var(--alert-ready); --flight-tint: var(--alert-ready-tint); --on-flight: var(--on-alert);
-  display: flex; flex-direction: column; gap: 0.45rem; margin: 0.35rem 0 0; padding: 0.7rem 0.75rem;
-  border-radius: 1rem; background: var(--card); color: var(--fg); border-left: 0.4rem solid var(--flight); }
-.wall-flight-dropoff { --flight: var(--family); --flight-tint: var(--family-tint); --on-flight: var(--on-tone); }
-.wall-flight-ours { --flight: var(--alert-go); --flight-tint: var(--alert-go-track); --on-flight: var(--on-go); }
-.wall-flight-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.wall-flight-head h3 { margin: 0; font-size: 1.25rem; }
-.wall-flight-chip { flex: none; padding: 0.15rem 0.6rem; border-radius: 1rem; background: var(--flight); color: var(--on-flight); font-weight: 700; }
-.wall-flight-line, .wall-flight-said { margin: 0; color: var(--muted); }
-.wall-flight-bar { height: 0.6rem; border-radius: 1rem; background: var(--flight-tint); overflow: hidden; }
+   purple, our own flight in the leaving orange; plain words on the chip. F112d: rows and cards
+   like the to-dos and the baby card: a tinted ground, and a plane on a tile, coming down for a
+   pickup. --flight-ink is the use's colour as text on its tint. */
+.wall-flight, .wall-flight-row { --flight: var(--alert-ready); --flight-ink: var(--alert-ready); --flight-tint: var(--p4-tint); --flight-bg: var(--p4-bg);
+  border-radius: 1rem; background: var(--flight-bg); color: var(--fg); }
+.wall-flight-dropoff { --flight: var(--family); --flight-ink: var(--family); --flight-tint: var(--family-tint); --flight-bg: var(--family-bg); }
+.wall-flight-ours { --flight: var(--alert-go); --flight-ink: var(--alert-behind); --flight-tint: var(--alert-go-tint); --flight-bg: var(--alert-behind-bg); }
+html.dark .wall-flight-ours { --flight-bg: var(--p3-bg); }
+.wall-flight { display: flex; flex-direction: column; gap: 0.6rem; margin: 0.35rem 0 0; padding: 0.7rem 0.65rem; }
+.wall-flight-plane { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 0.8rem; background: var(--flight-tint); color: var(--flight-ink); }
+.wall-flight-plane svg { width: 1.9rem; height: 1.9rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wall-flight-pickup .wall-flight-plane svg { transform: rotate(90deg); }
+.wall-flight-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 0.6rem; }
+.wall-flight-head .wall-flight-plane { grid-row: 1 / span 2; }
+.wall-flight-head .wall-flight-line { grid-column: 2 / -1; }
+.wall-flight-words { flex: 1 1 0; min-width: 0; }
+.wall-flight-head h3, .wall-flight-title { display: block; margin: 0; font-size: 1.3rem; font-weight: 500; line-height: 1.2; letter-spacing: normal; text-transform: none; color: var(--fg); }
+.wall-flight-head h3 { font-weight: 700; }
+.wall-flight-line { display: block; font-size: 0.95rem; color: var(--sub); }
+.wall-flight-said { font-size: 0.95rem; color: var(--sub); }
+.wall-flight-chip { padding: 0.3rem 0.65rem; border-radius: 1rem; background: var(--flight-tint); color: var(--flight-ink); font-size: 0.95rem; font-weight: 600; }
+.wall-flight-bar { height: 0.5rem; border-radius: 1rem; background: var(--flight-tint); overflow: hidden; }
 .wall-flight-bar span { display: block; height: 100%; border-radius: 1rem; background: var(--flight); }
-.wall-flight-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
-.wall-flight-tile { display: flex; flex-direction: column; padding: 0.4rem 0.5rem; border-radius: 0.75rem; background: var(--soft); }
-.wall-flight-tile b { font-size: 1.35rem; }
-.wall-flight-note { color: var(--muted); font-size: 0.9rem; }
+.wall-flight-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; }
+.wall-flight-tile { display: flex; flex-direction: column; padding: 0.45rem 0.4rem; border-radius: 0.8rem; background: var(--flight-tint); }
+.wall-flight-tile .wall-label { font-size: 0.9rem; letter-spacing: normal; text-transform: none; color: var(--quiet); }
+.wall-flight-tile b { font-size: 1.15rem; line-height: 1.3; }
+.wall-flight-note { color: var(--quiet); font-size: 0.9rem; }
 /* FL7: a departure's row of times runs as wide as it needs; its ticks below */
 .wall-flight-times { grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); }
-.wall-flight-ticks { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0; padding: 0; list-style: none; }
-.wall-flight-ticks li::before { content: "\25CB"; margin-right: 0.35rem; color: var(--muted); }
-.wall-flight-ticks li.done::before { content: "\2713"; color: var(--flight); font-weight: 700; }
-.wall-flight-coming { margin: 0.35rem 0 0; padding: 0.5rem 0.75rem; border-radius: 1rem; background: var(--card); color: var(--fg); }
-.wall-flight-coming h3 { margin: 0 0 0.25rem; font-size: 1rem; }
-.wall-flight-coming ul { margin: 0; padding: 0; list-style: none; }
+.wall-flight .wall-flight-ticks { display: flex; flex-flow: row wrap; gap: 0.3rem 0.9rem; margin: 0; padding: 0; list-style: none; }
+.wall-flight-ticks li::before { content: "\25CB"; margin-right: 0.35rem; color: var(--quiet); }
+.wall-flight-ticks li.done::before { content: "\2713"; color: var(--flight-ink); font-weight: 700; }
+/* the flights coming: a heading as the to-dos have, a row each, its day and time in its colour */
+.wall-flight-coming h3 { margin: 0.9rem 0.5rem 0.25rem; font-size: 0.9rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.wall-flight-coming ul { display: flex; flex-direction: column; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.wall-flight-row { display: flex; align-items: center; gap: 0.7rem; min-height: 4rem; padding: 0.5rem 0.65rem; }
+.wall-flight-when { display: block; font-size: 1rem; font-weight: 600; line-height: 1.4; color: var(--flight-ink); }
+.wall-cards > :is(.wall-flight, .wall-flight-coming) { flex: 1 1 24rem; min-width: 0; margin: 0; }
+.wall-cards > .wall-flight-coming h3 { margin-top: 0; }

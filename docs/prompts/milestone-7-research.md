@@ -353,6 +353,10 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F111c | Bug: "SFO airport" is the airport, not a hotel | 7 Research | [x] 2026-12-23 |
 | F111d | Bug: "Combine all ingredients" shows every ingredient | 7 Research | [x] 2026-12-23 |
 | F111e | Bug: Home's calendar key, the recovery code, and a list's open item | 7 Research | [x] 2026-12-23 |
+| F112a | Bug: a flight two weeks off has its times, and the right leg's | 7 Research | [x] 2026-12-24 |
+| F112b | Bug: a flight with no times yet isn't asked about every half-hour | 7 Research | [x] 2026-12-24 |
+| F112c | Bug: "let me check on it" checks | 7 Research | [x] 2026-12-24 |
+| F112d | The wall's flights look like the rest of it | 7 Research | [x] 2026-12-24 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -19971,3 +19975,166 @@ Notes:
 - `tests/integration/test_page_layout_browser.py`: all six fail on the old pages. The recovery code's box is
   tested with a made-up code, and that both pages use the box.
 - Looked at light and dark. To do: update the Pi, then mark #365 and #366 reviewed.
+
+### F112a · Bug (2026-12-24): a flight two weeks off has its times, and the right leg's
+Status: [x] 2026-12-24
+Depends on: FL1, FL2, FL5, FL6
+Read first: the Flights Plan's "Flight data", "Finding flights" and "Checking the data"; `Flights.ask`,
+`on_day` and `read` (`themi_home/flight_book.py`), `themi/connectors/flights/airlabs.py`, `follow_flight`
+and `first_time` (`flight_follow.py`), `FlightFinder.calendar` (`flight_find.py`), FL1's Notes.
+
+What the Pi shows (Michael's bug #367, 24 Dec 11:23, on 0.14.1: "it is definitely not checking on the
+schedule right now"):
+- "Mom flies out on the 5th of January on flight UA 2199. We'll need to drop her off." got "I couldn't check
+  its times yet." AirLabs did answer: `flight` gave today's UA 2199, 12 days before the 5th, and `on_day`
+  drops anything over `NEAREST_DAYS` (7) away. (flight 1, reply 832)
+- The time was on the family calendar all along: Gmail's event "Flight to Denver (UA 2199)", place "San
+  Francisco SFO", 5 Jan 2:35-5:14 pm Pacific. The hourly look at the calendar had found it a minute before
+  (`flight_seen`), and `follow_flight` doesn't look there.
+- **Not reported, and worse:** UA 2199 is two flights a day, and `flight` gives one of them. A probe on 24 Dec
+  got Los Angeles to San Francisco, 10:50 am; Mom's is San Francisco to Denver. From 29 Dec the 5th is within
+  7 days, so Themi could take the Los Angeles leg as Mom's: the wrong time, and a drive to LAX.
+- AirLabs' `routes?flight_iata=UA2199` works with the free key and gives both legs, with days and clock times
+  (SFO to DEN 2:25 pm, daily). `schedules?flight_iata=` gave only the leg then in the air.
+
+Build:
+- A followed flight knows its leg: the airports it leaves from and lands at, kept on `flights` (a migration).
+  From, in order: the calendar event with that number on that day (the code in its place: "San Francisco
+  SFO"), the email FL5 read, then `routes`. With several legs and nothing booked to say which, a drop-off or
+  our own flight is the one leaving a home airport, a pickup the one landing at one. If that still leaves two,
+  ask which; never pick one.
+- Every reading is checked against the leg. One for another leg is never kept, whatever its day. Look for a
+  way to ask AirLabs for one leg (`flight` or `schedules` with `dep_iata`); if there's none, the times stay
+  as they were until the right leg is the nearest.
+- Times for a day `flight` can't reach: the calendar event's (they're that day's, so they beat a usual time),
+  else `routes`' for that weekday, as a provisional reading. Both ends in their own time zones, and a landing
+  after midnight is the next day.
+- `flight_watching` says the time and the route: "It leaves San Francisco at 2:35 pm, from the calendar."
+  or "It usually leaves San Francisco at 2:25 pm." "I couldn't check its times yet" is only for when nothing
+  has them, and then says why.
+- Flights already followed get their leg and times at the next check, so Michael needn't add Mom's again.
+- `routes` counts on the usage card, and is asked once per flight, not at each check.
+
+Tests: `routes` for UA 2199 as a recorded fixture (both legs), and the `flight` answer for its Los Angeles leg.
+Unit tests: the leg from the calendar, from a home airport, and asked when unclear; a reading for the other leg
+thrown away on the day itself; the zones and a landing past midnight. A scenario, starting failing: the
+calendar has the event, Michael says what he said, and Themi says 2:35 pm from San Francisco; a week before,
+the source answers with the Los Angeles leg and nothing changes or is sent. The same without the calendar
+event: "usually" 2:25 pm.
+
+**Energy:** nothing new enters. A drop-off's drive is worked out for the right airport.
+
+Data/Setup: update the Pi before 29 Dec, when the wrong leg can first be taken. Mark #367 reviewed once
+F112a and F112c are live.
+
+Notes:
+- `Flights.look` (`flight_book.py`) is the one way to look a flight up: follow_flight, the finder, a rebooking and
+  the watcher all use it. The leg is `flights.dep` and `arr` (migration 0005).
+- AirLabs' `flight` ignores `dep_iata`, so within 12 hours, when the nearest operation is another leg,
+  `schedules` with `dep_iata` is asked: without it, Mom's delays on the day would never have been seen while
+  the Los Angeles leg was in the air.
+- Only Gmail's own flight events count as a booking ("Flight to X (UA 2199)", a place ending in the code). "Pick
+  up Mom, UA 1532" is the family's own time.
+- Deviation: for our own flight with several legs, either end near home fits; if two do, it asks (buttons). Near
+  home is 100 km, for the airports in `connectors/airports.py`.
+- Deviation: the time doesn't name the city ("It leaves at 2:35 pm, from the calendar."): the route is just before.
+- A flight followed without times says them once, when they're found.
+- Found on the way: Gmail's event for a followed flight was a second drive ("leave there around 2 pm" just after
+  dropping her off). `Departures.not_twice` stops it, for everyone whose calendar has the event.
+- `routes` gives codes, not names, so an airport Themi doesn't know is its code ("San Francisco to DEN") until the
+  calendar or a reading names it.
+- To do: update the Pi before 29 Dec, then mark #367 reviewed.
+
+### F112b · Bug (2026-12-24): a flight with no times yet isn't asked about every half-hour
+Status: [x] 2026-12-24
+Depends on: FL2, F112a
+Read first: `phase_every`, `every` and `due` (`themi_home/flight_watch.py`), the Flights Plan's "When Themi
+checks".
+
+What the code does (found while looking into #367, not reported): with no reading, `phase_every` gives
+`DAY_OF`, every 30 minutes, however far off the flight is. Mom's, 12 days away, would take 48 of the month's
+1,000 AirLabs calls a day, for an answer that can't change yet. Two such flights reach the 800-call limit in
+under 9 days, and then only the day's own flights are checked.
+
+Build:
+- Michael, 24 Dec: "It only really needs to pick up the monitoring the day before probably." So a flight is
+  looked up once, when it's followed, and AirLabs isn't asked again until the day before it. This replaces the
+  plan's "More than a day ahead: 6 hours".
+- Until then only the calendar's own event for it is read again, every 6 hours: no calls.
+- After a first look that failed (the source is down), one more try within the hour.
+
+Tests: unit tests on a frozen clock, starting failing: a flight days off asks AirLabs nothing; the day
+before is every 30 minutes; a failure is tried again once. FL2's schedule tests stand.
+
+**Energy:** none.
+
+Data/Setup: update the Pi.
+
+Notes:
+- The flight's module page and `check_flight` still show or ask when someone wants to know.
+- A flight followed with only a usual time was watched for ever when the source never saw it leave; it's over two
+  days after its day.
+- The confirmation says "I'll start checking it the day before." for a flight further off.
+- The Flights Plan's "When Themi checks" table still says 6 hours: Michael to change it, or ask for it.
+
+### F112c · Bug (2026-12-24): "let me check on it" checks
+Status: [x] 2026-12-24
+Depends on: CV1, F60a, F112a
+Read first: `UNBACKED`, `PROMISED`, `_unbacked`, `NOT_LOOKED_NOTE` and the end of `_converse_turn`
+(`themi/core/agent.py`), `follow_flight`'s "Already following it" (`themi_home/flight_follow.py`).
+
+What the Pi shows (Michael's bug #367, 24 Dec):
+- "When will you be able to track it?" got "as soon as the airline publishes the schedule for that date,
+  usually a few months in advance", for a flight 12 days away. Only `more_tools` ran; the reason was made up.
+  (reply 833)
+- "has the schedule not been published?" got "The airline schedule for that date should be published by now—let
+  me check on it." No tool ran, and nothing came after. (reply 834: tools run, none)
+- The guards catch "I've added" and "I'll note", not "let me check". And there was nothing right to call:
+  `follow_flight` on a flight already followed repeats what's kept, without asking the source.
+
+Build:
+- A look-up tool, `check_flight`: a followed flight by number or by who's on it ("Mom's flight"). It asks the
+  source now, within the call limits, keeps a good reading, and gives the times, where they came from, when
+  they were read, and, when there are none, the real reason and when Themi looks next. In the Flights group.
+- A reply that says it's about to look ("let me check", "I'll look into it", "checking now") when no tool ran
+  gets one more step to do it, as an unbacked claim does. Said again with nothing run, that sentence is cut;
+  if nothing is left, it says plainly that it hasn't been checked.
+- Not caught: "let me know", "I'll keep an eye on it" about something Themi does watch, an offer ("want me to
+  check?"), and "let me check" after a look-up ran.
+
+Tests: unit tests of the pattern both ways, with the replies above. A scenario, starting failing: the model
+says "let me check on it" with no call, gets the note, calls `check_flight`, and Michael hears the time; when
+it says it twice, the promise isn't sent. An eval case for `check_flight` ("has the schedule not been
+published?", with a flight followed).
+
+**Energy:** none: a reply to a question.
+
+Data/Setup: update the Pi.
+
+Notes:
+- `check_flight` is in `flight_watch.py`. The guard is `LOOKING` in `agent.py`, for every reply, not only about
+  flights. `more_tools` alone doesn't count as looking.
+- Eval case `flight-check-followed` (and one in the routing cases); not run against the real model here.
+
+### F112d · The wall's flights look like the rest of it
+Status: [x] 2026-12-24
+Depends on: FL4, FL7, F112a
+Read first: `wall/_flight.html`, `flight_wall.py`, `wall.css` from "FL4", `baby-card.css`.
+
+Michael, 24 Dec, with a picture of "Flights we're following" on the wall: "this card is very plain and doesn't
+match the style/aesthetic of the rest of the wall frame."
+
+Build:
+- Each coming flight is a row like the to-dos': a tinted ground, a plane on a tile, who and what, its day and time
+  in the use's colour, then the flight and its route.
+- The day's flight cards the same: no bar down the side, the baby card's pill and tile, light and dark.
+
+Tests: a browser test that the rows match a to-do's ground, corners and sizes, with nothing cut off; the new
+colour pairs in `test_wall_look.py`. Pictures looked at, light and dark.
+
+**Energy:** none.
+
+Notes:
+- The day's card had its title in the small capitals of a heading, and our own flight's tint was a colour that
+  didn't exist (`--alert-go-track`). Both are right now.
+- `LOOK_OUT=... pytest tests/integration/test_wall_flights_browser.py` saves the pictures.

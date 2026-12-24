@@ -31,7 +31,7 @@ from themi.core.services import Services
 from themi.energy.model import Load
 from themi.localtime import to_utc_iso
 from themi_google.travel import DRIVE_LOAD, TravelHeadsUps, TravelPreferences, WalkIn
-from themi_home.flight_book import Flight, Flights, spaced
+from themi_home.flight_book import Flight, Flights, booking, spaced
 from themi_home.flight_follow import BUTTON, FlightFollow, FlightWords
 from themi_home.flight_times import (
     CHECK_IN_OPENS,
@@ -81,6 +81,7 @@ class Departures:
         self.travel.extra_entries.append(self.entries)
         self.travel.walk_ins_for.append(self.walk_in)
         self.travel.loaded_elsewhere.append(self.loaded)
+        self.travel.drives.append(self.not_twice)
         self.words.after_gate.append(self.leave_line)
         self.words.after_move.append(self.move_line)
         self.watch.leave_times.append(self.leave_time)
@@ -200,6 +201,16 @@ class Departures:
             if entry is not None and entry.ends_at > start and entry.starts_at < end:
                 found.append(entry)
         return found
+
+    def not_twice(self, member: Member, entry: Entry) -> bool | None:
+        """F112a: a followed flight's own event on the calendar ("Flight to Denver (UA 2199)")
+        is nobody's drive: Flights gives the one to the airport."""
+        event = booking(entry)
+        if event is None:
+            return None
+        day = self.flights.local(entry.starts_at).date()
+        followed = self.flights.between(day, day + timedelta(days=1), every=True)
+        return False if any(event.number in (f.number, f.operating) for f in followed) else None
 
     def walk_in(self, member: Member, entry: Entry) -> WalkIn | None:
         flight = self.flight_of(entry)

@@ -272,6 +272,46 @@ PROMISED = re.compile(
 )
 
 
+# F112c (bug #367, reply 834): "let me check on it", and nothing was. Only a look said to be
+# happening now: not "I'll check in later", nor a watch that's kept ("I'll check it the day
+# before"), nor an offer or a question.
+LOOKING = re.compile(
+    r"\b(?:let me|i'?ll(?: just| go)?|i am going to|i'm going to)\s+(?:just |quickly |go )?"
+    r"(?:check|look (?:into|it up|that up|this up|at)|look up|find out|pull (?:it |that )?up)\b"
+    r"(?!\s+(?:in|back|again)\b)"
+    r"(?![^.!?\n]*\b(?:tomorrow|later|when|before|after|until|every|once|if|next|regularly|tonight|"
+    r"on (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)"
+    r"|\b(?:checking|looking (?:into )?(?:it|that)(?: up)?)\b[^.!?\n]{0,40}\bnow\b",
+    re.IGNORECASE,
+)
+LOOK_NOTE = (
+    "(Themi's note: you said you'd check, but no tool ran, and nothing happens after this "
+    "reply. Call the tool that looks now, then answer from it. If none can, say plainly what "
+    "you don't know, with no guess at why, and don't say you'll check.)"
+)
+NOT_CHECKED_TEXT = "I haven't been able to check that."
+
+
+def _says_looking(sentence: str) -> bool:
+    return not sentence.rstrip().endswith("?") and bool(LOOKING.search(sentence))
+
+
+def _only_said_looking(reply: str, ctx: ToolContext) -> bool:
+    ran = [name for name, _, _ in ctx.calls if name != "more_tools"]
+    return not ran and any(_says_looking(s) for s in _SENTENCE.split(reply))
+
+
+def _drop_looking(reply: str) -> str:
+    """The reply without the look it only said; with nothing left, that it wasn't made."""
+    lines = []
+    for line in reply.split("\n"):
+        kept = [s for s in _SENTENCE.split(line) if not _says_looking(s)]
+        if kept or not line.strip():
+            lines.append(" ".join(kept))
+    log.info("A reply lost a look no tool made: %s", redact(reply))
+    return "\n".join(lines).strip() or NOT_CHECKED_TEXT
+
+
 def _claims(text: str, plain: bool) -> bool:
     return bool(UNBACKED.search(text) or (plain and PROMISED.search(text)))
 
@@ -1122,6 +1162,7 @@ class Agent:
         used_tools = False
         acked = False  # F45e: one more step after a bare "Got it." over look-ups alone
         claimed = False  # CV1: one more step after a claim no tool made
+        promised = False  # F112c: one more step after a look no tool made
         waited = False  # EV7: one more step after a wait nothing set up
         filler = False  # CV4: one more step after a reply that only sympathises
         looked = False  # F60a: one more step after "couldn't find" with nothing looked in
@@ -1200,6 +1241,13 @@ class Agent:
                             messages.append(Message.user(UNBACKED_NOTE))
                             continue
                         reply = _drop_claims(reply, bool(plain))
+                    if _only_said_looking(reply, ctx):  # F112c (reply 834)
+                        if not promised and not finishing:
+                            promised = True
+                            messages.append(response.message)
+                            messages.append(Message.user(LOOK_NOTE))
+                            continue
+                        reply = _drop_looking(reply)
                     if (note := _wait_left(reply, ctx)) is not None:  # EV7
                         if not waited and not finishing:
                             waited = True
