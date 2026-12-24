@@ -48,6 +48,14 @@
   <div id="wall-note" hx-get="/wall/part/note" hx-trigger="every 30s, wall-refresh from:body" hx-swap="innerHTML">
     {% include "wall/_note.html" %}
   </div>
+  {#- modules' own strips under the note (Santa's) -#}
+  {% if screen.notices %}
+  <div class="wall-notices">
+    {% for card in screen.notices %}{% set part = card.name %}
+    <div class="wall-notice" id="wall-{{ card.name }}" hx-get="/wall/part/{{ card.name }}" hx-trigger="every 30s, wall-refresh from:body" hx-swap="innerHTML">{% include card.template %}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
   <div id="wall-today" hx-get="/wall/part/today" hx-trigger="every 30s, wall-refresh from:body" hx-swap="innerHTML">
     {% include "wall/_today.html" %}
   </div>

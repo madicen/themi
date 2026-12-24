@@ -1061,6 +1061,9 @@
       if (part === "top") return;
       window.htmx.ajax("GET", "/wall/part/" + part, { target: "#wall-" + part, swap: "innerHTML" });
     });
+    if (tab === "today") document.querySelectorAll(".wall-notice").forEach(function (el) {
+      window.htmx.ajax("GET", el.getAttribute("hx-get"), { target: "#" + el.id, swap: "innerHTML" });
+    });
     var main = document.querySelector(".wall-screen");
     if (main) main.scrollTop = 0;
   }
@@ -1086,7 +1089,7 @@
       return;
     }
     var trigger = event.detail && event.detail.requestConfig && event.detail.requestConfig.triggeringEvent;
-    var belongs = elt && PART_TAB[elt.id];
+    var belongs = elt && (PART_TAB[elt.id] || (elt.classList.contains("wall-notice") && "today"));
     // a part's own poll (a timer, or wall-refresh) when it isn't on the shown tab: skipped
     if (belongs && belongs !== tabNow() && (!trigger || trigger.type !== "click")) event.preventDefault();
   });

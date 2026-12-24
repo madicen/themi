@@ -1,5 +1,5 @@
 /* SN2: Santa's card on the wall and the tracker it opens. The colours are wall.css's --santa
-   tokens; santa-globe.js draws the globe. */
+   tokens; santa-globe.js draws the tracker's globe. */
 .santa-globe { display: block; }
 .santa-globe :is(path[data-globe], .santa-house) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .santa-air { fill: var(--santa-air); }
@@ -23,20 +23,17 @@
 .santa-hat-shade { fill: var(--santa-red-shade); }
 .santa-fur { fill: var(--santa-fur); stroke: var(--santa-line); stroke-width: 1; }
 
-/* the card */
-.wall-santa { position: relative; overflow: hidden; flex: 1 1 100%; width: 100%; height: 17rem; display: block; padding: 0; border: 0; border-radius: 1.5rem;
-  background: var(--santa-sky); color: var(--on-santa-sky); font: inherit; text-align: left; cursor: pointer; }
-.wall-santa .santa-globe { position: absolute; right: -3rem; top: 0; width: 29rem; height: 100%; }
-.santa-words { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 0.35rem; box-sizing: border-box; width: 58%; height: 100%; justify-content: center; padding: 1.25rem 0 1.25rem 1.75rem; }
-.santa-title { font-size: 1.4rem; font-weight: 600; color: var(--santa-soft); }
-.santa-place { font-size: 2.2rem; font-weight: 700; line-height: 1.12; letter-spacing: -0.01em; margin-bottom: 0.3rem; }
-.santa-line { font-size: 1.4rem; line-height: 1.3; }
-/* in a person-sized column (two of you): the words, with the globe under them */
-.wall-col .wall-santa { flex: none; height: auto; }
-.wall-col .wall-santa .santa-words { width: 100%; height: auto; padding: 1.1rem 1.1rem 0; }
-.wall-col .wall-santa .santa-place { font-size: 1.65rem; }
-.wall-col .wall-santa :is(.santa-title, .santa-line) { font-size: 1.25rem; }
-.wall-col .wall-santa .santa-globe { position: relative; right: auto; left: -10%; width: 120%; height: 13rem; }
+/* the card: a strip under Themi's note, edged in red, with holly on its corner */
+.wall-santa { position: relative; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 1.1rem; margin: 0; padding: 0.9rem 1.75rem 0.9rem 1.1rem;
+  border: 0.32rem solid var(--santa-red); border-radius: 1.75rem; background: var(--card); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.santa-tile { flex: none; display: block; width: 10.5rem; height: 5.5rem; border-radius: 1.1rem; background: var(--santa-sky); }
+.santa-stars { fill: var(--santa-lit); }
+.santa-words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.santa-place { font-size: 1.75rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+.santa-line { font-size: 1.4rem; line-height: 1.3; color: var(--muted); }
+.santa-ours { flex: none; display: flex; flex-direction: column; text-align: right; }
+.santa-at { font-size: 2.4rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
+.santa-holly { position: absolute; left: -1.95rem; top: -2.45rem; width: 7.3rem; height: 4.9rem; pointer-events: none; }
 
 /* the tracker, over the whole wall */
 #wall-view .santa-view { position: fixed; inset: 0; transform: none; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border-radius: 0; gap: 0;
@@ -73,6 +70,11 @@
 html[data-shape="landscape"] #wall-view .santa-view { display: grid; grid-template-columns: minmax(0, 1fr) 46rem; grid-template-rows: auto minmax(0, 1fr); }
 html[data-shape="landscape"] .santa-top { grid-column: 1 / -1; }
 html[data-shape="landscape"] .santa-panel { align-self: end; border-radius: 2.75rem 0 0 0; }
+/* the card there: slimmer, since the columns are short */
+html[data-shape="landscape"] .wall-santa { padding-block: 0.5rem; }
+html[data-shape="landscape"] .santa-tile { width: 8.4rem; height: 4.4rem; }
+html[data-shape="landscape"] .santa-at { font-size: 2.1rem; }
+html[data-shape="landscape"] .santa-holly { width: 6.3rem; height: 4.2rem; left: -1.7rem; top: -2rem; }
 
 /* a phone: above its tabs */
 html[data-shape="phone"] #wall-view .santa-view { bottom: calc(4.25rem + env(safe-area-inset-bottom)); }
@@ -97,10 +99,15 @@ html[data-shape="phone-wide"] #wall-view .santa-view { left: 4.75rem; display: g
 html[data-shape="phone-wide"] .santa-top { grid-column: 1; }
 html[data-shape="phone-wide"] .santa-sky { grid-column: 1; }
 html[data-shape="phone-wide"] .santa-panel { grid-column: 2; grid-row: 1 / -1; border-radius: 0; justify-content: center; overflow: auto; }
-html[data-shape^="phone"] .wall-santa { height: 12rem; }
-html[data-shape^="phone"] .wall-santa .santa-globe { width: 20rem; right: -4rem; }
-html[data-shape^="phone"] .santa-place { font-size: 1.3rem; }
-html[data-shape^="phone"] :is(.santa-title, .santa-line) { font-size: 1rem; }
+/* the card there: his place, what's next and ours, a line each beside the sky */
+html[data-shape^="phone"] .wall-santa { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 0.8rem; padding: 0.7rem 0.8rem; border-width: 3px; border-radius: 1.1rem; }
+html[data-shape^="phone"] .santa-tile { grid-row: 1 / span 2; width: 6.2rem; height: 4rem; border-radius: 0.7rem; }
+html[data-shape^="phone"] .santa-words { align-self: end; gap: 0.1rem; }
+html[data-shape^="phone"] .santa-ours { display: block; align-self: start; text-align: left; line-height: 1.3; }
+html[data-shape^="phone"] .santa-place { font-size: 1.05rem; }
+html[data-shape^="phone"] .santa-line { font-size: 0.9rem; }
+html[data-shape^="phone"] .santa-at { font-size: 0.9rem; font-weight: 700; letter-spacing: 0; }
+html[data-shape^="phone"] .santa-holly { left: -0.9rem; top: -1rem; width: 3.6rem; height: 2.4rem; }
 
 @media (prefers-reduced-motion: reduce) { .santa-fly { animation: none !important; } }
 .wall:has(.santa-view) .wall-full { display: none; }  /* it would sit on Now */

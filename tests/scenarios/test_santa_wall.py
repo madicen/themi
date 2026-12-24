@@ -35,7 +35,8 @@ async def test_the_card_on_christmas_eve_a_tap_and_back(
         go(eve(18, 5))
         page = (await see(s)).text
         shown = card(page)
-        assert shown.startswith("Where's Santa In Nuuk About 3,350 miles from us")
+        assert shown.startswith("In Nuuk")
+        assert "miles" not in shown  # the tracker says how far
         assert "Next: St. John's, around 7:30 pm" in shown
         assert "Our house, around 11:45 pm" in shown
         assert 'hx-get="/wall/view/santa"' in page
@@ -79,8 +80,33 @@ async def test_with_no_travel_and_on_the_phone(
         go(eve(18, 5))
         shown = card((await see(s)).text)
         assert "miles" not in shown and "Our house, around 11:45 pm" in shown
-        part = await see(s, "/wall/part/santa")  # the phone's Together page polls it by itself
-        assert card(part.text).startswith("Where's Santa In Nuuk")
+        part = await see(s, "/wall/part/santa")  # it's polled by itself
+        assert card(part.text).startswith("In Nuuk")
+
+
+async def test_he_is_under_the_note_and_not_in_together(
+    family: SeededFamily, fake_telegram: FakeTelegram
+) -> None:
+    async with with_santa(family, fake_telegram) as s:
+        go(eve(18, 5))
+        page = (await see(s)).text
+        assert page.count('class="wall-santa"') == 1
+        at = page.index('class="wall-santa"')
+        assert page.index('id="wall-note"') < at < page.index('id="wall-today"')
+        for path in ("/wall/part/columns", "/wall/view/together"):
+            assert "wall-santa" not in (await see(s, path)).text
+        go(eve(9, day=26))
+        page = (await see(s)).text  # his place stays, empty, for the next poll to fill
+        assert 'id="wall-santa"' in page and card(page) == ""
+
+
+async def test_the_card_while_he_waits_for_a_word(
+    family: SeededFamily, fake_telegram: FakeTelegram
+) -> None:
+    async with with_santa(family, fake_telegram) as s:
+        go(eve(23, 55))
+        shown = card((await see(s)).text)
+        assert shown == "Circling Denver Our house, in a while"
 
 
 async def test_somebody_who_isnt_looking_gets_nothing(

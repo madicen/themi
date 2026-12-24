@@ -127,6 +127,9 @@ body.wall {
   padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
 .wall-note-x svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .wall-note-text { font-size: 1.6rem; line-height: 1.35; }
+/* modules' strips under the note (WallPart.under_note); with nothing in them, no gap either */
+.wall-notices { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
+.wall-notices:not(:has(.wall-notice > *)), .wall-notice:not(:has(> *)) { display: none; }
 
 /* the columns */
 .wall-columns { display: flex; flex-direction: column; gap: 1.25rem; flex: 1; min-height: 0; }
@@ -1081,6 +1084,12 @@ html[data-shape="landscape"] #wall-note .wall-note-open { gap: 0.75rem; min-widt
 html[data-shape="landscape"] #wall-note .wall-t { width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; }
 html[data-shape="landscape"] #wall-note .wall-note-text { font-size: 1.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 html[data-shape="landscape"] #wall-note .wall-note-x { width: 3rem; height: 3rem; flex: none; }
+/* a module's strip, when there is one: a row of its own over today */
+html[data-shape="landscape"] .wall-screen:has(.wall-notice > *) {
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  grid-template-areas: "when asks note weather" "notice notice notice week" "today today today week"
+    "cols cols cols week" "cols cols cols lists"; }
+html[data-shape="landscape"] .wall-notices { grid-area: notice; }
 /* the week ahead: a day a row, its events in a line */
 html[data-shape="landscape"] .wall-week .wall-card-head { flex-wrap: wrap; }
 /* F78d: the calendar chips are one line under the heading, scrolling sideways when they don't fit */
@@ -1176,7 +1185,7 @@ html[data-shape^="phone"] .wall-screen {
 html[data-shape^="phone"] .wall-screen > * { flex: none; }
 /* what each tab shows; the rest stays in the page (and doesn't poll, wall.js) */
 html[data-shape^="phone"] .wall-screen > .wall-columns { display: none; }
-html[data-shape^="phone"]:not([data-tab="today"]) :is(#wall-note, #wall-today, #wall-week) { display: none; }
+html[data-shape^="phone"]:not([data-tab="today"]) :is(#wall-note, .wall-notices, #wall-today, #wall-week) { display: none; }
 html[data-shape^="phone"] #wall-baby:has(.wall-baby) { display: block; }  /* F97: on the Together page */
 html[data-shape^="phone"]:not([data-tab="lists"]) .wall-smalls { display: none; }
 html[data-shape^="phone"][data-tab="people"] .wall-people { display: flex; }
@@ -1424,6 +1433,9 @@ html[data-shape="phone-wide"][data-tab="today"] .wall-screen {
   grid-template-areas: "top top" "note week" "today week" "today ."; }
 html[data-shape="phone-wide"][data-tab="today"] .wall-top { grid-area: top; }
 html[data-shape="phone-wide"][data-tab="today"] #wall-note { grid-area: note; }
+html[data-shape="phone-wide"][data-tab="today"] .wall-screen:has(.wall-notice > *) {
+  grid-template-areas: "top top" "note week" "notice week" "today week" "today ."; }
+html[data-shape="phone-wide"][data-tab="today"] .wall-notices { grid-area: notice; }
 html[data-shape="phone-wide"][data-tab="today"] #wall-today { grid-area: today; }
 html[data-shape="phone-wide"][data-tab="today"] #wall-week { grid-area: week; }
 html[data-shape="phone-wide"] #wall-view { position: absolute; width: 0; height: 0; }

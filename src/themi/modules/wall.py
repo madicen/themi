@@ -70,6 +70,7 @@ class WallCard:
     shown: Any
     at_night: bool = False
     on_phone: bool = False
+    under_note: bool = False
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,9 @@ class WallPart:
     card: Callable[[Any], Sequence[Any]] | None = None
     at_night: bool = False  # it stays lit on the night screen
     on_phone: bool = False  # it's on the phone's Together page too, polled by itself
+    # A strip of its own under Themi's note (the phone's Today tab), polled by itself, and not in
+    # Together at all: something to glance at, not to do.
+    under_note: bool = False
     layer: Callable[[datetime], WallLayer | None] | None = None
     routes: Callable[[WallDesk], APIRouter] | None = None
     # AR7b: each is given the wall as it's being drawn (`themi_home.wall_view.WallView`: the
