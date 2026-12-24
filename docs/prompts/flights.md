@@ -11,6 +11,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | FL7 | Flights: Trips | Flights | [x] |
 | FL8 | Flights: learning the times | Flights | [x] |
 | FL9 | Flights: adsb.lol for the last half-hour | Flights | [x] |
+| FL6 | Flights: departures and drop-offs | Flights | [x] |
 
 ### FL1 · Flights: the module, AirLabs and following a flight
 Status: [x] 2026-12-22
@@ -187,3 +188,29 @@ Notes:
 - `themi_home/flight_close.py` (`CloseWatch`, job `flights.close` every 2 minutes): a pickup's last 30 minutes before the arrival until 40 after, while the plane hasn't stopped: in the air, landed (on the ground over 40 knots), taxiing, stopped (3 knots or less). On the ground it's landed (the landing message goes as before); stopped twice in a row sets the gate time from the first stop (`Pickups.gate_seen`), and the taxi in is learned for the airport (FL8). AirLabs is asked every 15 minutes as a backup while adsb.lol watches; off, out of the day's lookups (it stops 20 short), or without an address: every 5.
 - The setting is the household's "Watch the landing closely" (`FlightsHousehold.adsb`, off), on the Flights page for admins, with the day's lookups and the ODbL credit; the wall card says "Position from adsb.lol (ODbL)" and "Taxiing" when it came from there.
 - Our own flight and drop-offs don't use it (nothing to time once they're in the air).
+
+### FL6 · Flights: departures and drop-offs
+Status: [x] 2026-12-23
+Depends on: FL3
+Read first: the plan's "Timing a departure and a drop-off" and "When Themi speaks"; the
+canvas's Timing and Telegram-Departure boards.
+- The timing back from the scheduled departure: boarding, the walk to the gate, security
+  (PreCheck), bag drop before the airline's cutoff, parking or the curb, the drive and
+  getting ready.
+- The delay rule: half a posted delay at most, never past bag drop on the scheduled time.
+- `flight_check_in` (check-in open), `flight_plan` (the evening before, with up-by), and
+  `flight_changed` (gate change, posted delay).
+- A drop-off: the same, ending at the departures curb, for the driver.
+**Energy:** three new kinds, `receptivity`; `flight_changed` sent at once. The drop-off's
+drive is FL3's load; our own flight's load is the trip's travel day (FL7).
+Tests: each step; the delay rule with and without bags; check-in once; the plan's up-by from
+getting-ready time; a gate change.
+Scenario: HA 11 at 7:25 am: the plan at 8 pm, a posted delay that moves nothing with bags.
+Notes:
+- Wording approved by Michael on 23 December 2026, with three changes: "Got it: you're on HA 11" ("you and Husband are on" for two) for our own flight, "Doing it now means..." at check-in (it can open after midnight), and "Getting ready starts around 3:05 pm." when leaving after 11 am ("Start getting ready at..." came out as "Up next: start..." through the outbox's demand-free phrasing, so it's said as a statement).
+- `flight_times.departure`: boarding 30, the walk to the gate 10, security 10 with PreCheck or 25, bag drop 10 and done before the airline's cutoff (45 domestic, 60 abroad; `CUTOFFS` for HA, AS, B6, WN, UA, to check against each airline's page), all from the scheduled departure. Each step is learnable (`Departures.learned`, for FL8: boarding, walk_gate, security, bag_drop).
+- The delay rule (`delay_shift`): half a posted delay, rounded down to 5 minutes; with a bag never past bag drop on the scheduled time. A delay only hinted at isn't in AirLabs, so there's nothing to say about it yet.
+- `themi_home/flight_depart.py` (`Departures`): our flight is an event on each flier's day at the departures curb (travel adds the place's parking, the drive, getting ready and its heads-up); a drop-off is the driver's, with no walk-in, and its drive is Flights' load (`flight_dropoffs`, the calendar switch). Our flight's drive is still travel's ordinary load until FL7 moves it to the trip's travel day.
+- `flight_check_in` (24 hours before, once; Checked in / Remind me tonight at 7 pm, else in an hour), `flight_plan` (8 pm the evening before, to each goer, "up by" when leaving before 11 am, from travel's getting-ready minutes), and `flight_changed` (our flight before it goes: a gate change from one gate to another, a posted departure 10+ minutes from the last said; it says what it means for leaving and takes the place of a `flight_moved`).
+- Departures also get Checked bag / Carry-on only buttons. Travellers have PreCheck (migration 0003, the Flights page's form). `Airport.departures` names SFO's, LAX's and SEA's departures curbs.
+- Open question for Michael: `flight_plan` also goes to a drop-off's driver (the plan doc's table says "our flight"). Kept until he decides; narrowing it is one line in `Departures._plan`.
