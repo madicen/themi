@@ -46,7 +46,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN6 | Teen: her energy read | Children: Teen | [ ] waiting (KN1) |
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
-| FL3 | Flights: timing a pickup | Flights | [~] |
 | FL10 | Flights: FlightAware as a source | Flights | deferred |
 
 ## Tracks
@@ -853,60 +852,6 @@ The prefix is FL. Rules every FL prompt keeps (the plan's "Rules every FL prompt
   `tests/fakes/flights.py` with recorded answers (the probe's shapes, a codeshare with
   nonsense times, a cancellation, a diversion).
 Notes: FEATURES.md has a new The website section, page by page, and the noise digest's line names Always archive. The README's website paragraph names Undo, find and the settings on the page, with a new picture of Home on a computer (home-wide, light and dark; make pictures takes it in test_website). phone-home was taken again. week and day-card came out the same (DC14/DC15 had already updated them). The setup guides needed no change: what they name is still there. I looked over the session's pages again on a phone, light and dark, and fixed two things in Usage: a share under 1% reads Under 1%, and on a phone the cells name Today and This month. Tests: tests/unit/test_docs_pictures.py.
-
-### FL3 · Flights: timing a pickup
-Status: [~] 2026-12-22 (built and green; waiting for Michael to approve the wording)
-Depends on: FL2
-Read first: the plan's "Timing a pickup", "When Themi speaks" and "Energy"; the canvas's
-Timing and Telegram-Pickup boards; the travel module's leave times and walk-ins.
-- The steps from the gate to the curb (taxi in, off the plane, customs from `dep_country`,
-  bags, the walk out), each a default until FL8 learns it.
-- The pickup as a leave time through travel: the arrivals curb, the time she's out, a walk-in
-  of 0 or the place's parking ("park and meet at baggage"); the travel heads-up and leave
-  message with the cell phone lot; already on the way and later, a place to wait.
-- `flight_landed` (landed, at the gate, the belt) with Got her; "someone else is getting her"
-  asks who and sends the times to them.
-- The driver's load through `services.energy`, moving with the flight.
-**Energy:** load coming for the driver (the drive both ways and the wait), pushed through
-`services.energy` under the existing calendar and the road switch (EM5); `flight_landed` is a
-new `receptivity` kind, sent at once.
-Tests: each step on and off (bags, abroad, Global Entry, wide-body, assistance); the leave
-time through travel; Got her recorded; someone else driving; the load moves with a delay.
-Scenario: `tests/scenarios/test_flight_pickup.py`: a pickup at 5:20 pm holds an evening chore
-to the morning, and when the flight lands an hour earlier the nudge comes back that evening.
-Notes:
-- Built and green (2026-12-22). Waiting for Michael's OK on the wording before it's [x]. The
-  sentences (`flight_pickup.py`, `flight_follow.py`, `flight_watch.py`):
-  - Watching: "Got it: Mom on UA 1532, Chicago to San Francisco, Thursday. It's due at the
-    gate at 3:40 pm. With a checked bag she'd be out around 4:25 pm, so leaving at 3:40 pm
-    gets you there as she walks out. I'll keep an eye on it." ("With carry-on only", "and
-    customs"; without a drive on the map yet, it stops at "out around 4:25 pm.")
-  - Moved: "Mom's flight is running later. It's now due at the gate at 4:35 pm. So leaving
-    around 4:35 pm works. Nothing to do before then." Once it's time to leave: "If you're on
-    the way already, the cell phone lot is a good place to wait."
-  - Travel's heads-up, with Flights' line: '"Meeting Mom at SFO" at 4:20 pm, about 35 min
-    with traffic, plus 5 to settle in: leave around 3:40 pm. If she isn't out when you get
-    there, the cell phone lot is 4 minutes from arrivals.'
-  - Landed: "She's landed. At gate 72 in about 7 minutes." At the gate: "At the gate. Her
-    bags come out on belt 4." [Got her] → "Glad Mom's here. I've stopped following UA 1532."
-- Travel got four hooks (`TravelHeadsUps.extra_entries`, `walk_ins_for`, `notes`,
-  `loaded_elsewhere`) and reads calendars through `_calendars()`, which adds modules'
-  entries for travel alone: nothing else in Themi sees the pickup as an event.
-- Deviation: travel has no message at the leave time (its heads-up comes when getting ready
-  starts, and the wall counts down), so the cell phone lot rides on the heads-up.
-- The driver's load is Flights' own load source ("flights", under the calendar switch):
-  leave to out "driving to the airport", then the drive home, moving with each reading;
-  after Got her only the drive home from then. Travel skips its heads-up row's load for the
-  same event (`loaded_elsewhere`), so it isn't counted twice.
-- Deviation, the scenario: `test_flight_pickup.py` checks the load moving an hour earlier
-  with the flight, not a chore held to the morning: the drive is `DRIVE_LOAD` (6 points),
-  which doesn't reliably cross the receptive window by itself, so asserting a held chore
-  would test the baseline, not Flights.
-- The leave time in Flights' own messages uses travel's rough drive (distance, from places
-  already found: the curb is looked up when the flight is followed), so it can be a few
-  minutes off the heads-up's TomTom time (3:50 against 3:40 in the scenario).
-- Airports with a cell phone lot are a short table in `flight_times.AIRPORTS` (SFO, OAK, SJC,
-  LAX, SEA, HNL); any other is its code and the reading's name, with no lot named.
 
 ### FL10 · Flights: FlightAware as a source (deferred)
 Status: deferred
