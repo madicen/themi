@@ -123,6 +123,11 @@ class Pickups:
 
     def out(self, flight: Flight) -> datetime | None:
         gate = self.gate(flight)
+        learned: dict[str, int] = {}
+        for hook in self.learned:
+            learned.update(hook(flight))
+        if gate is not None and "gate_to_curb" in learned:  # FL8: what Got her has shown
+            return gate + timedelta(minutes=learned["gate_to_curb"])
         steps = self.steps(flight)
         return out_time(gate, steps) if gate is not None and steps else None
 

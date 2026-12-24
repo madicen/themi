@@ -56,6 +56,20 @@ you change it for that flight.</p>
   {% endfor %}
 </div>
 
+<h2>Times Themi has learned</h2>
+<p class="muted">Each step starts from a usual time. A time someone says wins ("SFO security is
+more like 20 minutes"); otherwise, after three trips, Themi uses the middle of the last five,
+so one odd day doesn't swing it.</p>
+<div class="rows">
+  {% for t in learned %}
+  {% call(part) row(t.what ~ " · " ~ t.where, meta=t.minutes, id="learned-" ~ loop.index) %}
+  {% if part == "body" %}<p class="muted">{{ t.source }}</p>{% endif %}
+  {% endcall %}
+  {% else %}
+  <p class="empty muted">Nothing yet: the usual times are used until a trip or two shows otherwise.</p>
+  {% endfor %}
+</div>
+
 <h2>Flight data</h2>
 <p>AirLabs calls this month: {{ used }} of {{ limit }}. Themi stops before the limit and works
 from the last times it saw.</p>

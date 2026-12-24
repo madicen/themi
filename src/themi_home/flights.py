@@ -100,7 +100,9 @@ class FlightsModule(Module):
     migrations = Path(__file__).parent / "flights_schema"
     ownership = own.tables(
         {
+            "flight_observed": own.HOUSEHOLD,  # FL8
             "flight_people": own.HOUSEHOLD,
+            "flight_said": own.HOUSEHOLD,  # FL8
             "flight_seen": own.HOUSEHOLD,
             "flight_told": own.HOUSEHOLD,
             "flight_travellers": own.HOUSEHOLD,
@@ -161,6 +163,9 @@ class FlightsModule(Module):
         )
         departures.install()
         ctx.periodic("flights.depart", DEPART_EVERY, departures.tick)
+        from themi_home.flight_learn import FlightLearning
+
+        ctx.provide(FlightLearning(ctx.services, flights, follow, pickups, departures)).install()
         wall = FlightWall(flights, words, pickups, departures)
         ctx.wall(wall_part(wall))  # FL4, FL7
         from themi_home import keys

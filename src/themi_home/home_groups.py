@@ -165,6 +165,9 @@ FLIGHTS = ToolGroup(  # FL1: following a flight, to pick someone up or to catch 
         "|\\b(?:pick|get|meet|collect)(?:ing)? (?:her|him|them|\\w+) (?:up|from)\\b"
         "|\\b(?:get|meet) (?:her|him|them)\\b"
         "|drop(?:ping)? (?:her|him|them|\\w+) off"
+        # FL8: an airport step's time ("SFO security is more like 20"), or at the gate
+        "|\\b(?:airport|tsa|(?-i:[A-Z]{3})) security\\b|\\bsecurity (?:line|takes|is more like)\\b"
+        "|\\bat (?:the|our|my) gate\\b"
     ),
     examples=(
         "Mom's on UA 1532 Thursday, can you get her?",
@@ -172,8 +175,10 @@ FLIGHTS = ToolGroup(  # FL1: following a flight, to pick someone up or to catch 
         "Can you follow my flight tomorrow, HA 11?",
         "I'm dropping Dad off for his flight Saturday, WN 123",
         "We fly HA 11 on the 9th",
+        "SFO security is more like 20 minutes",
+        "We're at the gate",
     ),
-    tools=("follow_flight",),
+    tools=("follow_flight", "flight_time"),
     order=126,
 )
 

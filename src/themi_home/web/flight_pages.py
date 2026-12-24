@@ -47,6 +47,28 @@ def routes(kit: Kit) -> APIRouter:
             "codeshare": spaced(flight.operating) if flight.codeshare else "",
         }
 
+    def learned() -> list[dict[str, str]]:
+        """FL8: each time kept, and where it came from."""
+        from themi_home.flight_learn import WHATS, FlightLearning
+
+        learning = app.services.maybe(FlightLearning)
+        if learning is None:
+            return []
+        found = []
+        for t in learning.shown():
+            source = {
+                "said": f"Said by {t.said_by}" if t.said_by else "Said",
+                "learned": f"Learned: the middle of the last {min(t.seen, 5)} of {t.seen}",
+                "seen": f"Seen {t.seen} {'time' if t.seen == 1 else 'times'}; used after 3",
+            }[t.source]
+            found.append({
+                "what": WHATS.get(t.what, t.what),
+                "where": learning.place_words(t.place),
+                "minutes": f"{t.minutes} min" if t.minutes else "not yet",
+                "source": source,
+            })  # fmt: skip
+        return found
+
     @router.get(PAGE, response_class=HTMLResponse)
     def flights_page(request: Request) -> HTMLResponse:
         session = kit.current(request)
@@ -61,6 +83,7 @@ def routes(kit: Kit) -> APIRouter:
             used=f.calls.used(),
             limit=MONTH_LIMIT,
             has_source=f.source is not None,
+            learned=learned(),
         )
 
     @router.post(PAGE + "/{flight_id:int}/off")
