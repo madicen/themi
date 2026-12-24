@@ -76,6 +76,11 @@ full suite once at the end:
 - `make test-all` takes about 4 minutes on 4 cores when nothing else is running. Two full
   runs at once (another session, a background run left going) take far longer each, so
   don't start one while another is running.
+- On a computer with `~/.config/themi/make.mk` (docs/DEVELOPMENT.md), the parallel `make`
+  test targets run fewer workers under a memory limit, one run at a time. "Waiting for it to
+  finish" means another session's run is going: run it in the background and leave it
+  waiting. Exit 137 means it went over the limit: retry with `TEST_WORKERS=2`. Never get
+  round it with `TEST_RUNNER=` or a hand-written `pytest -n`.
 - `make test-changed` runs only the tests whose code changed since its last run
   (pytest-testmon), and for a changed page (template, stylesheet, script) or golden file the
   test files that read it (`tools/changed_tests.py`); a change to a migration or any other
