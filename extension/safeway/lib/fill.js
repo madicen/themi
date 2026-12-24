@@ -8,7 +8,7 @@
   const CHOICES_KEY = "choices";
   const MAX_CANDIDATES = 10;
   const PICK_WAIT_MS = 60 * 1000;
-  const WHY = ["vague", "no-answer"]; // why Themi picked nothing; anything else is "none"
+  const WHY = ["no-answer"]; // why Themi picked nothing; anything else is "none"
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   // A search result as Themi takes it.
@@ -88,7 +88,7 @@
   // for) and `product` (the remembered one) to each.
   // -> { added, notFound, outOfStock, failed, notTried, stopped } where stopped is a message
   // or null, and notTried is what a stopped fill never got to (SG10). A notFound Themi didn't
-  // pick for has `why`: "vague", "none" (no result was right) or "no-answer".
+  // pick for has `why`: "none" (no result was right) or "no-answer".
   // pick: (items: [{ name, results }]) -> [{ name, id | null }], or leave it out (unpaired).
   async function fillCart({ items, client, memory, pick = null, pickTimeout = () => wait(PICK_WAIT_MS), onProgress = () => {} }) {
     const result = { added: [], notFound: [], outOfStock: [], failed: [], notTried: [], stopped: null };

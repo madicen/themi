@@ -921,7 +921,7 @@ class SafewayOrders:
     def vague(self, item: str) -> list[tuple[Known, int]] | None:
         """SG7: None when the item means one product. Otherwise it's vague, and this is what
         to offer: its common products (at most four, most bought first) with each one's
-        usual quantity, empty when there's no history (then it's never a guess). Vague: two
+        usual quantity. With no history it isn't vague but new (SG10): searched. Vague: two
         or more of its products bought in one order (Dec 8's three cereals), or its name is
         an aisle or shelf word the history knows ("cereal") and it hasn't one product. A
         product someone said ("Always this one") settles it."""
@@ -932,6 +932,8 @@ class SafewayOrders:
             (k for k in known if k.times_bought),
             key=lambda k: (-k.times_bought, -(k.last_bought.timestamp() if k.last_bought else 0)),
         )
+        if not bought:
+            return None
         together = self.db.scalar(
             "SELECT COUNT(*) FROM (SELECT l.order_id FROM safeway_order_lines l "
             "JOIN safeway_item_products p ON p.product_name = l.product_name "

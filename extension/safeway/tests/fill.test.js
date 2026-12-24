@@ -188,7 +188,6 @@ test("a pick that's out of stock is listed as out of stock", async () => {
 test("an item Themi doesn't pick for says why", async () => {
   const { client, memory } = setup();
   const why = async (pick, pickTimeout) => (await fillCart({ items: parseList("eggs"), client, memory, pick, ...(pickTimeout ? { pickTimeout } : {}) })).notFound[0].why;
-  assert.equal(await why(async () => [{ name: "eggs", id: null, why: "vague" }]), "vague");
   assert.equal(await why(async () => [{ name: "eggs", id: null }]), "none");
   assert.equal(await why(async () => [{ name: "eggs", id: null, why: "no-answer" }]), "no-answer");
   assert.equal(await why(() => new Promise(() => {}), async () => {}), "no-answer");

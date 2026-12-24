@@ -121,7 +121,7 @@
   }
 
   // SG10: why an item under Not found wasn't added.
-  const WHY_NOT = { vague: "Themi wasn't sure which kind you want.", none: "None of Safeway's results looked right.", "no-answer": "Themi couldn't choose this time." };
+  const WHY_NOT = { none: "None of Safeway's results looked right.", "no-answer": "Themi couldn't choose this time." };
   function whyNot(entry) {
     return WHY_NOT[entry && entry.why] || "Safeway had no results.";
   }

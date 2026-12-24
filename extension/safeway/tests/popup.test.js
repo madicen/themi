@@ -95,7 +95,6 @@ test("SG10: what wasn't added counts, and says why in words", () => {
   const { whyNot } = require("../lib/popup.js");
   const c = counts({ added: [], notFound: [{ item: "a", qty: 1 }], notTried: [{ item: "b", qty: 1 }] });
   assert.equal(c.total, 2);
-  assert.equal(whyNot({ item: "tortillas", why: "vague" }), "Themi wasn't sure which kind you want.");
   assert.equal(whyNot({ item: "semolina", why: "none" }), "None of Safeway's results looked right.");
   assert.equal(whyNot({ item: "semolina", why: "no-answer" }), "Themi couldn't choose this time.");
   assert.equal(whyNot({ item: "semolina" }), "Safeway had no results.");

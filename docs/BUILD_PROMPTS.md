@@ -632,13 +632,19 @@ Notes:
   second cart leaves out, the list's own name for a product Themi added), and the popup says why
   each item was left out (`why`; "Not tried" after a stop). Extension 0.4.1.
 - `names_for` can lose a true synonym that shares no word ("oatmeal" for "Oats Old Fashioned").
-- **Wording to confirm with Michael:** the popup's "Themi wasn't sure which kind you want.", "None of
+- **Wording to confirm with Michael:** the popup's "None of
   Safeway's results looked right.", "Themi couldn't choose this time.", "Pick one", "Not tried"; the
   website's "It's something else" and Move.
 - Setup: update the Pi, reload the extension (0.4.1), then reload open Safeway tabs.
 - Still to check: the snapshot on the next real checkout (and the checkout page's address); a fill
   started from Themi, with its message; the list ticked off at this order's delivery; Buy it
-  again's date filter; and Michael's answer on the aisle-word rule.
+  again's date filter.
+- 23 Dec, Michael on SG7's aisle-word rule: an item with no history is searched and Themi picks,
+  like anything else new; it's no longer "not found". A word with several products bought still
+  asks ("Which cereal should I add?"). The plan says so too since 23 Dec (it used
+  to say "With no history, a vague item is not found").
+- "tortillas" was refused because the family's were filed as "bagel" and "white corn tortillas".
+  After the update, check that `recheck` moved them, and use Move if it didn't.
 
 ## Children
 

@@ -197,15 +197,16 @@ async def test_a_remembered_product_with_nothing_in_common_isnt_added(scenario: 
     assert cart.for_helper_item("soy milk", 1)["product"]["id"] == "960000003"
 
 
-async def test_the_popup_hears_that_an_item_is_vague(
+async def test_the_popups_aisle_word_with_no_history_is_picked(
     scenario: Scenario, site: httpx.AsyncClient
 ) -> None:
     orders = scenario.app.services.get(keys.safeway_orders)
     orders.map_product("Some Wraps - 6 Oz", "wraps", aisle="Tortillas & Wraps")
     helper = FakeSafewayHelper(site, await connect(scenario, site))
     shell = {"id": "960000009", "name": "Mission Tortillas - 20 Oz", "size": "20 Oz"}
+    scenario.primary.queue_structured({"picks": [{"item": 1, "result": 1}]})
     response = await helper.pick({"items": [{"name": "tortillas", "results": [shell]}]})
-    assert response.json() == {"picks": [{"name": "tortillas", "id": None, "why": "vague"}]}
+    assert response.json() == {"picks": [{"name": "tortillas", "id": "960000009"}]}
 
 
 async def test_the_popups_pick_is_ticked_off_under_the_lists_own_name(

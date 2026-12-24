@@ -1,6 +1,6 @@
 """SG7: a vague item ("cereal") isn't guessed. With history, its own message asks which to
 add, a button for each common product; a tap adds that one through a one-item job. With no
-history it's not found, with its search link."""
+history it's searched like anything new (SG10)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ from tests.scenarios.test_safeway_learning import FULL, model, safeway_email
 from tests.scenarios.test_triage import inbox
 from themi import clock
 from themi_home import keys
-from themi_home.safeway import search_link
 
 __all__ = ["inbox"]  # the fixture
 
@@ -29,11 +28,6 @@ async def dec_8(scenario: Scenario, inbox: FakeGmail) -> None:
     model(scenario)
     clock.freeze(datetime(2026, 12, 9, 3, 12, tzinfo=UTC))
     await safeway_email(scenario, inbox, "Your order has been delivered!", FULL)
-
-
-async def connect_only(scenario: Scenario) -> None:
-    """A helper paired, so the cart isn't sent as links."""
-    scenario.app.services.get(keys.safeway).connect(scenario.member("Erin"))
 
 
 def job_items(scenario: Scenario) -> list[list[dict]]:
@@ -120,32 +114,23 @@ async def test_the_question_its_buttons_and_a_tap(
     assert scenario.edits("Erin")[-1]["text"] == "Which cereal should I add?\nDone."
 
 
-async def test_with_no_history_alone_a_vague_item_says_where_to_search(
-    scenario: Scenario, inbox: FakeGmail
+async def test_an_aisle_word_with_no_history_is_searched_like_anything_new(
+    scenario: Scenario, site: httpx.AsyncClient, inbox: FakeGmail
 ) -> None:
-    await dec_8(scenario, inbox)
-    await connect_only(scenario)
+    """SG10 (Michael, 2026-12-23): never bought isn't vague. It's searched, and Themi picks."""
+    await dec_8(scenario, inbox)  # "Cookies, Snacks & Candy" is an aisle; no "snacks" bought
+    helper = FakeSafewayHelper(site, await connect(scenario, site))
     on_the_list(scenario, "snacks")
     await ask_for_cart(scenario)
     await scenario.tap("Erin", "Go ahead")
-    assert card(scenario).endswith(
-        "I don't know which snacks you get, so here's the search instead.\n"
-        f"- snacks: {search_link('snacks')}"
+    assert "fill the cart with 1 thing" in card(scenario)
+    assert (await helper.claim()).status_code == 200
+    [item] = helper.jobs[-1]["items"]
+    assert (item["name"], item["product"]) == ("snacks", None)
+    mix = {"id": "960000011", "name": "Chex Mix Snacks - 8 Oz", "size": "8 Oz", "inStock": True}
+    scenario.primary.structured_with = None
+    scenario.primary.queue_structured({"picks": [{"item": 1, "result": 1}]})
+    response = await helper.candidates(
+        helper.jobs[-1]["id"], {"items": [{"name": "snacks", "results": [mix]}]}
     )
-    assert job_items(scenario) == []  # nothing for the helper
-
-
-async def test_with_no_history_a_vague_item_is_not_found(
-    scenario: Scenario, site: httpx.AsyncClient, inbox: FakeGmail
-) -> None:
-    await dec_8(scenario, inbox)  # "Cookies, Snacks & Candy" is an aisle; no "snacks" bought
-    helper = FakeSafewayHelper(site, await connect(scenario, site))
-    on_the_list(scenario, "bananas", "snacks")
-    await ask_for_cart(scenario)
-    await scenario.tap("Erin", "Go ahead")
-    await helper.fill()
-    assert [i["name"] for i in helper.jobs[-1]["items"]] == ["bananas"]
-    assert scenario.inbox("Erin")[-1] == (
-        "1 thing in the Safeway cart; I couldn't find snacks. Ready when you are.\n"
-        f"- snacks: {search_link('snacks')}"
-    )
+    assert response.json() == {"picks": [{"name": "snacks", "id": "960000011"}]}

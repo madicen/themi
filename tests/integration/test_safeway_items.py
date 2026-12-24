@@ -262,6 +262,23 @@ async def test_an_old_doubtful_match_is_checked_once(
     assert namer.calls == []
 
 
+async def test_tortillas_filed_under_bagel_are_what_the_next_cart_adds(
+    orders: SafewayOrders,
+) -> None:
+    orders.map_product("Signature SELECT White Corn Tortillas 30 Count - 25 Oz",
+                       "white corn tortillas", aisle="Tortillas & Wraps")  # fmt: skip
+    orders.map_product(TORTILLAS, "bagel")
+    orders.db.execute(
+        "UPDATE safeway_item_products SET product_id = '960223476', history_days = 396, "
+        "history_seen_at = '2026-12-09T00:00:00+00:00' WHERE product_name = ?", (TORTILLAS,)
+    )  # fmt: skip
+    assert orders.choice("tortillas") is None
+    orders.move(TORTILLAS, "tortillas")
+    choice = orders.choice("tortillas")
+    assert choice is not None and choice.product_id == "960223476"
+    assert orders.vague("tortillas") is None  # an aisle's name, but one product
+
+
 async def test_a_product_moves_to_an_item_of_its_own(orders: SafewayOrders) -> None:
     orders.map_product(TORTILLAS, "bagel")
     orders.map_product("Dave's Bagel - 16 Oz", "bagel")
