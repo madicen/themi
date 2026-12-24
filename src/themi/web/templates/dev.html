@@ -86,9 +86,9 @@ message arriving, and its parts.</p>
   {% if noticed %}{{ noticed }} took long enough for a "still coming" message.{% endif %}</p>
 <div class="g-tiles reply-tiles">
   <div class="g-tile"><span class="g-tile-name">In all</span><span class="use-big">{{ medians.seconds }} s</span><span class="g-tile-line">half took longer</span></div>
-  <div class="g-tile"><span class="g-tile-name"><span class="key part-model"></span>The model</span><span class="use-big">{{ medians.model_seconds }} s</span><span class="g-tile-line">median</span></div>
-  <div class="g-tile"><span class="g-tile-name"><span class="key part-tools"></span>Tools</span><span class="use-big">{{ medians.tool_seconds }} s</span><span class="g-tile-line">median</span></div>
-  <div class="g-tile"><span class="g-tile-name"><span class="key part-send"></span>Sending</span><span class="use-big">{{ medians.outbox_seconds }} s</span><span class="g-tile-line">median</span></div>
+  <div class="g-tile"><span class="g-tile-name"><span class="swatch part-model"></span>The model</span><span class="use-big">{{ medians.model_seconds }} s</span><span class="g-tile-line">median</span></div>
+  <div class="g-tile"><span class="g-tile-name"><span class="swatch part-tools"></span>Tools</span><span class="use-big">{{ medians.tool_seconds }} s</span><span class="g-tile-line">median</span></div>
+  <div class="g-tile"><span class="g-tile-name"><span class="swatch part-send"></span>Sending</span><span class="use-big">{{ medians.outbox_seconds }} s</span><span class="g-tile-line">median</span></div>
 </div>
 {% if hedged[0] %}
 <p class="muted">{{ hedged[0] }} slow model {{ "call was" if hedged[0] == 1 else "calls were" }} sent a second time; the second answered first {{ hedged[1] }} {{ "time" if hedged[1] == 1 else "times" }}.</p>
