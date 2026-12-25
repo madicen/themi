@@ -480,6 +480,41 @@ async def test_one_a_person_changed_isnt_due_by_an_old_reading(
     assert [i.id for i in m.due()] == [air.id]
 
 
+async def test_resetting_the_fridge_is_a_step_of_the_task(
+    scenario: Scenario, kitchen: FakeThinq
+) -> None:
+    """Michael, 2026-12-25: "Add the reset as a step in the task". LG lets nothing but the
+    fridge itself reset a filter."""
+    m = maintenance(scenario)
+    air = named(scenario, "Fridge fresh-air filter")[0]
+    assert air.guide == ("Put in the new filter", "Reset the air filter on the fridge itself")
+    water = named(scenario, "Fridge water filter")[0]
+    assert water.guide[-1] == "Reset the water filter on the fridge itself"
+    await polled(scenario, kitchen, water=40, fresh_air=0)
+    await scenario.run_periodic("maintenance.offer")
+    task = m.open_task(named(scenario, "Fridge fresh-air filter")[0])
+    assert task is not None and tuple(task.steps) == air.guide
+
+
+async def test_the_reset_step_is_given_once_and_after_the_familys_own(
+    scenario: Scenario, kitchen: FakeThinq
+) -> None:
+    m, erin, db = maintenance(scenario), scenario.member("Erin"), scenario.app.db
+    # as before F113e: one item with the family's own steps, one with none
+    await m.set(erin, "Fridge water filter", guide=["Twist the old one out"])
+    db.execute("UPDATE maintenance_items SET guide = '[]' WHERE name LIKE '%fresh-air%'")
+    db.execute("UPDATE fridge_filter_items SET reset_step = 0")
+    filters(scenario).ensure()
+    assert named(scenario, "Fridge water filter")[0].guide == (
+        "Twist the old one out", "Reset the water filter on the fridge itself",
+    )  # fmt: skip
+    assert len(named(scenario, "Fridge fresh-air filter")[0].guide) == 2
+    # one they take out stays out
+    await m.set(erin, "Fridge water filter", guide=["Twist the old one out"])
+    filters(scenario).ensure()
+    assert named(scenario, "Fridge water filter")[0].guide == ("Twist the old one out",)
+
+
 async def test_after_a_reset_the_fridges_word_counts_again(
     scenario: Scenario, kitchen: FakeThinq
 ) -> None:

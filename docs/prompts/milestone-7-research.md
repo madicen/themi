@@ -361,6 +361,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F113b | Bug: the calendar's Day view fits a phone | 7 Research | [x] 2026-12-25 |
 | F113c | Bug: a ticked task stays in line with the rest | 7 Research | [x] 2026-12-25 |
 | F113d | Nothing on a phone is wider than the phone | 7 Research | [x] 2026-12-25 |
+| F113e | Resetting the fridge is a step of changing its filter | 7 Research | [x] 2026-12-25 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -20228,3 +20229,24 @@ Data/Setup: update the Pi.
 Notes:
 - A new page linked from Home, More or the wall is checked without being listed. A row meant to scroll sideways
   goes in the test's `SIDEWAYS`, with its reason.
+
+### F113e · Resetting the fridge is a step of changing its filter
+Status: [x] 2026-12-25
+Depends on: FX4, F113a
+
+Michael, 25 Dec, asked whether Themi could reset the fridge's filter when the task is ticked. It can't: LG's
+profile of this fridge has both filters' percents read-only, and no reset. "Add the reset as a step in the task."
+
+Build:
+- Each fridge filter's Maintenance item gets "Reset the air (or water) filter on the fridge itself" as its last
+  step, so it's in the task, the nudge and the guide. With no steps yet, "Put in the new filter" goes before it.
+- Items already there get it once, after the family's own steps. One that already mentions a reset is left alone,
+  and a step someone takes out stays out.
+
+Tests: scenarios in `test_fridge_device.py`: the task's steps; given once, after their own.
+
+**Energy:** none.
+
+Data/Setup: update the Pi. A filter task already open there keeps the steps it was made with.
+
+Notes: which button resets it isn't said, as it differs by model. It can be added on the Maintenance page.

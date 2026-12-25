@@ -385,6 +385,13 @@ class Maintenance:
         assert item is not None
         return item
 
+    def set_guide(self, item: Item, steps: Sequence[str]) -> None:
+        """F113e: a device's own steps for an item it keeps."""
+        self.db.execute(
+            "UPDATE maintenance_items SET guide = ? WHERE id = ?",
+            (json.dumps(clean_steps(steps)), item.id),
+        )
+
     async def done_by_device(self, item: Item, on: date, notes: str) -> bool:
         """FX4: the device says it was done (a new filter): a run with no member, so it's
         nobody's effort. A run the same day (a person's) isn't doubled. An open offer of it
