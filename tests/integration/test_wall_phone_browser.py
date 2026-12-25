@@ -6,9 +6,12 @@ turning the phone keeps the tab and whose page People shows. Skipped without Chr
 
 from __future__ import annotations
 
+import base64
 import json
+import os
 import re
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -19,6 +22,7 @@ from tests.integration.test_wall_alerts import PACIFIC, leaving, local, share
 from tests.integration.test_wall_flow_browser import lists
 from tests.integration.test_wall_screen import frame, step, task
 from tests.integration.test_wall_shape_browser import size
+from tests.integration.test_wall_views import get
 from tests.scenarios.harness import Scenario
 from tests.scenarios.test_triage import ERIN
 from themi import clock
@@ -288,3 +292,51 @@ async def test_bug_317_sideways_the_switcher_and_page_dont_overlap(
         assert await until(lambda: tab.value("!!document.querySelector('#wall-view .wall-page')"))
         people, page_box = await rect(tab, ".wall-people"), await rect(tab, "#wall-view .wall-page")
         assert page_box["top"] >= people["bottom"] - 1
+
+
+@pytest.mark.parametrize(("width", "height"), [(390, 844), (320, 568), (844, 390)])
+async def test_bug_369_the_calendar_fits_a_phone(
+    leaving: Scenario, fake_gcal: FakeGcal, width: int, height: int
+) -> None:
+    """Michael's phone, the calendar's Day view two days out: Today and the next day's arrow
+    were cut off at the right edge, and its last button was cut short, under the tab bar."""
+    page = await evening(leaving, fake_gcal)
+    shown_ = {
+        name: (await get(leaving, f"/wall/calendar?{at}")).text
+        for name, at in (("day", "day=2026-10-24"), ("month", "month=2026-10"))
+    }
+    async with page_in_chrome(
+        leaving, leaving.member("Erin"), "body", width=width, height=height
+    ) as tab:
+        await drawn(tab, page)
+        for name, sheet in shown_.items():
+            await tab.value(
+                f"document.getElementById('wall-view').innerHTML = {json.dumps(sheet)}; true"
+            )
+            if out := os.environ.get("LOOK_OUT"):
+                shot = await tab.call("Page.captureScreenshot", format="png")
+                data = base64.b64decode(shot["result"]["data"])
+                Path(out, f"{name}-{width}.png").write_bytes(data)
+            page_ = await rect(tab, "#wall-view .wall-page")
+            assert await tab.value(
+                "(p => p.scrollWidth <= p.clientWidth)(document.querySelector('.wall-page'))"
+            )
+            past = await tab.value(
+                "JSON.stringify([...document.querySelectorAll('.wall-page :is(.cal, .cal-bar,"
+                " .cal-today, .sheet-nav, .sheet-arrow, .sheet-title, .page-home)')]"
+                ".map(e => [e.className, e.getBoundingClientRect(), e.scrollWidth - e.clientWidth])"
+                f".filter(([_, r, over]) => r.right > {page_['right']} || over > 1)"
+                ".map(([name]) => name))"
+            )
+            assert json.loads(past) == []
+            # at the end, its last button is whole and clear of the tabs
+            await tab.value("(p => { p.scrollTop = p.scrollHeight; })"
+                            "(document.querySelector('.wall-page')); true")  # fmt: skip
+            tabs, home = await rect(tab, ".wall-tabs"), await rect(tab, ".page-home")
+            if width < height:
+                assert home["bottom"] <= tabs["top"]
+            else:
+                assert home["left"] >= tabs["right"]
+            assert await tab.value(
+                "(b => b.scrollHeight <= b.clientHeight + 1)(document.querySelector('.page-home'))"
+            )

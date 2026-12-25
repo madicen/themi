@@ -94,6 +94,7 @@ html[data-shape^="phone"] .santa-slide input::-webkit-slider-thumb { width: 2.1r
 html[data-shape^="phone"] .santa-stops { gap: 0.5rem; }
 html[data-shape^="phone"] :is(.santa-stop, .santa-now) { min-height: 3.6rem; padding: 0.5rem; border-radius: 0.8rem; font-size: 1rem; }
 html[data-shape^="phone"] .santa-stop span { font-size: 0.85rem; }
+@media (max-width: 22rem) { html[data-shape="phone"] .santa-stops { gap: 0.3rem; } html[data-shape="phone"] .santa-stops :is(.santa-stop, .santa-now) { padding: 0.4rem 0.25rem; font-size: 0.85rem; } html[data-shape="phone"] .santa-stops .santa-stop b { font-size: 0.85rem; } } /* F113d */
 html[data-shape^="phone"] .santa-stop b { font-size: 1rem; }
 html[data-shape="phone-wide"] #wall-view .santa-view { left: 4.75rem; display: grid; grid-template-columns: minmax(0, 1fr) 24rem; grid-template-rows: auto minmax(0, 1fr); }
 html[data-shape="phone-wide"] .santa-top { grid-column: 1; }

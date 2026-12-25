@@ -11,6 +11,7 @@ import pytest
 
 from tests.fixtures.chrome import CHROME, Tab, page_in_chrome, until
 from tests.scenarios.harness import Scenario
+from themi.core import keys as core_keys
 from themi.web import home_page
 from themi.web.home_page import TodayRow
 
@@ -107,3 +108,24 @@ async def test_an_opened_list_item_keeps_its_row(
             assert (after["width"], after["left"]) == (before["width"], before["left"])
             assert (e["left"], e["top"] - after["top"]) == (d["left"], d["top"] - before["top"])
             assert e["left"] >= after["right"] and panel["top"] >= after["bottom"]
+
+
+@pytest.mark.parametrize(("width", "height"), SIZES)
+async def test_bug_370_a_ticked_task_stays_in_line_with_the_rest(
+    scenario: Scenario, width: int, height: int
+) -> None:
+    """Michael, 24 Dec: a task ticked on Home sat against the card's edge, out of line."""
+    erin = scenario.member("Erin")
+    for title in ("Bring bins in", "Declutter the kitchen"):
+        await scenario.app.services.get(core_keys.taskboard).create(
+            erin, title, "physical", 1, nudge=False
+        )
+    async with page_in_chrome(scenario, erin, "body", width=width, height=height) as tab:
+        await go(tab, "/", ".rows .row-item .row-title")
+        was = await boxes(tab, ".rows .row-item .row-title")
+        await tab.value("document.querySelector('.rows .round-tick').click(); true")
+        assert await until(lambda: tab.value("!!document.querySelector('.row-done .row-title')"))
+        (done,) = await boxes(tab, ".row-done .row-title")
+        (row,) = await boxes(tab, ".row-done")
+        assert done["left"] == was[0]["left"]
+        assert done["top"] > row["top"] and row["bottom"] - row["top"] >= 56

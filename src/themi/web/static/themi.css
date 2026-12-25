@@ -37,6 +37,11 @@ h3 { font-size: 1rem; margin: var(--space-4) 0 var(--space-2); }
 a { color: var(--accent); }
 p { margin: var(--space-2) 0; }
 code { overflow-wrap: anywhere; }
+/* F113d: nothing makes a page wider than a phone (tests/integration/test_phone_width_browser.py):
+   a long word or address breaks, code scrolls in its own box, a group of fields can shrink */
+main { overflow-wrap: break-word; }
+main pre { max-width: 100%; overflow-x: auto; }
+fieldset { min-width: 0; }
 
 /* ----- the top bar, and the bottom bar on phones ----- */
 .top { position: sticky; top: 0; z-index: 10; display: flex; gap: var(--space-4); align-items: center;
@@ -159,6 +164,7 @@ label > input[type=number], label > input[type=time] { display: inline-block; ma
 .chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); margin-right: var(--space-2); vertical-align: 1px; }
 .chip { display: inline-block; font-size: .78rem; font-weight: 600; line-height: 1.2; padding: .2rem .55rem;
   border-radius: 999px; background: var(--soft); color: var(--muted); white-space: nowrap; }
+@media (max-width: 30rem) { .chip { white-space: normal; overflow-wrap: anywhere; border-radius: .8rem; } }  /* F113d */
 .chip.good { background: var(--good-bg); color: var(--good); }
 .chip.warn { background: var(--warn-bg); color: var(--warn); }
 .chip.bad { background: var(--bad-bg); color: var(--bad); }
@@ -231,7 +237,7 @@ label > input[type=number], label > input[type=time] { display: inline-block; ma
 .add-item select { flex: 1; min-width: 0; }
 /* ST4: a few of a module's settings on its own page; jumping to a page's parts */
 .setting-part { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: flex-end; }
-.setting-part .field { margin: 0; }
+.setting-part .field { margin: 0; min-width: 0; max-width: 100%; }
 nav.filter-chips a.chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 .9rem; font-size: .9rem; }
 .page-settings { margin-top: var(--space-5); }
 .tabs a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -255,6 +261,8 @@ details.group > summary { list-style: none; display: flex; align-items: center; 
 details.group > summary::-webkit-details-marker { display: none; }
 details.group > summary::after { content: "›"; margin-left: var(--space-2); font-size: 1.3rem; transition: transform .15s; }
 details.group[open] > summary::after { transform: rotate(90deg); }
+/* F113c (bug #370): what was just ticked keeps its row's place: as tall, and in line with the rest */
+.row-done > .row-plain { display: flex; align-items: center; min-height: 56px; margin: 0; padding: var(--space-2) var(--space-4); }
 .row-done .row-meta { color: var(--accent); }
 
 /* Lists (W4): tap an item to tick it; ⋯ for where it comes from and Remove. */
@@ -397,7 +405,7 @@ main.wide section > h2 + .muted { margin: calc(-1 * var(--space-1)) 0 var(--spac
   .listing-head { align-items: flex-start; }
   .module { flex-wrap: wrap; }
   .module > .row-main { flex: 1 1 calc(100% - 48px - var(--space-3)); }
-  .module > .card-end { flex-direction: row; align-items: center; margin-left: calc(48px + var(--space-3)); }
+  .module > .card-end { flex: 0 1 auto; flex-flow: row wrap; align-items: center; margin-left: calc(48px + var(--space-3)); }
 }
 .filter-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: var(--space-2) 0; }
 .filter-chips .chip { text-decoration: none; }
@@ -548,6 +556,11 @@ a.button.small { min-height: 36px; padding: .3rem .8rem; font-size: .9rem; }
   color: var(--fg); text-decoration: none; font-size: .95rem; white-space: nowrap; }
 .seg a[aria-current="true"] { background: var(--card); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
 .seg a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* F113d: on a phone its choices go onto a second line, none of them off the edge */
+@media (max-width: 30rem) {
+  .seg { flex-wrap: wrap; border-radius: 1.4rem; }
+  .seg :is(a, button) { padding: 0 .75rem; }
+}
 
 .tick-form { display: inline; margin: 0; }
 button.round-tick { width: var(--tap); height: var(--tap); min-height: var(--tap); padding: 0; display: inline-grid;
@@ -779,8 +792,9 @@ table.ai-jobs details.job-change[open] { min-width: 18rem; }
 .limit-line > form { padding: 0 var(--space-3) var(--space-3); }
 @media (max-width: 760px) {
   table.ai-jobs thead { display: none; }
-  table.ai-jobs tr { display: grid; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--line); }
+  table.ai-jobs tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 1px solid var(--line); }
   table.ai-jobs th, table.ai-jobs td { border: 0; padding: .3rem .75rem; }
+  table.ai-jobs details.job-change[open] { min-width: 0; }
   table.ai-jobs td:nth-of-type(1)::before { content: "First: "; color: var(--muted); }
   table.ai-jobs td:nth-of-type(2)::before { content: "Then: "; color: var(--muted); }
   table.ai-jobs td:last-child { grid-column: 1 / -1; }
