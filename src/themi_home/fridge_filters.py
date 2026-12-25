@@ -4,16 +4,18 @@ With the maintenance module on, a "Fridge water filter" item is made once, when 
 is first read (an item the family already has is matched by its name), and a "Fridge
 fresh-air filter" once the fridge reports one. While the fridge reports, an item is due by
 what it says (10% or less left, or the fridge asking for a change) instead of its
-every-N-days timing. A filter's life jumping from under half to nearly full is a new filter:
-the item is logged done by nobody (the fridge), so it's nobody's effort. The due offer can
-put one on the things-to-buy list, named from the notes someone left when they last changed
-it; no part number is guessed.
+every-N-days timing. The fridge goes on counting the old filter until someone resets it
+there, so once a person logs a change, a low reading says nothing until the fridge has read
+some life in the filter since (F113a). A filter's life jumping from under half to nearly full
+is a new filter: the item is logged done by nobody (the fridge), so it's nobody's effort. The
+due offer can put one on the things-to-buy list, named from the notes someone left when they
+last changed it; no part number is guessed.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from themi import clock
@@ -114,15 +116,34 @@ class FridgeFilters:
         reading = self.reporting() if f is not None else None
         if f is None or reading is None:
             return None
-        percent, state = getattr(reading, f.percent), getattr(reading, f.state)
-        if percent is None and state is None:
+        low = _low(f, reading)
+        if low and self._old_one(f, item):
             return None
-        return (percent is not None and percent <= DUE_AT) or state == REPLACE
+        return low
+
+    def _old_one(self, f: Filter, item: Item) -> bool:
+        """F113a: a person has changed it since the fridge last read any life in it, so what
+        it reads is still the old filter's."""
+        changed = self.maintenance.person_logged_at(item)
+        if changed is None:
+            return False
+        fine = self.db.scalar("SELECT fine_at FROM fridge_filter_items WHERE filter = ?", (f.key,))
+        return fine is None or changed > datetime.fromisoformat(fine)
+
+    def _note_fine(self, change: Change) -> None:
+        reading = self.fridge.reading()
+        for f in FILTERS:
+            if {f.percent, f.state} & change.before.keys() and _low(f, reading) is False:
+                self.db.execute(
+                    "UPDATE fridge_filter_items SET fine_at = ? WHERE filter = ?",
+                    (clock.now().isoformat(), f.key),
+                )
 
     # ----- a new filter -------------------------------------------------------------------
 
     async def saw(self, change: Change) -> None:
         self.ensure()
+        self._note_fine(change)
         for f in FILTERS:
             if f.percent not in change.before or f.percent not in change.said:
                 continue
@@ -171,6 +192,14 @@ class FridgeFilters:
             )  # fmt: skip
             text = outcome.message
         await self.services.outbox.send(event.member, text, priority=Priority.REPLY)
+
+
+def _low(f: Filter, reading: FridgeReading) -> bool | None:
+    """Whether the fridge says it's time for a new one; None when it says nothing of it."""
+    percent, state = getattr(reading, f.percent), getattr(reading, f.state)
+    if percent is None and state is None:
+        return None
+    return (percent is not None and percent <= DUE_AT) or state == REPLACE
 
 
 def _number(value: str | None) -> int | None:

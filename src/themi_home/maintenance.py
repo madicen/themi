@@ -259,6 +259,15 @@ class Maintenance:
         )
         return date.fromisoformat(last) if last else None
 
+    def person_logged_at(self, item: Item) -> datetime | None:
+        """F113a: when a person (not a device) last logged it done."""
+        last = self.db.scalar(
+            "SELECT MAX(created_at) FROM maintenance_runs WHERE item_id = ? "
+            "AND done_by IS NOT NULL",
+            (item.id,),
+        )
+        return datetime.fromisoformat(last) if last else None
+
     def next_due(self, item: Item, today: date | None = None) -> date:
         return due_on(item, self.last_done(item), today or self.today())
 
