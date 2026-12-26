@@ -91,6 +91,7 @@ html[data-shape^="phone"] .wall-baby-night svg { width: 1.6rem; height: 1.6rem; 
 html[data-shape^="phone"] .wall-baby-night button { font-size: 1rem; }
 html[data-shape="phone"] .baby-night-now { flex-direction: column; align-items: flex-start; gap: 0.75rem; }
 html[data-shape="phone"] .baby-night-words { flex: none; }
+@media (max-width: 22rem) { html[data-shape="phone"] .wall-baby-since { white-space: normal; } }  /* F113d: two lines, not cut */
 html[data-shape^="phone"] .baby-night-ask { gap: 1rem; }
 html[data-shape^="phone"] .baby-night-answers { gap: 0.6rem; margin-top: 0.5rem; }
 html[data-shape^="phone"] .wall-baby-night .baby-night-round { width: 3.5rem; height: 3.5rem; }

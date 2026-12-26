@@ -37,6 +37,14 @@ SIDEWAYS = (
     ".cook-going",
     ".session-frame",  # not a row: the drawn room behind the chameleon, cropped by its frame
 )  # fmt: skip
+# Each phone brings its own font, so what fits must fit in a wide one, as on GitHub's machines.
+# (An adopted sheet: the pages' own policy refuses a <style> put in from outside.)
+FONT = """(() => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("* { font-family: 'DejaVu Sans' !important; }");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  return getComputedStyle(document.body).fontFamily;
+})()"""
 # Not pages to look at: they sign out, restart, or leave for another site.
 LEAVES = re.compile(
     r"^/(auth|api|login|signed-out|health|session|claim|recovery|modules/restart|recipes/kitchen"
@@ -101,6 +109,7 @@ async def go(tab: Tab, path: str) -> None:
     assert await until(lambda: tab.value(
         "!window.leaving && document.readyState === 'complete' && !!document.body"
     )), f"{path} never loaded"  # fmt: skip
+    assert "DejaVu" in await tab.value(FONT)
 
 
 def shape(path: str) -> str:

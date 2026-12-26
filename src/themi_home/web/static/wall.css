@@ -1209,6 +1209,10 @@ html[data-shape^="phone"] .wall-weather { flex: 1 1 0; min-width: 0; justify-con
 html[data-shape^="phone"] .wall-weather img { flex: none; }
 html[data-shape^="phone"] .wall-weather > span { min-width: 0; overflow: hidden; }
 html[data-shape^="phone"] .wall-low { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 22rem) {  /* F113d (CI, a wider font at 320 px): a smaller sky, so the high is whole */
+  html[data-shape="phone"] .wall-weather { gap: 0.15rem; }
+  html[data-shape="phone"] .wall-weather img { width: 1.25rem; height: 1.25rem; }
+}
 html[data-shape^="phone"] .wall-asks { order: 3; flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 0.6rem; }
 html[data-shape^="phone"]:not([data-tab="today"]) .wall-asks { display: none; }
 html[data-shape^="phone"] .wall-talk { min-height: 2.75rem; font-size: 0.95rem; padding: 0 0.9rem; justify-content: center; }
@@ -1309,7 +1313,7 @@ html[data-shape^="phone"] :is(.sheet-arrow, .sheet-arrow-gap) { width: 3rem; hei
 html[data-shape^="phone"] .sheet-arrow { font-size: 1.75rem; }
 html[data-shape^="phone"] .cal-bar { gap: 0.6rem; }
 html[data-shape="phone"] .cal-months { width: calc(100vw - 2rem); grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0.5rem; }
-html[data-shape="phone"] .cal-month { padding: 0 0.25rem; font-size: 0.95rem; }
+html[data-shape="phone"] .cal-month { padding: 0 0.1rem; font-size: 0.9rem; }
 /* F113d: the other views' rows fit too */
 html[data-shape="phone"] .talk-head { flex-wrap: wrap; }
 html[data-shape="phone"] .talk-form { flex-wrap: wrap; }

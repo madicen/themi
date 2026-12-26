@@ -20221,6 +20221,8 @@ Build:
 - What it found, fixed in the shared styles: tab switchers go onto a second line; chips, long words and addresses
   break; code scrolls in its own box; groups of fields shrink. On the wall: Talk to Themi, the body double's
   choices, Choose lists and the calendar's month picker.
+- The check runs in a wide font (DejaVu Sans), as on GitHub's machines, since each phone brings its own. That found
+  the weather's high, the baby card's "since", the month picker and Santa's stop times, a few pixels too wide.
 
 **Energy:** none.
 
