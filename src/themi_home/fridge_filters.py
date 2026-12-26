@@ -4,16 +4,18 @@ With the maintenance module on, a "Fridge water filter" item is made once, when 
 is first read (an item the family already has is matched by its name), and a "Fridge
 fresh-air filter" once the fridge reports one. While the fridge reports, an item is due by
 what it says (10% or less left, or the fridge asking for a change) instead of its
-every-N-days timing. A filter's life jumping from under half to nearly full is a new filter:
-the item is logged done by nobody (the fridge), so it's nobody's effort. The due offer can
-put one on the things-to-buy list, named from the notes someone left when they last changed
-it; no part number is guessed.
+every-N-days timing. The fridge goes on counting the old filter until someone resets it
+there, so once a person logs a change, a low reading says nothing until the fridge has read
+some life in the filter since (F113a). A filter's life jumping from under half to nearly full
+is a new filter: the item is logged done by nobody (the fridge), so it's nobody's effort. The
+due offer can put one on the things-to-buy list, named from the notes someone left when they
+last changed it; no part number is guessed.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from themi import clock
@@ -43,10 +45,17 @@ class Filter:
     state: str
     interval_days: int  # when the fridge isn't reporting
     always: bool  # made even before the fridge reports one
+    reset: str  # F113e: the last step of changing it
 
 
 WATER = Filter(
-    "water", "Fridge water filter", "water_filter_percent", "water_filter_state", 180, True
+    "water",
+    "Fridge water filter",
+    "water_filter_percent",
+    "water_filter_state",
+    180,
+    True,
+    "Reset the water filter on the fridge itself",
 )
 FRESH_AIR = Filter(
     "fresh_air",
@@ -55,8 +64,10 @@ FRESH_AIR = Filter(
     "fresh_air_filter_state",
     180,
     False,
+    "Reset the air filter on the fridge itself",
 )
 FILTERS = (WATER, FRESH_AIR)
+NEW_STEP = "Put in the new filter"  # the step before the reset, when they have none
 NEW_FILTER_NOTES = "Logged by the fridge: the filter reads {percent}% (a new one)."
 
 
@@ -81,7 +92,8 @@ class FridgeFilters:
         removed isn't made again."""
         reading = reading if reading is not None else self.fridge.reading()
         for f in FILTERS:
-            if self._row(f) is not None:
+            if (known := self._row(f)) is not None:
+                self._add_reset_step(f, known)
                 continue
             if not f.always and getattr(reading, f.percent) is None:
                 continue
@@ -92,6 +104,20 @@ class FridgeFilters:
                 "INSERT INTO fridge_filter_items (filter, item_id) VALUES (?, ?)",
                 (f.key, item.id),
             )
+            self._add_reset_step(f, item.id)
+
+    def _add_reset_step(self, f: Filter, item_id: int) -> None:
+        """F113e: resetting the filter on the fridge (LG lets nothing else do it) is a step of
+        the task, after the family's own. Added once, so one they take out stays out."""
+        given = self.db.scalar(
+            "SELECT reset_step FROM fridge_filter_items WHERE filter = ?", (f.key,)
+        )
+        item = None if given else self.maintenance.get(item_id)
+        if item is None:
+            return
+        if not any("reset" in step.lower() for step in item.guide):
+            self.maintenance.set_guide(item, [*(item.guide or (NEW_STEP,)), f.reset])
+        self.db.execute("UPDATE fridge_filter_items SET reset_step = 1 WHERE filter = ?", (f.key,))
 
     def _row(self, f: Filter) -> int | None:
         row = self.db.one("SELECT item_id FROM fridge_filter_items WHERE filter = ?", (f.key,))
@@ -114,15 +140,34 @@ class FridgeFilters:
         reading = self.reporting() if f is not None else None
         if f is None or reading is None:
             return None
-        percent, state = getattr(reading, f.percent), getattr(reading, f.state)
-        if percent is None and state is None:
+        low = _low(f, reading)
+        if low and self._old_one(f, item):
             return None
-        return (percent is not None and percent <= DUE_AT) or state == REPLACE
+        return low
+
+    def _old_one(self, f: Filter, item: Item) -> bool:
+        """F113a: a person has changed it since the fridge last read any life in it, so what
+        it reads is still the old filter's."""
+        changed = self.maintenance.person_logged_at(item)
+        if changed is None:
+            return False
+        fine = self.db.scalar("SELECT fine_at FROM fridge_filter_items WHERE filter = ?", (f.key,))
+        return fine is None or changed > datetime.fromisoformat(fine)
+
+    def _note_fine(self, change: Change) -> None:
+        reading = self.fridge.reading()
+        for f in FILTERS:
+            if {f.percent, f.state} & change.before.keys() and _low(f, reading) is False:
+                self.db.execute(
+                    "UPDATE fridge_filter_items SET fine_at = ? WHERE filter = ?",
+                    (clock.now().isoformat(), f.key),
+                )
 
     # ----- a new filter -------------------------------------------------------------------
 
     async def saw(self, change: Change) -> None:
         self.ensure()
+        self._note_fine(change)
         for f in FILTERS:
             if f.percent not in change.before or f.percent not in change.said:
                 continue
@@ -171,6 +216,14 @@ class FridgeFilters:
             )  # fmt: skip
             text = outcome.message
         await self.services.outbox.send(event.member, text, priority=Priority.REPLY)
+
+
+def _low(f: Filter, reading: FridgeReading) -> bool | None:
+    """Whether the fridge says it's time for a new one; None when it says nothing of it."""
+    percent, state = getattr(reading, f.percent), getattr(reading, f.state)
+    if percent is None and state is None:
+        return None
+    return (percent is not None and percent <= DUE_AT) or state == REPLACE
 
 
 def _number(value: str | None) -> int | None:

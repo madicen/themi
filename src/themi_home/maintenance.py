@@ -259,6 +259,15 @@ class Maintenance:
         )
         return date.fromisoformat(last) if last else None
 
+    def person_logged_at(self, item: Item) -> datetime | None:
+        """F113a: when a person (not a device) last logged it done."""
+        last = self.db.scalar(
+            "SELECT MAX(created_at) FROM maintenance_runs WHERE item_id = ? "
+            "AND done_by IS NOT NULL",
+            (item.id,),
+        )
+        return datetime.fromisoformat(last) if last else None
+
     def next_due(self, item: Item, today: date | None = None) -> date:
         return due_on(item, self.last_done(item), today or self.today())
 
@@ -375,6 +384,13 @@ class Maintenance:
         item = self.get(item_id)
         assert item is not None
         return item
+
+    def set_guide(self, item: Item, steps: Sequence[str]) -> None:
+        """F113e: a device's own steps for an item it keeps."""
+        self.db.execute(
+            "UPDATE maintenance_items SET guide = ? WHERE id = ?",
+            (json.dumps(clean_steps(steps)), item.id),
+        )
 
     async def done_by_device(self, item: Item, on: date, notes: str) -> bool:
         """FX4: the device says it was done (a new filter): a run with no member, so it's

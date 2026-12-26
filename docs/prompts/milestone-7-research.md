@@ -357,6 +357,11 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | F112b | Bug: a flight with no times yet isn't asked about every half-hour | 7 Research | [x] 2026-12-24 |
 | F112c | Bug: "let me check on it" checks | 7 Research | [x] 2026-12-24 |
 | F112d | The wall's flights look like the rest of it | 7 Research | [x] 2026-12-24 |
+| F113a | Bug: a fridge filter someone changed doesn't come back | 7 Research | [x] 2026-12-25 |
+| F113b | Bug: the calendar's Day view fits a phone | 7 Research | [x] 2026-12-25 |
+| F113c | Bug: a ticked task stays in line with the rest | 7 Research | [x] 2026-12-25 |
+| F113d | Nothing on a phone is wider than the phone | 7 Research | [x] 2026-12-25 |
+| F113e | Resetting the fridge is a step of changing its filter | 7 Research | [x] 2026-12-25 |
 
 ### 36 · Research: CatGenie, automated calls, SMS
 Status: split 2026-11-08 into 36a (the research write-ups, done) and 36b (the CatGenie
@@ -20138,3 +20143,112 @@ Notes:
 - The day's card had its title in the small capitals of a heading, and our own flight's tint was a colour that
   didn't exist (`--alert-go-track`). Both are right now.
 - `LOOK_OUT=... pytest tests/integration/test_wall_flights_browser.py` saves the pictures.
+
+### F113a · Bug (2026-12-25): a fridge filter someone changed doesn't come back
+Status: [x] 2026-12-25
+Depends on: FX4
+
+What the Pi shows (Michael, 25 Dec: "I replaced the fresh air filter in the fridge a couple of days ago and
+checked off the task, but it keeps coming back"): ticked 23 Dec and again 24 Dec, both logged in Maintenance,
+and offered again each morning. The fridge has said `fresh_air_filter_percent` 0 since 7 Dec: it counts the old
+filter until someone resets it there, and FX4 let its word outweigh the log.
+
+Build:
+- After a person logs a filter changed, a low reading (or the fridge asking for a change) says nothing until the
+  fridge has read some life in that filter since. Until then the item goes by its every-N-days timing.
+- The fridge's word counts again once it's been reset. A tick taken back (Undo) makes the item due again.
+
+Tests: scenarios in `test_fridge_device.py`: ticked and still 0% for days, then due by its 180 days; reset a day
+late, then low again; asked again after a change.
+
+**Energy:** none: when an item is due.
+
+Data/Setup: update the Pi. The open "Fridge fresh-air filter" task there was made before the fix: tick it once
+more. Resetting the filter on the fridge itself lets Themi follow the new one's life.
+
+Notes:
+- `fridge_filter_items.fine_at` (0006): when the fridge last read each filter as having life left. It's empty for
+  filters already there, so a log made before the update counts.
+
+### F113b · Bug (2026-12-25): the calendar's Day view fits a phone
+Status: [x] 2026-12-25
+Depends on: F59f, WL12
+
+What the Pi shows (Michael's bug #369, 24 Dec, on 0.14.3: "on the phone, the day view is not formatted correctly.
+It goes too far horizontally"): Today and the next day's arrow cut off at the right edge, and the last button cut
+short. The calendar page kept the frame's sizes on a phone, and its last button was under the tab bar.
+
+Build: phone sizes for its bar, arrows, heading, months and last button, clear of the tab bar (sideways, the rail).
+
+Tests: a browser test of Day and Month at 390, 320 and sideways.
+
+**Energy:** none.
+
+Data/Setup: update the Pi, then mark #369 reviewed.
+
+Notes:
+- `/wall/view/day/...`, the older day card, isn't linked from anywhere now. On a phone its ✕ is over the next
+  day's arrow. Left as it was.
+- Bug #368 (Santa's card on a phone) was the card SN2 replaced an hour later (0.14.3), which has its own phone
+  layout; F113d checks it. It can be marked reviewed.
+
+### F113c · Bug (2026-12-25): a ticked task stays in line with the rest
+Status: [x] 2026-12-25
+Depends on: WS1
+
+What the Pi shows (Michael's bug #370, 24 Dec: "the marked done items has 0 padding, making it stand out as
+weird"): on Home's list, "Marked done: Bring bins in" sat against the card's edge.
+
+Build: the row that replaces a ticked one has the other rows' padding and height.
+
+Tests: a browser test, phone and computer.
+
+**Energy:** none.
+
+Data/Setup: update the Pi, then mark #370 reviewed.
+
+### F113d · Nothing on a phone is wider than the phone
+Status: [x] 2026-12-25
+Depends on: F113b
+
+Michael, 25 Dec, after #369: "The rest of the phone screens should be checked for width as well. This seems to be
+a systemic issue."
+
+Build:
+- `tests/integration/test_phone_width_browser.py` opens every page of the website and view of the wall by
+  following the links, folds open, at 390 and 320 wide (the wall sideways too), and fails on anything past the
+  edge or cut off. Also Santa's card and tracker, the night screen, a recipe, the cook screen and the body double.
+- What it found, fixed in the shared styles: tab switchers go onto a second line; chips, long words and addresses
+  break; code scrolls in its own box; groups of fields shrink. On the wall: Talk to Themi, the body double's
+  choices, Choose lists and the calendar's month picker.
+- The check runs in a wide font (DejaVu Sans), as on GitHub's machines, since each phone brings its own. That found
+  the weather's high, the baby card's "since", the month picker and Santa's stop times, a few pixels too wide.
+
+**Energy:** none.
+
+Data/Setup: update the Pi.
+
+Notes:
+- A new page linked from Home, More or the wall is checked without being listed. A row meant to scroll sideways
+  goes in the test's `SIDEWAYS`, with its reason.
+
+### F113e · Resetting the fridge is a step of changing its filter
+Status: [x] 2026-12-25
+Depends on: FX4, F113a
+
+Michael, 25 Dec, asked whether Themi could reset the fridge's filter when the task is ticked. It can't: LG's
+profile of this fridge has both filters' percents read-only, and no reset. "Add the reset as a step in the task."
+
+Build:
+- Each fridge filter's Maintenance item gets "Reset the air (or water) filter on the fridge itself" as its last
+  step, so it's in the task, the nudge and the guide. With no steps yet, "Put in the new filter" goes before it.
+- Items already there get it once, after the family's own steps. One that already mentions a reset is left alone,
+  and a step someone takes out stays out.
+
+Tests: scenarios in `test_fridge_device.py`: the task's steps; given once, after their own.
+
+**Energy:** none.
+
+Data/Setup: update the Pi. A filter task already open there keeps the steps it was made with.
+
+Notes: which button resets it isn't said, as it differs by model. It can be added on the Maintenance page.
