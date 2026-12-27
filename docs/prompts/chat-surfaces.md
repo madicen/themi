@@ -8,6 +8,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | CH2 | Chat surfaces: an answer comes back where it was asked | Chat surfaces | [x] 2026-12-27 |
 | CH3 | Chat surfaces: the wall is a chat of its own | Chat surfaces | [x] 2026-12-27 |
 | CH4 | Chat surfaces: a card can be answered on any surface | Chat surfaces | [x] 2026-12-27 |
+| CH5 | Chat surfaces: the website does all that Telegram does | Chat surfaces | [x] 2026-12-27 |
+| CH6 | Chat surfaces: the wall does all that Telegram does | Chat surfaces | [x] 2026-12-27 |
 
 ### CH1 · Chat surfaces: every message knows its surface, and one memory
 Status: [x] 2026-12-27
@@ -151,3 +153,58 @@ Notes: a module says it for each of its `actions`, in `on_shared_screens` or
 they're made from someone's email. Button kinds of the email and expense cards are in
 `services.own_screen_buttons`. The fold on `/chat` lists an email's cards one by one, as Home
 does, when their message isn't on the page. The audit says "from the wall", "from Telegram".
+
+### CH5 · Chat surfaces: the website does all that Telegram does
+Status: [x] 2026-12-27
+Depends on: CH2
+Read first: `themi/standard/web_chat.py`, `chat.html`, `_chat_log.html`, `static/chat.js`; what
+`TelegramChannel` receives and sends (`themi/channels/telegram.py`); `Button.link`; the wall's mic
+in `wall.js`; how `/session` signs someone in; WC1's Notes.
+- Pictures to Themi: a button, a paste or a drop, several as one album, with words. The same
+  limits and daily cap as Telegram's; kept only as Telegram's are.
+- Voice: the mic, as the wall's (30 s, shown only when the browser can record), transcribed
+  through the router. What was heard shows as their message.
+- Pictures and files from Themi (`send_photo`, `edit_caption`, `send_document`, `caption_limit`):
+  the day card, step pictures, a sheet. Served only to the person they're for.
+- A Mini App button is a link to the same page on the website, signed in as they are.
+- Commands: "/" lists them with what they do, from `publish_commands`.
+- Make a list from what Telegram's channel can do and check each off here, in Notes. The family
+  group is Telegram's own and stays there.
+**Energy:** none: the same messages by another way in. No new kind.
+Tests: a picture with words reaches the agent as Telegram's does; the daily cap; an album; a clip
+is transcribed; the morning message has its picture on the page; someone else's picture is a 404;
+Open in the kitchen view is a link; "/" lists the commands; the page works without JavaScript for
+words and one picture. No page is wider than a phone (F113d).
+
+Notes: each thing Telegram's channel does, here: words, replies, reactions, edits, typing and
+buttons (WC1); pictures and albums (a button, a paste, a drop; made smaller in the browser, 5 MB,
+the daily cap); PDFs; voice notes; `send_photo`, `caption_limit`, `edit_caption` and
+`send_document`, kept 30 days in `web_chat_files`; a Mini App's button as a link to its page; the
+commands. Not here: the family group, and stickers or locations, which Telegram doesn't take
+either. Without JavaScript the commands are a fold, and words with pictures go by the form.
+
+### CH6 · Chat surfaces: the wall does all that Telegram does
+Status: [x] 2026-12-27
+Depends on: CH4, CH5
+Read first: CH3 to CH5's Notes; `wall/_talk_lines.html`; `wall.js`; the Wall Plan's sizes and "A
+screen guests can see".
+- Every button Themi sends works under its line in Talk, not only choice cards and approvals:
+  tasks, reminders, cooking, body double, [Undo]. A link opens the wall's own view when there is
+  one, and otherwise isn't offered on a frame.
+- Themi's pictures show in the sheet, and open full size with a tap.
+- Saying which message is meant: tap a line to reply to it. 👍 👎 on Themi's lines, as on `/chat`.
+- A picture to Themi where the frame or phone has a camera (hidden where it hasn't).
+- "Send to my phone" on an answer, for someone with another surface: that one answer goes there.
+- The sheet still closes by itself after 2 minutes, and "Who's this?" is asked again after 5.
+  An answer that comes after the sheet closed is the count on their chip.
+- Drawn for the frame both ways and for the phone (WL10 to WL12).
+**Energy:** none: the same taps and messages from another surface. No new kind.
+Tests: a task card's buttons at the wall do what Telegram's do; a reply carries the message it's
+to; 👎 marks a wrong reply; a drawn picture shows; the camera button is hidden without a camera;
+an answer after closing is a count; Send to my phone queues one message. The page tests at the
+frame's two shapes and a phone's.
+
+Notes: buttons go through `PageChat.press`, so whatever has a handler works. The one link
+with a view of its own on the wall is the body double's (`wall_talk.VIEWS`); others aren't offered
+there. A file goes to their phone or the website. A picture is served only to whoever is talking
+on that frame, and never cached. "Waiting on you" starts folded, so the exchange keeps its room.

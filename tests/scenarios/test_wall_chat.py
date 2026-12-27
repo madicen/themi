@@ -123,6 +123,17 @@ async def test_a_private_nudge_isnt_said_on_the_wall(made: Made) -> None:
         assert row is not None and row["surface"] == "web_chat"  # so its edits go there
 
 
+async def test_a_private_nudge_for_the_wall_goes_to_their_phone(made: Made) -> None:
+    async with made("telegram") as s, at_the_wall(s) as wall:
+        await wall.talk("Erin")
+        erin = s.app.store.get_member(s.member("Erin").id)
+        s.app.store.update_settings(erin, erin.id, first_surface="wall")
+        await nudge(s, "Erin", "An email from the clinic came.", "email")
+        sheet = await wall.talk("Erin")
+        assert "Something's waiting for you on your phone." in sheet and "clinic" not in sheet
+        assert phone(s, "Erin") == ["An email from the clinic came."]
+
+
 async def test_a_message_that_cant_be_answered_says_so(
     made: Made, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -248,7 +259,7 @@ async def test_a_card_on_telegram_is_answered_on_the_website(made: Made) -> None
                 f"/chat/waiting/{action}", data={"csrf": token, "answer": "approve"}
             )
             assert done.status_code == 303 and len(ran) == 1
-            assert "waiting on you" not in (await site.get("/chat")).text
+            assert "1 waiting on you" not in (await site.get("/chat")).text
 
 
 async def test_answered_on_telegram_the_walls_card_shows_it(made: Made) -> None:

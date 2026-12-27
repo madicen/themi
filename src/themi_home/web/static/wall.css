@@ -805,19 +805,35 @@ body.wall-holding .wall-col-body { -webkit-mask-image: none; mask-image: none; }
 /* CH3: how many of Themi's messages wait there; never what they are */
 .talk-new { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6em; height: 1.6em; margin-left: 0.4rem; padding: 0 0.4em; border-radius: 1em;
   background: var(--fg); color: var(--card); font-size: 0.85em; font-weight: 700; }
-.talk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.talk-head { padding-right: 5rem; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
 .talk-not { min-height: 3.25rem; padding: 0 1.1rem; border: 0; border-radius: 2rem; background: var(--soft); color: var(--fg); font: inherit; cursor: pointer; }
 .talk-log { max-height: 40vh; overflow-y: auto; }
 .talk-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .talk-line { align-self: flex-start; max-width: 85%; overflow-wrap: anywhere; padding: 0.7rem 1rem; border-radius: 1.1rem; background: var(--soft); font-size: 1.25rem; white-space: pre-line; }
 .talk-line.mine { align-self: flex-end; background: var(--field); border: 0.12rem solid var(--edge); }
 .talk-choices .sheet-button { min-height: 4rem; }  /* CH4: 64 px on a frame */
-.talk-waiting { margin: 0 0 0.9rem; padding: 0.4rem 1rem; border-radius: 1.1rem; background: var(--soft); font-size: 1.25rem; max-height: 30vh; overflow-y: auto; }
+.talk-waiting { flex: none; margin: 0 0 0.9rem; padding: 0.4rem 1rem; border-radius: 1.1rem; background: var(--soft); font-size: 1.25rem; max-height: 30vh; overflow-y: auto; }
 .talk-waiting summary { min-height: 3.25rem; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 .talk-waiting-card { padding: 0.6rem 0; border-top: 0.12rem solid var(--edge); }
 .talk-waiting-card p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .talk-line .wall-sub { display: block; margin-top: 0.3rem; }
 .talk-choices { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.7rem; }  /* F103g */
+/* CH6: under each line, quiet until touched: reply, 👍 👎, and on to their phone */
+.talk-acts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+.talk-acts button { min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.8rem; border: 0; border-radius: 1.4rem; background: transparent; color: var(--muted); font: inherit; font-size: 1rem; cursor: pointer; }
+.talk-acts button.on { background: var(--card); color: var(--fg); }
+.talk-quote { display: block; margin-bottom: 0.3rem; padding-left: 0.6rem; border-left: 0.2rem solid var(--edge); color: var(--muted); font-size: 1rem; }
+.talk-replying { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin: 0; }
+.talk-replying[hidden], .talk-camera[hidden] { display: none; }
+.talk-replying span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk-camera { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; position: relative; }
+html[data-shape^="phone"] .talk-camera > span { display: none; }
+html[data-shape^="phone"] .talk-form .sheet-button { padding: 0 1rem; }
+.talk-camera svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.talk-picture { display: block; padding: 0; margin: 0 0 0.5rem; border: 0; background: none; cursor: zoom-in; }
+.talk-picture img { display: block; max-width: 100%; max-height: 32vh; border-radius: 0.8rem; }
+.talk-picture.full { position: fixed; inset: 0; z-index: 60; margin: 0; background: var(--bg); cursor: zoom-out; display: flex; align-items: center; justify-content: center; }
+.talk-picture.full img { max-height: 100%; border-radius: 0; }
 .talk-line.talk-working { color: var(--muted); font-style: italic; }  /* F80c */
 .talk-mic { display: inline-flex; align-items: center; gap: 0.4rem; }
 /* F60d (idea #264): listening is red with a stop square and a pulsing dot; working spins */

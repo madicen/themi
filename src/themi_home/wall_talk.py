@@ -24,8 +24,9 @@ from themi import clock
 from themi.accounts.models import LoggedMessage
 from themi.channels import kinds
 from themi.channels.events import Button, VoiceNote
+from themi.channels.outbox import Priority
 from themi.channels.page_chat import ChatFile, ChatMessage, PageChat
-from themi.channels.surfaces import WALL_FIRST, answering_on, own_screen_only
+from themi.channels.surfaces import WALL_FIRST, answering_on, answers_on, own_screen_only
 from themi.core.agent import ELSEWHERE_TEXT
 from themi.localtime import member_day, member_day_start
 
@@ -48,6 +49,7 @@ WAITING_TEXT = "Something's waiting for you on the website."
 FILE_TEXT = "That's a file, so it's on your phone or the website."
 ON_THE_PHONE_TEXT = "Something's waiting for you on your phone."
 WEBSITE = "web_chat"
+VIEWS = {"body_double": "/wall/focus"}  # CH6: by the message's kind, for its "Open" button
 ANY_KIND = frozenset({"photo", "document"})  # sent as a picture or file, whatever it's about
 
 
@@ -67,6 +69,7 @@ class TalkLine:
     edited: bool = False
     quote: str = ""
     marked: str = ""  # their 👍 or 👎 on it
+    view: str = ""  # CH6: the wall's own view of what a link on it opens
 
 
 class Talking:
@@ -178,13 +181,41 @@ class WallChat(PageChat):
     async def _say(self, member: Member, note: str, other: Channel | None) -> int:
         if not note and other is not None:
             return 0
-        if note == WAITING_TEXT and getattr(other, "reach", 1) == 0:
+        if note == WAITING_TEXT and other is not None and getattr(other, "reach", 0) == 0:
             note = ON_THE_PHONE_TEXT
         return await super().send_text(member, note or ELSEWHERE_TEXT, kind="system")
 
 
 def chat(services: Services) -> WallChat:
     return services.get(WallChat)
+
+
+def other_surface(services: Services, member: Member) -> tuple[str, str]:
+    """CH6: where "Send to my phone" sends, and what the button says; ("", "") with nowhere."""
+    channels = services.channels
+    name = next((n for n in channels.surfaces(member) if n != NAME), "")
+    if not name:
+        return "", ""
+    phone = getattr(channels.get(name), "reach", 0) == 0
+    return name, "Send to my phone" if phone else "Send to the website"
+
+
+async def pass_on(services: Services, member: Member, message_id: int) -> str:
+    """CH6: one of Themi's answers here, to their phone or the website too. What to say."""
+    message = chat(services).message(member, message_id)
+    name, _ = other_surface(services, member)
+    if message is None or not name:
+        return "That one isn't here any more."
+    picture = next((f for f in message.files if f.is_picture), None)
+    kept = chat(services).file(member, picture.id) if picture is not None else None
+    with answers_on(member.id, name):
+        if kept is not None:
+            await services.outbox.send_photo(member, kept[1], message.text, kind=message.kind)
+        else:
+            await services.outbox.send(
+                member, message.text, priority=Priority.REPLY, kind=message.kind
+            )
+    return "Sent."
 
 
 def _put_away(kind: str, at: datetime) -> bool:
@@ -238,6 +269,7 @@ def lines(services: Services, member: Member, tz: ZoneInfo) -> tuple[TalkLine, .
                 m.edited,
                 m.quote,
                 "".join(m.reactions) if m.direction == "out" else "",
+                VIEWS.get(m.kind, "") if any(m.links) else "",
             )
         )
     return tuple(out)

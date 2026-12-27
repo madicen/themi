@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from themi.accounts.models import Member
+from themi.ai.types import PDF
 
 if TYPE_CHECKING:
     from themi.channels.base import Channel
@@ -49,6 +50,14 @@ class VoiceNote:
     data: bytes = field(repr=False)
     mime_type: str
     duration_seconds: int
+
+
+MAX_PICTURE_BYTES = 5 * 1024 * 1024  # F34g: the largest picture sent to Themi
+
+
+def picture_like(mime_type: str) -> bool:
+    """An image sent as a file (F34g), or a PDF (F29hb)."""
+    return mime_type.startswith("image/") or mime_type == PDF
 
 
 @dataclass(frozen=True)

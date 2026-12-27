@@ -17,7 +17,7 @@
   {% if her_privacy %}<button type="button" class="talk-not" hx-get="/wall/privacy?member={{ member.id }}" hx-target="#wall-view" hx-swap="innerHTML">Who can see what</button>{% endif %}{# KT1 #}
 </div>
 {% if waiting %}{# CH4: cards that went to another surface, and may be answered here #}
-<details class="talk-waiting"{% if waiting|length == 1 %} open{% endif %}>
+<details class="talk-waiting">
   <summary>{{ waiting|length }} waiting on you</summary>
   {% for a in waiting %}
   <div class="talk-waiting-card"><p>{{ a.card }}</p>
@@ -32,12 +32,17 @@
 <p class="talk-status{% if missed %} missed{% endif %}" data-talk-status aria-live="polite">{% if missed %}I didn't catch that. Try again, or type it.{% else %}{{ said }}{% endif %}</p>
 <form class="sheet-add talk-form" hx-post="/wall/talk" hx-target="#wall-view" hx-swap="innerHTML">
   <input type="hidden" name="member" value="{{ member.id }}">
+  <input type="hidden" name="reply_to" value="">
+  <p class="talk-replying" data-talk-replying hidden><span></span> <button type="button" class="talk-not" data-talk-noreply>Don't reply</button></p>
   <label class="sr-only" for="wall-talk">Say something to Themi</label>
   <input id="wall-talk" name="text" maxlength="4000" autocomplete="off" placeholder="Say something to Themi">
   <button class="sheet-button primary">Send</button>
   <button type="button" class="sheet-button talk-mic" data-talk-mic data-member="{{ member.id }}" aria-label="Talk: tap to start, tap again to send" aria-pressed="false" hidden>
     <svg class="mic-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg class="stop-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span class="talk-spin" aria-hidden="true"></span><span class="talk-mic-words">Talk</span>
   </button>
+  {% if can_see %}{# CH6: shown by wall.js where there's a camera #}
+  <label class="sheet-button talk-camera" data-talk-camera hidden><svg class="mic-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Show</span><input type="file" accept="image/*" capture="environment" class="sr-only" data-member="{{ member.id }}"></label>
+  {% endif %}
   <button type="button" class="sheet-button talk-cancel" data-talk-cancel aria-label="Cancel: throw the recording away" hidden>✕ Cancel</button>
 </form>
 {% endif %}

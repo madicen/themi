@@ -47,8 +47,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | KN7 | Teen: turning 18 | Children: Teen | [ ] waiting (KN1) |
 | KN8 | Teen: moving out | Children: Teen | [ ] waiting (KN1) |
 | FL10 | Flights: FlightAware as a source | Flights | deferred |
-| CH5 | Chat surfaces: the website does all that Telegram does | Chat surfaces | [ ] |
-| CH6 | Chat surfaces: the wall does all that Telegram does | Chat surfaces | [ ] |
 | CH7 | Chat surfaces: each one alone, and all together | Chat surfaces | [ ] |
 
 ## Tracks
@@ -945,53 +943,6 @@ Rules every CH prompt keeps:
 - A child's talk at the wall (KS3, KT1) keeps its own path and never reaches the agent; KT4
   has her own chat. What a module keeps off the wall (`wall_parts`' `left_out`: Santa) stays off.
 - The core never names the wall: it's a channel the home pack's `wall` module adds.
-
-### CH5 · Chat surfaces: the website does all that Telegram does
-Status: [ ]
-Depends on: CH2
-Read first: `themi/standard/web_chat.py`, `chat.html`, `_chat_log.html`, `static/chat.js`; what
-`TelegramChannel` receives and sends (`themi/channels/telegram.py`); `Button.link`; the wall's mic
-in `wall.js`; how `/session` signs someone in; WC1's Notes.
-- Pictures to Themi: a button, a paste or a drop, several as one album, with words. The same
-  limits and daily cap as Telegram's; kept only as Telegram's are.
-- Voice: the mic, as the wall's (30 s, shown only when the browser can record), transcribed
-  through the router. What was heard shows as their message.
-- Pictures and files from Themi (`send_photo`, `edit_caption`, `send_document`, `caption_limit`):
-  the day card, step pictures, a sheet. Served only to the person they're for.
-- A Mini App button is a link to the same page on the website, signed in as they are.
-- Commands: "/" lists them with what they do, from `publish_commands`.
-- Make a list from what Telegram's channel can do and check each off here, in Notes. The family
-  group is Telegram's own and stays there.
-**Energy:** none: the same messages by another way in. No new kind.
-Tests: a picture with words reaches the agent as Telegram's does; the daily cap; an album; a clip
-is transcribed; the morning message has its picture on the page; someone else's picture is a 404;
-Open in the kitchen view is a link; "/" lists the commands; the page works without JavaScript for
-words and one picture. No page is wider than a phone (F113d).
-
-Notes:
-
-### CH6 · Chat surfaces: the wall does all that Telegram does
-Status: [ ]
-Depends on: CH4, CH5
-Read first: CH3 to CH5's Notes; `wall/_talk_lines.html`; `wall.js`; the Wall Plan's sizes and "A
-screen guests can see".
-- Every button Themi sends works under its line in Talk, not only choice cards and approvals:
-  tasks, reminders, cooking, body double, [Undo]. A link opens the wall's own view when there is
-  one, and otherwise isn't offered on a frame.
-- Themi's pictures show in the sheet, and open full size with a tap.
-- Saying which message is meant: tap a line to reply to it. 👍 👎 on Themi's lines, as on `/chat`.
-- A picture to Themi where the frame or phone has a camera (hidden where it hasn't).
-- "Send to my phone" on an answer, for someone with another surface: that one answer goes there.
-- The sheet still closes by itself after 2 minutes, and "Who's this?" is asked again after 5.
-  An answer that comes after the sheet closed is the count on their chip.
-- Drawn for the frame both ways and for the phone (WL10 to WL12).
-**Energy:** none: the same taps and messages from another surface. No new kind.
-Tests: a task card's buttons at the wall do what Telegram's do; a reply carries the message it's
-to; 👎 marks a wrong reply; a drawn picture shows; the camera button is hidden without a camera;
-an answer after closing is a count; Send to my phone queues one message. The page tests at the
-frame's two shapes and a phone's.
-
-Notes:
 
 ### CH7 · Chat surfaces: each one alone, and all together
 Status: [ ]

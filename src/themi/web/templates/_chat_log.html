@@ -7,7 +7,11 @@
   <div class="chat-message chat-{{ message.direction }}" id="m{{ message.id }}"{% if loop.last %} data-latest{% endif %}>
     <div class="chat-bubble">
       {% if message.quote %}<blockquote class="chat-quote">{{ message.quote }}</blockquote>{% endif %}
-      <p>{{ message.text }}</p>
+      {% for file in message.files %}
+      {% if file.is_picture %}<a class="chat-picture" href="/chat/file/{{ file.id }}" target="_blank" rel="noopener"><img src="/chat/file/{{ file.id }}" alt="{{ message.text | truncate(120) or 'A picture from Themi' }}" loading="lazy"></a>
+      {% else %}<a class="button small chat-file" href="/chat/file/{{ file.id }}">{{ file.name }}</a>{% endif %}
+      {% endfor %}
+      {% if message.text %}<p>{{ message.text }}</p>{% endif %}
     {% if message.buttons %}
       <div class="buttons chat-buttons">
         {% for label in message.buttons %}

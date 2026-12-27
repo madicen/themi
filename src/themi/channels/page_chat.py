@@ -17,11 +17,13 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from themi import clock
 from themi.accounts import AccountStore, Member
 from themi.channels.buttons import Tap, claim, note_message, store_tokens
 from themi.channels.events import (
+    MAX_PICTURE_BYTES,
     Button,
     ButtonPress,
     InboundEvent,
@@ -29,6 +31,7 @@ from themi.channels.events import (
     Picture,
     Reaction,
     VoiceNote,
+    picture_like,
 )
 from themi.localtime import to_utc_iso
 
@@ -43,6 +46,9 @@ PICTURE_LOG = "[a picture]"
 VOICE_LOG = "[voice note]"
 UNHEARD = "(couldn't make that out)"
 FILES_KEPT = timedelta(days=30)
+ALBUM = 10  # pictures in one message, as Telegram's
+TOO_BIG = "That picture was too big to send. One under 5 MB works."
+NOT_A_PICTURE = "That file isn't a picture or a PDF, so it wasn't sent."
 PNG, JPEG = "image/png", "image/jpeg"
 
 
@@ -271,12 +277,16 @@ class PageChat:
             )  # fmt: skip
         await self._answer(event, wait)
 
-    async def hear(self, member: Member, voice: VoiceNote, *, wait: bool = True) -> int:
+    async def hear(
+        self, member: Member, voice: VoiceNote, reply_to: int | None = None, *, wait: bool = True
+    ) -> int:
         """A clip from the page's mic: the agent transcribes it. Its message's number."""
         member = self.join(member)
-        message_id = self._keep_in(member, VOICE_LOG, "voice", None)
+        if reply_to is not None and self._row(member, reply_to) is None:
+            reply_to = None
+        message_id = self._keep_in(member, VOICE_LOG, "voice", reply_to)
         event = InboundEvent("voice", member, member.id, message_id, clock.now(), 0, voice=voice,
-                             from_page=self.from_page)  # fmt: skip
+                             reply_to_message_id=reply_to, from_page=self.from_page)  # fmt: skip
         await self._answer(event, wait)
         return message_id
 
@@ -378,6 +388,11 @@ class PageChat:
         found = {r["id"] for r in rows}
         every = self.messages(member, limit=SEARCHED)
         return [m for m in reversed(every) if m.id in found]
+
+    def message(self, member: Member, message_id: int) -> ChatMessage | None:
+        """One of Themi's messages to them, while it's among the latest."""
+        latest = self.messages(member)
+        return next((m for m in latest if m.id == message_id and m.direction == "out"), None)
 
     def quote(self, member: Member, message_id: int | None) -> str:
         """The start of one of their conversation's messages ("" if it isn't one)."""
@@ -539,10 +554,36 @@ class PageChat:
         return json.dumps(
             [
                 {"label": b.label, "kind": b.kind, "payload": b.payload}
-                | ({"url": b.link} if b.link else {"token": token})
+                | ({"url": _link(b)} if b.link else {"token": token})
                 for b, token in zip(buttons, tokens, strict=True)
             ]
         )
+
+
+async def pictures_in(form: Any) -> tuple[list[Picture], str]:
+    """CH5: the pictures sent with a message, under Telegram's limits, and what to say of any
+    left out. Held in memory only."""
+    found, notice = [], ""
+    for upload in form.getlist("pictures")[:ALBUM]:
+        if isinstance(upload, str) or not upload.filename:
+            continue  # an empty file box
+        mime_type = (upload.content_type or "").split(";")[0].strip().lower()
+        if not picture_like(mime_type):
+            notice = NOT_A_PICTURE
+        elif len(data := await upload.read(MAX_PICTURE_BYTES + 1)) > MAX_PICTURE_BYTES:
+            notice = TOO_BIG
+        elif data:
+            found.append(Picture(data, mime_type))
+    return found, notice
+
+
+def _link(button: Button) -> str:
+    """Where a link button goes. A Mini App is one of the website's own pages, so it opens
+    there, signed in as they are."""
+    if not button.web_app:
+        return button.url or ""
+    page = urlsplit(button.web_app)
+    return urlunsplit(("", "", page.path or "/", page.query, page.fragment))
 
 
 def _quote(text: str | None) -> str:
