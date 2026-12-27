@@ -15,7 +15,6 @@ from fastapi.responses import HTMLResponse, Response
 
 from themi import clock
 from themi.accounts import AccountsError, Child, InvalidValue, Member, Role
-from themi.accounts.setup import pairing_instructions
 from themi.accounts.spoken import DEFAULT, PRONOUNS
 from themi.accounts.store import INVITE_TTL
 from themi.autonomy import AutonomyError, Category, Tier
@@ -27,6 +26,7 @@ from themi.core.rules import RuleError
 from themi.localtime import time_words, to_local
 from themi.web.action_rows import action_groups
 from themi.web.kit import Kit, Undo
+from themi.web.site import surface_names
 from themi.web.zones import place_of, places, zone_of
 
 
@@ -37,11 +37,20 @@ def routes(kit: Kit) -> APIRouter:
 
     # ----- family ---------------------------------------------------------------
 
+    def on_telegram(member: Member) -> bool:
+        """Paired with a Telegram this Themi still has: they need no invite."""
+        return "telegram" in app.channel.channels and member.telegram_user_id is not None
+
     def family_values(**extra: Any) -> dict[str, Any]:
         family = store.get_family()
+        names = surface_names(app)
         return {
             "family": family,
             "members": store.list_members(),
+            "on_telegram": {m.id for m in store.list_members() if on_telegram(m)},
+            "surfaces": {  # CH7: where each of them can talk with Themi
+                m.id: [names[n] for n in app.channel.surfaces(m)] for m in store.list_members()
+            },
             "children": store.list_children(),  # KM1
             "today": clock.now().date(),
             "home": app.services.maybe(keys.travel).home()
@@ -122,8 +131,9 @@ def routes(kit: Kit) -> APIRouter:
             "member": member,
             "code": code,
             "command": f"/start {code}",
+            "link": f"{app.services.site_url}/join/{code}",  # CH7
+            "on": [n for n in ("telegram", "slack") if n in app.channel.channels],
             "until": f"{until:%A} at {time_words(until.time())}",
-            "words": pairing_instructions(member, code),
         }
         return kit.page(
             request, "family.html", member=session.member, csrf=session.csrf_token,
@@ -269,7 +279,7 @@ def routes(kit: Kit) -> APIRouter:
     async def new_invite(request: Request, member_id: int) -> Response:
         session, _ = await kit.checked(request, admin=True)
         member = store.get_member(member_id)
-        if member.telegram_user_id is not None:
+        if on_telegram(member):
             return kit.redirect("/family", f"{member.name} is already connected.")
         code = store.create_invite(session.member, member.id)
         return invite_shown(request, session, member, code)

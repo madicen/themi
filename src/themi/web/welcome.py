@@ -36,12 +36,11 @@ class Step:
 
 
 def steps(app: Any, member: Member, words: dict[str, str]) -> list[Step]:
-    report = app.services.start_report
     config = app.services.instance_config
     draft = DraftStore(app.db).get()
     waiting = draft is not None and not draft.is_empty()
     signs_in = bool(set(member.channels) & SITE_LINK_CHANNELS)
-    chats = [s.name for s in report.modules.values() if s.kind == "channel" and s.state == "on"]
+    chats = list(app.channel.channels)  # CH7: any surface, the wall too
     out = [
         Step(
             "claim",
@@ -79,7 +78,8 @@ def steps(app: Any, member: Member, words: dict[str, str]) -> list[Step]:
         Step(
             "chat",
             "Talk to it",
-            "The chat here works now. For your phone, add Telegram or Slack on Modules."
+            "The chat here works now, on a phone too. More ways, like Telegram and Slack, are on "
+            "Modules."
             if "web_chat" in chats
             else "Turn on a way to chat on Modules: the website's chat, Telegram or Slack.",
             bool(chats),
@@ -90,7 +90,7 @@ def steps(app: Any, member: Member, words: dict[str, str]) -> list[Step]:
         Step(
             "people",
             "Invite the people who'll use it",
-            f"Each gets a code to pair with, on the {words['family']} page.",
+            f"Each gets a link or a code to join with, on the {words['family']} page.",
             len(app.store.list_members()) > 1,
             "/family",
             "Invite",

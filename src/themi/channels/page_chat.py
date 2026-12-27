@@ -140,6 +140,17 @@ class PageChat:
         chat_id: int | None = None,
         anyone: bool = False,
     ) -> None:
+        self._change(member, message_id, text, buttons, anyone)
+
+    def _change(
+        self,
+        member: Member,
+        message_id: int,
+        text: str,
+        buttons: Sequence[Button],
+        anyone: bool,
+    ) -> None:
+        """New words and buttons on a message of Themi's: its text, or its picture's caption."""
         if self._row(member, message_id, "out") is None:
             raise LookupError(f"no message {message_id} on {self.name}")
         self.db.execute(
@@ -178,7 +189,7 @@ class PageChat:
         *,
         anyone: bool = False,
     ) -> None:
-        await self.edit_text(member, message_id, caption, buttons, anyone=anyone)
+        self._change(member, message_id, caption, buttons, anyone)
 
     async def send_document(
         self, member: Member, data: bytes, filename: str, caption: str = "", *,

@@ -1,15 +1,16 @@
 # Installing Themi
 
 Themi runs on one small computer that your household owns or rents: a Raspberry Pi in a
-cupboard, an old laptop, or a few-dollars-a-month cloud server. Everyone else just uses
-Telegram and a website. This guide gets a new Themi running and the family talking to it.
+cupboard, an old laptop, or a few-dollars-a-month cloud server. Everyone else just talks
+to it: in Telegram, on its website, or at a wall screen. This guide gets a new Themi running
+and the family talking to it.
 
 ## What you need
 
 - **A computer to run it on**, with Linux (Ubuntu or Debian) and an internet connection.
   A Raspberry Pi 4 or 5 is plenty. [DEPLOY.md](DEPLOY.md) compares hosts and prices.
-- **A Telegram bot.** Message [@BotFather](https://t.me/BotFather) in Telegram, send
-  `/newbot`, and keep the token it gives you. It's free.
+- **A Telegram bot**, if you want to chat there. The website's chat needs nothing extra.
+  Message [@BotFather](https://t.me/BotFather) in Telegram, send `/newbot`, and keep the token it gives you. It's free.
 - **An AI model.** A free [Gemini API key](https://aistudio.google.com/apikey) is enough to
   start. Claude, OpenAI, OpenRouter and local models (Ollama, LM Studio...) work too, and
   each person can use their own.
@@ -53,7 +54,8 @@ there's something to test.
 
 Start with these two:
 
-1. **Telegram**: paste the bot token from @BotFather.
+1. **A way to chat**: the website's chat, the wall, Telegram (paste the bot token from
+   @BotFather), or several. Each works on its own, and Themi answers wherever it was asked.
 2. **An AI provider**: paste the Gemini key (or another provider's).
 
 Changes wait in a bar at the bottom of the page: press **Restart** there to put them in
@@ -62,9 +64,9 @@ notes for Google and each device.
 
 ## 4. Invite the family
 
-On the **Family** page, invite each person. They get a code, send `/start <code>` to the
-bot in Telegram, and they're in. Sending `/site` gives them a sign-in link for the website,
-where their own settings live (quiet hours, the morning message, how much detail their
+On the **Family** page, invite each person. They get a code and a link. They
+open the link to chat on the website, or send `/start <code>` to the bot in Telegram, and
+they're in. In Telegram, sending `/site` gives them a sign-in link for the website, where their own settings live (quiet hours, the morning message, how much detail their
 calendar shares, and so on).
 
 That's it: Themi starts learning when each person has room for things, and says good

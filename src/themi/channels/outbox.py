@@ -279,7 +279,7 @@ class Outbox(Messages):
         child by accident: only a child-safe kind, and only once she has a channel (KT)."""
         if kind not in self.child_safe:
             return "not a child-safe kind"
-        if member.telegram_user_id is None and not member.channels:
+        if not member.reachable:
             return "the child has no channel"
         return ""
 

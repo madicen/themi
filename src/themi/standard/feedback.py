@@ -202,7 +202,7 @@ class FeedbackBook:
             "# Themi feedback from the family chat",
             "",
             f"{bugs} bug report(s) and {len(items) - bugs} idea(s), oldest first. Each was sent "
-            "from Telegram with /bug, /idea or in plain words, and carries a snapshot of the "
+            "to Themi with /bug, /idea or in plain words, and carries a snapshot of the "
             "conversation and Themi's state when it was sent. Times are the family's local time.",
         ]
         counts = self.picture_counts()

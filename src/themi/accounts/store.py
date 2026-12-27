@@ -973,6 +973,29 @@ class AccountStore:
             )
         return code
 
+    def invite_works(self, code: str) -> bool:
+        """CH7: whether the code would still let someone in."""
+        row = self.db.one(
+            "SELECT expires_at FROM invites WHERE code_hash = ? AND used_at IS NULL",
+            (_hash_code(code),),
+        )
+        return row is not None and _parse_dt(row["expires_at"]) > clock.now()
+
+    def join_by_invite(self, code: str) -> Member | None:
+        """CH7: who the code invites, for joining on the website: it's used up, with nothing
+        paired. None when it doesn't work any more."""
+        with self.db.transaction():
+            if not self.invite_works(code):
+                return None
+            hashed = _hash_code(code)
+            member_id = self.db.scalar(
+                "SELECT member_id FROM invites WHERE code_hash = ?", (hashed,)
+            )
+            self.db.execute(
+                "UPDATE invites SET used_at = ? WHERE code_hash = ?", (_iso(clock.now()), hashed)
+            )
+        return self.get_member(member_id)
+
     def redeem_invite(
         self, code: str, telegram_user_id: int | str, channel: str = TELEGRAM
     ) -> Member:

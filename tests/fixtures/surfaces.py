@@ -6,12 +6,13 @@ from __future__ import annotations
 import html
 import json
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import httpx
 
+from tests.fakes.slack_api import MICHAEL, FakeSlack
 from tests.fakes.telegram_api import FakeTelegram
 from tests.fakes.wiring import family_modules
 from tests.fixtures.family import SeededFamily
@@ -19,6 +20,8 @@ from tests.fixtures.web import csrf_of, web_client
 from tests.integration.test_wall_list_views import csrf
 from tests.integration.test_wall_screen import frame
 from tests.scenarios.harness import Scenario
+from tests.scenarios.slack_harness import on_the_fake
+from themi.standard.slack import SlackModule
 from themi.standard.web_chat import WebChatChannel, WebChatModule
 from themi.web.auth import WebAuth
 from themi_home.wall import WallModule
@@ -54,12 +57,30 @@ async def signed_in(s: Scenario, name: str) -> AsyncIterator[tuple[httpx.AsyncCl
 
 def with_wall(family: SeededFamily, telegram: FakeTelegram, *surfaces: str) -> Scenario:
     """The wall, and any of "telegram" and "web_chat"."""
-    modules = [m for m in family_modules() if m.name not in ("telegram", "web_chat", "wall")]
+    return with_surfaces(family, telegram, *surfaces, "wall")
+
+
+def with_surfaces(
+    family: SeededFamily,
+    telegram: FakeTelegram,
+    *surfaces: str,
+    clients: Mapping[str, Sequence[object]] | None = None,
+    slack: FakeSlack | None = None,
+) -> Scenario:
+    """Only the surfaces named: "telegram", "web_chat", "wall", and "slack" on its fake."""
+    every = family_modules(clients)
+    modules = [m for m in every if m.name not in ("telegram", "web_chat", "wall")]
     if "telegram" in surfaces:
-        modules += [m for m in family_modules() if m.name == "telegram"]
+        modules += [m for m in every if m.name == "telegram"]
     if "web_chat" in surfaces:
         modules.append(WebChatModule())
-    s = Scenario(family, telegram, modules=[*modules, WallModule()])
+    if "slack" in surfaces:
+        assert slack is not None
+        modules += on_the_fake([SlackModule()], slack)
+        family.store.set_identity(family.erin.id, "slack", MICHAEL)
+    if "wall" in surfaces:
+        modules.append(WallModule())
+    s = Scenario(family, telegram, modules=modules)
     if "telegram" not in surfaces:
         del s.app.channel.channels["telegram"]  # the app adds it for the scenario's own API
     return s

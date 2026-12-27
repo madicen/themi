@@ -4,7 +4,7 @@ Telegram message, and Themi's answers and nudges come back here, buttons as butt
 
 Opening the page puts them on the channel (an identity, "web_chat"), so Themi can reach
 them here. What they ask here is answered here (CH2), and it's in the one conversation the
-agent reads (CH1). The channel itself is `themi.channels.page_chat`, which the wall has too.
+agent reads (CH1). The channel itself is `themi.channels.page_chat`, shared by every page like it.
 
 WC1: what the simulator showed, for the family. The conversation updates itself (the page
 polls `/chat/log`, which answers 204 while nothing changed), sending doesn't reload the page,

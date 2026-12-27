@@ -21,8 +21,11 @@ pictures; this page has the detail.
 
 ## How Themi talks
 
-- **Telegram** for the family, **Slack** DMs for a work Themi, and a chat on the website.
-  Each person has their own chat; a family group works too ("Themi, ...").
+- **Talk to it anywhere**: **Telegram**, a chat on the **website**, the **wall** in the kitchen,
+  and **Slack** DMs for a work Themi. Each does everything on its own (questions, approvals,
+  buttons, pictures, voice), whichever others are on. Themi answers where it was asked and
+  remembers one conversation across them. Private cards never show on the wall. Each person
+  has their own chat; a family group works in Telegram ("Themi, ...").
 - **Every message can act.** Each message goes to Themi with its tools, so "we're nearly
   out of coffee" or "at some point we need to spray the roses" is kept (as a grocery item or
   a task), and the reply says plainly what was done and where. A reply that's unsure what

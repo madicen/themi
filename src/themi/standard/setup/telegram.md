@@ -1,6 +1,7 @@
 # Make Themi's Telegram bot
 
-Themi talks to the family through a Telegram bot of its own. Making one takes about two
+Themi can talk to the family through a Telegram bot of its own. It's one way among several:
+the website's chat and the wall work without it, and alongside it. Making one takes about two
 minutes, and it's free.
 
 1. Open Telegram and search for **@BotFather** (it has a blue tick).

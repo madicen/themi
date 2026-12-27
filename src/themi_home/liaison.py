@@ -208,9 +208,7 @@ class Liaison:
         if not body:
             raise ToolFailed("Not passed on: the note was empty.")
         if not recipient.reachable:
-            raise ToolFailed(
-                f"Not passed on: {recipient.name} isn't connected to Themi on Telegram yet."
-            )
+            raise ToolFailed(f"Not passed on: {recipient.name} isn't on any of Themi's chats yet.")
         if (same := self._same_note(sender, recipient, body)) is not None:
             if same.delivered_at is None and RANK[urgency] > RANK[same.urgency]:
                 # Bug #155: "Tell her urgently" after it was held for the morning

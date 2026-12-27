@@ -10,6 +10,53 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | CH4 | Chat surfaces: a card can be answered on any surface | Chat surfaces | [x] 2026-12-27 |
 | CH5 | Chat surfaces: the website does all that Telegram does | Chat surfaces | [x] 2026-12-27 |
 | CH6 | Chat surfaces: the wall does all that Telegram does | Chat surfaces | [x] 2026-12-27 |
+| CH7 | Chat surfaces: each one alone, and all together | Chat surfaces | [x] 2026-12-27 |
+
+From Michael, 2026-12-27: an event added by voice at the wall sent its card to Telegram, so he
+had to find his phone to approve it. "Even with Telegram enabled the wall and website should
+work as their own chat. They should all be surfaces capable of full Themi interaction,
+regardless of which other surfaces are enabled." The track has no plan doc of its own: this
+section is the design source, with the Wall Plan's "A screen guests can see" for the wall.
+
+A surface is somewhere a person talks with Themi: Telegram, Slack, the website's chat
+(`/chat`) and the wall's Talk sheet. The prefix is CH.
+
+What the code does today (read and tried on 2026-12-27):
+
+- A wall message goes to the agent without going through a channel, so its answer and cards go
+  to Telegram, or to whichever channel the person last wrote from. The Talk sheet is a copy
+  read from `message_log`.
+- Only Telegram and Slack write `message_log`. The website's chat doesn't, so with only the
+  website on, the Talk sheet stays empty; and `Agent._history` reads the same table, so on
+  the website Themi doesn't have what was said before.
+- Someone on no channel (Telegram off, `/chat` never opened) is dropped by
+  `wall_talk.typed`/`said` with no word, under "Themi answers here and in Telegram."
+- "yes" typed at the wall does approve the one waiting card (`Agent._fast_path`). Nothing on
+  the wall says so.
+- `outbox.telegram_message_id` holds any channel's number for a message. Telegram's and the
+  website's numbers can be the same, and an edit goes to the channel last written from, not
+  the one the message is on.
+
+Rules every CH prompt keeps:
+
+- Each surface works fully with every other one off, and the same way with them on. No feature
+  asks whether Telegram is on. What only one can do (Telegram's family group and Mini App) has
+  its equal elsewhere, or isn't offered there.
+- An answer goes where the question was asked, and only there. Something Themi starts itself
+  goes to one surface, the person's own (CH2), never to all of them.
+- One Themi, one memory: what was said on any surface is in the conversation the agent reads.
+  Each surface shows its own thread.
+- An open card is the action, not the message: it can be answered on any surface that may show
+  it, once, and every copy then shows the result.
+- The wall is a screen guests can see. What someone asks at the wall is answered there. What
+  Themi starts itself shows there only as a quiet count, never its words, until that person
+  opens Talk. Sensitive approvals (CH4) are never answered there.
+- Nothing said is dropped without a word on the surface where it was said.
+- Every message still goes through the outbox, and every action through the trust tiers.
+  Quiet hours, pauses and daily limits count a person once, not once a surface.
+- A child's talk at the wall (KS3, KT1) keeps its own path and never reaches the agent; KT4
+  has her own chat. What a module keeps off the wall (`wall_parts`' `left_out`: Santa) stays off.
+- The core never names the wall: it's a channel the home pack's `wall` module adds.
 
 ### CH1 · Chat surfaces: every message knows its surface, and one memory
 Status: [x] 2026-12-27
@@ -208,3 +255,38 @@ Notes: buttons go through `PageChat.press`, so whatever has a handler works. The
 with a view of its own on the wall is the body double's (`wall_talk.VIEWS`); others aren't offered
 there. A file goes to their phone or the website. A picture is served only to whoever is talking
 on that frame, and never cached. "Waiting on you" starts folded, so the exchange keeps its room.
+
+### CH7 · Chat surfaces: each one alone, and all together
+Status: [x] 2026-12-27
+Depends on: CH6
+Read first: `tests/scenarios/test_absent_modules.py`; CH1 to CH6's Notes; the fixed text found by
+`grep -rnE "(in|on) Telegram" src`.
+- One set of scenarios run on each surface alone (Telegram, the website, the wall) and with all
+  of them on: ask something and follow it up; add an event and approve it; answer a which-list
+  card; tick off a task from its card; get a nudge and put it off; say something by voice; send a
+  picture. A new surface joins by adding itself to the list. Slack runs those its Themi has.
+- Fixed text names the surface meant, or none: "I've sent Michael the card in Telegram.", "isn't
+  connected to Themi on Telegram yet", "/site in Telegram", the maintenance page. A unit test
+  fails for new fixed text that names Telegram outside Telegram's own files and setup guides.
+- Checks for `telegram_user_id` outside Telegram's own files, the family group and pairing become
+  `reachable` or the surface.
+- Setting up: a household can finish it with no Telegram, and the Family page says which surfaces
+  each person is on, not only "Not on Telegram yet".
+- FEATURES.md, the README and the setup guides say Themi can be talked to on any of them.
+**Energy:** none: tests and words.
+Tests: the scenarios above are the tests.
+
+Notes: (2026-12-27)
+- `tests/scenarios/test_every_surface.py`: seven scenarios on Telegram, the website, the wall
+  and Slack, each alone and with the others on (56 runs). A new surface adds a `Person` to
+  PEOPLE and its module to `with_surfaces` (`tests/fixtures/surfaces.py`).
+- `tests/unit/test_words_name_no_surface.py` fails for new fixed text that says Telegram; its
+  ABOUT_TELEGRAM lists the files that may, each with why. The family group is still Telegram's.
+- An invite works on the website too: `/join/<code>`, shown on the Family page beside the code
+  (no migration: the same code, once, 24 hours, used up only by Continue). Without it nobody but
+  an admin could get in without Telegram. Any one surface finishes the setup (the wall too).
+- Passkeys are still for admins only (SP7b's decision). Anyone else on a Themi with no Telegram
+  or Slack comes back in with Google sign-in or a new invite.
+- The Family page has a chip per surface each person is on ("Not on any chat yet" for none), and
+  someone paired with a Telegram that's now off can be invited again.
+- The maintenance page only named Telegram in a comment; what it shows never did.

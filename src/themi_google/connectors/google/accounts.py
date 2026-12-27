@@ -93,7 +93,7 @@ class GoogleAccounts:
             log.info("Refused Google sign-in for an address that isn't a member's")
             raise OAuthError(
                 "That Google account isn't one of the family's sign-in addresses. An admin can "
-                "add it on the Family page, or /site in Telegram sends a sign-in link."
+                "add it on the Family page, or sending /site to Themi gets a sign-in link."
             )
         return member
 

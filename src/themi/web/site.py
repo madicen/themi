@@ -22,7 +22,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import replace
 from datetime import time
 from pathlib import Path
@@ -83,10 +83,9 @@ STRENGTH_LABELS = {
     2: "Standard: also soften instructions",
     3: "Strict: soften anything that sounds like a must",
 }
-EXPIRED_LINK = (
-    "Sign-in links work once, for 10 minutes. Sending /site to Themi (/themi site in Slack) "
-    "gets a fresh one."
-)
+EXPIRED_INVITE = "That invite doesn't work any more"
+NEW_INVITE = "Invites work once, for 24 hours. An admin can make a new one on the Family page."
+EXPIRED_LINK = "Sign-in links work once, for 10 minutes."
 
 
 # RC1a: the cookbook page runs Google's file picker, the one page that loads Google's own
@@ -114,7 +113,7 @@ def sign_in_hint(channels: set[str]) -> str:
     if "slack" in channels:
         ways.append("/themi site in Slack")
     if not ways:
-        return "Sign in with a passkey or Google below."
+        return "Sign in with a passkey or Google, or ask an admin for a link from the Family page."
     return f"Sending {' or '.join(ways)} gets you a sign-in link."
 
 
@@ -301,19 +300,38 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
                 "message.html",
                 410,
                 title="That link has expired",
-                body=EXPIRED_LINK,
+                body=f"{EXPIRED_LINK} {sign_in_hint(set(app.channel.channels))}",
                 offer_google=True,
             )
-        return kit.page(request, "login.html", token=token)
+        return kit.page(request, "login.html", action=f"/login/{token}")
 
     @router.post("/login/{token}")
     def login(request: Request, token: str) -> Response:
         member = kit.auth.consume_link(token)
         if member is None:
             return kit.page(
-                request, "message.html", 410, title="That link has expired", body=EXPIRED_LINK
+                request,
+                "message.html",
+                410,
+                title="That link has expired",
+                body=f"{EXPIRED_LINK} {sign_in_hint(set(app.channel.channels))}",
             )
         return kit.signed_in(member)
+
+    # CH7: an invite works on the website too, so a household needs no Telegram. Like a
+    # sign-in link, opening it uses nothing up: only Continue does.
+    @router.get("/join/{code}", response_class=HTMLResponse)
+    def join_page(request: Request, code: str) -> HTMLResponse:
+        if not app.store.invite_works(code):
+            return kit.page(request, "message.html", 410, title=EXPIRED_INVITE, body=NEW_INVITE)
+        return kit.page(request, "login.html", action=f"/join/{code}")
+
+    @router.post("/join/{code}")
+    def join(request: Request, code: str) -> Response:
+        member = app.store.join_by_invite(code)
+        if member is None:
+            return kit.page(request, "message.html", 410, title=EXPIRED_INVITE, body=NEW_INVITE)
+        return kit.signed_in(member, "/chat" if "web_chat" in app.channel.channels else "/")
 
     @router.get("/signed-out", response_class=HTMLResponse)
     def signed_out(request: Request) -> Response:
@@ -357,15 +375,15 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
         alerts = []
         report = app.services.start_report
         broken = [f"{s.name} couldn't start: {s.reason}" for s in report.failed()]
-        setup_steps = finish_setting_up(report) if member.is_admin else []
+        setup_steps = (
+            finish_setting_up(report, set(app.channel.channels)) if member.is_admin else []
+        )
         if (
             member.is_admin
             and not set(member.channels) & SITE_LINK_CHANNELS
             and not Passkeys(app.store).of(member)
         ):  # SP7b: no /site link for them, so a passkey is their way back in
-            setup_steps.append(
-                ("Add a passkey, so you can sign in again without Telegram.", "/passkeys")
-            )
+            setup_steps.append(("Add a passkey, so you can sign in again later.", "/passkeys"))
         if member.is_admin:
             # SP1: a module that couldn't start, said to admins (SP7a: the rest of what
             # SP1 said is on the "Finish setting up" card)
@@ -643,9 +661,10 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
     return router
 
 
-def finish_setting_up(report: StartReport) -> list[tuple[str, str]]:
+def finish_setting_up(report: StartReport, chats: Collection[str]) -> list[tuple[str, str]]:
     """SP7a: what's left before this Themi is useful, for an admin's dashboard: (what to do,
-    where). Empty once it's done."""
+    where). Empty once it's done. `chats`: the surfaces this Themi has now, any of which is
+    enough (CH7)."""
     steps = []
     if not report.has_ai():
         choices = ", ".join(report.ai_choices) or "an AI provider module"
@@ -655,15 +674,12 @@ def finish_setting_up(report: StartReport) -> list[tuple[str, str]]:
                 "/modules/gemini",
             )
         )
-    chats = [
-        s
-        for s in report.modules.values()
-        if s.kind == "channel" and s.state == "on" and s.name != "web_chat"
-    ]
     if not chats and "slack" in report.modules and "telegram" not in report.modules:
         steps.append(("Set up Slack, so you can chat with Themi there.", "/modules/slack"))
     elif not chats:
-        steps.append(("Set up a way to chat from a phone, like Telegram.", "/modules/telegram"))
+        steps.append(
+            ("Set up a way to chat with Themi: the website's chat, or Telegram.", "/modules")
+        )
     for status in report.modules.values():
         if status.state != "not_set_up" or status.kind == "channel":
             continue
@@ -810,11 +826,19 @@ OFF_BAR = "Taken off your bar"
 NOT_A_PAGE = "Only pages from the More page can go on the bar."
 
 
+def surface_names(app: Any) -> dict[str, str]:
+    """CH7: what the family calls each surface this Themi has."""
+    titles = {type(m).name: type(m).title for m in app.modules}
+    return {
+        name: titles.get(name, name.replace("_", " ").capitalize()) for name in app.channel.channels
+    }
+
+
 def surface_choices(app: Any, member: Member) -> list[tuple[str, str]]:
     """CH2: the surfaces Themi can write to them on, the usual first one first."""
-    titles = {type(m).name: type(m).title for m in app.modules}
+    names = surface_names(app)
     usual = app.channel.surfaces(replace(member, first_surface=None))
-    return [(name, titles.get(name, name.replace("_", " ").capitalize())) for name in usual]
+    return [(name, names[name]) for name in usual]
 
 
 class PageSettings:

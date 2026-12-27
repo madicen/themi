@@ -38,6 +38,7 @@ PATTERNS = [
     re.compile(r"\b1//[0-9A-Za-z_-]{20,}"),
     # One-time links: website sign-in (/site) and Google's OAuth state (/link gmail)
     re.compile(r"(/login/)[A-Za-z0-9_-]{16,}"),
+    re.compile(r"(/join/)[A-Za-z0-9-]{8,}"),  # CH7: an invite's link
     re.compile(r"([?&]state=)[^&\s]+"),
     # API keys passed in a URL (TomTom's ?key=)
     re.compile(r"([?&]key=)[^&\s'\"]+"),
