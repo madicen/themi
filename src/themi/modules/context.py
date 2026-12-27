@@ -124,6 +124,7 @@ class ModuleContext:
         self._web_folder(module)
         for kind in module.message_kinds:  # EM2b: what its outcomes teach
             self.services.energy.declare_kind(kind.name, kind.energy)
+        self.services.shared_actions.update(module.on_shared_screens)  # CH4
         self.services.outbox.child_safe.update(module.child_safe_kinds)  # KM4
         self.services.tools.installing = module.name  # CR9: whose tools these are
         module.install(self)

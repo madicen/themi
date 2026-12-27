@@ -22,6 +22,10 @@ SLACK_FIRST = 5 * BAND
 WEB_FIRST = 10 * BAND
 WALL_FIRST = 20 * BAND
 
+# CH3: whether the message being sent now must stay off a screen others can see, though it
+# answers something said there (Santa's side).
+own_screen_only: ContextVar[bool] = ContextVar("own_screen_only", default=False)
+
 # (member id, surface) while what they said there is handled.
 answering: ContextVar[tuple[int, str] | None] = ContextVar("answering", default=None)
 
@@ -40,6 +44,11 @@ def answering_on(member_id: int) -> str | None:
     """The surface this person is being answered on right now, if they are."""
     now = answering.get()
     return now[1] if now is not None and now[0] == member_id else None
+
+
+def on_a_shared_screen(message_id: int | None) -> bool:
+    """CH3: a message on the wall, which guests can see."""
+    return message_id is not None and message_id >= WALL_FIRST
 
 
 def on_a_page(message_id: int | None) -> bool:

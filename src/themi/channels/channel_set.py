@@ -101,6 +101,18 @@ class ChannelSet:
         theirs = [self.channels[n] for n in self.surfaces(member) if self.channels[n] in phones]
         return next(iter(theirs or phones), None) or self.channel_for(member)
 
+    def surface_of(self, member: Member, message_id: int) -> str | None:
+        """The name of the surface the message is on."""
+        try:
+            on = self.channel_of(member, message_id)
+        except LookupError:
+            return None
+        return next((name for name, c in self.channels.items() if c is on), None)
+
+    def is_shared(self, name: str | None) -> bool:
+        """CH3: a screen others in the house can see."""
+        return name is not None and bool(getattr(self.channels.get(name), "shared", False))
+
     # ----- as one channel -------------------------------------------------------------
 
     @property

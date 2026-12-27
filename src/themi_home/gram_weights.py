@@ -2357,6 +2357,7 @@ class GramWeightsModule(Module):
     group = COOKING
     icon = icons.SCALES
     actions = ("gram_weight_save",)
+    on_shared_screens = ("gram_weight_save",)  # CH4
     summary = "Shows recipes' amounts in grams, from your weights guide."
     sample = (
         Said("how much flour is in the banana bread?", me=True),

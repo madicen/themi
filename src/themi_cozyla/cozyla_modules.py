@@ -43,6 +43,7 @@ class CozylaTodosModule(Module):
     group = HOME
     icon = icons.FRAME_TICK
     actions = ("wall_list_add",)
+    on_shared_screens = ("wall_list_add",)  # CH4
     summary = "Keeps the Cozyla wall's to-do lists in step with Themi's tasks."
     cost = "Unofficial: may stop working"
     kind = "connector"
@@ -116,6 +117,7 @@ class CozylaChoresModule(Module):
     group = HOME
     icon = icons.FRAMES
     actions = ("wall_routine_add",)
+    on_shared_screens = ("wall_routine_add",)  # CH4
     summary = "Keeps the Cozyla wall's chore chart and routines in step with Themi's."
     cost = "Unofficial: may stop working"
     kind = "connector"

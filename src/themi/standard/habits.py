@@ -275,13 +275,16 @@ class HabitsModule(Module):
 
     name = "habits"
     message_kinds = (
-        MessageKind("habit", "capacity", held_by=("habits", *COMPANY, "burnout", "trip")),
-        MessageKind("selfcare", "capacity"),
+        MessageKind(
+            "habit", "capacity", held_by=("habits", *COMPANY, "burnout", "trip"), private=True
+        ),
+        MessageKind("selfcare", "capacity", private=True),
     )
     title = "Habits"
     group = TASKS
     icon = icons.SPROUT
     actions = ("habit_trial",)
+    own_screen_only = ("habit_trial",)  # CH4
     summary = "Offers small habits when there's room in the day."
     sample = (
         Said("Something you could try for yourself: a few minutes outside"),

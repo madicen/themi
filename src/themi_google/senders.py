@@ -81,6 +81,7 @@ class SenderSuggestions:
 
     def install(self) -> None:
         self.services.button_handlers["urgent_sender"] = self.on_button
+        self.services.own_screen_buttons.add("urgent_sender")  # CH4
         self.services.tools.register(inbox_setup)
         self.services.provide(keys.senders, self)
 

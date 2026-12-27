@@ -171,6 +171,7 @@ class ExpenseAsks:
         self.sheets.entry_actions["skip"] = self.on_skip
         self.sheets.entry_actions["ask"] = self.on_ask
         s.button_handlers["expense_review"] = self.on_review_button
+        s.own_screen_buttons.add("expense_review")  # CH4
         self.outbox.refreshers[ASK_KIND] = self._refresh
         fill = s.maybe(keys.expense_fill)
         if fill is not None:

@@ -1,12 +1,13 @@
 {#- F59g: the exchange in the Talk sheet, polled while it's open. F80c: while Themi is still
-    working out an answer, a line under theirs says so. -#}
+    working out an answer, a line under theirs says so. CH4: a card's buttons are under it. -#}
 {% if lines %}
 <ol class="talk-lines">
   {% for l in lines %}
-  <li class="talk-line{% if l.mine %} mine{% endif %}">{{ l.text }}{% if l.card %}<span class="wall-sub">I've sent {{ member.name }} the card in Telegram.</span>{% endif %}{% if l.choices %}
-    <span class="talk-choices">{% for token, label in l.choices %}<button type="button" class="sheet-button" hx-post="/wall/talk" hx-vals='{{ {"member": member.id, "tap": token} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">{{ label }}</button>{% endfor %}</span>{% endif %}</li>
+  <li class="talk-line{% if l.mine %} mine{% endif %}">{{ l.text }}{% if l.buttons %}
+    <span class="talk-choices">{% for b in l.buttons %}<button type="button" class="sheet-button" hx-post="/wall/talk" hx-vals='{{ {"member": member.id, "tap": l.id ~ "-" ~ b.index} | tojson }}' hx-target="#wall-view" hx-swap="innerHTML">{{ b.label }}</button>{% endfor %}</span>{% endif %}</li>
   {% endfor %}
   {% if working %}<li class="talk-line talk-working">Working it out…</li>{% endif %}
+  {% if failed %}<li class="talk-line talk-working">That didn't go through. Try it again in a moment.</li>{% endif %}
 </ol>
 {% else %}
 <p class="wall-empty">Nothing said today yet.</p>

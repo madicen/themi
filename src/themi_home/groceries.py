@@ -349,6 +349,7 @@ class GroceriesModule(Module):
     group = GROCERIES
     icon = icons.SAFEWAY
     actions = ("grocery_list_add",)
+    on_shared_screens = ("grocery_list_add",)  # CH4
     summary = "The family's grocery list, kept from chat and shown on the website."
     sample = (
         Said("we're nearly out of coffee", me=True),

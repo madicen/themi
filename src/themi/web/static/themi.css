@@ -731,6 +731,12 @@ ul.steps form.inline { display: block; }
 .chat-found { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: var(--space-3); margin: var(--space-3) 0; }
 .chat-found-item { margin: 0 0 var(--space-2); }
 .chat-found-item .when, .chat-found-item .who { color: var(--muted); font-size: .85rem; margin-right: .3rem; }
+/* CH4: cards that went to another chat, answered here */
+.chat-waiting { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: var(--space-2) var(--space-3); }
+.chat-waiting summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+.chat-waiting-card { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.chat-waiting-card p { margin: 0 0 var(--space-2); white-space: pre-line; overflow-wrap: anywhere; }
+.chat-waiting-card form { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; }
 .chat-day { align-self: center; margin: var(--space-2) 0 0; padding: .1rem .7rem; border-radius: 999px;
   background: var(--soft); color: var(--muted); font-size: .8rem; }
 .chat-bubble { border-radius: 18px; }

@@ -47,8 +47,8 @@ PAGE = "/running-on-empty"
 KIND = "burnout_plan"
 KEPT_KIND = "burnout_kept"  # a chore of theirs the plan leaves with them
 KINDS = (
-    MessageKind(KIND, "neither", held_by=(*COMPANY, "burnout", "trip")),
-    MessageKind(KEPT_KIND, "capacity", held_by=("tasks", *COMPANY, "trip")),
+    MessageKind(KIND, "neither", held_by=(*COMPANY, "burnout", "trip"), private=True),
+    MessageKind(KEPT_KIND, "capacity", held_by=("tasks", *COMPANY, "trip"), private=True),
 )
 MAX_WORDS = 80
 OFFER_AFTER = timedelta(days=14)  # not while they're still settling in

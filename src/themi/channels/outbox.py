@@ -54,7 +54,7 @@ from themi.channels.family_group import FamilyGroup, replies_to_group, shared_re
 from themi.channels.messages import Messages
 from themi.channels.pauses import PauseBook
 from themi.channels.pda import PdaShield, Shielded
-from themi.channels.surfaces import answering, answering_on
+from themi.channels.surfaces import answering, answering_on, own_screen_only
 from themi.localtime import (
     free_from,
     free_until,
@@ -233,6 +233,8 @@ class Outbox(Messages):
         self.holds: list[Callable[[Member, str], str | None]] = []
         # KM4: the kinds that may reach a child member (a module's `child_safe_kinds`)
         self.child_safe: set[str] = set()
+        # CH3: replies (`router.current_reply`) that aren't for a screen others can see
+        self.own_screen_replies: set[int | None] = set()
         # Called after each successful delivery with (outbox row, telegram message id).
         self.sent_listeners: list[Callable[[dict[str, Any], int | None], None]] = []
         # The same, for listeners that send or edit messages themselves (F29c).
@@ -657,6 +659,10 @@ class Outbox(Messages):
         find: Any = getattr(self.sender, "surface_for", None)
         return find(member) if find is not None else None
 
+    def _surface_of(self, member: Member, message_id: int) -> str | None:
+        find: Any = getattr(self.sender, "surface_of", None)
+        return find(member, message_id) if find is not None else None
+
     def _nowhere(self, row: dict[str, Any]) -> bool:
         """CH2: they're on no surface Themi has now (their chat was turned off, or they
         haven't paired yet)."""
@@ -705,6 +711,7 @@ class Outbox(Messages):
         # CH2: it goes where it's for: where they asked, or their own surface.
         token = answering.set((member.id, row["surface"]) if row["surface"] else None)
         surface = self._surface_for(member) if chat_id is None else None
+        own = own_screen_only.set(row["reply_id"] in self.own_screen_replies)
         try:
             photo = await self._picture(member, row) if chat_id is None else None
             words = row["text"]
@@ -741,6 +748,9 @@ class Outbox(Messages):
             return self._record_failure(row, exc)
         finally:
             answering.reset(token)
+            own_screen_only.reset(own)
+        if surface is not None and message_id is not None and not maybe:
+            surface = self._surface_of(member, message_id) or surface  # the wall may pass it on
         self.store.db.execute(
             "UPDATE outbox SET status = 'sent', sent_at = ?, sent_text = ?, "
             "telegram_message_id = ?, picture_sent = ?, attempts = attempts + 1, "

@@ -749,8 +749,8 @@ class LiaisonModule(Module):
 
     name = "liaison"
     message_kinds = (
-        MessageKind("relay", "receptivity", held_by=("notes",)),
-        MessageKind("alignment", "receptivity", held_by=("notes", "burnout")),
+        MessageKind("relay", "receptivity", held_by=("notes",), private=True),
+        MessageKind("alignment", "receptivity", held_by=("notes", "burnout"), private=True),
     )
     title = "Passing notes"
     group = TASKS

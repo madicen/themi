@@ -32,7 +32,10 @@ class EmailAuditModule(Module):
     """E2: the email audit, over Gmail."""
 
     name = "email_audit"
-    message_kinds = (MessageKind("email_audit", "receptivity", held_by=("burnout",)), TASK_MESSAGE)
+    message_kinds = (
+        MessageKind("email_audit", "receptivity", held_by=("burnout",), private=True),
+        TASK_MESSAGE,
+    )
     title = "Email audit"
     group = EMAIL
     icon = icons.MAGNIFIER

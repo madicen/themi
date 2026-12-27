@@ -31,6 +31,9 @@ class MessageKind:
     timing: Timing = "held"
     silent: bool = False  # BO8: it arrives without a sound, where the channel can
     as_written: bool = False  # BO3: the PDA shield leaves its words alone
+    # CH3: when Themi starts it, a screen others can see (`Channel.shared`) says only that
+    # something is waiting: someone's email, health, money, or what one asked to pass on.
+    private: bool = False
 
 
 # While they rest, cook or have company on a job, nudges and check-ins wait. AR9a (Michael,
@@ -42,20 +45,20 @@ COMPANY = ("break", "cooking", "body_double")
 CORE: tuple[MessageKind, ...] = (
     MessageKind("chat", "receptivity"),
     MessageKind("approval", "receptivity", held_by=("approvals", "burnout")),
-    MessageKind("not_ever", "receptivity"),
-    MessageKind("rule", "receptivity", held_by=("approvals", "burnout")),
+    MessageKind("not_ever", "receptivity", private=True),
+    MessageKind("rule", "receptivity", held_by=("approvals", "burnout"), private=True),
     # A warm word for something done (F19b): goes when it's news (Michael, 2026-10-30)
     MessageKind("praise", "receptivity", timing="answer"),
     MessageKind("system", "neither"),
     # How an update or restart they asked for went (F23a, bug #130)
-    MessageKind("server", "neither", timing="answer"),
+    MessageKind("server", "neither", timing="answer", private=True),
     MessageKind("slow_notice", "neither"),
     # BO3: the reply to someone who sounds unsafe, and the partner told on their tap
     MessageKind("safety", "neither", as_written=True),
-    MessageKind("company", "neither", timing="at_once"),
-    MessageKind("usage", "neither"),
+    MessageKind("company", "neither", timing="at_once", private=True),
+    MessageKind("usage", "neither", private=True),
     MessageKind(
-        "bundle_offer", "neither", held_by=(*COMPANY, "burnout")
+        "bundle_offer", "neither", held_by=(*COMPANY, "burnout"), private=True
     ),  # EM8b: Themi's own offer
 )
 
@@ -95,6 +98,12 @@ def is_silent(kind: str) -> bool:
     """Whether a message of this kind arrives without a sound."""
     found = declared().get(kind)
     return found is not None and found.silent
+
+
+def is_private(kind: str) -> bool:
+    """CH3: not for a screen others can see. A kind nobody declares isn't either."""
+    found = declared().get(kind)
+    return found is None or found.private
 
 
 def timed(*timings: Timing) -> tuple[str, ...]:

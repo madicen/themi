@@ -41,8 +41,10 @@ log = logging.getLogger(__name__)
 KIND = "burnout_partner"
 SLIP_KIND = "burnout_slip"  # the person resting, once, on the last workable day
 KINDS = (
-    MessageKind(KIND, "capacity_half", held_by=("tasks", *COMPANY, "burnout", "trip")),
-    MessageKind(SLIP_KIND, "neither", held_by=("tasks", *COMPANY)),
+    MessageKind(
+        KIND, "capacity_half", held_by=("tasks", *COMPANY, "burnout", "trip"), private=True
+    ),
+    MessageKind(SLIP_KIND, "neither", held_by=("tasks", *COMPANY), private=True),
 )
 PER_DAY = 2  # new things in a day, at most
 DAILY_FROM = time(9)  # the day's message goes from then on

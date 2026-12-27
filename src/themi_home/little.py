@@ -388,6 +388,7 @@ class LittleModule(StageModule):
 
     name = "children_little"
     actions = ("daycare",)
+    own_screen_only = ("daycare",)  # CH4
     stage = STAGE
     title = "Little"
     icon = icons.BLOCKS

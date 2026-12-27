@@ -24,6 +24,7 @@ from themi import clock
 from themi_google import parcel_words
 from themi_google.deliveries import Fact, nameless
 from themi_home.santa_side import IN_CHAT
+from themi_home.wall_talk import WallChat
 from themi_home.wall_view import WallView
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -125,17 +126,20 @@ async def test_a_toy_shops_parcel_on_the_wall_and_in_chat(s: Scenario) -> None:
 
 async def test_asked_about_it_the_chat_says_and_the_talk_sheet_doesnt(s: Scenario) -> None:
     record(s)
-    store, erin = s.app.store, s.member("Erin")
-    store.log_message(erin.id, "in", "did the zeppelin toys box come?", "wall")
-    store.log_message(erin.id, "out", f"A delivery from {SHOP} is due today.", "chat", 900)
+    chat = s.app.services.get(WallChat)
+    s.primary.queue_text(f"A delivery from {SHOP} is due today.")
+    await chat.receive(s.member("Erin"), "did the zeppelin toys box come?")
     assert sheet(s, "Erin") == [IN_CHAT]
-    store.log_message(erin.id, "in", "and the zeppelin toys one?", "chat", 901)
-    store.log_message(erin.id, "out", f"The delivery from {SHOP} is late.", "chat", 902)
-    store.log_message(erin.id, "out", "One's at the door.", "parcels", 903)
-    store.log_message(erin.id, "in", "thanks", "chat", 904)
-    assert sheet(s, "Erin") == [IN_CHAT, "thanks"]
+    assert s.inbox("Erin")[-1] == f"A delivery from {SHOP} is due today."  # CH3: in her chat
+    s.primary.queue_text(f"The delivery from {SHOP} is late.")
+    await s.say("Erin", "and the zeppelin toys one?")
+    assert sheet(s, "Erin") == [IN_CHAT]
+    s.primary.queue_text("Any time.")
+    await chat.receive(s.member("Erin"), "thanks")
+    assert sheet(s, "Erin") == [IN_CHAT, "thanks", "Any time."]
     go(eve(9, day=26))
-    store.log_message(erin.id, "out", f"The delivery from {SHOP} came.", "parcels", 905)
+    s.primary.queue_text(f"The delivery from {SHOP} came.")
+    await chat.receive(s.member("Erin"), "did it come?")
     assert SHOP in str(sheet(s, "Erin"))
 
 

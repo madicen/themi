@@ -180,6 +180,12 @@ class Module:
     # ST4: the trust-tier categories it asks under ("calendar_write"): "What Themi does alone"
     # lists them under its group. One nobody declares fails the tests; two modules may share one.
     actions: ClassVar[tuple[str, ...]] = ()
+    # CH4: which of its `actions` have a card that may be shown and answered on a screen
+    # others can see (the wall), and which never do: what sends email, spends money, calls
+    # someone, or is one person's own business. Each says which; one that doesn't fails the
+    # tests, and stays off.
+    on_shared_screens: ClassVar[tuple[str, ...]] = ()
+    own_screen_only: ClassVar[tuple[str, ...]] = ()
     # KM4: its outbox kinds that may reach a child member once she has a channel
     child_safe_kinds: ClassVar[tuple[str, ...]] = ()
     # MG1: who owns each table its migrations make (`themi.migration.ownership`): member,

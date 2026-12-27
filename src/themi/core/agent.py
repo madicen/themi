@@ -690,6 +690,8 @@ LAST_WORD_FOUND = (
 )
 SHORT_LINE = 120  # characters: what a reply may add to a message a tool sent as the answer
 VOICE_FAILED_TEXT = "I couldn't make out that voice note. A typed message works too."
+# CH4: a "yes" on the wall to a card that isn't for a screen others can see
+ELSEWHERE_TEXT = "That one's for your phone or the website."
 # CR19: a Themi set up without the voice notes or pictures capability.
 VOICE_OFF_TEXT = "I can't listen to voice notes here. A typed message works."
 PICTURES_OFF_TEXT = "I can't look at pictures here. Telling me what's in it works."
@@ -967,6 +969,10 @@ class Agent:
         if decision is None:
             return False
         waiting = self.services.awaiting(member)
+        elsewhere = [] if waiting else self.services.waiting_elsewhere(member)
+        if elsewhere and not any(self._asked_since(member, item) for item in elsewhere):
+            await self._reply(member, ELSEWHERE_TEXT)  # CH4: not for a screen others can see
+            return True
         cards = {i for item in waiting for i in item.message_ids}  # the waiting cards themselves
         if not waiting or any(self._asked_since(member, item, cards) for item in waiting):
             return False  # nothing waiting, or Themi has asked something else since

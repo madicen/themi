@@ -156,6 +156,7 @@ class NoiseDigest:
     def install(self) -> None:
         self.approvals.held.add(CATEGORY)
         self.services.button_handlers["noise"] = self.on_button
+        self.services.own_screen_buttons.add("noise")  # CH4
         self.services.awaiting_sources.append(self.awaiting_items)
         self.services.open_item_sources.append(self.open_items)
         self.services.tools.register(archive_noise_emails)

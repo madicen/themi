@@ -278,7 +278,9 @@ class CheckinReviewsModule(Module):
 
     name = "checkin_reviews"
     message_kinds = (
-        MessageKind("review", "receptivity", held_by=("habits", *COMPANY, "burnout", "trip")),
+        MessageKind(
+            "review", "receptivity", held_by=("habits", *COMPANY, "burnout", "trip"), private=True
+        ),
     )
     title = "Check-in reviews"
     group = YOUR_DAY

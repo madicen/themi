@@ -96,6 +96,8 @@ class PageChat:
         self._typing: dict[int, int] = {}  # member id -> typing blocks running for them
         self._answering: set[asyncio.Task[None]] = set()  # answers the page didn't wait for
         self._busy: dict[int, int] = {}  # member id -> how many of those
+        self._turns: dict[int, asyncio.Lock] = {}
+        self._failed: set[int] = set()  # members whose last message couldn't be answered
 
     # ----- the channel ----------------------------------------------------------------
 
@@ -206,9 +208,14 @@ class PageChat:
 
     def heard(self, member: Member, message_id: int | None, text: str | None) -> None:
         """What a clip said, once it's transcribed: shown as their message."""
+        log_id = self.db.scalar(  # its words' own line in the log, not "[voice note]"
+            "SELECT MAX(id) FROM message_log WHERE member_id = ? AND telegram_message_id = ?",
+            (member.id, message_id),
+        )
         self.db.execute(
-            f"UPDATE {self.table} SET text = ? WHERE id = ? AND member_id = ? AND direction = 'in'",
-            (text or UNHEARD, message_id, member.id),
+            f"UPDATE {self.table} SET text = ?, log_id = COALESCE(?, log_id) "
+            "WHERE id = ? AND member_id = ? AND direction = 'in'",
+            (text or UNHEARD, log_id, message_id, member.id),
         )
 
     # ----- the page's side ------------------------------------------------------------
@@ -225,6 +232,10 @@ class PageChat:
     def busy(self, member_id: int) -> bool:
         """Still working out an answer for them."""
         return self._busy.get(member_id, 0) > 0
+
+    def failed(self, member_id: int) -> bool:
+        """What they last said couldn't be answered: the page says so."""
+        return member_id in self._failed
 
     async def receive(
         self,
@@ -440,8 +451,17 @@ class PageChat:
         task.add_done_callback(done)
 
     async def _hand_on(self, event: InboundEvent) -> None:
-        if self.handler is not None:
-            await self.handler.handle(event, self)
+        """Each person's in turn, as two Telegram messages are."""
+        member_id = event.member.id
+        async with self._turns.setdefault(member_id, asyncio.Lock()):
+            self._failed.discard(member_id)
+            try:
+                if self.handler is None:
+                    raise RuntimeError(f"nothing answers on {self.name}")
+                await self.handler.handle(event, self)
+            except Exception:
+                self._failed.add(member_id)
+                raise
 
     # ----- keeping --------------------------------------------------------------------
 

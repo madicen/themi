@@ -188,6 +188,7 @@ class ExpenseSync:
         s = self.services
         s.provide(keys.expense_sync, self)
         s.button_handlers[BUTTON] = self.on_button
+        s.own_screen_buttons.add(BUTTON)  # CH4
         s.tools.register(put_in_google_sheets)
         self.expenses.change_listeners.append(self.on_change)
         self.sheets.book_listeners.append(self.on_book)
@@ -596,15 +597,16 @@ class ExpenseSyncModule(Module):
 
     name = "expense_sync"
     message_kinds = (
-        MessageKind("expense_gsheet", "receptivity", held_by=(*COMPANY, "burnout")),
-        MessageKind("expense", "receptivity", held_by=(*COMPANY, "burnout")),
-        MessageKind("expense_review", "receptivity", held_by=(*COMPANY, "burnout")),
+        MessageKind("expense_gsheet", "receptivity", held_by=(*COMPANY, "burnout"), private=True),
+        MessageKind("expense", "receptivity", held_by=(*COMPANY, "burnout"), private=True),
+        MessageKind("expense_review", "receptivity", held_by=(*COMPANY, "burnout"), private=True),
     )
     kind = "connector"
     title = "Expense sheets in Google Sheets"
     group = MONEY
     icon = icons.SHEET
     actions = ("expense_sheet_sync",)
+    own_screen_only = ("expense_sheet_sync",)  # CH4
     summary = "Copies each expense spreadsheet to Google Sheets, kept up to date."
     sample = (
         Said("put the kitchen project in Google Sheets", me=True),

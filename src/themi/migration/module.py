@@ -33,10 +33,10 @@ class AccountMigrationModule(Module):
     # answer: none says anything about energy
     # MG7: the new Themi's admins hear of a cancel
     message_kinds = (
-        MessageKind("migration.closing", "neither"),
-        MessageKind("migration.moved", "neither"),
-        MessageKind("migration.read_only", "neither"),
-        MessageKind("migration.cancelled", "neither"),
+        MessageKind("migration.closing", "neither", private=True),
+        MessageKind("migration.moved", "neither", private=True),
+        MessageKind("migration.read_only", "neither", private=True),
+        MessageKind("migration.cancelled", "neither", private=True),
     )
     migrations = Path(__file__).parent / "schema"
     ownership = own.tables(

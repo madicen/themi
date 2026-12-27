@@ -454,7 +454,7 @@ class SpendingModule(Module):
     """X1: takeout, eating out and business expenses."""
 
     name = "spending"
-    message_kinds = (TAKEOUT_MESSAGE, MessageKind("business", "receptivity"))
+    message_kinds = (TAKEOUT_MESSAGE, MessageKind("business", "receptivity", private=True))
     title = "Spending"
     group = MONEY
     icon = icons.SPENDING

@@ -205,6 +205,7 @@ class SantaModule(Module):
     )  # fmt: skip
     household = SantaHousehold
     actions = ("santa_side",)
+    own_screen_only = ("santa_side",)  # CH4
     migrations = Path(__file__).parent / "santa_schema"
     ownership = own.tables(
         {
@@ -215,8 +216,12 @@ class SantaModule(Module):
         }
     )
     message_kinds = (  # SN3
-        MessageKind("santa_side", "receptivity", held_by=("burnout",), as_written=True),
-        MessageKind("santa_word", "neither", timing="at_once", silent=True, as_written=True),
+        MessageKind(
+            "santa_side", "receptivity", held_by=("burnout",), as_written=True, private=True
+        ),
+        MessageKind(
+            "santa_word", "neither", timing="at_once", silent=True, as_written=True, private=True
+        ),
     )
     tool_groups = (home_groups.SANTA,)
 

@@ -489,7 +489,7 @@ class MilestonesModule(Module):
     tool_groups = (MILESTONES,)
     household = MilestonesSettings  # KG3: the gentle asks' switch
     message_kinds = (
-        MessageKind("child.milestone_ask", "neither", held_by=(*COMPANY, "burnout")),
+        MessageKind("child.milestone_ask", "neither", held_by=(*COMPANY, "burnout"), private=True),
     )  # KG3: its answers teach nothing
 
     def install(self, ctx: ModuleContext) -> None:

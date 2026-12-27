@@ -1047,6 +1047,7 @@ class SafewayModule(Module):
     group = GROCERIES
     icon = icons.SHOP
     actions = ("safeway_cart",)
+    own_screen_only = ("safeway_cart",)  # CH4
     summary = "Fills the Safeway cart from the grocery list, with the helper extension."
     sample = (
         Said("fill the Safeway cart", me=True),

@@ -29,6 +29,7 @@ from themi import clock
 from themi.accounts import AccountStore, Member
 from themi.channels.page_chat import REACTIONS, ChatMessage, PageChat
 from themi.channels.surfaces import WEB_FIRST
+from themi.core.approvals import ApprovalsUI
 from themi.migration import ownership as own
 from themi.modules import Module, ModuleContext, icons
 from themi.modules.groups import TALKING
@@ -55,7 +56,8 @@ class WebChatChannel(PageChat):
 
 def _version(values: dict[str, Any]) -> str:
     """Changes whenever what the log shows does: a message, an edit, a reaction, typing."""
-    seen = repr((values["messages"], values["typing"], values["notice"]))
+    waiting = [(a.id, a.status) for a in values["waiting"]]
+    seen = repr((values["messages"], waiting, values["typing"], values["notice"]))
     return hashlib.sha256(seen.encode()).hexdigest()[:16]
 
 
@@ -80,12 +82,14 @@ def day_marks(
 def routes(kit: Kit) -> APIRouter:
     router = APIRouter()
     chat: WebChatChannel = kit.app.services.get(WebChatChannel)
+    approvals: ApprovalsUI = kit.app.services.get(ApprovalsUI)
 
     def log_values(member: Member, notice: str = "") -> dict[str, Any]:
         messages = chat.messages(member)
         return {
             "messages": messages,
             "days": day_marks(messages, kit.app.store, clock.now()),
+            "waiting": approvals.waiting_cards(member, {m.id for m in messages}),
             "typing": chat.is_typing(member),
             "notice": notice,
             "reactions": REACTIONS,
@@ -142,6 +146,16 @@ def routes(kit: Kit) -> APIRouter:
         if htmx(request):
             return the_log(request, session)
         return kit.redirect("/chat#latest", "")
+
+    @router.post("/chat/waiting/{action_id:int}")
+    async def answer(request: Request, action_id: int) -> Response:
+        """CH4: a card that went to another surface, answered here."""
+        session, form = await kit.checked(request)
+        decision = str(form.get("answer", ""))
+        said = await approvals.answer_on(NAME, session.member, action_id, decision)
+        if htmx(request):
+            return the_log(request, session, said)
+        return kit.redirect("/chat#latest", said)
 
     @router.post("/chat/{message_id:int}/react")
     async def react(request: Request, message_id: int) -> Response:

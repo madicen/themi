@@ -69,6 +69,7 @@ class ParcelsModule(Module):
     group = EMAIL
     icon = icons.PARCEL
     actions = ("parcel_remind", "parcel_problem_remind")
+    own_screen_only = ("parcel_remind", "parcel_problem_remind")  # CH4
     summary = (
         "Follows parcels coming to the family by tracking number, from shipping emails and "
         "the carriers' own alerts, and asks UPS and USPS when it has their keys."

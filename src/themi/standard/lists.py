@@ -998,6 +998,7 @@ class ListsModule(Module):
     group = TASKS
     icon = icons.LISTS
     actions = ("list_add", "list_delete")
+    on_shared_screens = ("list_add", "list_delete")  # CH4
     summary = "Named lists Themi keeps, made and changed from chat."
     sample = (
         Said("make a packing list: swimsuits, chargers and the good camera", me=True),

@@ -335,6 +335,7 @@ class TakeoutModule(Module):
     group = MONEY
     icon = icons.TAKEOUT
     actions = ("doordash_order",)
+    own_screen_only = ("doordash_order",)  # CH4
     summary = (
         "On a night when everyone is worn out and nobody has eaten, offers a saved takeout "
         "favourite within the budget; a person does the checkout."

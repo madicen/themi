@@ -145,11 +145,12 @@ class EmailTriageModule(Module):
     """New mail sorted: what needs them now, what can wait, what's noise (CR18b)."""
 
     name = "email_triage"
-    message_kinds = (EMAIL_MESSAGE, MessageKind("other", "receptivity"))
+    message_kinds = (EMAIL_MESSAGE, MessageKind("other", "receptivity", private=True))
     title = "Email triage"
     group = EMAIL
     icon = icons.FUNNEL
     actions = ("email_mark_read", "email_archive_noise", "email_reply", "email_keep")
+    own_screen_only = ("email_mark_read", "email_archive_noise", "email_reply", "email_keep")  # CH4
     summary = "Sorts new mail into what needs someone now, what can wait, and what's noise."
     sample = (
         Said(
@@ -188,6 +189,7 @@ class EmailForwardingModule(Module):
     group = EMAIL
     icon = icons.MOVE
     actions = ("email_forward",)
+    own_screen_only = ("email_forward",)  # CH4
     summary = "Forwards an email to someone, when asked in chat."
     sample = (
         Said("send the recital email to Sam", me=True),
@@ -230,6 +232,7 @@ class ExpectedEmailsModule(Module):
     group = EMAIL
     icon = icons.CLOCK
     actions = ("email_mark_read",)
+    own_screen_only = ("email_mark_read",)  # CH4
     summary = "Watches for mail that should arrive, like a bill, and says when it doesn't."
     sample = (
         Said("tell me if the water bill doesn't come", me=True),
@@ -265,6 +268,7 @@ class NoiseDigestModule(Module):
     group = EMAIL
     icon = icons.LISTS
     actions = ("email_archive_noise", "email_archive_sender")  # WS19: Always archive from
+    own_screen_only = ("email_archive_noise", "email_archive_sender")  # CH4
     summary = "Gathers emails that look like noise and offers to archive them together."
     sample = (
         Said("6 emails look like noise. Archive them all?"),
@@ -337,6 +341,8 @@ class CalendarModule(Module):
     group = CALENDAR
     icon = icons.WEEK
     actions = ("calendar_write", "calendar_event", "calendar_event_change", "calendar_from_email")
+    on_shared_screens = ("calendar_write", "calendar_event", "calendar_event_change")  # CH4
+    own_screen_only = ("calendar_from_email",)  # CH4
     summary = "Each person's calendars, events made from chat, and the family calendar."
     sample = (
         Said("put piano on Thursdays at 4", me=True),
@@ -420,6 +426,7 @@ class CalendarTwinsModule(Module):
     group = CALENDAR
     icon = icons.MOVE
     actions = ("calendar_twins",)
+    on_shared_screens = ("calendar_twins",)  # CH4
     summary = "Notices the same event on two calendars and asks about it once."
     sample = (
         Said(
@@ -458,6 +465,7 @@ class CalendarMovesModule(Module):
     group = CALENDAR
     icon = icons.CALENDAR_MOVE
     actions = (MOVE_CATEGORY,)
+    on_shared_screens = (MOVE_CATEGORY,)  # CH4
     summary = "Moves an event to another calendar from its card on the wall, with Undo."
     requires = ("calendar", "calendar_busy")
     migrations = Path(__file__).parent / "calendar_moves_schema"

@@ -67,6 +67,7 @@ class SpotifyModule(Module):
     group = SERVICES
     icon = icons.MUSIC
     actions = ("music",)
+    on_shared_screens = ("music",)  # CH4
     summary = "Plays each person's own music from Spotify during tasks."
     sample = (
         Said("play my cooking playlist", me=True),
@@ -231,6 +232,7 @@ class HomeConnectModule(Module):
     group = HOME
     icon = icons.DISHWASHER
     actions = ("dishwasher_done",)
+    on_shared_screens = ("dishwasher_done",)  # CH4
     summary = "Knows when a Bosch or Siemens dishwasher runs, and offers to tick it off."
     sample = (
         Said('The dishwasher started at 8:40 pm. Check off "Run the dishwasher"?'),
@@ -336,6 +338,7 @@ class RoborockModule(Module):
     group = HOME
     icon = icons.VACUUM
     actions = ("vacuum_home", "vacuum_done")
+    on_shared_screens = ("vacuum_home", "vacuum_done")  # CH4
     summary = "Says when the robot vacuum is stuck or needs emptying."
     sample = (
         Said("The vacuum's stuck in the living room. Free it and pop it back on the dock?"),
@@ -384,6 +387,7 @@ class TuyaModule(Module):
     group = HOME
     icon = icons.BOWL
     actions = ("pet_feed",)
+    on_shared_screens = ("pet_feed",)  # CH4
     summary = "Says when a pet feeder runs low on food or gets stuck."
     sample = (
         Said("has the cat been fed?", me=True),
@@ -430,6 +434,7 @@ class CatGenieModule(Module):
     group = HOME
     icon = icons.CAT
     actions = ("litter_box_control",)
+    on_shared_screens = ("litter_box_control",)  # CH4
     summary = "Says when the litter box has an error or its sani-solution runs low."
     sample = (
         Said(
@@ -477,6 +482,7 @@ class SmartHQModule(Module):
     group = HOME
     icon = icons.OVEN
     actions = ("oven_heat", "oven_timer", "oven_off")
+    on_shared_screens = ("oven_heat", "oven_timer", "oven_off")  # CH4
     also_in = (COOKING,)
     summary = "Reads the range's two ovens, and preheats or turns them off when asked."
     sample = (

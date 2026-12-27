@@ -477,7 +477,7 @@ class BuyingModule(Module):
     name = "buying"
     message_kinds = (
         MessageKind("someday", "receptivity", held_by=("burnout", "trip")),
-        MessageKind("other", "receptivity"),
+        MessageKind("other", "receptivity", private=True),
     )
     title = "Things to buy"
     group = GROCERIES

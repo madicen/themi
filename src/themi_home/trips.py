@@ -1008,6 +1008,7 @@ class TripsModule(Module):
     group = TRIPS
     icon = icons.TRIPS
     actions = ("trip_groceries_off", "trip_vacuum")
+    on_shared_screens = ("trip_groceries_off", "trip_vacuum")  # CH4
     summary = "Gets the house ready for a trip, keeps home chores quiet while you're away, "
     sample = (
         Said("we're away the 10th to the 13th", me=True),

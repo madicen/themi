@@ -6,6 +6,8 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | --- | --- | --- | --- |
 | CH1 | Chat surfaces: every message knows its surface, and one memory | Chat surfaces | [x] 2026-12-27 |
 | CH2 | Chat surfaces: an answer comes back where it was asked | Chat surfaces | [x] 2026-12-27 |
+| CH3 | Chat surfaces: the wall is a chat of its own | Chat surfaces | [x] 2026-12-27 |
+| CH4 | Chat surfaces: a card can be answered on any surface | Chat surfaces | [x] 2026-12-27 |
 
 ### CH1 · Chat surfaces: every message knows its surface, and one memory
 Status: [x] 2026-12-27
@@ -78,3 +80,74 @@ Notes: `Services`' callers don't change: `surfaces.answering` says who is being 
 and where, in every task that starts from it. "Where Themi writes to you first" shows in
 Settings for someone on two surfaces or more. A message for someone on no surface waits a day,
 tried every 5 minutes, and `/health` counts them as `waiting_for_a_chat`.
+
+### CH3 · Chat surfaces: the wall is a chat of its own
+Status: [x] 2026-12-27
+Depends on: CH2
+Read first: `themi_home/wall.py`, `wall_talk.py`, `web/wall_talk_pages.py`, `wall/_view_talk.html`
+and `_talk_lines.html`; `WebChatChannel` (the pattern); the Wall Plan's "A screen guests can see";
+the rules in [prompts/wall.md](prompts/wall.md).
+- The `wall` module adds a channel, "wall", with its messages in a table of its own (declared
+  in its `ownership`, as `web_chat_messages` is). Talk hands events in through it, so the answer
+  comes back to the sheet by CH2's rule.
+- Choosing your name in "Who's this?" puts you on it, as opening `/chat` does for the website.
+  An adult on no other surface can then use all of Themi from the wall.
+- The sheet shows the wall's own thread today: words, edits, "Working it out…". Asked at the wall,
+  nothing goes to Telegram as well.
+- Something Themi started for someone whose own surface is the wall: their chip in "Who's this?"
+  and the Talk button have a count, with no words and no kind. Opening Talk as them shows it. One
+  that isn't for a shared screen says only "Something's waiting for you on the website."
+- If a message can't be taken (no AI set up, voice off, the channel failing), the sheet says so in
+  one line.
+- "Themi answers here and in Telegram." becomes "Themi answers here."
+**Energy:** none new: a message at the wall is one from them, as now (`observe_inbound`), and
+CH2's "seen" covers nudges shown here.
+Tests: start with the failing one: Telegram off and `/chat` never opened, "hello" at the wall is
+answered on the sheet. With Telegram on, an answer to the wall isn't in Telegram. A nudge for
+someone on the wall only is a count without its words on `/wall`, and shows in their Talk. A
+child's talk still never reaches the agent; Santa's lines stay off. A scenario on the wall alone.
+
+Notes: the wall's channel is `WallChat` (`themi_home/wall_talk.py`), a `PageChat` marked
+`shared`. `MessageKind(private=True)` says which kinds Themi starts aren't for a shared screen
+(email, habits, burnout, talks, notes passed on, expenses, usage; a kind nobody declares too):
+the wall then says only that something is waiting, and the message goes to their phone or the
+website. An answer Santa's side or a parcel's shop keeps off the wall goes to their chat, as
+its line says. A child's talk is as it was.
+
+### CH4 · Chat surfaces: a card can be answered on any surface
+Status: [x] 2026-12-27
+Depends on: CH3
+Read first: `themi/core/approvals.py`, `approval_groups.py`, `choice_cards.py`;
+`Autonomy.open_for`; `Agent._fast_path`; `Module.actions` (`themi/modules/base.py`);
+`_action_card.html`; F59g's and F103g's Notes.
+- This changes F59g and F103g, which left approval cards to Telegram (Michael, 2026-12-27).
+- An approval card made at the wall has [Go ahead] [Not now] under its line in Talk (and [Not
+  ever], [Try again] or [Leave it] where the card has them), at least 64 px high on a frame. A tap
+  is that person's, through `ApprovalsUI`, and the audit says it was from the wall.
+- Cards waiting from another surface are in a fold at the top of Talk and of `/chat`: "2 waiting
+  on you". They're drawn from the open actions, not sent again.
+- Answered anywhere, every copy shows the result and loses its buttons; a second tap says it's
+  already taken care of. A group of cards from one email (F26b) stays one card.
+- Each action category says whether it may be answered on a shared screen, beside its module's
+  `actions`. Yes: everyday things (calendar events, lists, groceries, tasks and routines, music,
+  the vacuum, the litter box, the pet feeder, the oven and fridge, recipes). No: anything that
+  sends or changes email, spends money or calls someone (`safeway_cart`, `doordash_order`,
+  `vendor_call`), `server_control`, `expense_sheet_sync`, `slack_status`, `santa_side`, step-up
+  plans and habits (`chore_step_up`, `habit_trial`: the wall never shows them), and a card made
+  from someone's email. A category that doesn't say is a no, and a unit test fails for it.
+- The same rule holds for words: "yes" at the wall never approves a no. The sheet says "That one's
+  for your phone or the website." and doesn't name it. A bare "yes" counts only what the wall may
+  show, so a hidden card never makes it ask which one.
+**Energy:** none: another place to answer the same cards. No new kind.
+Tests: start with the failing one: an event asked for at the wall is approved on the sheet, with
+no Telegram. A card from Telegram answered at the wall is edited in Telegram, and the other way
+round; two taps at once run it once; an email reply isn't on the wall, and "yes" there doesn't
+send it; every category says; someone else's name in Talk can't answer their card.
+Scenario: Michael says "the plumber's coming Thursday morning" at the wall, taps Go ahead, and the
+event is on the calendar; his phone gets nothing.
+
+Notes: a module says it for each of its `actions`, in `on_shared_screens` or
+`own_screen_only`. `school_event`, `daycare` and the two parcel reminders are a no as well:
+they're made from someone's email. Button kinds of the email and expense cards are in
+`services.own_screen_buttons`. The fold on `/chat` lists an email's cards one by one, as Home
+does, when their message isn't on the page. The audit says "from the wall", "from Telegram".
