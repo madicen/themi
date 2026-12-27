@@ -276,7 +276,9 @@ class ExpenseSheets:
         s = self.services
         s.provide(keys.expense_sheets, self)
         s.button_handlers[BUTTON] = self.on_button
+        s.own_screen_buttons.add(BUTTON)  # CH4
         s.button_handlers[ENTRY_BUTTON] = self.on_entry_button
+        s.own_screen_buttons.add(ENTRY_BUTTON)  # CH4
         s.text_handlers.append(self.on_text)
         for t in (
             make_expense_sheet,

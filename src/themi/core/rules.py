@@ -114,6 +114,7 @@ class Rulebook:
     def install(self, services: Services) -> None:
         services.rulebook = self
         services.button_handlers["rule"] = self.on_button
+        services.own_screen_buttons.add("rule")  # CH4
         services.awaiting_sources.append(self.awaiting_items)
         services.add_command("/rules", self.on_rules_command, "See the rules and your drafts")
         services.tools.register(propose_rule_tool)

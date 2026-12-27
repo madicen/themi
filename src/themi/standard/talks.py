@@ -734,10 +734,10 @@ class TalksModule(Module):
     # Energy (CV5-CV7): replies she asked for teach nothing; one sent to the partner is read
     # as a message from the family is.
     message_kinds = (
-        MessageKind(OPTIONS_KIND, "neither"),
-        MessageKind(ACTIONS_KIND, "neither"),
-        MessageKind(SUMMARY_KIND, "neither"),
-        MessageKind(SHARED_KIND, "receptivity", held_by=("notes",)),
+        MessageKind(OPTIONS_KIND, "neither", private=True),
+        MessageKind(ACTIONS_KIND, "neither", private=True),
+        MessageKind(SUMMARY_KIND, "neither", private=True),
+        MessageKind(SHARED_KIND, "receptivity", held_by=("notes",), private=True),
     )
 
     def install(self, ctx: ModuleContext) -> None:

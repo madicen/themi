@@ -83,6 +83,7 @@ class EmailAudit:
         s = self.services
         s.provide(keys.email_audit, self)
         s.button_handlers["email_audit"] = self.on_button
+        s.own_screen_buttons.add("email_audit")  # CH4
         s.tools.register(start_email_audit)
         s.tools.register(set_sender_levels)
         self.board.own_nudges.append(self._nudge)

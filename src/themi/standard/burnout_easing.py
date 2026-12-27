@@ -34,7 +34,11 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 KIND = "burnout_easing"
-KINDS = (MessageKind(KIND, "capacity_half", held_by=("tasks", *COMPANY, "burnout", "trip")),)
+KINDS = (
+    MessageKind(
+        KIND, "capacity_half", held_by=("tasks", *COMPANY, "burnout", "trip"), private=True
+    ),
+)
 LASTS = timedelta(days=14)
 FIRST_WEEK = timedelta(days=7)
 A_DAY = (1, 2)  # task nudges a day, in the first week and the second

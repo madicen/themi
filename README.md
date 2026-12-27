@@ -2,7 +2,8 @@
 
 **A household assistant that takes the admin off your plate, and knows when to ask.**
 
-Themi is a helper your family runs on its own server. Everyone chats with it in Telegram.
+Themi is a helper your family runs on its own server. Everyone chats with it wherever
+suits them: in Telegram, on its website, or at the wall in the kitchen.
 In the background it keeps the calendar, the chores, the email, the groceries, the children's
 days and the house in order, and it times every nudge to when each person actually has room
 for it. Its messages are suggestions, never demands.
@@ -136,7 +137,7 @@ The leave time counts everything between "start getting ready" and walking in: t
 with live traffic, a stop on the way ("we need to get gas on the way" finds a station along
 the route), parking and the walk in, and the minutes a person needs to settle. Themi asks
 once about a new place ("allowing about 6 minutes to park, going by the map") and remembers
-the answer. The heads-up comes in Telegram when it's time to get ready, and the wall counts
+the answer. The heads-up comes to your phone when it's time to get ready, and the wall counts
 down with you.
 
 ## The house looks after itself
@@ -308,14 +309,16 @@ one person's working day, in Slack.
 
 ## Get started
 
-You need a small Linux computer (a Raspberry Pi is plenty), a Telegram bot token from
-@BotFather and a free Gemini key. Then:
+You need a small Linux computer (a Raspberry Pi is plenty) and a free Gemini key. For
+Telegram, also a bot token from @BotFather; the website's chat and the wall need none. Then:
 
 1. Run `deploy/install.sh` on that computer. It prints the website's address and a claim
    code.
 2. Open the address, enter the code, and save the secret key it shows you.
-3. On the **Modules** page, paste the bot token and the AI key, and press **Restart**.
-4. Invite the family from the **Family** page. Each person sends `/start <code>` to the bot.
+3. On the **Modules** page, add the AI key, turn on the ways to chat you want (with the bot
+   token, for Telegram), and press **Restart**.
+4. Invite the family from the **Family** page. Each person opens the invite's link, or sends
+   `/start <code>` to the bot.
 
 The [installation guide](docs/INSTALL.md) has the details, and other ways to run it
 (Docker by hand, without Docker, in the cloud).

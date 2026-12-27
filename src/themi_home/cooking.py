@@ -1610,6 +1610,7 @@ class CookingModule(Module):
     group = COOKING
     icon = icons.COOKING
     actions = ("cookbook_edit",)
+    on_shared_screens = ("cookbook_edit",)  # CH4
     summary = "Walks through a recipe: the prep first, then one step at a time."
     sample = (
         Said("let's make the lasagna", me=True),

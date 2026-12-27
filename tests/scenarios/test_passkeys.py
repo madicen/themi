@@ -127,7 +127,7 @@ async def test_an_admin_without_telegram_is_offered_a_passkey(scenario: Scenario
         token = WebAuth(scenario.app.store).create_link_token(sam)
         await client.post(f"/login/{token}")
         home = (await client.get("/")).text
-        assert "Add a passkey, so you can sign in again without Telegram." in home
+        assert "Add a passkey, so you can sign in again later." in home
         await sign_in(scenario, client, "Erin")  # paired with Telegram: not asked
         assert "Add a passkey" not in (await client.get("/")).text
 

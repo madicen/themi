@@ -298,6 +298,7 @@ class CallsModule(Module):
     group = TASKS
     icon = icons.PHONE_CALL
     actions = ("vendor_call",)
+    own_screen_only = ("vendor_call",)  # CH4
     summary = "Prepares calls to companies and vendors, for a person to make."
     sample = (
         Said("someone needs to call the plumber about the kitchen tap", me=True),

@@ -86,6 +86,7 @@ class WallModule(Module):
     group = YOUR_DAY
     icon = icons.FRAMES
     actions = ("wall_tap",)
+    on_shared_screens = ("wall_tap",)  # CH4
     summary = (
         "A page for the frame on the wall: today's timeline, each of you and what you share, "
         "and the week ahead."
@@ -104,6 +105,8 @@ class WallModule(Module):
             "wall_pairing_misses": own.HOUSEHOLD,
             "wall_strip_lists": own.HOUSEHOLD,
             "wall_task_order": own.HOUSEHOLD,
+            "wall_messages": own.member(choice=own.HISTORY),  # CH3
+            "wall_files": own.local(),  # pictures Themi sent, for a month
         }
     )
     household = WallSettings  # WL6: when the wall goes quiet for the night
@@ -112,7 +115,7 @@ class WallModule(Module):
     def install(self, ctx: ModuleContext) -> None:
         ctx.provide(WallDevices(ctx.services.store.db))
         ctx.services.colour_source = WallColumns(ctx.services.store.db)  # DC14: for pictures
-        ctx.provide(wall_talk.Answering())  # F80c
+        ctx.channel(NAME, ctx.provide(wall_talk.WallChat(ctx.services)))  # CH3
         ctx.executor(TAP, WallTaps(ctx.services).execute)
         ctx.web(
             routes,

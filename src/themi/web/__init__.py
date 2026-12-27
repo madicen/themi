@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Literal, Protocol
@@ -31,6 +32,7 @@ class HealthSources:
     db: Database
     poller: PollerStatus | None  # None when Telegram is disabled
     started_at: datetime
+    unwritten: Callable[[], int] | None = None  # CH2: `Outbox.waiting_for_a_surface`
 
 
 def poller_state(sources: HealthSources, now: datetime) -> PollerState:
@@ -61,12 +63,15 @@ def create_app(sources: HealthSources, site: SiteContext | None = None) -> FastA
             schema = "unknown"
         poller = poller_state(sources, now)
         ok = db_ok and schema == "current" and poller in ("alive", "starting", "disabled")
-        body = {
+        body: dict[str, str | int] = {
             "status": "ok" if ok else "degraded",
             "database": "ok" if db_ok else "unreachable",
             "schema": schema,
             "telegram_poller": poller,
         }
+        waiting = sources.unwritten() if sources.unwritten is not None and db_ok else 0
+        if waiting:  # CH2: for someone on no chat that's on
+            body["waiting_for_a_chat"] = waiting
         return JSONResponse(body, status_code=200 if ok else 503)
 
     if site is not None:

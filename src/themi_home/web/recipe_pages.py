@@ -435,7 +435,7 @@ def routes(kit: Kit) -> APIRouter:
             return kit.redirect(f"/recipes/{recipe_id}", problem)
         member = app.store.get_member(signed.member.id)
         await groceries.send(member, await groceries.build(member, [recipe], factor, said))
-        return kit.redirect(back(recipe_id, form), "The grocery card is in your Telegram chat.")
+        return kit.redirect(back(recipe_id, form), "The grocery card is in your chat with Themi.")
 
     @router.post("/recipes/{recipe_id:int}/cook")
     async def cook(request: Request, recipe_id: int) -> Response:

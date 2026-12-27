@@ -27,6 +27,7 @@ from typing import Any, Literal
 from themi import clock
 from themi.accounts import AccountStore, Member, NotFound, PermissionDenied
 from themi.accounts.store import Actor, SystemActor
+from themi.channels.surfaces import answering_on
 from themi.localtime import to_utc_iso
 
 log = logging.getLogger(__name__)
@@ -153,6 +154,15 @@ class ExecutorRegistry:
 
     def names(self) -> list[str]:
         return sorted(self._executors)
+
+
+def _where(by: Actor) -> str | None:
+    """CH4: the surface it was answered on ("from the wall"), when it was in a chat."""
+    surface = answering_on(by.id) if isinstance(by, Member) else None
+    if surface is None:
+        return None
+    names = {"telegram": "Telegram", "slack": "Slack"}
+    return f"from {names.get(surface, 'the ' + surface.replace('_', ' '))}"
 
 
 def _actor_label(actor: Actor | str) -> str:
@@ -422,7 +432,7 @@ class Autonomy:
             )
             if not claimed:
                 raise InvalidTransition(f"action {action_id} is already {action.status}")
-            self._audit(action_id, action.category, action.member_id, "approved", by, None)
+            self._audit(action_id, action.category, action.member_id, "approved", by, _where(by))
             return await self._execute(action_id, self.store.get_member(action.member_id))
 
         allowed = (
@@ -438,7 +448,7 @@ class Autonomy:
                 " updated_at = ? WHERE id = ?",
                 (_actor_label(by), to_utc_iso(now), to_utc_iso(now), action_id),
             )
-            self._audit(action_id, action.category, action.member_id, "declined", by, None)
+            self._audit(action_id, action.category, action.member_id, "declined", by, _where(by))
             await self._dropped(action_id, by_them=True)
             return Outcome(self.action(action_id), f"Okay, leaving it: {action.summary}")
 

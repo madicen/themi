@@ -35,8 +35,8 @@ log = logging.getLogger(__name__)
 KIND = "medicine"
 TOLD_KIND = "medicine_unanswered"
 KINDS = (
-    MessageKind(KIND, "capacity", held_by=("tasks", *COMPANY, "trip")),
-    MessageKind(TOLD_KIND, "neither"),
+    MessageKind(KIND, "capacity", held_by=("tasks", *COMPANY, "trip"), private=True),
+    MessageKind(TOLD_KIND, "neither", private=True),
 )
 AGAIN_AFTER = timedelta(hours=1)  # Michael: first guesses, both
 TELL_AFTER = timedelta(hours=2)

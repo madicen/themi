@@ -862,6 +862,7 @@ class RoutinesModule(Module):
     group = TASKS
     icon = icons.LOOP
     actions = ("routine_item_add",)
+    on_shared_screens = ("routine_item_add",)  # CH4
     summary = "Morning, evening and other routines, one step at a time."
     sample = (
         Said("add vitamins to my morning routine", me=True),

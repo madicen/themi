@@ -185,6 +185,7 @@ def _member_from_row(row: dict[str, Any]) -> Member:
         listen_first=bool(row["listen_first"]),
         menu_bar=tuple(json.loads(row["menu_bar"])) if row["menu_bar"] else None,
         day_ends=row["day_ends"],
+        first_surface=row["first_surface"],
         kind=MemberKind(row["kind"]),
         nickname=row["nickname"],
         pronouns=row["pronouns"],
@@ -836,6 +837,7 @@ class AccountStore:
         listen_first: bool | None = None,
         day_ends: int | None = None,  # F34j: 0 (midnight) to 4 am
         pronouns: str | None = None,  # F87
+        first_surface: str | None = None,  # CH2: one they're on; "" for the usual
     ) -> Member:
         """Personal settings: only the member themselves (or SYSTEM) may change them."""
         self._require_self(actor, member_id)
@@ -888,6 +890,10 @@ class AccountStore:
         if pronouns is not None:
             _check_pronouns(pronouns)
             changes["pronouns"] = pronouns
+        if first_surface is not None:
+            if first_surface and first_surface not in member.channels:
+                raise InvalidValue("Themi can only write first somewhere you chat with it")
+            changes["first_surface"] = first_surface or None
         if busy_times is not None:
             changes["busy_times"] = json.dumps([_busy_json(b) for b in busy_times])
             if len(busy_times) > MAX_BUSY_TIMES:
@@ -966,6 +972,29 @@ class AccountStore:
                 (_hash_code(code), member_id, _iso(now), _iso(now + INVITE_TTL)),
             )
         return code
+
+    def invite_works(self, code: str) -> bool:
+        """CH7: whether the code would still let someone in."""
+        row = self.db.one(
+            "SELECT expires_at FROM invites WHERE code_hash = ? AND used_at IS NULL",
+            (_hash_code(code),),
+        )
+        return row is not None and _parse_dt(row["expires_at"]) > clock.now()
+
+    def join_by_invite(self, code: str) -> Member | None:
+        """CH7: who the code invites, for joining on the website: it's used up, with nothing
+        paired. None when it doesn't work any more."""
+        with self.db.transaction():
+            if not self.invite_works(code):
+                return None
+            hashed = _hash_code(code)
+            member_id = self.db.scalar(
+                "SELECT member_id FROM invites WHERE code_hash = ?", (hashed,)
+            )
+            self.db.execute(
+                "UPDATE invites SET used_at = ? WHERE code_hash = ?", (_iso(clock.now()), hashed)
+            )
+        return self.get_member(member_id)
 
     def redeem_invite(
         self, code: str, telegram_user_id: int | str, channel: str = TELEGRAM

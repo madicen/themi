@@ -1,13 +1,12 @@
 """CR20b: the channels a Themi has, as one channel for the core (the outbox, the agent).
 
 Each channel module adds its channel (`ctx.channel`). What a channel receives goes to the
-agent as before; the set notes which channel each person last wrote from. What Themi sends
-goes there, so an answer comes back where they asked; otherwise to the first channel
-they're on (Telegram in the family's), and to the first channel when they're on none (as
-before channels were modules: a send to someone not paired fails there).
+agent as before, with the surface it came from. CH2: what Themi says back goes there, for as
+long as it's being answered (`surfaces.answering`); what Themi starts itself goes to the
+person's own surface: the one they chose ("Where Themi writes to you first"), else one that
+reaches a phone (Telegram, Slack), else a page (the website, then the wall).
 
-Edits go the same way as sends, so an edit reaches the message it changes as long as the
-person hasn't moved channels in between.
+CH1: an edit or a reaction goes to the surface the message is on, which its number says.
 """
 
 from __future__ import annotations
@@ -15,8 +14,11 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
+
+from themi.channels.surfaces import BAND, SLACK_FIRST, answering_on, answers_on
 
 if TYPE_CHECKING:
     from themi.accounts import Member
@@ -25,22 +27,21 @@ if TYPE_CHECKING:
 
 
 class _Noted:
-    """A channel's own handler: notes where the person wrote from, then hands it on."""
+    """A channel's own handler: what's said in answer goes back where they said it (CH2)."""
 
     def __init__(self, channels: ChannelSet, name: str) -> None:
         self.channels = channels
         self.name = name
 
     async def handle(self, event: InboundEvent, channel: Channel) -> None:
-        self.channels.last_used[event.member.id] = self.name
         if self.channels.handler is not None:
-            await self.channels.handler.handle(event, channel)
+            with answers_on(event.member.id, self.name):
+                await self.channels.handler.handle(replace(event, surface=self.name), channel)
 
 
 class ChannelSet:
     def __init__(self) -> None:
         self.channels: dict[str, Channel] = {}  # in the order they were added
-        self.last_used: dict[int, str] = {}  # member id -> the channel they last wrote from
         self._handler: InboundHandler | None = None
 
     # ----- the set --------------------------------------------------------------------
@@ -63,18 +64,54 @@ class ChannelSet:
     def handler(self, handler: InboundHandler | None) -> None:
         self._handler = handler
 
+    def surfaces(self, member: Member) -> list[str]:
+        """The surfaces they can be written to on, the first to try first."""
+        on = [name for name in self.channels if name in member.channels]
+        on.sort(key=lambda name: getattr(self.channels[name], "reach", 0))
+        if member.first_surface in on:
+            on.remove(member.first_surface)
+            on.insert(0, member.first_surface)
+        return on
+
+    def surface_for(self, member: Member) -> str | None:
+        """Where to write to them now: where they're being answered, else their own surface.
+        None: nowhere."""
+        here = answering_on(member.id)
+        if here in self.channels:
+            return here
+        return next(iter(self.surfaces(member)), None)
+
     def channel_for(self, member: Member) -> Channel:
-        """Where to write to them: where they last wrote from, else the first channel
-        they're on, else the first channel."""
         if not self.channels:
             raise LookupError("this Themi has no channel to write on")
-        last = self.last_used.get(member.id)
-        if last in self.channels and last in member.channels:
-            return self.channels[last]
-        for name, channel in self.channels.items():
-            if name in member.channels:
+        name = self.surface_for(member)
+        # On none, the first channel: a send to someone not paired fails there, and says so.
+        return self.channels[name] if name else next(iter(self.channels.values()))
+
+    def channel_of(self, member: Member, message_id: int) -> Channel:
+        """CH1: the channel the message is on, by its number."""
+        for channel in self.channels.values():
+            first = getattr(channel, "first_number", None)
+            if first is not None and first < message_id < first + BAND:
                 return channel
-        return next(iter(self.channels.values()))
+        if message_id > SLACK_FIRST:
+            raise LookupError("that message is on a surface this Themi doesn't have now")
+        # Telegram numbers its own; Slack's were small before CH1.
+        phones = [c for c in self.channels.values() if getattr(c, "reach", 0) == 0]
+        theirs = [self.channels[n] for n in self.surfaces(member) if self.channels[n] in phones]
+        return next(iter(theirs or phones), None) or self.channel_for(member)
+
+    def surface_of(self, member: Member, message_id: int) -> str | None:
+        """The name of the surface the message is on."""
+        try:
+            on = self.channel_of(member, message_id)
+        except LookupError:
+            return None
+        return next((name for name, c in self.channels.items() if c is on), None)
+
+    def is_shared(self, name: str | None) -> bool:
+        """CH3: a screen others in the house can see."""
+        return name is not None and bool(getattr(self.channels.get(name), "shared", False))
 
     # ----- as one channel -------------------------------------------------------------
 
@@ -135,7 +172,7 @@ class ChannelSet:
         chat_id: int | None = None,
         anyone: bool = False,
     ) -> None:
-        channel = self._group() if chat_id is not None else self.channel_for(member)
+        channel = self._group() if chat_id is not None else self.channel_of(member, message_id)
         await channel.edit_text(member, message_id, text, buttons, chat_id=chat_id, anyone=anyone)
 
     @asynccontextmanager
@@ -182,7 +219,7 @@ class ChannelSet:
         *,
         anyone: bool = False,
     ) -> None:
-        edit: Any = getattr(self.channel_for(member), "edit_caption", None)
+        edit: Any = getattr(self.channel_of(member, message_id), "edit_caption", None)
         if edit is None:
             raise NotImplementedError("this channel can't edit a picture's words")
         await edit(member, message_id, caption, buttons, anyone=anyone)
@@ -197,7 +234,7 @@ class ChannelSet:
         return await send(member, data, filename, caption, kind=kind)
 
     async def react(self, member: Member, message_id: int, emoji: str) -> None:
-        react: Any = getattr(self.channel_for(member), "react", None)
+        react: Any = getattr(self.channel_of(member, message_id), "react", None)
         if react is not None:
             await react(member, message_id, emoji)
 

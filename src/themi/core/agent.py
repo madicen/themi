@@ -690,6 +690,8 @@ LAST_WORD_FOUND = (
 )
 SHORT_LINE = 120  # characters: what a reply may add to a message a tool sent as the answer
 VOICE_FAILED_TEXT = "I couldn't make out that voice note. A typed message works too."
+# CH4: a "yes" on the wall to a card that isn't for a screen others can see
+ELSEWHERE_TEXT = "That one's for your phone or the website."
 # CR19: a Themi set up without the voice notes or pictures capability.
 VOICE_OFF_TEXT = "I can't listen to voice notes here. A typed message works."
 PICTURES_OFF_TEXT = "I can't look at pictures here. Telling me what's in it works."
@@ -790,6 +792,8 @@ class Agent:
                 return
             async with channel.typing(member):
                 transcript = await self._transcribe(member, event)
+            if (heard := getattr(channel, "heard", None)) is not None:
+                heard(member, event.message_id, transcript)  # CH3: shown on the page
             if transcript is None:
                 await self._reply(member, VOICE_FAILED_TEXT)
                 return
@@ -965,6 +969,10 @@ class Agent:
         if decision is None:
             return False
         waiting = self.services.awaiting(member)
+        elsewhere = [] if waiting else self.services.waiting_elsewhere(member)
+        if elsewhere and not any(self._asked_since(member, item) for item in elsewhere):
+            await self._reply(member, ELSEWHERE_TEXT)  # CH4: not for a screen others can see
+            return True
         cards = {i for item in waiting for i in item.message_ids}  # the waiting cards themselves
         if not waiting or any(self._asked_since(member, item, cards) for item in waiting):
             return False  # nothing waiting, or Themi has asked something else since
@@ -1021,11 +1029,14 @@ class Agent:
         don't count: "Go ahead, or not now?" on the next card isn't a different question."""
         if not item.message_ids:
             return False
+        marks = ", ".join("?" * len(item.message_ids))
         rows = self.services.store.db.query(
+            # by the log's own order: numbers on two surfaces can't be compared (CH1)
             "SELECT telegram_message_id FROM message_log WHERE member_id = ? "
-            "AND direction = 'out' AND kind != 'edit' AND telegram_message_id > ? "
-            "AND text LIKE '%?%'",
-            (member.id, max(item.message_ids)),
+            "AND direction = 'out' AND kind != 'edit' AND text LIKE '%?%' AND id > "
+            "(SELECT COALESCE(MAX(id), 0) FROM message_log WHERE member_id = ? "
+            f"AND direction = 'out' AND kind != 'edit' AND telegram_message_id IN ({marks}))",
+            (member.id, member.id, *item.message_ids),
         )
         return any(r["telegram_message_id"] not in cards for r in rows)
 

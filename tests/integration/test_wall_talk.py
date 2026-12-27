@@ -17,7 +17,7 @@ from tests.integration.test_wall_list_views import csrf, get, post
 from tests.integration.test_wall_screen import frame, wall, words
 from tests.scenarios.harness import Scenario
 from themi import clock
-from themi_home.wall_talk import Answering
+from themi_home.wall_talk import WallChat
 
 __all__ = ["wall"]  # the fixture
 
@@ -35,7 +35,7 @@ async def test_a_typed_line_is_their_message_and_the_answer_shows(wall: Scenario
     wall.primary.queue_text("Oat milk's on the grocery list.")
     sheet = (await post(wall, "/wall/talk", member=str(husband.id),
                         text="add oat milk to groceries")).text  # fmt: skip
-    await wall.app.services.get(Answering).settle()  # F80c: answered in the background
+    await wall.app.services.get(WallChat).settle()  # F80c: answered in the background
     turn = wall.primary.requests[-1].messages[0].text
     assert turn.endswith("Husband says:\nadd oat milk to groceries")  # as their own message
     assert "add oat milk to groceries" in sheet  # what they said, in the sheet
@@ -166,7 +166,7 @@ async def test_bug_327_send_comes_back_before_the_answer(wall: Scenario) -> None
     await asyncio.sleep(0)
     assert seen == ["add oat milk to groceries"] and not wall.primary.requests
     go.set()
-    await wall.app.services.get(Answering).settle()
+    await wall.app.services.get(WallChat).settle()
     await wall.app.outbox.flush()
     lines = (await get(wall, f"/wall/talk/lines?member={husband.id}")).text
     assert "Oat milk&#39;s on the grocery list." in lines and "Working it out" not in lines
@@ -181,7 +181,7 @@ async def test_bug_327_a_second_line_waits_its_turn(wall: Scenario) -> None:
     await asyncio.sleep(0)
     assert seen == ["add oat milk to groceries"]  # the second waits for the first
     go.set()
-    await wall.app.services.get(Answering).settle()
+    await wall.app.services.get(WallChat).settle()
     assert seen == ["add oat milk to groceries", "and eggs"]
     turns = [r.messages[0].text for r in wall.primary.requests if r.messages]
     assert any(t.endswith("and eggs") for t in turns)
@@ -194,7 +194,7 @@ async def test_a_which_list_card_is_answered_on_the_sheet(wall: Scenario) -> Non
         "ask_which_list", {"item": "laundry soap", "lists": ["Things to Buy", "grocery list"]}
     )
     await post(wall, "/wall/talk", member=str(erin.id), text="laundry soap")
-    await wall.app.services.get(Answering).settle()
+    await wall.app.services.get(WallChat).settle()
     await wall.app.outbox.flush()
     lines = (await get(wall, f"/wall/talk/lines?member={erin.id}")).text
     assert "Laundry soap: which list?" in lines and "Done." not in lines

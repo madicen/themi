@@ -64,7 +64,6 @@ from telegram.request import HTTPXRequest
 
 from themi import clock
 from themi.accounts import AccountStore, InviteError, Member
-from themi.ai.types import PDF
 from themi.channels import kinds
 from themi.channels.buttons import (  # SL3: shared with Slack; the names stay importable here
     ALREADY_HANDLED_TEXT,
@@ -76,6 +75,7 @@ from themi.channels.buttons import (  # SL3: shared with Slack; the names stay i
     store_tokens,
 )
 from themi.channels.events import (
+    MAX_PICTURE_BYTES,
     Button,
     ButtonPress,
     InboundEvent,
@@ -85,6 +85,7 @@ from themi.channels.events import (
     Reaction,
     Unreachable,
     VoiceNote,
+    picture_like,
 )
 from themi.channels.family_group import FamilyGroup, replies_to_group
 from themi.channels.mini_app import INIT_DATA_MAX_AGE, check_init_data
@@ -102,7 +103,6 @@ PAIRING_WINDOW = timedelta(hours=1)
 TYPING_REFRESH_SECONDS = 4.5  # Telegram shows "typing" for about 5 s per action
 CAPTION_LIMIT = 1024  # DC4: the longest caption under a picture
 MAX_VOICE_BYTES = 20 * 1024 * 1024  # bots can't download larger files anyway
-MAX_PICTURE_BYTES = 5 * 1024 * 1024  # F34g: the largest photo size under this
 PICTURE_LOG = "[a picture]"
 
 PAIRED_TEXT = "Hi {name}! This chat is now connected to Themi."
@@ -525,7 +525,7 @@ class TelegramChannel:
                 return None
             best = max(sizes, key=lambda p: p.width * p.height)
             file_id, mime_type = best.file_id, "image/jpeg"  # Telegram's photos are JPEGs
-        elif message.document and _picture_like(message.document.mime_type or ""):
+        elif message.document and picture_like(message.document.mime_type or ""):
             document = message.document
             if document.file_size and document.file_size > MAX_PICTURE_BYTES:
                 log.info("Skipping a %d-byte image (too large)", document.file_size)
@@ -898,8 +898,3 @@ def _albums(updates: Sequence[Update]) -> list[list[Update]]:
                 continue
         groups.append([update])
     return groups
-
-
-def _picture_like(mime_type: str) -> bool:
-    """An image sent as a file (F34g), or a PDF (F29hb)."""
-    return mime_type.startswith("image/") or mime_type == PDF

@@ -54,6 +54,7 @@ from themi.channels.family_group import FamilyGroup, replies_to_group, shared_re
 from themi.channels.messages import Messages
 from themi.channels.pauses import PauseBook
 from themi.channels.pda import PdaShield, Shielded
+from themi.channels.surfaces import answering, answering_on, own_screen_only
 from themi.localtime import (
     free_from,
     free_until,
@@ -92,6 +93,10 @@ NETWORK_BACKOFF_CAP = timedelta(minutes=15)
 EXPIRING_BACKOFF_CAP = timedelta(minutes=2)
 # last_error's ending for a failure to reach the channel at all (not a refusal).
 UNREACHABLE = " (unreachable)"
+# CH2: last_error's words for one to somebody on no surface, and how long it waits.
+NOWHERE = "no surface"
+NOWHERE_WAIT = timedelta(minutes=5)
+NOWHERE_KEPT = timedelta(days=1)
 DEDUPE_WINDOW = timedelta(hours=24)
 # F49a: what a send that went out with no answer back is recorded with. It's counted as sent.
 MAYBE_SENT_ERROR = "TimedOut (maybe sent)"
@@ -228,6 +233,8 @@ class Outbox(Messages):
         self.holds: list[Callable[[Member, str], str | None]] = []
         # KM4: the kinds that may reach a child member (a module's `child_safe_kinds`)
         self.child_safe: set[str] = set()
+        # CH3: replies (`router.current_reply`) that aren't for a screen others can see
+        self.own_screen_replies: set[int | None] = set()
         # Called after each successful delivery with (outbox row, telegram message id).
         self.sent_listeners: list[Callable[[dict[str, Any], int | None], None]] = []
         # The same, for listeners that send or edit messages themselves (F29c).
@@ -272,7 +279,7 @@ class Outbox(Messages):
         child by accident: only a child-safe kind, and only once she has a channel (KT)."""
         if kind not in self.child_safe:
             return "not a child-safe kind"
-        if member.telegram_user_id is None and not member.channels:
+        if not member.reachable:
             return "the child has no channel"
         return ""
 
@@ -355,7 +362,8 @@ class Outbox(Messages):
         outbox_id = self.store.db.execute(
             "INSERT INTO outbox (member_id, text, buttons, priority, kind, dedupe_key, "
             "send_after, deadline, created_at, link_preview, expires_at, reply_id, chat_id, "
-            "shared_buttons, picture) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "shared_buttons, picture, surface) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 member.id,
                 text,
@@ -372,6 +380,8 @@ class Outbox(Messages):
                 chat_id,
                 int(to_group),
                 picture,
+                # CH2: an answer goes back where it was asked, however late it goes
+                answering_on(member.id) if priority is Priority.REPLY and not chat_id else None,
             ),
         )
         if when <= now and self._put_in_tray(self._row(outbox_id), now):
@@ -638,9 +648,54 @@ class Outbox(Messages):
             return OutboxResult("queued", row["id"])
         self._sending[row["id"]] = (row["member_id"], row["kind"])
         try:
+            if row["chat_id"] is None and self._nowhere(row):
+                return self._wait_for_a_surface(row)
             return await self._deliver_now(row)
         finally:
             self._sending.pop(row["id"], None)
+
+    def _surface_for(self, member: Member) -> str | None:
+        """The surface a message to them goes to now (None: nowhere, or one channel alone)."""
+        find: Any = getattr(self.sender, "surface_for", None)
+        return find(member) if find is not None else None
+
+    def _surface_of(self, member: Member, message_id: int) -> str | None:
+        find: Any = getattr(self.sender, "surface_of", None)
+        return find(member, message_id) if find is not None else None
+
+    def _nowhere(self, row: dict[str, Any]) -> bool:
+        """CH2: they're on no surface Themi has now (their chat was turned off, or they
+        haven't paired yet)."""
+        find: Any = getattr(self.sender, "surfaces", None)
+        return find is not None and not find(self.store.get_member(row["member_id"]))
+
+    def _wait_for_a_surface(self, row: dict[str, Any]) -> OutboxResult:
+        """It waits, without using up its tries, for them to be on one; a day later it's
+        given up on."""
+        now = clock.now()
+        if now - datetime.fromisoformat(row["created_at"]) >= NOWHERE_KEPT:
+            log.warning("Giving up on outbox message %s: they're on no chat", row["id"])
+            self.store.db.execute(
+                "UPDATE outbox SET status = 'failed', last_error = ? WHERE id = ?",
+                (NOWHERE, row["id"]),
+            )
+            return OutboxResult("failed", row["id"])
+        again = now + NOWHERE_WAIT
+        self.store.db.execute(
+            "UPDATE outbox SET send_after = ?, last_error = ? WHERE id = ?",
+            (to_utc_iso(again), NOWHERE, row["id"]),
+        )
+        return OutboxResult("queued", row["id"], send_after=again)
+
+    def waiting_for_a_surface(self) -> int:
+        """How many messages wait for someone to be on a surface (/health)."""
+        return int(
+            self.store.db.scalar(
+                "SELECT COUNT(*) FROM outbox WHERE status = 'queued' AND last_error = ?",
+                (NOWHERE,),
+            )
+            or 0
+        )
 
     async def _deliver_now(self, row: dict[str, Any]) -> OutboxResult:
         member = self.store.get_member(row["member_id"])
@@ -653,6 +708,10 @@ class Outbox(Messages):
             notes = f"{reader.phrasing_notes} {hint}".strip()  # EM8b: what works for them
             reader = replace(reader, phrasing_notes=notes)
         maybe = False
+        # CH2: it goes where it's for: where they asked, or their own surface.
+        token = answering.set((member.id, row["surface"]) if row["surface"] else None)
+        surface = self._surface_for(member) if chat_id is None else None
+        own = own_screen_only.set(row["reply_id"] in self.own_screen_replies)
         try:
             photo = await self._picture(member, row) if chat_id is None else None
             words = row["text"]
@@ -687,16 +746,22 @@ class Outbox(Messages):
                 maybe, message_id, as_caption = True, None, False
         except Exception as exc:
             return self._record_failure(row, exc)
+        finally:
+            answering.reset(token)
+            own_screen_only.reset(own)
+        if surface is not None and message_id is not None and not maybe:
+            surface = self._surface_of(member, message_id) or surface  # the wall may pass it on
         self.store.db.execute(
             "UPDATE outbox SET status = 'sent', sent_at = ?, sent_text = ?, "
             "telegram_message_id = ?, picture_sent = ?, attempts = attempts + 1, "
-            "last_error = ? WHERE id = ?",
+            "last_error = ?, surface = ? WHERE id = ?",
             (
                 to_utc_iso(clock.now()),
                 shielded.text,
                 message_id,
                 int(as_caption),
                 MAYBE_SENT_ERROR if maybe else None,
+                surface,
                 row["id"],
             ),
         )

@@ -18,7 +18,7 @@
     <nav class="tabs" aria-label="Main">
       {% for item in menu_bar(member, path) %}
       <a href="{{ item.href }}" {% if item.current %}aria-current="page"{% endif %}{% if item.new_tab %} target="_blank" rel="noopener"{% endif %}>
-        <svg {% if item.dots %}class="dots" {% endif %}viewBox="0 0 24 24" aria-hidden="true"><path d="{{ item.icon }}"/></svg>{{ item.label }}</a>
+        <svg {% if item.dots %}class="dots" {% endif %}viewBox="0 0 24 24" aria-hidden="true"><path d="{{ item.icon }}"/></svg>{{ item.label }}{% if item.badge %}<span class="tab-badge" aria-label="{{ item.badge }} new">{{ item.badge }}</span>{% endif %}</a>
       {% endfor %}
     </nav>
     <details class="menu">

@@ -28,8 +28,8 @@
 </section>
 {% endif %}
 {% include "_chat_log.html" %}
-<form method="post" action="/chat" class="chat-say" id="say"
-      hx-post="/chat" hx-target="#chat-log" hx-swap="outerHTML">
+<form method="post" action="/chat" class="chat-say" id="say" enctype="multipart/form-data"
+      hx-post="/chat" hx-encoding="multipart/form-data" hx-target="#chat-log" hx-swap="outerHTML">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="reply_to" value="{{ reply_to or '' }}">
   <div class="chat-suggest" aria-label="Ideas to start with">
@@ -39,9 +39,23 @@
     <span>Replying to “<span class="chat-replying-quote">{{ reply_quote }}</span>”</span>
     <a class="chat-replying-cancel" href="/chat">Don't reply</a>
   </div>
+  {% if commands %}
+  <details class="chat-commands">{# CH5: opened by typing "/" too (chat.js) #}
+    <summary>Commands</summary>
+    <ul>{% for name, words in commands %}<li data-command="/{{ name }}"><a href="/chat?say={{ ('/' ~ name ~ ' ') | urlencode }}#say" data-say="/{{ name }} "><b>/{{ name }}</b> {{ words }}</a></li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+  <p class="chat-status" role="status" data-chat-status hidden></p>
   <div class="chat-box">
+    {% if can_see %}
+    <label class="chat-attach" title="Send a picture"><span class="sr-only">Send a picture</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4 3 2 4-4 4 4"/></svg>
+      <input type="file" name="pictures" accept="image/*,application/pdf" multiple>
+    </label>
+    {% endif %}
     <label class="sr-only" for="chat-text">Message</label>
-    <textarea id="chat-text" name="text" rows="1" required placeholder="Write to Themi" aria-describedby="chat-keys"{% if say %} autofocus{% endif %}>{{ say }}</textarea>
+    <textarea id="chat-text" name="text" rows="1" placeholder="Write to Themi" aria-describedby="chat-keys"{% if say %} autofocus{% endif %}>{{ say }}</textarea>
+    {% if can_hear %}<button type="button" class="chat-mic" data-chat-mic aria-label="Say it: tap to start, tap again to send" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>{% endif %}
     <button class="primary" aria-label="Send">Send</button>
   </div>
   <p class="chat-keys muted small" id="chat-keys">Enter sends · Shift and Enter for a new line</p>

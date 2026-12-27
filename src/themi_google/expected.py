@@ -214,6 +214,7 @@ class ExpectedEmails:
         if s.maybe(keys.triage) is not None:
             s.get(keys.triage).verdict_listeners.append(self.on_triaged)
         s.button_handlers["resume_automatic"] = self.on_resume_button
+        s.own_screen_buttons.add("resume_automatic")  # CH4
         s.tools.register(expect_email)
         s.tools.register(list_expected_emails)
         s.tools.register(forget_expected_email)

@@ -7,7 +7,7 @@ awaiting-item source and a button handler, rules and memory fill in
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cached_property
@@ -24,6 +24,7 @@ from themi.channels.calibration import PdaCalibrator
 from themi.channels.channel_set import ChannelSet
 from themi.channels.events import InboundEvent
 from themi.channels.outbox import Outbox
+from themi.channels.surfaces import answering_on
 from themi.core.kept_pictures import KeptPictures
 from themi.core.prompts import OpenItem
 from themi.core.tools import ToolRegistry
@@ -190,6 +191,8 @@ class AwaitingItem:
     # The Telegram messages that asked this person, once sent. A bare "yes" only answers
     # the item if Themi hasn't asked anything else since.
     message_ids: tuple[int, ...] = ()
+    # CH4: it may be shown, and answered, on a screen others can see (the wall).
+    shared: bool = False
 
 
 AwaitingSource = Callable[[Member], list[AwaitingItem]]
@@ -222,6 +225,10 @@ class Services(Registry):
     # F103g: the button kinds whose card asks "which one?": answered by naming a button too,
     # and from the wall's talk sheet (`themi.core.choice_cards`).
     choice_cards: set[str] = field(default_factory=set)
+    # CH4: the trust-tier categories whose cards may be answered on a screen others can see
+    # (each module's `on_shared_screens`), and the button kinds that never are.
+    shared_actions: set[str] = field(default_factory=set)
+    own_screen_buttons: set[str] = field(default_factory=set)
     reaction_handlers: list[EventHandler] = field(default_factory=list)
     commands: dict[str, CommandHandler] = field(default_factory=dict)
     event_commands: dict[str, EventCommandHandler] = field(default_factory=dict)
@@ -339,7 +346,27 @@ class Services(Registry):
         return [(name.lstrip("/"), words) for name, words in self.command_help.items()]
 
     def awaiting(self, member: Member) -> list[AwaitingItem]:
-        return [item for source in self.awaiting_sources for item in source(member)]
+        """What waits on them. CH4: while they're answered on a screen others can see, only
+        what may be shown there."""
+        waiting = [item for source in self.awaiting_sources for item in source(member)]
+        return [i for i in waiting if i.shared] if self.on_shared_screen(member) else waiting
+
+    def waiting_elsewhere(self, member: Member) -> list[AwaitingItem]:
+        """CH4: what `awaiting` left out: it's for their phone or the website."""
+        if not self.on_shared_screen(member):
+            return []
+        waiting = [item for source in self.awaiting_sources for item in source(member)]
+        return [i for i in waiting if not i.shared]
+
+    def on_shared_screen(self, member: Member) -> bool:
+        """They're being answered on a screen others in the house can see (the wall)."""
+        return self.channels.is_shared(answering_on(member.id))
+
+    def may_show_card(self, kind: str, payload: Mapping[str, Any]) -> bool:
+        """CH4: whether a button of this kind may be on a screen others can see."""
+        if kind == "approval":
+            return self.autonomy.action(int(payload["action"])).category in self.shared_actions
+        return kind not in self.own_screen_buttons
 
     def open_items(self, member: Member) -> list[OpenItem]:
         items = [OpenItem(f"Waiting on you: {a.summary}") for a in self.awaiting(member)]

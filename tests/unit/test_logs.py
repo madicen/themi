@@ -107,4 +107,6 @@ def test_one_time_links_are_redacted() -> None:
     assert redact(google) == (
         "https://accounts.google.com/o/oauth2/v2/auth?client_id=abc&state=[redacted]&scope=x"
     )
+    invite = "GET http://themi.test/join/K7QM-3XRP 200"  # CH7: live until it's used
+    assert redact(invite) == "GET http://themi.test/join/[redacted] 200"
     assert redact("log in at /login/ with your account") == "log in at /login/ with your account"

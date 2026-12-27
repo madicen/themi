@@ -3385,6 +3385,7 @@ class TasksModule(Module):
     group = TASKS
     icon = icons.TASKS
     actions = ("chore_step_up",)
+    own_screen_only = ("chore_step_up",)  # CH4
     summary = "The task board: tasks, chores, schedules and check-ins."
     sample = (
         SampleLine("at some point we need to spray the roses", me=True),

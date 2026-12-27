@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from themi.standard.burnout import Burnout
 
 KIND = "burnout_hello"
-KINDS = (MessageKind(KIND, "neither", held_by=COMPANY, silent=True),)
+KINDS = (MessageKind(KIND, "neither", held_by=COMPANY, silent=True, private=True),)
 FIRST = timedelta(days=21)  # Michael: first guesses, all three
 THEN = timedelta(days=30)
 PARTNER_EVERY = timedelta(days=30)

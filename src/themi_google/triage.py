@@ -405,6 +405,7 @@ class EmailTriage:
         s = self.services
         s.provide(keys.triage, self)
         s.button_handlers["inbox_setup"] = self.on_setup_button
+        s.own_screen_buttons.add("inbox_setup")  # CH4
         EmailNoticeButtons(s).install()  # F50c
         s.tools.register(set_urgent_senders)
         s.tools.register(set_inbox_watched)

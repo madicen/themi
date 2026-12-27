@@ -56,6 +56,9 @@ fieldset { min-width: 0; }
 .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; }
 .tabs svg.dots { stroke-width: 3.5; }
+.tabs a { position: relative; }
+.tab-badge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--accent); color: var(--accent-fg); font-size: 0.7rem; line-height: 18px; text-align: center; }
 .menu { position: relative; }
 .menu > summary { list-style: none; display: flex; align-items: center; min-height: var(--tap);
   padding: 0 var(--space-2); color: var(--fg); font-weight: 500; }
@@ -728,6 +731,31 @@ ul.steps form.inline { display: block; }
 .chat-found { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: var(--space-3); margin: var(--space-3) 0; }
 .chat-found-item { margin: 0 0 var(--space-2); }
 .chat-found-item .when, .chat-found-item .who { color: var(--muted); font-size: .85rem; margin-right: .3rem; }
+/* CH5: pictures, files, the mic and the commands */
+.chat-picture img { display: block; max-width: 100%; max-height: 60vh; border-radius: 12px; margin-bottom: var(--space-1); }
+.chat-file { max-width: 100%; overflow-wrap: anywhere; }
+.chat-attach, button.chat-mic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; min-height: 40px; margin: 0; padding: 0;
+  border: 0; border-radius: 999px; background: transparent; color: var(--fg); cursor: pointer; position: relative; }
+form.chat-say label.chat-attach { flex: none; }
+.chat-attach svg, .chat-mic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chat-attach input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.chat-attach:focus-within { outline: 2px solid var(--accent); }
+.chat-attach.on, button.chat-mic.on { background: var(--accent); color: var(--accent-fg); }
+button.chat-mic[hidden], .chat-status[hidden] { display: none; }
+.chat-status { margin: 0 0 var(--space-1) var(--space-3); font-size: .9rem; }
+.chat-status button { min-height: 32px; margin-left: var(--space-2); }
+.chat-commands { margin-bottom: var(--space-1); }
+.chat-commands summary { cursor: pointer; color: var(--muted); font-size: .9rem; min-height: 32px; display: flex; align-items: center; }
+.chat-commands ul { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.chat-commands a { display: block; padding: .5rem .8rem; color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
+.chat-commands li[hidden] { display: none; }
+.chat-box.dropping { border-color: var(--accent); }
+/* CH4: cards that went to another chat, answered here */
+.chat-waiting { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: var(--space-2) var(--space-3); }
+.chat-waiting summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+.chat-waiting-card { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.chat-waiting-card p { margin: 0 0 var(--space-2); white-space: pre-line; overflow-wrap: anywhere; }
+.chat-waiting-card form { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; }
 .chat-day { align-self: center; margin: var(--space-2) 0 0; padding: .1rem .7rem; border-radius: 999px;
   background: var(--soft); color: var(--muted); font-size: .8rem; }
 .chat-bubble { border-radius: 18px; }

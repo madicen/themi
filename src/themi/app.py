@@ -211,6 +211,10 @@ def build_app(
         if status.state == "needs_library":
             log.warning("%s isn't in this install: %s", status.name, status.reason)
 
+    for surface in channel.channels.values():  # CH2: a page's messages count once they're seen
+        if (told := getattr(surface, "seen_listeners", None)) is not None:
+            told.append(outcomes.seen)
+
     # ----- the core again: updates from the website, and backups -----------------------
     server = ServerControl(services, control_dir)
     server.install()

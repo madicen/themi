@@ -40,6 +40,8 @@ class MenuEntry:
     new_tab: bool = False  # F66f: opens in a tab of its own (the wall's full-screen page)
     # MG9: who it shows to, past admin_only (None: everyone it's open to)
     shown: Callable[[Member], bool] | None = None
+    # CH2: how many things there they haven't seen (the chat's new messages); 0 shows nothing
+    badge: Callable[[Member], int] | None = None
 
 
 @dataclass(frozen=True)

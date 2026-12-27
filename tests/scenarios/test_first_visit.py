@@ -63,7 +63,7 @@ async def test_a_new_themi_is_claimed_set_up_and_chatted_with(tmp_path: Path) ->
         await site.post("/claim/key", data={"csrf": csrf_of(key_page)})
         home = (await site.get("/")).text
         assert "Welcome to Themi, Sam" in home  # Home sets it up, step by step
-        assert "For your phone, add Telegram or Slack on Modules." in home
+        assert "More ways, like Telegram and Slack, are on Modules." in home
         assert (await site.get("/claim/key")).headers["location"] == "/"  # shown once
         assert (await site.get("/claim")).headers["location"] == "/"
         sam = app.store.member_by_name("Sam")

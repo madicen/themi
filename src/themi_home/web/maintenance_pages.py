@@ -2,7 +2,7 @@
 active months, step-by-step guide and the notes from past runs.
 
 Anyone in the household can add, change, mark done or remove an item, as in chat. Only
-putting due dates on the family calendar asks first (its card comes in Telegram).
+putting due dates on the family calendar asks first (its card comes in chat).
 """
 
 from __future__ import annotations

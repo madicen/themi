@@ -516,6 +516,7 @@ class SchoolModule(StageModule):
 
     name = "children_school"
     actions = ("school_event",)
+    own_screen_only = ("school_event",)  # CH4
     stage = STAGE
     title = "School age"
     icon = icons.BACKPACK

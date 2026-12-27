@@ -1,39 +1,43 @@
-"""F59g (Michael's idea #257): talk to Themi from the wall, typed or said.
+"""F59g (Michael's idea #257): talk to Themi from the wall, typed or said. CH3: the wall is a
+chat of its own, as Telegram and the website are: what's asked here is answered here, and
+nowhere else.
 
 The frame is shared, so the sheet first asks who's talking ("Who's this?", each person's
-chip); the choice is kept for TALK_KEEP of use on that frame. A typed line goes in as that
-person's own message to Themi (`InboundEvent` with `from_page=True`, as the cook screen's Ask
-Themi, CK5), so it does everything a Telegram message does: the same agent, trust tiers and
-outbox. A said one goes in as a voice note, which the agent transcribes as it does Telegram's
-(through `router.transcribe`) and logs as what was heard. The answers go to Telegram as usual,
-and the sheet shows the last few lines of that person's exchange today, from the message log.
-Approval cards are answered in Telegram; the sheet says the card went there. A card that asks
-which one (F103g: "Laundry soap: which list?") has its buttons here too.
+chip); the choice is kept for TALK_KEEP of use on that frame. What they type, say or tap goes in
+as their own message to Themi (`WallChat`, a channel; `InboundEvent.from_page`), so it does
+everything a Telegram message does: the same agent, trust tiers and outbox. A clip is a voice
+note, which the agent transcribes. The sheet shows the wall's own thread today.
+
+Guests can see the wall. What Themi starts itself is a count on their chip until they open Talk,
+and what isn't for a shared screen (an email, a card that isn't everyday: CH4) goes to their
+phone or the website, with a line here saying so.
 """
 
 from __future__ import annotations
 
-import asyncio
-import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from themi import clock
-from themi.channels.events import InboundEvent, VoiceNote
-from themi.core import choice_cards
+from themi.accounts.models import LoggedMessage
+from themi.channels import kinds
+from themi.channels.events import Button, VoiceNote
+from themi.channels.outbox import Priority
+from themi.channels.page_chat import ChatFile, ChatMessage, PageChat
+from themi.channels.surfaces import WALL_FIRST, answering_on, answers_on, own_screen_only
+from themi.core.agent import ELSEWHERE_TEXT
 from themi.localtime import member_day, member_day_start
 
 if TYPE_CHECKING:
     from zoneinfo import ZoneInfo
 
     from themi.accounts import Member
-    from themi.accounts.models import LoggedMessage
+    from themi.channels.base import Channel
     from themi.core.services import Services
 
-log = logging.getLogger(__name__)
-
+NAME = "wall"
 TALK_KEEP = timedelta(minutes=5)  # who's talking, kept this long after the last use
 LINES_SHOWN = 10
 MAX_TEXT = 4000
@@ -41,13 +45,31 @@ MAX_AUDIO = 2_000_000  # about 30 s of compressed speech, with room to spare
 ASIDE_SHOWN = timedelta(minutes=10)
 LINE_SHOWN = 400  # a long message (the morning one), shortened in the sheet
 
+WAITING_TEXT = "Something's waiting for you on the website."
+FILE_TEXT = "That's a file, so it's on your phone or the website."
+ON_THE_PHONE_TEXT = "Something's waiting for you on your phone."
+WEBSITE = "web_chat"
+VIEWS = {"body_double": "/wall/focus"}  # CH6: by the message's kind, for its "Open" button
+ANY_KIND = frozenset({"photo", "document"})  # sent as a picture or file, whatever it's about
+
+
+@dataclass(frozen=True)
+class TalkButton:
+    index: int
+    label: str
+
 
 @dataclass(frozen=True)
 class TalkLine:
     mine: bool  # what they said (or Themi heard), else Themi's
     text: str
-    card: bool = False  # an approval card: answered in Telegram
-    choices: tuple[tuple[str, str], ...] = ()  # F103g: (token, label) while it waits
+    id: int = 0  # the message's number; 0 for a line that can't be answered
+    buttons: tuple[TalkButton, ...] = ()
+    files: tuple[ChatFile, ...] = ()
+    edited: bool = False
+    quote: str = ""
+    marked: str = ""  # their 👍 or 👎 on it
+    view: str = ""  # CH6: the wall's own view of what a link on it opens
 
 
 class Talking:
@@ -71,96 +93,194 @@ class Talking:
         self._who.pop(viewer, None)
 
 
-class Answering:
-    """F80c (bug #327): a typed line is answered in the background, so Send comes back at
-    once and the box empties; the answer arrives through the sheet's poll. Each person's
-    lines go in turn, as two Telegram messages do."""
+class WallChat(PageChat):
+    """The wall as a channel. F80c (bug #327): each person's lines are answered in turn."""
 
-    def __init__(self) -> None:
-        self._runs: set[asyncio.Task[None]] = set()
-        self._turns: dict[int, asyncio.Lock] = {}
-        self._busy: dict[int, int] = {}
+    reach = 2  # the last place Themi starts a conversation: it's shared
+    shared = True  # guests can see it: `Services.awaiting` keeps private cards from it (CH4)
+    from_page = True
+    typed_kind = "wall"
 
-    def start(self, member_id: int, answer: Callable[[], Awaitable[None]]) -> None:
-        self._busy[member_id] = self._busy.get(member_id, 0) + 1
-        task = asyncio.create_task(self._in_turn(member_id, answer))
-        self._runs.add(task)
-        task.add_done_callback(self._done)
+    def __init__(self, services: Services) -> None:
+        super().__init__(services.store, NAME, "wall_messages", "wall_files", WALL_FIRST)
+        self.services = services
 
-    def busy(self, member_id: int) -> bool:
-        """Still working out an answer for them (the sheet says so under their line)."""
-        return self._busy.get(member_id, 0) > 0
+    async def send_text(
+        self,
+        member: Member,
+        text: str,
+        buttons: Sequence[Button] = (),
+        *,
+        kind: str = "chat",
+        link_preview: bool = True,
+        chat_id: int | None = None,
+        anyone: bool = False,
+    ) -> int:
+        note = self._kept_off(member, text, kind, buttons)
+        if note is None:
+            return await super().send_text(member, text, buttons, kind=kind, anyone=anyone)
+        other, them = self._elsewhere(member)
+        said = await self._say(member, note, other)
+        return said if other is None else await other.send_text(them, text, buttons, kind=kind)
 
-    async def settle(self) -> None:
-        """Wait for the answers still being worked out (tests; stopping)."""
-        while self._runs:
-            await asyncio.gather(*self._runs, return_exceptions=True)
+    async def send_photo(
+        self,
+        member: Member,
+        photo: bytes,
+        caption: str = "",
+        *,
+        kind: str = "photo",
+        buttons: Sequence[Button] = (),
+    ) -> int:
+        note = self._kept_off(member, caption, kind, buttons)
+        if note is None:
+            return await super().send_photo(member, photo, caption, kind=kind, buttons=buttons)
+        other, them = self._elsewhere(member)
+        said = await self._say(member, note, other)
+        send: Any = getattr(other, "send_photo", None)
+        return said if send is None else await send(them, photo, caption, kind=kind,
+                                                    buttons=buttons)  # fmt: skip
 
-    async def _in_turn(self, member_id: int, answer: Callable[[], Awaitable[None]]) -> None:
-        turn = self._turns.setdefault(member_id, asyncio.Lock())
-        try:
-            async with turn:
-                await answer()
-        finally:
-            self._busy[member_id] -= 1
+    async def send_document(
+        self, member: Member, data: bytes, filename: str, caption: str = "", *,
+        kind: str = "document",
+    ) -> int:  # fmt: skip
+        """A frame has nowhere to open a file: it goes to their phone or the website."""
+        other, them = self._elsewhere(member)
+        said = await self._say(member, FILE_TEXT, other)
+        send: Any = getattr(other, "send_document", None)
+        return said if send is None else await send(them, data, filename, caption, kind=kind)
 
-    def _done(self, task: asyncio.Task[None]) -> None:
-        self._runs.discard(task)
-        if not task.cancelled() and task.exception() is not None:
-            log.error("The wall's answer failed", exc_info=task.exception())
+    def _kept_off(
+        self, member: Member, text: str, kind: str, buttons: Sequence[Button]
+    ) -> str | None:
+        """What the wall says instead of a message that isn't for a screen guests can see ("":
+        nothing more); None for one that is. An answer to what they asked here is, whatever
+        it's about, unless a module keeps it off (Santa's side, SN3) or it's a card that isn't
+        everyday (CH4)."""
+        if own_screen_only.get():
+            return ""  # their own line on the sheet already says it's in their chat
+        asked = answering_on(member.id) == NAME
+        if any(not self.services.may_show_card(b.kind, b.payload) for b in buttons):
+            return ELSEWHERE_TEXT if asked else WAITING_TEXT
+        if not asked:
+            return WAITING_TEXT if kind not in ANY_KIND and kinds.is_private(kind) else None
+        now = LoggedMessage(-1, member.id, "out", text, kind, None, clock.now())
+        said = [_logged(member, m) for m in self.messages(member, 1)]
+        return left_out(self.services, member, [*said, now]).get(now.id)
+
+    def _elsewhere(self, member: Member) -> tuple[Channel | None, Member]:
+        """Their phone, or the website (where it waits, if they haven't opened it yet)."""
+        channels = self.services.channels
+        name = next((n for n in channels.surfaces(member) if n != NAME), None)
+        if name is None and WEBSITE in channels:
+            website: Any = channels.get(WEBSITE)
+            return website, website.join(member)
+        return (channels.get(name) if name else None), member
+
+    async def _say(self, member: Member, note: str, other: Channel | None) -> int:
+        if not note and other is not None:
+            return 0
+        if note == WAITING_TEXT and other is not None and getattr(other, "reach", 0) == 0:
+            note = ON_THE_PHONE_TEXT
+        return await super().send_text(member, note or ELSEWHERE_TEXT, kind="system")
 
 
-def _put_away(m: LoggedMessage) -> bool:
+def chat(services: Services) -> WallChat:
+    return services.get(WallChat)
+
+
+def other_surface(services: Services, member: Member) -> tuple[str, str]:
+    """CH6: where "Send to my phone" sends, and what the button says; ("", "") with nowhere."""
+    channels = services.channels
+    name = next((n for n in channels.surfaces(member) if n != NAME), "")
+    if not name:
+        return "", ""
+    phone = getattr(channels.get(name), "reach", 0) == 0
+    return name, "Send to my phone" if phone else "Send to the website"
+
+
+async def pass_on(services: Services, member: Member, message_id: int) -> str:
+    """CH6: one of Themi's answers here, to their phone or the website too. What to say."""
+    message = chat(services).message(member, message_id)
+    name, _ = other_surface(services, member)
+    if message is None or not name:
+        return "That one isn't here any more."
+    picture = next((f for f in message.files if f.is_picture), None)
+    kept = chat(services).file(member, picture.id) if picture is not None else None
+    with answers_on(member.id, name):
+        if kept is not None:
+            await services.outbox.send_photo(member, kept[1], message.text, kind=message.kind)
+        else:
+            await services.outbox.send(
+                member, message.text, priority=Priority.REPLY, kind=message.kind
+            )
+    return "Sent."
+
+
+def _put_away(kind: str, at: datetime) -> bool:
     """BO3: what someone unsafe said, and the reply, leave the shared display in minutes."""
-    return m.kind in ("aside", "safety") and clock.now() - m.created_at > ASIDE_SHOWN
+    return kind in ("aside", "safety") and clock.now() - at > ASIDE_SHOWN
+
+
+def left_out(services: Services, member: Member, logged: Sequence[LoggedMessage]) -> dict[int, str]:
+    """SN3: what a module keeps off the wall, by the message's id in the log."""
+    left: dict[int, str] = {}
+    for part in services.wall_parts:
+        if part.left_out is not None:
+            left.update(part.left_out(member, logged))
+    return left
+
+
+def _logged(member: Member, m: ChatMessage) -> LoggedMessage:
+    way = "in" if m.direction == "in" else "out"
+    return LoggedMessage(m.log_id or 0, member.id, way, m.text, m.kind, m.id, _at(m))
 
 
 def lines(services: Services, member: Member, tz: ZoneInfo) -> tuple[TalkLine, ...]:
-    """The last LINES_SHOWN lines of their exchange with Themi today (their day: F34j)."""
+    """The last LINES_SHOWN lines of their exchange with Themi at the wall today (their day:
+    F34j)."""
+    talk = chat(services)
     since = member_day_start(member, member_day(member, clock.now(), tz), tz)
     found = [
         m
-        for m in services.store.recent_messages(member.id, LINES_SHOWN * 3)
-        if m.created_at >= since and m.text.strip() and not _put_away(m)
+        for m in talk.messages(member, LINES_SHOWN * 3, since)
+        if (m.text.strip() or m.files) and not _put_away(m.kind, _at(m))
     ]
-    left: dict[int, str] = {}  # SN3: what a module keeps off the wall
-    for part in services.wall_parts:
-        if part.left_out is not None:
-            left.update(part.left_out(member, found))
-    found = [m for m in found if left.get(m.id) != ""]
-    asked = choice_cards.waiting(services, member)
+    left = left_out(services, member, [_logged(member, m) for m in found])
+    found = [m for m in found if left.get(m.log_id or 0) != ""]
     out = []
     for m in found[-LINES_SHOWN:]:
-        if m.id in left:
-            out.append(TalkLine(False, left[m.id]))
+        if m.log_id in left:
+            out.append(TalkLine(False, left[m.log_id]))
             continue
         text = m.text if len(m.text) <= LINE_SHOWN else m.text[: LINE_SHOWN - 1].rstrip() + "…"
-        mine = m.direction == "in"
-        here = not mine and asked is not None and m.telegram_message_id == asked.message_id
-        choices = asked.choices if asked is not None and here else ()
-        out.append(TalkLine(mine, text, card=m.kind == "approval", choices=choices))
+        out.append(
+            TalkLine(
+                m.direction == "in",
+                text,
+                m.id,
+                tuple(
+                    TalkButton(i, label)
+                    for i, label in enumerate(m.buttons)
+                    if m.links[i] is None  # a frame has nowhere to open a link
+                ),
+                m.files,
+                m.edited,
+                m.quote,
+                "".join(m.reactions) if m.direction == "out" else "",
+                VIEWS.get(m.kind, "") if any(m.links) else "",
+            )
+        )
     return tuple(out)
 
 
-def typed(services: Services, member: Member, text: str) -> InboundEvent | None:
-    """A typed line, as their own message to Themi; None for nothing typed or someone Themi
-    can't answer."""
-    text = " ".join(text.split())[:MAX_TEXT]
-    if not text or not member.reachable:
-        return None
-    services.store.log_message(member.id, "in", text, "wall", None)
-    return InboundEvent(
-        "text", member, member.telegram_user_id or 0, None, clock.now(), 0, text=text,
-        from_page=True,
-    )  # fmt: skip
+def _at(message: ChatMessage) -> datetime:
+    return datetime.fromisoformat(message.created_at)
 
 
-def said(member: Member, audio: bytes, mime_type: str) -> InboundEvent | None:
-    """A clip from the wall's mic, as a voice note: the agent transcribes it."""
-    if not audio or len(audio) > MAX_AUDIO or not member.reachable:
+def voice_note(audio: bytes, mime_type: str) -> VoiceNote | None:
+    """A clip from the wall's mic."""
+    if not audio or len(audio) > MAX_AUDIO:
         return None
-    note = VoiceNote(audio, mime_type.split(";")[0].strip() or "audio/webm", 0)
-    return InboundEvent(
-        "voice", member, member.telegram_user_id or 0, None, clock.now(), 0, voice=note,
-        from_page=True,
-    )  # fmt: skip
+    return VoiceNote(audio, mime_type.split(";")[0].strip() or "audio/webm", 0)

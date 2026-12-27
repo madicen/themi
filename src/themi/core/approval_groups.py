@@ -28,7 +28,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -92,6 +92,7 @@ class ApprovalGroups:
         services = self.ui.services
         assert services is not None
         services.button_handlers["approval_group"] = self.on_button
+        services.own_screen_buttons.add("approval_group")  # CH4: made from someone's email
         self.outbox.refreshers["approval"] = self.as_it_stands
 
     # ----- taking an approval in --------------------------------------------------------
@@ -468,6 +469,7 @@ class ApprovalGroups:
                         lines[0].summary,
                         self.ui.chat_resolver(lines[0].id, member),
                         asked,
+                        shared=self.ui.may_be_shared(lines[0]),
                     )
                 )
                 continue
@@ -480,6 +482,19 @@ class ApprovalGroups:
                 )
             )
         return items, covered
+
+    def on_page(self, member: Member, shown: Collection[int]) -> set[int]:
+        """CH4: the approvals whose email's message is among these messages."""
+        return {
+            action.id
+            for group in self.db.query(
+                "SELECT id, outbox_id FROM approval_groups WHERE member_id = ? "
+                "AND closed_at IS NULL",
+                (member.id,),
+            )
+            if set(shown).intersection(self.outbox.shown_as([group["outbox_id"]]))
+            for action, _ in self._items(group["id"])
+        }
 
     def _chat_resolver(self, group_id: int, member: Member) -> Callable[[str], Awaitable[str]]:
         async def resolve(decision: str) -> str:

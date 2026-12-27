@@ -43,7 +43,7 @@ from themi.standard.item_emoji import emoji_for
 from themi_google import parcel_words
 from themi_google.deliveries import Parcel
 from themi_google.food_orders import FOOD as FOOD_KIND
-from themi_home import keys, wall_focus
+from themi_home import keys, wall_focus, wall_talk
 from themi_home.leftovers import plural_verb
 from themi_home.wall_alerts import (
     LOOKING,
@@ -599,6 +599,7 @@ class WallScreen:
     focus: bool = False  # F60e: the body double is here, so the top bar offers it
     alerts: tuple[WallAlert, ...] = ()  # WA1: the big countdowns, at most two
     alert_volume: float = 1.0  # WA4: half at night
+    talk_new: int = 0  # CH3: how many of Themi's messages wait in Talk, for everyone together
     short_day: str = ""  # F73a (bug #317): "Thu 19 Nov", the phone's slim top
     # AR7: what modules bring (`themi.modules.wall`): the cards at the top of Together, and
     # the layers over the whole wall. A card or layer with nothing to show now is here too
@@ -699,11 +700,17 @@ class WallView:
             night=self.night(),
             look=self.look(),
             focus=wall_focus.body_double(self.services) is not None,
+            talk_new=sum(self.talk_new(m) for m in self.people()),
             alerts=() if quiet else self.alerts(),
             alert_volume=self.alert_volume(),
             cards=self.cards(asked or {}),
             layers=layers,
         )
+
+    def talk_new(self, member: Member) -> int:
+        """CH3: Themi's messages waiting for them in Talk. The count alone: the wall is shared."""
+        chat = self.services.maybe(wall_talk.WallChat)
+        return chat.unseen(member.id) if chat is not None else 0
 
     # ----- AR7: what modules bring ------------------------------------------------------
 

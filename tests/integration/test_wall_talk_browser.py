@@ -16,6 +16,7 @@ from tests.integration.test_wall_list_views import get
 from tests.integration.test_wall_screen import screen, wall
 from tests.scenarios.harness import Scenario
 from themi import clock
+from themi_home.wall_talk import WallChat
 
 __all__ = ["wall"]  # the fixture
 pytestmark = pytest.mark.skipif(CHROME is None, reason="needs Chrome or Chromium")
@@ -24,14 +25,15 @@ LOG = "document.querySelector('.talk-log')"
 AT_FOOT = f"{LOG}.scrollHeight - {LOG}.scrollTop - {LOG}.clientHeight < 2"
 
 
-async def sheet(s: Scenario, tab: Tab) -> None:
+async def sheet(s: Scenario, tab: Tab, picture: bytes = b"") -> None:
     """Husband's sheet with ten long lines today, wall.js listening, and the sheet's swap."""
     husband = s.member("Husband")
+    chat = s.app.services.get(WallChat)
+    chat.join(husband)
     for n in range(10):
-        s.app.store.log_message(
-            husband.id, "in" if n % 2 else "out", f"Line {n}: " + "a few words more " * 8,
-            "chat", None,
-        )  # fmt: skip
+        await chat.send_text(husband, f"Line {n}: " + "a few words more " * 8)
+    if picture:
+        await chat.send_photo(husband, picture, "Your day")
     page = await screen(s)
     script = re.search(r'<script src="([^"]*wall\.js[^"]*)"', page)
     css = re.search(r'<link rel="stylesheet" href="([^"]*wall\.css[^"]*)"', page)
@@ -133,3 +135,29 @@ async def test_bug_333_a_spoken_lines_answer_opens_at_the_newest_line(wall: Scen
         assert await until(lambda: tab.value(AT_FOOT)), "the spoken answer opened at the top"
         await poll(tab, "Themi's next line " + "and more " * 10)
         assert await tab.value(AT_FOOT), "the next poll didn't follow"
+
+
+async def test_a_line_is_replied_to_and_a_picture_opens(wall: Scenario) -> None:
+    """CH6: Reply says which line is meant, and the poll waits while a picture is open."""
+    async with page_in_chrome(wall, wall.member("Erin"), "body", width=1080, height=900) as tab:
+        await sheet(wall, tab, b"\x89PNG\r\n\x1a\n" + b"0" * 40)
+        held = "document.querySelector('.talk-form input[name=reply_to]')"
+        replying = "document.querySelector('[data-talk-replying]')"
+        await tab.value("document.querySelector('[data-talk-reply]').click(); true")
+        assert await tab.value(f"{held}.value !== '' && !{replying}.hidden")
+        assert await tab.value(f"{replying}.textContent.includes('Replying to')")
+        await tab.value("document.querySelector('[data-talk-noreply]').click(); true")
+        assert await tab.value(f"{held}.value === '' && {replying}.hidden")
+
+        picture = "document.querySelector('[data-talk-picture]')"
+        waits = (
+            f"(() => {{ var e = new CustomEvent('htmx:beforeSwap', {{bubbles: true,"
+            f" detail: {{target: {LOG}, shouldSwap: true}}}}); {LOG}.dispatchEvent(e);"
+            " return e.detail.shouldSwap; })()"
+        )
+        assert await tab.value(waits) is True
+        await tab.value(f"{picture}.click(); true")
+        assert await tab.value(f"{picture}.classList.contains('full')")
+        assert await tab.value(waits) is False
+        await tab.value(f"{picture}.click(); true")
+        assert await tab.value(waits) is True

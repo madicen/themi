@@ -119,6 +119,7 @@
     return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   }
   function showMics(root) {
+    showCameras(root);
     if (!canRecord()) return;
     root.querySelectorAll("[data-talk-mic]").forEach(function (b) { b.hidden = false; });
   }
@@ -161,11 +162,20 @@
     var form = new FormData();
     form.append("member", button.getAttribute("data-member"));
     form.append("audio", blob, "clip.webm");
-    var token = (JSON.parse(document.body.getAttribute("hx-headers") || "{}"))["X-CSRF-Token"] || "";
+    form.append("reply_to", replyingTo());
     busy = true;
     micState(button, "working");
     talkStatus("Working it out…", "working");
-    fetch("/wall/say", { method: "POST", body: form, headers: { "X-CSRF-Token": token, "HX-Request": "true" } })
+    postTalk("/wall/say", form).catch(function () {
+      busy = false;
+      micState(button, "idle");
+      missed();
+    });
+  }
+  // A clip or a picture, sent; the sheet that comes back takes this one's place.
+  function postTalk(url, form) {
+    var token = (JSON.parse(document.body.getAttribute("hx-headers") || "{}"))["X-CSRF-Token"] || "";
+    return fetch(url, { method: "POST", body: form, headers: { "X-CSRF-Token": token, "HX-Request": "true" } })
       .then(function (r) {
         if (!r.ok) throw new Error("refused " + r.status);
         return r.text();
@@ -178,13 +188,79 @@
         if (window.htmx) window.htmx.process(view);
         showMics(view);
         talkSheetIn();  // F82b (bug #333): no htmx swap here, so do what one does
-      })
-      .catch(function () {
-        busy = false;
-        micState(button, "idle");
-        missed();
       });
   }
+
+  // CH6: the camera, where there is one: the picture goes at once, with the box's words.
+  var cameras = null;
+  function showCameras(root) {
+    var found = root.querySelectorAll("[data-talk-camera]");
+    if (!found.length || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    cameras = cameras || navigator.mediaDevices.enumerateDevices().then(function (all) {
+      return all.some(function (d) { return d.kind === "videoinput"; });
+    }).catch(function () { return false; });
+    cameras.then(function (any) { found.forEach(function (el) { el.hidden = !any; }); });
+  }
+  function smaller(file) {  // a camera's picture is bigger than Themi takes
+    if (!window.createImageBitmap) return Promise.resolve(file);
+    return createImageBitmap(file).then(function (image) {
+      var scale = Math.min(1, 2048 / Math.max(image.width, image.height));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      return new Promise(function (done) {
+        canvas.toBlob(function (blob) { done(blob || file); }, "image/jpeg", 0.85);
+      });
+    }).catch(function () { return file; });
+  }
+  document.addEventListener("change", function (event) {
+    var input = event.target;
+    if (!input.closest || !input.closest("[data-talk-camera]") || !input.files.length) return;
+    var words = document.getElementById("wall-talk");
+    talkStatus("Sending the picture…", "working");
+    smaller(input.files[0]).then(function (picture) {
+      var form = new FormData();
+      form.append("member", input.getAttribute("data-member"));
+      form.append("text", words ? words.value : "");
+      form.append("reply_to", replyingTo());
+      form.append("pictures", picture, "picture.jpg");
+      return postTalk("/wall/show", form);
+    }).catch(function () { talkStatus("That didn't go through. Try again in a moment.", "missed"); });
+  });
+
+  // CH6: which line is meant, and a picture at full size.
+  function replyingTo() {
+    var held = document.querySelector(".talk-form input[name=reply_to]");
+    return held ? held.value : "";
+  }
+  function reply(id, quote) {
+    var form = document.querySelector(".talk-form");
+    if (!form) return;
+    form.querySelector("input[name=reply_to]").value = id;
+    var line = form.querySelector("[data-talk-replying]");
+    line.querySelector("span").textContent = quote ? "Replying to “" + quote + "”" : "Replying";
+    line.hidden = !id;
+  }
+  document.addEventListener("click", function (event) {
+    if (!event.target.closest) return;
+    var line = event.target.closest("[data-talk-reply]");
+    if (line) {
+      reply(line.getAttribute("data-talk-reply"), line.getAttribute("data-quote"));
+      var box = document.getElementById("wall-talk");
+      if (box) box.focus();
+    }
+    if (event.target.closest("[data-talk-noreply]")) reply("", "");
+    var picture = event.target.closest("[data-talk-picture]");
+    if (picture) picture.classList.toggle("full");
+  });
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    // the poll waits while someone looks at a picture
+    var log = document.querySelector(".talk-log");
+    if (log && event.detail.target === log && log.querySelector(".talk-picture.full")) {
+      event.detail.shouldSwap = false;
+    }
+  });
   document.addEventListener("click", function (event) {
     var cancel = event.target.closest && event.target.closest("[data-talk-cancel]");
     if (cancel) {

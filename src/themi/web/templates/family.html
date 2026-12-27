@@ -13,10 +13,21 @@
 <section class="card invite" aria-labelledby="invite-title">
   <h2 id="invite-title">Invite code for {{ invite.member.name }}</h2>
   <p class="invite-code" id="invite-code">{{ invite.code }}</p>
+  {% if "telegram" in invite.on %}
   <p>On {{ invite.member.name }}'s phone, open the Themi bot in Telegram and send
     <code id="invite-command">{{ invite.command }}</code></p>
   <div class="buttons">
     <button type="button" class="primary" data-copy="#invite-command" hidden>Copy</button>
+  </div>
+  {% endif %}
+  {% if "slack" in invite.on %}
+  <p>In Slack, they send the code to Themi.</p>
+  {% endif %}
+  {# CH7: no Telegram needed #}
+  <p>{{ "Or on" if invite.on else "On" }} the website: they open this link and press Continue.
+    <code id="invite-link">{{ invite.link }}</code></p>
+  <div class="buttons">
+    <button type="button"{% if not invite.on %} class="primary"{% endif %} data-copy="#invite-link" hidden>Copy the link</button>
   </div>
   <p class="muted">It works once, until {{ invite.until }} (24 hours). A new code makes this one stop working.</p>
 </section>
@@ -47,13 +58,13 @@ document.querySelectorAll("[data-copy]").forEach(function (b) {
         <h3>{{ person.name }}</h3>
         <p class="chips">
           {% if person.is_admin %}<span class="chip info">Admin</span>{% endif %}
-          {% if person.telegram_user_id %}<span class="chip good">On Telegram</span>
-          {% else %}<span class="chip warn">Not on Telegram yet</span>{% endif %}
+          {% for name in surfaces[person.id] %}<span class="chip good">{{ name }}</span>
+          {% else %}<span class="chip warn">Not on any chat yet</span>{% endfor %}
         </p>
         {% if person.email %}<p class="muted small">{{ person.email }}</p>{% endif %}
       </div>
     </header>
-    {% if not person.telegram_user_id %}
+    {% if person.id not in on_telegram %}
     <form method="post" action="/family/members/{{ person.id }}/invite">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button>New invite code</button>

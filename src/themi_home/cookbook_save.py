@@ -580,6 +580,7 @@ class CookbookSaveModule(Module):
     group = COOKING
     icon = icons.HEART
     actions = ("cookbook_add",)
+    on_shared_screens = ("cookbook_add",)  # CH4
     summary = "Saves a recipe the family liked to the family cookbook."
     sample = (
         Said("we liked that soup, add it to the cookbook", me=True),

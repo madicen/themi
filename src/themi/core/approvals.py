@@ -29,7 +29,7 @@ now on: [Yes, skip them] [Just this one]. The module keeps the skipped senders.
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Literal
@@ -40,6 +40,7 @@ from themi.accounts.store import Actor
 from themi.autonomy import Action, Autonomy, Decision, InvalidTransition
 from themi.channels.events import Button, InboundEvent
 from themi.channels.outbox import Outbox, Priority
+from themi.channels.surfaces import answers_on
 from themi.core.approval_groups import ApprovalGroups
 from themi.core.services import AwaitingItem, Services
 from themi.localtime import to_utc_iso
@@ -65,6 +66,7 @@ RESULT_TEXT = {
 ALREADY_TEXT = "That one's already taken care of."
 NOTHING_PENDING_TEXT = "Nothing is waiting on you at the moment."
 
+_PAGE_ANSWERS = frozenset({"approve", "snooze", "decline"})
 ChatDecision = Literal["yes", "no", "later"]
 _CHAT_DECISIONS = {"yes": Decision.APPROVE, "no": Decision.DECLINE, "later": Decision.SNOOZE}
 
@@ -132,6 +134,7 @@ class ApprovalsUI:
         self.autonomy.withdrawn_listeners.append(self.on_withdrawn)
         services.button_handlers["approval"] = self.on_button
         services.button_handlers[NOT_EVER_KIND] = self.on_not_ever
+        services.own_screen_buttons.add(NOT_EVER_KIND)  # CH4: someone's email made it
         services.reaction_handlers.append(self.on_reaction)
         services.awaiting_sources.append(self.awaiting_items)
         services.add_command("/pending", self.on_pending_command, "See what's waiting on you")
@@ -329,10 +332,52 @@ class ApprovalsUI:
                 a.summary,
                 self.chat_resolver(a.id, member),
                 self._asked_in(a.id, member.id),
+                shared=self.may_be_shared(a),
             )
             for a in self.autonomy.awaiting(member)
             if a.category not in self.held and a.id not in covered
         ]
+
+    def may_be_shared(self, action: Action) -> bool:
+        """CH4: its card may be on a screen others can see."""
+        return self.services is not None and action.category in self.services.shared_actions
+
+    def open_cards(self, member: Member) -> list[Action]:
+        """CH4: what's waiting on them, as /pending lists it; on a screen others can see, only
+        what may be shown there."""
+        actions = self.autonomy.open_for(member)
+        if self.services is not None and self.services.on_shared_screen(member):
+            return [a for a in actions if self.may_be_shared(a)]
+        return actions
+
+    def waiting_cards(
+        self, member: Member, shown: Collection[int] = (), *, shared: bool = False
+    ) -> list[Action]:
+        """CH4: what a chat page lists as "waiting on you": their open cards, without those put
+        off, those a module asks about together, and those already among the messages on the
+        page (`shown`). `shared`: only what a screen others can see may have."""
+        links = self.services.waiting_links if self.services is not None else []
+        held = {i for link in links if (found := link(member)) is not None for i in found.held}
+        held |= self.groups.on_page(member, shown)
+        return [
+            a
+            for a in self.autonomy.open_for(member)
+            if a.status != "snoozed"
+            and a.category not in self.held
+            and a.id not in held
+            and not set(shown).intersection(self._asked_in(a.id, member.id))
+            and (not shared or self.may_be_shared(a))
+        ]
+
+    async def answer_on(self, surface: str, member: Member, action_id: int, answer: str) -> str:
+        """CH4: a tap on one of `waiting_cards`, on a chat page: what to tell them."""
+        if answer not in _PAGE_ANSWERS:
+            return ALREADY_TEXT
+        with answers_on(member.id, surface):
+            shared = self.services is not None and self.services.on_shared_screen(member)
+            if shared and not self.may_be_shared(self.autonomy.action(action_id)):
+                return "That one isn't yours to answer."
+            return await self.resolve(action_id, Decision(answer), member)
 
     def _asked_in(self, action_id: int, member_id: int) -> tuple[int, ...]:
         rows = self.db.query(
@@ -342,7 +387,7 @@ class ApprovalsUI:
         return self.outbox.shown_as(r["outbox_id"] for r in rows)
 
     async def on_pending_command(self, member: Member, argument: str) -> None:
-        actions = self.autonomy.open_for(member)
+        actions = self.open_cards(member)
         if not actions:
             await self.outbox.send(member, NOTHING_PENDING_TEXT, priority=Priority.REPLY)
             return

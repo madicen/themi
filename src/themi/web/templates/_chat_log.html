@@ -7,7 +7,11 @@
   <div class="chat-message chat-{{ message.direction }}" id="m{{ message.id }}"{% if loop.last %} data-latest{% endif %}>
     <div class="chat-bubble">
       {% if message.quote %}<blockquote class="chat-quote">{{ message.quote }}</blockquote>{% endif %}
-      <p>{{ message.text }}</p>
+      {% for file in message.files %}
+      {% if file.is_picture %}<a class="chat-picture" href="/chat/file/{{ file.id }}" target="_blank" rel="noopener"><img src="/chat/file/{{ file.id }}" alt="{{ message.text | truncate(120) or 'A picture from Themi' }}" loading="lazy"></a>
+      {% else %}<a class="button small chat-file" href="/chat/file/{{ file.id }}">{{ file.name }}</a>{% endif %}
+      {% endfor %}
+      {% if message.text %}<p>{{ message.text }}</p>{% endif %}
     {% if message.buttons %}
       <div class="buttons chat-buttons">
         {% for label in message.buttons %}
@@ -49,6 +53,23 @@
   {% else %}
   <p class="muted">Nothing yet. Write to Themi as you would in a chat app.</p>
   {% endfor %}
+  {% if waiting %}
+  <details class="chat-waiting"{% if waiting|length == 1 %} open{% endif %}>{# CH4: cards that went to another chat #}
+    <summary>{{ waiting|length }} waiting on you</summary>
+    {% for action in waiting %}
+    <div class="chat-waiting-card">
+      <p>{{ action.card }}</p>
+      <form method="post" action="/chat/waiting/{{ action.id }}"
+            hx-post="/chat/waiting/{{ action.id }}" hx-target="#chat-log" hx-swap="outerHTML">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="small" name="answer" value="approve">{{ "Try again" if action.status == "failed" else "Go ahead" }}</button>
+        {% if action.status == "failed" %}<button class="small" name="answer" value="decline">Leave it</button>
+        {% else %}<button class="small" name="answer" value="snooze">Not now</button>{% endif %}
+      </form>
+    </div>
+    {% endfor %}
+  </details>
+  {% endif %}
   {% if notice %}<div class="flash" role="status">{{ notice }}</div>{% endif %}
   <div class="chat-typing" aria-live="polite">{% if typing %}Themi is writing…{% endif %}</div>
 </div>

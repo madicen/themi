@@ -213,6 +213,7 @@ class LgFridgeModule(Module):
     group = FRIDGE
     icon = icons.FRIDGE
     actions = ("fridge_control",)
+    on_shared_screens = ("fridge_control",)  # CH4
     also_in = (HOME,)
     summary = "Reads the LG fridge: its door, what it's set to, and its filters."
     sample = (

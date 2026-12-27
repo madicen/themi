@@ -132,7 +132,12 @@ class Runtime:
         for task in app.periodic:
             self.scheduler.every(task.name, task.every, task.run, prompt=task.prompt)
         self.web = create_app(
-            HealthSources(app.db, app.channel if telegram_enabled else None, clock.now()),
+            HealthSources(
+                app.db,
+                app.channel if telegram_enabled else None,
+                clock.now(),
+                app.outbox.waiting_for_a_surface,
+            ),
             SiteContext(
                 app,
                 base_url=site_base_url(public_url, host, port),

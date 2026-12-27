@@ -260,7 +260,7 @@ async def test_said_at_the_wall_it_is_answered_in_their_chat(s: Scenario) -> Non
             "/wall/talk",
             data={"csrf": csrf, "member": str(erin.id), "text": "I'll do the zeppelin"},
         )
-        await s.app.services.get(wall_talk.Answering).settle()
+        await s.app.services.get(wall_talk.WallChat).settle()
         shown = (await client.get(f"/wall/talk/lines?member={erin.id}")).text
     assert "zeppelin" not in shown
     assert IN_CHAT in html.unescape(shown)

@@ -76,6 +76,7 @@ class SlackModule(Module):
     group = TALKING
     icon = icons.HASH
     actions = ("slack_status",)
+    own_screen_only = ("slack_status",)  # CH4
     summary = "Each person chats with Themi in a Slack direct message."
     cost = "Free (a workspace admin may need to approve the app)"
     kind = "channel"

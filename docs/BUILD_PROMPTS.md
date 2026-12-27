@@ -58,6 +58,7 @@ Each track's finished prompts. `tools/prompts.py` writes this list.
 | [Architecture upkeep](prompts/architecture-upkeep.md) | AR |
 | [Body double mode](prompts/body-double-mode.md) | BD |
 | [Burnout mode](prompts/burnout-mode.md) | BO |
+| [Chat surfaces](prompts/chat-surfaces.md) | CH |
 | [Children](prompts/children.md) | KM, KB, KG, KL, KS, KT |
 | [Conversation mode rework](prompts/conversation-mode-rework.md) | CV |
 | [Conversation mode](prompts/conversation-mode.md) | CM |

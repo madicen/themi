@@ -21,6 +21,7 @@ from themi.ai.router import current_reply
 from themi.autonomy import ExecutionContext
 from themi.channels.events import InboundEvent
 from themi.channels.outbox import Button, Priority
+from themi.channels.surfaces import on_a_shared_screen
 from themi.core.tools import (
     Proposal,
     ToolAsks,
@@ -453,6 +454,7 @@ class SantaSide:
         reply = current_reply.get()
         if reply is not None:
             self._turns.add(reply)
+            self.services.outbox.own_screen_replies.add(reply)  # CH3: said at the wall or not
 
     def _private(self, member_id: int, way: str, message_id: int) -> None:
         self.db.execute(
@@ -486,7 +488,7 @@ class SantaSide:
                     answers = at_the_wall and m.kind != PARCELS_KIND
                     out[m.id] = IN_CHAT if answers else ""
                 continue
-            at_the_wall = m.kind in ("wall", "transcript") and m.telegram_message_id is None
+            at_the_wall = on_a_shared_screen(m.telegram_message_id)
             if ("in", m.id) in private:
                 out[m.id] = IN_CHAT if at_the_wall else ""
             elif names:

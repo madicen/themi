@@ -67,6 +67,7 @@ from themi.channels.events import (
     VoiceNote,
 )
 from themi.channels.slack_api import SLACK_API, SlackApi, SlackError, Sleep
+from themi.channels.surfaces import SLACK_FIRST
 from themi.localtime import to_utc_iso
 from themi.logs import quiet_chatty_libraries
 from themi.storage.secrets import Secret
@@ -98,6 +99,8 @@ NOT_PAIRED_TEXT = (
 
 
 class SlackChannel:
+    first_number = SLACK_FIRST  # CH1
+
     def __init__(
         self,
         store: AccountStore,
@@ -627,10 +630,19 @@ class SlackChannel:
         )
         if row is not None:
             return int(row["id"])
+        highest = self.db.scalar("SELECT MAX(id) FROM slack_messages") or 0
+        number = max(int(highest), SLACK_FIRST) + 1  # CH1: in Slack's own band
         return self.db.execute(
-            "INSERT INTO slack_messages (channel, ts, member_id, created_at, thread_ts) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (channel, ts, member.id if member else None, to_utc_iso(clock.now()), thread_ts),
+            "INSERT INTO slack_messages (id, channel, ts, member_id, created_at, thread_ts) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                number,
+                channel,
+                ts,
+                member.id if member else None,
+                to_utc_iso(clock.now()),
+                thread_ts,
+            ),
         )
 
     def thread_of(self, message_id: int) -> str | None:

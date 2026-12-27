@@ -39,7 +39,9 @@ from themi_google.connectors.google import (
 )
 from themi_google.expected import DEFAULT_CATEGORY
 
-NOT_SET_UP = "Google sign-in isn't set up on this server. /site in Telegram sends a sign-in link."
+NOT_SET_UP = (
+    "Google sign-in isn't set up on this server. Sending /site to Themi gets a sign-in link."
+)
 
 
 def _sentence(text: str) -> str:
