@@ -1,3 +1,11 @@
 {# CR7d: a section of the settings form, the core's. #}
 <label>At most <input type="number" name="daily_limit" min="0" max="50" value="{{ member.daily_limit }}" required> messages a day</label>
 <p class="muted">Replies to you and urgent alerts don't count.</p>
+{% if surfaces | length > 1 %}
+<label>Where Themi writes to you first
+  <select name="first_surface">
+    <option value="">{{ surfaces[0][1] }} (the usual)</option>
+    {% for name, title in surfaces %}<option value="{{ name }}"{% if member.first_surface == name %} selected{% endif %}>{{ title }}</option>{% endfor %}
+  </select></label>
+<p class="muted">What you ask is always answered where you asked it.</p>
+{% endif %}

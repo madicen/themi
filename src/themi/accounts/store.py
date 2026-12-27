@@ -185,6 +185,7 @@ def _member_from_row(row: dict[str, Any]) -> Member:
         listen_first=bool(row["listen_first"]),
         menu_bar=tuple(json.loads(row["menu_bar"])) if row["menu_bar"] else None,
         day_ends=row["day_ends"],
+        first_surface=row["first_surface"],
         kind=MemberKind(row["kind"]),
         nickname=row["nickname"],
         pronouns=row["pronouns"],
@@ -836,6 +837,7 @@ class AccountStore:
         listen_first: bool | None = None,
         day_ends: int | None = None,  # F34j: 0 (midnight) to 4 am
         pronouns: str | None = None,  # F87
+        first_surface: str | None = None,  # CH2: one they're on; "" for the usual
     ) -> Member:
         """Personal settings: only the member themselves (or SYSTEM) may change them."""
         self._require_self(actor, member_id)
@@ -888,6 +890,10 @@ class AccountStore:
         if pronouns is not None:
             _check_pronouns(pronouns)
             changes["pronouns"] = pronouns
+        if first_surface is not None:
+            if first_surface and first_surface not in member.channels:
+                raise InvalidValue("Themi can only write first somewhere you chat with it")
+            changes["first_surface"] = first_surface or None
         if busy_times is not None:
             changes["busy_times"] = json.dumps([_busy_json(b) for b in busy_times])
             if len(busy_times) > MAX_BUSY_TIMES:

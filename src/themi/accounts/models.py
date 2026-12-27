@@ -106,6 +106,7 @@ class Member:
     # CM1a: talk with a plain chat model; a background pass picks out tasks (CM1b).
     # CR20b: the channels they're on ("telegram", "web_chat"), from member_identities.
     channels: tuple[str, ...] = ()
+    first_surface: str | None = None  # CH2: where Themi writes to them first; None: a phone
     kind: MemberKind = MemberKind.ADULT  # KM1
     nickname: str = ""  # KM1: what the family calls them ("Allie"); empty: their name
     pronouns: str = DEFAULT  # F87: she, he or they

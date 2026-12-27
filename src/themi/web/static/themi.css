@@ -56,6 +56,9 @@ fieldset { min-width: 0; }
 .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; }
 .tabs svg.dots { stroke-width: 3.5; }
+.tabs a { position: relative; }
+.tab-badge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--accent); color: var(--accent-fg); font-size: 0.7rem; line-height: 18px; text-align: center; }
 .menu { position: relative; }
 .menu > summary { list-style: none; display: flex; align-items: center; min-height: var(--tap);
   padding: 0 var(--space-2); color: var(--fg); font-weight: 500; }

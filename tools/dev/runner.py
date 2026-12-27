@@ -46,6 +46,7 @@ from themi import clock
 from themi.accounts import SYSTEM, AccountStore
 from themi.accounts.setup import run_invite
 from themi.ai.settings import AISettingsStore
+from themi.channels.surfaces import SLACK_FIRST
 from themi.channels.telegram import OFFSET_KEY
 from themi.settings import Settings, read_dotenv
 from themi.storage import open_database
@@ -123,7 +124,13 @@ def continue_numbering(settings: Settings, simulator: Simulator) -> None:
     """A new simulator would number messages from 100 again; carry on after the dev data's."""
     store = _store(settings)
     try:
-        highest = store.db.scalar("SELECT MAX(telegram_message_id) FROM message_log") or 0
+        highest = (
+            store.db.scalar(
+                "SELECT MAX(telegram_message_id) FROM message_log WHERE telegram_message_id < ?",
+                (SLACK_FIRST,),  # Telegram's own numbers, not another surface's
+            )
+            or 0
+        )
     finally:
         store.db.close()
     simulator.number_messages_after(int(highest))

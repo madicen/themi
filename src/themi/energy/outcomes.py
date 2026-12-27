@@ -20,6 +20,7 @@ from typing import Any, Literal
 from themi import clock
 from themi.accounts import AccountStore, Member
 from themi.channels.events import InboundEvent
+from themi.channels.surfaces import on_a_page
 from themi.energy.kinds import KindTable
 from themi.energy.model import band_for, hour_of_week, in_state, prior
 from themi.localtime import to_utc_iso
@@ -72,8 +73,8 @@ class OutcomeTracker:
         capacity = self._read(row["member_id"])
         self.db.execute(
             "INSERT OR IGNORE INTO prompt_outcomes (member_id, outbox_id, telegram_message_id, "
-            "kind, sent_at, hour_of_week, respond_by, capacity, capacity_band) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "kind, sent_at, hour_of_week, respond_by, capacity, capacity_band, unseen) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 row["member_id"],
                 row["id"],
@@ -84,9 +85,26 @@ class OutcomeTracker:
                 to_utc_iso(sent_at + TIMEOUTS.get(row["kind"], DEFAULT_TIMEOUT)),
                 capacity,
                 band_for(capacity) if capacity is not None else None,
+                int(on_a_page(message_id)),
             ),
         )
         self._record_facts(row, sent_at)  # EM8a
+
+    def seen(self, member_id: int, message_ids: list[int]) -> None:
+        """CH2: a page has just shown them these. Nothing told them before, so the time to
+        answer starts now; one never seen is never "ignored"."""
+        now = clock.now()
+        marks = ", ".join("?" * len(message_ids))
+        for row in self.db.query(
+            "SELECT id, kind FROM prompt_outcomes WHERE member_id = ? AND unseen = 1 "
+            f"AND telegram_message_id IN ({marks})",
+            (member_id, *message_ids),
+        ):
+            until = now + TIMEOUTS.get(row["kind"], DEFAULT_TIMEOUT)
+            self.db.execute(
+                "UPDATE prompt_outcomes SET unseen = 0, respond_by = ? WHERE id = ?",
+                (to_utc_iso(until), row["id"]),
+            )
 
     def _record_facts(self, row: dict[str, Any], sent_at: datetime) -> None:
         if self.facts is None:
@@ -140,7 +158,7 @@ class OutcomeTracker:
         if row is None:
             row = self.db.one(
                 "SELECT * FROM prompt_outcomes WHERE member_id = ? AND outcome IS NULL "
-                "AND respond_by > ? ORDER BY sent_at DESC LIMIT 1",
+                "AND unseen = 0 AND respond_by > ? ORDER BY sent_at DESC LIMIT 1",
                 (member.id, now),
             )
         if row is None:
@@ -157,7 +175,8 @@ class OutcomeTracker:
     def expire(self) -> int:
         """Messages nobody responded to in time count as ignored."""
         rows = self.db.query(
-            "SELECT * FROM prompt_outcomes WHERE outcome IS NULL AND respond_by <= ?",
+            "SELECT * FROM prompt_outcomes WHERE outcome IS NULL AND unseen = 0 "
+            "AND respond_by <= ?",
             (to_utc_iso(clock.now()),),
         )
         for row in rows:

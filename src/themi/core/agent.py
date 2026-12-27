@@ -790,6 +790,8 @@ class Agent:
                 return
             async with channel.typing(member):
                 transcript = await self._transcribe(member, event)
+            if (heard := getattr(channel, "heard", None)) is not None:
+                heard(member, event.message_id, transcript)  # CH3: shown on the page
             if transcript is None:
                 await self._reply(member, VOICE_FAILED_TEXT)
                 return
@@ -1021,11 +1023,14 @@ class Agent:
         don't count: "Go ahead, or not now?" on the next card isn't a different question."""
         if not item.message_ids:
             return False
+        marks = ", ".join("?" * len(item.message_ids))
         rows = self.services.store.db.query(
+            # by the log's own order: numbers on two surfaces can't be compared (CH1)
             "SELECT telegram_message_id FROM message_log WHERE member_id = ? "
-            "AND direction = 'out' AND kind != 'edit' AND telegram_message_id > ? "
-            "AND text LIKE '%?%'",
-            (member.id, max(item.message_ids)),
+            "AND direction = 'out' AND kind != 'edit' AND text LIKE '%?%' AND id > "
+            "(SELECT COALESCE(MAX(id), 0) FROM message_log WHERE member_id = ? "
+            f"AND direction = 'out' AND kind != 'edit' AND telegram_message_id IN ({marks}))",
+            (member.id, member.id, *item.message_ids),
         )
         return any(r["telegram_message_id"] not in cards for r in rows)
 

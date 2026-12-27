@@ -517,6 +517,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
             "pronoun_choices": pronouns.CHOICES,  # F35a
             "themi_pronouns": pronouns.chosen(app.store),
             "person_pronouns": PRONOUNS,  # F87
+            "surfaces": surface_choices(app, member),  # CH2
         }
         page = SettingsPage(app, Preferences, member, CORE_ROWS)
         groups = page.groups(values, opened, typed)
@@ -550,6 +551,7 @@ def core_routes(kit: Kit, menu: Menu) -> APIRouter:
                     listen_first=form.get("listen_first") == "on",
                     day_ends=as_int(form.get("day_ends")),
                     pronouns=str(form.get("pronouns", "")) or None,
+                    first_surface=(str(form["first_surface"]) if "first_surface" in form else None),
                     tracking={
                         name: form.get(f"track_{name}") == "on"
                         for name in app.store.tracking_inputs()
@@ -808,6 +810,13 @@ OFF_BAR = "Taken off your bar"
 NOT_A_PAGE = "Only pages from the More page can go on the bar."
 
 
+def surface_choices(app: Any, member: Member) -> list[tuple[str, str]]:
+    """CH2: the surfaces Themi can write to them on, the usual first one first."""
+    titles = {type(m).name: type(m).title for m in app.modules}
+    usual = app.channel.surfaces(replace(member, first_surface=None))
+    return [(name, titles.get(name, name.replace("_", " ").capitalize())) for name in usual]
+
+
 class PageSettings:
     """ST4: the Settings rows that shape a page, linked at its foot: its own module's, then
     those of the modules its entry names. `page_settings(path, member)` in base.html."""
@@ -931,6 +940,7 @@ class Menu:
                     "current": _is_on(href, path),
                     "dots": False,
                     "new_tab": self.new_tab(href),
+                    "badge": entry.badge(member) if entry and entry.badge else 0,
                 }
             )
         on_some = any(item["current"] for item in items)
@@ -942,6 +952,7 @@ class Menu:
                 "current": not on_some,
                 "dots": True,
                 "new_tab": False,
+                "badge": 0,
             }
         )
         return items
