@@ -418,7 +418,8 @@ class LittleModule(StageModule):
         }
     )
     household = LittleSettings
-    optional = ("travel",)  # KL5: installed first, so her time joins the leave times
+    # KL5: travel installed first, so her time joins the leave times; HH19: a routine that waits
+    optional = ("travel", "routines")
     # KL2, KL6: whether she's brought in, her bag, a sick day's offer
     message_kinds = (
         MessageKind("child.cue", "neither", held_by=(*COMPANY, "burnout", "trip")),
@@ -439,7 +440,10 @@ class LittleModule(StageModule):
         from themi_home.little_routines import PictureRoutines
         from themi_home.web.little_wall_pages import helped_part, pictures_part
 
-        ctx.wall(pictures_part(ctx.provide(PictureRoutines(ctx.services))))  # KL3
+        pictures = ctx.provide(PictureRoutines(ctx.services))  # KL3
+        ctx.wall(pictures_part(pictures))
+        if (routines := ctx.services.maybe(keys.routines)) is not None:
+            routines.waits.append(pictures.waits)  # HH19
         from themi_home.little_together import TogetherTiles
 
         ctx.wall(helped_part(ctx.provide(TogetherTiles(ctx.services))))  # KL4

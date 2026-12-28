@@ -172,6 +172,9 @@ class Routines:
         self.tick_listeners: list[Callable[[Item, date], Awaitable[None]]] = []
         # BO6b: what changes a routine's steps for a day (burnout mode's short version, and a
         # step someone has for another), each given the steps so far.
+        # HH19: a module's word that a routine isn't on at a time (one done with a child who's at
+        # their other home then)
+        self.waits: list[Callable[[int, datetime], bool]] = []
         self.shown_as: list[Callable[[Routine, date, list[Item]], list[Item]]] = []
 
     def install(self) -> None:
@@ -401,7 +404,7 @@ class Routines:
                     (routine.id, today.isoformat()),
                 )
                 items = self.today_items(routine, today)
-                if not items:
+                if not items or self.waiting(routine, end):
                     continue
                 still = [i for i in items if not self.ticked(i, today)]
                 words = (
@@ -427,6 +430,10 @@ class Routines:
                 )
                 sent += 1
         return sent
+
+    def waiting(self, routine: Routine, at: datetime) -> bool:
+        """HH19: one a module says isn't on now: nothing asks about it, or counts it."""
+        return any(waits(routine.id, at) for waits in self.waits)
 
     async def show_tick(self, item: Item, day: date) -> None:
         """A tick made away from the check (a display, chat): the check sent for that day

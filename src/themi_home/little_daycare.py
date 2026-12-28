@@ -216,7 +216,13 @@ class Daycare:
             row = self._day_row(child.id, tomorrow)
             if found is None or found[1] or (row is not None and row["staged_at"]):
                 continue
-            plan = found[0]
+            plan, with_us = found[0], self.services.get(keys.children).with_us
+            here = {  # HH19: the home she's at then takes her, or picks her up
+                which: with_us(child.id, datetime.combine(tomorrow, at, self.zone()))
+                for which, at in (("drop_off", plan.drop_at), ("pick_up", plan.pick_at))
+            }
+            if not any(here.values()):
+                continue
             self._ensure_row(child.id, tomorrow)
             self.db.execute(
                 "UPDATE little_daycare_days SET staged_at = ? WHERE child_id = ? AND day = ?",
@@ -224,9 +230,9 @@ class Daycare:
             )
             for which, at, by in (("drop_off", plan.drop_at, plan.drop_by),
                                   ("pick_up", plan.pick_at, plan.pick_by)):  # fmt: skip
-                if by is not None:
+                if by is not None and here[which]:
                     await self._stage(child, tomorrow, which, at, self.store.get_member(by))
-            if plan.drop_by is not None:
+            if plan.drop_by is not None and here["drop_off"]:
                 await self._bag(child, self.store.get_member(plan.drop_by))
 
     def _title(self, child: Child, which: str) -> str:

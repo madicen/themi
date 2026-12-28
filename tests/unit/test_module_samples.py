@@ -73,7 +73,7 @@ def test_a_childs_sample_compares_and_grades_nothing() -> None:
     children = [
         cls for cls in WITH.values() if cls.group is not None and cls.group.id == "children"
     ]
-    assert len(children) == 6  # the stages, and Santa (SN1)
+    assert len(children) == 7  # the stages, Santa (SN1) and two homes (HH15)
     for cls in children:
         for said in cls.sample:
             assert not re.search(grading, said.words, re.I), said.words

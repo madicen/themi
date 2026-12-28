@@ -17,6 +17,7 @@ from themi.accounts import Child
 from themi.core.tools import ToolAsks, ToolContext, ToolFailed, tool
 from themi_home import keys
 from themi_home.baby import (
+    OTHER_HOME,
     BabyLogs,
     ChildLog,
     clock_words,
@@ -77,7 +78,9 @@ def spans(logs: BabyLogs, child_id: int, start: datetime, end: datetime) -> list
             left = None
     if left is not None:
         out.append(_span(left, logs.first_after(child_id, "home", left.at)))
-    return out
+    if logs.days_away is not None:  # HH19: nobody here knows those hours either
+        out += [Away(a, b, OTHER_HOME, {}) for a, b in logs.days_away(child_id, start, end)]
+    return sorted(out, key=lambda a: a.left)
 
 
 def _span(left: ChildLog, home: ChildLog | None) -> Away:
@@ -87,8 +90,12 @@ def _span(left: ChildLog, home: ChildLog | None) -> Away:
 
 def hours_in(away: list[Away], start: datetime, end: datetime) -> timedelta:
     """How much of [start, end) she was away for."""
-    cut = (min(a.until(end), end) - max(a.left, start) for a in away)
-    return sum((max(timedelta(), span) for span in cut), timedelta())
+    total, upto = timedelta(), start
+    for one in sorted(away, key=lambda a: a.left):  # two that overlap count once
+        since, until = max(one.left, upto), min(one.until(end), end)
+        if until > since:
+            total, upto = total + (until - since), until
+    return total
 
 
 # ----- the tool -----------------------------------------------------------------------

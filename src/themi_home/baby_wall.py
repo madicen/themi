@@ -19,6 +19,7 @@ from themi.accounts import Child, Member
 from themi.localtime import to_utc_iso
 from themi_home.baby import (
     ON_CARD,
+    OTHER_HOME,
     PLACES,
     SIDES,
     BabyLogs,
@@ -225,8 +226,11 @@ class BabyWall:
         found = (
             self.card(baby, now, asked if asked.child_id == baby.id else Asked())
             for baby in self.logs.babies()
-            if self.logs.last(baby.id, *ON_CARD) is not None
-            or (self.shifts.night_of(now) is not None and self.on(now))
+            if self.logs.children.with_us(baby.id, now)  # HH19
+            and (
+                self.logs.last(baby.id, *ON_CARD) is not None
+                or (self.shifts.night_of(now) is not None and self.on(now))
+            )
         )
         return tuple(found)
 
@@ -340,13 +344,16 @@ class BabyWall:
     ) -> DoseAsk:
         when = at or now
         near = self.medicines.near_dose(baby.id, medicine.name, when)
-        if near is not None:
-            words = self.medicines.near_words(baby, medicine.name, when, near)
-            return DoseAsk(medicine.id, words, True, near.key)
+        words = self.medicines.near_words(baby, medicine.name, when, near) if near else ""
+        words = f"{words} {self.medicines.caution(baby.id, medicine.name)}".strip()  # HH17
+        if words:
+            seen = self.medicines.asks_first(baby.id, medicine.name, when)
+            return DoseAsk(medicine.id, words, True, seen)
         line = f"This logs it as given {self.at_time(at, now) if at else 'now'}."
         last = self.medicines.last_dose(baby.id, medicine.name, now)
         if last is not None:
             by = f", given by {last.by_name}" if last.by_name else ""
+            by = f", at {last.by_name}" if last.by_name == OTHER_HOME else by
             line += f" The last one was {self.at_time(last.at, now)}{by}."
         return DoseAsk(medicine.id, line, False, "")
 
@@ -361,8 +368,8 @@ class BabyWall:
         if by is not None and not self.logs.children.can_act_for(by.id, child_id):
             raise ValueError("not theirs to log")
         at = picked_time(form.get("at", ""), clock.now())
-        near = self.medicines.near_dose(child_id, medicine.name, at or clock.now())
-        if near is not None and near.key != form.get("seen", ""):
+        asks = self.medicines.asks_first(child_id, medicine.name, at or clock.now())
+        if asks and asks != form.get("seen", ""):
             return False
         details = {"medicine": medicine.name, "dose": medicine.dose}
         self.logs.log(child_id, "dose", details, at=at, by=by or self.up_with_her())

@@ -107,6 +107,10 @@
   "trips.calendar": 3600,
   "trips.tick": 600,
   "tween.trips": 300,
+  "two_homes.handovers": 300,
+  "two_homes.schedule": 900,
+  "two_homes.sync": 300,
+  "two_homes.tell": 300,
   "usage.prune": 21600,
   "vacuum.wall": 60,
   "weather.refresh": 3600

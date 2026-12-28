@@ -404,6 +404,17 @@ locked. Whatever Themi did on its own is always said in its reply.
   hears about what, whose calendar shows to whom, and which adults are a child's guardians.
 - **Tasks for some of you.** A chore can take turns among everyone or just the people it's
   for, and someone can sit the shared chores out.
+- **A child with two homes**, once you turn on Two homes in Modules. Separated parents each have
+  a Themi of their own, linked for the child: a code, and a yes from each.
+  - The child's schedule, medicines, doses and allergies are kept in both. Tasks, calendars,
+    guests and who's in the house never cross, and either parent can end it at any time.
+  - A dose given in one home counts before the next in the other. When the other home can't be
+    reached, Themi says so.
+  - Whose days: alternating weeks, 2-2-3, 2-2-5-5, school days and weekends, or by hand, with
+    swaps and holidays by turns. One suggests and the other agrees. Themi never counts them.
+  - While the child's away, routines, bags and medicine reminders wait. An hour before a
+    handover there's a card with the time, the place and what goes along.
+  - No Themi at the other home? Give that parent a private page, or keep the days yourself.
 - **Any country.** The first visit asks where you live. That sets the currency, °C or °F, the
   12 or 24 hour clock, and who to call, each of which can be changed. A crisis line is only
   filled in where it's been confirmed; otherwise Themi asks you for one. Some modules only work

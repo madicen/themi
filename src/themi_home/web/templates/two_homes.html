@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{#- HH15: a child's other home: linking, what crosses, and ending it. Guardians only. What the
+    other home wrote is shown as its words, in quotes. -#}
+{% from "_page.html" import page_head %}
+{% block title %}The other home · Themi{% endblock %}
+{% block content %}
+{% if not child %}
+{{ page_head("The other home") }}
+<p class="empty muted">You aren't a guardian of a child here.</p>
+{% else %}
+{{ page_head(child.called ~ "'s other home", "A link with the Themi at the other home. Each home keeps its own.") }}
+{% if kids | length > 1 %}
+<nav class="seg" aria-label="Which child">
+  {% for c in kids %}<a href="{{ page }}?child={{ c.id }}"{% if c.id == child.id %} aria-current="true"{% endif %}>{{ c.called }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% macro hidden() %}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="child" value="{{ child.id }}">
+{% if link %}<input type="hidden" name="link" value="{{ link.id }}">{% endif %}
+{% endmacro %}
+
+{% if link and link.linked %}
+<section class="card" id="linked">
+  <h2>Linked</h2>
+  <p>{{ "What crosses: her schedule, her medicines and when each dose was given, and her allergies." | spoken(child) }}
+  Tasks, calendars, guests, routines and who's in the house never do.</p>
+  <form method="post" action="{{ page }}">
+    {{ hidden() }}
+    <fieldset>
+      <legend>Add to what the other home sees</legend>
+      {% for m in switches %}
+      <p><label><input type="checkbox" name="{{ m.id }}" value="1"{% if m.id in link.shares %} checked{% endif %}> {{ m.title }}</label></p>
+      {% endfor %}
+      <p class="muted">Only what's in your own Themi. You can take any of it back.</p>
+    </fieldset>
+    <fieldset>
+      <legend>In this home</legend>
+      <p><label><input type="checkbox" name="house_sees" value="1"{% if link.house_sees %} checked{% endif %}> Everyone here sees what comes from the other home, on the wall too</label></p>
+    </fieldset>
+    <button name="action" value="share">Save</button>
+  </form>
+</section>
+{% elif link and link.state == "asked" and link.their_name %}
+<section class="card" id="same">
+  <h2>Is this the same child?</h2>
+  <p>The other home's is “{{ link.their_name }}”, born {{ link.their_birth.strftime("%B %-d, %Y") }}.
+  Yours is {{ child.name }}, born {{ child.birth_date.strftime("%B %-d, %Y") }}.</p>
+  {% if link.ours_yes %}
+  <p class="muted">You've said yes. It's linked once the other home says yes too.</p>
+  {% else %}
+  <p class="muted">Nothing crosses until both homes say yes. Names, nicknames and pronouns stay each home's own.</p>
+  {% endif %}
+  <form method="post" action="{{ page }}" class="buttons">
+    {{ hidden() }}
+    {% if not link.ours_yes %}<button name="action" value="same" class="primary">Yes, the same child</button>{% endif %}
+    <button name="action" value="not_same">{{ "Stop" if link.ours_yes else "No" }}</button>
+  </form>
+</section>
+{% else %}
+{% if link and link.ended_at and link.linked_at %}
+<section class="card" id="ended">
+  <h2>The link has ended</h2>
+  <p>What was shared up to then is still here, and still there. Nothing more crosses.</p>
+</section>
+{% endif %}
+<section class="card" id="make">
+  <h2>Link with another home</h2>
+  <p>{{ "For parents who live apart, each with a Themi. Her schedule, medicines and allergies cross, and nothing about either home." | spoken(child) }}
+  A parent in either home can end it at any time.</p>
+  <p class="banner warn">The other home will learn this Themi's web address{% if url %}: {{ url }}{% endif %}.</p>
+  {% if code %}
+  <p>Give the other parent this code and that address. It works once, for 15 minutes.</p>
+  <p class="code"><strong>{{ code }}</strong></p>
+  {% endif %}
+  <form method="post" action="{{ page }}" class="buttons">
+    {{ hidden() }}
+    <button name="action" value="code">Show a{{ " new" if code }} code</button>
+  </form>
+  <h3>Or enter theirs</h3>
+  <form method="post" action="{{ page }}" class="inline-field">
+    {{ hidden() }}
+    <label>Their Themi's address <input name="url" type="url" placeholder="https://" required></label>
+    <label>Their code <input name="code" autocomplete="off" required></label>
+    <button name="action" value="enter">Go on</button>
+  </form>
+</section>
+{% endif %}
+
+{% if link and link.linked_at %}
+{% macro row_form(row) %}
+<form method="post" action="{{ page }}" class="buttons">
+  {{ hidden() }}
+  <input type="hidden" name="row" value="{{ row.id }}">
+  {{ caller() }}
+</form>
+{% endmacro %}
+{# HH16: what both homes keep #}
+<section class="card" id="medicines">
+  <h2>Medicines</h2>
+  {% for m in medicines %}
+  <h3>{{ m.name }}</h3>
+  <p>{{ saved_words(m.medicine) if m.medicine else "Stopped" }}.</p>
+  {% if m.differ and link.linked %}
+  <div class="banner warn">
+    <p>The homes differ: here it's {{ every_words(m.ours) }}, at the other home {{ every_words(m.theirs) }}.
+    Themi asks before each dose until a guardian in each home agrees one. The label, the pharmacist or the doctor can say which.</p>
+    {% call row_form(m) %}<input type="hidden" name="action" value="agree">
+    {% for hours in (m.ours, m.theirs) %}<button name="every" value="{{ hours or '' }}">It's {{ every_words(hours) }}</button>{% endfor %}{% endcall %}
+  </div>
+  {% endif %}
+  {% if m.earlier and link.linked %}
+  <p class="muted">The one before: {{ m.earlier }}.</p>
+  {% if not m.seen_here %}{% call row_form(m) %}<button name="action" value="seen">Seen</button>{% endcall %}{% endif %}
+  {% endif %}
+  {% else %}
+  <p class="muted">None now. One saved in either home shows in both.</p>
+  {% endfor %}
+</section>
+<section class="card" id="allergies">
+  <h2>Allergies</h2>
+  {% for a in allergies %}
+  <h3>{{ a.words }}</h3>
+  {% if a.gone_here %}<p class="muted">Taken away here. It still counts until the other home takes it away too.</p>
+  {% elif a.gone_there %}<p class="muted">The other home has taken this away. It still counts until you do too.</p>{% endif %}
+  {% call row_form(a) %}
+  {% if not a.gone_here %}<button name="action" value="gone">Take away</button>{% endif %}
+  {% if (a.gone_here or a.gone_there) and link.linked %}<button name="action" value="stays">Keep it</button>{% endif %}
+  {% endcall %}
+  {% else %}
+  <p class="muted">None known in either home.</p>
+  {% endfor %}
+  {% if link.linked %}
+  <form method="post" action="{{ page }}" class="inline-field">
+    {{ hidden() }}
+    <label>Add one <input name="words" autocomplete="off" required></label>
+    <button name="action" value="allergy">Add to both homes</button>
+  </form>
+  <p class="muted">As the doctor told you. Adding one counts at once in both homes.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if more %}
+<section class="card" id="more">
+  <h2>What the other home added</h2>
+  {% for title, lines in more %}
+  <h3>{{ title }}</h3>
+  <ul>{% for line in lines %}<li>{{ line }}</li>{% else %}<li class="muted">Nothing yet.</li>{% endfor %}</ul>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if link and link.linked %}
+<section class="card" id="end">
+  <h2>End the link</h2>
+  <p>It ends at once, and no reason is asked. Each home keeps its copy of what was shared up to then.
+  The other home is told once that it has ended.</p>
+  <form method="post" action="{{ page }}">
+    {{ hidden() }}
+    <button name="action" value="end" class="danger">End the link</button>
+  </form>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

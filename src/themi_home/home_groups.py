@@ -187,6 +187,33 @@ FLIGHTS = ToolGroup(  # FL1: following a flight, to pick someone up or to catch 
     order=126,
 )
 
+TWO_HOMES = ToolGroup(  # HH18: a child who has two homes, linked or not
+    name="two_homes",
+    description="a child with two homes: whose days are whose, the next handover, and a dose "
+    "given at the other home",
+    words=(
+        "other home|other house|hand-?over|custody|co-?parent|whose (?:day|week|weekend|night)"
+        "|\\bwho has (?:him|her|them|the kids?)\\b|(?:at|to|from) (?:his|her|their) "
+        "(?:mom|dad|mum|mother|father)'?s"
+    ),
+    examples=(
+        "Whose weekend is it?",
+        "Who has Ivo on Friday?",
+        "When's the next handover?",
+        "Is Ivo here on the 14th?",
+        "When does Ivo come back?",
+        "Is it my week with him?",
+        "Which days are at the other home?",
+        "He had Tylenol at his dad's at noon",
+        "She got her antibiotic at the other house this morning",
+        "Where does Ivo sleep on Christmas Eve?",
+        "What time do I pick him up from the other house?",
+        "Whose day is Thursday?",
+    ),
+    tools=("whose_days", "given_elsewhere"),
+    order=119,
+)
+
 SANTA = ToolGroup(  # SN1: where he is on Christmas Eve
     name="santa",
     description="Santa on Christmas Eve: where he is, whether he should wait, and the "

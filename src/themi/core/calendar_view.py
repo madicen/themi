@@ -40,6 +40,7 @@ class Entry:
     notes: str = ""  # WL7: its description as plain text, for the wall; the model sees it only
     # in a delimited data block, when a place is started from the event (F71e)
     words: str = ""  # what its owner calls that calendar's events that have no title
+    on_wall: bool = True  # HH18: False for one the wall, which anyone at home sees, leaves out
 
     @property
     def shown(self) -> str:

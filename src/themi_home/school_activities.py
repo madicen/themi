@@ -174,7 +174,11 @@ class Activities:
     def drives(self, member: Member, entry: Entry) -> bool | None:
         """Travel's `drives` hook: False when another parent is her driver for this."""
         activity = self.activity_for(entry.title)
-        if activity is None or activity.driver_id is None:
+        if activity is None:
+            return None
+        if not self.jobs.children.with_us(activity.child_id, entry.starts_at):
+            return False  # HH19: the other home drives
+        if activity.driver_id is None:
             return None
         return activity.driver_id == member.id
 
@@ -213,6 +217,8 @@ class Activities:
             for entry in reader.entries(member, now, now + GEAR_BEFORE):
                 activity = self.activity_for(entry.title)
                 if activity is None or not activity.gear or entry.starts_at <= now:
+                    continue
+                if not self.jobs.children.with_us(activity.child_id, entry.starts_at):  # HH19
                     continue
                 if activity.driver_id is not None and activity.driver_id != member.id:
                     continue

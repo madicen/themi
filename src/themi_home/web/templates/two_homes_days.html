@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{#- HH18 to HH22: whose days are whose, for a child's guardians. Nothing here counts them. -#}
+{% from "_page.html" import page_head %}
+{% block title %}Whose days · Themi{% endblock %}
+{% block content %}
+{% if not child %}
+{{ page_head("Whose days") }}
+<p class="empty muted">You aren't a guardian of a child here.</p>
+{% else %}
+{{ page_head(child.called ~ ": whose days", "Each day belongs to one home, from its handover on.") }}
+{% if kids | length > 1 %}
+<nav class="seg" aria-label="Which child">
+  {% for c in kids %}<a href="{{ page }}?child={{ c.id }}"{% if c.id == child.id %} aria-current="true"{% endif %}>{{ c.called }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% macro hidden(action="") %}
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="child" value="{{ child.id }}">
+{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}
+{% endmacro %}
+{% macro handover() %}
+<label>Handover at <input type="time" name="at"></label>
+<label>Where <input name="place" maxlength="80" autocomplete="off"></label>
+{% endmacro %}
+
+{% if card_url %}
+<section class="card" id="card-link">
+  <h2>The other parent's page</h2>
+  <p>Send them this link. Whoever has it can open the page, and it's shown here only this once.</p>
+  <p class="code"><strong>{{ card_url }}</strong></p>
+</section>
+{% endif %}
+
+{% if waiting %}
+<section class="card" id="waiting">
+  <h2>Waiting for an answer</h2>
+  {% for d in waiting %}
+  <p>{{ said(d) }}</p>
+  <form method="post" action="{{ page }}" class="buttons">
+    {{ hidden() }}<input type="hidden" name="row" value="{{ d.id }}">
+    {% if d.by_us %}<button name="action" value="withdraw">Take it back</button>
+    {% else %}<button name="action" value="yes" class="primary">Yes</button> <button name="action" value="no">Not this time</button>{% endif %}
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card" id="days">
+  <h2>The days</h2>
+  {% if now_words %}<p>{{ now_words }}</p>{% endif %}
+  {% if lines %}<ul>{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">None set. Pick a pattern below{{ ", and the other home agrees it" if link else "" }}.</p>{% endif %}
+  {% if agreed %}
+  <h3>{{ "What both homes agreed" if link else "What's set" }}</h3>
+  {% for d in agreed %}
+  <p>{{ said(d) }}</p>
+  {% if not link %}<form method="post" action="{{ page }}">{{ hidden("withdraw") }}<input type="hidden" name="row" value="{{ d.id }}"><button>Take away</button></form>{% endif %}
+  {% endfor %}
+  {% endif %}
+</section>
+
+<section class="card" id="set">
+  <h2>{{ "Suggest days" if link else "Set the days" }}</h2>
+  <p class="banner">If a court order says whose days are whose, it comes first: set these to match it.</p>
+  <details><summary>A pattern</summary>
+  <form method="post" action="{{ page }}">
+    {{ hidden("pattern") }}
+    <p><label>Pattern <select name="pattern" required><option value="">Choose one</option>{% for id, title in patterns.items() %}<option value="{{ id }}">{{ title }}</option>{% endfor %}</select></label></p>
+    <p><label>From <input type="date" name="starts" min="{{ today }}" required></label>
+      <span class="muted">School days and weekends start on a Monday.</span></p>
+    <p><label>Starting (or school days) at <select name="first"><option value="here">this home</option><option value="there">the other home</option></select></label></p>
+    <p><label>Handover at <input type="time" name="at" required></label>
+      <label>Where <input name="place" maxlength="80" autocomplete="off"></label></p>
+    <p class="muted">The other home sees the place as you type it.</p>
+    <p><label>A third home's name, if there is one <input name="third" maxlength="40" autocomplete="off"></label>
+      <span class="muted">With alternating weeks it has every third week.</span></p>
+    <details><summary>Days picked by hand: two weeks, then the same again</summary>
+      {% for n in picks %}<label>Day {{ n + 1 }} <select name="pick{{ n }}"><option value="here">this home</option><option value="there">the other home</option><option value="third">the third home</option></select></label> {% endfor %}
+    </details>
+    <button>{{ "Suggest it" if link else "Save" }}</button>
+  </form></details>
+  <details><summary>A swap, for a day or a stretch</summary>
+  <form method="post" action="{{ page }}">
+    {{ hidden("swap") }}
+    <p><label>First day <input type="date" name="first" min="{{ today }}" required></label>
+      <label>Last day <input type="date" name="last" min="{{ today }}"></label></p>
+    <p><label>At <select name="home"><option value="here">this home</option><option value="there">the other home</option></select></label></p>
+    <p>{{ handover() }}</p>
+    <p class="muted">Leave the time and place empty for the usual ones.{% if link %} No reason is asked for, and with no answer it lapses.{% endif %}</p>
+    <button>{{ "Suggest it" if link else "Save" }}</button>
+  </form></details>
+  <details><summary>A holiday</summary>
+  <form method="post" action="{{ page }}">
+    {{ hidden("holiday") }}
+    <p><label>Its name <input name="title" maxlength="60" autocomplete="off" required></label></p>
+    <p><label>Month <select name="month">{% for m in months %}<option value="{{ loop.index }}">{{ m }}</option>{% endfor %}</select></label>
+      <label>Day <input type="number" name="day" min="1" max="31" value="1"></label></p>
+    <p><label>Or the <select name="nth"><option value="0">(that day)</option><option value="1">first</option><option value="2">second</option><option value="3">third</option><option value="4">fourth</option><option value="-1">last</option></select></label>
+      <label>weekday <select name="weekday">{% for w in weekdays %}<option value="{{ loop.index0 }}">{{ w }}</option>{% endfor %}</select></label> of that month</p>
+    <p><label>For how many days <input type="number" name="days" min="1" max="31" value="1"></label></p>
+    <p><label>Whose <select name="whose"><option value="turns_here">by turns, this home first</option><option value="turns_there">by turns, the other home first</option><option value="here">this home, each year</option><option value="there">the other home, each year</option></select></label>
+      <label>from <input type="number" name="since" min="{{ year - 1 }}" max="{{ year + 5 }}" value="{{ year }}"></label></p>
+    <p>{{ handover() }}</p>
+    <p class="muted">Holidays come before the pattern. One with the same name takes the old one's place.</p>
+    <button>{{ "Suggest it" if link else "Save" }}</button>
+  </form></details>
+</section>
+
+<section class="card" id="schedule">
+  <h2>{{ child.called }}'s schedule</h2>
+  {% for e in entries %}
+  <p><b>{{ e.title }}</b> {{ when(e) }}{% if e.place %}, {{ e.place }}{% endif %}{% if link and not e.ours %} <span class="muted">from the other home</span>{% endif %}</p>
+  {% if link and e.ours and not e.source %}
+  <form method="post" action="{{ page }}">{{ hidden("remove") }}<input type="hidden" name="uid" value="{{ e.uid }}"><button>Take away</button></form>
+  {% elif link and not e.ours %}
+  <details><summary>Suggest another time</summary>
+  <form method="post" action="{{ page }}" class="inline-field">{{ hidden("suggest_time") }}<input type="hidden" name="uid" value="{{ e.uid }}">
+    <label>Day <input type="date" name="day" min="{{ today }}" required></label> <label>At <input type="time" name="at" required></label><button>Suggest it</button></form></details>
+  {% endif %}
+  {% else %}<p class="muted">Nothing coming up.</p>{% endfor %}
+  {% if link %}
+  <details><summary>Add something for both homes to see</summary>
+  <form method="post" action="{{ page }}" class="inline-field">
+    {{ hidden("add") }}
+    <label>What <input name="title" maxlength="120" autocomplete="off" required></label>
+    <label>Where <input name="place" maxlength="120" autocomplete="off"></label>
+    <label>Day <input type="date" name="day" min="{{ today }}" required></label>
+    <label>From <input type="time" name="at" required></label>
+    <label>To <input type="time" name="until"></label>
+    <button>Add</button>
+  </form></details>
+  <p class="muted">Checkups, activities and daycare come from what's in each home's Themi. Your calendar doesn't cross.</p>
+  {% endif %}
+</section>
+
+<section class="card" id="along">
+  <h2>What goes along</h2>
+  <form method="post" action="{{ page }}">
+    {{ hidden("along") }}
+    <p><label>One thing on a line, on the card an hour before a handover from here
+      <textarea name="items" rows="5">{{ along }}</textarea></label></p>
+    <button>Save</button>
+  </form>
+</section>
+
+{% if not link %}
+<section class="card" id="other-page">
+  <h2>If the other parent has no Themi</h2>
+  <p>{{ "A private page for them: her medicines, last doses, allergies and schedule. They can log a dose there, and it counts here. It needs no account, and says nothing about this home." | spoken(child) }}</p>
+  <form method="post" action="{{ page }}" class="buttons">
+    {{ hidden() }}
+    <button name="action" value="card">{{ "Make a new link" if has_card else "Make the page" }}</button>
+    {% if has_card %}<button name="action" value="end_card" class="danger">End it</button>{% endif %}
+  </form>
+  {% if has_card %}<p class="muted">There's one now. A new link ends the old one.</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="card" id="copy">
+  <h2>A copy for you</h2>
+  <p>{{ "Everything this Themi keeps about her, as a text file." | spoken(child) }} Themi isn't a legal record, and the file says so.</p>
+  <p><a class="button" href="{{ page }}/copy?child={{ child.id }}" download>Get the copy</a></p>
+</section>
+{% endif %}
+{% endblock %}

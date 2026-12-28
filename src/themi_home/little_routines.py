@@ -79,6 +79,11 @@ class PictureRoutines:
         )
         return row["child_id"] if row else None
 
+    def waits(self, routine_id: int, at: datetime) -> bool:
+        """HH19: a routine done with her, while she's at her other home (`Routines.waits`)."""
+        child_id = self.with_her(routine_id)
+        return child_id is not None and not self._children().with_us(child_id, at)
+
     def routines_with(self, child_id: int) -> list[Routine]:
         """KS2: the routines a parent does with her, for her column on the wall."""
         routines = self.routines
@@ -176,6 +181,8 @@ class PictureRoutines:
         now = now or clock.now()
         cards = []
         for child in self.little_ones():
+            if not self._children().with_us(child.id, now):  # HH19
+                continue
             for row in self.db.query(
                 "SELECT routine_id FROM little_routines WHERE child_id = ? ORDER BY routine_id",
                 (child.id,),

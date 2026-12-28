@@ -55,6 +55,8 @@ class DirtyGaps:
         dirty = self.logs.last_dirty(child_id, now)
         if dirty is None or self.logs.away(child_id, now) is not None:
             return None
+        if not self.logs.children.with_us(child_id, now):  # HH19
+            return None
         gap = now - dirty.at - self._away(child_id, dirty.at, now)
         return dirty if gap >= timedelta(hours=hours) else None
 

@@ -1723,6 +1723,8 @@ class WallView:
             ):
                 if entry.event_id and (entry.calendar_id, entry.event_id) in seen:
                     continue
+                if not entry.on_wall:
+                    continue
                 seen.add((entry.calendar_id, entry.event_id))
                 family = bool(whose)  # " (on the Madicen Family calendar)"
                 shown = family or shares

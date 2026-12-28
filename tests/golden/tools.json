@@ -283,6 +283,10 @@
     "group": "maintenance",
     "spec": "998dce8da9fe"
   },
+  "given_elsewhere": {
+    "group": "two_homes",
+    "spec": "4406d6ef22c5"
+  },
   "guide_from_picture": {
     "group": "core",
     "spec": "78125cb1b69b"
@@ -369,7 +373,7 @@
   },
   "more_tools": {
     "group": "core",
-    "spec": "852316bb2f7d"
+    "spec": "c02371199aaf"
   },
   "move_expense": {
     "group": "spending",
@@ -882,5 +886,9 @@
   "where_is_santa": {
     "group": "santa",
     "spec": "c0d639d658c5"
+  },
+  "whose_days": {
+    "group": "two_homes",
+    "spec": "f2e862a21dc9"
   }
 }

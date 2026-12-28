@@ -26,9 +26,13 @@ from themi.accounts.region import start_in
 from themi.ai.settings import AITask, RouteEntry
 from themi.app import build_app
 from themi.core import keys
+from themi.modules import Module
 from themi.standard.tasks import Task, TaskBoard
 from themi.standard.web_chat import WebChatChannel, WebChatModule
 from themi.web.auth import WebAuth
+from themi_home import keys as home_keys
+from themi_home.two_homes import TwoHomes, TwoHomesModule
+from themi_home.two_homes_wire import PATH, Unreachable
 from themi_home.wall import WallModule
 from themi_home.wall_devices import WALL_COOKIE, WallDevices
 
@@ -38,7 +42,7 @@ BORN = date(2026, 5, 2)
 class House:
     """One Themi, and the people who live with it."""
 
-    def __init__(self, name: str, *adults: str) -> None:
+    def __init__(self, name: str, *adults: str, more: Sequence[Module] = ()) -> None:
         clock.freeze(START)
         self.store = make_store()
         self.store.create_family(name, "America/Los_Angeles")
@@ -53,7 +57,7 @@ class House:
             self.store.cipher,
             None,
             provider_factory=self.models,
-            modules=[*modules, WebChatModule(), WallModule()],
+            modules=[*modules, WebChatModule(), WallModule(), *more],
         )
         self.store = self.app.store
         self.app.services.site_url = "http://themi.test"
@@ -202,3 +206,52 @@ def two_homes() -> tuple[House, House]:
     for home in homes:
         home.store.create_child(home.store.list_members()[0], "Ivo", BORN)
     return homes
+
+
+class Between:
+    """HH15: what's between the two homes: each one's messages go to the other's web address.
+    `down` cuts it; `sent` is everything that crossed, both ways."""
+
+    def __init__(self, *homes: House) -> None:
+        self.homes = {f"https://{h.store.list_members()[0].name.lower()}.example": h for h in homes}
+        self.down = False
+        self.sent: list[dict] = []
+        for url, home in self.homes.items():
+            home.app.services.site_url = url
+            links_of(home).send = self.send
+
+    async def send(self, url: str, body: dict, wait: float) -> dict:
+        if self.down or url not in self.homes:
+            raise Unreachable("The other home's Themi can't be reached.")
+        async with web_client(SimpleNamespace(app=self.homes[url].app)) as site:  # type: ignore[arg-type]
+            answer = (await site.post(PATH, json=body)).json()
+        self.sent += [body, answer]
+        return answer
+
+
+def links_of(home: House) -> TwoHomes:
+    return home.app.services.get(home_keys.two_homes)
+
+
+@pytest.fixture
+def apart() -> tuple[House, House, Between]:
+    """`two_homes`, each with the Two homes module: able to link, and not linked yet."""
+    homes = (
+        House("Gale's", "Gale", more=[TwoHomesModule()]),
+        House("Hana's", "Hana", more=[TwoHomesModule()]),
+    )
+    for home in homes:
+        home.store.create_child(home.store.list_members()[0], "Ivo", BORN, pronouns="he")
+    return *homes, Between(*homes)
+
+
+async def link(gale: House, hana: House) -> None:
+    """Ivo, linked: Gale shows a code, Hana enters it, and both say yes."""
+    code = links_of(gale).new_code(gale.member("Gale"), gale.child("Ivo").id)
+    made = await links_of(hana).enter(
+        hana.member("Hana"), hana.child("Ivo").id, "https://gale.example", code
+    )
+    await links_of(hana).same_child(hana.member("Hana"), made.id, True)
+    await gale.app.outbox.flush()
+    await gale.tap("Gale", "Yes, the same")
+    await hana.app.outbox.flush()

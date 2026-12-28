@@ -10,6 +10,7 @@ on the Modules page. The link is made in chat ("make a sitter card for Mom, unti
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -18,6 +19,7 @@ from themi import clock
 from themi.accounts import Child, Member
 from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.unsafe import SafetySettings
+from themi.core.wording import name_key
 from themi.localtime import to_utc_iso
 from themi_home import keys
 from themi_home.baby import (
@@ -92,6 +94,17 @@ class SitterLinks:
         self.services = logs.services
         self.store = logs.store
         self.db = logs.db
+        # HH16: allergies a child's other home knows, by the child's id
+        self.more_allergies: list[Callable[[int], list[str]]] = []
+
+    def allergies(self, child: Child) -> str:
+        """The household's own words, with what else is known; "" with neither."""
+        known = [self.store.household(BabySettings).allergies]
+        for source in self.more_allergies:
+            for words in source(child.id):
+                if all(name_key(words) not in name_key(k) for k in known):
+                    known.append(words)
+        return ", ".join(k for k in known if k)
 
     def make(
         self, actor: Member, child: Child, sitter: str, ends_at: datetime, *, allow_logs: bool
@@ -152,7 +165,7 @@ class SitterLinks:
         until = wall_time(ends, zone)
         if ends.astimezone(zone).date() != now.astimezone(zone).date():
             until = f"{ends.astimezone(zone):%a} {until}"
-        allergies = settings.allergies or child.spoken(
+        allergies = self.allergies(child) or child.spoken(
             "None saved here: ask us before giving her any food."
         )
         # F90: one button for sleep, the one that changes how she is now

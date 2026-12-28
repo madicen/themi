@@ -1748,6 +1748,30 @@
    "tools": [
     "where_is_santa"
    ]
+  },
+  {
+   "id": "two-homes-weekend",
+   "kind": "paraphrase",
+   "message": "Is this weekend mine or their dad's?",
+   "tools": [
+    "whose_days"
+   ]
+  },
+  {
+   "id": "two-homes-handover-where",
+   "kind": "paraphrase",
+   "message": "Where are we doing the hand-over on Monday?",
+   "tools": [
+    "whose_days"
+   ]
+  },
+  {
+   "id": "two-homes-given",
+   "kind": "paraphrase",
+   "message": "Her mom gave her Motrin at the other house at 4",
+   "tools": [
+    "given_elsewhere"
+   ]
   }
  ]
 }

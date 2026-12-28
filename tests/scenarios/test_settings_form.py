@@ -44,6 +44,7 @@ ADDED = {
     "fridge_in_morning": "ST1", "fridge_alerts": "ST1",
     "body_double_sound": "ST1", "body_double_volume": "ST1", "spotify_shuffle": "ST1",
     "wall_details": "HH4", "shares_chores": "HH8",
+    "child_here": "HH18", "morning": "HH18",
     "medicine_told": "BO6a", "burnout_hello": "BO8",
     "body_double_text_size": "BD6a", "body_double_theme": "BD6a",
     **{f"day_{n}": "ST1" for n in range(7)}, "start": "ST1", "end": "ST1",  # busy times' row

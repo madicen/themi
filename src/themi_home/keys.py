@@ -63,6 +63,7 @@ if TYPE_CHECKING:
     from themi_home.trip_ready import TripReady
     from themi_home.trip_supplies import TripSupplies
     from themi_home.tween import TweenPrivacy
+    from themi_home.two_homes import TwoHomes
     from themi_home.vacuum import Vacuum
     from themi_home.web_recipes import WebRecipes
     from themi_home.which_list import WhichList
@@ -93,6 +94,7 @@ trip_supplies: Key[TripSupplies] = Key("TripSupplies")  # VA4, WS17: will it las
 flights: Key[Flights] = Key("Flights")  # FL1: the flights followed
 flight_follow: Key[FlightFollow] = Key("FlightFollow")  # FL1: follow_flight and its buttons
 santa: Key[Santa] = Key("Santa")  # SN1: where he is on Christmas Eve
+two_homes: Key[TwoHomes] = Key("TwoHomes")  # HH15: a child linked with their other home
 calls: Key[VendorCalls] = Key("VendorCalls")
 spending: Key[Spending] = Key("Spending")
 expenses: Key[Expenses] = Key("Expenses")  # EX1a

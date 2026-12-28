@@ -141,6 +141,14 @@ class Children:
         # her ("your jobs", "when you have soccer"), never the records (`keeps`)
         self.kept: list[tuple[str, Callable[[Child], list[str]]]] = []
 
+        # HH19: whether she's at her other home then (HH18's agreed days); None: she has one home
+        self.elsewhere: Callable[[int, datetime], bool] | None = None
+
+    def with_us(self, child_id: int, at: datetime | None = None) -> bool:
+        """HH19: whether she's here then. What's said or asked about looking after her waits
+        while she isn't; her appointments don't."""
+        return self.elsewhere is None or not self.elsewhere(child_id, at or clock.now())
+
     # ----- what Themi keeps about her (KS9) ------------------------------------------
 
     def keeps(self, module: str, kinds: Callable[[Child], list[str]]) -> None:
