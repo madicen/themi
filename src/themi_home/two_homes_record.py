@@ -632,6 +632,16 @@ class Record:
             if row["from_setting"] and not row["gone_here"] and not known:
                 self._take_away(link, row)
 
+    def known_allergies(self, child: Child) -> list[str]:
+        """All that's known here, for who gives the child a dose (HH22): the setting's words
+        as they are, though it's for every child of this home, and both homes' list."""
+        on = self.homes.children.stage(child.id)
+        model = ALLERGIES.get(on.stage.id) if on is not None else None
+        said = getattr(self.homes.store.household(model), "allergies", "") if model else ""
+        found = [said] if said else []
+        found += [w for w in self.allergy_words(child.id) if name_key(w) not in name_key(said)]
+        return found
+
     def setting(self, child: Child) -> list[str] | None:
         """What the setting says, one each; None when it can't be about this child alone."""
         on = self.homes.children.stage(child.id)

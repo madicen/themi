@@ -105,9 +105,10 @@ async def test_only_a_guardian_links_changes_or_ends_it(apart: Apart) -> None:
     links, ivo = links_of(gale), gale.child("Ivo").id
     made = links.of(ivo)
     assert made is not None
+    made_id = made.id
     for refused in (
         lambda: links.new_code(step, ivo),
-        lambda: links.share(step, made.id, set(), True),
+        lambda: links.share(step, made_id, set(), True),
     ):
         with pytest.raises(PermissionError):
             refused()

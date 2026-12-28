@@ -33,6 +33,8 @@ ELSEWHERE = {
     "/children/baby": "/children",
     "/children/christmas": "/children",
     "/children/daycare": "/children",
+    "/children/days": "/children",
+    "/children/days/copy": "/children/days",
     "/children/help": "/children",
     "/children/home": "/children",
     "/children/jobs": "/children",

@@ -72,6 +72,9 @@
     "trip",
     "trip_leaving",
     "trip_offer",
+    "two_homes",
+    "two_homes_days",
+    "two_homes_schedule",
     "urgent_sender",
     "which_list"
   ],

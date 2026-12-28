@@ -194,6 +194,8 @@ class Cues:
         children = self.services.get(keys.children)
         board = self.board()
         for child in children.in_stage_now(STAGE):
+            if not children.with_us(child.id, now):  # HH19
+                continue
             sent = self._sent_today(child.id, today)
             if len(sent) >= A_DAY:
                 continue

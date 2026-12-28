@@ -96,6 +96,11 @@ class HerWall:
     def sections(
         self, view: WallView, child: Child, events: list[WallEvent]
     ) -> Iterator[WallSection]:
+        if not self.school.children.with_us(child.id):  # HH19: what she does here waits
+            yield from self._today(child, events)
+            yield from self._projects(child)
+            yield from self._lists(child)
+            return
         yield from self._on_her_own(view, child)
         yield from self._today(child, events)
         yield self._jobs(view, child)

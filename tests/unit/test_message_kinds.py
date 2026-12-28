@@ -27,6 +27,9 @@ ASKS = {
     "child.cue", "child.job_slip", "child.jobs_season", "child.milestone_ask",
 }  # fmt: skip
 # What each pause holds. Change one here only when a pause is meant to hold something else.
+# HH18: days and times the other home suggests
+HOMES = {"two_homes_days", "two_homes_schedule"}
+COMPANY = NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | HOMES | {"burnout_plan", "burnout_hello"}
 HELD = {
     "meals": {"meal"},
     "laundry": {"laundry"},
@@ -38,15 +41,15 @@ HELD = {
     "habits": {"habit", "routine", "review"},
     "approvals": {"approval", "rule"},
     "notes": {"relay", "alignment", "talk_shared"},
-    "break": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan", "burnout_hello"},
-    "cooking": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan", "burnout_hello"},
-    "body_double": NUDGES | EXPENSES | ASKS | MEDICINE | SLIP | {"burnout_plan", "burnout_hello"},
+    "break": COMPANY,
+    "cooking": COMPANY,
+    "body_double": COMPANY,
     "burnout": NUDGES | EXPENSES | ASKS | {
         "burnout_partner", "burnout_plan", "burnout_easing",
         "email", "focus", "summary", "approval", "rule", "email_audit", "laundry", "vacuum",
         "feeder", "litter_box", "maintenance", "takeout", "safeway", "alignment", "someday",
         "santa_side",  # SN3: his jobs, on Christmas Eve
-    },
+    } | HOMES,
     "trip": NUDGES | MEDICINE | {
         "burnout_partner", "burnout_plan", "burnout_kept", "burnout_easing",
         "laundry", "vacuum", "feeder", "litter_box", "maintenance", "fridge_check", "meal",
@@ -82,6 +85,7 @@ def test_what_goes_past_quiet_hours_and_isnt_counted() -> None:
         "travel", "reminder", "travel_map", "company",
         "flight_moved", "flight_cancelled", "flight_landed",  # FL2, FL3: a pickup can't wait
         "flight_changed",  # FL6: a gate change or a posted delay, before boarding
+        "two_homes_handover",  # HH20: an hour before a child changes home
         "santa_word",  # SN3: whether he should come, at his time
     }  # fmt: skip
 

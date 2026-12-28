@@ -95,6 +95,10 @@ class Elsewhere(Protocol):
         """The longer interval, while the homes differ about one."""
         ...
 
+    def reminded_there(self, child_id: int, at: datetime) -> bool:
+        """HH19: whether that time's reminder is the other home's to send."""
+        ...
+
 
 class ChildMedicines:
     def __init__(self, logs: BabyLogs, shifts: BabyShifts) -> None:
@@ -325,6 +329,8 @@ class ChildMedicines:
                     due = datetime.combine(today, at, zone)
                     if not due <= now < due + REMIND_WITHIN:
                         continue
+                    if self.elsewhere is not None and self.elsewhere.reminded_there(child.id, due):
+                        continue  # HH19: the home the child is at says it
                     if self.db.one(
                         "SELECT 1 FROM child_dose_reminders WHERE medicine_id = ? AND due_at = ?",
                         (medicine.id, to_utc_iso(due)),

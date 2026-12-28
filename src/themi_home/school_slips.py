@@ -79,7 +79,12 @@ class Slips:
             return
         today = now.date()
         for child in self.jobs.school_age():
+            if not self.jobs.children.with_us(child.id, now):  # HH19
+                continue
             for job, task in self.late(child, today):
+                due = datetime.combine(task.due_on, EVENING, self.jobs.zone())
+                if not self.jobs.children.with_us(child.id, due):
+                    continue  # HH19: due while she was away: nothing to say about it
                 if self.db.one("SELECT 1 FROM child_job_slips WHERE job_id = ?", (job.id,)):
                     continue  # once for each job: it waits for the next choosing
                 parent = self.parent_for(child)

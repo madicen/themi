@@ -82,6 +82,9 @@ class DaySummary:
         self.services = services
         self.board = board
         self.db = services.store.db
+        # HH18: a module's events for someone's day that are on no calendar of theirs, each with
+        # whose it is (" (Ivo's)")
+        self.more: list[Callable[[Member, datetime, datetime], list[tuple[Entry, str]]]] = []
 
     def install(self) -> None:
         self.services.tools.register(day_summary)
@@ -182,7 +185,7 @@ class DaySummary:
         out: list[tuple[Entry, str, int | None]] = []
         reader = self.services.maybe(keys.calendars)
         if reader is None:
-            return out
+            return self._with_more(out, viewer, member, start, scope)
         shared, seen = self._shared_calendars(), set()
         owners = [m for m in reader.visible_to(viewer) if m.id == member.id or partner]
         for owner in sorted(owners, key=lambda m: m.id != member.id):  # theirs first
@@ -208,7 +211,22 @@ class DaySummary:
                 out.append((e, whose, None if family else owner.id))
         originals = {e.event_id for e, _, _ in out if e.event_id}
         # F34f: not a copy on the family calendar as well as the event itself
-        return [item for item in out if item[0].copy_of not in originals]
+        out = [item for item in out if item[0].copy_of not in originals]
+        return self._with_more(out, viewer, member, start, scope)
+
+    def _with_more(
+        self, out: list[tuple[Entry, str, int | None]], viewer: Member, member: Member,
+        start: datetime, scope: str,
+    ) -> list[tuple[Entry, str, int | None]]:  # fmt: skip
+        """HH18: with the modules' own, for their own day; not one their calendar has already."""
+        if viewer.id != member.id or scope == "own":
+            return out
+        known = {(e.title.casefold(), e.starts_at) for e, _, _ in out}
+        for source in self.more:
+            for entry, whose in source(member, start, start + timedelta(days=1)):
+                if (entry.title.casefold(), entry.starts_at) not in known:
+                    out.append((entry, whose, None))
+        return out
 
     def _shared_calendars(self) -> dict[str, str]:
         """Calendars more than one person reads ("Madicen Family"), by id: their events are

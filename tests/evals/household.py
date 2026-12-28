@@ -15,6 +15,8 @@ A case says what it needs in its `setup` (and `with`, for a fake that only has t
 - {"inbox": [{"sender", "subject", "text"}]}: mail in Erin's linked inbox, not yet sorted.
 - {"check_in": "water"}: Erin said yes to the daily check-in from her reserve with that word.
 - {"adult": "Cal", "pronouns": "he"}: a third adult here, Erin's and Husband's partner too (HH8).
+- {"two_homes": true}: whose days are set: alternating weeks, from last Monday, this home first
+  (HH18; after its {"child": ...}).
 - {"alone": true}: Erin is the only adult (HH8).
 - {"flight": "UA1532"}: AirLabs knows that flight, Chicago to San Francisco tomorrow (FL1).
 
@@ -51,6 +53,7 @@ LINKS: dict[str, tuple[str, ...]] = {
     "litter_box": ("catgenie",),
 }
 STEP_FAKES: dict[str, tuple[str, ...]] = {
+    "two_homes": ("two_homes",),
     "noise": ("google", "gmail"),
     "inbox": ("google", "gmail"),
     "parcel": ("google", "gmail"),
@@ -78,6 +81,7 @@ STEPS = (
     "flight",
     "adult",
     "alone",
+    "two_homes",
 )
 ERIN = "erin@gmail.com"
 AGES = {"baby": 130, "little": 2 * 365 + 60, "school": 7 * 365, "tween": 10 * 365}  # days
@@ -124,6 +128,18 @@ async def set_up(scenario: Scenario, step: dict[str, Any], built: dict[str, Any]
         be_partners(store, *here, third)
     elif "alone" in step:
         scenario.app.store.delete_member(SYSTEM, scenario.member("Husband").id)
+    elif "two_homes" in step:
+        from themi_home.two_homes_days import OTHER, cycle_of
+
+        days, erin = scenario.app.services.get(keys.two_homes).days, scenario.member("Erin")
+        today = clock.now().astimezone(days.zone()).date()
+        (child,) = scenario.app.store.list_children()
+        body = {
+            "pattern": "weeks", "at": "17:00", "place": "school",
+            "starts": (today - timedelta(days=today.weekday())).isoformat(),
+            "cycle": cycle_of("weeks", [days.here, OTHER]),
+        }  # fmt: skip
+        days.suggest(erin, child.id, "pattern", body)
     elif "parcel" in step:
         _parcel(scenario, step["parcel"])
     elif "flight" in step:  # FL1: tomorrow, landing mid-afternoon here

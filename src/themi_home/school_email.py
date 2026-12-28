@@ -36,6 +36,7 @@ log = logging.getLogger(__name__)
 CATEGORY = "school_event"
 ADD = "calendar.add_event"  # the calendar module's executor (K3)
 BAG_KIND = "child.school_bag"
+SCHOOL_MORNING = time(8)  # HH19: whose home the bag is packed at
 EVENING = time(18)  # tomorrow's bag list goes from 6 pm
 BODY_CHARS = 6000
 MAX_TITLE = 80
@@ -299,7 +300,8 @@ class SchoolEmail:
         tomorrow = now.date() + timedelta(days=1)
         for child in self.jobs.school_age():
             items = self.bag(child.id, tomorrow)
-            if not items:
+            morning = datetime.combine(tomorrow, SCHOOL_MORNING, self.jobs.zone())
+            if not items or not self.jobs.children.with_us(child.id, morning):  # HH19
                 continue
             words = ", ".join(i.item for i in items)
             for parent in self.jobs.children.guardians(child.id):

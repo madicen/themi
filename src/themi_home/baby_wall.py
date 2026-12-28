@@ -226,8 +226,11 @@ class BabyWall:
         found = (
             self.card(baby, now, asked if asked.child_id == baby.id else Asked())
             for baby in self.logs.babies()
-            if self.logs.last(baby.id, *ON_CARD) is not None
-            or (self.shifts.night_of(now) is not None and self.on(now))
+            if self.logs.children.with_us(baby.id, now)  # HH19
+            and (
+                self.logs.last(baby.id, *ON_CARD) is not None
+                or (self.shifts.night_of(now) is not None and self.on(now))
+            )
         )
         return tuple(found)
 

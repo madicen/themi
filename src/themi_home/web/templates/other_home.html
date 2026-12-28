@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{#- HH22: the page a parent with no Themi has. Nothing about this home: no names, no address. -#}
+{% block title %}{% if card %}{{ card.child.called }}{% else %}Ended{% endif %} · Themi{% endblock %}
+{% block content %}
+{% if not card %}
+<section class="card">
+  <h1>This page has ended</h1>
+  <p>Nothing is here any more.</p>
+</section>
+{% else %}
+<h1>{{ card.child.called }}</h1>
+{% if logged %}<p class="banner" role="status">Written down. The other home sees it.</p>{% endif %}
+{% if problem %}<p class="banner warn" role="alert">{{ problem }}</p>{% endif %}
+{% if ask %}
+<section class="card" id="ask">
+  <h2>Log another dose?</h2>
+  <p>{{ ask.words }}</p>
+  <p class="muted">If two were given close together, call your pharmacist or {{ card.child.called }}'s doctor{% if card.emergency %}, or {{ card.emergency }} in an emergency{% endif %}.</p>
+  <form method="post" action="/other-home/{{ token }}" class="buttons">
+    <input type="hidden" name="medicine" value="{{ ask.medicine }}">
+    <input type="hidden" name="at" value="{{ ask.at }}">
+    <input type="hidden" name="seen" value="{{ ask.seen }}">
+    <button>Yes, it was given</button>
+    <a class="button" href="/other-home/{{ token }}">No</a>
+  </form>
+</section>
+{% endif %}
+<section class="card" id="medicines">
+  <h2>Medicines</h2>
+  {% for line in card.due %}<p>{{ line }}</p>{% else %}<p class="muted">None now.</p>{% endfor %}
+  {% if card.medicines %}
+  <form method="post" action="/other-home/{{ token }}" class="inline-field">
+    <label>Given now or earlier <select name="medicine">{% for id, says in card.medicines %}<option value="{{ id }}">{{ says }}</option>{% endfor %}</select></label>
+    <label>At <input type="time" name="at" value="{{ card.now }}"></label>
+    <button>Log a dose</button>
+  </form>
+  <p class="muted">Doses as the doctor said them. Themi never works one out.</p>
+  {% endif %}
+  {% if card.given %}
+  <h3>The last two days</h3>
+  <ul>{% for line in card.given %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+<section class="card" id="allergies">
+  <h2>Allergies</h2>
+  <p>{{ card.allergies or "None written down here. Ask before giving something new." }}</p>
+</section>
+<section class="card" id="schedule">
+  <h2>Schedule</h2>
+  {% if card.events %}<ul>{% for line in card.events %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  {% if card.days %}
+  <h3>Whose days</h3>
+  <ul>{% for day, whose in card.days %}<li><b>{{ day }}</b> {{ whose }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if not card.events and not card.days %}<p class="muted">Nothing's down.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

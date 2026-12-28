@@ -16,6 +16,14 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | HH11 | Any household: two homes: the design | Any household | [x] |
 | HH12 | Any household: country, money and units | Any household | [x] |
 | HH9 | Any household: neutral examples in what the model reads | Any household | [x] |
+| HH15 | Any household: linking a child between two homes | Any household | [x] |
+| HH16 | Any household: the child's shared record | Any household | [x] |
+| HH17 | Any household: the double-dose guard across homes | Any household | [x] |
+| HH18 | Any household: whose days | Any household | [x] |
+| HH19 | Any household: what waits while the child is away | Any household | [x] |
+| HH20 | Any household: handovers | Any household | [x] |
+| HH21 | Any household: holidays between homes | Any household | [x] |
+| HH22 | Any household: a page for a parent with no Themi | Any household | [x] |
 
 ### HH1 · Any household: quick fixes: our names and Telegram in what everyone sees
 Status: [x] (2026-12-28)
@@ -220,3 +228,132 @@ Tests: the lint check; the evals.
 
 Notes: Examples use a made-up cast (Dana, Eli, Robin; Wren and Theo; Biscuit, Olive and Pepper), and `tools/check_words.py` fails on ours (`words-ok` on a line excuses one).
 - The 54 behaviour evals this and HH8 touch, on `gemini-3.5-flash-lite`: 51 passed before the rewording, 53 after. The three that failed before pass now. `triad-which-partner` newly failed (it searched the journal before asking which partner), so `relay_to_partner`'s description now says to call it with their own word when it could be more than one.
+
+### HH15 · Any household: linking a child between two homes
+Status: [x] (2026-12-28)
+Depends on: HH11, MG6
+Read first: Themi Two Homes Plan, "What's shared" and "The same child"; `themi/migration/pairing.py`, `family_link.py`.
+- "Link with another home" on the child's page, for a guardian: a code good for 15 minutes and one use, entered with the
+  other Themi's address; then each side is asked "Is this the same child?". Nothing crosses until both say yes.
+- Only what the plan's table lists is answered; anything else is refused by the home that has it. More is a switch each.
+- Ending it from either side, as the plan says: copies kept, told once, and never who ended it.
+Energy: none: nothing about energy crosses.
+Tests: two Themis in one test, on fakes: linking, a wrong child, a refused request, each side ending it.
+
+Notes: Built as the module "Two homes" (`two_homes`), turned on in Modules like Santa; the page is "The other home" on the child's card.
+- It needs Children, Account moves (whose keys sign everything) and Baby (which keeps doses and medicines, for the Little stage too).
+- Only https addresses. Every message and answer is signed and good for five minutes, and an answer names the message it's for.
+- Switches to add: names on doses, growth, a day's log, the daycare bag, milestones. None for sizes or school notes, which Themi doesn't keep.
+- What comes from the other home is for the guardians, until one ticks "Everyone here sees". The exception is a dose given there: it always shows where a dose is about to be given, on the wall and the sitter card too, since a second dose is what could hurt.
+- Telling the other home that a link ended is tried for 30 days.
+- **Setup:** each home turns the module on, and each Themi needs an https address the other can reach.
+
+### HH16 · Any household: the child's shared record
+Status: [x] (2026-12-28)
+Depends on: HH15
+Read first: Themi Two Homes Plan, "What's shared" and "Keeping two copies"; `baby_doses.py`, `baby.py`'s and the later stages' `allergies`.
+- Medicines, doses and allergies kept in both homes: signed changes with ids of their own, sent as they're made and in order
+  after a gap, and a missing one asked for.
+- Which change wins is the plan's table: doses are never overwritten, an allergy taken away only by a guardian
+  in each home. While the homes' intervals differ both are kept and shown, until a guardian in each home agrees one
+  (Michael, 2026-12-28: Themi asks, and never picks the longer one itself).
+Energy: none.
+Tests: each row of the table, both ways round; a week apart, then together again.
+
+Notes: `two_homes_record.py`: each home numbers its changes and names the one before, so one lost (or a Themi put back from a backup) is noticed and sent again.
+- The guardians get one message listing what the other home changed.
+- A new link starts with the last 30 days of doses.
+- The Allergies setting is for every child of a home, so it crosses only while there's one child; with two, a guardian adds each on the page.
+- The plan's "a correction is an entry of its own" has nothing to do yet: Themi has no way to correct a dose, only Undo.
+
+### HH17 · Any household: the double-dose guard across homes
+Status: [x] (2026-12-28)
+Depends on: HH16
+Read first: Themi Two Homes Plan, "Doses"; `ChildMedicines.near_dose`, `remind_due`.
+- Before a dose is logged or a reminder sent, the other home is asked, for 30 seconds at most (Michael, 2026-12-28).
+  A dose there counts here, said as "at the other home" unless that parent turned names on.
+- While the homes' intervals differ, Themi shows both and asks before each dose.
+- When it can't be reached that's said, with when it was last heard from; never assumed not given, and never refused.
+- Two doses found afterwards: the guardians in both homes are told at once, with both times and who to call.
+Energy: none. Its message is urgent, through quiet hours, as a dose reminder is.
+Tests: each row of the plan's table; the other home answering late; a link that has ended.
+
+Notes: `two_homes_doses.py`, behind `ChildMedicines.elsewhere`. The other home is asked for 30 seconds at most, from chat, the wall and a reminder's button.
+- After a dose there, "Given" asks "Did you give another one?" with [Yes, log it]; two parents in one home are still told "Not logged again".
+- Two doses too close are told only while it could matter: within 48 hours.
+- After a link ends, a medicine both homes had says at each dose that the other home's aren't known, until it's stopped.
+
+### HH18 · Any household: whose days
+Status: [x] (2026-12-28)
+Depends on: HH15
+Read first: Themi Two Homes Plan, "The schedule between homes".
+- A pattern of days between named homes, suggested by one parent and agreed by the other; none is the default. Swaps with
+  [Yes] and [Not this time], and no reason asked.
+- It works with no link too: then it's one parent's own.
+- The child's shared schedule on the calendar and the wall, with no address of either home.
+- From the teen stage the child sees both homes' schedule in their own chat: whose days, handovers and appointments,
+  and nothing more than the link carries (Michael, 2026-12-28).
+Energy: "child here", each parent's own switch, off to begin with; learned, never assumed.
+Tests: every pattern; three homes; a swap across a month's end and a clock change; a teen's chat, and a tween's without it.
+
+Notes: `two_homes_days.py`, `two_homes_entries.py`; the page is "Whose days" (`/children/days`), linked or not.
+- A pattern is a round of days, each with a home's id, so a third home fits: every third week, or by hand. What counts for a day: a swap, a holiday, the pattern; of two of a kind, the last agreed. The handover's hour is the clock's, on either side of a clock change.
+- A yes counts if it was said before the day was over, though it's heard late. A suggestion answered on the page isn't sent afterwards.
+- The schedule both see: checkups and activities found on the guardians' calendars, daycare days, and what a guardian adds. A place that's this home is left out. The other home can suggest another time for one, with buttons and no text box.
+- The wall has a line on where the child is; entries from the other home are on it only when "Everyone here sees" is on (or everyone here is a guardian). With no link the days are the parent's own, and shown.
+- Chat: `whose_days`. It never counts or compares the homes.
+- **Teens:** there's no teen stage or chat yet (KN1 is waiting), so what a teen would be told is written and tested (`two_homes_talk.for_the_child`), and says nothing before that stage. A line in KN1 has its chat use it.
+- Energy: the condition `child_here`, learned, and only for a parent who turns on "Days with my child here".
+
+### HH19 · Any household: what waits while the child is away
+Status: [x] (2026-12-28)
+Depends on: HH18
+Read first: Themi Two Homes Plan, "While the child is at the other home".
+- Routines, cues, bags, school runs and medicine reminders for the child wait, and start again at the handover.
+- Nothing counts the days apart, and the morning message doesn't bring it up unless asked to.
+Energy: none new.
+Tests: a scenario over a week with two handovers; a medicine reminder goes to the home the child is at.
+
+Notes: `Children.with_us(child, moment)` is what everything asks; with no days set, or no module, a child is always here.
+- Waiting: cues, picture routines and the check of a routine done with the child, daycare's drop-off, pick-up and bag, the school bag list, job slips (and none about a job that came due while away), activities' gear and leave times, getting-ready time, the baby's card and the diaper gap. Hours away are left out of the day's and night's totals, as time at the grandparents' is.
+- A medicine reminder is left to the other home only once that home has been heard from since the days last changed. Otherwise both remind: twice is better than not at all.
+- "Say where my child is in my morning message" is each parent's own switch, off to begin with.
+
+### HH20 · Any household: handovers
+Status: [x] (2026-12-28)
+Depends on: HH17, HH18
+Read first: Themi Two Homes Plan, "Handovers".
+- A card an hour before: the time and place, what goes along, and any medicine that travels with the child.
+- The other home shows the last doses and the next ones due. Nothing says whether anyone was on time.
+Energy: none. A time-bound kind, sent at its time.
+Tests: both sides of one handover; one changed on the day.
+
+Notes: `two_homes_handover.py`. The card goes to the guardians at the home being left; the other home's go only when there's a medicine, with when each was last given and is next due.
+- The kind goes at its time, through quiet hours, as leave times do.
+- One moved on the day gets a card for its new time. What goes along is one list for each child, on the page, and doesn't cross.
+
+### HH21 · Any household: holidays between homes
+Status: [x] (2026-12-28)
+Depends on: HH18
+Read first: Themi Two Homes Plan, "The schedule between homes", Holidays.
+- The parents' own list, each year or taking turns by year, before the pattern. Themi suggests none.
+Energy: none.
+Tests: turns over three years; a holiday across a handover.
+
+Notes: In `two_homes_days.py`: a date, or the first to fourth or last weekday of a month, for 1 to 31 days, one home's each year or by turns from a year.
+- One with the same name takes the old one's place. Holidays that move by another calendar aren't worked out: a swap does for those.
+
+### HH22 · Any household: a page for a parent with no Themi
+Status: [x] (2026-12-28)
+Depends on: HH17, HH18
+Read first: Themi Two Homes Plan, "Ending the link, or never having one"; `baby_sitter.py`.
+- Like the sitter card: a private link, no account, ended at any time. Medicines, last doses, allergies and the schedule;
+  a dose can be logged there, and the guard counts it.
+Energy: none.
+Tests: a dose logged there stops a second one here; an ended link shows nothing.
+
+Notes: `two_homes_card.py`, page `/other-home/<link>`: made on "Whose days", shown once, with no end date. A new one ends the old, and so does linking the homes.
+- It never names anyone here: "given at the other home", "with you".
+- A dose too close is asked about, and can still be written down; then the guardians here are told, as for two linked homes.
+- With no page either, a parent says it in chat (`given_elsewhere`: "he had Tylenol at his dad's at noon"). Once linked it isn't used, as the other Themi sends its own.
+- "Get the copy" on the same page is everything kept about the child as a text file, which says it isn't a legal record. The child's own account (chat, journal) and what a tween keeps to themselves are left out.

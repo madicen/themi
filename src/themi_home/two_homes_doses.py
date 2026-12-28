@@ -14,9 +14,9 @@ from datetime import datetime, timedelta
 
 from themi import clock
 from themi.channels.outbox import Priority
-from themi_home.baby import ChildLog, at_words, clock_words, length_words
+from themi_home.baby import OTHER_HOME, ChildLog, at_words, clock_words, length_words
 from themi_home.baby_doses import same_medicine
-from themi_home.two_homes import DOSES, Link, TwoHomes
+from themi_home.two_homes import DOSES, TwoHomes
 from themi_home.two_homes_record import ALONE, every_words
 
 GOOD_FOR = timedelta(minutes=2)  # an answer covers the question and the tap after it
@@ -32,9 +32,9 @@ class DosesElsewhere:
         self.medicines = homes.record.medicines
         self.logs = homes.record.logs
         self._heard: dict[int, datetime] = {}
-        homes.record.on_their_dose.append(self._check)
+        homes.record.on_their_dose.append(lambda link, dose: self._check(link.child_id, dose))
         homes.record.after_taking_in.append(self.tell)
-        self._found: list[tuple[Link, str]] = []
+        self._found: list[tuple[int, str]] = []
 
     async def hear(self, child_id: int) -> None:
         link = self.homes.linked(child_id)
@@ -75,17 +75,31 @@ class DosesElsewhere:
         hours = max((h for h in both or () if h), default=None)
         return timedelta(hours=hours) if hours else None
 
+    def reminded_there(self, child_id: int, at: datetime) -> bool:
+        return self.homes.days.reminded_there(child_id, at)
+
+    # ----- a home with no Themi (HH22) ----------------------------------------------------
+
+    async def given_there(self, child_id: int, name: str, dose: str, at: datetime) -> ChildLog:
+        """A dose given at a home with no Themi: as they logged it on their page, or as a
+        guardian here heard it."""
+        details = {"medicine": name, "dose": dose}
+        entry = self.logs.log(child_id, "dose", details, at=at, by_name=OTHER_HOME)
+        self._check(child_id, entry)
+        await self.tell()
+        return entry
+
     # ----- two doses, found afterwards ----------------------------------------------------
 
-    def _check(self, link: Link, theirs: ChildLog) -> None:
+    def _check(self, child_id: int, theirs: ChildLog) -> None:
         """A dose the other home gave, against ours."""
         if clock.now() - theirs.at > TELL_WITHIN:
             return
         name = theirs.details.get("medicine", "")
-        apart = self.medicines.guard(link.child_id, name)
+        apart = self.medicines.guard(child_id, name)
         close = [
             d
-            for d in self.logs.between(link.child_id, theirs.at - apart, theirs.at + apart)
+            for d in self.logs.between(child_id, theirs.at - apart, theirs.at + apart)
             if d.kind == "dose"
             and not d.elsewhere
             and abs(d.at - theirs.at) < apart
@@ -94,22 +108,24 @@ class DosesElsewhere:
         if not close:
             return
         ours = min(close, key=lambda d: abs(d.at - theirs.at))
-        self._found.append((link, self._words(link, name, ours, theirs)))
+        self._found.append((child_id, self._words(child_id, name, ours, theirs)))
 
-    def _words(self, link: Link, name: str, ours: ChildLog, theirs: ChildLog) -> str:
+    def _words(self, child_id: int, name: str, ours: ChildLog, theirs: ChildLog) -> str:
         now, zone = clock.now(), self.logs.tz()
-        child = self.homes.children.get(link.child_id)
+        child = self.homes.children.get(child_id)
+        linked = self.homes.linked(child_id) is not None
         return (
             f"{child.called} may have had two doses of {name} too close together: "
             f"{at_words(ours.at, now, zone)} here, and {at_words(theirs.at, now, zone)} at the "
             f"other home, {length_words(abs(ours.at - theirs.at))} apart. Call your pharmacist or "
-            f"{child.called}'s doctor now, and tell them both times. The other home is told too."
+            f"{child.called}'s doctor now, and tell them both times. "
+            + ("The other home is told too." if linked else "Tell the other home too.")
         )
 
     async def tell(self) -> None:
         found, self._found = self._found, []
-        for link, text in found:
-            for guardian in self.homes.children.guardians(link.child_id):
+        for child_id, text in found:
+            for guardian in self.homes.children.guardians(child_id):
                 await self.homes.services.outbox.send(
                     guardian, text, priority=Priority.URGENT, kind=DOSES
                 )

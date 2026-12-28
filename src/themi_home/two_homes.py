@@ -35,10 +35,12 @@ from themi.core.services import Services
 from themi.localtime import to_utc_iso
 from themi.migration import ownership as own
 from themi.migration.pairing import ALPHABET, CODE_LIFE, MISSES, Pairing
-from themi.modules import Module, ModuleContext, icons
+from themi.modules import Module, ModuleContext, Said, icons
 from themi_home import keys
 from themi_home.children import Children
 from themi_home.groups import CHILDREN
+from themi_home.home_groups import TWO_HOMES
+from themi_home.two_homes_settings import TwoHomesPreferences
 from themi_home.two_homes_wire import (
     WAIT,
     HomesError,
@@ -52,6 +54,11 @@ from themi_home.two_homes_wire import (
 )
 
 if TYPE_CHECKING:
+    from themi_home.two_homes_card import OtherCards
+    from themi_home.two_homes_days import WhoseDays
+    from themi_home.two_homes_doses import DosesElsewhere
+    from themi_home.two_homes_entries import Schedule
+    from themi_home.two_homes_handover import Handovers
     from themi_home.two_homes_record import Record
 
 log = logging.getLogger(__name__)
@@ -59,7 +66,11 @@ log = logging.getLogger(__name__)
 NAME = "two_homes"
 KIND = "two_homes"
 DOSES = "two_homes_doses"  # HH17: two doses too close, one in each home
+DAYS = "two_homes_days"  # HH18: days the other home suggests, and the answer to ours
+SCHEDULE = "two_homes_schedule"  # HH18: another time for something of the child's
+HANDOVER = "two_homes_handover"  # HH20
 PAGE = "/children/home"
+DAYS_PAGE = "/children/days"
 TELL_FOR = timedelta(days=30)
 NOT_YOURS = "Only a child's guardian can do that."
 BAD_CODE = "That code isn't right, or it has run out. Ask for a new one."
@@ -124,7 +135,13 @@ class TwoHomes:
         self.answers: dict[str, Answer] = {}
         self.on_linked: list[Callable[[Link], Awaitable[None]]] = []
         self.on_ended: list[Callable[[Link], Awaitable[None]]] = []
-        self.record: Record  # HH16, given in `install`
+        # Its parts, given in `install`
+        self.record: Record  # HH16
+        self.days: WhoseDays  # HH18
+        self.schedule: Schedule
+        self.handovers: Handovers  # HH20
+        self.doses: DosesElsewhere  # HH17
+        self.cards: OtherCards  # HH22
 
     # ----- reading ----------------------------------------------------------------------
 
@@ -516,19 +533,44 @@ class TwoHomesModule(Module):
     name = NAME
     title = "Two homes"
     group = CHILDREN
+    preferences = TwoHomesPreferences  # HH18
+    tool_groups = (TWO_HOMES,)
     icon = icons.LINK
     summary = (
         "Links a child with their other home's Themi: their schedule, medicines and allergies, "
         "and nothing about either home."
     )
+    sample = (
+        Said("whose day is Friday?", me=True),
+        Said("Friday is at the other home, from 5:00 pm at the school gate."),
+        Said("they had Tylenol at the other home at 2", me=True),
+        Said("Written down: Tylenol at 2:00 pm, at the other home."),
+    )
     aliases = ("separated", "divorced", "co-parent", "custody", "other parent", "other home")
     cost = "Free"
     # MG2's keys sign what crosses; the doses and medicines are Baby's, for any age
     requires = ("children", "account_migration", "children_baby")
-    optional = ("children_little", "children_school", "children_milestones")
+    # their schedule: daycare, activities, the calendar; and where it's shown
+    optional = (
+        "children_little", "children_school", "children_milestones", "calendar", "day_summary",
+        "travel",
+    )  # fmt: skip
     message_kinds = (
         MessageKind(KIND, "neither", private=True),
         MessageKind(DOSES, "neither", as_written=True, private=True),  # HH17
+        MessageKind(
+            DAYS,
+            "receptivity",
+            held_by=("break", "cooking", "body_double", "burnout"),
+            private=True,
+        ),  # HH18
+        MessageKind(
+            SCHEDULE,
+            "receptivity",
+            held_by=("break", "cooking", "body_double", "burnout"),
+            private=True,
+        ),
+        MessageKind(HANDOVER, "neither", timing="at_once", private=True),  # HH20
     )
     migrations = Path(__file__).parent / "two_homes_schema"
     ownership = own.tables(
@@ -537,14 +579,24 @@ class TwoHomesModule(Module):
             "two_homes_changes": own.HOUSEHOLD,  # HH16
             "two_homes_medicines": own.HOUSEHOLD,
             "two_homes_allergies": own.HOUSEHOLD,
+            "two_homes_days": own.HOUSEHOLD,  # HH18
+            "two_homes_entries": own.HOUSEHOLD,
+            "two_homes_along": own.HOUSEHOLD,  # HH20
+            "two_homes_handovers": own.HOUSEHOLD,
+            "two_homes_cards": own.HOUSEHOLD,  # HH22
         }
     )
 
     def install(self, ctx: ModuleContext) -> None:
+        from themi_home.two_homes_card import OtherCards
+        from themi_home.two_homes_days import WhoseDays
         from themi_home.two_homes_doses import DosesElsewhere
+        from themi_home.two_homes_entries import Schedule
+        from themi_home.two_homes_handover import Handovers
         from themi_home.two_homes_more import extras
         from themi_home.two_homes_record import Record
-        from themi_home.web import two_homes_pages
+        from themi_home.two_homes_talk import given_elsewhere, whose_days
+        from themi_home.web import two_homes_days_pages, two_homes_pages
 
         services = ctx.services
         children = services.get(keys.children)
@@ -554,10 +606,39 @@ class TwoHomesModule(Module):
         logs, medicines = services.get(keys.baby_logs), services.get(keys.child_medicines)
         homes.record = Record(homes, logs, medicines, ctx.scheduler)  # HH16
         homes.record.install()
-        medicines.elsewhere = DosesElsewhere(homes)  # HH17
+        homes.doses = medicines.elsewhere = DosesElsewhere(homes)  # HH17
         services.get(keys.sitter_links).more_allergies.append(homes.record.allergy_words)
         ctx.periodic("two_homes.sync", timedelta(minutes=5), homes.record.sync_all)
-        children.links.append(lambda child: [("Her other home", f"{PAGE}?child={child.id}")])
+        homes.days = WhoseDays(homes)  # HH18
+        homes.days.install()
+        homes.schedule = Schedule(homes, homes.days)
+        homes.schedule.install()
+        homes.handovers = Handovers(homes, homes.days, medicines)  # HH20
+        homes.cards = OtherCards(
+            homes, homes.days, homes.schedule, homes.handovers, homes.doses, medicines
+        )
+        # HH19: what waits while a child's away asks these
+        children.elsewhere = lambda child_id, at: not homes.days.is_here(child_id, at)
+        logs.days_away = homes.days.away_spans
+        ctx.button(DAYS, homes.days.on_button)
+        ctx.button(SCHEDULE, homes.schedule.on_button)
+        ctx.periodic("two_homes.schedule", timedelta(minutes=15), homes.schedule.gather_all)
+        ctx.periodic("two_homes.handovers", timedelta(minutes=5), homes.handovers.send_due)
+        services.energy.add_condition("child_here", homes.days.child_here, None)
+        if (summary := services.maybe(keys.day_summary)) is not None:
+            summary.more.append(homes.schedule.for_day)
+        if (morning := services.maybe(keys.morning)) is not None:
+            morning.blocks.append(homes.days.morning_block)
+        for each in (whose_days, given_elsewhere):
+            ctx.tool(each)
+        ctx.web(two_homes_days_pages.routes)
+        ctx.wall(two_homes_days_pages.wall_part(homes))
+        children.links.append(
+            lambda child: [
+                ("Her other home", f"{PAGE}?child={child.id}"),
+                ("Whose days", f"{DAYS_PAGE}?child={child.id}"),
+            ]
+        )
         children.keeps_if(
             NAME, "that you're linked with your other home",
             "SELECT 1 FROM two_homes_links WHERE child_id = ? AND linked_at IS NOT NULL",

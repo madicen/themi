@@ -389,6 +389,10 @@ class BabyLogs:
         self._undone: dict[int, str] = {}
         # HH16: called with each dose given here
         self.on_dose: list[Callable[[ChildLog], None]] = []
+        # HH19: her stretches at her other home, within the two moments
+        self.days_away: (
+            Callable[[int, datetime, datetime], list[tuple[datetime, datetime]]] | None
+        ) = None
 
     @property
     def children(self) -> Children:

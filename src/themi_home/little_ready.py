@@ -53,5 +53,10 @@ class LeaveWithHer:
 
     def __call__(self, entry: Entry) -> tuple[int, str]:
         little = self.services.get(keys.children).in_stage_now(STAGE)
-        found = [self.minutes(c) for c in little if self.going(c, entry)]
+        with_us = self.services.get(keys.children).with_us  # HH19
+        found = [
+            self.minutes(c)
+            for c in little
+            if self.going(c, entry) and with_us(c.id, entry.starts_at)
+        ]
         return (max(found), WORDS) if found else (0, "")
