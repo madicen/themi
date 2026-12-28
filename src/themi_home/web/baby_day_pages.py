@@ -50,6 +50,8 @@ def routes(kit: Kit) -> APIRouter:
         stats = kit.app.services.maybe(keys.baby_stats)
         baby = hers(stats, session.member, child)
         if stats is None or baby is None:
+            if not child:  # nobody in the Baby stage: where it's turned on
+                return kit.redirect("/children")
             return Response("Not found", status_code=404)
         return kit.with_flash(request, "baby_day.html", session, **day_shown(stats, baby, day))
 

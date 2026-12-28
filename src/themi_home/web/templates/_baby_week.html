@@ -41,7 +41,7 @@
       <span class="bd-name">{{ d.day.strftime("%a") }} {{ d.day.day }}</span>
       <svg aria-hidden="true">{{ bars(d, 0.75, 1.1) }}</svg>
       <span class="bd-milk"><b>{{ week.milk_words(d) }}</b>{% if d.today %}<small>so far</small>{% elif d.away %}<small>at home</small>{% endif %}</span>
-      <span class="bd-said">{{ week.day_words(d) }}</span>
+      <span class="bd-said visually-hidden">{{ week.day_words(d) }}</span>
     </{{ tag }}>
     {% endfor %}
     <div class="bd-axis" aria-hidden="true"><span></span><svg>{% for x, words, side in ((0, "12 am", "start"), (25, "6 am", "middle"), (50, "noon", "middle"), (75, "6 pm", "middle"), (100, "12 am", "end")) %}<text class="bd-hour{% if x in (25, 75) %} bd-side{% endif %}" x="{{ x }}%" y="1em" text-anchor="{{ side }}">{{ words }}</text>{% endfor %}</svg></div>
