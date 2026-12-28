@@ -51,14 +51,14 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | FL10 | Flights: FlightAware as a source | Flights | deferred |
 | HH13 | Any household: other languages: measure before deciding | Any household | [~] |
 | HH14 | Any household: before it's public: our details out of the history | Any household | waiting (Michael: when it goes public) |
-| HH15 | Any household: linking a child between two homes | Any household | waiting (Michael: agree the Two Homes plan) |
-| HH16 | Any household: the child's shared record | Any household | waiting (Michael: agree the Two Homes plan) |
-| HH17 | Any household: the double-dose guard across homes | Any household | waiting (Michael: agree the Two Homes plan) |
-| HH18 | Any household: whose days | Any household | waiting (Michael: agree the Two Homes plan) |
-| HH19 | Any household: what waits while the child is away | Any household | waiting (Michael: agree the Two Homes plan) |
-| HH20 | Any household: handovers | Any household | waiting (Michael: agree the Two Homes plan) |
-| HH21 | Any household: holidays between homes | Any household | waiting (Michael: agree the Two Homes plan) |
-| HH22 | Any household: a page for a parent with no Themi | Any household | waiting (Michael: agree the Two Homes plan) |
+| HH15 | Any household: linking a child between two homes | Any household | [ ] |
+| HH16 | Any household: the child's shared record | Any household | [ ] |
+| HH17 | Any household: the double-dose guard across homes | Any household | [ ] |
+| HH18 | Any household: whose days | Any household | [ ] |
+| HH19 | Any household: what waits while the child is away | Any household | [ ] |
+| HH20 | Any household: handovers | Any household | [ ] |
+| HH21 | Any household: holidays between homes | Any household | [ ] |
+| HH22 | Any household: a page for a parent with no Themi | Any household | [ ] |
 
 ## Tracks
 
@@ -1049,7 +1049,7 @@ Tests: `make lint` finds none of a private list of words, kept outside the repos
 Notes:
 
 ### HH15 · Any household: linking a child between two homes
-Status: [ ] waiting (Michael: agree the Two Homes plan)
+Status: [ ]
 Depends on: HH11, MG6
 Read first: Themi Two Homes Plan, "What's shared" and "The same child"; `themi/migration/pairing.py`, `family_link.py`.
 - "Link with another home" on the child's page, for a guardian: a code good for 15 minutes and one use, entered with the
@@ -1062,23 +1062,26 @@ Tests: two Themis in one test, on fakes: linking, a wrong child, a refused reque
 Notes:
 
 ### HH16 · Any household: the child's shared record
-Status: [ ] waiting (Michael: agree the Two Homes plan)
+Status: [ ]
 Depends on: HH15
 Read first: Themi Two Homes Plan, "What's shared" and "Keeping two copies"; `baby_doses.py`, `baby.py`'s and the later stages' `allergies`.
 - Medicines, doses and allergies kept in both homes: signed changes with ids of their own, sent as they're made and in order
   after a gap, and a missing one asked for.
-- Which change wins is the plan's table: doses are never overwritten, the longer interval while they differ, an allergy
-  taken away only by a guardian in each home.
+- Which change wins is the plan's table: doses are never overwritten, an allergy taken away only by a guardian
+  in each home. While the homes' intervals differ both are kept and shown, until a guardian in each home agrees one
+  (Michael, 2026-12-28: Themi asks, and never picks the longer one itself).
 Energy: none.
 Tests: each row of the table, both ways round; a week apart, then together again.
 
 Notes:
 
 ### HH17 · Any household: the double-dose guard across homes
-Status: [ ] waiting (Michael: agree the Two Homes plan)
+Status: [ ]
 Depends on: HH16
 Read first: Themi Two Homes Plan, "Doses"; `ChildMedicines.near_dose`, `remind_due`.
-- Before a dose is logged or a reminder sent, the other home is asked, for five seconds at most. A dose there counts here.
+- Before a dose is logged or a reminder sent, the other home is asked, for 30 seconds at most (Michael, 2026-12-28).
+  A dose there counts here, said as "at the other home" unless that parent turned names on.
+- While the homes' intervals differ, Themi shows both and asks before each dose.
 - When it can't be reached that's said, with when it was last heard from; never assumed not given, and never refused.
 - Two doses found afterwards: the guardians in both homes are told at once, with both times and who to call.
 Energy: none. Its message is urgent, through quiet hours, as a dose reminder is.
@@ -1087,20 +1090,22 @@ Tests: each row of the plan's table; the other home answering late; a link that 
 Notes:
 
 ### HH18 · Any household: whose days
-Status: [ ] waiting (Michael: agree the Two Homes plan)
+Status: [ ]
 Depends on: HH15
 Read first: Themi Two Homes Plan, "The schedule between homes".
 - A pattern of days between named homes, suggested by one parent and agreed by the other; none is the default. Swaps with
   [Yes] and [Not this time], and no reason asked.
 - It works with no link too: then it's one parent's own.
 - The child's shared schedule on the calendar and the wall, with no address of either home.
+- From the teen stage the child sees both homes' schedule in their own chat: whose days, handovers and appointments,
+  and nothing more than the link carries (Michael, 2026-12-28).
 Energy: "child here", each parent's own switch, off to begin with; learned, never assumed.
-Tests: every pattern; three homes; a swap across a month's end and a clock change.
+Tests: every pattern; three homes; a swap across a month's end and a clock change; a teen's chat, and a tween's without it.
 
 Notes:
 
 ### HH19 · Any household: what waits while the child is away
-Status: [ ] waiting (Michael: agree the Two Homes plan)
+Status: [ ]
 Depends on: HH18
 Read first: Themi Two Homes Plan, "While the child is at the other home".
 - Routines, cues, bags, school runs and medicine reminders for the child wait, and start again at the handover.
@@ -1111,7 +1116,7 @@ Tests: a scenario over a week with two handovers; a medicine reminder goes to th
 Notes:
 
 ### HH20 · Any household: handovers
-Status: [ ] waiting (Michael: agree the Two Homes plan)
+Status: [ ]
 Depends on: HH17, HH18
 Read first: Themi Two Homes Plan, "Handovers".
 - A card an hour before: the time and place, what goes along, and any medicine that travels with the child.
@@ -1122,7 +1127,7 @@ Tests: both sides of one handover; one changed on the day.
 Notes:
 
 ### HH21 · Any household: holidays between homes
-Status: [ ] waiting (Michael: agree the Two Homes plan)
+Status: [ ]
 Depends on: HH18
 Read first: Themi Two Homes Plan, "The schedule between homes", Holidays.
 - The parents' own list, each year or taking turns by year, before the pattern. Themi suggests none.
@@ -1132,7 +1137,7 @@ Tests: turns over three years; a holiday across a handover.
 Notes:
 
 ### HH22 · Any household: a page for a parent with no Themi
-Status: [ ] waiting (Michael: agree the Two Homes plan)
+Status: [ ]
 Depends on: HH17, HH18
 Read first: Themi Two Homes Plan, "Ending the link, or never having one"; `baby_sitter.py`.
 - Like the sitter card: a private link, no account, ended at any time. Medicines, last doses, allergies and the schedule;
