@@ -937,3 +937,31 @@ async def test_f92_the_sitter_says_which_diaper(scenario: Scenario, afternoon: N
         assert "Undo dirty diaper" in (await client.get(f"/sitter/{token}")).text
         nothing = (await client.get(f"/sitter/{token}?ask=sleep")).text
         assert "Nap" in words(nothing)  # nothing to ask: the card as usual
+
+
+async def test_kb12_a_dose_filled_in_before_a_logged_one_asks_too(
+    scenario: Scenario, afternoon: None
+) -> None:
+    allie = allie_as_a_baby(scenario)
+    medicines, erin = scenario.app.services.get(ChildMedicines), scenario.member("Erin")
+    medicines.save(erin, allie.id, "Tylenol", "2.5ml", every_hours=6)
+    now = clock.now()  # 3:30
+    baby_logs(scenario).log(
+        allie.id, "dose", {"medicine": "Tylenol"}, at=now - timedelta(minutes=30), by=erin
+    )
+    scenario.primary.queue_tool_call(
+        "log_child", log_args(kind="dose", medicine="Tylenol", dose="2.5ml", when="1:00")
+    )
+    scenario.primary.queue_text("")
+    (asked,) = await scenario.say("Husband", "I gave her tylenol at 1")
+    assert asked == (
+        "Allie had Tylenol at 3:00, given by Erin (2 hours after this one). Her saved "
+        "instructions say every 6 hours. Log another dose anyway?"
+    )
+    # nearest first, on either side; past the interval it's fine
+    assert medicines.too_soon(allie, "Tylenol", now - timedelta(hours=7)) is None
+    # yesterday's reads right
+    clock.freeze(now + timedelta(hours=10))
+    baby_logs(scenario).log(allie.id, "dose", {"medicine": "Tylenol"}, at=now + timedelta(hours=7))
+    said = medicines.too_soon(allie, "Tylenol", clock.now())
+    assert said is not None and said.startswith("Allie had Tylenol yesterday at 10:30, logged on")

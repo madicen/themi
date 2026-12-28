@@ -36,7 +36,6 @@ prompt"** and Claude takes the first one that can be started (`python tools/prom
 | MU2 | Spotify: my speaker, and moving the music now | Spotify playback | [ ] |
 | MU3 | Spotify: moving the music after this song | Spotify playback | [ ] |
 | SG10 | Safeway learning: a real fill, checkout and delivery | Safeway learning | [~] |
-| KB12 | Baby: doses from the card | Children: Baby | [ ] |
 | KB13 | Baby: baths, and time away | Children: Baby | [ ] |
 | KB14 | Baby: however a baby is fed | Children: Baby | [ ] |
 | KB15 | Baby: her day and week, and the pediatrician's averages | Children: Baby | [ ] |
@@ -703,24 +702,6 @@ Rules these prompts keep, on top of the K rules:
 - Plain facts: a length, a count, a time. Never "too little", "late" or "normal".
 - Other households nurse, or do both, or measure in ml. Nothing assumes a bottle, and nursing is
   never shown as no milk.
-
-### KB12 · Baby: doses from the card
-Status: [ ]
-Depends on: KB11, KB5
-Read first: `baby_doses.py` (`too_soon`, `last_dose`, `on_button`); the mock's "Meds" steps.
-- "Meds" on the opened card: the medicines saved for her (`active`), each with when it was last
-  given. Picking one logs nothing: it says the dose as saved and the time, with "Log it". None
-  saved: a line saying to tell Themi in chat.
-- Too soon: the guard's own words (when, who gave it, the saved interval), "Don't log it" first and
-  "Log it anyway" second. No Undo on a dose, as F91 has it.
-- The guard looks both ways: a dose logged for 1:00 when one is logged at 2:00 asks too, in chat as
-  well. Start with the failing test: today `last_dose` only looks before.
-- Never on the sitter card. On a frame a dose is logged by whoever the card would name (nobody in
-  particular by day), and the too-soon words say so plainly.
-- A wall is read by visitors: medicine names show only once Meds is tapped.
-**Energy:** none.
-Tests: the guard before and after; the card's two taps; a stopped medicine isn't offered; a dose
-isn't in `TAPPABLE`, so the old route still refuses one.
 
 ### KB13 · Baby: baths, and time away
 Status: [ ]

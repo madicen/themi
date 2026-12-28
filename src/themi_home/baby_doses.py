@@ -24,7 +24,7 @@ from themi.core.tools import ToolContext, ToolFailed, tool
 from themi.core.wording import and_list, name_key
 from themi.localtime import to_utc_iso
 from themi_home import keys
-from themi_home.baby import BabyLogs, ChildLog, clock_words, length_words, which_baby
+from themi_home.baby import BabyLogs, ChildLog, at_words, clock_words, length_words, which_baby
 from themi_home.baby_nights import BabyShifts
 
 KIND = "baby_dose"  # the outbox kind and the buttons' kind
@@ -173,29 +173,45 @@ class ChildMedicines:
             None,
         )
 
-    def too_soon(self, child: Child, name: str, at: datetime) -> str | None:
-        """KB5's guard: what to ask before logging a dose inside the saved interval (or,
-        with none saved, within four hours of the last one); None when it's fine."""
-        last = self.last_dose(child.id, name, at)
-        if last is None:
-            return None
-        saved = self.saved_for(child.id, name)
+    def near_dose(self, child_id: int, name: str, at: datetime) -> ChildLog | None:
+        """The dose a new one at `at` would be too close to, before it or after it (KB12: one
+        filled in for 1:00 when 2:00's is logged); None when it's fine."""
+        saved = self.saved_for(child_id, name)
         interval = (saved.interval if saved else None) or DEFAULT_GUARD
-        if at - last.at >= interval:
-            return None
-        now, zone = clock.now(), self.logs.tz()
+        doses = self.logs.between(child_id, at - interval, at + interval)
+        close = [
+            d
+            for d in doses
+            if d.kind == "dose"
+            and abs(at - d.at) < interval
+            and same_medicine(d.details.get("medicine", ""), name)
+        ]
+        return min(close, key=lambda d: (abs(at - d.at), -d.id), default=None)
+
+    def near_words(self, child: Child, name: str, at: datetime, near: ChildLog) -> str:
+        """KB5's guard: when that dose was, who gave it and what's saved."""
+        saved = self.saved_for(child.id, name)
+        order = "before" if near.at <= at else "after"
         given = (
-            f"{child.called} had {last.details.get('medicine', name)} at "
-            f"{clock_words(last.at, now, zone)}"
-            + (f", given by {last.by_name}" if last.by_name else "")
-            + f" ({length_words(at - last.at)} before this one)."
+            f"{child.called} had {near.details.get('medicine', name)} "
+            f"{at_words(near.at, clock.now(), self.logs.tz())}"
+            + (f", given by {near.by_name}" if near.by_name else ", logged on the wall")
+            + f" ({length_words(abs(at - near.at))} {order} this one)."
         )
         rule = (
             child.spoken(f" Her saved instructions say every {saved.every_hours:g} hours.")
             if saved and saved.every_hours
             else ""
         )
-        return f"{given}{rule} Log another dose anyway?"
+        return f"{given}{rule}"
+
+    def too_soon(self, child: Child, name: str, at: datetime) -> str | None:
+        """KB5's guard: what to ask before logging a dose inside the saved interval (or,
+        with none saved, within four hours of another); None when it's fine."""
+        near = self.near_dose(child.id, name, at)
+        if near is None:
+            return None
+        return f"{self.near_words(child, name, at, near)} Log another dose anyway?"
 
     # ----- reminders ----------------------------------------------------------------
 
@@ -282,9 +298,10 @@ class ChildMedicines:
             await outbox.send(member, "Okay, later.", priority=Priority.REPLY, kind=KIND)
             return
         child = self.store.get_child(child_id)
-        asks = self.too_soon(child, medicine.name, clock.now())
-        if asks is not None:  # the other parent gave it already: don't log it twice
-            first = asks.split(" Log another")[0]
+        now = clock.now()
+        near = self.near_dose(child.id, medicine.name, now)
+        if near is not None:  # the other parent gave it already: don't log it twice
+            first = self.near_words(child, medicine.name, now, near)
             await outbox.send(
                 member, f"{first} Not logged again.", priority=Priority.REPLY, kind=KIND
             )

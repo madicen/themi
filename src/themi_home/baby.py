@@ -164,6 +164,12 @@ def clock_words(moment: datetime, now: datetime, zone: ZoneInfo) -> str:
     return f"{local:%a} at {words}"
 
 
+def at_words(moment: datetime, now: datetime, zone: ZoneInfo) -> str:
+    """'at 3:10', 'yesterday at 11:40'."""
+    words = clock_words(moment, now, zone)
+    return words if " at " in words else f"at {words}"
+
+
 def length_words(span: timedelta) -> str:
     """'45 minutes', '1 hour 20 minutes', '3 hours'."""
     minutes = max(0, round(span.total_seconds() / 60))
@@ -916,7 +922,9 @@ class BabyModule(StageModule):
         from themi_home.baby_wall import BabyWall
         from themi_home.web.baby_wall_pages import wall_part
 
-        ctx.wall(wall_part(ctx.provide(BabyWall(logs, shifts))))  # KB7: the wall's baby card
+        ctx.wall(
+            wall_part(ctx.provide(BabyWall(logs, shifts, medicines)))
+        )  # KB7: the wall's baby card
         from themi_home.baby_sitter import SitterLinks, sitter_card
         from themi_home.web import sitter_pages
 

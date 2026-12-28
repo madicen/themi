@@ -23,11 +23,12 @@ from themi_home.baby import (
     BabyLogs,
     ChildLog,
     Slider,
-    clock_words,
+    at_words,
     slid,
     undo_label,
     what_words,
 )
+from themi_home.baby_doses import ChildMedicines, Medicine
 from themi_home.baby_nights import BabyShifts
 
 NONE_YET = "none yet"
@@ -44,6 +45,7 @@ class Asked:
     question: str = ""  # F91: the kind whose question is up
     open: bool = False  # KB11
     at: datetime | None = None  # KB11: the time picked; None is now
+    medicine: int = 0  # KB12: the one picked, for the question "dose"
 
 
 @dataclass(frozen=True)
@@ -93,6 +95,25 @@ def time_pick(at: datetime | None, now: datetime, zone: object) -> TimePick:
 
 
 @dataclass(frozen=True)
+class Med:
+    """KB12: a saved medicine to pick. Its name is on the wall only once Meds is tapped."""
+
+    id: int
+    words: str  # "Tylenol, 2.5ml", as saved
+    last: str  # "last at 1:00"
+
+
+@dataclass(frozen=True)
+class DoseAsk:
+    """KB12: the second tap a dose always takes: it has no Undo."""
+
+    medicine: int
+    line: str  # when it's logged for and the last one, or the guard's words
+    soon: bool
+    seen: str  # the dose too close to it that this says, so a double tap can't log two
+
+
+@dataclass(frozen=True)
 class CardButton:
     label: str  # what a tap does, for a screen reader ("Log a feed"); an answer's own words
     child_id: int
@@ -120,6 +141,9 @@ class BabyCard:
     slider: Slider | None = None  # F95: how much, beside its one answer, "No amount"
     pick: TimePick | None = None  # KB11: opened, and when what's logged next happened
     note: str = ""  # KB11: "Last dirty diaper yesterday at 1:40."
+    meds: tuple[Med, ...] | None = None  # KB12: "Which one?" is showing
+    dose: DoseAsk | None = None  # KB12: one is picked
+    last_med: str = ""  # KB12: under Meds: "last 1:00"
 
     @property
     def sends(self) -> dict[str, str]:
@@ -164,9 +188,10 @@ def undo_words(label: str) -> str:
 
 
 class BabyWall:
-    def __init__(self, logs: BabyLogs, shifts: BabyShifts) -> None:
+    def __init__(self, logs: BabyLogs, shifts: BabyShifts, medicines: ChildMedicines) -> None:
         self.logs = logs
         self.shifts = shifts
+        self.medicines = medicines
 
     def cards(
         self, now: datetime | None = None, asked: Asked | None = None
@@ -212,6 +237,12 @@ class BabyWall:
             )
             for words, details in self.logs.card_choices(baby.id, asking)
         )
+        meds = dose = None
+        question = QUESTIONS[asking] if answers else ""
+        if asked.open and asking == "meds":
+            meds, question = self.meds(baby, now), "Which one?"
+        elif asked.open and asking == "dose" and (given := self.given(baby.id, asked.medicine)):
+            dose, question = self.dose_ask(baby, given, at, now), given.says()
         last = self.logs.undoable(baby.id)
         label = undo_label(last) if last is not None else ""
         return BabyCard(
@@ -234,12 +265,71 @@ class BabyWall:
                 for kind in kinds
             ),
             (last.key, label, self.undo_said(last, label)) if last is not None else None,
-            QUESTIONS[asking] if answers else "",
+            question,
             answers,
             self.logs.slider(baby.id) if asking == "feed" else None,
             time_pick(at, now, self.logs.tz()) if asked.open else None,
             self.note(baby, now) if asked.open else "",
+            meds,
+            dose,
+            self.last_med(baby.id, now) if asked.open else "",
         )
+
+    # ----- KB12: her medicines ------------------------------------------------------
+
+    def given(self, child_id: int, medicine_id: int) -> Medicine | None:
+        """A medicine the card may log: one of hers, not stopped or finished."""
+        return next((m for m in self.medicines.active(child_id) if m.id == medicine_id), None)
+
+    def meds(self, baby: Child, now: datetime) -> tuple[Med, ...]:
+        found = []
+        for medicine in self.medicines.active(baby.id):
+            last = self.medicines.last_dose(baby.id, medicine.name, now)
+            when = f"last {self.at_time(last.at, now)}" if last is not None else "none lately"
+            found.append(Med(medicine.id, medicine.says(), when))
+        return tuple(found)
+
+    def last_med(self, child_id: int, now: datetime) -> str:
+        last = self.logs.last(child_id, "dose", before=now)
+        return f"last {self.day_time(last.at, now)}" if last is not None else ""
+
+    def dose_ask(
+        self, baby: Child, medicine: Medicine, at: datetime | None, now: datetime
+    ) -> DoseAsk:
+        when = at or now
+        near = self.medicines.near_dose(baby.id, medicine.name, when)
+        if near is not None:
+            words = self.medicines.near_words(baby, medicine.name, when, near)
+            return DoseAsk(medicine.id, words, True, near.key)
+        line = f"This logs it as given {self.at_time(at, now) if at else 'now'}."
+        last = self.medicines.last_dose(baby.id, medicine.name, now)
+        if last is not None:
+            by = f", given by {last.by_name}" if last.by_name else ""
+            line += f" The last one was {self.at_time(last.at, now)}{by}."
+        return DoseAsk(medicine.id, line, False, "")
+
+    def give(self, form: dict[str, str], by: Member | None) -> bool:
+        """KB12: "Log it". False when it has to be asked again: a dose too close to it was
+        logged since the question was drawn (a second tap, or the other parent). Raises
+        ValueError for one the card can't log."""
+        child_id, picked = int(form.get("child", "0") or 0), form.get("medicine", "")
+        medicine = self.given(child_id, int(picked)) if picked.isdigit() else None
+        if medicine is None or child_id not in {b.id for b in self.logs.babies()}:
+            raise ValueError("not one of her medicines")
+        if by is not None and not self.logs.children.can_act_for(by.id, child_id):
+            raise ValueError("not theirs to log")
+        at = picked_time(form.get("at", ""), clock.now())
+        near = self.medicines.near_dose(child_id, medicine.name, at or clock.now())
+        if near is not None and near.key != form.get("seen", ""):
+            return False
+        details = {"medicine": medicine.name, "dose": medicine.dose}
+        self.logs.log(child_id, "dose", details, at=at, by=by or self.up_with_her())
+        return True
+
+    def up_with_her(self) -> Member | None:
+        """On a frame: the parent on shift at night; by day nobody in particular."""
+        night = self.shifts.night_of(clock.now())
+        return self.shifts.on_shift(night) if night is not None else None
 
     def undo_said(self, last: ChildLog, label: str) -> str:
         """'5oz feed', or 'Asleep at 1:00' for one filled in later (KB11)."""
@@ -253,8 +343,11 @@ class BabyWall:
         dirty = self.logs.last_dirty(baby.id, now)
         if dirty is None:
             return ""
-        when = clock_words(dirty.at, now, self.logs.tz())
-        return f"Last dirty diaper {when if ' at ' in when else 'at ' + when}."
+        return f"Last dirty diaper {self.at_time(dirty.at, now)}."
+
+    def at_time(self, moment: datetime, now: datetime) -> str:
+        """'at 1:40', 'yesterday at 1:40'."""
+        return at_words(moment, now, self.logs.tz())
 
     def day_time(self, moment: datetime, now: datetime) -> str:
         """F93: '2:10', or 'Sat 2:10' once half a day has gone by, when it could be read as
@@ -293,9 +386,7 @@ class BabyWall:
             at = picked_time(form.get("at", ""), clock.now())
         except ValueError:
             return False
-        if by is None:
-            night = self.shifts.night_of(clock.now())
-            by = self.shifts.on_shift(night) if night is not None else None
+        by = by or self.up_with_her()
         if self.logs.already(child_id, kind, at) is not None:  # F89: a second tap changes nothing
             return True
         details = {k: form.get(k, "") for k in ("amount", "diaper")}

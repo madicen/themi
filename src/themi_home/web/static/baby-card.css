@@ -54,6 +54,17 @@
 .wall-baby-jumps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.3rem; }
 .wall-baby .wall-baby-jumps .wall-baby-b { color: var(--fg); font-size: 0.92rem; }
 .wall-baby .wall-baby-jumps .wall-baby-b.on { background: var(--tone); color: var(--on-tone); }
+.wall-baby-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; }
+.wall-baby .wall-baby-tile { flex-direction: column; gap: 0.1rem; min-height: 4.5rem; padding: 0.4rem 0.1rem; font-size: 0.95rem; line-height: 1.2; }
+.wall-baby-tile small { font-size: 0.8rem; font-weight: 500; }
+.wall-baby-name.wall-baby-long { white-space: normal; overflow-wrap: anywhere; font-size: 1.1rem; }  /* a dose is read whole */
+.wall-baby-dose p, .wall-baby-meds p { margin: 0 0.2rem; font-size: 1rem; line-height: 1.4; }
+.wall-baby-two { display: flex; gap: 0.35rem; margin-top: 0.6rem; }
+.wall-baby .wall-baby-two .wall-baby-b { flex: 1 1 0; min-height: 3rem; padding: 0 0.3rem; font-size: 0.95rem; line-height: 1.15; }
+.wall-baby .wall-baby-b.wall-baby-yes { background: var(--tone); color: var(--on-tone); }
+.wall-baby-meds { display: flex; flex-direction: column; gap: 0.35rem; }
+.wall-baby .wall-baby-med { flex-direction: column; align-items: flex-start; min-height: 3.4rem; padding: 0.35rem 0.8rem; color: var(--fg); line-height: 1.25; text-align: left; }
+.wall-baby-med small { font-size: 0.85rem; font-weight: 500; color: var(--sub); }
 .wall-baby-more .wall-baby-note { padding: 0 0.2rem; font-size: 0.92rem; line-height: 1.4; color: var(--sub); }
 .wall-baby.then .wall-baby-buttons .wall-baby-b, .wall-baby.then .wall-baby-tile { background: var(--p3-tint); color: var(--p3); }
 .wall-baby:has(.wall-baby-more) .wall-baby-undo > span { padding: 0.3rem 0; line-height: 1.25; white-space: normal; }  /* with its time, two lines */

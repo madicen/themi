@@ -48,6 +48,7 @@ The track's open prompts are in [BUILD_PROMPTS.md](../BUILD_PROMPTS.md).
 | KT7 | Tween: her dinner night | Children: Tween | [x] 2026-12-14 |
 | KT8 | Tween: savings goals | Children: Tween | [x] 2026-12-14 |
 | KB11 | Baby: the card opens, and a time can be picked | Children: Baby | [x] 2026-12-27 |
+| KB12 | Baby: doses from the card | Children: Baby | [x] 2026-12-27 |
 
 ### KM1 · Children: child members (the migration)
 Status: [x] 2026-12-13
@@ -1520,3 +1521,27 @@ Notes: the opened card is `wall/_baby_more.html`, drawn when `BabyCard.pick` is 
 - A time that can't be (ahead, over a day old, no zone) logs nothing, and the card goes back to now.
 - Undo's strip says the time of something filled in later ("Wet and dirty diaper at 11:01") and may take two lines there.
 - `asleep`, `sleep_kind` and `already` take a time. The night screen ignores `open`.
+
+### KB12 · Baby: doses from the card
+Status: [x] 2026-12-27
+Depends on: KB11, KB5
+Read first: `baby_doses.py` (`too_soon`, `last_dose`, `on_button`); the mock's "Meds" steps.
+- "Meds" on the opened card: the medicines saved for her (`active`), each with when it was last
+  given. Picking one logs nothing: it says the dose as saved and the time, with "Log it". None
+  saved: a line saying to tell Themi in chat.
+- Too soon: the guard's own words (when, who gave it, the saved interval), "Don't log it" first and
+  "Log it anyway" second. No Undo on a dose, as F91 has it.
+- The guard looks both ways: a dose logged for 1:00 when one is logged at 2:00 asks too, in chat as
+  well. Start with the failing test: today `last_dose` only looks before.
+- Never on the sitter card. On a frame a dose is logged by whoever the card would name (nobody in
+  particular by day), and the too-soon words say so plainly.
+- A wall is read by visitors: medicine names show only once Meds is tapped.
+**Energy:** none.
+Tests: the guard before and after; the card's two taps; a stopped medicine isn't offered; a dose
+isn't in `TAPPABLE`, so the old route still refuses one.
+
+Notes:
+Notes: `ChildMedicines.near_dose` is the guard now: the nearest dose inside the interval, before or after; `near_words` says it, for chat and the card ("(2 hours after this one)"). A dose by nobody in particular says ", logged on the wall".
+- On the card (`BabyWall.meds`, `dose_ask`, `give`, `wall/_baby_meds.html`): Meds, which one, then "Log it", or "Don't log it" and "Log it anyway" when it's too soon. After one's logged the list shows it as the last; there's no Undo.
+- "Log it" carries the dose its question named (`seen`): one logged since (a double tap, the other parent) asks again, so two taps can't log two.
+- On a signed-in phone only her guardian logs one.

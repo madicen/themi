@@ -10,5 +10,8 @@
     {% for words, at, on in b.pick.jumps %}{% call baby_button(words ~ " ago", {"child": b.child_id, "pick": "1", "at": "" if on else at}, part, "wall-baby-b" ~ (" on" if on else "")) %}{{ words }}{% endcall %}
     {% endfor %}
   </div>
+  <div class="wall-baby-tiles">
+    {% call baby_button("Meds" ~ (", " ~ b.last_med if b.last_med else ""), {"child": b.child_id, "ask": "meds"}, part, "wall-baby-b wall-baby-tile") %}{{ icon("meds") }}<span>Meds</span>{% if b.last_med %}<small>{{ b.last_med }}</small>{% endif %}{% endcall %}
+  </div>
   {% if b.note %}<p class="wall-baby-note">{{ b.note }}</p>{% endif %}
 </div>

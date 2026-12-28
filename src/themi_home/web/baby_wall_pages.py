@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
 from themi import clock
+from themi.accounts import Member
 from themi.modules.wall import WallDesk, WallPart
 from themi_home.baby_wall import Asked, BabyWall, picked_time
 
@@ -27,6 +28,14 @@ def wall_part(baby_wall: BabyWall) -> WallPart:
 def routes(desk: WallDesk, baby_wall: BabyWall) -> APIRouter:
     router = APIRouter()
 
+    def dose_tap(form: dict[str, str], member: Member | None) -> str:
+        """KB12: logs a dose; the question to show then: her medicines, with when each was
+        last given, or the dose asked again."""
+        try:
+            return "meds" if baby_wall.give(form, member) else "dose"
+        except ValueError:
+            return ""
+
     @router.post("/wall/baby", response_class=HTMLResponse)
     async def baby_tap(request: Request) -> Response:
         """KB7: a button on the baby card logs it now (as whoever's signed in on a phone; on
@@ -34,18 +43,23 @@ def routes(desk: WallDesk, baby_wall: BabyWall) -> APIRouter:
         the night screen (`part=night`), on the phone's Together page with the card (`part=baby`).
         F91: `ask` (a kind) shows its question first, `back` puts the buttons back, `undo`
         takes the last log back. KB11: `open` keeps the card open and `at` is the time picked;
-        `pick` only moves it."""
+        `pick` only moves it. KB12: `medicine` is the one picked, `seen` the dose its question
+        named."""
         form = await desk.posted(request)
         if form is None:
             return desk.gone()
         child, ask = form.get("child", ""), form.get("ask", "")
+        medicine = form.get("medicine", "")
         try:
             at = picked_time(form.get("at", ""), clock.now())
         except ValueError:  # a page left open: back to now
             at = None
         if not ask and not form.get("back") and not form.get("pick"):
-            baby_wall.tap(form, desk.member(request))
-            at = None  # after one log it's now again
+            if form.get("kind") == "dose":
+                ask = dose_tap(form, desk.member(request))
+            else:
+                baby_wall.tap(form, desk.member(request))
+            at = at if ask == "dose" else None  # after one log it's now again
         part = form.get("part", "")
         part = part if part in ("night", "baby") else "columns"
         asked = Asked(
@@ -53,6 +67,7 @@ def routes(desk: WallDesk, baby_wall: BabyWall) -> APIRouter:
             ask,
             open=bool(form.get("open")) and part != "night",
             at=at,
+            medicine=int(medicine) if medicine.isdigit() else 0,
         )
         return desk.draw(request, part, baby=asked)
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import date, datetime
 from html import unescape
 from pathlib import Path
@@ -23,6 +24,9 @@ from themi import clock
 from themi.accounts import Child
 from themi.localtime import to_utc_iso
 from themi_home import keys
+from themi_home.baby import TAPPABLE
+from themi_home.baby_doses import ChildMedicines
+from themi_home.baby_wall import BabyWall
 from themi_home.wall import WallModule
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -344,3 +348,71 @@ async def test_kb11_a_time_it_cant_be_logs_nothing(wall: Scenario, when: str) ->
     assert "Fed 2:10 · 4oz" in text and "Undo" not in text
     fed = logs.last(allie.id, "feed")
     assert fed is not None and fed.at == at(13, 14, 10)
+
+
+# ----- KB12: doses from the card ------------------------------------------------------------
+
+
+async def test_kb12_a_dose_is_two_taps_and_asks_when_its_too_soon(wall: Scenario) -> None:
+    allie, logs, erin = an_afternoon(wall), baby_logs(wall), wall.member("Erin")
+    medicines = wall.app.services.get(ChildMedicines)
+    child = str(allie.id)
+    html = await post_tap(wall, child=child, ask="meds", open="1")
+    assert "No medicines are saved. Tell Themi in chat" in card(html)
+    tylenol = medicines.save(erin, allie.id, "Tylenol", "2.5ml", every_hours=6)
+    medicines.save(erin, allie.id, "Amoxicillin", "5ml")
+    medicines.stop(erin, allie.id, "Amoxicillin")
+    # names are up only once Meds is tapped
+    assert "Tylenol" not in await post_tap(wall, child=child, pick="1", open="1")
+    text = card(await post_tap(wall, child=child, ask="meds", open="1"))
+    assert "Which one?" in text and "Tylenol, 2.5ml none lately" in text
+    assert "Amoxicillin" not in text
+
+    one, picked = str(tylenol.id), sent(at(13, 13, 0))
+    html = await post_tap(wall, child=child, ask="dose", medicine=one, open="1", at=picked)
+    assert "Tylenol, 2.5ml" in card(html) and "This logs it as given at 1:00. Log it" in card(html)
+    assert logs.last(allie.id, "dose") is None  # picking logs nothing
+    log = {"child": child, "kind": "dose", "medicine": one, "open": "1"}
+    text = card(await post_tap(wall, **log, seen="", at=picked))
+    assert "Tylenol, 2.5ml last at 1:00" in text  # back at the list, which says so
+    first = logs.last(allie.id, "dose")
+    assert first is not None and first.at == at(13, 13, 0) and first.by_name == ""
+    assert first.details == {"medicine": "Tylenol", "dose": "2.5ml"}
+    # a second tap doesn't log another: it asks, in the guard's words
+    text = card(await post_tap(wall, **log, seen="", at=picked))
+    assert "Allie had Tylenol at 1:00, logged on the wall (0 minutes before this one)." in text
+    html = await post_tap(wall, child=child, ask="dose", medicine=one, open="1")
+    assert "(2 hours before this one). Her saved instructions say every 6 hours." in card(html)
+    asks = labels(html)
+    assert asks.index("Don't log it") < asks.index("Log it anyway")
+    await post_tap(wall, **log, seen=first.key)
+    second = logs.last(allie.id, "dose")
+    assert second is not None and second.key != first.key and second.at == clock.now()
+    await post_tap(wall, **log, seen=first.key)  # "anyway", tapped twice
+    assert len([d for d in logs.between(allie.id, at(13, 0), at(14, 0)) if d.kind == "dose"]) == 2
+    # no Undo, on the card or by its key
+    assert "dose" not in TAPPABLE
+    html = await post_tap(wall, child=child, undo=second.key, open="1")
+    assert "Undo" not in card(html) and logs.last(allie.id, "dose") == second
+
+
+async def test_kb12_only_a_saved_medicine_and_only_a_guardian(wall: Scenario) -> None:
+    allie, logs, erin = an_afternoon(wall), baby_logs(wall), wall.member("Erin")
+    medicines = wall.app.services.get(ChildMedicines)
+    baby_wall = wall.app.services.get(BabyWall)
+    old = medicines.save(erin, allie.id, "Tylenol", "2.5ml")
+    medicines.stop(erin, allie.id, "Tylenol")
+    log = {"child": str(allie.id), "kind": "dose", "open": "1"}
+    for medicine in (str(old.id), "0", "", "x"):
+        text = card(await post_tap(wall, **log, medicine=medicine))
+        assert "Log it" not in text
+    now = medicines.save(erin, allie.id, "Tylenol", "2.5ml")
+    await post_tap(wall, **log, medicine=str(now.id), at=sent(at(13, 16, 0)))  # still to come
+    form = {**log, "medicine": str(now.id)}
+    stranger = replace(erin, id=9999)
+    with pytest.raises(ValueError):
+        baby_wall.give(form, stranger)
+    assert logs.last(allie.id, "dose") is None
+    assert baby_wall.give(form, erin)  # on her own phone, it's hers
+    dose = logs.last(allie.id, "dose")
+    assert dose is not None and dose.by_name == "Erin"
